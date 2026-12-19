@@ -11,7 +11,7 @@ defmodule Dispensa.Planner do
   across the whole week. The result is a suggestion, not an exact optimum.
   """
 
-  alias Dispensa.{Intake, Portions, Stores}
+  alias Dispensa.{Barcode, Intake, Portions, Stores}
 
   @zero %{kcal: 0.0, protein: 0.0, carbs: 0.0, fat: 0.0}
   @shares %{"breakfast" => 0.25, "lunch" => 0.31, "snack" => 0.14, "dinner" => 0.30}
@@ -71,6 +71,24 @@ defmodule Dispensa.Planner do
     )
   end
 
+  # New proposals only. Keep personal foods and recipes accessible for
+  # explicit edits and include pinned/logged meals in all nutritional totals.
+  # Personal ids predate the manual_only flag.
+  def suggestible?(recipe, foods) do
+    recipe["mode"] != "manual" and not personal?(recipe["id"]) and
+      recipe["vegan"] != false and recipe["slots"] not in [nil, []] and
+      Enum.all?(recipe["items"], fn {id, _} ->
+        item = foods[id]
+
+        is_map(item) and not personal?(id) and item["manual_only"] != true and
+          item["vegan"] != false and item["verdict"] not in ["blocked", "review"] and
+          not Barcode.blocked?(item["name"]) and not Barcode.blocked?(item["ingredients"])
+      end)
+  end
+
+  defp personal?("my-" <> _), do: true
+  defp personal?(_), do: false
+
   @doc "Return the selected recipe and actual quantities for each slot."
   def portion_plan(foods, recipes, opts) do
     opts = Map.merge(@defaults, Map.new(opts))
@@ -84,7 +102,7 @@ defmodule Dispensa.Planner do
 
     servings =
       for r <- Map.values(all),
-          r["slots"] not in [nil, []],
+          suggestible?(r, foods),
           items <- Portions.options(r, foods, ratio),
           do: prepare(Map.put(r, "items", items), foods, opts)
 

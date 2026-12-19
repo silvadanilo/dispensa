@@ -134,6 +134,7 @@ defmodule Dispensa.Discovery.Koro do
     with "KoRo" <- rows["Produttore"],
          false <- sold_out?(html),
          true <- String.length(title) in 2..140,
+         false <- Dispensa.Barcode.blocked?(rows["Denominazione di vendita"]),
          code when is_binary(code) <- rows["EAN/GTIN"],
          true <- Regex.match?(~r/\A\d{13}\z/, code),
          ingredients when is_binary(ingredients) <- rows["Ingredienti"],

@@ -10,12 +10,6 @@ defmodule Dispensa.Discovery.Index do
   @shops [{"esselunga", "Esselunga"}, {"lidl", "Lidl"}, {"tigros", "Tigros"}]
   @header ~w(code name brand chain verdict)
   @allowed ~w(label ingredients)
-  @unsafe ~r/seitan|\b(?:
-    non[\s-]?vegan\w*|chorizo|speck\w*|bresaola|würstel|parmigian\w*|salumi|salsicc(?:ia|e)|
-    strutto|mortadella|uovo|carminio|sardine|gelatina|caviale|carne|miele|calamari|granchio|
-    tonn[io]|salmone|polpo|cozze|acciughe|caseina|sogliola|agnello|coniglio|yogurt|tuna|ham|
-    dairy|shrimp|bacon|sausage|lamb|lait|saumon|milch|leche|pescado|uova
-  )\b/iux
 
   # Match one complete five-column record, including quoted commas, newlines
   # and doubled quotes. Consume every byte rather than skipping malformed rows.
@@ -126,8 +120,8 @@ defmodule Dispensa.Discovery.Index do
   defp merge(nil, name, brand, chain, verdict) do
     if verdict in @allowed and String.length(name) in 2..90 and String.length(brand) <= 80 and
          rem(length(String.split(name, "\"")), 2) == 1 and
-         Regex.match?(~r/\p{L}/u, name) and not Regex.match?(@unsafe, name) and
-         not match?({"blocked", _}, Barcode.classify(name)) do
+         Regex.match?(~r/\p{L}/u, name) and not String.contains?(String.downcase(name), "seitan") and
+         not Barcode.blocked?(name) do
       {name, brand, MapSet.new([chain]), verdict}
     else
       :reject

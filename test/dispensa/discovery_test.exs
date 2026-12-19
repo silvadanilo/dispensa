@@ -45,6 +45,10 @@ defmodule Dispensa.DiscoveryTest do
     assert codes == Enum.uniq(codes)
     assert Enum.all?(codes, &(Barcode.normalize(&1) == &1))
 
+    for {id, food} <- foods, key <- ~w(name ingredients) do
+      refute Barcode.blocked?(food[key]), "Conflicting vegan evidence for #{id} in #{key}"
+    end
+
     for f <- rows do
       assert f["source"] =~ "https://"
       assert String.trim(f["ingredients"]) != ""
@@ -108,6 +112,9 @@ defmodule Dispensa.DiscoveryTest do
           %{"ingredients_text_it" => "100%", "labels_tags" => ["en:vegan"]},
           %{"ingredients_analysis_tags" => ["en:maybe-vegan"]},
           %{"product_name" => "Tonno"},
+          %{"product_name_it" => "Ceci e bresaola", "labels_tags" => ["en:vegan"]},
+          %{"labels_tags" => ["en:vegan", "en:non-vegan"]},
+          %{"ingredients_analysis_tags" => ["en:vegan", "en:non-vegetarian"]},
           %{"ingredients_text" => "Tuna, water"},
           %{"allergens_tags" => ["en:eggs"]},
           %{"product_quantity_unit" => "ml"},

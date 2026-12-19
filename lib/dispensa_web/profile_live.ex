@@ -17,6 +17,7 @@ defmodule DispensaWeb.ProfileLive do
            doc: doc,
            today: today_in_rome(),
            ai: Interview.available?(),
+           budget: budget(scope),
            env_key: AiAccess.environment?(),
            first: Profile.onboarding?(scope, doc.body),
            caution: false,
@@ -30,9 +31,9 @@ defmodule DispensaWeb.ProfileLive do
            revision: 0
          )
          |> allow_upload(:voice,
-           accept: ~w(audio/*),
+           accept: ~w(.wav),
            max_entries: 1,
-           max_file_size: 4_000_000,
+           max_file_size: 1_920_044,
            auto_upload: true,
            progress: &upload/3
          )}
@@ -57,6 +58,7 @@ defmodule DispensaWeb.ProfileLive do
     s
     |> assign(
       messages: [],
+      budget: budget(a.scope),
       consent: false,
       busy: nil,
       input: "",
@@ -74,7 +76,7 @@ defmodule DispensaWeb.ProfileLive do
   defp act("edit", _, s, %{caution: false}), do: assign(s, stage: :edit)
 
   defp act("chat", _, s, %{caution: false, ai: true, consent: ok}),
-    do: assign(s, stage: if(ok, do: :chat, else: :consent))
+    do: assign(s, budget: budget(s.assigns.scope), stage: if(ok, do: :chat, else: :consent))
 
   defp act("consent", %{"share" => "yes", "adult" => "yes"}, s, %{
          stage: :consent,
@@ -94,18 +96,17 @@ defmodule DispensaWeb.ProfileLive do
        when is_binary(text) do
     text = String.trim(text)
 
-    with true <- String.length(text) in 1..2000,
-         :ok <- AiAccess.reserve(a.scope, "text") do
+    if String.length(text) in 1..2000 do
+      scope = a.scope
       messages = a.messages ++ [%{"role" => "user", "content" => text}]
       fields = a.fields
       estimate = a.estimate
 
       s
       |> assign(messages: messages, input: "", revision: a.revision + 1)
-      |> work(:chat, fn -> Interview.chat(messages, fields, estimate) end)
+      |> work(:chat, fn -> Interview.chat(scope, messages, fields, estimate) end)
     else
-      false -> put_flash(s, :error, "Scrivi un messaggio di massimo 2.000 caratteri.")
-      {:error, reason} -> put_flash(s, :error, reason)
+      put_flash(s, :error, "Scrivi un messaggio di massimo 2.000 caratteri.")
     end
   end
 
@@ -116,7 +117,10 @@ defmodule DispensaWeb.ProfileLive do
         else:
           acc
           |> cancel_upload(:voice, e.ref)
-          |> put_flash(:error, "Usa un audio valido di massimo 4 MB.")
+          |> put_flash(
+            :error,
+            "Registra un vocale di massimo 60 secondi. Se il problema persiste, ricarica la pagina."
+          )
     end)
   end
 
@@ -270,13 +274,14 @@ defmodule DispensaWeb.ProfileLive do
           consume_uploaded_entry(socket, entry, fn %{path: path} -> {:ok, File.read(path)} end)
 
         mime = entry.client_type
+        scope = a.scope
 
-        with {:ok, binary} <- data,
-             :ok <- AiAccess.reserve(a.scope, "audio") do
-          {:noreply, work(socket, :audio, fn -> Interview.transcribe(binary, mime) end)}
-        else
-          {:error, msg} when is_binary(msg) -> {:noreply, put_flash(socket, :error, msg)}
-          _ -> {:noreply, put_flash(socket, :error, "Audio non disponibile. Riprova.")}
+        case data do
+          {:ok, binary} ->
+            {:noreply, work(socket, :audio, fn -> Interview.transcribe(scope, binary, mime) end)}
+
+          _ ->
+            {:noreply, put_flash(socket, :error, "Audio non disponibile. Riprova.")}
         end
     end
   end
@@ -291,7 +296,7 @@ defmodule DispensaWeb.ProfileLive do
   def handle_async(key, _, %{assigns: %{busy: busy}} = s) when key != busy, do: {:noreply, s}
 
   def handle_async({kind, _}, outcome, s) do
-    s = assign(s, busy: nil)
+    s = assign(s, busy: nil, budget: budget(s.assigns.scope))
     a = s.assigns
 
     socket =
@@ -335,6 +340,20 @@ defmodule DispensaWeb.ProfileLive do
   end
 
   defp failed(s, _, message), do: put_flash(s, :error, message)
+
+  defp budget(scope) do
+    case AiAccess.remaining(scope) do
+      0 ->
+        "0,00"
+
+      n when n < 1_000_000 ->
+        "meno di 0,001"
+
+      n ->
+        fraction = div(rem(n, 1_000_000_000), 1_000_000)
+        "#{div(n, 1_000_000_000)},#{String.pad_leading(to_string(fraction), 3, "0")}"
+    end
+  end
 
   defp options("sex"), do: [{"female", "Femminile"}, {"male", "Maschile"}]
 

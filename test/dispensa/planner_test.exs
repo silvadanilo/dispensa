@@ -187,4 +187,39 @@ defmodule Dispensa.PlannerTest do
     assert count_big.(high) >= 6
     assert count_big.(low) <= 1
   end
+
+  test "personal foods and animal ingredients never enter new suggestions, including pantry swaps" do
+    for {id, food} <- [
+          {"my-legacy", @food},
+          {"private", Map.put(@food, "manual_only", true)},
+          {"conflict", Map.put(@food, "vegan", false)},
+          {"dessert", Map.put(@food, "ingredients", "Soia, miele")},
+          {"cheese", Map.put(@food, "name", "Formaggio di capra")}
+        ] do
+      recipe = meal("five-stars", id, "dinner", 100) |> Map.put("pizza", true)
+      foods = Map.put(@foods, id, food)
+
+      opts = %{
+        stock: %{id => 900},
+        stock_only: true,
+        ratings: %{id => 5},
+        recipe_ratings: %{"five-stars" => 5},
+        vegan: false,
+        locks: %{{0, "dinner"} => "five-stars"}
+      }
+
+      assert Planner.generate(foods, [recipe], opts) == opts.locks
+    end
+
+    refute Planner.suggestible?(meal("custom", "beans", "lunch", 100, "manual"), @foods)
+    refute Planner.suggestible?(meal("my-legacy", "beans", "lunch", 100), @foods)
+  end
+
+  test "all bundled recipes pass the automatic proposal filter" do
+    foods = Dispensa.Kitchen.catalog("catalog")
+
+    for recipe <- read_json("recipes") do
+      assert Planner.suggestible?(recipe, foods), recipe["name"]
+    end
+  end
 end

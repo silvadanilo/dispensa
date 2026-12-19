@@ -197,13 +197,22 @@ defmodule Dispensa.Barcode do
   end
 
   @animal ~r/\b(?:
-    latte|latticini|lattosio|siero|panna|burro|casein\w*|formaggi[oi]|parmigiano|grana\spadano|
-    pecorino|ricotta|mozzarella|yogurt|caglio|uov[ao]|tuorl[oi]|album[ie]|miele|cera\sd['’]api|
-    pappa\sreale|strutto|lardo|pancetta|carne|manzo|suin[ao]|maiale|bovin[ao]|pollo|tacchino|
-    prosciutto|salsiccia|salame|bacon|tonno|salmone|pesce|acciugh[ae]|alici|gamber\w+|molluschi|
-    gelatina(?!\s+vegetale)|collagene|pesci|ovoprodotti|carni|crostacei|cocciniglia|carminio|gommalacca|e[\s-]?(?:120|901|904)|milk|butter|eggs?|cheese|
-    whey|honey|lard|pork|beef|fish|tuna|shrimp|salmon|ham|gelatin[e]?|chicken|lait|œufs?|beurre|miel|milch|eier|leche|huevos?
+    (?:non|not)[\s-]*(?:vegan\w*|vegetarian\w*)|origine\s+animale|grass[oi]\s+animal[ei]|
+    latte|latticini|lattosio|siero|panna|burro|casein\w*|formaggi[oi]|parmigian\w*|grana\spadano|
+    pecorino|ricotta|mozzarella|mascarpone|burrata|gorgonzola|feta|yogh?urt|caglio|uov[ao]|
+    tuorl[oi]|album[ie]|ovoprodotti|miele|cera\sd['’]api|pappa\sreale|
+    strutto|lardo|pancetta|carn[ei]|manzo|suin[ao]|maiale|bovin[ao]|pollo|tacchino|agnello|coniglio|
+    prosciutto|salsicc(?:ia|e)|salam[ie]|salumi|bacon|chorizo|speck\w*|bresaola|würstel|mortadella|
+    tonn[io]|salmone|pesc[ei]|acciugh[ae]|alici|gamber\w+|mollusch[io]|crostace[io]|sardin[ae]|
+    caviale|calamar[io]|granchio|sogliola|polpo|cozze|vongole|merluzzo|
+    gelatina(?!\s+vegetale)|collagene|cocciniglia|carminio|gommalacca|e[\s-]?(?:120|901|904)|
+    milk|butter|eggs?|cheese|whey|honey|lard|pork|beef|fish|tuna|shrimp|salmon|ham|gelatin[e]?|
+    chicken|sausage|lamb|dairy(?![-\s]free)|lait|œufs?|beurre|miel|saumon|milch|eier|leche|huevos?|pescado
   )\b/ux
+
+  # Used for additional names/ingredients that must not contradict a positive
+  # vegan claim. No match alone is insufficient to admit a new product.
+  def blocked?(value), do: Regex.match?(@animal, clean(value))
 
   # Only simple, recognised ingredient lists get the positive hint. A single
   # plant token in a recipe cannot vouch for the other ingredients.
@@ -228,7 +237,7 @@ defmodule Dispensa.Barcode do
     ingredients
     |> text()
     |> String.downcase()
-    |> String.replace(~r/[_*]/, "")
+    |> String.replace(~r/[_*]+/, " ")
     |> String.replace(~r/[^\S\n]+/u, " ")
     |> String.replace(
       ~r/\b(?:pu[oò] contenere|potrebbe contenere|tracce di|may contain)\b[^.;\n)]*/u,
@@ -238,13 +247,24 @@ defmodule Dispensa.Barcode do
       ~r/\b(?:senza|privo di) (?:latte|uova|lattosio|burro)(?: (?:e|o) (?:latte|uova|lattosio|burro))*\b/u,
       ""
     )
+    |> String.replace(
+      ~r/\b(?:senza|privo di) (?:ingredienti|derivati|prodotti) di origine animale\b/u,
+      ""
+    )
     |> String.replace(~r/\bkann spuren von\b[^.;\n)]*?\benthalten\b/u, "")
+    |> String.replace(
+      ~r/\balternativa (?:vegetale )?(?:al|allo|alla) (?:yogh?urt|latte|panna|burro|formaggio)\b/u,
+      ""
+    )
     |> String.replace(~r/\bburro di cacao\b/u, "cacao")
     |> String.replace(
-      ~r/\b(?:latte|burro|panna|yogurt|formaggio) (?:vegetale|di (cocco|arachidi|soia|riso|avena|mandorle|anacardi|karité))\b/u,
+      ~r/\b(?:latte|burro|panna|yogh?urt|formaggio) (?:vegetale|vegan[ao]?|di (cocco|arachidi|soia|riso|avena|mandorle|anacardi|karité|nocciole|piselli))\b/u,
       " \\1 "
     )
-    |> String.replace(~r/\b(?:peanut butter|cocoa butter|coconut milk)\b/u, "")
+    |> String.replace(
+      ~r/\b(?:(?:peanut|cocoa|almond) butter|(?:coconut|oat|soy|almond|rice) milk)\b/u,
+      ""
+    )
   end
 
   @spec classify(term()) :: {String.t(), String.t()}

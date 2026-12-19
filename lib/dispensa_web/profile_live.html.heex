@@ -111,6 +111,9 @@
             <summary>
               OpenAI <span class="pill">{if @ai, do: "Configurato", else: "Da configurare"}</span>
             </summary>
+            <p>
+              Ogni account, incluso il tuo, ha un budget totale di 10 USD per chat e vocali, senza rinnovo automatico.
+            </p>
             <p :if={@env_key}>La chiave è configurata su Dokku.</p>
             <form :if={!@env_key} method="post" action="/configura-ai" autocomplete="off">
               <input
@@ -126,7 +129,7 @@
                 >progetto OpenAI</a>. La chiave viene cifrata sul server e vale per tutti gli invitati.
               </p>
               <small>
-                Le richieste consumano crediti API. Per ciascun utente sono consentiti fino a 24 messaggi e 6 audio al giorno, fino a 200 messaggi e 40 audio in totale. Il costo varia in base all’uso. Puoi anche impostare OPENAI_API_KEY su Dokku.
+                Le richieste consumano crediti API. Per ciascun utente sono consentiti fino a 24 messaggi e 6 audio al giorno, fino a 200 messaggi e 40 audio in totale. Puoi anche impostare OPENAI_API_KEY su Dokku.
               </small>
               <label>
                 Chiave API di progetto<input
@@ -170,7 +173,10 @@
               Puoi scrivere o registrare la voce. Dispensa invia a OpenAI il messaggio, gli scambi recenti, i campi del profilo e l’eventuale stima per aiutarti a compilare la scheda. L’audio viene inviato per trascriverlo. Puoi correggere il testo prima di usarlo in chat.
             </p>
             <p>
-              Evita nomi, recapiti e dettagli medici. In Dispensa la conversazione dura solo per questa sessione del profilo. L’audio temporaneo viene scartato dopo la lettura. Salviamo solo i dati che confermi.
+              Evita nomi, recapiti e dettagli medici. In Dispensa la conversazione dura solo per questa sessione del profilo. L’audio temporaneo viene scartato dopo la lettura. Salviamo i dati del profilo che confermi e i contatori di utilizzo dell’AI.
+            </p>
+            <p>
+              Il budget per chat e vocali è di 10 USD per account, senza rinnovo. I costi sono a carico del progetto. Puoi sempre continuare a mano.
             </p>
             <small>
               Per le richieste di testo OpenAI può conservare dati nei registri di sicurezza normalmente fino a 30 giorni.
@@ -193,6 +199,9 @@
           </form>
         <% :chat -> %>
           <h1>Parliamo di te</h1>
+          <p id="ai-budget" class="muted">
+            Budget AI disponibile per chat e vocali · {@budget} USD su 10 USD
+          </p>
           <div id="conversation" role="log" aria-live="polite">
             <p class="bubble assistant">
               {cond do
@@ -321,7 +330,7 @@
             </details>
             <small :if={@fields["stores"] != []}>{Enum.join(@fields["stores"], " · ")}</small>
             <small>
-              Le stime riguardano adulti tra 19 e 64 anni. Per gravidanza, allattamento, disturbi alimentari, allergie, celiachia o esigenze cliniche rivolgiti a un professionista abilitato. I menù sono vegani e senza seitan.
+              Le stime riguardano adulti tra 19 e 64 anni. Per gravidanza, allattamento, disturbi alimentari, allergie, celiachia o esigenze cliniche rivolgiti a un professionista abilitato. Le proposte sono sempre vegane e senza seitan. Puoi inserire liberamente i tuoi pasti a mano.
             </small>
             <label class="check">
               <input type="checkbox" name="eligible" value="yes" required />Confermo i dati e che non ho esigenze che richiedono una valutazione professionale.

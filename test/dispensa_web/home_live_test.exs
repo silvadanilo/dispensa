@@ -51,14 +51,14 @@ defmodule DispensaWeb.HomeLiveTest do
     assert body()["stock"][id] == 200
   end
 
-  test "manual products need vegan confirmation and purchase rounds up to whole packs", %{
+  test "manual meals allow any ingredients and shopping rounds up to whole packs", %{
     view: view,
     week: week
   } do
     label = %{
-      "name" => "Ceci al vapore",
+      "name" => "Formaggio personale",
       "brand" => "Prova",
-      "ingredients" => "ceci, acqua, sale",
+      "ingredients" => "latte vaccino, sale",
       "store" => "Tigros",
       "unit" => "g",
       "pack" => "240",
@@ -70,30 +70,67 @@ defmodule DispensaWeb.HomeLiveTest do
 
     render_click(view, "nav", %{"tab" => "catalog"})
     render_click(view, "new")
-    render_submit(view, "add", label)
-    assert body()["foods"] == %{}
-
-    confirmed = Map.put(label, "confirmed", "yes")
-    render_submit(view, "add", Map.put(confirmed, "ingredients", "ceci, latte vaccino"))
-    assert body()["foods"] == %{}
-    render_submit(view, "add", confirmed)
+    refute has_element?(view, "#pop-new input[name=confirmed]")
+    refute has_element?(view, "#pop-new textarea[name=ingredients][required]")
+    view |> form("#product-manual-ready", label) |> render_submit()
+    assert has_element?(view, "#pop-product", "Prodotto personale")
+    refute has_element?(view, "#pop-product", "Idee per usarlo")
     [{id, product}] = Map.to_list(body()["foods"])
     assert product["protein"] == 7.5
+    assert product["manual_only"]
+    assert product["ingredients"] == "latte vaccino, sale"
+    refute Dispensa.Discovery.snapshot().foods[id]
     render_click(view, "rate", %{"field" => "ratings", "id" => id, "value" => "5"})
     assert body()["ratings"][id] == 5
 
     render_click(view, "nav", %{"tab" => "menu"})
     render_click(view, "panel", %{"panel" => "compose", "slot" => "lunch"})
     render_change(view, "edit", %{"extra" => id})
-    render_submit(view, "portions", %{"name" => "Ceci al vapore", "qty" => %{id => "300"}})
+    render_submit(view, "portions", %{"name" => "Formaggio personale", "qty" => %{id => "300"}})
     recipe = meals(week)["0-lunch"]["id"]
     assert body()["recipes"][recipe]["items"] == %{id => 300}
+    render_click(view, "regenerate")
+    assert meals(week)["0-lunch"] == %{"id" => recipe, "pin" => true}
+    assert Enum.count(meals(week), fn {_, meal} -> meal["id"] == recipe end) == 1
 
     render_click(view, "nav", %{"tab" => "shopping"})
     render_click(view, "buy", %{"id" => id})
     assert body()["stock"][id] == 480
     render_click(view, "buy", %{"id" => id})
     assert body()["stock"][id] == 480
+  end
+
+  test "a negative manual barcode preview is advisory and accepts a personal copy", %{view: view} do
+    render_click(view, "new")
+    code = "12345670"
+    render_submit(view, "lookup", %{"code" => code})
+    [job] = Repo.all(Oban.Job)
+    topic = job.args["topic"]
+
+    draft =
+      Dispensa.Barcode.draft(
+        %{
+          "product_name_it" => "Latte",
+          "ingredients_text_it" => "Latte",
+          "quantity" => "500 ml",
+          "nutriments" => %{
+            "energy-kcal_100g" => 64,
+            "proteins_100g" => 3,
+            "carbohydrates_100g" => 5,
+            "fat_100g" => 3.5
+          }
+        },
+        code
+      )
+
+    assert draft["verdict"] == "blocked"
+    Phoenix.PubSub.broadcast(Dispensa.PubSub, topic, {:preview, topic, {:ok, draft}})
+    assert has_element?(view, "#pop-new .warn", "animale")
+    refute has_element?(view, "#pop-new button.primary[disabled]")
+    view |> form("#product-#{code}-ready", %{"store" => "Lidl"}) |> render_submit()
+
+    assert [%{"barcode" => ^code, "name" => "Latte", "manual_only" => true}] =
+             Map.values(body()["foods"])
   end
 
   test "a one-star ingredient disappears from unpinned suggestions", %{view: view, week: week} do
@@ -397,5 +434,27 @@ defmodule DispensaWeb.HomeLiveTest do
     finish_candidate(row, topic, "Ceci, acqua e sale")
     refute has_element?(view, "[role=dialog]")
     refute has_element?(view, ".candidate")
+  end
+
+  test "a rejected shared candidate still allows personal entry", %{view: view} do
+    {row, topic} = open_candidate(view)
+    finish_candidate(row, topic, "Latte, zucchero")
+    assert has_element?(view, "#pop-new .warn", "Escluso dalle proposte automatiche")
+    assert has_element?(view, "#pop-new input[name=code][value='#{row["barcode"]}']")
+    refute has_element?(view, "#pop-new button.primary[disabled]")
+    refute Dispensa.Discovery.snapshot().foods["off-" <> row["barcode"]]
+
+    render_submit(view, "add", %{
+      "name" => "Mio prodotto",
+      "unit" => "g",
+      "store" => "Lidl",
+      "kcal" => "120",
+      "fat" => "2",
+      "carbs" => "20",
+      "protein" => "5"
+    })
+
+    assert [item] = Map.values(body()["foods"])
+    assert item["manual_only"] and item["barcode"] == row["barcode"]
   end
 end

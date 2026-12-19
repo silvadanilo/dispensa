@@ -89,6 +89,7 @@ defmodule DispensaWeb.InterviewLiveTest do
     {:ok, 200,
      Jason.encode!(%{
        status: "completed",
+       usage: %{input_tokens: 1000, output_tokens: 100},
        output: [
          %{type: "message", content: [%{type: "output_text", text: text}]}
        ]
@@ -126,7 +127,9 @@ defmodule DispensaWeb.InterviewLiveTest do
   test "chat fields reach the form, an explanation uses the local estimate and only confirmation saves",
        %{view: view, initial: initial} do
     enter(view)
+    assert has_element?(view, "#ai-budget", "10,000 USD")
     assert ask(view, "La mia giornata") =~ "Controlla la scheda."
+    assert has_element?(view, "#ai-budget", "9,998 USD")
     assert_receive {:chat, [context, %{"content" => "La mia giornata"}]}
     assert Jason.decode!(context["content"])["proposta"] == nil
     assert has_element?(view, ".profile-chips", "44 anni")
@@ -177,7 +180,10 @@ defmodule DispensaWeb.InterviewLiveTest do
   test "exhausting the account allowance prevents further API calls without blocking manual entry",
        %{view: view} do
     enter(view)
-    for _ <- 1..24, do: assert(:ok == Dispensa.AiAccess.reserve(:home, "text"))
+
+    for _ <- 1..24,
+        do: assert(:ok == Dispensa.AiAccess.metered(:home, "text", 1..1, fn n -> {:ok, n} end))
+
     assert ask(view, "Nuovo messaggio") =~ "Limite giornaliero"
     refute_received {:chat, _}
     render_click(view, "manual")
@@ -241,14 +247,18 @@ defmodule DispensaWeb.InterviewLiveTest do
   } do
     enter(view)
     render_change(view, "compose", %{"message" => "La sera"})
-    bytes = <<20, 255, 1, 2, 127>>
+
+    bytes =
+      <<"RIFF", 40::little-32, "WAVEfmt ", 16::little-32, 1::little-16, 1::little-16,
+        16_000::little-32, 32_000::little-32, 2::little-16, 16::little-16, "data", 4::little-32,
+        20, 255, 1, 2>>
 
     sample =
       file_input(view, "#audio-upload", :voice, [
-        %{name: "voce.webm", type: "audio/webm", content: bytes}
+        %{name: "voce.wav", type: "audio/wav", content: bytes}
       ])
 
-    render_upload(sample, "voce.webm")
+    render_upload(sample, "voce.wav")
     render_async(view, 2000)
     assert_receive {:audio, multipart}
     assert :binary.match(multipart, bytes) != :nomatch
@@ -257,5 +267,19 @@ defmodule DispensaWeb.InterviewLiveTest do
     ask(view, "La sera faccio acroyoga.")
     assert_receive {:chat, [_, %{"content" => "La sera faccio acroyoga."}]}
     assert Kitchen.load(:home).body == initial
+  end
+
+  test "total spending cap preserves the draft and allows manual completion", %{view: view} do
+    assert :ok =
+             Dispensa.AiAccess.metered(:home, "text", 10_000_000_000..10_000_000_000, fn n ->
+               {:ok, n}
+             end)
+
+    enter(view)
+    assert ask(view, "Nuovo messaggio") =~ "10 USD non basta"
+    assert has_element?(view, "textarea[name=message]", "Nuovo messaggio")
+    refute_received {:chat, _}
+    render_click(view, "edit")
+    assert has_element?(view, "#profile-form")
   end
 end

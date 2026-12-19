@@ -18,7 +18,6 @@ defmodule Dispensa.Product do
     ingredients = String.trim(p["ingredients"] || "")
     name = String.trim(p["name"] || "")
     brand = String.trim(p["brand"] || "")
-    {v, reason} = Dispensa.Barcode.classify(ingredients)
     pack = number(p["pack"], 1, 50000)
 
     optional = Dispensa.Nutrients.personal(p)
@@ -29,18 +28,6 @@ defmodule Dispensa.Product do
       end)
 
     cond do
-      draft["verdict"] == "blocked" ->
-        {:error, draft["reason"]}
-
-      v == "blocked" ->
-        {:error, reason}
-
-      String.contains?(String.downcase(name <> " " <> ingredients), "seitan") ->
-        {:error, "Il seitan è escluso dai tuoi menù."}
-
-      p["confirmed"] != "yes" or ingredients == "" ->
-        {:error, "Controlla gli ingredienti e conferma che il prodotto è vegano."}
-
       not (String.length(name) in 2..90 and String.length(brand) <= 80 and
              String.length(ingredients) <= 3000 and p["unit"] in ~w(g ml) and
                p["store"] in stores()) ->
@@ -63,6 +50,7 @@ defmodule Dispensa.Product do
         {:ok,
          Map.merge(Map.merge(macros, optional), %{
            "id" => uid(),
+           "manual_only" => true,
            "name" => name,
            "brand" => brand,
            "store" => p["store"],

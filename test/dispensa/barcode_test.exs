@@ -124,6 +124,11 @@ defmodule Dispensa.BarcodeTest do
           "_Latte_ senza lattosio",
           "Uova, aromi",
           "Ceci, gelatina",
+          "Ceci, grasso animale",
+          "Proteine di origine animale",
+          "Lenticchie con mortadella",
+          "Ceci e _latte_vaccino_",
+          "Yogurt di soia con miele",
           "Ceci (può contenere tracce di frutta a guscio), burro",
           "Pancetta, olio",
           "Ceci, E120",
@@ -133,6 +138,19 @@ defmodule Dispensa.BarcodeTest do
           "Può contenere tracce di latte.\nIngredienti: riso e tonno"
         ] do
       assert {"blocked", _} = Barcode.classify(ingredients)
+    end
+  end
+
+  test "plant alternatives and optional cross-contamination warnings do not indicate animal ingredients" do
+    for label <- [
+          "Alternativa allo yogurt al cocco",
+          "Panna vegetale",
+          "Burro di cacao, latte di nocciole",
+          "Soy milk, almond butter",
+          "Senza ingredienti di origine animale",
+          "Può contenere tracce di latte"
+        ] do
+      refute Barcode.blocked?(label)
     end
   end
 

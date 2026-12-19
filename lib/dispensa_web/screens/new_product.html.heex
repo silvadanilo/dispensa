@@ -43,8 +43,9 @@
     Valori nutrizionali verificati · Open Food Facts
   </p>
   <p :if={@draft["reason"]} class="warn">{@draft["reason"]}</p>
-  <p :if={candidate && is_nil(@lookup)} class="muted">
-    Puoi completare la scheda nella tua dispensa. Le tue modifiche restano personali.
+  <p class="muted">
+    Puoi salvare qualsiasi alimento nel tuo catalogo personale e usarlo nei pasti che componi a mano.
+    Le proposte automatiche restano vegane.
   </p>
   <label>
     Nome<input name="name" required minlength="2" maxlength="90" value={@draft["name"]} />
@@ -57,10 +58,15 @@
           :if={@prefs["preferred"] != []}
           label="I miei negozi"
         >
-        <option :for={s <- @prefs["preferred"]} selected={s == @draft["store"]}>{s}</option>
+        <option
+            :for={s <- @prefs["preferred"]}
+            value={s}
+            selected={s == @draft["store"]}
+          >{s}</option>
       </optgroup>
       <optgroup label="Altri negozi e prodotti base"><option
             :for={s <- Product.stores() -- @prefs["preferred"]}
+            value={s}
             selected={s == @draft["store"]}
           >{s}</option></optgroup></select>
     </label>
@@ -80,7 +86,7 @@
           value=""
           disabled
           selected
-        >Scegli</option><option :for={u <- ~w(g ml)} selected={@draft["unit"] == u}>{u}</option></select>
+        >Scegli</option><option :for={u <- ~w(g ml)} value={u} selected={@draft["unit"] == u}>{u}</option></select>
     </label>
   </div>
   <h3>Valori per 100 g o 100 ml</h3>
@@ -118,15 +124,12 @@
     </div>
   </details>
   <label>
-    Ingredienti<textarea name="ingredients" maxlength="3000" rows="3" required>{@draft["ingredients"]}</textarea>
+    Ingredienti (facoltativi)<textarea name="ingredients" maxlength="3000" rows="3">{@draft["ingredients"]}</textarea>
   </label>
   <label class="check">
     <input type="checkbox" name="gluten" value="yes" checked={@draft["gluten"]} />Contiene glutine
   </label>
-  <label class="check">
-    <input type="checkbox" name="confirmed" value="yes" required />Ho controllato gli ingredienti e confermo che è vegano
-  </label>
-  <button class="primary" disabled={!is_nil(@lookup) || @draft["verdict"] == "blocked"}>
-    Aggiungi al catalogo
+  <button class="primary" disabled={!is_nil(@lookup)}>
+    Salva nel mio catalogo
   </button>
 </form>

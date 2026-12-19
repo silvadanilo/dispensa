@@ -58,12 +58,42 @@ defmodule DispensaWeb.AiAccessTest do
   end
 
   test "an exhausted audio quota does not lock other users or text, and resets daily" do
-    for _ <- 1..6, do: assert(AiAccess.reserve(:home, "audio") == :ok)
-    assert {:error, _} = AiAccess.reserve(:home, "audio")
-    assert :ok = AiAccess.reserve({:user, 5}, "audio")
-    assert :ok = AiAccess.reserve(:home, "text")
+    for _ <- 1..6, do: assert(reserve(:home, "audio") == :ok)
+    assert {:error, _} = reserve(:home, "audio")
+    assert :ok = reserve({:user, 5}, "audio")
+    assert :ok = reserve(:home, "text")
     doc = Repo.get!(Kitchen, "integration.openai.usage")
     {:ok, _} = Kitchen.save(doc, Map.put(doc.body, "day", "2020-05-01"))
-    assert :ok = AiAccess.reserve(:home, "audio")
+    assert :ok = reserve(:home, "audio")
+  end
+
+  defp reserve(scope, kind), do: AiAccess.metered(scope, kind, 1..1, fn n -> {:ok, n} end)
+
+  test "concurrent calls share the same hold, even over midnight and after key rotation" do
+    parent = self()
+
+    task =
+      Task.async(fn ->
+        AiAccess.metered({:user, 5}, "text", 10_000_000_000..10_000_000_000, fn held ->
+          send(parent, :reserved)
+
+          receive do
+            :finish -> {:ok, held - 75_000}
+          after
+            3000 -> flunk("request did not finish")
+          end
+        end)
+      end)
+
+    assert_receive :reserved, 2000
+    doc = Repo.get!(Kitchen, "integration.openai.usage")
+    {:ok, _} = Kitchen.save(doc, Map.put(doc.body, "day", "2020-05-01"))
+    assert :ok = AiAccess.configure("remove", "")
+    assert :ok = reserve(:home, "audio")
+    for kind <- ~w(text audio), do: assert({:error, _} = reserve({:user, 5}, kind))
+    send(task.pid, :finish)
+    assert :ok = Task.await(task)
+    assert AiAccess.remaining({:user, 5}) == 75_000
+    assert AiAccess.remaining(:home) == 9_999_999_999
   end
 end

@@ -1,6 +1,10 @@
 <% f = @foods[@product_id] %>
+<% personal = Map.has_key?(@b["foods"], @product_id) %>
 <p class="eyebrow">{product_label(f)}</p>
 <h2>{f["name"]}</h2>
+<p :if={personal} class="muted">
+  Prodotto personale · Solo per i pasti che componi o modifichi a mano.
+</p>
 <p class="muted">
   Per 100 {f["unit"]}{if f["estimated"], do: " · valori stimati o da verificare"}
 </p>
@@ -38,7 +42,9 @@
 <p :if={f["evidence"] == "label"}>
   Open Food Facts riporta il marchio vegan ma non elenca gli ingredienti. Controlla sulla confezione eventuali allergeni e ingredienti che vuoi evitare.
 </p>
-<p :if={f["evidence"] != "label"}>{f["ingredients"]}</p>
+<p :if={f["evidence"] != "label"}>
+  {if f["ingredients"] in [nil, ""], do: "Ingredienti non indicati.", else: f["ingredients"]}
+</p>
 <p :if={f["gluten"]}>Segnalato glutine</p>
 <%= if String.starts_with?(f["source"],"https://") do %>
   <a href={f["source"]} target="_blank" rel="noopener noreferrer">
@@ -80,28 +86,30 @@
   <small :if={f["pack"]}>Una confezione contiene {fmt(f["pack"])} {f["unit"]} utili.</small>
   <button class="primary">Aggiorna scorta</button>
 </form>
-<% suggestions = ideas(assigns, @product_id) %>
-<h3>Idee per usarlo</h3>
-<small :if={suggestions == []}>
-  Nessun piatto suggerito con queste preferenze. Puoi comporre un pasto dal menù.
-</small>
-<small :if={suggestions != []}>
-  Scegli il pasto da sostituire nel menù del {datelabel(@date)}. I pasti fissati o registrati sono protetti.
-</small>
-<div :for={r <- suggestions} class="suggest">
-  <b>{r["name"]} · {mode(r["mode"])}</b>
-  <div>
-    <button
-      :for={slot <- r["slots"]}
-      disabled={
-        @meals[Kitchen.key({@day, slot})]["done"] || @meals[Kitchen.key({@day, slot})]["pin"]
-      }
-      class="pill"
-      phx-click="idea"
-      phx-value-id={r["id"]}
-      phx-value-slot={slot}
-    >
-      {slotname(slot)} <.icon name="plus" />
-    </button>
+<%= unless personal do %>
+  <% suggestions = ideas(assigns, @product_id) %>
+  <h3>Idee per usarlo</h3>
+  <small :if={suggestions == []}>
+    Nessun piatto suggerito con queste preferenze. Puoi comporre un pasto dal menù.
+  </small>
+  <small :if={suggestions != []}>
+    Scegli il pasto da sostituire nel menù del {datelabel(@date)}. I pasti fissati o registrati sono protetti.
+  </small>
+  <div :for={r <- suggestions} class="suggest">
+    <b>{r["name"]} · {mode(r["mode"])}</b>
+    <div>
+      <button
+        :for={slot <- r["slots"]}
+        disabled={
+          @meals[Kitchen.key({@day, slot})]["done"] || @meals[Kitchen.key({@day, slot})]["pin"]
+        }
+        class="pill"
+        phx-click="idea"
+        phx-value-id={r["id"]}
+        phx-value-slot={slot}
+      >
+        {slotname(slot)} <.icon name="plus" />
+      </button>
+    </div>
   </div>
-</div>
+<% end %>

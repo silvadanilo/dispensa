@@ -358,7 +358,8 @@ defmodule DispensaWeb.HomeLive do
     k = Kitchen.key({a.day, slot})
     m = a.meals[k]
 
-    if a.recipes[id] && slot in a.recipes[id]["slots"] && !m["done"] && !m["pin"] do
+    if a.recipes[id] && Planner.suggestible?(a.recipes[id], a.foods) &&
+         slot in a.recipes[id]["slots"] && !m["done"] && !m["pin"] do
       save_meal(assign(s, tab: "menu"), a, a.b, k, %{"id" => id, "pin" => true})
     else
       put_flash(s, :error, "Pasto fissato o già registrato. Scegli un altro pasto.")
@@ -570,13 +571,16 @@ defmodule DispensaWeb.HomeLive do
           end
 
         :blocked ->
-          {:noreply,
-           s
-           |> assign(panel: nil, draft: %{})
-           |> put_flash(
-             :error,
-             "Prodotto escluso. Gli ingredienti non sono compatibili con le tue preferenze."
-           )}
+          # A shared catalogue rejection never forbids an explicit private entry.
+          draft =
+            Map.merge(s.assigns.draft, %{
+              "candidate" => false,
+              "verdict" => "blocked",
+              "reason" =>
+                "Escluso dalle proposte automatiche. Puoi comunque salvarlo nel tuo catalogo personale."
+            })
+
+          {:noreply, assign(s, draft: draft)}
 
         {:ok, draft} ->
           original =

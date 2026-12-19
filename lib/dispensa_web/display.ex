@@ -135,7 +135,7 @@ defmodule DispensaWeb.Display do
         matches_shop?(f, a.store, a.prefs),
         a.filter in ["", "pending"] or (a.filter == "verified" and f["off_checked"] == true) or
           (a.filter == "recent" && is_integer(f["added_at"])) or
-          (a.filter == "new" && !a.b["ratings"][id]) or
+          (a.filter == "new" && !a.b["ratings"][id] && !a.b["foods"][id]) or
           (a.filter == "likes" && a.b["ratings"][id] in [4, 5]) or
           (a.filter == "excluded" && a.b["ratings"][id] == 1) or
           (a.filter == "personal" && Map.has_key?(a.b["foods"], id)),

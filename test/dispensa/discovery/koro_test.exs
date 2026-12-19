@@ -1,6 +1,6 @@
 defmodule Dispensa.Discovery.KoroTest do
   use ExUnit.Case, async: true
-  alias Dispensa.Discovery.Koro
+  alias Dispensa.Discovery.{Koro, Screen}
 
   @site "https://www.koro-shop.it"
   @index @site <> "/sitemap.xml"
@@ -87,6 +87,32 @@ defmodule Dispensa.Discovery.KoroTest do
              scan(fn url ->
                {:ok, String.replace(sample(url), "Avena bio", "Prodotto non vegano")}
              end)
+  end
+
+  test "positive badges or simple ingredients cannot override a conflicting name or designation" do
+    for name <- ["Prodotto non vegano", "Avena al miele", "Avena con yogurt greco"] do
+      assert {:ok, [food], 0} =
+               scan(fn url ->
+                 {:ok,
+                  ~s(<meta name="description" content="✓ Vegan">) <>
+                    String.replace(sample(url), "Avena bio", name)}
+               end)
+
+      assert :blocked = Screen.admit(food)
+    end
+
+    assert {:ok, [], 0} =
+             scan(fn url ->
+               row = "<tr><td>Denominazione di vendita</td><td>Fiocchi al latte</td></tr>"
+               {:ok, String.replace(sample(url), "<table>", "<table>" <> row, global: false)}
+             end)
+
+    assert {:ok, [food], 0} =
+             scan(fn url ->
+               {:ok, String.replace(sample(url), "Avena bio", "Yogurt di avena")}
+             end)
+
+    assert {:ok, _} = Screen.admit(food)
   end
 
   test "skips nutrition per serving, unknowns, invalid quantities and missing ingredients" do

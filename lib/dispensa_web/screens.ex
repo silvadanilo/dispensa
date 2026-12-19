@@ -47,7 +47,8 @@ defmodule DispensaWeb.Screens do
     a.recipes
     |> Map.values()
     |> Enum.filter(fn r ->
-      r["items"][id] && available_recipe?(a, r) && a.b["recipe_ratings"][r["id"]] != 1 &&
+      r["items"][id] && Planner.suggestible?(r, a.foods) && available_recipe?(a, r) &&
+        a.b["recipe_ratings"][r["id"]] != 1 &&
         not Enum.any?(r["items"], fn {key, _} -> a.b["ratings"][key] == 1 end)
     end)
     |> Enum.sort_by(fn r ->
@@ -78,7 +79,8 @@ defmodule DispensaWeb.Screens do
     a.recipes
     |> Map.values()
     |> Enum.filter(fn r ->
-      (a.slot in r["slots"] or r["mode"] == "manual") and available_recipe?(a, r) and
+      (r["mode"] == "manual" or (a.slot in r["slots"] and Planner.suggestible?(r, a.foods))) and
+        available_recipe?(a, r) and
         a.b["recipe_ratings"][r["id"]] != 1 and
         not Enum.any?(r["items"], fn {id, _} -> a.b["ratings"][id] == 1 end)
     end)

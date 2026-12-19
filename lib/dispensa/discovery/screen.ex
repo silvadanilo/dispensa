@@ -5,7 +5,7 @@ defmodule Dispensa.Discovery.Screen do
   """
   alias Dispensa.Barcode
   @animals ~w(en:milk en:eggs en:crustaceans en:molluscs en:fish)
-  @conflicts ~w(en:non-vegan en:maybe-vegan en:vegan-status-unknown)
+  @conflicts ~w(en:non-vegan en:maybe-vegan en:vegan-status-unknown en:non-vegetarian en:maybe-vegetarian en:vegetarian-status-unknown)
   @missing ~r/\b(seitan|inserire|unknown|none|null|ingredients|incomplet\w*|non disponibile|da compilare|non indicat\w*)\b/iu
 
   # Keep the draft and the reason for rejected/incomplete matches. The
@@ -65,9 +65,9 @@ defmodule Dispensa.Discovery.Screen do
 
       Enum.any?(
         [p["product_name"], p["product_name_it"], p["ingredients_text"], record["name"]],
-        &match?({"blocked", _}, Barcode.classify(&1))
+        &Barcode.blocked?/1
       ) or
-        Enum.any?(tags, &(&1 in @conflicts)) or Enum.any?(allergens, &(&1 in @animals)) ->
+        Enum.any?(tags ++ labels, &(&1 in @conflicts)) or Enum.any?(allergens, &(&1 in @animals)) ->
         review(food, "Origine vegetale incerta. Controlla ingredienti e allergeni.", issue)
 
       issue != nil ->
@@ -151,7 +151,7 @@ defmodule Dispensa.Discovery.Screen do
     {verdict, _} = Barcode.classify(ingredients)
 
     cond do
-      verdict == "blocked" ->
+      verdict == "blocked" or Barcode.blocked?(f["name"]) ->
         :blocked
 
       not is_binary(f["name"]) or not is_binary(ingredients) or not is_binary(f["brand"]) ->

@@ -46,7 +46,6 @@ defmodule Dispensa.NutrientsTest do
       "store" => "Lidl",
       "ingredients" => "Ceci",
       "unit" => "g",
-      "confirmed" => "yes",
       "protein" => "6",
       "kcal" => "120",
       "fat" => "2",
@@ -69,6 +68,33 @@ defmodule Dispensa.NutrientsTest do
           {"sugars", "18"}
         ] do
       assert {:error, _} = Product.from_form(Map.put(params, k, v), %{})
+    end
+  end
+
+  test "manual data stays personal regardless of ingredients, preview or forged flags" do
+    params = %{
+      "name" => "Prodotto personale",
+      "store" => "Lidl",
+      "unit" => "g",
+      "protein" => "6",
+      "kcal" => "120",
+      "fat" => "2",
+      "carbs" => "17",
+      "manual_only" => false,
+      "confirmed" => "yes",
+      "off_checked" => true
+    }
+
+    for ingredients <- [nil, "Uova", "Aromi", "Seitan", "Ceci, acqua, sale"] do
+      payload = if ingredients, do: Map.put(params, "ingredients", ingredients), else: params
+      assert {:ok, food} = Product.from_form(payload, %{"verdict" => "blocked"})
+      assert food["manual_only"] == true
+      assert food["ingredients"] == (ingredients || "")
+      refute food["off_checked"]
+    end
+
+    for {field, invalid} <- [{"unit", "kg"}, {"protein", "101"}, {"pack", "-1"}, {"kcal", ""}] do
+      assert {:error, _} = Product.from_form(Map.put(params, field, invalid), %{})
     end
   end
 

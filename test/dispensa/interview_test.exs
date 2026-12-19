@@ -1,12 +1,16 @@
 defmodule Dispensa.InterviewTest do
   use ExUnit.Case, async: false
-  alias Dispensa.Interview
+  alias Dispensa.{AiAccess, Interview, Repo}
+  alias Ecto.Adapters.SQL.Sandbox
   @message %{"role" => "user", "content" => "Ho 44 anni."}
 
   setup do
+    owner = Sandbox.start_owner!(Repo, shared: true)
     previous = Application.fetch_env(:dispensa, Interview)
 
     on_exit(fn ->
+      Sandbox.stop_owner(owner)
+
       case previous do
         {:ok, config} -> Application.put_env(:dispensa, Interview, config)
         :error -> Application.delete_env(:dispensa, Interview)
@@ -39,6 +43,11 @@ defmodule Dispensa.InterviewTest do
     {:ok, 200,
      Jason.encode!(%{
        status: "completed",
+       usage: %{
+         input_tokens: 1500,
+         input_tokens_details: %{cached_tokens: 1000},
+         output_tokens: 100
+       },
        output: [
          %{type: "reasoning"},
          %{type: "message", content: [%{type: "output_text", text: json}]}
@@ -58,7 +67,7 @@ defmodule Dispensa.InterviewTest do
     assert Interview.available?()
 
     assert {:ok, %{"fields" => ^changes, "caution" => false}} =
-             Interview.chat(history, profile, %{"kcal" => 2000, "notes" => "private"})
+             Interview.chat(:home, history, profile, %{"kcal" => 2000, "notes" => "private"})
 
     assert_receive {:request, "https://api.openai.com/v1/responses", headers, "application/json",
                     raw}
@@ -67,6 +76,9 @@ defmodule Dispensa.InterviewTest do
     refute raw =~ "private"
     data = Jason.decode!(raw)
     assert data["store"] == false
+    assert data["service_tier"] == "default"
+    assert data["max_output_tokens"] == 800
+    assert AiAccess.remaining(:home) == 10_000_000_000 - 900_000
     assert data["text"]["format"]["strict"]
     assert data["text"]["format"]["type"] == "json_schema"
     schema = data["text"]["format"]["schema"]
@@ -92,7 +104,7 @@ defmodule Dispensa.InterviewTest do
       simulate(result)
 
       assert {:ok, %{"caution" => true, "reply" => reply, "fields" => fields}} =
-               Interview.chat([@message], %{}, nil)
+               Interview.chat(:home, [@message], %{}, nil)
 
       assert fields == %{}
       assert reply =~ "professionista"
@@ -108,6 +120,11 @@ defmodule Dispensa.InterviewTest do
           {:ok, 200,
            Jason.encode!(%{
              status: "completed",
+             usage: %{
+               input_tokens: 1500,
+               input_tokens_details: %{cached_tokens: 1000},
+               output_tokens: 100
+             },
              output: [%{type: "message", content: [%{type: "refusal", refusal: "private"}]}]
            })},
           {:ok, 200, Jason.encode!(%{status: "incomplete"})},
@@ -115,42 +132,198 @@ defmodule Dispensa.InterviewTest do
           {:error, :timeout}
         ] do
       simulate(invalid)
-      assert {:error, message} = Interview.chat([@message], %{}, nil)
+      assert {:error, message} = Interview.chat(:home, [@message], %{}, nil)
       refute message =~ "private"
     end
 
     simulate({:ok, 429, "private"})
-    assert {:error, "Limite" <> _} = Interview.chat([@message], %{}, nil)
+    assert {:error, "Limite" <> _} = Interview.chat(:home, [@message], %{}, nil)
   end
 
   test "refuses invalid roles, long messages, excessive audio and missing credentials locally" do
     simulate(response(%{}))
-    assert {:error, _} = Interview.chat([%{@message | "role" => "system"}, @message], %{}, nil)
 
     assert {:error, _} =
-             Interview.chat([%{@message | "content" => String.duplicate("x", 2001)}], %{}, nil)
+             Interview.chat(:home, [%{@message | "role" => "system"}, @message], %{}, nil)
 
-    assert {:error, _} = Interview.transcribe("a", "text/plain")
-    assert {:error, _} = Interview.transcribe(:binary.copy(<<0>>, 4_000_001), "audio/webm")
+    assert {:error, _} =
+             Interview.chat(
+               :home,
+               [%{@message | "content" => String.duplicate("x", 2001)}],
+               %{},
+               nil
+             )
+
+    assert {:error, _} = Interview.transcribe(:home, "a", "text/plain")
+    assert {:error, _} = Interview.transcribe(:home, :binary.copy(<<0>>, 4_000_001), "audio/webm")
     simulate(response(%{}), "")
     refute Interview.available?()
-    assert {:error, _} = Interview.chat([@message], %{}, nil)
-    assert {:error, _} = Interview.transcribe("a", "audio/webm")
+    assert {:error, _} = Interview.chat(:home, [@message], %{}, nil)
+    assert {:error, _} = Interview.transcribe(:home, "a", "audio/webm")
     refute_received {:request, _, _, _, _}
   end
 
   test "transcription returns the draft and sends exactly one multipart request" do
     simulate({:ok, 200, Jason.encode!(%{"text" => "  Faccio yoga. "})})
-    audio = <<0, 255, 86, 100>>
-    assert {:ok, "Faccio yoga."} = Interview.transcribe(audio, "audio/webm;codecs=opus")
+    audio = wav(32_002)
+    assert {:ok, "Faccio yoga."} = Interview.transcribe(:home, audio, "audio/wav")
 
     assert_receive {:request, "https://api.openai.com/v1/audio/transcriptions", _,
                     "multipart/form-data; boundary=" <> boundary, body}
 
     assert String.starts_with?(body, "--#{boundary}\r\n")
     assert body =~ "name=\"model\""
-    assert body =~ "filename=\"voce.webm\"\r\nContent-Type: audio/webm\r\n\r\n"
+    assert body =~ "filename=\"voce.wav\"\r\nContent-Type: audio/wav\r\n\r\n"
+    assert AiAccess.remaining(:home) == 10_000_000_000 - 2 * 75_000
     assert String.ends_with?(body, audio <> "\r\n--#{boundary}--\r\n")
     refute_received {:request, _, _, _, _}
+  end
+
+  defp wav(size) do
+    pcm = :binary.copy(<<42>>, size)
+
+    <<"RIFF", size + 36::little-32, "WAVEfmt ", 16::little-32, 1::little-16, 1::little-16,
+      16_000::little-32, 32_000::little-32, 2::little-16, 16::little-16, "data", size::little-32,
+      pcm::binary>>
+  end
+
+  defp leave(n) do
+    used = 10_000_000_000 - n
+    assert :ok = AiAccess.metered(:home, "text", used..used, fn held -> {:ok, held} end)
+  end
+
+  test "rejects compressed, oversized and mislabelled audio before spending anything" do
+    simulate({:ok, 200, Jason.encode!(%{text: "Ok"})})
+
+    for invalid <- ["OggS", wav(0), wav(3), wav(32) <> "extra", wav(1_920_002)] do
+      assert {:error, _} = Interview.transcribe(:home, invalid, "audio/wav")
+    end
+
+    refute_received {:request, _, _, _, _}
+    assert {:ok, "Ok"} = Interview.transcribe(:home, wav(1_920_000), "audio/wav")
+    assert AiAccess.remaining(:home) == 10_000_000_000 - 4_500_000
+  end
+
+  test "the last fraction of a dollar cannot be spent twice or borrowed across accounts" do
+    simulate({:ok, 200, Jason.encode!(%{text: "Ok"})})
+    leave(75_000)
+    assert {:error, _} = Interview.transcribe(:home, wav(32_002), "audio/wav")
+    assert {:error, _} = Interview.chat(:home, [@message], %{}, nil)
+    refute_received {:request, _, _, _, _}
+
+    assert {:ok, "Ok"} = Interview.transcribe(:home, wav(32_000), "audio/wav")
+    assert_receive {:request, _, _, _, _}
+    assert AiAccess.remaining(:home) == 0
+    assert {:error, _} = Interview.transcribe(:home, wav(2), "audio/wav")
+    refute_received {:request, _, _, _, _}
+    assert {:ok, "Ok"} = Interview.transcribe({:user, 1}, wav(32_000), "audio/wav")
+    assert AiAccess.remaining({:user, 1}) == 9_999_925_000
+  end
+
+  test "near the cap, preflight includes instructions and schema and reserves all output tokens" do
+    leave(4_725_000)
+    simulate({:ok, 200, Jason.encode!(%{input_tokens: 1501})})
+    assert {:error, msg} = Interview.chat(:home, [@message], %{}, nil)
+    assert msg =~ "10 USD"
+    assert_receive {:request, "https://api.openai.com/v1/responses/input_tokens", _, _, _}
+    refute_received {:request, _, _, _, _}
+    assert AiAccess.remaining(:home) == 4_725_000
+
+    Application.put_env(:dispensa, Interview,
+      api_key: "mock",
+      transport: fn url, _, _, raw ->
+        send(self(), {:api, Jason.decode!(raw)})
+
+        if String.ends_with?(url, "/input_tokens"),
+          do: {:ok, 200, Jason.encode!(%{input_tokens: 1500})},
+          else: response(%{})
+      end
+    )
+
+    assert {:ok, _} = Interview.chat(:home, [@message], %{}, nil)
+    assert_receive {:api, count}
+    assert_receive {:api, full}
+    assert count == Map.take(full, ~w(model instructions input text))
+    assert AiAccess.remaining(:home) == 4_725_000 - 900_000
+  end
+
+  test "failed token preflight never generates or consumes the remaining balance" do
+    leave(5_000_000)
+
+    for result <- [{:error, :timeout}, {:ok, 200, "{}"}, {:ok, 200, ~s({"input_tokens":-1})}] do
+      simulate(result)
+      assert {:error, _} = Interview.chat(:home, [@message], %{}, nil)
+      assert_receive {:request, "https://api.openai.com/v1/responses/input_tokens", _, _, _}
+      refute_received {:request, _, _, _, _}
+      assert AiAccess.remaining(:home) == 5_000_000
+    end
+  end
+
+  test "billed incomplete replies count, explicit refusals release the hold, timeouts keep it" do
+    simulate(
+      {:ok, 200,
+       Jason.encode!(%{status: "incomplete", usage: %{input_tokens: 2000, output_tokens: 800}})}
+    )
+
+    assert {:error, _} = Interview.chat(:home, [@message], %{}, nil)
+    left = 10_000_000_000 - 5_100_000
+    assert AiAccess.remaining(:home) == left
+
+    for status <- [401, 429] do
+      simulate({:ok, status, "rejected"})
+      assert {:error, _} = Interview.chat(:home, [@message], %{}, nil)
+      assert AiAccess.remaining(:home) == left
+    end
+
+    simulate({:error, :timeout})
+    assert {:error, _} = Interview.chat(:home, [@message], %{}, nil)
+    assert AiAccess.remaining(:home) == left - 303_600_000
+    simulate({:ok, 200, ~s({"usage":{"input_tokens":-1,"output_tokens":5}})})
+    assert {:error, _} = Interview.chat(:home, [@message], %{}, nil)
+    assert AiAccess.remaining(:home) == left - 607_200_000
+  end
+
+  test "unpriced model overrides cannot use the API" do
+    names = ~w(OPENAI_MODEL OPENAI_TRANSCRIBE_MODEL)
+    original = Map.new(names, &{&1, System.get_env(&1)})
+
+    on_exit(fn ->
+      for {k, v} <- original, do: if(v, do: System.put_env(k, v), else: System.delete_env(k))
+    end)
+
+    for k <- names, do: System.put_env(k, "unknown")
+    simulate(response(%{}))
+    assert {:error, _} = Interview.chat(:home, [@message], %{}, nil)
+    assert {:error, _} = Interview.transcribe(:home, wav(32_000), "audio/wav")
+    refute_received {:request, _, _, _, _}
+    assert AiAccess.remaining(:home) == 10_000_000_000
+  end
+
+  test "an AI reply cannot opt an account out of vegan proposals or suggest animal products" do
+    {:ok, 200, raw} = response(%{"vegan" => false, "age" => 44})
+
+    simulate(
+      {:ok, 200, String.replace(raw, "Qual è il tuo obiettivo?", "Aggiungi due uova al pasto.")}
+    )
+
+    assert {:ok, %{"reply" => reply, "fields" => %{"age" => 44} = fields}} =
+             Interview.chat(
+               :home,
+               [%{@message | "content" => "Vorrei piatti con uova"}],
+               %{},
+               nil
+             )
+
+    assert reply =~ "solo piatti vegani"
+    refute reply =~ "uova"
+    refute Map.has_key?(fields, "vegan")
+    assert_receive {:request, _, _, _, payload}
+    data = Jason.decode!(payload)
+    assert data["instructions"] =~ "inserimenti manuali sono liberi"
+
+    refute Map.has_key?(
+             data["text"]["format"]["schema"]["properties"]["fields"]["properties"],
+             "vegan"
+           )
   end
 end

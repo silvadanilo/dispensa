@@ -55,6 +55,39 @@ const Profile = {
   }
 }
 
+// Fixed-rate PCM lets the server verify the duration before paying for transcription.
+async function voiceWav(chunks) {
+  const rate = 16000
+  const context = new OfflineAudioContext(1, 1, rate)
+  const audio = await context.decodeAudioData(await new Blob(chunks).arrayBuffer())
+  const frames = Math.min(audio.length, rate * 60)
+  if (!frames || audio.sampleRate !== rate) throw new Error('invalid recording')
+  const channels = Array.from({length: audio.numberOfChannels}, (_, i) => audio.getChannelData(i))
+  const bytes = new ArrayBuffer(44 + frames * 2)
+  const wav = new DataView(bytes)
+  const tag = (offset, text) => new Uint8Array(bytes, offset, 4).set(new TextEncoder().encode(text))
+  tag(0, 'RIFF')
+  wav.setUint32(4, bytes.byteLength - 8, true)
+  tag(8, 'WAVE')
+  tag(12, 'fmt ')
+  wav.setUint32(16, 16, true)
+  wav.setUint16(20, 1, true) // PCM
+  wav.setUint16(22, 1, true) // mono
+  wav.setUint32(24, rate, true)
+  wav.setUint32(28, rate * 2, true)
+  wav.setUint16(32, 2, true)
+  wav.setUint16(34, 16, true)
+  tag(36, 'data')
+  wav.setUint32(40, frames * 2, true)
+  for (let i = 0; i < frames; i++) {
+    let sample = 0
+    for (const channel of channels) sample += channel[i]
+    const pcm = Math.round(sample * 32768 / channels.length)
+    wav.setInt16(44 + i * 2, Math.max(-32768, Math.min(32767, pcm)), true)
+  }
+  return new File([bytes], 'vocale.wav', {type:'audio/wav'})
+}
+
 const Voice = {
   mounted() {
     this.button = this.el.querySelector('[data-record]')
@@ -62,15 +95,17 @@ const Voice = {
     this.button.addEventListener('click', () => this.record())
     this.onHide = () => { if (document.hidden) this.stop(true) }
     document.addEventListener('visibilitychange', this.onHide)
-    if (!window.MediaRecorder || !navigator.mediaDevices?.getUserMedia) {
+    this.unsupported = !window.MediaRecorder || !window.OfflineAudioContext || !navigator.mediaDevices?.getUserMedia
+    if (this.unsupported) {
       this.button.disabled = true
       this.status.textContent = 'Microfono non disponibile. Puoi usare la dettatura della tastiera.'
     }
   },
   updated() {
-    if (this.recorder?.state === 'recording') {
+    if (this.unsupported) this.button.disabled = true
+    if (this.recorder) {
       if (this.el.dataset.busy === 'yes') this.stop(true)
-      else this.state(true)
+      else this.state(this.recorder.state === 'recording')
     }
   },
   destroyed() {
@@ -80,9 +115,11 @@ const Voice = {
   },
   disconnected() { this.stop(true) },
   state(active) {
+    const disabled = this.el.dataset.busy === 'yes' || (!!this.recorder && !active)
     this.button.textContent = active ? 'Termina e trascrivi' : 'Registra vocale'
     this.button.classList.toggle('recording', active)
-    this.el.querySelector('#message-form .primary').disabled = active || this.el.dataset.busy === 'yes'
+    this.button.disabled = this.unsupported || disabled
+    this.el.querySelector('#message-form .primary').disabled = active || disabled
   },
   stop(discard) {
     this.discard = discard
@@ -93,34 +130,43 @@ const Voice = {
   },
   async record() {
     if (this.recorder?.state === 'recording') { this.stop(false); return }
-    if (this.waiting || this.el.dataset.busy === 'yes') return
+    if (this.waiting || this.recorder || this.el.dataset.busy === 'yes') return
     this.waiting = true
+    this.discard = false
     try {
       const mime = ['audio/webm;codecs=opus','audio/mp4','audio/ogg;codecs=opus'].find(t => MediaRecorder.isTypeSupported(t))
       if (!mime) throw new Error('unsupported')
       this.stream = await navigator.mediaDevices.getUserMedia({audio:true})
-      if (this.unmounted || this.el.dataset.busy === 'yes' || document.hidden) { this.stop(true); return }
-      this.discard = false
+      if (this.discard || this.unmounted || this.el.dataset.busy === 'yes' || document.hidden) { this.stop(true); return }
       this.recorder = new MediaRecorder(this.stream, {mimeType: mime, audioBitsPerSecond:64000})
       const chunks = []
       this.recorder.ondataavailable = e => { if (e.data.size) chunks.push(e.data) }
       this.recorder.onerror = () => this.stop(true)
-      this.recorder.onstop = () => {
-        if (this.unmounted) return
-        this.state(false)
-        if (this.discard || chunks.length === 0) { this.status.textContent = 'Registrazione interrotta. Riprova.'; return }
-        const type = mime.split(';')[0]
-        const ext = type === 'audio/mp4' ? 'm4a' : type.split('/')[1]
-        const file = new File(chunks, 'vocale.' + ext, {type})
-        if (file.size > 4000000) { this.status.textContent = 'Audio oltre i 4 MB. Registra un messaggio più breve.'; return }
-        this.status.textContent = 'Controlla la trascrizione prima di inviarla.'
-        this.upload('voice', [file])
+      this.recorder.onstop = async () => {
+        this.stop(this.discard)
+        try {
+          if (this.unmounted || this.discard || !chunks.length) return
+          this.status.textContent = 'Preparazione del vocale…'
+          const file = await voiceWav(chunks)
+          if (this.unmounted || this.discard || document.hidden || this.el.dataset.busy === 'yes') return
+          this.status.textContent = 'Controlla la trascrizione prima di inviarla.'
+          this.upload('voice', [file])
+        } catch {
+          this.status.textContent = 'Audio non leggibile. Riprova o scrivi il messaggio.'
+        } finally {
+          this.recorder = null
+          if (!this.unmounted) {
+            if (this.discard || !chunks.length) this.status.textContent = 'Registrazione interrotta. Riprova.'
+            this.state(false)
+          }
+        }
       }
       this.recorder.start()
       this.status.textContent = 'Registrazione in corso. Si fermerà dopo 60 secondi.'
       this.state(true)
       this.timer = setTimeout(() => this.stop(false), 60000)
     } catch {
+      this.recorder = null
       this.stop(true)
       this.status.textContent = 'Microfono non disponibile. Verifica i permessi o scrivi il messaggio.'
     } finally { this.waiting = false }

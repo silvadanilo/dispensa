@@ -154,6 +154,7 @@
       >{@b["ratings"][f["id"]]}/5</b>
     </span>
     <strong>{f["name"]}</strong>
+    <small :if={@b["foods"][f["id"]]}>Personale · Uso manuale</small>
     <small>
       {round(f["kcal"])} kcal · {fmt(f["protein"])} g proteine / 100 {f["unit"]}{if f[
                                                                                       "estimated"
