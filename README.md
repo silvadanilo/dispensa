@@ -16,7 +16,19 @@ mix phx.server
 
 Apri [localhost:4000](http://localhost:4000). Gli obiettivi giornalieri sono modificabili. Il pianificatore cerca di avvicinarsi alla media settimanale senza garantirne la corrispondenza esatta.
 
-## Primo deploy su Dokku
+## Pubblicare un aggiornamento
+
+Produzione: [Dispensa](https://dispensa.178-104-21-154.sslip.io). Dal ramo `master` basta eseguire:
+
+```sh
+git push origin master
+```
+
+Il [workflow di GitHub Actions](https://github.com/silvadanilo/dispensa/actions/workflows/dokku-deploy.yml) esegue `mix test` con PostgreSQL. Se i test passano, invia lo stesso commit a Dokku e verifica che `/health` risponda `ok` via HTTPS. Anche un merge su `master` avvia il deploy. Per correggere una versione già pubblicata, crea un commit di revert e fai push normalmente.
+
+La sessione che fa il push deve avere solo accesso in scrittura a GitHub. La chiave privata è nel secret Actions `DOKKU_SSH_PRIVATE_KEY`. Sulla VPS la riga `github-actions-dispensa` in `/home/dokku/.ssh/authorized_keys` limita la chiave al comando `git-receive-pack 'dispensa'`. La chiave pubblica del server è in [`.github/dokku_known_hosts`](.github/dokku_known_hosts).
+
+## Primo deploy su una nuova VPS
 
 Predisponi un dominio con DNS verso la VPS, accesso Git via SSH e i plugin [Postgres](https://github.com/dokku/dokku-postgres) e [Let's Encrypt](https://github.com/dokku/dokku-letsencrypt). Usa nomi liberi per la nuova app `dispensa` e il nuovo servizio isolato `dispensa-db`. Il collegamento imposta `DATABASE_URL` e il database contiene anche le tabelle Oban.
 
@@ -25,7 +37,7 @@ Nella shell della VPS imposta `PHX_HOST` al solo dominio, `DISPENSA_PASSWORD` a 
 ```sh
 dokku apps:create dispensa
 dokku builder:set dispensa selected dockerfile
-dokku git:set dispensa deploy-branch main
+dokku git:set dispensa deploy-branch master
 dokku domains:set dispensa "${PHX_HOST:?}"
 dokku postgres:create dispensa-db
 dokku postgres:link dispensa-db dispensa
@@ -40,10 +52,10 @@ Dal clone locale, con `DOKKU_HOST` impostato all'host SSH della VPS, invia la re
 
 ```sh
 git remote add dokku "dokku@${DOKKU_HOST:?}:dispensa"
-git push dokku HEAD:main
+git push dokku HEAD:master
 ```
 
-Dokku esegue `/app/bin/migrate` in predeploy tramite [app.json](app.json). Il processo web avvia `/app/bin/server`. I valori predefiniti sono `PORT=5000` e `POOL_SIZE=5`. Per gli aggiornamenti ripeti solo il push dopo aver verificato il backup del database.
+Dokku esegue `/app/bin/migrate` in predeploy tramite [app.json](app.json). Il processo web avvia `/app/bin/server`. Dokku verifica `/health` prima di inviare traffico al nuovo container. I valori predefiniti sono `PORT=5000` e `POOL_SIZE=5`.
 
 Dopo il primo push abilita HTTPS sulla VPS. Imposta `ACME_EMAIL` per il certificato e verifica che sia previsto il rinnovo automatico.
 

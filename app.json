@@ -3,5 +3,17 @@
     "dokku": {
       "predeploy": "/app/bin/migrate"
     }
+  },
+  "healthchecks": {
+    "web": [
+      {
+        "type": "startup",
+        "name": "Dispensa /health",
+        "path": "/health",
+        "content": "ok",
+        "httpHeaders": [{"name": "X-Forwarded-Proto", "value": "https"}],
+        "attempts": 5
+      }
+    ]
   }
 }

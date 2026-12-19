@@ -1,0 +1,65 @@
+name: Deploy su Dokku
+
+on:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dispensa-production
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s --health-timeout 5s --health-retries 10
+    env:
+      MIX_ENV: test
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
+        with:
+          otp-version: '27.3.4.1'
+          elixir-version: '1.18.4'
+      - run: mix deps.get --check-locked
+      - run: mix test
+
+  deploy:
+    needs: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Invia a Dokku il commit verificato
+        env:
+          DOKKU_SSH_PRIVATE_KEY: ${{ secrets.DOKKU_SSH_PRIVATE_KEY }}
+        run: |
+          umask 077
+          key="$RUNNER_TEMP/dispensa_key"
+          trap 'rm -f "$key"' EXIT
+          printf '%s\n' "$DOKKU_SSH_PRIVATE_KEY" > "$key"
+          unset DOKKU_SSH_PRIVATE_KEY
+          export GIT_SSH_COMMAND="ssh -i $key -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$GITHUB_WORKSPACE/.github/dokku_known_hosts"
+          git push dokku@178.104.21.154:dispensa HEAD:refs/heads/master
+      - name: Verifica HTTPS
+        run: |
+          response=$(curl -fsS --retry 5 --retry-connrefused --connect-timeout 5 --max-time 10 \
+            https://dispensa.178-104-21-154.sslip.io/health)
+          test "$response" = ok
