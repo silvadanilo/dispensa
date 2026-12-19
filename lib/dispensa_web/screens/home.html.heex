@@ -46,12 +46,12 @@
     <% end %>
   </main>
   <div :if={@panel} class="veil" phx-window-keydown="close" phx-key="Escape">
+    <button class="backdrop" tabindex="-1" aria-hidden="true" phx-click="close"></button>
     <article
       id={"pop-#{@panel}"}
       role="dialog"
       aria-modal="true"
       aria-label="Dettagli"
-      phx-click-away="close"
     >
       <button class="circle close" aria-label="Chiudi" phx-click="close">
         <.icon name="close" />

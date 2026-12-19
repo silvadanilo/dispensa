@@ -620,7 +620,7 @@
   },
   {
     "id": "pizza-rossa",
-    "name": "Marinara e insalata croccante",
+    "name": "Pizza marinara e insalata croccante",
     "slots": [
       "lunch",
       "dinner"
@@ -642,7 +642,7 @@
   },
   {
     "id": "pizza-orto",
-    "name": "Marinara ai funghi e origano",
+    "name": "Pizza marinara ai funghi e origano",
     "slots": [
       "lunch",
       "dinner"

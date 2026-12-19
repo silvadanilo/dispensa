@@ -145,4 +145,56 @@ defmodule DispensaWeb.HomeLiveTest do
       assert meals(week)[key] == Kitchen.meals(before, week)[key]
     end
   end
+
+  test "day selector, weekly mode, and Wednesday pizza work together", %{view: view, week: week} do
+    view |> element(".days button[value='2']") |> render_click()
+    assert has_element?(view, "h1", "Mercoledì")
+    view |> form(".regen", %{"mode" => "express"}) |> render_submit()
+    recipes = Kitchen.catalog("recipes")
+    assert map_size(meals(week)) == 28
+    assert recipes[meals(week)["2-dinner"]["id"]]["pizza"]
+
+    assert Enum.all?(meals(week), fn {_, m} -> recipes[m["id"]]["mode"] in ~w(instant express) end)
+
+    assert has_element?(view, "#dish-dinner img[src='/art/pizza.svg']")
+  end
+
+  test "untried products can be rated, the same vote clears them", %{view: view} do
+    view |> element("nav button[phx-value-tab=catalog]") |> render_click()
+    assert has_element?(view, ".discover .option")
+    view |> element(".food[phx-value-id=toscana]") |> render_click()
+    view |> element(".votes button[title=Preferito]") |> render_click()
+    assert body()["ratings"]["toscana"] == 5
+    view |> element(".votes button[title=Preferito]") |> render_click()
+    refute body()["ratings"]["toscana"]
+  end
+
+  test "shopping list can be limited to a single selected day", %{view: view, week: week} do
+    render_click(view, "nav", %{"tab" => "shopping"})
+    render_change(view, "range", %{"range" => "today"})
+
+    expected =
+      meals(week)
+      |> Map.filter(fn {k, _} -> String.starts_with?(k, "0-") end)
+      |> Kitchen.sum(Kitchen.catalog("recipes"))
+
+    for {id, _} <- expected,
+        do: assert(has_element?(view, ".item [phx-click=buy][phx-value-id='#{id}']"))
+
+    assert Enum.count(LazyHTML.from_fragment(render(view)) |> LazyHTML.query(".item")) ==
+             map_size(expected)
+  end
+
+  test "a lookup is queued for preview and does not add a product", %{view: view} do
+    render_click(view, "new")
+    render_submit(view, "lookup", %{"code" => "11111111"})
+    import Ecto.Query
+    [job] = Repo.all(from j in Oban.Job, where: j.queue == "catalog")
+    assert job.args["code"] == "11111111"
+    assert :ok = Dispensa.LookupWorker.perform(job)
+    assert render(view) =~ "Controlla il codice a barre"
+    render_click(view, "dismiss")
+    assert has_element?(view, "#pop-new")
+    assert body()["foods"] == %{}
+  end
 end
