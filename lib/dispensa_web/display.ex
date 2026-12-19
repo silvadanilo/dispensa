@@ -116,22 +116,36 @@ defmodule DispensaWeb.Display do
 
   defp matches_shop?(food, shop, _), do: shop in Dispensa.Stores.outlets(food)
 
-  def all_foods(a) do
-    q = String.downcase(String.trim(a.query))
+  def matches_text?(_, ""), do: true
 
-    for {id, f} <- a.foods,
+  def matches_text?(food, query) do
+    String.contains?(
+      String.downcase(
+        Enum.join([food["name"], food["brand"], food["ingredients"], food["barcode"]], " ")
+      ),
+      String.downcase(String.trim(query))
+    )
+  end
+
+  def all_foods(a) do
+    pool = if a.filter == "pending", do: a.candidates, else: a.foods
+
+    for {id, f} <- pool,
         a.tab != "pantry" or (a.b["stock"][id] || 0) > 0,
         matches_shop?(f, a.store, a.prefs),
-        a.filter == "" or (a.filter == "new" && !a.b["ratings"][id]) or
+        a.filter in ["", "pending"] or (a.filter == "recent" && is_integer(f["added_at"])) or
+          (a.filter == "new" && !a.b["ratings"][id]) or
           (a.filter == "likes" && a.b["ratings"][id] in [4, 5]) or
           (a.filter == "excluded" && a.b["ratings"][id] == 1) or
           (a.filter == "personal" && Map.has_key?(a.b["foods"], id)),
-        String.contains?(
-          String.downcase(Enum.join([f["name"], f["brand"], f["ingredients"]], " ")),
-          q
-        ),
+        matches_text?(f, a.query),
         do: f
   end
+
+  def last_check(nil), do: "In attesa"
+
+  def last_check(stamp),
+    do: stamp |> DateTime.from_unix!() |> Calendar.strftime("%d/%m/%Y · %H:%M UTC")
 
   def sorted(foods), do: Enum.sort_by(foods, &String.downcase(&1["name"]))
   def totals(f, m, r), do: Planner.totals(f, Kitchen.items(m, r))

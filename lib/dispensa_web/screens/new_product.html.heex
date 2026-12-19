@@ -1,10 +1,19 @@
 <p class="eyebrow">Catalogo personale</p>
 <h2>Aggiungi prodotto</h2>
+<a
+  :if={@draft["barcode"] && @draft["store"]}
+  href={"https://spesaveg.com/prodotto/"<>@draft["barcode"]}
+  target="_blank"
+  rel="noopener noreferrer"
+>
+  Scheda SpesaVeg <.icon name="next" />
+</a>
 <form phx-submit="lookup">
   <label>
     Codice a barre (facoltativo)<input
       type="text"
       name="code"
+      value={@draft["barcode"]}
       inputmode="numeric"
       pattern="[0-9]{8,14}"
       required
@@ -22,7 +31,10 @@
   </small>
 </form>
 <div class="line"></div>
-<form id={"product-#{@draft["barcode"]||"manual"}"} phx-submit="add">
+<form
+  id={"product-#{@draft["barcode"]||"manual"}-#{if @draft["ingredients"],do: "filled",else: "start"}"}
+  phx-submit="add"
+>
   <p :if={@draft["reason"]} class="warn">{@draft["reason"]}</p>
   <label>
     Nome<input name="name" required minlength="2" maxlength="90" value={@draft["name"]} />
@@ -30,16 +42,17 @@
   <div class="fields">
     <label>Marca<input name="brand" maxlength="80" value={@draft["brand"]} /></label>
     <label>
-      Negozio<select name="store" required><option value="" disabled selected>Scegli</option>
+      Negozio<select name="store" required><option value="" disabled selected={!@draft["store"]}>Scegli</option>
       <optgroup
           :if={@prefs["preferred"] != []}
           label="I miei negozi"
         >
-        <option :for={s <- @prefs["preferred"]}>{s}</option>
+        <option :for={s <- @prefs["preferred"]} selected={s == @draft["store"]}>{s}</option>
       </optgroup>
-      <optgroup label="Altri negozi e prodotti base"><option :for={
-            s <- Product.stores() -- @prefs["preferred"]
-          }>{s}</option></optgroup></select>
+      <optgroup label="Altri negozi e prodotti base"><option
+            :for={s <- Product.stores() -- @prefs["preferred"]}
+            selected={s == @draft["store"]}
+          >{s}</option></optgroup></select>
     </label>
     <label>
       Confezione utile<input

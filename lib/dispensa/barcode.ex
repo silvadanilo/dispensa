@@ -17,7 +17,7 @@ defmodule Dispensa.Barcode do
     end
   end
 
-  defp normalize(s) when is_binary(s) and byte_size(s) <= 64 do
+  def normalize(s) when is_binary(s) and byte_size(s) <= 64 do
     code = String.replace(s, ~r/[ -]/, "")
 
     if byte_size(code) in [8, 12, 13, 14] and Regex.match?(~r/\A[0-9]+\z/, code) do
@@ -32,7 +32,7 @@ defmodule Dispensa.Barcode do
     end
   end
 
-  defp normalize(_), do: nil
+  def normalize(_), do: nil
 
   defp fetch(code) do
     url =
@@ -83,7 +83,8 @@ defmodule Dispensa.Barcode do
     end
   end
 
-  defp draft(p, code) do
+  @doc false
+  def draft(p, code) do
     ingredients = local(p, "ingredients_text")
     tags = List.wrap(p["ingredients_analysis_tags"])
     allergens = List.wrap(p["allergens_tags"])
@@ -190,8 +191,8 @@ defmodule Dispensa.Barcode do
     pecorino|ricotta|mozzarella|yogurt|caglio|uov[ao]|tuorl[oi]|album[ie]|miele|cera\sd['’]api|
     pappa\sreale|strutto|lardo|pancetta|carne|manzo|suin[ao]|maiale|bovin[ao]|pollo|tacchino|
     prosciutto|salsiccia|salame|bacon|tonno|salmone|pesce|acciugh[ae]|alici|gamber\w+|molluschi|
-    crostacei|cocciniglia|carminio|gommalacca|e[\s-]?(?:120|901|904)|milk|butter|eggs?|cheese|
-    whey|honey|lard|pork|beef|fish|chicken|lait|œufs?|beurre|miel|milch|eier|leche|huevos?
+    gelatina(?!\s+vegetale)|collagene|pesci|ovoprodotti|carni|crostacei|cocciniglia|carminio|gommalacca|e[\s-]?(?:120|901|904)|milk|butter|eggs?|cheese|
+    whey|honey|lard|pork|beef|fish|tuna|shrimp|salmon|ham|gelatin[e]?|chicken|lait|œufs?|beurre|miel|milch|eier|leche|huevos?
   )\b/ux
 
   # Only simple, recognised ingredient lists get the positive hint. A single

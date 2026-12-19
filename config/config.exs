@@ -20,6 +20,20 @@ config :phoenix, :filter_parameters, ["password", "secret", "token", "passcode"]
 config :logger, level: :info
 
 if config_env() == :prod do
+  # The VPS runs all discovery. Keep barcode lookups on a separate queue.
+  config :dispensa, Oban,
+    queues: [catalog: 1, discovery: 1],
+    plugins: [
+      {Oban.Plugins.Pruner, max_age: 86400},
+      {Oban.Cron,
+       crontab: [
+         {"@reboot", Dispensa.Discovery.Worker, args: %{task: "start"}},
+         {"13 3 * * *", Dispensa.Discovery.Worker, args: %{task: "index"}},
+         {"43 3,11,19 * * *", Dispensa.Discovery.Worker, args: %{task: "koro"}},
+         {"*/10 * * * *", Dispensa.Discovery.Worker, args: %{task: "barcode"}}
+       ]}
+    ]
+
   config :dispensa, DispensaWeb.Endpoint,
     force_ssl: [rewrite_on: [:x_forwarded_proto], hsts: true],
     secret_key_base: nil

@@ -123,6 +123,7 @@ defmodule Dispensa.BarcodeTest do
     for ingredients <- [
           "_Latte_ senza lattosio",
           "Uova, aromi",
+          "Ceci, gelatina",
           "Ceci (può contenere tracce di frutta a guscio), burro",
           "Pancetta, olio",
           "Ceci, E120",
@@ -142,7 +143,7 @@ defmodule Dispensa.BarcodeTest do
           "Tracce di uova",
           "Avena, aromi",
           "Soia e E471",
-          "Ceci, gelatina",
+          "Ceci, gelatina vegetale",
           "Olio, ingrediente sconosciuto"
         ] do
       assert {"review", _} = Barcode.classify(ingredients)

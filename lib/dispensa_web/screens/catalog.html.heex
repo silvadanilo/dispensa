@@ -1,7 +1,12 @@
+<% counts = if @filter == "pending", do: Stores.counts(@candidates), else: @store_counts %>
 <% list = all_foods(assigns) |> sorted() %>
+<% list =
+  if @filter == "recent", do: Enum.sort_by(list, &(&1["added_at"] || 0), :desc), else: list %>
 <div class="heading">
   <div>
-    <p class="eyebrow">{length(list)} alimenti</p>
+    <p class="eyebrow">
+      {length(list)} {if @filter == "pending", do: "candidati", else: "alimenti"}
+    </p>
     <h1>{if @tab == "pantry", do: "In casa", else: "Scopri i prodotti"}</h1>
   </div>
   <button :if={@tab == "catalog"} class="primary" phx-click="new">
@@ -24,27 +29,33 @@
   <input
     type="search"
     name="query"
-    placeholder="Cerca alimento, marca o ingrediente"
+    placeholder="Alimento, marca, ingrediente o codice"
     aria-label="Cerca"
     value={@query}
     phx-debounce="180"
   />
   <select name="store" aria-label="Negozio">
     <option :if={@prefs["preferred"] != []} value="mine" selected={@store == "mine"}>
-      I miei negozi + Base
+      Preferiti + Base
     </option>
     <option value="" selected={@store == ""}>Tutti i negozi</option>
     <option
       :for={store <- Product.stores()}
-      :if={@store_counts[store] || store in @prefs["preferred"]}
+      :if={counts[store] || store in @prefs["preferred"] || store == @store}
       value={store}
       selected={@store == store}
     >
-      {store} ({@store_counts[store] || 0})
+      {store} ({counts[store] || 0})
     </option>
   </select>
   <select name="filter" aria-label="Preferenza">
-    <option value="">Tutti i prodotti</option>
+    <option value="" selected={@filter == ""}>Tutti i prodotti</option>
+    <option :if={@tab == "catalog"} value="recent" selected={@filter == "recent"}>
+      Nuovi arrivi
+    </option>
+    <option :if={@tab == "catalog"} value="pending" selected={@filter == "pending"}>
+      In verifica
+    </option>
     <option
       :for={
         {k, v} <- [
@@ -61,30 +72,36 @@
     </option>
   </select>
 </form>
-<details :if={@tab == "catalog"} class="discover card">
-  <summary>Idee veloci da provare</summary>
-  <p class="muted">
-    Fino a dieci prodotti del catalogo, senza voto e senza scorte. Li ordiniamo per proteine nella porzione e facilità di preparazione. Puoi aggiungere prodotti a mano o con il codice a barre.
-  </p>
-  <% picks = discover(list, assigns) %>
-  <small :if={picks == []}>Nessun suggerimento con questi filtri.</small>
-  <button
-    :for={{_, f, r, protein} <- picks}
-    phx-click="product"
-    phx-value-id={f["id"]}
-    class="option"
-  >
-    <img alt="" width="50" src={"/art/"<>art(r["id"],hd(r["slots"]))<>".svg"} />
-    <span>
-      {f["name"]} · {Enum.join(Stores.outlets(f), " / ")}<small>{r["name"]} · {r["minutes"]} min attivi</small>
-      <small>
-        {round(protein)} g di proteine da {fmt(r["items"][f["id"]])} {f["unit"]} di prodotto
-      </small>
-    </span>
-    <.icon name="next" />
-  </button>
-</details>
-<p class="muted">
+<div :if={@tab == "catalog"} class="catalog-tools">
+  {discovery(assigns)}
+  <details :if={@filter != "pending"} class="discover card">
+    <summary>Idee veloci da provare</summary>
+    <p class="muted">
+      Fino a dieci prodotti del catalogo, senza voto e senza scorte. Li ordiniamo per proteine nella porzione e facilità di preparazione. Puoi aggiungere prodotti a mano o con il codice a barre.
+    </p>
+    <% picks = discover(list, assigns) %>
+    <small :if={picks == []}>Nessun suggerimento con questi filtri.</small>
+    <button
+      :for={{_, f, r, protein} <- picks}
+      phx-click="product"
+      phx-value-id={f["id"]}
+      class="option"
+    >
+      <img alt="" width="50" src={"/art/"<>art(r["id"],hd(r["slots"]))<>".svg"} />
+      <span>
+        {f["name"]} · {Enum.join(Stores.outlets(f), " / ")}<small>{r["name"]} · {r["minutes"]} min attivi</small>
+        <small>
+          {round(protein)} g di proteine da {fmt(r["items"][f["id"]])} {f["unit"]} di prodotto
+        </small>
+      </span>
+      <.icon name="next" />
+    </button>
+  </details>
+</div>
+<p :if={@filter == "pending"} class="warn">
+  Schede incomplete da SpesaVeg. Prima di usarle servono il controllo degli ingredienti e i valori nutrizionali. Puoi completarle anche a mano.
+</p>
+<p :if={@filter != "pending"} class="muted">
   {if @tab == "pantry",
     do: "Registra un pasto per scalare le scorte. Apri un prodotto per correggere la quantità.",
     else:
@@ -98,10 +115,27 @@
       else: "Cambia i filtri o aggiungi l’etichetta del prodotto."}
   </p>
 </section>
-<div class="cards">
-  <button :for={f <- list} class="card food" phx-click="product" phx-value-id={f["id"]}>
+<div :if={@filter == "pending"} class="cards">
+  <button
+    :for={item <- Enum.take(list, @limit)}
+    class="card food candidate"
+    phx-click="candidate"
+    phx-value-code={item["barcode"]}
+  >
+    <span class="eyebrow">{product_label(item)}</span>
+    <strong>{item["name"]}</strong><small>EAN {item["barcode"]}</small>
+    <span class="text-btn">Controlla scheda <.icon name="next" /></span>
+  </button>
+</div>
+<div :if={@filter != "pending"} class="cards">
+  <button
+    :for={f <- Enum.take(list, @limit)}
+    class="card food"
+    phx-click="product"
+    phx-value-id={f["id"]}
+  >
     <span class="row">
-      <span class="eyebrow">{Enum.join(Stores.outlets(f), " / ")} · {f["brand"]}</span><b
+      <span class="eyebrow">{product_label(f)}</span><b
         :if={@b["ratings"][f["id"]]}
         class="pill"
       >{@b["ratings"][f["id"]]}/5</b>
@@ -118,3 +152,6 @@
     </span>
   </button>
 </div>
+<button :if={length(list) > @limit} class="secondary more-food" phx-click="more">
+  Mostra altri {min(length(list) - @limit, 36)} · {@limit} di {length(list)}
+</button>

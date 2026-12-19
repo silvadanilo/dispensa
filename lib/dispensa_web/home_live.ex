@@ -1,7 +1,7 @@
 defmodule DispensaWeb.HomeLive do
   use Phoenix.LiveView
   import DispensaWeb.Display
-  alias Dispensa.{Kitchen, Planner, Product, Stores}
+  alias Dispensa.{Discovery, Kitchen, Planner, Product, Stores}
 
   @slots ~w(breakfast lunch snack dinner)
   @modes ~w(any instant express cook)
@@ -13,6 +13,8 @@ defmodule DispensaWeb.HomeLive do
     case DispensaWeb.Auth.kitchen(session) do
       {:ok, scope} ->
         today = today_in_rome()
+        if connected?(socket), do: Discovery.subscribe()
+        catalog = Discovery.snapshot()
 
         socket =
           socket
@@ -30,7 +32,11 @@ defmodule DispensaWeb.HomeLive do
             draft: %{},
             edit: %{},
             edit_name: "",
-            base_foods: Kitchen.catalog("catalog"),
+            base_foods: catalog.foods,
+            index: catalog.candidates,
+            scan_status: catalog.status,
+            limit: 36,
+            ingredient_search: "",
             base_recipes: Kitchen.catalog("recipes"),
             scope: scope,
             doc: Kitchen.load(scope)
@@ -79,8 +85,18 @@ defmodule DispensaWeb.HomeLive do
   defp refresh(socket, doc) do
     a = socket.assigns
     b = doc.body
-    f = Map.merge(a.base_foods, b["foods"])
     r = Map.merge(a.base_recipes, b["recipes"])
+    personal_codes = MapSet.new(Map.values(b["foods"]), & &1["barcode"])
+    # A user may already have completed a candidate manually while the
+    # shared worker was still checking it. Keep the personal id and its votes.
+    f =
+      a.base_foods
+      |> Map.reject(fn {_, item} ->
+        item["discovered"] == true and MapSet.member?(personal_codes, item["barcode"])
+      end)
+      |> Map.merge(b["foods"])
+
+    candidates = Map.reject(a.index, fn {code, _} -> MapSet.member?(personal_codes, code) end)
     meals = Kitchen.meals(b, a.week)
     daily = Map.filter(meals, fn {k, _} -> String.starts_with?(k, "#{a.day}-") end)
 
@@ -99,6 +115,7 @@ defmodule DispensaWeb.HomeLive do
       doc: doc,
       b: b,
       foods: f,
+      candidates: candidates,
       recipes: r,
       meals: meals,
       targets: b["targets"],
@@ -134,7 +151,17 @@ defmodule DispensaWeb.HomeLive do
 
   defp act("nav", %{"tab" => tab}, s, a) when tab in @tabs do
     filter = if tab == "catalog" and a.prefs["preferred"] != [], do: "mine", else: ""
-    assign(s, tab: tab, panel: nil, query: "", store: filter, filter: "", slot: nil)
+
+    assign(s,
+      tab: tab,
+      panel: nil,
+      query: "",
+      store: filter,
+      filter: "",
+      slot: nil,
+      limit: 36,
+      ingredient_search: ""
+    )
   end
 
   defp act("dismiss", _, s, _), do: s
@@ -211,6 +238,7 @@ defmodule DispensaWeb.HomeLive do
   defp act("panel", %{"panel" => panel, "slot" => slot}, s, a)
        when panel in ~w(meal swap compose) and slot in @slots do
     m = a.meals[Kitchen.key({a.day, slot})]
+    s = assign(s, ingredient_search: "")
 
     cond do
       panel == "meal" && is_nil(m) ->
@@ -260,8 +288,15 @@ defmodule DispensaWeb.HomeLive do
         {id, Product.number(get_in(p, ["qty", id]), 0, 10000) || prev}
       end)
 
-    qty = if a.foods[p["extra"]], do: Map.put_new(qty, p["extra"], 100), else: qty
-    assign(s, edit: qty, edit_name: String.slice(p["name"] || a.edit_name, 0, 90))
+    chosen = a.foods[p["extra"]]
+    qty = if chosen, do: Map.put_new(qty, p["extra"], 100), else: qty
+    query = if chosen, do: "", else: String.slice(p["ingredient_search"] || "", 0, 90)
+
+    assign(s,
+      ingredient_search: query,
+      edit: qty,
+      edit_name: String.slice(p["name"] || a.edit_name, 0, 90)
+    )
   end
 
   defp act("remove", %{"id" => id}, s, a), do: assign(s, edit: Map.delete(a.edit, id))
@@ -359,10 +394,22 @@ defmodule DispensaWeb.HomeLive do
   defp act("search", p, s, _),
     do:
       assign(s,
+        limit: 36,
         query: String.slice(p["query"] || "", 0, 90),
         store: p["store"] || "",
         filter: p["filter"] || ""
       )
+
+  defp act("more", _, s, a),
+    do: assign(s, limit: min(a.limit + 36, map_size(a.foods) + map_size(a.candidates)))
+
+  defp act("candidate", %{"code" => code}, s, a) do
+    if row = a.candidates[code] do
+      assign(s, panel: "new", lookup: nil, draft: row)
+    else
+      s
+    end
+  end
 
   defp act("product", %{"id" => id}, s, a) do
     if a.foods[id], do: assign(s, panel: "product", product_id: id), else: s
@@ -420,19 +467,19 @@ defmodule DispensaWeb.HomeLive do
   defp act("add", p, s, a) do
     case Product.from_form(p, a.draft) do
       {:ok, f} ->
-        b = put_in(a.b, ["foods", f["id"]], f)
+        existing =
+          f["barcode"] &&
+            Enum.find_value(a.foods, fn {id, item} ->
+              if item["barcode"] == f["barcode"], do: id
+            end)
 
-        s
-        |> assign(
-          panel: "product",
-          product_id: f["id"],
-          query: "",
-          range: "week",
-          store: "",
-          filter: "",
-          tab: "catalog"
-        )
-        |> persist(b)
+        if existing do
+          s
+          |> assign(panel: "product", product_id: existing)
+          |> put_flash(:info, "Codice già presente. Ho aperto la scheda esistente.")
+        else
+          add_food(s, a, f)
+        end
 
       {:error, msg} ->
         put_flash(s, :error, msg)
@@ -440,6 +487,22 @@ defmodule DispensaWeb.HomeLive do
   end
 
   defp act(_, _, s, _), do: s
+
+  defp add_food(s, a, f) do
+    b = put_in(a.b, ["foods", f["id"]], f)
+
+    s
+    |> assign(
+      panel: "product",
+      product_id: f["id"],
+      query: "",
+      range: "week",
+      store: "",
+      filter: "",
+      tab: "catalog"
+    )
+    |> persist(b)
+  end
 
   defp save_meal(s, a, b, k, m) do
     s
@@ -456,12 +519,29 @@ defmodule DispensaWeb.HomeLive do
       s = assign(s, lookup: nil)
 
       case result do
-        {:ok, draft} -> {:noreply, assign(s, draft: draft)}
-        {:error, msg} -> {:noreply, put_flash(s, :error, msg)}
+        {:ok, draft} ->
+          original =
+            if s.assigns.draft["barcode"] == draft["barcode"], do: s.assigns.draft, else: %{}
+
+          {:noreply, assign(s, draft: Map.merge(original, draft))}
+
+        {:error, msg} ->
+          {:noreply, put_flash(s, :error, msg)}
       end
     else
       {:noreply, s}
     end
+  end
+
+  def handle_info(:catalog_changed, s) do
+    data = Discovery.snapshot()
+
+    socket =
+      s
+      |> assign(base_foods: data.foods, index: data.candidates, scan_status: data.status)
+      |> refresh(s.assigns.doc)
+
+    {:noreply, socket}
   end
 
   @impl true

@@ -1,0 +1,48 @@
+<details class="scan card" id="discovery-status">
+  <summary>
+    Ricerca automatica <span class="pill">{map_size(@candidates)} in verifica</span>
+  </summary>
+  <p>
+    Ogni giorno aggiorniamo l’elenco per Lidl, Esselunga e Tigros. Ogni 10 minuti controlliamo fino a un codice su Open Food Facts. Per KoRo esaminiamo fino a 8 schede ogni 8 ore.
+  </p>
+  <div
+    :for={
+      {key, label} <- [
+        {"index", "SpesaVeg"},
+        {"barcode", "Open Food Facts"},
+        {"koro", "KoRo Italia"}
+      ]
+    }
+    class="scan-row"
+  >
+    <strong>{label}</strong>
+    <small>
+      {cond do
+        @scan_status[key]["error"] -> "Controllo non riuscito · riproveremo"
+        @scan_status[key]["success"] -> "Ultimo controllo riuscito"
+        true -> "Primo controllo"
+      end}
+      <br />{if @scan_status[key]["error"], do: "Ultimo tentativo", else: ""} {last_check(
+        @scan_status[key]["attempt"]
+      )}
+      <span :if={@scan_status[key]["error"] && @scan_status[key]["success"]}>
+        <br />Ultimo successo {last_check(@scan_status[key]["success"])}
+      </span>
+    </small>
+  </div>
+  <p>
+    Per ogni nuova scheda controlliamo ingredienti, calorie e macronutrienti. Le nuove schede non modificano il tuo menù. Usa il filtro “In verifica” per vedere gli altri candidati.
+  </p>
+  <small>
+    Fonti · <a href="https://spesaveg.com/" rel="noopener noreferrer" target="_blank">SpesaVeg</a>
+    e
+    <a href="https://world.openfoodfacts.org/data" rel="noopener noreferrer" target="_blank">
+      Open Food Facts
+    </a>
+    (<a
+      href="https://opendatacommons.org/licenses/odbl/1-0/"
+      rel="noopener noreferrer"
+      target="_blank"
+    >ODbL</a>), schede dei produttori e dei negozi.
+  </small>
+</details>

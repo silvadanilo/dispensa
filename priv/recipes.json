@@ -1169,5 +1169,115 @@
       "Scalda la piadina come indicato sulla confezione. Spalma la crema e aggiungi il tofu pronto sbriciolato, il kimchi sgocciolato e l’insalata. Arrotola e servi."
     ],
     "pizza": false
+  },
+  {
+    "id": "toscana-focaccia",
+    "name": "Zuppa toscana con focaccia al rosmarino",
+    "slots": [
+      "lunch",
+      "dinner"
+    ],
+    "mode": "express",
+    "minutes": 3,
+    "total": 12,
+    "items": {
+      "toscana": 620,
+      "ld-focaccia": 90
+    },
+    "steps": [
+      "Scalda la zuppa DimmidiSì come indicato sulla vaschetta e versala in una ciotola.",
+      "Scalda la focaccia seguendo la confezione. Profumala con rosmarino, spezzala con le mani e intingila nella zuppa un pezzo alla volta."
+    ],
+    "pizza": false
+  },
+  {
+    "id": "fusilli-pesto-rosso",
+    "name": "Fusilli di piselli al pesto rosso e tofu al basilico",
+    "slots": [
+      "lunch",
+      "dinner"
+    ],
+    "mode": "express",
+    "minutes": 5,
+    "total": 15,
+    "items": {
+      "ld-fusilli-piselli": 95,
+      "ld-pesto-rosso": 45,
+      "ld-tofu-basilico": 180,
+      "pomodorini": 100
+    },
+    "steps": [
+      "Cuoci i fusilli secondo i tempi della confezione. Tieni da parte mezzo bicchiere di acqua di cottura.",
+      "Sbriciola il tofu con le mani. Scaldalo in padella con i pomodorini interi lavati, seguendo le istruzioni del tofu.",
+      "Stempera il pesto con due cucchiai di acqua di cottura. A fuoco spento amalgama i fusilli con la salsa, il tofu e i pomodorini."
+    ],
+    "pizza": false
+  },
+  {
+    "id": "quinoa-limone",
+    "name": "Bulgur e quinoa con edamame e crema al limone",
+    "slots": [
+      "lunch",
+      "dinner"
+    ],
+    "mode": "instant",
+    "minutes": 4,
+    "total": 6,
+    "items": {
+      "es-109188": 250,
+      "tg-bonduelle-il-tuo-tocco-edamame-al-naturale": 130,
+      "tg-parma-is-hummus-di-ceci-ed-erbette": 75,
+      "limone": 15,
+      "insalata": 60
+    },
+    "steps": [
+      "Mescola l’hummus alle erbette con il succo di limone e un cucchiaio d’acqua fino a ottenere una crema.",
+      "Apri la busta di bulgur e quinoa e prepara i cereali come da confezione. Unisci gli edamame scolati e l’insalata. Distribuisci la crema sopra e mescola."
+    ],
+    "pizza": false
+  },
+  {
+    "id": "burger-ceci",
+    "name": "Mini burger con crema rustica di ceci e limone",
+    "slots": [
+      "lunch",
+      "dinner"
+    ],
+    "mode": "express",
+    "minutes": 5,
+    "total": 15,
+    "items": {
+      "es-720154": 200,
+      "es-412795": 125,
+      "limone": 15,
+      "olio": 8,
+      "insalata": 100,
+      "pomodorini": 100
+    },
+    "steps": [
+      "Cuoci i quattro mini burger come indicato sulla confezione.",
+      "Scola una lattina di ceci, schiacciali con una forchetta e condiscili con olio, limone e un goccio d’acqua. Aggiungi un pizzico di paprica a piacere.",
+      "Servi i burger sulla crema con l’insalata già lavata e i pomodorini interi."
+    ],
+    "pizza": false
+  },
+  {
+    "id": "snack-soia-nera",
+    "name": "Mix dolce e salato con soia nera e banana",
+    "slots": [
+      "snack"
+    ],
+    "mode": "instant",
+    "minutes": 1,
+    "total": 1,
+    "items": {
+      "kr-fagioli-neri-di-soia-tostati-e-salati-750-g": 40,
+      "kr-banana-essiccata-a-fettine-bio-1-kg": 25,
+      "kr-gallette-di-riso-integrale-al-cioccolato-fondente-90-g": 18
+    },
+    "steps": [
+      "Spezzetta le gallette al fondente e mescolale alla soia nera tostata e alla banana essiccata. Per portarlo con te, chiudi il mix in un barattolo asciutto."
+    ],
+    "pizza": false
   }
 ]

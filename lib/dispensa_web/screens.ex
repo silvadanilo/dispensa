@@ -5,6 +5,13 @@ defmodule DispensaWeb.Screens do
 
   embed_templates "screens/*"
 
+  defp product_label(f) do
+    stores = Stores.outlets(f)
+    label = Enum.join(stores, " / ")
+    brand = f["brand"]
+    if brand in [nil, ""] or brand in stores, do: label, else: label <> " · " <> brand
+  end
+
   defp food_macro(f),
     do: %{kcal: f["kcal"], protein: f["protein"], carbs: f["carbs"], fat: f["fat"]}
 

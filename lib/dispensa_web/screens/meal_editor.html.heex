@@ -46,6 +46,15 @@
       </button>
     </div>
   <% end %>
+  <input
+    :if={!m["done"]}
+    type="search"
+    name="ingredient_search"
+    aria-label="Filtra gli ingredienti"
+    placeholder="Filtra per nome, marca o codice"
+    value={@ingredient_search}
+    phx-debounce="180"
+  />
   <select
     :if={!m["done"]}
     id={"extra-#{map_size(@edit)}"}
@@ -55,10 +64,13 @@
     <option value="">+ Aggiungi ingrediente</option>
     <option
       :for={f <- sorted(Map.values(@foods))}
-      :if={!Map.has_key?(@edit, f["id"]) && @b["ratings"][f["id"]] != 1}
+      :if={
+        matches_text?(f, @ingredient_search) && !Map.has_key?(@edit, f["id"]) &&
+          @b["ratings"][f["id"]] != 1
+      }
       value={f["id"]}
     >
-      {f["name"]} · {f["brand"]}
+      {f["name"]} · {f["brand"]} · {f["store"]}
     </option>
   </select>
   <button :if={!m["done"]} class="primary">Salva e fissa il pasto</button>

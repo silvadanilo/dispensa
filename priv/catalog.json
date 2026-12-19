@@ -554,10 +554,11 @@
     "protein": 14,
     "carbs": 1.9,
     "fat": 8,
-    "source": "Etichetta italiana, verificare la variante",
+    "source": "https://it.openfoodfacts.org/product/4056489068211",
     "ingredients": "Soia, acqua e coagulante. Controllare eventuale salsa di soia con frumento",
     "estimated": true,
-    "gluten": false
+    "gluten": false,
+    "barcode": "4056489068211"
   },
   {
     "id": "edamame",
@@ -890,10 +891,11 @@
     "protein": 48,
     "carbs": 9.1,
     "fat": 6.4,
-    "source": "https://www.koro-shop.it/fiocchi-di-lievito-500-g",
+    "source": "https://www.koro-shop.it/lievito-alimentare-in-scaglie-500-g",
     "ingredients": "Fiocchi di lievito disattivato",
     "estimated": false,
-    "gluten": false
+    "gluten": false,
+    "barcode": "4260654786545"
   },
   {
     "id": "banana",

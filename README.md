@@ -6,7 +6,7 @@ Applicazione privata per un singolo nucleo domestico. Organizza il menù vegano 
 
 In **Preferenze → Supermercati preferiti** si possono selezionare più catene. La scelta vale per i prossimi menù. La settimana aperta cambia solo se si seleziona la rigenerazione, che preserva pasti fissati e registrati. Senza preferenze sono disponibili tutti i negozi.
 
-- **Scopri** si apre sui negozi preferiti e sugli alimenti Base. È possibile passare a tutti i prodotti o a un solo negozio. Le idee veloci usano prodotti del catalogo senza voto o scorte e collegati a una ricetta rapida. Non c’è un aggiornamento automatico dai supermercati. I numeri indicano le schede disponibili, non la giacenza in negozio.
+- **Scopri** si apre sui negozi preferiti e sugli alimenti Base. È possibile passare a tutti i prodotti o a un solo negozio. Le idee veloci usano prodotti del catalogo senza voto o scorte e collegati a una ricetta rapida. Il pannello **Ricerca automatica** mostra lo stato delle fonti. I numeri contano le schede e non indicano le giacenze in negozio.
 - **Menù** favorisce gli acquisti nei negozi scelti. Il filtro esclusivo ammette questi negozi e gli alimenti Base. Può lasciare pasti vuoti. Una sostituzione richiesta esplicitamente con le sole scorte usa invece ciò che è già disponibile.
 - **Spesa** sceglie un solo negozio per prodotto. Per la stessa confezione venduta in più catene, il campo facoltativo `also_at` nel catalogo associa ogni ulteriore catena alla sua fonte. Quantità, scorta e voto rimangono unici.
 
@@ -90,8 +90,27 @@ curl -sS -D - -o /dev/null "https://$PHX_HOST/"
 
 ## Catalogo e codici a barre
 
-[Prodotti](priv/catalog.json) e [ricette](priv/recipes.json) sono inclusi nella release. Il catalogo è parziale, contiene anche stime e non rileva la disponibilità nei punti vendita. Confronta ingredienti e valori per 100 g o 100 ml con la confezione. Il controllo automatico degli ingredienti non certifica l'idoneità vegana né esclude allergeni.
+[Prodotti originari](priv/catalog.json), [schede per negozio](priv/products/) e [ricette](priv/recipes.json) sono inclusi nella release. Il catalogo è parziale, contiene anche stime e non rileva la disponibilità nei punti vendita. Confronta ingredienti e valori per 100 g o 100 ml con la confezione. Il controllo automatico degli ingredienti non certifica l'idoneità vegana né esclude allergeni.
 
 La ricerca per codice a barre invia il codice a [Open Food Facts](https://world.openfoodfacts.org/) e presenta una bozza da confermare. `OFF_CONTACT` compare nello `User-Agent` delle richieste. Se il servizio è irraggiungibile, resta disponibile l'inserimento manuale.
 
 Dati delle ricerche per codice a barre © contributori di Open Food Facts, distribuiti con licenza [Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
+
+## Ricerca periodica
+
+In produzione Oban esegue la ricerca nella coda dedicata `discovery` con concorrenza 1. Basta il processo web su Dokku. In sviluppo e nei test le scansioni sono disattivate. Il calendario è in [config/config.exs](config/config.exs) e usa UTC.
+
+| Quando | Operazione |
+| --- | --- |
+| All’avvio | Accoda i controlli mancanti o non recenti. |
+| Ogni giorno alle 03:13 | Scarica l’[indice SpesaVeg](https://spesaveg.com/api/data/products.csv) e raggruppa i codici validi associati a Esselunga, Lidl e Tigros. |
+| Ogni 10 minuti | Cerca al massimo un codice da verificare su Open Food Facts. Precedenza ai codici mai controllati. Dopo un guasto di rete il codice torna idoneo dopo un giorno, dopo una scheda incompleta dopo 30 giorni. |
+| Alle 03:43, 11:43 e 19:43 | Legge la mappa del sito KoRo Italia e fino a otto pagine alla volta a rotazione. |
+
+**In verifica** mostra i candidati dell’indice che richiedono ulteriori controlli. Non partecipano ai calcoli. Per inserirne uno nella propria cucina, apri la scheda, verifica l’etichetta e completa i valori. Il pannello **Ricerca automatica** indica l’esito e l’ora dell’ultimo controllo riuscito per fonte. Se una fonte fallisce, l’ultima versione valida resta disponibile.
+
+**Nuovi arrivi** mostra le schede aggiunte dalla prima espansione, ordinate dalle più recenti. L’importazione automatica richiede codice valido, ingredienti, riscontro vegetale, unità e valori coerenti per energia e tre macronutrienti. Le schede automatiche e le stime vanno confrontate con l’etichetta. Si possono cercare, votare, aggiungere alle scorte e selezionare quando si compone o modifica un pasto. Le ricette continuano a usare i propri identificativi. La ricerca non rigenera il menù salvato.
+
+I documenti condivisi `catalog.v1.*` in PostgreSQL conservano indice, avanzamento, esiti e schede acquisite separatamente dai dati personali. Nessun dato su preferenze, pasti o scorte viene inviato alle fonti. La copertura è parziale. Le schede iniziali riportano il link di origine e una sintesi degli ingredienti. Per Lidl le nuove schede da Open Food Facts o Altroconsumo sono indicate come stime.
+
+L’[indice di partenza](priv/discovery/index.json) è una selezione dell’esportazione pubblica di [SpesaVeg](https://spesaveg.com/) del 19 dicembre 2026. Per riprodurlo usare `Dispensa.Discovery.Index.parse/1` sul CSV e `compact/1` sul risultato. Dati SpesaVeg e dati © contributori di [Open Food Facts](https://world.openfoodfacts.org/data) disponibili ai termini della [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/).

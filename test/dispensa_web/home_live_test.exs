@@ -162,6 +162,7 @@ defmodule DispensaWeb.HomeLiveTest do
   test "untried products can be rated, the same vote clears them", %{view: view} do
     view |> element("nav button[phx-value-tab=catalog]") |> render_click()
     assert has_element?(view, ".discover .option")
+    render_change(view, "search", %{"query" => "toscana"})
     view |> element(".food[phx-value-id=toscana]") |> render_click()
     view |> element(".votes button[title=Preferito]") |> render_click()
     assert body()["ratings"]["toscana"] == 5
@@ -218,9 +219,11 @@ defmodule DispensaWeb.HomeLiveTest do
     assert Map.delete(body(), "stores") == Map.delete(before, "stores")
     render_click(view, "nav", %{"tab" => "catalog"})
     assert has_element?(view, "#filters option[value=mine][selected]")
+    render_change(view, "search", %{"store" => "mine", "query" => "avena"})
     assert has_element?(view, ".food[phx-value-id=avena]")
+    render_change(view, "search", %{"store" => "mine", "query" => "senza zuccheri"})
     refute has_element?(view, ".food[phx-value-id=soia]")
-    render_change(view, "search", %{"store" => "Tigros"})
+    render_change(view, "search", %{"store" => "Tigros", "query" => "senza zuccheri"})
     assert has_element?(view, ".food[phx-value-id=soia]")
     render_click(view, "new")
     assert has_element?(view, ~s|optgroup[label="I miei negozi"] option|, "KoRo")
@@ -256,5 +259,64 @@ defmodule DispensaWeb.HomeLiveTest do
     for {k, m} <- current, k not in ["0-breakfast", "0-lunch"] do
       assert Dispensa.Stores.outside_items(Kitchen.items(m, recipes), foods, ["KoRo"]) == []
     end
+  end
+
+  test "search, paging, candidates and recent arrivals stay separate from the weekly menu", %{
+    view: view
+  } do
+    before = body()
+    render_click(view, "nav", %{"tab" => "catalog"})
+    assert has_element?(view, "#discovery-status", "Ricerca automatica")
+
+    count = fn ->
+      LazyHTML.from_fragment(render(view)) |> LazyHTML.query(".cards .food") |> Enum.count()
+    end
+
+    assert count.() == 36
+    view |> element(".more-food") |> render_click()
+    assert count.() == 72
+
+    render_change(view, "search", %{
+      "filter" => "recent",
+      "store" => "Tigros",
+      "query" => "bulgur e quinoa"
+    })
+
+    assert has_element?(view, ".food[phx-value-id=es-109188]", "Tigros")
+    refute has_element?(view, ".candidate")
+    render_change(view, "search", %{"filter" => "recent", "query" => "4335619023352"})
+    assert count.() == 1
+    assert has_element?(view, ".food", "Crunchy burger")
+    render_change(view, "search", %{"filter" => "pending", "store" => "Lidl"})
+    assert count.() == 36
+    refute has_element?(view, ".food[phx-click=product]")
+
+    [code | _] =
+      render(view)
+      |> LazyHTML.from_fragment()
+      |> LazyHTML.query(".candidate")
+      |> LazyHTML.attribute("phx-value-code")
+
+    view |> element(".candidate[phx-value-code='#{code}']") |> render_click()
+    assert has_element?(view, "#pop-new input[name=code][value='#{code}']")
+    assert has_element?(view, "#pop-new option[selected]", "Lidl")
+    refute has_element?(view, "#pop-new input[name=kcal][value]")
+    assert body() == before
+  end
+
+  test "new products are searchable in a meal, with quantities preserved", %{view: view} do
+    render_click(view, "panel", %{"panel" => "meal", "slot" => "lunch"})
+    render_change(view, "edit", %{"ingredient_search" => "4335619023352"})
+    assert has_element?(view, "#portions option[value=ld-burger-zucca]")
+    refute has_element?(view, "#portions option[value=avena]")
+    render_change(view, "edit", %{"extra" => "ld-burger-zucca"})
+    assert has_element?(view, "#line-ld-burger-zucca input[value='100']")
+
+    render_change(view, "edit", %{
+      "ingredient_search" => "avena",
+      "qty" => %{"ld-burger-zucca" => "80"}
+    })
+
+    assert has_element?(view, "#line-ld-burger-zucca input[value='80']")
   end
 end

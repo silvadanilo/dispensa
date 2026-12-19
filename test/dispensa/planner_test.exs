@@ -17,7 +17,7 @@ defmodule Dispensa.PlannerTest do
   end
 
   test "the shipped recipes fill each week near the starting targets" do
-    foods = Map.new(read_json("catalog"), &{&1["id"], &1})
+    foods = Dispensa.Kitchen.catalog("catalog")
     recipes = read_json("recipes")
     by_id = Map.new(recipes, &{&1["id"], &1})
 
