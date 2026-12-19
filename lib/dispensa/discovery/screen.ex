@@ -8,80 +8,145 @@ defmodule Dispensa.Discovery.Screen do
   @conflicts ~w(en:non-vegan en:maybe-vegan en:vegan-status-unknown)
   @missing ~r/\b(seitan|inserire|unknown|none|null|ingredients|incomplet\w*|non disponibile|da compilare|non indicat\w*)\b/iu
 
+  # Keep the draft and the reason for rejected/incomplete matches. The
+  # public catalogue may only use an exact EAN from the trusted index.
   def from_off(record, body) do
     code = record["barcode"]
 
     case Jason.decode(body) do
       {:ok, %{"status" => 1, "product" => %{"code" => ^code} = p}} ->
-        tags = List.wrap(p["ingredients_analysis_tags"])
-        label = "en:vegan" in List.wrap(p["labels_tags"])
-        allergens = List.wrap(p["allergens_tags"])
-        draft = Barcode.draft(p, code)
-
-        cond do
-          draft["verdict"] == "blocked" ->
-            :blocked
-
-          Enum.any?(
-            [p["product_name"], p["product_name_it"], p["ingredients_text"], record["name"]],
-            &match?({"blocked", _}, Barcode.classify(&1))
-          ) ->
-            :review
-
-          not clear_unit?(p) ->
-            :review
-
-          Enum.any?(tags, &(&1 in @conflicts)) or Enum.any?(allergens, &(&1 in @animals)) ->
-            :review
-
-          true ->
-            draft
-            |> Map.merge(%{
-              "name" => nonempty(draft["name"], record["name"]),
-              "brand" => nonempty(draft["brand"], record["brand"]),
-              "store" => record["store"],
-              "also_at" => record["also_at"] || %{},
-              "index_source" => record["source"],
-              "estimated" => true,
-              "vegan_label" => label,
-              "id" => "off-" <> code
-            })
-            |> admit()
-        end
+        evaluate(record, p, code)
 
       {:ok, %{"status" => 0}} ->
-        :review
+        :missing
 
       _ ->
         {:error, :format}
     end
   end
 
-  # Do not silently interpret an unknown or contradictory unit as grams.
-  defp clear_unit?(p) do
-    quantity = if is_binary(p["quantity"]), do: p["quantity"], else: ""
-    reported = if is_binary(p["product_quantity_unit"]), do: p["product_quantity_unit"], else: ""
+  defp evaluate(record, p, code) do
+    tags = List.wrap(p["ingredients_analysis_tags"])
+    labels = List.wrap(p["labels_tags"])
+    allergens = List.wrap(p["allergens_tags"])
+    draft = Barcode.draft(p, code)
+    label = "en:vegan" in labels
 
-    units =
-      Regex.scan(~r/\d\s*(kg|g|ml|cl|l|litri|litro)\b/iu, quantity, capture: :all_but_first)
-      |> List.flatten()
+    food =
+      Map.merge(draft, %{
+        "name" => nonempty(draft["name"], record["name"]),
+        "brand" => nonempty(draft["brand"], record["brand"]),
+        "store" => record["store"],
+        "also_at" => record["also_at"] || %{},
+        "index_source" => record["source"],
+        "estimated" => false,
+        "vegan_label" => label,
+        "id" => "off-" <> code
+      })
 
-    dimensions =
-      for u <- [reported | units], u != "", uniq: true do
-        case String.downcase(String.trim(u)) do
-          mass when mass in ~w(g kg) -> :mass
-          volume when volume in ~w(ml cl l litri litro) -> :volume
-          _ -> :unknown
-        end
-      end
+    # Do not require a separate vegan badge for an unambiguous parsed
+    # list (e.g. apple puree with vitamin C). Never infer this from an
+    # analysis tag alone or from an unknown/ambiguous additive.
+    analysed =
+      record["verdict"] in ["ingredients", "label"] and
+        "en:vegan" in tags and p["unknown_ingredients_n"] == 0 and
+        is_integer(p["ingredients_n"]) and p["ingredients_n"] > 0 and
+        not Regex.match?(
+          ~r/\b(?:e[\s-]?\d{3,4}|aromi?|mono[- ]?e[- ]digliceridi)\b/iu,
+          food["ingredients"]
+        )
 
-    dimensions in [[:mass], [:volume]]
+    issue = nutrition_issue(food, p)
+
+    cond do
+      draft["verdict"] == "blocked" or
+          String.contains?(String.downcase(food["name"] <> " " <> food["ingredients"]), "seitan") ->
+        :blocked
+
+      Enum.any?(
+        [p["product_name"], p["product_name_it"], p["ingredients_text"], record["name"]],
+        &match?({"blocked", _}, Barcode.classify(&1))
+      ) or
+        Enum.any?(tags, &(&1 in @conflicts)) or Enum.any?(allergens, &(&1 in @animals)) ->
+        review(food, "Origine vegetale incerta. Controlla ingredienti e allergeni.", issue)
+
+      issue != nil ->
+        review(food, nil, issue)
+
+      # A vegan analysis tag alone is never a label. If the ingredient
+      # text is absent, require a matching explicit label in both sources.
+      food["ingredients"] == "" and label and record["verdict"] == "label" and
+        "en:vegan" in tags and "en:european-vegetarian-union-vegan" in labels ->
+        admit_off(food, "label")
+
+      food["ingredients"] == "" ->
+        review(food, "Manca la lista degli ingredienti.", nil)
+
+      true ->
+        admit_off(Map.put(food, "analysed", analysed), "ingredients")
+    end
+  end
+
+  defp nutrition_issue(food, p) do
+    names = [
+      {"kcal", "calorie"},
+      {"protein", "proteine"},
+      {"carbs", "carboidrati"},
+      {"fat", "grassi"}
+    ]
+
+    missing = for {key, name} <- names, is_nil(food[key]), do: name
+
+    flagged =
+      Enum.any?(List.wrap(p["data_quality_errors_tags"]), fn tag ->
+        is_binary(tag) and String.contains?(tag, "100g") and
+          String.contains?(tag, ~w(energy proteins carbohydrates fat total-nutriments)) and
+          not String.contains?(tag, "prepared")
+      end)
+
+    cond do
+      missing != [] ->
+        "Per 100 g/ml mancano i dati su " <> Enum.join(missing, ", ") <> "."
+
+      is_nil(food["unit"]) ->
+        "Unità mancante o discordante. Verifica se i valori sono per 100 g o 100 ml."
+
+      flagged or not valid_macros?(food) ->
+        "Valori nutrizionali incoerenti. Confrontali con l’etichetta."
+
+      true ->
+        nil
+    end
+  end
+
+  defp admit_off(food, evidence) do
+    # In the label-only case keep the ingredients field empty. Never invent
+    # ingredients or use a label to override a conflicting ingredient list.
+    case admit(food, evidence) do
+      {:ok, item} -> {:ok, item |> Map.put("off_checked", true) |> Map.put("evidence", evidence)}
+      :review -> review(food, "Ingredienti da confermare sulla confezione.", nil)
+      :blocked -> :blocked
+    end
+  end
+
+  defp review(food, reason, issue) do
+    # Only retain the useful public fields, even if OFF sent a long page.
+    fields =
+      food
+      |> Map.take(~w(kcal protein carbs fat unit pack gluten source))
+      |> Map.put("ingredients", String.slice(food["ingredients"], 0, 3000))
+      |> Map.put("nutrition_checked", is_nil(issue))
+      |> Map.put("reason", Enum.join(Enum.reject([issue, reason], &is_nil/1), " "))
+
+    {:review, fields}
   end
 
   defp nonempty("", default), do: default
   defp nonempty(value, _), do: value
 
-  def admit(f) do
+  def admit(f), do: admit(f, "ingredients")
+
+  defp admit(f, evidence) do
     ingredients = f["ingredients"]
     {verdict, _} = Barcode.classify(ingredients)
 
@@ -95,11 +160,12 @@ defmodule Dispensa.Discovery.Screen do
       String.contains?(String.downcase(f["name"] <> " " <> ingredients), "seitan") ->
         :blocked
 
-      String.length(String.trim(ingredients)) not in 2..2500 or
+      (evidence == "ingredients" and String.length(String.trim(ingredients)) not in 2..2500) or
         String.length(f["name"]) not in 2..145 or String.length(f["brand"]) > 100 ->
         :review
 
-      not String.match?(ingredients, ~r/\p{L}{3}/u) or String.match?(ingredients, @missing) or
+      (evidence == "ingredients" and not String.match?(ingredients, ~r/\p{L}{3}/u)) or
+        String.match?(ingredients, @missing) or
           String.contains?(ingredients, ["…", "...", "<", ">"]) ->
         :review
 
@@ -109,11 +175,15 @@ defmodule Dispensa.Discovery.Screen do
       not is_binary(Barcode.normalize(f["barcode"])) ->
         :review
 
-      verdict != "compatible" and f["vegan_label"] != true ->
+      verdict != "compatible" and f["vegan_label"] != true and f["analysed"] != true ->
         :review
 
       true ->
-        food = f |> Map.drop(["reason", "verdict", "vegan_label"]) |> Map.put("discovered", true)
+        food =
+          f
+          |> Map.drop(["reason", "verdict", "vegan_label", "analysed"])
+          |> Map.put("discovered", true)
+
         {:ok, food}
     end
   end

@@ -5,14 +5,15 @@ defmodule Dispensa.Discovery do
   errors, redeploys and incomplete feeds. Changes never regenerate a menu.
   """
   alias Dispensa.{Kitchen, Repo}
-  alias Dispensa.Discovery.{Client, Index, Koro, Screen}
+  alias Dispensa.Discovery.{Client, Index, Koro, Off, Screen}
   import Ecto.Query
   @sources ~w(index barcode koro)
   @prefix "catalog.v1."
-  @retry_days 30
   @topic "discovery:changed"
 
   def subscribe, do: Phoenix.PubSub.subscribe(Dispensa.PubSub, @topic)
+
+  def notify, do: Phoenix.PubSub.broadcast(Dispensa.PubSub, @topic, :catalog_changed)
 
   defp states do
     keys = Enum.map(@sources, &(@prefix <> &1))
@@ -34,14 +35,15 @@ defmodule Dispensa.Discovery do
     index = get_in(state, ["index", "entries"]) || Index.snapshot()
 
     candidates =
-      Map.reject(index, fn {code, item} ->
-        MapSet.member?(seen, code) or get_in(checks, [code, "result"]) in ["blocked", "duplicate"] or
-          Screen.known?(seen, item)
-      end)
+      for {code, item} <- index,
+          get_in(checks, [code, "result"]) not in ["blocked", "duplicate"],
+          not Screen.known?(seen, item),
+          into: %{},
+          do: {code, Off.candidate(item, checks[code])}
 
     status =
       Map.new(@sources, fn name ->
-        {name, Map.take(state[name] || %{}, ~w(success attempt error count))}
+        {name, Map.take(state[name] || %{}, ~w(success attempt error count paused_until))}
       end)
 
     %{foods: foods, candidates: candidates, status: status}
@@ -56,16 +58,16 @@ defmodule Dispensa.Discovery do
 
   # No I/O while holding a SQL lock. Store new results only if the previous
   # cursor/version is still current, including when two releases briefly overlap.
-  def run(source, get \\ &Client.get/1) when source in @sources do
+  def run(source, get \\ &Client.get/1)
+  def run("barcode", get), do: Off.batch(get)
+
+  def run(source, get) when source in ~w(index koro) do
     key = @prefix <> source
     Repo.insert!(%Kitchen{key: key, body: %{}}, on_conflict: :nothing)
     doc = Repo.get!(Kitchen, key)
     stamp = System.system_time(:second)
 
     case fetch(source, doc.body, get, stamp) do
-      :idle ->
-        :ok
-
       {:ok, next, number} ->
         save(
           doc,
@@ -73,9 +75,6 @@ defmodule Dispensa.Discovery do
           stamp,
           :ok
         )
-
-      {:failed_check, updated, reason} ->
-        save(doc, Map.put(updated, "error", true), stamp, {:error, reason})
 
       {:error, reason} ->
         save(doc, Map.put(doc.body, "error", true), stamp, {:error, reason})
@@ -85,7 +84,7 @@ defmodule Dispensa.Discovery do
   defp save(doc, body, stamp, result) do
     case Kitchen.save(doc, Map.put(body, "attempt", stamp)) do
       {:ok, _} ->
-        Phoenix.PubSub.broadcast(Dispensa.PubSub, @topic, :catalog_changed)
+        notify()
         result
 
       :stale ->
@@ -116,54 +115,6 @@ defmodule Dispensa.Discovery do
       added = insert(accepted, foods, stamp)
       next = old |> Map.put("cursor", cursor) |> append(added)
       {:ok, next, map_size(added)}
-    end
-  end
-
-  defp fetch("barcode", old, get, stamp) do
-    %{foods: foods, candidates: pool} = snapshot()
-    checks = old["checks"] || %{}
-    # Sort unknown codes first. Retry missing facts slowly, never repeatedly
-    # select the same failed record when OFF is unavailable.
-    next =
-      pool
-      |> Enum.map(fn {code, r} ->
-        {get_in(checks, [code, "due"]) || 0, :erlang.phash2(code), code, r}
-      end)
-      |> Enum.min(fn -> nil end)
-
-    case next do
-      {t, _, code, record} when t <= stamp ->
-        result =
-          case get.(Client.product_url(code)) do
-            {:ok, body} -> Screen.from_off(record, body)
-            {:error, :missing} -> :review
-            err -> err
-          end
-
-        {decision, added} =
-          case result do
-            {:ok, food} ->
-              items = insert([food], foods, stamp)
-              {if(map_size(items) == 1, do: :accepted, else: :duplicate), items}
-
-            {:error, _} ->
-              {:retry, %{}}
-
-            value when value in [:review, :blocked] ->
-              {value, %{}}
-          end
-
-        retry_at = stamp + if(decision == :retry, do: 1, else: @retry_days) * 86400
-        check = %{"due" => retry_at, "result" => to_string(decision)}
-        updated = old |> Map.put("checks", Map.put(checks, code, check)) |> append(added)
-
-        case result do
-          {:error, reason} -> {:failed_check, updated, reason}
-          _ -> {:ok, updated, map_size(added)}
-        end
-
-      _ ->
-        :idle
     end
   end
 

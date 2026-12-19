@@ -9,7 +9,7 @@ defmodule Dispensa.Discovery.Worker do
 
   @impl true
   def perform(%Oban.Job{args: %{"task" => "start"}}) do
-    for {task, ttl} <- [{"index", 20 * 3600}, {"barcode", 600}, {"koro", 20 * 3600}],
+    for {task, ttl} <- [{"index", 20 * 3600}, {"barcode", 60}, {"koro", 20 * 3600}],
         not Discovery.current?(task, ttl) do
       Oban.insert!(new(%{task: task}))
     end

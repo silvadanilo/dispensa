@@ -155,6 +155,7 @@ defmodule DispensaWeb.HomeLive do
     assign(s,
       tab: tab,
       panel: nil,
+      lookup: nil,
       query: "",
       store: filter,
       filter: "",
@@ -405,7 +406,14 @@ defmodule DispensaWeb.HomeLive do
 
   defp act("candidate", %{"code" => code}, s, a) do
     if row = a.candidates[code] do
-      assign(s, panel: "new", lookup: nil, draft: row)
+      draft = row |> Map.merge(row["preview"] || %{}) |> Map.put("candidate", true)
+      socket = assign(s, panel: "new", lookup: nil, draft: draft)
+
+      if is_nil(row["check"]) do
+        act("lookup", %{"code" => code}, socket, socket.assigns)
+      else
+        socket
+      end
     else
       s
     end
@@ -445,11 +453,19 @@ defmodule DispensaWeb.HomeLive do
 
   defp act("new", _, s, _), do: assign(s, panel: "new", draft: %{}, lookup: nil)
 
-  defp act("lookup", %{"code" => code}, s, %{lookup: nil}) when byte_size(code) in 8..64 do
+  defp act("lookup", %{"code" => code}, s, %{lookup: nil} = a) when byte_size(code) in 8..64 do
+    candidate = a.draft["candidate"] == true
+    code = if candidate, do: a.draft["barcode"], else: code
     topic = Product.uid()
     Phoenix.PubSub.subscribe(Dispensa.PubSub, topic)
 
-    case Oban.insert(Dispensa.LookupWorker.new(%{"code" => code, "topic" => topic})) do
+    case Oban.insert(
+           Dispensa.LookupWorker.new(%{
+             "code" => code,
+             "topic" => topic,
+             "candidate" => candidate
+           })
+         ) do
       {:ok, _} ->
         Process.send_after(
           self(),
@@ -460,9 +476,12 @@ defmodule DispensaWeb.HomeLive do
         assign(s, lookup: topic)
 
       _ ->
+        Phoenix.PubSub.unsubscribe(Dispensa.PubSub, topic)
         put_flash(s, :error, "Ricerca non disponibile.")
     end
   end
+
+  defp act("add", _, s, %{lookup: topic}) when not is_nil(topic), do: s
 
   defp act("add", p, s, a) do
     case Product.from_form(p, a.draft) do
@@ -515,13 +534,50 @@ defmodule DispensaWeb.HomeLive do
   def handle_info({:preview, topic, result}, s) do
     Phoenix.PubSub.unsubscribe(Dispensa.PubSub, topic)
 
-    if s.assigns.lookup == topic do
+    if s.assigns.lookup == topic and s.assigns.panel == "new" do
       s = assign(s, lookup: nil)
 
       case result do
+        {:catalog, id} ->
+          socket = reload_catalog(s)
+          item = socket.assigns.base_foods[id]
+
+          existing =
+            if item,
+              do:
+                Enum.find_value(socket.assigns.foods, fn {key, f} ->
+                  if key == id or
+                       (is_binary(item["barcode"]) and f["barcode"] == item["barcode"]),
+                     do: key
+                end)
+
+          if existing do
+            {:noreply,
+             socket
+             |> assign(panel: "product", product_id: existing, draft: %{})
+             |> put_flash(:info, "Scheda disponibile nel catalogo.")}
+          else
+            {:noreply,
+             socket
+             |> assign(panel: nil)
+             |> put_flash(:error, "Aggiorna il catalogo per vedere il prodotto.")}
+          end
+
+        :blocked ->
+          {:noreply,
+           s
+           |> assign(panel: nil, draft: %{})
+           |> put_flash(
+             :error,
+             "Prodotto escluso. Gli ingredienti non sono compatibili con le tue preferenze."
+           )}
+
         {:ok, draft} ->
           original =
-            if s.assigns.draft["barcode"] == draft["barcode"], do: s.assigns.draft, else: %{}
+            if s.assigns.draft["candidate"] == true or
+                 s.assigns.draft["barcode"] == draft["barcode"],
+               do: s.assigns.draft,
+               else: %{}
 
           {:noreply, assign(s, draft: Map.merge(original, draft))}
 
@@ -533,15 +589,14 @@ defmodule DispensaWeb.HomeLive do
     end
   end
 
-  def handle_info(:catalog_changed, s) do
+  def handle_info(:catalog_changed, s), do: {:noreply, reload_catalog(s)}
+
+  defp reload_catalog(s) do
     data = Discovery.snapshot()
 
-    socket =
-      s
-      |> assign(base_foods: data.foods, index: data.candidates, scan_status: data.status)
-      |> refresh(s.assigns.doc)
-
-    {:noreply, socket}
+    s
+    |> assign(base_foods: data.foods, index: data.candidates, scan_status: data.status)
+    |> refresh(s.assigns.doc)
   end
 
   @impl true

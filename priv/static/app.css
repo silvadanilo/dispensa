@@ -255,3 +255,7 @@ li{margin-bottom:8px}
 article .ingredient button{overflow-wrap:anywhere}
 @media(max-width:465px){.catalog-tools details{padding:13px 15px}.scan summary{font-size:14px}.scan .pill{font-size:11px;padding-inline:7px}.scan-row strong{font-size:14px}.scan-row small{max-width:60%}}
 @media(max-width:365px){.scan .pill{float:none;margin-left:10px}}
+.off-counts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:16px}
+.off-counts span{padding:10px 4px;background:var(--faint);text-align:center;border-radius:12px;font-size:12px;line-height:1.25}
+.off-counts b{display:block;font-size:22px;margin-bottom:3px}
+.checked{color:var(--green);font-weight:600;font-size:13px}

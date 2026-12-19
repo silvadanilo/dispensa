@@ -1,7 +1,7 @@
 defmodule Dispensa.Discovery.Client do
   @moduledoc "Fixed HTTPS sources for the catalogue. No account data or credentials leave the app."
   @index "https://spesaveg.com/api/data/products.csv"
-  @fields ~w(code product_name_it product_name brands product_quantity product_quantity_unit quantity ingredients_text_it ingredients_text ingredients_analysis_tags labels_tags allergens_tags nutriments)
+  @fields ~w(code product_name_it product_name brands product_quantity product_quantity_unit quantity serving_quantity_unit serving_size ingredients_text_it ingredients_text ingredients_analysis_tags ingredients_n unknown_ingredients_n labels_tags allergens_tags data_quality_errors_tags nutriments)
   def index_url, do: @index
 
   def product_url(code) do
@@ -28,7 +28,8 @@ defmodule Dispensa.Discovery.Client do
     ]
 
     opts = [
-      timeout: 18_000,
+      timeout:
+        if(String.starts_with?(url, "https://world.openfoodfacts.org/"), do: 8_000, else: 18_000),
       connect_timeout: 6_000,
       autoredirect: false,
       ssl: :httpc.ssl_verify_host_options(true)
@@ -38,6 +39,7 @@ defmodule Dispensa.Discovery.Client do
       {:ok, {{_, 200, _}, _, body}} when byte_size(body) <= 4_000_000 -> {:ok, body}
       {:ok, {{_, 404, _}, _, _}} -> {:error, :missing}
       {:ok, {{_, 429, _}, _, _}} -> {:error, :rate_limit}
+      {:ok, {{_, 503, _}, _, _}} -> {:error, :busy}
       _ -> {:error, :unavailable}
     end
   rescue

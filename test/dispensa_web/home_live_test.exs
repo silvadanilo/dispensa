@@ -319,4 +319,81 @@ defmodule DispensaWeb.HomeLiveTest do
 
     assert has_element?(view, "#line-ld-burger-zucca input[value='80']")
   end
+
+  defp open_candidate(view) do
+    {code, row} =
+      Dispensa.Discovery.snapshot().candidates |> Enum.find(fn {_, f} -> f["store"] == "Lidl" end)
+
+    render_click(view, "nav", %{"tab" => "catalog"})
+    render_change(view, "search", %{"filter" => "pending", "query" => code})
+    view |> element(".candidate[phx-value-code='#{code}']") |> render_click()
+    assert has_element?(view, "#pop-new [name=code][readonly]")
+    [job] = Repo.all(Oban.Job)
+    assert job.args["candidate"]
+    assert job.args["code"] == code
+    {row, job.args["topic"]}
+  end
+
+  defp finish_candidate(row, topic, ingredients) do
+    code = row["barcode"]
+
+    result =
+      Dispensa.Discovery.Off.lookup(code, fn _ ->
+        p = %{
+          "code" => code,
+          "quantity" => "200 g",
+          "ingredients_text_it" => ingredients,
+          "product_name_it" => "Prova del catalogo",
+          "brands" => "Marca test",
+          "nutriments" => %{
+            "energy-kcal_100g" => 130,
+            "proteins_100g" => 8,
+            "fat_100g" => 2,
+            "carbohydrates_100g" => 20
+          }
+        }
+
+        {:ok, Jason.encode!(%{"status" => 1, "product" => p})}
+      end)
+
+    Phoenix.PubSub.broadcast(Dispensa.PubSub, topic, {:preview, topic, result})
+  end
+
+  test "opening an unchecked code immediately imports valid OFF data without confirmation", %{
+    view: view
+  } do
+    before = body()
+    {row, topic} = open_candidate(view)
+    finish_candidate(row, topic, "Ceci, acqua e sale")
+    assert has_element?(view, "#pop-product .checked", "Valori nutrizionali verificati")
+    refute has_element?(view, ".candidate")
+    assert has_element?(view, "#pop-product", "Prova del catalogo")
+    assert body() == before
+    render_click(view, "close")
+    render_change(view, "search", %{"filter" => "recent", "query" => row["barcode"]})
+    assert has_element?(view, ".food[phx-value-id='off-#{row["barcode"]}']")
+  end
+
+  test "saved OFF values are shown on reopening when the ingredient check needs a person", %{
+    view: view
+  } do
+    {row, topic} = open_candidate(view)
+    finish_candidate(row, topic, "Ceci, aromi, E471")
+    assert has_element?(view, "#pop-new input[name=kcal][value='130']")
+    assert has_element?(view, "#pop-new .warn", "Ingredienti")
+    render_click(view, "close")
+    render_click(view, "candidate", %{"code" => row["barcode"]})
+    assert has_element?(view, "#pop-new input[name=protein][value='8']")
+    assert has_element?(view, "#pop-new .pill", "Valori nutrizionali verificati")
+    assert length(Repo.all(Oban.Job)) == 1
+    assert body()["foods"] == %{}
+  end
+
+  test "a late lookup cannot reopen a closed dialog", %{view: view} do
+    {row, topic} = open_candidate(view)
+    render_click(view, "close")
+    finish_candidate(row, topic, "Ceci, acqua e sale")
+    refute has_element?(view, "[role=dialog]")
+    refute has_element?(view, ".candidate")
+  end
 end

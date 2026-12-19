@@ -61,7 +61,11 @@
     "source": "https://www.tigros.it/product/burger-gr110x2-unconventional",
     "ingredients": "Soia, oli vegetali, amidi, aromi e fibre",
     "estimated": false,
-    "gluten": false
+    "gluten": false,
+    "barcode": "8002670504019",
+    "also_at": {
+      "Esselunga": "https://it.openfoodfacts.org/product/8002670504019"
+    }
   },
   {
     "id": "falafel",

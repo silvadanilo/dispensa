@@ -69,8 +69,12 @@ end
 defmodule Dispensa.LookupWorker do
   use Oban.Worker, queue: :catalog, max_attempts: 1
   @impl true
-  def perform(%Oban.Job{args: %{"code" => code, "topic" => topic}}) do
-    result = Dispensa.Barcode.lookup(code)
+  def perform(%Oban.Job{args: %{"code" => code, "topic" => topic} = args}) do
+    result =
+      if args["candidate"] == true,
+        do: Dispensa.Discovery.Off.lookup(code),
+        else: Dispensa.Barcode.lookup(code)
+
     Phoenix.PubSub.broadcast(Dispensa.PubSub, topic, {:preview, topic, result})
   end
 end

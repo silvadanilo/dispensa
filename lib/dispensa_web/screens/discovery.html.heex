@@ -1,9 +1,16 @@
+<% waiting = Enum.count(@candidates, fn {_, r} -> r["check"] in [nil, "retry"] end) %>
+<% checked = Enum.count(@foods, fn {_, f} -> f["off_checked"] == true end) %>
 <details class="scan card" id="discovery-status">
   <summary>
-    Ricerca automatica <span class="pill">{map_size(@candidates)} in verifica</span>
+    Ricerca automatica <span class="pill">{waiting} in coda</span>
   </summary>
+  <div class="off-counts">
+    <span><b>{checked}</b>Verificati OFF</span>
+    <span><b>{waiting}</b>In coda</span>
+    <span><b>{map_size(@candidates)-waiting}</b>Da completare</span>
+  </div>
   <p>
-    Ogni giorno aggiorniamo l’elenco per Lidl, Esselunga e Tigros. Ogni 10 minuti controlliamo fino a un codice su Open Food Facts. Per KoRo esaminiamo fino a 8 schede ogni 8 ore.
+    Ogni giorno aggiorniamo l’elenco per Lidl, Esselunga e Tigros. Controlliamo fino a 8 codici al minuto su Open Food Facts (OFF). Per KoRo esaminiamo fino a 8 schede ogni 8 ore.
   </p>
   <div
     :for={
@@ -31,7 +38,7 @@
     </small>
   </div>
   <p>
-    Per ogni nuova scheda controlliamo ingredienti, calorie e macronutrienti. Le nuove schede non modificano il tuo menù. Usa il filtro “In verifica” per vedere gli altri candidati.
+    Controlliamo codice, unità, calorie, macro e compatibilità vegana. Le schede idonee passano in “Nuovi arrivi”. Il filtro “In verifica” mostra le schede in coda o da completare. I controlli automatici possono non rilevare errori o cambi di ricetta.
   </p>
   <small>
     Fonti · <a href="https://spesaveg.com/" rel="noopener noreferrer" target="_blank">SpesaVeg</a>

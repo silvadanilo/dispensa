@@ -4,7 +4,7 @@ defmodule Dispensa.Barcode do
   Always compare the label and confirm the draft before using it. The
   ingredient heuristic is neither a vegan certification nor an allergy check.
   """
-  @fields ~w(code product_name_it product_name brands product_quantity product_quantity_unit quantity ingredients_text_it ingredients_text ingredients_analysis_tags allergens_tags nutriments)
+  alias Dispensa.Discovery.Client
   @unavailable "Open Food Facts non raggiungibile. Riprova o compila a mano."
   @missing "Prodotto assente su Open Food Facts. Puoi inserirlo a mano."
   @invalid "Dati Open Food Facts non validi. Controlla il codice e l’etichetta."
@@ -35,38 +35,19 @@ defmodule Dispensa.Barcode do
   def normalize(_), do: nil
 
   defp fetch(code) do
-    url =
-      ~c"https://world.openfoodfacts.org/api/v2/product/#{code}.json?fields=#{Enum.join(@fields, ",")}"
-
-    contact = System.get_env("OFF_CONTACT", "https://" <> System.get_env("PHX_HOST", "localhost"))
-
-    headers = [
-      {~c"user-agent", ~c"Dispensa/0.1 (#{contact})"},
-      {~c"accept", ~c"application/json"}
-    ]
-
-    opts = [
-      timeout: 6000,
-      connect_timeout: 3000,
-      autoredirect: false,
-      ssl: :httpc.ssl_verify_host_options(true)
-    ]
-
-    case :httpc.request(:get, {url, headers}, opts, body_format: :binary) do
-      {:ok, {{_, 200, _}, _, body}} when byte_size(body) <= 1_000_000 ->
+    case Client.get(Client.product_url(code)) do
+      {:ok, body} ->
         preview(body, code)
 
-      {:ok, {{_, 404, _}, _, _}} ->
+      {:error, :missing} ->
         {:error, @missing}
 
-      {:ok, {{_, 429, _}, _, _}} ->
+      {:error, :rate_limit} ->
         {:error, "Troppe richieste a Open Food Facts. Riprova tra un minuto."}
 
       _ ->
         {:error, @unavailable}
     end
-  rescue
-    _ -> {:error, @unavailable}
   end
 
   @doc false
@@ -85,7 +66,11 @@ defmodule Dispensa.Barcode do
 
   @doc false
   def draft(p, code) do
-    ingredients = local(p, "ingredients_text")
+    ingredients =
+      local(p, "ingredients_text")
+      |> String.replace("&quot;", "\"")
+      |> String.replace("&amp;", "&")
+
     tags = List.wrap(p["ingredients_analysis_tags"])
     allergens = List.wrap(p["allergens_tags"])
 
@@ -161,17 +146,41 @@ defmodule Dispensa.Barcode do
 
   defp number(_, _), do: nil
 
+  # OFF uses *_100g keys even for liquids. Use the serving unit only
+  # when pack dimensions are missing, never the portion as the pack size.
+  def unit(p) do
+    case dimensions(p["quantity"], p["product_quantity_unit"]) do
+      [] -> single_unit(dimensions(p["serving_size"], p["serving_quantity_unit"]))
+      units -> single_unit(units)
+    end
+  end
+
+  defp single_unit([unit]) when unit in ["g", "ml"], do: unit
+  defp single_unit(_), do: nil
+
+  defp dimensions(quantity, reported) do
+    matches =
+      Regex.scan(~r/\d\s*(kg|g|grammi?|grams?|ml|cl|l|litri|litro)\b/iu, text(quantity),
+        capture: :all_but_first
+      )
+      |> List.flatten()
+
+    for u <- [text(reported) | matches], u != "", uniq: true do
+      case String.downcase(u) do
+        mass when mass in ~w(g kg gr gram grams grammi grammo) -> "g"
+        volume when volume in ~w(ml cl l litri litro) -> "ml"
+        _ -> :unknown
+      end
+    end
+  end
+
   # A multipack may report just one piece in product_quantity. A drained
   # quantity may be smaller than the net weight. Leave uncertain sizes blank.
   defp package(p) do
     q = text(p["quantity"]) |> String.downcase()
     reported_unit = String.downcase(text(p["product_quantity_unit"]))
 
-    unit =
-      case reported_unit do
-        u when u in ["ml", "cl", "l"] -> "ml"
-        _ -> if Regex.match?(~r/\d\s*(?:ml|cl|l|litr[io])\b/, q), do: "ml", else: "g"
-      end
+    unit = unit(p)
 
     pack =
       case Regex.run(~r/\A(\d+(?:[.,]\d+)?)\s*(kg|g|ml|cl|l)\z/, q) do
@@ -183,7 +192,7 @@ defmodule Dispensa.Barcode do
           if q == "" and reported_unit in ["g", "ml"], do: number(p["product_quantity"], 100_000)
       end
 
-    {unit, if(is_number(pack) and pack > 0 and pack <= 100_000, do: pack)}
+    {unit, if(unit != nil and is_number(pack) and pack > 0 and pack <= 100_000, do: pack)}
   end
 
   @animal ~r/\b(?:
@@ -200,7 +209,7 @@ defmodule Dispensa.Barcode do
   @plants ~w(
     ceci soia riso lenticchie fagioli fagiolini piselli borlotti fave legumi lupini edamame tofu
     grano frumento avena mais orzo farro quinoa basmati semola saraceno segale tapioca patate
-    mela mele limone banana arance lamponi mirtilli cocco uvetta pomodoro pomodori pomodorini
+    mela mele limone banana arance arancia pompelmo lamponi mirtilli cocco uvetta pomodoro pomodori pomodorini
     verdure ortaggi carote sedano aglio cipolla cipolle melanzane cavolo zucchine carciofi
     spinaci broccoli zucca funghi porcini insalata olive oliva peperone peperoncino
     chia sesamo mandorle nocciole anacardi arachidi girasole semi cacao caffè zucchero olio oli
@@ -209,7 +218,7 @@ defmodule Dispensa.Barcode do
   @known MapSet.new(@plants ++ ~w(
     ingredienti a al con da di d e in l la senza bio biologica agricoltura naturale vegetale vegetali
     integrale extra vergine extravergine duro rosse rossi neri nero cotto cotta cotti cottura vapore
-    essiccati secchi tostato tostate marino iodato fermentata inattivo amaro polvere canna
+    essiccati secchi tostato tostate marino iodato fermentata inattivo amaro polvere canna crusca lino germe macinati fibre rosse rossa bionda puro concentrato
     proteine amido amidi salsa passata succo aceto cloruro magnesio calcio carbonato sodio
     coadiuvante tecnologico
   ))
@@ -228,6 +237,7 @@ defmodule Dispensa.Barcode do
       ~r/\b(?:senza|privo di) (?:latte|uova|lattosio|burro)(?: (?:e|o) (?:latte|uova|lattosio|burro))*\b/u,
       ""
     )
+    |> String.replace(~r/\bkann spuren von\b[^.;\n)]*?\benthalten\b/u, "")
     |> String.replace(~r/\bburro di cacao\b/u, "cacao")
     |> String.replace(
       ~r/\b(?:latte|burro|panna|yogurt|formaggio) (?:vegetale|di (cocco|arachidi|soia|riso|avena|mandorle|anacardi|karité))\b/u,

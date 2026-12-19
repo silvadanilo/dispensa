@@ -53,6 +53,9 @@
     <option :if={@tab == "catalog"} value="recent" selected={@filter == "recent"}>
       Nuovi arrivi
     </option>
+    <option :if={@tab == "catalog"} value="verified" selected={@filter == "verified"}>
+      Verificati OFF
+    </option>
     <option :if={@tab == "catalog"} value="pending" selected={@filter == "pending"}>
       In verifica
     </option>
@@ -99,7 +102,7 @@
   </details>
 </div>
 <p :if={@filter == "pending"} class="warn">
-  Schede incomplete da SpesaVeg. Prima di usarle servono il controllo degli ingredienti e i valori nutrizionali. Puoi completarle anche a mano.
+  Le schede in coda vengono controllate automaticamente. Aprine una per anticipare la ricerca. Se manca un dato, trovi qui il motivo e i valori già recuperati.
 </p>
 <p :if={@filter != "pending"} class="muted">
   {if @tab == "pantry",
@@ -124,7 +127,17 @@
   >
     <span class="eyebrow">{product_label(item)}</span>
     <strong>{item["name"]}</strong><small>EAN {item["barcode"]}</small>
-    <span class="text-btn">Controlla scheda <.icon name="next" /></span>
+    <small :if={item["preview"]["nutrition_checked"]} class="checked">
+      Valori nutrizionali verificati
+    </small>
+    <small :if={item["preview"]["reason"]}>{item["preview"]["reason"]}</small>
+    <span class="text-btn">
+      {case item["check"] do
+        nil -> "In coda · Controlla ora"
+        "retry" -> "Nuovo tentativo previsto"
+        _ -> "Completa scheda"
+      end} <.icon name="next" />
+    </span>
   </button>
 </div>
 <div :if={@filter != "pending"} class="cards">
@@ -147,6 +160,7 @@
                                                                                     ],
                                                                                     do: " · stima"}
     </small>
+    <small :if={f["off_checked"]} class="checked">Valori verificati · Open Food Facts</small>
     <span :if={(@b["stock"][f["id"]] || 0) > 0} class="stock">
       In casa · {fmt(@b["stock"][f["id"]])} {f["unit"]}
     </span>

@@ -1,7 +1,8 @@
-<p class="eyebrow">Catalogo personale</p>
-<h2>Aggiungi prodotto</h2>
+<% candidate = @draft["candidate"] == true %>
+<p class="eyebrow">{if candidate, do: "Controllo prodotto", else: "Catalogo personale"}</p>
+<h2>{if candidate, do: @draft["name"], else: "Aggiungi prodotto"}</h2>
 <a
-  :if={@draft["barcode"] && @draft["store"]}
+  :if={candidate}
   href={"https://spesaveg.com/prodotto/"<>@draft["barcode"]}
   target="_blank"
   rel="noopener noreferrer"
@@ -10,7 +11,8 @@
 </a>
 <form phx-submit="lookup">
   <label>
-    Codice a barre (facoltativo)<input
+    Codice a barre{if !candidate, do: " (facoltativo)"}<input
+      readonly={candidate}
       type="text"
       name="code"
       value={@draft["barcode"]}
@@ -24,7 +26,9 @@
     {if @lookup, do: "Ricerca in corso…", else: "Cerca su Open Food Facts"}
   </button>
   <small>
-    Invia solo il codice a Open Food Facts ·
+    {if candidate,
+      do: "Se i controlli passano, il prodotto entra subito nel catalogo.",
+      else: "Invia solo il codice a Open Food Facts."} ·
     <a target="_blank" rel="noopener noreferrer" href="https://world.openfoodfacts.org/data">
       ODbL
     </a>
@@ -32,10 +36,16 @@
 </form>
 <div class="line"></div>
 <form
-  id={"product-#{@draft["barcode"]||"manual"}-#{if @draft["ingredients"],do: "filled",else: "start"}"}
+  id={"product-#{@draft["barcode"]||"manual"}-#{if @lookup, do: "loading", else: "ready"}"}
   phx-submit="add"
 >
+  <p :if={@draft["nutrition_checked"]} class="pill">
+    Valori nutrizionali verificati · Open Food Facts
+  </p>
   <p :if={@draft["reason"]} class="warn">{@draft["reason"]}</p>
+  <p :if={candidate && is_nil(@lookup)} class="muted">
+    Puoi completare la scheda nella tua dispensa. Le tue modifiche restano personali.
+  </p>
   <label>
     Nome<input name="name" required minlength="2" maxlength="90" value={@draft["name"]} />
   </label>
@@ -65,7 +75,12 @@
       />
     </label>
     <label>
-      Unità<select name="unit"><option :for={u <- ~w(g ml)} selected={@draft["unit"] == u}>{u}</option></select>
+      Unità<select name="unit" required><option
+          :if={is_nil(@draft["unit"]) && @draft["barcode"]}
+          value=""
+          disabled
+          selected
+        >Scegli</option><option :for={u <- ~w(g ml)} selected={@draft["unit"] == u}>{u}</option></select>
     </label>
   </div>
   <h3>Valori per 100 g o 100 ml</h3>

@@ -79,7 +79,7 @@ defmodule Dispensa.DiscoveryTest do
              "pack" => 250.0,
              "name" => "Ceci",
              "discovered" => true,
-             "estimated" => true,
+             "estimated" => false,
              "store" => "Lidl",
              "protein" => 6
            } = data.foods["off-" <> @ean]
@@ -115,7 +115,7 @@ defmodule Dispensa.DiscoveryTest do
           %{"nutriments" => Map.delete(@facts, "fat_100g")},
           %{"nutriments" => Map.put(@facts, "proteins_100g", 99)}
         ] do
-      assert :review = Screen.from_off(@item, sample(fields))
+      assert {:review, _} = Screen.from_off(@item, sample(fields))
     end
 
     assert {:error, :format} = Screen.from_off(@item, sample(%{"code" => "8002670504019"}))
@@ -130,10 +130,11 @@ defmodule Dispensa.DiscoveryTest do
     data = Discovery.snapshot()
     assert data.status["barcode"]["error"]
     refute data.status["barcode"]["success"]
-    assert data.candidates == initial.candidates
+    assert data.candidates[@ean]["check"] == "retry"
+    assert Map.take(data.candidates[@ean], Map.keys(@item)) == initial.candidates[@ean]
     assert data.foods == initial.foods
     assert {:error, :format} = Discovery.run("index", fn _ -> {:ok, "missing"} end)
-    assert Discovery.snapshot().candidates == initial.candidates
+    assert Discovery.snapshot().candidates == data.candidates
   end
 
   test "the public index is refreshed only on a complete download" do
@@ -190,5 +191,151 @@ defmodule Dispensa.DiscoveryTest do
     assert after_check.foods == original.foods
     assert after_check.candidates == %{}
     assert after_check.status["barcode"]["count"] == 0
+  end
+
+  test "uses verified per-100 values with a serving unit, without using the serving as the pack" do
+    assert {:ok, %{"pack" => nil, "unit" => "ml", "off_checked" => true}} =
+             Screen.from_off(
+               @item,
+               sample(%{
+                 "quantity" => nil,
+                 "serving_quantity_unit" => "ml",
+                 "serving_quantity" => 125
+               })
+             )
+
+    assert {:review, %{"nutrition_checked" => false, "kcal" => 120, "unit" => nil}} =
+             Screen.from_off(
+               @item,
+               sample(%{"quantity" => "500 g", "product_quantity_unit" => "ml"})
+             )
+
+    assert {:review, %{"nutrition_checked" => false}} =
+             Screen.from_off(
+               @item,
+               sample(%{
+                 "data_quality_errors_tags" => [
+                   "en:nutrition-packaging-as-sold-100g-energy-value-in-kcal-does-not-match-value-computed-from-other-nutrients"
+                 ]
+               })
+             )
+  end
+
+  test "requires a specific vegan label when ingredient text is missing, never overrides a conflict" do
+    item = Map.put(@item, "verdict", "label")
+
+    p = %{
+      "ingredients_text_it" => "",
+      "labels_tags" => ["en:vegan", "en:european-vegetarian-union-vegan"],
+      "ingredients_analysis_tags" => ["en:vegan"]
+    }
+
+    assert {:ok, %{"evidence" => "label", "ingredients" => ""}} = Screen.from_off(item, sample(p))
+    assert {:review, %{"nutrition_checked" => true}} = Screen.from_off(@item, sample(p))
+    assert {:review, _} = Screen.from_off(item, sample(Map.put(p, "allergens_tags", ["en:milk"])))
+
+    assert :blocked =
+             Screen.from_off(item, sample(Map.put(p, "ingredients_text_it", "Ceci, panna")))
+
+    assert {:review, _} = Screen.from_off(item, sample(Map.put(p, "labels_tags", ["en:vegan"])))
+  end
+
+  test "accepts a fully parsed plant list without a vegan badge, and quarantines unknown ingredients" do
+    item = Map.put(@item, "verdict", "ingredients")
+
+    p = %{
+      "ingredients_text_it" => "Mela (99,9%), vitamina C, succo di limone concentrato.",
+      "ingredients_analysis_tags" => ["en:vegan"],
+      "ingredients_n" => 3,
+      "unknown_ingredients_n" => 0
+    }
+
+    assert {:ok, %{"evidence" => "ingredients"}} = Screen.from_off(item, sample(p))
+    assert {:review, _} = Screen.from_off(item, sample(Map.put(p, "unknown_ingredients_n", 1)))
+
+    assert {:review, _} =
+             Screen.from_off(item, sample(Map.put(p, "ingredients_text_it", "Ceci, E471")))
+  end
+
+  test "checks at most eight distinct codes, spaces requests, caches useful fields and resumes" do
+    alias Dispensa.Discovery.Off
+    entries = Discovery.snapshot().candidates |> Enum.take(9) |> Map.new()
+    Repo.insert!(%Kitchen{key: "catalog.v1.index", body: %{"entries" => entries}})
+
+    get = fn url ->
+      [_, code] = Regex.run(~r{/product/(\d+)\.json}, url)
+      send(self(), {:requested, code})
+      {:ok, sample(%{"code" => code, "nutriments" => Map.delete(@facts, "fat_100g")})}
+    end
+
+    pause = fn millis -> send(self(), {:paused, millis}) end
+    assert :ok = Off.batch(get, pause)
+    assert_received {:requested, first}
+
+    rest =
+      for _ <- 1..7 do
+        assert_received {:paused, 6000}
+        assert_received {:requested, code}
+        code
+      end
+
+    assert length(Enum.uniq([first | rest])) == 8
+    refute_received {:requested, _}
+    cached = Discovery.snapshot().candidates[first]
+    assert cached["preview"]["kcal"] == 120
+    assert cached["preview"]["reason"] =~ "grassi"
+    refute cached["preview"]["nutrition_checked"]
+    assert cached["source"] == entries[first]["source"]
+    assert :ok = Off.batch(get, pause)
+    assert_received {:requested, ninth}
+    refute ninth in [first | rest]
+    refute_received {:requested, _}
+    assert :ok = Off.batch(fn _ -> flunk("already checked") end, pause)
+  end
+
+  test "a previous month's discarded review is retried and an outage stops further requests" do
+    alias Dispensa.Discovery.Off
+    one_candidate()
+
+    Repo.insert!(%Kitchen{
+      key: "catalog.v1.barcode",
+      body: %{
+        "checks" => %{
+          @ean => %{"due" => System.system_time(:second) + 10_000, "result" => "review"}
+        }
+      }
+    })
+
+    assert :ok =
+             Off.batch(fn _ ->
+               {:ok, sample(%{"ingredients_analysis_tags" => ["en:maybe-vegan"]})}
+             end)
+
+    assert %{"nutrition_checked" => true, "kcal" => 120} =
+             Discovery.snapshot().candidates[@ean]["preview"]
+
+    assert {:error, _} = Off.lookup(@ean, fn _ -> {:error, :rate_limit} end)
+    assert {:error, _} = Off.lookup(@ean, fn _ -> flunk("should respect API pause") end)
+    assert Discovery.snapshot().candidates[@ean]["preview"]["kcal"] == 120
+  end
+
+  test "an overlapping manual check is saved even if the late background response is incomplete" do
+    alias Dispensa.Discovery.Off
+    one_candidate()
+
+    assert :ok =
+             Off.batch(fn _ ->
+               assert {:catalog, "off-" <> @ean} = Off.lookup(@ean, fn _ -> {:ok, sample()} end)
+               {:ok, sample(%{"nutriments" => %{}})}
+             end)
+
+    assert {:catalog, "off-" <> @ean} = Off.lookup(@ean, fn _ -> flunk("already known") end)
+    refute Discovery.snapshot().candidates[@ean]
+    assert Discovery.snapshot().foods["off-" <> @ean]["kcal"] == 120
+
+    assert {:error, _} =
+             Off.lookup("8002670504019" |> String.reverse(), fn _ ->
+               flunk("never send private codes through catalogue")
+             end)
   end
 end

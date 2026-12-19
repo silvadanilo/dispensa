@@ -6,11 +6,17 @@
 </p>
 <.nutrition t={food_macro(f)} />
 <small :if={f["barcode"]}>EAN {f["barcode"]}</small>
-<small :if={f["discovered"]}>
+<p :if={f["off_checked"]} class="checked">
+  Valori nutrizionali verificati automaticamente su Open Food Facts
+</p>
+<small :if={f["discovered"] && !f["off_checked"]}>
   Scheda raccolta automaticamente. Verifica gli ingredienti e i valori sulla confezione.
 </small>
 <h3>Ingredienti</h3>
-<p>{f["ingredients"]}</p>
+<p :if={f["evidence"] == "label"}>
+  Open Food Facts riporta il marchio vegan ma non elenca gli ingredienti. Controlla sulla confezione eventuali allergeni e ingredienti che vuoi evitare.
+</p>
+<p :if={f["evidence"] != "label"}>{f["ingredients"]}</p>
 <p :if={f["gluten"]}>Segnalato glutine</p>
 <%= if String.starts_with?(f["source"],"https://") do %>
   <a href={f["source"]} target="_blank" rel="noopener noreferrer">
@@ -26,6 +32,9 @@
 <% end %>
 <a :for={{store, url} <- f["also_at"] || %{}} href={url} target="_blank" rel="noopener noreferrer">
   Fonte · {store} <.icon name="next" />
+</a>
+<a :if={f["off_source"]} href={f["off_source"]} target="_blank" rel="noopener noreferrer">
+  Open Food Facts · ODbL <.icon name="next" />
 </a>
 <a :if={f["index_source"]} href={f["index_source"]} target="_blank" rel="noopener noreferrer">
   SpesaVeg · ODbL <.icon name="next" />
