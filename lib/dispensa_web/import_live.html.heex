@@ -231,6 +231,12 @@
           </span>
         </button>
         <div :if={@picked == r.key} class="imp-view">
+          <small :if={r.product["barcode_candidate"]}>
+            EAN proposto · {r.product["barcode_candidate"]}
+          </small>
+          <small :if={r.product["nutrition_basis"]}>
+            Base dei valori · {r.product["nutrition_basis"]}
+          </small>
           <p :if={r.product["review"]}>{r.product["review"]}</p>
           <small :for={obs <- r.observations} :if={obs["note"]}>{obs["note"]}</small>
           <small :for={w <- r.warnings}>{w}</small>

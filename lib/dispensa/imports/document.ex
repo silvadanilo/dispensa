@@ -6,7 +6,7 @@ defmodule Dispensa.Imports.Document do
   @fields ~w(format prepared_on scope auto_apply description sources products receipt observations recipe_test)
   @product_fields ~w(key name brand sources catalog_id_hint candidates review expense_only pack unit
     net_g drained_g receipt_g barcode store ingredients may_contain per_100_g requires_cooking
-    label_instructions label_review_required water_ml_per_bag ready_minutes)
+    barcode_candidate external_sources nutrition_basis label_instructions label_review_required water_ml_per_bag ready_minutes)
   @receipt_fields ~w(source currency date store_hint store_verified food_lines total_cents lines)
   @line_fields ~w(position key raw gross_cents discount_cents paid_cents packages)
   @observation_fields ~w(key source visible unit remaining note)
@@ -101,6 +101,9 @@ defmodule Dispensa.Imports.Document do
         ~w(expense_only requires_cooking label_review_required),
         &(p[&1] in [true, false, nil])
       ) and
+      (is_nil(p["barcode_candidate"]) or
+         Barcode.normalize(p["barcode_candidate"]) == p["barcode_candidate"]) and
+      strings?(p["external_sources"], &text?(&1, 1500, true)) and text?(p["nutrition_basis"], 120) and
       p["unit"] in [nil, "g", "ml"] and (is_nil(p["pack"]) or not is_nil(p["unit"])) and
       Enum.all?(~w(pack net_g drained_g receipt_g water_ml_per_bag), &quantity?(p[&1])) and
       (is_nil(p["net_g"]) or is_nil(p["drained_g"]) or p["drained_g"] <= p["net_g"]) and

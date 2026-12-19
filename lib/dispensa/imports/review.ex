@@ -9,7 +9,15 @@ defmodule Dispensa.Imports.Review do
 
   defdelegate parse(bytes), to: Document
 
-  def fingerprint(doc) do
+  # A newer export may append more observations and products. They do
+  # not turn the same source receipt into a second purchase.
+  def fingerprint(%{"receipt" => %{} = receipt, "sources" => sources}) do
+    digest({sources[receipt["source"]], receipt})
+  end
+
+  def fingerprint(doc), do: digest(doc)
+
+  defp digest(doc) do
     :crypto.hash(:sha256, :erlang.term_to_binary(doc, [:deterministic]))
     |> Base.encode16(case: :lower)
   end
@@ -129,13 +137,15 @@ defmodule Dispensa.Imports.Review do
       for id <- matches,
           card = index.cards[id],
           not incompatible?(p, brand, card),
+          is_nil(p["barcode_candidate"]) or is_nil(card.food["barcode"]) or
+            p["barcode_candidate"] == card.food["barcode"],
           same_product?(words, brand, card) or label_match?(p, card.food) or
             partial_name?(p, words, brand, card) do
         likely =
           brand != "" and brand == card.brand and equivalent?(words, card.words) and
             not Regex.match?(~r/probabil|…|\.\.\./iu, p["name"]) and
             p["label_review_required"] != true and
-            is_nil(p["barcode"])
+            is_nil(p["barcode"]) and is_nil(p["barcode_candidate"])
 
         {likely, length(words) - length(words -- card.words), id in hints, id}
       end
@@ -257,6 +267,9 @@ defmodule Dispensa.Imports.Review do
     nutrients = p["per_100_g"] || %{}
 
     [
+      if(p["barcode_candidate"],
+        do: "Codice ipotizzato. Leggi il codice sulla confezione prima di confermare."
+      ),
       if(match == :none, do: "Fotografa il codice a barre e il retro della confezione."),
       if(match == :uncertain,
         do: "Verifica marca, variante e codice a barre prima di collegare la scheda."
@@ -287,6 +300,7 @@ defmodule Dispensa.Imports.Review do
     {"name", "Nome"},
     {"brand", "Marca"},
     {"barcode", "Codice a barre"},
+    {"nutrition_basis", "Base dei valori"},
     {"pack", "Formato"},
     {"unit", "Unità"},
     {"net_g", "Netto (g)"},
@@ -310,7 +324,8 @@ defmodule Dispensa.Imports.Review do
     data = Map.merge(product, product["per_100_g"] || %{})
 
     for {field, label} <- @identity ++ @nutrition,
-        field not in ~w(net_g drained_g receipt_g kj) or data[field] != nil or food[field] != nil do
+        field not in ~w(net_g drained_g receipt_g kj nutrition_basis) or data[field] != nil or
+          food[field] != nil do
       a = if data[field] != "", do: data[field]
       b = if food[field] != "", do: food[field]
 

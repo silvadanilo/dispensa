@@ -234,4 +234,37 @@ defmodule Dispensa.Imports.ReviewTest do
     assert by_label["Netto (g)"].incoming == 410
     assert by_label["Sgocciolato (g)"].incoming == 210
   end
+
+  test "an additional shelf does not authorize another purchase and a suggested code is not an observed one" do
+    later =
+      Map.merge(@product, %{
+        "key" => "y",
+        "barcode_candidate" => "12345670",
+        "sources" => ["c"],
+        "nutrition_basis" => "Prodotto secco",
+        "external_sources" => ["https://example.invalid/label"]
+      })
+
+    {:ok, first} = parse(@sample)
+
+    {:ok, second} =
+      parse(%{
+        @sample
+        | "products" => [@product, later],
+          "sources" => Map.put(@sample["sources"], "c", "Another shelf")
+      })
+
+    assert Review.fingerprint(first) == Review.fingerprint(second)
+
+    assert %{match: :uncertain, candidates: ["one"]} =
+             List.last(Review.rows(second, %{"one" => @food}, %{}, nil))
+
+    for fields <- [
+          %{"barcode_candidate" => "12345671"},
+          %{"external_sources" => [%{}]},
+          %{"nutrition_basis" => 123}
+        ] do
+      assert {:error, _} = parse(%{second | "products" => [@product, Map.merge(later, fields)]})
+    end
+  end
 end
