@@ -1,5 +1,5 @@
 <% f = @foods[@product_id] %>
-<p class="eyebrow">{f["store"]} · {f["brand"]}</p>
+<p class="eyebrow">{Enum.join(Stores.outlets(f), " / ")} · {f["brand"]}</p>
 <h2>{f["name"]}</h2>
 <p class="muted">
   Per 100 {f["unit"]}{if f["estimated"], do: " · valori stimati o da verificare"}
@@ -10,11 +10,14 @@
 <p :if={f["gluten"]}>Segnalato glutine</p>
 <%= if String.starts_with?(f["source"],"https://") do %>
   <a href={f["source"]} target="_blank" rel="noopener noreferrer">
-    {if f["barcode"], do: "Open Food Facts · ODbL", else: "Consulta la fonte"} ↗
+    {if f["barcode"], do: "Open Food Facts · ODbL", else: "Fonte · " <> f["store"]} ↗
   </a>
 <% else %>
   <small>{f["source"]}</small>
 <% end %>
+<a :for={{store, url} <- f["also_at"] || %{}} href={url} target="_blank" rel="noopener noreferrer">
+  Fonte · {store} ↗
+</a>
 <h3>Quanto ti piace?</h3>
 <.vote field="ratings" id={@product_id} value={@b["ratings"][@product_id]} />
 <small>Premi di nuovo il voto per toglierlo.</small>
@@ -34,11 +37,15 @@
   <small :if={f["pack"]}>Una confezione contiene {fmt(f["pack"])} {f["unit"]} utili.</small>
   <button class="primary">Aggiorna scorta</button>
 </form>
+<% suggestions = ideas(assigns, @product_id) %>
 <h3>Idee per usarlo</h3>
-<small>
+<small :if={suggestions == []}>
+  Nessun piatto suggerito con queste preferenze. Puoi comporre un pasto dal menù.
+</small>
+<small :if={suggestions != []}>
   Scegli il pasto da sostituire nel menù del {datelabel(@date)}. I pasti fissati o registrati sono protetti.
 </small>
-<div :for={r <- ideas(assigns, @product_id)} class="suggest">
+<div :for={r <- suggestions} class="suggest">
   <b>{r["name"]} · {mode(r["mode"])}</b>
   <div>
     <button

@@ -1,7 +1,7 @@
 defmodule DispensaWeb.HomeLive do
   use Phoenix.LiveView
   import DispensaWeb.Display
-  alias Dispensa.{Kitchen, Planner, Product}
+  alias Dispensa.{Kitchen, Planner, Product, Stores}
 
   @slots ~w(breakfast lunch snack dinner)
   @modes ~w(any instant express cook)
@@ -10,33 +10,36 @@ defmodule DispensaWeb.HomeLive do
 
   @impl true
   def mount(_params, session, socket) do
-    if DispensaWeb.Auth.valid?(session) do
-      today = today_in_rome()
+    case DispensaWeb.Auth.kitchen(session) do
+      {:ok, scope} ->
+        today = today_in_rome()
 
-      socket =
-        socket
-        |> assign(
-          today: today,
-          tab: "menu",
-          query: "",
-          range: "week",
-          store: "",
-          filter: "",
-          panel: nil,
-          slot: nil,
-          product_id: nil,
-          lookup: nil,
-          draft: %{},
-          edit: %{},
-          edit_name: "",
-          base_foods: Kitchen.catalog("catalog"),
-          base_recipes: Kitchen.catalog("recipes"),
-          doc: Kitchen.load()
-        )
+        socket =
+          socket
+          |> assign(
+            today: today,
+            tab: "menu",
+            query: "",
+            range: "week",
+            store: "",
+            filter: "",
+            panel: nil,
+            slot: nil,
+            product_id: nil,
+            lookup: nil,
+            draft: %{},
+            edit: %{},
+            edit_name: "",
+            base_foods: Kitchen.catalog("catalog"),
+            base_recipes: Kitchen.catalog("recipes"),
+            scope: scope,
+            doc: Kitchen.load(scope)
+          )
 
-      {:ok, open_day(socket, today)}
-    else
-      {:ok, redirect(socket, to: "/login")}
+        {:ok, open_day(socket, today)}
+
+      :error ->
+        {:ok, redirect(socket, to: "/login")}
     end
   end
 
@@ -99,10 +102,12 @@ defmodule DispensaWeb.HomeLive do
       recipes: r,
       meals: meals,
       targets: b["targets"],
+      prefs: b["stores"],
+      store_counts: Stores.counts(f),
       daily: total.(daily),
       weekly: total.(meals),
       eaten: total.(consumed),
-      shopping: Kitchen.shopping(to_buy, r, f, b["stock"])
+      shopping: Kitchen.shopping(to_buy, r, f, b["stock"], b["stores"]["preferred"])
     )
   end
 
@@ -113,7 +118,7 @@ defmodule DispensaWeb.HomeLive do
 
       :stale ->
         socket
-        |> assign(doc: Kitchen.load())
+        |> assign(doc: Kitchen.load(socket.assigns.scope))
         |> open_day(socket.assigns.date)
         |> put_flash(:error, "Dati aggiornati su un altro dispositivo. Ripeti la modifica.")
 
@@ -127,8 +132,9 @@ defmodule DispensaWeb.HomeLive do
     {:noreply, act(event, params, clear_flash(socket), socket.assigns)}
   end
 
-  defp act("nav", %{"tab" => tab}, s, _) when tab in @tabs do
-    assign(s, tab: tab, panel: nil, query: "", store: "", filter: "", slot: nil)
+  defp act("nav", %{"tab" => tab}, s, a) when tab in @tabs do
+    filter = if tab == "catalog" and a.prefs["preferred"] != [], do: "mine", else: ""
+    assign(s, tab: tab, panel: nil, query: "", store: filter, filter: "", slot: nil)
   end
 
   defp act("dismiss", _, s, _), do: s
@@ -140,6 +146,35 @@ defmodule DispensaWeb.HomeLive do
   defp act("week", %{"step" => step}, s, a) when step in ["7", "-7", "0"] do
     date = if step == "0", do: a.today, else: Date.add(a.date, String.to_integer(step))
     open_day(s, date)
+  end
+
+  defp act("save-stores", params, s, a) do
+    with {:ok, prefs} <- Stores.parse(params) do
+      body = Map.put(a.b, "stores", prefs)
+
+      {next, message} =
+        if params["apply"] == "yes" do
+          {:ok, updated} = Kitchen.generate(body, a.week, a.foods, a.recipes)
+          missing = 28 - map_size(Kitchen.meals(updated, a.week))
+
+          message =
+            if missing > 0,
+              do:
+                "Preferenze salvate. Pasti senza proposte: #{missing}. Prova ad aggiungere altri negozi.",
+              else: "Supermercati salvati e settimana aggiornata."
+
+          {updated, message}
+        else
+          {body, "Preferenze salvate per i prossimi menù."}
+        end
+
+      case persist(s, next) do
+        %{assigns: %{flash: %{"error" => _}}} = conflict -> conflict
+        saved -> put_flash(saved, :info, message)
+      end
+    else
+      {:error, reason} -> put_flash(s, :error, reason)
+    end
   end
 
   defp act("targets", p, s, a) do

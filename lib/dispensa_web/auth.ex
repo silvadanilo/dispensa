@@ -9,6 +9,9 @@ defmodule DispensaWeb.Auth do
 
   def valid?(_session), do: false
 
+  # The current password grants access to the existing household only.
+  def kitchen(session), do: if(valid?(session), do: {:ok, :home}, else: :error)
+
   def authenticate(password) when is_binary(password) and password != "" do
     if Plug.Crypto.secure_compare(
          :crypto.hash(:sha256, password),

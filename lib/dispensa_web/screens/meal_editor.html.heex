@@ -21,7 +21,7 @@
     <% f = @foods[id] %>
     <div class="ingredient" id={"line-#{id}"}>
       <button type="button" phx-click="product" phx-value-id={id}>
-        {f["name"]}<small>{f["brand"]} · {f["store"]}{if f["estimated"],do: " · stima"}</small>
+        {f["name"]}<small>{f["brand"]} · {Stores.shop(f,@prefs["preferred"])}{if f["estimated"],do: " · stima"}</small>
       </button>
       <input
         type="number"

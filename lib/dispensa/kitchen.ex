@@ -1,11 +1,11 @@
 defmodule Dispensa.Kitchen do
   @moduledoc """
-  Single household. One optimistic version includes both the diary and inventory:
+  One document per authenticated kitchen. A version includes the diary and inventory, so
   checking off a dish and using its ingredients is an atomic operation.
   """
   use Ecto.Schema
   import Ecto.Changeset
-  alias Dispensa.{Repo, Planner}
+  alias Dispensa.{Repo, Planner, Stores}
   @primary_key {:key, :string, autogenerate: false}
   schema "kitchen_documents" do
     field :body, :map
@@ -25,9 +25,10 @@ defmodule Dispensa.Kitchen do
   }
   def slots, do: @slots
 
-  def initial,
+  def initial(scope \\ :home),
     do: %{
       "targets" => @targets,
+      "stores" => Stores.defaults(scope),
       "ratings" => %{},
       "recipe_ratings" => %{},
       "stock" => %{},
@@ -36,13 +37,21 @@ defmodule Dispensa.Kitchen do
       "recipes" => %{}
     }
 
-  def load do
-    Repo.get(__MODULE__, "home") || begin_home()
+  # Scopes come only from the server's authentication boundary, never the form.
+  def load(:home), do: get_or_create(:home, "home")
+
+  def load({:user, id} = scope) when is_integer(id) and id > 0,
+    do: get_or_create(scope, "user:#{id}")
+
+  defp get_or_create(scope, key) do
+    doc = Repo.get(__MODULE__, key) || begin_kitchen(scope, key)
+    # Existing documents may predate preferences. Preserve explicit empty lists.
+    %{doc | body: Map.put_new(doc.body, "stores", Stores.defaults(scope))}
   end
 
-  defp begin_home do
-    Repo.insert!(%__MODULE__{key: "home", body: initial()}, on_conflict: :nothing)
-    Repo.get!(__MODULE__, "home")
+  defp begin_kitchen(scope, key) do
+    Repo.insert!(%__MODULE__{key: key, body: initial(scope)}, on_conflict: :nothing)
+    Repo.get!(__MODULE__, key)
   end
 
   def save(doc, body) do
@@ -117,6 +126,7 @@ defmodule Dispensa.Kitchen do
       recipe_ratings: body["recipe_ratings"],
       stock: body["stock"],
       stock_only: stock_only,
+      stores: body["stores"],
       locks: locks,
       seed: seed,
       avoid: avoid,
@@ -145,7 +155,7 @@ defmodule Dispensa.Kitchen do
   def sum(meals, recipes),
     do: Enum.reduce(meals, %{}, fn {_, m}, acc -> add(acc, items(m, recipes)) end)
 
-  def shopping(meals, recipes, foods, stock) do
+  def shopping(meals, recipes, foods, stock, choices \\ []) do
     need = meals |> Enum.reject(fn {_, m} -> m["done"] end) |> sum(recipes)
 
     for {id, q} <- need, remaining = q - Map.get(stock, id, 0), remaining > 0 do
@@ -155,12 +165,13 @@ defmodule Dispensa.Kitchen do
       %{
         id: id,
         food: f,
+        shop: Stores.shop(f, choices),
         need: remaining,
         packs: packs,
         buy: if(packs, do: packs * f["pack"], else: remaining)
       }
     end
-    |> Enum.sort_by(&{&1.food["store"], &1.food["name"]})
+    |> Enum.sort_by(&{Stores.order(&1.shop, choices), &1.shop, &1.food["name"]})
   end
 
   def toggle_done(body, week, k, recipes) do

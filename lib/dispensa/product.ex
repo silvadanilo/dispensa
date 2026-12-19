@@ -1,6 +1,5 @@
 defmodule Dispensa.Product do
-  @stores ["Lidl", "Tigros", "Esselunga", "KoRo", "Base", "Altro"]
-  def stores, do: @stores
+  def stores, do: Dispensa.Stores.labels()
   def uid, do: "my-" <> Base.url_encode64(:crypto.strong_rand_bytes(12), padding: false)
 
   def number(v, min, max) when is_binary(v) do
@@ -42,7 +41,7 @@ defmodule Dispensa.Product do
 
       not (String.length(name) in 2..90 and String.length(brand) <= 80 and
              String.length(ingredients) <= 3000 and p["unit"] in ~w(g ml) and
-               p["store"] in @stores) ->
+               p["store"] in stores()) ->
         {:error, "Verifica nome, ingredienti, negozio e unità."}
 
       Enum.any?(Map.values(macros), &is_nil/1) or (p["pack"] not in [nil, ""] and is_nil(pack)) ->

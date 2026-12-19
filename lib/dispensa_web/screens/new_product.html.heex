@@ -30,7 +30,16 @@
   <div class="fields">
     <label>Marca<input name="brand" maxlength="80" value={@draft["brand"]} /></label>
     <label>
-      Negozio<select name="store"><option :for={s <- Product.stores()}>{s}</option></select>
+      Negozio<select name="store" required><option value="" disabled selected>Scegli</option>
+      <optgroup
+          :if={@prefs["preferred"] != []}
+          label="I miei negozi"
+        >
+        <option :for={s <- @prefs["preferred"]}>{s}</option>
+      </optgroup>
+      <optgroup label="Altri negozi e prodotti base"><option :for={
+            s <- Product.stores() -- @prefs["preferred"]
+          }>{s}</option></optgroup></select>
     </label>
     <label>
       Confezione utile<input

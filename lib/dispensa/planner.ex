@@ -11,6 +11,8 @@ defmodule Dispensa.Planner do
   across the whole week. The result is a suggestion, not an exact optimum.
   """
 
+  alias Dispensa.Stores
+
   @zero %{kcal: 0.0, protein: 0.0, carbs: 0.0, fat: 0.0}
   @shares %{"breakfast" => 0.25, "lunch" => 0.31, "snack" => 0.14, "dinner" => 0.30}
   @slots for day <- 0..6, slot <- Map.keys(@shares), do: {day, slot}
@@ -28,6 +30,7 @@ defmodule Dispensa.Planner do
     avoid: %{},
     stock: %{},
     stock_only: false,
+    stores: %{"preferred" => [], "strict" => false},
     consumed_keys: []
   }
 
@@ -100,6 +103,7 @@ defmodule Dispensa.Planner do
 
   defp prepare(r, foods, opts) do
     ids = Map.keys(r["items"])
+    elsewhere = Stores.outside_items(r["items"], foods, opts.stores["preferred"])
     votes = Enum.map(ids, &opts.ratings[&1])
     recipe_vote = opts.recipe_ratings[r["id"]]
     gluten = Enum.any?(ids, fn id -> foods[id]["gluten"] == true end)
@@ -113,9 +117,13 @@ defmodule Dispensa.Planner do
       macros: totals(foods, r["items"]),
       excluded: 1 in [recipe_vote | votes],
       fallback: 2 in [recipe_vote | votes],
+      elsewhere: elsewhere,
       available:
-        not opts.stock_only or
-          Enum.all?(r["items"], fn {id, quantity} -> Map.get(opts.stock, id, 0) >= quantity end),
+        if(opts.stock_only,
+          do:
+            Enum.all?(r["items"], fn {id, quantity} -> Map.get(opts.stock, id, 0) >= quantity end),
+          else: not opts.stores["strict"] or elsewhere == []
+        ),
       preference:
         reward(recipe_vote) + Enum.sum(Enum.map(votes, &reward/1)) / max(length(ids), 1) -
           if(gluten, do: 0.9, else: 0.0)
@@ -214,7 +222,13 @@ defmodule Dispensa.Planner do
 
     # A small deterministic tie breaker also allows alternate weekly menus.
     jitter = :erlang.phash2({opts.seed, key, m.id}, 1000) / 2500
-    daily + 5.0 * weekly + variety + packs - m.preference + jitter
+    # Charge a preference cost only for products that would need a purchase.
+    trips =
+      Enum.count(m.elsewhere, fn id ->
+        Map.get(c.used, id, 0) + m.items[id] > Map.get(opts.stock, id, 0)
+      end)
+
+    daily + 5.0 * weekly + variety + packs - m.preference + jitter + 3.5 * trips
   end
 
   defp waste(used, pack) when is_number(pack) and pack > 0 and used > 0 do

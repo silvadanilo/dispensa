@@ -221,3 +221,23 @@ li{margin-bottom:8px}
 .suggest .pill{margin-right:8px;min-height:37px}
 .suggest .icon{width:16px}
 .backdrop{position:absolute;inset:0;width:100%;height:100%}
+
+/* Retailer preferences */
+.store-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.store-choice{grid-template-columns:auto 1fr auto;align-items:center;gap:9px;padding:12px;border:1px solid var(--faint);border-radius:13px;cursor:pointer}
+.store-choice:has(:checked){background:#e8f3e8;border-color:#94bca2}
+.store-choice small{font-size:12px;font-variant-numeric:tabular-nums}
+.shops-card details{border-bottom:1px solid var(--faint);padding:0 0 16px}
+.shops-card summary{font-weight:600;color:var(--green);font-size:15px}
+.shops-card details>small{margin:8px 0 14px}
+.shops-card .check+small{margin-top:-9px}
+.shops-link{background:var(--soft);border-radius:13px;padding:12px 14px;gap:12px;color:var(--pine);font-size:14px;font-weight:600;margin-bottom:16px;text-align:left}
+.shops-link .icon:last-child{margin-left:auto}
+@media(max-width:600px){
+  .shops-link{width:100%;font-size:13px}
+  .store-choice{padding:10px 8px;gap:6px;font-size:13px}
+  .store-choice input{width:18px;height:18px}
+  .store-grid{gap:7px}
+  .shops-card h2{font-size:25px}
+}
+@media(max-width:355px){.store-grid{grid-template-columns:1fr}}

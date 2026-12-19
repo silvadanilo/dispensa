@@ -1,0 +1,46 @@
+<section class="card shops-card">
+  <div>
+    <p class="eyebrow">Spesa e menù</p>
+    <h2>Supermercati preferiti</h2>
+  </div>
+  <p class="muted">
+    Scegli dove fai la spesa. I numeri indicano i prodotti in catalogo, senza garanzia di disponibilità nel punto vendita.
+  </p>
+  <% {active, other} =
+    Enum.split_with(Stores.retailers(), fn name ->
+      @store_counts[name] || name in @prefs["preferred"]
+    end) %>
+  <form id="store-preferences" phx-submit="save-stores">
+    <div class="store-grid">
+      <label :for={name <- active} class="store-choice">
+        <input type="checkbox" name="stores[]" value={name} checked={name in @prefs["preferred"]} />
+        <span>{name}</span><small>{@store_counts[name] || 0}</small>
+      </label>
+    </div>
+    <details :if={other != []} id="other-stores">
+      <summary>Altri supermercati ({length(other)})</summary>
+      <small>
+        Puoi aggiungere i loro prodotti in Scopri, anche se il catalogo è ancora vuoto.
+      </small>
+      <div class="store-grid">
+        <label :for={name <- other} class="store-choice">
+          <input type="checkbox" name="stores[]" value={name} />
+          <span>{name}</span><small>0</small>
+        </label>
+      </div>
+    </details>
+    <label class="check">
+      <input type="checkbox" name="strict" value="yes" checked={@prefs["strict"]} />Solo questi negozi nei menù automatici
+    </label>
+    <small>
+      Di norma il menù dà priorità ai tuoi negozi. Con il filtro esclusivo alcuni pasti potrebbero restare vuoti. Restano ammessi gli alimenti Base e puoi sempre usare le tue scorte.
+    </small>
+    <label class="check">
+      <input type="checkbox" id={"apply-week-#{@doc.version}"} name="apply" value="yes" />Rigenera anche la settimana aperta
+    </label>
+    <small>
+      I pasti fissati e quelli registrati non cambiano. Deseleziona tutti i negozi e il filtro esclusivo per togliere le preferenze.
+    </small>
+    <button class="primary" phx-disable-with="Salvataggio…">Salva supermercati</button>
+  </form>
+</section>

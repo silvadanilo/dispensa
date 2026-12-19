@@ -22,11 +22,16 @@
   <section
     :for={
       {store, rows} <-
-        Enum.chunk_by(@shopping, & &1.food["store"]) |> Enum.map(&{hd(&1).food["store"], &1})
+        Enum.chunk_by(@shopping, & &1.shop) |> Enum.map(&{hd(&1).shop, &1})
     }
     class="card"
   >
     <h2>{store} <span class="pill">{length(rows)}</span></h2>
+    <small :if={
+      @prefs["preferred"] != [] and store not in @prefs["preferred"] and store != "Base"
+    }>
+      Fuori dai tuoi negozi preferiti
+    </small>
     <div :for={row <- rows} class="item">
       <button
         class="circle tick"

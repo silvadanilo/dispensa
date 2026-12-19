@@ -21,7 +21,7 @@ defmodule DispensaWeb.HomeLiveTest do
     %{view: view, week: week}
   end
 
-  defp body, do: Kitchen.load().body
+  defp body, do: Kitchen.load(:home).body
   defp meals(week), do: Kitchen.meals(body(), week)
 
   test "changing lunch portions, logging and undoing updates stock exactly once", %{
@@ -196,5 +196,65 @@ defmodule DispensaWeb.HomeLiveTest do
     render_click(view, "dismiss")
     assert has_element?(view, "#pop-new")
     assert body()["foods"] == %{}
+  end
+
+  test "store preferences are independent of targets, diary and stock", %{view: view} do
+    render_click(view, "nav", %{"tab" => "settings"})
+    before = body()
+
+    for shop <- ~w(Esselunga KoRo Lidl Tigros) do
+      assert has_element?(view, "#store-preferences input[value=#{shop}][checked]")
+    end
+
+    refute has_element?(view, "#store-preferences input[value=Conad][checked]")
+
+    render_submit(view, "save-stores", %{
+      "stores" => ["Lidl", "KoRo"],
+      "strict" => "yes",
+      "scope" => "user:5"
+    })
+
+    assert body()["stores"] == %{"preferred" => ["KoRo", "Lidl"], "strict" => true}
+    assert Map.delete(body(), "stores") == Map.delete(before, "stores")
+    render_click(view, "nav", %{"tab" => "catalog"})
+    assert has_element?(view, "#filters option[value=mine][selected]")
+    assert has_element?(view, ".food[phx-value-id=avena]")
+    refute has_element?(view, ".food[phx-value-id=soia]")
+    render_change(view, "search", %{"store" => "Tigros"})
+    assert has_element?(view, ".food[phx-value-id=soia]")
+    render_click(view, "new")
+    assert has_element?(view, ~s|optgroup[label="I miei negozi"] option|, "KoRo")
+  end
+
+  test "saving strict mode validates stores and optional regeneration preserves locks", %{
+    view: view,
+    week: week
+  } do
+    render_click(view, "done", %{"slot" => "breakfast"})
+    render_click(view, "pin", %{"slot" => "lunch"})
+    original = body()
+    render_click(view, "nav", %{"tab" => "settings"})
+    render_submit(view, "save-stores", %{"strict" => "yes"})
+    assert has_element?(view, ".notice.error")
+    assert body() == original
+
+    render_submit(view, "save-stores", %{
+      "stores" => ["KoRo"],
+      "strict" => "yes",
+      "apply" => "yes"
+    })
+
+    assert body()["weeks"][week]["seed"] > original["weeks"][week]["seed"]
+    current = meals(week)
+
+    for k <- ["0-breakfast", "0-lunch"],
+        do: assert(current[k] == Kitchen.meals(original, week)[k])
+
+    foods = Kitchen.catalog("catalog")
+    recipes = Kitchen.catalog("recipes")
+
+    for {k, m} <- current, k not in ["0-breakfast", "0-lunch"] do
+      assert Dispensa.Stores.outside_items(Kitchen.items(m, recipes), foods, ["KoRo"]) == []
+    end
   end
 end

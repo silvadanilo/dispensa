@@ -2,6 +2,16 @@
 
 Applicazione privata per un singolo nucleo domestico. Organizza il menù vegano settimanale in base a obiettivi nutrizionali, voti e tempo di preparazione. Registrare un pasto aggiorna il diario, le scorte e la lista della spesa. Tutti i dispositivi con accesso condividono gli stessi dati.
 
+## Supermercati e prodotti
+
+In **Preferenze → Supermercati preferiti** si possono selezionare più catene. La scelta vale per i prossimi menù. La settimana aperta cambia solo se si seleziona la rigenerazione, che preserva pasti fissati e registrati. Senza preferenze sono disponibili tutti i negozi.
+
+- **Scopri** si apre sui negozi preferiti e sugli alimenti Base. È possibile passare a tutti i prodotti o a un solo negozio. Le idee veloci usano prodotti del catalogo senza voto o scorte e collegati a una ricetta rapida. Non c’è un aggiornamento automatico dai supermercati. I numeri indicano le schede disponibili, non la giacenza in negozio.
+- **Menù** favorisce gli acquisti nei negozi scelti. Il filtro esclusivo ammette questi negozi e gli alimenti Base. Può lasciare pasti vuoti. Una sostituzione richiesta esplicitamente con le sole scorte usa invece ciò che è già disponibile.
+- **Spesa** sceglie un solo negozio per prodotto. Per la stessa confezione venduta in più catene, il campo facoltativo `also_at` nel catalogo associa ogni ulteriore catena alla sua fonte. Quantità, scorta e voto rimangono unici.
+
+L’accesso attuale identifica sempre la cucina esistente `home`. Le preferenze risiedono nel suo documento PostgreSQL insieme a pasti, scorte e voti. La persistenza distingue anche documenti individuali senza ereditare i negozi del proprietario. Non sono ancora disponibili registrazione o accessi individuali.
+
 ## Avvio locale
 
 Il [Dockerfile](Dockerfile) usa Elixir 1.18.4 e Erlang/OTP 27.3.4.1. Servono PostgreSQL, Hex e Rebar. Gli asset provengono dalle dipendenze Phoenix, senza Node.js.

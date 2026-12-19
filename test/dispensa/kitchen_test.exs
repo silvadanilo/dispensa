@@ -26,14 +26,14 @@ defmodule Dispensa.KitchenTest do
   test "a second tab cannot overwrite a committed diary and stock change" do
     :ok = Sandbox.checkout(Repo)
     initial = with_meals(%{"0-lunch" => @meal}) |> Map.put("stock", %{"beans" => 250})
-    {:ok, first} = Kitchen.save(Kitchen.load(), initial)
-    second = Kitchen.load()
+    {:ok, first} = Kitchen.save(Kitchen.load(:home), initial)
+    second = Kitchen.load(:home)
 
     logged = Kitchen.toggle_done(first.body, @week, "0-lunch", @recipes)
     assert {:ok, saved} = Kitchen.save(first, logged)
     assert saved.version == first.version + 1
     assert :stale = Kitchen.save(second, put_in(second.body, ["stock", "beans"], 800))
-    assert Kitchen.load().body == logged
+    assert Kitchen.load(:home).body == logged
   end
 
   test "regeneration preserves distinct portions without offering snapshots as recipes" do

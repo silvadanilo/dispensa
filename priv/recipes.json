@@ -1123,5 +1123,51 @@
       "Mescola con i ceci rimasti, i pomodorini interi lavati e l’insalata. Profuma con origano e servi con il pane."
     ],
     "pizza": false
+  },
+  {
+    "id": "avena-cacao-croccante",
+    "name": "Avena al cacao con banana e soia croccante",
+    "slots": [
+      "breakfast"
+    ],
+    "mode": "instant",
+    "minutes": 3,
+    "total": 3,
+    "items": {
+      "avena": 55,
+      "sojasun": 250,
+      "banana": 100,
+      "crispies": 20,
+      "cacao": 5
+    },
+    "steps": [
+      "Schiaccia la banana con una forchetta, poi mescola con lo yogurt e il cacao.",
+      "Aggiungi i fiocchi di avena e completa con le palline croccanti di soia al momento di mangiare."
+    ],
+    "pizza": false
+  },
+  {
+    "id": "piadina-tofu-kimchi",
+    "name": "Piadina con tofu rosso, kimchi e crema di arachidi",
+    "slots": [
+      "lunch",
+      "dinner"
+    ],
+    "mode": "instant",
+    "minutes": 4,
+    "total": 5,
+    "items": {
+      "piadina": 100,
+      "tofu-rosso": 120,
+      "kimchi": 50,
+      "insalata": 50,
+      "arachidi": 20,
+      "limone": 10
+    },
+    "steps": [
+      "Mescola le arachidi in polvere con il succo di limone e poca acqua per ottenere una crema.",
+      "Scalda la piadina come indicato sulla confezione. Spalma la crema e aggiungi il tofu pronto sbriciolato, il kimchi sgocciolato e l’insalata. Arrotola e servi."
+    ],
+    "pizza": false
   }
 ]

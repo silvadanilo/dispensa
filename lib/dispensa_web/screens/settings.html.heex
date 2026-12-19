@@ -1,7 +1,8 @@
 <div class="narrow">
-  <p class="eyebrow">Preferenze</p>
-  <h1>Obiettivi giornalieri</h1>
+  <h1>Preferenze</h1>
+  {stores(assigns)}
   <section class="card">
+    <h2>Obiettivi giornalieri</h2>
     <p :if={!@targets["set"]} class="warn">
       Valori iniziali modificabili. Per le proteine il riferimento è il punto medio tra 125 e 135 g.
     </p>

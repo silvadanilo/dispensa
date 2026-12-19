@@ -109,12 +109,19 @@ defmodule DispensaWeb.Display do
     end
   end
 
+  defp matches_shop?(_, "", _), do: true
+
+  defp matches_shop?(food, "mine", prefs),
+    do: not Dispensa.Stores.outside?(food, prefs["preferred"])
+
+  defp matches_shop?(food, shop, _), do: shop in Dispensa.Stores.outlets(food)
+
   def all_foods(a) do
     q = String.downcase(String.trim(a.query))
 
     for {id, f} <- a.foods,
         a.tab != "pantry" or (a.b["stock"][id] || 0) > 0,
-        a.store == "" or f["store"] == a.store,
+        matches_shop?(f, a.store, a.prefs),
         a.filter == "" or (a.filter == "new" && !a.b["ratings"][id]) or
           (a.filter == "likes" && a.b["ratings"][id] in [4, 5]) or
           (a.filter == "excluded" && a.b["ratings"][id] == 1) or

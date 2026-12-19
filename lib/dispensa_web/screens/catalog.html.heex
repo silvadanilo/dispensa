@@ -11,6 +11,15 @@
     <.icon name="plus" />Scorte
   </button>
 </div>
+<button :if={@tab == "catalog"} class="shops-link" phx-click="nav" phx-value-tab="settings">
+  <.icon name="settings" />
+  <span>
+    {if @prefs["preferred"] == [],
+      do: "Scegli i tuoi supermercati",
+      else: Enum.join(@prefs["preferred"], " · ")}
+  </span>
+  <.icon name="next" />
+</button>
 <form id="filters" class="filters" phx-change="search" phx-submit="search">
   <input
     type="search"
@@ -21,8 +30,18 @@
     phx-debounce="180"
   />
   <select name="store" aria-label="Negozio">
-    <option value="">Tutti i negozi</option>
-    <option :for={store <- Product.stores()} selected={@store == store}>{store}</option>
+    <option :if={@prefs["preferred"] != []} value="mine" selected={@store == "mine"}>
+      I miei negozi + Base
+    </option>
+    <option value="" selected={@store == ""}>Tutti i negozi</option>
+    <option
+      :for={store <- Product.stores()}
+      :if={@store_counts[store] || store in @prefs["preferred"]}
+      value={store}
+      selected={@store == store}
+    >
+      {store} ({@store_counts[store] || 0})
+    </option>
   </select>
   <select name="filter" aria-label="Preferenza">
     <option value="">Tutti i prodotti</option>
@@ -45,7 +64,7 @@
 <details :if={@tab == "catalog"} class="discover card">
   <summary>Idee veloci da provare</summary>
   <p class="muted">
-    Fino a dieci prodotti senza voto e senza scorte, ordinati per proteine nella porzione e facilità di preparazione. Puoi filtrarli per negozio.
+    Fino a dieci prodotti del catalogo, senza voto e senza scorte. Li ordiniamo per proteine nella porzione e facilità di preparazione. Puoi aggiungere prodotti a mano o con il codice a barre.
   </p>
   <% picks = discover(list, assigns) %>
   <small :if={picks == []}>Nessun suggerimento con questi filtri.</small>
@@ -57,7 +76,7 @@
   >
     <img alt="" width="50" src={"/art/"<>art(r["id"],hd(r["slots"]))<>".svg"} />
     <span>
-      {f["name"]} · {f["store"]}<small>{r["name"]} · {r["minutes"]} min attivi</small>
+      {f["name"]} · {Enum.join(Stores.outlets(f), " / ")}<small>{r["name"]} · {r["minutes"]} min attivi</small>
       <small>
         {round(protein)} g di proteine da {fmt(r["items"][f["id"]])} {f["unit"]} di prodotto
       </small>
@@ -82,7 +101,7 @@
 <div class="cards">
   <button :for={f <- list} class="card food" phx-click="product" phx-value-id={f["id"]}>
     <span class="row">
-      <span class="eyebrow">{f["store"]} · {f["brand"]}</span><b
+      <span class="eyebrow">{Enum.join(Stores.outlets(f), " / ")} · {f["brand"]}</span><b
         :if={@b["ratings"][f["id"]]}
         class="pill"
       >{@b["ratings"][f["id"]]}/5</b>
