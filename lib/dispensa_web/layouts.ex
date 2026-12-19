@@ -21,6 +21,9 @@ defmodule DispensaWeb.Layouts do
         </script>
         <script defer src="/vendor/phoenix_live_view.min.js">
         </script>
+        <link rel="stylesheet" href="/imports.css" />
+        <script defer src="/capture.js">
+        </script>
         <script defer src="/app.js">
         </script>
       </head>

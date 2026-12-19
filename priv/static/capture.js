@@ -1,0 +1,115 @@
+// The original never leaves the device. Only upload the selected rectangle,
+// rasterised without metadata. Consent applies to one exact crop only.
+window.DispensaCapture = {
+  mounted() {
+    const find = sel => this.el.querySelector(sel)
+    const input = find('[data-camera]')
+    const editor = find('[data-editor]')
+    const status = find('[data-local]')
+    const canvas = find('canvas')
+    const edges = Array.from(this.el.querySelectorAll('input[data-edge]'))
+    let turn = 0, image = null, crop = null, generation = 0
+    const reset = () => {
+      crop = null
+      generation++
+      const consent = document.getElementById('consent-photo')
+      if (consent) consent.checked = false
+      this.pushEvent('new-photo', {})
+    }
+    const clear = () => {
+      if (image) image.close()
+      image = crop = null
+      input.value = ''
+      canvas.width = canvas.height = 1
+      editor.hidden = true
+      status.textContent = ''
+    }
+    this.clear = clear
+    const draw = () => {
+      if (!image) return
+      reset()
+      const rotated = turn%2
+      const w = rotated ? image.height : image.width
+      const h = rotated ? image.width : image.height
+      const {top, left, bottom, right} = Object.fromEntries(edges.map(e => [e.dataset.edge, Number(e.value)/100]))
+      if (left + right > .96 || top + bottom > .96) {
+        canvas.width = canvas.height = 1
+        status.textContent = 'Lascia visibile una parte più grande della foto.'
+        return
+      }
+      const width = w*(1-left-right), height = h*(1-top-bottom)
+      const scale = Math.min(1,1800/Math.max(width,height))
+      canvas.width = Math.round(width*scale)
+      canvas.height = Math.round(height*scale)
+      const ctx = canvas.getContext('2d')
+      ctx.fillStyle = 'white'
+      ctx.fillRect(0,0,canvas.width,canvas.height)
+      ctx.scale(scale,scale)
+      ctx.translate(w*(.5-left),h*(.5-top))
+      ctx.rotate(turn*Math.PI/2)
+      ctx.drawImage(image,-image.width/2,-image.height/2)
+      status.textContent = 'Controlla il ritaglio prima di inviarlo.'
+    }
+    input.onchange = async () => {
+      const file = input.files[0]
+      if (!file) return
+      clear()
+      reset()
+      if (file.size > 24000000 || !/^image\/(jpeg|png|webp|heic|heif|avif)$/i.test(file.type)) {
+        status.textContent = 'Scegli una foto JPEG, PNG o WebP fino a 24 MB.'
+        return
+      }
+      const current = generation
+      try {
+        const bitmap = await createImageBitmap(file)
+        if (generation !== current || !this.el.isConnected) { bitmap.close(); return }
+        image = bitmap
+        editor.hidden = false
+        turn = 0
+        edges.forEach(e => { e.value = 0 })
+        draw()
+      } catch {
+        status.textContent = 'Foto non leggibile. Prova con un JPEG o trascrivi le righe.'
+      }
+    }
+    edges.forEach(e => { e.onchange = draw })
+    find('[data-rotate]').onclick = () => { turn = (turn+1)%4; draw() }
+    find('[data-clear]').onclick = () => { clear(); reset() }
+    const jpeg = q => new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', q))
+    const send = async vision => {
+      const consent = document.getElementById('consent-photo')
+      if (!image || canvas.width < 24 || canvas.height < 24) return
+      if (vision && (!consent?.checked || !crop)) {
+        status.textContent = 'Prima leggi il ritaglio e autorizza l’invio.'
+        consent?.focus()
+        return
+      }
+      const current = generation
+      if (!vision) {
+        const first = await jpeg(.90)
+        const result = first?.size > 2000000 ? await jpeg(.82) : first
+        if (current !== generation) return
+        if (!result || result.size > 2000000) {
+          status.textContent = 'Ritaglia una zona più piccola e riprova.'
+          return
+        }
+        crop = result
+      }
+      if (consent) consent.checked = false
+      this.pushEvent('prepare',{method: vision ? 'vision' : 'local',consent: vision}, () => {
+        if (current !== generation || !crop || !this.el.isConnected) return
+        this.upload('photo',[new File([crop], 'ritaglio.jpg', {type:'image/jpeg'})])
+        status.textContent = ''
+      })
+    }
+    find('[data-send]').onclick = () => send(false)
+    this.onVision = event => {
+      if (event.target.closest('#send-vision')) send(true)
+    }
+    document.addEventListener('click', this.onVision)
+  },
+  destroyed() {
+    this.clear()
+    document.removeEventListener('click', this.onVision)
+  }
+}

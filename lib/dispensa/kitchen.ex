@@ -86,7 +86,7 @@ defmodule Dispensa.Kitchen do
   def key({day, slot}), do: "#{day}-#{slot}"
   def meals(body, week), do: get_in(body, ["weeks", week, "meals"]) || %{}
 
-  def generate(body, week, foods, recipes, change \\ :all) do
+  def generate(body, week, foods, recipes, change \\ :all, today \\ nil) do
     prev =
       body["weeks"][week] ||
         %{
@@ -152,6 +152,12 @@ defmodule Dispensa.Kitchen do
       consumed_keys: for({k, m} <- locked, m["done"], do: k),
       modes: Map.new(@keys, &{&1, modes[key(&1)] || t["mode"] || "any"})
     }
+
+    # Only the explicit weekly regeneration action supplies a local date.
+    opts =
+      if today && is_nil(swap),
+        do: Map.merge(opts, Dispensa.Costs.planning(body, foods, week, today)),
+        else: opts
 
     plan = Planner.portion_plan(foods, Map.values(recipes) ++ snapshots, opts)
 

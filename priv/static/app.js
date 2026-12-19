@@ -173,6 +173,6 @@ const Voice = {
   }
 }
 
-const liveSocket = new LiveView.LiveSocket("/live", Phoenix.Socket, {params:{_csrf_token:csrf},hooks:{Kitchen, Profile, Voice}})
+const liveSocket = new LiveView.LiveSocket("/live", Phoenix.Socket, {params:{_csrf_token:csrf},hooks:{Kitchen, Profile, Voice, Capture:window.DispensaCapture}})
 liveSocket.connect()
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(()=>{})

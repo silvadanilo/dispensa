@@ -23,6 +23,7 @@ FROM debian:bookworm-slim
 ENV LANG=C.UTF-8 PORT=5000
 RUN apt-get update \
  && apt-get install -y --no-install-recommends libstdc++6 openssl libncurses6 ca-certificates \
+    libjpeg-turbo-progs imagemagick-6.q16 tesseract-ocr tesseract-ocr-ita tesseract-ocr-eng zbar-tools util-linux \
  && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app

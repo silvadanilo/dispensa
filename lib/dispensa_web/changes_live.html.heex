@@ -1,0 +1,228 @@
+<div id="meal-changes" class="profile-page">
+  <header>
+    <div class="top">
+      <a class="brand" href="/">
+        <img src="/art/logo.svg" alt="" width="38" height="38" />Dispensa
+      </a>
+      <a class="text-btn" href="/">Torna al menù →</a>
+    </div>
+  </header>
+  <div class="lost" role="status">Connessione interrotta. Ricontrolla la bozza.</div>
+  <main>
+    <div class="narrow">
+      <button
+        :for={k <- [:info, :error]}
+        :if={Phoenix.Flash.get(@flash, k)}
+        role="alert"
+        class={["status-banner", k]}
+        phx-click="dismiss"
+      >
+        {Phoenix.Flash.get(@flash, k)} <span aria-hidden="true">×</span>
+      </button>
+      <div class="profile-heading">
+        <p class="eyebrow">Menù della settimana</p>
+        <h1>Correggi i pasti</h1>
+      </div>
+      <%= if @preview do %>
+        <section class="card profile-summary" id="changes-preview" role="status">
+          <h2>{dayname(@date)} {datelabel(@date)}</h2>
+          <div :for={row <- @preview.rows} class="stack">
+            <h3>{slotname(row.slot)}</h3>
+            <div :for={{label, meal} <- [{"Prima", row.before}, {"Dopo", row.after}]}>
+              <span class="eyebrow">{label}</span>
+              <strong>{@recipes[meal["id"]]["name"]}</strong>
+              <small :for={{id, qty} <- Enum.sort(Kitchen.items(meal, @recipes))}>
+                {fmt(qty)} {@foods[id]["unit"]} · {@foods[id]["name"]} {@foods[id]["brand"]}
+              </small>
+              <.nutrition t={Planner.totals(@foods, Kitchen.items(meal, @recipes))} />
+            </div>
+          </div>
+          <p>
+            La modifica fissa i pasti indicati solo per questo giorno. Le scorte cambieranno quando registrerai il consumo.
+          </p>
+          <small :if={@preview.portion}>
+            Il nome e le istruzioni della ricetta restano quelli originali.
+          </small>
+          <form id="changes-confirm" phx-submit="confirm">
+            <%= if portion = @preview.portion do %>
+              <label class="check">
+                <input type="checkbox" name="remember" value="yes" />
+                Ricorda {fmt(portion.amount)} {portion.unit} di {@foods[portion.id]["name"]} come porzione abituale
+              </label>
+              <small>
+                Potrai riutilizzarla su richiesta. Il formato in vendita e i voti restano invariati.
+              </small>
+            <% end %>
+            <input type="hidden" name="apply" value="yes" />
+            <button class="primary">Conferma modifica</button>
+            <button class="text-btn" type="button" phx-click="cancel">Annulla</button>
+          </form>
+        </section>
+      <% else %>
+        <section class="card">
+          <form id="meal-choice" phx-change="select" phx-submit="select">
+            <label>
+              Giorno
+              <select name="day" disabled={@busy}>
+                <option :for={i <- 0..6} value={i} selected={Date.add(@monday, i) == @date}>
+                  {dayname(Date.add(@monday, i))} {datelabel(Date.add(@monday, i))}
+                </option>
+              </select>
+            </label>
+            <label :if={@slot}>
+              Pasto da registrare
+              <select name="slot" disabled={@busy}>
+                <option :for={{slot, m} <- @pending} value={slot} selected={slot == @slot}>
+                  {slotname(slot)} · {@recipes[m["id"]]["name"]}
+                </option>
+              </select>
+            </label>
+          </form>
+          <small :if={!@slot}>
+            Nessun pasto da correggere per questo giorno. Apri il menù per pianificarlo o annulla la registrazione di un pasto.
+          </small>
+          <div :if={@slot} class="profile-chips">
+            <span :for={{id, qty} <- Enum.sort(@items)}>
+              {@foods[id]["name"]} · {fmt(qty)} {@foods[id]["unit"]}
+            </span>
+          </div>
+        </section>
+        <%= if @slot do %>
+          <section
+            class="card voice-card"
+            id={if @voice, do: "voice-card", else: "text-card"}
+            phx-hook={if @voice, do: "Voice"}
+            data-busy={if @busy, do: "yes", else: "no"}
+          >
+            <h2>Scrivi o detta</h2>
+            <small>
+              Puoi scrivere «Scambia pranzo e cena», «Porta il riso a 90 g» o «Sostituisci il riso con 80 g di quinoa». Il testo viene interpretato in Dispensa.
+            </small>
+            <form id="message-form" phx-change="compose" phx-submit="preview">
+              <textarea
+                aria-label="Correzione"
+                id={"change-#{@revision}"}
+                name="message"
+                rows="2"
+                maxlength="300"
+                required
+                placeholder="Modifica il pasto selezionato…"
+                disabled={@busy}
+              >{@message}</textarea>
+              <button :if={@voice} type="button" class="secondary" data-record disabled={@busy}>
+                Registra vocale
+              </button>
+              <button class="primary" disabled={@busy}>
+                {if @busy, do: "Trascrizione…", else: "Vedi anteprima"}
+              </button>
+            </form>
+            <%= if @voice do %>
+              <form id="audio-upload" phx-change="voice-change" phx-submit="voice-change">
+                <.live_file_input upload={@uploads.voice} hidden tabindex="-1" />
+                <span :for={e <- @uploads.voice.entries}>Caricamento {e.progress}%</span>
+              </form>
+              <small id="recording-status" role="status" phx-update="ignore">
+                Massimo 60 secondi. Controlla la trascrizione prima dell’anteprima.
+              </small>
+              <button class="text-btn" phx-click="mute" disabled={@busy}>Disattiva voce</button>
+            <% else %>
+              <form :if={@ai} phx-submit="consent" id="voice-consent">
+                <label class="check">
+                  <input name="share" type="checkbox" value="yes" required />Acconsento a inviare l’audio a OpenAI per la trascrizione.
+                </label>
+                <small>
+                  La voce usa il credito condiviso di 10 USD per account. Dispensa non conserva l’audio.
+                </small>
+                <button class="secondary">Attiva voce</button>
+              </form>
+            <% end %>
+          </section>
+          <section class="card">
+            <h2>Modifica a mano</h2>
+            <form id="food-change" phx-change="ingredients" phx-submit="preview">
+              <label>
+                Ingrediente
+                <select name="from">
+                  <option :for={{id, q} <- Enum.sort(@items)} selected={id == @from} value={id}>
+                    {@foods[id]["name"]} · {fmt(q)} {@foods[id]["unit"]}
+                  </option>
+                </select>
+              </label>
+              <label>
+                Sostituisci con
+                <select name="to">
+                  <option value="" selected={!@to}>Mantieni l’ingrediente</option>
+                  <option
+                    :for={f <- sorted(Map.values(@foods))}
+                    :if={
+                      !f["duplicate_of"] && !@items[f["id"]] && @doc.body["ratings"][f["id"]] != 1
+                    }
+                    value={f["id"]}
+                    selected={@to == f["id"]}
+                  >
+                    {f["name"]} · {f["brand"]} · {f["store"]} {if f["pack"],
+                      do: "#{fmt(f["pack"])} #{f["unit"]}"}
+                  </option>
+                </select>
+              </label>
+              <% target = @to || @from %>
+              <label>
+                Quantità in {@foods[target]["unit"]}
+                <input
+                  id={"qty-#{@from}-#{target}"}
+                  name="qty"
+                  type="number"
+                  step="0.01"
+                  min="0.01"
+                  max="10000"
+                  required
+                  value={if !@to, do: @items[@from]}
+                />
+              </label>
+              <input type="hidden" name="unit" value={@foods[target]["unit"]} />
+              <button
+                :if={usual = MealChanges.usual(@doc.body, target, @foods)}
+                type="button"
+                class="secondary"
+                phx-click="preview"
+                phx-value-from={@from}
+                phx-value-to={target}
+                phx-value-qty="usual"
+                disabled={@busy}
+              >
+                Usa la porzione abituale · {fmt(usual)} {@foods[target]["unit"]}
+              </button>
+              <button class="primary" disabled={@busy}>Rivedi ingrediente</button>
+            </form>
+            <form :if={length(@pending) > 1} id="meal-swap" phx-submit="preview">
+              <label>
+                Scambia {String.downcase(slotname(@slot))} con
+                <select name="swap">
+                  <option :for={{slot, m} <- @pending} :if={slot != @slot} value={slot}>
+                    {slotname(slot)} · {@recipes[m["id"]]["name"]}
+                  </option>
+                </select>
+              </label>
+              <button class="secondary" disabled={@busy}>Rivedi lo scambio</button>
+            </form>
+          </section>
+        <% end %>
+        <section :if={map_size(@doc.body["habitual_portions"] || %{}) > 0} class="card">
+          <h2>Porzioni abituali</h2>
+          <div :for={{id, p} <- @doc.body["habitual_portions"]} :if={@foods[id]} class="row">
+            <span>{@foods[id]["name"]} · {fmt(p["amount"])} {p["unit"]}</span>
+            <button
+              class="text-btn"
+              phx-click="forget"
+              phx-value-id={id}
+              data-confirm="Dimenticare questa porzione abituale?"
+              disabled={@busy}
+            >
+              Dimentica
+            </button>
+          </div>
+        </section>
+      <% end %>
+    </div>
+  </main>
+</div>

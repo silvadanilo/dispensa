@@ -18,6 +18,14 @@ config :dispensa, DispensaWeb.Endpoint,
 config :phoenix, :json_library, Jason
 
 config :phoenix, :filter_parameters, [
+  "text",
+  "receipt",
+  "raw",
+  "shelf",
+  "lot",
+  "quantity",
+  "photo",
+  "transcript",
   "password",
   "secret",
   "token",

@@ -18,7 +18,7 @@ defmodule DispensaWeb.Endpoint do
     at: "/",
     from: :dispensa,
     only:
-      ~w(art vendor app.css accounts.css profile.css progress.css app.js sw.js manifest.webmanifest icon.svg)
+      ~w(art vendor app.css accounts.css profile.css progress.css imports.css capture.js app.js sw.js manifest.webmanifest icon.svg)
 
   plug Plug.RequestId
   plug Plug.Telemetry, event_prefix: [:phoenix, :endpoint]

@@ -112,7 +112,7 @@
               OpenAI <span class="pill">{if @ai, do: "Configurato", else: "Da configurare"}</span>
             </summary>
             <p>
-              Ogni account, incluso il tuo, ha un budget totale di 10 USD per chat e vocali, senza rinnovo automatico.
+              Ogni account, incluso il tuo, ha un budget totale di 10 USD per chat, vocali e foto, senza rinnovo automatico.
             </p>
             <p :if={@env_key}>La chiave è configurata su Dokku.</p>
             <form :if={!@env_key} method="post" action="/configura-ai" autocomplete="off">

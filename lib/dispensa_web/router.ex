@@ -41,6 +41,9 @@ defmodule DispensaWeb.Router do
     pipe_through [:browser, :private]
     live "/", HomeLive, :index
     post "/configura-ai", AiController, :save
+    live "/importa", ImportLive, :index
+    live "/preparazioni", PreparationLive, :index
+    live "/correzioni", ChangesLive, :index
     live "/profilo", ProfileLive, :index
     get "/inviti", InvitationController, :index
     post "/inviti", InvitationController, :create

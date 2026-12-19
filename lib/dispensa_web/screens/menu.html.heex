@@ -137,3 +137,6 @@
     </button>
   </section>
 </div>
+<a :if={@week == Kitchen.week_id(@today)} href={"/correzioni?day=#{@day}"} class="shops-link">
+  <.icon name="change" /><span>Correggi pasti e porzioni abituali</span> <.icon name="next" />
+</a>

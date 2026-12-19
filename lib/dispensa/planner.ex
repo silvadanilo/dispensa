@@ -33,6 +33,10 @@ defmodule Dispensa.Planner do
     seed: 0,
     avoid: %{},
     stock: %{},
+    prices: %{},
+    remaining: nil,
+    first_day: 0,
+    expiries: %{},
     stock_only: false,
     stores: %{"preferred" => [], "strict" => false},
     consumed_keys: []
@@ -81,6 +85,7 @@ defmodule Dispensa.Planner do
         item = foods[id]
 
         is_map(item) and not personal?(id) and item["manual_only"] != true and
+          not Dispensa.Discovery.Screen.requires_cooking?(item) and
           item["vegan"] != false and item["verdict"] not in ["blocked", "review"] and
           not Barcode.blocked?(item["name"]) and not Barcode.blocked?(item["ingredients"])
       end)
@@ -129,9 +134,13 @@ defmodule Dispensa.Planner do
         |> Enum.reduce(plan, fn {key, choices}, plan ->
           context = context(Map.delete(plan, key), key)
 
+          local = for_day(opts, elem(key, 0))
+          penalties = budget_penalties(choices, context.used, foods, local)
+
           meal =
             Enum.min_by(choices, fn m ->
-              {cost(m, context, key, foods, opts), m.id, m.items}
+              extra = Map.get(penalties, {m.id, m.items}, 0.0)
+              {cost(m, context, key, foods, local) + extra, m.id, m.items}
             end)
 
           Map.put(plan, key, meal)
@@ -248,6 +257,71 @@ defmodule Dispensa.Planner do
     end)
   end
 
+  # Expiry affects only the incentive to use an existing pack. A product can
+  # still be bought fresh, and a locked meal is never moved or rewritten.
+  defp for_day(%{expiries: expiries} = opts, _) when map_size(expiries) == 0, do: opts
+
+  defp for_day(opts, day) do
+    expired = for {id, until} <- opts.expiries, until < max(day, opts.first_day), do: id
+    %{opts | stock: Map.drop(opts.stock, expired)}
+  end
+
+  defp urgency(id, {day, _}, opts) do
+    case opts.expiries[id] do
+      until when is_integer(until) and day >= opts.first_day and until >= day ->
+        max(0, 0.9 - 0.3 * (until - day))
+
+      _ ->
+        0.0
+    end
+  end
+
+  defp budget_penalties(_, _, _, %{prices: prices}) when map_size(prices) == 0, do: %{}
+
+  defp budget_penalties(choices, used, foods, opts) do
+    # Compare only the extra whole packs required by a choice. Already
+    # consumed locks have empty reservations and have no further cost.
+    existing =
+      for {id, qty} <- used, price = opts.prices[id], reduce: 0 do
+        sum -> sum + purchase(price, foods[id]["pack"], qty - Map.get(opts.stock, id, 0))
+      end
+
+    available = max(0, opts.remaining - existing)
+
+    scores =
+      for meal <- choices, into: %{} do
+        extra =
+          Enum.reduce_while(meal.items, 0, fn {id, qty}, total ->
+            prior = Map.get(used, id, 0) - Map.get(opts.stock, id, 0)
+            price = opts.prices[id]
+            pack = foods[id]["pack"]
+
+            cond do
+              prior + qty <= 0 ->
+                {:cont, total}
+
+              is_nil(price) ->
+                {:halt, nil}
+
+              true ->
+                delta = purchase(price, pack, prior + qty) - purchase(price, pack, prior)
+                {:cont, total + delta}
+            end
+          end)
+
+        # Soft, bounded influence only when the projected spend exceeds
+        # budget. Missing prices never give a discount over priced choices.
+        penalty = if extra, do: 1.5 * (1 - 1 / (1 + max(0, extra - available) / 150))
+        {{meal.id, meal.items}, penalty}
+      end
+
+    worst = scores |> Map.values() |> Enum.reject(&is_nil/1) |> Enum.max(fn -> 0.0 end)
+    Map.new(scores, fn {id, value} -> {id, value || worst} end)
+  end
+
+  defp purchase(price, pack, need),
+    do: Dispensa.Costs.total(price, ceil(max(need, 0) / pack) * pack)
+
   defp cost(m, c, key, foods, opts) do
     daily = nutrients(add(c.daily, m.macros), c.day_share, opts)
     weekly = nutrients(add(c.weekly, m.macros), c.week_share, opts)
@@ -263,7 +337,9 @@ defmodule Dispensa.Planner do
         previous = Map.get(c.used, id, 0) - Map.get(opts.stock, id, 0)
         benefit = min(amount, max(-previous, 0)) / max(amount, 1)
         pack = foods[id]["pack"]
-        sum + 0.6 * (waste(previous + amount, pack) - waste(previous, pack)) - benefit
+
+        sum + 0.6 * (waste(previous + amount, pack) - waste(previous, pack)) -
+          benefit * (1 + urgency(id, key, opts))
       end)
 
     # A small deterministic tie breaker also allows alternate weekly menus.

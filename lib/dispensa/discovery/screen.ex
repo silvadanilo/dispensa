@@ -144,6 +144,11 @@ defmodule Dispensa.Discovery.Screen do
   defp nonempty("", default), do: default
   defp nonempty(value, _), do: value
 
+  # This ground flax label explicitly excludes raw use. Keep the restriction
+  # even on older runtime discoveries and on future OFF refreshes.
+  def requires_cooking?(food),
+    do: food["requires_cooking"] == true or food["barcode"] == "4056489449980"
+
   def admit(f), do: admit(f, "ingredients")
 
   defp admit(f, evidence) do
@@ -151,6 +156,9 @@ defmodule Dispensa.Discovery.Screen do
     {verdict, _} = Barcode.classify(ingredients)
 
     cond do
+      requires_cooking?(f) ->
+        :review
+
       verdict == "blocked" or Barcode.blocked?(f["name"]) ->
         :blocked
 

@@ -12,6 +12,97 @@
     <option value="today" selected={@range == "today"}>Solo {datelabel(@date)}</option>
   </select>
 </form>
+<% cost = Dispensa.Costs.summary(@b, @foods, @recipes, @monday, @day, @range, @shopping) %>
+<section class="card stack" aria-label="Stime di spesa">
+  <div class="fields">
+    <div :for={
+      {label, value} <- [{"Pasti consumati", cost.consumed}, {"Da comprare", cost.needed}]
+    }>
+      <span class="eyebrow">{label}</span>
+      <h3>{Dispensa.Costs.euro(value.cents)}</h3>
+      <small :if={value.missing > 0}>
+        {if value.cents, do: "Parziale · "}Senza prezzo per {value.missing}
+        {if value.missing == 1, do: "prodotto", else: "prodotti"}
+      </small>
+    </div>
+  </div>
+  <small :if={cost.prices == %{}}>
+    Per stimare i costi, registra uno scontrino e conferma il formato quando colleghi ciascun prodotto.
+  </small>
+  <small :if={cost.prices != %{}}>
+    Stime per il periodo selezionato. Il consumato usa le porzioni registrate. La spesa considera le confezioni ancora da acquistare.
+  </small>
+  <details>
+    <summary>
+      Budget settimanale{if cost.budget, do: " · " <> Dispensa.Costs.euro(cost.budget)}
+    </summary>
+    <div class="line"></div>
+    <div class="stack">
+      <div>
+        <div class="row">
+          <span>Scontrini della settimana</span><strong>{Dispensa.Costs.euro(cost.spent)}</strong>
+        </div>
+        <small :if={cost.undated > 0}>
+          Scontrini senza data esclusi dal totale settimanale · {cost.undated}
+        </small>
+        <div :if={cost.budget} class="row">
+          <span>Da comprare in settimana{if cost.week.missing > 0, do: " (parziale)"}</span>
+          <strong>{Dispensa.Costs.euro(cost.week.cents)}</strong>
+        </div>
+        <div :if={cost.budget} class="row">
+          <span>
+            {if cost.balance < 0, do: "Oltre il budget", else: "Budget residuo"}
+            <small :if={cost.week.missing > 0}>Solo prezzi noti</small>
+          </span>
+          <strong>{Dispensa.Costs.euro(abs(cost.balance))}</strong>
+        </div>
+      </div>
+      <form phx-submit="shopping-budget">
+        <label for="weekly-budget">Budget in euro per ogni settimana</label>
+        <div class="row">
+          <input
+            id="weekly-budget"
+            name="amount"
+            inputmode="decimal"
+            maxlength="8"
+            placeholder="Facoltativo"
+            value={Dispensa.Costs.amount(cost.budget)}
+          />
+          <button class="secondary">Salva</button>
+        </div>
+        <small>
+          Lascia vuoto per rimuoverlo. Quando rigeneri la settimana, Dispensa tiene conto del budget e delle scorte confermate in scadenza. Il budget resta indicativo.
+        </small>
+      </form>
+      <small>
+        Per le stime usiamo la media dei tuoi prezzi dopo gli sconti, anche senza data, per lo stesso prodotto e formato. Il budget somma gli scontrini datati, incluse le altre spese, e gli acquisti mancanti. Spunta gli acquisti o conferma le scorte per aggiornare la lista.
+      </small>
+    </div>
+  </details>
+  <details :if={cost.prices != %{}}>
+    <summary>Confronta i tuoi prezzi medi</summary>
+    <small>
+      Solo formati confermati. Il costo per 30 g di proteine manca quando il valore è nullo, stimato o sconosciuto.
+    </small>
+    <%= for {unit, rows} <- Enum.group_by(cost.prices, fn {_, price} -> price.unit end) do %>
+      <div class="line"></div>
+      <span class="eyebrow">{if unit == "kg", do: "Per chilogrammo", else: "Per litro"}</span>
+      <div
+        :for={{id, price} <- Enum.sort_by(rows, fn {id, p} -> {p.per_unit, id} end)}
+        class="item"
+      >
+        <div>
+          <strong>{@foods[id]["name"]}</strong>
+          <small>{@foods[id]["brand"]} · {fmt(@foods[id]["pack"])} {@foods[id]["unit"]}</small>
+          <small>
+            {Dispensa.Costs.euro(price.per_unit)}/{unit} · {Dispensa.Costs.euro(price.protein)} per 30 g di proteine
+          </small>
+        </div>
+      </div>
+    <% end %>
+  </details>
+</section>
+<div class="line"></div>
 <p class="muted">
   Solo i pasti ancora da registrare. Le quantità tengono conto delle scorte. Spunta un acquisto per aggiungere le confezioni in casa.
 </p>
@@ -49,6 +140,11 @@
         {if row.packs, do: "#{row.packs} × #{fmt(row.food["pack"])}", else: fmt(row.need)} {row.food[
           "unit"
         ]}
+        <small>
+          {if price = cost.prices[row.id],
+            do: Dispensa.Costs.euro(Dispensa.Costs.total(price, row.buy)),
+            else: "Prezzo ignoto"}
+        </small>
       </b>
     </div>
   </section>

@@ -9,7 +9,7 @@ defmodule DispensaWeb.HomeLive do
   @votes ~w(0 1 2 3 4 5 6)
 
   @impl true
-  def mount(_params, session, socket) do
+  def mount(params, session, socket) do
     case DispensaWeb.Auth.kitchen(session) do
       {:ok, scope} ->
         doc = Kitchen.load(scope)
@@ -17,7 +17,7 @@ defmodule DispensaWeb.HomeLive do
         if Profile.onboarding?(scope, doc.body) do
           {:ok, redirect(socket, to: "/profilo")}
         else
-          mount_kitchen(socket, scope, doc)
+          mount_kitchen(socket, scope, doc, params)
         end
 
       :error ->
@@ -25,7 +25,7 @@ defmodule DispensaWeb.HomeLive do
     end
   end
 
-  defp mount_kitchen(socket, scope, doc) do
+  defp mount_kitchen(socket, scope, doc, params) do
     today = today_in_rome()
     if connected?(socket), do: Discovery.subscribe()
     catalog = Discovery.snapshot()
@@ -34,7 +34,7 @@ defmodule DispensaWeb.HomeLive do
       socket
       |> assign(
         today: today,
-        tab: "menu",
+        tab: if(params["tab"] == "pantry", do: "pantry", else: "menu"),
         query: "",
         range: "week",
         store: "",
@@ -97,14 +97,7 @@ defmodule DispensaWeb.HomeLive do
     b = doc.body
     r = Map.merge(a.base_recipes, b["recipes"])
     personal_codes = MapSet.new(Map.values(b["foods"]), & &1["barcode"])
-    # A user may already have completed a candidate manually while the
-    # shared worker was still checking it. Keep the personal id and its votes.
-    f =
-      a.base_foods
-      |> Map.reject(fn {_, item} ->
-        item["discovered"] == true and MapSet.member?(personal_codes, item["barcode"])
-      end)
-      |> Map.merge(b["foods"])
+    f = Discovery.for_kitchen(a.base_foods, b)
 
     candidates = Map.reject(a.index, fn {code, _} -> MapSet.member?(personal_codes, code) end)
     meals = Kitchen.meals(b, a.week)
@@ -232,13 +225,20 @@ defmodule DispensaWeb.HomeLive do
     end
   end
 
+  defp act("shopping-budget", %{"amount" => amount}, s, a) do
+    case Dispensa.Costs.set_budget(a.b, amount) do
+      {:ok, body} -> persist(s, body)
+      :error -> put_flash(s, :error, "Inserisci un importo in euro con al massimo due decimali.")
+    end
+  end
+
   defp act("range", %{"range" => range}, s, a) when range in ~w(week today rest) do
     s |> assign(range: range) |> refresh(a.doc)
   end
 
   defp act("regenerate", p, s, a) do
     change = if p["mode"] in @modes, do: {:week, p["mode"]}, else: :all
-    {:ok, b} = Kitchen.generate(a.b, a.week, a.foods, a.recipes, change)
+    {:ok, b} = Kitchen.generate(a.b, a.week, a.foods, a.recipes, change, today_in_rome())
     s |> persist(b) |> put_flash(:info, "Menù aggiornato. Pasti fissati e registrati conservati.")
   end
 

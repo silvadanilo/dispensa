@@ -131,6 +131,7 @@ defmodule DispensaWeb.Display do
     pool = if a.filter == "pending", do: a.candidates, else: a.foods
 
     for {id, f} <- pool,
+        is_nil(f["duplicate_of"]) or a.tab == "pantry" or a.b["ratings"][id] != nil,
         a.tab != "pantry" or (a.b["stock"][id] || 0) > 0,
         matches_shop?(f, a.store, a.prefs),
         a.filter in ["", "pending"] or (a.filter == "verified" and f["off_checked"] == true) or

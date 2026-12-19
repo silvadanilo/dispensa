@@ -33,6 +33,7 @@ defmodule Dispensa.MixProject do
       {:postgrex, ">= 0.0.0"},
       {:jason, "~> 1.4"},
       {:bandit, "~> 1.6"},
+      {:mint, "~> 1.12"},
       {:oban, "~> 2.19"},
       {:lazy_html, ">= 0.1.0", only: :test}
     ]

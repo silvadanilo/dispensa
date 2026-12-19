@@ -38,6 +38,21 @@
 <small :if={f["discovered"] && !f["off_checked"]}>
   Scheda raccolta automaticamente. Verifica gli ingredienti e i valori sulla confezione.
 </small>
+<small :if={f["net_g"]}>
+  Peso netto {fmt(f["net_g"])} g · sgocciolato {fmt(f["drained_g"])} g
+</small>
+<p :if={f["nutrition_note"]} class="warn">{f["nutrition_note"]}</p>
+<p :if={Dispensa.Discovery.Screen.requires_cooking?(f)} class="warn">
+  {f["label_instructions"] || "Da cuocere prima del consumo."}
+</p>
+<a
+  :if={f["nutrition_source"]}
+  href={f["nutrition_source"]}
+  target="_blank"
+  rel="noopener noreferrer"
+>
+  Fonte dei valori nutrizionali
+</a>
 <h3>Ingredienti</h3>
 <p :if={f["evidence"] == "label"}>
   Open Food Facts riporta il marchio vegan ma non elenca gli ingredienti. Controlla sulla confezione eventuali allergeni e ingredienti che vuoi evitare.

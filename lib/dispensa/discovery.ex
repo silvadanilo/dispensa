@@ -28,8 +28,8 @@ defmodule Dispensa.Discovery do
 
     foods =
       Kitchen.catalog("catalog")
-      |> Map.merge(get_in(state, ["barcode", "added"]) || %{})
-      |> Map.merge(get_in(state, ["koro", "added"]) || %{})
+      |> add_discovered(get_in(state, ["barcode", "added"]) || %{})
+      |> add_discovered(get_in(state, ["koro", "added"]) || %{})
       |> Enrichment.merge(enrichment)
 
     seen = Screen.known(foods)
@@ -49,6 +49,32 @@ defmodule Dispensa.Discovery do
       end)
 
     %{foods: foods, candidates: candidates, status: status, enrichment: enrichment}
+  end
+
+  # A release can bring an EAN already discovered in production. Keep archived
+  # IDs addressable for old recipes and votes, but don't offer a second card.
+  defp add_discovered(foods, added) do
+    existing = for {id, f} <- foods, f["barcode"], into: %{}, do: {f["barcode"], id}
+
+    Enum.reduce(added, foods, fn {id, food}, acc ->
+      case existing[food["barcode"]] do
+        nil -> Map.put_new(acc, id, food)
+        canonical -> Map.put_new(acc, id, Map.put(food, "duplicate_of", canonical))
+      end
+    end)
+  end
+
+  def for_kitchen(foods, body) do
+    personal = for {id, f} <- body["foods"], f["barcode"], into: %{}, do: {f["barcode"], id}
+
+    foods
+    |> Map.new(fn {id, food} ->
+      case personal[food["barcode"]] do
+        nil -> {id, food}
+        other -> {id, Map.put(food, "duplicate_of", other)}
+      end
+    end)
+    |> Map.merge(body["foods"])
   end
 
   def current?(source, ttl) do

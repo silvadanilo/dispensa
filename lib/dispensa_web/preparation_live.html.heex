@@ -1,0 +1,206 @@
+<div class="profile-page" id="preparations">
+  <header>
+    <div class="top">
+      <a class="brand" href="/">
+        <img src="/art/logo.svg" alt="" width="38" height="38" />Dispensa
+      </a>
+      <a class="text-btn" href="/?tab=pantry">← Scorte</a>
+    </div>
+  </header>
+  <div class="lost" role="status">
+    Connessione interrotta. Verifica le scorte prima di riprovare.
+  </div>
+  <main>
+    <div class="narrow" style="overflow-wrap:anywhere">
+      <button
+        :for={k <- [:info, :error]}
+        :if={Phoenix.Flash.get(@flash, k)}
+        role="alert"
+        class={["status-banner", k]}
+        phx-click="dismiss"
+      >
+        {Phoenix.Flash.get(@flash, k)} <span aria-hidden="true">×</span>
+      </button>
+      <div class="profile-heading">
+        <p class="eyebrow">La tua cucina</p>
+        <h1>Preparazioni e avanzi</h1>
+        <p class="muted">
+          Pesa gli ingredienti e poi il piatto finito, senza recipiente. Per ogni porzione useremo solo la scorta del piatto.
+        </p>
+      </div>
+      <% stock = @doc.body["stock"] %>
+      <section :if={!@preview} class="card">
+        <h2>Nuova preparazione</h2>
+        <form id="prepare" phx-change="edit" phx-submit="preview">
+          <label>
+            Nome del piatto
+            <input
+              name="name"
+              value={@draft["name"]}
+              required
+              minlength="2"
+              maxlength="90"
+              placeholder="Es. Crema di piselli"
+            />
+          </label>
+          <div :for={{id, qty} <- @draft["qty"]} id={"part-#{id}"} class="ingredient">
+            <% food = @foods[id] %>
+            <label for={"amount-#{id}"} style="flex:1">
+              {food["name"]}
+              <small>{food["brand"]} · {fmt(stock[id] || 0)} {food["unit"]} in casa</small>
+            </label>
+            <input
+              type="number"
+              step="0.01"
+              min="0.01"
+              max="100000"
+              required
+              name={"qty[#{id}]"}
+              id={"amount-#{id}"}
+              value={qty}
+              inputmode="decimal"
+            />{food["unit"]}
+            <button
+              type="button"
+              class="circle"
+              aria-label={"Rimuovi #{food["name"]}"}
+              phx-click="remove"
+              phx-value-id={id}
+            >
+              <.icon name="close" />
+            </button>
+          </div>
+          <label>
+            Ingredienti
+            <input
+              type="search"
+              name="search"
+              placeholder="Filtra per nome, marca o codice"
+              maxlength="120"
+              value={@draft["search"]}
+              phx-debounce="180"
+            />
+          </label>
+          <select
+            name="extra"
+            aria-label="Aggiungi ingrediente"
+            id={"ingredient-#{map_size(@draft["qty"])}"}
+            disabled={map_size(@draft["qty"]) >= 50}
+          >
+            <option value="">+ Aggiungi ingrediente</option>
+            <option :for={f <- choices(@foods, stock, @draft)} value={f["id"]}>
+              {f["name"]} · {f["brand"]} · {f["store"]}{if (stock[f["id"]] || 0) > 0,
+                do: " · in casa"}
+            </option>
+          </select>
+          <small>Prima le tue scorte. Se manca un ingrediente, cercalo con il filtro.</small>
+          <label>
+            Peso del piatto finito (g)
+            <input
+              type="number"
+              required
+              min="1"
+              max="100000"
+              step="0.01"
+              inputmode="decimal"
+              name="yield"
+              value={@draft["yield"]}
+            />
+          </label>
+          <button class="primary" disabled={@draft["qty"] == %{}}>
+            Controlla quantità e valori
+          </button>
+        </form>
+      </section>
+      <section :if={@preview} class="card profile-summary" id="preview">
+        <% batch = @preview["batch"] %>
+        <div>
+          <p class="eyebrow">Anteprima · {fmt(batch["yield"])} g</p>
+          <h2>{@preview["name"]}</h2>
+        </div>
+        <h3>Stima per 100 g</h3>
+        <.nutrition t={Planner.totals(%{"p" => @preview}, %{"p" => 100})} />
+        <h3>Ingredienti da scalare</h3>
+        <div :for={{id, qty} <- batch["items"]}>
+          <% food = @foods[id] %>
+          <% used = batch["used"][id] %>
+          <b>{food["name"]} · {fmt(qty)} {food["unit"]}</b>
+          <small>
+            Scorta da {fmt(stock[id] || 0)} a {fmt((stock[id] || 0) - used)} {food["unit"]}
+          </small>
+          <small :if={qty > used} class="warn">
+            {fmt(qty - used)} {food["unit"]} fuori scorta sono inclusi nella stima nutrizionale.
+          </small>
+        </div>
+        <button class="primary" phx-click="save" phx-disable-with="Salvo…">
+          Conferma e aggiorna le scorte
+        </button>
+        <button class="text-btn" phx-click="cancel">Modifica</button>
+      </section>
+      <h2 :if={@batches != []}>I tuoi piatti</h2>
+      <section :for={f <- @batches} class="card" id={"batch-#{f["id"]}"}>
+        <% batch = f["batch"] %>
+        <% id = f["id"] %>
+        <% left = stock[id] || 0 %>
+        <div>
+          <p class="eyebrow">Restano {fmt(left)} g · Resa {fmt(batch["yield"])} g</p>
+          <h2>{f["name"]}</h2>
+          <small>{f["ingredients"]}</small>
+        </div>
+        <%= if @serving && @serving.id == id do %>
+          <p>Porzione di {fmt(@serving.qty)} g · Resterebbero {fmt(@serving.left)} g</p>
+          <.nutrition t={@serving.totals} />
+          <small>
+            Per registrarla nel diario, aggiungi il piatto al tuo pasto dal <a href="/">menù</a>.
+            Se la porzione è per qualcun altro puoi toglierla solo dalle scorte.
+          </small>
+          <button
+            class="secondary"
+            phx-click="withdraw"
+            phx-value-id={id}
+            phx-disable-with="Aggiorno…"
+          >
+            Preleva senza registrare nel diario
+          </button>
+          <button class="text-btn" phx-click="cancel">Chiudi il calcolo</button>
+        <% else %>
+          <form :if={left > 0} id={"portion-#{id}"} phx-submit="portion">
+            <input type="hidden" name="batch_id" value={id} />
+            <label>
+              Porzione (g)
+              <input
+                name="grams"
+                type="number"
+                required
+                min="0.01"
+                step="0.01"
+                max={left}
+                inputmode="decimal"
+              />
+            </label>
+            <button class="secondary">Calcola la porzione</button>
+          </form>
+        <% end %>
+        <button
+          :if={batch["withdrawals"] != []}
+          phx-click="restore"
+          class="text-btn"
+          phx-value-id={id}
+          phx-value-version={@doc.version}
+        >
+          Annulla l’ultimo prelievo di {fmt(hd(batch["withdrawals"]))} g
+        </button>
+        <button
+          :if={batch["withdrawals"] == [] and left == batch["yield"]}
+          phx-click="undo"
+          class="text-btn"
+          data-confirm="Rimuovere il piatto e ripristinare gli ingredienti scalati?"
+          phx-value-id={id}
+          phx-value-version={@doc.version}
+        >
+          Annulla la preparazione
+        </button>
+      </section>
+    </div>
+  </main>
+</div>

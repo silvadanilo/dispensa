@@ -16,6 +16,12 @@
     <.icon name="plus" />Scorte
   </button>
 </div>
+<a :if={@tab == "pantry"} class="shops-link" href="/preparazioni">
+  <.icon name="leaf" /><span>Preparazioni e avanzi</span> <.icon name="next" />
+</a>
+<a :if={@tab == "pantry"} id="open-import" class="shops-link" href="/importa">
+  <.icon name="pantry" /><span>Importa da scontrino, foto o JSON</span> <.icon name="next" />
+</a>
 <button :if={@tab == "catalog"} class="shops-link" phx-click="nav" phx-value-tab="settings">
   <.icon name="settings" />
   <span>
