@@ -1,5 +1,6 @@
 // The original never leaves the device. Only upload the selected rectangle,
 // rasterised without metadata. Consent applies to one exact crop only.
+window.addEventListener('phx:import-start', () => window.scrollTo(0, 0))
 window.DispensaCapture = {
   mounted() {
     const find = sel => this.el.querySelector(sel)

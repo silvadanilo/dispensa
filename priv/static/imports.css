@@ -59,3 +59,17 @@ a.shops-link span{flex:1}
 #receipt-check span{font-size:14px;font-variant-numeric:tabular-nums}
 #imports .imp-summary .imp-suggestion{color:var(--green);font-weight:600;margin-top:3px}
 #imports .imp-summary small{display:block;font-variant-numeric:tabular-nums}
+#imports .imp-resume{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;border-radius:16px;padding:16px;background:var(--soft);color:var(--pine)}
+#latest-receipt button{flex:1 0 auto}
+.imp-resume a,#quick-stock a,.imp-back{color:var(--green);font-weight:650}
+.imp-resume a{display:inline-flex;align-items:center;gap:6px}
+#quick-stock{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;scroll-margin-top:70px}
+#quick-stock p{font-size:14px;line-height:1.45}
+#imports label.imp-pack{display:flex;gap:12px;align-items:center;padding:11px 12px;border:1px solid var(--faint);border-radius:13px;font-size:15px;cursor:pointer;line-height:1.42}
+#imports .imp-pack:has(input:checked){background:var(--soft);border-color:#b7d6c6}
+#imports .imp-pack input[type=checkbox]{width:21px;height:21px;flex-shrink:0;accent-color:var(--green);margin:0}
+.imp-pack small{font-variant-numeric:tabular-nums}
+.imp-pack .imp-raw{font-size:11px;letter-spacing:.025em;overflow-wrap:anywhere}
+.imp-pack .imp-raw+small{color:var(--green);font-weight:600;margin-top:3px}
+#imports button.imp-expense{font-size:14px;min-height:40px}
+.imp-back{padding:10px 0;text-align:center}

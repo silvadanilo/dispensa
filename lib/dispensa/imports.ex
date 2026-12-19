@@ -69,7 +69,11 @@ defmodule Dispensa.Imports do
           Map.take(doc["receipt"], ~w(currency lines total_cents))
           |> Map.merge(%{"date" => blank(date), "store" => blank(store)})
 
-        put(body, ref, %{"receipt" => receipt, "products" => tokens(rows)})
+        put(body, ref, %{
+          "receipt" => receipt,
+          "products" => tokens(rows),
+          "receipt_scan" => Dispensa.Imports.Resume.scan?(doc)
+        })
     end
   end
 
@@ -96,7 +100,8 @@ defmodule Dispensa.Imports do
     saved = aliases(body)
 
     cond do
-      row.match == :excluded or row.product["expense_only"] == true or !is_map(food) ->
+      row.match == :excluded or row.product["expense_only"] == true or
+        item["expense_only"][row.key] == true or !is_map(food) ->
         reject("Scegli una scheda da collegare.")
 
       barcode && food["barcode"] != barcode ->
@@ -152,7 +157,7 @@ defmodule Dispensa.Imports do
   def uncounted?(row),
     do: row.lines != [] and Enum.all?(row.lines, &is_nil(&1["packages"]))
 
-  defp compatible_pack?(product, food) do
+  def compatible_pack?(product, food) do
     pack = food["pack"]
 
     (is_nil(product["pack"]) or product["pack"] == pack) and
@@ -190,6 +195,13 @@ defmodule Dispensa.Imports do
 
         compatible = Enum.all?(parts, &compatible_pack?(&1.product, food))
 
+        confirmed =
+          is_number(pack) and compatible and
+            Enum.all?(parts, fn r ->
+              basis = item["price_basis"][r.key]
+              basis["pack"] == pack and basis["unit"] == food["unit"]
+            end)
+
         [
           %{
             id: id,
@@ -197,6 +209,8 @@ defmodule Dispensa.Imports do
             pack: if(compatible, do: pack),
             count: seen || bought,
             bought: bought,
+            receipt_only: counts != [] and Enum.all?(parts, &(&1.observations == [])),
+            confirmed_pack: confirmed,
             visible: seen,
             current: body["stock"][id] || 0
           }
@@ -241,7 +255,11 @@ defmodule Dispensa.Imports do
 
     with true <- is_number(qty) and is_number(multiplier) and multiplier > 0,
          true <- p["unit"] in ["pack", row.food["unit"]],
-         true <- p["mode"] == "count" or (allow_purchase and add and is_integer(row.bought)),
+         true <-
+           p["mode"] == "count" or
+             (allow_purchase and add and
+                (is_integer(row.bought) or
+                   (row.receipt_only and p["unit"] == row.food["unit"]))),
          true <- p["unit"] != "pack" or (is_integer(qty) and p["opened"] != "yes"),
          true <- valid_date?(p["expiry"]) and p["opened"] in [nil, "yes", "no", ""],
          true <-
