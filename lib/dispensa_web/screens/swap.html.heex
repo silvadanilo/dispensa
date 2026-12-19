@@ -1,0 +1,42 @@
+<% m = @meals[Kitchen.key({@day, @slot})] %>
+<p class="eyebrow">{slotname(@slot)} · {datelabel(@date)}</p>
+<h2>Cosa ti va?</h2>
+<p :if={m} class="muted">{@recipes[m["id"]]["name"]}</p>
+<button :if={m["pin"]} class="secondary" phx-click="pin" phx-value-slot={@slot}>
+  <.icon name="pin" />Sblocca il pasto per cambiarlo
+</button>
+<div :if={!m["pin"]} class="stack">
+  <form phx-submit="swap">
+    <label>
+      Tempo per cucinare
+      <select name="mode">
+        <option
+          :for={k <- ~w(any instant express cook)}
+          value={k}
+          selected={k == get_in(@b, ["weeks", @week, "modes", Kitchen.key({@day, @slot})])}
+        >
+          {mode(k)}
+        </option>
+      </select>
+    </label>
+    <small>
+      Zero cucina per assemblare o scaldare. Veloce quando hai fino a 5 minuti di lavoro attivo, più la cottura.
+    </small>
+    <label class="check">
+      <input type="checkbox" name="home" value="yes" />Solo con quello che ho in casa
+    </label>
+    <button class="primary"><.icon name="change" />Suggerisci un altro piatto</button>
+  </form>
+  <div class="line"></div>
+  <button class="secondary" phx-click="panel" phx-value-panel="compose" phx-value-slot={@slot}>
+    <.icon name="plus" />Componi il tuo pasto
+  </button>
+  <h3>Oppure scegli tu</h3>
+  <button :for={r <- options(assigns)} class="option" phx-click="choose" phx-value-id={r["id"]}>
+    <img width="50" alt="" src={"/art/#{art(r["id"],@slot)}.svg"} />
+    <span>
+      {r["name"]}<small>{mode(r["mode"])} · {round(Planner.totals(@foods,r["items"]).kcal)} kcal</small>
+    </span>
+    <.icon name="next" />
+  </button>
+</div>

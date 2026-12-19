@@ -1,0 +1,434 @@
+defmodule DispensaWeb.HomeLive do
+  use Phoenix.LiveView
+  import DispensaWeb.Display
+  alias Dispensa.{Kitchen, Planner, Product}
+
+  @slots ~w(breakfast lunch snack dinner)
+  @modes ~w(any instant express cook)
+  @tabs ~w(menu catalog pantry shopping settings)
+  @votes ~w(0 1 2 3 4 5 6)
+
+  @impl true
+  def mount(_params, session, socket) do
+    if DispensaWeb.Auth.valid?(session) do
+      today = today_in_rome()
+
+      socket =
+        socket
+        |> assign(
+          today: today,
+          tab: "menu",
+          query: "",
+          range: "week",
+          store: "",
+          filter: "",
+          panel: nil,
+          slot: nil,
+          product_id: nil,
+          lookup: nil,
+          draft: %{},
+          edit: %{},
+          edit_name: "",
+          base_foods: Kitchen.catalog("catalog"),
+          base_recipes: Kitchen.catalog("recipes"),
+          doc: Kitchen.load()
+        )
+
+      {:ok, open_day(socket, today)}
+    else
+      {:ok, redirect(socket, to: "/login")}
+    end
+  end
+
+  defp open_day(socket, date) do
+    week = Kitchen.week_id(date)
+
+    socket =
+      assign(socket,
+        date: date,
+        day: Date.day_of_week(date) - 1,
+        week: week,
+        monday: Date.beginning_of_week(date),
+        panel: nil
+      )
+
+    a = socket.assigns
+
+    if a.doc.body["weeks"][week] do
+      refresh(socket, a.doc)
+    else
+      b = a.doc.body
+
+      {:ok, body} =
+        Kitchen.generate(
+          b,
+          week,
+          Map.merge(a.base_foods, b["foods"]),
+          Map.merge(a.base_recipes, b["recipes"])
+        )
+
+      if connected?(socket),
+        do: persist(socket, body),
+        else: refresh(socket, %{a.doc | body: body})
+    end
+  end
+
+  defp refresh(socket, doc) do
+    a = socket.assigns
+    b = doc.body
+    f = Map.merge(a.base_foods, b["foods"])
+    r = Map.merge(a.base_recipes, b["recipes"])
+    meals = Kitchen.meals(b, a.week)
+    daily = Map.filter(meals, fn {k, _} -> String.starts_with?(k, "#{a.day}-") end)
+
+    to_buy =
+      case a.range do
+        "today" -> daily
+        "rest" -> Map.filter(meals, fn {k, _} -> String.first(k) >= to_string(a.day) end)
+        _ -> meals
+      end
+
+    consumed = Enum.filter(daily, fn {_, m} -> m["done"] end)
+    total = fn list -> Planner.totals(f, Kitchen.sum(list, r)) end
+
+    socket
+    |> assign(
+      doc: doc,
+      b: b,
+      foods: f,
+      recipes: r,
+      meals: meals,
+      targets: b["targets"],
+      daily: total.(daily),
+      weekly: total.(meals),
+      eaten: total.(consumed),
+      shopping: Kitchen.shopping(to_buy, r, f, b["stock"])
+    )
+  end
+
+  defp persist(socket, body) do
+    case Kitchen.save(socket.assigns.doc, body) do
+      {:ok, doc} ->
+        refresh(socket, doc)
+
+      :stale ->
+        socket
+        |> assign(doc: Kitchen.load())
+        |> open_day(socket.assigns.date)
+        |> put_flash(:error, "Dati aggiornati su un altro dispositivo. Ripeti la modifica.")
+
+      _ ->
+        put_flash(socket, :error, "Salvataggio non riuscito.")
+    end
+  end
+
+  @impl true
+  def handle_event(event, params, socket) do
+    {:noreply, act(event, params, clear_flash(socket), socket.assigns)}
+  end
+
+  defp act("nav", %{"tab" => tab}, s, _) when tab in @tabs do
+    assign(s, tab: tab, panel: nil, query: "", store: "", filter: "", slot: nil)
+  end
+
+  defp act("dismiss", _, s, _), do: s
+  defp act("close", _, s, _), do: assign(s, panel: nil, lookup: nil)
+
+  defp act("day", %{"value" => v}, s, a) when v in @votes,
+    do: open_day(s, Date.add(a.monday, String.to_integer(v)))
+
+  defp act("week", %{"step" => step}, s, a) when step in ["7", "-7", "0"] do
+    date = if step == "0", do: a.today, else: Date.add(a.date, String.to_integer(step))
+    open_day(s, date)
+  end
+
+  defp act("targets", p, s, a) do
+    t =
+      Map.new(~w(kcal protein carbs fat), fn k ->
+        {k, Product.number(p[k], 1, if(k == "kcal", do: 10000, else: 1500))}
+      end)
+
+    if Enum.all?(Map.values(t), &is_number/1) do
+      body =
+        put_in(a.b, ["targets"], Map.merge(t, %{"pizza" => p["pizza"] == "yes", "set" => true}))
+
+      {:ok, b} = Kitchen.generate(body, a.week, a.foods, a.recipes)
+
+      s
+      |> assign(tab: "menu")
+      |> persist(b)
+      |> put_flash(:info, "Obiettivi salvati e settimana aggiornata.")
+    else
+      put_flash(s, :error, "Inserisci quattro valori positivi validi.")
+    end
+  end
+
+  defp act("range", %{"range" => range}, s, a) when range in ~w(week today rest) do
+    s |> assign(range: range) |> refresh(a.doc)
+  end
+
+  defp act("regenerate", p, s, a) do
+    change = if p["mode"] in @modes, do: {:week, p["mode"]}, else: :all
+    {:ok, b} = Kitchen.generate(a.b, a.week, a.foods, a.recipes, change)
+    s |> persist(b) |> put_flash(:info, "Menù aggiornato. Pasti fissati e registrati conservati.")
+  end
+
+  defp act("panel", %{"panel" => panel, "slot" => slot}, s, a)
+       when panel in ~w(meal swap compose) and slot in @slots do
+    m = a.meals[Kitchen.key({a.day, slot})]
+
+    cond do
+      panel == "meal" && is_nil(m) ->
+        s
+
+      panel == "compose" ->
+        assign(s, panel: panel, slot: slot, edit: %{}, edit_name: "")
+
+      panel == "meal" ->
+        assign(s,
+          panel: panel,
+          slot: slot,
+          edit: Kitchen.items(m, a.recipes),
+          edit_name: a.recipes[m["id"]]["name"]
+        )
+
+      true ->
+        assign(s, panel: panel, slot: slot)
+    end
+  end
+
+  defp act("swap", %{"mode" => mode} = p, s, %{slot: slot} = a)
+       when mode in @modes and slot in @slots do
+    k = {a.day, slot}
+
+    case Kitchen.generate(a.b, a.week, a.foods, a.recipes, {:swap, k, mode, p["home"] == "yes"}) do
+      {:ok, b} -> s |> assign(panel: nil) |> persist(b)
+      {:error, msg} -> put_flash(s, :error, msg)
+    end
+  end
+
+  defp act(event, %{"slot" => slot}, s, a) when slot in @slots and event in ["done", "pin"] do
+    k = Kitchen.key({a.day, slot})
+    m = a.meals[k]
+
+    cond do
+      is_nil(m) -> s
+      event == "done" -> persist(s, Kitchen.toggle_done(a.b, a.week, k, a.recipes))
+      m["done"] -> s
+      true -> persist(s, put_in(a.b, ["weeks", a.week, "meals", k, "pin"], !m["pin"]))
+    end
+  end
+
+  defp act("edit", p, s, a) do
+    qty =
+      Map.new(a.edit, fn {id, prev} ->
+        {id, Product.number(get_in(p, ["qty", id]), 0, 10000) || prev}
+      end)
+
+    qty = if a.foods[p["extra"]], do: Map.put_new(qty, p["extra"], 100), else: qty
+    assign(s, edit: qty, edit_name: String.slice(p["name"] || a.edit_name, 0, 90))
+  end
+
+  defp act("remove", %{"id" => id}, s, a), do: assign(s, edit: Map.delete(a.edit, id))
+
+  defp act("portions", p, s, %{slot: slot} = a) when slot in @slots do
+    k = Kitchen.key({a.day, slot})
+    m = a.meals[k]
+    name = String.trim(p["name"] || "")
+
+    items =
+      for {id, v} <- p["qty"] || %{},
+          a.foods[id],
+          q = Product.number(v, 0.01, 10000),
+          into: %{},
+          do: {id, q}
+
+    cond do
+      m["done"] ->
+        put_flash(s, :error, "Annulla prima la registrazione.")
+
+      map_size(items) == 0 || map_size(items) != map_size(p["qty"] || %{}) ->
+        put_flash(s, :error, "Controlla le quantità del pasto.")
+
+      a.panel == "compose" and String.length(name) not in 2..90 ->
+        put_flash(s, :error, "Dai un nome al piatto.")
+
+      a.panel == "compose" ->
+        id = Product.uid()
+
+        r = %{
+          "id" => id,
+          "name" => name,
+          "items" => items,
+          "mode" => "manual",
+          "slots" => [],
+          "pizza" => false,
+          "steps" => []
+        }
+
+        b = put_in(a.b, ["recipes", id], r)
+        save_meal(s, a, b, k, %{"id" => id, "pin" => true})
+
+      m && a.panel == "meal" ->
+        save_meal(s, a, a.b, k, Map.merge(m, %{"items" => items, "pin" => true}))
+
+      true ->
+        s
+    end
+  end
+
+  defp act("idea", %{"id" => id, "slot" => slot}, s, a) when slot in @slots do
+    k = Kitchen.key({a.day, slot})
+    m = a.meals[k]
+
+    if a.recipes[id] && slot in a.recipes[id]["slots"] && !m["done"] && !m["pin"] do
+      save_meal(assign(s, tab: "menu"), a, a.b, k, %{"id" => id, "pin" => true})
+    else
+      put_flash(s, :error, "Pasto fissato o già registrato. Scegli un altro pasto.")
+    end
+  end
+
+  defp act("choose", %{"id" => id}, s, %{slot: slot} = a) when slot in @slots do
+    k = Kitchen.key({a.day, slot})
+
+    if a.recipes[id] && !a.meals[k]["done"] do
+      save_meal(s, a, a.b, k, %{"id" => id, "pin" => true})
+    else
+      s
+    end
+  end
+
+  defp act("rate", %{"field" => f, "id" => id, "value" => v}, s, a)
+       when f in ~w(recipe_ratings ratings) and v in ~w(0 1 2 3 4 5) do
+    if (f == "ratings" && a.foods[id]) || (f == "recipe_ratings" && a.recipes[id]) do
+      b = Kitchen.rating(a.b, f, id, String.to_integer(v), a.recipes)
+
+      if v == "1" do
+        {:ok, b} = Kitchen.generate(b, a.week, a.foods, a.recipes)
+
+        s
+        |> assign(panel: nil)
+        |> persist(b)
+        |> put_flash(
+          :info,
+          "Escluso dalle proposte. I pasti fissati e registrati restano invariati."
+        )
+      else
+        persist(s, b)
+      end
+    else
+      s
+    end
+  end
+
+  defp act("search", p, s, _),
+    do:
+      assign(s,
+        query: String.slice(p["query"] || "", 0, 90),
+        store: p["store"] || "",
+        filter: p["filter"] || ""
+      )
+
+  defp act("product", %{"id" => id}, s, a) do
+    if a.foods[id], do: assign(s, panel: "product", product_id: id), else: s
+  end
+
+  defp act("stock", p, s, a) do
+    q = Product.number(p["qty"], 0, 100_000)
+
+    if q && a.foods[a.product_id] do
+      s
+      |> assign(panel: nil)
+      |> persist(put_in(a.b, ["stock", a.product_id], q))
+      |> put_flash(:info, "Scorta aggiornata.")
+    else
+      put_flash(s, :error, "Verifica la quantità in casa.")
+    end
+  end
+
+  defp act("buy", %{"id" => id}, s, a) do
+    if row = Enum.find(a.shopping, &(&1.id == id)) do
+      b = update_in(a.b, ["stock", id], &((&1 || 0) + row.buy))
+
+      s
+      |> persist(b)
+      |> put_flash(
+        :info,
+        "Aggiunti in dispensa #{fmt(row.buy)} #{row.food["unit"]} di #{row.food["name"]}."
+      )
+    else
+      s
+    end
+  end
+
+  defp act("new", _, s, _), do: assign(s, panel: "new", draft: %{}, lookup: nil)
+
+  defp act("lookup", %{"code" => code}, s, %{lookup: nil}) when byte_size(code) in 8..64 do
+    topic = Product.uid()
+    Phoenix.PubSub.subscribe(Dispensa.PubSub, topic)
+
+    case Oban.insert(Dispensa.LookupWorker.new(%{"code" => code, "topic" => topic})) do
+      {:ok, _} ->
+        Process.send_after(
+          self(),
+          {:preview, topic, {:error, "Tempo scaduto. Inserisci l’etichetta a mano."}},
+          15_000
+        )
+
+        assign(s, lookup: topic)
+
+      _ ->
+        put_flash(s, :error, "Ricerca non disponibile.")
+    end
+  end
+
+  defp act("add", p, s, a) do
+    case Product.from_form(p, a.draft) do
+      {:ok, f} ->
+        b = put_in(a.b, ["foods", f["id"]], f)
+
+        s
+        |> assign(
+          panel: "product",
+          product_id: f["id"],
+          query: "",
+          range: "week",
+          store: "",
+          filter: "",
+          tab: "catalog"
+        )
+        |> persist(b)
+
+      {:error, msg} ->
+        put_flash(s, :error, msg)
+    end
+  end
+
+  defp act(_, _, s, _), do: s
+
+  defp save_meal(s, a, b, k, m) do
+    s
+    |> assign(panel: nil)
+    |> persist(put_in(b, ["weeks", a.week, "meals", k], m))
+    |> put_flash(:info, "Pasto fissato nel menù.")
+  end
+
+  @impl true
+  def handle_info({:preview, topic, result}, s) do
+    Phoenix.PubSub.unsubscribe(Dispensa.PubSub, topic)
+
+    if s.assigns.lookup == topic do
+      s = assign(s, lookup: nil)
+
+      case result do
+        {:ok, draft} -> {:noreply, assign(s, draft: draft)}
+        {:error, msg} -> {:noreply, put_flash(s, :error, msg)}
+      end
+    else
+      {:noreply, s}
+    end
+  end
+
+  @impl true
+  def render(assigns), do: DispensaWeb.Screens.home(assigns)
+end

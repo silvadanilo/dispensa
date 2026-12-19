@@ -1,0 +1,57 @@
+<% f = @foods[@product_id] %>
+<p class="eyebrow">{f["store"]} · {f["brand"]}</p>
+<h2>{f["name"]}</h2>
+<p class="muted">
+  Per 100 {f["unit"]}{if f["estimated"], do: " · valori stimati o da verificare"}
+</p>
+<.nutrition t={food_macro(f)} />
+<h3>Ingredienti</h3>
+<p>{f["ingredients"]}</p>
+<p :if={f["gluten"]}>Segnalato glutine</p>
+<%= if String.starts_with?(f["source"],"https://") do %>
+  <a href={f["source"]} target="_blank" rel="noopener noreferrer">
+    {if f["barcode"], do: "Open Food Facts · ODbL", else: "Consulta la fonte"} ↗
+  </a>
+<% else %>
+  <small>{f["source"]}</small>
+<% end %>
+<h3>Quanto ti piace?</h3>
+<.vote field="ratings" id={@product_id} value={@b["ratings"][@product_id]} />
+<small>Premi di nuovo il voto per toglierlo.</small>
+<form phx-submit="stock">
+  <label>
+    Quantità in casa ({f["unit"]})
+    <input
+      name="qty"
+      type="number"
+      required
+      min="0"
+      max="100000"
+      step="0.01"
+      value={@b["stock"][@product_id] || 0}
+    />
+  </label>
+  <small :if={f["pack"]}>Una confezione contiene {fmt(f["pack"])} {f["unit"]} utili.</small>
+  <button class="primary">Aggiorna scorta</button>
+</form>
+<h3>Idee per usarlo</h3>
+<small>
+  Scegli il pasto da sostituire nel menù del {datelabel(@date)}. I pasti fissati o registrati sono protetti.
+</small>
+<div :for={r <- ideas(assigns, @product_id)} class="suggest">
+  <b>{r["name"]} · {mode(r["mode"])}</b>
+  <div>
+    <button
+      :for={slot <- r["slots"]}
+      disabled={
+        @meals[Kitchen.key({@day, slot})]["done"] || @meals[Kitchen.key({@day, slot})]["pin"]
+      }
+      class="pill"
+      phx-click="idea"
+      phx-value-id={r["id"]}
+      phx-value-slot={slot}
+    >
+      {slotname(slot)} <.icon name="plus" />
+    </button>
+  </div>
+</div>

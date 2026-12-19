@@ -1,0 +1,50 @@
+defmodule DispensaWeb.Router do
+  use Phoenix.Router, helpers: false
+
+  import Plug.Conn
+  import Phoenix.Controller
+  import Phoenix.LiveView.Router
+
+  @csp "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; " <>
+         "base-uri 'none'; object-src 'none'; form-action 'self'"
+
+  pipeline :browser do
+    plug :accepts, ["html"]
+    plug :fetch_session
+    plug :fetch_live_flash
+    plug :put_root_layout, html: {DispensaWeb.Layouts, :root}
+
+    plug :put_secure_browser_headers, %{
+      "content-security-policy" => @csp,
+      "cache-control" => "no-store"
+    }
+
+    plug :protect_from_forgery
+  end
+
+  pipeline :private do
+    plug :require_login
+  end
+
+  scope "/", DispensaWeb do
+    get "/health", SessionController, :health
+
+    pipe_through :browser
+    get "/login", SessionController, :new
+    post "/login", SessionController, :create
+    post "/logout", SessionController, :delete
+  end
+
+  scope "/", DispensaWeb do
+    pipe_through [:browser, :private]
+    live "/", HomeLive, :index
+  end
+
+  defp require_login(conn, _opts) do
+    if DispensaWeb.Auth.valid?(get_session(conn)) do
+      conn
+    else
+      conn |> redirect(to: "/login") |> halt()
+    end
+  end
+end

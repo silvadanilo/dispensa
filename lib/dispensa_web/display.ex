@@ -1,0 +1,170 @@
+defmodule DispensaWeb.Display do
+  use Phoenix.Component
+  alias Dispensa.{Kitchen, Planner}
+
+  @days ~w(Lunedì Martedì Mercoledì Giovedì Venerdì Sabato Domenica)
+  @months ~w(gennaio febbraio marzo aprile maggio giugno luglio agosto settembre ottobre novembre dicembre)
+  @modes %{
+    "any" => "Qualsiasi",
+    "instant" => "Zero cucina",
+    "express" => "Veloce",
+    "cook" => "Con calma",
+    "manual" => "Personale"
+  }
+  @slots %{
+    "breakfast" => "Colazione",
+    "lunch" => "Pranzo",
+    "snack" => "Merenda",
+    "dinner" => "Cena"
+  }
+  @icons %{
+    "menu" =>
+      "M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2M7 3v4M17 3v4M3 10h18M8 15h2M14 15h2",
+    "pantry" => "M4 3h16v6H4zM5 9v12h14V9M10 14h4",
+    "catalog" => "M10 3a7 7 0 1 1 0 14 7 7 0 0 1 0-14M15 15l6 6",
+    "shopping" => "M3 9h18l-2 11H5zM7 9l4-6M17 9l-4-6M9 13v3M15 13v3",
+    "settings" =>
+      "M3 6h9m4 0h5M3 18h4m4 0h10M14 4a2 2 0 1 0 0 4 2 2 0 0 0 0-4M9 16a2 2 0 1 0 0 4 2 2 0 0 0 0-4",
+    "next" => "m9 6 6 6-6 6",
+    "back" => "m15 6-6 6 6 6",
+    "close" => "M6 6l12 12M6 18 18 6",
+    "plus" => "M12 5v14M5 12h14",
+    "change" => "M3 7h17l-4-4M21 17H4l4 4",
+    "pin" => "m14 3 7 7-3 1-4 5-1 4-9-9 4-1 5-4zM9 15l-6 6",
+    "done" => "m4 12 5 5 11-11",
+    "time" => "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 7v5l3 2",
+    "refresh" => "M4 10a8 8 0 0 1 14-4l2 2m0-5v5h-5m5 6a8 8 0 0 1-14 4l-2-2m0 5v-5h5",
+    "leaf" => "M5 18C-1 4 16 6 20 2c1 16-6 20-15 16zm-2 4 11-11"
+  }
+  def icon(assigns) do
+    assigns = assign(assigns, :path, Map.fetch!(@icons, assigns.name))
+
+    ~H"""
+    <svg
+      class="icon"
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.85"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    >
+      <path d={@path} />
+    </svg>
+    """
+  end
+
+  def today_in_rome do
+    utc = DateTime.utc_now()
+
+    boundary = fn month ->
+      last = Date.new!(utc.year, month, 31)
+      DateTime.new!(Date.add(last, -rem(Date.day_of_week(last), 7)), ~T[01:00:00])
+    end
+
+    offset =
+      if DateTime.compare(utc, boundary.(3)) != :lt and
+           DateTime.compare(utc, boundary.(10)) == :lt,
+         do: 7200,
+         else: 3600
+
+    DateTime.add(utc, offset) |> DateTime.to_date()
+  end
+
+  def dayname(date), do: Enum.at(@days, Date.day_of_week(date) - 1)
+  def short(date), do: String.slice(dayname(date), 0, 3)
+  def datelabel(date), do: "#{date.day} #{Enum.at(@months, date.month - 1)}"
+  def slotname(slot), do: @slots[slot]
+  def mode(m), do: @modes[m]
+  def fmt(v) when is_number(v) and v == round(v), do: round(v)
+  def fmt(v) when is_float(v), do: Float.round(v, 2) |> to_string() |> String.replace(".", ",")
+  def fmt(_), do: ""
+
+  def art(id, slot) do
+    cond do
+      String.starts_with?(id, "pizza") ->
+        "pizza"
+
+      slot == "breakfast" ->
+        "breakfast"
+
+      slot == "snack" ->
+        "snack"
+
+      String.starts_with?(id, ["zuppa", "toscana", "pasta-fagioli", "stufato", "crema", "curry"]) ->
+        "soup"
+
+      String.starts_with?(id, ["pasta", "fusilli"]) ->
+        "pasta"
+
+      String.contains?(id, ["burger", "piadina"]) ->
+        "wrap"
+
+      String.starts_with?(id, ["riso", "tofu", "tempeh", "quinoa"]) ->
+        "rice"
+
+      true ->
+        "salad"
+    end
+  end
+
+  def all_foods(a) do
+    q = String.downcase(String.trim(a.query))
+
+    for {id, f} <- a.foods,
+        a.tab != "pantry" or (a.b["stock"][id] || 0) > 0,
+        a.store == "" or f["store"] == a.store,
+        a.filter == "" or (a.filter == "new" && !a.b["ratings"][id]) or
+          (a.filter == "likes" && a.b["ratings"][id] in [4, 5]) or
+          (a.filter == "excluded" && a.b["ratings"][id] == 1) or
+          (a.filter == "personal" && Map.has_key?(a.b["foods"], id)),
+        String.contains?(
+          String.downcase(Enum.join([f["name"], f["brand"], f["ingredients"]], " ")),
+          q
+        ),
+        do: f
+  end
+
+  def sorted(foods), do: Enum.sort_by(foods, &String.downcase(&1["name"]))
+  def totals(f, m, r), do: Planner.totals(f, Kitchen.items(m, r))
+
+  def nutrition(assigns) do
+    ~H"""
+    <div class="nutrients">
+      <div :for={
+        {k, name, unit} <- [
+          {:kcal, "Energia", "kcal"},
+          {:protein, "Proteine", "g"},
+          {:carbs, "Carboidrati", "g"},
+          {:fat, "Grassi", "g"}
+        ]
+      }>
+        <small>{name}</small><b>{fmt(Float.round(@t[k]*1.0,1))} {unit}</b>
+      </div>
+    </div>
+    """
+  end
+
+  def vote(assigns) do
+    ~H"""
+    <div class="votes">
+      <button
+        :for={
+          {label, v} <-
+            Enum.with_index(["Mai", "Solo se serve", "Ogni tanto", "Spesso", "Preferito"], 1)
+        }
+        class={@value == v && "chosen"}
+        phx-click="rate"
+        phx-value-id={@id}
+        phx-value-field={@field}
+        value={if @value == v, do: 0, else: v}
+        aria-pressed={to_string(@value == v)}
+        title={label}
+      >
+        {v}<small>{label}</small>
+      </button>
+    </div>
+    """
+  end
+end

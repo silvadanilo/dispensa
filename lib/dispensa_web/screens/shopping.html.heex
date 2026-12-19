@@ -1,0 +1,50 @@
+<div class="heading">
+  <div>
+    <p class="eyebrow">{datelabel(@monday)} – {datelabel(Date.add(@monday, 6))}</p>
+    <h1>Lista della spesa</h1>
+  </div>
+  {week_nav(assigns)}
+</div>
+<form class="scope" phx-change="range">
+  <select name="range" aria-label="Giorni di spesa">
+    <option value="week" selected={@range == "week"}>Tutta la settimana</option>
+    <option value="rest" selected={@range == "rest"}>Dal {datelabel(@date)} a domenica</option>
+    <option value="today" selected={@range == "today"}>Solo {datelabel(@date)}</option>
+  </select>
+</form>
+<p class="muted">
+  Solo i pasti ancora da registrare. Le quantità tengono conto delle scorte. Spunta un acquisto per aggiungere le confezioni in casa.
+</p>
+<section :if={@shopping == []} class="card">
+  <h2>La lista è vuota</h2>
+</section>
+<div class="groups">
+  <section
+    :for={
+      {store, rows} <-
+        Enum.chunk_by(@shopping, & &1.food["store"]) |> Enum.map(&{hd(&1).food["store"], &1})
+    }
+    class="card"
+  >
+    <h2>{store} <span class="pill">{length(rows)}</span></h2>
+    <div :for={row <- rows} class="item">
+      <button
+        class="circle tick"
+        title="Acquistato"
+        aria-label={"Acquistato #{row.food["name"]}"}
+        phx-click="buy"
+        phx-value-id={row.id}
+      >
+        <.icon name="done" />
+      </button>
+      <button phx-click="product" phx-value-id={row.id}>
+        {row.food["name"]}<small>{row.food["brand"]} · mancano {fmt(row.need)} {row.food["unit"]}</small>
+      </button>
+      <b>
+        {if row.packs, do: "#{row.packs} × #{fmt(row.food["pack"])}", else: fmt(row.need)} {row.food[
+          "unit"
+        ]}
+      </b>
+    </div>
+  </section>
+</div>

@@ -1,0 +1,80 @@
+<div id="kitchen" phx-hook="Kitchen">
+  <header>
+    <div class="top">
+      <button class="brand" phx-click="nav" phx-value-tab="menu">
+        <img src="/art/logo.svg" alt="" width="38" height="38" />Dispensa
+      </button>
+      <nav aria-label="Sezioni">
+        <button
+          :for={
+            {id, name} <- [
+              {"menu", "Menù"},
+              {"catalog", "Scopri"},
+              {"pantry", "In casa"},
+              {"shopping", "Spesa"}
+            ]
+          }
+          class={@tab == id && "active"}
+          phx-click="nav"
+          phx-value-tab={id}
+        >
+          <.icon name={id} />{name}
+        </button>
+      </nav>
+      <button
+        class={["circle", @tab == "settings" && "active"]}
+        aria-label="Obiettivi e impostazioni"
+        title="Obiettivi e impostazioni"
+        phx-click="nav"
+        phx-value-tab="settings"
+      >
+        <.icon name="settings" />
+      </button>
+    </div>
+  </header>
+  <div class="lost" role="status">Connessione interrotta. Riconnessione in corso…</div>
+  <main>
+    <%= case @tab do %>
+      <% "menu" -> %>
+        {menu(assigns)}
+      <% "settings" -> %>
+        {settings(assigns)}
+      <% "shopping" -> %>
+        {shopping(assigns)}
+      <% _ -> %>
+        {catalog(assigns)}
+    <% end %>
+  </main>
+  <div :if={@panel} class="veil" phx-window-keydown="close" phx-key="Escape">
+    <article
+      id={"pop-#{@panel}"}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Dettagli"
+      phx-click-away="close"
+    >
+      <button class="circle close" aria-label="Chiudi" phx-click="close">
+        <.icon name="close" />
+      </button>
+      <%= case @panel do %>
+        <% "product" -> %>
+          {product(assigns)}
+        <% "new" -> %>
+          {new_product(assigns)}
+        <% "swap" -> %>
+          {swap(assigns)}
+        <% _ -> %>
+          {meal_editor(assigns)}
+      <% end %>
+    </article>
+  </div>
+  <button
+    :for={k <- [:info, :error]}
+    :if={Phoenix.Flash.get(@flash, k)}
+    class={["notice", k]}
+    role="status"
+    phx-click="dismiss"
+  >
+    {Phoenix.Flash.get(@flash, k)}<.icon name="close" />
+  </button>
+</div>

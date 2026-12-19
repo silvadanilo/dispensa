@@ -1,0 +1,78 @@
+<% m = if @panel == "meal", do: @meals[Kitchen.key({@day, @slot})] %>
+<% r = @recipes[m["id"]] %>
+<p class="eyebrow">{slotname(@slot)} · {datelabel(@date)}</p>
+<h2>{if m, do: r["name"], else: "Componi il pasto"}</h2>
+<div :if={m} class="row">
+  <span>{mode(r["mode"])}<span :if={r["total"]}> · {r["total"]} min totali</span></span>
+  <button :if={!m["done"]} class="text-btn" phx-click="pin" phx-value-slot={@slot}>
+    <.icon name="pin" />{if m["pin"], do: "Sblocca", else: "Fissa"}
+  </button>
+</div>
+<.nutrition t={Planner.totals(@foods, @edit)} />
+<small :if={Enum.any?(@edit, fn {id, _} -> @foods[id]["estimated"] end)}>
+  Il totale comprende valori stimati.
+</small>
+<form id="portions" phx-change="edit" phx-submit="portions">
+  <label :if={!m}>
+    Nome del piatto<input name="name" value={@edit_name} required minlength="2" maxlength="90" />
+  </label>
+  <h3>Ingredienti per una persona</h3>
+  <%= for {id,q}<-Enum.sort(@edit) do %>
+    <% f = @foods[id] %>
+    <div class="ingredient" id={"line-#{id}"}>
+      <button type="button" phx-click="product" phx-value-id={id}>
+        {f["name"]}<small>{f["brand"]} · {f["store"]}{if f["estimated"],do: " · stima"}</small>
+      </button>
+      <input
+        type="number"
+        step="0.01"
+        min="0.01"
+        max="10000"
+        required
+        name={"qty[#{id}]"}
+        value={q}
+        aria-label={f["name"]}
+        disabled={m["done"]}
+      />{f["unit"]}
+      <button
+        :if={!m["done"]}
+        type="button"
+        class="circle"
+        aria-label="Rimuovi ingrediente"
+        phx-click="remove"
+        phx-value-id={id}
+      >
+        <.icon name="close" />
+      </button>
+    </div>
+  <% end %>
+  <select
+    :if={!m["done"]}
+    id={"extra-#{map_size(@edit)}"}
+    name="extra"
+    aria-label="Aggiungi ingrediente"
+  >
+    <option value="">+ Aggiungi ingrediente</option>
+    <option
+      :for={f <- sorted(Map.values(@foods))}
+      :if={!Map.has_key?(@edit, f["id"]) && @b["ratings"][f["id"]] != 1}
+      value={f["id"]}
+    >
+      {f["name"]} · {f["brand"]}
+    </option>
+  </select>
+  <button :if={!m["done"]} class="primary">Salva e fissa il pasto</button>
+  <small :if={m["done"]}>
+    Pasto registrato. Annulla la registrazione dal menù per modificare le quantità.
+  </small>
+</form>
+<div :if={m && r["steps"] != []}>
+  <h3>Preparazione</h3>
+  <ol>
+    <li :for={step <- r["steps"]}>{step}</li>
+  </ol>
+</div>
+<div :if={m}>
+  <h3>Quanto ti piace questo piatto?</h3>
+  <.vote id={m["id"]} value={@b["recipe_ratings"][m["id"]]} field="recipe_ratings" />
+</div>

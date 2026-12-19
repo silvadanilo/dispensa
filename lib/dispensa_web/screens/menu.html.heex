@@ -1,0 +1,129 @@
+<div class="heading">
+  <div>
+    <p class="eyebrow">Menù della settimana</p>
+    <h1>{dayname(@date)} {datelabel(@date)}</h1>
+  </div>
+  {week_nav(assigns)}
+</div>
+<div class="planner">
+  <div class="days">
+    <%!-- Monday is always the first day of a shopping list. --%>
+    <%= for i<-0..6 do %>
+      <% date = Date.add(@monday, i) %>
+      <button
+        phx-click="day"
+        value={i}
+        class={[i == @day && "current", date == @today && "today"]}
+        aria-pressed={to_string(i == @day)}
+      >
+        <small>{short(date)}</small><b>{date.day}</b>
+      </button>
+    <% end %>
+  </div>
+  <section class="summary">
+    <div class="row">
+      <span class="over">Menù del giorno</span><button
+        class="edit-targets"
+        phx-click="nav"
+        phx-value-tab="settings"
+      >{if @targets["set"],do: "Obiettivi",else: "Obiettivi iniziali"} <.icon name="settings" /></button>
+    </div>
+    <div class="energy"><b>{round(@daily.kcal)}</b> / {fmt(@targets["kcal"])} kcal</div>
+    <div class="macros">
+      <div :for={
+        {key, label} <- [{:protein, "Proteine"}, {:carbs, "Carboidrati"}, {:fat, "Grassi"}]
+      }>
+        <% goal = @targets[to_string(key)] %>
+        <span>{label}</span>
+        <span><b>{round(@daily[key])}</b> / {fmt(goal)} g</span>
+        <div class="track"><i style={"width:#{min(100,round(@daily[key]/goal*100))}%"}></i></div>
+      </div>
+    </div>
+    <details class="eaten">
+      <summary>
+        Registrate <b>{round(@eaten.kcal)} kcal</b>
+        · {max(0, round(@targets["kcal"] - @eaten.kcal))} rimanenti
+      </summary>
+      <.nutrition t={@eaten} />
+    </details>
+  </section>
+  <div class="dishes">
+    <%= for slot <- Kitchen.slots() do %>
+      <% m = @meals[Kitchen.key({@day, slot})] %>
+      <%= if m do %>
+        <% r = @recipes[m["id"]] %>
+        <% t = totals(@foods, m, @recipes) %>
+        <section class={["dish", m["done"] && "logged"]} id={"dish-#{slot}"}>
+          <button class="dish-main" phx-click="panel" phx-value-panel="meal" phx-value-slot={slot}>
+            <img class={"plate #{slot}"} alt="" src={"/art/#{art(m["id"],slot)}.svg"} />
+            <span class="dish-text">
+              <span class="over">
+                {slotname(slot)}
+                <span :if={m["pin"]} class="inline"><.icon name="pin" /> Fissato</span>
+              </span>
+              <strong>{r["name"]}</strong>
+              <span class="meta">
+                <b>{round(t.kcal)} kcal</b> <span>·</span> {round(t.protein)} g proteine
+              </span>
+              <span class="timing">
+                <.icon name="time" />{mode(r["mode"])}<span :if={r["minutes"]}> · {r["minutes"]} min attivi</span>
+              </span>
+            </span>
+          </button>
+          <div class="actions">
+            <button
+              class={["circle", "tick", m["done"] && "yes"]}
+              title={if m["done"], do: "Annulla registrazione", else: "Registra come mangiato"}
+              aria-label={
+                if m["done"], do: "Annulla registrazione", else: "Registra come mangiato"
+              }
+              phx-click="done"
+              phx-value-slot={slot}
+            >
+              <.icon name="done" />
+            </button>
+            <button
+              :if={!m["done"]}
+              class="circle"
+              title="Cambia pasto"
+              aria-label="Cambia pasto"
+              phx-click="panel"
+              phx-value-panel="swap"
+              phx-value-slot={slot}
+            >
+              <.icon name="change" />
+            </button>
+          </div>
+        </section>
+      <% else %>
+        <button class="card row" phx-click="panel" phx-value-panel="swap" phx-value-slot={slot}>
+          {slotname(slot)} · Scegli un piatto <.icon name="plus" />
+        </button>
+      <% end %>
+    <% end %>
+  </div>
+  <section class="card week-card">
+    <p class="eyebrow">Dal {datelabel(@monday)} al {datelabel(Date.add(@monday, 6))}</p>
+    <h2>Media giornaliera</h2>
+    <.nutrition t={week_avg(@weekly)} />
+    <p class="muted">
+      {map_size(@meals)} pasti su 28 · {round(@weekly.kcal)} di {fmt(@targets["kcal"] * 7)} kcal settimanali
+    </p>
+    <form class="regen" phx-submit="regenerate">
+      <select aria-label="Tempo per cucinare nella settimana" name="mode">
+        <option value="keep">Mantieni i tempi scelti</option>
+        <option value="any">Tutte le modalità</option>
+        <option value="instant">Zero cucina</option>
+        <option value="express">Veloce · massimo 5 min attivi</option>
+        <option value="cook">Con calma · ho tempo</option>
+      </select>
+      <button class="primary">
+        <.icon name="refresh" />Rigenera la settimana
+      </button>
+    </form>
+    <small>I pasti registrati e quelli fissati restano al loro posto.</small>
+    <button class="text-btn" phx-click="nav" phx-value-tab="shopping">
+      <.icon name="shopping" />Lista della spesa <.icon name="next" />
+    </button>
+  </section>
+</div>

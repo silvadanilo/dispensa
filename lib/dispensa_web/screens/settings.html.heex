@@ -1,0 +1,53 @@
+<div class="narrow">
+  <p class="eyebrow">Preferenze</p>
+  <h1>Obiettivi giornalieri</h1>
+  <section class="card">
+    <p :if={!@targets["set"]} class="warn">
+      Valori iniziali modificabili. Per le proteine il riferimento è il punto medio tra 125 e 135 g.
+    </p>
+    <p>
+      Le proposte cercano di avvicinarsi ai tuoi valori medi su sette giorni. Le quantità sono modificabili in ogni piatto.
+    </p>
+    <form phx-submit="targets" id="targets">
+      <div class="fields">
+        <label :for={
+          {k, v} <- [
+            {"kcal", "Energia (kcal)"},
+            {"protein", "Proteine (g)"},
+            {"carbs", "Carboidrati (g)"},
+            {"fat", "Grassi (g)"}
+          ]
+        }>
+          {v}<input type="number" step="0.1" required min="1" name={k} value={@targets[k]} />
+        </label>
+      </div>
+      <label class="check">
+        <input type="checkbox" name="pizza" value="yes" checked={@targets["pizza"]} />Mercoledì sera preferisco la pizza
+      </label>
+      <button class="primary">Salva e aggiorna la settimana aperta</button>
+    </form>
+  </section>
+  <section class="card">
+    <h2>Come funziona</h2>
+    <p>
+      Menù vegetali senza seitan. Il pianificatore tiene conto di voti, varietà e confezioni. Dà meno peso ai piatti con glutine. Il filtro non è adatto a gestire allergie o celiachia.
+    </p>
+    <p>
+      Con il segno di spunta registri ciò che hai mangiato. Le due frecce cambiano un singolo pasto. Tocca il piatto per modificare le porzioni o fissarlo.
+    </p>
+    <p>
+      Le ricette e i dati nutrizionali sono indicativi. Controlla ogni etichetta, in particolare per le ricette che cambiano tra paesi e formati.
+    </p>
+  </section>
+  <section :if={map_size(@b["recipe_ratings"]) > 0} class="card">
+    <h2>Piatti votati</h2>
+    <div :for={{id, value} <- @b["recipe_ratings"]}>
+      <h3>{@recipes[id]["name"]}</h3>
+      <.vote field="recipe_ratings" id={id} value={value} />
+    </div>
+  </section>
+  <form method="post" action="/logout">
+    <input type="hidden" name="_csrf_token" value={Plug.CSRFProtection.get_csrf_token()} />
+    <button class="secondary">Esci da Dispensa</button>
+  </form>
+</div>

@@ -1,0 +1,148 @@
+defmodule DispensaWeb.HomeLiveTest do
+  use ExUnit.Case, async: false
+  import Phoenix.ConnTest
+  import Phoenix.LiveViewTest
+
+  alias Dispensa.{Kitchen, Repo}
+  alias Ecto.Adapters.SQL.Sandbox
+  @endpoint DispensaWeb.Endpoint
+
+  setup do
+    owner = Sandbox.start_owner!(Repo, shared: true)
+    on_exit(fn -> Sandbox.stop_owner(owner) end)
+
+    conn =
+      post(build_conn(), "/login", %{"password" => Application.fetch_env!(:dispensa, :password)})
+
+    assert redirected_to(conn) == "/"
+    {:ok, view, _} = live(recycle(conn), "/")
+    render_click(view, "day", %{"value" => "0"})
+    [week] = Map.keys(body()["weeks"])
+    %{view: view, week: week}
+  end
+
+  defp body, do: Kitchen.load().body
+  defp meals(week), do: Kitchen.meals(body(), week)
+
+  test "changing lunch portions, logging and undoing updates stock exactly once", %{
+    view: view,
+    week: week
+  } do
+    lunch = meals(week)["0-lunch"]
+    items = Kitchen.items(lunch, Kitchen.catalog("recipes"))
+    id = items |> Map.keys() |> hd()
+    portions = Map.put(items, id, 71)
+    qty = Map.new(portions, fn {key, amount} -> {key, to_string(amount)} end)
+
+    render_click(view, "product", %{"id" => id})
+    render_submit(view, "stock", %{"qty" => "200"})
+    render_click(view, "panel", %{"panel" => "meal", "slot" => "lunch"})
+    render_submit(view, "portions", %{"qty" => qty})
+    edited = meals(week)["0-lunch"]
+    assert edited["pin"]
+    assert edited["items"] == portions
+
+    render_click(view, "done", %{"slot" => "lunch"})
+    assert meals(week)["0-lunch"]["done"]
+    assert body()["stock"][id] == 129
+
+    render_click(view, "done", %{"slot" => "lunch"})
+    assert meals(week)["0-lunch"] == edited
+    assert body()["stock"][id] == 200
+  end
+
+  test "manual products need vegan confirmation and purchase rounds up to whole packs", %{
+    view: view,
+    week: week
+  } do
+    label = %{
+      "name" => "Ceci al vapore",
+      "brand" => "Prova",
+      "ingredients" => "ceci, acqua, sale",
+      "store" => "Tigros",
+      "unit" => "g",
+      "pack" => "240",
+      "kcal" => "120",
+      "protein" => "7,5",
+      "carbs" => "17",
+      "fat" => "2"
+    }
+
+    render_click(view, "nav", %{"tab" => "catalog"})
+    render_click(view, "new")
+    render_submit(view, "add", label)
+    assert body()["foods"] == %{}
+
+    confirmed = Map.put(label, "confirmed", "yes")
+    render_submit(view, "add", Map.put(confirmed, "ingredients", "ceci, latte vaccino"))
+    assert body()["foods"] == %{}
+    render_submit(view, "add", confirmed)
+    [{id, product}] = Map.to_list(body()["foods"])
+    assert product["protein"] == 7.5
+    render_click(view, "rate", %{"field" => "ratings", "id" => id, "value" => "5"})
+    assert body()["ratings"][id] == 5
+
+    render_click(view, "nav", %{"tab" => "menu"})
+    render_click(view, "panel", %{"panel" => "compose", "slot" => "lunch"})
+    render_change(view, "edit", %{"extra" => id})
+    render_submit(view, "portions", %{"name" => "Ceci al vapore", "qty" => %{id => "300"}})
+    recipe = meals(week)["0-lunch"]["id"]
+    assert body()["recipes"][recipe]["items"] == %{id => 300}
+
+    render_click(view, "nav", %{"tab" => "shopping"})
+    render_click(view, "buy", %{"id" => id})
+    assert body()["stock"][id] == 480
+    render_click(view, "buy", %{"id" => id})
+    assert body()["stock"][id] == 480
+  end
+
+  test "a one-star ingredient disappears from unpinned suggestions", %{view: view, week: week} do
+    recipes = Kitchen.catalog("recipes")
+    lunch = meals(week)["0-lunch"]
+    [id | _] = Map.keys(Kitchen.items(lunch, recipes))
+    render_click(view, "product", %{"id" => id})
+    render_click(view, "rate", %{"field" => "ratings", "id" => id, "value" => "1"})
+    assert body()["ratings"][id] == 1
+
+    refute Enum.any?(meals(week), fn {_, meal} ->
+             Map.has_key?(Kitchen.items(meal, recipes), id)
+           end)
+  end
+
+  test "valid targets regenerate the menu while retaining logged and pinned meals", %{
+    view: view,
+    week: week
+  } do
+    render_click(view, "done", %{"slot" => "breakfast"})
+    render_click(view, "pin", %{"slot" => "lunch"})
+    before = body()
+    render_click(view, "nav", %{"tab" => "settings"})
+
+    params = %{
+      "kcal" => "2200",
+      "protein" => "120",
+      "carbs" => "280",
+      "fat" => "67",
+      "pizza" => "yes"
+    }
+
+    render_submit(view, "targets", Map.put(params, "kcal", "0"))
+    assert body() == before
+    render_submit(view, "targets", params)
+
+    assert body()["targets"] == %{
+             "kcal" => 2200,
+             "protein" => 120,
+             "carbs" => 280,
+             "fat" => 67,
+             "pizza" => true,
+             "set" => true
+           }
+
+    assert body()["weeks"][week]["seed"] > before["weeks"][week]["seed"]
+
+    for key <- ["0-breakfast", "0-lunch"] do
+      assert meals(week)[key] == Kitchen.meals(before, week)[key]
+    end
+  end
+end

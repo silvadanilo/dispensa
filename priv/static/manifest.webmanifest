@@ -1,0 +1,11 @@
+{
+  "id": "/",
+  "name": "Dispensa · Menù vegetali",
+  "short_name": "Dispensa",
+  "lang": "it",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f8f7f1",
+  "theme_color": "#164b3c",
+  "icons": [{"src":"/art/logo.svg","type":"image/svg+xml","sizes":"any","purpose":"any"}]
+}

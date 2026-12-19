@@ -1,0 +1,1127 @@
+[
+  {
+    "id": "yogurt-croccante",
+    "name": "Limone e doppio cioccolato",
+    "slots": [
+      "breakfast"
+    ],
+    "mode": "instant",
+    "minutes": 2,
+    "total": 2,
+    "items": {
+      "sojasun": 250,
+      "cruesli": 60,
+      "crispies": 15,
+      "alpro-cacao": 200
+    },
+    "steps": [
+      "Mescola lo yogurt al limone e coprilo con i due tipi di cereali solo prima di mangiare, per mantenerli croccanti.",
+      "Accompagna con la bevanda al cioccolato fredda."
+    ],
+    "pizza": false
+  },
+  {
+    "id": "avena-notte",
+    "name": "Avena al cacao con banana e chia",
+    "slots": [
+      "breakfast"
+    ],
+    "mode": "instant",
+    "minutes": 3,
+    "total": 480,
+    "items": {
+      "avena": 60,
+      "alpro-cacao": 300,
+      "banana": 120,
+      "chia": 10,
+      "arachidi": 10
+    },
+    "steps": [
+      "La sera mescola avena, chia, polvere di arachidi e bevanda al cioccolato. Copri e lascia una notte in frigorifero.",
+      "Al mattino schiaccia metà banana nella crema e spezzetta il resto sopra."
+    ],
+    "pizza": false
+  },
+  {
+    "id": "caffe-croccante",
+    "name": "Coppa al caffè e nocciole",
+    "slots": [
+      "breakfast"
+    ],
+    "mode": "instant",
+    "minutes": 3,
+    "total": 3,
+    "items": {
+      "caffe": 250,
+      "crispies": 20,
+      "nocciole": 20,
+      "biscotti": 25,
+      "banana": 100
+    },
+    "steps": [
+      "Sbriciola i biscotti sul fondo della tazza e alterna strati di yogurt al caffè e banana spezzata.",
+      "Completa con nocciole e cereali al cacao."
+    ],
+    "pizza": false
+  },
+  {
+    "id": "porridge-caldo",
+    "name": "Porridge cioccolato e arachidi",
+    "slots": [
+      "breakfast"
+    ],
+    "mode": "express",
+    "minutes": 4,
+    "total": 8,
+    "items": {
+      "avena": 60,
+      "alpro-cacao": 250,
+      "burro": 15,
+      "banana": 100,
+      "fondente": 10
+    },
+    "steps": [
+      "Cuoci avena e bevanda per il tempo indicato sulla confezione, mescolando. Aggiungi un goccio d’acqua se serve.",
+      "Schiaccia la banana nel porridge. Completa con crema di arachidi e scaglie di fondente."
+    ],
+    "pizza": false
+  },
+  {
+    "id": "pane-crema",
+    "name": "Pane, crema di arachidi e lamponi",
+    "slots": [
+      "breakfast"
+    ],
+    "mode": "instant",
+    "minutes": 3,
+    "total": 3,
+    "items": {
+      "pane": 100,
+      "arachidi": 25,
+      "lamponi": 100,
+      "alpro-cacao": 250,
+      "mandorle": 10
+    },
+    "steps": [
+      "Stempera le arachidi in polvere con acqua, un cucchiaino alla volta. Spalma sul pane e schiaccia sopra i lamponi.",
+      "Servi con mandorle e un bicchiere di bevanda al cacao."
+    ],
+    "pizza": false
+  },
+  {
+    "id": "frutta-croccante",
+    "name": "Mela, mirtilli e cereali al limone",
+    "slots": [
+      "breakfast"
+    ],
+    "mode": "instant",
+    "minutes": 3,
+    "total": 3,
+    "items": {
+      "sojasun": 250,
+      "cruesli": 40,
+      "crispies": 20,
+      "mix": 15,
+      "mela": 150
+    },
+    "steps": [
+      "Versa il mix con mirtilli secchi e i cereali nello yogurt al limone.",
+      "Lava la mela e gustala intera a parte."
+    ],
+    "pizza": false
+  },
+  {
+    "id": "frullato-avena",
+    "name": "Frullato denso ai lamponi",
+    "slots": [
+      "breakfast"
+    ],
+    "mode": "express",
+    "minutes": 5,
+    "total": 5,
+    "items": {
+      "soia": 300,
+      "banana": 120,
+      "lamponi": 100,
+      "avena": 50,
+      "arachidi": 20,
+      "fondente": 15
+    },
+    "steps": [
+      "Frulla la bevanda di soia con la banana, le arachidi e metà dei lamponi.",
+      "Versa in una ciotola, incorpora l’avena e aggiungi i lamponi rimasti e il fondente spezzato."
+    ],
+    "pizza": false
+  },
+  {
+    "id": "pancake",
+    "name": "Pancake di avena e banana",
+    "slots": [
+      "breakfast"
+    ],
+    "mode": "cook",
+    "minutes": 12,
+    "total": 20,
+    "items": {
+      "avena": 70,
+      "banana": 120,
+      "soia": 180,
+      "olio": 5,
+      "arachidi": 20,
+      "lamponi": 80,
+      "sciroppo": 10
+    },
+    "steps": [
+      "Frulla avena, banana e bevanda di soia. Lascia riposare cinque minuti.",
+      "Ungi una padella antiaderente e versa la pastella a piccole dosi. Cuoci da entrambi i lati finché il cuore è cotto.",
+      "Mescola le arachidi con poca acqua e lo sciroppo. Servi sui pancake con i lamponi."
+    ],
+    "pizza": false
+  },
+  {
+    "id": "grano-colazione",
+    "name": "Grano saraceno, mela e cannella",
+    "slots": [
+      "breakfast"
+    ],
+    "mode": "cook",
+    "minutes": 8,
+    "total": 24,
+    "items": {
+      "grano": 70,
+      "mela": 150,
+      "latte-avena": 200,
+      "arachidi": 30,
+      "mandorle": 15
+    },
+    "steps": [
+      "Sciacqua il grano saraceno e cuocilo in acqua secondo la confezione. Taglia la mela a dadini.",
+      "Unisci la bevanda di avena, la mela e le arachidi in polvere e fai addensare. Profuma con cannella e aggiungi le mandorle."
+    ],
+    "pizza": false
+  },
+  {
+    "id": "crema-lampone",
+    "name": "Budino di chia e lamponi",
+    "slots": [
+      "breakfast"
+    ],
+    "mode": "instant",
+    "minutes": 4,
+    "total": 240,
+    "items": {
+      "chia": 15,
+      "soia": 180,
+      "sojasun": 250,
+      "lamponi": 100,
+      "cruesli": 40,
+      "crispies": 15
+    },
+    "steps": [
+      "Mescola chia, yogurt e bevanda di soia in un barattolo. Mescola ancora dopo dieci minuti e lascia in frigorifero almeno quattro ore.",
+      "Completa con lamponi e cereali appena prima di servire."
+    ],
+    "pizza": false
+  },
+  {
+    "id": "toscana",
+    "name": "Zuppa toscana con pane e lenticchie",
+    "slots": [
+      "lunch",
+      "dinner"
+    ],
+    "mode": "instant",
+    "minutes": 3,
+    "total": 9,
+    "items": {
+      "toscana": 310,
+      "lenticchie": 125,
+      "pane": 110
+    },
+    "steps": [
+      "Versa metà vaschetta di zuppa in una ciotola da microonde. Metti subito in frigo la parte rimasta in un contenitore chiuso.",
+      "Scalda la zuppa seguendo la confezione. Incorpora le lenticchie già cotte e mescola bene.",
+      "Spezza il pane senza sale nella ciotola o tienilo a parte. Aggiungi rosmarino e pepe, senza altro sale."
+    ],
+    "pizza": false
+  },
+  {
+    "id": "quinoa-edamame",
+    "name": "Quinoa con edamame e tahina",
+    "slots": [
+      "lunch",
+      "dinner"
+    ],
+    "mode": "instant",
+    "minutes": 4,
+    "total": 5,
+    "items": {
+      "quinoa-piselli": 220,
+      "edamame": 260,
+      "lievito": 10,
+      "tahina": 15,
+      "limone": 15
+    },
+    "steps": [
+      "Sgrana la quinoa nella busta e versala in una ciotola con gli edamame scolati.",
+      "Stempera la tahina con succo di limone e poca acqua. Versa sulla quinoa e completa con le scaglie di lievito."
+    ],
+    "pizza": false
+  },
+  {
+    "id": "riso-kimchi",
+    "name": "Basmati con kimchi e arachidi",
+    "slots": [
+      "lunch",
+      "dinner"
+    ],
+    "mode": "instant",
+    "minutes": 4,
+    "total": 6,
+    "items": {
+      "riso-pronto": 250,
+      "edamame": 260,
+      "kimchi": 60,
+      "arachidi": 15,
+      "limone": 10
+    },
+    "steps": [
+      "Scalda il basmati come da confezione e condiscilo con gli edamame sgocciolati.",
+      "Mescola le arachidi in polvere con limone e poca acqua. Versa sul riso e termina con il kimchi freddo."
+    ],
+    "pizza": false
+  },
+  {
+    "id": "insalata-fave",
+    "name": "Lenticchie, carciofi e fave croccanti",
+    "slots": [
+      "lunch",
+      "dinner"
+    ],
+    "mode": "instant",
+    "minutes": 4,
+    "total": 4,
+    "items": {
+      "lenticchie": 250,
+      "carciofi": 100,
+      "fave": 30,
+      "insalata": 50,
+      "pane": 60,
+      "limone": 15
+    },
+    "steps": [
+      "Sgrana le lenticchie e aggiungile alle foglie pronte con i carciofi e il loro condimento.",
+      "Aggiungi limone e fave tostate solo alla fine. Accompagna con il pane."
+    ],
+    "pizza": false
+  },
+  {
+    "id": "quinoa-rossa",
+    "name": "Quinoa con tofu rosso e broccoli",
+    "slots": [
+      "lunch",
+      "dinner"
+    ],
+    "mode": "instant",
+    "minutes": 4,
+    "total": 8,
+    "items": {
+      "quinoa": 220,
+      "tofu-rosso": 100,
+      "broccoli": 300,
+      "limone": 15,
+      "lievito": 10
+    },
+    "steps": [
+      "Riscalda la quinoa e i broccoli separatamente al microonde, seguendo le due confezioni.",
+      "Sbriciola il tofu rosso sulla quinoa. Mescola con i broccoli, il succo di limone e il lievito."
+    ],
+    "pizza": false
+  },
+  {
+    "id": "curry-croccante",
+    "name": "Ceci al curry con riso ed edamame croccanti",
+    "slots": [
+      "lunch",
+      "dinner"
+    ],
+    "mode": "instant",
+    "minutes": 4,
+    "total": 6,
+    "items": {
+      "curry": 215,
+      "riso-pronto": 250,
+      "edamame-tostati": 40,
+      "limone": 15
+    },
+    "steps": [
+      "Versa metà del curry in una ciotola da microonde. Conserva subito la seconda metà in frigorifero in un contenitore chiuso.",
+      "Scalda separatamente curry e riso come indicato sulle confezioni. Riuniscili e completa con limone ed edamame tostati."
+    ],
+    "pizza": false
+  },
+  {
+    "id": "crema-ceci",
+    "name": "Ceci al limone con salsa di sesamo",
+    "slots": [
+      "lunch",
+      "dinner"
+    ],
+    "mode": "instant",
+    "minutes": 4,
+    "total": 5,
+    "items": {
+      "ceci-pronti": 250,
+      "tahina": 20,
+      "limone": 20,
+      "fave": 25,
+      "insalata": 50,
+      "lievito": 10
+    },
+    "steps": [
+      "Unisci la tahina al limone, allungala con poca acqua e aggiungi pepe nero.",
+      "Versa la salsa sui ceci già cotti e mescola con l’insalata. Finisci con fave croccanti e lievito."
+    ],
+    "pizza": false
+  },
+  {
+    "id": "insalata-piccante",
+    "name": "Quinoa piccante con ceci ed edamame",
+    "slots": [
+      "lunch",
+      "dinner"
+    ],
+    "mode": "instant",
+    "minutes": 4,
+    "total": 6,
+    "items": {
+      "quinoa-piselli": 220,
+      "edamame": 130,
+      "hummus-piccante": 40,
+      "insalata": 50,
+      "limone": 10,
+      "ceci-primia": 125
+    },
+    "steps": [
+      "Mescola quinoa, ceci ed edamame sgocciolati con le foglie di insalata.",
+      "Stempera l’hummus piccante con il limone e un cucchiaio d’acqua e versa sulla ciotola."
+    ],
+    "pizza": false
+  },
+  {
+    "id": "pasta-carciofi",
+    "name": "Sedanini ai carciofi e tofu affumicato",
+    "slots": [
+      "lunch",
+      "dinner"
+    ],
+    "mode": "express",
+    "minutes": 5,
+    "total": 15,
+    "items": {
+      "sedanini": 100,
+      "carciofi": 200,
+      "tofu-affumicato": 90,
+      "lievito": 10
+    },
+    "steps": [
+      "Cuoci i sedanini per il tempo indicato e conserva mezzo bicchiere d’acqua prima di scolare.",
+      "Sbriciola il tofu in padella e fallo dorare con i carciofi già conditi. Schiacciane alcuni con la forchetta.",
+      "Unisci pasta, acqua di cottura e lievito. Mescola finché il fondo diventa cremoso."
+    ],
+    "pizza": false
+  },
+  {
+    "id": "quinoa-tempeh",
+    "name": "Quinoa al limone e tempeh dorato",
+    "slots": [
+      "lunch",
+      "dinner"
+    ],
+    "mode": "express",
+    "minutes": 5,
+    "total": 12,
+    "items": {
+      "quinoa-piselli": 220,
+      "tempeh": 150,
+      "broccoli": 300,
+      "limone": 15,
+      "olio": 5
+    },
+    "steps": [
+      "Sbriciola il tempeh in padella e rosolalo nell’olio con paprika affumicata, seguendo la cottura della confezione.",
+      "Riscalda separatamente quinoa e broccoli al microonde. Uniscili al tempeh e condisci con limone e pepe."
+    ],
+    "pizza": false
+  },
+  {
+    "id": "tempeh-patate",
+    "name": "Tempeh con patate rustiche e fagiolini",
+    "slots": [
+      "lunch",
+      "dinner"
+    ],
+    "mode": "express",
+    "minutes": 5,
+    "total": 14,
+    "items": {
+      "tempeh": 150,
+      "patate-pronte": 250,
+      "fagiolini": 200,
+      "olio": 5,
+      "limone": 15
+    },
+    "steps": [
+      "Fai dorare il tempeh spezzato a mano con l’olio e il rosmarino. Rispetta le indicazioni di cottura.",
+      "Riscalda patate e fagiolini come da confezione. Condisci i fagiolini con limone e servi con le patate e il tempeh."
+    ],
+    "pizza": false
+  },
+  {
+    "id": "zuppa-crostini",
+    "name": "Zuppa di lenticchie e crostini al sesamo",
+    "slots": [
+      "lunch",
+      "dinner"
+    ],
+    "mode": "express",
+    "minutes": 5,
+    "total": 12,
+    "items": {
+      "zuppa-lenticchie": 310,
+      "pane": 100,
+      "tahina": 15,
+      "fave": 20,
+      "limone": 10
+    },
+    "steps": [
+      "Porta a bollore la zuppa e falla sobbollire almeno tre minuti, mescolando come da confezione.",
+      "Tosta il pane. Mescola tahina e limone con poca acqua, poi spalma sul pane. Accompagna con fave croccanti."
+    ],
+    "pizza": false
+  },
+  {
+    "id": "piadina-fagioli",
+    "name": "Piadina con frijoles e crema di piselli",
+    "slots": [
+      "lunch",
+      "dinner"
+    ],
+    "mode": "express",
+    "minutes": 5,
+    "total": 12,
+    "items": {
+      "piadina": 100,
+      "frijoles": 130,
+      "piselli": 115,
+      "hummus": 65,
+      "tofu-affumicato": 90,
+      "limone": 10
+    },
+    "steps": [
+      "Scalda i frijoles con il tofu sbriciolato in padella e fai restringere il sugo.",
+      "Schiaccia i piselli ben scolati con limone e hummus. Scalda la piadina come da confezione e distribuisci i due ripieni. Servi il ripieno in più a parte."
+    ],
+    "pizza": false
+  },
+  {
+    "id": "pasta-fagioli-calda",
+    "name": "Pasta e fagioli con crostoni ai fagioli rossi",
+    "slots": [
+      "lunch",
+      "dinner"
+    ],
+    "mode": "express",
+    "minutes": 5,
+    "total": 8,
+    "items": {
+      "pasta-fagioli": 300,
+      "kidney": 125,
+      "pane": 80,
+      "olio": 10,
+      "limone": 10,
+      "lievito": 10
+    },
+    "steps": [
+      "Scalda la pasta e fagioli secondo la confezione. Tosta il pane.",
+      "Schiaccia i fagioli rossi scolati con olio, limone, lievito e rosmarino. Spalma sui crostoni e servi accanto alla zuppa."
+    ],
+    "pizza": false
+  },
+  {
+    "id": "burger-orto",
+    "name": "Burger di melanzane con contorno al limone",
+    "slots": [
+      "lunch",
+      "dinner"
+    ],
+    "mode": "instant",
+    "minutes": 4,
+    "total": 10,
+    "items": {
+      "burger-melanzane": 200,
+      "broccoli": 300,
+      "limone": 15,
+      "patate-pronte": 125
+    },
+    "steps": [
+      "Cuoci i burger al microonde secondo la confezione, fuori dalla vaschetta.",
+      "Riscalda separatamente le patate e i broccoli come indicato. Condisci i broccoli con il succo di limone e pepe."
+    ],
+    "pizza": false
+  },
+  {
+    "id": "burger-senape",
+    "name": "Panino con burger e hummus al limone",
+    "slots": [
+      "lunch",
+      "dinner"
+    ],
+    "mode": "express",
+    "minutes": 5,
+    "total": 15,
+    "items": {
+      "burger": 110,
+      "pane": 100,
+      "hummus": 65,
+      "insalata": 50,
+      "limone": 10,
+      "edamame": 130
+    },
+    "steps": [
+      "Cuoci il burger in padella secondo la confezione, girandolo a metà cottura.",
+      "Farcisci il pane con hummus, insalata e burger. Condisci gli edamame sgocciolati con limone e pepe e servili a lato."
+    ],
+    "pizza": false
+  },
+  {
+    "id": "falafel-piadina",
+    "name": "Piadina di falafel alla crema di limone",
+    "slots": [
+      "lunch",
+      "dinner"
+    ],
+    "mode": "express",
+    "minutes": 5,
+    "total": 20,
+    "items": {
+      "falafel": 95,
+      "piadina": 100,
+      "hummus": 65,
+      "limone": 15,
+      "insalata": 50,
+      "edamame": 130
+    },
+    "steps": [
+      "Cuoci i falafel in forno già caldo a 180 °C per 9–11 minuti, girandoli una volta. Scalda la piadina come da confezione.",
+      "Diluisci l’hummus con limone e poca acqua. Farcisci con insalata, crema e falafel. Servi gli edamame scolati a parte."
+    ],
+    "pizza": false
+  },
+  {
+    "id": "pizza-rossa",
+    "name": "Marinara e insalata croccante",
+    "slots": [
+      "lunch",
+      "dinner"
+    ],
+    "mode": "express",
+    "minutes": 3,
+    "total": 20,
+    "items": {
+      "pizza-marinara": 375,
+      "insalata": 50,
+      "limone": 10,
+      "lievito": 10
+    },
+    "steps": [
+      "Cuoci la pizza surgelata in forno preriscaldato per il tempo indicato sulla scatola.",
+      "Fuori dal forno aggiungi lievito alimentare e origano. Servi con insalata e limone, senza altro sale."
+    ],
+    "pizza": true
+  },
+  {
+    "id": "pizza-orto",
+    "name": "Marinara ai funghi e origano",
+    "slots": [
+      "lunch",
+      "dinner"
+    ],
+    "mode": "cook",
+    "minutes": 8,
+    "total": 28,
+    "items": {
+      "pizza-marinara": 375,
+      "funghi": 150,
+      "olio": 5,
+      "lievito": 10
+    },
+    "steps": [
+      "Preriscalda il forno come indicato sulla pizza. Cuoci i funghi surgelati nell’olio con aglio in polvere per almeno 15 minuti o secondo confezione.",
+      "Cuoci la marinara seguendo la scatola. Completa con funghi ben cotti, lievito e origano."
+    ],
+    "pizza": true
+  },
+  {
+    "id": "pizza-piadina",
+    "name": "Piadipizza rossa con tofu e origano",
+    "slots": [
+      "lunch",
+      "dinner"
+    ],
+    "mode": "express",
+    "minutes": 5,
+    "total": 12,
+    "items": {
+      "piadina": 100,
+      "tofu-affumicato": 90,
+      "passata": 100,
+      "carciofi": 100,
+      "lievito": 15,
+      "olio": 5
+    },
+    "steps": [
+      "Scalda la passata con origano e olio finché si addensa. Rosola il tofu sbriciolato a lato.",
+      "Scalda la piadina come indicato, condisci con sugo, tofu e carciofi. Copri per un minuto, poi completa con lievito."
+    ],
+    "pizza": true
+  },
+  {
+    "id": "pasta-funghi",
+    "name": "Sedanini con ragù di piselli e funghi",
+    "slots": [
+      "lunch",
+      "dinner"
+    ],
+    "mode": "cook",
+    "minutes": 12,
+    "total": 32,
+    "items": {
+      "sedanini": 90,
+      "beamy": 30,
+      "passata": 300,
+      "olio": 10,
+      "funghi": 150,
+      "soffritto": 35,
+      "lievito": 10
+    },
+    "steps": [
+      "Fai appassire il soffritto in parte dell’olio. Aggiungi la passata e il preparato per ragù con acqua nelle proporzioni indicate. Cuoci 15–20 minuti seguendo la confezione.",
+      "Cuoci i funghi con l’olio rimasto in un’altra padella per almeno 15 minuti, come da confezione. Nel frattempo lessa la pasta.",
+      "Condisci i sedanini con ragù e funghi e completa con il lievito."
+    ],
+    "pizza": false
+  },
+  {
+    "id": "pasta-ragu",
+    "name": "Pasta al ragù vegetale e basilico",
+    "slots": [
+      "lunch",
+      "dinner"
+    ],
+    "mode": "cook",
+    "minutes": 9,
+    "total": 28,
+    "items": {
+      "pasta": 100,
+      "beamy": 30,
+      "passata": 300,
+      "soffritto": 40,
+      "olio": 10,
+      "lievito": 15
+    },
+    "steps": [
+      "Fai rosolare il soffritto in olio. Versa la passata, unisci il preparato con acqua secondo le istruzioni e cuoci 15–20 minuti.",
+      "Lessa la pasta, scolala al dente e falla saltare nel ragù. Completa con basilico secco e lievito a fuoco spento."
+    ],
+    "pizza": false
+  },
+  {
+    "id": "fusilli-piselli",
+    "name": "Fusilli di ceci in crema verde",
+    "slots": [
+      "lunch",
+      "dinner"
+    ],
+    "mode": "cook",
+    "minutes": 10,
+    "total": 20,
+    "items": {
+      "fusilli": 100,
+      "piselli": 230,
+      "lievito": 15,
+      "olio": 10,
+      "limone": 15
+    },
+    "steps": [
+      "Scalda i piselli scolati. Frullane metà con olio, limone, lievito e qualche cucchiaio di acqua calda.",
+      "Cuoci i fusilli per 5–6 minuti come da confezione. Mescola con la crema e i piselli interi. Completa con pepe nero."
+    ],
+    "pizza": false
+  },
+  {
+    "id": "stufato",
+    "name": "Spezzatino al pomodoro con patate al rosmarino",
+    "slots": [
+      "lunch",
+      "dinner"
+    ],
+    "mode": "cook",
+    "minutes": 15,
+    "total": 45,
+    "items": {
+      "bocconcini": 50,
+      "patate": 350,
+      "passata": 200,
+      "soffritto": 50,
+      "olio": 15
+    },
+    "steps": [
+      "Reidrata i bocconcini secondo la confezione. Lava le patate e tagliale a dadini.",
+      "Fai rosolare il soffritto con olio. Aggiungi le patate, la passata, rosmarino e acqua quanto basta. Copri e cuoci finché le patate sono tenere.",
+      "Strizza i bocconcini e ripassali in padella come indicato prima di unirli allo stufato. Fai restringere e aggiusta di pepe."
+    ],
+    "pizza": false
+  },
+  {
+    "id": "tempeh-lime",
+    "name": "Tempeh glassato al limone e funghi",
+    "slots": [
+      "lunch",
+      "dinner"
+    ],
+    "mode": "cook",
+    "minutes": 14,
+    "total": 30,
+    "items": {
+      "riso": 85,
+      "tempeh": 150,
+      "funghi": 150,
+      "carote": 100,
+      "olio": 5,
+      "limone": 15,
+      "tamari": 10,
+      "sciroppo": 10
+    },
+    "steps": [
+      "Cuoci il riso. Taglia a fiammifero le carote e a cubetti il tempeh.",
+      "Cuoci i funghi nell’olio per almeno 15 minuti come da confezione. Rosola a parte tempeh e carote, poi uniscili ai funghi.",
+      "Versa tamari, limone e sciroppo. Lascia restringere e servi sul riso."
+    ],
+    "pizza": false
+  },
+  {
+    "id": "tofu-forno",
+    "name": "Tofu affumicato e patate al rosmarino",
+    "slots": [
+      "lunch",
+      "dinner"
+    ],
+    "mode": "cook",
+    "minutes": 12,
+    "total": 38,
+    "items": {
+      "tofu-affumicato": 180,
+      "patate": 350,
+      "broccoli": 300,
+      "olio": 10,
+      "limone": 15
+    },
+    "steps": [
+      "Lava le patate, tagliale a spicchi e condiscile con metà olio, paprika e rosmarino. Cuoci a 200 °C per 25–30 minuti, finché tenere.",
+      "Taglia il tofu a cubetti e fallo dorare con l’olio rimasto. Ripassa i broccoli in padella per cinque minuti mescolando e aggiungi il limone."
+    ],
+    "pizza": false
+  },
+  {
+    "id": "curry-piselli",
+    "name": "Curry di ceci con bocconcini di piselli",
+    "slots": [
+      "lunch",
+      "dinner"
+    ],
+    "mode": "cook",
+    "minutes": 9,
+    "total": 30,
+    "items": {
+      "curry": 215,
+      "bocconcini": 45,
+      "riso": 80,
+      "limone": 15,
+      "olio": 10
+    },
+    "steps": [
+      "Reidrata i bocconcini in acqua calda secondo la confezione e cuoci il riso a parte.",
+      "Strizza i bocconcini, rosolali con l’olio e completa la cottura come indicato. Aggiungi metà lattina di curry e scalda per due minuti.",
+      "Servi sul riso con il succo di limone. Conserva il curry rimasto in frigorifero in un recipiente chiuso."
+    ],
+    "pizza": false
+  },
+  {
+    "id": "riso-spinaci",
+    "name": "Riso saltato con spinaci e tofu",
+    "slots": [
+      "lunch",
+      "dinner"
+    ],
+    "mode": "cook",
+    "minutes": 10,
+    "total": 26,
+    "items": {
+      "riso": 85,
+      "spinaci": 200,
+      "tofu-affumicato": 180,
+      "olio": 10,
+      "limone": 15
+    },
+    "steps": [
+      "Cuoci il riso. In parallelo cuoci gli spinaci surgelati in padella per almeno 12 minuti, come da confezione.",
+      "Taglia il tofu a dadini, rosolalo con olio e aglio in polvere e saltalo con riso e spinaci. Finisci con il limone."
+    ],
+    "pizza": false
+  },
+  {
+    "id": "mousse",
+    "name": "Mousse fondente ai lamponi",
+    "slots": [
+      "snack"
+    ],
+    "mode": "cook",
+    "minutes": 8,
+    "total": 40,
+    "items": {
+      "silken": 200,
+      "cacao": 10,
+      "fondente": 20,
+      "lamponi": 100,
+      "sciroppo": 10
+    },
+    "steps": [
+      "Sciogli il cioccolato a bagnomaria. Frullalo con il tofu vellutato sgocciolato, il cacao e lo sciroppo.",
+      "Lascia rassodare in frigo per mezz’ora e servi con i lamponi."
+    ],
+    "pizza": false
+  },
+  {
+    "id": "yogurt-cacao",
+    "name": "Yogurt al limone con cacao croccante",
+    "slots": [
+      "snack"
+    ],
+    "mode": "instant",
+    "minutes": 1,
+    "total": 1,
+    "items": {
+      "sojasun": 250,
+      "crispies": 15,
+      "fondente": 10
+    },
+    "steps": [
+      "Spezza il cioccolato sullo yogurt freddo e completa con i cereali al cacao."
+    ],
+    "pizza": false
+  },
+  {
+    "id": "snack-mela",
+    "name": "Mela e ceci al cioccolato",
+    "slots": [
+      "snack"
+    ],
+    "mode": "instant",
+    "minutes": 1,
+    "total": 1,
+    "items": {
+      "mela": 150,
+      "cioccorito": 30,
+      "soia": 250
+    },
+    "steps": [
+      "Gusta la mela intera con il mix di frutta e legumi al cioccolato e un bicchiere di bevanda di soia."
+    ],
+    "pizza": false
+  },
+  {
+    "id": "snack-salato",
+    "name": "Edamame croccanti, mandorle e spremuta",
+    "slots": [
+      "snack"
+    ],
+    "mode": "instant",
+    "minutes": 1,
+    "total": 1,
+    "items": {
+      "edamame-tostati": 35,
+      "mandorle": 15,
+      "spremuta": 200
+    },
+    "steps": [
+      "Mescola gli edamame tostati alle mandorle e servi con la spremuta."
+    ],
+    "pizza": false
+  },
+  {
+    "id": "snack-brownie",
+    "name": "Brownie da portare e banana",
+    "slots": [
+      "snack"
+    ],
+    "mode": "instant",
+    "minutes": 1,
+    "total": 1,
+    "items": {
+      "barretta": 55,
+      "banana": 120
+    },
+    "steps": [
+      "Porta con te la barretta e mangiala con la banana fresca."
+    ],
+    "pizza": false
+  },
+  {
+    "id": "banana-arachidi",
+    "name": "Banana con salsa di arachidi e cacao",
+    "slots": [
+      "snack"
+    ],
+    "mode": "instant",
+    "minutes": 3,
+    "total": 3,
+    "items": {
+      "banana": 120,
+      "arachidi": 30,
+      "cacao": 5,
+      "nocciole": 15
+    },
+    "steps": [
+      "Mescola cacao e polvere di arachidi con acqua aggiunta a cucchiaini. Versa la crema sulla banana spezzata e aggiungi le nocciole."
+    ],
+    "pizza": false
+  },
+  {
+    "id": "caffe-biscotti",
+    "name": "Coppa al caffè e biscotto",
+    "slots": [
+      "snack"
+    ],
+    "mode": "instant",
+    "minutes": 2,
+    "total": 2,
+    "items": {
+      "caffe": 125,
+      "biscotti": 25,
+      "crispies": 15
+    },
+    "steps": [
+      "Sbriciola i biscotti. Alternali alla crema di soia al caffè e aggiungi i cereali al momento di servire."
+    ],
+    "pizza": false
+  },
+  {
+    "id": "pane-fave",
+    "name": "Pane, hummus e fave al limone",
+    "slots": [
+      "snack"
+    ],
+    "mode": "express",
+    "minutes": 4,
+    "total": 5,
+    "items": {
+      "pane": 60,
+      "hummus": 65,
+      "fave": 25
+    },
+    "steps": [
+      "Tosta il pane, spalma l’hummus e guarnisci con fave croccanti spezzate grossolanamente."
+    ],
+    "pizza": false
+  },
+  {
+    "id": "pera-cacao",
+    "name": "Frappè alla banana e cacao amaro",
+    "slots": [
+      "snack"
+    ],
+    "mode": "express",
+    "minutes": 3,
+    "total": 3,
+    "items": {
+      "alpro-cacao": 250,
+      "banana": 110,
+      "cacao": 5,
+      "burro": 10
+    },
+    "steps": [
+      "Frulla la banana con la bevanda fredda, il cacao e la crema di arachidi fino a ottenere una schiuma densa."
+    ],
+    "pizza": false
+  },
+  {
+    "id": "mele-padella",
+    "name": "Mele alla cannella con crema di arachidi",
+    "slots": [
+      "snack"
+    ],
+    "mode": "cook",
+    "minutes": 8,
+    "total": 14,
+    "items": {
+      "mela": 180,
+      "nocciole": 15,
+      "arachidi": 25,
+      "latte-avena": 100
+    },
+    "steps": [
+      "Lava la mela, tagliala a spicchi e falla ammorbidire in padella con cannella e poca acqua.",
+      "Mescola a freddo la bevanda di avena e le arachidi in polvere, poi scalda mescolando finché addensa. Servi sulla mela con le nocciole tritate."
+    ],
+    "pizza": false
+  },
+  {
+    "id": "avena-arachidi",
+    "name": "Avena con crema di banana e cacao",
+    "slots": [
+      "breakfast"
+    ],
+    "mode": "instant",
+    "minutes": 4,
+    "total": 4,
+    "items": {
+      "avena": 60,
+      "latte-avena": 200,
+      "arachidi": 30,
+      "cacao": 8,
+      "banana": 110,
+      "mandorle": 15
+    },
+    "steps": [
+      "Schiaccia la banana con la forchetta. Unisci il cacao, le arachidi in polvere e un po’ della bevanda di avena.",
+      "Aggiungi i fiocchi e il resto della bevanda. Mescola e completa con le mandorle."
+    ],
+    "pizza": false
+  },
+  {
+    "id": "ceci-pomodorini",
+    "name": "Ceci e pomodorini al limone con pane",
+    "slots": [
+      "lunch",
+      "dinner"
+    ],
+    "mode": "instant",
+    "minutes": 5,
+    "total": 5,
+    "items": {
+      "ceci": 265,
+      "pomodorini": 150,
+      "insalata": 50,
+      "pane": 95,
+      "limone": 15,
+      "lievito": 15,
+      "olio": 10
+    },
+    "steps": [
+      "Sciacqua e scola i ceci. Schiacciane un paio di cucchiai con il succo di limone, l’olio e il lievito.",
+      "Mescola con i ceci rimasti, i pomodorini interi lavati e l’insalata. Profuma con origano e servi con il pane."
+    ],
+    "pizza": false
+  }
+]

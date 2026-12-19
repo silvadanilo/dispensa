@@ -1,0 +1,35 @@
+import Config
+config :dispensa, ecto_repos: [Dispensa.Repo]
+config :dispensa, Dispensa.Repo, pool_size: 5, migration_timestamps: [type: :utc_datetime]
+
+config :dispensa, Oban,
+  repo: Dispensa.Repo,
+  queues: [catalog: 1],
+  plugins: [{Oban.Plugins.Pruner, max_age: 86400}]
+
+config :dispensa, DispensaWeb.Endpoint,
+  adapter: Bandit.PhoenixAdapter,
+  url: [host: "localhost"],
+  render_errors: [formats: [html: DispensaWeb.ErrorHTML], layout: false],
+  pubsub_server: Dispensa.PubSub,
+  live_view: [signing_salt: "piano-vegano"],
+  secret_key_base: String.duplicate("solo-ambiente-locale-", 5)
+
+config :phoenix, :json_library, Jason
+config :phoenix, :filter_parameters, ["password", "secret", "token", "passcode"]
+config :logger, level: :info
+
+if config_env() == :prod do
+  config :dispensa, DispensaWeb.Endpoint,
+    force_ssl: [rewrite_on: [:x_forwarded_proto], hsts: true],
+    secret_key_base: nil
+
+  config :dispensa, secure_cookie: true
+end
+
+if config_env() == :test do
+  config :dispensa, Dispensa.Repo, pool: Ecto.Adapters.SQL.Sandbox
+  config :dispensa, Oban, testing: :manual
+  config :logger, level: :warning
+  config :phoenix_live_view, enable_expensive_runtime_checks: true
+end

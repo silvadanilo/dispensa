@@ -1,0 +1,74 @@
+<p class="eyebrow">Catalogo personale</p>
+<h2>Aggiungi prodotto</h2>
+<form phx-submit="lookup">
+  <label>
+    Codice a barre (facoltativo)<input
+      type="text"
+      name="code"
+      inputmode="numeric"
+      pattern="[0-9]{8,14}"
+      required
+      placeholder="Inserisci le cifre"
+    />
+  </label>
+  <button class="secondary" disabled={!is_nil(@lookup)}>
+    {if @lookup, do: "Ricerca in corso…", else: "Cerca su Open Food Facts"}
+  </button>
+  <small>
+    Invia solo il codice a Open Food Facts ·
+    <a target="_blank" rel="noopener noreferrer" href="https://world.openfoodfacts.org/data">
+      ODbL
+    </a>
+  </small>
+</form>
+<div class="line"></div>
+<form id={"product-#{@draft["barcode"]||"manual"}"} phx-submit="add">
+  <p :if={@draft["reason"]} class="warn">{@draft["reason"]}</p>
+  <label>
+    Nome<input name="name" required minlength="2" maxlength="90" value={@draft["name"]} />
+  </label>
+  <div class="fields">
+    <label>Marca<input name="brand" maxlength="80" value={@draft["brand"]} /></label>
+    <label>
+      Negozio<select name="store"><option :for={s <- Product.stores()}>{s}</option></select>
+    </label>
+    <label>
+      Confezione utile<input
+        type="number"
+        min="1"
+        step="0.01"
+        max="50000"
+        name="pack"
+        value={@draft["pack"]}
+      />
+    </label>
+    <label>
+      Unità<select name="unit"><option :for={u <- ~w(g ml)} selected={@draft["unit"] == u}>{u}</option></select>
+    </label>
+  </div>
+  <h3>Valori per 100 g o 100 ml</h3>
+  <div class="fields">
+    <label :for={
+      {k, v} <- [
+        {"kcal", "Energia (kcal)"},
+        {"protein", "Proteine (g)"},
+        {"carbs", "Carboidrati (g)"},
+        {"fat", "Grassi (g)"}
+      ]
+    }>
+      {v}<input type="number" step="any" min="0" required name={k} value={@draft[k]} />
+    </label>
+  </div>
+  <label>
+    Ingredienti<textarea name="ingredients" maxlength="3000" rows="3" required>{@draft["ingredients"]}</textarea>
+  </label>
+  <label class="check">
+    <input type="checkbox" name="gluten" value="yes" checked={@draft["gluten"]} />Contiene glutine
+  </label>
+  <label class="check">
+    <input type="checkbox" name="confirmed" value="yes" required />Ho controllato gli ingredienti e confermo che è vegano
+  </label>
+  <button class="primary" disabled={!is_nil(@lookup) || @draft["verdict"] == "blocked"}>
+    Aggiungi al catalogo
+  </button>
+</form>

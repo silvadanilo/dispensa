@@ -1,0 +1,261 @@
+defmodule Dispensa.Barcode do
+  @moduledoc """
+  Manual import preview from Open Food Facts (ODbL). No catalog writes.
+  Always compare the label and confirm the draft before using it. The
+  ingredient heuristic is neither a vegan certification nor an allergy check.
+  """
+  @fields ~w(code product_name_it product_name brands product_quantity product_quantity_unit quantity ingredients_text_it ingredients_text ingredients_analysis_tags allergens_tags nutriments)
+  @unavailable "Open Food Facts non raggiungibile. Riprova o compila a mano."
+  @missing "Prodotto assente su Open Food Facts. Puoi inserirlo a mano."
+  @invalid "Dati Open Food Facts non validi. Controlla il codice e l’etichetta."
+
+  @spec lookup(term()) :: {:ok, map()} | {:error, String.t()}
+  def lookup(code) do
+    case normalize(code) do
+      nil -> {:error, "Controlla il codice a barre, incluse le cifre iniziali e finali."}
+      digits -> fetch(digits)
+    end
+  end
+
+  defp normalize(s) when is_binary(s) and byte_size(s) <= 64 do
+    code = String.replace(s, ~r/[ -]/, "")
+
+    if byte_size(code) in [8, 12, 13, 14] and Regex.match?(~r/\A[0-9]+\z/, code) do
+      check =
+        code
+        |> String.to_charlist()
+        |> Enum.reverse()
+        |> Enum.with_index()
+        |> Enum.reduce(0, fn {d, i}, n -> n + (d - ?0) * (1 + rem(i, 2) * 2) end)
+
+      if check > 0 and rem(check, 10) == 0, do: code
+    end
+  end
+
+  defp normalize(_), do: nil
+
+  defp fetch(code) do
+    url =
+      ~c"https://world.openfoodfacts.org/api/v2/product/#{code}.json?fields=#{Enum.join(@fields, ",")}"
+
+    contact = System.get_env("OFF_CONTACT", "https://" <> System.get_env("PHX_HOST", "localhost"))
+
+    headers = [
+      {~c"user-agent", ~c"Dispensa/0.1 (#{contact})"},
+      {~c"accept", ~c"application/json"}
+    ]
+
+    opts = [
+      timeout: 6000,
+      connect_timeout: 3000,
+      autoredirect: false,
+      ssl: :httpc.ssl_verify_host_options(true)
+    ]
+
+    case :httpc.request(:get, {url, headers}, opts, body_format: :binary) do
+      {:ok, {{_, 200, _}, _, body}} when byte_size(body) <= 1_000_000 ->
+        preview(body, code)
+
+      {:ok, {{_, 404, _}, _, _}} ->
+        {:error, @missing}
+
+      {:ok, {{_, 429, _}, _, _}} ->
+        {:error, "Troppe richieste a Open Food Facts. Riprova tra un minuto."}
+
+      _ ->
+        {:error, @unavailable}
+    end
+  rescue
+    _ -> {:error, @unavailable}
+  end
+
+  @doc false
+  def preview(body, code) do
+    case Jason.decode(body) do
+      {:ok, %{"status" => 1, "product" => %{"code" => ^code} = p}} ->
+        {:ok, draft(p, code)}
+
+      {:ok, %{"status" => 0}} ->
+        {:error, @missing}
+
+      _ ->
+        {:error, @invalid}
+    end
+  end
+
+  defp draft(p, code) do
+    ingredients = local(p, "ingredients_text")
+    tags = List.wrap(p["ingredients_analysis_tags"])
+    allergens = List.wrap(p["allergens_tags"])
+
+    {verdict, reason} =
+      case classify(ingredients) do
+        {"blocked", _} = block ->
+          block
+
+        result ->
+          cond do
+            "en:non-vegan" in tags ->
+              {"blocked", "Open Food Facts segnala ingredienti di origine animale."}
+
+            "en:maybe-vegan" in tags or "en:vegan-status-unknown" in tags ->
+              {"review", "Origine incerta secondo Open Food Facts. Verifica gli ingredienti."}
+
+            Enum.any?(allergens, &(&1 in ~w(en:milk en:eggs en:fish en:crustaceans en:molluscs))) ->
+              {"review",
+               "Open Food Facts segnala un allergene di origine animale. Verifica l’etichetta."}
+
+            true ->
+              result
+          end
+      end
+
+    nutrition = if is_map(p["nutriments"]), do: p["nutriments"], else: %{}
+    {unit, pack} = package(p)
+
+    gluten =
+      "en:gluten" in allergens or
+        Regex.match?(
+          ~r/\b(?:frumento|grano(?! saraceno)|farro|orzo|segale|kamut|wheat|rye|barley|glutine di)\b/u,
+          clean(ingredients)
+        )
+
+    %{
+      "barcode" => code,
+      "source" => "https://it.openfoodfacts.org/product/#{code}",
+      "name" => local(p, "product_name"),
+      "brand" => text(p["brands"]),
+      "ingredients" => ingredients,
+      "verdict" => verdict,
+      "reason" => reason,
+      "unit" => unit,
+      "pack" => pack,
+      "gluten" => gluten,
+      "kcal" => number(nutrition["energy-kcal_100g"], 1000),
+      "protein" => number(nutrition["proteins_100g"]),
+      "fat" => number(nutrition["fat_100g"]),
+      "carbs" => number(nutrition["carbohydrates_100g"])
+    }
+  end
+
+  defp local(p, key) do
+    case text(p[key <> "_it"]) do
+      "" -> text(p[key])
+      it -> it
+    end
+  end
+
+  defp text(v) when is_binary(v), do: String.trim(v)
+  defp text(_), do: ""
+
+  defp number(n, max \\ 100)
+  defp number(n, max) when is_number(n) and n >= 0 and n <= max, do: n
+
+  defp number(v, max) when is_binary(v) do
+    case Float.parse(String.replace(v, ",", ".")) do
+      {n, ""} -> number(n, max)
+      _ -> nil
+    end
+  end
+
+  defp number(_, _), do: nil
+
+  # A multipack may report just one piece in product_quantity. A drained
+  # quantity may be smaller than the net weight. Leave uncertain sizes blank.
+  defp package(p) do
+    q = text(p["quantity"]) |> String.downcase()
+    reported_unit = String.downcase(text(p["product_quantity_unit"]))
+
+    unit =
+      case reported_unit do
+        u when u in ["ml", "cl", "l"] -> "ml"
+        _ -> if Regex.match?(~r/\d\s*(?:ml|cl|l|litr[io])\b/, q), do: "ml", else: "g"
+      end
+
+    pack =
+      case Regex.run(~r/\A(\d+(?:[.,]\d+)?)\s*(kg|g|ml|cl|l)\z/, q) do
+        [_, size, u] ->
+          factor = %{"g" => 1, "kg" => 1000, "l" => 1000, "cl" => 10, "ml" => 1}[u]
+          (number(size, 100_000) || 0) * factor
+
+        _ ->
+          if q == "" and reported_unit in ["g", "ml"], do: number(p["product_quantity"], 100_000)
+      end
+
+    {unit, if(is_number(pack) and pack > 0 and pack <= 100_000, do: pack)}
+  end
+
+  @animal ~r/\b(?:
+    latte|latticini|lattosio|siero|panna|burro|casein\w*|formaggi[oi]|parmigiano|grana\spadano|
+    pecorino|ricotta|mozzarella|yogurt|caglio|uov[ao]|tuorl[oi]|album[ie]|miele|cera\sd['’]api|
+    pappa\sreale|strutto|lardo|pancetta|carne|manzo|suin[ao]|maiale|bovin[ao]|pollo|tacchino|
+    prosciutto|salsiccia|salame|bacon|tonno|salmone|pesce|acciugh[ae]|alici|gamber\w+|molluschi|
+    crostacei|cocciniglia|carminio|gommalacca|e[\s-]?(?:120|901|904)|milk|butter|eggs?|cheese|
+    whey|honey|lard|pork|beef|fish|chicken|lait|œufs?|beurre|miel|milch|eier|leche|huevos?
+  )\b/ux
+
+  # Only simple, recognised ingredient lists get the positive hint. A single
+  # plant token in a recipe cannot vouch for the other ingredients.
+  @plants ~w(
+    ceci soia riso lenticchie fagioli fagiolini piselli borlotti fave legumi lupini edamame tofu
+    grano frumento avena mais orzo farro quinoa basmati semola saraceno segale tapioca patate
+    mela mele limone banana arance lamponi mirtilli cocco uvetta pomodoro pomodori pomodorini
+    verdure ortaggi carote sedano aglio cipolla cipolle melanzane cavolo zucchine carciofi
+    spinaci broccoli zucca funghi porcini insalata olive oliva peperone peperoncino
+    chia sesamo mandorle nocciole anacardi arachidi girasole semi cacao caffè zucchero olio oli
+    farina lievito sale acqua spezie erbe origano pepe salvia cannella curcuma vaniglia
+  )
+  @known MapSet.new(@plants ++ ~w(
+    ingredienti a al con da di d e in l la senza bio biologica agricoltura naturale vegetale vegetali
+    integrale extra vergine extravergine duro rosse rossi neri nero cotto cotta cotti cottura vapore
+    essiccati secchi tostato tostate marino iodato fermentata inattivo amaro polvere canna
+    proteine amido amidi salsa passata succo aceto cloruro magnesio calcio carbonato sodio
+    coadiuvante tecnologico
+  ))
+
+  defp clean(ingredients) do
+    ingredients
+    |> text()
+    |> String.downcase()
+    |> String.replace(~r/[_*]/, "")
+    |> String.replace(~r/[^\S\n]+/u, " ")
+    |> String.replace(
+      ~r/\b(?:pu[oò] contenere|potrebbe contenere|tracce di|may contain)\b[^.;\n)]*/u,
+      ""
+    )
+    |> String.replace(
+      ~r/\b(?:senza|privo di) (?:latte|uova|lattosio|burro)(?: (?:e|o) (?:latte|uova|lattosio|burro))*\b/u,
+      ""
+    )
+    |> String.replace(~r/\bburro di cacao\b/u, "cacao")
+    |> String.replace(
+      ~r/\b(?:latte|burro|panna|yogurt|formaggio) (?:vegetale|di (cocco|arachidi|soia|riso|avena|mandorle|anacardi|karité))\b/u,
+      " \\1 "
+    )
+    |> String.replace(~r/\b(?:peanut butter|cocoa butter|coconut milk)\b/u, "")
+  end
+
+  @spec classify(term()) :: {String.t(), String.t()}
+  def classify(ingredients) do
+    clean = clean(ingredients)
+    animal = Regex.run(@animal, clean)
+    words = String.split(clean, ~r/[^\p{L}]+/u, trim: true)
+
+    cond do
+      words == [] ->
+        {"review", "Controlla la lista degli ingredienti sulla confezione."}
+
+      animal ->
+        {"blocked",
+         "«#{hd(animal)}» indica una possibile origine animale. Controlla l’etichetta."}
+
+      Regex.match?(~r/\be[\s-]?\d{3,4}/u, clean) or not Enum.any?(words, &(&1 in @plants)) or
+          not Enum.all?(words, &MapSet.member?(@known, &1)) ->
+        {"review", "Origine di alcuni ingredienti da verificare sulla confezione."}
+
+      true ->
+        {"compatible",
+         "Nessun ingrediente animale riconosciuto. Conferma confrontando l’etichetta."}
+    end
+  end
+end
