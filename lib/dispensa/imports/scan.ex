@@ -8,7 +8,7 @@ defmodule Dispensa.Imports.Scan do
   observed from several angles contributes a lower bound, never a sum.
   """
   alias Dispensa.Barcode
-  alias Dispensa.Imports.LocalImage
+  alias Dispensa.Imports.{LocalImage, ReceiptLabels}
 
   @invalid "Controlla le righe e le quantità. Usa una riga per ogni articolo."
   @empty "Non ho trovato articoli leggibili. Ritaglia meglio la foto o trascrivili a mano."
@@ -22,6 +22,7 @@ defmodule Dispensa.Imports.Scan do
   @summary ~r/^(?:di cui|iva|imponibile|totale (?:sconti|risparmio|iva|buoni)|importo|sub[ -]?totale|articoli|risparmio|prezzo|aliquota)\b/iu
   @total ~r/^tot(?:ale)?(?:\b|\.)/iu
   @discount ~r/^(?:scont[oi]|abbuono|promozione|riduzione)\b/iu
+  @discount_noise ~r/^(?:[^\p{L}\d]*\p{L}{0,3}[^\p{L}\d]*)?(?:s[ceg]ont[oi0]|[a-z0-9]{1,7}[o0]nt[o0]\s+val[o0]re)\b/iu
   @bag ~r/^(?:shopper|bust[ae] (?:bio|spesa)|sacchett[oi] (?:bio|spesa))\b/iu
   @money ~r/^(.*?)\s+(?:€\s*)?(-?)\s*(\d{1,6})[,.](\d\d)(-?)\s*(?:€|eur|[a-z]|\d{1,2}(?:[.,]00)?%)?$/iu
 
@@ -49,6 +50,7 @@ defmodule Dispensa.Imports.Scan do
           {{:discount, amount}, :item} -> {"SCONTO -" <> euros(amount), :item}
           # Never move a discount across an unreadable or filtered row.
           {{:discount, amount}, _} -> {"VERIFICA ARTICOLO\nSCONTO -" <> euros(amount), :start}
+          {{:check_discount, amount}, _} -> {"VERIFICA SCONTO " <> euros(amount), :start}
           {{:item, raw, amount}, _} -> {raw <> " " <> euros(amount), :item}
           {{:label, _}, _} -> {line, :start}
           _ -> {nil, :start}
@@ -110,8 +112,16 @@ defmodule Dispensa.Imports.Scan do
     |> Enum.with_index(1)
     |> Enum.reduce_while({:ok, []}, fn {line, n}, {:ok, acc} ->
       case parse(line, mode) do
-        :invalid -> {:halt, {:error, "Controlla la riga #{n}. Togli eventuali dati personali."}}
-        entry -> {:cont, {:ok, [entry | acc]}}
+        {:check_discount, _} ->
+          {:halt,
+           {:error,
+            "Controlla lo sconto alla riga #{n}. Scrivi SCONTO e la cifra con il segno meno."}}
+
+        :invalid ->
+          {:halt, {:error, "Controlla la riga #{n}. Togli eventuali dati personali."}}
+
+        entry ->
+          {:cont, {:ok, [entry | acc]}}
       end
     end)
     |> case do
@@ -191,6 +201,11 @@ defmodule Dispensa.Imports.Scan do
         cond do
           Regex.match?(@discount, raw) ->
             {:discount, amount}
+
+          Regex.match?(@discount_noise, raw) or String.upcase(raw) == "VERIFICA SCONTO" ->
+            if sign == "-" or trailing == "-",
+              do: {:discount, amount},
+              else: {:check_discount, amount}
 
           sign == "-" or trailing == "-" ->
             :invalid
@@ -285,18 +300,24 @@ defmodule Dispensa.Imports.Scan do
   end
 
   defp build(entries, _codes, :receipt) do
-    entries
-    |> Enum.reduce_while(%{items: [], products: %{}, total: nil, date: nil}, fn row, state ->
-      case apply_row(row, state) do
-        :invalid ->
-          {:halt,
-           {:error,
-            "Controlla il totale e la data. Inserisci ogni sconto subito dopo il prodotto."}}
+    names = for {:item, raw, amount} <- entries, do: {elem(quantity(raw), 1), amount}
+    labels = ReceiptLabels.representatives(names)
 
-        state ->
-          {:cont, state}
+    entries
+    |> Enum.reduce_while(
+      %{items: [], products: %{}, total: nil, date: nil, labels: labels},
+      fn row, state ->
+        case apply_row(row, state) do
+          :invalid ->
+            {:halt,
+             {:error,
+              "Controlla il totale e la data. Inserisci ogni sconto subito dopo il prodotto."}}
+
+          state ->
+            {:cont, state}
+        end
       end
-    end)
+    )
     |> case do
       {:error, _} = error ->
         error
@@ -315,7 +336,11 @@ defmodule Dispensa.Imports.Scan do
           "total_cents" => state.total
         }
 
-        products = state.products |> Map.values() |> Enum.sort_by(& &1["key"])
+        products =
+          state.products
+          |> Map.values()
+          |> Enum.sort_by(&String.to_integer(String.slice(&1["key"], 1..-1//1)))
+
         {:ok, products, [], receipt}
     end
   end
@@ -339,6 +364,7 @@ defmodule Dispensa.Imports.Scan do
 
   defp apply_row({:item, raw, amount}, %{total: nil} = state) do
     {qty, name} = quantity(raw)
+    name = Map.fetch!(state.labels, {name, amount})
     normalized = String.downcase(name)
 
     {key, products} =

@@ -49,6 +49,7 @@ defmodule DispensaWeb.ImportLive do
       date: "",
       busy: nil,
       text: "",
+      check: nil,
       vision: Vision.available?(s.assigns.scope),
       method: nil,
       photo_read: false,
@@ -189,14 +190,14 @@ defmodule DispensaWeb.ImportLive do
        do: assign(s, method: :vision)
 
   defp act("text", %{"text" => text}, s, _) when is_binary(text) and byte_size(text) <= 64000,
-    do: assign(s, text: text)
+    do: transcription(s, text)
 
   defp act("analyze", %{"text" => text}, s, %{file: nil} = a)
        when is_binary(text) and byte_size(text) <= 64000 do
     result =
       with {:ok, doc} <- Scan.document(text, [], a.mode), do: Review.parse(Jason.encode!(doc))
 
-    s |> assign(text: text) |> preview(result, :scan)
+    s |> transcription(text) |> preview(result, :scan)
   end
 
   defp act("correct", _, s, %{source: :scan}),
@@ -211,6 +212,11 @@ defmodule DispensaWeb.ImportLive do
   end
 
   defp act(_, _, s, %{file: nil}), do: s
+
+  # A partially read receipt can contain misaligned rows. Allow inspection
+  # and correction but do not learn aliases or update stock from this draft.
+  defp act(_, _, s, %{source: :scan, total: %{valid?: false}}),
+    do: put_flash(s, :error, "Correggi le righe e il totale dello scontrino.")
 
   defp act("receipt", p, s, a) do
     if p["store"] in (Stores.retailers() ++ [""]) && is_binary(p["date"]) &&
@@ -270,6 +276,13 @@ defmodule DispensaWeb.ImportLive do
     row = Enum.find(a.rows, &(&1.key == key))
 
     if row && a.selected do
+      confirmation =
+        case p["pack_confirmed"] do
+          "one" when a.source == :scan -> :one_per_line
+          "yes" -> true
+          _ -> false
+        end
+
       result =
         Imports.link(
           a.doc.body,
@@ -278,7 +291,7 @@ defmodule DispensaWeb.ImportLive do
           a.foods[a.selected],
           a.store,
           p["remember"] == "yes",
-          p["pack_confirmed"] == "yes"
+          confirmation
         )
 
       persist(s, result, "Scheda collegata. Scorte invariate.")
@@ -446,12 +459,17 @@ defmodule DispensaWeb.ImportLive do
           previous = if a.mode == :shelf, do: a.previous_text, else: ""
           combined = Enum.join([previous, text | extra], "\n") |> String.trim()
 
-          s
-          |> assign(text: combined)
-          |> put_flash(
-            :info,
-            "Lettura completata. Verifica e correggi le righe prima di proseguire."
-          )
+          s = transcription(s, combined)
+
+          if a.mode == :receipt do
+            push_event(s, "scan-ready", %{})
+          else
+            put_flash(
+              s,
+              :info,
+              "Lettura completata. Verifica e correggi le righe prima di proseguire."
+            )
+          end
 
         {:ok, {:error, msg}} when is_binary(msg) ->
           put_flash(s, :error, msg)
@@ -461,6 +479,55 @@ defmodule DispensaWeb.ImportLive do
       end
 
     {:noreply, next}
+  end
+
+  defp transcription(s, text) do
+    check =
+      if s.assigns.mode == :receipt and String.trim(text) != "" do
+        case Scan.document(text, [], :receipt) do
+          {:ok, doc} -> receipt_check(doc)
+          {:error, msg} -> %{valid?: false, message: msg}
+        end
+      end
+
+    assign(s, text: text, check: check)
+  end
+
+  defp receipt_check(doc) do
+    %{valid?: valid?, paid: paid} = Review.totals(doc)
+    receipt = doc["receipt"]
+    printed = receipt["total_cents"]
+    rows = receipt["lines"]
+
+    msg =
+      cond do
+        valid? ->
+          discounts = Enum.count(rows, &(&1["discount_cents"] > 0))
+
+          "#{plural(length(rows), "riga", "righe")} · #{plural(discounts, "riga scontata", "righe scontate")} · #{money(paid)}"
+
+        is_nil(printed) ->
+          "Manca il totale stampato. Includilo nel ritaglio o scrivilo dopo TOTALE."
+
+        true ->
+          "Le righe sommano #{money(paid)}. Totale letto #{money(printed)}. La differenza è di #{money(abs(paid - printed))}."
+      end
+
+    %{valid?: valid?, message: msg}
+  end
+
+  defp plural(1, one, _), do: "1 #{one}"
+  defp plural(n, _, many), do: "#{n} #{many}"
+
+  defp purchase(%{packages: n, paid: paid}) when is_integer(n),
+    do: "#{plural(n, "pezzo", "pezzi")} · #{money(paid)}"
+
+  defp purchase(%{lines: [line | _] = rows, paid: paid}) do
+    case {length(rows), Enum.all?(rows, &(&1["paid_cents"] == line["paid_cents"]))} do
+      {1, _} -> "1 riga · #{money(paid)}"
+      {n, true} -> "#{n} × #{money(line["paid_cents"])} = #{money(paid)}"
+      {n, false} -> "#{n} righe · #{money(paid)}"
+    end
   end
 
   defp money(nil), do: "—"

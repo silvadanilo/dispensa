@@ -133,15 +133,24 @@ defmodule Dispensa.Imports do
         links = Map.put(item["links"] || %{}, row.key, food["id"])
         # Never backfill the cost of an old purchase from a later pack size.
         basis =
-          if pack_confirmed == true and is_number(food["pack"]) and
+          if pack_confirmed in [true, :one_per_line] and is_number(food["pack"]) and
                compatible_pack?(row.product, food) do
-            Map.take(food, ~w(pack unit))
+            basis = Map.take(food, ~w(pack unit))
+
+            if pack_confirmed == :one_per_line and uncounted?(row) do
+              Map.put(basis, "one_per_line", true)
+            else
+              basis
+            end
           end
 
         prices = Map.put(item["price_basis"] || %{}, row.key, basis)
         put(next, ref, %{"links" => links, "price_basis" => prices})
     end
   end
+
+  def uncounted?(row),
+    do: row.lines != [] and Enum.all?(row.lines, &is_nil(&1["packages"]))
 
   defp compatible_pack?(product, food) do
     pack = food["pack"]
@@ -165,7 +174,13 @@ defmodule Dispensa.Imports do
       food = foods[id]
 
       if food && !item["changes"][id] do
-        counts = for r <- parts, r.lines != [], do: r.packages
+        counts =
+          for r <- parts, r.lines != [] do
+            if item["price_basis"][r.key]["one_per_line"] == true and uncounted?(r),
+              do: length(r.lines),
+              else: r.packages
+          end
+
         bought = if counts != [] and nil not in counts, do: Enum.sum(counts)
 
         seen =

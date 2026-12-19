@@ -174,6 +174,10 @@ defmodule DispensaWeb.ImportLiveTest do
   test "editable OCR checks totals, then permits a distinct new delivery", %{view: view} do
     render_submit(view, "analyze", %{"text" => "2x Pasta 4,25\nSCONTO -0,25\nTOTALE 4,05"})
     assert has_element?(view, "#record button[disabled]")
+    assert has_element?(view, "#receipt", "differenza è di 0,05 €")
+    refute has_element?(view, "#links")
+    refute has_element?(view, "#inventory")
+    refute has_element?(view, ".imp-totals")
     render_submit(view, "record", %{"store" => "", "date" => ""})
     assert Imports.history(body()) == %{}
     render_click(view, "correct")
@@ -183,6 +187,26 @@ defmodule DispensaWeb.ImportLiveTest do
     assert has_element?(view, "#history", "4,00")
     assert body()["stock"] == %{}
     assert body()["weeks"] == %{}
+  end
+
+  test "receipt checks update as the user edits, with grouped counts and original rows", %{
+    view: view
+  } do
+    text = "PANE INTEGRALE 2,10\nPANE INTEGRALE 2,10"
+    render_change(view, "text", %{"text" => text})
+    assert has_element?(view, "#receipt-check.imp-alert", "Manca il totale")
+    render_change(view, "text", %{"text" => text <> "\nTOTALE 4,12"})
+    assert has_element?(view, "#receipt-check.imp-alert", "0,08 €")
+    text = text <> "\nTOTALE 4,20"
+    render_change(view, "text", %{"text" => text})
+    assert has_element?(view, "#receipt-check.imp-check", "Il totale coincide")
+    render_submit(view, "analyze", %{"text" => text})
+    assert has_element?(view, "#row-p1", "2 × 2,10 € = 4,20 €")
+    refute has_element?(view, "#row-p2")
+    render_click(view, "pick", %{"key" => "p1"})
+    assert has_element?(view, "#row-p1 details", "2 righe raggruppate")
+    assert Imports.history(body()) == %{}
+    assert body()["stock"] == %{}
   end
 
   test "same GTIN stays addressable for old diary entries, but appears only once for linking", %{

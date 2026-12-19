@@ -5,7 +5,7 @@ defmodule Dispensa.Imports.Review do
   represents a confirmed identity, quantity or vegan verdict.
   """
 
-  alias Dispensa.Imports.Document
+  alias Dispensa.Imports.{Document, ReceiptLabels}
 
   defdelegate parse(bytes), to: Document
 
@@ -84,9 +84,15 @@ defmodule Dispensa.Imports.Review do
 
     by_code = for {id, card} <- cards, code = card.food["barcode"], do: {code, id}
     by_name = for {id, card} <- cards, token <- card.words, do: {token, id}
+    by_head = for {id, %{words: [head | _]}} <- cards, key <- head_keys(head), do: {key, id}
     group = fn pairs -> Enum.group_by(pairs, &elem(&1, 0), &elem(&1, 1)) end
-    %{cards: cards, codes: group.(by_code), names: group.(by_name)}
+    %{cards: cards, codes: group.(by_code), names: group.(by_name), heads: group.(by_head)}
   end
+
+  # With at most one substituted character, at least one of the first
+  # two pairs still agrees. Avoid comparing each line with the full catalog.
+  defp head_keys(<<a::binary-size(2), b::binary-size(2), _::binary>>), do: [{0, a}, {2, b}]
+  defp head_keys(short), do: [short]
 
   defp resolve(%{"expense_only" => true}, _, _, _, _), do: {:excluded, []}
 
@@ -105,11 +111,118 @@ defmodule Dispensa.Imports.Review do
     words = words(p["name"])
 
     cond do
-      codes != [] -> exact(:barcode, codes, index.cards, p, brand, words)
-      local != [] -> exact(:alias, local, index.cards, p, brand, words)
-      true -> similar(p, index, brand, words)
+      codes != [] ->
+        exact(:barcode, codes, index.cards, p, brand, words)
+
+      local != [] ->
+        exact(:alias, local, index.cards, p, brand, words)
+
+      brand == "" and lines != [] and is_nil(p["barcode"]) and is_nil(p["barcode_candidate"]) ->
+        receipt_matches(p, index, store)
+
+      true ->
+        similar(p, index, brand, words)
     end
   end
+
+  # On a till slip, the brand can precede or follow the description.
+  # A weight or abbreviated token is only evidence for the review. Never
+  # change the source line, infer stock, or promote a guess to an alias.
+  @measure ~r/\b(kg|gr|gp|g|ml|cl)\s*(\d{1,5})\b|\b(\d{1,5})\s*(kg|gr|gp|g|ml|cl)\b/u
+
+  defp receipt_matches(p, index, store) do
+    text =
+      p["name"]
+      |> String.replace(~r/\b([0158]{1,2})[,.)]\s*(?=\p{L}{2})/u, "\\1")
+      |> normalize()
+
+    size =
+      case Regex.scan(@measure, text) do
+        [] -> nil
+        [[_, unit, count]] -> receipt_size(unit, count)
+        [[_, "", "", count, unit]] -> receipt_size(unit, count)
+        _ -> :ambiguous
+      end
+
+    description = String.replace(text, @measure, " ") |> String.trim()
+    initial = if size && Regex.match?(~r/\s[a-z]\z/, description), do: String.last(description)
+    tokens = description |> words() |> Enum.map(&ReceiptLabels.glyphs/1)
+
+    ids =
+      for token <- tokens,
+          key <- head_keys(token),
+          id <- Map.get(index.heads, key, []),
+          uniq: true,
+          do: id
+
+    ranked =
+      for id <- ids,
+          card = index.cards[id],
+          size == nil or size == {card.food["unit"], card.food["pack"]},
+          is_nil(initial) or String.starts_with?(card.brand, initial),
+          not incompatible?(p, "", card),
+          score = receipt_score(tokens, card, size) do
+        preferred = store in Dispensa.Stores.outlets(card.food) and not is_nil(store)
+        {-score, not preferred, length(card.words), id}
+      end
+
+    case Enum.sort(ranked) do
+      [] ->
+        {:none, []}
+
+      [{best, _, _, _} | _] = hits ->
+        # A weaker, misspelled alternative should not compete with an
+        # exact description. Equal evidence still needs a variant check.
+        ids = for {^best, _, _, id} <- hits, do: id
+        {:uncertain, Enum.take(ids, 5)}
+    end
+  end
+
+  # A damaged R in the Italian "GR" abbreviation may read as P.
+  defp receipt_size("kg", n), do: {"g", String.to_integer(n) * 1000}
+  defp receipt_size("cl", n), do: {"ml", String.to_integer(n) * 10}
+  defp receipt_size("ml", n), do: {"ml", String.to_integer(n)}
+  defp receipt_size(_, n), do: {"g", String.to_integer(n)}
+
+  # Require the actual product term, not just an ingredient or the brand.
+  # Every meaningful token must be accounted for, including a variant.
+  defp receipt_score(tokens, %{words: [head | _] = name, brand: brand}, size)
+       when length(tokens) in 1..16 do
+    if Enum.any?(tokens, &(term_score(&1, head, false) >= 2)) and
+         (length(tokens) > 1 or size != nil or name == tokens or byte_size(head) >= 9) do
+      last = List.last(tokens)
+
+      {scores, _} =
+        Enum.map_reduce(tokens, name ++ String.split(brand), fn token, remaining ->
+          {score, word} =
+            remaining
+            |> Enum.map(&{term_score(token, &1, token == last), &1})
+            |> Enum.max(fn -> {0, nil} end)
+
+          {score, List.delete(remaining, word)}
+        end)
+
+      if 0 not in scores and Enum.max(scores) >= 3, do: Enum.sum(scores)
+    end
+  end
+
+  defp receipt_score(_, _, _), do: nil
+
+  defp term_score(term, term, _), do: 4
+
+  defp term_score(term, word, last) do
+    n = byte_size(term)
+
+    cond do
+      (n >= 4 or (last and n >= 2)) and String.starts_with?(word, term) -> 3
+      n >= 5 and byte_size(word) >= n and one_error?(term, binary_part(word, 0, n)) -> 2
+      true -> 0
+    end
+  end
+
+  defp one_error?(<<x, xs::binary>>, <<x, ys::binary>>), do: one_error?(xs, ys)
+  defp one_error?(<<_, xs::binary>>, <<_, xs::binary>>), do: true
+  defp one_error?(_, _), do: false
 
   defp exact(type, [id], cards, p, brand, words) do
     card = cards[id]

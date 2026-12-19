@@ -145,68 +145,272 @@ defmodule Dispensa.Imports.LocalImage do
     end
   end
 
+  # The left and right columns can drift by more than a line over a phone
+  # photo. Read each independently. Accept an entire alternative pass, never
+  # manufacture a missing amount from the sum or copy a neighbouring price.
   defp receipt(dir, image) do
-    # Some fiscal printers align descriptions and prices in separate
-    # columns. Phone perspective can shift them a complete line apart.
-    # Split only with matching headers, counts and discount signs.
     with {:ok, _} <-
            cmd(dir, "convert", [
              image | ~w(-gravity west -crop 56%x100%+0+0 +repage -depth 8 left.pgm)
            ]),
-         {:ok, _} <-
-           cmd(dir, "convert", [
-             image | ~w(-gravity east -crop 40%x100%+0+0 +repage -resize 90% -depth 8 right.pgm)
-           ]),
-         {:ok, labels} <- after_header(ocr(dir, "left.pgm"), ~r/DESCRIZIONE/i),
-         [_header | prices] <-
-           Enum.drop_while(
-             words(dir, "right.pgm", "ita", "6"),
-             &(not Regex.match?(~r/PREZZO/i, &1.word))
-           ),
-         {:ok, rows} <- align(dir, labels, prices) do
-      rows
+         {:ok, labels, footer} <- descriptions(words(dir, "left.pgm", "ita", "6")) do
+      [90, 79, 77, 92, 70, 105]
+      |> Enum.reduce_while({nil, nil}, fn scale, {best, total} ->
+        case prices(dir, image, scale, labels) do
+          {:ok, amounts, box} ->
+            total = total || read_footer(dir, box, amounts, labels, footer, scale)
+
+            case align(labels, amounts, scale, total) do
+              {:ok, text} ->
+                checked = reread_labels(dir, labels, amounts, scale, total, text)
+                {:halt, {checked, total}}
+
+              {:mismatch, text} ->
+                {:cont, {best || text, total}}
+
+              :error ->
+                {:cont, {best, total}}
+            end
+
+          _ ->
+            {:cont, {best, total}}
+        end
+      end)
+      |> case do
+        {nil, _} -> balanced_page(dir, image)
+        {text, _} -> text
+      end
     else
-      _ -> ocr(dir, image)
+      _ -> balanced_page(dir, image)
     end
   end
 
-  defp after_header(text, pattern) do
-    case String.split(text, "\n", trim: true)
-         |> Enum.drop_while(&(not Regex.match?(pattern, &1))) do
-      [_ | rows] -> {:ok, rows}
-      _ -> :error
+  # When two different descriptions cost the same, ask for a second
+  # reading. Only accept a correction that now agrees with another row
+  # in both readings, at the same price and on the same baseline.
+  defp reread_labels(dir, {rows, _}, amounts, scale, total, text) do
+    labels = Enum.take(rows, -length(amounts))
+    by_price = Enum.group_by(Enum.zip(labels, amounts), fn {_, price} -> price.word end)
+
+    retry? =
+      Enum.any?(by_price, fn {cost, lines} ->
+        not String.starts_with?(cost, "-") and
+          length(Enum.uniq_by(lines, fn {row, _} -> row.label end)) > 1
+      end)
+
+    with true <- retry?,
+         {:ok, _} <- cmd(dir, "convert", ~w(left.pgm -resize 110% again.pgm)),
+         {:ok, {other, _}, _} <- descriptions(words(dir, "again.pgm", "ita", "6")),
+         second = Enum.take(other, -length(amounts)),
+         true <- length(second) == length(labels) do
+      observed =
+        for {a, b, price} <- Enum.zip([labels, second, amounts]),
+            a.label == b.label,
+            into: MapSet.new(),
+            do: {price.word, b.label}
+
+      checked =
+        for {a, b, price} <- Enum.zip([labels, second, amounts]) do
+          if a.label != b.label and {price.word, b.label} in observed and
+               abs(a.center * 1.1 - b.center) < a.first.h * 0.4 and
+               Dispensa.Imports.ReceiptLabels.confusable?(a.label, b.label),
+             do: %{a | label: b.label},
+             else: a
+        end
+
+      case align({checked, true}, amounts, scale, total) do
+        {:ok, result} -> result
+        _ -> text
+      end
+    else
+      _ -> text
     end
   end
 
-  defp align(dir, labels, prices) do
+  # OCR can lose a heading in a tight crop. The summary and the line
+  # positions still let us test alignment without relying on exact headers.
+  defp descriptions(boxes) do
+    rows =
+      boxes
+      |> Enum.chunk_by(& &1.line)
+      |> Enum.map(fn line ->
+        label =
+          line
+          |> Enum.map_join(" ", & &1.word)
+          |> String.trim()
+          |> String.replace(~r/^[^\p{L}\d]+|[_|]+$/u, "")
+          |> String.replace(~r/(?<=\p{L})0(?=\p{L})/u, "O")
+
+        tallest = Enum.max_by(line, & &1.h)
+
+        first =
+          Enum.find(
+            line,
+            tallest,
+            &(&1.h > tallest.h * 0.65 and Regex.match?(~r/\p{L}{2}/u, &1.word))
+          )
+
+        %{label: label, center: median(Enum.map(line, &center/1)), first: first}
+      end)
+      |> Enum.filter(&Regex.match?(~r/\p{L}{2}/u, &1.label))
+
     {items, footer} =
-      Enum.split_while(labels, &(not Regex.match?(~r/^(?:ARTICOLI|TOTALE)\b/i, &1)))
+      Enum.split_while(rows, &(not Regex.match?(~r/^(?:ARTICOL|T[O0]TAL)/i, &1.label)))
 
-    data =
-      for box <- prices,
-          [amount] <- [Regex.run(~r/(?<!\d)-?\d{1,6}[.,]\d\d(?!\d)/, box.word)],
-          do: %{box | word: amount}
+    total = Enum.find(footer, &Regex.match?(~r/^T[O0]TAL/i, &1.label))
+    # A clipped or elongated total label can be illegible. Keep the
+    # position of the next row after the printed item count.
+    total = total || Enum.at(footer, 1)
 
-    with true <- items != [] and Enum.any?(footer, &Regex.match?(~r/^TOTALE\b/i, &1)),
-         {amounts, [total]} <- Enum.split(data, length(items)),
-         pairs = Enum.zip(items, Enum.map(amounts, & &1.word)),
+    if items != [] and footer != [] do
+      case Enum.split_while(items, &(not Regex.match?(~r/DESCR[I1]Z/i, &1.label))) do
+        {_, [_header | [_ | _] = products]} -> {:ok, {products, true}, total}
+        _ -> {:ok, {items, false}, total}
+      end
+    else
+      :error
+    end
+  end
+
+  defp center(box), do: box.y + box.h / 2
+  defp median(values), do: values |> Enum.sort() |> Enum.at(div(length(values), 2))
+
+  # A printed comma is sometimes recognised as a slash or apostrophe. This
+  # tolerance applies only to the price column, not arbitrary dates or codes.
+  @doc false
+  def price_token(text) do
+    case Regex.run(~r/^[€]?([-−=~]?)(\d{1,6})[,.;\/’'](\d\d)(?:-?[A-Za-z€])?[.]?$/u, text) do
+      [_, sign, euros, cents] -> if(sign != "", do: "-", else: "") <> euros <> "," <> cents
+      _ -> nil
+    end
+  end
+
+  defp prices(dir, image, scale, {rows, header?}) do
+    args = [
+      image,
+      "-gravity",
+      "east",
+      "-crop",
+      "40%x100%+0+0",
+      "+repage",
+      "-resize",
+      "#{scale}%",
+      "-depth",
+      "8",
+      "right.pgm"
+    ]
+
+    with {:ok, _} <- cmd(dir, "convert", args) do
+      data =
+        for box <- words(dir, "right.pgm", "ita", "6"),
+            price = price_token(box.word),
+            do: %{box | word: price}
+
+      cond do
+        data == [] ->
+          :error
+
+        header? and length(data) == length(rows) ->
+          {:ok, data, nil}
+
+        header? ->
+          # A tax/payment footer can contribute additional numbers.
+          # Only examine the first amount after the list of items.
+          case Enum.split(data, length(rows)) do
+            {amounts, [box | _]} -> {:ok, amounts, box}
+            _ -> :error
+          end
+
+        true ->
+          case Enum.split(data, -1) do
+            {[_ | _] = amounts, [box]} -> {:ok, amounts, box}
+            _ -> :error
+          end
+      end
+    end
+  end
+
+  @doc false
+  def align({rows, header?}, amounts, scale, total) do
+    labels = if header?, do: rows, else: Enum.take(rows, -length(amounts))
+
+    with true <- length(labels) == length(amounts) and labels != [],
+         pairs = Enum.zip(labels, amounts),
+         true <- aligned?(pairs, scale),
          true <-
-           Enum.all?(pairs, fn {item, price} ->
-             Regex.match?(~r/\bSCONTO\b/i, item) == String.starts_with?(price, "-")
+           Enum.all?(pairs, fn {item, box} ->
+             not String.starts_with?(box.word, "-") or discount?(item.label)
            end) do
-      rows =
-        Enum.map(pairs, fn {item, price} ->
-          label =
-            if String.starts_with?(price, "-"),
-              do: "SCONTO",
-              else: String.trim(item) |> String.replace(~r/^[^\p{L}\d]+|_+$/u, "")
+      {lines, sum} =
+        Enum.map_reduce(pairs, 0, fn {item, box}, sum ->
+          amount = String.trim_leading(box.word, "-")
 
-          "#{label} #{price}"
+          if discount?(item.label) do
+            {"SCONTO -#{amount}", sum - cents(amount)}
+          else
+            {"#{item.label} #{amount}", sum + cents(amount)}
+          end
         end)
 
-      {:ok, Enum.join(rows ++ ["TOTALE #{read_total(dir, total, amounts)}"], "\n")}
+      status = if total && sum == cents(total), do: :ok, else: :mismatch
+      rows = if total, do: lines ++ ["TOTALE #{total}"], else: lines
+      {status, Enum.join(rows, "\n")}
     else
       _ -> :error
+    end
+  end
+
+  defp cents(value), do: value |> String.replace([",", "."], "") |> String.to_integer()
+
+  defp discount?(label),
+    do: Regex.match?(~r/\b(?:SC[O0]NT[O0I]|S[CO]NT[O0]|ABBUONO|RIDUZIONE|PROMOZIONE)\b/iu, label)
+
+  # A sloping or curved receipt has a slowly varying vertical offset.
+  # A sudden shift signals an OCR row lost in one of the columns.
+  defp aligned?(pairs, scale) do
+    height = median(Enum.map(pairs, fn {_, amount} -> amount.h end))
+    offsets = Enum.map(pairs, fn {item, amount} -> item.center * scale / 100 - center(amount) end)
+
+    Enum.all?(offsets, &(abs(&1) <= 3 * height)) and
+      Enum.chunk_every(offsets, 2, 1, :discard)
+      |> Enum.all?(fn [a, b] -> abs(a - b) < 0.7 * height end)
+  end
+
+  defp read_footer(dir, box, amounts, _, _, _) when is_map(box) do
+    read_total(dir, box, amounts)
+  end
+
+  # OCR often separates the whole amount from its cents on large type.
+  # Use only the position of the label and the last aligned item to select
+  # an independent crop. If no figure is legible, leave the total unknown.
+  defp read_footer(dir, nil, amounts, {labels, _}, footer, scale) do
+    last = List.last(amounts)
+    h = median(Enum.map(amounts, & &1.h))
+
+    with true <- not is_nil(footer) and footer.first.h * scale / 100 > 1.5 * h,
+         y =
+           center(last) + (center(footer.first) - center(List.last(labels).first)) * scale / 100,
+         x = max(0, last.x + last.w - floor(h * 4.5)),
+         crop = "#{h * 5}x#{floor(3.1 * h)}+#{x}+#{max(0, floor(y - 1.55 * h))}",
+         {:ok, _} <-
+           cmd(dir, "convert", [
+             "right.pgm",
+             "-crop",
+             crop,
+             "+repage",
+             "-resize",
+             "220%x100%!",
+             "-threshold",
+             "70%",
+             "-bordercolor",
+             "white",
+             "-border",
+             "15",
+             "sum.pgm"
+           ]) do
+      crop_amount(dir)
+    else
+      _ -> nil
     end
   end
 
@@ -230,25 +434,37 @@ defmodule Dispensa.Imports.LocalImage do
              "-threshold",
              "70%",
              "sum.pgm"
-           ]),
-         {:ok, _} <-
+           ]) do
+      crop_amount(dir) || box.word
+    else
+      _ -> box.word
+    end
+  end
+
+  defp crop_amount(dir) do
+    with {:ok, _} <-
            cmd(
              dir,
              "tesseract",
              ~w(sum.pgm sum -l ita --psm 7 -c tessedit_char_whitelist=0123456789,.)
            ),
          {:ok, text} <- result(dir, "sum.txt", 32),
-         true <- Regex.match?(~r/^\d{1,6}[.,]\d\d$/, String.trim(text)) do
-      String.trim(text)
+         [_, euros, cents] <- Regex.run(~r/^(\d{1,6})[.,](\d\d)[.]?$/, String.trim(text)) do
+      euros <> "," <> cents
     else
-      _ -> box.word
+      _ -> nil
     end
   end
 
-  defp ocr(dir, image) do
+  # For narrow or wrapped layouts a full-width reading can be better.
+  # Do not expose a garbled second transcript if its lines do not add up.
+  defp balanced_page(dir, image) do
     with {:ok, _} <- cmd(dir, "tesseract", [image, image, "-l", "ita", "--psm", "6"]),
-         {:ok, text} <- result(dir, image <> ".txt", 64_000) do
-      text
+         {:ok, text} <- result(dir, image <> ".txt", 64_000),
+         clean = Dispensa.Imports.Scan.sanitize(text, :receipt),
+         {:ok, doc} <- Dispensa.Imports.Scan.document(clean, [], :receipt),
+         %{valid?: true} <- Dispensa.Imports.Review.totals(doc) do
+      clean
     else
       _ -> ""
     end

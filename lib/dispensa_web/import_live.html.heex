@@ -70,6 +70,20 @@
         La prima lettura avviene sul server di Dispensa. Le foto non vengono salvate nello storico.
       </small>
       <p :if={@busy} role="status">Lettura in corso…</p>
+      <div
+        :if={@check && !@busy}
+        id="receipt-check"
+        class={if @check.valid?, do: "imp-check", else: "imp-alert"}
+        role="status"
+      >
+        <strong>
+          {if @check.valid?, do: "Il totale coincide", else: "Lettura da controllare"}
+        </strong>
+        <span>{@check.message}</span>
+        <small :if={!@check.valid? && @photo_read}>
+          Verifica che descrizioni e prezzi siano visibili per intero. Puoi cambiare il ritaglio o correggere il testo qui sotto.
+        </small>
+      </div>
       <details :if={@photo_read && @vision} id="vision-control">
         <summary>Foto difficile da leggere? Prova con OpenAI</summary>
         <p>
@@ -126,7 +140,7 @@
       )} solo per lo storico
     </p>
     <div class="imp-jump">
-      <a href="#links">Schede e corrispondenze</a>
+      <a :if={@total.valid? || @source != :scan} href="#links">Schede e corrispondenze</a>
       <a :if={@inventory != []} href="#inventory">Scorte da confermare · {length(@inventory)}</a>
       <a :if={@history != []} href="#history">Storico</a>
     </div>
@@ -138,13 +152,13 @@
     </button>
     <section :if={@file["receipt"]} class="imp-box" id="receipt">
       <h2>Storico della spesa</h2>
-      <div class="imp-totals">
+      <div :if={@total.valid?} class="imp-totals">
         <div><small>Lordo</small>{money(@total.gross)}</div>
         <div><small>Sconti</small>−{money(@total.discount)}</div>
         <div><small>Pagato</small><strong>{money(@total.paid)}</strong></div>
       </div>
       <p :if={!@total.valid?} class="imp-alert">
-        Totale assente o discordante. Importo letto {money(@file["receipt"]["total_cents"])}. Controlla le righe e il totale.
+        {receipt_check(@file).message} Correggi le righe prima di registrare la spesa.
       </p>
       <details>
         <summary>Vedi le {length(@file["receipt"]["lines"])} righe originali</summary>
@@ -152,7 +166,7 @@
       </details>
       <p :if={@item["receipt"]} class="pill">Spesa già registrata</p>
       <form :if={!@item["receipt"]} phx-change="receipt" phx-submit="record" id="record">
-        <div class="fields">
+        <div :if={@total.valid?} class="fields">
           <label>
             Negozio
             <select name="store">
@@ -167,8 +181,8 @@
         <small :if={@file["receipt"]["store_hint"] && @store == ""}>
           Da confermare · {@file["receipt"]["store_hint"]}
         </small>
-        <small :if={@date == ""}>Data sconosciuta. Puoi lasciarla vuota.</small>
-        <label :if={@source == :scan} class="check">
+        <small :if={@total.valid? && @date == ""}>Data sconosciuta. Puoi lasciarla vuota.</small>
+        <label :if={@total.valid? && @source == :scan} class="check">
           <input type="checkbox" name="new" value="yes" checked={@new_purchase} />È una nuova spesa da caricare separatamente.
         </label>
         <label :if={@similar != []} class="check">
@@ -178,7 +192,7 @@
         <small>Salva solo lo storico privato. Le scorte restano invariate.</small>
       </form>
     </section>
-    <section class="imp-box" id="links">
+    <section :if={@total.valid? || @source != :scan} class="imp-box" id="links">
       <h2>Collega al catalogo</h2>
       <p>
         Verifica la variante prima di collegarla. Le quantità acquistate e quelle visibili possono riferirsi alle stesse confezioni.
@@ -215,10 +229,22 @@
           aria-expanded={@picked == r.key}
         >
           <div>
-            <small>{r.product["brand"]}</small>
+            <small :if={r.product["brand"]}>{r.product["brand"]}</small>
             <strong>{r.product["name"]}</strong>
             <small :if={r.paid}>
-              Acquisto · {r.packages || "quantità ignota"} · {money(r.paid)}
+              {purchase(r)}
+            </small>
+            <small
+              :if={@source == :scan && r.paid && !@known[r.key] && length(r.candidates) == 1}
+              class="imp-suggestion"
+            >
+              <% food = @foods[hd(r.candidates)] %> Proposta · {food["brand"]} {food["name"]}
+            </small>
+            <small
+              :if={@source == :scan && r.paid && !@known[r.key] && length(r.candidates) > 1}
+              class="imp-suggestion"
+            >
+              {length(r.candidates)} schede da confrontare
             </small>
             <small :if={r.visible}>
               In foto · {r.visible} contenitori, residuo da verificare
@@ -231,6 +257,10 @@
           </span>
         </button>
         <div :if={@picked == r.key} class="imp-view">
+          <details :if={@source == :scan && length(r.lines) > 1}>
+            <summary>Controlla le {length(r.lines)} righe raggruppate</summary>
+            <.lines receipt={%{"lines" => r.lines}} />
+          </details>
           <small :if={r.product["barcode_candidate"]}>
             EAN proposto · {r.product["barcode_candidate"]}
           </small>
@@ -268,18 +298,32 @@
             <summary>Confronta etichetta e scheda</summary>
             <.compare product={r.product} food={@foods[@selected]} />
           </details>
-          <form :if={@selected && !@draft} phx-submit="link">
+          <form :if={@selected && !@draft} id={"link-#{r.key}-#{@selected}"} phx-submit="link">
             <input type="hidden" name="key" value={r.key} />
             <label :if={@store != "" && r.lines != []} class="check">
               <input type="checkbox" name="remember" value="yes" />Ricorda l’abbreviazione solo per {@store}.
             </label>
             <label
-              :if={r.lines != [] && @foods[@selected]["pack"] && !@foods[@selected]["drained_g"]}
+              :if={
+                r.lines != [] && @foods[@selected]["pack"] && !@foods[@selected]["drained_g"] &&
+                  !@foods[@selected]["net_g"]
+              }
               class="check"
             >
-              <input type="checkbox" name="pack_confirmed" value="yes" />Confermo il formato {pack_label(
-                @foods[@selected]
-              )} per stimare i costi.
+              <% single = @source == :scan and Imports.uncounted?(r) %>
+              <input
+                type="checkbox"
+                name="pack_confirmed"
+                value={if single, do: "one", else: "yes"}
+              />
+              <span :if={single}>
+                Confermo una confezione da {pack_label(@foods[@selected])} per riga ({length(
+                  r.lines
+                )} in tutto) per stimare quantità e costi.
+              </span>
+              <span :if={!single}>
+                Confermo il formato {pack_label(@foods[@selected])} per stimare i costi.
+              </span>
             </label>
             <button class="primary">Collega al catalogo</button>
           </form>
@@ -301,7 +345,7 @@
         </div>
       </article>
     </section>
-    <section id="inventory" class="imp-box">
+    <section :if={@total.valid? || @source != :scan} id="inventory" class="imp-box">
       <h2>Aggiorna le scorte</h2>
       <p :if={@inventory == []}>
         Collega un prodotto per confermarne la quantità. Le scorte già confermate sono nello storico.

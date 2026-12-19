@@ -103,6 +103,9 @@ window.DispensaCapture = {
       })
     }
     find('[data-send]').onclick = () => send(false)
+    this.handleEvent('scan-ready', () => {
+      document.getElementById('receipt-check')?.scrollIntoView({block:'nearest'})
+    })
     this.onVision = event => {
       if (event.target.closest('#send-vision')) send(true)
     }

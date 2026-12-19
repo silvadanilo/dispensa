@@ -157,7 +157,7 @@ defmodule Dispensa.Costs do
           food = foods[id],
           basis = item["price_basis"][key],
           comparable?(food, basis),
-          count = line["packages"],
+          count = line["packages"] || if(basis["one_per_line"] == true, do: 1),
           is_integer(count) and count > 0,
           reduce: %{} do
         acc ->
