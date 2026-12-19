@@ -18,7 +18,7 @@ Apri [localhost:4000](http://localhost:4000). Gli obiettivi giornalieri sono mod
 
 ## Pubblicare un aggiornamento
 
-Produzione: [Dispensa](https://dispensa.178-104-21-154.sslip.io). Dal ramo `master` basta eseguire:
+Produzione: [Dispensa](https://dispensa.html5.it). Dal ramo `master` basta eseguire:
 
 ```sh
 git push origin master
@@ -65,7 +65,7 @@ dokku letsencrypt:enable dispensa
 dokku ports:report dispensa
 ```
 
-Il proxy deve inoltrare HTTPS sulla porta interna 5000, con `X-Forwarded-Proto` e WebSocket su `/live`. In produzione la sessione richiede HTTPS.
+Il proxy deve inoltrare HTTPS sulla porta interna 5000, con `X-Forwarded-Proto` e WebSocket su `/live`. In produzione la sessione richiede HTTPS. Se usi il proxy di Cloudflare, attivalo solo dopo aver verificato il certificato sulla VPS e imposta SSL/TLS su `Full (strict)`.
 
 ## Verifica dopo il deploy
 

@@ -61,5 +61,5 @@ jobs:
       - name: Verifica HTTPS
         run: |
           response=$(curl -fsS --retry 5 --retry-connrefused --connect-timeout 5 --max-time 10 \
-            https://dispensa.178-104-21-154.sslip.io/health)
+            https://dispensa.html5.it/health)
           test "$response" = ok
