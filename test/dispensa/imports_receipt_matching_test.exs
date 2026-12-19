@@ -71,6 +71,28 @@ defmodule Dispensa.Imports.ReceiptMatchingTest do
     end
   end
 
+  test "a doubled brand initial after the weight can suggest but never link a product" do
+    for raw <- ["COMPOSTA ALBICOCCA GR.180 Ss", "COMPOSTA ALBICOCCA 180G SS"] do
+      assert %{match: :uncertain, candidates: ["jam"], packages: nil} = review(raw)
+    end
+
+    for raw <- [
+          "COMPOSTA ALBICOCCA 180G SF",
+          "COMPOSTA ALBICOCCA 90G SS",
+          "COMPOSTA ALBICOCCA SS",
+          "COMPOSTA ALBICOCCA SS 180G",
+          "COMPOSTA ALBICOCCA 180ML SS",
+          "COMPOSTA ALBICOCCA 180G BB"
+        ] do
+      assert %{match: :none, candidates: []} = review(raw)
+    end
+
+    literal = Map.put(@foods, "other_brand", %{@jam | "brand" => "SS"})
+
+    assert %{match: :uncertain, candidates: ["other_brand"]} =
+             review("COMPOSTA ALBICOCCA 180G SS", literal)
+  end
+
   test "neither a different brand nor a shared ingredient or generic term is enough" do
     for raw <- [
           "SOLARIA",

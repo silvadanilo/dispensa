@@ -145,6 +145,26 @@ defmodule Dispensa.Imports.Review do
       end
 
     description = String.replace(text, @measure, " ") |> String.trim()
+
+    case rank_receipt(p, index, store, description, size) do
+      {:none, []} = miss when is_tuple(size) ->
+        # A clipped brand initial can be printed twice by OCR. Prefer a
+        # literal two-letter match and only retry directly after a weight.
+        # Do not change the original text, fingerprint or saved alias.
+        case Regex.split(@measure, text) do
+          [name, <<32, c, c>>] when c in ?a..?z ->
+            rank_receipt(p, index, store, String.trim(name) <> " " <> <<c>>, size)
+
+          _ ->
+            miss
+        end
+
+      result ->
+        result
+    end
+  end
+
+  defp rank_receipt(p, index, store, description, size) do
     initial = if size && Regex.match?(~r/\s[a-z]\z/, description), do: String.last(description)
     tokens = description |> words() |> Enum.map(&ReceiptLabels.glyphs/1)
 
