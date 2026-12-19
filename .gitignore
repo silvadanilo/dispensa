@@ -1,0 +1,12 @@
+/deps/
+/_build/
+/cover/
+/.elixir_ls/
+/priv/static/vendor/
+/erl_crash.dump
+*.ez
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
