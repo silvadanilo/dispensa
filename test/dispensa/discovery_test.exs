@@ -53,7 +53,7 @@ defmodule Dispensa.DiscoveryTest do
       assert f["source"] =~ "https://"
       assert String.trim(f["ingredients"]) != ""
       assert f["unit"] in ~w(g ml)
-      assert f["store"] in ~w(KoRo Lidl Esselunga Tigros)
+      assert f["store"] in Dispensa.Stores.labels()
       assert f["pack"] == nil or (is_number(f["pack"]) and f["pack"] > 0)
       for key <- ~w(kcal protein carbs fat), do: assert(is_number(f[key]) and f[key] >= 0)
     end
