@@ -96,6 +96,27 @@
       {v}<input type="number" step="any" min="0" required name={k} value={@draft[k]} />
     </label>
   </div>
+  <div class="fields">
+    <label :for={{k, label, unit} <- Enum.take(Dispensa.Nutrients.fields(), 2)}>
+      {label} ({unit})<input
+        type="number"
+        step="any"
+        min="0"
+        max="100"
+        name={k}
+        value={@draft[k]}
+      />
+    </label>
+  </div>
+  <small>Sale e fibre sono facoltativi. Lascia in bianco i dati sconosciuti.</small>
+  <details>
+    <summary>Altri valori facoltativi</summary>
+    <div class="fields">
+      <label :for={{k, label, unit} <- Enum.drop(Dispensa.Nutrients.fields(), 2)}>
+        {label} ({unit})<input type="number" step="any" min="0" name={k} value={@draft[k]} />
+      </label>
+    </div>
+  </details>
   <label>
     Ingredienti<textarea name="ingredients" maxlength="3000" rows="3" required>{@draft["ingredients"]}</textarea>
   </label>

@@ -5,7 +5,7 @@ defmodule Dispensa.Discovery do
   errors, redeploys and incomplete feeds. Changes never regenerate a menu.
   """
   alias Dispensa.{Kitchen, Repo}
-  alias Dispensa.Discovery.{Client, Index, Koro, Off, Screen}
+  alias Dispensa.Discovery.{Client, Enrichment, Index, Koro, Off, Screen}
   import Ecto.Query
   @sources ~w(index barcode koro)
   @prefix "catalog.v1."
@@ -24,11 +24,13 @@ defmodule Dispensa.Discovery do
 
   def snapshot do
     state = states()
+    enrichment = state["barcode"]["enrichment"] || %{}
 
     foods =
       Kitchen.catalog("catalog")
       |> Map.merge(get_in(state, ["barcode", "added"]) || %{})
       |> Map.merge(get_in(state, ["koro", "added"]) || %{})
+      |> Enrichment.merge(enrichment)
 
     seen = Screen.known(foods)
     checks = get_in(state, ["barcode", "checks"]) || %{}
@@ -46,7 +48,7 @@ defmodule Dispensa.Discovery do
         {name, Map.take(state[name] || %{}, ~w(success attempt error count paused_until))}
       end)
 
-    %{foods: foods, candidates: candidates, status: status}
+    %{foods: foods, candidates: candidates, status: status, enrichment: enrichment}
   end
 
   def current?(source, ttl) do

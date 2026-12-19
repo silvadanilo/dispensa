@@ -1,10 +1,21 @@
 <div class="narrow">
   <h1>Preferenze</h1>
+  <section class="card">
+    <p class="eyebrow">Profilo e progressi</p>
+    <h2>{if @b["profile"], do: "Il tuo percorso", else: "Partiamo da te"}</h2>
+    <p class="muted">
+      Stima gli obiettivi in base alle tue abitudini, controlla i progressi o rivedi le porzioni.
+    </p>
+    <a class="primary profile-link" href="/profilo">
+      {if @b["profile"], do: "Apri profilo e progressi", else: "Configura il profilo"}
+    </a>
+    <a :if={@scope == :home} href="/inviti" class="text-btn">Gestisci inviti →</a>
+  </section>
   {stores(assigns)}
   <section class="card">
     <h2>Obiettivi giornalieri</h2>
     <p :if={!@targets["set"]} class="warn">
-      Valori iniziali modificabili. Per le proteine il riferimento è il punto medio tra 125 e 135 g.
+      Questi sono esempi modificabili. Configura il profilo per una stima personale.
     </p>
     <p>
       Le proposte cercano di avvicinarsi ai tuoi valori medi su sette giorni. Le quantità sono modificabili in ogni piatto.
@@ -25,13 +36,21 @@
       <label class="check">
         <input type="checkbox" name="pizza" value="yes" checked={@targets["pizza"]} />Mercoledì sera preferisco la pizza
       </label>
+      <label class="check">
+        <input
+          type="checkbox"
+          name="gluten"
+          value="yes"
+          checked={Map.get(@targets, "gluten", true)}
+        />Preferisco limitare il glutine
+      </label>
       <button class="primary">Salva e aggiorna la settimana aperta</button>
     </form>
   </section>
   <section class="card">
     <h2>Come funziona</h2>
     <p>
-      Menù vegetali senza seitan. Il pianificatore tiene conto di voti, varietà e confezioni. Dà meno peso ai piatti con glutine. Il filtro non è adatto a gestire allergie o celiachia.
+      Menù vegetali senza seitan. Il pianificatore tiene conto di voti, varietà e confezioni. Puoi scegliere di dare meno peso ai piatti con glutine. Il filtro non è adatto a gestire allergie o celiachia.
     </p>
     <p>
       Con il segno di spunta registri ciò che hai mangiato. Le due frecce cambiano un singolo pasto. Tocca il piatto per modificare le porzioni o fissarlo.

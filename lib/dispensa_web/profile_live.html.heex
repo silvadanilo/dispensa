@@ -1,0 +1,436 @@
+<div id="profile" class="profile-page" phx-hook="Profile" data-stage={@stage}>
+  <header>
+    <div class="top">
+      <a class="brand" href={if @first, do: "/profilo", else: "/"}>
+        <img src="/art/logo.svg" alt="" width="38" height="38" />Dispensa
+      </a>
+      <a :if={!@first} href="/" class="text-btn">Vai al menù →</a>
+      <form :if={@first} method="post" action="/logout">
+        <input type="hidden" name="_csrf_token" value={Plug.CSRFProtection.get_csrf_token()} />
+        <button class="text-btn">Esci</button>
+      </form>
+    </div>
+  </header>
+  <div class="lost" role="status">
+    Connessione interrotta. Riapri il profilo se la bozza non è più visibile.
+  </div>
+  <main>
+    <div class="narrow">
+      <button
+        :if={@stage != :start}
+        class="text-btn back-profile"
+        phx-click="start"
+        disabled={@busy != nil}
+      >
+        ← Il tuo profilo
+      </button>
+      <button
+        :for={k <- [:info, :error]}
+        :if={Phoenix.Flash.get(@flash, k)}
+        role="alert"
+        class={["status-banner", k]}
+        phx-click="dismiss"
+      >
+        {Phoenix.Flash.get(@flash, k)} <span aria-hidden="true">×</span>
+      </button>
+      <%= case @stage do %>
+        <% :start -> %>
+          <% person = @doc.body["profile"] %>
+          <div class="profile-heading">
+            <p class="eyebrow">Il tuo profilo · Menù vegetale</p>
+            <h1>{if person, do: "Il tuo percorso", else: "Partiamo da te"}</h1>
+            <p :if={!person} class="muted">
+              Abitudini, tempo per cucinare e obiettivi ci aiutano a costruire la tua settimana.
+            </p>
+          </div>
+          <section :if={person} class="card profile-summary">
+            <div class="row">
+              <h2>{label("goal", person["goal"])}</h2>
+              <button :if={!@caution} class="text-btn" phx-click="edit">Modifica</button>
+            </div>
+            <p>
+              {person["age"]} anni · {fmt(person["height"])} cm · {fmt(person["weight"])} kg · Giornata {String.downcase(
+                label("activity", person["activity"])
+              )}
+            </p>
+            <div class="profile-numbers">
+              <div :for={{k, title, unit} <- macros()}>
+                <small>{title}</small><b>{fmt(@doc.body["targets"][k])}</b> {unit}
+              </div>
+            </div>
+            <small>
+              Obiettivi al giorno · Profilo aggiornato il {Calendar.strftime(
+                Date.from_iso8601!(person["saved_on"]),
+                "%d/%m/%Y"
+              )}
+            </small>
+          </section>
+          <DispensaWeb.Progress.panel body={@doc.body} today={@today} />
+          <div
+            :if={
+              person && @ai && !@caution && @input == "" &&
+                map_size(@doc.body["progress"] || %{}) > 0
+            }
+            class="card stack"
+          >
+            <h3>Un confronto sui progressi</h3>
+            <p>
+              Prepara un messaggio con il riepilogo degli ultimi 14 giorni. Puoi modificarlo prima di inviarlo all’assistente.
+            </p>
+            <button type="button" class="secondary" phx-click="follow-up">
+              Prepara il riepilogo
+            </button>
+          </div>
+          <section class="card consult-options">
+            <img :if={!person} src="/art/salad.svg" alt="" width="100" height="100" />
+            <h2>{if person, do: "Rivedi gli obiettivi", else: "Come vuoi iniziare?"}</h2>
+            <p :if={@caution} class="warn">
+              Per le esigenze indicate rivolgiti a un professionista abilitato. Puoi riportare i valori concordati.
+            </p>
+            <%= if @ai and !@caution do %>
+              <p>
+                Raccontati a parole tue, anche con un vocale. L’assistente AI farà qualche domanda e compilerà una bozza da controllare.
+              </p>
+              <button type="button" class="primary" phx-click="chat">
+                {if @consent, do: "Riprendi la conversazione", else: "Parla con l’assistente"}
+              </button>
+            <% end %>
+            <button
+              :if={!@caution}
+              class={if @ai, do: "secondary", else: "primary"}
+              phx-click="edit"
+            >
+              Compila il profilo a mano
+            </button>
+            <button class="text-btn" phx-click="manual">Ho già i miei obiettivi</button>
+            <small :if={!@ai}>
+              Il colloquio con OpenAI è disattivato. La stima e il menù funzionano anche senza AI.
+            </small>
+          </section>
+          <details :if={@scope == :home} class="card connect-ai" id="openai">
+            <summary>
+              OpenAI <span class="pill">{if @ai, do: "Configurato", else: "Da configurare"}</span>
+            </summary>
+            <p :if={@env_key}>La chiave è configurata su Dokku.</p>
+            <form :if={!@env_key} method="post" action="/configura-ai" autocomplete="off">
+              <input
+                type="hidden"
+                name="_csrf_token"
+                value={Plug.CSRFProtection.get_csrf_token()}
+              />
+              <p>
+                Solo il proprietario può collegare un <a
+                  href="https://platform.openai.com/api-keys"
+                  rel="noopener noreferrer"
+                  target="_blank"
+                >progetto OpenAI</a>. La chiave viene cifrata sul server e vale per tutti gli invitati.
+              </p>
+              <small>
+                Le richieste consumano crediti API. Per ciascun utente sono consentiti fino a 24 messaggi e 6 audio al giorno, fino a 200 messaggi e 40 audio in totale. Il costo varia in base all’uso. Puoi anche impostare OPENAI_API_KEY su Dokku.
+              </small>
+              <label>
+                Chiave API di progetto<input
+                  name="secret"
+                  type="password"
+                  placeholder="sk-…"
+                  autocomplete="off"
+                  maxlength="512"
+                  spellcheck="false"
+                />
+              </label>
+              <label>
+                Password del proprietario<input
+                  name="password"
+                  type="password"
+                  autocomplete="current-password"
+                  required
+                />
+              </label>
+              <button name="mode" value="save" class="primary">
+                {if @ai, do: "Sostituisci chiave", else: "Collega OpenAI"}
+              </button>
+              <button :if={@ai} name="mode" value="remove" class="secondary">
+                Rimuovi chiave
+              </button>
+            </form>
+          </details>
+          <details :if={person} class="card">
+            <summary>Dati personali</summary>
+            <form phx-submit="erase-profile">
+              <label class="check">
+                <input type="checkbox" name="erase" value="yes" required />Elimina profilo, conversazione e rilevazioni. Mantieni obiettivi, preferenze, pasti e dispensa.
+              </label>
+              <button class="secondary">Elimina i dati del profilo</button>
+            </form>
+          </details>
+        <% :consent -> %>
+          <h1>Prima di parlare</h1>
+          <form class="card" phx-submit="consent" id="ai-consent">
+            <p>
+              Puoi scrivere o registrare la voce. Dispensa invia a OpenAI il messaggio, gli scambi recenti, i campi del profilo e l’eventuale stima per aiutarti a compilare la scheda. L’audio viene inviato per trascriverlo. Puoi correggere il testo prima di usarlo in chat.
+            </p>
+            <p>
+              Evita nomi, recapiti e dettagli medici. In Dispensa la conversazione dura solo per questa sessione del profilo. L’audio temporaneo viene scartato dopo la lettura. Salviamo solo i dati che confermi.
+            </p>
+            <small>
+              Per le richieste di testo OpenAI può conservare dati nei registri di sicurezza normalmente fino a 30 giorni.
+              <a
+                href="https://developers.openai.com/api/docs/guides/your-data"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Gestione dei dati API
+              </a>
+            </small>
+            <label class="check">
+              <input type="checkbox" name="adult" value="yes" required />Ho tra 19 e 64 anni e cerco indicazioni generali per organizzare i pasti.
+            </label>
+            <label class="check">
+              <input type="checkbox" name="share" value="yes" required />Acconsento a inviare questi dati a OpenAI per il colloquio e l’eventuale trascrizione.
+            </label>
+            <button class="primary">Inizia il colloquio</button>
+            <button type="button" class="text-btn" phx-click="edit">Continua senza AI</button>
+          </form>
+        <% :chat -> %>
+          <h1>Parliamo di te</h1>
+          <div id="conversation" role="log" aria-live="polite">
+            <p class="bubble assistant">
+              {cond do
+                @estimate ->
+                  "Hai una domanda sulla proposta? Posso spiegarti come sono stati stimati i valori o aiutarti a correggere i dati."
+
+                @doc.body["profile"] ->
+                  "Come sta andando? Puoi raccontarmi cosa è cambiato nella tua giornata."
+
+                true ->
+                  "Come sono le tue giornate e cosa vorresti ottenere? Puoi raccontarmi di lavoro, sport e cucina. Chiederò un dettaglio alla volta."
+              end}
+            </p>
+            <p :for={msg <- @messages} class={["bubble", msg["role"]]}>{msg["content"]}</p>
+            <p :if={@busy} class="muted" role="status">
+              {if elem(@busy, 0) == :audio, do: "Trascrizione in corso…", else: "Sto leggendo…"}
+            </p>
+          </div>
+          <%= if @caution do %>
+            <button class="secondary" phx-click="manual">
+              Usa obiettivi concordati con un professionista
+            </button>
+          <% else %>
+            <div
+              class="card voice-card"
+              id="voice-card"
+              phx-hook="Voice"
+              data-busy={if @busy, do: "yes", else: "no"}
+            >
+              <form id="message-form" phx-change="compose" phx-submit="ask">
+                <textarea
+                  aria-label="Messaggio"
+                  id={"message-#{@revision}"}
+                  name="message"
+                  rows="3"
+                  placeholder="Scrivi o registra un vocale…"
+                  required
+                  maxlength="2000"
+                  disabled={@busy != nil}
+                >{@input}</textarea>
+                <div class="row">
+                  <button type="button" class="secondary" data-record disabled={@busy != nil}>
+                    Registra vocale
+                  </button>
+                  <button class="primary" disabled={@busy != nil}>Invia</button>
+                </div>
+              </form>
+              <form id="audio-upload" phx-change="voice-change" phx-submit="voice-change">
+                <.live_file_input upload={@uploads.voice} hidden tabindex="-1" />
+                <span :for={entry <- @uploads.voice.entries}>Caricamento {entry.progress}%</span>
+              </form>
+              <small id="recording-status" role="status" phx-update="ignore">
+                Massimo 60 secondi. Controlla la trascrizione prima di inviarla.
+              </small>
+            </div>
+            <div class="profile-chips">
+              <span :for={{k, _, unit} <- names()} :if={@fields[k]}>
+                {fmt(@fields[k])} {unit}
+              </span>
+              <span :for={k <- ~w(sex activity goal)} :if={@fields[k]}>
+                {label(k, @fields[k])}
+              </span>
+            </div>
+            <button :if={@estimate} class="primary" disabled={@busy != nil} phx-click="proposal">
+              Torna alla proposta
+            </button>
+            <button class="secondary" disabled={@busy != nil} phx-click="edit">
+              Controlla la bozza e completa i dati
+            </button>
+          <% end %>
+        <% :edit -> %>
+          <div>
+            <p class="eyebrow">Dati e abitudini · 1 di 2</p>
+            <h1>Il tuo punto di partenza</h1>
+          </div>
+          <form class="card" id="profile-form" phx-submit="estimate">
+            <div class="profile-metrics">
+              <label :for={{key, title, unit} <- names()}>
+                {title} ({unit})<input
+                  type="number"
+                  step={if key == "age", do: "1", else: "0.01"}
+                  inputmode={if key == "age", do: "numeric", else: "decimal"}
+                  name={key}
+                  value={@fields[key]}
+                  required
+                />
+              </label>
+            </div>
+            <label :for={
+              {k, title} <- [
+                {"sex", "Sesso per la formula"},
+                {"activity", "Attività nell’intera giornata"},
+                {"goal", "Obiettivo"},
+                {"mode", "Tempo in cucina"}
+              ]
+            }>
+              {title}
+              <select name={k} required>
+                <option value="">Scegli…</option>
+                <option :for={{v, text} <- options(k)} value={v} selected={v == @fields[k]}>
+                  {text}
+                </option>
+              </select>
+              <small :if={k == "activity"}>
+                Considera insieme lavoro, spostamenti e sport, comprese le pause. Se sei incerto, puoi confrontare due stime prima di confermare.
+              </small>
+            </label>
+            <label class="check">
+              <input type="checkbox" name="pizza" value="yes" checked={@fields["pizza"]} />Pizza il mercoledì sera
+            </label>
+            <label class="check">
+              <input type="checkbox" name="gluten" value="yes" checked={@fields["gluten"]} />Preferisco limitare il glutine
+            </label>
+            <details>
+              <summary>Negozi preferiti ({length(@fields["stores"])})</summary>
+              <div class="store-grid">
+                <label :for={name <- Stores.retailers()} class="store-choice">
+                  <input
+                    type="checkbox"
+                    name="stores[]"
+                    value={name}
+                    checked={name in @fields["stores"]}
+                  />{name}
+                </label>
+              </div>
+            </details>
+            <small :if={@fields["stores"] != []}>{Enum.join(@fields["stores"], " · ")}</small>
+            <small>
+              Le stime riguardano adulti tra 19 e 64 anni. Per gravidanza, allattamento, disturbi alimentari, allergie, celiachia o esigenze cliniche rivolgiti a un professionista abilitato. I menù sono vegani e senza seitan.
+            </small>
+            <label class="check">
+              <input type="checkbox" name="eligible" value="yes" required />Confermo i dati e che non ho esigenze che richiedono una valutazione professionale.
+            </label>
+            <button class="primary">Calcola la proposta</button>
+            <button type="button" class="text-btn" phx-click="manual">
+              Inserisci direttamente i tuoi obiettivi
+            </button>
+          </form>
+        <% stage when stage in [:manual, :proposal] -> %>
+          <% auto = @stage == :proposal %>
+          <% values =
+            if auto, do: @estimate, else: if(@first, do: %{}, else: @doc.body["targets"]) %>
+          <div>
+            <p class="eyebrow">
+              {if auto, do: "Obiettivi · 2 di 2", else: "Inserimento manuale"}
+            </p>
+            <h1>{if auto, do: "La tua proposta", else: "I tuoi obiettivi"}</h1>
+          </div>
+          <section :if={auto} class="card profile-summary">
+            <div class="row">
+              <h2>{fmt(@estimate["kcal"])} kcal al giorno</h2>
+              <button class="text-btn" phx-click="edit">Modifica dati</button>
+            </div>
+            <p>
+              {fmt(@estimate["kcal"] * 7)} kcal a settimana · {label("goal", @fields["goal"])}
+            </p>
+            <details>
+              <summary>Perché questi valori?</summary>
+              <p>{@estimate["explanation"]}</p>
+              <p>
+                Fibre e sale seguono riferimenti generali per adulti. Le porzioni possono variare di giorno in giorno. Controlla la media della settimana e come ti senti.
+              </p>
+              <small>
+                <a
+                  href="https://pubmed.ncbi.nlm.nih.gov/2305711/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Mifflin–St Jeor
+                </a>
+                ·
+                <a
+                  href="https://multimedia.efsa.europa.eu/drvs/index.htm?lang=it"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  EFSA
+                </a>
+                ·
+                <a
+                  href="https://www.who.int/news-room/fact-sheets/detail/sodium-reduction"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  OMS
+                </a>
+              </small>
+            </details>
+            <button :if={@ai} class="secondary" phx-click="chat">Chiedi all’assistente</button>
+          </section>
+          <form
+            class="card"
+            id="profile-targets"
+            phx-submit={if auto, do: "confirm", else: "manual-targets"}
+          >
+            <h3>{if auto, do: "Controlla i valori giornalieri", else: "Valori giornalieri"}</h3>
+            <div class="fields">
+              <label :for={{key, title, unit} <- macros()}>
+                {title} ({unit})<input
+                  type="number"
+                  step="0.1"
+                  required
+                  min="1"
+                  name={key}
+                  value={values[key]}
+                />
+              </label>
+            </div>
+            <%= if auto do %>
+              <p>Fibre {values["fiber"]} g · Sale meno di {values["salt"]} g al giorno</p>
+              <small>
+                La copertura varia in base alle etichette. I valori mancanti rimangono sconosciuti.
+              </small>
+              <label class="check">
+                <input type="checkbox" name="confirm" value="yes" required />Confermo profilo e obiettivi e voglio salvarli nella mia dispensa.
+              </label>
+            <% else %>
+              <label class="check">
+                <input type="checkbox" name="pizza" value="yes" checked={@fields["pizza"]} />Pizza il mercoledì sera
+              </label>
+              <label class="check">
+                <input type="checkbox" name="gluten" value="yes" checked={@fields["gluten"]} />Preferisco limitare il glutine
+              </label>
+            <% end %>
+            <label :if={!@first} class="check">
+              <input type="checkbox" name="apply" value="yes" />Rigenera anche la settimana corrente
+            </label>
+            <small :if={!@first}>
+              I pasti fissati e quelli registrati non cambiano. Le altre settimane già salvate restano come sono.
+            </small>
+            <button class="primary" phx-disable-with="Salvo…">
+              {if @first, do: "Salva e crea il primo menù", else: "Salva obiettivi"}
+            </button>
+          </form>
+      <% end %>
+      <button :if={@consent} class="text-btn" phx-click="clear-chat">
+        Elimina la conversazione e la bozza
+      </button>
+    </div>
+  </main>
+</div>

@@ -5,6 +5,9 @@
   </div>
   {week_nav(assigns)}
 </div>
+<a :if={Dispensa.Progress.due?(@b, @today)} class="check-in" href="/profilo#progress">
+  Come sta andando? Aggiorna i tuoi progressi →
+</a>
 <div class="planner">
   <div class="days">
     <%!-- Monday is always the first day of a shopping list. --%>
@@ -39,12 +42,19 @@
         <div class="track"><i style={"width:#{min(100,round(@daily[key]/goal*100))}%"}></i></div>
       </div>
     </div>
+    <.intake data={@day_details} title="Sale, fibre e altri nutrienti" targets={@targets} />
     <details class="eaten">
       <summary>
         Registrate <b>{round(@eaten.kcal)} kcal</b>
         · {max(0, round(@targets["kcal"] - @eaten.kcal))} rimanenti
       </summary>
       <.nutrition t={@eaten} />
+      <.intake
+        :if={@eaten.kcal > 0}
+        data={@eaten_details}
+        title="Nutrienti registrati"
+        targets={@targets}
+      />
     </details>
   </section>
   <div class="dishes">

@@ -14,6 +14,9 @@ defmodule DispensaWeb.Layouts do
         <link rel="icon" type="image/svg+xml" href="/art/logo.svg" />
         <link rel="manifest" href="/manifest.webmanifest" />
         <link rel="stylesheet" href="/app.css" />
+        <link rel="stylesheet" href="/accounts.css" />
+        <link rel="stylesheet" href="/profile.css" />
+        <link rel="stylesheet" href="/progress.css" />
         <script defer src="/vendor/phoenix.min.js">
         </script>
         <script defer src="/vendor/phoenix_live_view.min.js">
@@ -25,22 +28,6 @@ defmodule DispensaWeb.Layouts do
         {@inner_content}
       </body>
     </html>
-    """
-  end
-
-  def login(assigns) do
-    ~H"""
-    <main class="login">
-      <form method="post" action="/login">
-        <img src="/art/logo.svg" width="64" height="64" alt="" />
-        <h1>Dispensa</h1>
-        <input type="hidden" name="_csrf_token" value={Plug.CSRFProtection.get_csrf_token()} />
-        <label for="password">Password</label>
-        <input type="password" id="password" name="password" autocomplete="current-password" required />
-        <p :if={@invalid} role="alert">Password errata. Riprova.</p>
-        <button class="primary" type="submit">Accedi</button>
-      </form>
-    </main>
     """
   end
 end

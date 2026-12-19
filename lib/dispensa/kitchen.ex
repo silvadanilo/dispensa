@@ -20,14 +20,13 @@ defmodule Dispensa.Kitchen do
     "protein" => 130,
     "carbs" => 290,
     "fat" => 80,
-    "pizza" => true,
     "set" => false
   }
   def slots, do: @slots
 
   def initial(scope \\ :home),
     do: %{
-      "targets" => @targets,
+      "targets" => Map.merge(@targets, %{"pizza" => scope == :home, "gluten" => scope == :home}),
       "stores" => Stores.defaults(scope),
       "ratings" => %{},
       "recipe_ratings" => %{},
@@ -137,6 +136,10 @@ defmodule Dispensa.Kitchen do
       protein: t["protein"],
       carbs: t["carbs"],
       fat: t["fat"],
+      salt: t["salt"],
+      fiber: t["fiber"],
+      gluten: Map.get(t, "gluten", true),
+      adaptive: t["set"] == true,
       pizza: t["pizza"],
       ratings: body["ratings"],
       recipe_ratings: body["recipe_ratings"],
@@ -147,18 +150,27 @@ defmodule Dispensa.Kitchen do
       seed: seed,
       avoid: avoid,
       consumed_keys: for({k, m} <- locked, m["done"], do: k),
-      modes: Map.new(@keys, &{&1, modes[key(&1)] || "any"})
+      modes: Map.new(@keys, &{&1, modes[key(&1)] || t["mode"] || "any"})
     }
 
-    plan = Planner.generate(foods, Map.values(recipes) ++ snapshots, opts)
+    plan = Planner.portion_plan(foods, Map.values(recipes) ++ snapshots, opts)
 
     if swap && (!plan[swap] || locks[swap]) do
       {:error,
        "Nessuna alternativa con questi filtri. Prova a cambiare modalità o a comporre il pasto."}
     else
       next =
-        for {k, id} <- plan, swap == nil or k == swap or Map.has_key?(old, key(k)), into: %{} do
-          {key(k), if(locks[k], do: old[key(k)], else: %{"id" => id})}
+        for {k, serving} <- plan,
+            swap == nil or k == swap or Map.has_key?(old, key(k)),
+            into: %{} do
+          meal =
+            cond do
+              locks[k] -> old[key(k)]
+              serving.items == recipes[serving.id]["items"] -> %{"id" => serving.id}
+              true -> %{"id" => serving.id, "items" => serving.items}
+            end
+
+          {key(k), meal}
         end
 
       {:ok, put_in(body, ["weeks", week], %{"meals" => next, "modes" => modes, "seed" => seed})}

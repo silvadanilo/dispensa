@@ -122,6 +122,7 @@ defmodule Dispensa.Barcode do
       "fat" => number(nutrition["fat_100g"]),
       "carbs" => number(nutrition["carbohydrates_100g"])
     }
+    |> Map.merge(Dispensa.Nutrients.from_off(p))
   end
 
   defp local(p, key) do

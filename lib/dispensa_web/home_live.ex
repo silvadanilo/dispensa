@@ -1,7 +1,7 @@
 defmodule DispensaWeb.HomeLive do
   use Phoenix.LiveView
   import DispensaWeb.Display
-  alias Dispensa.{Discovery, Kitchen, Planner, Product, Stores}
+  alias Dispensa.{Discovery, Intake, Kitchen, Planner, Product, Profile, Stores}
 
   @slots ~w(breakfast lunch snack dinner)
   @modes ~w(any instant express cook)
@@ -12,41 +12,51 @@ defmodule DispensaWeb.HomeLive do
   def mount(_params, session, socket) do
     case DispensaWeb.Auth.kitchen(session) do
       {:ok, scope} ->
-        today = today_in_rome()
-        if connected?(socket), do: Discovery.subscribe()
-        catalog = Discovery.snapshot()
+        doc = Kitchen.load(scope)
 
-        socket =
-          socket
-          |> assign(
-            today: today,
-            tab: "menu",
-            query: "",
-            range: "week",
-            store: "",
-            filter: "",
-            panel: nil,
-            slot: nil,
-            product_id: nil,
-            lookup: nil,
-            draft: %{},
-            edit: %{},
-            edit_name: "",
-            base_foods: catalog.foods,
-            index: catalog.candidates,
-            scan_status: catalog.status,
-            limit: 36,
-            ingredient_search: "",
-            base_recipes: Kitchen.catalog("recipes"),
-            scope: scope,
-            doc: Kitchen.load(scope)
-          )
-
-        {:ok, open_day(socket, today)}
+        if Profile.onboarding?(scope, doc.body) do
+          {:ok, redirect(socket, to: "/profilo")}
+        else
+          mount_kitchen(socket, scope, doc)
+        end
 
       :error ->
         {:ok, redirect(socket, to: "/login")}
     end
+  end
+
+  defp mount_kitchen(socket, scope, doc) do
+    today = today_in_rome()
+    if connected?(socket), do: Discovery.subscribe()
+    catalog = Discovery.snapshot()
+
+    socket =
+      socket
+      |> assign(
+        today: today,
+        tab: "menu",
+        query: "",
+        range: "week",
+        store: "",
+        filter: "",
+        panel: nil,
+        slot: nil,
+        product_id: nil,
+        lookup: nil,
+        draft: %{},
+        edit: %{},
+        edit_name: "",
+        base_foods: catalog.foods,
+        index: catalog.candidates,
+        scan_status: catalog.status,
+        limit: 36,
+        ingredient_search: "",
+        base_recipes: Kitchen.catalog("recipes"),
+        scope: scope,
+        doc: doc
+      )
+
+    {:ok, open_day(socket, today)}
   end
 
   defp open_day(socket, date) do
@@ -122,6 +132,8 @@ defmodule DispensaWeb.HomeLive do
       prefs: b["stores"],
       store_counts: Stores.counts(f),
       daily: total.(daily),
+      day_details: Intake.totals(f, Kitchen.sum(daily, r)),
+      eaten_details: Intake.totals(f, Kitchen.sum(consumed, r)),
       weekly: total.(meals),
       eaten: total.(consumed),
       shopping: Kitchen.shopping(to_buy, r, f, b["stock"], b["stores"]["preferred"])
@@ -206,23 +218,17 @@ defmodule DispensaWeb.HomeLive do
   end
 
   defp act("targets", p, s, a) do
-    t =
-      Map.new(~w(kcal protein carbs fat), fn k ->
-        {k, Product.number(p[k], 1, if(k == "kcal", do: 10000, else: 1500))}
-      end)
+    case Profile.manual(a.b, p) do
+      {:ok, body} ->
+        {:ok, b} = Kitchen.generate(body, a.week, a.foods, a.recipes)
 
-    if Enum.all?(Map.values(t), &is_number/1) do
-      body =
-        put_in(a.b, ["targets"], Map.merge(t, %{"pizza" => p["pizza"] == "yes", "set" => true}))
+        s
+        |> assign(tab: "menu")
+        |> persist(b)
+        |> put_flash(:info, "Obiettivi salvati e settimana aggiornata.")
 
-      {:ok, b} = Kitchen.generate(body, a.week, a.foods, a.recipes)
-
-      s
-      |> assign(tab: "menu")
-      |> persist(b)
-      |> put_flash(:info, "Obiettivi salvati e settimana aggiornata.")
-    else
-      put_flash(s, :error, "Inserisci quattro valori positivi validi.")
+      {:error, msg} ->
+        put_flash(s, :error, msg)
     end
   end
 
@@ -579,7 +585,8 @@ defmodule DispensaWeb.HomeLive do
                do: s.assigns.draft,
                else: %{}
 
-          {:noreply, assign(s, draft: Map.merge(original, draft))}
+          {:noreply,
+           assign(s, draft: Map.merge(Map.drop(original, Dispensa.Nutrients.keys()), draft))}
 
         {:error, msg} ->
           {:noreply, put_flash(s, :error, msg)}

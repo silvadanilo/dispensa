@@ -5,6 +5,28 @@ defmodule DispensaWeb.Screens do
 
   embed_templates "screens/*"
 
+  defp intake(assigns) do
+    ~H"""
+    <details class="intake">
+      <summary>{@title}</summary>
+      <p class="intake-note">
+        I conteggi indicano quanti alimenti riportano il dato. I totali parziali includono solo le quantità note.
+      </p>
+      <div :for={{k, label, unit} <- Dispensa.Nutrients.fields()} class="intake-row">
+        <% item = @data[k] %>
+        <span>{label}</span>
+        <b>
+          {if item.known == 0, do: "—", else: Dispensa.Nutrients.format(item.value) <> " " <> unit}
+        </b>
+        <span>{item.known}/{item.total}</span>
+      </div>
+      <p :if={@targets["salt"] && @targets["fiber"]} class="intake-note">
+        Riferimenti giornalieri · Sale sotto {fmt(@targets["salt"])} g · Fibre {fmt(@targets["fiber"])} g
+      </p>
+    </details>
+    """
+  end
+
   defp product_label(f) do
     stores = Stores.outlets(f)
     label = Enum.join(stores, " / ")

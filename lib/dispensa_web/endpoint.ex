@@ -17,7 +17,8 @@ defmodule DispensaWeb.Endpoint do
   plug Plug.Static,
     at: "/",
     from: :dispensa,
-    only: ~w(art vendor app.css app.js sw.js manifest.webmanifest icon.svg)
+    only:
+      ~w(art vendor app.css accounts.css profile.css progress.css app.js sw.js manifest.webmanifest icon.svg)
 
   plug Plug.RequestId
   plug Plug.Telemetry, event_prefix: [:phoenix, :endpoint]

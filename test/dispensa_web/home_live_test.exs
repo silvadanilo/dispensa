@@ -123,6 +123,7 @@ defmodule DispensaWeb.HomeLiveTest do
       "protein" => "120",
       "carbs" => "280",
       "fat" => "67",
+      "gluten" => "yes",
       "pizza" => "yes"
     }
 
@@ -135,6 +136,7 @@ defmodule DispensaWeb.HomeLiveTest do
              "protein" => 120,
              "carbs" => 280,
              "fat" => 67,
+             "gluten" => true,
              "pizza" => true,
              "set" => true
            }

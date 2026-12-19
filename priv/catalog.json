@@ -13,7 +13,11 @@
     "source": "https://www.tigros.it/product/tempeh-di-soia-bio-150-g-biolab",
     "ingredients": "Soia fermentata, acqua e aceto di mele",
     "estimated": false,
-    "gluten": false
+    "gluten": false,
+    "fiber": 7.2,
+    "salt": 0,
+    "saturated": 1.3,
+    "sugars": 1.5
   },
   {
     "id": "curry",
@@ -29,7 +33,11 @@
     "source": "https://www.tigros.it/product/ceci-al-curry-430-g-legumeria",
     "ingredients": "Ceci, verdure, cocco, pomodoro, amidi e spezie",
     "estimated": false,
-    "gluten": false
+    "gluten": false,
+    "fiber": 3.1,
+    "salt": 0.73,
+    "saturated": 0.4,
+    "sugars": 1.2
   },
   {
     "id": "burger-melanzane",
@@ -45,7 +53,11 @@
     "source": "https://www.tigros.it/product/burger-alle-melanzane-kioene-gr200",
     "ingredients": "Melanzane, soia, pangrattato di grano, pomodoro e olio",
     "estimated": false,
-    "gluten": true
+    "gluten": true,
+    "fiber": 4.5,
+    "salt": 1.2,
+    "saturated": 0.9,
+    "sugars": 1.7
   },
   {
     "id": "burger",
@@ -65,7 +77,11 @@
     "barcode": "8002670504019",
     "also_at": {
       "Esselunga": "https://it.openfoodfacts.org/product/8002670504019"
-    }
+    },
+    "fiber": 3.7,
+    "salt": 1.3,
+    "saturated": 6.5,
+    "sugars": 0.5
   },
   {
     "id": "falafel",
@@ -81,7 +97,11 @@
     "source": "https://www.tigros.it/product/falafel-con-ceci-e-spinaci-gr190-garden-gourmet",
     "ingredients": "Ceci, spinaci, cipolla, erbe, proteine di frumento e spezie",
     "estimated": false,
-    "gluten": true
+    "gluten": true,
+    "fiber": 7.5,
+    "salt": 0.9,
+    "saturated": 1.2,
+    "sugars": 2.3
   },
   {
     "id": "hummus",
@@ -97,7 +117,11 @@
     "source": "https://www.tigros.it/product/hummus-cremoso-classico-love-gr130",
     "ingredients": "Ceci, sesamo, limone, oli vegetali e sale",
     "estimated": false,
-    "gluten": false
+    "gluten": false,
+    "fiber": 11,
+    "salt": 1.78,
+    "saturated": 1.2,
+    "sugars": 0.3
   },
   {
     "id": "ceci",
@@ -113,7 +137,11 @@
     "source": "https://www.tigros.it/product/ceci-al-vapore-gr265-bonduelle",
     "ingredients": "Ceci, acqua e sale",
     "estimated": false,
-    "gluten": false
+    "gluten": false,
+    "fiber": 7.7,
+    "salt": 0.6,
+    "saturated": 0.2,
+    "sugars": 0.5
   },
   {
     "id": "ceci-primia",
@@ -145,7 +173,12 @@
     "source": "https://www.tigros.it/product/ceci-pedon-gia-pronti",
     "ingredients": "Ceci, acqua, olio extravergine e sale",
     "estimated": false,
-    "gluten": false
+    "gluten": false,
+    "fiber": 7.3,
+    "iron": 2.4,
+    "salt": 0.8,
+    "saturated": 0.5,
+    "sugars": 0.8
   },
   {
     "id": "alpro-cacao",
@@ -161,7 +194,13 @@
     "source": "https://www.tigros.it/product/soia-cioccolato-protein-lt1-alpro",
     "ingredients": "Soia, cacao, zucchero, calcio, vitamine e aromi",
     "estimated": false,
-    "gluten": false
+    "gluten": false,
+    "calcium": 120,
+    "fiber": 1.3,
+    "salt": 0.16,
+    "saturated": 0.6,
+    "sugars": 5,
+    "vitamin_d": 0.75
   },
   {
     "id": "caffe",
@@ -177,7 +216,11 @@
     "source": "https://www.tigros.it/product/yosoi-caffe-valsoia",
     "ingredients": "Soia, caffè, zucchero e fermenti",
     "estimated": false,
-    "gluten": false
+    "gluten": false,
+    "fiber": 0.7,
+    "salt": 0.01,
+    "saturated": 0.2,
+    "sugars": 13
   },
   {
     "id": "soia",
@@ -193,7 +236,15 @@
     "source": "https://www.tigros.it/product/soia-senza-zucchero-lt1-alpro",
     "ingredients": "Soia, acqua, calcio, vitamine e aromi",
     "estimated": false,
-    "gluten": false
+    "gluten": false,
+    "b12": 0.38,
+    "calcium": 120,
+    "fiber": 0.6,
+    "iodine": 22.5,
+    "salt": 0.09,
+    "saturated": 0.3,
+    "sugars": 0,
+    "vitamin_d": 0.75
   },
   {
     "id": "latte-avena",
@@ -209,7 +260,14 @@
     "source": "https://www.tigros.it/product/avena-senza-zucchero-lt1-alpro",
     "ingredients": "Avena, olio di girasole, acqua, calcio e vitamine",
     "estimated": false,
-    "gluten": true
+    "gluten": true,
+    "calcium": 120,
+    "fiber": 0.7,
+    "iodine": 22.5,
+    "salt": 0.1,
+    "saturated": 0.2,
+    "sugars": 0,
+    "vitamin_d": 0.75
   },
   {
     "id": "riso-pronto",
@@ -225,7 +283,11 @@
     "source": "https://www.tigros.it/product/riso-expresso-basmati-gallo",
     "ingredients": "Basmati cotto, olio di girasole, acqua e sale",
     "estimated": false,
-    "gluten": false
+    "gluten": false,
+    "fiber": 1.4,
+    "salt": 0.63,
+    "saturated": 0.2,
+    "sugars": 0
   },
   {
     "id": "piselli",
@@ -241,7 +303,11 @@
     "source": "https://www.tigros.it/product/piselli-medi-valfrutta-gr360-vaso-vetro",
     "ingredients": "Piselli, acqua, zucchero e sale",
     "estimated": false,
-    "gluten": false
+    "gluten": false,
+    "fiber": 6.9,
+    "salt": 0.6,
+    "saturated": 0.3,
+    "sugars": 2.4
   },
   {
     "id": "spinaci",
@@ -257,7 +323,11 @@
     "source": "https://www.tigros.it/product/spinaci-millefoglie-bonduelle",
     "ingredients": "Spinaci",
     "estimated": false,
-    "gluten": false
+    "gluten": false,
+    "fiber": 2.3,
+    "salt": 0.08,
+    "saturated": 0.1,
+    "sugars": 0.7
   },
   {
     "id": "broccoli",
@@ -273,7 +343,11 @@
     "source": "https://www.tigros.it/product/broccoli-cotti-al-naturale",
     "ingredients": "Broccoli e acqua",
     "estimated": false,
-    "gluten": false
+    "gluten": false,
+    "fiber": 3.2,
+    "salt": 0.009,
+    "saturated": 0.05,
+    "sugars": 3.2
   },
   {
     "id": "funghi",
@@ -289,7 +363,11 @@
     "source": "https://www.tigros.it/product/fantasia-di-funghi-300-gr-valle-degli-orti",
     "ingredients": "Prataioli, geloni, boleti e porcini",
     "estimated": false,
-    "gluten": false
+    "gluten": false,
+    "fiber": 2.2,
+    "salt": 0.02,
+    "saturated": 0.1,
+    "sugars": 0.3
   },
   {
     "id": "fondente",
@@ -305,7 +383,10 @@
     "source": "https://www.tigros.it/product/cioccolato-fondente-85-excellence-lindt-gr100",
     "ingredients": "Cacao, burro di cacao, zucchero di canna e vaniglia",
     "estimated": false,
-    "gluten": false
+    "gluten": false,
+    "salt": 0.02,
+    "saturated": 27,
+    "sugars": 15
   },
   {
     "id": "biscotti",
@@ -321,7 +402,11 @@
     "source": "https://www.tigros.it/product/biscotti-caramelized-original-lotus-gr250",
     "ingredients": "Frumento, zucchero, oli vegetali, soia e cannella",
     "estimated": false,
-    "gluten": true
+    "gluten": true,
+    "fiber": 1.3,
+    "salt": 0.92,
+    "saturated": 8,
+    "sugars": 38.1
   },
   {
     "id": "tamari",
@@ -337,7 +422,10 @@
     "source": "https://www.tigros.it/product/salsa-di-soia-tamari-ml250-kikkoman",
     "ingredients": "Soia, acqua, sale e aceto",
     "estimated": false,
-    "gluten": false
+    "gluten": false,
+    "salt": 16.4,
+    "saturated": 0,
+    "sugars": 0
   },
   {
     "id": "tahina",
@@ -353,7 +441,11 @@
     "source": "https://www.tigros.it/product/salsa-tahini-sesame-454-g-mighty-sco",
     "ingredients": "Sesamo tostato",
     "estimated": false,
-    "gluten": false
+    "gluten": false,
+    "calcium": 120,
+    "salt": 0.08,
+    "saturated": 10,
+    "sugars": 1.2
   },
   {
     "id": "quinoa-piselli",
@@ -369,7 +461,11 @@
     "source": "https://www.tigros.it/product/insalata-quinoa-e-piselli-220-g-i-pronti",
     "ingredients": "Quinoa, piselli, mais, carote e olio extravergine",
     "estimated": false,
-    "gluten": false
+    "gluten": false,
+    "fiber": 4.2,
+    "salt": 0.8,
+    "saturated": 0.5,
+    "sugars": 2.1
   },
   {
     "id": "chia",
@@ -385,7 +481,11 @@
     "source": "https://www.tigros.it/product/semi-di-chia-gr150",
     "ingredients": "Semi di chia. La tabella riporta carboidrati comprensivi di fibre",
     "estimated": false,
-    "gluten": false
+    "gluten": false,
+    "fiber": 34,
+    "salt": 0.04,
+    "saturated": 3.5,
+    "sugars": 0
   },
   {
     "id": "zuppa-lenticchie",
@@ -401,7 +501,11 @@
     "source": "https://www.tigros.it/product/zuppa-lenticchie-fagioli-310-g-zerbinati",
     "ingredients": "Lenticchie, borlotti, carote, patate, pomodoro, olio e salvia",
     "estimated": false,
-    "gluten": false
+    "gluten": false,
+    "fiber": 7.5,
+    "salt": 0.53,
+    "saturated": 0.5,
+    "sugars": 0.5
   },
   {
     "id": "pasta-fagioli",
@@ -417,7 +521,11 @@
     "source": "https://www.tigros.it/product/zuppa-fagioli-300-g-pedon-i-pronti",
     "ingredients": "Borlotti, passata, pasta di grano duro, sedano e altre verdure",
     "estimated": false,
-    "gluten": true
+    "gluten": true,
+    "fiber": 4.2,
+    "salt": 0.65,
+    "saturated": 0.2,
+    "sugars": 1
   },
   {
     "id": "frijoles",
@@ -433,7 +541,11 @@
     "source": "https://www.tigros.it/product/frijoles-messicani-montello-gr400",
     "ingredients": "Fagioli neri, pomodoro, peperoncino e cipolla",
     "estimated": false,
-    "gluten": false
+    "gluten": false,
+    "fiber": 4,
+    "salt": 1.1,
+    "saturated": 0,
+    "sugars": 2
   },
   {
     "id": "mix",
@@ -449,7 +561,11 @@
     "source": "https://www.tigros.it/product/bbmix-proteico-gr150-ventura",
     "ingredients": "Arachidi, semi di zucca, mandorle e mirtilli essiccati",
     "estimated": false,
-    "gluten": false
+    "gluten": false,
+    "fiber": 8.1,
+    "salt": 0.02,
+    "saturated": 6.4,
+    "sugars": 10
   },
   {
     "id": "pizza-marinara",
@@ -562,7 +678,11 @@
     "ingredients": "Soia, acqua e coagulante. Controllare eventuale salsa di soia con frumento",
     "estimated": true,
     "gluten": false,
-    "barcode": "4056489068211"
+    "barcode": "4056489068211",
+    "fiber": 1,
+    "salt": 0.9825,
+    "saturated": 1,
+    "sugars": 0.5
   },
   {
     "id": "edamame",
@@ -658,7 +778,11 @@
     "source": "https://www.koro-shop.it/protein-crispies-di-soia-al-cacao-77-1-kg",
     "ingredients": "Soia, cacao e tapioca",
     "estimated": false,
-    "gluten": false
+    "gluten": false,
+    "salt": 2.2,
+    "fiber": 5.7,
+    "sugars": 1.0,
+    "saturated": 1.0
   },
   {
     "id": "edamame-tostati",
@@ -674,7 +798,11 @@
     "source": "https://www.koro-shop.it/edamame-tostati-e-salati-750-g",
     "ingredients": "Soia, sale e carbonato di sodio",
     "estimated": false,
-    "gluten": false
+    "gluten": false,
+    "salt": 1.2,
+    "fiber": 13.0,
+    "sugars": 1.0,
+    "saturated": 2.0
   },
   {
     "id": "arachidi",
@@ -690,7 +818,11 @@
     "source": "https://www.koro-shop.it/burro-di-arachidi-in-polvere-500-g",
     "ingredients": "Arachidi",
     "estimated": false,
-    "gluten": false
+    "gluten": false,
+    "salt": 0.0,
+    "fiber": 15.0,
+    "sugars": 9.0,
+    "saturated": 2.0
   },
   {
     "id": "tofu-rosso",
@@ -706,7 +838,11 @@
     "source": "https://www.koro-shop.it/tofu-rosso-bio-200-g",
     "ingredients": "Soia, olio, pomodori secchi, olive e spezie",
     "estimated": false,
-    "gluten": false
+    "gluten": false,
+    "salt": 1.5,
+    "fiber": 2.9,
+    "sugars": 1.6,
+    "saturated": 2.3
   },
   {
     "id": "bocconcini",
@@ -722,7 +858,11 @@
     "source": "https://www.koro-shop.it/spezzatino-proteico-di-piselli-600-g",
     "ingredients": "Proteine di piselli",
     "estimated": false,
-    "gluten": false
+    "gluten": false,
+    "salt": 1.3,
+    "fiber": 9.0,
+    "sugars": 2.3,
+    "saturated": 1.2
   },
   {
     "id": "fusilli",
@@ -738,7 +878,11 @@
     "source": "https://www.koro-shop.it/fusilli-di-ceci-bio-2-kg",
     "ingredients": "Farina di ceci",
     "estimated": false,
-    "gluten": false
+    "gluten": false,
+    "salt": 0.01,
+    "fiber": 9.0,
+    "sugars": 2.3,
+    "saturated": 1.6
   },
   {
     "id": "fave",
@@ -754,7 +898,11 @@
     "source": "https://www.koro-shop.it/fave-tostate-al-limone-e-pepe-nero-500-g",
     "ingredients": "Fave, olio di girasole, sale, limone e pepe",
     "estimated": false,
-    "gluten": false
+    "gluten": false,
+    "salt": 1.3,
+    "fiber": 11.0,
+    "sugars": 4.0,
+    "saturated": 1.8
   },
   {
     "id": "barretta",
@@ -770,7 +918,11 @@
     "source": "https://www.koro-shop.it/barretta-proteica-vegan-chocolate-brownie-55-g",
     "ingredients": "Proteine di soia, riso e piselli, cacao e dolcificanti",
     "estimated": false,
-    "gluten": false
+    "gluten": false,
+    "salt": 0.58,
+    "fiber": 13.0,
+    "sugars": 0.7,
+    "saturated": 8.7
   },
   {
     "id": "kimchi",
@@ -834,7 +986,11 @@
     "source": "https://www.koro-shop.it/fiocchi-d-avena-piccoli-bio-2-5-kg",
     "ingredients": "Fiocchi di avena biologica",
     "estimated": false,
-    "gluten": true
+    "gluten": true,
+    "salt": 0.02,
+    "fiber": 10.0,
+    "sugars": 0.7,
+    "saturated": 1.3
   },
   {
     "id": "beamy",
@@ -899,7 +1055,11 @@
     "ingredients": "Fiocchi di lievito disattivato",
     "estimated": false,
     "gluten": false,
-    "barcode": "4260654786545"
+    "barcode": "4260654786545",
+    "salt": 0.2,
+    "fiber": 22.0,
+    "sugars": 0.0,
+    "saturated": 1.2
   },
   {
     "id": "banana",

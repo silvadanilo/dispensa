@@ -170,6 +170,18 @@ defmodule Dispensa.Discovery.Koro do
           ),
         "vegan_label" => vegan?(html, title, rows["Denominazione di vendita"] || "")
       }
+      |> Map.merge(
+        for {key, label, parent} <- [
+              {"salt", "Sale", 100},
+              {"fiber", "Fibra alimentare", 100},
+              {"saturated", "di cui acidi grassi saturi", fat},
+              {"sugars", "di cui zuccheri", carbs}
+            ],
+            n = grams(rows[label]),
+            is_number(n) and n <= parent,
+            into: %{},
+            do: {key, n}
+      )
     else
       _ -> :skip
     end

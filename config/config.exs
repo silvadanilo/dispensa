@@ -16,7 +16,23 @@ config :dispensa, DispensaWeb.Endpoint,
   secret_key_base: String.duplicate("solo-ambiente-locale-", 5)
 
 config :phoenix, :json_library, Jason
-config :phoenix, :filter_parameters, ["password", "secret", "token", "passcode"]
+
+config :phoenix, :filter_parameters, [
+  "password",
+  "secret",
+  "token",
+  "passcode",
+  "message",
+  "weight",
+  "height",
+  "hunger",
+  "energy",
+  "age",
+  "sex",
+  "activity",
+  "goal"
+]
+
 config :logger, level: :info
 
 if config_env() == :prod do

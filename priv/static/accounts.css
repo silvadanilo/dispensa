@@ -1,0 +1,9 @@
+.account-page form>a{text-align:center;font-size:15px;font-weight:600}
+.account-page [role=alert]{padding:10px 12px;color:#823315;background:#fff2e1;border-radius:12px;font-size:14px}
+.account-page label small{font-weight:400}
+.invitation-page{display:grid;gap:22px}
+.invitation-page .card{display:grid;gap:16px;min-width:0}
+.invitation-page section:last-child{gap:10px}
+.invitation-page .row{flex-direction:row;align-items:center;gap:8px;padding-block:14px;border-top:1px solid var(--faint)}
+.invitation-code{background:var(--soft)}
+.invitation-code code{display:block;color:var(--pine);background:var(--cream);padding:13px;border-radius:10px;font-size:clamp(14px,3.8vw,19px);font-weight:650;user-select:all;overflow-wrap:anywhere;letter-spacing:.03em}

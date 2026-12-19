@@ -1,0 +1,17 @@
+.progress-panel {display:grid; gap:16px; scroll-margin-top:12px}
+.progress-panel form {display:grid; gap:12px}
+.progress-fields {display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px}
+.progress-fields select,.progress-fields input {padding:10px 6px; min-height:46px}
+.progress-comparison {background:var(--soft); border-radius:15px; padding:15px; display:grid; gap:10px}
+.progress-comparison small {color:var(--ink)}
+.progress-comparison .fields {gap:8px}
+.progress-comparison .fields b {display:block; font-size:20px; font-variant-numeric:tabular-nums}
+.progress-history summary {color:var(--green);font-weight:600}
+.progress-history table {margin-block:10px;width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+.progress-history :is(th,td) {text-align:right;padding:8px 0;border-bottom:1px solid var(--faint)}
+.progress-history :is(th,td):first-child {text-align:left}
+@media (max-width:390px) {
+  .progress-fields {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .progress-fields label:first-child {grid-column:span 2}
+  .progress-history table,.progress-comparison small {font-size:12px}
+}

@@ -6,7 +6,15 @@ defmodule DispensaWeb.AuthTest do
   alias DispensaWeb.Auth
   @endpoint DispensaWeb.Endpoint
 
-  test "anonymous requests reach only the login form and the health check" do
+  setup do
+    owner = Ecto.Adapters.SQL.Sandbox.start_owner!(Dispensa.Repo, shared: true)
+    on_exit(fn -> Ecto.Adapters.SQL.Sandbox.stop_owner(owner) end)
+    :ok
+  end
+
+  test "anonymous requests cannot access a kitchen, profile or invitation management" do
+    assert redirected_to(get(build_conn(), "/profilo")) == "/login"
+    assert redirected_to(post(build_conn(), "/inviti")) == "/login"
     assert redirected_to(get(build_conn(), "/")) == "/login"
     assert text_response(get(build_conn(), "/health"), 200) == "ok"
 
@@ -50,6 +58,7 @@ defmodule DispensaWeb.AuthTest do
     id = get_session(conn, :live_socket_id)
     DispensaWeb.Endpoint.subscribe(id)
     logged_out = post(conn, "/logout")
+    refute Auth.valid?(get_session(conn))
     assert_receive %Phoenix.Socket.Broadcast{topic: ^id, event: "disconnect"}
     assert redirected_to(logged_out) == "/login"
     assert redirected_to(get(logged_out, "/")) == "/login"
@@ -64,5 +73,122 @@ defmodule DispensaWeb.AuthTest do
     refute Auth.valid?(%{session | "live_socket_id" => "different-socket"})
     Application.put_env(:dispensa, :password, password <> "-rotated")
     refute Auth.valid?(session)
+  end
+
+  test "the existing owner can issue a single-use invitation and retain the original kitchen" do
+    alias Dispensa.{Accounts, Kitchen}
+
+    owner =
+      post(build_conn(), "/login", %{"password" => Application.fetch_env!(:dispensa, :password)})
+
+    assert Auth.kitchen(get_session(owner)) == {:ok, :home}
+    assert redirected_to(get(build_conn(), "/inviti")) == "/login"
+    assert html_response(get(owner, "/inviti"), 200) =~ "Nessun invito"
+    invite_html = html_response(post(owner, "/inviti"), 200)
+    [_, code] = Regex.run(~r/<code>([A-Z2-7-]+)<\/code>/, invite_html)
+    refute html_response(get(owner, "/inviti"), 200) =~ code
+    assert html_response(get(build_conn(), "/registrati"), 200) =~ "Codice d’invito"
+
+    data = %{
+      "invite_token" => String.downcase(code),
+      "username" => "Pippo",
+      "password" => "example phrase 123!"
+    }
+
+    assert_error_sent 403, fn ->
+      build_conn()
+      |> put_private(:plug_skip_csrf_protection, false)
+      |> post("/registrati", data)
+    end
+
+    member = post(build_conn(), "/registrati", data)
+    assert redirected_to(member) == "/"
+    session = get_session(member)
+    assert {:ok, {:user, id} = scope} = Auth.kitchen(session)
+    assert is_integer(id)
+    doc = Kitchen.load(scope)
+    assert doc.key == "user:#{id}"
+    assert Kitchen.load(:home).key == "home"
+    assert {:ok, _} = Kitchen.save(doc, Map.put(doc.body, "stock", %{"member-food" => 500}))
+    assert Kitchen.load(scope).body["stock"] == %{"member-food" => 500}
+    refute Kitchen.load(:home).body["stock"]["member-food"]
+    assert Accounts.list_invitations(:home) == []
+    assert Auth.kitchen(Map.put(session, "scope", "home")) == {:ok, scope}
+    assert get(member, "/inviti").status == 403
+    assert post(member, "/configura-ai", %{"mode" => "remove"}).status == 403
+    assert post(member, "/inviti").status == 403
+    assert post(member, "/inviti/123/revoca").status == 403
+    assert html_response(post(build_conn(), "/registrati", data), 422) =~ "Controlla il codice"
+    assert redirected_to(post(member, "/logout")) == "/login"
+    refute Auth.valid?(session)
+    assert Auth.valid?(get_session(owner))
+
+    login = Map.take(data, ["username", "password"]) |> Map.put("username", "pippo")
+
+    assert html_response(post(build_conn(), "/login", %{login | "password" => "sbagliata"}), 401) =~
+             "Nome utente o password errati"
+
+    assert {:ok, ^scope} = post(build_conn(), "/login", login) |> get_session() |> Auth.kitchen()
+  end
+
+  test "a taken name, malformed input or a weak password do not consume the code" do
+    alias Dispensa.Accounts
+    {:ok, _, first} = Accounts.invite(:home)
+    {:ok, _, second} = Accounts.invite(:home)
+
+    params = %{
+      "invite_token" => first,
+      "username" => "renato",
+      "password" => "example phrase 123!"
+    }
+
+    assert {:ok, a} = Accounts.register(params)
+    attrs = Map.put(params, "invite_token", second)
+    assert {:error, :taken} = Accounts.register(%{attrs | "username" => "Renato"})
+    assert {:error, :username} = Accounts.register(%{attrs | "username" => "a b"})
+    assert {:error, :password} = Accounts.register(%{attrs | "password" => "breve"})
+    assert {:ok, b} = Accounts.register(%{attrs | "username" => "franco"})
+    refute a == b
+    u1 = Dispensa.Repo.get!(Accounts, a)
+    u2 = Dispensa.Repo.get!(Accounts, b)
+    refute u1.password_hash == params["password"]
+    refute u1.password_hash == u2.password_hash
+  end
+
+  test "expired and revoked codes do not work" do
+    alias Dispensa.Accounts
+    assert :error = Accounts.invite({:user, 12})
+    {:ok, id, first} = Accounts.invite(:home)
+    {:ok, _, second} = Accounts.invite(:home)
+    assert :error = Accounts.revoke_invitation({:user, 12}, id)
+
+    owner =
+      post(build_conn(), "/login", %{"password" => Application.fetch_env!(:dispensa, :password)})
+
+    assert redirected_to(post(owner, "/inviti/#{id}/revoca")) == "/inviti"
+
+    params = %{
+      "invite_token" => first,
+      "username" => "renato",
+      "password" => "example phrase 123!"
+    }
+
+    assert {:error, :invite} = Accounts.register(params)
+    Dispensa.Repo.update_all("account_invitations", set: [expires_at: 0])
+    assert {:error, :invite} = Accounts.register(%{params | "invite_token" => second})
+    assert Accounts.list_invitations(:home) == []
+  end
+
+  test "attempt counter is atomic, per identity and per source, with rejection signalled by HTTP" do
+    # Twenty-one attempts must hit the limit even across a minute boundary.
+    responses =
+      for _ <- 1..21 do
+        post(build_conn(), "/login", %{"password" => "incorrect"})
+      end
+
+    assert Enum.all?(Enum.take(responses, 10), &(&1.status == 401))
+    assert limited = Enum.find(responses, &(&1.status == 429))
+    assert get_resp_header(limited, "retry-after") == ["60"]
+    assert Dispensa.Accounts.allow_attempt?({127, 0, 0, 1}, "franco", :login)
   end
 end

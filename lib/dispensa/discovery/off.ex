@@ -5,7 +5,7 @@ defmodule Dispensa.Discovery.Off do
   An unrelated, privately entered barcode stays in the personal form.
   """
   alias Dispensa.{Barcode, Discovery, Kitchen, Repo}
-  alias Dispensa.Discovery.{Client, Screen}
+  alias Dispensa.Discovery.{Client, Enrichment, Screen}
   import Ecto.Query
 
   @key "catalog.v1.barcode"
@@ -26,21 +26,30 @@ defmodule Dispensa.Discovery.Off do
 
   def candidate(row, _), do: row
 
-  def batch(get, pause \\ &Process.sleep/1) do
+  # Scheduled polls share the eight slots between discovery and old labels.
+  # A direct discovery run still focuses on candidates alone.
+  def scheduled(get \\ &Client.get/1, pause \\ &Process.sleep/1), do: batch(get, pause, true)
+
+  def batch(get, pause \\ &Process.sleep/1, backfill \\ false) do
     now = System.system_time(:second)
-    %{candidates: pool, status: status} = Discovery.snapshot()
+    %{candidates: pool, status: status} = snapshot = Discovery.snapshot()
 
     if (status["barcode"]["paused_until"] || 0) <= now do
-      results =
+      known = if backfill, do: Enrichment.due(snapshot, now), else: []
+
+      candidates =
         pool
         |> Enum.filter(fn {_, row} -> (row["due"] || 0) <= now end)
         |> Enum.sort_by(fn {code, row} ->
           {row["due"] || 0, String.downcase(row["name"]), code}
         end)
-        |> Enum.take(@batch)
+        |> Enum.take(if known == [], do: @batch, else: @batch - 1)
+
+      results =
+        (candidates ++ Enum.take(known, @batch - length(candidates)))
         |> Enum.reduce_while([], fn {code, row}, acc ->
           if acc != [], do: pause.(@spacing)
-          result = fetch(row, get)
+          result = fetch(code, row, get)
           action = if match?({:error, _}, result), do: :halt, else: :cont
           {action, [{code, result} | acc]}
         end)
@@ -84,7 +93,7 @@ defmodule Dispensa.Discovery.Off do
         {:error, "Open Food Facts è in pausa. Riproveremo automaticamente."}
 
       true ->
-        result = fetch(data.candidates[code], get)
+        result = fetch(code, data.candidates[code], get)
 
         case commit([{code, result}]) do
           {:ok, replies} -> replies[code]
@@ -93,8 +102,16 @@ defmodule Dispensa.Discovery.Off do
     end
   end
 
-  defp fetch(row, get) do
-    case get.(Client.product_url(row["barcode"])) do
+  defp fetch(code, {:existing, _}, get) do
+    case get.(Client.product_url(code)) do
+      {:ok, body} -> Enrichment.decode(code, body)
+      {:error, :missing} -> {:enrich, %{}}
+      err -> err
+    end
+  end
+
+  defp fetch(code, row, get) do
+    case get.(Client.product_url(code)) do
       {:ok, body} -> Screen.from_off(row, body)
       {:error, :missing} -> :missing
       err -> err
@@ -123,7 +140,20 @@ defmodule Dispensa.Discovery.Off do
             {next, new_seen, reply, n} =
               cond do
                 id = seen[code] ->
+                  body =
+                    if foods[id] && (match?({:enrich, _}, result) or match?({:error, _}, result)) do
+                      delay =
+                        if match?({:error, _}, result), do: @pause, else: @retry_days * 86400
+
+                      Enrichment.save(body, foods[id], result, stamp + delay)
+                    else
+                      body
+                    end
+
                   {body, seen, {:catalog, id}, 0}
+
+                match?({:enrich, _}, result) ->
+                  {body, seen, :skipped, 0}
 
                 not Map.has_key?(candidates, code) ->
                   {body, seen, {:error, "Scheda non più disponibile."}, 0}
@@ -169,6 +199,7 @@ defmodule Dispensa.Discovery.Off do
       next =
         body
         |> check(code, "accepted", nil, stamp)
+        |> Enrichment.save(food, :fresh, stamp + @retry_days * 86400)
         |> Map.update("added", %{id => food}, &Map.put(&1, id, food))
 
       {next, Enum.reduce(tokens, seen, &Map.put(&2, &1, id)), {:catalog, id}, 1}

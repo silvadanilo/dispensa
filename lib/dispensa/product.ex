@@ -21,6 +21,8 @@ defmodule Dispensa.Product do
     {v, reason} = Dispensa.Barcode.classify(ingredients)
     pack = number(p["pack"], 1, 50000)
 
+    optional = Dispensa.Nutrients.personal(p)
+
     macros =
       Map.new(~w(kcal protein carbs fat), fn k ->
         {k, number(p[k], 0, if(k == "kcal", do: 1000, else: 100))}
@@ -47,9 +49,19 @@ defmodule Dispensa.Product do
       Enum.any?(Map.values(macros), &is_nil/1) or (p["pack"] not in [nil, ""] and is_nil(pack)) ->
         {:error, "Verifica le quantità e i quattro valori per 100 g o ml."}
 
+      Enum.any?(Map.values(optional), &is_nil/1) ->
+        {:error, "Verifica i valori facoltativi per 100 g o ml. Lascia vuoti quelli sconosciuti."}
+
+      Enum.any?(
+        ~w(saturated omega3),
+        &(is_number(optional[&1]) and optional[&1] > macros["fat"] + 0.01)
+      ) or
+          (is_number(optional["sugars"]) and optional["sugars"] > macros["carbs"] + 0.01) ->
+        {:error, "Controlla grassi saturi, omega-3 e zuccheri rispetto ai macro."}
+
       true ->
         {:ok,
-         Map.merge(macros, %{
+         Map.merge(Map.merge(macros, optional), %{
            "id" => uid(),
            "name" => name,
            "brand" => brand,

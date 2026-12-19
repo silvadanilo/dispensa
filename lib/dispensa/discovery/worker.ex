@@ -17,13 +17,16 @@ defmodule Dispensa.Discovery.Worker do
     :ok
   end
 
-  def perform(%Oban.Job{args: %{"task" => task}}) when task in ~w(index barcode koro) do
-    case Discovery.run(task) do
+  def perform(%Oban.Job{args: %{"task" => "barcode"}}) do
+    case Discovery.Off.scheduled() do
       # Automatic barcode polls move to another candidate at the next tick.
-      {:error, _} when task == "barcode" -> :ok
+      {:error, _} -> :ok
       other -> other
     end
   end
+
+  def perform(%Oban.Job{args: %{"task" => task}}) when task in ~w(index koro),
+    do: Discovery.run(task)
 
   @impl true
   def backoff(_job), do: 1800

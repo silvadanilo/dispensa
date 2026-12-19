@@ -16,6 +16,9 @@ defmodule Dispensa.Discovery.KoroTest do
       <tr><th>Valori nutrizionali medi</th><th>per 100 g</th></tr>
       <tr><td>Valore energetico (in kj/kcal)</td><td>1700 / 400</td></tr>
       <tr><td>Grassi</td><td>7 g</td></tr>
+      <tr><td>Sale</td><td>0,015 g</td></tr>
+      <tr><td>Fibra alimentare</td><td>12 g</td></tr>
+      <tr><td>di cui zuccheri</td><td>0 g</td></tr>
       <tr><td>Carboidrati</td><td>61.5 g</td></tr>
       <tr><td>Proteine</td><td>13,2&nbsp;g</td></tr>
     </table>
@@ -62,6 +65,9 @@ defmodule Dispensa.Discovery.KoroTest do
              "kcal" => 400,
              "carbs" => 61.5,
              "fat" => 7,
+             "salt" => 0.015,
+             "fiber" => 12,
+             "sugars" => 0,
              "protein" => 13.2,
              "ingredients" => "100% AVENA bio",
              "vegan_label" => false,

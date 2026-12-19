@@ -33,11 +33,18 @@ defmodule DispensaWeb.Router do
     get "/login", SessionController, :new
     post "/login", SessionController, :create
     post "/logout", SessionController, :delete
+    get "/registrati", SessionController, :signup
+    post "/registrati", SessionController, :register
   end
 
   scope "/", DispensaWeb do
     pipe_through [:browser, :private]
     live "/", HomeLive, :index
+    post "/configura-ai", AiController, :save
+    live "/profilo", ProfileLive, :index
+    get "/inviti", InvitationController, :index
+    post "/inviti", InvitationController, :create
+    post "/inviti/:id/revoca", InvitationController, :revoke
   end
 
   defp require_login(conn, _opts) do

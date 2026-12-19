@@ -133,7 +133,7 @@ defmodule Dispensa.Discovery.Screen do
     # Only retain the useful public fields, even if OFF sent a long page.
     fields =
       food
-      |> Map.take(~w(kcal protein carbs fat unit pack gluten source))
+      |> Map.take(~w(kcal protein carbs fat unit pack gluten source) ++ Dispensa.Nutrients.keys())
       |> Map.put("ingredients", String.slice(food["ingredients"], 0, 3000))
       |> Map.put("nutrition_checked", is_nil(issue))
       |> Map.put("reason", Enum.join(Enum.reject([issue, reason], &is_nil/1), " "))

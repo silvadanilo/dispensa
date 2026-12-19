@@ -5,6 +5,28 @@
   Per 100 {f["unit"]}{if f["estimated"], do: " · valori stimati o da verificare"}
 </p>
 <.nutrition t={food_macro(f)} />
+<div class="fields">
+  <small
+    :for={{k, label, unit} <- Dispensa.Nutrients.fields()}
+    :if={k in ["salt", "fiber"] or is_number(f[k])}
+  >
+    {label}
+    <strong>{Dispensa.Nutrients.format(f[k])}{if is_number(f[k]), do: " " <> unit}</strong>
+  </small>
+</div>
+<small :if={is_nil(f["salt"]) || is_nil(f["fiber"])}>Il trattino indica un dato mancante.</small>
+<a
+  :if={f["off_nutrients"]}
+  href={"https://it.openfoodfacts.org/product/" <> f["barcode"]}
+  target="_blank"
+  rel="noopener noreferrer"
+>
+  Open Food Facts · ODbL · {Enum.map_join(
+    for({k, label, _} <- Dispensa.Nutrients.fields(), k in f["off_nutrients"], do: label),
+    ", ",
+    &String.downcase/1
+  )}
+</a>
 <small :if={f["barcode"]}>EAN {f["barcode"]}</small>
 <p :if={f["off_checked"]} class="checked">
   Valori nutrizionali verificati automaticamente su Open Food Facts
