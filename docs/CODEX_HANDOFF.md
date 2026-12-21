@@ -4,7 +4,7 @@ Ultima verifica: 21 dicembre 2026. Questa pagina integra il [README](../README.m
 
 ## 1. Stato del lavoro al 21 dicembre 2026
 
-Nel clone locale su `feature/colazioni-automatiche`, il merge `dae9891` integra i tre commit di `docs/codex-handoff` fino a `b33a94d` sopra `a3f7b5b`. Il confronto con la feature di partenza contiene solo [AGENTS.md](../AGENTS.md) e questa pagina. Nessun push, merge su master o deploy. **Resta aperto il criterio 2 per sessioni a cavallo della mezzanotte** (vedi §2).
+Su `feature/colazioni-automatiche`, il merge `dae9891` integra la documentazione fino a `b33a94d` sopra `a3f7b5b`. Il commit `2200f72` risolve il cambio di giorno. I quattro criteri delle colazioni risultano superati in locale. Nessun merge su master o deploy.
 
 ### Riferimenti remoti e audit precedente
 - Repository privato: [silvadanilo/dispensa](https://github.com/silvadanilo/dispensa). Ramo di produzione `master`, commit [81dda20e](https://github.com/silvadanilo/dispensa/commit/81dda20eedca83154f0afc5858ea437708980da9), 21/12, settimana tipo ed eccezioni per giorno/data e pasto.
@@ -28,17 +28,17 @@ Il commit a3f7b5b8 aggiunge:
 | `81dda20` (master in worktree separato, HEAD scollegato) | Suite completa | 356 | 0 | 911884 |
 | `dae9891` (stesso codice della feature `a3f7b5b`) | Kitchen, Stores, HomeLive | 46 | 0 | 303367 |
 | `dae9891` | Suite completa, inclusi i 46 mirati | 363 | 0 | 37047 |
+| `2200f72` | HomeLive con cambio di data | 27 | 0 | 359786 |
+| `2200f72` | Suite completa | 364 | 0 | 945968 |
 
 1. **Superato.** Il confronto diretto con il catalogo incluso, filtro esclusivo Lidl, Esselunga e Tigros e settimana del 21/12/2026 dà lo stesso risultato in Qualsiasi, Zero cucina, Veloce e Con calma. Su master si ottengono 21 pasti e 0 colazioni, sulla feature 28 pasti e 7 colazioni. Tutte le proposte superano `Planner.suggestible?/2` e `Stores.outside_items/3` restituisce una lista vuota. Gli alimenti Base restano ammessi.
-2. **Parziale.** Con la data corretta, `Kitchen.fill_missing/5` conserva piatti scelti, fissati e registrati, porzioni, scorte, routine, eccezioni e giorni passati. Riaprire la settimana o salvare di nuovo le stesse preferenze senza modifiche non ha incrementato la versione. Due schede concorrenti hanno prodotto l'avviso di conflitto senza sovrascrivere il primo salvataggio. Vedi sotto per il cambio di data.
+2. **Superato.** `Kitchen.fill_missing/5` conserva piatti scelti, fissati e registrati, porzioni, scorte, routine, eccezioni e giorni passati. Riaprire la settimana o salvare di nuovo le stesse preferenze senza modifiche non ha incrementato la versione. Due schede concorrenti hanno prodotto l'avviso di conflitto senza sovrascrivere il primo salvataggio. Vedi sotto per il cambio di data.
 3. **Superato.** Con dati sintetici e filtro Crai, la scheda spiega le esclusioni per negozi, voti o tempo. Verificati l'apertura del pannello di scelta manuale, il ritorno alle preferenze, il cambio di tempo e il recupero della colazione Cruesli togliendo il voto di una stella. Il caso senza catalogo è stato verificato a livello di `Planner.missing_reason/5` (risultato `:catalog`).
 4. **Superato in locale.** Controllati il diff del README, la formattazione e gli spazi nel diff. Playwright con Chromium headless, sessione autenticata su localhost e larghezze di 320, 360 e 390 px ha verificato menù vuoto e completo, pannello di sostituzione, tempi, preferenze ed errore del filtro esclusivo senza negozi. Nessuno scorrimento orizzontale della pagina. Nessun dispositivo fisico o ambiente di produzione coinvolto. La [CI](../.github/workflows/dokku-deploy.yml) parte solo su push a master. La run storica del §1 riguarda master.
 
-### Caso aperto prima della pubblicazione
+### Cambio di data risolto
 
-`HomeLive` ricava la data italiana al montaggio. In una sessione simulata rimasta aperta da domenica 20 a lunedì 21 dicembre, salvare i negozi senza rigenerare ha completato quattro slot della domenica ormai passata. Anche l'apertura di una settimana salvata e la rimozione di un'esclusione usano la data della sessione. Ricaricare la pagina dopo il cambio di giorno aggiorna la data.
-
-Prova ripetibile in LiveView con la settimana precedente parziale e il filtro esclusivo Crai. Simulare nel socket la data dell'ultima domenica, quindi salvare Lidl, Esselunga e Tigros senza rigenerare. Le preferenze devono cambiare e i pasti passati restare identici. Il test aggiuntivo fallisce su `dae9891`. In un worktree separato, ricalcolare `today_in_rome()` in `handle_event/3` prima di passare gli assign all'azione fa superare il test. La suite completa con questa modifica ha superato **364 test su 364** (seed 315853). Il controllo di formattazione e `git apply --check` sono riusciti. La patch locale `/workspace/dispensa-mezzanotte.patch` contiene la modifica e il test per la revisione. È esterna al branch e disponibile solo in questa VM. Prima di pubblicare, integrare la correzione approvata e ripetere i controlli.
+In una sessione simulata rimasta aperta da domenica 20 a lunedì 21 dicembre, salvare i negozi senza rigenerare completava i vuoti della domenica passata. Il test di regressione falliva su `dae9891`. Ora `HomeLive.handle_event/3` aggiorna la data italiana prima dell'azione. Il test verifica che il cambio da Crai a Lidl, Esselunga e Tigros venga salvato senza alterare la settimana conclusa.
 
 ## 3. Mappa tecnica (orientamento, non nuova architettura)
 | Area | Punto d'ingresso |
@@ -77,7 +77,7 @@ Su una VM nuova predisporre il runtime e un ruolo PostgreSQL locale abilitato al
 
 Qui il client HTTP di Mix ha ricevuto 503. Sono stati usati gli archivi ufficiali via HTTPS con verifica SHA-512, un intermediario temporaneo su loopback per inoltrare i metadati firmati di Hex e i pacchetti, e il binario di LazyHTML 0.1.17 con SHA-256 verificato. Il file `mix.lock` è invariato. L'intermediario è stato arrestato. La shell configurata usa la cache offline associata al mirror locale. Per scaricare nuove dipendenze con accesso diretto funzionante, rimuovere dalla shell `HEX_OFFLINE` e `HEX_MIRROR`.
 
-Il primo passaggio di integrazione è limitato alla documentazione e al collaudo. Far approvare la revisione prima di un eventuale push o merge su master. Valutare a parte una CI di sola verifica per le PR, senza modificare il deploy.
+Far approvare la revisione prima di un eventuale push o merge su master. Valutare a parte una CI di sola verifica per le PR, senza modificare il deploy.
 
 ## 5. Contesto recuperato e limiti
 - Fonte utente, conversazione "Creare un app vegan" del 19–21/12/2026, estratti recuperati: VPS esistente con Ananda/PostgreSQL; Elixir e repo privato approvati; catalogo vegano, importazioni/proposte vegane e aggiunta personale manuale libera; budget OpenAI cumulativo 10 USD/account; tempo per singolo pasto, settimana ricorrente e eccezioni puntuali. Implementazione riscontrabile nel README e codice.
