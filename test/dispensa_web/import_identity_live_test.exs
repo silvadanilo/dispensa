@@ -28,34 +28,35 @@ defmodule DispensaWeb.ImportIdentityLiveTest do
   defp link(view),
     do: view |> form("#row-p1 form[phx-submit=link-identity]", remember: "yes") |> render_submit()
 
-  test "a bakery reference can be linked and remembered without becoming stock", %{view: v} do
-    sample = "Lidl Italia S.r.l.\nPANE PITA 1,00\nTOTALE 1,00"
-    analyze(v, sample)
-    assert has_element?(v, "#row-p1 .imp-summary", "160 g")
-    assert has_element?(v, "#row-p1 .imp-summary", "latte")
-    refute has_element?(v, "#quick-stock")
-    pick(v)
-    assert has_element?(v, "#row-p1 .receipt-details", "237 kcal")
-    assert has_element?(v, "#row-p1 .receipt-details", "0,84 g")
-    assert has_element?(v, "#row-p1 .receipt-details", "6020682")
-    assert has_element?(v, "#row-p1 .receipt-details a", "Lidl")
-    refute has_element?(v, "#row-p1 [phx-click=draft]")
+  test "a bakery product with possible traces is ready only on stock confirmation", %{view: v} do
+    analyze(v, "Lidl Italia S.r.l.\nPANE PITA 1,00\nTOTALE 1,00")
+    assert has_element?(v, "#row-p1 .imp-summary", "Lidl Pane pita")
+    refute has_element?(v, "#row-p1", "Solo scontrino")
+    assert has_element?(v, "#pack-p1 input[checked]")
+    assert has_element?(v, "#pack-p1", "1 × 160 g")
+    assert has_element?(v, "#pack-p1", "Peso indicativo")
     assert Imports.history(body()) == %{}
-    link(v)
-    assert [{_, item}] = Map.to_list(Imports.history(body()))
-    assert "raw-local-" <> _ = id = item["links"]["p1"]
-    assert item["price_basis"]["p1"] == nil
-    assert has_element?(v, "#row-p1 .imp-summary", "latte")
-    refute has_element?(v, "#inventory")
-    render_click(v, "reset")
-    analyze(v, String.replace(sample, "1,00", "1,20"))
-    assert has_element?(v, "#row-p1", "Abbreviazione nota")
-    pick(v)
-    render_click(v, "draft", %{"key" => "p1", "identity" => id})
-    refute has_element?(v, "#personal")
-    refute has_element?(v, "#quick-stock")
-    assert body()["foods"] == %{}
     assert body()["stock"] == %{}
+
+    [token] =
+      render(v)
+      |> LazyHTML.from_fragment()
+      |> LazyHTML.query("#record input[name=batch_token]")
+      |> LazyHTML.attribute("value")
+
+    render_submit(v, "record", %{
+      "action" => "batch",
+      "store" => "Lidl",
+      "keys" => ["p1"],
+      "batch_token" => token,
+      "date" => ""
+    })
+
+    assert [{_, item}] = Map.to_list(Imports.history(body()))
+    assert item["links"]["p1"] == "ld-pane-pita"
+    assert body()["stock"]["ld-pane-pita"] == 160
+    assert body()["foods"] == %{}
+    refute has_element?(v, "#pack-p1")
   end
 
   test "a source without an EAN can be linked before the label and completed privately later", %{

@@ -59,17 +59,22 @@ defmodule DispensaWeb.CatalogCoverageTest do
     %{view: view}
   end
 
-  test "retailer codes and nutrition are visible separately from eligible foods", %{view: view} do
+  test "one pita card by name or retailer code shows traces separately", %{view: view} do
     for query <- ["pita", "9000454", "6020682"] do
       render_change(view, "search", %{"query" => query, "store" => "Lidl"})
-      assert has_element?(view, ".receipt-only", "Pane pita")
-      assert has_element?(view, ".receipt-only", "latte")
-      assert has_element?(view, ".receipt-only details", "237 kcal")
-      refute has_element?(view, ".food", "Pane pita")
+      assert has_element?(view, ".food[phx-value-id=ld-pane-pita]", "Pane pita")
+      refute has_element?(view, ".receipt-only", "Pane pita")
     end
 
     render_change(view, "search", %{"query" => "pita", "store" => "Tigros"})
-    refute has_element?(view, ".receipt-only")
+    refute has_element?(view, ".food[phx-value-id=ld-pane-pita]")
+    render_change(view, "search", %{"query" => "pita", "store" => "Lidl"})
+    view |> element(".food[phx-value-id=ld-pane-pita]") |> render_click()
+    assert has_element?(view, "p", "polvere di acerola")
+    assert has_element?(view, "p", "Possibili tracce · Uova, arachidi, soia, latte")
+    assert has_element?(view, "a[href*='front_it.14.full.jpg']", "Foto degli ingredienti")
+    assert has_element?(view, "small", "circa 160 g")
+    refute render(view) =~ "latte nell’impasto"
   end
 
   test "switching lists preserves the search and store and keeps the pantry untouched", %{

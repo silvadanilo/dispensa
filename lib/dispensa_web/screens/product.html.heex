@@ -32,6 +32,9 @@
   )}
 </a>
 <small :if={f["barcode"]}>EAN {f["barcode"]}</small>
+<small :if={f["article_codes"]}>
+  Codici articolo {f["store"]} · {Enum.join(f["article_codes"], " o ")}
+</small>
 <p :if={f["off_checked"]} class="checked">
   Valori nutrizionali verificati automaticamente su Open Food Facts
 </p>
@@ -60,6 +63,18 @@
 <p :if={f["evidence"] != "label"}>
   {if f["ingredients"] in [nil, ""], do: "Ingredienti non indicati.", else: f["ingredients"]}
 </p>
+<p :if={f["traces"]}><strong>Possibili tracce</strong> · {f["traces"]}</p>
+<a
+  :if={f["ingredients_source"]}
+  href={f["ingredients_source"]}
+  target="_blank"
+  rel="noopener noreferrer"
+>
+  Foto degli ingredienti
+</a>
+<a :if={f["pack_source"]} href={f["pack_source"]} target="_blank" rel="noopener noreferrer">
+  Formato indicato da {f["store"]}
+</a>
 <p :if={f["gluten"]}>Segnalato glutine</p>
 <%= if String.starts_with?(f["source"],"https://") do %>
   <a href={f["source"]} target="_blank" rel="noopener noreferrer">
@@ -98,7 +113,10 @@
       value={@b["stock"][@product_id] || 0}
     />
   </label>
-  <small :if={f["pack"]}>Una confezione contiene {fmt(f["pack"])} {f["unit"]} utili.</small>
+  <small :if={f["pack_estimated"]}>Un pezzo pesa circa {fmt(f["pack"])} {f["unit"]}.</small>
+  <small :if={f["pack"] && !f["pack_estimated"]}>
+    Una confezione contiene {fmt(f["pack"])} {f["unit"]} utili.
+  </small>
   <button class="primary">Aggiorna scorta</button>
 </form>
 <%= unless personal do %>

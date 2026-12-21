@@ -252,6 +252,8 @@ defmodule Dispensa.Imports.Review do
       for id <- ids,
           card = index.cards[id],
           size == nil or size == {card.food["unit"], card.food["pack"]},
+          # A nominal bakery weight cannot identify a specific variety.
+          card.food["pack_estimated"] != true or card.words -- tokens == [],
           is_nil(initial) or String.starts_with?(card.brand, initial),
           not incompatible?(p, "", card),
           score = receipt_score(tokens, card, size) do

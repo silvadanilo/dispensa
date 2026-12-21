@@ -27,7 +27,9 @@ defmodule Dispensa.Imports.Recovery do
   @local_sources for %{"source" => "https://" <> _} = f <- @partial,
                      is_nil(f["barcode"]),
                      do: f["source"]
-  @receipt_sources for %{"source" => source, "receipt_only" => true} <- @partial, do: source
+  @receipt_sources for %{"source" => source, "receipt_only" => true} <- @partial,
+                       into: MapSet.new(),
+                       do: source
   @preview_fields ~w(source reason ingredients gluten unit pack nutrition_checked kcal protein carbs fat) ++
                     Dispensa.Nutrients.keys()
 
@@ -38,10 +40,14 @@ defmodule Dispensa.Imports.Recovery do
       code = Barcode.normalize(f["barcode"]) ->
         "raw-" <> code
 
-      f["source"] in @receipt_sources and f["receipt_only"] != true ->
+      MapSet.member?(@receipt_sources, f["source"]) and f["receipt_only"] != true ->
         nil
 
-      is_nil(f["barcode"]) and f["source"] in @local_sources ->
+      # A curated card can replace its former receipt reference entirely.
+      # Keep the old source key without leaving a second card in drafts.
+      is_nil(f["barcode"]) and
+          (f["source"] in @local_sources or
+             (f["former_receipt_identity"] == true and match?("https://" <> _, f["source"]))) ->
         "raw-local-" <> Review.fingerprint(f["source"])
 
       true ->

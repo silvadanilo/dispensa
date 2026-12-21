@@ -85,27 +85,51 @@ defmodule Dispensa.Imports.RecoveryIdentitiesTest do
     end
   end
 
-  test "a source with an ingredient warning identifies the purchase only for a matching variant" do
-    raw = Recovery.identities(%{candidates: %{}}, %{})
-    assert %{"p1" => [id]} = Recovery.suggestions([row("PANE PITA")], raw, "Lidl")
-    item = raw[id]
-    assert item["receipt_only"]
-    assert item["barcode"] == nil
-    assert item["preview"]["kcal"] == 237
-    assert item["preview"]["fiber"] == nil
-    refute Map.has_key?(item, "kcal")
-    assert %{"p1" => [^id]} = Recovery.suggestions([row("Pane pita 160 g")], raw, "Lidl")
+  test "a promoted bakery item preserves old receipt links and separates traces from ingredients" do
+    foods = Dispensa.Kitchen.catalog("catalog")
+    pita = foods["ld-pane-pita"]
+    original = "https://it.openfoodfacts.org/product/4750640000000001000000"
+    id = "raw-local-" <> Review.fingerprint(original)
+    assert Recovery.identity_id(pita) == id
+    assert pita["barcode"] == nil
+    assert pita["kcal"] == 237 and pita["salt"] == 0.84
+    assert pita["fiber"] == nil
+    refute Dispensa.Barcode.blocked?(pita["ingredients"])
+    refute pita["ingredients"] =~ "latte"
+    assert pita["traces"] =~ "latte"
+    assert Dispensa.Barcode.blocked?("Farina, acqua, latte. Può contenere tracce di uova.")
+    refute Map.has_key?(Recovery.identities(%{candidates: %{}}, foods), id)
 
-    for other <- ["PANE", "PANE 160 G", "PANE PITA 650G", "PANE PITA INTEGRALE"] do
-      assert %{} == Recovery.suggestions([row(other)], raw, "Lidl")
+    body = %{
+      "receipt_aliases" => %{"lidl:pane pita" => id},
+      "stock" => %{},
+      "imports" => %{"sample" => %{"links" => %{"p1" => id}, "price_basis" => %{"p1" => nil}}}
+    }
+
+    updated = Dispensa.Imports.Identities.resolve(body, foods)
+
+    assert updated ==
+             body
+             |> put_in(["receipt_aliases", "lidl:pane pita"], "ld-pane-pita")
+             |> put_in(["imports", "sample", "links", "p1"], "ld-pane-pita")
+
+    assert Dispensa.Imports.Identities.resolve(body, %{"my-food" => %{"source" => original}}) ==
+             body
+  end
+
+  test "a nominal weight alone cannot identify bread or override a different variety" do
+    foods = Map.take(Dispensa.Kitchen.catalog("catalog"), ["ld-pane-pita"])
+
+    for {shop, label} <- [
+          {"Lidl", "PANE"},
+          {"Lidl", "PANE 160 G"},
+          {"Lidl", "PANE PITA 650G"},
+          {"Lidl", "PANE PITA INTEGRALE"},
+          {"Tigros", "PANE PITA"}
+        ] do
+      {:ok, doc} = Dispensa.Imports.Scan.document(label <> " 1,00\nTOTALE 1,00", [], :receipt)
+      assert [%{match: :none, candidates: []}] = Review.rows(doc, foods, %{}, shop)
     end
-
-    assert %{} == Recovery.suggestions([row("PANE PITA")], raw, "Esselunga")
-    # A materialized personal food with the same source cannot promote this purchase.
-    foods = %{"my-food" => Map.take(item, ~w(name store source))}
-    assert Recovery.identities(%{candidates: %{}}, foods)[id] == item
-    body = %{"receipt_aliases" => %{"lidl:pane pita" => id}}
-    assert Dispensa.Imports.Identities.resolve(body, foods) == body
   end
 
   test "suggestions respect the shop and variant even for rows with nutritional matches" do

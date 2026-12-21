@@ -1061,6 +1061,8 @@ defmodule DispensaWeb.ImportLive do
   defp category(%{match: :excluded}, _), do: "excluded"
   defp category(r, known), do: if(known[r.key], do: "matched", else: "unresolved")
 
+  defp pack_label(%{"pack_estimated" => true} = f), do: "circa #{fmt(f["pack"])} #{f["unit"]}"
+
   defp pack_label(f),
     do: if(f["pack"], do: "#{fmt(f["pack"])} #{f["unit"]}", else: "formato da verificare")
 

@@ -46,12 +46,14 @@ defmodule Dispensa.Imports.RecoveryTest do
     assert %{"x" => %{drafts: []}} = Recovery.plan([row("TOFU VERDE")], %{}, "Lidl", @index)
   end
 
-  test "retail references retain public words, isolate warnings and deduplicate by source" do
-    %{"x" => pita} = Recovery.plan([row("PANE PITA QZPRIVATE")], %{}, "Lidl", @index)
+  test "retail references retain public words and deduplicate promoted cards by source" do
+    foods = Map.take(Dispensa.Kitchen.catalog("catalog"), ["ld-pane-pita"])
+    index = Recovery.index(%{foods: foods, candidates: %{}})
+    %{"x" => pita} = Recovery.plan([row("PANE PITA QZPRIVATE")], %{}, "Lidl", index)
     assert pita.query == ["pane", "pita"]
     assert pita.drafts == []
 
-    %{"x" => bread} = Recovery.plan([row("PANE PITA")], %{}, "Lidl", @index)
+    %{"x" => bread} = Recovery.plan([row("PANE PITA")], %{}, "Lidl", index)
 
     hit = %{
       "source" => "https://it.openfoodfacts.org/product/4750640000000001000000",
@@ -60,7 +62,7 @@ defmodule Dispensa.Imports.RecoveryTest do
       "barcode" => nil
     }
 
-    assert Recovery.merge(bread, "Lidl", [hit], %{}) == []
+    assert Recovery.merge(bread, "Lidl", [hit], foods) == []
 
     draft = %{hit | "source" => "https://it.openfoodfacts.org/product/1234567890123456789012"}
     assert Recovery.merge(bread, "Lidl", [draft, draft], %{}) == [draft]

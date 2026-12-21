@@ -417,6 +417,9 @@
               <small :if={q.net_g}>
                 Per confezione · {fmt(q.net_g)} g netti, {fmt(q.pack)} g sgocciolati
               </small>
+              <small :if={@foods[q.id]["pack_estimated"]}>
+                Peso indicativo per pezzo. Puoi correggerlo in dispensa.
+              </small>
               <small>
                 {q.count} × {fmt(q.pack)} {q.unit} · Aggiungi {fmt(q.after - q.before)} {q.unit}
               </small>
