@@ -100,6 +100,59 @@ defmodule DispensaWeb.ImportBatchLiveTest do
     render_change(view, "receipt", @details)
   end
 
+  defp link_pepper(view) do
+    view |> element("#row-p1 .imp-summary") |> render_click()
+    view |> element("#row-p1 [phx-click=choose][phx-value-id=pepper]") |> render_click()
+    view |> form("#link-p1-pepper") |> render_submit()
+  end
+
+  test "linking a single pack resolves the variant without an extra format confirmation", %{
+    view: view,
+    before: before
+  } do
+    render_click(view, "reset")
+    render_submit(view, "analyze", %{"text" => "SPIRALI FARRO LUMERIA 1,65\nTOTALE 1,65"})
+    assert has_element?(view, "#variant-p1")
+    link_pepper(view)
+    refute has_element?(view, "#variant-p1")
+    assert has_element?(view, "#pack-p1 input[checked]")
+    assert has_element?(view, "#pack-p1", "al pepe")
+    assert has_element?(view, "#pack-p1", "350 g")
+    assert body()["stock"] == before.body["stock"]
+    view |> form("#record") |> put_submitter("#record button[value=batch]") |> render_submit()
+    assert body()["stock"] == %{"cereal" => 45, "pepper" => 350}
+  end
+
+  test "the saved link on a partial receipt supplies the variant and count after reopening", %{
+    view: view,
+    conn: conn
+  } do
+    review_variants(view)
+    render_submit(view, "record", batch(view, ["p2"]))
+    link_pepper(view)
+    [{ref, original}] = Map.to_list(Imports.history(body()))
+    assert original["links"]["p1"] == "pepper"
+    assert Imports.aliases(body()) == %{}
+    assert body()["stock"] == %{"cereal" => 45, "juice" => 200}
+
+    {:ok, restored, _} = live(recycle(conn), "/importa")
+    render_click(restored, "resume", %{"ref" => ref})
+    refute has_element?(restored, "#variant-p1")
+    refute has_element?(restored, @second)
+    assert has_element?(restored, "#pack-p1 input[checked]")
+    assert has_element?(restored, "#pack-p1", "al pepe")
+    assert has_element?(restored, "#pack-p1", "700 g")
+    params = batch(restored, ["p1"])
+    restored |> form("#record") |> put_submitter("#record button[value=batch]") |> render_submit()
+    saved = Kitchen.load(:home)
+    assert saved.body["stock"] == %{"cereal" => 45, "juice" => 200, "pepper" => 700}
+    assert [{^ref, result}] = Map.to_list(Imports.history(saved.body))
+    assert result["receipt"] == original["receipt"]
+    render_submit(restored, "record", params)
+    assert Kitchen.load(:home) == saved
+    refute has_element?(restored, "#record")
+  end
+
   test "an unresolved variant stays visible when it is the only item left to add", %{view: view} do
     review_variants(view)
     assert has_element?(view, "#variant-p1", "Spirali di farro al pepe")

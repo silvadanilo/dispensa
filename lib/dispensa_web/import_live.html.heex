@@ -156,7 +156,11 @@
     <div class="imp-jump">
       <a :if={@quick != [] || @variants != []} href="#quick-stock">Vai alle quantità</a>
       <a :if={@total.valid? || @source != :scan} href="#links">Schede e corrispondenze</a>
-      <a :if={@inventory != []} href="#inventory">Scorte da confermare · {length(@inventory)}</a>
+      <a :if={@inventory != []} href="#inventory">
+        {if @receipt_scan,
+          do: "Modifica quantità a mano",
+          else: "Scorte da confermare · #{length(@inventory)}"}
+      </a>
       <a :if={@history != []} href="#history">Storico</a>
     </div>
     <p :if={@similar != []} class="imp-alert">
@@ -308,7 +312,9 @@
             <input type="checkbox" name="keys[]" value={q.key} checked={q.key not in @skipped} />
             <span>
               <strong>{@foods[q.id]["brand"]} {@foods[q.id]["name"]}</strong>
-              <small class="imp-raw">{q.descriptions}</small>
+              <small class="imp-raw">
+                <span :if={@known[q.key] == q.id}>Già collegato · </span>{q.descriptions}
+              </small>
               <small :if={q.net_g}>
                 Per confezione · {fmt(q.net_g)} g netti, {fmt(q.pack)} g sgocciolati
               </small>
@@ -578,6 +584,10 @@
                  !Enum.any?(@quick, &(&1.id == line.id)),
                do: line.bought * line.pack %>
           <h3>{line.food["name"]} · {fmt(line.current)} {line.food["unit"]} in casa</h3>
+          <small :if={@receipt_scan && Enum.any?(@quick, &(&1.id == line.id))}>
+            La quantità è già pronta. <a href="#quick-stock">Vai alla conferma</a>
+            oppure inserisci qui una quantità diversa.
+          </small>
           <small :if={line.count}>
             Da verificare · {line.count} confezioni{if line.visible,
               do: " visibili",

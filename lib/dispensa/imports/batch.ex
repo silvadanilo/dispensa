@@ -70,9 +70,7 @@ defmodule Dispensa.Imports.Batch do
         total <= 1_000_000 do
       %{
         id: id,
-        ask:
-          food["manual_only"] == true or
-            (is_nil(item["links"][row.key]) and length(row.candidates) > 1),
+        ask: needs_choice?(item["links"][row.key], row, food),
         key: row.key,
         before: current,
         after: total,
@@ -84,6 +82,13 @@ defmodule Dispensa.Imports.Batch do
       }
     end
   end
+
+  # A saved link already records the user's manual choice. An unambiguous
+  # alias also requires their explicit opt-in for this particular store.
+  # Both still pass the pack checks and the final stock confirmation.
+  defp needs_choice?(id, _, %{"id" => id}), do: false
+  defp needs_choice?(_, %{match: :alias, candidates: [id]}, %{"id" => id}), do: false
+  defp needs_choice?(_, row, food), do: food["manual_only"] == true or length(row.candidates) > 1
 
   defp candidate_ids(id, _) when is_binary(id), do: [id]
 

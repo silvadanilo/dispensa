@@ -117,6 +117,35 @@ defmodule Dispensa.Imports.BatchTest do
     assert Imports.entry(saved, c.ref)["receipt"] == Imports.entry(first, c.ref)["receipt"]
   end
 
+  test "a remembered store alias resolves a manual variant only at that store and a receipt link takes priority" do
+    c = variant_sample()
+    [a, _] = c.rows
+    {:ok, body} = Imports.link(c.body, "earlier", a, c.foods["fruit"], "Coop", true)
+    aliases = Imports.aliases(body)
+    local = %{c | body: body, rows: Review.rows(c.doc, c.foods, aliases, "Coop")}
+    assert variants(local) == []
+    assert [%{id: "fruit", count: 2}, %{id: "juice"}] = options(local)
+    elsewhere = %{local | rows: Review.rows(c.doc, c.foods, aliases, "Lidl")}
+    assert [%{id: "juice"}] = options(elsewhere)
+    assert [%{ids: [_, _]}] = variants(elsewhere)
+
+    {:ok, linked} = Imports.link(body, c.ref, hd(local.rows), c.foods["oats"], "Coop", false)
+    assert [%{id: "oats", count: 2}, %{id: "juice"}] = options(%{local | body: linked})
+    assert Imports.aliases(linked) == aliases
+  end
+
+  test "a saved variant never bypasses a changed pack or a later exclusion" do
+    c = variant_sample()
+    [a, _] = c.rows
+    {:ok, linked} = Imports.link(c.body, c.ref, a, c.foods["fruit"], "", false, :one_per_line)
+    assert variants(%{c | body: linked}) == []
+
+    for fields <- [%{"pack" => 500}, %{"vegan" => false}, %{"verdict" => "review"}] do
+      foods = Map.update!(c.foods, "fruit", &Map.merge(&1, fields))
+      assert [%{id: "juice"}] = options(%{c | body: linked, foods: foods})
+    end
+  end
+
   test "an explicit choice cannot force unrelated, private, blocked or unmeasured variants" do
     c = variant_sample()
     [a, _] = c.rows
