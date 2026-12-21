@@ -349,6 +349,15 @@
               {if length(v.ids) > 1, do: "Quale hai comprato?", else: "È questo il prodotto?"}
             </p>
             <button
+              :if={Enum.any?(@rows, &(&1.key == v.key && &1.identities != []))}
+              type="button"
+              class="text-btn"
+              phx-click="show-link"
+              phx-value-key={v.key}
+            >
+              Confronta anche le schede da completare <.icon name="next" />
+            </button>
+            <button
               :for={id <- v.ids}
               type="button"
               class="imp-variant"
@@ -527,7 +536,18 @@
             >
               {length(r.candidates)} schede da confrontare
             </small>
-            <small :if={@leads[r.key] && @leads[r.key].drafts != []} class="imp-suggestion">
+            <small :if={r.identities != [] && !@known[r.key]} class="imp-suggestion">
+              <%= if length(r.identities) == 1 || r.match == :identity do %>
+                <% identity = @identities[hd(r.identities)] %>
+                {@store} · {identity["brand"]} {identity["name"]} · Scheda da completare
+              <% else %>
+                {length(r.identities)} prodotti {@store} da confrontare · Schede da completare
+              <% end %>
+            </small>
+            <small
+              :if={r.identities == [] && @leads[r.key] && @leads[r.key].drafts != []}
+              class="imp-suggestion"
+            >
               {plural(
                 length(@leads[r.key].drafts),
                 "bozza da controllare",
@@ -537,7 +557,13 @@
             <small :if={r.visible}>
               In foto · {r.visible} contenitori, residuo da verificare
             </small>
-            <small :if={@known[r.key]}>Collegato a {@foods[@known[r.key]]["name"]}</small>
+            <small :if={@foods[@known[r.key]]}>Collegato a {@foods[@known[r.key]]["name"]}</small>
+            <small :if={@identities[@known[r.key]]}>
+              Collegato a {@identities[@known[r.key]]["name"]} · {@store} · Scheda da completare
+            </small>
+            <small :if={@known[r.key] && !@foods[@known[r.key]] && !@identities[@known[r.key]]}>
+              Prodotto non più disponibile. Controlla il collegamento.
+            </small>
             <small :if={@choices[r.key]} class="imp-suggestion">
               Scelta · {@foods[@choices[r.key]]["name"]}
             </small>
@@ -548,11 +574,26 @@
             r.match in [:none, :uncertain, :suggestion] && !@known[r.key] && "check-me"
           ]}>
             {cond do
-              @item["changes"][@known[r.key]]["undone"] -> "Annullato"
-              @item["changes"][@known[r.key]] -> "Caricato"
-              @choices[r.key] -> "Scelto"
-              @known[r.key] -> "Collegato"
-              true -> label(r.match)
+              @item["changes"][@known[r.key]]["undone"] ->
+                "Annullato"
+
+              @item["changes"][@known[r.key]] ->
+                "Caricato"
+
+              @choices[r.key] ->
+                "Scelto"
+
+              @known[r.key] && !@foods[@known[r.key]] && !@identities[@known[r.key]] ->
+                "Da rivedere"
+
+              @known[r.key] ->
+                "Collegato"
+
+              r.match == :none && r.identities != [] ->
+                "Da confermare"
+
+              true ->
+                label(r.match)
             end}
           </span>
         </button>
@@ -585,7 +626,7 @@
           </small>
           <p :if={r.product["review"]}>{r.product["review"]}</p>
           <small :for={obs <- r.observations} :if={obs["note"]}>{obs["note"]}</small>
-          <small :for={w <- r.warnings}>{w}</small>
+          <small :for={w <- r.warnings} :if={!@identities[@known[r.key]]}>{w}</small>
           <form id={"find-#{r.key}"} phx-change="find" phx-submit="find">
             <label>
               {if @store != "" && r.lines != [] && !@all_stores,
@@ -605,7 +646,11 @@
             </label>
           </form>
           <% results = matches(r, assigns) %>
-          <small :if={results == [] && String.trim(@query) != ""} role="status">
+          <% pending_items = identity_matches(r, assigns) %>
+          <small
+            :if={results == [] && pending_items == [] && String.trim(@query) != ""}
+            role="status"
+          >
             Nessuna scheda trovata. Prova con una sola parola o con il codice a barre.
           </small>
           <button
@@ -617,7 +662,60 @@
           >
             {f["name"]} <small>{option_label(f, @store)}</small>
           </button>
-          <p :if={@catalog.candidates[r.product["barcode"]]} class="imp-alert">
+          <div :if={pending_items != [] && !@draft} class="imp-leads">
+            <strong>{@store} · Schede da completare</strong>
+            <small>
+              Puoi collegare il prodotto adesso e verificare ingredienti e valori più avanti. Resta fuori da scorte e calcoli.
+            </small>
+            <button
+              :for={f <- pending_items}
+              class={["imp-option", @selected == f["id"] && "active"]}
+              type="button"
+              phx-click="choose-identity"
+              phx-value-key={r.key}
+              phx-value-id={f["id"]}
+              aria-pressed={if @selected == f["id"], do: "true", else: "false"}
+            >
+              {f["name"]}
+              <small>{option_label(f, @store)} · {source_label(f["source"])}</small>
+              <small :if={f["barcode"]}>EAN {f["barcode"]}</small>
+              <small :if={f["reason"]}>{f["reason"]}</small>
+            </button>
+            <form
+              :if={@identities[@selected] && @known[r.key] != @selected}
+              id={"identity-#{r.key}-#{@selected}"}
+              phx-submit="link-identity"
+            >
+              <input type="hidden" name="key" value={r.key} />
+              <input type="hidden" name="identity" value={@selected} />
+              <input type="hidden" name="token" value={@batch_token} />
+              <label :if={r.match != :identity} class="check">
+                <input type="checkbox" name="remember" value="yes" />Ricorda questa scelta per i prossimi scontrini {@store}
+              </label>
+              <label :if={!@item["receipt"] && @similar != []} class="check">
+                <input type="checkbox" name="distinct" value="yes" required />Ho controllato che sia un altro acquisto.
+              </label>
+              <button class="primary">
+                {if @item["receipt"],
+                  do: "Collega allo scontrino",
+                  else: "Registra la spesa e collega"}
+              </button>
+            </form>
+            <button
+              :if={@identities[@selected]}
+              type="button"
+              class="text-btn"
+              phx-click="draft"
+              phx-value-key={r.key}
+              phx-value-identity={@selected}
+            >
+              Completa la scheda con l’etichetta
+            </button>
+          </div>
+          <p
+            :if={pending_items == [] && @catalog.candidates[r.product["barcode"]]}
+            class="imp-alert"
+          >
             Il codice risulta in verifica su SpesaVeg. Controlla ingredienti e valori sulla confezione.
           </p>
           <% manual = Recovery.manual(@query) %>
@@ -637,15 +735,19 @@
           <.recovery
             :if={@receipt_scan && !@known[r.key] && !@draft}
             row={r}
-            lead={@leads[r.key]}
+            lead={extra_leads(@leads[r.key], r.identities)}
             store={@store}
             busy={@busy}
           />
           <details>
             <summary>Confronta etichetta e scheda</summary>
-            <.compare product={r.product} food={@foods[@selected]} />
+            <.compare product={r.product} food={@foods[@selected] || @identities[@selected]} />
           </details>
-          <form :if={@selected && !@draft} id={"link-#{r.key}-#{@selected}"} phx-submit="link">
+          <form
+            :if={@foods[@selected] && !@draft}
+            id={"link-#{r.key}-#{@selected}"}
+            phx-submit="link"
+          >
             <input type="hidden" name="key" value={r.key} />
             <label :if={@store != "" && r.lines != []} class="check">
               <input type="checkbox" name="remember" value="yes" />Ricorda l’abbreviazione solo per {@store}.

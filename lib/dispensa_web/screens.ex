@@ -34,6 +34,41 @@ defmodule DispensaWeb.Screens do
     if brand in [nil, ""] or brand in stores, do: label, else: label <> " · " <> brand
   end
 
+  # Compare the same search and shop across both lists. A rating or source
+  # filter narrows the visible cards, not the totals on the two shortcuts.
+  defp catalog_coverage(a, visible) do
+    ready = if a.filter == "", do: visible, else: all_foods(%{a | filter: ""})
+    pending = if a.filter == "pending", do: visible, else: all_foods(%{a | filter: "pending"})
+
+    %{
+      ready: length(ready),
+      estimated: Enum.count(ready, & &1["estimated"]),
+      pending: length(pending),
+      receipt_only: receipt_only(a)
+    }
+  end
+
+  # A local receipt reference without an EAN cannot open an OFF lookup.
+  # Show matching names separately and never add them to the verification queue.
+  defp receipt_only(%{query: ""}), do: []
+  defp receipt_only(%{filter: filter}) when filter not in ["", "pending"], do: []
+
+  defp receipt_only(a) do
+    local = Dispensa.Imports.Recovery.identities(%{candidates: %{}}, a.foods)
+    all_foods(%{a | filter: "pending", candidates: local}) |> sorted()
+  end
+
+  defp candidate_nutrition(%{"preview" => %{"nutrition_checked" => true}}),
+    do: "Valori nutrizionali verificati"
+
+  defp candidate_nutrition(%{"preview" => %{} = draft}) do
+    if Enum.any?(~w(kcal protein carbs fat), &is_nil(draft[&1])),
+      do: "Valori nutrizionali da completare",
+      else: "Valori nutrizionali e unità da controllare"
+  end
+
+  defp candidate_nutrition(_), do: "Valori nutrizionali in attesa di controllo"
+
   defp food_macro(f),
     do: %{kcal: f["kcal"], protein: f["protein"], carbs: f["carbs"], fat: f["fat"]}
 

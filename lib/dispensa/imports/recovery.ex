@@ -1,11 +1,12 @@
 defmodule Dispensa.Imports.Recovery do
   @moduledoc """
-  Store-specific leads for unresolved receipt lines. Only the public catalogue
-  and public product words are indexed. Leads never enter the normal match,
-  stock, or meal pipelines. They are editable drafts until explicitly saved.
+  Store-specific product identities and optional online leads. The identity
+  can be linked before the nutrition panel is available. Preview values
+  remain separate from the foods used by stock and meal calculations.
   """
   alias Dispensa.{Barcode, Stores}
   alias Dispensa.Discovery.NameSearch
+  alias Dispensa.Imports.Review
 
   @drafts Path.expand("../../../priv/discovery/drafts.json", __DIR__)
   @external_resource @drafts
@@ -21,6 +22,137 @@ defmodule Dispensa.Imports.Recovery do
     ~w(zuccherato zero)
   ]
   @extra ~w(aranciata limonata chinotto pompelmo bibita tonica gassosa cola biscotti grissini crostini croutons soffritto lenticchie lasagne tagliatelle fusilli sedanini arance pere pesche mandarini mele susine cachi mango avocado carciofi fagiolini champignons funghi finocchi cetrioli zucchine carote porri insalata lattuga valeriana peperoni peperoncino zero zuccheri surgelati passata spremuta polpette)
+
+  @size ~r/\b(\d{1,5}(?:[.,]\d{1,3})?)\s*(kg|gr|g|l|ml|cl)\b/iu
+  @local_sources for %{"source" => "https://" <> _} = f <- @partial,
+                     is_nil(f["barcode"]),
+                     do: f["source"]
+  @preview_fields ~w(source reason ingredients gluten unit pack nutrition_checked kcal protein carbs fat) ++
+                    Dispensa.Nutrients.keys()
+
+  # Only catalogue-specific URLs are stable keys. In particular, never
+  # merge unrelated personal products using the default label as a source.
+  def identity_id(f) do
+    cond do
+      code = Barcode.normalize(f["barcode"]) ->
+        "raw-" <> code
+
+      is_nil(f["barcode"]) and f["source"] in @local_sources ->
+        "raw-local-" <> Review.fingerprint(f["source"])
+
+      true ->
+        nil
+    end
+  end
+
+  def identities(snapshot, foods) do
+    codes =
+      for {_, f} <- foods, code = Barcode.normalize(f["barcode"]), into: MapSet.new(), do: code
+
+    sources = for {_, f} <- foods, f["source"], into: MapSet.new(), do: f["source"]
+
+    pending =
+      for {code, f} <- snapshot.candidates,
+          is_binary(code) and code == f["barcode"],
+          not MapSet.member?(codes, code),
+          f["check"] not in ["blocked", "duplicate"],
+          do: f
+
+    local = Enum.reject(@partial, &MapSet.member?(sources, &1["source"]))
+
+    for f <- pending ++ local,
+        id = identity_id(f),
+        preview = f["preview"] || %{},
+        is_map(preview),
+        is_binary(f["name"]) and String.trim(f["name"]) != "",
+        f["verdict"] != "blocked" and preview["verdict"] != "blocked",
+        ingredients = preview["ingredients"] || f["ingredients"] || "",
+        not Barcode.blocked?(f["name"]) and not Barcode.blocked?(ingredients),
+        "seitan" not in tokens(f["name"]) and "seitan" not in tokens(ingredients),
+        into: %{} do
+      # Nutritional metadata must not overwrite the actual product, chain
+      # or barcode. Never infer grams from a missing measurement.
+      unit = preview["unit"] || f["unit"]
+      pack = preview["pack"] || f["pack"]
+
+      identity =
+        f
+        |> Map.take(~w(name brand store source barcode))
+        |> Map.merge(%{
+          "id" => id,
+          "also_at" => f["also_at"] || %{},
+          "preview" => Map.take(preview, @preview_fields),
+          "reason" => preview["reason"] || f["reason"],
+          "ingredients" => ingredients,
+          "unit" => if(unit in ~w(g ml), do: unit),
+          "pack" => if(unit in ~w(g ml) and is_number(pack) and pack > 0, do: pack)
+        })
+        |> Map.reject(fn {_, value} -> is_nil(value) end)
+
+      {id, identity}
+    end
+  end
+
+  # Resolve against the independent identity index even if the same
+  # description has candidates in the nutritional catalogue.
+  def suggestions(rows, identities, store) do
+    if store in Stores.retailers() do
+      options = Map.filter(identities, fn {_, f} -> store in Stores.outlets(f) end)
+
+      products =
+        for %{key: key, product: p, lines: [_ | _]} = row <- rows,
+            row.match != :excluded and p["expense_only"] != true and
+              is_nil(p["barcode_candidate"]),
+            not Barcode.blocked?(p["name"]) and "seitan" not in tokens(p["name"]),
+            product = measured(p),
+            do: Map.put(product, "key", key)
+
+      # Review handles abbreviations and brand, store, variant and size
+      # conflicts. Supply one line per key to select its receipt matcher.
+      lines = for p <- products, do: %{"key" => p["key"], "paid_cents" => 0}
+      doc = %{"products" => products, "receipt" => %{"lines" => lines}}
+
+      for r <- Review.rows(doc, options, %{}, store),
+          r.candidates != [],
+          is_nil(r.product["barcode"]) or r.match == :barcode,
+          terms = tokens(r.product["name"]),
+          ids =
+            Enum.reject(r.candidates, fn id ->
+              name = tokens(identities[id]["name"])
+              Enum.any?(@variants, &conflict?(&1, terms, name))
+            end),
+          ids != [],
+          into: %{},
+          do: {r.key, Enum.take(ids, 4)}
+    else
+      %{}
+    end
+  end
+
+  # Separate printed sizes from the name for this search only. Review can
+  # then rule out conflicting known packs while allowing an unknown size.
+  defp measured(p) do
+    text =
+      Regex.replace(
+        ~r/\b(kg|gr|g|l|ml|cl)\s*(\d{1,5}(?:[.,]\d{1,3})?)\b/iu,
+        p["name"],
+        "\\2 \\1"
+      )
+
+    case pack_size(text) do
+      nil ->
+        p
+
+      :ambiguous ->
+        nil
+
+      {unit, pack} ->
+        if (is_nil(p["unit"]) or p["unit"] == unit) and (is_nil(p["pack"]) or p["pack"] == pack) do
+          name = String.replace(text, @size, " ")
+          Map.merge(p, %{"name" => name, "unit" => unit, "pack" => pack})
+        end
+    end
+  end
 
   def index(snapshot) do
     pending =
@@ -123,10 +255,7 @@ defmodule Dispensa.Imports.Recovery do
   # Keep sizes local. Do not select one size from two or treat a decimal
   # quantity as two separate numbers. No format is assumed on a loose item.
   defp pack_size(name) do
-    case Regex.scan(
-           ~r/\b(\d{1,5}(?:[.,]\d{1,3})?)\s*(kg|gr|g|l|ml|cl)\b/iu,
-           String.downcase(name)
-         ) do
+    case Regex.scan(@size, String.downcase(name)) do
       [] ->
         nil
 

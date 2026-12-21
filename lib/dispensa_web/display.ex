@@ -119,9 +119,11 @@ defmodule DispensaWeb.Display do
   def matches_text?(_, ""), do: true
 
   def matches_text?(food, query) do
+    ingredients = food["ingredients"] || food["preview"]["ingredients"]
+
     String.contains?(
       String.downcase(
-        Enum.join([food["name"], food["brand"], food["ingredients"], food["barcode"]], " ")
+        Enum.join([food["name"], food["brand"], ingredients, food["barcode"]], " ")
       ),
       String.downcase(String.trim(query))
     )

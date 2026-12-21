@@ -2,7 +2,7 @@ defmodule DispensaWeb.ImportLive do
   use Phoenix.LiveView
   import DispensaWeb.Display, only: [icon: 1, fmt: 1]
   alias Dispensa.{Barcode, Costs, Discovery, Imports, Kitchen, Product, Stores}
-  alias Dispensa.Imports.{Batch, Resume, Review, Scan, Vision}
+  alias Dispensa.Imports.{Batch, Identities, Resume, Review, Scan, Vision}
   alias DispensaWeb.{Auth, ReceiptSearch}
   alias Dispensa.Imports.Recovery
 
@@ -94,6 +94,9 @@ defmodule DispensaWeb.ImportLive do
       Discovery.for_kitchen(s.assigns.catalog.foods, doc.body)
       |> Map.reject(fn {_, f} -> not is_nil(f["duplicate_of"]) end)
 
+    identities = Recovery.identities(s.assigns.catalog, foods)
+    doc = %{doc | body: Identities.resolve(doc.body, foods)}
+
     history =
       Imports.history(doc.body)
       |> Enum.filter(fn {_, item} -> item["receipt"] || item["changes"] end)
@@ -112,6 +115,7 @@ defmodule DispensaWeb.ImportLive do
     assign(s,
       doc: doc,
       foods: foods,
+      identities: identities,
       history: history,
       latest: latest,
       recoverable: MapSet.new(receipts, &elem(&1, 0))
@@ -134,6 +138,7 @@ defmodule DispensaWeb.ImportLive do
         if expenses[r.key] || others[r.key], do: %{r | match: :excluded, candidates: []}, else: r
       end)
 
+    rows = Identities.prepare(rows, a.identities, Imports.aliases(b), store)
     inventory = Imports.inventory(b, a.ref, rows, a.foods)
 
     variants = if a.receipt_scan, do: Batch.variants(b, a.ref, rows, a.foods), else: []
@@ -513,7 +518,14 @@ defmodule DispensaWeb.ImportLive do
           query: "",
           all_stores: false,
           draft: nil,
-          selected: a.known[key] || if(length(row.candidates) == 1, do: hd(row.candidates))
+          selected:
+            a.known[key] ||
+              case {row.candidates, row.identities} do
+                {[], [id]} -> id
+                {[id], []} -> id
+                {_, [id | _]} when row.match == :identity -> id
+                _ -> nil
+              end
         )
     end
   end
@@ -524,10 +536,71 @@ defmodule DispensaWeb.ImportLive do
   defp act("choose", %{"id" => id}, s, a) when is_map_key(a.foods, id),
     do: assign(s, selected: id, draft: nil)
 
+  defp act("choose-identity", %{"key" => key, "id" => id}, s, %{picked: key} = a) do
+    row = Enum.find(a.rows, &(&1.key == key))
+
+    if row && Enum.any?(identity_matches(row, a), &(&1["id"] == id)),
+      do: assign(s, selected: id, draft: nil),
+      else: put_flash(s, :error, "Controlla il prodotto e il supermercato.")
+  end
+
+  defp act(
+         "link-identity",
+         %{"key" => key, "identity" => id, "token" => token} = p,
+         s,
+         %{picked: key, selected: id, batch_token: token} = a
+       ) do
+    with true <- a.total.valid?,
+         %{} = row <- Enum.find(a.rows, &(&1.key == key)),
+         %{} = item <- a.identities[id],
+         true <- Identities.allowed?(row, item, a.store),
+         true <- Enum.any?(identity_matches(row, a), &(&1["id"] == id)),
+         {:ok, body} <- record_for_identity(a, p),
+         {:ok, _} = result <-
+           Imports.link(body, a.ref, row, item, a.store, p["remember"] == "yes") do
+      s
+      |> assign(filter: :all)
+      |> persist(
+        result,
+        "Prodotto collegato allo scontrino. Scorte e valori nutrizionali invariati."
+      )
+    else
+      {:error, msg} -> put_flash(s, :error, msg)
+      _ -> put_flash(s, :error, "La proposta è cambiata. Verifica di nuovo il prodotto.")
+    end
+  end
+
+  defp act("draft", %{"key" => key, "identity" => id}, s, %{picked: key, selected: id} = a)
+       when is_map_key(a.identities, id) do
+    row = Enum.find(a.rows, &(&1.key == key))
+    item = a.identities[id]
+
+    if row && Identities.allowed?(row, item, a.store) do
+      incoming =
+        Enum.find(get_in(a.leads, [key, :drafts]) || [], &(Recovery.identity_id(&1) == id))
+
+      label =
+        Map.take(
+          incoming || %{},
+          ~w(kcal protein carbs fat fiber saturated sugars salt unit pack ingredients)
+        )
+
+      draft =
+        (item["preview"] || %{})
+        |> Map.merge(item)
+        |> Map.merge(label)
+        |> Map.put("store", a.store)
+
+      assign(s, draft: draft)
+    else
+      put_flash(s, :error, "Controlla il prodotto e il supermercato.")
+    end
+  end
+
   defp act("link", %{"key" => key} = p, s, %{picked: key} = a) do
     row = Enum.find(a.rows, &(&1.key == key))
 
-    if row && a.selected do
+    if row && a.foods[a.selected] do
       confirmation =
         case p["pack_confirmed"] do
           "one" when a.receipt_scan -> :one_per_line
@@ -597,6 +670,13 @@ defmodule DispensaWeb.ImportLive do
           assign(s, query: code, selected: food["id"], draft: nil)
         end
 
+      item = a.identities["raw-" <> code] ->
+        if Identities.allowed?(row, item, a.store) do
+          assign(s, query: code, selected: item["id"], draft: nil)
+        else
+          put_flash(s, :error, "Il prodotto in verifica non corrisponde al negozio o al formato.")
+        end
+
       true ->
         store = a.store
         name = row.product["name"]
@@ -656,7 +736,9 @@ defmodule DispensaWeb.ImportLive do
          {:ok, food} <- Product.from_form(p, draft),
          false <-
            Discovery.Screen.known?(Discovery.Screen.known(a.foods), Map.delete(food, "source")),
+         :ok <- identity_store(draft, a.store, food),
          b = put_in(a.doc.body, ["foods", food["id"]], food),
+         b = Identities.resolve(b, %{food["id"] => food}),
          :ok <- remember_store(p, a.store, food),
          {:ok, next} <- Imports.link(b, a.ref, row, food, a.store, p["remember"] == "yes", true) do
       persist(
@@ -689,6 +771,19 @@ defmodule DispensaWeb.ImportLive do
   end
 
   defp act(_, _, s, _), do: put_flash(s, :error, "Controlla i dati e riprova.")
+
+  defp record_for_identity(%{item: %{"receipt" => receipt}} = a, _) when is_map(receipt),
+    do: {:ok, a.doc.body}
+
+  defp record_for_identity(a, p) do
+    opts = batch_opts(Map.take(p, ["distinct"]), a)
+    Batch.record(a.doc.body, a.ref, a.file, a.rows, opts)
+  end
+
+  defp identity_store(%{"id" => "raw-" <> _}, store, food),
+    do: remember_store(%{"remember" => "yes"}, store, food)
+
+  defp identity_store(_, _, _), do: :ok
 
   defp remember_store(%{"remember" => "yes"}, store, food) do
     if store in Stores.retailers() and store == food["store"],
@@ -918,6 +1013,33 @@ defmodule DispensaWeb.ImportLive do
     end
   end
 
+  defp identity_matches(row, a) do
+    cond do
+      row.lines == [] or a.store not in Stores.retailers() or row.match == :excluded ->
+        []
+
+      String.trim(a.query) == "" ->
+        [a.known[row.key] | row.identities]
+        |> Enum.uniq()
+        |> Enum.map(&a.identities[&1])
+        |> Enum.reject(&is_nil/1)
+
+      true ->
+        Review.search(a.identities, a.query, a.store, row.identities)
+    end
+    |> Enum.filter(&Identities.allowed?(row, &1, a.store))
+  end
+
+  # A local product may also be returned as an online draft. Offer one
+  # selectable identity and keep richer label fields available on demand.
+  defp extra_leads(nil, _), do: nil
+
+  defp extra_leads(lead, ids) do
+    drafts = Enum.reject(lead.drafts, fn f -> Recovery.identity_id(f) in ids end)
+    if ids != [] && drafts == [] && lead.state == :done, do: nil, else: %{lead | drafts: drafts}
+  end
+
+  defp label(:identity), do: "Abbreviazione nota"
   defp label(:likely), do: "Probabile"
   defp label(:barcode), do: "Stesso codice"
   defp label(:alias), do: "Abbreviazione nota"

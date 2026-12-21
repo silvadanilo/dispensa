@@ -157,7 +157,8 @@ defmodule Dispensa.Imports do
       barcode && food["barcode"] != barcode ->
         reject("Codice diverso o mancante. Verifica il retro della confezione.")
 
-      row.product["unit"] && row.product["unit"] != food["unit"] ->
+      row.product["unit"] && row.product["unit"] != food["unit"] &&
+          !(is_nil(food["unit"]) && match?(%{"id" => "raw-" <> _}, food)) ->
         reject("Le unità non coincidono. Verifica il formato.")
 
       remember && row.product["pack"] && food["pack"] && row.product["pack"] != food["pack"] ->

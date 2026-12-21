@@ -5,7 +5,7 @@ defmodule Dispensa.Imports.Batch do
   receipt, its links and the stock deltas requires one Kitchen.save/2.
   """
   alias Dispensa.{Barcode, Imports, Stores}
-  alias Dispensa.Imports.{Resume, Review}
+  alias Dispensa.Imports.{Identities, Resume, Review}
 
   @invalid "La selezione non è più valida. Ricontrolla i prodotti prima di aggiungerli."
   @weighed ~r/(?:\b(?:sfus[oaie]|peso|ett[oi]|kg)\b|\/\s*(?:kg|etto)|\d\s*kg\b|\d[.,]\d+\s*(?:g|l)\b)/iu
@@ -90,6 +90,7 @@ defmodule Dispensa.Imports.Batch do
   defp needs_choice?(id, _, %{"id" => id}), do: false
   defp needs_choice?(_, %{match: :alias, candidates: [id]}, %{"id" => id}), do: false
   defp needs_choice?(_, %{match: :suggestion}, _), do: true
+  defp needs_choice?(_, %{identities: [_ | _]}, _), do: true
   defp needs_choice?(_, _, %{"receipt_confirmation" => true}), do: true
   defp needs_choice?(_, row, food), do: food["manual_only"] == true or length(row.candidates) > 1
 
@@ -213,8 +214,9 @@ defmodule Dispensa.Imports.Batch do
   def record(body, ref, doc, rows, opts) do
     with {:ok, saved} <-
            Imports.record(body, ref, doc, rows, opts.store, opts.date, opts.distinct),
-         {:ok, next} <- record_expenses(saved, ref, rows, Map.get(opts, :expenses, [])) do
-      Imports.set_others(next, ref, Map.get(opts, :others, %{}))
+         {:ok, next} <- record_expenses(saved, ref, rows, Map.get(opts, :expenses, [])),
+         {:ok, private} <- Imports.set_others(next, ref, Map.get(opts, :others, %{})) do
+      Identities.remember_links(private, ref, rows, opts.store)
     end
   end
 

@@ -1,5 +1,7 @@
-<% counts = if @filter == "pending", do: Stores.counts(@candidates), else: @store_counts %>
+<% pending_counts = if @tab == "catalog", do: Stores.counts(@candidates), else: %{} %>
+<% counts = if @filter == "pending", do: pending_counts, else: @store_counts %>
 <% list = all_foods(assigns) |> sorted() %>
+<% coverage = if @tab == "catalog", do: catalog_coverage(assigns, list) %>
 <% list =
   if @filter == "recent", do: Enum.sort_by(list, &(&1["added_at"] || 0), :desc), else: list %>
 <div class="heading">
@@ -47,7 +49,10 @@
     <option value="" selected={@store == ""}>Tutti i negozi</option>
     <option
       :for={store <- Product.stores()}
-      :if={counts[store] || store in @prefs["preferred"] || store == @store}
+      :if={
+        @store_counts[store] || pending_counts[store] || store in @prefs["preferred"] ||
+          store == @store
+      }
       value={store}
       selected={@store == store}
     >
@@ -55,7 +60,9 @@
     </option>
   </select>
   <select name="filter" aria-label="Preferenza">
-    <option value="" selected={@filter == ""}>Tutti i prodotti</option>
+    <option value="" selected={@filter == ""}>
+      {if @tab == "catalog", do: "Con valori", else: "Tutti i prodotti"}
+    </option>
     <option :if={@tab == "catalog"} value="recent" selected={@filter == "recent"}>
       Nuovi arrivi
     </option>
@@ -82,6 +89,54 @@
   </select>
 </form>
 <div :if={@tab == "catalog"} class="catalog-tools">
+  <small :if={@filter not in ["", "pending"]}>
+    Totali per negozio e ricerca, prima del filtro selezionato
+  </small>
+  <div
+    id="catalog-coverage"
+    class="fields"
+    role="group"
+    aria-label="Risultati per negozio e ricerca"
+  >
+    <button
+      id="catalog-ready"
+      class={if @filter == "", do: "primary", else: "secondary"}
+      aria-pressed={to_string(@filter == "")}
+      phx-click="search"
+      phx-value-query={@query}
+      phx-value-store={@store}
+      phx-value-filter=""
+    >
+      <span>
+        Con valori · {coverage.ready}<br />
+        {if coverage.estimated == 1,
+          do: "di cui 1 stima",
+          else: "di cui #{coverage.estimated} stime"}
+      </span>
+    </button>
+    <button
+      id="catalog-pending"
+      class={if @filter == "pending", do: "primary", else: "secondary"}
+      aria-pressed={to_string(@filter == "pending")}
+      phx-click="search"
+      phx-value-query={@query}
+      phx-value-store={@store}
+      phx-value-filter="pending"
+    >
+      In verifica · {coverage.pending}
+    </button>
+  </div>
+  <small :if={coverage.pending > 0}>
+    Negli <a href="/importa">scontrini</a> puoi confermare un prodotto del negozio
+    anche quando mancano i valori nutrizionali.
+  </small>
+  <div :for={item <- coverage.receipt_only} class="option receipt-only">
+    <span>
+      {item["name"]}
+      <small>{product_label(item)} · {item["reason"]}</small>
+    </span>
+    <a href="/importa">Solo per scontrini</a>
+  </div>
   {discovery(assigns)}
   <details :if={@filter != "pending"} class="discover card">
     <summary>Idee veloci da provare</summary>
@@ -108,7 +163,7 @@
   </details>
 </div>
 <p :if={@filter == "pending"} class="warn">
-  Le schede in coda vengono controllate automaticamente. Aprine una per anticipare la ricerca. Se manca un dato, trovi qui il motivo e i valori già recuperati.
+  Apri una scheda in coda per anticipare il controllo. Anche quando i valori sono verificati, gli ingredienti possono richiedere conferma.
 </p>
 <p :if={@filter != "pending"} class="muted">
   {if @tab == "pantry",
@@ -117,11 +172,35 @@
       "Il negozio è indicativo. Controlla ingredienti, tracce e valori sulla confezione. Base indica un alimento senza negozio assegnato."}
 </p>
 <section :if={list == []} class="card empty">
-  <h2>{if @tab == "pantry", do: "Nessuna scorta qui", else: "Nessun prodotto trovato"}</h2>
+  <h2>
+    {cond do
+      @tab == "pantry" ->
+        "Nessuna scorta qui"
+
+      @filter == "pending" ->
+        "Nessun risultato in verifica"
+
+      @filter == "" and (coverage.pending > 0 or coverage.receipt_only != []) ->
+        "Nessuna scheda pronta per i calcoli"
+
+      true ->
+        "Nessun prodotto con questi filtri"
+    end}
+  </h2>
   <p>
-    {if @tab == "pantry",
-      do: "Apri un prodotto in Scopri e indica la quantità in casa.",
-      else: "Cambia i filtri o aggiungi l’etichetta del prodotto."}
+    {cond do
+      @tab == "pantry" ->
+        "Apri un prodotto in Scopri e indica la quantità in casa."
+
+      @filter != "pending" and coverage.pending > 0 ->
+        "Apri “In verifica” per vedere gli altri risultati."
+
+      @filter == "pending" and coverage.ready > 0 ->
+        "Apri “Con valori” per vedere le schede disponibili."
+
+      true ->
+        "Cambia i filtri o aggiungi l’etichetta del prodotto."
+    end}
   </p>
 </section>
 <div :if={@filter == "pending"} class="cards">
@@ -133,8 +212,8 @@
   >
     <span class="eyebrow">{product_label(item)}</span>
     <strong>{item["name"]}</strong><small>EAN {item["barcode"]}</small>
-    <small :if={item["preview"]["nutrition_checked"]} class="checked">
-      Valori nutrizionali verificati
+    <small class={item["preview"]["nutrition_checked"] && "checked"}>
+      {candidate_nutrition(item)}
     </small>
     <small :if={item["preview"]["reason"]}>{item["preview"]["reason"]}</small>
     <span class="text-btn">
