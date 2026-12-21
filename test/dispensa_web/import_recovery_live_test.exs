@@ -107,6 +107,33 @@ defmodule DispensaWeb.ImportRecoveryLiveTest do
     refute_received {:lookup, _, _, _}
   end
 
+  test "a renamed private draft without GTIN cannot be recreated from the same OFF page", %{
+    view: v
+  } do
+    toggle(v)
+
+    sample = %{
+      draft()
+      | "barcode" => nil,
+        "source" => "https://it.openfoodfacts.org/product/1234567890123456789012"
+    }
+
+    analyze(v)
+    assert_receive {:lookup, pid, "Lidl", _}, 1500
+    send(pid, {:reply, {:ok, [sample]}})
+    render_async(v)
+    v |> element("#row-p1 .imp-summary") |> render_click()
+    v |> element("#row-p1 [phx-click=draft]") |> render_click()
+    v |> form("#personal", name: "Bibita al limone", confirmed: "yes") |> render_submit()
+    assert map_size(Kitchen.load(:home).body["foods"]) == 1
+    render_click(v, "reset")
+    analyze(v, String.replace(@sample, "1,70", "1,90"))
+    assert_receive {:lookup, pid, "Lidl", _}, 1500
+    send(pid, {:reply, {:ok, [sample]}})
+    refute render_async(v) =~ "1 bozza da controllare"
+    assert Kitchen.load(:home).body["stock"] == %{}
+  end
+
   test "shop changes discard old results, wrong shop can't supply a draft", %{view: v} do
     toggle(v)
     analyze(v)

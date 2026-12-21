@@ -123,10 +123,48 @@ defmodule DispensaWeb.Display do
 
     String.contains?(
       String.downcase(
-        Enum.join([food["name"], food["brand"], ingredients, food["barcode"]], " ")
+        Enum.join(
+          [
+            food["name"],
+            food["brand"],
+            ingredients,
+            food["barcode"] | food["article_codes"] || []
+          ],
+          " "
+        )
       ),
       String.downcase(String.trim(query))
     )
+  end
+
+  def receipt_details(assigns) do
+    ~H"""
+    <details class="receipt-details">
+      <summary>Formato, valori e fonti</summary>
+      <small :if={@item["pack"]}>Formato indicato · {fmt(@item["pack"])} {@item["unit"]}</small>
+      <small :if={@item["article_codes"]}>
+        Codici articolo {@item["store"]} · {Enum.join(@item["article_codes"], " o ")}
+      </small>
+      <p :if={@item["preview"]["kcal"]}>
+        Per 100 {@item["unit"]} · {fmt(@item["preview"]["kcal"])} kcal
+        <small
+          :for={
+            {k, label, unit} <- [
+              {"protein", "Proteine", "g"},
+              {"carbs", "Carboidrati", "g"},
+              {"fat", "Grassi", "g"} | Dispensa.Nutrients.fields()
+            ]
+          }
+          :if={is_number(@item["preview"][k])}
+        >
+          {label} · {Dispensa.Nutrients.format(@item["preview"][k])} {unit}
+        </small>
+      </p>
+      <small :for={{name, url} <- @item["sources"] || %{}}>
+        <a href={url} target="_blank" rel="noopener noreferrer">{name} ↗</a>
+      </small>
+    </details>
+    """
   end
 
   def all_foods(a) do

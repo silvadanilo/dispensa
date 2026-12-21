@@ -539,7 +539,7 @@
             <small :if={r.identities != [] && !@known[r.key]} class="imp-suggestion">
               <%= if length(r.identities) == 1 || r.match == :identity do %>
                 <% identity = @identities[hd(r.identities)] %>
-                {@store} · {identity["brand"]} {identity["name"]} · Scheda da completare
+                {identity["name"]} · {option_label(identity, @store)} · {identity_status(identity)}
               <% else %>
                 {length(r.identities)} prodotti {@store} da confrontare · Schede da completare
               <% end %>
@@ -559,7 +559,9 @@
             </small>
             <small :if={@foods[@known[r.key]]}>Collegato a {@foods[@known[r.key]]["name"]}</small>
             <small :if={@identities[@known[r.key]]}>
-              Collegato a {@identities[@known[r.key]]["name"]} · {@store} · Scheda da completare
+              Collegato a {@identities[@known[r.key]]["name"]} · {@store} · {identity_status(
+                @identities[@known[r.key]]
+              )}
             </small>
             <small :if={@known[r.key] && !@foods[@known[r.key]] && !@identities[@known[r.key]]}>
               Prodotto non più disponibile. Controlla il collegamento.
@@ -663,9 +665,9 @@
             {f["name"]} <small>{option_label(f, @store)}</small>
           </button>
           <div :if={pending_items != [] && !@draft} class="imp-leads">
-            <strong>{@store} · Schede da completare</strong>
+            <strong>{@store} · Prodotti dello scontrino</strong>
             <small>
-              Puoi collegare il prodotto adesso e verificare ingredienti e valori più avanti. Resta fuori da scorte e calcoli.
+              Puoi collegare il prodotto alla spesa. Resta fuori dalle scorte e dai menu automatici.
             </small>
             <button
               :for={f <- pending_items}
@@ -679,8 +681,14 @@
               {f["name"]}
               <small>{option_label(f, @store)} · {source_label(f["source"])}</small>
               <small :if={f["barcode"]}>EAN {f["barcode"]}</small>
-              <small :if={f["reason"]}>{f["reason"]}</small>
+              <small :if={f["reason"]}>
+                {if f["receipt_only"], do: identity_status(f), else: f["reason"]}
+              </small>
             </button>
+            <DispensaWeb.Display.receipt_details
+              :if={@identities[@selected]["receipt_only"]}
+              item={@identities[@selected]}
+            />
             <form
               :if={@identities[@selected] && @known[r.key] != @selected}
               id={"identity-#{r.key}-#{@selected}"}
@@ -702,7 +710,7 @@
               </button>
             </form>
             <button
-              :if={@identities[@selected]}
+              :if={@identities[@selected] && !@identities[@selected]["receipt_only"]}
               type="button"
               class="text-btn"
               phx-click="draft"

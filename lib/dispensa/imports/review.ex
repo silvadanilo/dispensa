@@ -99,7 +99,11 @@ defmodule Dispensa.Imports.Review do
       for {id, food} <- foods, terms != [], at_store?(food, store) do
         outlets = Stores.outlets(food)
         name = normalize(food["name"])
-        fields = [name, food["brand"], food["barcode"], food["ingredients"] | outlets]
+
+        fields =
+          [name, food["brand"], food["barcode"], food["ingredients"] | outlets] ++
+            (food["article_codes"] || [])
+
         text = fields |> Enum.join(" ") |> String.downcase()
         missing = Enum.reject(terms, &String.contains?(text, &1))
 

@@ -59,6 +59,19 @@ defmodule DispensaWeb.CatalogCoverageTest do
     %{view: view}
   end
 
+  test "retailer codes and nutrition are visible separately from eligible foods", %{view: view} do
+    for query <- ["pita", "9000454", "6020682"] do
+      render_change(view, "search", %{"query" => query, "store" => "Lidl"})
+      assert has_element?(view, ".receipt-only", "Pane pita")
+      assert has_element?(view, ".receipt-only", "latte")
+      assert has_element?(view, ".receipt-only details", "237 kcal")
+      refute has_element?(view, ".food", "Pane pita")
+    end
+
+    render_change(view, "search", %{"query" => "pita", "store" => "Tigros"})
+    refute has_element?(view, ".receipt-only")
+  end
+
   test "switching lists preserves the search and store and keeps the pantry untouched", %{
     view: view
   } do

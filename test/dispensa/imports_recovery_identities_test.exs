@@ -85,6 +85,29 @@ defmodule Dispensa.Imports.RecoveryIdentitiesTest do
     end
   end
 
+  test "a source with an ingredient warning identifies the purchase only for a matching variant" do
+    raw = Recovery.identities(%{candidates: %{}}, %{})
+    assert %{"p1" => [id]} = Recovery.suggestions([row("PANE PITA")], raw, "Lidl")
+    item = raw[id]
+    assert item["receipt_only"]
+    assert item["barcode"] == nil
+    assert item["preview"]["kcal"] == 237
+    assert item["preview"]["fiber"] == nil
+    refute Map.has_key?(item, "kcal")
+    assert %{"p1" => [^id]} = Recovery.suggestions([row("Pane pita 160 g")], raw, "Lidl")
+
+    for other <- ["PANE", "PANE 160 G", "PANE PITA 650G", "PANE PITA INTEGRALE"] do
+      assert %{} == Recovery.suggestions([row(other)], raw, "Lidl")
+    end
+
+    assert %{} == Recovery.suggestions([row("PANE PITA")], raw, "Esselunga")
+    # A materialized personal food with the same source cannot promote this purchase.
+    foods = %{"my-food" => Map.take(item, ~w(name store source))}
+    assert Recovery.identities(%{candidates: %{}}, foods)[id] == item
+    body = %{"receipt_aliases" => %{"lidl:pane pita" => id}}
+    assert Dispensa.Imports.Identities.resolve(body, foods) == body
+  end
+
   test "suggestions respect the shop and variant even for rows with nutritional matches" do
     raw = identities(@item)
     r = %{row("TOFU AFFUMICATO GR 180") | match: :uncertain}

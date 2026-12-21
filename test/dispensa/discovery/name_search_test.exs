@@ -113,6 +113,33 @@ defmodule Dispensa.Discovery.NameSearchTest do
     assert {:ok, []} = request(gate, [])
   end
 
+  test "long OFF page numbers survive as distinct private sources, never as GTINs", %{gate: gate} do
+    a = %{@product | "code" => "1234567890123456789012"}
+    b = %{@product | "code" => "2234567890123456789012"}
+
+    invalid =
+      for code <- ["000000000000000000", "123456789012345/e", "4335619451781", nil],
+          do: %{@product | "code" => code}
+
+    assert {:ok, [one, two]} =
+             request(gate, [
+               %{a | "stores_tags" => ["tigros"]},
+               %{b | "ingredients_text_it" => "latte"},
+               a,
+               a,
+               b | invalid
+             ])
+
+    assert one["source"] == "https://it.openfoodfacts.org/product/" <> a["code"]
+    assert two["source"] == "https://it.openfoodfacts.org/product/" <> b["code"]
+
+    for draft <- [one, two] do
+      assert NameSearch.page_reference?(draft)
+      assert draft["barcode"] == nil
+      assert draft["protein"] == 15
+    end
+  end
+
   test "unreadable responses and contention leave no product data in the limiter", %{gate: gate} do
     start = System.monotonic_time(:millisecond)
 

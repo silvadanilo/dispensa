@@ -22,7 +22,7 @@ defmodule DispensaWeb.ReceiptSearch do
       search_id = {a.ref, a.store, a.doc.body["receipt_search"] == true}
       s = if a.search_id != search_id, do: clear(s), else: s
 
-      seen = for {_, f} <- a.foods, f["barcode"], into: MapSet.new(), do: f["barcode"]
+      seen = Recovery.seen(a.foods)
 
       leads =
         for {key, info} <- Recovery.plan(a.rows, a.known, a.store, a.public_index, seen),
@@ -30,8 +30,7 @@ defmodule DispensaWeb.ReceiptSearch do
           state = if info.query == [] or elem(search_id, 2) == false, do: :offline, else: :queued
           current = s.assigns.leads[key] || Map.put(info, :state, state)
 
-          {key,
-           %{current | drafts: Enum.reject(current.drafts, &MapSet.member?(seen, &1["barcode"]))}}
+          {key, %{current | drafts: Enum.reject(current.drafts, &Recovery.seen?(seen, &1))}}
         end
 
       s |> assign(search_id: search_id, leads: leads) |> next()

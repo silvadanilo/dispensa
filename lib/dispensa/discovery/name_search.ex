@@ -63,8 +63,8 @@ defmodule Dispensa.Discovery.NameSearch do
         drafts =
           for p <- Enum.take(products, 20),
               is_map(p),
-              code = Barcode.normalize(p["code"]),
-              code == p["code"],
+              code = p["code"],
+              code == Barcode.normalize(code) or page_code?(code),
               stocked?(p, store),
               safe_product?(p),
               draft = Barcode.draft(p, code),
@@ -72,9 +72,9 @@ defmodule Dispensa.Discovery.NameSearch do
               String.length(draft["name"]) in 2..90,
               String.length(draft["brand"]) <= 80,
               String.length(draft["ingredients"]) <= 3000,
-              do: Map.put(draft, "store", store)
+              do: draft |> Map.put("store", store) |> Map.put("barcode", Barcode.normalize(code))
 
-        {:ok, Enum.uniq_by(drafts, & &1["barcode"])}
+        {:ok, Enum.uniq_by(drafts, & &1["source"])}
 
       _ ->
         {:error, :format}
@@ -82,6 +82,21 @@ defmodule Dispensa.Discovery.NameSearch do
   end
 
   defp decode(_, _), do: {:error, :format}
+
+  # Some loose goods have long, numeric OFF page IDs. Keep the source URL
+  # for private review, never use it as a barcode or rescue a bad GTIN.
+  defp page_code?(code) when is_binary(code) and byte_size(code) in 15..24,
+    do: Regex.match?(~r/\A[0-9]+\z/, code) and String.trim(code, "0") != ""
+
+  defp page_code?(_), do: false
+
+  def page_reference?(%{
+        "barcode" => nil,
+        "source" => "https://it.openfoodfacts.org/product/" <> code
+      }),
+      do: page_code?(code)
+
+  def page_reference?(_), do: false
 
   defp stocked?(p, store) do
     names = if is_binary(p["stores"]), do: String.split(p["stores"], [",", ";"]), else: []

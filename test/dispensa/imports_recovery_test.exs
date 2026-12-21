@@ -46,6 +46,35 @@ defmodule Dispensa.Imports.RecoveryTest do
     assert %{"x" => %{drafts: []}} = Recovery.plan([row("TOFU VERDE")], %{}, "Lidl", @index)
   end
 
+  test "retail references retain public words, isolate warnings and deduplicate by source" do
+    %{"x" => pita} = Recovery.plan([row("PANE PITA QZPRIVATE")], %{}, "Lidl", @index)
+    assert pita.query == ["pane", "pita"]
+    assert pita.drafts == []
+
+    %{"x" => bread} = Recovery.plan([row("PANE PITA")], %{}, "Lidl", @index)
+
+    hit = %{
+      "source" => "https://it.openfoodfacts.org/product/4750640000000001000000",
+      "name" => "Pane pita",
+      "store" => "Lidl",
+      "barcode" => nil
+    }
+
+    assert Recovery.merge(bread, "Lidl", [hit], %{}) == []
+
+    draft = %{hit | "source" => "https://it.openfoodfacts.org/product/1234567890123456789012"}
+    assert Recovery.merge(bread, "Lidl", [draft, draft], %{}) == [draft]
+    assert Recovery.merge(bread, "Tigros", [draft], %{}) == []
+    assert Recovery.merge(bread, "Lidl", [draft], %{"private" => draft}) == []
+
+    assert Recovery.merge(
+             bread,
+             "Lidl",
+             [%{draft | "source" => "https://example.org/1234567890123456789012"}],
+             %{}
+           ) == []
+  end
+
   test "the same barcode is shown once and never duplicated in a private catalogue" do
     plan = Recovery.plan([row("TOFU ROSSO")], %{}, "Lidl", @index)["x"]
     hit = Map.put(@item, "kcal", 110)

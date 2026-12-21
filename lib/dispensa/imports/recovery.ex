@@ -27,6 +27,7 @@ defmodule Dispensa.Imports.Recovery do
   @local_sources for %{"source" => "https://" <> _} = f <- @partial,
                      is_nil(f["barcode"]),
                      do: f["source"]
+  @receipt_sources for %{"source" => source, "receipt_only" => true} <- @partial, do: source
   @preview_fields ~w(source reason ingredients gluten unit pack nutrition_checked kcal protein carbs fat) ++
                     Dispensa.Nutrients.keys()
 
@@ -36,6 +37,9 @@ defmodule Dispensa.Imports.Recovery do
     cond do
       code = Barcode.normalize(f["barcode"]) ->
         "raw-" <> code
+
+      f["source"] in @receipt_sources and f["receipt_only"] != true ->
+        nil
 
       is_nil(f["barcode"]) and f["source"] in @local_sources ->
         "raw-local-" <> Review.fingerprint(f["source"])
@@ -58,7 +62,7 @@ defmodule Dispensa.Imports.Recovery do
           f["check"] not in ["blocked", "duplicate"],
           do: f
 
-    local = Enum.reject(@partial, &MapSet.member?(sources, &1["source"]))
+    local = Enum.reject(@partial, &(!&1["receipt_only"] && MapSet.member?(sources, &1["source"])))
 
     for f <- pending ++ local,
         id = identity_id(f),
@@ -77,7 +81,7 @@ defmodule Dispensa.Imports.Recovery do
 
       identity =
         f
-        |> Map.take(~w(name brand store source barcode))
+        |> Map.take(~w(name brand store source barcode receipt_only sources article_codes))
         |> Map.merge(%{
           "id" => id,
           "also_at" => f["also_at"] || %{},
@@ -118,8 +122,11 @@ defmodule Dispensa.Imports.Recovery do
           terms = tokens(r.product["name"]),
           ids =
             Enum.reject(r.candidates, fn id ->
-              name = tokens(identities[id]["name"])
-              Enum.any?(@variants, &conflict?(&1, terms, name))
+              item = identities[id]
+              name = tokens(item["name"])
+              # Do not show an ingredient warning on a generic or partial match.
+              (item["receipt_only"] == true and name -- terms != []) or
+                Enum.any?(@variants, &conflict?(&1, terms, name))
             end),
           ids != [],
           into: %{},
@@ -170,7 +177,7 @@ defmodule Dispensa.Imports.Recovery do
           do: w
 
     by_shop =
-      for f <- leads, shop <- Stores.outlets(f), reduce: %{} do
+      for f <- leads, !f["receipt_only"], shop <- Stores.outlets(f), reduce: %{} do
         acc ->
           item = {f, tokens(f["name"]), tokens(f["brand"])}
           Map.update(acc, shop, [item], &[item | &1])
@@ -237,17 +244,33 @@ defmodule Dispensa.Imports.Recovery do
     service.search(store, words)
   end
 
+  # Include page references both on arrival and on refresh. Two different
+  # receipt rows can have outstanding drafts from the same OFF page.
+  def seen(foods) do
+    for {_, food} <- foods,
+        value <- [food["barcode"], food["source"]],
+        value,
+        into: MapSet.new(),
+        do: value
+  end
+
+  def seen?(seen, f) do
+    MapSet.member?(seen, f["barcode"]) or
+      (NameSearch.page_reference?(f) and MapSet.member?(seen, f["source"]))
+  end
+
   def merge(plan, store, hits, foods) do
     options =
       for f <- hits,
           store in Stores.outlets(f),
-          is_binary(Barcode.normalize(f["barcode"])),
+          is_binary(Barcode.normalize(f["barcode"])) or
+            (NameSearch.page_reference?(f) and f["source"] not in @local_sources),
           do: {f, tokens(f["name"]), tokens(f["brand"])}
 
-    seen = for {_, f} <- foods, f["barcode"], into: MapSet.new(), do: f["barcode"]
+    seen = seen(foods)
 
     (rank(options, plan.terms, store, plan.size, seen) ++ plan.drafts)
-    |> Enum.reject(&MapSet.member?(seen, &1["barcode"]))
+    |> Enum.reject(&seen?(seen, &1))
     |> Enum.uniq_by(&(&1["barcode"] || &1["source"]))
     |> Enum.take(4)
   end
@@ -285,7 +308,7 @@ defmodule Dispensa.Imports.Recovery do
 
   defp rank(options, terms, store, size, seen) do
     for {f, name, brand} <- options,
-        not MapSet.member?(seen, f["barcode"]),
+        not seen?(seen, f),
         compatible?(size, f),
         not Enum.any?(@variants, &conflict?(&1, terms, name)),
         matches = Enum.filter(terms, &matches?(&1, name ++ brand)),

@@ -7,5 +7,31 @@
     "unit": "ml",
     "source": "https://prezzodb.it/prodotti/bevande/freeway-aranciata-zero-senza-zucchero-1-5l/",
     "reason": "Verifica che sia la bottiglia da 1,5 l. Servono ingredienti e valori per 100 ml."
+  },
+  {
+    "name": "Pane pita",
+    "brand": "Lidl",
+    "store": "Lidl",
+    "pack": 160,
+    "unit": "g",
+    "article_codes": ["9000454", "6020682"],
+    "source": "https://it.openfoodfacts.org/product/4750640000000001000000",
+    "sources": {
+      "Lidl": "https://www.lidl.it/static/assets/Collecting_Model_01_11_al_30_11_2026_xlsx_IT-2544120.pdf#page=1",
+      "Open Food Facts": "https://it.openfoodfacts.org/product/4750640000000001000000/pane-pita-lidl",
+      "FatSecret": "https://mobile.fatsecret.it/calorie-nutrizione/lidl/pane-pita/100g",
+      "leCalorie": "https://www.lecalorie.it/calorie-valori-nutrizionali/pane-pita-gastronomia-lidl"
+    },
+    "receipt_only": true,
+    "reason": "leCalorie indica latte nell’impasto. Controlla gli ingredienti sul cartellino Lidl.",
+    "preview": {
+      "kcal": 237,
+      "protein": 7.8,
+      "fat": 0.9,
+      "carbs": 48,
+      "saturated": 0.2,
+      "sugars": 1.4,
+      "salt": 0.84
+    }
   }
 ]

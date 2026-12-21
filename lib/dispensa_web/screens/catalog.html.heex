@@ -134,6 +134,7 @@
     <span>
       {item["name"]}
       <small>{product_label(item)} · {item["reason"]}</small>
+      <.receipt_details :if={item["receipt_only"]} item={item} />
     </span>
     <a href="/importa">Solo per scontrini</a>
   </div>

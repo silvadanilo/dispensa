@@ -575,7 +575,7 @@ defmodule DispensaWeb.ImportLive do
     row = Enum.find(a.rows, &(&1.key == key))
     item = a.identities[id]
 
-    if row && Identities.allowed?(row, item, a.store) do
+    if row && !item["receipt_only"] && Identities.allowed?(row, item, a.store) do
       incoming =
         Enum.find(get_in(a.leads, [key, :drafts]) || [], &(Recovery.identity_id(&1) == id))
 
@@ -734,8 +734,12 @@ defmodule DispensaWeb.ImportLive do
            not is_nil(row) && row.match != :excluded && is_binary(p["name"]) &&
              Enum.all?(Map.values(p), &is_binary/1),
          {:ok, food} <- Product.from_form(p, draft),
-         false <-
-           Discovery.Screen.known?(Discovery.Screen.known(a.foods), Map.delete(food, "source")),
+         candidate =
+           if(Discovery.NameSearch.page_reference?(food),
+             do: food,
+             else: Map.delete(food, "source")
+           ),
+         false <- Discovery.Screen.known?(Discovery.Screen.known(a.foods), candidate),
          :ok <- identity_store(draft, a.store, food),
          b = put_in(a.doc.body, ["foods", food["id"]], food),
          b = Identities.resolve(b, %{food["id"] => food}),
@@ -1066,6 +1070,9 @@ defmodule DispensaWeb.ImportLive do
     |> Enum.uniq()
     |> Enum.join(" · ")
   end
+
+  defp identity_status(%{"receipt_only" => true} = f), do: "Solo scontrino · " <> f["reason"]
+  defp identity_status(_), do: "Scheda da completare"
 
   defp lines(assigns) do
     assigns = assign_new(assigns, :others, fn -> %{} end)
