@@ -340,7 +340,13 @@
               <span>
                 <strong>{food["name"]}</strong>
                 <small>
-                  {food["brand"]} · {v.count} × {pack_label(food)}<span :if={food["barcode"]}> · EAN …{String.slice(food["barcode"], -4, 4)}</span>
+                  {food["brand"]} · {v.count} × {pack_label(food)}<span :if={v.count > 1}> = {fmt(v.count * food["pack"])} {food["unit"]}</span>
+                  <span :if={food["barcode"]}>
+                    · EAN …{String.slice(food["barcode"], -4, 4)}
+                  </span>
+                </small>
+                <small :if={food["receipt_confirmation"] && food["nutrition_note"]}>
+                  {food["nutrition_note"]}
                 </small>
               </span>
             </button>
@@ -536,7 +542,9 @@
           <small :for={w <- r.warnings}>{w}</small>
           <form id={"find-#{r.key}"} phx-change="find" phx-submit="find">
             <label>
-              Cerca nel catalogo {if @store != "", do: "· prima #{@store}"}
+              {if @store != "" && r.lines != [] && !@all_stores,
+                do: "Cerca tra i prodotti " <> @store,
+                else: "Cerca nel catalogo"}
               <input
                 type="search"
                 name="q"
@@ -544,6 +552,10 @@
                 placeholder="Nome, ingrediente, marca o codice"
                 phx-debounce="160"
               />
+            </label>
+            <label :if={@store != "" && r.lines != []} class="check">
+              <input type="checkbox" name="all_stores" value="yes" checked={@all_stores} />
+              Cerca anche negli altri supermercati
             </label>
           </form>
           <% results = matches(r, assigns) %>

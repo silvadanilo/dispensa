@@ -161,6 +161,25 @@ defmodule DispensaWeb.ImportBatchLiveTest do
     assert [{_, %{"receipt" => %{"store" => "Coop"}}}] = Map.to_list(Imports.history(body()))
   end
 
+  test "changing retailer removes other stores' packs and search expands only on request", %{
+    view: view
+  } do
+    assert has_element?(view, "#pack-p1", "Fiocchi di farro")
+    view |> form("#receipt-details", store: "Lidl") |> render_change()
+    refute has_element?(view, "#pack-p1")
+    refute has_element?(view, "#row-p1", "Lumeria")
+    view |> element("#show-link-p1") |> render_click()
+    view |> form("#find-p1", q: "lumeria farro") |> render_change()
+    refute has_element?(view, "#row-p1 [phx-value-id=cereal]")
+    view |> form("#find-p1", q: "lumeria farro", all_stores: "yes") |> render_change()
+    assert has_element?(view, "#row-p1 [phx-value-id=cereal]", "Coop")
+    view |> element("#show-link-p2") |> render_click()
+    refute has_element?(view, "#find-p2 input[name=all_stores][checked]")
+    view |> form("#receipt-details", store: "Coop") |> render_change()
+    assert has_element?(view, "#pack-p1", "Fiocchi di farro")
+    assert Imports.history(body()) == %{}
+  end
+
   test "fill in a missing store on a saved receipt, find the can and remember it privately", %{
     view: view
   } do

@@ -81,6 +81,33 @@ defmodule Dispensa.Imports.ReceiptMatchingTest do
     end
   end
 
+  test "a recognised shop restricts both receipt proposals and manual search before ranking" do
+    foreign = Map.put(@jam, "store", "KoRo")
+    local = Map.put(@jam, "store", "Lidl")
+    shared = Map.put(foreign, "also_at", %{"Lidl" => "shop"})
+    foods = %{"other" => foreign, "shared" => shared, "local" => local}
+    raw = "COMPOSTA ALBICOCCA"
+    assert review(raw, foods, %{}, "Lidl").candidates == ["local", "shared"]
+    assert review(raw, %{"other" => foreign}, %{}, "Lidl").match == :none
+    assert Enum.sort(Review.search(foods, "albicocca", "Lidl", [])) == Enum.sort([local, shared])
+    assert length(Review.search(foods, "albicocca", nil, [])) == 3
+    assert length(review(raw, foods).candidates) == 3
+  end
+
+  test "OCR confusions inside a grade do not match a different grade or preparation" do
+    foods = %{
+      "third" => %{"store" => "Lidl", "name" => "Pesche III scelta"},
+      "second" => %{"store" => "Lidl", "name" => "Pesche II scelta"},
+      "syrup" => %{"store" => "Lidl", "name" => "Pesche sciroppate"}
+    }
+
+    for grade <- ["III", "ITI", "I1I"] do
+      assert review("PESCHE " <> grade <> " SCEL", foods, %{}, "Lidl").candidates == ["third"]
+    end
+
+    assert review("PESCHE II SCEL", foods, %{}, "Lidl").candidates == ["second"]
+  end
+
   test "partial variants stay ambiguous and confirmed stores only reorder plausible options" do
     foods = Map.put(@foods, "jam", Map.put(@jam, "store", "Centro"))
     row = review("COMPOSTA ALBICOCCA", foods, %{}, "Centro")

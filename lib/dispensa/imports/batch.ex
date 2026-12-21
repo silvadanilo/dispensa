@@ -77,6 +77,7 @@ defmodule Dispensa.Imports.Batch do
         count: count,
         pack: food["pack"],
         net_g: food["net_g"],
+        drained_g: food["drained_g"],
         unit: food["unit"],
         row: row
       }
@@ -89,6 +90,7 @@ defmodule Dispensa.Imports.Batch do
   defp needs_choice?(id, _, %{"id" => id}), do: false
   defp needs_choice?(_, %{match: :alias, candidates: [id]}, %{"id" => id}), do: false
   defp needs_choice?(_, %{match: :suggestion}, _), do: true
+  defp needs_choice?(_, _, %{"receipt_confirmation" => true}), do: true
   defp needs_choice?(_, row, food), do: food["manual_only"] == true or length(row.candidates) > 1
 
   defp candidate_ids(id, _) when is_binary(id), do: [id]
@@ -117,7 +119,8 @@ defmodule Dispensa.Imports.Batch do
     id = food["id"]
 
     is_binary(id) and is_nil(body["foods"][id]) and not String.starts_with?(id, "my-") and
-      (food["manual_only"] != true or food["requires_cooking"] == true) and
+      (food["manual_only"] != true or food["requires_cooking"] == true or
+         food["receipt_confirmation"] == true) and
       is_nil(food["duplicate_of"]) and
       food["vegan"] != false and food["verdict"] not in ["blocked", "review"] and
       not Barcode.blocked?(food["name"]) and not Barcode.blocked?(food["ingredients"]) and
@@ -126,16 +129,17 @@ defmodule Dispensa.Imports.Batch do
       not Enum.any?(row.lines, &Regex.match?(@weighed, &1["raw"]))
   end
 
-  # A printed drained weight supports a stock quantity only. An existing
-  # link alone cannot disambiguate a can or authorize a price basis.
+  # A confirmed drained-only pack can be added in its edible unit. Never
+  # choose between two weights without a printed match, or infer a price basis.
   defp drained_pack?(row, food) do
     pack = food["pack"]
 
     food["unit"] == "g" and food["drained_g"] == pack and
-      is_number(food["net_g"]) and food["net_g"] > pack and
       unique_candidate(row) == food["id"] and
       Imports.compatible_pack?(row.product, Map.take(food, ~w(pack unit))) and
-      Enum.all?(row.lines, &Review.receipt_grams?(&1, pack))
+      ((is_nil(food["net_g"]) and food["receipt_confirmation"] == true) or
+         (is_number(food["net_g"]) and food["net_g"] > pack and
+            Enum.all?(row.lines, &Review.receipt_grams?(&1, pack))))
   end
 
   defp pack_count(row) do
@@ -235,7 +239,9 @@ defmodule Dispensa.Imports.Batch do
     Map.new(groups(chosen), fn item ->
       # For drained packs inventory has no pack multiplier or price basis.
       # Add precisely the grams offered in the server-side preview.
-      {unit, qty} = if item.net_g, do: {"g", item.count * item.pack}, else: {"pack", item.count}
+      {unit, qty} =
+        if item.drained_g, do: {"g", item.count * item.pack}, else: {"pack", item.count}
+
       {item.id, %{"mode" => "add", "unit" => unit, "quantity" => to_string(qty)}}
     end)
   end

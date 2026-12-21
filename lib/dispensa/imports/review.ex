@@ -6,6 +6,7 @@ defmodule Dispensa.Imports.Review do
   """
 
   alias Dispensa.Imports.{Document, ReceiptLabels}
+  alias Dispensa.Stores
 
   defdelegate parse(bytes), to: Document
 
@@ -83,14 +84,20 @@ defmodule Dispensa.Imports.Review do
     end
   end
 
-  # Manual lookup is broader than automatic matching. Terms may occur in
-  # different fields, and a store is a ranking hint, never a hard filter.
+  # Filter name-based receipt candidates before ranking, not after
+  # picking a winner. Exact barcodes and confirmed store aliases retain
+  # their identity even when store coverage in the catalogue is incomplete.
+  defp at_store?(food, store),
+    do: store not in Stores.retailers() or store in Stores.outlets(food)
+
+  # A manual lookup can explicitly use the entire catalogue by omitting
+  # the retailer. Query terms may occur in different fields.
   def search(foods, query, store, candidates) do
     terms = words(query) |> Enum.map(&search_term/1)
 
     results =
-      for {id, food} <- foods, terms != [] do
-        outlets = Dispensa.Stores.outlets(food)
+      for {id, food} <- foods, terms != [], at_store?(food, store) do
+        outlets = Stores.outlets(food)
         name = normalize(food["name"])
         fields = [name, food["brand"], food["barcode"], food["ingredients"] | outlets]
         text = fields |> Enum.join(" ") |> String.downcase()
@@ -162,7 +169,7 @@ defmodule Dispensa.Imports.Review do
         receipt_matches(p, index, store)
 
       true ->
-        similar(p, index, brand, words)
+        similar(p, index, brand, words, if(lines != [], do: store))
     end
   end
 
@@ -221,12 +228,19 @@ defmodule Dispensa.Imports.Review do
 
   defp rank_receipt(p, index, store, description, size) do
     initial = if size && Regex.match?(~r/\s[a-z]\z/, description), do: String.last(description)
-    tokens = description |> words() |> Enum.map(&ReceiptLabels.glyphs/1)
+    # A serif I is often read as T or 1 in the grade before "scelta".
+    # Never rewrite the purchased label or turn an explicit I/II into III.
+    tokens =
+      description
+      |> String.replace(~r/\b(?:iti|i1i|1ii|ii1) (?=scel)/u, "iii ")
+      |> words()
+      |> Enum.map(&ReceiptLabels.glyphs/1)
 
     ids =
       for token <- tokens,
           key <- head_keys(token),
           id <- Map.get(index.heads, key, []),
+          at_store?(index.cards[id].food, store),
           uniq: true,
           do: id
 
@@ -237,27 +251,18 @@ defmodule Dispensa.Imports.Review do
           is_nil(initial) or String.starts_with?(card.brand, initial),
           not incompatible?(p, "", card),
           score = receipt_score(tokens, card, size) do
-        preferred = store in Dispensa.Stores.outlets(card.food) and not is_nil(store)
+        preferred = store in Stores.outlets(card.food) and not is_nil(store)
         {-score, not preferred, length(card.words), id}
       end
 
-    hits = Enum.sort(ranked)
+    case Enum.sort(ranked) do
+      [] ->
+        case canned_suggestions(p, index, ids, store, tokens, size) do
+          [] -> {:none, []}
+          suggestions -> {:suggestion, suggestions}
+        end
 
-    # A better text match from another retailer must not preselect
-    # its pack size when this store has a plausible canned alternative.
-    suggestions =
-      if hits == [] or (store not in [nil, ""] and match?([{_, true, _, _} | _], hits)),
-        do: canned_suggestions(p, index, ids, store, tokens, size),
-        else: []
-
-    case {suggestions, hits} do
-      {[_ | _], _} ->
-        {:suggestion, suggestions}
-
-      {[], []} ->
-        {:none, []}
-
-      {[], [{best, _, _, _} | _]} ->
+      [{best, _, _, _} | _] = hits ->
         # A weaker, misspelled alternative should not compete with an
         # exact description. Equal evidence still needs a variant check.
         ids = for {^best, _, _, id} <- hits, do: id
@@ -349,7 +354,7 @@ defmodule Dispensa.Imports.Review do
 
   # Use hints only to order candidates independently supported by words
   # and format. No name-based match can resolve a conflicting known GTIN.
-  defp similar(p, index, brand, words) do
+  defp similar(p, index, brand, words, store) do
     hints = [p["catalog_id_hint"] | p["candidates"] || []]
 
     matches =
@@ -358,6 +363,7 @@ defmodule Dispensa.Imports.Review do
     ranked =
       for id <- matches,
           card = index.cards[id],
+          at_store?(card.food, store),
           not incompatible?(p, brand, card),
           is_nil(p["barcode_candidate"]) or is_nil(card.food["barcode"]) or
             p["barcode_candidate"] == card.food["barcode"],

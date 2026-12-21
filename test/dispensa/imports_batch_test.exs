@@ -126,8 +126,15 @@ defmodule Dispensa.Imports.BatchTest do
     assert variants(local) == []
     assert [%{id: "fruit", count: 2}, %{id: "juice"}] = options(local)
     elsewhere = %{local | rows: Review.rows(c.doc, c.foods, aliases, "Lidl")}
-    assert [%{id: "juice"}] = options(elsewhere)
-    assert [%{ids: [_, _]}] = variants(elsewhere)
+    assert [] == options(elsewhere)
+    assert [] == variants(elsewhere)
+
+    both =
+      Map.new(c.foods, fn {id, food} -> {id, Map.put(food, "also_at", %{"Lidl" => "shop"})} end)
+
+    shared = %{elsewhere | foods: both, rows: Review.rows(c.doc, both, aliases, "Lidl")}
+    assert [%{id: "juice"}] = options(shared)
+    assert [%{ids: [_, _]}] = variants(shared)
 
     {:ok, linked} = Imports.link(body, c.ref, hd(local.rows), c.foods["oats"], "Coop", false)
     assert [%{id: "oats", count: 2}, %{id: "juice"}] = options(%{local | body: linked})
@@ -267,6 +274,50 @@ defmodule Dispensa.Imports.BatchTest do
     refute item["price_basis"][a.key]
     refute item["price_basis"][b.key]
     assert options(%{c | body: saved}) == []
+  end
+
+  test "a drained-only catalogue format requires a choice and adds grams without a net price" do
+    can =
+      @can
+      |> Map.delete("net_g")
+      |> Map.merge(%{"manual_only" => true, "receipt_confirmation" => true})
+
+    c = sample("2x CECI BOSCO 3,60\nTOTALE 3,60", %{"can" => can})
+    assert [] == options(c)
+    assert [%{key: key, ids: ["can"], count: 2}] = variants(c)
+    assert {:error, _} = commit(c, [key])
+    opts = Map.put(@opts, :choices, %{key => "can"})
+    assert {:ok, saved} = commit(c, [key], opts)
+    assert saved["stock"]["can"] == 420
+    assert is_nil(Imports.entry(saved, c.ref)["price_basis"][key])
+    assert {:error, _} = commit(%{c | body: saved}, [key], opts)
+
+    for fields <- [
+          %{"receipt_confirmation" => false},
+          %{"vegan" => false},
+          %{"verdict" => "review"}
+        ] do
+      foods = %{"can" => Map.merge(can, fields)}
+      assert [] == variants(%{c | foods: foods})
+      assert {:error, _} = commit(%{c | foods: foods}, [key], opts)
+    end
+  end
+
+  test "the two smoked tofu barcodes stay distinct and both yield the outer pack weight" do
+    foods = Kitchen.catalog("catalog")
+    c = sample("3x TOFU AFFUMICATO BIO 5,40\nTOTALE 5,40", foods)
+    c = %{c | rows: Review.rows(c.doc, foods, %{}, "Lidl")}
+    assert [] == options(c)
+    assert [%{key: key, ids: ids, count: 3}] = variants(c)
+    assert Enum.sort(ids) == ["off-4335619451780", "tofu-affumicato"]
+
+    for id <- ids do
+      opts = Map.put(%{@opts | store: "Lidl"}, :choices, %{key => id})
+      assert {:ok, saved} = commit(c, [key], opts)
+      assert saved["stock"][id] == 540
+      assert Imports.entry(saved, c.ref)["links"][key] == id
+      assert Map.take(saved["stock"], ids) == %{id => 540}
+    end
   end
 
   test "a saved receipt can add a single drained can without a printed multiplier" do

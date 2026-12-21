@@ -59,6 +59,7 @@ defmodule DispensaWeb.ImportLive do
       photo_digest: nil,
       picked: nil,
       query: "",
+      all_stores: false,
       selected: nil,
       filter: :all,
       inventory: [],
@@ -346,6 +347,11 @@ defmodule DispensaWeb.ImportLive do
 
     if p["store"] in (Stores.retailers() ++ [""]) && is_binary(p["date"]) &&
          byte_size(p["date"]) <= 10 && !a.item["receipt"] do
+      s =
+        if p["store"] != a.store,
+          do: assign(s, picked: nil, selected: nil, draft: nil, all_stores: false, choices: %{}),
+          else: s
+
       s
       |> assign(store: p["store"], date: p["date"], store_override: p["store"])
       |> reconcile()
@@ -452,14 +458,15 @@ defmodule DispensaWeb.ImportLive do
         assign(s,
           picked: if(a.picked == key, do: nil, else: key),
           query: "",
+          all_stores: false,
           draft: nil,
           selected: a.known[key] || if(length(row.candidates) == 1, do: hd(row.candidates))
         )
     end
   end
 
-  defp act("find", %{"q" => q}, s, _) when is_binary(q) and byte_size(q) <= 200,
-    do: assign(s, query: q, selected: nil, draft: nil)
+  defp act("find", %{"q" => q} = p, s, _) when is_binary(q) and byte_size(q) <= 200,
+    do: assign(s, query: q, all_stores: p["all_stores"] == "yes", selected: nil, draft: nil)
 
   defp act("choose", %{"id" => id}, s, a) when is_map_key(a.foods, id),
     do: assign(s, selected: id, draft: nil)
@@ -768,7 +775,8 @@ defmodule DispensaWeb.ImportLive do
     if String.trim(a.query) == "" do
       Enum.map(row.candidates, &a.foods[&1])
     else
-      Review.search(a.foods, a.query, a.store, row.candidates)
+      store = if !a.all_stores && row.lines != [], do: a.store
+      Review.search(a.foods, a.query, store, row.candidates)
     end
   end
 
