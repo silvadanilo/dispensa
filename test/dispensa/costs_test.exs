@@ -110,6 +110,22 @@ defmodule Dispensa.CostsTest do
     assert %{} == (kitchen() |> buy("a", nil, 200, nil) |> costs()).prices
   end
 
+  test "purchases for others do not consume the weekly budget or inform personal prices" do
+    b = kitchen() |> buy("a", "2025-01-08", 300, 2)
+    {:ok, b} = Costs.set_budget(b, "5")
+    receipt = Imports.entry(b, "a")["receipt"]
+    assert {:error, _} = Imports.set_others(b, "a", %{"missing" => true})
+    assert {:ok, split} = Imports.set_others(b, "a", %{"q" => true})
+    assert Imports.entry(split, "a")["receipt"] == receipt
+    assert Imports.personal_links(Imports.entry(split, "a")) == %{}
+    s = costs(split)
+    assert s.spent == 13
+    assert s.prices == %{}
+    assert Costs.planning(split, %{"x" => @food}, "2025-01-06", @monday).remaining == 487
+    {:ok, restored} = Imports.set_others(split, "a", %{})
+    assert costs(restored) == costs(b)
+  end
+
   test "volume stays in litres, zero price is known, protein prices require a usable basis" do
     food = %{@food | "unit" => "ml", "protein" => 0}
     b = kitchen() |> buy("a", nil, 0, 1, food: food)

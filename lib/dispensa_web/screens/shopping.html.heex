@@ -40,7 +40,7 @@
     <div class="stack">
       <div>
         <div class="row">
-          <span>Scontrini della settimana</span><strong>{Dispensa.Costs.euro(cost.spent)}</strong>
+          <span>La mia spesa della settimana</span><strong>{Dispensa.Costs.euro(cost.spent)}</strong>
         </div>
         <small :if={cost.undated > 0}>
           Scontrini senza data esclusi dal totale settimanale · {cost.undated}
@@ -75,7 +75,7 @@
         </small>
       </form>
       <small>
-        Per le stime usiamo la media dei tuoi prezzi dopo gli sconti, anche senza data, per lo stesso prodotto e formato. Il budget somma gli scontrini datati, incluse le altre spese, e gli acquisti mancanti. Spunta gli acquisti o conferma le scorte per aggiornare la lista.
+        Per le stime usiamo la media dei tuoi prezzi dopo gli sconti, anche senza data, per lo stesso prodotto e formato. Il budget somma la tua parte degli scontrini datati e gli acquisti mancanti. Le voci «Solo spesa» contano nel budget. Quelle «Per altri» sono escluse. Spunta gli acquisti o conferma le scorte per aggiornare la lista.
       </small>
     </div>
   </details>

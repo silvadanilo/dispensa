@@ -70,6 +70,12 @@ defmodule Dispensa.Costs do
     }
   end
 
+  def personal_cents(receipt, others) do
+    for line <- receipt["lines"], others[line["key"]] == true, reduce: receipt["total_cents"] do
+      total -> total - line["paid_cents"]
+    end
+  end
+
   defp history(body, foods, start, monday) do
     finish = Date.to_iso8601(Date.add(monday, 6))
 
@@ -80,10 +86,10 @@ defmodule Dispensa.Costs do
           do: {entry, receipt}
 
     spent =
-      for {_, %{"date" => date, "total_cents" => cents}} <- receipts,
+      for {entry, %{"date" => date} = receipt} <- receipts,
           is_binary(date) and date >= start,
           reduce: 0 do
-        total -> total + cents
+        total -> total + personal_cents(receipt, entry["for_others"])
       end
 
     prices = prices(receipts, foods)
@@ -153,6 +159,7 @@ defmodule Dispensa.Costs do
       for {item, receipt} <- receipts,
           line <- receipt["lines"],
           key = line["key"],
+          !item["for_others"][key],
           id = item["links"][key],
           food = foods[id],
           basis = item["price_basis"][key],

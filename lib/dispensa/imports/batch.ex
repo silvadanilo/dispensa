@@ -17,7 +17,16 @@ defmodule Dispensa.Imports.Batch do
     eligible = MapSet.new(options, & &1.key)
     # A movement closes the whole food on this receipt. Do not lose an
     # already linked loose or uncertain line by loading only its fixed packs.
-    manual = MapSet.new(for {key, id} <- item["links"] || %{}, key not in eligible, do: id)
+    review_keys = MapSet.new(for r <- rows, r.match != :excluded, do: r.key)
+
+    manual =
+      MapSet.new(
+        for {key, id} <- Imports.personal_links(item),
+            key in review_keys,
+            key not in eligible,
+            do: id
+      )
+
     Enum.reject(options, &(&1.id in manual))
   end
 
@@ -25,6 +34,7 @@ defmodule Dispensa.Imports.Batch do
     for row <- rows,
         row.match != :excluded and row.product["expense_only"] != true,
         !item["expense_only"][row.key],
+        !item["for_others"][row.key],
         row.lines != [] and row.observations == [],
         id = item["links"][row.key] || unique_candidate(row),
         !item["changes"][id],
@@ -42,6 +52,7 @@ defmodule Dispensa.Imports.Batch do
         after: total,
         count: count,
         pack: food["pack"],
+        net_g: food["net_g"],
         unit: food["unit"],
         row: row
       }
@@ -69,8 +80,20 @@ defmodule Dispensa.Imports.Batch do
       food["vegan"] != false and food["verdict"] not in ["blocked", "review"] and
       not Barcode.blocked?(food["name"]) and not Barcode.blocked?(food["ingredients"]) and
       food["unit"] in ["g", "ml"] and is_number(food["pack"]) and food["pack"] > 0 and
-      Imports.compatible_pack?(row.product, food) and
+      (Imports.compatible_pack?(row.product, food) or drained_pack?(row, food)) and
       not Enum.any?(row.lines, &Regex.match?(@weighed, &1["raw"]))
+  end
+
+  # A printed drained weight supports a stock quantity only. An existing
+  # link alone cannot disambiguate a can or authorize a price basis.
+  defp drained_pack?(row, food) do
+    pack = food["pack"]
+
+    food["unit"] == "g" and food["drained_g"] == pack and
+      is_number(food["net_g"]) and food["net_g"] > pack and
+      unique_candidate(row) == food["id"] and
+      Imports.compatible_pack?(row.product, Map.take(food, ~w(pack unit))) and
+      Enum.all?(row.lines, &Review.receipt_grams?(&1, pack))
   end
 
   defp pack_count(row) do
@@ -111,7 +134,7 @@ defmodule Dispensa.Imports.Batch do
          {:ok, linked} <- link_selected(saved, ref, chosen, foods),
          inventory = Imports.inventory(linked, ref, Enum.map(chosen, & &1.row), foods),
          true <- length(inventory) == MapSet.size(ids),
-         {:ok, changes} <- Imports.changes(inventory, purchases(inventory), true) do
+         {:ok, changes} <- Imports.changes(inventory, purchases(chosen), true) do
       Imports.apply_changes(linked, ref, rows, changes, opts.distinct, doc)
     else
       {:error, _} = error -> error
@@ -139,14 +162,20 @@ defmodule Dispensa.Imports.Batch do
   end
 
   def record(body, ref, doc, rows, opts) do
-    with {:ok, next} <- Imports.record(body, ref, doc, rows, opts.store, opts.date, opts.distinct) do
-      Enum.reduce_while(Map.get(opts, :expenses, []), {:ok, next}, fn key, {:ok, acc} ->
-        case expense(acc, ref, Enum.find(rows, &(&1.key == key)), true) do
-          {:ok, _} = ok -> {:cont, ok}
-          error -> {:halt, error}
-        end
-      end)
+    with {:ok, saved} <-
+           Imports.record(body, ref, doc, rows, opts.store, opts.date, opts.distinct),
+         {:ok, next} <- record_expenses(saved, ref, rows, Map.get(opts, :expenses, [])) do
+      Imports.set_others(next, ref, Map.get(opts, :others, %{}))
     end
+  end
+
+  defp record_expenses(body, ref, rows, keys) do
+    Enum.reduce_while(keys, {:ok, body}, fn key, {:ok, acc} ->
+      case expense(acc, ref, Enum.find(rows, &(&1.key == key)), true) do
+        {:ok, _} = ok -> {:cont, ok}
+        error -> {:halt, error}
+      end
+    end)
   end
 
   defp link_selected(body, ref, chosen, foods) do
@@ -160,9 +189,12 @@ defmodule Dispensa.Imports.Batch do
     end)
   end
 
-  defp purchases(items) do
-    Map.new(items, fn item ->
-      {item.id, %{"mode" => "add", "unit" => "pack", "quantity" => to_string(item.bought)}}
+  defp purchases(chosen) do
+    Map.new(groups(chosen), fn item ->
+      # For drained packs inventory has no pack multiplier or price basis.
+      # Add precisely the grams offered in the server-side preview.
+      {unit, qty} = if item.net_g, do: {"g", item.count * item.pack}, else: {"pack", item.count}
+      {item.id, %{"mode" => "add", "unit" => unit, "quantity" => to_string(qty)}}
     end)
   end
 
@@ -174,7 +206,8 @@ defmodule Dispensa.Imports.Batch do
     lines = item["receipt"]["lines"] || []
 
     if is_binary(key) and Enum.any?(lines, &(&1["key"] == key)) and
-         row.product["expense_only"] != true and is_nil(item["changes"][id]) do
+         row.product["expense_only"] != true and !item["for_others"][key] and
+         is_nil(item["changes"][id]) do
       flags = item["expense_only"] || %{}
 
       updated =

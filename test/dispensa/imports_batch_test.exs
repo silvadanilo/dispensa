@@ -23,6 +23,17 @@ defmodule Dispensa.Imports.BatchTest do
     "unit" => "ml"
   }
   @foods %{"oats" => @oats, "juice" => @juice}
+  @can %{
+    "id" => "can",
+    "name" => "Ceci al naturale",
+    "brand" => "Bosco",
+    "store" => "Coop",
+    "ingredients" => "Ceci, acqua e sale",
+    "unit" => "g",
+    "pack" => 210,
+    "net_g" => 360,
+    "drained_g" => 210
+  }
   @receipt """
   FIOCCHI AVENA BOSCO 2,10
   SCONTO -0,20
@@ -111,7 +122,59 @@ defmodule Dispensa.Imports.BatchTest do
     end
   end
 
-  test "unknown packs, drained weights and ambiguous matches require individual review" do
+  test "an explicit drained weight adds the displayed grams without inferring a price basis" do
+    c =
+      sample(
+        "CECI GR.210 Bb 1,20\nCECI GR.210 Bb 1,20\n2x CECI 210 G B 2,40\nTOTALE 4,80",
+        %{"can" => @can}
+      )
+
+    c = %{c | body: put_in(c.body, ["stock", "can"], 10)}
+    [a, b] = c.rows
+    assert is_nil(a.packages)
+    assert b.packages == 2
+    assert [%{count: 2}, %{count: 2}] = options(c)
+    assert [%{count: 4, pack: 210, net_g: 360, after: 850}] = Batch.groups(options(c))
+    assert {:error, _} = commit(c, [a.key])
+    assert {:ok, saved} = commit(c, [a.key, b.key])
+    assert saved["stock"]["can"] == 850
+    item = Imports.entry(saved, c.ref)
+    assert item["changes"]["can"]["delta"] == 840
+    refute item["price_basis"][a.key]
+    refute item["price_basis"][b.key]
+    assert options(%{c | body: saved}) == []
+  end
+
+  test "a saved receipt can add a single drained can without a printed multiplier" do
+    c = sample("CECI GR.210 B 1,20\nTOTALE 1,20", %{"can" => @can})
+    {:ok, body} = Imports.record(c.body, c.ref, c.doc, c.rows, "Coop", "", false)
+    {:ok, doc} = Resume.open(body, c.ref)
+    [row] = rows = Review.rows(doc, c.foods, %{}, "Coop")
+    assert {:ok, saved} = commit(%{c | body: body, doc: doc, rows: rows}, [row.key])
+    assert saved["stock"]["can"] == 210
+    assert map_size(Imports.history(saved)) == 1
+  end
+
+  test "a linked can still requires one matching drained weight and an unambiguous card" do
+    for {raw, foods} <- [
+          {"CECI BOSCO", %{"can" => @can}},
+          {"CECI 360G", %{"can" => @can}},
+          {"CECI 210ML", %{"can" => @can}},
+          {"CECI 210G 360G", %{"can" => @can}},
+          {"CECI 0,210 GR", %{"can" => @can}},
+          {"CECI 210G", %{"can" => %{@can | "net_g" => 180}}},
+          {"CECI 210G", %{"can" => %{@can | "drained_g" => 150}}},
+          {"CECI 210G", %{"can" => @can, "other" => %{@can | "id" => "other"}}}
+        ] do
+      c = sample(raw <> " 1,20\nTOTALE 1,20", foods)
+      [row] = c.rows
+      {:ok, body} = Imports.link(c.body, c.ref, row, foods["can"], "", false)
+      assert options(%{c | body: body}) == []
+      assert {:error, _} = commit(%{c | body: body}, [row.key])
+    end
+  end
+
+  test "unknown packs, incomplete drained weights and ambiguous matches require individual review" do
     for foods <- [
           put_in(@foods, ["oats", "pack"], nil),
           put_in(@foods, ["oats", "net_g"], 410),
@@ -236,5 +299,21 @@ defmodule Dispensa.Imports.BatchTest do
     refute Imports.entry(restored, c.ref)["expense_only"][a.key]
     assert {:ok, saved} = commit(%{c | body: restored}, [a.key])
     assert {:error, _} = Batch.expense(saved, c.ref, a, true)
+  end
+
+  test "a personal exclusion blocks both batch and manual entry even with a pre-existing link" do
+    c = sample()
+    [a, b] = c.rows
+    {:ok, linked} = Imports.link(c.body, c.ref, a, @oats, "", false, :one_per_line)
+    opts = Map.put(@opts, :others, %{a.key => true})
+    assert {:error, _} = commit(%{c | body: linked}, [a.key], opts)
+    assert {:ok, saved} = commit(%{c | body: linked}, [b.key], opts)
+    assert Imports.inventory(saved, c.ref, c.rows, c.foods) == []
+    assert options(%{c | body: saved}) == []
+    assert {:error, _} = Imports.link(saved, c.ref, a, @oats, "", false)
+    assert {:error, _} = Imports.set_others(saved, c.ref, %{b.key => true})
+    assert {:ok, restored} = Imports.set_others(saved, c.ref, %{})
+    assert [%{count: 2, id: "oats"}] = options(%{c | body: restored})
+    assert restored["stock"] == saved["stock"]
   end
 end

@@ -11,6 +11,32 @@ defmodule Dispensa.Imports do
   def entry(body, ref), do: history(body)[ref] || %{}
   def aliases(body), do: body["receipt_aliases"] || %{}
 
+  # A receipt is immutable. Keep the buyer's selection on the private
+  # entry, so changing it never alters the printed total or fingerprint.
+  def personal_links(item) do
+    Map.drop(item["links"] || %{}, Map.keys(item["for_others"] || %{}))
+  end
+
+  def set_others(body, ref, flags) when is_map(flags) do
+    item = entry(body, ref)
+    previous = item["for_others"] || %{}
+    keys = MapSet.new(item["receipt"]["lines"] || [], & &1["key"])
+
+    valid =
+      Enum.all?(flags, fn {key, value} ->
+        value == true and is_binary(key) and key in keys
+      end)
+
+    changed = Enum.filter(Map.keys(previous) ++ Map.keys(flags), &(previous[&1] != flags[&1]))
+    locked = Enum.any?(changed, fn key -> item["changes"][item["links"][key]] != nil end)
+
+    cond do
+      !item["receipt"] or not valid or locked -> reject("Controlla i prodotti già caricati.")
+      previous == flags -> {:ok, body}
+      true -> put(body, ref, %{"for_others" => flags})
+    end
+  end
+
   defp put(body, ref, attrs) do
     item =
       Map.merge(entry(body, ref), attrs) |> Map.put_new("created", System.system_time(:second))
@@ -101,7 +127,8 @@ defmodule Dispensa.Imports do
 
     cond do
       row.match == :excluded or row.product["expense_only"] == true or
-        item["expense_only"][row.key] == true or !is_map(food) ->
+        item["expense_only"][row.key] == true or item["for_others"][row.key] == true or
+          !is_map(food) ->
         reject("Scegli una scheda da collegare.")
 
       barcode && food["barcode"] != barcode ->
@@ -173,7 +200,7 @@ defmodule Dispensa.Imports do
     item = entry(body, ref)
 
     rows
-    |> Enum.reject(&(&1.match == :excluded))
+    |> Enum.reject(&(&1.match == :excluded || item["for_others"][&1.key]))
     |> Enum.group_by(&item["links"][&1.key])
     |> Enum.flat_map(fn {id, parts} ->
       food = foods[id]
@@ -287,7 +314,7 @@ defmodule Dispensa.Imports do
   # Only a staged server-side preview can be passed here.
   def apply_changes(body, ref, rows, changes, distinct, file \\ %{}) do
     item = entry(body, ref)
-    linked = Map.values(item["links"] || %{})
+    linked = Map.values(personal_links(item))
 
     if not distinct and similar(body, ref, file, rows) != [] do
       reject("Controlla se hai già contato queste confezioni.")

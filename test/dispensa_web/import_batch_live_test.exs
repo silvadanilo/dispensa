@@ -169,6 +169,64 @@ defmodule DispensaWeb.ImportBatchLiveTest do
     assert body()["stock"] == before.body["stock"]
   end
 
+  test "unchecking a product excludes every occurrence and its discounts from personal spending",
+       %{view: view, before: before} do
+    old = batch(view, ["p1", "p2"])
+    assert has_element?(view, "#mine-p1[aria-checked=true]")
+    view |> element("#mine-p1") |> render_click()
+    assert has_element?(view, "#mine-p1[aria-checked=false]", "Per altri")
+    assert has_element?(view, "#my-total", "4,75 €")
+    assert has_element?(view, "#my-total", "4,04 €")
+    refute has_element?(view, "#row-p1")
+    refute has_element?(view, @first)
+    render_submit(view, "record", old)
+    assert Kitchen.load(:home) == before
+    render_submit(view, "record", batch(view, ["p2"]))
+    [{ref, item}] = Map.to_list(Imports.history(body()))
+    assert item["for_others"] == %{"p1" => true}
+    assert item["receipt"]["total_cents"] == 879
+    assert body()["stock"] == %{"cereal" => 45, "juice" => 400}
+    assert has_element?(view, "#history .imp-split", "4,75 €")
+    render_click(view, "reset")
+    render_click(view, "resume", %{"ref" => ref})
+    assert has_element?(view, "#mine-p2[disabled]")
+    assert has_element?(view, "#mine-p1[aria-checked=false]")
+    refute has_element?(view, @first)
+    saved = Kitchen.load(:home)
+
+    for key <- ["p2", "absent"] do
+      render_click(view, "ownership", %{"ref" => ref, "key" => key, "mine" => "no"})
+      assert Kitchen.load(:home) == saved
+    end
+
+    view |> element("#mine-p1") |> render_click()
+    assert has_element?(view, @first)
+    assert Imports.entry(body(), ref)["for_others"] == %{}
+    assert Imports.entry(body(), ref)["receipt"] == item["receipt"]
+    assert body()["stock"] == saved.body["stock"]
+  end
+
+  test "items without a catalog match can be assigned to someone else on this receipt only",
+       %{view: view} do
+    render_click(view, "reset")
+    render_submit(view, "analyze", %{"text" => "REGALO XQZ 1,70\nSCONTO -0,20\nTOTALE 1,50"})
+    refute has_element?(view, "#quick-stock")
+    assert has_element?(view, "#row-p1")
+    view |> element("#mine-p1") |> render_click()
+    refute has_element?(view, "#row-p1")
+    assert has_element?(view, "#my-total strong", "0,00 €")
+    {ref, item} = recorded(view)
+    assert item["for_others"] == %{"p1" => true}
+    assert item["receipt"]["total_cents"] == 150
+    render_click(view, "reset")
+    render_submit(view, "analyze", %{"text" => "REGALO XQZ 2,10\nTOTALE 2,10"})
+    assert has_element?(view, "#mine-p1[aria-checked=true]")
+    assert has_element?(view, "#row-p1")
+    render_click(view, "ownership", %{"ref" => ref, "key" => "p1", "mine" => "no"})
+    assert has_element?(view, "#mine-p1[aria-checked=true]")
+    assert Imports.aliases(body()) == %{}
+  end
+
   test "a stale confirmation cannot overwrite a change from another device", %{
     view: view,
     before: before

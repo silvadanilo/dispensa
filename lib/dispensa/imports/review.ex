@@ -130,20 +130,34 @@ defmodule Dispensa.Imports.Review do
   # change the source line, infer stock, or promote a guess to an alias.
   @measure ~r/\b(kg|gr|gp|g|ml|cl)\s*(\d{1,5})\b|\b(\d{1,5})\s*(kg|gr|gp|g|ml|cl)\b/u
 
+  # For drained packs, require a single printed weight on each original
+  # line. The till multiplier is a count, not a second weight. Reject
+  # other numbers, including a decimal split by punctuation normalization.
+  def receipt_grams?(line, grams) do
+    raw = line["raw"]
+    name = if line["packages"], do: String.replace(raw, ~r/^\d{1,4}\s*[x×]\s+/iu, ""), else: raw
+    text = normalize(name)
+
+    measure(text) == {"g", grams} and
+      not Regex.match?(~r/\d/u, String.replace(text, @measure, " "))
+  end
+
+  defp measure(text) do
+    case Regex.scan(@measure, text) do
+      [] -> nil
+      [[_, unit, count]] -> receipt_size(unit, count)
+      [[_, "", "", count, unit]] -> receipt_size(unit, count)
+      _ -> :ambiguous
+    end
+  end
+
   defp receipt_matches(p, index, store) do
     text =
       p["name"]
       |> String.replace(~r/\b([0158]{1,2})[,.)]\s*(?=\p{L}{2})/u, "\\1")
       |> normalize()
 
-    size =
-      case Regex.scan(@measure, text) do
-        [] -> nil
-        [[_, unit, count]] -> receipt_size(unit, count)
-        [[_, "", "", count, unit]] -> receipt_size(unit, count)
-        _ -> :ambiguous
-      end
-
+    size = measure(text)
     description = String.replace(text, @measure, " ") |> String.trim()
 
     case rank_receipt(p, index, store, description, size) do

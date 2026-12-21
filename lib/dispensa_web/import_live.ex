@@ -1,7 +1,7 @@
 defmodule DispensaWeb.ImportLive do
   use Phoenix.LiveView
   import DispensaWeb.Display, only: [icon: 1, fmt: 1, matches_text?: 2]
-  alias Dispensa.{Barcode, Discovery, Imports, Kitchen, Product, Stores}
+  alias Dispensa.{Barcode, Costs, Discovery, Imports, Kitchen, Product, Stores}
   alias Dispensa.Imports.{Batch, Resume, Review, Scan, Vision}
   alias DispensaWeb.Auth
 
@@ -66,6 +66,7 @@ defmodule DispensaWeb.ImportLive do
       source: nil,
       quick: [],
       expenses: %{},
+      others: %{},
       skipped: [],
       receipt_scan: false,
       batch_token: nil
@@ -88,7 +89,7 @@ defmodule DispensaWeb.ImportLive do
       Enum.find(receipts, fn {_, item} ->
         map_size(item["changes"] || %{}) == 0 and
           Enum.any?(item["receipt"]["lines"], fn l ->
-            l["key"] && !item["expense_only"][l["key"]]
+            l["key"] && !item["expense_only"][l["key"]] && !item["for_others"][l["key"]]
           end)
       end)
 
@@ -109,11 +110,12 @@ defmodule DispensaWeb.ImportLive do
     item = Imports.entry(b, a.ref)
     store = item["receipt"]["store"] || a.store
     expenses = if item["receipt"], do: item["expense_only"] || %{}, else: a.expenses
+    others = if item["receipt"], do: item["for_others"] || %{}, else: a.others
 
     rows =
       Review.rows(a.file, a.foods, Imports.aliases(b), store)
       |> Enum.map(fn r ->
-        if expenses[r.key], do: %{r | match: :excluded, candidates: []}, else: r
+        if expenses[r.key] || others[r.key], do: %{r | match: :excluded, candidates: []}, else: r
       end)
 
     inventory = Imports.inventory(b, a.ref, rows, a.foods)
@@ -126,15 +128,16 @@ defmodule DispensaWeb.ImportLive do
       end
 
     # Bind the submitted choices to this preview and kitchen revision.
-    token = Review.fingerprint({a.ref, a.doc.version, store, expenses, quick})
+    token = Review.fingerprint({a.ref, a.doc.version, store, expenses, others, quick})
 
     assign(s,
       rows: rows,
       store: store,
       item: item,
-      known: item["links"] || %{},
+      known: Map.drop(item["links"] || %{}, Map.keys(others)),
       quick: quick,
       expenses: expenses,
+      others: others,
       batch_token: token,
       similar: Imports.similar(b, a.ref, a.file, rows),
       inventory: inventory,
@@ -163,6 +166,7 @@ defmodule DispensaWeb.ImportLive do
       source: kind,
       receipt_scan: scan?,
       expenses: %{},
+      others: %{},
       skipped: [],
       store: "",
       date: receipt["date"] || "",
@@ -186,7 +190,7 @@ defmodule DispensaWeb.ImportLive do
         |> reload(doc)
         |> assign(picked: nil, draft: nil)
         |> reconcile()
-        |> put_flash(:info, msg)
+        |> then(fn socket -> if msg, do: put_flash(socket, :info, msg), else: socket end)
 
       :stale ->
         s
@@ -320,9 +324,36 @@ defmodule DispensaWeb.ImportLive do
   end
 
   defp act("record", p, s, a) do
-    result = Batch.record(a.doc.body, a.ref, a.file, a.rows, batch_opts(p, a))
+    if p["batch_token"] && p["batch_token"] != a.batch_token do
+      put_flash(s, :error, "La selezione è cambiata. Controlla di nuovo i prodotti.")
+    else
+      result = Batch.record(a.doc.body, a.ref, a.file, a.rows, batch_opts(p, a))
+      persist(s, result, "Spesa registrata solo nello storico. Le scorte non sono cambiate.")
+    end
+  end
 
-    persist(s, result, "Spesa registrata solo nello storico. Le scorte non sono cambiate.")
+  defp act(
+         "ownership",
+         %{"ref" => ref, "key" => key, "mine" => mine},
+         s,
+         %{receipt_scan: true, ref: ref} = a
+       )
+       when mine in ["yes", "no"] and is_binary(key) do
+    cond do
+      !Enum.any?(a.rows, &(&1.key == key and &1.lines != [])) ||
+          a.item["changes"][a.item["links"][key]] ->
+        put_flash(s, :error, "La riga non è modificabile.")
+
+      true ->
+        others =
+          if mine == "yes", do: Map.delete(a.others, key), else: Map.put(a.others, key, true)
+
+        if a.item["receipt"] do
+          persist(s, Imports.set_others(a.doc.body, ref, others), nil)
+        else
+          s |> assign(others: others, picked: nil, draft: nil) |> reconcile()
+        end
+    end
   end
 
   defp act("expense", %{"key" => key}, s, %{receipt_scan: true} = a) do
@@ -330,7 +361,7 @@ defmodule DispensaWeb.ImportLive do
     enabled = !a.expenses[key]
 
     cond do
-      !row || row.product["expense_only"] || a.item["changes"][a.known[key]] ->
+      !row || a.others[key] || row.product["expense_only"] || a.item["changes"][a.known[key]] ->
         put_flash(s, :error, "La riga non è modificabile.")
 
       a.item["receipt"] ->
@@ -468,7 +499,8 @@ defmodule DispensaWeb.ImportLive do
       store: p["store"] || a.store,
       date: p["date"] || a.date,
       distinct: p["distinct"] == "yes",
-      expenses: Map.keys(a.expenses)
+      expenses: Map.keys(a.expenses),
+      others: a.others
     }
 
   defp upload(name, entry, s) do
@@ -676,10 +708,13 @@ defmodule DispensaWeb.ImportLive do
     do: if(f["pack"], do: "#{fmt(f["pack"])} #{f["unit"]}", else: "formato da verificare")
 
   defp lines(assigns) do
+    assigns = assign_new(assigns, :others, fn -> %{} end)
+
     ~H"""
     <div :for={l <- @receipt["lines"]} class="imp-line">
       <span>
         {l["position"]}. {l["raw"]}<small :if={l["discount_cents"] > 0}>{money(l["gross_cents"])} − {money(l["discount_cents"])}</small>
+        <small :if={@others[l["key"]]}> · Per altri</small>
       </span>
       <b>{money(l["paid_cents"])}</b>
     </div>

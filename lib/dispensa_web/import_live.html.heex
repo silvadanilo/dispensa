@@ -150,10 +150,11 @@
     <p class="imp-lead">
       {length(@rows)} prodotti · {map_size(@known)} collegati · {Enum.count(
         @rows,
-        &(&1.match == :excluded)
-      )} solo per lo storico
+        &(&1.match == :excluded && !@others[&1.key])
+      )} solo spesa<span :if={@others != %{}}> · {map_size(@others)} per altri</span>
     </p>
     <div class="imp-jump">
+      <a :if={@quick != []} href="#quick-stock">Vai alle quantità</a>
       <a :if={@total.valid? || @source != :scan} href="#links">Schede e corrispondenze</a>
       <a :if={@inventory != []} href="#inventory">Scorte da confermare · {length(@inventory)}</a>
       <a :if={@history != []} href="#history">Storico</a>
@@ -188,6 +189,55 @@
         <summary>Vedi le {length(@file["receipt"]["lines"])} righe originali</summary>
         <.lines receipt={@file["receipt"]} />
       </details>
+      <details
+        :if={@receipt_scan && @rows != []}
+        id="ownership"
+        open={!@item["changes"]}
+        phx-mounted={Phoenix.LiveView.JS.ignore_attributes("open")}
+      >
+        <% personal = Costs.personal_cents(@file["receipt"], @others) %>
+        <summary>
+          Prodotti per me · {length(@rows) - map_size(@others)} su {length(@rows)}
+          <small :if={@others != %{}}>La mia parte · {money(personal)}</small>
+          <small :if={@item["changes"]}>Modifica gli articoli ancora da caricare</small>
+        </summary>
+        <p>
+          Togli la spunta agli acquisti per altri. Restano sullo scontrino, fuori dalle tue scorte e dal tuo budget.
+        </p>
+        <small :if={@item["receipt"]}>Le modifiche si salvano subito per questa spesa.</small>
+        <div class="imp-share-list">
+          <button
+            :for={r <- @rows}
+            id={"mine-#{r.key}"}
+            type="button"
+            class="imp-share"
+            role="checkbox"
+            aria-checked={if @others[r.key], do: "false", else: "true"}
+            phx-click="ownership"
+            phx-value-ref={@ref}
+            phx-value-key={r.key}
+            phx-value-mine={if @others[r.key], do: "yes", else: "no"}
+            disabled={!!@item["changes"][@item["links"][r.key]]}
+          >
+            <span class="imp-mark" aria-hidden="true">{if !@others[r.key], do: "✓"}</span>
+            <span>
+              <span class="imp-name">{r.product["name"]}</span>
+              <small :if={length(r.lines) > 1 || (r.packages || 0) > 1}>
+                {if r.packages,
+                  do: "#{r.packages} pezzi",
+                  else: "#{length(r.lines)} righe raggruppate"}
+              </small>
+              <small :if={@others[r.key]}>Per altri</small>
+              <small :if={@item["changes"][@known[r.key]]}>Movimento già registrato</small>
+            </span>
+            <span>{money(r.paid)}</span>
+          </button>
+        </div>
+        <div class="imp-totals" id="my-total" aria-live="polite">
+          <div><small>La mia parte</small><strong>{money(personal)}</strong></div>
+          <div><small>Per altri</small>{money(@total.paid - personal)}</div>
+        </div>
+      </details>
       <form
         :if={!@item["receipt"] || @quick != []}
         phx-change="receipt"
@@ -211,8 +261,8 @@
         </small>
         <small :if={@total.valid? && @date == "" && !@item["receipt"]}>Data facoltativa.</small>
         <% selected_count = Enum.count(@quick, &(&1.key not in @skipped)) %>
+        <input :if={@receipt_scan} type="hidden" name="batch_token" value={@batch_token} />
         <div :if={@quick != []} id="quick-stock">
-          <input type="hidden" name="batch_token" value={@batch_token} />
           <h3>Da aggiungere in dispensa</h3>
           <p>
             Controlla le proposte. Ho contato una confezione per riga, salvo quantità esplicite. Togli la spunta a ciò che hai già caricato o consumato.
@@ -222,6 +272,9 @@
             <span>
               <strong>{@foods[q.id]["brand"]} {@foods[q.id]["name"]}</strong>
               <small class="imp-raw">{q.descriptions}</small>
+              <small :if={q.net_g}>
+                Per confezione · {fmt(q.net_g)} g netti, {fmt(q.pack)} g sgocciolati
+              </small>
               <small>
                 {q.count} × {fmt(q.pack)} {q.unit} · Aggiungi {fmt(q.after - q.before)} {q.unit}
               </small>
@@ -233,7 +286,10 @@
             <a href="#links">Rivedi i prodotti</a>
           </small>
         </div>
-        <p :if={@receipt_scan && @quick == []} class="imp-alert">
+        <p
+          :if={@receipt_scan && @quick == [] && map_size(@others) < length(@rows)}
+          class="imp-alert"
+        >
           Nessuna quantità pronta. <a href="#links">Controlla prodotti e formati</a>
           prima di caricare le scorte.
         </p>
@@ -272,7 +328,7 @@
     <section :if={@total.valid? || @source != :scan} class="imp-box" id="links">
       <h2>{if @receipt_scan, do: "Rivedi i prodotti", else: "Collega al catalogo"}</h2>
       <p :if={@receipt_scan}>
-        Tocca un prodotto per cambiare scheda. Scegli «Solo spesa» per tenerlo nel totale e toglierlo dalle proposte di carico.
+        Tocca un prodotto per cambiare scheda. Scegli «Solo spesa» se vuoi contarlo nel tuo budget senza aggiungerlo alle scorte.
       </p>
       <p :if={!@receipt_scan}>
         Verifica la variante prima di collegarla. Le quantità acquistate e quelle visibili possono riferirsi alle stesse confezioni.
@@ -297,7 +353,7 @@
       </div>
       <article
         :for={r <- @rows}
-        :if={visible?(r, @filter, @known)}
+        :if={!@others[r.key] && visible?(r, @filter, @known)}
         id={"row-#{r.key}"}
         class="imp-row"
       >
@@ -556,6 +612,11 @@
           do: money(entry["receipt"]["total_cents"]),
           else: "Scorte"}
       </summary>
+      <p :if={entry["receipt"] && map_size(entry["for_others"] || %{}) > 0} class="imp-split">
+        <% mine = Costs.personal_cents(entry["receipt"], entry["for_others"]) %> La mia parte
+        <strong>{money(mine)}</strong>
+        · Per altri {money(entry["receipt"]["total_cents"] - mine)}
+      </p>
       <button
         :if={ref in @recoverable && @ref != ref}
         class="primary"
@@ -564,7 +625,7 @@
       >
         Completa le scorte
       </button>
-      <.lines :if={entry["receipt"]} receipt={entry["receipt"]} />
+      <.lines :if={entry["receipt"]} receipt={entry["receipt"]} others={entry["for_others"]} />
       <div :for={{id, c} <- entry["changes"] || %{}} class="imp-row">
         <b>{@foods[id]["name"] || id}</b>
         · {fmt(c["before"])} → {fmt(c["after"])} {c["unit"]} {if c["undone"], do: "· annullato"}

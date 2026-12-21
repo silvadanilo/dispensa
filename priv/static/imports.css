@@ -73,3 +73,13 @@ a.shops-link span{flex:1}
 .imp-pack .imp-raw+small{color:var(--green);font-weight:600;margin-top:3px}
 #imports button.imp-expense{font-size:14px;min-height:40px}
 .imp-back{padding:10px 0;text-align:center}
+#ownership>summary{font-size:17px}
+#ownership>p,.imp-split{font-size:14px;line-height:1.45}
+#ownership .imp-share{display:grid;grid-template-columns:21px minmax(0,1fr) auto;gap:11px;width:100%;text-align:left;align-items:center;font-size:14px;line-height:1.35;font-weight:550;min-height:46px;padding:9px 0;border-top:1px solid var(--faint);border-radius:0}
+#ownership .imp-share:last-child{border-bottom:1px solid var(--faint)}
+#ownership .imp-share>span:last-child{font-variant-numeric:tabular-nums;white-space:nowrap}
+#ownership .imp-mark{display:grid;place-items:center;height:21px;border-radius:5px;border:1px solid var(--green);font-size:16px;line-height:1;font-weight:700}
+#ownership [aria-checked=true] .imp-mark{color:white;background:var(--green)}
+#ownership [aria-checked=false] .imp-name{color:var(--muted);text-decoration:line-through}
+#ownership .imp-share small{display:block;font-weight:550}
+#ownership .imp-share:disabled{opacity:.7;cursor:default}
