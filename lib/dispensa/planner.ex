@@ -188,6 +188,31 @@ defmodule Dispensa.Planner do
   defp reward(nil), do: 0.12
   defp reward(_), do: 0.0
 
+  @doc "Explain a gap in the automatic menu using the same filters as the planner."
+  def missing_reason(foods, recipes, slot, mode, opts) do
+    opts = Map.merge(@defaults, Map.take(opts, [:ratings, :recipe_ratings, :stores]))
+
+    candidates =
+      for r <- recipes,
+          slot in (r["slots"] || []),
+          suggestible?(r, foods),
+          do: prepare(r, foods, opts)
+
+    available = Enum.filter(candidates, & &1.available)
+    accepted = Enum.reject(available, & &1.excluded)
+
+    cond do
+      candidates == [] -> :catalog
+      available == [] -> :stores
+      accepted == [] -> :ratings
+      not Enum.any?(accepted, &fits_mode?(&1, mode)) -> :time
+      true -> nil
+    end
+  end
+
+  defp fits_mode?(meal, mode),
+    do: mode in [nil, "any", meal.mode] or (mode == "express" and meal.mode == "instant")
+
   defp eligible(meals, {_, slot} = key, opts) do
     avoid = Map.get(opts.avoid, key, [])
     mode = Map.get(opts.modes, key, "any")
@@ -195,7 +220,7 @@ defmodule Dispensa.Planner do
     choices =
       Enum.filter(meals, fn m ->
         slot in m.slots and m.id not in avoid and not m.excluded and m.available and
-          (mode in [nil, "any", m.mode] or (mode == "express" and m.mode == "instant"))
+          fits_mode?(m, mode)
       end)
 
     choices = prefer(choices, &(not &1.fallback))

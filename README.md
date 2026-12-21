@@ -20,7 +20,9 @@ Puoi passare da una griglia all’altra prima di salvare. I puntini indicano le 
 
 ## Supermercati e prodotti
 
-In **Preferenze → Supermercati preferiti** si possono selezionare più catene. La scelta vale per i prossimi menù. La settimana aperta cambia solo se si seleziona la rigenerazione, che preserva pasti fissati e registrati. Senza preferenze sono disponibili tutti i negozi.
+In **Preferenze → Supermercati preferiti** si possono selezionare più catene. Senza preferenze sono disponibili tutti i negozi. Se selezioni la rigenerazione, Dispensa ricalcola la settimana aperta conservando i pasti fissati e registrati.
+
+Quando apri una settimana già salvata, salvi i supermercati o togli un voto di una stella, Dispensa riprova a completare i pasti vuoti da oggi in poi. Mantiene i piatti presenti, le porzioni, le scorte e i tempi di ogni pasto. Se manca ancora una proposta, la scheda indica se dipende dal catalogo, dai voti, dai supermercati o dal tempo disponibile.
 
 - **Scopri** si apre sui negozi preferiti e sugli alimenti Base. È possibile passare a tutti i prodotti o a un solo negozio. Le idee veloci usano prodotti del catalogo senza voto o scorte e collegati a una ricetta rapida. Il pannello **Ricerca automatica** mostra lo stato delle fonti. I numeri contano le schede e non indicano le giacenze in negozio.
 - **Menù** favorisce gli acquisti nei negozi scelti. Il filtro esclusivo ammette questi negozi e gli alimenti Base. Può lasciare pasti vuoti. Una sostituzione richiesta esplicitamente con le sole scorte usa invece ciò che è già disponibile.

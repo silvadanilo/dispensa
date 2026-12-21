@@ -18,11 +18,91 @@ defmodule DispensaWeb.HomeLiveTest do
     {:ok, view, _} = live(recycle(conn), "/")
     render_click(view, "day", %{"value" => "0"})
     [week] = Map.keys(body()["weeks"])
-    %{view: view, week: week}
+    %{view: view, week: week, conn: conn}
   end
 
   defp body, do: Kitchen.load(:home).body
   defp meals(week), do: Kitchen.meals(body(), week)
+
+  test "reopening a partial week fills only the missing breakfasts from today onward", %{
+    week: week,
+    conn: conn
+  } do
+    doc = Kitchen.load(:home)
+    remaining = Map.reject(meals(week), fn {k, _} -> String.ends_with?(k, "-breakfast") end)
+    assert map_size(remaining) == 21
+
+    partial =
+      doc.body
+      |> put_in(["weeks", week, "meals"], remaining)
+      |> put_in(["weeks", week, "modes", "6-breakfast"], "instant")
+      |> Map.put("stores", %{"strict" => true, "preferred" => ~w(Esselunga Lidl Tigros)})
+
+    {:ok, saved} = Kitchen.save(doc, partial)
+    {:ok, view, _} = live(recycle(conn), "/")
+    render_click(view, "day", %{"value" => "6"})
+    assert has_element?(view, "#dish-breakfast", "Zero cucina")
+    recovered = meals(week)
+    assert Map.take(recovered, Map.keys(remaining)) == remaining
+    today = DispensaWeb.Display.today_in_rome()
+    assert map_size(recovered) == 21 + 8 - Date.day_of_week(today)
+    assert Kitchen.load(:home).version == saved.version + 1
+    {:ok, _, _} = live(recycle(conn), "/")
+    assert Kitchen.load(:home).version == saved.version + 1
+  end
+
+  test "explains a store filter and completes gaps without regenerating the chosen dishes", %{
+    view: view
+  } do
+    render_click(view, "week", %{"step" => "7"})
+    [_, week] = Map.keys(body()["weeks"]) |> Enum.sort()
+
+    render_submit(view, "save-stores", %{
+      "stores" => ["Crai"],
+      "strict" => "yes",
+      "apply" => "yes"
+    })
+
+    assert has_element?(view, "#empty-lunch", "filtro sui supermercati")
+    assert has_element?(view, "#dish-breakfast")
+    existing = meals(week)
+    assert map_size(existing) == 7
+    render_submit(view, "regenerate", %{"mode" => "keep"})
+    assert has_element?(view, ".notice", "21 pasti sono rimasti vuoti")
+    kept = meals(week)
+    view |> element("#empty-lunch button.text-btn") |> render_click()
+    assert has_element?(view, "#store-preferences")
+
+    render_submit(view, "save-stores", %{"stores" => ~w(Lidl Tigros Esselunga), "strict" => "yes"})
+
+    assert map_size(meals(week)) == 28
+    assert Map.take(meals(week), Map.keys(kept)) == kept
+  end
+
+  test "restoring an excluded dish fills the empty breakfast without changing other meals", %{
+    view: view
+  } do
+    render_click(view, "week", %{"step" => "7"})
+    [_, week] = Map.keys(body()["weeks"]) |> Enum.sort()
+    render_submit(view, "save-stores", %{"stores" => ["Crai"], "strict" => "yes"})
+    render_submit(view, "regenerate", %{"mode" => "instant"})
+    vote = %{"field" => "recipe_ratings", "id" => "limone-cruesli", "value" => "1"}
+    render_click(view, "rate", vote)
+    assert has_element?(view, "#empty-breakfast", "Zero cucina")
+    view |> element("#empty-breakfast button[phx-value-panel=swap]") |> render_click()
+    assert has_element?(view, "#pop-swap", "Suggerisci un piatto")
+    render_click(view, "close")
+
+    for id <- ~w(saraceno-banana-cacao pane-mele-limone) do
+      render_click(view, "rate", %{vote | "id" => id})
+    end
+
+    assert has_element?(view, "#empty-breakfast", "una stella")
+    refute meals(week)["0-breakfast"]
+    render_click(view, "rate", %{vote | "value" => "0"})
+    assert has_element?(view, "#dish-breakfast", "Cruesli")
+    assert meals(week)["0-breakfast"]["id"] == "limone-cruesli"
+  end
 
   test "changing lunch portions, logging and undoing updates stock exactly once", %{
     view: view,

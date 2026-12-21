@@ -25,7 +25,9 @@
     <label class="check">
       <input type="checkbox" name="home" value="yes" />Solo con quello che ho in casa
     </label>
-    <button class="primary"><.icon name="change" />Suggerisci un altro piatto</button>
+    <button class="primary">
+      <.icon name="change" />{if m, do: "Suggerisci un altro piatto", else: "Suggerisci un piatto"}
+    </button>
   </form>
   <div class="line"></div>
   <button class="secondary" phx-click="panel" phx-value-panel="compose" phx-value-slot={@slot}>

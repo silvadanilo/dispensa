@@ -5,6 +5,44 @@ defmodule DispensaWeb.Screens do
 
   embed_templates "screens/*"
 
+  defp empty_meal(assigns, slot) do
+    cooking = Kitchen.meal_mode(assigns.b, assigns.week, {assigns.day, slot})
+
+    reason =
+      Planner.missing_reason(assigns.foods, Map.values(assigns.recipes), slot, cooking, %{
+        stores: assigns.prefs,
+        ratings: assigns.b["ratings"],
+        recipe_ratings: assigns.b["recipe_ratings"]
+      })
+
+    assigns = assign(assigns, empty_slot: slot, reason: reason, cooking: cooking)
+
+    ~H"""
+    <section class="card dish-text" id={"empty-#{@empty_slot}"}>
+      <button class="row" phx-click="panel" phx-value-panel="swap" phx-value-slot={@empty_slot}>
+        {slotname(@empty_slot)} · Scegli un piatto <.icon name="plus" />
+      </button>
+      <small :if={@reason == :catalog}>Non ci sono ancora ricette adatte a questo pasto.</small>
+      <small :if={@reason == :ratings}>
+        Hai escluso con una stella tutte le ricette disponibili o uno dei loro ingredienti.
+        Puoi rivedere i voti in Scopri e in Preferenze.
+      </small>
+      <div :if={@reason == :stores}>
+        <small>Il filtro sui supermercati esclude tutte le ricette per questo pasto.</small>
+        <button class="text-btn" phx-click="nav" phx-value-tab="settings">
+          Rivedi i supermercati <.icon name="next" />
+        </button>
+      </div>
+      <div :if={@reason == :time}>
+        <small>Nessuna ricetta disponibile con il tempo «{mode(@cooking)}».</small>
+        <button class="text-btn" phx-click="edit-times" aria-haspopup="dialog">
+          Modifica il tempo <.icon name="time" />
+        </button>
+      </div>
+    </section>
+    """
+  end
+
   defp intake(assigns) do
     ~H"""
     <details class="intake">

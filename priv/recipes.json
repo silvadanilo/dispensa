@@ -1,5 +1,110 @@
 [
   {
+    "id": "limone-cruesli",
+    "name": "Yogurt al limone e Cruesli al cioccolato",
+    "slots": [
+      "breakfast"
+    ],
+    "mode": "instant",
+    "minutes": 1,
+    "total": 1,
+    "items": {
+      "sojasun": 250,
+      "cruesli": 80
+    },
+    "steps": [
+      "Versa lo yogurt di soia al limone in una ciotola. Aggiungi i Cruesli al cioccolato poco alla volta per tenerli croccanti."
+    ],
+    "pizza": false
+  },
+  {
+    "id": "pane-banana-cacao",
+    "name": "Pane ai semi con banana e crema al cacao",
+    "slots": [
+      "breakfast"
+    ],
+    "mode": "instant",
+    "minutes": 3,
+    "total": 3,
+    "items": {
+      "ld-pane-proteico-certossa": 90,
+      "burro": 20,
+      "banana": 120,
+      "cacao": 5,
+      "ld-soia": 250
+    },
+    "steps": [
+      "Mescola la crema di arachidi con il cacao e un goccio di bevanda di soia. Spalmala sul pane ai semi.",
+      "Schiaccia la banana sulle fette con una forchetta e accompagna con il resto della bevanda."
+    ],
+    "pizza": false
+  },
+  {
+    "id": "granola-lamponi",
+    "name": "Granola ai semi con lamponi e nocciole",
+    "slots": [
+      "breakfast"
+    ],
+    "mode": "instant",
+    "minutes": 2,
+    "total": 2,
+    "items": {
+      "tg-alpro-soia-fermentata-bianca": 250,
+      "tg-rigoni-di-asiago-natu-granola-bio-avena-e-semi": 65,
+      "lamponi": 100,
+      "nocciole": 15
+    },
+    "steps": [
+      "Schiaccia metà dei lamponi sul fondo della ciotola e mescolali alla soia fermentata.",
+      "Aggiungi la granola, le nocciole tostate e i lamponi rimasti."
+    ],
+    "pizza": false
+  },
+  {
+    "id": "saraceno-banana-cacao",
+    "name": "Grano saraceno cremoso con banana e cacao",
+    "slots": [
+      "breakfast"
+    ],
+    "mode": "cook",
+    "minutes": 8,
+    "total": 25,
+    "items": {
+      "grano": 75,
+      "banana": 120,
+      "cacao": 10,
+      "mandorle": 25
+    },
+    "steps": [
+      "Sciacqua il grano saraceno e cuocilo in acqua secondo la confezione, lasciandolo morbido. Tieni da parte un po’ di acqua di cottura.",
+      "Trita le mandorle e tostale in padella. Schiaccia la banana con il cacao e stempera con poca acqua di cottura.",
+      "Mescola la crema al grano ancora caldo e completa con le mandorle tostate."
+    ],
+    "pizza": false
+  },
+  {
+    "id": "pane-mele-limone",
+    "name": "Pane dorato con mele calde e yogurt al limone",
+    "slots": [
+      "breakfast"
+    ],
+    "mode": "cook",
+    "minutes": 8,
+    "total": 12,
+    "items": {
+      "pane": 90,
+      "mela": 150,
+      "sojasun": 250,
+      "nocciole": 15,
+      "sciroppo": 10
+    },
+    "steps": [
+      "Taglia la mela a fettine sottili. Cuocila in padella con un cucchiaio d’acqua finché è tenera, poi aggiungi lo sciroppo d’acero e fai restringere.",
+      "Tosta il pane e trita le nocciole. Distribuisci sulle fette una parte dello yogurt di soia, le mele e le nocciole. Servi il resto dello yogurt a fianco."
+    ],
+    "pizza": false
+  },
+  {
     "id": "yogurt-croccante",
     "name": "Limone e doppio cioccolato",
     "slots": [

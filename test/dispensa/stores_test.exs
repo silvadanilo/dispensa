@@ -65,6 +65,31 @@ defmodule Dispensa.StoresTest do
     refute plan.(options, ["Coop"], true, %{"KoRo" => 249})
   end
 
+  test "strict Lidl, Esselunga and Tigros fill all 28 meals in every cooking mode without KoRo" do
+    foods = Kitchen.catalog("catalog")
+    recipes = Kitchen.catalog("recipes")
+    shops = ~w(Lidl Esselunga Tigros)
+    body = Map.put(Kitchen.initial(), "stores", %{"preferred" => shops, "strict" => true})
+    week = "2026-12-14"
+
+    for mode <- ~w(any instant express cook) do
+      {:ok, planned} = Kitchen.generate(body, week, foods, recipes, {:week, mode})
+      meals = Kitchen.meals(planned, week)
+      assert map_size(meals) == 28
+
+      for day <- 0..6 do
+        breakfast = Map.fetch!(meals, Kitchen.key({day, "breakfast"}))
+        recipe = Map.fetch!(recipes, breakfast["id"])
+        assert "breakfast" in recipe["slots"]
+
+        assert mode in ["any", recipe["mode"]] or
+                 (mode == "express" and recipe["mode"] == "instant")
+      end
+
+      assert Stores.outside_items(Kitchen.sum(meals, recipes), foods, shops) == []
+    end
+  end
+
   test "one product has a single shopping line even if more than one shop stocks it" do
     foods = %{
       "soia" => %{

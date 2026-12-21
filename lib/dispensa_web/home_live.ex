@@ -61,6 +61,7 @@ defmodule DispensaWeb.HomeLive do
 
   defp open_day(socket, date) do
     week = Kitchen.week_id(date)
+    opening_week? = socket.assigns[:week] != week
 
     socket =
       assign(socket,
@@ -72,23 +73,27 @@ defmodule DispensaWeb.HomeLive do
       )
 
     a = socket.assigns
+    b = a.doc.body
 
-    if a.doc.body["weeks"][week] do
-      refresh(socket, a.doc)
+    next =
+      if is_nil(b["weeks"][week]) or (opening_week? and connected?(socket)) do
+        foods = Map.merge(a.base_foods, b["foods"])
+        recipes = Map.merge(a.base_recipes, b["recipes"])
+
+        if b["weeks"][week] do
+          Kitchen.fill_missing(b, week, foods, recipes, a.today)
+        else
+          {:ok, body} = Kitchen.generate(b, week, foods, recipes)
+          body
+        end
+      else
+        b
+      end
+
+    if connected?(socket) and next != b do
+      persist(socket, next)
     else
-      b = a.doc.body
-
-      {:ok, body} =
-        Kitchen.generate(
-          b,
-          week,
-          Map.merge(a.base_foods, b["foods"]),
-          Map.merge(a.base_recipes, b["recipes"])
-        )
-
-      if connected?(socket),
-        do: persist(socket, body),
-        else: refresh(socket, %{a.doc | body: body})
+      refresh(socket, %{a.doc | body: next})
     end
   end
 
@@ -191,17 +196,10 @@ defmodule DispensaWeb.HomeLive do
       {next, message} =
         if params["apply"] == "yes" do
           {:ok, updated} = Kitchen.generate(body, a.week, a.foods, a.recipes)
-          missing = 28 - map_size(Kitchen.meals(updated, a.week))
-
-          message =
-            if missing > 0,
-              do:
-                "Preferenze salvate. Pasti senza proposte: #{missing}. Prova ad aggiungere altri negozi.",
-              else: "Supermercati salvati e settimana aggiornata."
-
-          {updated, message}
+          {updated, plan_message(updated, a.week, "Supermercati salvati e settimana aggiornata.")}
         else
-          {body, "Preferenze salvate per i prossimi menù."}
+          updated = Kitchen.fill_missing(body, a.week, a.foods, a.recipes, a.today)
+          {updated, "Supermercati salvati. I piatti già scelti restano invariati."}
         end
 
       case persist(s, next) do
@@ -242,7 +240,8 @@ defmodule DispensaWeb.HomeLive do
   defp act("regenerate", p, s, a) do
     change = if p["mode"] in @modes, do: {:week, p["mode"]}, else: :all
     {:ok, b} = Kitchen.generate(a.b, a.week, a.foods, a.recipes, change, today_in_rome())
-    s |> persist(b) |> put_flash(:info, "Menù aggiornato. Pasti fissati e registrati conservati.")
+    message = plan_message(b, a.week, "Menù aggiornato. Pasti fissati e registrati conservati.")
+    s |> persist(b) |> put_flash(:info, message)
   end
 
   defp act("edit-times", _, s, %{tab: "menu"} = a) do
@@ -423,18 +422,23 @@ defmodule DispensaWeb.HomeLive do
     if (f == "ratings" && a.foods[id]) || (f == "recipe_ratings" && a.recipes[id]) do
       b = Kitchen.rating(a.b, f, id, String.to_integer(v), a.recipes)
 
-      if v == "1" do
-        {:ok, b} = Kitchen.generate(b, a.week, a.foods, a.recipes)
+      cond do
+        v == "1" ->
+          {:ok, b} = Kitchen.generate(b, a.week, a.foods, a.recipes)
 
-        s
-        |> assign(panel: nil)
-        |> persist(b)
-        |> put_flash(
-          :info,
-          "Escluso dalle proposte. I pasti fissati e registrati restano invariati."
-        )
-      else
-        persist(s, b)
+          s
+          |> assign(panel: nil)
+          |> persist(b)
+          |> put_flash(
+            :info,
+            "Escluso dalle proposte. I pasti fissati e registrati restano invariati."
+          )
+
+        a.b[f][id] == 1 ->
+          persist(s, Kitchen.fill_missing(b, a.week, a.foods, a.recipes, a.today))
+
+        true ->
+          persist(s, b)
       end
     else
       s
@@ -555,6 +559,14 @@ defmodule DispensaWeb.HomeLive do
   end
 
   defp act(_, _, s, _), do: s
+
+  defp plan_message(body, week, message) do
+    case 28 - map_size(Kitchen.meals(body, week)) do
+      0 -> message
+      1 -> message <> " Un pasto è rimasto vuoto. Nel menù trovi il motivo."
+      n -> message <> " #{n} pasti sono rimasti vuoti. Nel menù trovi il motivo."
+    end
+  end
 
   defp time_edits(values, allowed, modes) when is_map(values) do
     if Enum.all?(values, fn {key, mode} -> mode in modes and Map.has_key?(allowed, key) end) do

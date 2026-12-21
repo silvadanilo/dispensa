@@ -118,9 +118,7 @@
           </div>
         </section>
       <% else %>
-        <button class="card row" phx-click="panel" phx-value-panel="swap" phx-value-slot={slot}>
-          {slotname(slot)} · Scegli un piatto <.icon name="plus" />
-        </button>
+        {empty_meal(assigns, slot)}
       <% end %>
     <% end %>
   </div>

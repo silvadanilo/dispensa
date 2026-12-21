@@ -23,6 +23,59 @@ defmodule Dispensa.KitchenTest do
     put_in(Kitchen.initial(), ["weeks", @week], %{"meals" => meals, "seed" => 1, "modes" => %{}})
   end
 
+  test "filling a saved week restores only missing meals from today, using the routine and exceptions" do
+    quick = %{@bowl | "id" => "quick", "slots" => ["breakfast"], "mode" => "instant"}
+    slow = %{@bowl | "id" => "slow", "slots" => ["breakfast"], "mode" => "cook"}
+    recipes = Map.merge(@recipes, %{"quick" => quick, "slow" => slow})
+
+    saved = %{
+      "4-lunch" => Map.merge(@meal, %{"done" => true, "used" => %{"rice" => 50}}),
+      "5-lunch" => Map.put(@meal, "items", %{"beans" => 170, "rice" => 100}),
+      "6-lunch" => Map.put(@meal, "pin", true)
+    }
+
+    body =
+      with_meals(saved)
+      |> Map.put("weekly_modes", %{"5-breakfast" => "instant", "6-breakfast" => "instant"})
+      |> put_in(["weeks", @week, "modes", "6-breakfast"], "cook")
+      |> put_in(["stock", "rice"], 100)
+
+    next = Kitchen.fill_missing(body, @week, @foods, recipes, ~D[2026-12-19])
+
+    assert Kitchen.meals(next, @week) ==
+             Map.merge(saved, %{
+               "5-breakfast" => %{"id" => "quick"},
+               "6-breakfast" => %{"id" => "slow"}
+             })
+
+    assert next["stock"] == body["stock"]
+    assert Kitchen.meal_modes(next, @week) == Kitchen.meal_modes(body, @week)
+    assert Kitchen.fill_missing(next, @week, @foods, recipes, ~D[2026-12-19]) == next
+  end
+
+  test "filling a week respects one-star exclusions and recovers after the vote is removed" do
+    for {field, id} <- [{"ratings", "beans"}, {"recipe_ratings", "bowl"}] do
+      excluded = Kitchen.rating(with_meals(%{"0-lunch" => @meal}), field, id, 1, @recipes)
+      assert Kitchen.meals(excluded, @week) == %{}
+      assert Kitchen.fill_missing(excluded, @week, @foods, @recipes, ~D[2026-12-14]) == excluded
+
+      allowed = Kitchen.rating(excluded, field, id, 0, @recipes)
+      next = Kitchen.fill_missing(allowed, @week, @foods, @recipes, ~D[2026-12-13])
+      assert Kitchen.meals(next, @week) == Map.new(0..6, &{"#{&1}-lunch", @meal})
+    end
+  end
+
+  test "a past or complete week is left untouched, including its seed" do
+    past = with_meals(%{})
+    assert Kitchen.fill_missing(past, @week, @foods, @recipes, ~D[2026-12-21]) == past
+
+    meals =
+      for day <- 0..6, slot <- Kitchen.slots(), into: %{}, do: {Kitchen.key({day, slot}), @meal}
+
+    full = with_meals(meals)
+    assert Kitchen.fill_missing(full, @week, @foods, @recipes, ~D[2026-12-14]) == full
+  end
+
   test "meal times expand all seven days from the profile and include previous overrides" do
     body = put_in(Kitchen.initial(), ["targets", "mode"], "express")
     defaults = Kitchen.meal_modes(body, @week)

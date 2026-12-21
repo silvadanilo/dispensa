@@ -205,6 +205,24 @@ defmodule Dispensa.Kitchen do
     }
   end
 
+  @doc "Retry empty slots in a saved week, keeping every existing meal and all previous days."
+  def fill_missing(body, week, foods, recipes, today) do
+    old = meals(body, week)
+    first_day = Date.diff(today, Date.from_iso8601!(week))
+
+    missing =
+      for {day, _} = k <- @keys, day >= first_day, not Map.has_key?(old, key(k)), do: k
+
+    if missing == [] or is_nil(body["weeks"][week]) do
+      body
+    else
+      # Only absent keys are requested, so no existing dish can become unavailable.
+      {:ok, next} = plan(body, week, foods, recipes, {:meals, missing}, today)
+      # A failed retry must not advance the seed or trigger a database write.
+      if meals(next, week) == old, do: body, else: next
+    end
+  end
+
   def generate(body, week, foods, recipes, change \\ :all, today \\ nil)
 
   # A bulk edit can cover unchanged or frozen cells. Keep inherited times
