@@ -29,7 +29,13 @@ defmodule Dispensa.Portions do
 
         Map.new(r["items"], fn {id, q} ->
           factor = scale * Map.get(weights, id, 1)
-          {id, amount(id, q * min(max(factor, 0.4), 2), foods[id]["pack"])}
+          grams = amount(id, q * min(max(factor, 0.4), 2), foods[id]["pack"])
+          # Keep the new assembly recipes close to their culinary proportions.
+          if r["template"] do
+            {id, min(max(grams, ceil(q * 0.7)), floor(q * 1.3))}
+          else
+            {id, grams}
+          end
         end)
       end
 

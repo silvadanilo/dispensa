@@ -83,14 +83,14 @@ defmodule Dispensa.Planner do
   def suggestible?(recipe, foods) do
     recipe["mode"] != "manual" and not personal?(recipe["id"]) and
       recipe["vegan"] != false and recipe["slots"] not in [nil, []] and
-      Enum.all?(recipe["items"], fn {id, _} ->
-        item = foods[id]
+      Enum.all?(recipe["items"], fn {id, _} -> suggestible_food?(id, foods[id]) end)
+  end
 
-        is_map(item) and not personal?(id) and item["manual_only"] != true and
-          not Dispensa.Discovery.Screen.requires_cooking?(item) and
-          item["vegan"] != false and item["verdict"] not in ["blocked", "review"] and
-          not Barcode.blocked?(item["name"]) and not Barcode.blocked?(item["ingredients"])
-      end)
+  def suggestible_food?(id, item) do
+    is_map(item) and not personal?(id) and item["manual_only"] != true and
+      not Dispensa.Discovery.Screen.requires_cooking?(item) and
+      item["vegan"] != false and item["verdict"] not in ["blocked", "review"] and
+      not Barcode.blocked?(item["name"]) and not Barcode.blocked?(item["ingredients"])
   end
 
   defp personal?("my-" <> _), do: true

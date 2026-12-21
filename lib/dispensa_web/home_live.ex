@@ -1,7 +1,7 @@
 defmodule DispensaWeb.HomeLive do
   use Phoenix.LiveView
   import DispensaWeb.Display
-  alias Dispensa.{Discovery, Intake, Kitchen, Planner, Product, Profile, Stores}
+  alias Dispensa.{Discovery, DynamicRecipes, Intake, Kitchen, Planner, Product, Profile, Stores}
 
   @slots ~w(breakfast lunch snack dinner)
   @modes ~w(any instant express cook)
@@ -77,7 +77,7 @@ defmodule DispensaWeb.HomeLive do
 
     next =
       if is_nil(b["weeks"][week]) or (opening_week? and connected?(socket)) do
-        foods = Map.merge(a.base_foods, b["foods"])
+        foods = Discovery.for_kitchen(a.base_foods, b)
         recipes = Map.merge(a.base_recipes, b["recipes"])
 
         if b["weeks"][week] do
@@ -100,9 +100,9 @@ defmodule DispensaWeb.HomeLive do
   defp refresh(socket, doc) do
     a = socket.assigns
     b = doc.body
-    r = Map.merge(a.base_recipes, b["recipes"])
     personal_codes = MapSet.new(Map.values(b["foods"]), & &1["barcode"])
     f = Discovery.for_kitchen(a.base_foods, b)
+    r = DynamicRecipes.expand(a.base_recipes, f, b)
 
     candidates = Map.reject(a.index, fn {code, _} -> MapSet.member?(personal_codes, code) end)
     meals = Kitchen.meals(b, a.week)
@@ -399,29 +399,51 @@ defmodule DispensaWeb.HomeLive do
   defp act("idea", %{"id" => id, "slot" => slot}, s, a) when slot in @slots do
     k = Kitchen.key({a.day, slot})
     m = a.meals[k]
+    r = a.recipes[id]
 
-    if a.recipes[id] && Planner.suggestible?(a.recipes[id], a.foods) &&
-         slot in a.recipes[id]["slots"] && !m["done"] && !m["pin"] do
-      save_meal(assign(s, tab: "menu"), a, a.b, k, %{"id" => id, "pin" => true})
-    else
-      put_flash(s, :error, "Pasto fissato o già registrato. Scegli un altro pasto.")
+    cond do
+      m["done"] || m["pin"] ->
+        put_flash(s, :error, "Pasto fissato o già registrato. Scegli un altro pasto.")
+
+      r && Planner.suggestible?(r, a.foods) && Kitchen.available?(a.b, r, a.foods) &&
+          slot in r["slots"] ->
+        save_meal(assign(s, tab: "menu"), a, a.b, k, %{"id" => id, "pin" => true})
+
+      true ->
+        put_flash(
+          s,
+          :error,
+          "Idea non disponibile con le preferenze attuali. Scegli un altro piatto."
+        )
     end
   end
 
   defp act("choose", %{"id" => id}, s, %{slot: slot} = a) when slot in @slots do
     k = Kitchen.key({a.day, slot})
+    r = a.recipes[id]
 
-    if a.recipes[id] && !a.meals[k]["done"] do
+    if r && !a.meals[k]["done"] && !a.meals[k]["pin"] &&
+         (r["mode"] == "manual" or (slot in r["slots"] and Planner.suggestible?(r, a.foods))) &&
+         Kitchen.available?(a.b, r, a.foods) do
       save_meal(s, a, a.b, k, %{"id" => id, "pin" => true})
     else
-      s
+      put_flash(
+        s,
+        :error,
+        "Piatto non disponibile. Riapri il menù per controllare le alternative."
+      )
     end
   end
 
   defp act("rate", %{"field" => f, "id" => id, "value" => v}, s, a)
        when f in ~w(recipe_ratings ratings) and v in ~w(0 1 2 3 4 5) do
     if (f == "ratings" && a.foods[id]) || (f == "recipe_ratings" && a.recipes[id]) do
-      b = Kitchen.rating(a.b, f, id, String.to_integer(v), a.recipes)
+      b =
+        if f == "recipe_ratings",
+          do: DynamicRecipes.remember(a.b, a.recipes[id]),
+          else: a.b
+
+      b = Kitchen.rating(b, f, id, String.to_integer(v), a.recipes)
 
       cond do
         v == "1" ->
@@ -644,6 +666,8 @@ defmodule DispensaWeb.HomeLive do
   end
 
   defp save_meal(s, a, b, k, m) do
+    b = DynamicRecipes.remember(b, a.recipes[m["id"]])
+
     s
     |> assign(panel: nil)
     |> persist(put_in(b, ["weeks", a.week, "meals", k], m))

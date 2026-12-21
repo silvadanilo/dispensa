@@ -226,7 +226,7 @@ defmodule DispensaWeb.ProfileLive do
 
     body =
       if a.first or p["apply"] == "yes" do
-        foods = Map.merge(Discovery.snapshot().foods, body["foods"])
+        foods = Discovery.for_kitchen(Discovery.snapshot().foods, body)
         recipes = Map.merge(Kitchen.catalog("recipes"), body["recipes"])
 
         # A profile sets the fallback only. Preserve recurring times and dated exceptions.

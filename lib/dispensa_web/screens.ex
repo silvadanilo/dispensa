@@ -112,17 +112,11 @@ defmodule DispensaWeb.Screens do
 
   defp week_avg(t), do: Map.new(t, fn {k, v} -> {k, v / 7} end)
 
-  defp available_recipe?(a, r) do
-    not a.prefs["strict"] or Stores.outside_items(r["items"], a.foods, a.prefs["preferred"]) == []
-  end
-
   defp ideas(a, id) do
     a.recipes
     |> Map.values()
     |> Enum.filter(fn r ->
-      r["items"][id] && Planner.suggestible?(r, a.foods) && available_recipe?(a, r) &&
-        a.b["recipe_ratings"][r["id"]] != 1 &&
-        not Enum.any?(r["items"], fn {key, _} -> a.b["ratings"][key] == 1 end)
+      r["items"][id] && Planner.suggestible?(r, a.foods) && Kitchen.available?(a.b, r, a.foods)
     end)
     |> Enum.sort_by(fn r ->
       {r["mode"] not in ~w(instant express),
@@ -153,9 +147,7 @@ defmodule DispensaWeb.Screens do
     |> Map.values()
     |> Enum.filter(fn r ->
       (r["mode"] == "manual" or (a.slot in r["slots"] and Planner.suggestible?(r, a.foods))) and
-        available_recipe?(a, r) and
-        a.b["recipe_ratings"][r["id"]] != 1 and
-        not Enum.any?(r["items"], fn {id, _} -> a.b["ratings"][id] == 1 end)
+        Kitchen.available?(a.b, r, a.foods)
     end)
     |> sorted()
   end

@@ -37,7 +37,7 @@
   <button :for={r <- options(assigns)} class="option" phx-click="choose" phx-value-id={r["id"]}>
     <img width="50" alt="" src={"/art/#{art(r["id"],@slot)}.svg"} />
     <span>
-      {r["name"]}<small>{mode(r["mode"])} · {round(Planner.totals(@foods,r["items"]).kcal)} kcal</small>
+      {r["name"]}<small>{if r["template"], do: "Dal catalogo · " }{mode(r["mode"])} · {round(Planner.totals(@foods,r["items"]).kcal)} kcal</small>
     </span>
     <.icon name="next" />
   </button>

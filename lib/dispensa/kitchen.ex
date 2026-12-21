@@ -5,7 +5,7 @@ defmodule Dispensa.Kitchen do
   """
   use Ecto.Schema
   import Ecto.Changeset
-  alias Dispensa.{Repo, Planner, Stores}
+  alias Dispensa.{DynamicRecipes, Repo, Planner, Stores}
   @primary_key {:key, :string, autogenerate: false}
   schema "kitchen_documents" do
     field :body, :map
@@ -278,6 +278,8 @@ defmodule Dispensa.Kitchen do
           {[k], select_mode(body, saved, k, m), home, %{k => [get_in(old, [key(k), "id"])]}}
       end
 
+    recipes = DynamicRecipes.expand(recipes, foods, body, stock_only)
+
     locked =
       for k <- @keys,
           meal = old[key(k)],
@@ -351,6 +353,12 @@ defmodule Dispensa.Kitchen do
         end
 
       week_plan = Map.merge(prev, %{"meals" => next, "modes" => modes, "seed" => seed})
+
+      body =
+        Enum.reduce(next, body, fn {_, meal}, acc ->
+          DynamicRecipes.remember(acc, recipes[meal["id"]])
+        end)
+
       {:ok, put_in(body, ["weeks", week], week_plan)}
     end
   end
@@ -418,6 +426,16 @@ defmodule Dispensa.Kitchen do
       end
 
     body |> put_in(["weeks", week, "meals", k], next) |> Map.put("stock", stock)
+  end
+
+  # The same restrictions apply both when displaying a choice and when
+  # accepting a click from a potentially stale browser panel.
+  def available?(body, recipe, foods) do
+    prefs = body["stores"]
+
+    (not prefs["strict"] or Stores.outside_items(recipe["items"], foods, prefs["preferred"]) == []) and
+      body["recipe_ratings"][recipe["id"]] != 1 and
+      not Enum.any?(recipe["items"], fn {id, _} -> body["ratings"][id] == 1 end)
   end
 
   def rating(body, field, id, value, recipes) do

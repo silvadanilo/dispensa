@@ -74,6 +74,7 @@ defmodule Dispensa.StoresTest do
 
     for mode <- ~w(any instant express cook) do
       {:ok, planned} = Kitchen.generate(body, week, foods, recipes, {:week, mode})
+      recipes = Map.merge(recipes, planned["recipes"])
       meals = Kitchen.meals(planned, week)
       assert map_size(meals) == 28
 

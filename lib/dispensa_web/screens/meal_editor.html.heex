@@ -8,6 +8,7 @@
     <.icon name="pin" />{if m["pin"], do: "Sblocca", else: "Fissa"}
   </button>
 </div>
+<small :if={r && r["template"]}>Piatto composto dal catalogo · {r["minutes"]} min attivi</small>
 <.nutrition t={Planner.totals(@foods, @edit)} />
 <.intake
   :if={map_size(@edit) > 0}

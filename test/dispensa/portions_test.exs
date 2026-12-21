@@ -38,6 +38,7 @@ defmodule Dispensa.PortionsTest do
       body = profile(energy, protein, fat, mode)
       assert {:ok, next} = Kitchen.generate(body, @week, foods, recipes)
       assert {:ok, ^next} = Kitchen.generate(body, @week, foods, recipes)
+      recipes = Map.merge(recipes, next["recipes"])
       plan = Kitchen.meals(next, @week)
       assert map_size(plan) == 28
       assert Enum.all?(plan, fn {_, m} -> recipes[m["id"]]["mode"] == mode end)
