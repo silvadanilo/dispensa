@@ -106,6 +106,34 @@ defmodule DispensaWeb.ImportBatchLiveTest do
     view |> form("#link-p1-pepper") |> render_submit()
   end
 
+  test "a digital multi-pack adds the purchased count, keeping non-food only in the bill", %{
+    view: view
+  } do
+    render_click(view, "reset")
+
+    render_submit(view, "analyze", %{
+      "text" => """
+      FIOCCHI FARRO LUMERIA 4% 6,36
+      Cad 2,12 Pz. 3
+      Coupon Lidl Points 4% -0,60
+      ARTICOLI DA CUCINA-9876543
+      22% 1,70
+      Coupon Lidl Points 22% -0,30
+      TOTALE COMPLESSIVO 7,16
+      """
+    })
+
+    render_change(view, "receipt", @details)
+    assert has_element?(view, "#receipt .imp-expense", "1,40 €")
+    assert has_element?(view, "#mine-p1", "3 pezzi")
+    refute has_element?(view, "#mine-p2")
+    assert has_element?(view, "#pack-p1", "3 × 350 g")
+    render_submit(view, "record", batch(view, ["p1"]))
+    assert body()["stock"]["cereal"] == 1095
+    assert [{_, item}] = Map.to_list(Imports.history(body()))
+    assert item["receipt"]["total_cents"] == 716
+  end
+
   test "linking a single pack resolves the variant without an extra format confirmation", %{
     view: view,
     before: before

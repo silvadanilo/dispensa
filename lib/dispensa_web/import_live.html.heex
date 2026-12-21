@@ -193,6 +193,14 @@
         <summary>Vedi le {length(@file["receipt"]["lines"])} righe originali</summary>
         <.lines receipt={@file["receipt"]} />
       </details>
+      <div
+        :for={line <- @file["receipt"]["lines"]}
+        :if={@receipt_scan && is_nil(line["key"])}
+        class="imp-line imp-expense"
+      >
+        <span>{line["raw"]}<small>Solo spesa · Escluso dalle scorte</small></span>
+        <b>{money(line["paid_cents"])}</b>
+      </div>
       <details
         :if={@receipt_scan && @rows != []}
         id="ownership"

@@ -8,7 +8,7 @@ defmodule Dispensa.Imports.Scan do
   observed from several angles contributes a lower bound, never a sum.
   """
   alias Dispensa.Barcode
-  alias Dispensa.Imports.{LocalImage, ReceiptLabels}
+  alias Dispensa.Imports.{DigitalReceipt, LocalImage, ReceiptLabels}
 
   @invalid "Controlla le righe e le quantità. Usa una riga per ogni articolo."
   @empty "Non ho trovato articoli leggibili. Ritaglia meglio la foto o trascrivili a mano."
@@ -19,11 +19,12 @@ defmodule Dispensa.Imports.Scan do
     piazza|mail|p[.]?\s*iva|partita|srl|s[.]p[.]a|www|https?|cod[.]?\s*fisc|nome|cognome|
     accumulo|saldo|numero
   )\b|[@*#]|(?:[0-9][ .-]*){7}|[A-Z]{6}\d\d[A-Z]\d\d[A-Z]\d{3}[A-Z]/iux
-  @summary ~r/^(?:di cui|iva|imponibile|totale (?:sconti|risparmio|iva|buoni)|importo|sub[ -]?totale|articoli|risparmio|prezzo|aliquota)\b/iu
+  @end_items ~r/^(?:valore sconti|sub[ -]?totale|di cui iva|lidl pay|sconto a pagare|importo pagato)\b/iu
+  @summary ~r/^(?:di cui|iva|imponibile|totale (?:sconti|risparmio|iva|buoni)|importo|articoli(?! da cucina\b)|risparmio|prezzo|aliquota|coupon|descrizione)\b/iu
   @total ~r/^tot(?:ale)?(?:\b|\.)/iu
   @discount ~r/^(?:scont[oi]|abbuono|promozione|riduzione)\b/iu
   @discount_noise ~r/^(?:[^\p{L}\d]*\p{L}{0,3}[^\p{L}\d]*)?(?:s[ceg]ont[oi0]|[a-z0-9]{1,7}[o0]nt[o0]\s+val[o0]re)\b/iu
-  @bag ~r/^(?:shopper|bust[ae] (?:bio|spesa)|sacchett[oi] (?:bio|spesa))\b/iu
+  @non_food ~r/^(?:shopper|bust[ae] (?:bio|spesa)|sacchett[oi] (?:bio|spesa)|articoli da cucina$)\b/iu
   @money ~r/^(.*?)\s+(?:€\s*)?(-?)\s*(\d{1,6})[,.](\d\d)(-?)\s*(?:€|eur|[a-z]|\d{1,2}(?:[.,]00)?%)?$/iu
 
   def read(path, mode) when is_binary(path) and mode in [:shelf, :receipt] do
@@ -41,12 +42,23 @@ defmodule Dispensa.Imports.Scan do
   def sanitize(text, mode)
       when is_binary(text) and byte_size(text) <= 64_000 and mode in [:receipt, :shelf] do
     if String.valid?(text) do
-      lines(text)
+      input = lines(text)
+
+      digital =
+        mode == :receipt and (DigitalReceipt.layout?(text) or DigitalReceipt.vat_prices?(input))
+
+      input = if digital, do: DigitalReceipt.normalize(input), else: input
+
+      input
       |> Enum.map_reduce(:start, fn line, state ->
         case {parse(line, mode), state} do
           {{:date, d}, _} -> {"DATA " <> d, state}
           {_, :footer} -> {nil, :footer}
           {{:total, amount}, _} -> {"TOTALE " <> euros(amount), :footer}
+          {_, :summary} -> {nil, :summary}
+          {:summary, _} when digital -> {nil, :summary}
+          {:check_quantity, _} -> {"VERIFICA QUANTITÀ", :item}
+          {:check_item, _} -> {"VERIFICA ARTICOLO", :item}
           {{:discount, amount}, :item} -> {"SCONTO -" <> euros(amount), :item}
           # Never move a discount across an unreadable or filtered row.
           {{:discount, amount}, _} -> {"VERIFICA ARTICOLO\nSCONTO -" <> euros(amount), :start}
@@ -70,7 +82,8 @@ defmodule Dispensa.Imports.Scan do
       when is_binary(text) and byte_size(text) <= 64_000 and is_list(codes) and
              length(codes) <= 100 and mode in [:receipt, :shelf] do
     with true <- String.valid?(text),
-         lines when length(lines) <= 500 <- lines(text),
+         input when length(input) <= 500 <- lines(text),
+         lines when length(lines) <= 500 <- document_lines(input, text, mode),
          {:ok, entries} <- entries(lines, mode),
          {:ok, products, observations, receipt} <- build(entries, codes, mode) do
       cond do
@@ -100,6 +113,16 @@ defmodule Dispensa.Imports.Scan do
 
   def document(_, _, _), do: {:error, @invalid}
 
+  # A pasted digital receipt still has its VAT column. Keep normal edits
+  # strict, including edits to the already sanitised OCR transcription.
+  defp document_lines(input, text, :receipt) do
+    if DigitalReceipt.layout?(text) and DigitalReceipt.vat_prices?(input),
+      do: lines(sanitize(text, :receipt)),
+      else: input
+  end
+
+  defp document_lines(input, _, :shelf), do: input
+
   defp lines(text) do
     text
     |> String.split(~r/\R/u, trim: true)
@@ -112,6 +135,14 @@ defmodule Dispensa.Imports.Scan do
     |> Enum.with_index(1)
     |> Enum.reduce_while({:ok, []}, fn {line, n}, {:ok, acc} ->
       case parse(line, mode) do
+        :check_quantity ->
+          {:halt,
+           {:error,
+            "Controlla i pezzi alla riga #{n}. Verifica prezzo unitario e totale della riga precedente."}}
+
+        marker when marker in [:summary, :check_item] ->
+          {:halt, {:error, "Controlla la descrizione e il prezzo alla riga #{n}."}}
+
         {:check_discount, _} ->
           {:halt,
            {:error,
@@ -134,9 +165,23 @@ defmodule Dispensa.Imports.Scan do
 
   defp parse(line, :receipt) do
     cond do
-      date = receipt_date(line) -> {:date, date}
-      Regex.match?(@sensitive, line) or Regex.match?(@summary, line) -> :invalid
-      true -> money(line)
+      date = receipt_date(line) ->
+        {:date, date}
+
+      line == "VERIFICA QUANTITÀ" ->
+        :check_quantity
+
+      line == "VERIFICA ARTICOLO" ->
+        :check_item
+
+      Regex.match?(@end_items, line) ->
+        :summary
+
+      Regex.match?(@sensitive, line) or Regex.match?(@summary, line) ->
+        :invalid
+
+      true ->
+        money(line)
     end
   end
 
@@ -369,7 +414,7 @@ defmodule Dispensa.Imports.Scan do
 
     {key, products} =
       cond do
-        Regex.match?(@bag, name) ->
+        Regex.match?(@non_food, name) ->
           {nil, state.products}
 
         existing = state.products[normalized] ->

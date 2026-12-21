@@ -2,6 +2,7 @@ defmodule Dispensa.Imports.LocalImage do
   @moduledoc false
 
   alias Dispensa.Barcode
+  alias Dispensa.Imports.{DigitalReceipt, Review, Scan}
   @failure "Foto non leggibile. Ritaglia un JPEG più piccolo o inserisci il testo."
   @limit ~w(--as=402653184 --core=0 --cpu=8 --fsize=12001024 --)
   @env [{"OMP_THREAD_LIMIT", "1"}, {"MAGICK_THREAD_LIMIT", "1"}, {"MAGICK_DISK_LIMIT", "0"}]
@@ -145,15 +146,34 @@ defmodule Dispensa.Imports.LocalImage do
     end
   end
 
+  defp receipt(dir, image) do
+    case cmd(dir, "convert", [
+           image | ~w(-gravity west -crop 56%x100%+0+0 +repage -depth 8 left.pgm)
+         ]) do
+      {:ok, _} ->
+        boxes = words(dir, "left.pgm", "ita", "6")
+
+        left =
+          boxes
+          |> Enum.chunk_by(& &1.line)
+          |> Enum.map_join("\n", &Enum.map_join(&1, " ", fn b -> b.word end))
+
+        # Quantity and coupon rows do not have a one-to-one relationship
+        # with the price column. Keep their original reading order.
+        if DigitalReceipt.layout?(left),
+          do: digital_page(dir, image),
+          else: columns(dir, image, boxes)
+
+      _ ->
+        balanced_page(dir, image)
+    end
+  end
+
   # The left and right columns can drift by more than a line over a phone
   # photo. Read each independently. Accept an entire alternative pass, never
   # manufacture a missing amount from the sum or copy a neighbouring price.
-  defp receipt(dir, image) do
-    with {:ok, _} <-
-           cmd(dir, "convert", [
-             image | ~w(-gravity west -crop 56%x100%+0+0 +repage -depth 8 left.pgm)
-           ]),
-         {:ok, labels, footer} <- descriptions(words(dir, "left.pgm", "ita", "6")) do
+  defp columns(dir, image, boxes) do
+    with {:ok, labels, footer} <- descriptions(boxes) do
       [90, 79, 77, 92, 70, 105]
       |> Enum.reduce_while({nil, nil}, fn scale, {best, total} ->
         case prices(dir, image, scale, labels) do
@@ -255,7 +275,10 @@ defmodule Dispensa.Imports.LocalImage do
       |> Enum.filter(&Regex.match?(~r/\p{L}{2}/u, &1.label))
 
     {items, footer} =
-      Enum.split_while(rows, &(not Regex.match?(~r/^(?:ARTICOL|T[O0]TAL)/i, &1.label)))
+      Enum.split_while(
+        rows,
+        &(not Regex.match?(~r/^(?:ARTICOL[I1]?(?=\s*\d|\s*$)|T[O0]TAL)/i, &1.label))
+      )
 
     total = Enum.find(footer, &Regex.match?(~r/^T[O0]TAL/i, &1.label))
     # A clipped or elongated total label can be illegible. Keep the
@@ -459,12 +482,35 @@ defmodule Dispensa.Imports.LocalImage do
   # For narrow or wrapped layouts a full-width reading can be better.
   # Do not expose a garbled second transcript if its lines do not add up.
   defp balanced_page(dir, image) do
-    with {:ok, _} <- cmd(dir, "tesseract", [image, image, "-l", "ita", "--psm", "6"]),
-         {:ok, text} <- result(dir, image <> ".txt", 64_000),
-         clean = Dispensa.Imports.Scan.sanitize(text, :receipt),
-         {:ok, doc} <- Dispensa.Imports.Scan.document(clean, [], :receipt),
-         %{valid?: true} <- Dispensa.Imports.Review.totals(doc) do
-      clean
+    clean = page(dir, image, "ita")
+    if balanced?(clean), do: clean, else: ""
+  end
+
+  defp digital_page(dir, image) do
+    [{"input.pgm", "ita"}, {image, "ita"}, {"input.pgm", "eng"}]
+    |> Enum.uniq()
+    |> Enum.reduce_while("", fn {file, lang}, draft ->
+      clean = page(dir, file, lang)
+
+      cond do
+        balanced?(clean) -> {:halt, clean}
+        draft == "" && clean != "" -> {:cont, clean}
+        true -> {:cont, draft}
+      end
+    end)
+  end
+
+  defp balanced?(text) do
+    case Scan.document(text, [], :receipt) do
+      {:ok, doc} -> Review.totals(doc).valid?
+      _ -> false
+    end
+  end
+
+  defp page(dir, image, language) do
+    with {:ok, _} <- cmd(dir, "tesseract", [image, image, "-l", language, "--psm", "6"]),
+         {:ok, text} <- result(dir, image <> ".txt", 64_000) do
+      Scan.sanitize(text, :receipt)
     else
       _ -> ""
     end
