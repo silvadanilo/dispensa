@@ -6,6 +6,8 @@ Ultima verifica: 21 dicembre 2026. Questa pagina integra il [README](../README.m
 
 Su `feature/colazioni-automatiche`, il merge `dae9891` integra la documentazione fino a `b33a94d` sopra `a3f7b5b`. Il commit `2200f72` risolve il cambio di giorno. I quattro criteri delle colazioni risultano superati in locale. Nessun merge su master o deploy.
 
+Il ramo successivo `feature/ricette-dinamiche` parte da `b85179e` e integra le priorità di `origin/docs/codex-handoff` (`2895861`) con il merge `593b7c7`. Il primo sviluppo applicativo è in `910662a`. Vedi §6 per le decisioni e §7 per l'esito. Entrambi i branch di sviluppo sono locali. Nessun push, modifica a master o deploy.
+
 ### Riferimenti remoti e audit precedente
 - Repository privato: [silvadanilo/dispensa](https://github.com/silvadanilo/dispensa). Ramo di produzione `master`, commit [81dda20e](https://github.com/silvadanilo/dispensa/commit/81dda20eedca83154f0afc5858ea437708980da9), 21/12, settimana tipo ed eccezioni per giorno/data e pasto.
 - [GitHub Actions run 50828124727](https://github.com/silvadanilo/dispensa/actions/runs/50828124727): job test riuscito, log 356 test / 0 errori; job deploy riuscito (invio a Dokku e controllo HTTPS /health). Terminato alle 16:00 circa ora italiana. Produzione [dispensa.html5.it](https://dispensa.html5.it). Non verificata in questa ricognizione una sessione autenticata.
@@ -87,7 +89,7 @@ Far approvare la revisione prima di un eventuale push o merge su master. Valutar
 
 ## 6. Roadmap prioritaria — generazione dinamica delle ricette (decisione del 21/12/2026)
 
-**Requisito approvato da Danilo:** i piatti devono essere generati dinamicamente in base ai prodotti disponibili; non limitarsi alle ricette statiche. È una funzionalità fondamentale, priorità alta subito dopo la verifica della correzione delle colazioni. L'ampliamento del catalogo deve tradursi in nuove proposte utilizzabili senza aggiungere manualmente una ricetta per ogni prodotto. Esplorare anche gli archivi di cucina vegana per ispirarsi a combinazioni e preparazioni realmente pubblicate, adattandole agli obiettivi individuali. L'implementazione e i dettagli sottostanti sono una proposta, non funzionalità già disponibili.
+**Requisito approvato da Danilo:** i piatti devono essere generati dinamicamente in base ai prodotti disponibili; non limitarsi alle ricette statiche. È una funzionalità fondamentale, priorità alta subito dopo la verifica della correzione delle colazioni. L'ampliamento del catalogo deve tradursi in nuove proposte utilizzabili senza aggiungere manualmente una ricetta per ogni prodotto. Esplorare anche gli archivi di cucina vegana per ispirarsi a combinazioni e preparazioni realmente pubblicate, adattandole agli obiettivi individuali. La direzione seguente è la proposta del 21/12. Il §7 distingue quanto implementato dalle estensioni future.
 
 ### Direzione tecnica proposta
 - Conservare ricette curate esistenti come baseline/fallback, affiancarle a un generatore di ricette compatibili con ingredienti reali, non un elenco di combinazioni codificate prodotto per prodotto.
@@ -112,3 +114,13 @@ Nel task di ricerca confrontare copertura, veganismo effettivo, tempi, unità/in
 2. Cambiare supermercati o scorte (incluse incompatibilità/esclusioni): rigenerare candidati coerenti senza violare i filtri. Se non esistono alternative, spiegare il motivo; non introdurre prodotti non vegani o manual-only.
 3. Produrre più varianti sensate per ogni famiglia supportata; calcolare i totali dai singoli prodotti e quantità, mantenere varietà e tempi reali, conservare snapshot dei pasti fissati/registrati e rispettare eccezioni.
 4. Test deterministici, regressione rispetto alle ricette statiche, convalida su casi sintetici realistici e verifica mobile; nessuna chiamata a pagamento necessaria. Prima misurare qualità dei candidati e costo computazionale, poi estendere progressivamente.
+
+## 7. Primo sviluppo delle ricette dinamiche
+
+[Dettagli, misure e fonti](RICETTE_DINAMICHE.md) · [Guida utente](../README.md#piatti-composti-dal-catalogo)
+
+- Il generatore locale affianca due famiglie alle ricette curate. I nuovi prodotti del catalogo comune diventano candidabili in base alle loro caratteristiche. Nessuna modifica a `priv/recipes.json`, schema DB, dipendenze o budget OpenAI.
+- Verificato con una scheda sintetica di yogurt di soia ai mirtilli inserita nello stato condiviso di test. La notifica rende disponibile un'idea senza scrivere nella cucina. Cambiare filtro invalida la vecchia scelta e ripristinarlo permette di fissarla. Verificati anche dati mancanti, unità errate, prodotti manuali o esclusi, soli ingredienti disponibili, eccezioni, quantità adattate e conservazione di pasti fissati e registrati.
+- Chromium headless su localhost a 320, 360 e 390 px con dati sintetici. Verificati i pannelli di sostituzione e dettaglio, scelta, voto e riapertura di una colazione e una bowl, stato vuoto, errore per filtro esclusivo senza negozi e successivo recupero. Nessuno scorrimento orizzontale della pagina. Nessun test su dispositivi fisici.
+- Il catalogo di prova produce 24 varianti. I 48 menù adattivi di prova hanno rispettato filtri e tempi. Resta alta la ripetitività con cottura. Prima di estendere i modelli oltre colazioni e bowl valutare la varietà culinaria, i tempi di cottura reali e i dati necessari per distinguere peso crudo e cotto. Nessuna importazione da archivi esterni.
+- Test locali su PostgreSQL isolato. 79 test mirati superati (seed 560014), poi suite di 374 test superata (384764). Dopo il miglioramento del messaggio per una scelta ormai incompatibile, ripetuti il caso LiveView del nuovo arrivo (445894) e la suite completa su `910662a` (973729, 374 test, 0 fallimenti). Superati anche `mix deps.get --check-locked`, `mix format --check-formatted`, controllo dei link locali e `git diff --check`. Nessuna run CI o chiamata a pagamento.

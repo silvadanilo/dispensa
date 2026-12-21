@@ -8,6 +8,16 @@ Per tutti gli account, le proposte del pianificatore, le sostituzioni automatich
 
 In **Scopri → Aggiungi** è possibile salvare qualsiasi alimento nel proprio catalogo, anche senza una lista degli ingredienti o con un avviso di Open Food Facts. Servono ancora i valori di base per calcolare i totali. Le aggiunte personali si possono usare per comporre o modificare un pasto. Rimangono disponibili nel diario, nelle scorte e nella lista della spesa. Non diventano proposte automatiche, neanche con un voto alto. La rigenerazione conserva i pasti fissati e quelli registrati.
 
+## Piatti composti dal catalogo
+
+Accanto alle ricette curate, Dispensa può proporre **colazioni con yogurt di soia, cereali e frutta** e **bowl con cereali e legumi già cotti, pomodorini e hummus**, anche con edamame. Sono piatti da assemblare, adatti a Zero cucina, Veloce e Qualsiasi. Non servono chiavi o chiamate OpenAI.
+
+In **Menù → Cambia pasto** cerca la dicitura **Dal catalogo**. Apri il piatto per controllare ingredienti, porzioni, tempi e preparazione. Il voto riguarda la variante scelta. Puoi trovare abbinamenti anche nelle idee di **Scopri**.
+
+Un nuovo prodotto del catalogo comune può entrare nelle proposte quando nome, ingredienti, unità e valori nutrizionali permettono di riconoscerne l'uso. Le proposte seguono i filtri del menù. La selezione è limitata e la disponibilità in negozio va verificata. Un aggiornamento del catalogo lascia intatti i pasti salvati. Per provare nuove combinazioni usa **Cambia pasto** o **Rigenera la settimana**.
+
+I valori sono calcolati sui prodotti e sulle quantità selezionate. Controlla le stime e le istruzioni della confezione, in particolare per gli alimenti da consumare senza cottura. I [criteri, le fonti e le prove locali](docs/RICETTE_DINAMICHE.md) descrivono i limiti di questa prima versione.
+
 ## Tempo per cucinare
 
 In **Menù → Tempo per cucinare** imposta la disponibilità per ogni pasto. **Zero cucina** propone piatti da assemblare o scaldare. **Veloce** consente fino a 5 minuti di lavoro attivo per pasto, oltre alla cottura. **Con calma** propone ricette più elaborate. **Qualsiasi** lascia la scelta al pianificatore.
