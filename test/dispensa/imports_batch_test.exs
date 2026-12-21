@@ -62,6 +62,101 @@ defmodule Dispensa.Imports.BatchTest do
   defp commit(c, keys, opts \\ @opts),
     do: Batch.commit(c.body, c.ref, c.doc, c.rows, c.foods, keys, opts)
 
+  defp variants(c), do: Batch.variants(c.body, c.ref, c.rows, c.foods)
+
+  defp variant_sample(text \\ @receipt) do
+    plain = Map.merge(@oats, %{"manual_only" => true, "requires_cooking" => true})
+
+    fruit = %{
+      plain
+      | "id" => "fruit",
+        "name" => "Fiocchi di avena con mele",
+        "ingredients" => "Avena, mele"
+    }
+
+    sample(text, %{"oats" => plain, "fruit" => fruit, "juice" => @juice})
+  end
+
+  test "equal pack sizes do not pick a variant until the owner chooses one" do
+    c = variant_sample()
+    [a, b] = c.rows
+    assert [%{key: key, ids: ids, count: 2}] = variants(c)
+    assert key == a.key
+    assert Enum.sort(ids) == ["fruit", "oats"]
+    assert [%{id: "juice"}] = options(c)
+    assert {:error, _} = commit(c, [a.key])
+
+    choices = %{a.key => "oats"}
+    preview = Batch.options(c.body, c.ref, c.rows, c.foods, choices)
+    assert %{count: 2, pack: 350, before: 35, after: 735} = Enum.find(preview, &(&1.id == "oats"))
+    assert Imports.history(c.body) == %{}
+    opts = Map.put(%{@opts | store: "Coop"}, :choices, choices)
+    assert {:ok, saved} = commit(c, [a.key, b.key], opts)
+    assert saved["stock"] == %{"oats" => 735, "juice" => 375, "reserve" => 50}
+    assert Imports.entry(saved, c.ref)["links"] == %{a.key => "oats", b.key => "juice"}
+    assert Imports.aliases(saved) == %{}
+    assert variants(%{c | body: saved}) == []
+
+    assert {:error, _} =
+             commit(%{c | body: saved}, [a.key], %{opts | choices: %{a.key => "fruit"}})
+  end
+
+  test "reopening a partial receipt permits a fresh choice and preserves the earlier movement" do
+    c = variant_sample("2x FIOCCHI AVENA BOSCO 4,20\nSUCCO PERA BOSCO 1,50\nTOTALE 5,70")
+    [a, b] = c.rows
+    assert {:ok, first} = commit(c, [b.key], Map.put(@opts, :choices, %{a.key => "oats"}))
+    assert Imports.entry(first, c.ref)["links"] == %{b.key => "juice"}
+    {:ok, doc} = Resume.open(first, c.ref)
+    rows = Review.rows(doc, c.foods, Imports.aliases(first), "")
+    reopened = %{c | body: first, doc: doc, rows: rows}
+    assert [%{count: 2}] = variants(reopened)
+    assert options(reopened) == []
+    assert {:ok, saved} = commit(reopened, [a.key], Map.put(@opts, :choices, %{a.key => "fruit"}))
+    assert saved["stock"] == %{"fruit" => 700, "oats" => 35, "juice" => 125, "reserve" => 50}
+    assert map_size(Imports.history(saved)) == 1
+    assert Imports.entry(saved, c.ref)["receipt"] == Imports.entry(first, c.ref)["receipt"]
+  end
+
+  test "an explicit choice cannot force unrelated, private, blocked or unmeasured variants" do
+    c = variant_sample()
+    [a, _] = c.rows
+
+    for id <- ["unknown", "juice"] do
+      assert {:error, _} = commit(c, [a.key], Map.put(@opts, :choices, %{a.key => id}))
+    end
+
+    private = %{c | body: put_in(c.body, ["foods", "oats"], c.foods["oats"])}
+
+    unsafe =
+      for fields <- [
+            %{"verdict" => "blocked"},
+            %{"vegan" => false},
+            %{"ingredients" => "Avena, latte"},
+            %{"pack" => nil}
+          ] do
+        %{c | foods: Map.update!(c.foods, "oats", &Map.merge(&1, fields))}
+      end
+
+    opts = Map.put(@opts, :choices, %{a.key => "oats"})
+
+    for invalid <- [private | unsafe] do
+      refute Enum.any?(variants(invalid), &("oats" in &1.ids))
+      assert {:error, _} = commit(invalid, [a.key], opts)
+    end
+  end
+
+  test "a stored exclusion prevents a previously offered variant from being selected" do
+    c = variant_sample()
+    [a, _] = c.rows
+
+    for flags <- [%{others: %{a.key => true}}, %{expenses: [a.key]}] do
+      assert {:ok, recorded} = Batch.record(c.body, c.ref, c.doc, c.rows, Map.merge(@opts, flags))
+      saved = %{c | body: recorded}
+      assert variants(saved) == []
+      assert {:error, _} = commit(saved, [a.key], Map.put(@opts, :choices, %{a.key => "oats"}))
+    end
+  end
+
   test "one confirmation handles repeated and explicit counts, discounts and unrelated stock" do
     c = sample()
     [a, b] = c.rows

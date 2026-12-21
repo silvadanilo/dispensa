@@ -154,7 +154,7 @@
       )} solo spesa<span :if={@others != %{}}> · {map_size(@others)} per altri</span>
     </p>
     <div class="imp-jump">
-      <a :if={@quick != []} href="#quick-stock">Vai alle quantità</a>
+      <a :if={@quick != [] || @variants != []} href="#quick-stock">Vai alle quantità</a>
       <a :if={@total.valid? || @source != :scan} href="#links">Schede e corrispondenze</a>
       <a :if={@inventory != []} href="#inventory">Scorte da confermare · {length(@inventory)}</a>
       <a :if={@history != []} href="#history">Storico</a>
@@ -239,7 +239,7 @@
         </div>
       </details>
       <form
-        :if={!@item["receipt"] || @quick != []}
+        :if={!@item["receipt"] || @quick != [] || @variants != []}
         phx-change="receipt"
         phx-submit="record"
         id="record"
@@ -262,9 +262,46 @@
         <small :if={@total.valid? && @date == "" && !@item["receipt"]}>Data facoltativa.</small>
         <% selected_count = Enum.count(@quick, &(&1.key not in @skipped)) %>
         <input :if={@receipt_scan} type="hidden" name="batch_token" value={@batch_token} />
-        <div :if={@quick != []} id="quick-stock">
+        <div :if={@quick != [] || @variants != []} id="quick-stock">
           <h3>Da aggiungere in dispensa</h3>
-          <p>
+          <div
+            :for={v <- @variants}
+            class="imp-variants"
+            id={"variant-#{v.key}"}
+            role="group"
+            aria-labelledby={"variant-label-#{v.key}"}
+          >
+            <strong id={"variant-label-#{v.key}"}>{v.name}</strong>
+            <p>
+              {if length(v.ids) > 1, do: "Quale hai comprato?", else: "È questo il prodotto?"}
+            </p>
+            <button
+              :for={id <- v.ids}
+              type="button"
+              class="imp-variant"
+              phx-click="variant"
+              phx-value-id={id}
+              phx-value-key={v.key}
+              phx-value-token={@batch_token}
+              aria-pressed={if @choices[v.key] == id, do: "true", else: "false"}
+            >
+              <% food = @foods[id] %>
+              <span class="imp-radio" aria-hidden="true"></span>
+              <span>
+                <strong>{food["name"]}</strong>
+                <small>
+                  {food["brand"]} · {v.count} × {pack_label(food)}<span :if={food["barcode"]}> · EAN …{String.slice(food["barcode"], -4, 4)}</span>
+                </small>
+              </span>
+            </button>
+            <small :if={!@choices[v.key]}>
+              Se salti la scelta, questo prodotto resta fuori dalle scorte.
+            </small>
+            <small :if={@choices[v.key]}>
+              Tocca di nuovo la variante per annullare la scelta.
+            </small>
+          </div>
+          <p :if={@quick != []}>
             Controlla le proposte. Ho contato una confezione per riga, salvo quantità esplicite. Togli la spunta a ciò che hai già caricato o consumato.
           </p>
           <label :for={q <- @quick} class="imp-pack" id={"pack-#{q.key}"}>
@@ -279,6 +316,9 @@
                 {q.count} × {fmt(q.pack)} {q.unit} · Aggiungi {fmt(q.after - q.before)} {q.unit}
               </small>
               <small>In casa {fmt(q.before)} → {fmt(q.after)} {q.unit}</small>
+              <small :if={Discovery.Screen.requires_cooking?(@foods[q.id])} class="imp-cook">
+                {@foods[q.id]["label_instructions"] || "Da cuocere prima del consumo."}
+              </small>
             </span>
           </label>
           <small>
@@ -287,7 +327,9 @@
           </small>
         </div>
         <p
-          :if={@receipt_scan && @quick == [] && map_size(@others) < length(@rows)}
+          :if={
+            @receipt_scan && @quick == [] && @variants == [] && map_size(@others) < length(@rows)
+          }
           class="imp-alert"
         >
           Nessuna quantità pronta. <a href="#links">Controlla prodotti e formati</a>
@@ -314,7 +356,7 @@
           :if={!@item["receipt"]}
           name="action"
           value="history"
-          class={if @quick == [], do: "primary", else: "secondary"}
+          class={if @quick == [] && @variants == [], do: "primary", else: "secondary"}
           disabled={!@total.valid?}
         >
           Registra solo la spesa
@@ -371,13 +413,19 @@
               {purchase(r)}
             </small>
             <small
-              :if={@receipt_scan && r.paid && !@known[r.key] && length(r.candidates) == 1}
+              :if={
+                @receipt_scan && r.paid && !@known[r.key] && !@choices[r.key] &&
+                  length(r.candidates) == 1
+              }
               class="imp-suggestion"
             >
               <% food = @foods[hd(r.candidates)] %> Proposta · {food["brand"]} {food["name"]}
             </small>
             <small
-              :if={@receipt_scan && r.paid && !@known[r.key] && length(r.candidates) > 1}
+              :if={
+                @receipt_scan && r.paid && !@known[r.key] && !@choices[r.key] &&
+                  length(r.candidates) > 1
+              }
               class="imp-suggestion"
             >
               {length(r.candidates)} schede da confrontare
@@ -386,12 +434,16 @@
               In foto · {r.visible} contenitori, residuo da verificare
             </small>
             <small :if={@known[r.key]}>Collegato a {@foods[@known[r.key]]["name"]}</small>
+            <small :if={@choices[r.key]} class="imp-suggestion">
+              Scelta · {@foods[@choices[r.key]]["name"]}
+            </small>
             <small :if={r.product["barcode"]}>EAN {r.product["barcode"]}</small>
           </div>
           <span class={["pill", r.match in [:none, :uncertain] && !@known[r.key] && "check-me"]}>
             {cond do
               @item["changes"][@known[r.key]]["undone"] -> "Annullato"
               @item["changes"][@known[r.key]] -> "Caricato"
+              @choices[r.key] -> "Scelto"
               @known[r.key] -> "Collegato"
               true -> label(r.match)
             end}
@@ -501,7 +553,7 @@
           <.personal :if={@draft} draft={@draft} row={r} />
         </div>
       </article>
-      <a :if={@quick != []} class="imp-back" href="#quick-stock">
+      <a :if={@quick != [] || @variants != []} class="imp-back" href="#quick-stock">
         Torna alle quantità da confermare ↑
       </a>
     </section>

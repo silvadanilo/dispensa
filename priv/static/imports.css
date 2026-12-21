@@ -65,6 +65,15 @@ a.shops-link span{flex:1}
 .imp-resume a{display:inline-flex;align-items:center;gap:6px}
 #quick-stock{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;scroll-margin-top:70px}
 #quick-stock p{font-size:14px;line-height:1.45}
+#quick-stock .imp-variants{display:grid;gap:8px;background:#fcf5e8;border:1px solid #e8d9ba;padding:14px;border-radius:15px}
+#quick-stock .imp-variants>strong{font-size:13px;letter-spacing:.03em;color:#804913}
+#quick-stock .imp-variants>p{font-size:16px;font-weight:650}
+#quick-stock .imp-variant{display:flex;align-items:center;text-align:left;gap:11px;width:100%;border:1px solid var(--faint);background:var(--cream);padding:11px 12px;border-radius:12px;line-height:1.4;font-size:15px}
+#quick-stock .imp-variant small{display:block;font-variant-numeric:tabular-nums;margin-top:3px}
+.imp-variant .imp-radio{flex:0 0 19px;height:19px;border-radius:50%;border:1px solid var(--green)}
+#quick-stock .imp-variant[aria-pressed=true]{background:var(--soft);border-color:var(--green)}
+.imp-variant[aria-pressed=true] .imp-radio{border-width:6px}
+.imp-pack .imp-cook{display:block;margin-top:5px;color:#76431b}
 #imports label.imp-pack{display:flex;gap:12px;align-items:center;padding:11px 12px;border:1px solid var(--faint);border-radius:13px;font-size:15px;cursor:pointer;line-height:1.42}
 #imports .imp-pack:has(input:checked){background:var(--soft);border-color:#b7d6c6}
 #imports .imp-pack input[type=checkbox]{width:21px;height:21px;flex-shrink:0;accent-color:var(--green);margin:0}

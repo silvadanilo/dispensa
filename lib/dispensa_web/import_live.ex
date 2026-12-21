@@ -65,6 +65,8 @@ defmodule DispensaWeb.ImportLive do
       known: %{},
       source: nil,
       quick: [],
+      variants: [],
+      choices: %{},
       expenses: %{},
       others: %{},
       skipped: [],
@@ -120,15 +122,21 @@ defmodule DispensaWeb.ImportLive do
 
     inventory = Imports.inventory(b, a.ref, rows, a.foods)
 
+    variants = if a.receipt_scan, do: Batch.variants(b, a.ref, rows, a.foods), else: []
+
+    choices = for v <- variants, id = a.choices[v.key], id in v.ids, into: %{}, do: {v.key, id}
+
     quick =
       if a.receipt_scan do
-        Batch.options(b, a.ref, rows, a.foods) |> Batch.groups()
+        Batch.options(b, a.ref, rows, a.foods, choices)
+        |> Batch.groups()
+        |> Enum.sort_by(fn q -> !Enum.any?(q.keys, &Map.has_key?(choices, &1)) end)
       else
         []
       end
 
     # Bind the submitted choices to this preview and kitchen revision.
-    token = Review.fingerprint({a.ref, a.doc.version, store, expenses, others, quick})
+    token = Review.fingerprint({a.ref, a.doc.version, store, expenses, others, choices, quick})
 
     assign(s,
       rows: rows,
@@ -136,6 +144,8 @@ defmodule DispensaWeb.ImportLive do
       item: item,
       known: Map.drop(item["links"] || %{}, Map.keys(others)),
       quick: quick,
+      variants: variants,
+      choices: choices,
       expenses: expenses,
       others: others,
       batch_token: token,
@@ -165,6 +175,7 @@ defmodule DispensaWeb.ImportLive do
       ref: ref,
       source: kind,
       receipt_scan: scan?,
+      choices: %{},
       expenses: %{},
       others: %{},
       skipped: [],
@@ -283,6 +294,26 @@ defmodule DispensaWeb.ImportLive do
   # and correction but do not learn aliases or update stock from this draft.
   defp act(_, _, s, %{source: :scan, total: %{valid?: false}}),
     do: put_flash(s, :error, "Correggi le righe e il totale dello scontrino.")
+
+  # Choosing a variant is a preview, not a link or a stock movement.
+  defp act(
+         "variant",
+         %{"key" => key, "id" => id, "token" => token},
+         s,
+         %{receipt_scan: true, batch_token: token} = a
+       )
+       when is_binary(key) and is_binary(id) do
+    if Enum.any?(a.variants, &(&1.key == key and id in &1.ids)) do
+      choices =
+        if a.choices[key] == id, do: Map.delete(a.choices, key), else: Map.put(a.choices, key, id)
+
+      s
+      |> assign(choices: choices, skipped: List.delete(a.skipped, key), picked: nil, draft: nil)
+      |> reconcile()
+    else
+      put_flash(s, :error, "Variante non disponibile. Controlla la riga dello scontrino.")
+    end
+  end
 
   defp act("receipt", p, s, a) do
     skipped =
@@ -500,6 +531,7 @@ defmodule DispensaWeb.ImportLive do
       date: p["date"] || a.date,
       distinct: p["distinct"] == "yes",
       expenses: Map.keys(a.expenses),
+      choices: a.choices,
       others: a.others
     }
 

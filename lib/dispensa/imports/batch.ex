@@ -10,10 +10,33 @@ defmodule Dispensa.Imports.Batch do
   @invalid "La selezione non è più valida. Ricontrolla i prodotti prima di aggiungerli."
   @weighed ~r/(?:\b(?:sfus[oaie]|peso|ett[oi]|kg)\b|\/\s*(?:kg|etto)|\d\s*kg\b|\d[.,]\d+\s*(?:g|l)\b)/iu
 
-  def options(body, ref, rows, foods) do
+  # A choice is ephemeral. Only the server's own candidates for this row
+  # can be selected; the receipt and store aliases are left untouched.
+  def variants(body, ref, rows, foods) do
+    alternatives =
+      candidates(body, Imports.entry(body, ref), rows, foods)
+      |> Enum.filter(& &1.ask)
+      |> Enum.group_by(& &1.key)
+
+    for row <- rows, choices = alternatives[row.key] do
+      %{
+        key: row.key,
+        name: row.product["name"],
+        count: hd(choices).count,
+        ids: Enum.map(choices, & &1.id)
+      }
+    end
+  end
+
+  def options(body, ref, rows, foods, choices \\ %{}) do
     item = Imports.entry(body, ref)
 
-    options = candidates(body, item, rows, foods)
+    options =
+      candidates(body, item, rows, foods)
+      |> Enum.filter(fn c ->
+        if c.ask, do: choices[c.key] == c.id, else: !Map.has_key?(choices, c.key)
+      end)
+
     eligible = MapSet.new(options, & &1.key)
     # A movement closes the whole food on this receipt. Do not lose an
     # already linked loose or uncertain line by loading only its fixed packs.
@@ -36,17 +59,20 @@ defmodule Dispensa.Imports.Batch do
         !item["expense_only"][row.key],
         !item["for_others"][row.key],
         row.lines != [] and row.observations == [],
-        id = item["links"][row.key] || unique_candidate(row),
+        id <- candidate_ids(item["links"][row.key], row),
         !item["changes"][id],
         food = foods[id],
         same_format?(item["price_basis"][row.key], food),
-        valid_pack?(body, row, food),
+        id == food["id"] and valid_pack?(body, row, food),
         count = pack_count(row),
         current = body["stock"][id] || 0,
         total = current + count * food["pack"],
         total <= 1_000_000 do
       %{
         id: id,
+        ask:
+          food["manual_only"] == true or
+            (is_nil(item["links"][row.key]) and length(row.candidates) > 1),
         key: row.key,
         before: current,
         after: total,
@@ -58,6 +84,14 @@ defmodule Dispensa.Imports.Batch do
       }
     end
   end
+
+  defp candidate_ids(id, _) when is_binary(id), do: [id]
+
+  defp candidate_ids(_, %{candidates: [_, _ | _] = ids, product: p, match: :uncertain}) do
+    if is_nil(p["barcode"]) and is_nil(p["barcode_candidate"]), do: ids, else: []
+  end
+
+  defp candidate_ids(_, row), do: List.wrap(unique_candidate(row))
 
   defp unique_candidate(%{candidates: [id], product: p, match: match}) do
     if match != :none and is_nil(p["barcode_candidate"]) and
@@ -76,7 +110,8 @@ defmodule Dispensa.Imports.Batch do
     id = food["id"]
 
     is_binary(id) and is_nil(body["foods"][id]) and not String.starts_with?(id, "my-") and
-      food["manual_only"] != true and is_nil(food["duplicate_of"]) and
+      (food["manual_only"] != true or food["requires_cooking"] == true) and
+      is_nil(food["duplicate_of"]) and
       food["vegan"] != false and food["verdict"] not in ["blocked", "review"] and
       not Barcode.blocked?(food["name"]) and not Barcode.blocked?(food["ingredients"]) and
       food["unit"] in ["g", "ml"] and is_number(food["pack"]) and food["pack"] > 0 and
@@ -123,7 +158,7 @@ defmodule Dispensa.Imports.Batch do
   end
 
   def commit(body, ref, doc, rows, foods, keys, opts) when is_list(keys) and keys != [] do
-    available = options(body, ref, rows, foods)
+    available = options(body, ref, rows, foods, Map.get(opts, :choices, %{}))
     chosen = Enum.filter(available, &(&1.key in keys))
     ids = MapSet.new(chosen, & &1.id)
 

@@ -41,9 +41,22 @@ defmodule DispensaWeb.ImportBatchLiveTest do
     holder = Sandbox.start_owner!(Repo, shared: true)
     on_exit(fn -> Sandbox.stop_owner(holder) end)
 
+    plain =
+      Map.merge(@cereal, %{
+        "id" => "plain",
+        "name" => "Spirali di farro",
+        "manual_only" => true,
+        "requires_cooking" => true,
+        "label_instructions" => "Cuocere prima di consumare."
+      })
+
+    pepper = %{plain | "id" => "pepper", "name" => "Spirali di farro al pepe"}
+
     Repo.insert!(%Kitchen{
       key: "catalog.v1.barcode",
-      body: %{"added" => %{"cereal" => @cereal, "juice" => @juice}}
+      body: %{
+        "added" => %{"cereal" => @cereal, "juice" => @juice, "plain" => plain, "pepper" => pepper}
+      }
     })
 
     conn =
@@ -75,6 +88,76 @@ defmodule DispensaWeb.ImportBatchLiveTest do
     render_submit(view, "record", @details)
     [{ref, item}] = Map.to_list(Imports.history(body()))
     {ref, item}
+  end
+
+  defp review_variants(view) do
+    render_click(view, "reset")
+
+    render_submit(view, "analyze", %{
+      "text" => "2x SPIRALI FARRO LUMERIA 3,30\nSUCCO MELA LUMERIA 2,10\nTOTALE 5,40"
+    })
+
+    render_change(view, "receipt", @details)
+  end
+
+  test "an unresolved variant stays visible when it is the only item left to add", %{view: view} do
+    review_variants(view)
+    assert has_element?(view, "#variant-p1", "Spirali di farro al pepe")
+    refute has_element?(view, "#variant-p1 [aria-pressed=true]")
+    refute has_element?(view, @first)
+    render_submit(view, "record", batch(view, ["p2"]))
+    [{ref, original}] = Map.to_list(Imports.history(body()))
+    render_click(view, "reset")
+    render_click(view, "resume", %{"ref" => ref})
+    refute has_element?(view, "#record button[value=batch]")
+    saved = Kitchen.load(:home)
+    view |> element("#variant-p1 [phx-value-id=plain]") |> render_click()
+    assert has_element?(view, "#pack-p1", "700 g")
+    assert has_element?(view, "#pack-p1", "Cuocere prima di consumare.")
+    stale = batch(view, ["p1"])
+    view |> element("#variant-p1 [phx-value-id=pepper]") |> render_click()
+    assert has_element?(view, "#pack-p1", "al pepe")
+    render_submit(view, "record", stale)
+    assert Kitchen.load(:home) == saved
+    view |> form("#record") |> put_submitter("#record button[value=batch]") |> render_submit()
+    assert body()["stock"] == %{"cereal" => 45, "juice" => 200, "pepper" => 700}
+    assert [{^ref, result}] = Map.to_list(Imports.history(body()))
+    assert result["receipt"] == original["receipt"]
+    assert Imports.aliases(body()) == %{}
+    refute has_element?(view, "#variant-p1")
+    refute has_element?(view, "#record")
+  end
+
+  test "every variant needs a current choice and can be skipped or excluded", %{
+    view: view,
+    before: before
+  } do
+    review_variants(view)
+
+    [token] =
+      render(view)
+      |> LazyHTML.from_fragment()
+      |> LazyHTML.query("#record input[name=batch_token]")
+      |> LazyHTML.attribute("value")
+
+    render_click(view, "variant", %{"key" => "p1", "id" => "juice", "token" => token})
+    refute has_element?(view, @first)
+    choose = fn -> view |> element("#variant-p1 [phx-value-id=plain]") |> render_click() end
+    choose.()
+    assert has_element?(view, @first <> "[checked]")
+    choose.()
+    refute has_element?(view, @first)
+    choose.()
+    view |> element("#mine-p1") |> render_click()
+    refute has_element?(view, "#variant-p1")
+    view |> element("#mine-p1") |> render_click()
+    assert has_element?(view, "#variant-p1")
+    refute has_element?(view, @first)
+    choose.()
+    render_click(view, "expense", %{"key" => "p1"})
+    refute has_element?(view, "#variant-p1")
+    refute has_element?(view, @first)
+    assert Kitchen.load(:home) == before
   end
 
   test "one confirmation adds precomputed counts to existing stock and rejects a double submit",
