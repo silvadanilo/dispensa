@@ -159,6 +159,7 @@ defmodule DispensaWeb.HomeLive do
 
   @impl true
   def handle_event(event, params, socket) do
+    socket = assign(socket, :today, today_in_rome())
     {:noreply, act(event, params, clear_flash(socket), socket.assigns)}
   end
 

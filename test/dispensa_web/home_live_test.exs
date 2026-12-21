@@ -24,6 +24,34 @@ defmodule DispensaWeb.HomeLiveTest do
   defp body, do: Kitchen.load(:home).body
   defp meals(week), do: Kitchen.meals(body(), week)
 
+  test "a session left open across midnight does not fill a past week on store change", %{
+    view: view
+  } do
+    render_click(view, "week", %{"step" => "-7"})
+    [week, _] = Map.keys(body()["weeks"]) |> Enum.sort()
+
+    render_submit(view, "save-stores", %{
+      "stores" => ["Crai"],
+      "strict" => "yes",
+      "apply" => "yes"
+    })
+
+    previous = meals(week)
+    assert map_size(previous) < 28
+
+    # Simulate a socket mounted on the last Sunday, before the week ended.
+    sunday = Date.add(Date.from_iso8601!(week), 6)
+
+    :sys.replace_state(view.pid, fn state ->
+      %{state | socket: Phoenix.Component.assign(state.socket, :today, sunday)}
+    end)
+
+    render_submit(view, "save-stores", %{"stores" => ~w(Lidl Tigros Esselunga), "strict" => "yes"})
+
+    assert body()["stores"]["preferred"] == ~w(Esselunga Lidl Tigros)
+    assert meals(week) == previous
+  end
+
   test "reopening a partial week fills only the missing breakfasts from today onward", %{
     week: week,
     conn: conn
