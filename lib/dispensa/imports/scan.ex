@@ -8,7 +8,7 @@ defmodule Dispensa.Imports.Scan do
   observed from several angles contributes a lower bound, never a sum.
   """
   alias Dispensa.Barcode
-  alias Dispensa.Imports.{DigitalReceipt, LocalImage, ReceiptLabels}
+  alias Dispensa.Imports.{DigitalReceipt, LocalImage, ReceiptDate, ReceiptLabels}
 
   @invalid "Controlla le righe e le quantità. Usa una riga per ogni articolo."
   @empty "Non ho trovato articoli leggibili. Ritaglia meglio la foto o trascrivili a mano."
@@ -47,12 +47,15 @@ defmodule Dispensa.Imports.Scan do
       digital =
         mode == :receipt and (DigitalReceipt.layout?(text) or DigitalReceipt.vat_prices?(input))
 
-      input = if digital, do: DigitalReceipt.normalize(input), else: input
+      input =
+        if digital,
+          do: input |> ReceiptDate.normalize_title() |> DigitalReceipt.normalize(),
+          else: input
 
       input
       |> Enum.map_reduce(:start, fn line, state ->
         case {parse(line, mode), state} do
-          {{:date, d}, _} -> {"DATA " <> d, state}
+          {{:date, d}, _} -> {{:date, d}, state}
           {_, :footer} -> {nil, :footer}
           {{:total, amount}, _} -> {"TOTALE " <> euros(amount), :footer}
           {_, :summary} -> {nil, :summary}
@@ -69,6 +72,7 @@ defmodule Dispensa.Imports.Scan do
         end
       end)
       |> elem(0)
+      |> render_dates()
       |> Enum.reject(&is_nil/1)
       |> Enum.join("\n")
     else
@@ -77,6 +81,19 @@ defmodule Dispensa.Imports.Scan do
   end
 
   def sanitize(_, _), do: ""
+
+  defp render_dates(rows) do
+    date = ReceiptDate.unique(for {:date, d} <- rows, do: d)
+
+    {lines, _} =
+      Enum.map_reduce(rows, date, fn
+        {:date, _}, nil -> {nil, nil}
+        {:date, _}, date -> {"DATA " <> date, nil}
+        row, date -> {row, date}
+      end)
+
+    lines
+  end
 
   def document(text, codes, mode)
       when is_binary(text) and byte_size(text) <= 64_000 and is_list(codes) and
@@ -166,8 +183,11 @@ defmodule Dispensa.Imports.Scan do
 
   defp parse(line, :receipt) do
     cond do
-      date = receipt_date(line) ->
+      date = ReceiptDate.parse(line) ->
         {:date, date}
+
+      Regex.match?(~r/^data\b/iu, line) ->
+        :invalid
 
       line == "VERIFICA QUANTITÀ" ->
         :check_quantity
@@ -220,22 +240,6 @@ defmodule Dispensa.Imports.Scan do
   defp label?(label) do
     byte_size(label) <= 240 and Regex.match?(~r/\p{L}{2}/u, label) and
       not Regex.match?(@sensitive, label) and not Regex.match?(~r/\p{C}/u, label)
-  end
-
-  defp receipt_date(line) do
-    case Regex.run(
-           ~r/^(?:DATA\s+)?(?:(\d{4})-(\d\d)-(\d\d)|(\d\d)[.\/-](\d\d)[.\/-](\d{4}))(?:\s+\d\d:\d\d(?::\d\d)?)?$/i,
-           line
-         ) do
-      [_, y, m, d] -> iso(y, m, d)
-      [_, "", "", "", d, m, y] -> iso(y, m, d)
-      _ -> nil
-    end
-  end
-
-  defp iso(y, m, d) do
-    date = "#{y}-#{m}-#{d}"
-    if match?({:ok, _}, Date.from_iso8601(date)), do: date
   end
 
   defp money(line) do

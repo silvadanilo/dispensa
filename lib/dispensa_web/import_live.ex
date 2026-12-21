@@ -966,7 +966,7 @@ defmodule DispensaWeb.ImportLive do
           "Le righe sommano #{money(paid)}. Totale letto #{money(printed)}. La differenza è di #{money(abs(paid - printed))}."
       end
 
-    %{valid?: valid?, message: msg}
+    %{valid?: valid?, message: msg, date: receipt["date"]}
   end
 
   defp plural(1, one, _), do: "1 #{one}"

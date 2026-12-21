@@ -53,7 +53,7 @@
         <div hidden data-editor>
           <p>
             Inquadra solo {if @mode == :receipt,
-              do: "articoli, sconti e totale",
+              do: "articoli, sconti, totale e data di acquisto",
               else: "i prodotti e le etichette"}. Togli dati personali, carte e pagamenti prima dell’invio.
           </p>
           <canvas aria-label="Anteprima del ritaglio"></canvas>
@@ -96,6 +96,9 @@
         <span :if={@check[:store] || @photo_store} id="detected-store">
           Supermercato riconosciuto · {@check[:store] || @photo_store}
         </span>
+        <span :if={@check[:date]} id="detected-date">
+          Data di acquisto · {Calendar.strftime(Date.from_iso8601!(@check.date), "%d/%m/%Y")}
+        </span>
         <span>{@check.message}</span>
         <small :if={!@check.valid? && @photo_read}>
           Verifica che descrizioni e prezzi siano visibili per intero. Puoi cambiare il ritaglio o correggere il testo qui sotto.
@@ -134,7 +137,7 @@
           >{@text}</textarea>
         </label>
         <small :if={@mode == :receipt}>
-          Prezzo complessivo per riga. Indica i pezzi con 2x e scrivi ogni sconto sotto l’articolo. Chiudi con TOTALE e l’importo.
+          Prezzo complessivo per riga. Indica i pezzi con 2x e scrivi ogni sconto sotto l’articolo. Scrivi TOTALE e l’importo. Puoi controllare la data nel riepilogo.
         </small>
         <small :if={@mode == :shelf}>
           Aggiungi più angolazioni dello stesso ripiano. Usa una riga per prodotto con quantità, nome, marca e codice separati da |. Puoi anche inserire solo il codice. Verifica gli articoli ripetuti.
@@ -210,7 +213,7 @@
           <label>
             Supermercato <.store_select store={@store} />
           </label>
-          <label>Data<input type="date" name="date" value={@date} /></label>
+          <label>Data di acquisto<input type="date" name="date" value={@date} /></label>
         </div>
         <small :if={
           @source == :scan && @store != "" &&
@@ -221,7 +224,9 @@
         <small :if={@source != :scan && @file["receipt"]["store_hint"] && @store == ""}>
           Da confermare · {@file["receipt"]["store_hint"]}
         </small>
-        <small :if={@date == ""}>Data facoltativa.</small>
+        <small :if={@date == "" && @source == :scan && !@file["receipt"]["date"]}>
+          Data non riconosciuta. Puoi inserirla qui o lasciare il campo vuoto.
+        </small>
       </form>
       <form
         :if={@receipt_scan && @item["receipt"] && @store == ""}

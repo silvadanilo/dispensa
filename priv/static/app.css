@@ -213,6 +213,13 @@ li{margin-bottom:8px}
   .votes small{font-size:9px}
 }
 .regen{display:grid;gap:10px}
+.dishes .day-times{padding:14px 17px;border-radius:17px}
+.day-times summary{font-weight:650;font-size:15px}
+.day-times summary .pill{margin-left:6px;vertical-align:middle}
+.day-times form{display:grid;gap:9px;margin-top:14px}
+.day-times label{grid-template-columns:4.5rem minmax(0,1fr);align-items:center}
+.day-times label span{font-variant-numeric:tabular-nums}
+.day-times small{margin-block:4px}
 .scope{margin:0 0 15px;max-width:320px}
 .discover{padding:16px 21px;margin:17px 0;background:#e9f1e7}
 .discover summary{font-size:17px;font-weight:650}

@@ -13,11 +13,7 @@
         <option
           :for={k <- ~w(any instant express cook)}
           value={k}
-          selected={
-            k ==
-              (get_in(@b, ["weeks", @week, "modes", Kitchen.key({@day, @slot})]) ||
-                 @targets["mode"] || "any")
-          }
+          selected={k == Kitchen.meal_mode(@b, @week, {@day, @slot})}
         >
           {mode(k)}
         </option>

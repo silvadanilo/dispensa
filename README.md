@@ -8,6 +8,12 @@ Per tutti gli account, le proposte del pianificatore, le sostituzioni automatich
 
 In **Scopri → Aggiungi** è possibile salvare qualsiasi alimento nel proprio catalogo, anche senza una lista degli ingredienti o con un avviso di Open Food Facts. Servono ancora i valori di base per calcolare i totali. Le aggiunte personali si possono usare per comporre o modificare un pasto. Rimangono disponibili nel diario, nelle scorte e nella lista della spesa. Non diventano proposte automatiche, neanche con un voto alto. La rigenerazione conserva i pasti fissati e quelli registrati.
 
+## Tempo per cucinare
+
+In **Menù → Tempo per cucinare** puoi scegliere una modalità diversa per ciascun giorno della settimana aperta. **Zero cucina** propone piatti da assemblare o scaldare. **Veloce** consente fino a 5 minuti di lavoro attivo per pasto, oltre alla cottura. **Con calma** propone ricette più elaborate. **Qualsiasi** lascia la scelta al pianificatore.
+
+**Aggiorna i giorni scelti** ricalcola solo le giornate modificate e conserva i pasti fissati o già registrati. Se un pasto esistente resterebbe vuoto, il menù rimane invariato e appare il pasto da controllare. **Tempi diversi** indica che i singoli pasti della giornata hanno impostazioni diverse. Per conservarle lascia quel giorno invariato. **Rigenera la settimana** mantiene i tempi scelti salvo richiesta esplicita di una modalità unica.
+
 ## Supermercati e prodotti
 
 In **Preferenze → Supermercati preferiti** si possono selezionare più catene. La scelta vale per i prossimi menù. La settimana aperta cambia solo se si seleziona la rigenerazione, che preserva pasti fissati e registrati. Senza preferenze sono disponibili tutti i negozi.
@@ -41,6 +47,8 @@ In **In casa → Importa**, «Ricerca online dei prodotti mancanti» è una pref
 - In caso di dubbi, apri **Controlla il codice della confezione**. Puoi digitare il codice o leggerlo da una foto sui dispositivi che supportano BarcodeDetector. La foto è elaborata sul dispositivo. Quando premi **Cerca codice**, se manca nel catalogo, solo il codice viene cercato su Open Food Facts. In assenza di risposta si può completare la scheda a mano.
 
 ### Lettura delle foto
+
+Per gli scontrini includi nel ritaglio anche la data di acquisto, che può trovarsi in alto o dopo il totale. Controllala nell’anteprima. Se manca o ci sono date discordanti, puoi inserirla nel riepilogo prima di registrare la spesa. Le letture successive non correggono automaticamente lo storico.
 
 Il browser ritaglia, ruota e ricodifica in JPEG. Prima di inviare, escludere indirizzi, dati di pagamento e tessere. Il server accetta ritagli fino a 2 MB e 1800 pixel per lato. Il Dockerfile include `libjpeg-turbo-progs`, `imagemagick-6.q16`, `tesseract-ocr`, `tesseract-ocr-ita`, `zbar-tools` e `util-linux`. L’OCR locale può confondere cifre o marchi. Per i ripiani fotografare anche i singoli codici. Le immagini temporanee vengono eliminate dopo la lettura.
 

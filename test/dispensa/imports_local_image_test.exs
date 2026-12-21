@@ -44,6 +44,15 @@ defmodule Dispensa.Imports.LocalImageTest do
     assert mismatch == text <> "\nTOTALE 6,19"
   end
 
+  test "a full-width footer supplies only the date to independently aligned columns" do
+    assert {:ok, text} = LocalImage.align({@labels, true}, @prices, 80, "6,10")
+    page = "MUESLI 5,31\nTOTALE 5,31\nImporto pagato 5,31\n02-08-2031 10:30"
+    clean = Dispensa.Imports.Scan.sanitize(page, :receipt)
+    assert LocalImage.dated_columns(text, clean) == text <> "\nDATA 2031-08-02"
+    assert LocalImage.dated_columns(text, "") == text
+    assert LocalImage.dated_columns(text, clean <> "\nDATA 2031-08-03") == text
+  end
+
   test "a dropped row, a sudden offset or unexplained negative value invalidates the pairing" do
     assert :error = LocalImage.align({@labels, true}, tl(@prices), 80, "6,10")
 

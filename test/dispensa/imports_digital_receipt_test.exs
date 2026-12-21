@@ -77,6 +77,22 @@ defmodule Dispensa.Imports.DigitalReceiptTest do
     end
   end
 
+  test "a screenshot title survives navigation icons and agrees with a repeated footer" do
+    title = "< 21 mar 2030 ☆ ⋮\n"
+    cropped = @sample |> String.split("Importo pagato") |> hd()
+
+    for text <- [title <> cropped, title <> @sample, @sample] do
+      assert {:ok, doc} = Scan.document(text, [], :receipt)
+      assert doc["receipt"]["date"] == "2030-03-21"
+      assert Review.totals(doc).valid?
+      assert length(doc["receipt"]["lines"]) == 3
+    end
+
+    assert {:ok, ambiguous} = Scan.document("22 mar 2030\n" <> @sample, [], :receipt)
+    assert is_nil(ambiguous["receipt"]["date"])
+    assert Review.totals(ambiguous).valid?
+  end
+
   test "a product brand, receipt layout or generic coupon never selects Lidl" do
     for text <- [
           "LIDL AVENA 2,00",

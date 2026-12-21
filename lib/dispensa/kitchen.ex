@@ -86,6 +86,20 @@ defmodule Dispensa.Kitchen do
   def key({day, slot}), do: "#{day}-#{slot}"
   def meals(body, week), do: get_in(body, ["weeks", week, "meals"]) || %{}
 
+  def meal_mode(body, week, k) do
+    get_in(body, ["weeks", week, "modes", key(k)]) || body["targets"]["mode"] || "any"
+  end
+
+  # A previous single-meal swap may have left different times on the same day.
+  def day_modes(body, week) do
+    for day <- 0..6, into: %{} do
+      case Enum.uniq(Enum.map(@slots, &meal_mode(body, week, {day, &1}))) do
+        [mode] -> {day, mode}
+        _ -> {day, "mixed"}
+      end
+    end
+  end
+
   def generate(body, week, foods, recipes, change \\ :all, today \\ nil) do
     prev =
       body["weeks"][week] ||
@@ -98,22 +112,29 @@ defmodule Dispensa.Kitchen do
     seed = prev["seed"] + 1
     old = prev["meals"]
 
-    {swap, modes, stock_only, avoid} =
+    saved = prev["modes"] || %{}
+
+    {requested, modes, stock_only, avoid} =
       case change do
         :all ->
-          {nil, prev["modes"], false, %{}}
+          {@keys, saved, false, %{}}
 
         {:week, mode} ->
-          {nil, Map.new(@keys, &{key(&1), mode}), false, %{}}
+          {@keys, Map.new(@keys, &{key(&1), mode}), false, %{}}
+
+        {:days, changes} ->
+          keys = for {day, _} = k <- @keys, Map.has_key?(changes, day), do: k
+          updates = Map.new(keys, fn {day, _} = k -> {key(k), changes[day]} end)
+          {keys, Map.merge(saved, updates), false, %{}}
 
         {:swap, k, m, home} ->
-          {k, Map.put(prev["modes"], key(k), m), home, %{k => [get_in(old, [key(k), "id"])]}}
+          {[k], Map.put(saved, key(k), m), home, %{k => [get_in(old, [key(k), "id"])]}}
       end
 
     locked =
       for k <- @keys,
           meal = old[key(k)],
-          meal["done"] || meal["pin"] || (swap != nil && k != swap),
+          meal["done"] || meal["pin"] || k not in requested,
           do: {k, meal}
 
     # A locked dish can have its own portions. Give each such occurrence its
@@ -146,6 +167,7 @@ defmodule Dispensa.Kitchen do
       stock: body["stock"],
       stock_only: stock_only,
       stores: body["stores"],
+      requested: requested,
       locks: locks,
       seed: seed,
       avoid: avoid,
@@ -153,22 +175,17 @@ defmodule Dispensa.Kitchen do
       modes: Map.new(@keys, &{&1, modes[key(&1)] || t["mode"] || "any"})
     }
 
-    # Only the explicit weekly regeneration action supplies a local date.
+    # Explicit day and week planning both take the remaining budget into account.
     opts =
-      if today && is_nil(swap),
+      if today && not match?({:swap, _, _, _}, change),
         do: Map.merge(opts, Dispensa.Costs.planning(body, foods, week, today)),
         else: opts
 
     plan = Planner.portion_plan(foods, Map.values(recipes) ++ snapshots, opts)
 
-    if swap && (!plan[swap] || locks[swap]) do
-      {:error,
-       "Nessuna alternativa con questi filtri. Prova a cambiare modalità o a comporre il pasto."}
-    else
+    with :ok <- check_plan(change, plan, opts, old) do
       next =
-        for {k, serving} <- plan,
-            swap == nil or k == swap or Map.has_key?(old, key(k)),
-            into: %{} do
+        for {k, serving} <- plan, into: %{} do
           meal =
             cond do
               locks[k] -> old[key(k)]
@@ -182,6 +199,25 @@ defmodule Dispensa.Kitchen do
       {:ok, put_in(body, ["weeks", week], %{"meals" => next, "modes" => modes, "seed" => seed})}
     end
   end
+
+  defp check_plan({:swap, k, _, _}, plan, opts, _old) do
+    if !plan[k] || opts.locks[k] do
+      {:error,
+       "Nessuna alternativa con questi filtri. Prova a cambiare modalità o a comporre il pasto."}
+    else
+      :ok
+    end
+  end
+
+  # A stricter time limit must never silently erase an existing dish.
+  defp check_plan({:days, _}, plan, opts, old) do
+    case Enum.find(opts.requested, &(Map.has_key?(old, key(&1)) and not Map.has_key?(plan, &1))) do
+      nil -> :ok
+      k -> {:error, {:unavailable, k}}
+    end
+  end
+
+  defp check_plan(_, _, _, _), do: :ok
 
   def items(m, recipes), do: m["items"] || recipes[m["id"]]["items"]
   def add(a, b), do: Map.merge(a, b, fn _, x, y -> x + y end)

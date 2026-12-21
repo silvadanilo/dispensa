@@ -209,6 +209,28 @@ defmodule DispensaWeb.ImportLiveTest do
     assert body()["stock"] == %{}
   end
 
+  test "purchase date goes to the editable preview and history, without duplicating a scan", %{
+    view: view
+  } do
+    text = "Lidl Italia S.r.l.\nAVENA 4% 1,30\nTOTALE 1,30\nLidl Pay 1,30\n06-03-2031 10:25"
+    render_change(view, "text", %{"text" => text})
+    assert has_element?(view, "#detected-date", "06/03/2031")
+    render_submit(view, "analyze", %{"text" => text})
+    assert has_element?(view, "#receipt-details input[name=date][value='2031-03-06']")
+    assert has_element?(view, "#record input[name=date][value='2031-03-06']")
+    assert Imports.history(body()) == %{}
+
+    view |> form("#receipt-details", %{"date" => "2031-03-07"}) |> render_change()
+    assert has_element?(view, "#record input[name=date][value='2031-03-07']")
+    view |> form("#record") |> render_submit()
+    assert [{_, %{"receipt" => %{"date" => "2031-03-07"}}}] = Map.to_list(Imports.history(body()))
+
+    render_click(view, "reset")
+    render_submit(view, "analyze", %{"text" => text})
+    assert has_element?(view, "#receipt", "Spesa già registrata")
+    assert map_size(Imports.history(body())) == 1
+  end
+
   test "same GTIN stays addressable for old diary entries, but appears only once for linking", %{
     food: f
   } do

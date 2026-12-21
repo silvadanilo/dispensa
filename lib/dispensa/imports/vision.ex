@@ -62,8 +62,10 @@ defmodule Dispensa.Imports.Vision do
     stampata. count è il numero di pezzi se esplicito, altrimenti null. gross è
     l'importo lordo dell'intera riga in centesimi. discount è lo sconto di quella
     riga in centesimi positivi, zero se assente. Escludi le righe illeggibili.
-    total è il totale finale stampato in centesimi, date è la data AAAA-MM-GG.
-    Se non visibili usa null senza calcolarli.
+    total è il totale finale stampato in centesimi. Per date cerca la data di
+    acquisto anche dopo il totale e in cima allo scontrino digitale. Leggi le
+    date italiane come giorno, mese, anno e restituisci AAAA-MM-GG senza orario.
+    Ignora scadenze e promozioni. Se un dato manca o è ambiguo usa null.
     """
 
     row =

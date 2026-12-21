@@ -198,6 +198,83 @@ defmodule DispensaWeb.HomeLiveTest do
     assert has_element?(view, "#dish-dinner img[src='/art/pizza.svg']")
   end
 
+  test "the seven time selectors update only changed days and persist per week", %{
+    view: view,
+    week: week
+  } do
+    render_click(view, "done", %{"slot" => "breakfast"})
+    render_click(view, "pin", %{"slot" => "lunch"})
+    original = meals(week)
+    recipes = Kitchen.catalog("recipes")
+
+    for day <- 0..6 do
+      assert has_element?(
+               view,
+               ".day-times select[name='times[#{day}]'] option[value='any'][selected]"
+             )
+    end
+
+    view
+    |> form(".day-times form", %{"times" => %{"0" => "instant", "5" => "cook"}})
+    |> render_submit()
+
+    assert has_element?(view, "[role=status]", "lunedì, sabato")
+    updated = meals(week)
+    assert map_size(updated) == 28
+
+    for {key, meal} <- original do
+      cond do
+        meal["done"] || meal["pin"] -> assert updated[key] == meal
+        String.starts_with?(key, "0-") -> assert recipes[updated[key]["id"]]["mode"] == "instant"
+        String.starts_with?(key, "5-") -> assert recipes[updated[key]["id"]]["mode"] == "cook"
+        true -> assert updated[key] == meal
+      end
+    end
+
+    view |> form(".regen") |> render_submit()
+    assert %{0 => "instant", 1 => "any", 5 => "cook"} = Kitchen.day_modes(body(), week)
+    assert recipes[meals(week)["5-dinner"]["id"]]["mode"] == "cook"
+    render_click(view, "week", %{"step" => "7"})
+    assert has_element?(view, ".day-times select[name='times[5]'] option[value='any'][selected]")
+    render_click(view, "week", %{"step" => "-7"})
+    assert has_element?(view, ".day-times select[name='times[5]'] option[value='cook'][selected]")
+    render_click(view, "panel", %{"panel" => "swap", "slot" => "dinner"})
+    assert has_element?(view, "form[phx-submit=swap] option[value='instant'][selected]")
+  end
+
+  test "a single meal override survives edits to another day and stale or invalid submits", %{
+    view: view,
+    week: week
+  } do
+    render_click(view, "panel", %{"panel" => "swap", "slot" => "dinner"})
+    view |> form("form[phx-submit=swap]", %{"mode" => "express"}) |> render_submit()
+
+    assert has_element?(
+             view,
+             ".day-times select[name='times[0]'] option[value='mixed'][selected]"
+           )
+
+    dinner = meals(week)["0-dinner"]
+    view |> form(".day-times form", %{"times" => %{"6" => "express"}}) |> render_submit()
+    assert meals(week)["0-dinner"] == dinner
+    assert Kitchen.meal_mode(body(), week, {0, "dinner"}) == "express"
+    assert Kitchen.meal_mode(body(), week, {0, "breakfast"}) == "any"
+
+    saved = body()
+    view |> form(".day-times form") |> render_submit()
+    assert body() == saved
+
+    for {w, times} <- [
+          {"2001-01-01", %{"2" => "cook"}},
+          {week, %{"1" => "manual", "4" => "cook"}},
+          {week, %{"-1" => "instant"}},
+          {week, %{"3" => "mixed"}}
+        ] do
+      render_submit(view, "day-times", %{"week" => w, "times" => times})
+      assert body() == saved
+    end
+  end
+
   test "untried products can be rated, the same vote clears them", %{view: view} do
     view |> element("nav button[phx-value-tab=catalog]") |> render_click()
     assert has_element?(view, ".discover .option")

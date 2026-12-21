@@ -65,6 +65,41 @@ defmodule Dispensa.Imports.ScanTest do
     assert {:error, _} = Scan.document(clean, [], :receipt)
   end
 
+  test "Italian issue dates keep only a validated day, including after the payment" do
+    for printed <- [
+          "DATA: 7/4/2031 ORA 9.05",
+          "07 – 04 – 2031 09 : 05 : 33",
+          "Data di acquisto 07.04.31",
+          "7 aprile 2031, 09:05",
+          "DOCUMENTO N. 1234-5678 DEL 7/4/2031",
+          "07-04-2031 09:05 DOCUMENTO N. 1234-5678"
+        ] do
+      raw = "RISO 1,20\nTOTALE 1,20\nPAGAMENTO ELETTRONICO 1,20\n" <> printed
+      clean = Scan.sanitize(raw, :receipt)
+      assert clean == "RISO 1,20\nTOTALE 1,20\nDATA 2031-04-07"
+      assert {:ok, doc} = Scan.document(clean, [], :receipt)
+      assert doc["receipt"]["date"] == "2031-04-07"
+      assert Review.totals(doc).valid?
+    end
+  end
+
+  test "conflicting or unrelated dates cannot set the purchase date or suppress items" do
+    items = "RISO 1,20\nTOTALE 1,20"
+
+    for text <- [
+          "SCADENZA 12/04/2031",
+          "DATA DI NASCITA 12/04/1993",
+          "Buono valido fino al 15-01-2032",
+          "DOCUMENTO N. 1234-5678",
+          "DATA 29/02/2031 10:34",
+          "DATA 07/04/2031 09:05\n08/04/2031 09:05"
+        ] do
+      assert Scan.sanitize(items <> "\n" <> text, :receipt) == items
+    end
+
+    assert {:error, _} = Scan.document(items <> "\nDATA 07/04/2031\n08/04/2031", [], :receipt)
+  end
+
   test "edits reject missing prices, invalid dates, impossible discounts and ambiguous totals" do
     for row <- [
           "SCONTO -0,10\nFarro 2,10",

@@ -9,6 +9,7 @@ defmodule DispensaWeb.Display do
     "instant" => "Zero cucina",
     "express" => "Veloce",
     "cook" => "Con calma",
+    "mixed" => "Tempi diversi",
     "manual" => "Personale"
   }
   @slots %{

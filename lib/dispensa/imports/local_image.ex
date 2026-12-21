@@ -2,7 +2,7 @@ defmodule Dispensa.Imports.LocalImage do
   @moduledoc false
 
   alias Dispensa.Barcode
-  alias Dispensa.Imports.{DigitalReceipt, Review, Scan}
+  alias Dispensa.Imports.{DigitalReceipt, ReceiptDate, Review, Scan}
   @failure "Foto non leggibile. Ritaglia un JPEG più piccolo o inserisci il testo."
   @limit ~w(--as=402653184 --core=0 --cpu=8 --fsize=12001024 --)
   @env [{"OMP_THREAD_LIMIT", "1"}, {"MAGICK_THREAD_LIMIT", "1"}, {"MAGICK_DISK_LIMIT", "0"}]
@@ -198,11 +198,28 @@ defmodule Dispensa.Imports.LocalImage do
         end
       end)
       |> case do
-        {nil, _} -> balanced_page(dir, image)
-        {text, _} -> {text, nil}
+        {nil, _} ->
+          balanced_page(dir, image)
+
+        {text, _} ->
+          {full, hint} = page(dir, image, "ita")
+          {dated_columns(text, full), hint}
       end
     else
       _ -> balanced_page(dir, image)
+    end
+  end
+
+  # A date can straddle the two columns, appear above the product names
+  # or follow the payment rows. Read it at full width without replacing
+  # the independently aligned products, discounts or printed total.
+  @doc false
+  def dated_columns(text, full) do
+    dates = for line <- String.split(full, "\n"), date = ReceiptDate.parse(line), do: date
+
+    case ReceiptDate.unique(dates) do
+      nil -> text
+      date -> text <> "\nDATA " <> date
     end
   end
 

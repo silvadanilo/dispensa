@@ -6,7 +6,7 @@ defmodule DispensaWeb.HomeLive do
   @slots ~w(breakfast lunch snack dinner)
   @modes ~w(any instant express cook)
   @tabs ~w(menu catalog pantry shopping settings)
-  @votes ~w(0 1 2 3 4 5 6)
+  @days ~w(0 1 2 3 4 5 6)
 
   @impl true
   def mount(params, session, socket) do
@@ -121,6 +121,8 @@ defmodule DispensaWeb.HomeLive do
       candidates: candidates,
       recipes: r,
       meals: meals,
+      day_modes: Kitchen.day_modes(b, a.week),
+      week_seed: b["weeks"][a.week]["seed"],
       targets: b["targets"],
       prefs: b["stores"],
       store_counts: Stores.counts(f),
@@ -173,7 +175,7 @@ defmodule DispensaWeb.HomeLive do
   defp act("dismiss", _, s, _), do: s
   defp act("close", _, s, _), do: assign(s, panel: nil, lookup: nil)
 
-  defp act("day", %{"value" => v}, s, a) when v in @votes,
+  defp act("day", %{"value" => v}, s, a) when v in @days,
     do: open_day(s, Date.add(a.monday, String.to_integer(v)))
 
   defp act("week", %{"step" => step}, s, a) when step in ["7", "-7", "0"] do
@@ -241,6 +243,31 @@ defmodule DispensaWeb.HomeLive do
     {:ok, b} = Kitchen.generate(a.b, a.week, a.foods, a.recipes, change, today_in_rome())
     s |> persist(b) |> put_flash(:info, "Menù aggiornato. Pasti fissati e registrati conservati.")
   end
+
+  defp act("day-times", %{"week" => week, "times" => times}, s, %{week: week} = a)
+       when is_map(times) do
+    valid? =
+      Enum.all?(times, fn {d, mode} ->
+        d in @days and
+          (mode in @modes or (mode == "mixed" and a.day_modes[String.to_integer(d)] == "mixed"))
+      end)
+
+    if valid? do
+      changes =
+        for {d, mode} <- times,
+            day = String.to_integer(d),
+            mode != a.day_modes[day],
+            into: %{},
+            do: {day, mode}
+
+      update_days(s, a, changes)
+    else
+      put_flash(s, :error, "Controlla i giorni e i tempi di cucina scelti.")
+    end
+  end
+
+  defp act("day-times", _, s, _),
+    do: put_flash(s, :error, "La settimana è cambiata. Controlla le date e riprova.")
 
   defp act("panel", %{"panel" => panel, "slot" => slot}, s, a)
        when panel in ~w(meal swap compose) and slot in @slots do
@@ -513,6 +540,35 @@ defmodule DispensaWeb.HomeLive do
   end
 
   defp act(_, _, s, _), do: s
+
+  defp update_days(s, _, changes) when map_size(changes) == 0,
+    do: put_flash(s, :info, "I tempi di cucina sono già aggiornati.")
+
+  defp update_days(s, a, changes) do
+    case Kitchen.generate(a.b, a.week, a.foods, a.recipes, {:days, changes}, today_in_rome()) do
+      {:ok, body} ->
+        dates =
+          changes
+          |> Map.keys()
+          |> Enum.sort()
+          |> Enum.map_join(", ", &dayname(Date.add(a.monday, &1)))
+
+        s = persist(s, body)
+
+        if s.assigns.b == body,
+          do: put_flash(s, :info, "Menù aggiornato per #{String.downcase(dates)}."),
+          else: s
+
+      {:error, {:unavailable, {day, slot}}} ->
+        date = Date.add(a.monday, day)
+
+        put_flash(
+          s,
+          :error,
+          "#{dayname(date)} a #{String.downcase(slotname(slot))} non ci sono piatti adatti. Cambia tempo o fissa il pasto. Menù invariato."
+        )
+    end
+  end
 
   defp add_food(s, a, f) do
     b = put_in(a.b, ["foods", f["id"]], f)

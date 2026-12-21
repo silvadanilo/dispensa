@@ -23,6 +23,47 @@ defmodule Dispensa.KitchenTest do
     put_in(Kitchen.initial(), ["weeks", @week], %{"meals" => meals, "seed" => 1, "modes" => %{}})
   end
 
+  test "changing a day preserves other portions, empty slots, locks and the profile default" do
+    portion = Map.put(@meal, "items", %{"beans" => 180, "rice" => 90})
+    pinned = Map.put(portion, "pin", true)
+    logged = Map.merge(portion, %{"done" => true, "used" => %{"rice" => 90}})
+    previous = %{"0-lunch" => portion, "3-lunch" => pinned, "3-dinner" => logged}
+    body = with_meals(previous) |> put_in(["targets", "mode"], "cook")
+    body = put_in(body, ["weeks", @week, "modes", "1-snack"], "instant")
+    assert %{0 => "cook", 1 => "mixed"} = Kitchen.day_modes(body, @week)
+
+    assert {:ok, next} =
+             Kitchen.generate(
+               body,
+               @week,
+               @foods,
+               @recipes,
+               {:days, %{2 => "express", 3 => "instant"}}
+             )
+
+    assert Kitchen.meals(next, @week) == Map.put(previous, "2-lunch", @meal)
+
+    assert %{0 => "cook", 1 => "mixed", 2 => "express", 3 => "instant", 4 => "cook"} =
+             Kitchen.day_modes(next, @week)
+
+    assert Kitchen.meal_mode(next, @week, {1, "snack"}) == "instant"
+    assert next["targets"] == body["targets"]
+    assert next["stock"] == body["stock"]
+  end
+
+  test "a day without a suitable alternative cannot silently lose an existing meal" do
+    body = with_meals(%{"5-lunch" => @meal})
+
+    assert {:error, {:unavailable, {5, "lunch"}}} =
+             Kitchen.generate(
+               body,
+               @week,
+               @foods,
+               @recipes,
+               {:days, %{0 => "express", 5 => "instant"}}
+             )
+  end
+
   test "a second tab cannot overwrite a committed diary and stock change" do
     :ok = Sandbox.checkout(Repo)
     initial = with_meals(%{"0-lunch" => @meal}) |> Map.put("stock", %{"beans" => 250})

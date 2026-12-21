@@ -29,6 +29,7 @@ defmodule Dispensa.Planner do
     recipe_ratings: %{},
     modes: %{},
     locks: %{},
+    requested: @slots,
     pizza: true,
     seed: 0,
     avoid: %{},
@@ -60,7 +61,8 @@ defmodule Dispensa.Planner do
   @doc """
   Return a map of slots to recipe IDs. Pass food and recipe ratings separately.
   `:avoid` maps slots to IDs to skip for this run, e.g. for a one-meal swap.
-  To swap only one meal, lock all other slots.
+  `:requested` limits new proposals to the slots being edited. Locks outside
+  that set still contribute to totals without filling unrelated empty slots.
 
   `:stock_only` checks each new portion against the pantry as it stands now.
   It does not reserve stock for future meals. `:consumed_keys` identifies
@@ -119,7 +121,7 @@ defmodule Dispensa.Planner do
       end
 
     domains =
-      for key <- @slots,
+      for key <- opts.requested,
           not Map.has_key?(locks, key),
           choices = eligible(servings, key, opts),
           choices != [],
