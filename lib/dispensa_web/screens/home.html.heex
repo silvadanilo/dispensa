@@ -51,12 +51,14 @@
       id={"pop-#{@panel}"}
       role="dialog"
       aria-modal="true"
-      aria-label="Dettagli"
+      aria-label={if @panel == "times", do: "Tempo per cucinare", else: "Dettagli"}
     >
       <button class="circle close" aria-label="Chiudi" phx-click="close">
         <.icon name="close" />
       </button>
       <%= case @panel do %>
+        <% "times" -> %>
+          {meal_times(assigns)}
         <% "product" -> %>
           {product(assigns)}
         <% "new" -> %>

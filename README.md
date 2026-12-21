@@ -10,9 +10,11 @@ In **Scopri → Aggiungi** è possibile salvare qualsiasi alimento nel proprio c
 
 ## Tempo per cucinare
 
-In **Menù → Tempo per cucinare** puoi scegliere una modalità diversa per ciascun giorno della settimana aperta. **Zero cucina** propone piatti da assemblare o scaldare. **Veloce** consente fino a 5 minuti di lavoro attivo per pasto, oltre alla cottura. **Con calma** propone ricette più elaborate. **Qualsiasi** lascia la scelta al pianificatore.
+In **Menù → Tempo per cucinare** puoi scegliere la disponibilità per ogni pasto della settimana aperta. **Zero cucina** propone piatti da assemblare o scaldare. **Veloce** consente fino a 5 minuti di lavoro attivo per pasto, oltre alla cottura. **Con calma** propone ricette più elaborate. **Qualsiasi** lascia la scelta al pianificatore.
 
-**Aggiorna i giorni scelti** ricalcola solo le giornate modificate e conserva i pasti fissati o già registrati. Se un pasto esistente resterebbe vuoto, il menù rimane invariato e appare il pasto da controllare. **Tempi diversi** indica che i singoli pasti della giornata hanno impostazioni diverse. Per conservarle lascia quel giorno invariato. **Rigenera la settimana** mantiene i tempi scelti salvo richiesta esplicita di una modalità unica.
+Scegli una modalità e tocca una casella, un giorno, il titolo di una colonna o **Tutti**. Ad esempio, tocca **Veloce** e poi **Pranzo** per impostare tutti i pranzi. Puoi poi scegliere **Con calma** e toccare solo i pranzi del sabato e della domenica. Se esiste già un menù per la settimana precedente, **Copia settimana scorsa** ne riprende i tempi senza copiare i piatti.
+
+Un puntino indica i pasti modificati. **Annulla modifica** torna indietro di un passaggio. Fino alla conferma puoi chiudere il pannello per scartare tutto. **Aggiorna** ricalcola solo i pasti modificati. Quelli fissati o registrati restano al loro posto. Se un pasto esistente resterebbe vuoto, il menù rimane invariato e appare il pasto da controllare. **Rigenera la settimana** mantiene i tempi scelti salvo richiesta esplicita di una modalità unica.
 
 ## Supermercati e prodotti
 

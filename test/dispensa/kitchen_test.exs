@@ -23,6 +23,86 @@ defmodule Dispensa.KitchenTest do
     put_in(Kitchen.initial(), ["weeks", @week], %{"meals" => meals, "seed" => 1, "modes" => %{}})
   end
 
+  test "meal times expand all seven days from the profile and include previous overrides" do
+    body = put_in(Kitchen.initial(), ["targets", "mode"], "express")
+    defaults = Kitchen.meal_modes(body, @week)
+    assert map_size(defaults) == 28
+    assert Enum.all?(defaults, fn {_, mode} -> mode == "express" end)
+
+    body = put_in(body, ["weeks", @week], %{"modes" => %{"5-dinner" => "cook"}})
+    assert Kitchen.meal_modes(body, @week) == Map.put(defaults, {5, "dinner"}, "cook")
+  end
+
+  test "a batch of meal times changes only affected dishes, including different times on one day" do
+    portion = Map.put(@meal, "items", %{"beans" => 180, "rice" => 90})
+
+    old = %{
+      "0-lunch" => @meal,
+      "0-dinner" => @meal,
+      "1-lunch" => portion,
+      "2-lunch" => Map.put(portion, "pin", true),
+      "3-dinner" => Map.merge(@meal, %{"done" => true, "used" => %{"rice" => 50}})
+    }
+
+    body = with_meals(old) |> put_in(["targets", "mode"], "express")
+    body = put_in(body, ["weeks", @week, "modes", "1-snack"], "cook")
+    body = put_in(body, ["stock", "rice"], 100)
+    quick = %{@bowl | "id" => "quick", "mode" => "instant"}
+    slow = %{@bowl | "id" => "slow", "mode" => "cook", "slots" => ["dinner"]}
+    recipes = Map.merge(@recipes, %{"quick" => quick, "slow" => slow})
+
+    changes = %{
+      {0, "lunch"} => "instant",
+      {0, "dinner"} => "cook",
+      {1, "lunch"} => "express",
+      {2, "lunch"} => "instant",
+      {3, "dinner"} => "cook",
+      {5, "lunch"} => "instant"
+    }
+
+    assert {:ok, next} =
+             Kitchen.generate(body, @week, @foods, recipes, {:meals, changes}, ~D[2026-12-14])
+
+    assert Kitchen.meals(next, @week) ==
+             Map.merge(old, %{
+               "0-lunch" => %{"id" => "quick"},
+               "0-dinner" => %{"id" => "slow"},
+               "5-lunch" => %{"id" => "quick"}
+             })
+
+    assert next["weeks"][@week]["modes"] == %{
+             "0-lunch" => "instant",
+             "0-dinner" => "cook",
+             "1-snack" => "cook",
+             "5-lunch" => "instant"
+           }
+
+    assert next["stock"] == body["stock"]
+    assert next["targets"] == body["targets"]
+    assert {:ok, ^next} = Kitchen.generate(next, @week, @foods, recipes, {:meals, changes})
+    assert {:ok, regenerated} = Kitchen.generate(next, @week, @foods, recipes)
+    assert Kitchen.meal_modes(regenerated, @week) == Kitchen.meal_modes(next, @week)
+    assert Kitchen.meals(regenerated, @week)["0-lunch"] == %{"id" => "quick"}
+    assert Kitchen.meals(regenerated, @week)["0-dinner"] == %{"id" => "slow"}
+  end
+
+  test "a single unavailable replacement prevents a partial batch of time changes" do
+    body = with_meals(%{"0-lunch" => @meal, "6-lunch" => @meal})
+    changes = %{{0, "lunch"} => "express", {6, "lunch"} => "instant"}
+
+    assert {:error, {:unavailable, {6, "lunch"}}} =
+             Kitchen.generate(body, @week, @foods, @recipes, {:meals, changes})
+  end
+
+  test "an unrelated edit preserves a historic portion even if the food left the catalog" do
+    archived = %{"id" => "former", "items" => %{"former-food" => 100}, "done" => true}
+    body = with_meals(%{"0-breakfast" => archived})
+    changes = %{{0, "lunch"} => "express"}
+
+    assert {:ok, next} = Kitchen.generate(body, @week, @foods, @recipes, {:meals, changes})
+    assert Kitchen.meals(next, @week) == %{"0-breakfast" => archived, "0-lunch" => @meal}
+  end
+
   test "changing a day preserves other portions, empty slots, locks and the profile default" do
     portion = Map.put(@meal, "items", %{"beans" => 180, "rice" => 90})
     pinned = Map.put(portion, "pin", true)

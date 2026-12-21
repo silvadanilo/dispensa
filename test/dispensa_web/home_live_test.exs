@@ -198,7 +198,7 @@ defmodule DispensaWeb.HomeLiveTest do
     assert has_element?(view, "#dish-dinner img[src='/art/pizza.svg']")
   end
 
-  test "the seven time selectors update only changed days and persist per week", %{
+  test "meal time grid applies whole days while keeping locked dishes and other days", %{
     view: view,
     week: week
   } do
@@ -207,18 +207,33 @@ defmodule DispensaWeb.HomeLiveTest do
     original = meals(week)
     recipes = Kitchen.catalog("recipes")
 
+    view |> element(".edit-times") |> render_click()
+    assert has_element?(view, "#pop-times[role=dialog] form[phx-hook=MealTimes]")
+    assert has_element?(view, ".time-grid button[disabled][title=Registrato]")
+    assert has_element?(view, ".time-grid button[disabled][title=Fissato]")
+    refute has_element?(view, "#pop-times input[name='times[0-breakfast]']")
+    refute has_element?(view, "#pop-times input[name='times[0-lunch]']")
+    refute has_element?(view, "#pop-times [data-copy]")
+    assert has_element?(view, ".time-grid [data-fill=all]")
+
     for day <- 0..6 do
-      assert has_element?(
-               view,
-               ".day-times select[name='times[#{day}]'] option[value='any'][selected]"
-             )
+      assert has_element?(view, ".time-grid [data-fill='#{day}']")
     end
 
-    view
-    |> form(".day-times form", %{"times" => %{"0" => "instant", "5" => "cook"}})
-    |> render_submit()
+    for slot <- Kitchen.slots() do
+      assert has_element?(view, ".time-grid [data-fill='#{slot}']")
+    end
 
-    assert has_element?(view, "[role=status]", "lunedì, sabato")
+    times =
+      for {key, meal} <- original, !meal["done"], !meal["pin"], into: %{} do
+        assert has_element?(view, ".time-grid [data-key='#{key}'][data-mode=any]")
+        mode = Map.get(%{"0" => "instant", "5" => "cook"}, String.first(key), "any")
+        {key, mode}
+      end
+
+    view |> form("#pop-times form") |> render_submit(%{"times" => times})
+    refute has_element?(view, "#pop-times")
+    assert has_element?(view, ".notice.info", "6 pasti")
     updated = meals(week)
     assert map_size(updated) == 28
 
@@ -232,45 +247,91 @@ defmodule DispensaWeb.HomeLiveTest do
     end
 
     view |> form(".regen") |> render_submit()
-    assert %{0 => "instant", 1 => "any", 5 => "cook"} = Kitchen.day_modes(body(), week)
+    assert %{0 => "mixed", 1 => "any", 5 => "cook"} = Kitchen.day_modes(body(), week)
     assert recipes[meals(week)["5-dinner"]["id"]]["mode"] == "cook"
-    render_click(view, "week", %{"step" => "7"})
-    assert has_element?(view, ".day-times select[name='times[5]'] option[value='any'][selected]")
-    render_click(view, "week", %{"step" => "-7"})
-    assert has_element?(view, ".day-times select[name='times[5]'] option[value='cook'][selected]")
     render_click(view, "panel", %{"panel" => "swap", "slot" => "dinner"})
     assert has_element?(view, "form[phx-submit=swap] option[value='instant'][selected]")
   end
 
-  test "a single meal override survives edits to another day and stale or invalid submits", %{
-    view: view,
-    week: week
-  } do
+  test "editing one meal keeps a previous swap on the same day", %{view: view, week: week} do
     render_click(view, "panel", %{"panel" => "swap", "slot" => "dinner"})
     view |> form("form[phx-submit=swap]", %{"mode" => "express"}) |> render_submit()
-
-    assert has_element?(
-             view,
-             ".day-times select[name='times[0]'] option[value='mixed'][selected]"
-           )
-
-    dinner = meals(week)["0-dinner"]
-    view |> form(".day-times form", %{"times" => %{"6" => "express"}}) |> render_submit()
-    assert meals(week)["0-dinner"] == dinner
+    assert has_element?(view, ".edit-times", "Tempi diversi")
+    original = meals(week)
+    view |> element(".edit-times") |> render_click()
+    assert has_element?(view, ".time-grid [data-key='0-dinner'][data-mode=express]")
+    view |> form("#pop-times form") |> render_submit(%{"times" => %{"0-lunch" => "instant"}})
+    assert has_element?(view, ".notice.info", "un pasto")
+    assert Map.delete(meals(week), "0-lunch") == Map.delete(original, "0-lunch")
+    assert Kitchen.meal_mode(body(), week, {0, "lunch"}) == "instant"
     assert Kitchen.meal_mode(body(), week, {0, "dinner"}) == "express"
     assert Kitchen.meal_mode(body(), week, {0, "breakfast"}) == "any"
 
     saved = body()
-    view |> form(".day-times form") |> render_submit()
+    view |> element(".edit-times") |> render_click()
+    view |> form("#pop-times form") |> render_submit()
+    assert body() == saved
+  end
+
+  test "the copy action offers last week's times without applying them on navigation", %{
+    view: view,
+    week: week
+  } do
+    view |> element(".edit-times") |> render_click()
+    times = %{"0-lunch" => "instant", "0-dinner" => "cook"}
+    view |> form("#pop-times form") |> render_submit(%{"times" => times})
+    previous = body()["weeks"][week]
+
+    render_click(view, "week", %{"step" => "7"})
+    next = week |> Date.from_iso8601!() |> Date.add(7) |> Date.to_iso8601()
+    view |> element(".edit-times") |> render_click()
+    assert has_element?(view, "#pop-times [data-copy]")
+
+    for {key, mode} <- times do
+      assert has_element?(
+               view,
+               ".time-grid [data-key='#{key}'][data-mode=any][data-previous='#{mode}']"
+             )
+    end
+
+    assert Kitchen.day_modes(body(), next)[0] == "any"
+
+    view |> form("#pop-times form") |> render_submit(%{"times" => times})
+    assert Kitchen.meal_modes(body(), next) == Kitchen.meal_modes(body(), week)
+    assert body()["weeks"][week] == previous
+    render_click(view, "week", %{"step" => "-7"})
+    view |> element(".edit-times") |> render_click()
+    assert has_element?(view, ".time-grid [data-key='0-dinner'][data-mode=cook]")
+    refute has_element?(view, "#pop-times [data-copy]")
+  end
+
+  test "meal time edits reject stale, malformed or locked submissions atomically", %{
+    view: view,
+    week: week
+  } do
+    render_click(view, "done", %{"slot" => "breakfast"})
+    render_click(view, "pin", %{"slot" => "lunch"})
+    saved = body()
+    seed = saved["weeks"][week]["seed"]
+    valid = %{"week" => week, "seed" => to_string(seed), "times" => %{"1-lunch" => "instant"}}
+    render_submit(view, "meal-times", valid)
     assert body() == saved
 
-    for {w, times} <- [
-          {"2001-01-01", %{"2" => "cook"}},
-          {week, %{"1" => "manual", "4" => "cook"}},
-          {week, %{"-1" => "instant"}},
-          {week, %{"3" => "mixed"}}
+    view |> element(".edit-times") |> render_click()
+
+    for params <- [
+          %{"week" => "2001-01-01"},
+          %{"seed" => to_string(seed - 1)},
+          %{"times" => "instant"},
+          %{"times" => %{"1-lunch" => "instant", "0-lunch" => "express"}},
+          %{"times" => %{"1-lunch" => "instant", "0-breakfast" => "cook"}},
+          %{"times" => %{"1-lunch" => "instant", "4-lunch" => "manual"}},
+          %{"times" => %{"-1-lunch" => "express"}},
+          %{"times" => %{"0-night" => "express"}},
+          %{"times" => %{"0-dinner" => "mixed"}}
         ] do
-      render_submit(view, "day-times", %{"week" => w, "times" => times})
+      render_submit(view, "meal-times", Map.merge(valid, params))
+      assert has_element?(view, ".notice.error")
       assert body() == saved
     end
   end

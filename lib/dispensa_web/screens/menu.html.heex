@@ -58,42 +58,12 @@
     </details>
   </section>
   <div class="dishes">
-    <details class="card day-times" id={"day-times-#{@week}-#{@week_seed}"}>
-      <summary>
-        Tempo per cucinare <span class="pill">{short(@date)} · {mode(@day_modes[@day])}</span>
-      </summary>
-      <form phx-submit="day-times">
-        <input type="hidden" name="week" value={@week} />
-        <p class="muted">
-          Scegli il tempo per ogni giorno. Con <b>Zero cucina</b>
-          basta assemblare o scaldare. <b>Veloce</b>
-          richiede al massimo 5 minuti di lavoro attivo per pasto, più la cottura.
-        </p>
-        <label :for={i <- 0..6}>
-          <% date = Date.add(@monday, i) %>
-          <span>{short(date)} {date.day}</span>
-          <select
-            name={"times[#{i}]"}
-            aria-label={"Tempo per cucinare · #{dayname(date)} #{datelabel(date)}"}
-          >
-            <option :if={@day_modes[i] == "mixed"} value="mixed" selected>Tempi diversi</option>
-            <option
-              :for={k <- ~w(any instant express cook)}
-              value={k}
-              selected={@day_modes[i] == k}
-            >
-              {mode(k)}
-            </option>
-          </select>
-        </label>
-        <small>
-          Cambiano solo i giorni modificati. I pasti fissati e registrati restano al loro posto.
-        </small>
-        <button class="primary" phx-disable-with="Aggiornamento…">
-          <.icon name="refresh" />Aggiorna i giorni scelti
-        </button>
-      </form>
-    </details>
+    <button class="card edit-times" phx-click="edit-times" aria-haspopup="dialog">
+      <.icon name="time" />
+      <span>Tempo per cucinare<small>Per pasto, giorno o settimana</small></span>
+      <span class="pill">{mode(@day_modes[@day])}</span>
+      <.icon name="next" />
+    </button>
     <%= for slot <- Kitchen.slots() do %>
       <% m = @meals[Kitchen.key({@day, slot})] %>
       <%= if m do %>

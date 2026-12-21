@@ -244,30 +244,49 @@ defmodule DispensaWeb.HomeLive do
     s |> persist(b) |> put_flash(:info, "Menù aggiornato. Pasti fissati e registrati conservati.")
   end
 
-  defp act("day-times", %{"week" => week, "times" => times}, s, %{week: week} = a)
+  defp act("edit-times", _, s, %{tab: "menu"} = a) do
+    previous = Date.add(a.monday, -7) |> Date.to_iso8601()
+
+    assign(s,
+      panel: "times",
+      saved_times: Kitchen.meal_modes(a.b, a.week),
+      previous_times: if(a.b["weeks"][previous], do: Kitchen.meal_modes(a.b, previous))
+    )
+  end
+
+  defp act(
+         "meal-times",
+         %{"week" => week, "seed" => seed, "times" => times},
+         s,
+         %{panel: "times", week: week} = a
+       )
        when is_map(times) do
-    valid? =
-      Enum.all?(times, fn {d, mode} ->
-        d in @days and
-          (mode in @modes or (mode == "mixed" and a.day_modes[String.to_integer(d)] == "mixed"))
-      end)
+    # Keep keys server-side, including which meals may still be changed.
+    editable =
+      for {k, mode} <- a.saved_times,
+          key = Kitchen.key(k),
+          meal = a.meals[key] || %{},
+          !meal["pin"] and !meal["done"],
+          into: %{},
+          do: {key, {k, mode}}
 
-    if valid? do
+    if seed == to_string(a.week_seed) and
+         Enum.all?(times, fn {key, mode} -> mode in @modes and Map.has_key?(editable, key) end) do
       changes =
-        for {d, mode} <- times,
-            day = String.to_integer(d),
-            mode != a.day_modes[day],
+        for {key, mode} <- times,
+            {k, saved} = editable[key],
+            mode != saved,
             into: %{},
-            do: {day, mode}
+            do: {k, mode}
 
-      update_days(s, a, changes)
+      update_meal_times(s, a, changes)
     else
-      put_flash(s, :error, "Controlla i giorni e i tempi di cucina scelti.")
+      put_flash(s, :error, "Riapri i tempi di cucina e ricontrolla i pasti selezionati.")
     end
   end
 
-  defp act("day-times", _, s, _),
-    do: put_flash(s, :error, "La settimana è cambiata. Controlla le date e riprova.")
+  defp act("meal-times", _, s, _),
+    do: put_flash(s, :error, "Controlla la settimana e riprova.")
 
   defp act("panel", %{"panel" => panel, "slot" => slot}, s, a)
        when panel in ~w(meal swap compose) and slot in @slots do
@@ -541,23 +560,26 @@ defmodule DispensaWeb.HomeLive do
 
   defp act(_, _, s, _), do: s
 
-  defp update_days(s, _, changes) when map_size(changes) == 0,
-    do: put_flash(s, :info, "I tempi di cucina sono già aggiornati.")
+  defp update_meal_times(s, _, changes) when map_size(changes) == 0,
+    do: assign(s, panel: nil)
 
-  defp update_days(s, a, changes) do
-    case Kitchen.generate(a.b, a.week, a.foods, a.recipes, {:days, changes}, today_in_rome()) do
+  defp update_meal_times(s, a, changes) do
+    case Kitchen.generate(a.b, a.week, a.foods, a.recipes, {:meals, changes}, today_in_rome()) do
       {:ok, body} ->
-        dates =
-          changes
-          |> Map.keys()
-          |> Enum.sort()
-          |> Enum.map_join(", ", &dayname(Date.add(a.monday, &1)))
-
         s = persist(s, body)
 
-        if s.assigns.b == body,
-          do: put_flash(s, :info, "Menù aggiornato per #{String.downcase(dates)}."),
-          else: s
+        if s.assigns.b == body do
+          count = map_size(changes)
+
+          msg =
+            if count == 1,
+              do: "Tempo aggiornato per un pasto.",
+              else: "Tempi aggiornati per #{count} pasti."
+
+          s |> assign(panel: nil) |> put_flash(:info, msg)
+        else
+          s
+        end
 
       {:error, {:unavailable, {day, slot}}} ->
         date = Date.add(a.monday, day)

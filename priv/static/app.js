@@ -173,9 +173,64 @@ const Voice = {
   }
 }
 
+// Edit the whole schedule locally. Only the final submit runs the planner.
+const MealTimes = {
+  mounted() {
+    const form = this.el
+    const choices = [...form.querySelectorAll('[data-choice]')]
+    const cells = [...form.querySelectorAll('[data-key]')]
+    const submit = form.querySelector('button[type=submit]')
+    const undo = form.querySelector('[data-undo]')
+    const original = cells.map(cell => cell.dataset.mode)
+    const history = []
+    let choice = form.querySelector('[data-choice][aria-pressed=true]')
+
+    const current = () => cells.map(cell => cell.dataset.mode)
+    const render = modes => {
+      let count = 0
+      cells.forEach((cell, i) => {
+        const mode = modes[i]
+        const {short, label} = choices.find(b => b.dataset.choice === mode).dataset
+        const changed = mode !== original[i]
+        if (changed) count++
+        cell.dataset.mode = mode
+        cell.classList.toggle('changed', changed)
+        cell.textContent = short
+        cell.setAttribute('aria-label', cell.dataset.title + ' · ' + label + (changed ? ' · modificato' : ''))
+        form.elements.namedItem('times[' + cell.dataset.key + ']').value = mode
+      })
+      undo.disabled = !history.length
+      submit.disabled = count === 0
+      submit.textContent = count === 0 ? 'Nessuna modifica' : count === 1 ? 'Aggiorna 1 pasto' : 'Aggiorna ' + count + ' pasti'
+    }
+
+    form.onclick = event => {
+      const button = event.target.closest('button[type=button]')
+      if (!button || button.disabled) return
+      if (button.hasAttribute('data-choice')) {
+        choice = button
+        choices.forEach(b => b.setAttribute('aria-pressed', b === choice))
+        return
+      }
+      if (button === undo) return render(history.pop())
+      const before = current()
+      const next = cells.map((cell, i) => {
+        if (button.hasAttribute('data-copy')) return cell.dataset.previous
+        const [day, slot] = cell.dataset.key.split('-')
+        const apply = button === cell || ['all', day, slot].includes(button.dataset.fill)
+        return apply ? choice.dataset.choice : before[i]
+      })
+      if (next.some((value, i) => value !== before[i])) {
+        history.push(before)
+        render(next)
+      }
+    }
+  }
+}
+
 const liveSocket = new LiveView.LiveSocket("/live", Phoenix.Socket, {
   params:{_csrf_token:csrf},
-  hooks:{Kitchen, Profile, Voice, Capture:window.DispensaCapture, PackScan:window.DispensaPackScan}
+  hooks:{Kitchen, MealTimes, Profile, Voice, Capture:window.DispensaCapture, PackScan:window.DispensaPackScan}
 })
 liveSocket.connect()
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(()=>{})

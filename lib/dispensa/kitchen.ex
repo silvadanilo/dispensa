@@ -90,6 +90,8 @@ defmodule Dispensa.Kitchen do
     get_in(body, ["weeks", week, "modes", key(k)]) || body["targets"]["mode"] || "any"
   end
 
+  def meal_modes(body, week), do: Map.new(@keys, &{&1, meal_mode(body, week, &1)})
+
   # A previous single-meal swap may have left different times on the same day.
   def day_modes(body, week) do
     for day <- 0..6, into: %{} do
@@ -100,7 +102,31 @@ defmodule Dispensa.Kitchen do
     end
   end
 
-  def generate(body, week, foods, recipes, change \\ :all, today \\ nil) do
+  def generate(body, week, foods, recipes, change \\ :all, today \\ nil)
+
+  # A bulk edit can cover unchanged or frozen cells. Keep inherited times
+  # implicit and leave the seed alone when no meal actually needs replanning.
+  def generate(body, week, foods, recipes, {:meals, changes}, today) do
+    old = meals(body, week)
+
+    edits =
+      for k <- @keys,
+          mode = changes[k],
+          mode in ~w(any instant express cook),
+          mode != meal_mode(body, week, k),
+          !old[key(k)]["pin"],
+          !old[key(k)]["done"],
+          do: {k, mode}
+
+    if edits == [],
+      do: {:ok, body},
+      else: plan(body, week, foods, recipes, {:meals, edits}, today)
+  end
+
+  def generate(body, week, foods, recipes, change, today),
+    do: plan(body, week, foods, recipes, change, today)
+
+  defp plan(body, week, foods, recipes, change, today) do
     prev =
       body["weeks"][week] ||
         %{
@@ -127,6 +153,11 @@ defmodule Dispensa.Kitchen do
           updates = Map.new(keys, fn {day, _} = k -> {key(k), changes[day]} end)
           {keys, Map.merge(saved, updates), false, %{}}
 
+        {:meals, edits} ->
+          keys = Enum.map(edits, &elem(&1, 0))
+          updates = Map.new(edits, fn {k, mode} -> {key(k), mode} end)
+          {keys, Map.merge(saved, updates), false, %{}}
+
         {:swap, k, m, home} ->
           {[k], Map.put(saved, key(k), m), home, %{k => [get_in(old, [key(k), "id"])]}}
       end
@@ -143,7 +174,10 @@ defmodule Dispensa.Kitchen do
       Enum.reduce(locked, {%{}, []}, fn {k, m}, {ls, rs} ->
         if m["items"] do
           id = "snapshot-" <> key(k)
-          r = Map.merge(recipes[m["id"]], %{"id" => id, "slots" => [], "items" => m["items"]})
+
+          r =
+            Map.merge(recipes[m["id"]] || %{}, %{"id" => id, "slots" => [], "items" => m["items"]})
+
           {Map.put(ls, k, id), [r | rs]}
         else
           {Map.put(ls, k, m["id"]), rs}
@@ -175,7 +209,7 @@ defmodule Dispensa.Kitchen do
       modes: Map.new(@keys, &{&1, modes[key(&1)] || t["mode"] || "any"})
     }
 
-    # Explicit day and week planning both take the remaining budget into account.
+    # Explicit planning also takes the remaining budget into account.
     opts =
       if today && not match?({:swap, _, _, _}, change),
         do: Map.merge(opts, Dispensa.Costs.planning(body, foods, week, today)),
@@ -184,8 +218,12 @@ defmodule Dispensa.Kitchen do
     plan = Planner.portion_plan(foods, Map.values(recipes) ++ snapshots, opts)
 
     with :ok <- check_plan(change, plan, opts, old) do
+      # For individual edits, keep even historical dishes whose ingredients
+      # can no longer be loaded into the optimiser.
+      retained = if match?({:meals, _}, change), do: old, else: %{}
+
       next =
-        for {k, serving} <- plan, into: %{} do
+        for {k, serving} <- plan, into: retained do
           meal =
             cond do
               locks[k] -> old[key(k)]
@@ -196,7 +234,8 @@ defmodule Dispensa.Kitchen do
           {key(k), meal}
         end
 
-      {:ok, put_in(body, ["weeks", week], %{"meals" => next, "modes" => modes, "seed" => seed})}
+      week_plan = Map.merge(prev, %{"meals" => next, "modes" => modes, "seed" => seed})
+      {:ok, put_in(body, ["weeks", week], week_plan)}
     end
   end
 
@@ -210,7 +249,7 @@ defmodule Dispensa.Kitchen do
   end
 
   # A stricter time limit must never silently erase an existing dish.
-  defp check_plan({:days, _}, plan, opts, old) do
+  defp check_plan({scope, _}, plan, opts, old) when scope in [:days, :meals] do
     case Enum.find(opts.requested, &(Map.has_key?(old, key(&1)) and not Map.has_key?(plan, &1))) do
       nil -> :ok
       k -> {:error, {:unavailable, k}}
