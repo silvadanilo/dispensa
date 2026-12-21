@@ -173,58 +173,95 @@ const Voice = {
   }
 }
 
-// Edit the whole schedule locally. Only the final submit runs the planner.
+// Both views share one draft. Dated cells inherit the live routine until
+// the user makes an exception. Only the final submit runs the planner.
 const MealTimes = {
   mounted() {
     const form = this.el
-    const choices = [...form.querySelectorAll('[data-choice]')]
-    const cells = [...form.querySelectorAll('[data-key]')]
-    const submit = form.querySelector('button[type=submit]')
-    const undo = form.querySelector('[data-undo]')
-    const original = cells.map(cell => cell.dataset.mode)
-    const history = []
-    let choice = form.querySelector('[data-choice][aria-pressed=true]')
-
-    const current = () => cells.map(cell => cell.dataset.mode)
-    const render = modes => {
-      let count = 0
-      cells.forEach((cell, i) => {
-        const mode = modes[i]
-        const {short, label} = choices.find(b => b.dataset.choice === mode).dataset
-        const changed = mode !== original[i]
-        if (changed) count++
-        cell.dataset.mode = mode
-        cell.classList.toggle('changed', changed)
-        cell.textContent = short
-        cell.setAttribute('aria-label', cell.dataset.title + ' · ' + label + (changed ? ' · modificato' : ''))
-        form.elements.namedItem('times[' + cell.dataset.key + ']').value = mode
+    const find = selector => form.querySelector(selector)
+    const buttons = [...form.querySelectorAll('[data-choice]')]
+    const labels = Object.fromEntries(buttons.map(b => [b.dataset.choice, b.dataset]))
+    const tabs = [...form.querySelectorAll('[data-scope]')]
+    const grids = [...form.querySelectorAll('[data-grid]')]
+    const submit = find('button[type=submit]')
+    const undo = find('[data-undo]')
+    const restore = find('[data-choice=inherit]')
+    const cells = grids.flatMap(grid => {
+      const group = grid.dataset.grid
+      return [...grid.querySelectorAll('[data-key]')].map(button => {
+        const key = button.dataset.key
+        const input = form.elements.namedItem(group + '[' + key + ']')
+        return {button, key, group, input, original: input.value}
       })
+    })
+    const routine = key => form.elements.namedItem('routine[' + key + ']').value
+    const history = []
+    let scope = 'routine'
+    let choice = find('[data-choice][aria-pressed=true]').dataset.choice
+
+    const render = () => {
+      let exceptions = 0
+      const changes = {routine: 0, times: 0}
+      for (const {button, key, group, input, original} of cells) {
+        const exception = group === 'times' && input.value !== 'inherit'
+        if (exception) exceptions++
+        const mode = input.value === 'inherit' ? routine(key) : input.value
+        const changed = input.value !== original
+        if (changed) changes[group]++
+        button.dataset.mode = mode
+        button.classList.toggle('changed', changed)
+        button.classList.toggle('exception', exception)
+        button.textContent = labels[mode].short
+        button.setAttribute('aria-label', button.dataset.title + ' · ' + labels[mode].label +
+          (exception ? ' · eccezione' : '') + (changed ? ' · modificato' : ''))
+      }
+
+      grids.forEach(grid => grid.hidden = grid.dataset.grid !== scope)
+      form.querySelectorAll('[data-for]').forEach(el => el.hidden = el.dataset.for !== scope)
+      tabs.forEach(b => b.setAttribute('aria-pressed', b.dataset.scope === scope))
+      find('[data-count]').textContent = exceptions ? String(exceptions) : ''
+      restore.hidden = scope !== 'times' || !exceptions
+      if (restore.hidden && choice === 'inherit') choice = 'express'
+      find('[data-restore-hint]').hidden = choice !== 'inherit'
+      buttons.forEach(b => b.setAttribute('aria-pressed', b.dataset.choice === choice))
       undo.disabled = !history.length
-      submit.disabled = count === 0
-      submit.textContent = count === 0 ? 'Nessuna modifica' : count === 1 ? 'Aggiorna 1 pasto' : 'Aggiorna ' + count + ' pasti'
+      const n = changes.routine + changes.times
+      submit.disabled = n === 0
+      const action = changes.routine && changes.times ? 'Salva regole ed eccezioni'
+        : changes.routine ? 'Salva settimana tipo' : 'Salva solo queste date'
+      submit.textContent = n ? action + ' · ' + n + (n === 1 ? ' modifica' : ' modifiche') : 'Nessuna modifica'
     }
 
     form.onclick = event => {
       const button = event.target.closest('button[type=button]')
       if (!button || button.disabled) return
-      if (button.hasAttribute('data-choice')) {
-        choice = button
-        choices.forEach(b => b.setAttribute('aria-pressed', b === choice))
-        return
+      if (button.dataset.scope) {
+        scope = button.dataset.scope
+      } else if (button.dataset.choice) {
+        choice = button.dataset.choice
+      } else if (button === undo) {
+        const step = history.pop()
+        scope = step.scope
+        step.edits.forEach(([input, old]) => input.value = old)
+      } else {
+        const edits = []
+        const copy = button.hasAttribute('data-copy')
+        for (const cell of cells) {
+          if (cell.group !== scope) continue
+          const [day, slot] = cell.key.split('-')
+          if (!copy && cell.button !== button && !['all', day, slot].includes(button.dataset.fill)) continue
+          let mode = copy ? cell.button.dataset.previous : choice
+          if (scope === 'times' && mode === routine(cell.key)) mode = 'inherit'
+          if (mode && mode !== cell.input.value) {
+            edits.push([cell.input, cell.input.value])
+            cell.input.value = mode
+          }
+        }
+        if (edits.length) history.push({scope, edits})
       }
-      if (button === undo) return render(history.pop())
-      const before = current()
-      const next = cells.map((cell, i) => {
-        if (button.hasAttribute('data-copy')) return cell.dataset.previous
-        const [day, slot] = cell.dataset.key.split('-')
-        const apply = button === cell || ['all', day, slot].includes(button.dataset.fill)
-        return apply ? choice.dataset.choice : before[i]
-      })
-      if (next.some((value, i) => value !== before[i])) {
-        history.push(before)
-        render(next)
-      }
+      render()
     }
+    render()
   }
 }
 

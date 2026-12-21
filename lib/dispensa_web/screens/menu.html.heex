@@ -60,7 +60,7 @@
   <div class="dishes">
     <button class="card edit-times" phx-click="edit-times" aria-haspopup="dialog">
       <.icon name="time" />
-      <span>Tempo per cucinare<small>Per pasto, giorno o settimana</small></span>
+      <span>Tempo per cucinare<small>Settimana tipo ed eccezioni</small></span>
       <span class="pill">{mode(@day_modes[@day])}</span>
       <.icon name="next" />
     </button>
@@ -75,6 +75,12 @@
             <span class="dish-text">
               <span class="over">
                 {slotname(slot)}
+                <span
+                  :if={@exceptions[{@day, slot}] && !m["done"] && !m["pin"]}
+                  class="inline time-override"
+                >
+                  Eccezione
+                </span>
                 <span :if={m["pin"]} class="inline"><.icon name="pin" /> Fissato</span>
               </span>
               <strong>{r["name"]}</strong>

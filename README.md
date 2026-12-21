@@ -10,11 +10,13 @@ In **Scopri → Aggiungi** è possibile salvare qualsiasi alimento nel proprio c
 
 ## Tempo per cucinare
 
-In **Menù → Tempo per cucinare** puoi scegliere la disponibilità per ogni pasto della settimana aperta. **Zero cucina** propone piatti da assemblare o scaldare. **Veloce** consente fino a 5 minuti di lavoro attivo per pasto, oltre alla cottura. **Con calma** propone ricette più elaborate. **Qualsiasi** lascia la scelta al pianificatore.
+In **Menù → Tempo per cucinare** imposta la disponibilità per ogni pasto. **Zero cucina** propone piatti da assemblare o scaldare. **Veloce** consente fino a 5 minuti di lavoro attivo per pasto, oltre alla cottura. **Con calma** propone ricette più elaborate. **Qualsiasi** lascia la scelta al pianificatore.
 
-Scegli una modalità e tocca una casella, un giorno, il titolo di una colonna o **Tutti**. Ad esempio, tocca **Veloce** e poi **Pranzo** per impostare tutti i pranzi. Puoi poi scegliere **Con calma** e toccare solo i pranzi del sabato e della domenica. Se esiste già un menù per la settimana precedente, **Copia settimana scorsa** ne riprende i tempi senza copiare i piatti.
+- **Settimana tipo** ripete le tue scelte da oggi in avanti, anche nelle settimane già pianificate. Scegli il tempo e tocca un pasto, il giorno, il titolo di una colonna o **Tutti**. Ad esempio, seleziona **Veloce** e tocca la casella del venerdì a pranzo.
+- **Eccezioni** vale solo per la settimana aperta. Per un venerdì festivo seleziona **Con calma** e tocca il pranzo della data esatta. Il bordo arancione segnala l’eccezione. Puoi cambiare anche l’intera giornata. Le scelte già salvate per date specifiche restano eccezioni anche dopo un cambio della settimana tipo.
+- Per togliere un’eccezione, scegli **Come da settimana tipo** e tocca il pasto interessato. Se vuoi ripristinare tutta la settimana aperta, tocca **Tutti**. **Copia settimana scorsa** riprende i tempi della settimana precedente come eccezioni per le sole differenze.
 
-Un puntino indica i pasti modificati. **Annulla modifica** torna indietro di un passaggio. Fino alla conferma puoi chiudere il pannello per scartare tutto. **Aggiorna** ricalcola solo i pasti modificati. Quelli fissati o registrati restano al loro posto. Se un pasto esistente resterebbe vuoto, il menù rimane invariato e appare il pasto da controllare. **Rigenera la settimana** mantiene i tempi scelti salvo richiesta esplicita di una modalità unica.
+Puoi passare da una griglia all’altra prima di salvare. I puntini indicano le modifiche in sospeso. **Annulla modifica** torna indietro di un passaggio. Chiudi il pannello per scartare tutto. Alla conferma cambiano solo i pasti interessati. I pasti fissati o registrati restano al loro posto. Se un pasto esistente resterebbe vuoto, il menù rimane invariato e appare la data da controllare. **Rigenera la settimana** conserva i tempi salvo scelta esplicita di una modalità unica per quella settimana.
 
 ## Supermercati e prodotti
 

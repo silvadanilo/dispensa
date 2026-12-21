@@ -1,5 +1,4 @@
 <% labels = %{"instant" => "Zero", "express" => "≤ 5 min", "cook" => "Calma", "any" => "Libero"} %>
-<p class="eyebrow">{datelabel(@monday)} – {datelabel(Date.add(@monday, 6))}</p>
 <h2>Tempo per cucinare</h2>
 <form
   id={"meal-times-#{@week}-#{@week_seed}"}
@@ -9,6 +8,19 @@
 >
   <input type="hidden" name="week" value={@week} />
   <input type="hidden" name="seed" value={@week_seed} />
+  <div class="time-scope" role="group" aria-label="Quando applicare i tempi">
+    <button type="button" data-scope="routine" aria-pressed="true">Settimana tipo</button>
+    <button type="button" data-scope="times" aria-pressed="false">
+      Eccezioni<span data-count></span>
+    </button>
+  </div>
+  <p class="muted" data-for="routine">
+    Vale ogni settimana da oggi. Scegli un tempo e tocca un pasto, un giorno o una colonna.
+  </p>
+  <p class="muted" data-for="times" hidden>
+    Solo dal <b>{datelabel(@monday)}</b> al <b>{datelabel(Date.add(@monday, 6))}</b>.
+    Le eccezioni hanno il bordo arancione.
+  </p>
   <div class="time-palette" role="group" aria-label="Scegli un tempo">
     <button
       :for={
@@ -30,60 +42,73 @@
       <.icon name="done" />
     </button>
   </div>
-  <p class="muted">
-    Scegli un tempo, poi tocca un pasto, un giorno o il titolo di una colonna.
-  </p>
-  <div class="time-grid">
-    <button type="button" data-fill="all" aria-label="Applica a tutta la settimana">Tutti</button>
-    <button
-      :for={slot <- Kitchen.slots()}
-      type="button"
-      data-fill={slot}
-      aria-label={"Applica a tutta la colonna · #{slotname(slot)}"}
-    >
-      {if slot == "breakfast", do: "Colaz.", else: slotname(slot)}
-    </button>
-    <%= for i <- 0..6 do %>
-      <% date = Date.add(@monday, i) %>
+  <%= for scope <- ["routine", "times"] do %>
+    <% dated = scope == "times" %>
+    <div class="time-grid" data-grid={scope} hidden={dated}>
+      <button type="button" data-fill="all" aria-label="Applica a tutta la griglia">Tutti</button>
       <button
+        :for={slot <- Kitchen.slots()}
         type="button"
-        data-fill={i}
-        aria-label={"Applica a tutto il giorno · #{dayname(date)} #{datelabel(date)}"}
+        data-fill={slot}
+        aria-label={"Applica a tutta la colonna · #{slotname(slot)}"}
       >
-        {short(date)} {date.day}
+        {if slot == "breakfast", do: "Colaz.", else: slotname(slot)}
       </button>
-      <%= for slot <- Kitchen.slots() do %>
-        <% key = Kitchen.key({i, slot}) %>
-        <% meal = @meals[key] %>
-        <% title = "#{dayname(date)} #{datelabel(date)} · #{slotname(slot)}" %>
-        <% current = @saved_times[{i, slot}] %>
-        <%= if meal["done"] || meal["pin"] do %>
-          <% state = if meal["done"], do: "Registrato", else: "Fissato" %>
-          <button type="button" disabled title={state} aria-label={"#{title} · #{state}"}>
-            <.icon name={if meal["done"], do: "done", else: "pin"} />
-          </button>
-        <% else %>
-          <button
-            type="button"
-            data-key={key}
-            data-title={title}
-            aria-label={"#{title} · #{mode(current)}"}
-            data-mode={current}
-            data-previous={@previous_times[{i, slot}]}
-          >
-            {labels[current]}
-          </button>
-          <input type="hidden" name={"times[#{key}]"} value={current} />
+      <%= for i <- 0..6 do %>
+        <% date = Date.add(@monday, i) %>
+        <% day =
+          if dated,
+            do: "#{dayname(date)} #{datelabel(date)}",
+            else: "Ogni #{String.downcase(dayname(date))}" %>
+        <button type="button" data-fill={i} aria-label={"Applica a tutto il giorno · #{day}"}>
+          {if dated, do: "#{short(date)} #{date.day}", else: short(date)}
+        </button>
+        <%= for slot <- Kitchen.slots() do %>
+          <% k = {i, slot} %>
+          <% key = Kitchen.key(k) %>
+          <% meal = @meals[key] %>
+          <% title = "#{day} · #{slotname(slot)}" %>
+          <% current = if dated, do: @saved_times[k], else: @weekly_times[k] %>
+          <% exception = dated && @exceptions[k] %>
+          <%= if dated && (meal["done"] || meal["pin"]) do %>
+            <% state = if meal["done"], do: "Registrato", else: "Fissato" %>
+            <button type="button" disabled title={state} aria-label={"#{title} · #{state}"}>
+              <.icon name={if meal["done"], do: "done", else: "pin"} />
+            </button>
+          <% else %>
+            <button
+              type="button"
+              class={exception && "exception"}
+              data-key={key}
+              data-title={title}
+              aria-label={"#{title} · #{mode(current)}"}
+              data-mode={current}
+              data-previous={if dated, do: @previous_times[k]}
+            >
+              {labels[current]}
+            </button>
+            <input
+              type="hidden"
+              name={"#{scope}[#{key}]"}
+              value={if dated, do: exception || "inherit", else: current}
+            />
+          <% end %>
         <% end %>
       <% end %>
-    <% end %>
-  </div>
+    </div>
+  <% end %>
   <div class="time-tools">
-    <button :if={@previous_times} type="button" data-copy class="text-btn">
-      Copia settimana scorsa
+    <button type="button" data-choice="inherit" aria-pressed="false" class="time-restore" hidden>
+      Come da settimana tipo
     </button>
     <button type="button" data-undo class="text-btn" disabled>Annulla modifica</button>
   </div>
+  <small data-restore-hint hidden>
+    Tocca il pasto o il giorno da ripristinare, oppure Tutti per eliminare tutte le eccezioni della settimana.
+  </small>
+  <button :if={@previous_times} type="button" data-copy data-for="times" class="text-btn" hidden>
+    Copia settimana scorsa
+  </button>
   <small :if={Enum.any?(@meals, fn {_, m} -> m["pin"] || m["done"] end)}>
     I pasti fissati e registrati restano invariati.
   </small>

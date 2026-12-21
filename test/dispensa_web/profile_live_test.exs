@@ -143,6 +143,9 @@ defmodule DispensaWeb.ProfileLiveTest do
 
     assert saved["stores"]["preferred"] == ["KoRo", "Lidl"]
     assert map_size(saved["weeks"]) == 1
+    [week] = Map.keys(saved["weeks"])
+    assert Kitchen.exceptions(saved, week) == %{}
+    assert Kitchen.meal_mode(saved, week, {4, "lunch"}) == "express"
     refute Map.has_key?(saved, "messages")
     assert has_element?(profile(member), ".profile-summary", "Mantenere il peso")
   end
@@ -219,6 +222,32 @@ defmodule DispensaWeb.ProfileLiveTest do
     revised = body(:home)
     assert revised["weeks"][week]["seed"] > initial["weeks"][week]["seed"]
     assert Kitchen.meals(revised, week)["0-lunch"] == lunch
+  end
+
+  test "applying new profile defaults keeps the routine and dated choices" do
+    {member, scope} = signup("meal.times")
+    view = profile(member)
+    calculate(view)
+    accept(view)
+    [week] = Map.keys(body(scope)["weeks"])
+    {:ok, menu, _} = live(recycle(member), "/")
+    menu |> element(".edit-times") |> render_click()
+
+    menu
+    |> form("#pop-times form")
+    |> render_submit(%{
+      "routine" => %{"4-lunch" => "instant", "5-lunch" => "cook"},
+      "times" => %{"4-lunch" => "cook"}
+    })
+
+    view = profile(member)
+    calculate(view)
+    view |> form("#profile-targets", %{"confirm" => "yes", "apply" => "yes"}) |> render_submit()
+    assert_redirect(view, "/")
+    updated = body(scope)
+    assert Kitchen.weekly_modes(updated)[{4, "lunch"}] == "instant"
+    assert Kitchen.exceptions(updated, week) == %{{4, "lunch"} => "cook"}
+    assert Kitchen.meal_mode(updated, week, {5, "lunch"}) == "cook"
   end
 
   test "a stale proposal cannot overwrite changes saved on another device" do

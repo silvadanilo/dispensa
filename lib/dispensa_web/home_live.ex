@@ -122,6 +122,7 @@ defmodule DispensaWeb.HomeLive do
       recipes: r,
       meals: meals,
       day_modes: Kitchen.day_modes(b, a.week),
+      exceptions: Kitchen.exceptions(b, a.week),
       week_seed: b["weeks"][a.week]["seed"],
       targets: b["targets"],
       prefs: b["stores"],
@@ -250,38 +251,33 @@ defmodule DispensaWeb.HomeLive do
     assign(s,
       panel: "times",
       saved_times: Kitchen.meal_modes(a.b, a.week),
+      weekly_times: Kitchen.weekly_modes(a.b),
       previous_times: if(a.b["weeks"][previous], do: Kitchen.meal_modes(a.b, previous))
     )
   end
 
   defp act(
          "meal-times",
-         %{"week" => week, "seed" => seed, "times" => times},
+         %{"week" => week, "seed" => seed} = params,
          s,
          %{panel: "times", week: week} = a
-       )
-       when is_map(times) do
-    # Keep keys server-side, including which meals may still be changed.
-    editable =
-      for {k, mode} <- a.saved_times,
-          key = Kitchen.key(k),
+       ) do
+    # A recorded meal this Friday does not prevent setting the rule for future Fridays.
+    recurring = Map.new(a.weekly_times, fn {k, mode} -> {Kitchen.key(k), {k, mode}} end)
+
+    dated =
+      for {key, {k, _}} <- recurring,
           meal = a.meals[key] || %{},
           !meal["pin"] and !meal["done"],
           into: %{},
-          do: {key, {k, mode}}
+          do: {key, {k, Map.get(a.exceptions, k, "inherit")}}
 
-    if seed == to_string(a.week_seed) and
-         Enum.all?(times, fn {key, mode} -> mode in @modes and Map.has_key?(editable, key) end) do
-      changes =
-        for {key, mode} <- times,
-            {k, saved} = editable[key],
-            mode != saved,
-            into: %{},
-            do: {k, mode}
-
-      update_meal_times(s, a, changes)
+    with true <- seed == to_string(a.week_seed),
+         {:ok, regular} <- time_edits(Map.get(params, "routine", %{}), recurring, @modes),
+         {:ok, specific} <- time_edits(Map.get(params, "times", %{}), dated, ["inherit" | @modes]) do
+      update_meal_times(s, a, regular, specific)
     else
-      put_flash(s, :error, "Riapri i tempi di cucina e ricontrolla i pasti selezionati.")
+      _ -> put_flash(s, :error, "Riapri i tempi di cucina e ricontrolla i pasti selezionati.")
     end
   end
 
@@ -560,34 +556,60 @@ defmodule DispensaWeb.HomeLive do
 
   defp act(_, _, s, _), do: s
 
-  defp update_meal_times(s, _, changes) when map_size(changes) == 0,
-    do: assign(s, panel: nil)
+  defp time_edits(values, allowed, modes) when is_map(values) do
+    if Enum.all?(values, fn {key, mode} -> mode in modes and Map.has_key?(allowed, key) end) do
+      {:ok,
+       for(
+         {key, mode} <- values,
+         {k, saved} = allowed[key],
+         mode != saved,
+         into: %{},
+         do: {k, mode}
+       )}
+    else
+      :invalid
+    end
+  end
 
-  defp update_meal_times(s, a, changes) do
-    case Kitchen.generate(a.b, a.week, a.foods, a.recipes, {:meals, changes}, today_in_rome()) do
+  defp time_edits(_, _, _), do: :invalid
+
+  defp update_meal_times(s, _, regular, specific)
+       when map_size(regular) == 0 and map_size(specific) == 0,
+       do: assign(s, panel: nil)
+
+  defp update_meal_times(s, a, regular, specific) do
+    case Kitchen.schedule(a.b, a.week, a.foods, a.recipes, regular, specific, today_in_rome()) do
       {:ok, body} ->
         s = persist(s, body)
 
         if s.assigns.b == body do
-          count = map_size(changes)
-
           msg =
-            if count == 1,
-              do: "Tempo aggiornato per un pasto.",
-              else: "Tempi aggiornati per #{count} pasti."
+            cond do
+              map_size(regular) > 0 and map_size(specific) > 0 ->
+                "Settimana tipo ed eccezioni salvate."
+
+              map_size(regular) > 0 ->
+                "Settimana tipo salvata. Le eccezioni restano valide."
+
+              map_size(specific) == 1 ->
+                "Tempo aggiornato per un pasto di questa settimana."
+
+              true ->
+                "Tempi aggiornati per #{map_size(specific)} pasti di questa settimana."
+            end
 
           s |> assign(panel: nil) |> put_flash(:info, msg)
         else
           s
         end
 
-      {:error, {:unavailable, {day, slot}}} ->
-        date = Date.add(a.monday, day)
+      {:error, {:unavailable, week, {day, slot}}} ->
+        date = Date.add(Date.from_iso8601!(week), day)
 
         put_flash(
           s,
           :error,
-          "#{dayname(date)} a #{String.downcase(slotname(slot))} non ci sono piatti adatti. Cambia tempo o fissa il pasto. Menù invariato."
+          "#{dayname(date)} #{datelabel(date)} a #{String.downcase(slotname(slot))} non ci sono piatti adatti. Cambia tempo o fissa il pasto. Menù invariato."
         )
     end
   end

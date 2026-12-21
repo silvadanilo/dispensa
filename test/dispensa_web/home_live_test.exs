@@ -209,25 +209,22 @@ defmodule DispensaWeb.HomeLiveTest do
 
     view |> element(".edit-times") |> render_click()
     assert has_element?(view, "#pop-times[role=dialog] form[phx-hook=MealTimes]")
-    assert has_element?(view, ".time-grid button[disabled][title=Registrato]")
-    assert has_element?(view, ".time-grid button[disabled][title=Fissato]")
+    assert has_element?(view, "[data-scope=routine][aria-pressed=true]")
+    assert has_element?(view, "[data-scope=times]")
+    assert has_element?(view, "[data-grid=times] button[disabled][title=Registrato]")
+    assert has_element?(view, "[data-grid=times] button[disabled][title=Fissato]")
     refute has_element?(view, "#pop-times input[name='times[0-breakfast]']")
     refute has_element?(view, "#pop-times input[name='times[0-lunch]']")
     refute has_element?(view, "#pop-times [data-copy]")
-    assert has_element?(view, ".time-grid [data-fill=all]")
 
-    for day <- 0..6 do
-      assert has_element?(view, ".time-grid [data-fill='#{day}']")
-    end
-
-    for slot <- Kitchen.slots() do
-      assert has_element?(view, ".time-grid [data-fill='#{slot}']")
+    for grid <- ~w(routine times), group <- ["all" | Kitchen.slots()] ++ Enum.to_list(0..6) do
+      assert has_element?(view, "[data-grid=#{grid}] [data-fill='#{group}']")
     end
 
     times =
       for {key, meal} <- original, !meal["done"], !meal["pin"], into: %{} do
-        assert has_element?(view, ".time-grid [data-key='#{key}'][data-mode=any]")
-        mode = Map.get(%{"0" => "instant", "5" => "cook"}, String.first(key), "any")
+        assert has_element?(view, "[data-grid=times] [data-key='#{key}'][data-mode=any]")
+        mode = Map.get(%{"0" => "instant", "5" => "cook"}, String.first(key), "inherit")
         {key, mode}
       end
 
@@ -259,7 +256,12 @@ defmodule DispensaWeb.HomeLiveTest do
     assert has_element?(view, ".edit-times", "Tempi diversi")
     original = meals(week)
     view |> element(".edit-times") |> render_click()
-    assert has_element?(view, ".time-grid [data-key='0-dinner'][data-mode=express]")
+
+    assert has_element?(
+             view,
+             "[data-grid=times] .exception[data-key='0-dinner'][data-mode=express]"
+           )
+
     view |> form("#pop-times form") |> render_submit(%{"times" => %{"0-lunch" => "instant"}})
     assert has_element?(view, ".notice.info", "un pasto")
     assert Map.delete(meals(week), "0-lunch") == Map.delete(original, "0-lunch")
@@ -290,7 +292,7 @@ defmodule DispensaWeb.HomeLiveTest do
     for {key, mode} <- times do
       assert has_element?(
                view,
-               ".time-grid [data-key='#{key}'][data-mode=any][data-previous='#{mode}']"
+               "[data-grid=times] [data-key='#{key}'][data-mode=any][data-previous='#{mode}']"
              )
     end
 
@@ -301,8 +303,94 @@ defmodule DispensaWeb.HomeLiveTest do
     assert body()["weeks"][week] == previous
     render_click(view, "week", %{"step" => "-7"})
     view |> element(".edit-times") |> render_click()
-    assert has_element?(view, ".time-grid [data-key='0-dinner'][data-mode=cook]")
+    assert has_element?(view, "[data-grid=times] [data-key='0-dinner'][data-mode=cook]")
     refute has_element?(view, "#pop-times [data-copy]")
+  end
+
+  test "a holiday changes one Friday lunch while every other Friday follows the routine", %{
+    view: view,
+    week: week
+  } do
+    monday = Date.from_iso8601!(week)
+    normal = Kitchen.week_id(Date.add(monday, 7))
+    holiday = Kitchen.week_id(Date.add(monday, 14))
+    following = Kitchen.week_id(Date.add(monday, 21))
+    friday = {4, "lunch"}
+    recipes = Kitchen.catalog("recipes")
+
+    render_click(view, "week", %{"step" => "7"})
+    view |> element(".edit-times") |> render_click()
+    view |> form("#pop-times form") |> render_submit(%{"routine" => %{"4-lunch" => "instant"}})
+    assert Kitchen.weekly_modes(body())[friday] == "instant"
+    assert recipes[meals(normal)["4-lunch"]["id"]]["mode"] == "instant"
+    assert Kitchen.exceptions(body(), normal) == %{}
+    unchanged = meals(normal)
+
+    render_click(view, "week", %{"step" => "7"})
+    before = meals(holiday)
+    assert recipes[before["4-lunch"]["id"]]["mode"] == "instant"
+    view |> element(".edit-times") |> render_click()
+    assert has_element?(view, "[data-grid=times] [data-key='4-lunch'][data-mode=instant]")
+    assert has_element?(view, "#pop-times input[name='times[4-lunch]'][value=inherit]")
+    view |> form("#pop-times form") |> render_submit(%{"times" => %{"4-lunch" => "cook"}})
+    assert Kitchen.exceptions(body(), holiday) == %{friday => "cook"}
+    assert Map.delete(meals(holiday), "4-lunch") == Map.delete(before, "4-lunch")
+    assert meals(normal) == unchanged
+    view |> form(".regen") |> render_submit()
+    assert recipes[meals(holiday)["4-lunch"]["id"]]["mode"] == "cook"
+
+    render_click(view, "week", %{"step" => "7"})
+    assert Kitchen.exceptions(body(), following) == %{}
+    assert recipes[meals(following)["4-lunch"]["id"]]["mode"] == "instant"
+    render_click(view, "week", %{"step" => "-7"})
+    view |> element(".edit-times") |> render_click()
+    assert has_element?(view, "[data-grid=routine] [data-key='4-lunch'][data-mode=instant]")
+    assert has_element?(view, "[data-grid=times] .exception[data-key='4-lunch'][data-mode=cook]")
+    assert has_element?(view, "[data-choice=inherit]")
+    view |> form("#pop-times form") |> render_submit(%{"times" => %{"4-lunch" => "inherit"}})
+    assert Kitchen.exceptions(body(), holiday) == %{}
+    assert recipes[meals(holiday)["4-lunch"]["id"]]["mode"] == "instant"
+    assert meals(normal) == unchanged
+  end
+
+  test "a single save sets the routine and a dated exception while respecting locks", %{
+    view: view,
+    week: week
+  } do
+    monday = Date.from_iso8601!(week)
+    current = Kitchen.week_id(Date.add(monday, 7))
+    following = Kitchen.week_id(Date.add(monday, 14))
+    render_click(view, "week", %{"step" => "7"})
+    render_click(view, "done", %{"slot" => "breakfast"})
+    render_click(view, "pin", %{"slot" => "lunch"})
+    before = body()
+    view |> element(".edit-times") |> render_click()
+
+    for key <- ~w(0-breakfast 0-lunch) do
+      assert has_element?(view, "[data-grid=routine] [data-key='#{key}']:not([disabled])")
+      assert has_element?(view, "#pop-times input[name='routine[#{key}]']")
+      refute has_element?(view, "#pop-times input[name='times[#{key}]']")
+    end
+
+    routine = %{"0-breakfast" => "instant", "0-lunch" => "cook", "4-lunch" => "instant"}
+
+    view
+    |> form("#pop-times form")
+    |> render_submit(%{"routine" => routine, "times" => %{"4-lunch" => "cook"}})
+
+    assert Kitchen.exceptions(body(), current) == %{{4, "lunch"} => "cook"}
+    assert Kitchen.weekly_modes(body())[{4, "lunch"}] == "instant"
+
+    assert Map.delete(meals(current), "4-lunch") ==
+             Map.delete(Kitchen.meals(before, current), "4-lunch")
+
+    assert body()["stock"] == before["stock"]
+    render_click(view, "week", %{"step" => "7"})
+    recipes = Kitchen.catalog("recipes")
+
+    for {key, mode} <- routine do
+      assert recipes[meals(following)[key]["id"]]["mode"] == mode
+    end
   end
 
   test "meal time edits reject stale, malformed or locked submissions atomically", %{
@@ -313,7 +401,14 @@ defmodule DispensaWeb.HomeLiveTest do
     render_click(view, "pin", %{"slot" => "lunch"})
     saved = body()
     seed = saved["weeks"][week]["seed"]
-    valid = %{"week" => week, "seed" => to_string(seed), "times" => %{"1-lunch" => "instant"}}
+
+    valid = %{
+      "week" => week,
+      "seed" => to_string(seed),
+      "times" => %{"1-lunch" => "instant"},
+      "routine" => %{"2-lunch" => "cook"}
+    }
+
     render_submit(view, "meal-times", valid)
     assert body() == saved
 
@@ -322,6 +417,11 @@ defmodule DispensaWeb.HomeLiveTest do
     for params <- [
           %{"week" => "2001-01-01"},
           %{"seed" => to_string(seed - 1)},
+          %{"routine" => "express"},
+          %{"routine" => %{"0-lunch" => "inherit"}},
+          %{"routine" => %{"4-lunch" => "manual"}},
+          %{"routine" => %{"7-lunch" => "instant"}},
+          %{"routine" => %{"0-night" => "cook"}},
           %{"times" => "instant"},
           %{"times" => %{"1-lunch" => "instant", "0-lunch" => "express"}},
           %{"times" => %{"1-lunch" => "instant", "0-breakfast" => "cook"}},

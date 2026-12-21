@@ -15,6 +15,7 @@ defmodule Dispensa.Kitchen do
 
   @slots ~w(breakfast lunch snack dinner)
   @keys for day <- 0..6, slot <- @slots, do: {day, slot}
+  @modes ~w(any instant express cook)
   @targets %{
     "kcal" => 2400,
     "protein" => 130,
@@ -86,13 +87,25 @@ defmodule Dispensa.Kitchen do
   def key({day, slot}), do: "#{day}-#{slot}"
   def meals(body, week), do: get_in(body, ["weeks", week, "meals"]) || %{}
 
+  defp weekly_mode(body, k) do
+    body["weekly_modes"][key(k)] || body["targets"]["mode"] || "any"
+  end
+
+  def weekly_modes(body), do: Map.new(@keys, &{&1, weekly_mode(body, &1)})
+
+  # Older kitchens already stored individual choices within a dated week.
+  # Keep those choices local, even when they happen to match the routine.
+  def exceptions(body, week) do
+    saved = body["weeks"][week]["modes"] || %{}
+    for k <- @keys, mode = saved[key(k)], mode in @modes, into: %{}, do: {k, mode}
+  end
+
   def meal_mode(body, week, k) do
-    get_in(body, ["weeks", week, "modes", key(k)]) || body["targets"]["mode"] || "any"
+    body["weeks"][week]["modes"][key(k)] || weekly_mode(body, k)
   end
 
   def meal_modes(body, week), do: Map.new(@keys, &{&1, meal_mode(body, week, &1)})
 
-  # A previous single-meal swap may have left different times on the same day.
   def day_modes(body, week) do
     for day <- 0..6, into: %{} do
       case Enum.uniq(Enum.map(@slots, &meal_mode(body, week, {day, &1}))) do
@@ -102,38 +115,120 @@ defmodule Dispensa.Kitchen do
     end
   end
 
+  @doc """
+  Edit the recurring timetable and the exceptions for one week together.
+  Keys are {weekday, slot}. Only an explicit "inherit" removes an exception.
+  A subsequent save persists the entire result under one optimistic lock.
+  """
+  def schedule(body, week, foods, recipes, weekly_changes, exception_changes, today) do
+    recurring = body["weekly_modes"] || %{}
+    weekly = change_modes(recurring, weekly_changes, %{})
+    saved = body["weeks"][week]["modes"] || %{}
+    dated = change_modes(saved, exception_changes, meals(body, week))
+
+    {next, weeks} =
+      if recurring == weekly do
+        {body, []}
+      else
+        first = week_id(today)
+        future = for {id, _} <- body["weeks"], id >= first, do: id
+        {Map.put(body, "weekly_modes", weekly), future}
+      end
+
+    {next, weeks} =
+      if saved == dated do
+        {next, weeks}
+      else
+        plan = body["weeks"][week] || empty_week(week)
+        {put_in(next, ["weeks", week], Map.put(plan, "modes", dated)), [week | weeks]}
+      end
+
+    # Compare final effective modes once. A holiday can be entered in the
+    # same save as the routine, without first generating the ordinary meal.
+    weeks
+    |> Enum.uniq()
+    |> Enum.sort()
+    |> Enum.reduce_while({:ok, next}, fn id, {:ok, acc} ->
+      first_day = if today, do: Date.diff(today, Date.from_iso8601!(id)), else: 0
+      old = meals(body, id)
+
+      requested =
+        for {day, _} = k <- @keys,
+            day >= first_day or (id == week and saved[key(k)] != dated[key(k)]),
+            editable?(old[key(k)]),
+            meal_mode(body, id, k) != meal_mode(acc, id, k),
+            do: k
+
+      cond do
+        !body["weeks"][id] -> plan(acc, id, foods, recipes, :all, today)
+        requested == [] -> {:ok, acc}
+        true -> plan(acc, id, foods, recipes, {:meals, requested}, today)
+      end
+      |> case do
+        {:ok, _} = result -> {:cont, result}
+        {:error, {:unavailable, k}} -> {:halt, {:error, {:unavailable, id, k}}}
+      end
+    end)
+  end
+
+  defp editable?(meal), do: !meal["done"] and !meal["pin"]
+
+  defp change_modes(saved, changes, meals) do
+    Enum.reduce(@keys, saved, fn k, modes ->
+      id = key(k)
+
+      case editable?(meals[id]) && changes[k] do
+        "inherit" -> Map.delete(modes, id)
+        mode when mode in @modes -> Map.put(modes, id, mode)
+        _ -> modes
+      end
+    end)
+  end
+
+  # A swap or bulk regeneration receives a mode, not a request to freeze
+  # the inherited setting. Preserve any pre-existing, unchanged override.
+  defp select_mode(body, saved, k, mode) do
+    id = key(k)
+
+    cond do
+      saved[id] == mode -> saved
+      weekly_mode(body, k) == mode -> Map.delete(saved, id)
+      true -> Map.put(saved, id, mode)
+    end
+  end
+
+  defp empty_week(week) do
+    %{
+      "seed" => Date.diff(Date.from_iso8601!(week), ~D[2026-01-05]),
+      "meals" => %{},
+      "modes" => %{}
+    }
+  end
+
   def generate(body, week, foods, recipes, change \\ :all, today \\ nil)
 
   # A bulk edit can cover unchanged or frozen cells. Keep inherited times
   # implicit and leave the seed alone when no meal actually needs replanning.
   def generate(body, week, foods, recipes, {:meals, changes}, today) do
-    old = meals(body, week)
-
     edits =
       for k <- @keys,
           mode = changes[k],
-          mode in ~w(any instant express cook),
+          mode in @modes,
           mode != meal_mode(body, week, k),
-          !old[key(k)]["pin"],
-          !old[key(k)]["done"],
-          do: {k, mode}
+          into: %{},
+          do: {k, if(mode == weekly_mode(body, k), do: "inherit", else: mode)}
 
-    if edits == [],
-      do: {:ok, body},
-      else: plan(body, week, foods, recipes, {:meals, edits}, today)
+    case schedule(body, week, foods, recipes, %{}, edits, today) do
+      {:error, {:unavailable, ^week, k}} -> {:error, {:unavailable, k}}
+      result -> result
+    end
   end
 
   def generate(body, week, foods, recipes, change, today),
     do: plan(body, week, foods, recipes, change, today)
 
   defp plan(body, week, foods, recipes, change, today) do
-    prev =
-      body["weeks"][week] ||
-        %{
-          "seed" => Date.diff(Date.from_iso8601!(week), ~D[2026-01-05]),
-          "meals" => %{},
-          "modes" => %{}
-        }
+    prev = body["weeks"][week] || empty_week(week)
 
     seed = prev["seed"] + 1
     old = prev["meals"]
@@ -146,20 +241,23 @@ defmodule Dispensa.Kitchen do
           {@keys, saved, false, %{}}
 
         {:week, mode} ->
-          {@keys, Map.new(@keys, &{key(&1), mode}), false, %{}}
+          {@keys, Enum.reduce(@keys, saved, &select_mode(body, &2, &1, mode)), false, %{}}
 
         {:days, changes} ->
           keys = for {day, _} = k <- @keys, Map.has_key?(changes, day), do: k
-          updates = Map.new(keys, fn {day, _} = k -> {key(k), changes[day]} end)
-          {keys, Map.merge(saved, updates), false, %{}}
 
-        {:meals, edits} ->
-          keys = Enum.map(edits, &elem(&1, 0))
-          updates = Map.new(edits, fn {k, mode} -> {key(k), mode} end)
-          {keys, Map.merge(saved, updates), false, %{}}
+          modes =
+            Enum.reduce(keys, saved, fn {day, _} = k, acc ->
+              select_mode(body, acc, k, changes[day])
+            end)
+
+          {keys, modes, false, %{}}
+
+        {:meals, keys} ->
+          {keys, saved, false, %{}}
 
         {:swap, k, m, home} ->
-          {[k], Map.put(saved, key(k), m), home, %{k => [get_in(old, [key(k), "id"])]}}
+          {[k], select_mode(body, saved, k, m), home, %{k => [get_in(old, [key(k), "id"])]}}
       end
 
     locked =
@@ -206,7 +304,7 @@ defmodule Dispensa.Kitchen do
       seed: seed,
       avoid: avoid,
       consumed_keys: for({k, m} <- locked, m["done"], do: k),
-      modes: Map.new(@keys, &{&1, modes[key(&1)] || t["mode"] || "any"})
+      modes: Map.new(@keys, &{&1, modes[key(&1)] || weekly_mode(body, &1)})
     }
 
     # Explicit planning also takes the remaining budget into account.

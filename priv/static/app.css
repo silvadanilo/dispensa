@@ -261,6 +261,24 @@ li{margin-bottom:8px}
   .time-tools .text-btn{font-size:12px}
   .dishes .edit-times{gap:5px;padding-inline:10px}
 }
+#pop-times [hidden]{display:none}
+#pop-times h2{padding-right:35px}
+#pop-times .time-scope{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:4px;border-radius:15px;background:#edf0e9}
+.time-scope button{min-height:38px;border-radius:12px;font-size:14px;font-weight:650;gap:6px}
+.time-scope [aria-pressed=true]{color:white;background:var(--pine)}
+.time-scope [data-count]:not(:empty){border-radius:11px;padding:1px 6px;background:#ffd8b9;color:#793917;font-size:12px}
+.time-grid button.exception{box-shadow:inset 0 0 0 2px #c76024}
+.time-override{color:#8e4112;letter-spacing:.02em}
+.time-tools .time-restore{font-size:13px;font-weight:600;min-height:38px;padding:4px 9px;border-radius:10px;border:1px dashed var(--green)}
+.time-tools .time-restore[aria-pressed=true]{background:var(--pine);color:white}
+#pop-times .time-tools + small{font-weight:600;color:var(--green)}
+#pop-times [data-copy]{padding:4px;align-self:start}
+#pop-times form{gap:8px}
+@media(max-width:420px){
+  #pop-times form{gap:6px}
+  #pop-times .time-scope button{font-size:13px}
+  #pop-times .time-tools button{font-size:12px}
+}
 .scope{margin:0 0 15px;max-width:320px}
 .discover{padding:16px 21px;margin:17px 0;background:#e9f1e7}
 .discover summary{font-size:17px;font-weight:650}

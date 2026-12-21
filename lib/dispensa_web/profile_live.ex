@@ -229,8 +229,8 @@ defmodule DispensaWeb.ProfileLive do
         foods = Map.merge(Discovery.snapshot().foods, body["foods"])
         recipes = Map.merge(Kitchen.catalog("recipes"), body["recipes"])
 
-        {:ok, next} =
-          Kitchen.generate(body, week, foods, recipes, {:week, body["targets"]["mode"] || "any"})
+        # A profile sets the fallback only. Preserve recurring times and dated exceptions.
+        {:ok, next} = Kitchen.generate(body, week, foods, recipes)
 
         next
       else
