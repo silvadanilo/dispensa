@@ -498,7 +498,7 @@ defmodule Dispensa.Imports.Review do
       if(p["barcode_candidate"],
         do: "Codice ipotizzato. Leggi il codice sulla confezione prima di confermare."
       ),
-      if(match == :none, do: "Fotografa il codice a barre e il retro della confezione."),
+      if(match == :none, do: "Prova il nome completo o controlla il codice sulla confezione."),
       if(match == :suggestion,
         do: "Controlla sulla confezione la variante e il peso sgocciolato prima di collegarla."
       ),

@@ -4,6 +4,7 @@ defmodule Dispensa.Application do
   def start(_, _) do
     children = [
       Dispensa.Repo,
+      {Dispensa.Discovery.NameSearch, name: Dispensa.Discovery.NameSearch},
       {Phoenix.PubSub, name: Dispensa.PubSub},
       {Oban, Application.fetch_env!(:dispensa, Oban)},
       DispensaWeb.Endpoint

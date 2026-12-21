@@ -101,6 +101,59 @@ defmodule Dispensa.Imports.BatchTest do
              commit(%{c | body: saved}, [a.key], %{opts | choices: %{a.key => "fruit"}})
   end
 
+  test "one opt-in suggests the same Lidl can on a second receipt with a discount" do
+    foods = Kitchen.catalog("catalog")
+    c = sample("SOIA EDAMAME BIO 2,10\nTOTALE 2,10", foods)
+    c = %{c | rows: Review.rows(c.doc, foods, %{}, "Lidl")}
+    assert [%{key: key, ids: ["edamame"]}] = variants(c)
+    choice = %{key => "edamame"}
+    opts = Map.merge(@opts, %{store: "Lidl", choices: choice, remember: choice})
+    assert {:ok, saved} = commit(c, [key], opts)
+    assert Imports.aliases(saved) == %{"lidl:soia edamame bio" => "edamame"}
+
+    next = sample("SOIA EDAMAME BIO 2,10\nSCONTO -0,20\nTOTALE 1,90", foods)
+    rows = Review.rows(next.doc, foods, Imports.aliases(saved), "Lidl")
+    assert [%{match: :alias, candidates: ["edamame"]}] = rows
+    second = %{next | body: saved, rows: rows}
+    assert variants(second) == []
+    assert [%{id: "edamame", count: 1, before: 260, after: 520}] = options(second)
+    assert saved["stock"]["edamame"] == 260
+
+    refute match?(
+             [%{match: :alias}],
+             Review.rows(next.doc, foods, Imports.aliases(saved), "Coop")
+           )
+
+    assert Imports.aliases(next.body) == %{}
+  end
+
+  test "only a selected, explicitly chosen variant can be remembered with its store" do
+    c = variant_sample()
+    [a, b] = c.rows
+    choice = %{a.key => "oats"}
+    opts = Map.merge(@opts, %{store: "Coop", choices: choice, remember: choice})
+
+    assert {:ok, saved} = commit(c, [a.key, b.key], opts)
+    assert Imports.aliases(saved) == %{"coop:fiocchi avena bosco" => "oats"}
+    assert {:error, _} = commit(c, [b.key], opts)
+
+    for changes <- [
+          %{store: ""},
+          %{store: "Lidl"},
+          %{remember: "yes"},
+          %{remember: %{b.key => "juice"}},
+          %{remember: %{a.key => "fruit"}}
+        ] do
+      assert {:error, _} = commit(c, [a.key, b.key], Map.merge(opts, changes))
+    end
+
+    {:ok, prior} = Imports.link(c.body, "prior", a, c.foods["fruit"], "Coop", true)
+    assert {:error, message} = commit(%{c | body: prior}, [a.key, b.key], opts)
+    assert message =~ "già collegata"
+    assert Imports.aliases(prior) == %{"coop:fiocchi avena bosco" => "fruit"}
+    assert Imports.entry(prior, c.ref) == %{}
+  end
+
   test "reopening a partial receipt permits a fresh choice and preserves the earlier movement" do
     c = variant_sample("2x FIOCCHI AVENA BOSCO 4,20\nSUCCO PERA BOSCO 1,50\nTOTALE 5,70")
     [a, b] = c.rows

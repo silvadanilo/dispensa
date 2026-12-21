@@ -4,7 +4,7 @@ defmodule Dispensa.Imports.Batch do
   All amounts and identities come from the server's review. Saving the
   receipt, its links and the stock deltas requires one Kitchen.save/2.
   """
-  alias Dispensa.{Barcode, Imports}
+  alias Dispensa.{Barcode, Imports, Stores}
   alias Dispensa.Imports.{Resume, Review}
 
   @invalid "La selezione non è più valida. Ricontrolla i prodotti prima di aggiungerli."
@@ -172,12 +172,15 @@ defmodule Dispensa.Imports.Batch do
     available = options(body, ref, rows, foods, Map.get(opts, :choices, %{}))
     chosen = Enum.filter(available, &(&1.key in keys))
     ids = MapSet.new(chosen, & &1.id)
+    remember = Map.get(opts, :remember, %{})
 
     with true <- Resume.scan?(doc) and Review.totals(doc).valid?,
          true <- length(chosen) == length(keys),
          true <- Enum.all?(available, &(&1.id not in ids or &1.key in keys)),
          {:ok, saved} <- record_or_resume(body, ref, doc, rows, opts),
-         {:ok, linked} <- link_selected(saved, ref, chosen, foods),
+         store = Imports.entry(saved, ref)["receipt"]["store"],
+         true <- valid_aliases?(remember, chosen, foods, store),
+         {:ok, linked} <- link_selected(saved, ref, chosen, foods, store, remember),
          inventory = Imports.inventory(linked, ref, Enum.map(chosen, & &1.row), foods),
          true <- length(inventory) == MapSet.size(ids),
          {:ok, changes} <- Imports.changes(inventory, purchases(chosen), true) do
@@ -224,11 +227,26 @@ defmodule Dispensa.Imports.Batch do
     end)
   end
 
-  defp link_selected(body, ref, chosen, foods) do
+  # Bind each opt-in to a selected variant, not just its row. Never learn
+  # an automatic suggestion, another store's card or an unchecked item.
+  defp valid_aliases?(remember, chosen, foods, store) when is_map(remember) do
+    eligible =
+      for %{ask: true, key: key, id: id} <- chosen,
+          store in Stores.retailers(),
+          store in Stores.outlets(foods[id]),
+          into: %{},
+          do: {key, id}
+
+    Map.take(eligible, Map.keys(remember)) == remember
+  end
+
+  defp valid_aliases?(_, _, _, _), do: false
+
+  defp link_selected(body, ref, chosen, foods, store, remember) do
     Enum.reduce_while(chosen, {:ok, body}, fn %{id: id, row: row}, {:ok, acc} ->
       confirmation = if Imports.uncounted?(row), do: :one_per_line, else: true
 
-      case Imports.link(acc, ref, row, foods[id], nil, false, confirmation) do
+      case Imports.link(acc, ref, row, foods[id], store, remember[row.key] == id, confirmation) do
         {:ok, _} = ok -> {:cont, ok}
         error -> {:halt, error}
       end

@@ -113,6 +113,11 @@
           Rileggi con OpenAI
         </button>
       </details>
+      <.online_control
+        :if={@mode == :receipt}
+        enabled={@doc.body["receipt_search"] == true}
+        busy={@busy}
+      />
       <form id="transcription" phx-submit="analyze" phx-change="text">
         <label>
           Righe lette o scritte a mano <textarea
@@ -167,6 +172,24 @@
           else: "Scorte da confermare · #{length(@inventory)}"}
       </a>
       <a :if={@history != []} href="#history">Storico</a>
+    </div>
+    <div :if={@receipt_scan && map_size(@leads) > 0} id="recovery-summary" class="imp-recovery">
+      <% pending = Enum.count(@leads, fn {_, l} -> l.state == :queued end) %>
+      <% found = Enum.count(@leads, fn {_, l} -> l.drafts != [] end) %>
+      <button class="imp-reveal" type="button" phx-click="show-missing">
+        <span>
+          {plural(map_size(@leads), "prodotto da identificare", "prodotti da identificare")}
+        </span>
+        <span>Rivedi <.icon name="next" /></span>
+      </button>
+      <small :if={found > 0}>
+        {plural(found, "riga con proposte da controllare", "righe con proposte da controllare")}
+      </small>
+      <small :if={@looking && pending > 0} role="status">
+        Ricerca in corso per {plural(pending, "riga", "righe")}. Puoi continuare.
+      </small>
+      <small :if={@failed} role="status">Open Food Facts è in pausa. Riprova più tardi.</small>
+      <.online_control enabled={@doc.body["receipt_search"] == true} busy={@busy} />
     </div>
     <p :if={@similar != []} class="imp-alert">
       Possibile doppione. Nello storico ci sono prodotti o importi simili. Controlla prima di confermare.
@@ -350,6 +373,21 @@
                 </small>
               </span>
             </button>
+            <label
+              :if={
+                @store != "" && @choices[v.key] &&
+                  Enum.any?(@quick, &(v.key in &1.keys and &1.key not in @skipped))
+              }
+              class="check"
+            >
+              <input
+                type="checkbox"
+                id={"remember-#{v.key}-#{@choices[v.key]}"}
+                name={"remember[#{v.key}]"}
+                value={@choices[v.key]}
+                checked={@remember[v.key] == @choices[v.key]}
+              /> Ricorda questa scelta per i prossimi scontrini {@store}.
+            </label>
             <small :if={!@choices[v.key]}>
               Se salti la scelta, questo prodotto resta fuori dalle scorte.
             </small>
@@ -439,6 +477,7 @@
             {id, name} <- [
               {"all", "Tutti"},
               {"review", "Casi dubbi"},
+              {"missing", "Da identificare"},
               {"unresolved", "Da collegare"},
               {"matched", "Collegati"},
               {"excluded", "Solo spesa"}
@@ -487,6 +526,13 @@
               class="imp-suggestion"
             >
               {length(r.candidates)} schede da confrontare
+            </small>
+            <small :if={@leads[r.key] && @leads[r.key].drafts != []} class="imp-suggestion">
+              {plural(
+                length(@leads[r.key].drafts),
+                "bozza da controllare",
+                "bozze da controllare"
+              )}
             </small>
             <small :if={r.visible}>
               In foto · {r.visible} contenitori, residuo da verificare
@@ -574,6 +620,27 @@
           <p :if={@catalog.candidates[r.product["barcode"]]} class="imp-alert">
             Il codice risulta in verifica su SpesaVeg. Controlla ingredienti e valori sulla confezione.
           </p>
+          <% manual = Recovery.manual(@query) %>
+          <button
+            :if={
+              @leads[r.key] && !@draft && @doc.body["receipt_search"] && manual != [] && !@failed
+            }
+            type="button"
+            class="secondary"
+            disabled={@looking != nil}
+            phx-click="search-name"
+            phx-value-key={r.key}
+            phx-value-words={Enum.join(manual, " ")}
+          >
+            Cerca «{Enum.join(manual, " ")}» su Open Food Facts per {@store}
+          </button>
+          <.recovery
+            :if={@receipt_scan && !@known[r.key] && !@draft}
+            row={r}
+            lead={@leads[r.key]}
+            store={@store}
+            busy={@busy}
+          />
           <details>
             <summary>Confronta etichetta e scheda</summary>
             <.compare product={r.product} food={@foods[@selected]} />
@@ -621,7 +688,7 @@
               Compila una scheda personale
             </button>
           </div>
-          <.personal :if={@draft} draft={@draft} row={r} />
+          <.personal :if={@draft} draft={@draft} row={r} store={@store} />
         </div>
       </article>
       <a :if={@quick != [] || @variants != []} class="imp-back" href="#quick-stock">

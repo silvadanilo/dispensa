@@ -95,3 +95,17 @@ a.shops-link span{flex:1}
 #ownership [aria-checked=false] .imp-name{color:var(--muted);text-decoration:line-through}
 #ownership .imp-share small{display:block;font-weight:550}
 #ownership .imp-share:disabled{opacity:.7;cursor:default}
+#imports [data-scan-label][hidden]{display:none}
+#imports [data-scan-label]{position:relative;cursor:pointer;color:var(--green);min-height:44px;align-items:center;margin-top:6px}
+#imports [data-scan-label] input[type=file]{position:absolute;inset:0;height:100%;opacity:0;cursor:pointer}
+#imports [data-scan-label]:focus-within{outline:2px solid #cc631d}
+.imp-recovery,.imp-web,.imp-leads{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+.imp-recovery,.imp-leads{padding:14px 16px;background:var(--soft);border-radius:16px}
+.imp-recovery .imp-web{padding-top:6px;border-top:1px solid var(--faint)}
+.imp-recovery small,.imp-web small,.imp-leads small{display:block;line-height:1.45}
+.imp-web .imp-toggle,.imp-reveal{display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;min-height:44px;font-weight:650;font-size:15px;line-height:1.4;padding:0}
+.imp-toggle>span:last-child,.imp-reveal>span:last-child{display:inline-flex;align-items:center;color:var(--green);font-size:14px;flex-shrink:0}
+.imp-toggle>span:last-child{font-size:12px;padding:5px 10px;border:1px solid var(--green);border-radius:18px}
+.imp-toggle[aria-checked=true]>span:last-child{background:var(--green);color:white}
+.imp-leads .imp-option{background:var(--cream)}
+#imports .imp-note{font-size:14px}

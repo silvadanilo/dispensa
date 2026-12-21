@@ -26,6 +26,16 @@ Da **In casa → Importa** si può aprire un file `dispensa.review.v1` fino a 51
 
 Lo storico, le abbreviazioni e i movimenti sono nel documento privato già versionato. L’impronta del documento viene verificata nella singola cucina. Una rilettura identica non ricarica una spesa già registrata. Per documenti simili occorre controllare le sovrapposizioni. Un conflitto di versione riapre la verifica. Nessuna importazione rigenera il menù.
 
+### Prodotti da identificare
+
+In **In casa → Importa**, «Ricerca online dei prodotti mancanti» è una preferenza privata, disattivata all’inizio. Dopo averla attivata una volta si applica agli scontrini successivi. La puoi disattivare nella stessa schermata. Scegli il supermercato se non viene riconosciuto.
+
+- Dispensa cerca prima nel catalogo e nelle associazioni confermate per quel negozio. «Ricorda questa scelta» è disponibile anche quando scegli la variante tra le quantità. Il salvataggio in blocco conserva soltanto le scelte spuntate che confermi nelle scorte. Un conflitto interrompe il salvataggio. Restano separati i diversi negozi e gli account.
+- **Rivedi** mostra le righe rimaste senza corrispondenza. Il confronto include le bozze SpesaVeg in attesa di verifica e i formati ancora da completare in `priv/discovery/drafts.json`. Le schede ricavate dai siti di catene e produttori, tra cui Lidl e Garden Gourmet, sono curate nei file di catalogo con le fonti e gli eventuali dati stimati.
+- A ricerca attiva, nella pagina di anteprima Dispensa interroga anche Open Food Facts per nome. Servono un totale valido e un negozio riconosciuto. La ricerca automatica invia il supermercato e fino a quattro parole selezionate fra termini alimentari e nomi o marchi pubblici. Foto, prezzi, dati dell’account e righe complete restano esclusi. Le voci già collegate o escluse vengono saltate. Se una sigla è indecifrabile puoi scrivere il nome completo e inviare le parole mostrate con il pulsante di ricerca. Le richieste sono distanziate di almeno 6,5 secondi per istanza. Dopo una risposta HTTP 429 le ricerche per nome si fermano per cinque minuti.
+- I risultati devono riportare la catena e un codice valido. Si confrontano nome, marca e formato quando indicato. Apri una bozza e correggi gli eventuali dati mancanti prima di salvare la scheda privata. La ricerca da sola lascia invariati catalogo comune, storico e scorte. Il salvataggio della scheda non genera movimenti né suggerimenti automatici di menù.
+- In caso di dubbi, apri **Controlla il codice della confezione**. Puoi digitare il codice o leggerlo da una foto sui dispositivi che supportano BarcodeDetector. La foto è elaborata sul dispositivo. Quando premi **Cerca codice**, se manca nel catalogo, solo il codice viene cercato su Open Food Facts. In assenza di risposta si può completare la scheda a mano.
+
 ### Lettura delle foto
 
 Il browser ritaglia, ruota e ricodifica in JPEG. Prima di inviare, escludere indirizzi, dati di pagamento e tessere. Il server accetta ritagli fino a 2 MB e 1800 pixel per lato. Il Dockerfile include `libjpeg-turbo-progs`, `imagemagick-6.q16`, `tesseract-ocr`, `tesseract-ocr-ita`, `zbar-tools` e `util-linux`. L’OCR locale può confondere cifre o marchi. Per i ripiani fotografare anche i singoli codici. Le immagini temporanee vengono eliminate dopo la lettura.

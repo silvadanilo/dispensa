@@ -6,6 +6,61 @@ window.addEventListener('phx:import-link', ({detail}) => {
   row?.querySelector('.imp-summary')?.focus({preventScroll: true})
   row?.scrollIntoView({block: 'start'})
 })
+
+// Keep the unnamed photo input local. Only the editable code is submitted,
+// and only when the shopper explicitly asks for a lookup.
+window.DispensaPackScan = {
+  async mounted() {
+    if (!window.BarcodeDetector || !window.createImageBitmap) return
+    const label = this.el.querySelector('[data-scan-label]')
+    const photo = label.querySelector('input[type=file]')
+    const code = this.el.querySelector('input[name=ean]')
+    const status = this.el.querySelector('[data-scan-status]')
+    let detector, generation = 0
+    try {
+      const available = await BarcodeDetector.getSupportedFormats()
+      const formats = ['ean_8', 'ean_13', 'upc_a', 'itf'].filter(f => available.includes(f))
+      if (!formats.length || !this.el.isConnected) return
+      detector = new BarcodeDetector({formats})
+    } catch { return }
+
+    label.hidden = photo.hidden = false
+    code.oninput = () => { generation++; status.textContent = '' }
+    photo.onchange = async () => {
+      const file = photo.files[0]
+      if (!file) return
+      photo.value = code.value = ''
+      const current = ++generation
+      const active = () => current === generation && this.el.isConnected
+      if (file.size > 24000000 || !/^image\/(jpeg|png|webp|heic|heif|avif)$/i.test(file.type)) {
+        status.textContent = 'Scegli una foto fino a 24 MB o digita il codice.'
+        return
+      }
+      status.textContent = 'Lettura sul dispositivo…'
+      let bitmap
+      try {
+        bitmap = await createImageBitmap(file)
+        if (!active()) return
+        const found = await detector.detect(bitmap)
+        if (!active()) return
+        const values = [...new Set(found.map(hit => hit.rawValue))]
+        if (values.length > 1) {
+          status.textContent = 'Ho trovato più codici. Inquadra solo quello della confezione.'
+        } else if (values.length === 1 && /^(?:\d{8}|\d{12,14})$/.test(values[0])) {
+          code.value = values[0]
+          status.textContent = 'Controlla le cifre prima di cercare il prodotto.'
+        } else {
+          status.textContent = 'Nessun codice leggibile. Avvicina la fotocamera o digita le cifre.'
+        }
+      } catch {
+        if (active()) status.textContent = 'Foto non leggibile. Riprova o digita il codice.'
+      } finally {
+        bitmap?.close()
+      }
+    }
+  }
+}
+
 window.DispensaCapture = {
   mounted() {
     const find = sel => this.el.querySelector(sel)

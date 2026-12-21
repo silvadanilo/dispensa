@@ -1,0 +1,81 @@
+defmodule Dispensa.Imports.RecoveryTest do
+  use ExUnit.Case, async: true
+  alias Dispensa.Imports.Recovery
+
+  @ean "4335619451780"
+  @item %{
+    "store" => "Coop",
+    "name" => "Tofu rosso",
+    "brand" => "Germoglio",
+    "barcode" => @ean,
+    "also_at" => %{"Lidl" => "source"},
+    "preview" => %{"pack" => 150, "unit" => "g"}
+  }
+  @index Recovery.index(%{foods: %{}, candidates: %{@ean => @item}})
+  defp row(name),
+    do: %{key: "x", match: :none, lines: [%{"paid_cents" => 100}], product: %{"name" => name}}
+
+  test "only public terms, retailer and unresolved foods qualify for lookup" do
+    missing = row("TOFU ROSSO 150G QZPRIVATE 12345")
+    assert %{"x" => %{query: ["tofu", "rosso"]}} = Recovery.plan([missing], %{}, "Lidl", @index)
+    assert Recovery.plan([missing], %{"x" => "id"}, "Lidl", @index) == %{}
+    assert Recovery.plan([missing], %{}, "", @index) == %{}
+
+    for r <- [
+          %{missing | match: :alias},
+          %{missing | match: :uncertain},
+          %{missing | match: :excluded},
+          %{missing | lines: []},
+          row("SEITAN"),
+          row("LATTE INTERO")
+        ] do
+      assert Recovery.plan([r], %{}, "Lidl", @index) == %{}
+    end
+
+    assert %{"x" => %{query: [], drafts: []}} =
+             Recovery.plan([row("SIGLA QWXZ BIO")], %{}, "Lidl", @index)
+  end
+
+  test "preview fields are available offline, only for the selected shop" do
+    r = row("TOFU ROSSO")
+
+    assert %{"x" => %{drafts: [%{"store" => "Lidl", "pack" => 150}]}} =
+             Recovery.plan([r], %{}, "Lidl", @index)
+
+    assert %{"x" => %{drafts: []}} = Recovery.plan([r], %{}, "Tigros", @index)
+    assert %{"x" => %{drafts: []}} = Recovery.plan([row("TOFU VERDE")], %{}, "Lidl", @index)
+  end
+
+  test "the same barcode is shown once and never duplicated in a private catalogue" do
+    plan = Recovery.plan([row("TOFU ROSSO")], %{}, "Lidl", @index)["x"]
+    hit = Map.put(@item, "kcal", 110)
+    assert [%{"kcal" => 110, "store" => "Lidl"}] = Recovery.merge(plan, "Lidl", [hit, hit], %{})
+    assert [] == Recovery.merge(plan, "Lidl", [hit], %{"private" => @item})
+    assert [] == Recovery.merge(%{plan | drafts: []}, "Tigros", [hit], %{})
+  end
+
+  test "printed weights rule out a wrong format, including decimal litres" do
+    for name <- [
+          "TOFU ROSSO 125g",
+          "TOFU ROSSO 1,5kg",
+          "TOFU ROSSO 150ml",
+          "TOFU ROSSO 150g 300g"
+        ] do
+      assert %{"x" => %{drafts: []}} = Recovery.plan([row(name)], %{}, "Lidl", @index)
+    end
+
+    assert %{"x" => %{drafts: [%{"pack" => 150}]}} =
+             Recovery.plan([row("TOFU ROSSO 150 G")], %{}, "Lidl", @index)
+
+    assert %{"x" => %{drafts: [%{"pack" => 1500}]}} =
+             Recovery.plan([row("ARANCIATA ZERO 1,5 L")], %{}, "Lidl", @index)
+  end
+
+  test "manual queries can specify new product names but not numbers, URLs or codes" do
+    assert Recovery.manual("Sorgo Germogliato") == ~w(sorgo germogliato)
+
+    for txt <- ["http://test.it", "23456789", "ABC@abc.com", "Latte", "SOIA 250g", "bio"] do
+      assert Recovery.manual(txt) == []
+    end
+  end
+end

@@ -148,6 +148,42 @@ defmodule DispensaWeb.ImportBatchLiveTest do
     refute has_element?(view, "#pack-p1")
   end
 
+  test "remembering a chosen can is optional and proposes it only on a later receipt", %{
+    view: view
+  } do
+    render_click(view, "reset")
+    render_submit(view, "analyze", %{"text" => @digital})
+    refute has_element?(view, "#variant-p1 input[type=checkbox]")
+    view |> element("#variant-p1 [phx-value-id=can-lumeria]") |> render_click()
+    assert has_element?(view, "#variant-p1 label", "prossimi scontrini Lidl")
+    refute has_element?(view, "#remember-p1-can-lumeria[checked]")
+    view |> form("#record", remember: %{p1: "can-lumeria"}) |> render_change()
+    assert has_element?(view, "#remember-p1-can-lumeria[checked]")
+    assert Imports.aliases(body()) == %{}
+    view |> form("#record") |> put_submitter("#record button[value=batch]") |> render_submit()
+    assert Imports.aliases(body()) == %{"lidl:fagioli borlotti bio" => "can-lumeria"}
+    render_click(view, "reset")
+    render_submit(view, "analyze", %{"text" => String.replace(@digital, "2,35", "2,05")})
+    refute has_element?(view, "#variant-p1")
+    assert has_element?(view, "#pack-p1", "210 g")
+    assert body()["stock"]["can-lumeria"] == 210
+  end
+
+  test "changing or skipping a variant clears the batch opt-in", %{view: view} do
+    review_variants(view)
+    view |> element("#variant-p1 [phx-value-id=plain]") |> render_click()
+    view |> form("#record", remember: %{p1: "plain"}) |> render_change()
+    assert has_element?(view, "#remember-p1-plain[checked]")
+    view |> element("#variant-p1 [phx-value-id=pepper]") |> render_click()
+    refute has_element?(view, "#remember-p1-pepper[checked]")
+    view |> form("#record", remember: %{p1: "pepper"}) |> render_change()
+    render_change(view, "receipt", Map.put(batch(view, ["p2"]), "remember", %{"p1" => "pepper"}))
+    refute has_element?(view, "#remember-p1-pepper")
+    view |> form("#record") |> put_submitter("#record button[value=batch]") |> render_submit()
+    assert body()["stock"] == %{"cereal" => 45, "juice" => 200}
+    assert Imports.aliases(body()) == %{}
+  end
+
   test "a manual store choice survives correcting a detected receipt", %{view: view} do
     render_click(view, "reset")
     render_submit(view, "analyze", %{"text" => @digital})

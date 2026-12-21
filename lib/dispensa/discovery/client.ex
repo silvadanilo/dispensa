@@ -8,6 +8,27 @@ defmodule Dispensa.Discovery.Client do
     "https://world.openfoodfacts.org/api/v2/product/#{code}.json?fields=#{Enum.join(@fields, ",")}"
   end
 
+  # The v2 search endpoint only supports structured filters. Use the
+  # keyword endpoint and verify each retailer again on the returned product.
+  def search_url(store, words) do
+    query =
+      URI.encode_query(
+        search_simple: 1,
+        action: "process",
+        json: 1,
+        search_terms: Enum.join(words, " "),
+        cc: "it",
+        lc: "it",
+        tagtype_0: "stores",
+        tag_contains_0: "contains",
+        tag_0: store,
+        page_size: 20,
+        fields: Enum.join(["stores_tags", "stores" | @fields], ",")
+      )
+
+    "https://world.openfoodfacts.org/cgi/search.pl?" <> query
+  end
+
   def get(url) do
     case URI.parse(url) do
       %URI{scheme: "https", host: host, port: 443, userinfo: nil}
