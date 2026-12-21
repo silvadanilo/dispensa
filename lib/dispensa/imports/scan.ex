@@ -19,7 +19,7 @@ defmodule Dispensa.Imports.Scan do
     piazza|mail|p[.]?\s*iva|partita|srl|s[.]p[.]a|www|https?|cod[.]?\s*fisc|nome|cognome|
     accumulo|saldo|numero
   )\b|[@*#]|(?:[0-9][ .-]*){7}|[A-Z]{6}\d\d[A-Z]\d\d[A-Z]\d{3}[A-Z]/iux
-  @end_items ~r/^(?:valore sconti|sub[ -]?totale|di cui iva|lidl pay|sconto a pagare|importo pagato)\b/iu
+  @end_items ~r/^(?:valore sconti|sub[ -]?totale|di cui iva|l[i1]d[l1i] pay|sconto a pagare|importo pagato)\b/iu
   @summary ~r/^(?:di cui|iva|imponibile|totale (?:sconti|risparmio|iva|buoni)|importo|articoli(?! da cucina\b)|risparmio|prezzo|aliquota|coupon|descrizione)\b/iu
   @total ~r/^tot(?:ale)?(?:\b|\.)/iu
   @discount ~r/^(?:scont[oi]|abbuono|promozione|riduzione)\b/iu
@@ -33,7 +33,7 @@ defmodule Dispensa.Imports.Scan do
 
       if text == "" and result.codes == [],
         do: {:error, @empty},
-        else: {:ok, %{text: text, codes: result.codes}}
+        else: {:ok, %{result | text: text}}
     end
   end
 
@@ -83,9 +83,10 @@ defmodule Dispensa.Imports.Scan do
              length(codes) <= 100 and mode in [:receipt, :shelf] do
     with true <- String.valid?(text),
          input when length(input) <= 500 <- lines(text),
-         lines when length(lines) <= 500 <- document_lines(input, text, mode),
+         hint = if(mode == :receipt, do: DigitalReceipt.store_hint(text)),
+         lines when length(lines) <= 500 <- document_lines(input, text, mode, hint),
          {:ok, entries} <- entries(lines, mode),
-         {:ok, products, observations, receipt} <- build(entries, codes, mode) do
+         {:ok, products, observations, receipt} <- build(entries, codes, mode, hint) do
       cond do
         products == [] ->
           {:error, @empty}
@@ -113,15 +114,15 @@ defmodule Dispensa.Imports.Scan do
 
   def document(_, _, _), do: {:error, @invalid}
 
-  # A pasted digital receipt still has its VAT column. Keep normal edits
-  # strict, including edits to the already sanitised OCR transcription.
-  defp document_lines(input, text, :receipt) do
-    if DigitalReceipt.layout?(text) and DigitalReceipt.vat_prices?(input),
+  # Raw pastes can still have retailer markers or a VAT column. Keep normal
+  # edits strict, including edits to the sanitised OCR transcription.
+  defp document_lines(input, text, :receipt, hint) do
+    if hint || (DigitalReceipt.layout?(text) and DigitalReceipt.vat_prices?(input)),
       do: lines(sanitize(text, :receipt)),
       else: input
   end
 
-  defp document_lines(input, _, :shelf), do: input
+  defp document_lines(input, _, :shelf, _), do: input
 
   defp lines(text) do
     text
@@ -287,7 +288,7 @@ defmodule Dispensa.Imports.Scan do
     end
   end
 
-  defp build(entries, codes, :shelf) do
+  defp build(entries, codes, :shelf, _) do
     if Enum.all?(codes, &Barcode.normalize/1) do
       labels = for {:label, label} <- entries, do: label
 
@@ -344,7 +345,7 @@ defmodule Dispensa.Imports.Scan do
     end
   end
 
-  defp build(entries, _codes, :receipt) do
+  defp build(entries, _codes, :receipt, hint) do
     names = for {:item, raw, amount} <- entries, do: {elem(quantity(raw), 1), amount}
     labels = ReceiptLabels.representatives(names)
 
@@ -375,7 +376,7 @@ defmodule Dispensa.Imports.Scan do
           "currency" => "EUR",
           "date" => state.date,
           "store_verified" => false,
-          "store_hint" => nil,
+          "store_hint" => hint,
           "lines" => rows,
           "food_lines" => Enum.count(rows, & &1["key"]),
           "total_cents" => state.total

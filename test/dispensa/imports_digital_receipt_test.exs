@@ -48,7 +48,10 @@ defmodule Dispensa.Imports.DigitalReceiptTest do
 
     assert Scan.sanitize(clean, :receipt) == clean
     assert {:ok, doc} = Scan.document(clean, [], :receipt)
-    assert {:ok, ^doc} = Scan.document(@sample, [], :receipt)
+    assert {:ok, pasted} = Scan.document(@sample, [], :receipt)
+    assert pasted == put_in(doc, ["receipt", "store_hint"], "Lidl")
+    assert Review.fingerprint(pasted) == Review.fingerprint(doc)
+    assert {:ok, ^pasted} = Review.parse(Jason.encode!(pasted))
     assert {:ok, ^doc} = Review.parse(Jason.encode!(doc))
     assert Review.totals(doc) == %{gross: 750, discount: 150, paid: 600, valid?: true}
     assert %{"food_lines" => 2, "lines" => [a, b, c]} = doc["receipt"]
@@ -56,6 +59,34 @@ defmodule Dispensa.Imports.DigitalReceiptTest do
     assert %{"key" => nil, "paid_cents" => 160} = b
     assert %{"key" => "p2", "paid_cents" => 120} = c
     assert [%{packages: 3, paid: 320}, %{paid: 120}] = Review.rows(doc, %{}, %{}, nil)
+  end
+
+  test "retailer hints survive a cropped header without retaining private lines" do
+    for raw <- [
+          "LIDL ITALIA S.R.L. a socio unico\nVia Esempio 45\nAVENA 4% 2,00\nTOTALE 2,00",
+          "AVENA 4% 2,00\nCoupon Lid1 Points 4% -0,20\nTOTALE 1,80",
+          "AVENA 4% 2,00\nTOTALE 2,00\nLidl Pay 2,00"
+        ] do
+      assert DigitalReceipt.store_hint(raw) == "Lidl"
+      assert {:ok, doc} = Scan.document(raw, [], :receipt)
+      assert Review.totals(doc).valid?
+      assert %{"store_hint" => "Lidl", "store_verified" => false} = doc["receipt"]
+      assert [%{"name" => "AVENA"}] = doc["products"]
+      assert is_nil(DigitalReceipt.store_hint(Scan.sanitize(raw, :receipt)))
+      refute Jason.encode!(doc) =~ "Esempio"
+    end
+  end
+
+  test "a product brand, receipt layout or generic coupon never selects Lidl" do
+    for text <- [
+          "LIDL AVENA 2,00",
+          "AVENA LIDL ITALIA 2,00",
+          "LIDL ITALIA AVENA 2,00",
+          "COUPON 4% -0,20",
+          "RIEPILOGO DIGITALE DI ACQUISTO\nAVENA 4% 1,00\nTOTALE 1,00"
+        ] do
+      assert is_nil(DigitalReceipt.store_hint(text))
+    end
   end
 
   test "the payment amount and the subtotal cannot replace the printed total" do

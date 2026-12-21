@@ -21,6 +21,54 @@ defmodule Dispensa.Imports.ReceiptMatchingTest do
     row
   end
 
+  @can %{
+    "id" => "can",
+    "name" => "Borlotti in lattina, sgocciolati",
+    "ingredients" => "Fagioli, acqua, sale",
+    "store" => "Lidl",
+    "unit" => "g",
+    "pack" => 210
+  }
+  @cans %{
+    "can" => @can,
+    "toast" => %{@can | "id" => "toast", "name" => "Borlotti tostati"},
+    "other" => %{@can | "id" => "other", "store" => "Coop"},
+    "sauce" => %{@can | "id" => "sauce", "name" => "Borlotti al sugo in scatola"}
+  }
+
+  test "a canned variety with supporting ingredients always requires a choice" do
+    raw = "FAGIOLI BORLOTTI BIO"
+    row = review(raw, @cans, %{}, "Lidl")
+    assert %{match: :suggestion, candidates: ["can"]} = row
+    assert review(raw, @cans).candidates == ["can", "other"]
+    assert review(raw, @cans, %{}, "Coop").candidates == ["other"]
+    competing = put_in(@cans, ["other", "name"], "Fagioli borlotti bio")
+    assert %{match: :suggestion, candidates: ["can"]} = review(raw, competing, %{}, "Lidl")
+    assert %{match: :uncertain, candidates: ["other"]} = review(raw, competing, %{}, "Coop")
+    alias_key = Review.alias_key("Lidl", raw)
+
+    assert %{match: :alias, candidates: ["toast"]} =
+             review(raw, @cans, %{alias_key => "toast"}, "Lidl")
+
+    for label <- ["FAGIOLI BIO", "SOIA BORLOTTI", raw <> " 150G", raw <> " SURGELATI"] do
+      assert %{match: :none, candidates: []} = review(label, @cans, %{}, "Lidl")
+    end
+  end
+
+  test "lookup combines retailer, name and ingredients, including packaging synonyms" do
+    for query <- [
+          "fagioli in scatola",
+          "lidl borlotti",
+          "fagioli borlotti bio",
+          "lattina fagioli"
+        ] do
+      assert [%{"id" => "can"} | _] = Review.search(@cans, query, "Lidl", ["can"])
+    end
+
+    assert [%{"id" => "other"} | _] = Review.search(@cans, "borlotti scatola", "Coop", [])
+    assert Review.search(@cans, "fagioli piccanti", "Lidl", ["can"]) == []
+  end
+
   test "a shortened brand can lead or follow the description, even with OCR glyph substitutions" do
     for raw <- [
           "COMP0STA ALBICOCCA SOLAR",

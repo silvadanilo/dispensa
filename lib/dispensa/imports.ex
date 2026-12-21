@@ -17,6 +17,29 @@ defmodule Dispensa.Imports do
     Map.drop(item["links"] || %{}, Map.keys(item["for_others"] || %{}))
   end
 
+  # Fill in missing purchase metadata under the original reference. Never
+  # re-record the receipt or infer store aliases from existing links.
+  def set_store(body, ref, store) do
+    receipt = entry(body, ref)["receipt"]
+
+    cond do
+      not is_map(receipt) ->
+        reject("Spesa non trovata.")
+
+      store not in Stores.retailers() ->
+        reject("Scegli un supermercato dall’elenco.")
+
+      receipt["store"] == store ->
+        {:ok, body}
+
+      receipt["store"] in [nil, ""] ->
+        {:ok, put_in(body, ["imports", ref, "receipt", "store"], store)}
+
+      true ->
+        reject("Il supermercato è già stato confermato.")
+    end
+  end
+
   def set_others(body, ref, flags) when is_map(flags) do
     item = entry(body, ref)
     previous = item["for_others"] || %{}

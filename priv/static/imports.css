@@ -85,7 +85,10 @@ a.shops-link span{flex:1}
 #ownership>summary{font-size:17px}
 #ownership>p,.imp-split{font-size:14px;line-height:1.45}
 #ownership .imp-share{display:grid;grid-template-columns:21px minmax(0,1fr) auto;gap:11px;width:100%;text-align:left;align-items:center;font-size:14px;line-height:1.35;font-weight:550;min-height:46px;padding:9px 0;border-top:1px solid var(--faint);border-radius:0}
-#ownership .imp-share:last-child{border-bottom:1px solid var(--faint)}
+#ownership .imp-share-row:last-child{border-bottom:1px solid var(--faint)}
+#ownership .imp-link{display:flex;align-items:center;gap:4px;padding:3px 0 10px 32px;min-height:36px;font-size:14px;color:var(--green)}
+#ownership .imp-link svg{width:15px;height:15px}
+#links .imp-row{scroll-margin-top:74px}
 #ownership .imp-share>span:last-child{font-variant-numeric:tabular-nums;white-space:nowrap}
 #ownership .imp-mark{display:grid;place-items:center;height:21px;border-radius:5px;border:1px solid var(--green);font-size:16px;line-height:1;font-weight:700}
 #ownership [aria-checked=true] .imp-mark{color:white;background:var(--green)}

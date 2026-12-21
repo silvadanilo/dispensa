@@ -88,11 +88,13 @@ defmodule Dispensa.Imports.Batch do
   # Both still pass the pack checks and the final stock confirmation.
   defp needs_choice?(id, _, %{"id" => id}), do: false
   defp needs_choice?(_, %{match: :alias, candidates: [id]}, %{"id" => id}), do: false
+  defp needs_choice?(_, %{match: :suggestion}, _), do: true
   defp needs_choice?(_, row, food), do: food["manual_only"] == true or length(row.candidates) > 1
 
   defp candidate_ids(id, _) when is_binary(id), do: [id]
 
-  defp candidate_ids(_, %{candidates: [_, _ | _] = ids, product: p, match: :uncertain}) do
+  defp candidate_ids(_, %{candidates: [_, _ | _] = ids, product: p, match: match})
+       when match in [:uncertain, :suggestion] do
     if is_nil(p["barcode"]) and is_nil(p["barcode_candidate"]), do: ids, else: []
   end
 

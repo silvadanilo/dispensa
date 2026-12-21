@@ -1,6 +1,6 @@
 defmodule DispensaWeb.ImportLive do
   use Phoenix.LiveView
-  import DispensaWeb.Display, only: [icon: 1, fmt: 1, matches_text?: 2]
+  import DispensaWeb.Display, only: [icon: 1, fmt: 1]
   alias Dispensa.{Barcode, Costs, Discovery, Imports, Kitchen, Product, Stores}
   alias Dispensa.Imports.{Batch, Resume, Review, Scan, Vision}
   alias DispensaWeb.Auth
@@ -46,6 +46,8 @@ defmodule DispensaWeb.ImportLive do
       total: nil,
       similar: [],
       store: "",
+      photo_store: nil,
+      store_override: nil,
       date: "",
       busy: nil,
       text: "",
@@ -110,7 +112,7 @@ defmodule DispensaWeb.ImportLive do
     a = s.assigns
     b = a.doc.body
     item = Imports.entry(b, a.ref)
-    store = item["receipt"]["store"] || a.store
+    store = if item["receipt"], do: item["receipt"]["store"] || "", else: a.store
     expenses = if item["receipt"], do: item["expense_only"] || %{}, else: a.expenses
     others = if item["receipt"], do: item["for_others"] || %{}, else: a.others
 
@@ -169,6 +171,13 @@ defmodule DispensaWeb.ImportLive do
     totals = Review.totals(file)
     scan? = kind in [:scan, :history] and is_map(receipt) and totals.valid?
 
+    store =
+      if kind == :scan && receipt do
+        s.assigns.store_override || receipt["store_hint"] || s.assigns.photo_store || ""
+      else
+        ""
+      end
+
     s
     |> assign(
       file: file,
@@ -179,11 +188,12 @@ defmodule DispensaWeb.ImportLive do
       expenses: %{},
       others: %{},
       skipped: [],
-      store: "",
+      store: store,
       date: receipt["date"] || "",
       total: totals,
       picked: nil,
       filter: :all,
+      query: "",
       selected: nil,
       draft: nil
     )
@@ -244,7 +254,16 @@ defmodule DispensaWeb.ImportLive do
   defp act("reset", _, s, _), do: reset(s)
   defp act("mode", %{"type" => "receipt"}, s, _), do: reset(s)
   defp act("mode", %{"type" => "shelf"}, s, _), do: assign(reset(s), mode: :shelf)
-  defp act("new-photo", _, s, _), do: assign(s, photo_read: false, photo_digest: nil, method: nil)
+
+  defp act("new-photo", _, s, _),
+    do:
+      assign(s,
+        photo_read: false,
+        photo_digest: nil,
+        method: nil,
+        photo_store: nil,
+        store_override: nil
+      )
 
   defp act("prepare", %{"method" => "local"}, s, %{file: nil} = a),
     do: assign(s, method: :local, previous_text: a.text)
@@ -328,11 +347,19 @@ defmodule DispensaWeb.ImportLive do
     if p["store"] in (Stores.retailers() ++ [""]) && is_binary(p["date"]) &&
          byte_size(p["date"]) <= 10 && !a.item["receipt"] do
       s
-      |> assign(store: p["store"], date: p["date"])
+      |> assign(store: p["store"], date: p["date"], store_override: p["store"])
       |> reconcile()
     else
       s
     end
+  end
+
+  defp act("set-store", %{"ref" => ref, "store" => store}, s, %{ref: ref, receipt_scan: true} = a) do
+    persist(
+      s,
+      Imports.set_store(a.doc.body, ref, store),
+      "Supermercato salvato. Scorte invariate."
+    )
   end
 
   defp act("record", %{"action" => "batch"} = p, s, a) do
@@ -407,6 +434,14 @@ defmodule DispensaWeb.ImportLive do
 
   defp act("filter", %{"value" => v}, s, _) when v in ~w(all review unresolved matched excluded),
     do: assign(s, filter: v, picked: nil)
+
+  defp act("show-link", %{"key" => key}, s, a) do
+    s = act("pick", %{"key" => key}, assign(s, filter: :all), %{a | picked: nil})
+
+    if s.assigns.picked == key && is_binary(key),
+      do: push_event(s, "import-link", %{key: key}),
+      else: s
+  end
 
   defp act("pick", %{"key" => key}, s, a) do
     case Enum.find(a.rows, &(&1.key == key && &1.match != :excluded)) do
@@ -619,12 +654,19 @@ defmodule DispensaWeb.ImportLive do
         {:ok, {:ok, draft}} when kind == :lookup ->
           assign(s, draft: draft)
 
-        {:ok, {:ok, %{text: text, codes: codes}}} ->
+        {:ok, {:ok, %{text: text, codes: codes} = result}} ->
           extra =
             if a.mode == :shelf, do: Enum.reject(codes, &String.contains?(text, &1)), else: []
 
           previous = if a.mode == :shelf, do: a.previous_text, else: ""
           combined = Enum.join([previous, text | extra], "\n") |> String.trim()
+
+          # A consented re-read uses the very same crop and may omit the
+          # retailer. A different photo must not inherit that hint.
+          s =
+            if kind == :local,
+              do: assign(s, photo_store: result[:store_hint], store_override: nil),
+              else: s
 
           s = transcription(s, combined)
 
@@ -652,7 +694,7 @@ defmodule DispensaWeb.ImportLive do
     check =
       if s.assigns.mode == :receipt and String.trim(text) != "" do
         case Scan.document(text, [], :receipt) do
-          {:ok, doc} -> receipt_check(doc)
+          {:ok, doc} -> Map.put(receipt_check(doc), :store, doc["receipt"]["store_hint"])
           {:error, msg} -> %{valid?: false, message: msg}
         end
       end
@@ -688,7 +730,22 @@ defmodule DispensaWeb.ImportLive do
 
   defp purchase_label(item) do
     r = item["receipt"]
-    Enum.join([r["store"] || "Negozio non indicato", r["date"] || "Senza data"], " · ")
+    store = if r["store"] in [nil, ""], do: "Supermercato non indicato", else: r["store"]
+    Enum.join([store, r["date"] || "Senza data"], " · ")
+  end
+
+  attr :store, :string, required: true
+  attr :required, :boolean, default: false
+
+  defp store_select(assigns) do
+    ~H"""
+    <select name="store" required={@required}>
+      <option value="">Scegli supermercato</option>
+      <option :for={store <- Stores.retailers()} value={store} selected={@store == store}>
+        {store}
+      </option>
+    </select>
+    """
   end
 
   defp purchase(%{packages: n, paid: paid}) when is_integer(n),
@@ -711,16 +768,7 @@ defmodule DispensaWeb.ImportLive do
     if String.trim(a.query) == "" do
       Enum.map(row.candidates, &a.foods[&1])
     else
-      a.foods
-      |> Map.values()
-      |> Enum.filter(&matches_text?(&1, a.query))
-      |> Enum.sort_by(fn f ->
-        {not String.starts_with?(
-           String.downcase(f["name"]),
-           String.downcase(String.trim(a.query))
-         ), f["name"]}
-      end)
-      |> Enum.take(10)
+      Review.search(a.foods, a.query, a.store, row.candidates)
     end
   end
 
@@ -728,16 +776,26 @@ defmodule DispensaWeb.ImportLive do
   defp label(:barcode), do: "Stesso codice"
   defp label(:alias), do: "Abbreviazione nota"
   defp label(:uncertain), do: "Da confrontare"
+  defp label(:suggestion), do: "Da confermare"
   defp label(:none), do: "Da identificare"
   defp label(:excluded), do: "Solo spesa"
 
-  defp visible?(r, "review", known), do: !known[r.key] && r.match in [:none, :uncertain]
+  defp visible?(r, "review", known),
+    do: !known[r.key] && r.match in [:none, :uncertain, :suggestion]
+
   defp visible?(row, filter, known), do: filter in [:all, "all", category(row, known)]
   defp category(%{match: :excluded}, _), do: "excluded"
   defp category(r, known), do: if(known[r.key], do: "matched", else: "unresolved")
 
   defp pack_label(f),
     do: if(f["pack"], do: "#{fmt(f["pack"])} #{f["unit"]}", else: "formato da verificare")
+
+  defp option_label(food, store) do
+    [food["brand"], pack_label(food), Stores.shop(food, [store])]
+    |> Enum.reject(&(&1 in [nil, ""]))
+    |> Enum.uniq()
+    |> Enum.join(" · ")
+  end
 
   defp lines(assigns) do
     assigns = assign_new(assigns, :others, fn -> %{} end)

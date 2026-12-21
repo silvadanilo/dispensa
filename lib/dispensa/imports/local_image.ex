@@ -43,16 +43,14 @@ defmodule Dispensa.Imports.LocalImage do
 
         with {:ok, _} <- cmd(dir, "djpeg", args),
              true <- dimensions?(Path.join(dir, "input.pgm")) do
-          codes = if mode == :shelf, do: codes(dir), else: []
-
-          text =
-            cond do
-              mode == :receipt -> receipt(dir, normalize(dir))
-              codes != [] -> ""
-              true -> shelf(dir, normalize(dir))
-            end
-
-          {:ok, %{text: text, codes: codes}}
+          if mode == :receipt do
+            {text, hint} = receipt(dir, normalize(dir))
+            {:ok, %{text: text, codes: [], store_hint: hint}}
+          else
+            codes = codes(dir)
+            text = if codes == [], do: shelf(dir, normalize(dir)), else: ""
+            {:ok, %{text: text, codes: codes}}
+          end
         else
           _ -> {:error, @failure}
         end
@@ -160,9 +158,12 @@ defmodule Dispensa.Imports.LocalImage do
 
         # Quantity and coupon rows do not have a one-to-one relationship
         # with the price column. Keep their original reading order.
-        if DigitalReceipt.layout?(left),
-          do: digital_page(dir, image),
-          else: columns(dir, image, boxes)
+        {text, hint} =
+          if DigitalReceipt.layout?(left),
+            do: digital_page(dir, image),
+            else: columns(dir, image, boxes)
+
+        {text, hint || DigitalReceipt.store_hint(left)}
 
       _ ->
         balanced_page(dir, image)
@@ -198,7 +199,7 @@ defmodule Dispensa.Imports.LocalImage do
       end)
       |> case do
         {nil, _} -> balanced_page(dir, image)
-        {text, _} -> text
+        {text, _} -> {text, nil}
       end
     else
       _ -> balanced_page(dir, image)
@@ -482,20 +483,21 @@ defmodule Dispensa.Imports.LocalImage do
   # For narrow or wrapped layouts a full-width reading can be better.
   # Do not expose a garbled second transcript if its lines do not add up.
   defp balanced_page(dir, image) do
-    clean = page(dir, image, "ita")
-    if balanced?(clean), do: clean, else: ""
+    {clean, hint} = page(dir, image, "ita")
+    if balanced?(clean), do: {clean, hint}, else: {"", nil}
   end
 
   defp digital_page(dir, image) do
     [{"input.pgm", "ita"}, {image, "ita"}, {"input.pgm", "eng"}]
     |> Enum.uniq()
-    |> Enum.reduce_while("", fn {file, lang}, draft ->
-      clean = page(dir, file, lang)
+    |> Enum.reduce_while({"", nil}, fn {file, lang}, {draft, hint} ->
+      {clean, found} = page(dir, file, lang)
+      hint = found || hint
 
       cond do
-        balanced?(clean) -> {:halt, clean}
-        draft == "" && clean != "" -> {:cont, clean}
-        true -> {:cont, draft}
+        balanced?(clean) -> {:halt, {clean, hint}}
+        draft == "" -> {:cont, {clean, hint}}
+        true -> {:cont, {draft, hint}}
       end
     end)
   end
@@ -510,9 +512,9 @@ defmodule Dispensa.Imports.LocalImage do
   defp page(dir, image, language) do
     with {:ok, _} <- cmd(dir, "tesseract", [image, image, "-l", language, "--psm", "6"]),
          {:ok, text} <- result(dir, image <> ".txt", 64_000) do
-      Scan.sanitize(text, :receipt)
+      {Scan.sanitize(text, :receipt), DigitalReceipt.store_hint(text)}
     else
-      _ -> ""
+      _ -> {"", nil}
     end
   end
 

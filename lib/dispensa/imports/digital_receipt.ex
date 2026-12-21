@@ -3,14 +3,23 @@ defmodule Dispensa.Imports.DigitalReceipt do
 
   # In digital till slips, a description, its VAT/price and an optional
   # unit-price check can occupy three different physical rows.
-  @layout ~r/^\h*(?:riepilogo digitale|coupon\s+l[i1]d[l1]|valore sconti|cad\.?\s*€?\s*\d+[,.]\d\d\s+pz|articoli da cucina)\b/imu
+  @layout ~r/^\h*(?:riepilogo digitale|coupon\s+l[i1]d[l1i]|valore sconti|cad\.?\s*€?\s*\d+[,.]\d\d\s+pz|articoli da cucina)\b/imu
+  @lidl ~r/^\h*(?:
+    l[i1]d[l1i]\h+italia(?:\h+s\.?\h*r\.?\h*l\b|\h*$)|
+    coupon\h+l[i1]d[l1i]\h+points?\b|
+    l[i1]d[l1i]\h+pay\b
+  )/imux
   @vat ~r/^(?:(.+?)\s+)?\d{1,2}\s*%\s*([-−–]?\s*\d{1,6}[.,]\d\d-?)\s*€?$/u
   @price ~r/^(.+?)\s+(\d{1,6})[,.](\d\d)$/u
   @pieces ~r/^cad\.?\s*€?\s*(\d{1,6})[,.](\d\d)\s+pz\.?\s*(\d{1,4})$/iu
-  @coupon ~r/^coupon(?:\s+l[i1]d[l1])?(?:\s+points?)?\s+([−–-]?\s*\d{1,6}[.,]\d\d-?)$/iu
+  @coupon ~r/^coupon(?:\s+l[i1]d[l1i])?(?:\s+points?)?\s+([−–-]?\s*\d{1,6}[.,]\d\d-?)$/iu
   @kitchen ~r/^articoli da cucina(?:\s*-\s*\d{4,10})?$/iu
 
   def layout?(text), do: Regex.match?(@layout, text)
+
+  # Retain only the retailer, before removing identifying header and payment
+  # details. A product mentioning Lidl or a generic coupon is not evidence.
+  def store_hint(text), do: if(Regex.match?(@lidl, text), do: "Lidl")
 
   def vat_prices?(lines), do: Enum.any?(lines, &(byte_size(&1) <= 420 and Regex.match?(@vat, &1)))
 

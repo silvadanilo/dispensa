@@ -34,6 +34,15 @@ defmodule DispensaWeb.ImportBatchLiveTest do
     "pack" => 200
   }
   @details %{"store" => "Coop", "date" => "2030-10-15"}
+  @can %{
+    "id" => "can-lumeria",
+    "name" => "Borlotti in lattina, sgocciolati",
+    "brand" => "Lumeria",
+    "ingredients" => "Fagioli, acqua, sale",
+    "store" => "Lidl",
+    "unit" => "g",
+    "pack" => 210
+  }
   @first "#record #quick-stock input[name='keys[]'][value='p1']"
   @second "#record #quick-stock input[name='keys[]'][value='p2']"
 
@@ -55,7 +64,13 @@ defmodule DispensaWeb.ImportBatchLiveTest do
     Repo.insert!(%Kitchen{
       key: "catalog.v1.barcode",
       body: %{
-        "added" => %{"cereal" => @cereal, "juice" => @juice, "plain" => plain, "pepper" => pepper}
+        "added" => %{
+          "cereal" => @cereal,
+          "juice" => @juice,
+          "plain" => plain,
+          "pepper" => pepper,
+          "can-lumeria" => @can
+        }
       }
     })
 
@@ -104,6 +119,73 @@ defmodule DispensaWeb.ImportBatchLiveTest do
     view |> element("#row-p1 .imp-summary") |> render_click()
     view |> element("#row-p1 [phx-click=choose][phx-value-id=pepper]") |> render_click()
     view |> form("#link-p1-pepper") |> render_submit()
+  end
+
+  @beans "FAGIOLI BORLOTTI BIO 2,35\nTOTALE 2,35"
+  @digital "Lidl Italia S.r.l.\n" <> @beans
+
+  test "the recognised store is editable and an ingredient suggestion must be chosen", %{
+    view: view
+  } do
+    render_click(view, "reset")
+    render_change(view, "text", %{"text" => @digital})
+    assert has_element?(view, "#detected-store", "Lidl")
+    render_submit(view, "analyze", %{"text" => @digital})
+    assert has_element?(view, "#receipt-details option[value=Lidl][selected]")
+    assert has_element?(view, "#variant-p1", "210 g")
+    refute has_element?(view, "#pack-p1")
+    refute has_element?(view, "#record button[value=batch]")
+    assert Imports.history(body()) == %{}
+    view |> element("#variant-p1 [phx-value-id=can-lumeria]") |> render_click()
+    assert has_element?(view, "#pack-p1", "210 g")
+    view |> form("#record") |> put_submitter("#record button[value=batch]") |> render_submit()
+    assert body()["stock"]["can-lumeria"] == 210
+    assert [{_, %{"receipt" => %{"store" => "Lidl"}}}] = Map.to_list(Imports.history(body()))
+    render_click(view, "reset")
+    render_submit(view, "analyze", %{"text" => @beans})
+    assert has_element?(view, "#receipt", "Spesa già registrata")
+    refute has_element?(view, "#variant-p1")
+    refute has_element?(view, "#pack-p1")
+  end
+
+  test "a manual store choice survives correcting a detected receipt", %{view: view} do
+    render_click(view, "reset")
+    render_submit(view, "analyze", %{"text" => @digital})
+    view |> form("#receipt-details", store: "Coop") |> render_change()
+    assert has_element?(view, "#receipt-details option[value=Coop][selected]")
+    refute has_element?(view, "#variant-p1 [phx-value-id=can-lumeria]")
+    render_click(view, "correct")
+    render_submit(view, "analyze", %{"text" => @digital})
+    assert has_element?(view, "#receipt-details option[value=Coop][selected]")
+    view |> form("#record") |> put_submitter("#record button[value=history]") |> render_submit()
+    assert [{_, %{"receipt" => %{"store" => "Coop"}}}] = Map.to_list(Imports.history(body()))
+  end
+
+  test "fill in a missing store on a saved receipt, find the can and remember it privately", %{
+    view: view
+  } do
+    render_click(view, "reset")
+    render_submit(view, "analyze", %{"text" => @beans})
+    view |> form("#record") |> put_submitter("#record button[value=history]") |> render_submit()
+    [{ref, original}] = Map.to_list(Imports.history(body()))
+    render_click(view, "reset")
+    render_click(view, "resume", %{"ref" => ref})
+    render_submit(view, "set-store", %{"ref" => "wrong", "store" => "Lidl"})
+    assert Imports.entry(body(), ref) == original
+    view |> form("#save-store", store: "Lidl") |> render_submit()
+    refute has_element?(view, "#save-store")
+    assert Imports.entry(body(), ref) == put_in(original, ["receipt", "store"], "Lidl")
+    view |> element("#show-link-p1") |> render_click()
+    assert has_element?(view, "#link-p1-can-lumeria", "solo per Lidl")
+    view |> form("#find-p1", q: "fagioli in scatola") |> render_change()
+    view |> element("#row-p1 [phx-value-id=can-lumeria]") |> render_click()
+    view |> form("#link-p1-can-lumeria", remember: "yes") |> render_submit()
+    assert has_element?(view, "#pack-p1", "210 g")
+    assert Imports.aliases(body()) == %{"lidl:fagioli borlotti bio" => "can-lumeria"}
+    assert body()["stock"] == %{"cereal" => 45}
+    view |> form("#record") |> put_submitter("#record button[value=batch]") |> render_submit()
+    assert body()["stock"]["can-lumeria"] == 210
+    assert Map.keys(Imports.history(body())) == [ref]
   end
 
   test "a digital multi-pack adds the purchased count, keeping non-food only in the bill", %{

@@ -12,6 +12,13 @@ defmodule Dispensa.Imports.Review do
   # A newer export may append more observations and products. They do
   # not turn the same source receipt into a second purchase.
   def fingerprint(%{"receipt" => %{} = receipt, "sources" => sources}) do
+    # Store recognition was added after the first scans. A new hint must
+    # still reopen the old purchase and all of its links and movements.
+    receipt =
+      if receipt["source"] == "scan" and sources == %{"scan" => "OCR"},
+        do: Map.merge(receipt, %{"store_hint" => nil, "store_verified" => false}),
+        else: receipt
+
     digest({sources[receipt["source"]], receipt})
   end
 
@@ -75,6 +82,40 @@ defmodule Dispensa.Imports.Review do
       _ -> nil
     end
   end
+
+  # Manual lookup is broader than automatic matching. Terms may occur in
+  # different fields, and a store is a ranking hint, never a hard filter.
+  def search(foods, query, store, candidates) do
+    terms = words(query) |> Enum.map(&search_term/1)
+
+    results =
+      for {id, food} <- foods, terms != [] do
+        outlets = Dispensa.Stores.outlets(food)
+        name = normalize(food["name"])
+        fields = [name, food["brand"], food["barcode"], food["ingredients"] | outlets]
+        text = fields |> Enum.join(" ") |> String.downcase()
+        missing = Enum.reject(terms, &String.contains?(text, &1))
+
+        if missing == [] or (id in candidates and missing == ["bio"] and length(terms) > 1) do
+          rank =
+            {id not in candidates, store not in outlets, missing != [],
+             -Enum.count(terms, &String.contains?(name, &1)), name, id}
+
+          {rank, food}
+        end
+      end
+
+    results
+    |> Enum.reject(&is_nil/1)
+    |> Enum.sort()
+    |> Enum.take(15)
+    |> Enum.map(&elem(&1, 1))
+  end
+
+  defp search_term(term) when term in ~w(lattina lattine scatola scatole),
+    do: ["lattin", "scatol"]
+
+  defp search_term(term), do: term
 
   defp index(foods) do
     cards =
@@ -200,16 +241,50 @@ defmodule Dispensa.Imports.Review do
         {-score, not preferred, length(card.words), id}
       end
 
-    case Enum.sort(ranked) do
-      [] ->
+    hits = Enum.sort(ranked)
+
+    # A better text match from another retailer must not preselect
+    # its pack size when this store has a plausible canned alternative.
+    suggestions =
+      if hits == [] or (store not in [nil, ""] and match?([{_, true, _, _} | _], hits)),
+        do: canned_suggestions(p, index, ids, store, tokens, size),
+        else: []
+
+    case {suggestions, hits} do
+      {[_ | _], _} ->
+        {:suggestion, suggestions}
+
+      {[], []} ->
         {:none, []}
 
-      [{best, _, _, _} | _] = hits ->
+      {[], [{best, _, _, _} | _]} ->
         # A weaker, misspelled alternative should not compete with an
         # exact description. Equal evidence still needs a variant check.
         ids = for {^best, _, _, id} <- hits, do: id
         {:uncertain, Enum.take(ids, 5)}
     end
+  end
+
+  # Till descriptions of canned pulses may use a crop and a variety
+  # instead of the packaging. Require the exact head word, check the
+  # ingredients for the crop, and leave the format to the shopper.
+  @can_words ~w(lattina scatola barattolo sgocciolati sgocciolate sgocciolato sgocciolata)
+  defp canned_suggestions(p, index, ids, store, tokens, size) do
+    matches =
+      for id <- ids,
+          card = index.cards[id],
+          [head | _] <- [card.words],
+          head in tokens and byte_size(head) >= 5,
+          store in [nil, ""] or store in Dispensa.Stores.outlets(card.food),
+          is_nil(size) or size == {card.food["unit"], card.food["pack"]},
+          not incompatible?(p, "", card),
+          Enum.any?(card.words, &(&1 in @can_words)),
+          (card.words -- @can_words) -- tokens == [],
+          [crop] <- [(tokens -- card.words) -- ~w(bio biologico biologica)],
+          crop in ~w(soia fagioli legumi) and crop in words(card.food["ingredients"]),
+          do: id
+
+    matches |> Enum.sort() |> Enum.take(5)
   end
 
   # A damaged R in the Italian "GR" abbreviation may read as P.
@@ -418,6 +493,9 @@ defmodule Dispensa.Imports.Review do
         do: "Codice ipotizzato. Leggi il codice sulla confezione prima di confermare."
       ),
       if(match == :none, do: "Fotografa il codice a barre e il retro della confezione."),
+      if(match == :suggestion,
+        do: "Controlla sulla confezione la variante e il peso sgocciolato prima di collegarla."
+      ),
       if(match == :uncertain,
         do: "Verifica marca, variante e codice a barre prima di collegare la scheda."
       ),
