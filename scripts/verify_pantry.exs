@@ -1,4 +1,4 @@
-# MIX_ENV=test mix run --no-start scripts/verify_pantry.exs [--misses] [--scale] [--sparse] [--products]
+# MIX_ENV=test mix run --no-start scripts/verify_pantry.exs [--misses] [--scale] [--sparse] [--products] [--diagnose]
 # Synthetic pantries derived from the bundled data. No connection or writes.
 defmodule VerifyPantry do
   alias Dispensa.{DynamicRecipes, Kitchen, Planner}
@@ -12,6 +12,7 @@ defmodule VerifyPantry do
     recipes = Kitchen.catalog("recipes")
     kitchen = Kitchen.initial()
     false = kitchen["targets"]["set"]
+    diagnose? = "--diagnose" in System.argv()
 
     for scenario <- [:full, :partial, :missing, :any_time] do
       results =
@@ -25,7 +26,11 @@ defmodule VerifyPantry do
             IO.inspect({id, mode, Map.keys(stock)}, label: "Nessuna proposta")
           end
 
-          %{slot: slot, mode: mode, meal: meal}
+          reason =
+            if diagnose? and scenario == :missing and is_nil(meal),
+              do: diagnose(kitchen, foods, recipes, slot, mode, stock)
+
+          %{slot: slot, mode: mode, meal: meal, reason: reason}
         end
 
       found = Enum.filter(results, & &1.meal)
@@ -42,19 +47,57 @@ defmodule VerifyPantry do
         },
         label: to_string(scenario)
       )
+
+      if diagnose? and scenario == :missing do
+        results
+        |> Enum.reject(& &1.meal)
+        |> Enum.frequencies_by(& &1.reason)
+        |> IO.inspect(label: "Prove sui casi senza proposta")
+      end
     end
 
     if "--scale" in System.argv(), do: scale(kitchen, foods, recipes)
-    if "--sparse" in System.argv(), do: sparse(kitchen, foods, recipes)
+
+    if "--sparse" in System.argv() or diagnose?,
+      do: sparse(kitchen, foods, recipes, 1..100, diagnose?)
+
+    if diagnose?, do: sparse(kitchen, foods, recipes, 1001..1100, true)
     if "--products" in System.argv(), do: products(kitchen, foods)
   end
 
+  # Counterfactuals for synthetic failures only. Keep the product IDs
+  # and meal slot fixed. Do not treat a successful retry as coverage.
+  defp diagnose(kitchen, foods, recipes, slot, mode, stock) do
+    available = Map.put(kitchen, "stock", stock)
+    more = Map.put(kitchen, "stock", abundant(stock))
+    time = propose(available, foods, recipes, slot, "any")
+    quantity = propose(more, foods, recipes, slot, mode)
+
+    cond do
+      time && quantity -> :either
+      time -> :time
+      quantity -> :quantity
+      propose(more, foods, recipes, slot, "any") -> :both
+      map_size(stock) < 2 -> :one_product
+      true -> :no_match
+    end
+  end
+
+  defp abundant(stock), do: Map.new(stock, fn {id, q} -> {id, max(q, 2000)} end)
+
   # Take nested samples directly from all catalogue IDs, independent
   # of the recipe book. For loose foods assume a synthetic 250 g/ml.
-  defp sparse(kitchen, foods, recipes) do
+  defp sparse(kitchen, foods, recipes, seeds, diagnose?) do
+    known =
+      for {_, r} <- recipes,
+          is_map(r["pantry"]),
+          {id, _} <- r["items"],
+          into: MapSet.new(recognized(foods)),
+          do: id
+
     for size <- [8, 16, 32] do
       rows =
-        for seed <- 1..100 do
+        for seed <- seeds do
           stock =
             foods
             |> Enum.sort_by(fn {id, _} -> {:erlang.phash2({seed, id}), id} end)
@@ -63,33 +106,58 @@ defmodule VerifyPantry do
 
           body = Map.put(kitchen, "stock", stock)
 
-          for slot <- Kitchen.slots(),
-              do: %{slot: slot, meal: propose(body, foods, recipes, slot, "any")}
+          meals =
+            for slot <- Kitchen.slots(),
+                do: %{slot: slot, meal: propose(body, foods, recipes, slot, "any")}
+
+          reason =
+            cond do
+              Enum.any?(meals, & &1.meal) ->
+                :covered
+
+              not diagnose? ->
+                :unknown
+
+              Enum.count(stock, fn {id, _} -> id in known end) < 2 ->
+                :few_recognized
+
+              true ->
+                more = Map.put(body, "stock", abundant(stock))
+
+                if Enum.any?(Kitchen.slots(), &propose(more, foods, recipes, &1, "any")),
+                  do: :quantity,
+                  else: :no_match
+            end
+
+          %{meals: meals, reason: reason}
         end
 
       IO.inspect(
         %{
+          first_seed: seeds.first,
           products: size,
           kitchens: length(rows),
-          at_least_one: Enum.count(rows, fn row -> Enum.any?(row, & &1.meal) end),
-          slots: summarize(List.flatten(rows), :slot)
+          at_least_one: Enum.count(rows, &(&1.reason == :covered)),
+          slots: summarize(Enum.flat_map(rows, & &1.meals), :slot)
         },
         label: "Campione indipendente dal ricettario"
       )
+
+      if diagnose?, do: IO.inspect(Enum.frequencies_by(rows, & &1.reason), label: "Esiti")
     end
+  end
+
+  defp recognized(foods) do
+    for {_, products} <- Ingredients.group(foods, %{}, true),
+        {food, _} <- products,
+        uniq: true,
+        do: food["id"]
   end
 
   # Force one recognized product at a time in a very full pantry.
   # No curated fallback, so the role and candidate caps are exercised.
   defp products(kitchen, foods) do
-    ids =
-      foods
-      |> Ingredients.group(%{}, true)
-      |> Map.values()
-      |> List.flatten()
-      |> Enum.map(fn {food, _} -> food["id"] end)
-      |> Enum.uniq()
-      |> Enum.sort()
+    ids = Enum.sort(recognized(foods))
 
     body = Map.put(kitchen, "stock", Map.new(foods, fn {id, _} -> {id, 2000} end))
 
