@@ -184,11 +184,31 @@ defmodule Dispensa.PantryRulesTest do
     refute Enum.join(shake["steps"]) =~ ~r/banana|cacao/
   end
 
+  test "a single wrap weighs 120 g in its verified three-piece pack and 100 g for the generic", %{
+    foods: f
+  } do
+    for {id, weight} <- [{"ld-piadina", 120}, {"piadina", 100}] do
+      for pack <- [id, "sample-wrap"] do
+        foods = Map.put(f, pack, Map.put(f[id], "id", pack))
+        stock = %{"hummus" => 70, pack => weight}
+        assert dishes(foods, Map.put(stock, pack, weight - 1), "piadina") == []
+        [dish] = dishes(foods, stock, "piadina")
+        assert dish["items"][pack] == weight
+
+        for ratio <- [nil, {0.6, 0.05}, {1.6, 0.03}],
+            items <- Portions.options(dish, foods, ratio, stock) do
+          assert items[pack] == weight
+        end
+      end
+    end
+  end
+
   test "a full burger or marinara stays whole even under a different catalogue id", %{foods: f} do
     for {id, quantity, family, sides} <- [
           {"pizza-marinara", 375, "marinara", %{"insalata" => 35}},
           {"pizza-marinara", 375, "marinara-orto", %{"funghi" => 120, "olio" => 6}},
-          {"burger", 110, "panino-burger", %{"pane" => 85, "insalata" => 30}}
+          {"burger", 110, "panino-burger", %{"pane" => 85, "insalata" => 30}},
+          {"es-720154", 200, "burger-contorno", %{"broccoli" => 250}}
         ] do
       product = Map.put(f[id], "id", "sample")
       foods = Map.put(f, "sample", product)
@@ -196,7 +216,7 @@ defmodule Dispensa.PantryRulesTest do
       [meal] = dishes(foods, stock, family)
       assert meal["pizza"] == (id == "pizza-marinara")
       assert meal["whole"] == ["sample"]
-      assert Enum.join(meal["steps"]) =~ "completa cottura"
+      assert Enum.join(meal["steps"]) =~ ~r/completa cottura|cuocili al microonde/
       less = Map.put(stock, "sample", quantity - 1)
       assert dishes(foods, less, family) == []
 

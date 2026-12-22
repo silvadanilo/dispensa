@@ -264,6 +264,7 @@ defmodule Dispensa.DynamicRecipes do
   # gap. Planner checks eligibility again on the final rounded quantities.
   defp option(role, f, label, amount, context) do
     id = f["id"]
+    amount = Portions.base(role, f, amount)
     prefs = context.stores
     outside = Stores.outside?(f, prefs["preferred"])
 

@@ -255,7 +255,7 @@ defmodule Dispensa.PantryTest do
               {f["id"] not in ~w(ceci pasta pane tg-alpro-soia-fermentata-bianca), f["id"]}
             end)
 
-          {food["id"], q}
+          {food["id"], Portions.base(role, food, q)}
         end
 
       assert length(t.roles) == map_size(base)

@@ -11,6 +11,7 @@ defmodule Dispensa.Portions do
   @unit %{
     "barretta" => 55,
     "piadina" => 100,
+    "ld-piadina" => 120,
     "pizza-marinara" => 375,
     "burger" => 110,
     "burger-melanzane" => 100,
@@ -34,12 +35,22 @@ defmodule Dispensa.Portions do
 
   # Store the products that must scale together. A smaller garnish
   # should not shrink the entire plate, e.g. tomatoes on pesto pasta.
-  @whole [:marinara, :soy_burger]
+  @whole [:marinara, :soy_burger, :wrap]
+
+  # Three wraps to the 360 g pack. The weight is specific to this
+  # barcode. Other wraps cannot inherit it from the pack size alone.
+  def base(:wrap, %{"barcode" => "4056489043034", "pack" => 360}, _), do: 120
+  def base(_, _, amount), do: amount
+
+  # For the two verified microwave packs, keep whole pieces where the
+  # piece size is known. A new ID can only use the full 200 g portion.
+  defp whole?(:microwave_burger, id), do: not Map.has_key?(@unit, id)
+  defp whole?(role, _), do: role in @whole
 
   def link_products(recipe, parts) do
     r = link_ratios(recipe, parts)
 
-    case for(part <- parts, part.role in @whole, do: part.id) do
+    case for(part <- parts, whole?(part.role, part.id), do: part.id) do
       [] -> r
       ids -> Map.put(r, "whole", ids)
     end
@@ -58,8 +69,7 @@ defmodule Dispensa.Portions do
   defp link_ratios(recipe, _), do: recipe
 
   def minimum(q), do: ceil(q * 0.7)
-  def minimum(role, _, q) when role in @whole, do: q
-  def minimum(_, id, q), do: minimum(id, q)
+  def minimum(role, id, q), do: if(whole?(role, id), do: q, else: minimum(id, q))
 
   def minimum(id, q) do
     case @unit[id] do

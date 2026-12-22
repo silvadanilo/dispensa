@@ -223,7 +223,8 @@ defmodule Dispensa.DynamicRecipes.Pantry do
     if context.stock_only do
       valid
       |> Enum.split_with(fn {f, _} ->
-        Stock.quantity(context.stock[f["id"]]) >= Portions.minimum(role, f["id"], amount)
+        base = Portions.base(role, f, amount)
+        Stock.quantity(context.stock[f["id"]]) >= Portions.minimum(role, f["id"], base)
       end)
       |> Remainders.choices(role, Portions.minimum(amount), context)
     else
