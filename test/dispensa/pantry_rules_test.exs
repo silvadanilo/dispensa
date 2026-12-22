@@ -168,6 +168,22 @@ defmodule Dispensa.PantryRulesTest do
     assert dishes(f, stock, "padellata") == []
   end
 
+  test "two condiments cannot take the place of a side, even when both are available", %{foods: f} do
+    base = %{"tempeh" => 150, "limone" => 15, "olio" => 10}
+    assert dishes(f, base, "tempeh-contorno") == []
+    assert dishes(f, Map.put(base, "carote", 250), "tempeh-contorno") == []
+    [plate] = dishes(f, Map.put(base, "fagiolini", 160), "tempeh-contorno")
+    text = Enum.join(plate["steps"])
+    assert text =~ "fagiolini"
+    refute text =~ ~r/patate|quinoa/
+    assert dishes(f, %{"spinaci" => 200, "olio" => 10, "lievito" => 10}, "padellata") == []
+    assert dishes(f, %{"pasta" => 90, "limone" => 12, "lievito" => 12}, "pasta-limone") == []
+    assert dishes(f, %{"mela" => 120, "alpro-cacao" => 250}, "frullato") == []
+    [shake] = dishes(f, %{"mela" => 120, "soia" => 250, "cacao" => 8}, "frullato")
+    refute shake["items"]["cacao"]
+    refute Enum.join(shake["steps"]) =~ ~r/banana|cacao/
+  end
+
   test "a full burger or marinara stays whole even under a different catalogue id", %{foods: f} do
     for {id, quantity, family, sides} <- [
           {"pizza-marinara", 375, "marinara", %{"insalata" => 35}},

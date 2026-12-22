@@ -27,6 +27,7 @@ defmodule Dispensa.Portions do
     "french-toast" => [[:sweet_bread, :banana, :drink]],
     "pasta-pesto" => [[:pasta, :pesto]],
     "pasta-hummus" => [[:pasta, :hummus]],
+    "pasta-limone" => [[:pasta, :lemon, :oil, :tahini]],
     "riso-tofu" => [[:rice, :tofu, :tempeh], [:peanut, :tahini, :soy_sauce, :lemon]]
   }
   @proportional Map.keys(@links)

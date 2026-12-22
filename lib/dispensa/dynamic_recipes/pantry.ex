@@ -1,17 +1,37 @@
 defmodule Dispensa.DynamicRecipes.Pantry do
   @moduledoc """
   Adapt a technique to the pantry before combining actual products. Each
-  requirement is one essential role or a choice of roles. All other roles
-  contribute when available. Skip an entire technique if its core is missing.
+  requirement is an essential role, a choice, or a minimum number of
+  distinct groups. Other roles contribute when available.
   """
   alias Dispensa.{Portions, Stock}
   alias Dispensa.DynamicRecipes.{Remainders, Templates}
 
   @main ~w(lunch dinner)
   @extras [
+    {"pasta-limone", @main, "cook", 8, 25,
+     [pasta: 95, lemon: 12, oil: 10, yeast: 12, vegetable: 160],
+     [:pasta, :lemon, [:oil, :tahini]]},
+    {"cereali-verdure", @main, "instant", 5, 8,
+     [grain: 240, vegetable: 200, oil: 8, lemon: 12, yeast: 10],
+     [
+       [:grain, :quinoa_mix, :farro, :warm_rice],
+       [:vegetable, :green_beans, :tomato, :leaves],
+       [:oil, :tahini, :hummus],
+       [:hummus, :tahini, :tomato, :lemon, :yeast]
+     ]},
+    {"secondo-hummus", @main, "express", 5, 25,
+     [falafel: 110, hummus: 65, leaves: 55, edamame: 130, lemon: 10],
+     [[:falafel, :soy_burger], :hummus, [:leaves, :tomato, :edamame]]},
+    {"coppa-croccante", ["breakfast"], "instant", 3, 3,
+     [yogurt: 240, cereal: 50, crispies: 20, nuts: 18],
+     [[:yogurt, :coffee_yogurt, :drink], [:cereal, :biscuit], [:crispies, :nuts, :trail_mix]]},
     {"padellata", @main, "cook", 12, 35,
      [rice: 85, frozen_spinach: 180, tofu: 145, oil: 7, soffritto: 36, yeast: 10],
-     [[:rice, :pasta, :potatoes], [:frozen_spinach, :frozen_mushrooms], [:oil, :tofu, :tempeh]]},
+     [
+       [:frozen_spinach, :frozen_mushrooms],
+       {:at_least, 2, [[:rice, :pasta, :potatoes], [:tofu, :tempeh], :oil]}
+     ]},
     {"piadipizza", @main, "express", 5, 18,
      [wrap: 100, sauce: 95, tofu: 90, artichokes: 75, yeast: 10, oil: 5],
      [:wrap, :sauce, [:tofu, :artichokes, :olives]]},
@@ -22,10 +42,10 @@ defmodule Dispensa.DynamicRecipes.Pantry do
      [:marinara, :frozen_mushrooms, :oil]},
     {"frullato-avena", ["breakfast"], "instant", 5, 5,
      [banana: 110, drink: 260, oats: 50, peanut: 20, cocoa: 5],
-     [:banana, [:drink, :choc_drink], [:oats, :peanut, :powder]]},
+     [[:banana, :fruit], [:drink, :choc_drink], [:oats, :peanut, :powder, :nuts]]},
     {"spuntino-croccante", ["snack"], "instant", 2, 2,
      [roasted_soy: 32, nuts: 17, orange_juice: 180],
-     [[:roasted_soy, :nuts], [:roasted_soy, :orange_juice], [:nuts, :orange_juice]]},
+     [{:at_least, 2, [:roasted_soy, :nuts, :orange_juice]}]},
     {"coppa-frutta", ["breakfast"], "instant", 4, 4,
      [yogurt: 220, fruit: 110, crispies: 20, nuts: 18],
      [[:yogurt, :coffee_yogurt], :fruit, [:crispies, :nuts, :cereal, :trail_mix]]},
@@ -54,12 +74,12 @@ defmodule Dispensa.DynamicRecipes.Pantry do
      [:pasta, [:sauce, :tomato]]},
     {"fiocchi-freddi", ["breakfast"], "instant", 4, 480,
      [oats: 60, drink: 205, fruit: 100, nuts: 16, cocoa: 5],
-     [:oats, [:drink, :yogurt, :choc_drink], [:fruit, :nuts, :choc_drink]]},
+     [:oats, [:drink, :yogurt, :choc_drink], [:fruit, :nuts, :choc_drink, :cocoa]]},
     {"saraceno", ["breakfast"], "cook", 10, 30,
      [buckwheat: 70, fruit: 120, drink: 180, nuts: 20, cocoa: 7],
-     [:buckwheat, :fruit, [:drink, :nuts, :cocoa]]},
+     [:buckwheat, {:at_least, 2, [:fruit, :drink, :nuts, :cocoa]}]},
     {"frullato", ["snack"], "instant", 4, 4, [banana: 110, drink: 230, peanut: 14, cocoa: 5],
-     [:banana, [:drink, :choc_drink]]},
+     [[:banana, :fruit], [:drink, :choc_drink]]},
     {"crema-fondente", ["snack"], "cook", 8, 40,
      [silken: 180, chocolate: 24, cocoa: 6, fruit: 80], [:silken, :chocolate]},
     {"coppa", ["snack"], "instant", 3, 3, [yogurt: 165, crispies: 18, chocolate: 10, nuts: 14],
@@ -94,9 +114,8 @@ defmodule Dispensa.DynamicRecipes.Pantry do
     {"tempeh-contorno", @main, "express", 5, 20,
      [tempeh: 145, warm_potatoes: 240, green_beans: 140, oil: 6, lemon: 12],
      [
-       [:tempeh, :herb_tofu],
-       [:warm_potatoes, :quinoa_mix],
-       [:green_beans, :vegetable, :lemon, :oil]
+       [:tempeh, :herb_tofu, :tofu],
+       {:at_least, 2, [[:warm_potatoes, :quinoa_mix], [:green_beans, :vegetable], [:lemon, :oil]]}
      ]}
   ]
 
@@ -118,11 +137,22 @@ defmodule Dispensa.DynamicRecipes.Pantry do
   # cannot replace an equal weight of whole fruit, nor fresh tomatoes
   # an identical amount of concentrated sauce.
   @alternatives %{
+    {"pasta-limone", :oil} => [tahini: 22],
+    {"cereali-verdure", :grain} => [quinoa_mix: 220, warm_rice: 220, farro: 240],
+    {"cereali-verdure", :vegetable} => [green_beans: 160, tomato: 140, leaves: 60],
+    {"cereali-verdure", :oil} => [tahini: 20, hummus: 72],
+    {"secondo-hummus", :falafel} => [soy_burger: 110],
+    {"secondo-hummus", :leaves} => [tomato: 120],
+    {"coppa-croccante", :yogurt} => [coffee_yogurt: 240, drink: 225],
+    {"coppa-croccante", :cereal} => [biscuit: 34],
+    {"coppa-croccante", :nuts} => [trail_mix: 20],
     {"padellata", :rice} => [pasta: 95, potatoes: 330],
     {"padellata", :frozen_spinach} => [frozen_mushrooms: 160],
     {"padellata", :tofu} => [tempeh: 135],
     {"piadipizza", :artichokes} => [olives: 30],
     {"frullato-avena", :drink} => [choc_drink: 250],
+    {"frullato-avena", :banana} => [fruit: 110],
+    {"frullato-avena", :oats} => [nuts: 20],
     {"frullato-avena", :peanut} => [powder: 18],
     {"coppa-frutta", :crispies} => [cereal: 42],
     {"coppa-frutta", :nuts} => [trail_mix: 18],
@@ -135,6 +165,7 @@ defmodule Dispensa.DynamicRecipes.Pantry do
     {"patate-legumi", :legume} => [dry_chunks: 48],
     {"fiocchi-freddi", :drink} => [yogurt: 220, choc_drink: 230],
     {"frullato", :drink} => [choc_drink: 230],
+    {"frullato", :banana} => [fruit: 120],
     {"frullato", :peanut} => [powder: 16],
     {"coppa", :yogurt} => [coffee_yogurt: 165],
     {"pane-frutta", :peanut} => [powder: 22],
@@ -146,7 +177,7 @@ defmodule Dispensa.DynamicRecipes.Pantry do
     {"piadina", :tomato} => [carrot: 70],
     {"piadina-falafel", :hummus} => [tahini: 22],
     {"patate-tofu", :tofu} => [tempeh: 135, herb_tofu: 145],
-    {"tempeh-contorno", :tempeh} => [herb_tofu: 160],
+    {"tempeh-contorno", :tempeh} => [herb_tofu: 160, tofu: 170],
     {"tempeh-contorno", :warm_potatoes} => [quinoa_mix: 220],
     {"tempeh-contorno", :green_beans} => [vegetable: 160],
     {"insalata-cereali", :grain} => [quinoa_mix: 220],
@@ -254,7 +285,7 @@ defmodule Dispensa.DynamicRecipes.Pantry do
   end
 
   def finish(%{id: id, required: required}, parts)
-      when id in ["fiocchi-freddi", "coppa-frutta", "coppa"] do
+      when id in ["fiocchi-freddi", "coppa-frutta", "coppa", "coppa-croccante"] do
     if Enum.any?(parts, &(&1.role == :yogurt and &1.flavour == :fruit)) do
       plain =
         Enum.reject(
@@ -273,17 +304,25 @@ defmodule Dispensa.DynamicRecipes.Pantry do
     if :frozen_mushrooms not in roles or :oil in roles, do: parts
   end
 
-  def finish(%{id: "frullato-avena"}, parts) do
-    if Enum.any?(parts, &(&1.role == :choc_drink)),
-      do: Enum.reject(parts, &(&1.role == :cocoa)),
-      else: parts
+  def finish(%{id: id}, parts) when id in ["frullato", "frullato-avena"] do
+    apple = Enum.any?(parts, &(&1.label == "mela"))
+    chocolate = Enum.any?(parts, &(&1.role == :choc_drink))
+
+    cond do
+      apple and chocolate -> nil
+      apple or chocolate -> Enum.reject(parts, &(&1.role == :cocoa))
+      true -> parts
+    end
   end
 
   def finish(_, parts), do: parts
 
-  defp complete?(roles, requirements) do
-    Enum.all?(requirements, fn choice ->
-      Enum.any?(List.wrap(choice), &Keyword.has_key?(roles, &1))
-    end)
-  end
+  # Count distinct groups, not individual seasonings. Oil and lemon
+  # together cannot substitute for a vegetable or a starchy side.
+  defp complete?(roles, requirements), do: Enum.all?(requirements, &present?(roles, &1))
+
+  defp present?(roles, {:at_least, minimum, groups}),
+    do: Enum.count(groups, &present?(roles, &1)) >= minimum
+
+  defp present?(roles, choices), do: Enum.any?(List.wrap(choices), &Keyword.has_key?(roles, &1))
 end

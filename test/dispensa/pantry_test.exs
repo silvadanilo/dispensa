@@ -10,6 +10,16 @@ defmodule Dispensa.PantryTest do
   @lunch {{1, "lunch"}, "express", []}
   @pesto %{"pasta" => 85, "ld-pesto-basilico" => 28}
   @examples [
+    {"lunch", "cook", %{"pasta" => 85, "limone" => 12, "tahina" => 20}, "pasta-limone"},
+    {"dinner", "express", %{"tempeh" => 145, "broccoli" => 170, "limone" => 10},
+     "tempeh-contorno"},
+    {"dinner", "cook", %{"spinaci" => 190, "tofu-affumicato" => 160, "olio" => 8}, "padellata"},
+    {"lunch", "instant", %{"es-109188" => 230, "insalata" => 55, "hummus" => 75},
+     "cereali-verdure"},
+    {"dinner", "express", %{"burger" => 110, "hummus" => 70, "edamame" => 130}, "secondo-hummus"},
+    {"breakfast", "instant", %{"caffe" => 240, "biscotti" => 25, "nocciole" => 20},
+     "coppa-croccante"},
+    {"snack", "instant", %{"mela" => 150, "soia" => 220}, "frullato"},
     {"lunch", "express", @pesto, "pasta-pesto"},
     {"lunch", "cook", %{"pasta" => 90, "passata" => 160, "ceci" => 120}, "pasta-legumi"},
     {"dinner", "instant", %{"pane" => 125, "hummus" => 100, "carote" => 80}, "panino-hummus"},

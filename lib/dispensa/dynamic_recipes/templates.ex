@@ -253,8 +253,12 @@ defmodule Dispensa.DynamicRecipes.Templates do
   def accepts?("mele-calde", :fruit, fruit), do: fruit == "mela"
   def accepts?("pane-caldo", :fruit, fruit), do: fruit in ["mela", "banana"]
 
-  def accepts?(id, :vegetable, label) when id in ["tempeh-contorno", "burger-contorno"],
-    do: label == "broccoli"
+  def accepts?(id, :fruit, fruit) when id in ["frullato", "frullato-avena"],
+    do: fruit in ["mela", "lamponi freschi"]
+
+  def accepts?(id, :vegetable, label)
+      when id in ["tempeh-contorno", "burger-contorno", "pasta-limone", "cereali-verdure"],
+      do: label == "broccoli"
 
   def accepts?("crema-legumi", :legume, pulse), do: pulse in ["ceci", "cannellini"]
   def accepts?("french-toast", :sweet_bread, bread), do: not String.contains?(bread, "morbido")
