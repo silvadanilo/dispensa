@@ -65,13 +65,41 @@ defmodule Dispensa.Rebalance do
     end
   end
 
+  # The planner checks each home-only dish against the whole pantry. Settle one
+  # meal at a time, so that the next ones only see what is really left.
+  defp replan(body, _, [], _, _, _, true), do: body
+
+  defp replan(body, date, [slot | rest] = slots, foods, recipes, today, true) do
+    planned = plan(body, date, slots, foods, recipes, today, true)
+    path = ["weeks", Kitchen.week_id(date), "meals", meal_key(date, slot)]
+
+    body
+    |> put_in(path, get_in(planned, path))
+    |> Map.put("recipes", planned["recipes"])
+    |> replan(date, rest, foods, recipes, today, true)
+  end
+
+  defp replan(body, date, slots, foods, recipes, today, false),
+    do: plan(body, date, slots, foods, recipes, today, false)
+
+  defp meal_key(date, slot), do: Kitchen.key({Date.day_of_week(date) - 1, slot})
+
   # Plan this day alone: earlier or later days must not be made up for here.
   # A dish without an eligible replacement stays as it was.
-  defp replan(body, date, slots, foods, recipes, today, stock_only) do
+  defp plan(body, date, slots, foods, recipes, today, stock_only) do
     week = Kitchen.week_id(date)
     day = Date.day_of_week(date) - 1
     meals = day_meals(body, date)
-    recipes = DynamicRecipes.expand(recipes, foods, body, stock_only)
+    known = Map.merge(recipes, body["recipes"])
+
+    # Home-only dishes cannot use what the settled meals of the day still need.
+    stock =
+      if stock_only,
+        do: without(body["stock"], for({s, m} <- meals, s not in slots, do: m), known),
+        else: without(body["stock"], upcoming(body, date, today), known)
+
+    pantry = if stock_only, do: %{body | "stock" => stock}, else: body
+    recipes = DynamicRecipes.expand(recipes, foods, pantry, stock_only)
     targets = body["targets"]
 
     {locks, snapshots} =
@@ -96,11 +124,11 @@ defmodule Dispensa.Rebalance do
         ratings: body["ratings"],
         recipe_ratings: body["recipe_ratings"],
         stores: body["stores"],
-        stock: if(stock_only, do: body["stock"], else: free_stock(body, date, today, recipes)),
+        stock: stock,
         stock_only: stock_only,
         requested: Enum.map(slots, &{day, &1}),
         locks: locks,
-        consumed_keys: for({slot, meal} <- meals, meal["done"], do: {day, slot}),
+        consumed_keys: for({key, _} <- locks, stock_only or meals[elem(key, 1)]["done"], do: key),
         modes: Map.new(slots, &{{day, &1}, Kitchen.meal_mode(body, week, {day, &1})}),
         avoid: neighbours(body, date, slots),
         seed: body["weeks"][week]["seed"]
@@ -124,22 +152,25 @@ defmodule Dispensa.Rebalance do
     end
   end
 
-  # Leave aside what the other upcoming meals of the week already need.
-  defp free_stock(body, date, today, recipes) do
-    week = Kitchen.week_id(date)
-    monday = Date.from_iso8601!(week)
+  # What the other upcoming meals of the week already need.
+  defp upcoming(body, date, today) do
+    monday = Date.beginning_of_week(date)
 
+    for i <- 0..6,
+        other = Date.add(monday, i),
+        other != date and Date.compare(other, today) != :lt,
+        {_, meal} <- day_meals(body, other),
+        do: meal
+  end
+
+  # Logged meals have already been taken out of the pantry.
+  defp without(stock, meals, recipes) do
     reserved =
-      for i <- 0..6,
-          other = Date.add(monday, i),
-          other != date and Date.compare(other, today) != :lt,
-          {_, meal} <- day_meals(body, other),
-          !meal["done"],
-          reduce: %{} do
+      for meal <- meals, !meal["done"], reduce: %{} do
         acc -> Kitchen.add(acc, Kitchen.items(meal, recipes))
       end
 
-    Map.new(body["stock"], fn {id, qty} -> {id, max(qty - Map.get(reserved, id, 0), 0)} end)
+    Map.new(stock, fn {id, qty} -> {id, max(qty - Map.get(reserved, id, 0), 0)} end)
   end
 
   # Do not repeat a dish from the day before or after, unless it was already here.

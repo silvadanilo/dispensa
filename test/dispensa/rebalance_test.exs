@@ -134,4 +134,23 @@ defmodule Dispensa.RebalanceTest do
     short = put_in(after_feast(), ["stock", "light"], 100)
     assert {:ok, %{rows: [%{missing: ["Piatto leggero"]}]}} = propose(short)
   end
+
+  test "home-only meals never count on the same portion twice" do
+    heavy = fn extra -> after_feast(Map.merge(%{"2-snack" => %{"id" => "rich"}}, extra)) end
+    stocked = fn body, qty -> put_in(body, ["stock", "light"], qty) end
+    slots = fn r -> Enum.map(r.rows, & &1.slot) end
+
+    assert {:ok, both} = propose(stocked.(heavy.(%{}), 200), @today, true)
+    assert slots.(both) == ~w(snack dinner)
+
+    # One portion at home can replace one dish only.
+    assert {:ok, one} = propose(stocked.(heavy.(%{}), 100), @today, true)
+    assert [%{missing: []}] = one.rows
+
+    # A pinned dinner has already claimed the only portion.
+    pinned = heavy.(%{"2-dinner" => %{"id" => "small", "pin" => true}})
+    assert propose(stocked.(pinned, 100), @today, true) == {:error, :unavailable}
+    assert {:ok, free} = propose(stocked.(pinned, 200), @today, true)
+    assert slots.(free) == ["snack"]
+  end
 end
