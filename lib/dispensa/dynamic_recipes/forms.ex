@@ -48,6 +48,9 @@ defmodule Dispensa.DynamicRecipes.Forms do
   @wheat ~r/\b(frumento|grano|semola|segale)\b/u
   @pulses ~r/\b(ceci|soia|lenticchi\w*|pisell\w*|fagiol\w*|cannellini|borlotti|fav[ae]|tofu)\b/u
   @frozen ~r/\b(surgelat\w*|congelat\w*)\b/u
+  # Leaves are sold raw too: heating is enough only when the label says so.
+  @cooked ~r/\b(al vapore|cott[aeio]|precott[aeio]|lessat[aeio]|al naturale|conservat[aeio]|in scatola|in vetro)\b/u
+  @raw ~r/\b(crud[aeio]|da cuocere|da cottura)\b/u
   # These labels sell frozen food only, and the name does not always say so.
   @frozen_brands ["Findus", "Orogel", "FRoSTA", "Valle degli Orti"]
 
@@ -402,6 +405,7 @@ defmodule Dispensa.DynamicRecipes.Forms do
     %{
       words: ~w(spinaci bieta bietole coste cicoria),
       name: ~r/^(spinaci|bieta|bietole|coste|cicoria)\b/u,
+      cooked: true,
       kcal: {10, 100},
       roles: [:ready_vegetable],
       label: :first_word
@@ -424,6 +428,7 @@ defmodule Dispensa.DynamicRecipes.Forms do
     },
     %{
       words: ~w(ratatouille caponata peperonata),
+      name: ~r/^(ratatouille|caponata|peperonata)\b/u,
       kcal: {25, 160},
       roles: [:vegetable_stew],
       label: :first_word
@@ -861,11 +866,14 @@ defmodule Dispensa.DynamicRecipes.Forms do
     food["unit"] == Map.get(form, :unit, "g") and
       matches?(form[:name], name) and matches?(form[:with], ingredients) and
       not (form[:without] != nil and Regex.match?(form.without, ingredients)) and
+      (not Map.get(form, :cooked, false) or cooked?(name <> " " <> ingredients)) and
       Map.get(form, :frozen, false) in [frozen, :any] and flavour_fits?(form, ingredients) and
       within?(food["kcal"], form[:kcal]) and within?(food["pack"], form[:pack]) and
       (is_nil(form[:protein]) or
          (is_number(food["protein"]) and food["protein"] >= form.protein))
   end
+
+  defp cooked?(text), do: Regex.match?(@cooked, text) and not Regex.match?(@raw, text)
 
   # The ingredients can contradict the form on the front: garlic in an almond
   # cream or cocoa in a pasta. A bar is eaten on its own, whatever its recipe.

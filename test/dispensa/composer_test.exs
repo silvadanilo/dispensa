@@ -96,6 +96,24 @@ defmodule Dispensa.ComposerTest do
     end
   end
 
+  test "leaves count as ready only when the label says they are cooked" do
+    leaves =
+      &product(%{"name" => &1, "ingredients" => &2, "kcal" => 18, "carbs" => 2, "fat" => 0})
+
+    cooked = &(leaves.(&1, &2) |> Map.put("protein", 2) |> roles())
+
+    for {name, ingredients} <- [
+          {"Bieta fresca", "Bieta"},
+          {"Spinaci", "Spinaci"},
+          {"Spinaci da cuocere al vapore", "Spinaci"},
+          {"Verdure per ratatouille", "Zucchine, melanzane, peperoni"}
+        ],
+        do: assert(cooked.(name, ingredients) == [], name)
+
+    assert cooked.("Bieta al naturale", "Bieta fresca, acqua") == [:ready_vegetable]
+    assert cooked.("Spinaci in foglia", "Spinaci conservati in acqua") == [:ready_vegetable]
+  end
+
   test "the knowledge base is consistent: every role can be prepared and named" do
     known = Components.roles()
 
