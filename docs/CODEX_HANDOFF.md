@@ -10,7 +10,7 @@ Ramo `claude/project-thread-57kqak` da `01dc3f6`, da rivedere in pull request. N
 - **Preferenze.** [Voti e diario](RICETTE_DINAMICHE.md#voti-e-diario) senza nuovo stato.
 - **Negozi.** [Copertura e limiti](RICETTE_DINAMICHE.md#un-supermercato-alla-volta), con [12 prodotti verificati](FONTI_RICETTE.md#prodotti-a-marchio).
 - **Nutrizione.** [Le fibre spiegano lo scarto dei carboidrati](RICETTE_DINAMICHE.md#fibre-e-carboidrati). Pesi invariati.
-- **Verifiche.** Formattazione, compilazione con avvisi come errori e 562 test su Linux con Elixir 1.18.4, OTP 27 e PostgreSQL locale in quattro partizioni con database separati. Eseguiti i due script completi. Anteprima con le scorte e alternative provate in Chromium a 390 px con dati sintetici. Nessun dispositivo fisico e nessuna prova in cucina.
+- **Verifiche.** Formattazione, compilazione con avvisi come errori e 563 test su Linux con Elixir 1.18.4, OTP 27 e PostgreSQL locale in quattro partizioni con database separati. Eseguiti i due script completi. Anteprima con le scorte e alternative provate in Chromium a 390 px con dati sintetici. Nessun dispositivo fisico e nessuna prova in cucina.
 
 [Decisioni e priorità](PIANO_RICETTE.md#evoluzione-del-generatore-revisione-del-piano).
 

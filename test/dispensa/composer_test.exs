@@ -114,6 +114,22 @@ defmodule Dispensa.ComposerTest do
     assert cooked.("Spinaci in foglia", "Spinaci conservati in acqua") == [:ready_vegetable]
   end
 
+  test "a raw soup mix is cooked, and nothing declared raw is only warmed up" do
+    soup = fn name, ingredients ->
+      %{"name" => name, "ingredients" => ingredients, "kcal" => 45, "carbs" => 8, "fat" => 0}
+      |> product()
+      |> Map.put("protein", 2)
+      |> roles()
+    end
+
+    vegetables = "Patate, zucchine, carote"
+    assert soup.("Minestrone fresco crudo", vegetables <> ", sale") == [:soup_mix]
+    assert soup.("Minestrone fresco", vegetables <> ", sale") == [:soup_mix]
+    assert soup.("Minestrone crudo", vegetables <> ", acqua, olio") == [:soup_mix]
+    assert soup.("Minestrone", vegetables <> ", acqua, olio") == [:ready_soup]
+    assert soup.("Ratatouille da cuocere", "Zucchine, melanzane, peperoni") == []
+  end
+
   test "the knowledge base is consistent: every role can be prepared and named" do
     known = Components.roles()
 

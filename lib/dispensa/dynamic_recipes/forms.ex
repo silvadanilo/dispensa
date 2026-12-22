@@ -50,7 +50,19 @@ defmodule Dispensa.DynamicRecipes.Forms do
   @frozen ~r/\b(surgelat\w*|congelat\w*)\b/u
   # Leaves are sold raw too: heating is enough only when the label says so.
   @cooked ~r/\b(al vapore|cott[aeio]|precott[aeio]|lessat[aeio]|al naturale|conservat[aeio]|in scatola|in vetro)\b/u
-  @raw ~r/\b(crud[aeio]|da cuocere|da cottura)\b/u
+  # Declared raw, it is never served after a simple warm-up.
+  @raw ~r/\b(crud[aeio]|da (cuocere|cucinare|cottura)|preparato per)\b/u
+  @heat_only [
+    :curry_rice,
+    :legume,
+    :ready_meal,
+    :ready_soup,
+    :ready_vegetable,
+    :seasoned_vegetable,
+    :stewed_legume,
+    :vegetable_stew,
+    :warm_grain
+  ]
   # These labels sell frozen food only, and the name does not always say so.
   @frozen_brands ["Findus", "Orogel", "FRoSTA", "Valle degli Orti"]
 
@@ -478,7 +490,8 @@ defmodule Dispensa.DynamicRecipes.Forms do
       words: ~w(minestrone minestra zuppa passato vellutata crema pasta pomodorata ribollita),
       name:
         ~r/^(minestr\w+|zuppa|passato di verdure|vellutata|ribollita|pomodorata|crema di (zucca|ceci|legumi|verdure|lenticchie|piselli)|pasta e (fagioli|ceci|lenticchie))\b/u,
-      with: ~r/\b(acqua|olio|passata|sale)\b/u,
+      # Salt alone does not tell a soup from a seasoned raw mix.
+      with: ~r/\b(acqua|olio|passata|brodo)\b/u,
       kcal: {15, 130},
       roles: [:ready_soup],
       label: :clean
@@ -866,14 +879,17 @@ defmodule Dispensa.DynamicRecipes.Forms do
     food["unit"] == Map.get(form, :unit, "g") and
       matches?(form[:name], name) and matches?(form[:with], ingredients) and
       not (form[:without] != nil and Regex.match?(form.without, ingredients)) and
-      (not Map.get(form, :cooked, false) or cooked?(name <> " " <> ingredients)) and
+      ready?(form, name <> " " <> ingredients) and
       Map.get(form, :frozen, false) in [frozen, :any] and flavour_fits?(form, ingredients) and
       within?(food["kcal"], form[:kcal]) and within?(food["pack"], form[:pack]) and
       (is_nil(form[:protein]) or
          (is_number(food["protein"]) and food["protein"] >= form.protein))
   end
 
-  defp cooked?(text), do: Regex.match?(@cooked, text) and not Regex.match?(@raw, text)
+  defp ready?(form, text) do
+    (not Map.get(form, :cooked, false) or Regex.match?(@cooked, text)) and
+      not (Enum.any?(form.roles, &(&1 in @heat_only)) and Regex.match?(@raw, text))
+  end
 
   # The ingredients can contradict the form on the front: garlic in an almond
   # cream or cocoa in a pasta. A bar is eaten on its own, whatever its recipe.
