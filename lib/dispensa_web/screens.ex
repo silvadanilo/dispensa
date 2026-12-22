@@ -1,6 +1,7 @@
 defmodule DispensaWeb.Screens do
   use Phoenix.Component
   alias Dispensa.{Kitchen, Planner, Product, Stores}
+  alias Dispensa.Discovery.Ranking
   import DispensaWeb.Display
 
   embed_templates "screens/*"
@@ -136,7 +137,8 @@ defmodule DispensaWeb.Screens do
     end)
   end
 
-  # Score only untried, store-linked items with a quick dish to hand.
+  # Rank untried, store-linked vegan products. A quick dish helps but is not
+  # required, so new arrivals appear before any recipe uses them.
   # Pre-index eligible quick recipes once so lookup is O(R + F) instead of O(F * R).
   defp discover(list, a) do
     quick_recipes =
@@ -159,16 +161,19 @@ defmodule DispensaWeb.Screens do
         end)
       end)
 
-    for f <- list,
-        f["store"] != "Base",
-        !a.b["ratings"][f["id"]],
-        Map.get(a.b["stock"], f["id"], 0) == 0,
-        r = Map.get(best_by_food, f["id"]) do
-      protein = f["protein"] * r["items"][f["id"]] / 100
-      score = protein + if(r["mode"] == "instant", do: 4, else: 0)
-      {score, f, r, protein}
-    end
-    |> Enum.sort_by(fn {score, f, _, _} -> {-score, f["id"]} end)
+    pairs =
+      for f <- list,
+          id = f["id"],
+          f["store"] != "Base",
+          is_nil(f["duplicate_of"]),
+          not Map.has_key?(a.b["foods"], id),
+          !a.b["ratings"][id],
+          Map.get(a.b["stock"], id, 0) == 0,
+          Planner.suggestible_food?(id, f),
+          do: {f, best_by_food[id]}
+
+    pairs
+    |> Ranking.rank(a.targets, a.b["profile"]["goal"], a.b["ratings"], a.foods)
     |> Enum.take(10)
   end
 
