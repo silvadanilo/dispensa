@@ -234,4 +234,32 @@ defmodule DispensaWeb.ChangesLiveTest do
     refute_received {:request, _}
     assert Kitchen.load(:home).body == c.initial
   end
+
+  test "commands handle elided Italian articles and ignore archived duplicate foods", c do
+    foods =
+      Map.put(c.initial["foods"], "my-dup", %{
+        "id" => "my-dup",
+        "name" => "Acquafinta",
+        "duplicate_of" => "my-c",
+        "unit" => "ml",
+        "kcal" => 100,
+        "protein" => 8,
+        "fat" => 4,
+        "carbs" => 8
+      })
+
+    assert {:ok, preview} =
+             MealChanges.preview(
+               c.initial,
+               c.date,
+               foods,
+               c.initial["recipes"],
+               %{
+                 "slot" => "lunch",
+                 "message" => "Sostituisci risofinto con 90 ml di l'acquafinta"
+               }
+             )
+
+    assert [%{after: %{"items" => %{"my-c" => 90}}}] = preview.rows
+  end
 end

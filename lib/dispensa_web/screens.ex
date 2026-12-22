@@ -107,6 +107,8 @@ defmodule DispensaWeb.Screens do
 
   defp candidate_nutrition(_), do: "Valori nutrizionali in attesa di controllo"
 
+  defp food_macro(nil), do: %{kcal: 0, protein: 0, carbs: 0, fat: 0}
+
   defp food_macro(f),
     do: %{kcal: f["kcal"], protein: f["protein"], carbs: f["carbs"], fat: f["fat"]}
 

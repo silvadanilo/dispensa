@@ -385,14 +385,20 @@ defmodule DispensaWeb.HomeLiveTest do
   end
 
   test "day selector, weekly mode, and Wednesday pizza work together", %{view: view, week: week} do
+    before = meals(week)
+    today_day = Date.day_of_week(DispensaWeb.Display.today_in_rome()) - 1
     view |> element(".days button[value='2']") |> render_click()
     assert has_element?(view, "h1", "Mercoledì")
     view |> form(".regen", %{"mode" => "express"}) |> render_submit()
     assert map_size(meals(week)) == 28
     assert recipes()[meals(week)["2-dinner"]["id"]]["pizza"]
 
-    assert Enum.all?(meals(week), fn {_, m} ->
-             recipes()[m["id"]]["mode"] in ~w(instant express)
+    assert Enum.all?(meals(week), fn {k, m} ->
+             day = k |> String.first() |> String.to_integer()
+
+             if day < today_day,
+               do: m == before[k],
+               else: recipes()[m["id"]]["mode"] in ~w(instant express)
            end)
 
     assert has_element?(view, "#dish-dinner img[src='/art/pizza.svg']")

@@ -502,7 +502,7 @@ defmodule DispensaWeb.HomeLive do
 
   defp act("buy", %{"id" => id}, s, a) do
     if row = Enum.find(a.shopping, &(&1.id == id)) do
-      b = update_in(a.b, ["stock", id], &((&1 || 0) + row.buy))
+      b = update_in(a.b, ["stock", id], &Product.round_qty((&1 || 0) + row.buy))
 
       s
       |> persist(b)
@@ -730,9 +730,17 @@ defmodule DispensaWeb.HomeLive do
   defp reload_catalog(s) do
     data = Discovery.snapshot()
 
-    s
-    |> assign(base_foods: data.foods, index: data.candidates, scan_status: data.status)
-    |> refresh(s.assigns.doc)
+    socket =
+      s
+      |> assign(base_foods: data.foods, index: data.candidates, scan_status: data.status)
+      |> refresh(s.assigns.doc)
+
+    if socket.assigns.panel == "product" and
+         is_nil(socket.assigns.foods[socket.assigns.product_id]) do
+      assign(socket, panel: nil, product_id: nil)
+    else
+      socket
+    end
   end
 
   @impl true

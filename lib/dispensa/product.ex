@@ -18,6 +18,15 @@ defmodule Dispensa.Product do
 
   def number(_, _, _), do: nil
 
+  def round_qty(n) when is_integer(n), do: n
+
+  def round_qty(n) when is_float(n) do
+    r = Float.round(n, 4)
+    if r == round(r), do: round(r), else: r
+  end
+
+  def round_qty(other), do: other
+
   def from_form(p, draft) do
     ingredients = String.trim(p["ingredients"] || "")
     name = String.trim(p["name"] || "")

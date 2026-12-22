@@ -94,4 +94,18 @@ defmodule Dispensa.PreparationsTest do
 
     assert {:error, _} = Preparations.withdraw(a.saved, "a", "15")
   end
+
+  test "fractional withdrawals and restores do not suffer float drift that blocks undo" do
+    body = Map.put(Kitchen.initial(), "stock", %{"a" => 100.3, "b" => 0.0})
+    params = %{"name" => "Test fraz", "yield" => "100.3", "qty" => %{"a" => "0.1"}}
+    {:ok, food} = Preparations.preview(body, @foods, params)
+    {:ok, saved} = Preparations.confirm(body, food)
+    assert saved["stock"]["a"] == 100.2
+    assert {:ok, w1} = Preparations.withdraw(saved, food["id"], "33.1")
+    assert w1["stock"][food["id"]] == 67.2
+    assert {:ok, r1} = Preparations.restore(w1, food["id"])
+    assert r1["stock"][food["id"]] == 100.3
+    assert {:ok, undone} = Preparations.undo(r1, food["id"])
+    assert undone["stock"]["a"] == 100.3
+  end
 end

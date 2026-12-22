@@ -282,4 +282,24 @@ defmodule Dispensa.KitchenTest do
     assert rejected["recipe_ratings"] == %{"bowl" => 1}
     assert Kitchen.meals(rejected, @week) == %{"0-lunch" => pinned, "1-lunch" => eaten}
   end
+
+  test "regenerating an existing week preserves unlogged past days and avoids float drift on toggle_done" do
+    alt = %{@bowl | "id" => "alt", "items" => %{"beans" => 100, "rice" => 100}}
+    recipes = Map.put(@recipes, "alt", alt)
+    past_meal = %{"id" => "alt"}
+    body = with_meals(%{"0-lunch" => past_meal, "4-lunch" => past_meal})
+
+    assert {:ok, next} =
+             Kitchen.generate(body, @week, @foods, recipes, :all, ~D[2026-12-17])
+
+    # Monday (day 0) is before Thursday (2026-12-17) and must stay untouched.
+    assert Kitchen.meals(next, @week)["0-lunch"] == past_meal
+
+    float_meal = %{"id" => "bowl", "items" => %{"beans" => 0.1}}
+    stocked = with_meals(%{"2-lunch" => float_meal}) |> Map.put("stock", %{"beans" => 0.3})
+    logged = Kitchen.toggle_done(stocked, @week, "2-lunch", @recipes)
+    assert logged["stock"]["beans"] == 0.2
+    undone = Kitchen.toggle_done(logged, @week, "2-lunch", @recipes)
+    assert undone["stock"]["beans"] == 0.3
+  end
 end

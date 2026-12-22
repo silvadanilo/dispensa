@@ -75,8 +75,8 @@ defmodule Dispensa.Preparations do
     else
       stock =
         Enum.reduce(batch["used"], body["stock"], fn
-          {_, 0}, stock -> stock
-          {key, n}, stock -> Map.update!(stock, key, &(&1 - n))
+          {_, n}, stock when n == 0 -> stock
+          {key, n}, stock -> Map.update!(stock, key, &Product.round_qty(&1 - n))
         end)
 
       food = put_in(food, ["batch", "created"], System.system_time(:second))
@@ -93,7 +93,7 @@ defmodule Dispensa.Preparations do
       {:ok,
        %{
          qty: amount,
-         left: current - amount,
+         left: Product.round_qty(current - amount),
          totals: Planner.totals(body["foods"], %{id => amount})
        }}
     else
@@ -117,7 +117,7 @@ defmodule Dispensa.Preparations do
       [qty | rest] ->
         {:ok,
          body
-         |> update_in(["stock", id], &((&1 || 0) + qty))
+         |> update_in(["stock", id], &Product.round_qty((&1 || 0) + qty))
          |> put_in(["foods", id, "batch", "withdrawals"], rest)}
 
       _ ->
@@ -127,7 +127,7 @@ defmodule Dispensa.Preparations do
 
   def undo(body, id) do
     with %{"withdrawals" => [], "yield" => yield} = batch <- body["foods"][id]["batch"],
-         true <- body["stock"][id] == yield,
+         true <- Product.round_qty(body["stock"][id]) == Product.round_qty(yield),
          false <- referenced?(body, id) do
       stock =
         body["stock"]

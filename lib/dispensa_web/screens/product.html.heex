@@ -76,7 +76,7 @@
   Formato indicato da {f["store"]}
 </a>
 <p :if={f["gluten"]}>Segnalato glutine</p>
-<%= if String.starts_with?(f["source"],"https://") do %>
+<%= if is_binary(f["source"]) and String.starts_with?(f["source"], "https://") do %>
   <a href={f["source"]} target="_blank" rel="noopener noreferrer">
     {cond do
       String.contains?(f["source"], "openfoodfacts.org/") -> "Open Food Facts · ODbL"

@@ -145,5 +145,10 @@ defmodule Dispensa.CostsTest do
     for v <- ["1.234", "-2", "1e2", "3,2a", "999999", nil, %{}] do
       assert Costs.set_budget(b, v) == :error
     end
+
+    assert Costs.euro(-540) == "-5,40 €"
+    assert Costs.euro(-5) == "-0,05 €"
+    assert {:ok, trimmed} = Costs.set_budget(b, " 12,50 ")
+    assert Costs.budget(trimmed) == 1250
   end
 end

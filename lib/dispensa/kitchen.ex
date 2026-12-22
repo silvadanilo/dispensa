@@ -5,7 +5,7 @@ defmodule Dispensa.Kitchen do
   """
   use Ecto.Schema
   import Ecto.Changeset
-  alias Dispensa.{DynamicRecipes, Repo, Planner, Stores}
+  alias Dispensa.{DynamicRecipes, Product, Repo, Planner, Stores}
   @primary_key {:key, :string, autogenerate: false}
   schema "kitchen_documents" do
     field :body, :map
@@ -253,13 +253,19 @@ defmodule Dispensa.Kitchen do
 
     saved = prev["modes"] || %{}
 
+    first_day =
+      if today && old != %{} && (change == :all or match?({:week, _}, change)),
+        do: Date.diff(today, Date.from_iso8601!(week)),
+        else: 0
+
     {requested, modes, stock_only, avoid} =
       case change do
         :all ->
           {@keys, saved, false, %{}}
 
         {:week, mode} ->
-          {@keys, Enum.reduce(@keys, saved, &select_mode(body, &2, &1, mode)), false, %{}}
+          active_keys = for {day, _} = k <- @keys, day >= first_day, do: k
+          {@keys, Enum.reduce(active_keys, saved, &select_mode(body, &2, &1, mode)), false, %{}}
 
         {:days, changes} ->
           keys = for {day, _} = k <- @keys, Map.has_key?(changes, day), do: k
@@ -281,9 +287,9 @@ defmodule Dispensa.Kitchen do
     recipes = DynamicRecipes.expand(recipes, foods, body, stock_only)
 
     locked =
-      for k <- @keys,
+      for {day, _} = k <- @keys,
           meal = old[key(k)],
-          meal["done"] || meal["pin"] || k not in requested,
+          meal["done"] || meal["pin"] || day < first_day || k not in requested,
           do: {k, meal}
 
     # A locked dish can have its own portions. Give each such occurrence its
@@ -359,8 +365,28 @@ defmodule Dispensa.Kitchen do
           DynamicRecipes.remember(acc, recipes[meal["id"]])
         end)
 
-      {:ok, put_in(body, ["weeks", week], week_plan)}
+      body =
+        body
+        |> put_in(["weeks", week], week_plan)
+        |> prune_dynamic_recipes()
+
+      {:ok, body}
     end
+  end
+
+  defp prune_dynamic_recipes(body) do
+    used =
+      for {_, w} <- body["weeks"] || %{},
+          {_, m} <- w["meals"] || %{},
+          id = m["id"],
+          into: MapSet.new(Map.keys(body["recipe_ratings"] || %{})),
+          do: id
+
+    update_in(body["recipes"], fn saved ->
+      Map.reject(saved || %{}, fn {id, r} ->
+        r["template"] != nil and not MapSet.member?(used, id)
+      end)
+    end)
   end
 
   defp check_plan({:swap, k, _, _}, plan, opts, _old) do
@@ -382,8 +408,12 @@ defmodule Dispensa.Kitchen do
 
   defp check_plan(_, _, _, _), do: :ok
 
-  def items(m, recipes), do: m["items"] || recipes[m["id"]]["items"]
-  def add(a, b), do: Map.merge(a, b, fn _, x, y -> x + y end)
+  def items(m, recipes), do: m["items"] || get_in(recipes, [m["id"], "items"]) || %{}
+
+  def add(a, b) when is_map(b),
+    do: Map.merge(a, b, fn _, x, y -> Product.round_qty(x + y) end)
+
+  def add(a, _), do: a
 
   def sum(meals, recipes),
     do: Enum.reduce(meals, %{}, fn {_, m}, acc -> add(acc, items(m, recipes)) end)
@@ -391,9 +421,11 @@ defmodule Dispensa.Kitchen do
   def shopping(meals, recipes, foods, stock, choices \\ []) do
     need = meals |> Enum.reject(fn {_, m} -> m["done"] end) |> sum(recipes)
 
-    for {id, q} <- need, remaining = q - Map.get(stock, id, 0), remaining > 0 do
+    for {id, q} <- need,
+        remaining = Product.round_qty(q - Map.get(stock, id, 0)),
+        remaining > 0 do
       f = foods[id]
-      packs = if f["pack"], do: ceil(remaining / f["pack"])
+      packs = if f["pack"], do: ceil(Float.round(remaining / f["pack"], 10))
 
       %{
         id: id,
@@ -401,7 +433,7 @@ defmodule Dispensa.Kitchen do
         shop: Stores.shop(f, choices),
         need: remaining,
         packs: packs,
-        buy: if(packs, do: packs * f["pack"], else: remaining)
+        buy: if(packs, do: Product.round_qty(packs * f["pack"]), else: remaining)
       }
     end
     |> Enum.sort_by(&{Stores.order(&1.shop, choices), &1.shop, &1.food["name"]})
@@ -412,16 +444,16 @@ defmodule Dispensa.Kitchen do
 
     {next, stock} =
       if m["done"] do
-        {Map.drop(m, ["done", "used"]), add(body["stock"], m["used"])}
+        {Map.drop(m, ["done", "used"]), add(body["stock"], m["used"] || %{})}
       else
         used =
           for {id, q} <- items(m, recipes),
-              qty = min(Map.get(body["stock"], id, 0), q),
+              qty = Product.round_qty(min(Map.get(body["stock"], id, 0), q)),
               qty > 0,
               into: %{},
               do: {id, qty}
 
-        stock = Map.merge(body["stock"], used, fn _, a, b -> a - b end)
+        stock = Map.merge(body["stock"], used, fn _, a, b -> Product.round_qty(a - b) end)
         {Map.merge(m, %{"done" => true, "used" => used}), stock}
       end
 
