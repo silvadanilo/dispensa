@@ -66,6 +66,9 @@
   </details>
   <section :if={map_size(@b["recipe_ratings"]) > 0} class="card">
     <h2>Piatti votati</h2>
+    <small>
+      Un voto orienta anche i piatti con gli stessi prodotti principali o la stessa tecnica. Se lo cambi o lo togli, l’effetto sparisce subito.
+    </small>
     <div
       :for={
         {id, value} <-

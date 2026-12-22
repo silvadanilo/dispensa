@@ -1,0 +1,552 @@
+defmodule Dispensa.DynamicRecipes.Components do
+  @moduledoc """
+  What a cook knows about each culinary role, independent of any recipe:
+  serving, effort, time, how much taste it brings, its cuisine and the
+  sentence that prepares it. `Composer` combines these facts.
+
+  * `dose`: grams or millilitres for one person, before adapting the portion.
+  * `effort`: 0 assemble or heat, 1 one simple cooking, 2 hands-on cooking.
+  * `total`: estimated minutes. The pack instructions always prevail.
+  * `taste`: 0 plain, 1 helps, 2 enough to season a dish on its own.
+  * `main`: the name of the dish when the food changes form in it.
+  * `cuisine`: strong aromatic profiles that are not mixed with another one.
+  """
+
+  @components %{
+    # Proteins
+    legume: %{dose: 160, prep: "Sgocciola i legumi già cotti (%) e sciacquali."},
+    edamame: %{dose: 130, prep: "Sgocciola gli edamame già cotti."},
+    lupini: %{
+      dose: 90,
+      taste: 1,
+      prep: "Sciacqua bene i lupini. Se preferisci, elimina la pellicina esterna."
+    },
+    tofu: %{
+      dose: 150,
+      effort: 1,
+      total: 15,
+      prep:
+        "Tampona il tofu, taglialo a cubetti e doralo in padella antiaderente su tutti i lati, seguendo la confezione."
+    },
+    smoked_tofu: %{
+      dose: 150,
+      effort: 1,
+      total: 15,
+      taste: 2,
+      prep:
+        "Tampona il tofu affumicato, taglialo a cubetti e doralo in padella antiaderente, seguendo la confezione."
+    },
+    herb_tofu: %{
+      dose: 150,
+      cuisine: :mediterranean,
+      effort: 1,
+      total: 15,
+      taste: 2,
+      prep:
+        "Taglia a fette il tofu già insaporito (%) e scaldalo in padella antiaderente, seguendo la confezione."
+    },
+    tempeh: %{
+      dose: 130,
+      effort: 1,
+      total: 15,
+      prep:
+        "Taglia il tempeh a fettine e doralo in padella antiaderente sui due lati, seguendo la confezione."
+    },
+    falafel: %{
+      dose: 110,
+      cuisine: :middle_eastern,
+      effort: 1,
+      total: 20,
+      taste: 2,
+      prep: "Cuoci i falafel in forno o in padella secondo i tempi della confezione."
+    },
+    soy_burger: %{
+      dose: 110,
+      effort: 1,
+      total: 15,
+      taste: 2,
+      prep:
+        "Cuoci il burger di soia in padella antiaderente secondo la confezione, girandolo a metà cottura."
+    },
+    microwave_burger: %{
+      dose: 200,
+      total: 8,
+      taste: 2,
+      prep: "Togli l’involucro ai burger e scaldali al microonde secondo la confezione."
+    },
+    patty: %{
+      dose: 100,
+      effort: 1,
+      total: 20,
+      taste: 2,
+      prep:
+        "Per il secondo (%) segui i tempi di cottura della confezione, in padella o in forno, girando a metà cottura."
+    },
+    strips: %{
+      dose: 110,
+      effort: 1,
+      total: 10,
+      taste: 2,
+      prep: "Rosola gli straccetti vegetali in padella antiaderente secondo la confezione."
+    },
+    slices: %{dose: 50, taste: 2, prep: "Separa le fette di affettato vegetale."},
+    stewed_legume: %{
+      dose: 220,
+      total: 8,
+      taste: 2,
+      saucy: true,
+      prep: "Scalda i legumi già conditi (%) in un pentolino, mescolando di tanto in tanto."
+    },
+    curry: %{
+      dose: 215,
+      total: 5,
+      taste: 2,
+      saucy: true,
+      cuisine: :indian,
+      prep: "Scalda i ceci al curry secondo la confezione."
+    },
+    textured_protein: %{
+      dose: 40,
+      effort: 2,
+      total: 25,
+      prep:
+        "Reidrata le proteine vegetali in abbondante acqua calda per il tempo della confezione. Strizzale bene e rosolale in padella."
+    },
+    split_lentils: %{
+      dose: 75,
+      effort: 2,
+      total: 30,
+      prep:
+        "Sciacqua le lenticchie decorticate e lessale in acqua, senza ammollo, finché diventano cremose. Segui i tempi della confezione."
+    },
+    dry_lentils: %{
+      dose: 75,
+      effort: 2,
+      total: 45,
+      prep:
+        "Sciacqua le lenticchie secche e lessale in acqua finché sono tenere. Controlla sulla confezione tempi ed eventuale ammollo."
+    },
+    chickpea_flour: %{
+      dose: 75,
+      main: "frittata di ceci",
+      effort: 2,
+      total: 45,
+      taste: 1,
+      prep:
+        "Stempera la farina di ceci con circa tre volte il suo peso di acqua, mescolando con una frusta per evitare i grumi. Lascia riposare la pastella almeno 20 minuti."
+    },
+
+    # Starches
+    bread: %{dose: 100, prep: "Affetta il pane e, se vuoi, tostalo."},
+    frisella: %{
+      dose: 90,
+      total: 5,
+      cuisine: :mediterranean,
+      prep: "Bagna rapidamente le friselle sotto l’acqua e lasciale ammorbidire qualche minuto."
+    },
+    flatbread: %{
+      dose: 120,
+      total: 12,
+      cuisine: :mediterranean,
+      prep: "Scalda la base (%) in forno secondo la confezione."
+    },
+    wrap: %{dose: 100, total: 3, prep: "Scalda la piadina in padella pochi secondi per lato."},
+    grain: %{
+      dose: 200,
+      total: 4,
+      prep: "Sgrana il cereale già cotto (%) e, se la confezione lo richiede, scaldalo."
+    },
+    farro: %{dose: 200, prep: "Sgrana il farro già cotto con una forchetta."},
+    warm_rice: %{
+      dose: 200,
+      total: 4,
+      prep: "Scalda il riso già precotto secondo la confezione e sgranalo."
+    },
+    warm_grain: %{
+      dose: 200,
+      total: 5,
+      prep: "Scalda il cereale già cotto (%) secondo la confezione e sgranalo."
+    },
+    curry_rice: %{
+      dose: 200,
+      total: 5,
+      taste: 2,
+      cuisine: :indian,
+      prep: "Scalda il riso al curry secondo la confezione e sgranalo."
+    },
+    quinoa_mix: %{dose: 200, prep: "Sgrana la quinoa già pronta con una forchetta."},
+    warm_potatoes: %{
+      dose: 220,
+      total: 10,
+      prep: "Scalda le patate già cotte secondo la confezione."
+    },
+    oven_potatoes: %{
+      dose: 220,
+      effort: 1,
+      total: 35,
+      prep:
+        "Distribuisci le patate ancora surgelate su una teglia e cuocile in forno secondo la confezione, girandole una volta."
+    },
+    potatoes: %{
+      dose: 300,
+      effort: 2,
+      total: 40,
+      prep:
+        "Lava le patate, tagliale a pezzi regolari e lessale o cuocile in forno finché sono tenere."
+    },
+    rice: %{
+      dose: 85,
+      effort: 1,
+      total: 20,
+      prep: "Pesa il riso a secco e lessalo secondo la confezione."
+    },
+    dry_grain: %{
+      dose: 75,
+      effort: 1,
+      total: 30,
+      prep:
+        "Pesa il cereale a secco (%), sciacqualo e lessalo in acqua secondo i tempi della confezione. Scolalo e sgranalo."
+    },
+    slow_grain: %{
+      dose: 75,
+      effort: 1,
+      total: 50,
+      prep:
+        "Pesa il riso integrale a secco, sciacqualo e lessalo secondo i tempi della confezione. Richiede più tempo del riso bianco."
+    },
+    couscous: %{
+      dose: 75,
+      effort: 1,
+      total: 12,
+      prep:
+        "Pesa il cous cous a secco. Coprilo con acqua bollente nelle dosi della confezione e sgranalo."
+    },
+    pasta: %{
+      dose: 90,
+      effort: 1,
+      total: 20,
+      prep:
+        "Pesa la pasta a secco e lessala secondo la confezione. Tieni da parte un po’ di acqua di cottura."
+    },
+    small_pasta: %{
+      dose: 50,
+      effort: 1,
+      total: 15,
+      prep:
+        "Pesa la pastina a secco e cuocila secondo la confezione direttamente nella zuppa, con acqua se serve."
+    },
+    filled_pasta: %{
+      dose: 125,
+      effort: 1,
+      total: 15,
+      taste: 1,
+      cuisine: :mediterranean,
+      prep:
+        "Lessa la pasta ripiena (%) per i minuti indicati sulla confezione e scolala delicatamente."
+    },
+    gnocchi: %{
+      dose: 220,
+      effort: 1,
+      total: 15,
+      cuisine: :mediterranean,
+      prep: "Lessa gli gnocchi in acqua bollente e scolali quando salgono a galla."
+    },
+    polenta: %{
+      dose: 75,
+      effort: 2,
+      total: 50,
+      cuisine: :mediterranean,
+      prep:
+        "Porta a bollore l’acqua indicata sulla confezione, versa la farina per polenta a pioggia e cuoci mescolando per il tempo indicato."
+    },
+
+    # Vegetables
+    green_beans: %{dose: 150, prep: "Sgocciola i fagiolini già cotti."},
+    tomato: %{dose: 120, taste: 1, prep: "Lava i pomodorini e tagliali a metà."},
+    leaves: %{dose: 50, prep: "Prepara un letto di insalata già lavata."},
+    salad: %{
+      dose: 70,
+      prep: "Lava le foglie di insalata, se la confezione lo richiede, e asciugale."
+    },
+    carrot: %{dose: 90, prep: "Lava e spunta le carote, poi tagliale a nastri o a bastoncini."},
+    vegetable: %{
+      dose: 150,
+      total: 5,
+      prep: "Dividi i broccoli già cotti in cimette e scaldali con poca acqua."
+    },
+    ready_vegetable: %{
+      dose: 150,
+      total: 6,
+      prep: "Sgocciola la verdura già cotta (%) e scaldala in padella."
+    },
+    seasoned_vegetable: %{
+      dose: 100,
+      taste: 2,
+      total: 3,
+      cuisine: :mediterranean,
+      prep: "Prendi le verdure già condite (%) e scolale dall’eccesso di condimento."
+    },
+    vegetable_stew: %{
+      dose: 180,
+      taste: 2,
+      total: 8,
+      saucy: true,
+      cuisine: :mediterranean,
+      prep: "Scalda la % in un pentolino, mescolando."
+    },
+    artichokes: %{
+      dose: 110,
+      taste: 2,
+      cuisine: :mediterranean,
+      prep: "Scola i carciofi grigliati e tagliali a spicchi."
+    },
+    pickled: %{dose: 70, taste: 2, prep: "Sgocciola la verdura conservata (%)."},
+    corn: %{dose: 90, prep: "Sgocciola il mais."},
+    frozen_vegetable: %{
+      dose: 180,
+      effort: 1,
+      total: 20,
+      prep:
+        "Versa la verdura ancora surgelata (%) in padella con poca acqua e cuocila completamente secondo la confezione."
+    },
+    frozen_spinach: %{
+      dose: 180,
+      effort: 1,
+      total: 15,
+      prep:
+        "Cuoci gli spinaci ancora surgelati in padella secondo la confezione e falli asciugare."
+    },
+    frozen_mushrooms: %{
+      dose: 160,
+      effort: 1,
+      total: 20,
+      prep:
+        "Versa i funghi ancora surgelati in padella e cuocili completamente secondo la confezione, finché l’acqua è evaporata."
+    },
+
+    # Soups and ready meals
+    ready_soup: %{
+      dose: 330,
+      total: 10,
+      taste: 2,
+      prep: "Scalda la zuppa pronta (%) secondo la confezione, mescolando."
+    },
+    soup: %{
+      dose: 330,
+      total: 10,
+      taste: 2,
+      prep: "Scalda la zuppa pronta (%) secondo la confezione, mescolando."
+    },
+    soup_mix: %{
+      dose: 300,
+      effort: 1,
+      total: 30,
+      taste: 2,
+      prep:
+        "Versa la zuppa ancora da cuocere (%) in pentola con l’acqua indicata sulla confezione e cuocila per il tempo richiesto."
+    },
+    ready_meal: %{
+      dose: 220,
+      total: 4,
+      taste: 2,
+      prep: "Apri il piatto pronto (%). Mescolalo e, se la confezione lo prevede, scaldalo."
+    },
+
+    # Seasonings
+    hummus: %{
+      dose: 55,
+      taste: 2,
+      prep: "Ammorbidisci l’hummus con poca acqua e aggiungilo a cucchiaiate."
+    },
+    hummus_powder: %{
+      dose: 30,
+      taste: 2,
+      total: 5,
+      prep:
+        "Mescola l’hummus in polvere con l’acqua indicata sulla confezione fino a ottenere una crema."
+    },
+    pesto: %{
+      dose: 25,
+      taste: 2,
+      cuisine: :mediterranean,
+      prep: "Stempera il % con poca acqua tiepida e aggiungilo fuori dal fuoco."
+    },
+    savory_spread: %{
+      dose: 25,
+      taste: 2,
+      prep: "Ammorbidisci la % con poca acqua e usala come condimento."
+    },
+    tahini: %{
+      dose: 18,
+      taste: 1,
+      prep: "Diluisci la % con poca acqua fino a ottenere una salsa liscia."
+    },
+    ready_sauce: %{
+      dose: 100,
+      taste: 2,
+      total: 5,
+      cuisine: :mediterranean,
+      prep: "Scalda il condimento pronto (%) in un pentolino."
+    },
+    rich_sauce: %{
+      dose: 45,
+      taste: 2,
+      total: 5,
+      cuisine: :mediterranean,
+      prep: "Scalda il % a fuoco dolce."
+    },
+    sauce: %{
+      dose: 130,
+      taste: 1,
+      effort: 1,
+      total: 15,
+      cuisine: :mediterranean,
+      prep: "Fai restringere il pomodoro in padella per una decina di minuti."
+    },
+    tomato_paste: %{
+      dose: 25,
+      taste: 1,
+      total: 5,
+      cuisine: :mediterranean,
+      prep: "Sciogli il concentrato di pomodoro in poca acqua calda e scaldalo qualche minuto."
+    },
+    soy_sauce: %{dose: 10, taste: 2, cuisine: :asian, prep: "Condisci con la salsa (%)."},
+    lemon: %{dose: 10, taste: 1, prep: "Completa con il succo di limone."},
+    oil: %{dose: 8, taste: 1, prep: "Condisci con l’olio."},
+    yeast: %{dose: 8, taste: 1, prep: "Cospargi con il lievito alimentare in scaglie."},
+    olives: %{
+      dose: 25,
+      taste: 2,
+      cuisine: :mediterranean,
+      prep: "Scola le olive denocciolate e tagliale a rondelle."
+    },
+    mayo: %{dose: 15, taste: 2, prep: "Accompagna con la maionese vegetale."},
+    sundried_tomato: %{
+      dose: 25,
+      taste: 2,
+      cuisine: :mediterranean,
+      prep: "Scola i pomodori secchi e tagliali a striscioline."
+    },
+    cooking_cream: %{
+      dose: 60,
+      taste: 1,
+      cuisine: :mediterranean,
+      prep: "Scalda la crema da cucina vegetale a fuoco dolce senza farla bollire."
+    },
+    dried_mushrooms: %{
+      dose: 10,
+      taste: 2,
+      effort: 1,
+      total: 25,
+      cuisine: :mediterranean,
+      prep:
+        "Ammolla i porcini secchi in acqua tiepida per il tempo della confezione, strizzali e saltali in padella con un po’ della loro acqua filtrata."
+    },
+    salsa: %{dose: 50, taste: 2, cuisine: :mexican, prep: "Aggiungi la salsa messicana."},
+    savory_nuts: %{dose: 25, taste: 1, prep: "Trita grossolanamente la frutta secca salata."},
+    savory_seeds: %{dose: 12, taste: 1, prep: "Completa con i semi salati."},
+
+    # Breakfast and snack bases
+    yogurt: %{dose: 200, prep: "Versa la base (%) in una ciotola."},
+    coffee_yogurt: %{dose: 200, prep: "Versa la base (%) in una ciotola."},
+    plant_dessert: %{dose: 120, prep: "Versa il % in una ciotolina."},
+    drink: %{
+      dose: 200,
+      prefix: "bevanda di ",
+      prep: "Prepara un bicchiere di bevanda di %, fredda o tiepida."
+    },
+    choc_drink: %{dose: 200, prep: "Prepara un bicchiere di %, fredda o tiepida."},
+    orange_juice: %{dose: 180, prep: "Versa la bevanda (%) in un bicchiere."},
+    sweet_bread: %{dose: 75, prep: "Affetta il pane e, se vuoi, tostalo."},
+    rusks: %{dose: 40, prep: "Disponi le fette biscottate su un piatto."},
+    cakes: %{dose: 35, prep: "Disponi le gallette su un piatto senza sovrapporle."},
+    choc_cakes: %{dose: 30, prep: "Disponi le gallette al cioccolato su un piatto."},
+    cookies: %{dose: 40, prep: "Pesa i biscotti e spezzali a piacere."},
+    biscuit: %{dose: 30, prep: "Pesa i biscotti speziati e spezzali a piacere."},
+    puffed: %{
+      dose: 30,
+      prep: "Aggiungi i cereali (%) solo al momento di servire, così restano croccanti."
+    },
+    crispies: %{dose: 25, prep: "Aggiungi i crispies di soia solo al momento di servire."},
+    cereal: %{dose: 50, prep: "Aggiungi i cereali (%) solo al momento di servire."},
+    porridge_mix: %{
+      dose: 60,
+      main: "porridge",
+      effort: 1,
+      total: 10,
+      prep:
+        "Pesa il preparato per porridge e cuocilo mescolando con il liquido, secondo la confezione."
+    },
+    oats: %{
+      dose: 55,
+      main: "porridge di avena",
+      effort: 1,
+      total: 10,
+      prep:
+        "Pesa i fiocchi di avena e cuocili a fuoco dolce con acqua o con la bevanda, mescolando finché sono morbidi."
+    },
+    flakes: %{
+      dose: 50,
+      main: "porridge di %",
+      effort: 1,
+      total: 12,
+      prep: "Pesa i %. Cuocili a fuoco dolce nel liquido, mescolando finché sono morbidi."
+    },
+    protein_powder: %{
+      dose: 25,
+      main: "frullato con %",
+      prep: "Sciogli le proteine in polvere poco alla volta, mescolando per evitare i grumi."
+    },
+    bar: %{dose: 50, prep: "Taglia la barretta a pezzetti."},
+    fruit: %{dose: 120, prep: "Prepara la frutta (%): lavala o sbucciala e tagliala a pezzi."},
+    fresh_fruit: %{
+      dose: 130,
+      prep: "Prepara la frutta (%): lavala o sbucciala e tagliala a pezzi."
+    },
+    puree: %{dose: 100, prep: "Mescola la % e versala in una ciotola."},
+    dried_fruit: %{dose: 25, prep: "Taglia a pezzetti la frutta essiccata (%)."},
+    dates: %{
+      dose: 30,
+      prep: "Controlla che i datteri siano senza nocciolo e tagliali a pezzetti."
+    },
+    crunchy_fruit: %{dose: 12, prep: "Completa con la frutta liofilizzata o soffiata (%)."},
+    fruit_powder: %{dose: 8, prep: "Mescola la frutta in polvere (%) alla base."},
+    trail_mix: %{dose: 25, prep: "Pesa il mix (%)."},
+    nuts: %{dose: 18, prep: "Trita grossolanamente le %."},
+    cashews: %{dose: 18, prep: "Trita grossolanamente gli anacardi."},
+    pistachios: %{dose: 18, prep: "Trita grossolanamente i pistacchi."},
+    seeds: %{dose: 12, prep: "Cospargi con i semi (%)."},
+    compote: %{dose: 25, prep: "Aggiungi la % a cucchiaini."},
+    jam: %{dose: 25, prep: "Aggiungi la % a cucchiaini."},
+    nut_spread: %{dose: 20, prep: "Mescola la % fino a renderla omogenea e distribuiscila."},
+    peanut: %{
+      dose: 20,
+      prep: "Mescola la crema di arachidi fino a renderla omogenea e distribuiscila."
+    },
+    sweet_spread: %{dose: 20, prep: "Distribuisci la % in uno strato sottile."},
+    chocolate: %{dose: 12, prep: "Riduci il cioccolato fondente in scaglie."},
+    cocoa: %{dose: 5, prep: "Setaccia il cacao amaro e mescolalo alla base."},
+
+    # Savoury snacks
+    crackers: %{dose: 35, prep: "Disponi la base croccante (%) su un piatto."},
+    chips: %{dose: 30, prep: "Pesa le sfogliatine di legumi."}
+  }
+  @defaults %{effort: 0, total: 3, taste: 0, cuisine: nil, saucy: false, prefix: ""}
+
+  def fetch!(role), do: Map.merge(@defaults, Map.fetch!(@components, role))
+  def roles, do: Map.keys(@components)
+
+  @doc "The preparation sentence, naming the actual food."
+  def prep(role, label), do: String.replace(fetch!(role).prep, "%", label)
+
+  @doc "How the food appears in a title."
+  def title(role, label), do: fetch!(role).prefix <> label
+
+  @doc "The name of a dish built around this food."
+  def main_title(role, label) do
+    case fetch!(role) do
+      %{main: main} -> String.replace(main, "%", label)
+      _ -> title(role, label)
+    end
+  end
+end

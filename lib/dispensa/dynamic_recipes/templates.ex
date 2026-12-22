@@ -231,9 +231,12 @@ defmodule Dispensa.DynamicRecipes.Templates do
 
   # Compatibility classes are kept separate until after the candidate cap.
   def flavour(:yogurt, f) do
-    if Regex.match?(~r/\b(mango|frutti di bosco)\b/iu, f["name"] <> " " <> f["ingredients"]),
-      do: :fruit,
-      else: :plain
+    if Regex.match?(
+         ~r/\b(mango|frutti di bosco|pesca|maracuja)\b/iu,
+         f["name"] <> " " <> f["ingredients"]
+       ),
+       do: :fruit,
+       else: :plain
   end
 
   def flavour(role, f) when role in [:cereal, :trail_mix] do
@@ -268,6 +271,8 @@ defmodule Dispensa.DynamicRecipes.Templates do
   def flavour(_, _), do: :plain
 
   # Apply constraints on a single role before shortlisting products.
+  def accepts?("c-" <> _, :vegetable, label), do: label == "broccoli"
+  def accepts?("c-" <> _, :tofu, label), do: label == "tofu"
   def accepts?("crema-cacao", :fruit, fruit), do: fruit in ["banana", "lamponi freschi"]
   def accepts?("legumi-sugo", :ready_sauce, label), do: label != "ragù alla bolognese vegan"
   def accepts?("insalata-pesto", :legume, label), do: label not in ["fagioli neri", "piselli"]
@@ -317,10 +322,12 @@ defmodule Dispensa.DynamicRecipes.Templates do
     2
   end
 
+  def version(%{structure: _}, _), do: 1
   def version(template, [%{flavour: :reheat} | _]), do: Map.get(template, :version, 1) + 1
   def version(template, _), do: Map.get(template, :version, 1)
 
   def total(%{id: "legumi-sugo"}, [_, %{role: :sauce} | _]), do: 25
+  def total(%{structure: _} = template, _), do: template.total
   def total(template, [%{flavour: :reheat} | _]), do: template.total + 2
   def total(template, _), do: template.total
 
@@ -334,7 +341,7 @@ defmodule Dispensa.DynamicRecipes.Templates do
       end
 
     steps =
-      if hd(parts).flavour == :reheat do
+      if hd(parts).flavour == :reheat and not is_map_key(template, :structure) do
         [
           "Scalda il cereale precotto secondo le istruzioni della confezione prima di comporre il piatto."
           | steps
@@ -355,6 +362,7 @@ defmodule Dispensa.DynamicRecipes.Templates do
       "steps" => steps,
       "pizza" => template.id in ["marinara", "marinara-orto", "piadipizza"]
     }
+    |> then(&if(template[:structure], do: Map.put(&1, "composed", true), else: &1))
     |> Dispensa.Portions.link_products(parts)
     |> Dispensa.DynamicRecipes.Remainders.attach(parts)
   end

@@ -11,7 +11,7 @@ defmodule Dispensa.Planner do
   across the whole week. The result is a suggestion, not an exact optimum.
   """
 
-  alias Dispensa.{Barcode, Intake, Portions, Stock, Stores}
+  alias Dispensa.{Barcode, Intake, MealKind, Portions, Stock, Stores, Taste}
 
   @zero %{kcal: 0.0, protein: 0.0, carbs: 0.0, fat: 0.0}
   @shares %{"breakfast" => 0.25, "lunch" => 0.31, "snack" => 0.14, "dinner" => 0.30}
@@ -27,6 +27,7 @@ defmodule Dispensa.Planner do
     gluten: true,
     ratings: %{},
     recipe_ratings: %{},
+    taste: Taste.none(),
     modes: %{},
     locks: %{},
     requested: @slots,
@@ -182,6 +183,7 @@ defmodule Dispensa.Planner do
       id: r["id"],
       dish: r["original_id"] || r["id"],
       family: r["template"],
+      composed: r["composed"] == true,
       lead: lead_food(foods, r["items"]),
       slots: r["slots"] || [],
       mode: r["mode"],
@@ -197,7 +199,8 @@ defmodule Dispensa.Planner do
       elsewhere: elsewhere,
       available: opts.stock_only or not opts.stores["strict"] or elsewhere == [],
       preference:
-        reward(recipe_vote) + Enum.sum(Enum.map(votes, &reward/1)) / max(length(ids), 1) -
+        reward(recipe_vote) + learned(recipe_vote, r, foods, opts) +
+          Enum.sum(Enum.map(votes, &reward/1)) / max(length(ids), 1) -
           if(gluten and opts.gluten, do: 0.9, else: 0.0)
     }
   end
@@ -210,6 +213,10 @@ defmodule Dispensa.Planner do
       nil -> nil
     end
   end
+
+  # A direct vote is certain. Only an unrated dish needs an estimate.
+  defp learned(nil, recipe, foods, opts), do: Taste.affinity(opts.taste, recipe, foods)
+  defp learned(_, _, _, _), do: 0.0
 
   defp reward(5), do: 2.5
   defp reward(4), do: 1.4
@@ -258,18 +265,27 @@ defmodule Dispensa.Planner do
       Enum.filter(meals, fn m ->
         slot in m.slots and m.id not in avoid and not m.excluded and m.available and
           fits_mode?(m, mode) and
+          (not m.composed or MealKind.enough?(slot, m.macros)) and
           (not opts.stock_only or
              ((is_nil(opts[:use_food]) or Map.has_key?(m.items, opts[:use_food])) and
                 stocked?(m.items, opts.stock)))
       end)
 
     choices = prefer(choices, &(not &1.fallback))
+    choices = if opts.stock_only, do: prefer_tailored(choices, slot), else: choices
 
     if opts.pizza do
       prefer(choices, &(&1.pizza == (key == {2, "dinner"})))
     else
       choices
     end
+  end
+
+  # Reviewed techniques come before a composition. At lunch and dinner a
+  # composition can still replace a tailored dish too small for a meal.
+  defp prefer_tailored(choices, slot) do
+    ranks = Enum.group_by(choices, &{MealKind.of(slot, &1.macros) == :light, &1.composed})
+    if ranks == %{}, do: [], else: ranks |> Enum.min_by(&elem(&1, 0)) |> elem(1)
   end
 
   defp prefer(items, condition) do
@@ -444,7 +460,9 @@ defmodule Dispensa.Planner do
         do: square((m.macros.kcal / (opts.kcal * @shares[elem(key, 1)]) - 1) / 0.3),
         else: 0.0
 
-    daily + 5.0 * weekly + variety + packs - m.preference + jitter + 3.5 * trips + size +
+    recent = Taste.recent(opts.taste, m.dish, m.family, elem(key, 0))
+
+    daily + 5.0 * weekly + variety + recent + packs - m.preference + jitter + 3.5 * trips + size +
       limits(m.nutrients, c, opts)
   end
 

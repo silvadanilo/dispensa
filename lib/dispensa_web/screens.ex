@@ -1,6 +1,6 @@
 defmodule DispensaWeb.Screens do
   use Phoenix.Component
-  alias Dispensa.{CookingTrial, Kitchen, Planner, Product, Stock, Stores}
+  alias Dispensa.{CookingTrial, Kitchen, MealKind, Planner, Product, Stock, Stores, Taste}
   alias Dispensa.Discovery.Ranking
   import DispensaWeb.Display
 

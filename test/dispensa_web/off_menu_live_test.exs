@@ -111,12 +111,15 @@ defmodule DispensaWeb.OffMenuLiveTest do
     day: day
   } do
     doc = Kitchen.load(:home)
-    stock = %{"pasta" => 85, "ld-pesto-basilico" => 28}
+    # A personal copy is never suggested: the shop is left without a dinner.
+    staples = Map.take(Kitchen.catalog("catalog"), ~w(pasta toscana))
+    stock = %{"sedanini" => 85, "ld-pesto-basilico" => 28}
 
     next =
       doc.body
       |> Map.put("stock", stock)
       |> Map.put("stores", %{"preferred" => ["Crai"], "strict" => true})
+      |> update_in(["foods"], &Map.merge(&1, staples))
       |> put_in(["weeks", week, "meals"], %{})
 
     {:ok, _} = Kitchen.save(doc, next)
@@ -148,7 +151,7 @@ defmodule DispensaWeb.OffMenuLiveTest do
     assert body()["stock"] == stock
     assert meals(week)["#{day}-snack"]["done"]
     dinner = meals(week)["#{day}-dinner"]
-    assert dinner["items"] == %{"pasta" => 70, "ld-pesto-basilico" => 28}
+    assert dinner["items"] == %{"sedanini" => 70, "ld-pesto-basilico" => 28}
     assert recipes()[dinner["id"]]["template"] == "pasta-pesto"
     saved = body()
     render_click(view, "confirm", %{"ref" => ref})

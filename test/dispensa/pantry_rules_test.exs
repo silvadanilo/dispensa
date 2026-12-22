@@ -2,7 +2,7 @@ defmodule Dispensa.PantryRulesTest do
   use ExUnit.Case, async: true
 
   alias Dispensa.{DynamicRecipes, Kitchen, Planner, Portions}
-  alias Dispensa.DynamicRecipes.{Ingredients, Pantry, Templates}
+  alias Dispensa.DynamicRecipes.{Composer, Ingredients, Pantry, Templates}
 
   setup_all do
     %{foods: Kitchen.catalog("catalog")}
@@ -546,14 +546,18 @@ defmodule Dispensa.PantryRulesTest do
       assert Map.keys(Ingredients.group(item, %{}, true)) == [role]
 
       for patch <- [
-            %{"brand" => "Unknown"},
-            %{"pack" => 90},
             %{"unit" => "ml"},
             %{"requires_cooking" => true},
             %{"ingredients" => "Verdure miste"},
             %{"manual_only" => true}
           ] do
         assert Ingredients.group(%{id => Map.merge(f[id], patch)}, %{}, true) == %{}
+      end
+
+      # Another frozen product keeps a cooked role, never the one of a ready vegetable.
+      for patch <- [%{"brand" => "Unknown"}, %{"pack" => 90}] do
+        other = Ingredients.group(%{id => Map.merge(f[id], patch)}, %{}, true)
+        assert Map.keys(other) == [:frozen_vegetable]
       end
 
       for {base, qty} <- [{"riso", 85}, {"patate", 310}, {"sedanini", 80}] do
@@ -643,7 +647,7 @@ defmodule Dispensa.PantryRulesTest do
     storage = Map.new(foods, fn {id, _} -> {id, 2000} end)
     b = Map.put(Kitchen.initial(), "stock", storage)
     full = DynamicRecipes.candidates(foods, b, true)
-    families = Templates.all() ++ Pantry.extras()
+    families = Templates.all() ++ Pantry.extras() ++ Composer.all()
     assert length(families) == length(Enum.uniq_by(families, & &1.id))
     assert MapSet.new(families, & &1.id) == MapSet.new(full, fn {_, r} -> r["template"] end)
 
@@ -655,7 +659,11 @@ defmodule Dispensa.PantryRulesTest do
       assert Enum.all?(r["steps"], &(is_binary(&1) and String.length(&1) > 10))
       refute Enum.join(r["steps"], " ") =~ ~r/\b(aglio|cannella|sale|pepe|rosmarino|origano)\b/u
       base = r["items"]
-      small = Map.new(base, fn {id, amount} -> {id, Portions.minimum(id, amount)} end)
+
+      small =
+        Map.new(base, fn {id, amount} ->
+          {id, if(id in (r["whole"] || []), do: amount, else: Portions.minimum(id, amount))}
+        end)
 
       for stock <- [storage, small],
           ratio <- [nil, {0.6, 0.03}, {1.65, 0.08}] do

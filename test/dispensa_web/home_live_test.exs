@@ -25,6 +25,16 @@ defmodule DispensaWeb.HomeLiveTest do
   defp body, do: Kitchen.load(:home).body
   defp meals(week), do: Kitchen.meals(body(), week)
 
+  # Staples sold everywhere fill a week in every shop. Personal copies are not
+  # used in suggestions, so a shop without catalogued products leaves gaps.
+  defp without_staples(conn) do
+    doc = Kitchen.load(:home)
+    staples = Map.take(Kitchen.catalog("catalog"), ~w(pasta toscana burro))
+    {:ok, _} = Kitchen.save(doc, Map.put(doc.body, "foods", staples))
+    {:ok, view, _} = live(recycle(conn), "/")
+    view
+  end
+
   test "search a cooked dish by ingredient, inspect timing and preserve it across regeneration",
        %{view: view, week: week, conn: conn} do
     before = body()
@@ -175,9 +185,9 @@ defmodule DispensaWeb.HomeLiveTest do
   end
 
   test "a session left open across midnight does not fill a past week on store change", %{
-    view: view,
     conn: conn
   } do
+    view = without_staples(conn)
     # Open a partial week from the outset. Regenerating a saved past
     # week is no longer allowed to erase meals to create test gaps.
     render_submit(view, "save-stores", %{"stores" => ["Crai"], "strict" => "yes"})
@@ -260,8 +270,9 @@ defmodule DispensaWeb.HomeLiveTest do
   end
 
   test "explains a store filter and completes gaps without regenerating the chosen dishes", %{
-    view: view
+    conn: conn
   } do
+    view = without_staples(conn)
     render_click(view, "week", %{"step" => "7"})
     [_, week] = Map.keys(body()["weeks"]) |> Enum.sort()
 
@@ -288,8 +299,9 @@ defmodule DispensaWeb.HomeLiveTest do
   end
 
   test "restoring an excluded dish fills the empty breakfast without changing other meals", %{
-    view: view
+    conn: conn
   } do
+    view = without_staples(conn)
     render_click(view, "week", %{"step" => "7"})
     [_, week] = Map.keys(body()["weeks"]) |> Enum.sort()
     render_submit(view, "save-stores", %{"stores" => ["Crai"], "strict" => "yes"})

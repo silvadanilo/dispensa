@@ -6,9 +6,11 @@ defmodule Dispensa.CookingTest do
 
   @week "2026-12-21"
   @monday ~D[2026-12-21]
-  @cook ~w(biscotti french-toast mele-calde pasta-legumi pasta-ragu patate-legumi porridge riso-legumi riso-tofu tofu-strapazzato)
-  @instant ~w(bowl crema-legumi gallette insalata-cereali insalata-farro insalata-patate pane-frutta panino-edamame panino-hummus riso-mais tartine yogurt)
-  @families @cook ++ @instant ++ ~w(pasta-pesto pasta-hummus panino-burger)
+  @cook ~w(biscotti french-toast mele-calde pasta-legumi pasta-ragu pasta-ragu-secco patate-legumi porridge riso-legumi riso-tofu tofu-strapazzato)
+  @instant ~w(bowl crema-legumi frutta-crema gallette insalata-cereali insalata-farro insalata-patate pane-frutta panino-edamame panino-hummus riso-mais tartine yogurt)
+  @families @cook ++
+              @instant ++
+              ~w(pasta-pesto pasta-hummus panino-burger pasta-pomodoro zuppa)
 
   setup_all do
     %{foods: Kitchen.catalog("catalog")}
@@ -19,6 +21,7 @@ defmodule Dispensa.CookingTest do
     body = Kitchen.initial()
     candidates = DynamicRecipes.candidates(foods, body)
     groups = Enum.group_by(Map.values(candidates), & &1["template"])
+    roles = Ingredients.group(foods, %{}, true)
     assert Enum.sort(Map.keys(groups)) == Enum.sort(@families)
 
     for {family, recipes} <- groups do
@@ -49,16 +52,16 @@ defmodule Dispensa.CookingTest do
 
           case family do
             "biscotti" ->
-              assert_in_delta items["banana"] / by_name(items, foods, "Fiocchi"), 2, 0.25
+              assert_in_delta items["banana"] / by_role(items, roles, :oats), 2, 0.25
 
             "french-toast" ->
-              assert_in_delta items["banana"] / by_name(items, foods, "Pane"), 0.92, 0.12
+              assert_in_delta items["banana"] / by_role(items, roles, :sweet_bread), 0.92, 0.12
 
             "porridge" ->
               liquid =
                 Enum.find_value(items, fn {id, q} -> if foods[id]["unit"] == "ml", do: q end)
 
-              assert_in_delta liquid / by_name(items, foods, "Fiocchi"), 3.7, 0.4
+              assert_in_delta liquid / by_role(items, roles, :oats), 3.7, 0.4
 
             _ ->
               :ok
@@ -68,10 +71,8 @@ defmodule Dispensa.CookingTest do
     end
   end
 
-  defp by_name(items, foods, prefix) do
-    Enum.find_value(items, fn {id, quantity} ->
-      if String.starts_with?(foods[id]["name"], prefix), do: quantity
-    end)
+  defp by_role(items, roles, role) do
+    Enum.find_value(roles[role], fn {food, _} -> items[food["id"]] end)
   end
 
   test "a slightly smaller ready cereal pack supplies one salad without a second purchase",
@@ -208,6 +209,10 @@ defmodule Dispensa.CookingTest do
       revised = Map.update!(pantry, id, &Map.merge(&1, patch))
       assert DynamicRecipes.candidates(revised, b) == %{}, inspect(patch)
     end
+
+    # Tomatoes canned in their juice are a sauce, never a fresh salad ingredient.
+    canned = Map.put(foods["pomodorini"], "name", "Pomodorini bio con il loro succo")
+    assert Map.keys(Ingredients.group(%{"pomodorini" => canned}, %{})) == [:sauce]
   end
 
   test "an aromatic loaf stays available for savoury dishes only", %{foods: foods} do
@@ -216,7 +221,8 @@ defmodule Dispensa.CookingTest do
       |> Map.take(~w(pane hummus pomodorini burro banana soia mandorle olio))
       |> put_in(["pane", "ingredients"], "Farina di frumento, pomodori secchi, rosmarino")
 
-    [r] = Map.values(DynamicRecipes.candidates(pantry, Kitchen.initial()))
+    savoury = Map.values(DynamicRecipes.candidates(pantry, Kitchen.initial()))
+    assert [r] = Enum.filter(savoury, &Map.has_key?(&1["items"], "pane"))
     assert r["template"] == "tartine"
 
     plain = Map.put(pantry, "pane", foods["pane"])
@@ -227,7 +233,7 @@ defmodule Dispensa.CookingTest do
         & &1["template"]
       )
 
-    assert families == MapSet.new(~w(tartine french-toast pane-frutta))
+    assert families == MapSet.new(~w(tartine french-toast pane-frutta frutta-crema))
   end
 
   test "a new oat drink in ml unlocks cooked breakfasts with no new recipe file", %{foods: foods} do
@@ -320,8 +326,7 @@ defmodule Dispensa.CookingTest do
           {"banana", %{"name" => "Banana essiccata"}},
           {"banana", %{"ingredients" => "Banana disidratata"}},
           {"mandorle", %{"ingredients" => "Mandorle e peperoncino"}},
-          {"lamponi", %{"name" => "Lamponi surgelati"}},
-          {"pomodorini", %{"name" => "Pomodorini bio con il loro succo"}}
+          {"lamponi", %{"name" => "Lamponi surgelati"}}
         ] do
       assert Ingredients.group(%{id => Map.merge(foods[id], patch)}, %{}) == %{}, inspect(patch)
     end
@@ -347,9 +352,13 @@ defmodule Dispensa.CookingTest do
       end
 
     b = Kitchen.initial()
-    assert DynamicRecipes.candidates(Map.delete(catalog, "pasta"), b) == %{}
-    [r] = Map.values(DynamicRecipes.candidates(catalog, b))
-    assert r["template"] == "pasta-legumi"
+
+    with_pulses = fn foods ->
+      for {_, r} <- DynamicRecipes.candidates(foods, b), r["template"] == "pasta-legumi", do: r
+    end
+
+    assert with_pulses.(Map.delete(catalog, "pasta")) == []
+    [r] = with_pulses.(catalog)
     assert r["items"]["pasta"] == 90
   end
 

@@ -19,6 +19,19 @@ La ricerca parte dalle scorte utilizzabili alla data del pasto. Ogni tecnica ind
 
 La conferma salva una sola porzione. Non prenota merce per tutta la settimana. L’avviso sulle quantità richieste anche da altri pasti permette di decidere se cambiare menù. La registrazione sul diario resta il momento del prelievo. Questa separazione consente di esplorare alternative senza alterare saldi o storico.
 
+## Evoluzione del generatore, revisione del piano
+
+Prima di sviluppare, il piano precedente è stato confrontato con misure sul codice di `01dc3f6`. Quattro ipotesi sono cambiate.
+
+| Ipotesi iniziale | Che cosa mostrano le misure | Decisione |
+|---|---|---|
+| Servono altre tecniche per coprire le dispense piccole | Il motore riconosceva 274 prodotti su 631 e ogni tecnica nuova copriva pochi casi | Prima il riconoscimento, poi un modello compositivo a ruoli. Le tecniche curate restano la prima scelta |
+| Una proposta è un successo | Alcune proposte erano troppo povere per un pranzo | Contare a parte i [pasti completi](CUCINA_CON_LE_SCORTE.md#pasti-completi-leggeri-e-spuntini) e dirlo all’utente |
+| Per coprire più negozi serve molto catalogo | Alle catene mancavano poche basi, soprattutto legumi pronti e hummus | Quattro tecniche con soli prodotti Base e [12 prodotti a marchio verificati](FONTI_RICETTE.md#prodotti-a-marchio) |
+| Lo scarto dei carboidrati in Zero cucina è un errore di scelta | È quasi tutto fibra: le etichette le attribuiscono 2 kcal/g e non la contano nei carboidrati | [Nessuna modifica ai pesi](RICETTE_DINAMICHE.md#fibre-e-carboidrati), una metrica in più |
+
+**Uso dell’AI.** Nessuno, neppure in fase editoriale nell’app. Riconoscimento, abbinamenti e preferenze sono regole locali, ripetibili e senza costo. Un modello sarebbe utile per proporre sinonimi di prodotti nuovi, ma oggi restano fuori 57 prodotti su 643 e una lista riletta a mano basta. Un vantaggio misurato manca, quindi non è stato introdotto.
+
 ## Piano incrementale e stato
 
 | Fase | Criterio di verifica | Risultato locale |
@@ -33,13 +46,16 @@ La conferma salva una sola porzione. Non prenota merce per tutta la settimana. L
 | 8. Migliorare Zero cucina e varietà | Ripetere le misure iniziali e aggiungere un campione di controllo con altri profili, negozi e settimane | [25 tecniche e 220 varianti settimanali](RICETTE_DINAMICHE.md#risultati-riproducibili). Su 48 menù lo scarto settimanale medio per i carboidrati in Zero cucina passa dal 9,71% al 7,87% e quello energetico dallo 0,67% all’1,15%. Il campione di 64 menù conferma la direzione di entrambi gli scarti. |
 | 9. Verificare i formati e i negozi | Aggiungere solo corrispondenze riscontrabili. Controllare spesa, peso sgocciolato e istruzioni di cottura | [Cinque catene su 22](RICETTE_DINAMICHE.md#un-supermercato-alla-volta) coprono tutti i pasti in tutte le modalità con i prodotti Base. Bennet si aggiunge a Esselunga, KoRo, Lidl e Tigros. |
 | 10. Usare le scorte anche dopo un fuori menù | Riservare una sola volta le dosi per tutti i pasti ancora previsti quel giorno. Conservare dose, titolo e istruzioni. Evitare conferme superate | [Riequilibrio](CUCINA_CON_LE_SCORTE.md#dopo-un-fuori-menù) con pasti vuoti, indisponibili o protetti. Verificata anche la conferma nel browser con schermo mobile simulato con filtro esclusivo per negozio e una porzione ridotta. |
+| 11. Comporre con poche scorte | Campione di 200 cucine mai guardato durante lo sviluppo, pasti contati per tipo, nessuna tecnica persa aggiungendo prodotti | [Con 8 prodotti](CUCINA_CON_LE_SCORTE.md#campioni-di-verifica) le cucine con almeno una proposta passano da 67 a 174 su 200, quelle con un pasto completo da 23 a 90. |
+| 12. Personalizzare in modo reversibile | Effetto limitato, spiegabile, nullo senza voti, che scompare togliendo il voto | [Taste](RICETTE_DINAMICHE.md#voti-e-diario) senza stato salvato. |
+| 13. Coprire più catene | Settimana completa per ogni catena con Base | 22 catene su 22 in Qualsiasi e Veloce, 8 in Zero cucina, 5 in Con calma. Le catene complete in ogni modalità restano 5. [Limiti di varietà](RICETTE_DINAMICHE.md#un-supermercato-alla-volta). |
 
 ## Sviluppi successivi, in ordine di priorità
 
 1. **Verificare il risultato in cucina.** Provare una dose base e gli estremi adattivi di porridge, biscotti, pasta e tofu. Annotare tempo attivo, cottura, resa, consistenza e gradimento. Correggere le proporzioni sulla base di misure. Versionare i procedimenti che cambiano.
-2. **Ampliare la copertura con poche scorte.** La [diagnosi delle prove](CUCINA_CON_LE_SCORTE.md#dispense-indipendenti-dal-ricettario) mostra che, in dispensa, aumentare le quantità da solo risolve pochi casi. Valutare altre tecniche per pochi ingredienti e forme compatibili con le preparazioni esistenti. Verificare le nuove tecniche su dispense sintetiche diverse da quelle usate per progettarle, compresi casi negativi. Prima di promuoverle al menù settimanale controllare porzione, tempo totale e resa. Non abbassare il minimo di una dose per migliorare il conteggio.
-3. **Estendere la copertura del catalogo.** Con 17 dei 22 negozi presi singolarmente il catalogo incluso copre solo le colazioni. Verificare nuovi prodotti e le corrispondenze con i punti vendita. Per ogni sinonimo aggiungere un esempio ammesso e un controesempio, per esempio farro cotto e farro precotto secco. Se i tempi crescono come nella prova sintetica, valutare un indice dei soli prodotti comuni invalidato a ogni aggiornamento. Conservare scorte e graduatorie nello spazio della singola cucina.
-4. **Rivedere il compromesso tra energia e macro.** Verificare prima le etichette con maggiore differenza fra energia e calcolo sui tre macro. Provare ulteriori basi pronte e ripetere entrambi i campioni, includendo ripetizioni e varietà. Conservare separatamente il valore dichiarato, quello stimato e quello mancante.
+2. **Completare i pasti con poche scorte.** Con 8 prodotti casuali 26 cucine su 200 restano senza proposta e 110 senza un pasto completo. Valutare un suggerimento del singolo acquisto che sblocca più pasti, invece di nuove coppie. Non abbassare il minimo di una dose per migliorare il conteggio.
+3. **Dare varietà alle catene scoperte.** Aldi, Crai, In’s, Iper, Iperal, MD, NaturaSì, Penny, Prix e Unes riempiono la settimana con soli prodotti Base e 7 piatti distinti al massimo. Servono prodotti verificati di quelle catene, a partire da cereali già cotti, tofu e merende. Verificare nuovi prodotti e le corrispondenze con i punti vendita. Per ogni sinonimo aggiungere un esempio ammesso e un controesempio, per esempio farro cotto e farro precotto secco. Se i tempi crescono come nella prova sintetica, valutare un indice dei soli prodotti comuni invalidato a ogni aggiornamento. Conservare scorte e graduatorie nello spazio della singola cucina.
+4. **Mostrare meglio le fibre.** Lo scarto visibile sui carboidrati è in gran parte contabile. Valutare con chi usa l’app se spiegarlo nel riepilogo o se calcolare l’obiettivo tenendo conto delle fibre. È una scelta sul significato dell’obiettivo e non un’ottimizzazione. Conservare separatamente il valore dichiarato, quello stimato e quello mancante.
 5. **Distinguere i lotti.** Prima di destinare scorte con scadenze diverse a più pasti, definire il criterio di scarico e ripristino per lotto, le correzioni manuali e la migrazione dei saldi preesistenti. Il modello attuale evita di inventare una provenienza.
 6. **Valutare dati aperti e assistenza editoriale.** Eventuale prova isolata su un piccolo insieme di revisioni Wikibooks con attribuzione e diritti tracciabili. Per l’AI confrontare la proposta di sinonimi su nomi pubblici con una lista revisionata a mano, misurando falsi positivi, tempo risparmiato e costo. Le approvazioni dei ruoli restano esplicite e verificate da test. Nessun servizio AI aggiunto alla generazione o ai test.
 

@@ -2,6 +2,18 @@
 
 Ultima verifica del 22 dicembre 2026. Questa pagina integra il [README](../README.md). Verificare sempre i riferimenti Git prima di riprendere il lavoro. Le sezioni numerate riportano lo storico.
 
+## Evoluzione del generatore, 22 dicembre 2026
+
+Ramo `claude/project-thread-57kqak` da `01dc3f6`, da rivedere in pull request. Nessuna migrazione, dipendenza, chiamata esterna o modifica ai pasti salvati.
+
+- **Poche scorte.** [Forme, componenti e coppie ammesse](CUCINA_CON_LE_SCORTE.md#dal-prodotto-al-piatto-con-pochi-ingredienti). I prodotti riconosciuti passano da 274 a 586. [Prima e dopo](CUCINA_CON_LE_SCORTE.md#campioni-di-verifica) su campioni nuovi.
+- **Preferenze.** [Voti e diario](RICETTE_DINAMICHE.md#voti-e-diario) senza nuovo stato.
+- **Negozi.** [Copertura e limiti](RICETTE_DINAMICHE.md#un-supermercato-alla-volta), con [12 prodotti verificati](FONTI_RICETTE.md#prodotti-a-marchio).
+- **Nutrizione.** [Le fibre spiegano lo scarto dei carboidrati](RICETTE_DINAMICHE.md#fibre-e-carboidrati). Pesi invariati.
+- **Verifiche.** Formattazione, compilazione con avvisi come errori e 561 test su Linux con Elixir 1.18.4, OTP 27 e PostgreSQL locale in quattro partizioni con database separati. Eseguiti i due script completi. Anteprima con le scorte e alternative provate in Chromium a 390 px con dati sintetici. Nessun dispositivo fisico e nessuna prova in cucina.
+
+[Decisioni e priorità](PIANO_RICETTE.md#evoluzione-del-generatore-revisione-del-piano).
+
 ## Nuove schermate da telefono, 22 dicembre 2026
 
 Ramo `claude/project-thread-gy2wfw` da `a414e60`, da rivedere in pull request. Cambiano Menù, Cambia pasto, Scopri e In casa. [Uso](../README.md#navigazione-da-telefono). La Spesa della settimana corrente parte da oggi tramite `Kitchen.upcoming/2`, usata anche per il budget. Gli stili sono in `priv/static/pages.css`.

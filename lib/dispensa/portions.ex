@@ -40,7 +40,7 @@ defmodule Dispensa.Portions do
 
   # Store the products that must scale together. A smaller garnish
   # should not shrink the entire plate, e.g. tomatoes on pesto pasta.
-  @whole [:marinara, :soy_burger, :wrap]
+  @whole [:marinara, :soy_burger, :wrap, :patty, :bar]
 
   # Three wraps to the 360 g pack. The weight is specific to this
   # barcode. Other wraps cannot inherit it from the pack size alone.
@@ -51,6 +51,14 @@ defmodule Dispensa.Portions do
   def base(:grain, %{"pack" => size}, amount)
       when is_number(size) and size < amount and size * 10 >= amount * 9 and size == trunc(size),
       do: trunc(size)
+
+  # Patties are sold in even packs: half a pack is one serving of whole
+  # pieces. Bars and single-serving meals are eaten as they are sold.
+  def base(:patty, %{"pack" => size}, _) when is_number(size), do: ceil(size / 2)
+  def base(:bar, %{"pack" => size}, _) when is_number(size), do: trunc(size)
+
+  def base(:ready_meal, %{"pack" => size}, _) when is_number(size) and size <= 260,
+    do: trunc(size)
 
   def base(_, _, amount), do: amount
 

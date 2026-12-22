@@ -173,6 +173,24 @@ defmodule Dispensa.DynamicRecipes.Pantry do
     end
   end
 
+  # Techniques that also belong in the menu with shopping. They need only
+  # staples sold everywhere, so they keep a week possible in a retailer with
+  # few catalogued products. The dish is the same one offered from the pantry.
+  @weekly %{
+    "pasta-pomodoro" => [:pasta, :sauce, :oil],
+    "pasta-ragu-secco" => [:pasta, :dry_ragu, :sauce, :soffritto, :oil],
+    "zuppa" => [:soup, :bread],
+    "frutta-crema" => [:fruit, :peanut, :nuts]
+  }
+
+  def weekly do
+    for %{id: id} = extra <- extras(), kept = @weekly[id] do
+      extra
+      |> Map.update!(:roles, &Keyword.take(&1, kept))
+      |> Map.put(:flexible, true)
+    end
+  end
+
   # Alternative roles carry their own dose and preparation. A spread
   # cannot replace an equal weight of whole fruit, nor fresh tomatoes
   # an identical amount of concentrated sauce.

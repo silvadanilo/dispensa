@@ -62,22 +62,31 @@ defmodule VerifyRecipes do
 
     for mode <- @modes do
       plans =
-        for {energy, protein, fat} <- profiles, offset <- 0..3 do
-          week = Date.add(start, offset * 7) |> Date.to_iso8601()
+        for(
+          {energy, protein, fat} <- profiles,
+          offset <- 0..3,
+          do: {energy, protein, fat, offset}
+        )
+        |> Task.async_stream(
+          fn {energy, protein, fat, offset} ->
+            week = Date.add(start, offset * 7) |> Date.to_iso8601()
 
-          targets =
-            Map.merge(kitchen["targets"], %{
-              "kcal" => energy,
-              "protein" => protein,
-              "fat" => fat,
-              "carbs" => (energy - 9 * fat - 4 * protein) / 4,
-              "set" => true
-            })
+            targets =
+              Map.merge(kitchen["targets"], %{
+                "kcal" => energy,
+                "protein" => protein,
+                "fat" => fat,
+                "carbs" => (energy - 9 * fat - 4 * protein) / 4,
+                "set" => true
+              })
 
-          input = Map.put(kitchen, "targets", targets)
-          {:ok, next} = Kitchen.generate(input, week, foods, recipes, {:week, mode}, start)
-          check(next, week, foods, recipes, mode, shops)
-        end
+            input = Map.put(kitchen, "targets", targets)
+            {:ok, next} = Kitchen.generate(input, week, foods, recipes, {:week, mode}, start)
+            check(next, week, foods, recipes, mode, shops)
+          end,
+          timeout: :infinity
+        )
+        |> Enum.map(fn {:ok, plan} -> plan end)
 
       IO.inspect(
         %{
@@ -86,9 +95,11 @@ defmodule VerifyRecipes do
           dynamic: range(plans, :dynamic),
           families: range(plans, :families),
           label_gap_kcal_per_day: mean(plans, :label_gap),
+          fibre_kcal_per_day: mean(plans, :fibre_kcal),
           kcal_error_pct: mean(plans, :kcal_error),
           protein_error_pct: mean(plans, :protein_error),
           carbs_error_pct: mean(plans, :carbs_error),
+          carbs_with_fibre_error_pct: mean(plans, :fibre_carbs_error),
           fat_error_pct: mean(plans, :fat_error)
         },
         label: mode
@@ -102,6 +113,7 @@ defmodule VerifyRecipes do
           kcal_error_pct: mean(days, :kcal_error),
           protein_error_pct: mean(days, :protein_error),
           carbs_error_pct: mean(days, :carbs_error),
+          carbs_with_fibre_error_pct: mean(days, :fibre_carbs_error),
           fat_error_pct: mean(days, :fat_error),
           same_dynamic_main: Enum.count(days, & &1.same_main),
           same_lead_product: Enum.count(days, & &1.same_lead),
@@ -189,7 +201,7 @@ defmodule VerifyRecipes do
     28 = map_size(meals)
     dishes = audit(meals, foods, recipes, mode, shops)
 
-    totals = Planner.totals(foods, Kitchen.sum(meals, recipes))
+    totals = totals(foods, Kitchen.sum(meals, recipes))
     dynamic = Enum.filter(dishes, & &1["template"])
 
     daily =
@@ -208,7 +220,7 @@ defmodule VerifyRecipes do
           |> elem(0)
         end
 
-        totals = Planner.totals(foods, Kitchen.sum(day_meals, recipes))
+        totals = totals(foods, Kitchen.sum(day_meals, recipes))
         same_lead = lead.("lunch") == lead.("dinner")
 
         Map.merge(errors(totals, body["targets"], 1), %{
@@ -226,17 +238,31 @@ defmodule VerifyRecipes do
     Map.merge(errors(totals, body["targets"], 7), %{
       daily: daily,
       label_gap: (totals.kcal - macro_energy) / 7,
+      fibre_kcal: 2 * totals.fibre / 7,
       distinct: length(Enum.uniq_by(dishes, & &1["id"])),
       dynamic: length(dynamic),
       families: length(Enum.uniq_by(dynamic, & &1["template"]))
     })
   end
 
+  # Missing fibre counts as zero: the energy it explains is a lower bound.
+  defp totals(foods, items) do
+    fibre =
+      for {id, q} <- items, reduce: 0.0, do: (sum -> sum + (foods[id]["fiber"] || 0) * q / 100)
+
+    Map.put(Planner.totals(foods, items), :fibre, fibre)
+  end
+
+  # Labels count 2 kcal per gram of fibre. The carbohydrate target is the
+  # energy left by protein and fat at 4 kcal per gram, so two grams of fibre
+  # take the place of one gram of carbohydrate.
   defp errors(totals, targets, days) do
     %{
       kcal_error: abs(totals.kcal / (days * targets["kcal"]) - 1) * 100,
       protein_error: abs(totals.protein / (days * targets["protein"]) - 1) * 100,
       carbs_error: abs(totals.carbs / (days * targets["carbs"]) - 1) * 100,
+      fibre_carbs_error:
+        abs((totals.carbs + totals.fibre / 2) / (days * targets["carbs"]) - 1) * 100,
       fat_error: abs(totals.fat / (days * targets["fat"]) - 1) * 100
     }
   end
