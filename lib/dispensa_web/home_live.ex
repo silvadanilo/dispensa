@@ -1,7 +1,19 @@
 defmodule DispensaWeb.HomeLive do
   use Phoenix.LiveView
   import DispensaWeb.Display
-  alias Dispensa.{Discovery, DynamicRecipes, Intake, Kitchen, Planner, Product, Profile, Stores}
+
+  alias Dispensa.{
+    Barcode,
+    Discovery,
+    DynamicRecipes,
+    Intake,
+    Kitchen,
+    Planner,
+    Product,
+    Profile,
+    Stores
+  }
+
   alias DispensaWeb.PantryPreview
 
   @slots ~w(breakfast lunch snack dinner)
@@ -10,20 +22,40 @@ defmodule DispensaWeb.HomeLive do
   @days ~w(0 1 2 3 4 5 6)
 
   @impl true
-  def mount(params, session, socket) do
-    case DispensaWeb.Auth.kitchen(session) do
-      {:ok, scope} ->
-        doc = Kitchen.load(scope)
+  def mount(params, _session, socket) do
+    mount_kitchen(socket, socket.assigns.scope, socket.assigns.doc, params)
+  end
 
-        if Profile.onboarding?(scope, doc.body) do
-          {:ok, redirect(socket, to: "/profilo")}
-        else
-          mount_kitchen(socket, scope, doc, params)
-        end
+  @impl true
+  def handle_params(params, _uri, socket) do
+    a = socket.assigns
+    tab = if params["tab"] in @tabs, do: params["tab"], else: "menu"
+    date = parse_date(params["date"], a.today)
 
-      :error ->
-        {:ok, redirect(socket, to: "/login")}
-    end
+    socket =
+      if tab != a.tab do
+        default_store = if tab == "catalog" and a.prefs["preferred"] != [], do: "mine", else: ""
+
+        assign(socket,
+          page_title: tab_title(tab),
+          tab: tab,
+          panel: nil,
+          pantry: nil,
+          return_panel: nil,
+          lookup: nil,
+          query: "",
+          store: default_store,
+          filter: "",
+          slot: nil,
+          limit: 36,
+          ingredient_search: ""
+        )
+      else
+        socket
+      end
+
+    socket = if date != socket.assigns.date, do: open_day(socket, date), else: socket
+    {:noreply, socket}
   end
 
   defp mount_kitchen(socket, scope, doc, params) do
@@ -31,27 +63,40 @@ defmodule DispensaWeb.HomeLive do
     if connected?(socket), do: Discovery.subscribe()
     catalog = Discovery.snapshot()
 
+    tab = if params["tab"] in @tabs, do: params["tab"], else: "menu"
+    date = parse_date(params["date"], today)
+
+    default_store =
+      if tab == "catalog" and doc.body["stores"]["preferred"] != [], do: "mine", else: ""
+
     socket =
       socket
       |> assign(
+        page_title: tab_title(tab),
         today: today,
-        tab: if(params["tab"] == "pantry", do: "pantry", else: "menu"),
+        tab: tab,
         query: "",
         range: "week",
-        store: "",
+        store: default_store,
         filter: "",
         panel: nil,
         pantry: nil,
+        return_panel: nil,
+        last_buy: nil,
         slot: nil,
         product_id: nil,
         lookup: nil,
         draft: %{},
+        draft_code: nil,
+        draft_rev: 0,
         edit: %{},
         edit_name: "",
         trial_edit: nil,
         base_foods: catalog.foods,
         index: catalog.candidates,
         scan_status: catalog.status,
+        catalog_rev: 0,
+        recipes_key: nil,
         limit: 36,
         ingredient_search: "",
         base_recipes: Kitchen.catalog("recipes"),
@@ -59,7 +104,30 @@ defmodule DispensaWeb.HomeLive do
         doc: doc
       )
 
-    {:ok, open_day(socket, today)}
+    {:ok, open_day(socket, date)}
+  end
+
+  defp parse_date(raw, today) when is_binary(raw) do
+    with {:ok, date} <- Date.from_iso8601(raw),
+         true <- abs(Date.diff(date, today)) <= 366 do
+      date
+    else
+      _ -> today
+    end
+  end
+
+  defp parse_date(_, today), do: today
+
+  defp home_path(tab, date, today) do
+    query =
+      []
+      |> then(fn q -> if date != today, do: [{"date", Date.to_iso8601(date)} | q], else: q end)
+      |> then(fn q -> if tab != "menu", do: [{"tab", tab} | q], else: q end)
+
+    case query do
+      [] -> "/"
+      list -> "/?" <> URI.encode_query(list)
+    end
   end
 
   defp open_day(socket, date) do
@@ -73,7 +141,8 @@ defmodule DispensaWeb.HomeLive do
         week: week,
         monday: Date.beginning_of_week(date),
         pantry: nil,
-        panel: nil
+        panel: nil,
+        return_panel: nil
       )
 
     a = socket.assigns
@@ -107,7 +176,18 @@ defmodule DispensaWeb.HomeLive do
     personal_codes = MapSet.new(Map.values(b["foods"]), & &1["barcode"])
     f = Discovery.for_kitchen(a.base_foods, b)
     hints = Dispensa.Costs.planning(b, f, a.week, a.today)
-    r = DynamicRecipes.expand(a.base_recipes, f, b, false, hints)
+
+    recipes_key =
+      {a.catalog_rev,
+       :erlang.phash2(
+         {b["foods"], b["recipes"], b["ratings"], b["recipe_ratings"], b["stores"], b["stock"],
+          b["targets"], hints}
+       )}
+
+    r =
+      if a.recipes_key == recipes_key and is_map(a[:recipes]),
+        do: a.recipes,
+        else: DynamicRecipes.expand(a.base_recipes, f, b, false, hints)
 
     candidates = Map.reject(a.index, fn {code, _} -> MapSet.member?(personal_codes, code) end)
     meals = Kitchen.meals(b, a.week)
@@ -130,6 +210,7 @@ defmodule DispensaWeb.HomeLive do
       foods: f,
       candidates: candidates,
       recipes: r,
+      recipes_key: recipes_key,
       meals: meals,
       day_modes: Kitchen.day_modes(b, a.week),
       exceptions: Kitchen.exceptions(b, a.week),
@@ -147,10 +228,10 @@ defmodule DispensaWeb.HomeLive do
     )
   end
 
-  defp persist(socket, body, message \\ nil) do
+  defp persist(socket, body, message \\ nil, after_save \\ []) do
     case Kitchen.save(socket.assigns.doc, body) do
       {:ok, doc} ->
-        saved = refresh(socket, doc)
+        saved = socket |> assign(after_save) |> refresh(doc)
         if message, do: put_flash(saved, :info, message), else: saved
 
       :stale ->
@@ -168,7 +249,11 @@ defmodule DispensaWeb.HomeLive do
   def handle_event(event, params, socket) do
     today = today_in_rome()
     before = socket.assigns
-    socket = clear_flash(socket)
+
+    socket =
+      socket
+      |> clear_flash()
+      |> then(fn s -> if event == "undo-buy", do: s, else: assign(s, :last_buy, nil) end)
 
     socket =
       if today != before.today do
@@ -197,10 +282,13 @@ defmodule DispensaWeb.HomeLive do
   defp act("nav", %{"tab" => tab}, s, a) when tab in @tabs do
     filter = if tab == "catalog" and a.prefs["preferred"] != [], do: "mine", else: ""
 
-    assign(s,
+    s
+    |> assign(
+      page_title: tab_title(tab),
       tab: tab,
       panel: nil,
       pantry: nil,
+      return_panel: nil,
       lookup: nil,
       query: "",
       store: filter,
@@ -209,17 +297,25 @@ defmodule DispensaWeb.HomeLive do
       limit: 36,
       ingredient_search: ""
     )
+    |> push_patch(to: home_path(tab, a.date, a.today))
   end
 
-  defp act("dismiss", _, s, _), do: s
-  defp act("close", _, s, _), do: assign(s, panel: nil, lookup: nil, pantry: nil)
+  defp act("dismiss", _, s, _), do: assign(s, last_buy: nil)
 
-  defp act("day", %{"value" => v}, s, a) when v in @days,
-    do: open_day(s, Date.add(a.monday, String.to_integer(v)))
+  defp act("close", _, s, _),
+    do: assign(s, panel: nil, return_panel: nil, lookup: nil, pantry: nil)
+
+  defp act("back-modal", _, s, %{return_panel: panel}) when panel in ~w(meal compose),
+    do: assign(s, panel: panel, return_panel: nil, product_id: nil)
+
+  defp act("day", %{"value" => v}, s, a) when v in @days do
+    date = Date.add(a.monday, String.to_integer(v))
+    s |> open_day(date) |> push_patch(to: home_path(a.tab, date, a.today))
+  end
 
   defp act("week", %{"step" => step}, s, a) when step in ["7", "-7", "0"] do
     date = if step == "0", do: a.today, else: Date.add(a.date, String.to_integer(step))
-    open_day(s, date)
+    s |> open_day(date) |> push_patch(to: home_path(a.tab, date, a.today))
   end
 
   defp act("save-stores", params, s, a) do
@@ -247,8 +343,9 @@ defmodule DispensaWeb.HomeLive do
         {:ok, b} = Kitchen.generate(body, a.week, a.foods, a.recipes, :all, a.today)
 
         s
-        |> assign(tab: "menu")
+        |> assign(tab: "menu", page_title: tab_title("menu"))
         |> persist(b, "Obiettivi salvati e settimana aggiornata.")
+        |> push_patch(to: home_path("menu", a.date, a.today))
 
       {:error, msg} ->
         put_flash(s, :error, msg)
@@ -375,18 +472,25 @@ defmodule DispensaWeb.HomeLive do
        when not is_nil(offer) do
     case PantryPreview.confirm(a) do
       {:ok, body} ->
-        s
-        |> assign(
-          tab: "menu",
-          panel: nil,
-          pantry: nil,
-          slot: nil,
-          week: p.week,
-          monday: p.monday,
-          date: p.date,
-          day: p.day
-        )
-        |> persist(body, "Pasto fissato nel menù. Le scorte si scalano quando lo registri.")
+        msg = "Pasto fissato nel menù. Le scorte si scalano quando lo registri."
+
+        saved =
+          persist(s, body, msg,
+            tab: "menu",
+            page_title: tab_title("menu"),
+            panel: nil,
+            return_panel: nil,
+            pantry: nil,
+            slot: nil,
+            week: p.week,
+            monday: p.monday,
+            date: p.date,
+            day: p.day
+          )
+
+        if saved.assigns.flash["error"],
+          do: saved,
+          else: push_patch(saved, to: home_path("menu", p.date, a.today))
 
       :changed ->
         s
@@ -524,7 +628,10 @@ defmodule DispensaWeb.HomeLive do
 
       r && Planner.suggestible?(r, a.foods) && Kitchen.available?(a.b, r, a.foods) &&
           slot in r["slots"] ->
-        save_meal(assign(s, tab: "menu"), a, a.b, k, %{"id" => id, "pin" => true})
+        s
+        |> assign(tab: "menu", page_title: tab_title("menu"))
+        |> save_meal(a, a.b, k, %{"id" => id, "pin" => true})
+        |> push_patch(to: home_path("menu", a.date, a.today))
 
       true ->
         put_flash(
@@ -596,7 +703,7 @@ defmodule DispensaWeb.HomeLive do
   defp act("candidate", %{"code" => code}, s, a) do
     if row = a.candidates[code] do
       draft = row |> Map.merge(row["preview"] || %{}) |> Map.put("candidate", true)
-      socket = assign(s, panel: "new", lookup: nil, draft: draft)
+      socket = assign(s, panel: "new", lookup: nil, draft: draft, draft_code: code, draft_rev: 0)
 
       if is_nil(row["check"]) do
         act("lookup", %{"code" => code}, socket, socket.assigns)
@@ -609,7 +716,12 @@ defmodule DispensaWeb.HomeLive do
   end
 
   defp act("product", %{"id" => id}, s, a) do
-    if a.foods[id], do: assign(s, panel: "product", product_id: id), else: s
+    if a.foods[id] do
+      ret = if a.panel in ~w(meal compose), do: a.panel, else: nil
+      assign(s, panel: "product", return_panel: ret, product_id: id)
+    else
+      s
+    end
   end
 
   defp act("stock", p, s, a) do
@@ -626,45 +738,93 @@ defmodule DispensaWeb.HomeLive do
 
   defp act("buy", %{"id" => id}, s, a) do
     if row = purchase(a, id) do
-      b = update_in(a.b, ["stock", id], &((&1 || 0) + row.buy))
+      b = update_in(a.b, ["stock", id], &Product.round_qty((&1 || 0) + row.buy))
 
-      persist(
-        s,
-        b,
-        "Aggiunti in dispensa #{fmt(row.buy)} #{row.food["unit"]} di #{row.food["name"]}."
-      )
+      case persist(s, b) do
+        %{assigns: %{flash: %{"error" => _}}} = conflict ->
+          conflict
+
+        saved ->
+          saved
+          |> assign(
+            last_buy: %{
+              id: id,
+              delta: row.buy,
+              name: row.food["name"],
+              unit: row.food["unit"]
+            }
+          )
+          |> put_flash(
+            :info,
+            "Aggiunti in dispensa #{fmt(row.buy)} #{row.food["unit"]} di #{row.food["name"]}."
+          )
+      end
     else
       s
     end
   end
 
-  defp act("new", _, s, _), do: assign(s, panel: "new", draft: %{}, lookup: nil)
+  defp act("undo-buy", _, s, %{last_buy: %{id: id, delta: delta, name: name}} = a) do
+    current = a.b["stock"][id] || 0
+    next = Product.round_qty(max(0, current - delta))
+    b = put_in(a.b, ["stock", id], next)
 
-  defp act("lookup", %{"code" => code}, s, %{lookup: nil} = a) when byte_size(code) in 8..64 do
+    case persist(assign(s, last_buy: nil), b) do
+      %{assigns: %{flash: %{"error" => _}}} = conflict -> conflict
+      saved -> put_flash(saved, :info, "Acquisto di #{name} annullato.")
+    end
+  end
+
+  defp act("new", _, s, _),
+    do: assign(s, panel: "new", draft: %{}, draft_code: nil, draft_rev: 0, lookup: nil)
+
+  defp act("draft-code", %{"code" => raw}, s, %{panel: "new"} = a) when is_binary(raw) do
+    if a.draft["candidate"] == true do
+      s
+    else
+      trimmed = String.trim(raw)
+      code = if trimmed == "", do: nil, else: Barcode.normalize(trimmed) || trimmed
+      assign(s, draft: Map.put(a.draft, "barcode", code))
+    end
+  end
+
+  defp act("lookup", %{"code" => raw}, s, %{lookup: nil} = a) when is_binary(raw) do
     candidate = a.draft["candidate"] == true
-    code = if candidate, do: a.draft["barcode"], else: code
-    topic = Product.uid()
-    Phoenix.PubSub.subscribe(Dispensa.PubSub, topic)
+    cleaned = raw |> String.trim() |> then(&Regex.replace(~r/[\s-]+/, &1, ""))
+    code = if candidate, do: a.draft["barcode"], else: cleaned
 
-    case Oban.insert(
-           Dispensa.LookupWorker.new(%{
-             "code" => code,
-             "topic" => topic,
-             "candidate" => candidate
-           })
-         ) do
-      {:ok, _} ->
-        Process.send_after(
-          self(),
-          {:preview, topic, {:error, "Tempo scaduto. Inserisci l’etichetta a mano."}},
-          15_000
-        )
+    if is_binary(code) and byte_size(code) in 8..64 do
+      topic = Product.uid()
+      Phoenix.PubSub.subscribe(Dispensa.PubSub, topic)
 
-        assign(s, lookup: topic)
+      case Oban.insert(
+             Dispensa.LookupWorker.new(%{
+               "code" => code,
+               "topic" => topic,
+               "candidate" => candidate
+             })
+           ) do
+        {:ok, _} ->
+          Process.send_after(
+            self(),
+            {:preview, topic, {:error, "Tempo scaduto. Inserisci l’etichetta a mano."}},
+            15_000
+          )
 
-      _ ->
-        Phoenix.PubSub.unsubscribe(Dispensa.PubSub, topic)
-        put_flash(s, :error, "Ricerca non disponibile.")
+          draft =
+            case Barcode.normalize(code) do
+              nil -> a.draft
+              valid -> Map.put(a.draft, "barcode", valid)
+            end
+
+          assign(s, lookup: topic, draft: draft)
+
+        _ ->
+          Phoenix.PubSub.unsubscribe(Dispensa.PubSub, topic)
+          put_flash(s, :error, "Ricerca non disponibile.")
+      end
+    else
+      put_flash(s, :error, "Controlla le cifre del codice a barre.")
     end
   end
 
@@ -766,21 +926,24 @@ defmodule DispensaWeb.HomeLive do
     s
     |> assign(
       panel: "product",
+      return_panel: nil,
       product_id: f["id"],
       query: "",
       range: "week",
       store: "",
       filter: "",
-      tab: "catalog"
+      tab: "catalog",
+      page_title: tab_title("catalog")
     )
     |> persist(b)
+    |> push_patch(to: home_path("catalog", a.date, a.today))
   end
 
   defp save_meal(s, a, b, k, m) do
     b = DynamicRecipes.remember(b, a.recipes[m["id"]])
 
     s
-    |> assign(panel: nil)
+    |> assign(panel: nil, return_panel: nil)
     |> persist(put_in(b, ["weeks", a.week, "meals", k], m), "Pasto fissato nel menù.")
   end
 
@@ -837,7 +1000,11 @@ defmodule DispensaWeb.HomeLive do
                else: %{}
 
           {:noreply,
-           assign(s, draft: Map.merge(Map.drop(original, Dispensa.Nutrients.keys()), draft))}
+           assign(s,
+             draft: Map.merge(Map.drop(original, Dispensa.Nutrients.keys()), draft),
+             draft_code: draft["barcode"],
+             draft_rev: s.assigns.draft_rev + 1
+           )}
 
         {:error, msg} ->
           {:noreply, put_flash(s, :error, msg)}
@@ -852,11 +1019,31 @@ defmodule DispensaWeb.HomeLive do
   defp reload_catalog(s) do
     data = Discovery.snapshot()
 
-    s
-    |> assign(base_foods: data.foods, index: data.candidates, scan_status: data.status)
-    |> refresh(s.assigns.doc)
+    socket =
+      s
+      |> assign(
+        base_foods: data.foods,
+        index: data.candidates,
+        scan_status: data.status,
+        catalog_rev: s.assigns.catalog_rev + 1
+      )
+      |> refresh(s.assigns.doc)
+
+    if socket.assigns.panel == "product" and
+         is_nil(socket.assigns.foods[socket.assigns.product_id]) do
+      assign(socket, panel: nil, product_id: nil)
+    else
+      socket
+    end
   end
 
   @impl true
   def render(assigns), do: DispensaWeb.Screens.home(assigns)
+
+  defp tab_title("menu"), do: "Menù"
+  defp tab_title("catalog"), do: "Scopri"
+  defp tab_title("pantry"), do: "In casa"
+  defp tab_title("shopping"), do: "Spesa"
+  defp tab_title("settings"), do: "Preferenze"
+  defp tab_title(_), do: "Menù"
 end

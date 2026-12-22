@@ -204,10 +204,14 @@ defmodule Dispensa.MealChanges do
   defp unit(_), do: "ml"
 
   defp identify(raw, foods) do
-    name = raw |> String.replace(~r/^(?:i|il|lo|la|le|gli) /u, "") |> words()
+    name =
+      raw
+      |> String.replace(~r/^(?:(?:i|il|lo|la|le|gli)\s+|l['’]\s*)/u, "")
+      |> words()
 
     candidates =
       for {id, f} <- foods,
+          is_nil(f["duplicate_of"]),
           label = words("#{f["name"]} #{f["brand"]}"),
           name != [] and (name == [f["barcode"]] or Enum.all?(name, &(&1 in label))),
           do: id

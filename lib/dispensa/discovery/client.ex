@@ -40,30 +40,98 @@ defmodule Dispensa.Discovery.Client do
     end
   end
 
+  @max_bytes 4_000_000
+
   defp request(url) do
+    uri = URI.parse(url)
     contact = System.get_env("OFF_CONTACT", "https://" <> System.get_env("PHX_HOST", "localhost"))
+    path = (uri.path || "/") <> if(uri.query, do: "?" <> uri.query, else: "")
 
     headers = [
-      {~c"user-agent", ~c"Dispensa/0.2 (#{contact})"},
-      {~c"accept-encoding", ~c"identity"}
+      {"user-agent", "Dispensa/0.2 (#{contact})"},
+      {"accept-encoding", "identity"}
     ]
+
+    timeout = if uri.host == "world.openfoodfacts.org", do: 8_000, else: 18_000
+    deadline = System.monotonic_time(:millisecond) + timeout
 
     opts = [
-      timeout:
-        if(String.starts_with?(url, "https://world.openfoodfacts.org/"), do: 8_000, else: 18_000),
-      connect_timeout: 6_000,
-      autoredirect: false,
-      ssl: :httpc.ssl_verify_host_options(true)
+      mode: :passive,
+      protocols: [:http1],
+      transport_opts: [cacerts: :public_key.cacerts_get(), timeout: 6_000, send_timeout: 6_000]
     ]
 
-    case :httpc.request(:get, {String.to_charlist(url), headers}, opts, body_format: :binary) do
-      {:ok, {{_, 200, _}, _, body}} when byte_size(body) <= 4_000_000 -> {:ok, body}
-      {:ok, {{_, 404, _}, _, _}} -> {:error, :missing}
-      {:ok, {{_, 429, _}, _, _}} -> {:error, :rate_limit}
-      {:ok, {{_, 503, _}, _, _}} -> {:error, :busy}
+    with {:ok, conn} <- Mint.HTTP.connect(:https, uri.host, 443, opts) do
+      try do
+        with {:ok, next, ref} <- Mint.HTTP.request(conn, "GET", path, headers, nil),
+             {:ok, status, body} <- receive_response(next, ref, deadline, nil, [], 0) do
+          case status do
+            200 -> {:ok, body}
+            404 -> {:error, :missing}
+            429 -> {:error, :rate_limit}
+            503 -> {:error, :busy}
+            _ -> {:error, :unavailable}
+          end
+        else
+          _ -> {:error, :unavailable}
+        end
+      after
+        Mint.HTTP.close(conn)
+      end
+    else
       _ -> {:error, :unavailable}
     end
   rescue
     _ -> {:error, :unavailable}
+  end
+
+  defp receive_response(conn, ref, deadline, status, chunks, size) do
+    remaining = deadline - System.monotonic_time(:millisecond)
+
+    if remaining > 0 do
+      case Mint.HTTP.recv(conn, 0, remaining) do
+        {:ok, next, events} ->
+          case consume(events, ref, status, chunks, size) do
+            {:cont, code, acc, bytes} -> receive_response(next, ref, deadline, code, acc, bytes)
+            result -> result
+          end
+
+        {:error, _conn, _reason, events} when is_list(events) and events != [] ->
+          case consume(events, ref, status, chunks, size) do
+            {:ok, _, _} = ok -> ok
+            _ -> :error
+          end
+
+        _ ->
+          :error
+      end
+    else
+      :error
+    end
+  end
+
+  defp consume(events, ref, status, chunks, size) do
+    Enum.reduce_while(events, {:cont, status, chunks, size}, fn
+      {:status, ^ref, code}, {:cont, _, acc, bytes} ->
+        if code == 200,
+          do: {:cont, {:cont, code, acc, bytes}},
+          else: {:cont, {:cont, code, [], 0}}
+
+      {:headers, ^ref, _}, state ->
+        {:cont, state}
+
+      {:data, ^ref, _data}, {:cont, code, acc, bytes} when code != 200 and not is_nil(code) ->
+        {:cont, {:cont, code, acc, bytes}}
+
+      {:data, ^ref, data}, {:cont, code, acc, bytes} when bytes + byte_size(data) <= @max_bytes ->
+        {:cont, {:cont, code, [data | acc], bytes + byte_size(data)}}
+
+      {:done, ^ref}, {:cont, code, acc, _} when is_integer(code) ->
+        body = if code == 200, do: acc |> Enum.reverse() |> IO.iodata_to_binary(), else: ""
+        {:halt, {:ok, code, body}}
+
+      _, _ ->
+        {:halt, :error}
+    end)
   end
 end

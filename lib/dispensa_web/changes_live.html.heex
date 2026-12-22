@@ -1,24 +1,10 @@
 <div id="meal-changes" class="profile-page">
-  <header>
-    <div class="top">
-      <a class="brand" href="/">
-        <img src="/art/logo.svg" alt="" width="38" height="38" />Dispensa
-      </a>
-      <a class="text-btn" href="/">Torna al menù →</a>
-    </div>
-  </header>
+  <a class="sr-only" href="#main-content">Vai al contenuto</a>
+  <.app_header back_href="/" back_label="← Menù" />
   <div class="lost" role="status">Connessione interrotta. Ricontrolla la bozza.</div>
-  <main>
+  <main id="main-content">
     <div class="narrow">
-      <button
-        :for={k <- [:info, :error]}
-        :if={Phoenix.Flash.get(@flash, k)}
-        role="alert"
-        class={["status-banner", k]}
-        phx-click="dismiss"
-      >
-        {Phoenix.Flash.get(@flash, k)} <span aria-hidden="true">×</span>
-      </button>
+      <.flash_banner flash={@flash} id="changes-flash" />
       <div class="profile-heading">
         <p class="eyebrow">Menù della settimana</p>
         <h1>Correggi i pasti</h1>
@@ -54,7 +40,7 @@
               </small>
             <% end %>
             <input type="hidden" name="apply" value="yes" />
-            <button class="primary">Conferma modifica</button>
+            <button class="primary" phx-disable-with="Salvo…">Conferma modifica</button>
             <button class="text-btn" type="button" phx-click="cancel">Annulla</button>
           </form>
         </section>
@@ -105,6 +91,7 @@
                 name="message"
                 rows="2"
                 maxlength="300"
+                phx-debounce="250"
                 required
                 placeholder="Modifica il pasto selezionato…"
                 disabled={@busy}
@@ -117,9 +104,16 @@
               </button>
             </form>
             <%= if @voice do %>
-              <form id="audio-upload" phx-change="voice-change" phx-submit="voice-change">
+              <form
+                id="audio-upload"
+                phx-change="voice-change"
+                phx-submit="voice-change"
+                hidden={@uploads.voice.entries == []}
+              >
                 <.live_file_input upload={@uploads.voice} hidden tabindex="-1" />
-                <span :for={e <- @uploads.voice.entries}>Caricamento {e.progress}%</span>
+                <span :for={e <- @uploads.voice.entries} data-upload-entry>
+                  Caricamento {e.progress}%
+                </span>
               </form>
               <small id="recording-status" role="status" phx-update="ignore">
                 Massimo 60 secondi. Controlla la trascrizione prima dell’anteprima.
@@ -142,25 +136,36 @@
             <form id="food-change" phx-change="ingredients" phx-submit="preview">
               <label>
                 Ingrediente
-                <select name="from">
+                <select name="from" disabled={@busy}>
                   <option :for={{id, q} <- Enum.sort(@items)} selected={id == @from} value={id}>
                     {@foods[id]["name"]} · {fmt(q)} {@foods[id]["unit"]}
                   </option>
                 </select>
               </label>
               <label>
+                Filtra sostituto (facoltativo)
+                <input
+                  type="search"
+                  name="food_search"
+                  value={@food_search}
+                  placeholder="Nome, marca o ingrediente"
+                  maxlength="90"
+                  phx-debounce="180"
+                  disabled={@busy}
+                />
+              </label>
+              <label>
                 Sostituisci con
-                <select name="to">
+                <select name="to" disabled={@busy}>
                   <option value="" selected={!@to}>Mantieni l’ingrediente</option>
                   <option
-                    :for={f <- sorted(Map.values(@foods))}
-                    :if={
-                      !f["duplicate_of"] && !@items[f["id"]] && @doc.body["ratings"][f["id"]] != 1
-                    }
+                    :for={f <- substitute_choices(@foods, @doc, @items, @food_search, @to)}
                     value={f["id"]}
                     selected={@to == f["id"]}
                   >
-                    {f["name"]} · {f["brand"]} · {f["store"]} {if f["pack"],
+                    {f["name"]} · {f["brand"]} · {f["store"]}{if (@doc.body["stock"][f["id"]] || 0) >
+                                                                   0,
+                                                                 do: " · in casa"} {if f["pack"],
                       do: "#{fmt(f["pack"])} #{f["unit"]}"}
                   </option>
                 </select>
@@ -175,7 +180,10 @@
                   step="0.01"
                   min="0.01"
                   max="10000"
+                  inputmode="decimal"
+                  phx-debounce="250"
                   required
+                  disabled={@busy}
                   value={if !@to, do: @items[@from]}
                 />
               </label>
@@ -197,7 +205,7 @@
             <form :if={length(@pending) > 1} id="meal-swap" phx-submit="preview">
               <label>
                 Scambia {String.downcase(slotname(@slot))} con
-                <select name="swap">
+                <select name="swap" disabled={@busy}>
                   <option :for={{slot, m} <- @pending} :if={slot != @slot} value={slot}>
                     {slotname(slot)} · {Kitchen.recipe(m, @recipes)["name"]}
                   </option>
@@ -209,7 +217,16 @@
         <% end %>
         <section :if={map_size(@doc.body["habitual_portions"] || %{}) > 0} class="card">
           <h2>Porzioni abituali</h2>
-          <div :for={{id, p} <- @doc.body["habitual_portions"]} :if={@foods[id]} class="row">
+          <div
+            :for={
+              {id, p} <-
+                Enum.sort_by(@doc.body["habitual_portions"], fn {id, _} ->
+                  String.downcase((@foods[id] && @foods[id]["name"]) || id)
+                end)
+            }
+            :if={@foods[id]}
+            class="row"
+          >
             <span>{@foods[id]["name"]} · {fmt(p["amount"])} {p["unit"]}</span>
             <button
               class="text-btn"

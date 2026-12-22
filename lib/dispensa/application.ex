@@ -6,6 +6,7 @@ defmodule Dispensa.Application do
       Dispensa.Repo,
       {Dispensa.Discovery.NameSearch, name: Dispensa.Discovery.NameSearch},
       {Phoenix.PubSub, name: Dispensa.PubSub},
+      {Task.Supervisor, name: Dispensa.TaskSupervisor},
       {Oban, Application.fetch_env!(:dispensa, Oban)},
       DispensaWeb.Endpoint
     ]

@@ -1,7 +1,15 @@
 <% f = @foods[@product_id] %>
 <% personal = Map.has_key?(@b["foods"], @product_id) %>
+<button
+  :if={@return_panel}
+  type="button"
+  class="text-btn back-modal"
+  phx-click="back-modal"
+>
+  ← Torna al pasto
+</button>
 <p class="eyebrow">{product_label(f)}</p>
-<h2>{f["name"]}</h2>
+<h2 id="pop-title">{f["name"]}</h2>
 <p :if={personal} class="muted">
   Prodotto personale · Solo per i pasti che componi o modifichi a mano.
 </p>
@@ -76,7 +84,7 @@
   Formato indicato da {f["store"]}
 </a>
 <p :if={f["gluten"]}>Segnalato glutine</p>
-<%= if String.starts_with?(f["source"],"https://") do %>
+<%= if is_binary(f["source"]) and String.starts_with?(f["source"], "https://") do %>
   <a href={f["source"]} target="_blank" rel="noopener noreferrer">
     {cond do
       String.contains?(f["source"], "openfoodfacts.org/") -> "Open Food Facts · ODbL"
@@ -110,6 +118,7 @@
       min="0"
       max="100000"
       step="0.01"
+      inputmode="decimal"
       value={@b["stock"][@product_id] || 0}
     />
   </label>
@@ -117,7 +126,7 @@
   <small :if={f["pack"] && !f["pack_estimated"]}>
     Una confezione contiene {fmt(f["pack"])} {f["unit"]} utili.
   </small>
-  <button class="primary">Aggiorna scorta</button>
+  <button class="primary" phx-disable-with="Aggiorno…">Aggiorna scorta</button>
 </form>
 <%= unless personal do %>
   <% suggestions = ideas(assigns, @product_id) %>

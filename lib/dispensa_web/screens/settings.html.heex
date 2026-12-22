@@ -44,7 +44,9 @@
           checked={Map.get(@targets, "gluten", true)}
         />Preferisco limitare il glutine
       </label>
-      <button class="primary">Salva e aggiorna la settimana aperta</button>
+      <button class="primary" phx-disable-with="Salvo…">
+        Salva e aggiorna la settimana aperta
+      </button>
     </form>
   </section>
   <section class="card">
@@ -64,7 +66,15 @@
   </section>
   <section :if={map_size(@b["recipe_ratings"]) > 0} class="card">
     <h2>Piatti votati</h2>
-    <div :for={{id, value} <- @b["recipe_ratings"]}>
+    <div
+      :for={
+        {id, value} <-
+          Enum.sort_by(@b["recipe_ratings"], fn {id, _} ->
+            String.downcase((@recipes[id] && @recipes[id]["name"]) || id)
+          end)
+      }
+      :if={@recipes[id]}
+    >
       <h3>{@recipes[id]["name"]}</h3>
       <.vote field="recipe_ratings" id={id} value={value} />
     </div>

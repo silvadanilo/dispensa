@@ -3,22 +3,41 @@ defmodule Dispensa.Product do
   def uid, do: "my-" <> Base.url_encode64(:crypto.strong_rand_bytes(12), padding: false)
 
   def number(v, min, max) when is_binary(v) do
-    case Float.parse(String.replace(v, ",", ".")) do
-      {q, ""} when q >= min and q <= max ->
-        if q == round(q), do: round(q), else: Float.round(q, 2)
+    trimmed = v |> String.trim() |> String.replace(",", ".")
 
-      _ ->
-        nil
+    if Regex.match?(~r/\A\d+(?:\.\d+)?\z/, trimmed) do
+      case Float.parse(trimmed) do
+        {q, ""} when q >= min and q <= max ->
+          if q == round(q), do: round(q), else: Float.round(q, 2)
+
+        _ ->
+          nil
+      end
     end
   end
 
   def number(_, _, _), do: nil
+
+  def round_qty(n) when is_integer(n), do: n
+
+  def round_qty(n) when is_float(n) do
+    r = Float.round(n, 4)
+    if r == round(r), do: round(r), else: r
+  end
+
+  def round_qty(other), do: other
 
   def from_form(p, draft) do
     ingredients = String.trim(p["ingredients"] || "")
     name = String.trim(p["name"] || "")
     brand = String.trim(p["brand"] || "")
     pack = number(p["pack"], 1, 50000)
+    raw_barcode = String.trim(p["barcode"] || "")
+
+    barcode =
+      if raw_barcode == "",
+        do: draft["barcode"],
+        else: Dispensa.Barcode.normalize(raw_barcode)
 
     optional = Dispensa.Nutrients.personal(p)
 
@@ -32,6 +51,9 @@ defmodule Dispensa.Product do
              String.length(ingredients) <= 3000 and p["unit"] in ~w(g ml) and
                p["store"] in stores()) ->
         {:error, "Verifica nome, ingredienti, negozio e unità."}
+
+      raw_barcode != "" and is_nil(barcode) ->
+        {:error, "Controlla le cifre del codice a barre."}
 
       Enum.any?(Map.values(macros), &is_nil/1) or (p["pack"] not in [nil, ""] and is_nil(pack)) ->
         {:error, "Verifica le quantità e i quattro valori per 100 g o ml."}
@@ -60,7 +82,7 @@ defmodule Dispensa.Product do
            "estimated" => false,
            "gluten" => p["gluten"] == "yes",
            "source" => draft["source"] || "Etichetta personale",
-           "barcode" => draft["barcode"]
+           "barcode" => barcode
          })}
     end
   end

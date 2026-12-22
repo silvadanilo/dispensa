@@ -37,6 +37,7 @@ defmodule Dispensa.AiClient do
             maximum
           )
         else
+          {:budget, error} -> {error, 0, :not_attempted}
           {:error, _} = error -> {error, 0}
         end
       end)
@@ -58,8 +59,11 @@ defmodule Dispensa.AiClient do
         case AiPricing.maximum(input, max_output) do
           nil -> {:error, @unavailable}
           cost when cost <= held -> {:ok, cost}
-          _ -> AiAccess.insufficient()
+          _ -> {:budget, AiAccess.insufficient()}
         end
+
+      {:rejected, message} ->
+        {:error, message}
 
       _ ->
         {:error, @unavailable}
@@ -142,8 +146,12 @@ defmodule Dispensa.AiClient do
 
   defp model(name, default) do
     case System.get_env(name) do
-      nil -> default
-      value -> if String.match?(value, ~r/\A[\w.:-]+\z/), do: value, else: default
+      nil ->
+        default
+
+      value ->
+        trimmed = String.trim(value)
+        if trimmed == "", do: default, else: trimmed
     end
   end
 
@@ -168,6 +176,7 @@ defmodule Dispensa.AiClient do
           {:error, @unavailable}
       end
     else
+      {:connect_error, _} -> {:rejected, @unavailable}
       _ -> {:error, @unavailable}
     end
   rescue
@@ -182,50 +191,74 @@ defmodule Dispensa.AiClient do
     opts = [
       mode: :passive,
       protocols: [:http1],
-      transport_opts: [cacerts: :public_key.cacerts_get(), timeout: 6000, send_timeout: 6000]
+      transport_opts: [cacerts: :public_key.cacerts_get(), timeout: 6_000, send_timeout: 15_000]
     ]
 
     headers = [{"content-type", type} | headers]
-    deadline = System.monotonic_time(:millisecond) + 30_000
+    deadline = System.monotonic_time(:millisecond) + 45_000
 
-    with {:ok, conn} <- Mint.HTTP.connect(:https, "api.openai.com", 443, opts) do
-      try do
-        with {:ok, next, ref} <- Mint.HTTP.request(conn, "POST", "/v1/" <> path, headers, body) do
-          receive_response(next, ref, deadline, nil, "")
+    case Mint.HTTP.connect(:https, "api.openai.com", 443, opts) do
+      {:ok, conn} ->
+        try do
+          with {:ok, next, ref} <- Mint.HTTP.request(conn, "POST", "/v1/" <> path, headers, body) do
+            receive_response(next, ref, deadline, nil, [], 0)
+          end
+        after
+          Mint.HTTP.close(conn)
         end
-      after
-        Mint.HTTP.close(conn)
-      end
+
+      {:error, reason} ->
+        {:connect_error, reason}
     end
   end
 
-  defp receive_response(conn, ref, deadline, status, body) do
-    with timeout when timeout > 0 <- deadline - System.monotonic_time(:millisecond),
-         {:ok, next, events} <- Mint.HTTP.recv(conn, 0, timeout) do
-      result =
-        Enum.reduce_while(events, {status, body}, fn
-          {:status, ^ref, code}, {_, acc} ->
-            {:cont, {code, acc}}
+  defp receive_response(conn, ref, deadline, status, chunks, size) do
+    timeout = deadline - System.monotonic_time(:millisecond)
 
-          {:headers, ^ref, _}, acc ->
-            {:cont, acc}
+    if timeout > 0 do
+      case Mint.HTTP.recv(conn, 0, timeout) do
+        {:ok, next, events} ->
+          case consume_events(events, ref, status, chunks, size) do
+            {:cont, code, acc, bytes} -> receive_response(next, ref, deadline, code, acc, bytes)
+            result -> result
+          end
 
-          {:data, ^ref, bytes}, {code, acc} when byte_size(acc) + byte_size(bytes) <= 256_000 ->
-            {:cont, {code, acc <> bytes}}
+        {:error, _conn, _reason, events} when is_list(events) and events != [] ->
+          case consume_events(events, ref, status, chunks, size) do
+            {:ok, _, _} = ok -> ok
+            _ -> :error
+          end
 
-          {:done, ^ref}, {code, acc} ->
-            {:halt, {:ok, code, acc}}
-
-          _, _ ->
-            {:halt, :error}
-        end)
-
-      case result do
-        {code, acc} -> receive_response(next, ref, deadline, code, acc)
-        result -> result
+        _ ->
+          :error
       end
     else
-      _ -> :error
+      :error
     end
+  end
+
+  defp consume_events(events, ref, status, chunks, size) do
+    Enum.reduce_while(events, {:cont, status, chunks, size}, fn
+      {:status, ^ref, code}, {:cont, _, acc, bytes} ->
+        if code == 200,
+          do: {:cont, {:cont, code, acc, bytes}},
+          else: {:cont, {:cont, code, [], 0}}
+
+      {:headers, ^ref, _}, state ->
+        {:cont, state}
+
+      {:data, ^ref, _data}, {:cont, code, acc, bytes} when code != 200 and not is_nil(code) ->
+        {:cont, {:cont, code, acc, bytes}}
+
+      {:data, ^ref, data}, {:cont, code, acc, bytes} when bytes + byte_size(data) <= 256_000 ->
+        {:cont, {:cont, code, [data | acc], bytes + byte_size(data)}}
+
+      {:done, ^ref}, {:cont, code, acc, _} when is_integer(code) ->
+        body = if code == 200, do: acc |> Enum.reverse() |> IO.iodata_to_binary(), else: ""
+        {:halt, {:ok, code, body}}
+
+      _, _ ->
+        {:halt, :error}
+    end)
   end
 end

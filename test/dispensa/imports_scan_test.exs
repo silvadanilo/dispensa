@@ -167,4 +167,48 @@ defmodule Dispensa.Imports.ScanTest do
     refute message =~ temp
     assert File.exists?(path)
   end
+
+  test "accepts common retail product words (Via Verde Bio, Carta forno, Cassa acqua), Unicode minus, repeated dates, accent search and FF fill bytes" do
+    text = """
+    Cannellini Via Verde Bio 1,19
+    Carta forno 1,99
+    Cassa acqua 1,80
+    *Piselli 2,49
+    SCONTO −0,50
+    TOTALE 6,97
+    DATA 2026-04-13
+    13/04/2026
+    """
+
+    assert {:ok, doc} = Scan.document(text, [], :receipt)
+    assert Review.totals(doc) == %{gross: 747, discount: 50, paid: 697, valid?: true}
+    assert doc["receipt"]["date"] == "2026-04-13"
+
+    # Implausible cashier code date and positive Promozione line
+    assert is_nil(Dispensa.Imports.ReceiptDate.parse("03.04.05"))
+    assert {:error, _} = Scan.document("PROMOZIONE PASTA 2,50\nTOTALE 2,50", [], :receipt)
+
+    # Accented outlets/brand/ingredients search
+    foods = %{
+      "f1" => %{
+        "id" => "f1",
+        "name" => "Bevanda d'avena",
+        "brand" => "Caffè Bio",
+        "store" => "NaturaSì",
+        "ingredients" => "Acqua, avena, caffè"
+      }
+    }
+
+    assert [%{"id" => "f1"}] = Review.search(foods, "NaturaSì caffè", "", [])
+
+    # Valid JPEG with 0xFF 0xFF fill byte before EOI (0xFFD9)
+    jpeg =
+      Base.decode64!(
+        "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgFBgcGBQgHBgcJCAgJDBMMDAsLDBgREg4THBgdHRsYGxofIywlHyEqIRobJjQnKi4vMTIxHiU2OjYwOiwwMTD/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACP/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AP7//2Q=="
+      )
+
+    <<head::binary-size(byte_size(jpeg) - 2), 0xFF, 0xD9>> = jpeg
+    padded = <<head::binary, 0xFF, 0xFF, 0xD9>>
+    assert {:ok, _} = Dispensa.Imports.Jpeg.clean(padded)
+  end
 end

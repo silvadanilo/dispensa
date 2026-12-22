@@ -2,28 +2,24 @@ defmodule DispensaWeb.PreparationLive do
   use Phoenix.LiveView
 
   alias Dispensa.{Discovery, Kitchen, Planner, Preparations}
-  alias DispensaWeb.Auth
-  import DispensaWeb.Display, only: [fmt: 1, icon: 1, nutrition: 1, matches_text?: 2]
+
+  import DispensaWeb.Display,
+    only: [fmt: 1, icon: 1, nutrition: 1, matches_text?: 2, flash_banner: 1, app_header: 1]
 
   @empty %{"qty" => %{}, "name" => "", "yield" => "", "search" => ""}
 
   @impl true
-  def mount(_params, session, socket) do
-    case Auth.kitchen(session) do
-      {:ok, scope} ->
-        {:ok,
-         socket
-         |> assign(
-           scope: scope,
-           session: session,
-           catalog: Discovery.snapshot().foods,
-           draft: @empty
-         )
-         |> reload(Kitchen.load(scope))}
+  def mount(_params, _session, socket) do
+    if connected?(socket), do: Discovery.subscribe()
 
-      :error ->
-        {:ok, redirect(socket, to: "/login")}
-    end
+    {:ok,
+     socket
+     |> assign(
+       page_title: "Preparazioni e avanzi",
+       catalog: Discovery.snapshot().foods,
+       draft: @empty
+     )
+     |> reload(Kitchen.load(socket.assigns.scope))}
   end
 
   defp reload(socket, doc) do
@@ -55,13 +51,7 @@ defmodule DispensaWeb.PreparationLive do
 
   @impl true
   def handle_event(event, params, socket) do
-    a = socket.assigns
-
-    if Auth.kitchen(a.session) == {:ok, a.scope} do
-      {:noreply, act(event, params, clear_flash(socket), a)}
-    else
-      {:noreply, redirect(socket, to: "/login")}
-    end
+    {:noreply, act(event, params, clear_flash(socket), socket.assigns)}
   end
 
   defp act("edit", params, s, a) do
@@ -144,6 +134,12 @@ defmodule DispensaWeb.PreparationLive do
 
   defp act("cancel", _, s, _), do: assign(s, preview: nil, serving: nil)
   defp act(_, _, s, _), do: s
+
+  @impl true
+  def handle_info(:catalog_changed, socket) do
+    foods = Discovery.for_kitchen(Discovery.snapshot().foods, socket.assigns.doc.body)
+    {:noreply, assign(socket, catalog: Discovery.snapshot().foods, foods: foods)}
+  end
 
   defp persist(s, result, msg, reset \\ false)
   defp persist(s, {:error, error}, _, _), do: put_flash(s, :error, error)

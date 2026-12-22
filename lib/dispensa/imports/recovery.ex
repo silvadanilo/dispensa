@@ -301,7 +301,7 @@ defmodule Dispensa.Imports.Recovery do
             "cl" => {"ml", 10}
           }[u]
 
-        {unit, count * factor}
+        {unit, Dispensa.Product.round_qty(count * factor)}
 
       _ ->
         :ambiguous

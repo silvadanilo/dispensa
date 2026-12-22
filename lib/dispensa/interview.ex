@@ -149,7 +149,7 @@ defmodule Dispensa.Interview do
 
         Enum.all?(changes, &valid_change?/1) ->
           safe_reply =
-            if Dispensa.Barcode.blocked?(reply) do
+            if non_vegan_reply?(reply) do
               "Dispensa propone solo piatti vegani. Puoi registrare liberamente i tuoi pasti a mano. Vuoi continuare con il profilo?"
             else
               String.trim(reply)
@@ -178,6 +178,25 @@ defmodule Dispensa.Interview do
   end
 
   defp valid_change?({key, value}), do: value in Map.fetch!(@choices, key)
+
+  # Allow standard vegan-policy disclaimers ("non includono prodotti di origine
+  # animale") without falsely wiping valid replies, while still blocking any
+  # non-vegan food suggestions in assistant prose.
+  defp non_vegan_reply?(reply) do
+    text =
+      reply
+      |> String.downcase()
+      |> String.replace(
+        ~r/\b(?:non (?:includ\w+|propon\w+|us\w+|preved\w+)|senza|esclud\w+)[^.!?\n]{0,40}\borigine animale\b/u,
+        ""
+      )
+
+    Dispensa.Barcode.blocked?(text) or
+      Regex.match?(
+        ~r/\b(bistecc\w*|vitell\w*|wurstel|carbonara|stracchino|provolone|branzino|orata)\b/u,
+        text
+      )
+  end
 
   defdelegate transcribe(scope, bytes, mime), to: AiClient
 end

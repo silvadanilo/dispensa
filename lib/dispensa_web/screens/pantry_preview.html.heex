@@ -2,7 +2,7 @@
 <% foods = DispensaWeb.PantryPreview.foods(assigns, p) %>
 <% expiry = Enum.find_value(foods, fn {id, day} -> if id == p.food, do: day end) %>
 <p class="eyebrow">In casa · Solo scorte</p>
-<h2>Cosa preparo?</h2>
+<h2 id="pop-title">Cosa preparo?</h2>
 <form id="pantry-filters" phx-change="pantry-preview" phx-submit="pantry-preview">
   <label>
     Giorno

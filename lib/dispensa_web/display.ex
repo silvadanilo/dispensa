@@ -56,9 +56,7 @@ defmodule DispensaWeb.Display do
     """
   end
 
-  def today_in_rome do
-    utc = DateTime.utc_now()
-
+  def to_rome(%DateTime{} = utc) do
     boundary = fn month ->
       last = Date.new!(utc.year, month, 31)
       DateTime.new!(Date.add(last, -rem(Date.day_of_week(last), 7)), ~T[01:00:00])
@@ -70,8 +68,13 @@ defmodule DispensaWeb.Display do
          do: 7200,
          else: 3600
 
-    DateTime.add(utc, offset) |> DateTime.to_date()
+    DateTime.add(utc, offset)
   end
+
+  def today_in_rome, do: DateTime.utc_now() |> to_rome() |> DateTime.to_date()
+
+  def format_rome(seconds),
+    do: seconds |> DateTime.from_unix!() |> to_rome() |> Calendar.strftime("%d/%m/%Y alle %H:%M")
 
   def dayname(date), do: Enum.at(@days, Date.day_of_week(date) - 1)
   def short(date), do: String.slice(dayname(date), 0, 3)
@@ -188,7 +191,7 @@ defmodule DispensaWeb.Display do
   def last_check(nil), do: "In attesa"
 
   def last_check(stamp),
-    do: stamp |> DateTime.from_unix!() |> Calendar.strftime("%d/%m/%Y · %H:%M UTC")
+    do: stamp |> DateTime.from_unix!() |> to_rome() |> Calendar.strftime("%d/%m/%Y · %H:%M")
 
   def sorted(foods), do: Enum.sort_by(foods, &String.downcase(&1["name"]))
   def totals(f, m, r), do: Planner.totals(f, Kitchen.items(m, r))
@@ -212,12 +215,13 @@ defmodule DispensaWeb.Display do
 
   def vote(assigns) do
     ~H"""
-    <div class="votes">
+    <div class="votes" role="group" aria-label="Valutazione da 1 a 5">
       <button
         :for={
           {label, v} <-
             Enum.with_index(["Mai", "Solo se serve", "Ogni tanto", "Spesso", "Preferito"], 1)
         }
+        type="button"
         class={@value == v && "chosen"}
         phx-click="rate"
         phx-value-id={@id}
@@ -229,6 +233,55 @@ defmodule DispensaWeb.Display do
         {v}<small>{label}</small>
       </button>
     </div>
+    """
+  end
+
+  attr :flash, :map, required: true
+  attr :class, :string, default: "status-banner"
+  attr :id, :string, default: "flash-banner"
+  attr :undo_event, :string, default: nil
+  attr :undo_label, :string, default: "Annulla"
+
+  def flash_banner(assigns) do
+    ~H"""
+    <div id={"#{@id}-info"} class="flash-region" aria-live="polite" aria-atomic="true">
+      <div :if={msg = Phoenix.Flash.get(@flash, :info)} class={[@class, :info]} role="status">
+        <span>{msg}</span>
+        <button :if={@undo_event} type="button" class="flash-undo" phx-click={@undo_event}>
+          {@undo_label}
+        </button>
+        <button type="button" class="flash-close" aria-label="Chiudi avviso" phx-click="dismiss">
+          <.icon name="close" />
+        </button>
+      </div>
+    </div>
+    <div id={"#{@id}-error"} class="flash-region" aria-live="assertive" aria-atomic="true">
+      <div :if={msg = Phoenix.Flash.get(@flash, :error)} class={[@class, :error]} role="alert">
+        <span>{msg}</span>
+        <button type="button" class="flash-close" aria-label="Chiudi avviso" phx-click="dismiss">
+          <.icon name="close" />
+        </button>
+      </div>
+    </div>
+    """
+  end
+
+  attr :brand_href, :string, default: "/"
+  attr :back_href, :string, default: nil
+  attr :back_label, :string, default: nil
+  slot :right
+
+  def app_header(assigns) do
+    ~H"""
+    <header>
+      <div class="top">
+        <a class="brand" href={@brand_href}>
+          <img src="/art/logo.svg" alt="" width="38" height="38" />Dispensa
+        </a>
+        <a :if={@back_href} class="text-btn" href={@back_href}>{@back_label}</a>
+        {render_slot(@right)}
+      </div>
+    </header>
     """
   end
 end

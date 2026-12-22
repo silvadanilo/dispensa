@@ -13,13 +13,20 @@ defmodule Dispensa.Costs do
 
   def set_budget(body, ""), do: {:ok, Map.delete(body, @budget)}
 
-  def set_budget(body, value) when is_binary(value) and byte_size(value) <= 8 do
-    if Regex.match?(~r/\A\d{1,5}(?:[.,]\d{1,2})?\z/, value) do
-      [euros | fraction] = String.split(value, [".", ","])
-      digits = String.pad_trailing(List.first(fraction, ""), 2, "0")
-      {:ok, Map.put(body, @budget, String.to_integer(euros <> digits))}
-    else
-      :error
+  def set_budget(body, value) when is_binary(value) and byte_size(value) <= 16 do
+    trimmed = String.trim(value)
+
+    cond do
+      trimmed == "" ->
+        {:ok, Map.delete(body, @budget)}
+
+      byte_size(trimmed) <= 8 and Regex.match?(~r/\A\d{1,5}(?:[.,]\d{1,2})?\z/, trimmed) ->
+        [euros | fraction] = String.split(trimmed, [".", ","])
+        digits = String.pad_trailing(List.first(fraction, ""), 2, "0")
+        {:ok, Map.put(body, @budget, String.to_integer(euros <> digits))}
+
+      true ->
+        :error
     end
   end
 
@@ -27,8 +34,11 @@ defmodule Dispensa.Costs do
 
   def amount(nil), do: ""
 
-  def amount(cents),
-    do: "#{div(cents, 100)},#{String.pad_leading(to_string(rem(cents, 100)), 2, "0")}"
+  def amount(cents) when is_integer(cents) do
+    sign = if cents < 0, do: "-", else: ""
+    n = abs(cents)
+    "#{sign}#{div(n, 100)},#{String.pad_leading(to_string(rem(n, 100)), 2, "0")}"
+  end
 
   def euro(nil), do: "—"
   def euro(cents), do: amount(cents) <> " €"

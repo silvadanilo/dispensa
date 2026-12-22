@@ -181,7 +181,23 @@ defmodule Dispensa.Accounts do
     Repo.delete_all(from l in "login_limits", where: l.expires_at <= ^now)
 
     take_attempt({:peer, ip}, window, 60) and
-      (action == :register or take_attempt({:login, nickname(raw) || :home}, window, 10))
+      case action do
+        :register ->
+          true
+
+        :ai_config ->
+          take_attempt({:ai_config, :home}, window, 10)
+
+        _ ->
+          bucket =
+            cond do
+              raw in [nil, ""] -> :home
+              name = nickname(raw) -> name
+              true -> :invalid
+            end
+
+          take_attempt({:login, bucket}, window, 10)
+      end
   end
 
   defp take_attempt(key, window, limit) do

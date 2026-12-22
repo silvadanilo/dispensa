@@ -1,47 +1,43 @@
 defmodule DispensaWeb.ImportLive do
   use Phoenix.LiveView
-  import DispensaWeb.Display, only: [icon: 1, fmt: 1]
-  alias Dispensa.{Barcode, Costs, Discovery, Imports, Kitchen, Product, Stores}
+  import DispensaWeb.Display, only: [icon: 1, fmt: 1, flash_banner: 1]
+  import DispensaWeb.ImportComponents
+  alias Dispensa.{AiAccess, Barcode, Costs, Discovery, Imports, Kitchen, Product, Stores}
   alias Dispensa.Imports.{Batch, Identities, Resume, Review, Scan, Vision}
   alias DispensaWeb.{Auth, ReceiptSearch}
   alias Dispensa.Imports.Recovery
 
   @impl true
-  def mount(_params, session, s) do
-    case Auth.kitchen(session) do
-      {:ok, scope} ->
-        snapshot = Discovery.snapshot()
+  def mount(_params, _session, s) do
+    if connected?(s), do: Discovery.subscribe()
+    scope = s.assigns.scope
+    snapshot = Discovery.snapshot()
 
-        s =
-          s
-          |> assign(
-            scope: scope,
-            session: session,
-            catalog: snapshot,
-            public_index: Recovery.index(snapshot)
-          )
-          |> reload(Kitchen.load(scope))
-          |> reset()
-          |> allow_upload(:review,
-            accept: ~w(.json),
-            auto_upload: true,
-            max_entries: 1,
-            max_file_size: 524_288,
-            progress: &upload/3
-          )
-          |> allow_upload(:photo,
-            accept: ~w(.jpg .jpeg),
-            auto_upload: true,
-            max_entries: 1,
-            max_file_size: 2_000_000,
-            progress: &upload/3
-          )
+    s =
+      s
+      |> assign(
+        page_title: "Importa",
+        catalog: snapshot,
+        public_index: Recovery.index(snapshot)
+      )
+      |> reload(Kitchen.load(scope))
+      |> reset()
+      |> allow_upload(:review,
+        accept: ~w(.json),
+        auto_upload: true,
+        max_entries: 1,
+        max_file_size: 524_288,
+        progress: &upload/3
+      )
+      |> allow_upload(:photo,
+        accept: ~w(.jpg .jpeg),
+        auto_upload: true,
+        max_entries: 1,
+        max_file_size: 2_000_000,
+        progress: &upload/3
+      )
 
-        {:ok, s}
-
-      :error ->
-        {:ok, redirect(s, to: "/login")}
-    end
+    {:ok, s}
   end
 
   defp reset(s) do
@@ -74,6 +70,7 @@ defmodule DispensaWeb.ImportLive do
       filter: :all,
       inventory: [],
       pending: nil,
+      stage_draft: %{},
       draft: nil,
       known: %{},
       source: nil,
@@ -215,7 +212,8 @@ defmodule DispensaWeb.ImportLive do
       filter: :all,
       query: "",
       selected: nil,
-      draft: nil
+      draft: nil,
+      stage_draft: %{}
     )
     |> reconcile()
   end
@@ -229,7 +227,7 @@ defmodule DispensaWeb.ImportLive do
       {:ok, doc} ->
         s
         |> reload(doc)
-        |> assign(picked: nil, draft: nil)
+        |> assign(picked: nil, draft: nil, stage_draft: %{})
         |> reconcile()
         |> then(fn socket -> if msg, do: put_flash(socket, :info, msg), else: socket end)
 
@@ -248,15 +246,30 @@ defmodule DispensaWeb.ImportLive do
   end
 
   @impl true
-  def handle_event(event, params, s) do
+  def handle_event("prepare", params, s) do
+    s = clear_flash(s)
     a = s.assigns
 
-    if Auth.kitchen(a.session) == {:ok, a.scope} do
-      {:noreply, act(event, params, clear_flash(s), a)}
-    else
-      {:noreply, redirect(s, to: "/login")}
+    cond do
+      not is_nil(a.busy) or not is_nil(a.file) ->
+        {:reply, %{ok: false}, s}
+
+      match?(%{"method" => "local"}, params) ->
+        {:reply, %{ok: true}, assign(s, method: :local, previous_text: a.text)}
+
+      match?(%{"method" => "vision", "consent" => true}, params) and a.photo_read and a.vision ->
+        {:reply, %{ok: true}, assign(s, method: :vision)}
+
+      true ->
+        {:reply, %{ok: false}, s}
     end
   end
+
+  def handle_event(event, params, s) do
+    {:noreply, act(event, params, clear_flash(s), s.assigns)}
+  end
+
+  defp act("dismiss", _, s, _), do: s
 
   defp act("upload", _, s, a) do
     for name <- [:photo, :review],
@@ -304,16 +317,6 @@ defmodule DispensaWeb.ImportLive do
         store_override: nil
       )
 
-  defp act("prepare", %{"method" => "local"}, s, %{file: nil} = a),
-    do: assign(s, method: :local, previous_text: a.text)
-
-  defp act("prepare", %{"method" => "vision", "consent" => true}, s, %{
-         photo_read: true,
-         file: nil,
-         vision: true
-       }),
-       do: assign(s, method: :vision)
-
   defp act("text", %{"text" => text}, s, _) when is_binary(text) and byte_size(text) <= 64000,
     do: transcription(s, text)
 
@@ -346,6 +349,14 @@ defmodule DispensaWeb.ImportLive do
       s,
       Imports.undo(a.doc.body, ref),
       "Movimento annullato. Lo storico degli acquisti resta invariato."
+    )
+  end
+
+  defp act("forget-alias", %{"alias" => key}, s, a) do
+    persist(
+      s,
+      Imports.forget_alias(a.doc.body, key),
+      "Abbreviazione rimossa."
     )
   end
 
@@ -389,14 +400,29 @@ defmodule DispensaWeb.ImportLive do
 
     if p["store"] in (Stores.retailers() ++ [""]) && is_binary(p["date"]) &&
          byte_size(p["date"]) <= 10 && !a.item["receipt"] do
-      s =
-        if p["store"] != a.store,
-          do: assign(s, picked: nil, selected: nil, draft: nil, all_stores: false, choices: %{}),
-          else: s
+      store_changed? = p["store"] != a.store
+      date_changed? = p["date"] != a.date
 
-      s
-      |> assign(store: p["store"], date: p["date"], store_override: p["store"])
-      |> reconcile()
+      if store_changed? or date_changed? do
+        s =
+          if store_changed?,
+            do:
+              assign(s,
+                picked: nil,
+                selected: nil,
+                draft: nil,
+                all_stores: false,
+                choices: %{},
+                store_override: if(p["store"] == "", do: nil, else: p["store"])
+              ),
+            else: s
+
+        s
+        |> assign(store: p["store"], date: p["date"])
+        |> reconcile()
+      else
+        s
+      end
     else
       s
     end
@@ -407,6 +433,14 @@ defmodule DispensaWeb.ImportLive do
       s,
       Imports.set_store(a.doc.body, ref, store),
       "Supermercato salvato. Scorte invariate."
+    )
+  end
+
+  defp act("set-date", %{"ref" => ref, "date" => date}, s, %{ref: ref, receipt_scan: true} = a) do
+    persist(
+      s,
+      Imports.set_date(a.doc.body, ref, date),
+      "Data salvata. Scorte invariate."
     )
   end
 
@@ -703,7 +737,21 @@ defmodule DispensaWeb.ImportLive do
   defp act("lookup", %{"key" => key}, s, %{picked: key} = a) do
     row = Enum.find(a.rows, &(&1.key == key))
     code = row && row.product["barcode"]
-    if Barcode.normalize(code), do: work(s, :lookup, fn -> Barcode.lookup(code) end), else: s
+    store = if a.store == "", do: row && row.product["store"], else: a.store
+
+    if Barcode.normalize(code) do
+      work(s, :lookup, fn ->
+        case Barcode.lookup(code) do
+          {:ok, draft} when is_binary(store) and store != "" ->
+            {:ok, Map.put(draft, "store", store)}
+
+          other ->
+            other
+        end
+      end)
+    else
+      s
+    end
   end
 
   defp act("manual", %{"key" => key}, s, %{picked: key} = a) do
@@ -735,7 +783,9 @@ defmodule DispensaWeb.ImportLive do
              Enum.all?(Map.values(p), &is_binary/1),
          {:ok, food} <- Product.from_form(p, draft),
          candidate =
-           if(Discovery.NameSearch.page_reference?(food),
+           if(
+             Discovery.NameSearch.page_reference?(food) or
+               not is_nil(Recovery.identity_id(food)),
              do: food,
              else: Map.delete(food, "source")
            ),
@@ -744,7 +794,9 @@ defmodule DispensaWeb.ImportLive do
          b = put_in(a.doc.body, ["foods", food["id"]], food),
          b = Identities.resolve(b, %{food["id"] => food}),
          :ok <- remember_store(p, a.store, food),
-         {:ok, next} <- Imports.link(b, a.ref, row, food, a.store, p["remember"] == "yes", true) do
+         pack_mode = if(Imports.uncounted?(row), do: :one_per_line, else: true),
+         {:ok, next} <-
+           Imports.link(b, a.ref, row, food, a.store, p["remember"] == "yes", pack_mode) do
       persist(
         s,
         {:ok, next},
@@ -757,7 +809,12 @@ defmodule DispensaWeb.ImportLive do
     end
   end
 
+  defp act("stage-draft", %{"stock" => p}, s, _) when is_map(p),
+    do: assign(s, stage_draft: p)
+
   defp act("stage", %{"stock" => p}, s, a) do
+    s = assign(s, stage_draft: p)
+
     case Imports.changes(a.inventory, p, a.receipt_scan) do
       {:ok, changes} -> assign(s, pending: changes)
       {:error, msg} -> put_flash(s, :error, msg)
@@ -816,7 +873,7 @@ defmodule DispensaWeb.ImportLive do
         {:noreply, s}
 
       a.busy || a.file || (name == :photo && is_nil(a.method)) ||
-          Auth.kitchen(a.session) != {:ok, a.scope} ->
+          not Auth.session_alive?(a.auth) ->
         {:noreply, cancel_upload(s, name, entry.ref)}
 
       true ->
@@ -843,7 +900,7 @@ defmodule DispensaWeb.ImportLive do
                 |> work(method, fn ->
                   if method == :local,
                     do: scan(bytes, mode),
-                    else: Vision.read(scope, bytes, mode)
+                    else: AiAccess.run(fn -> Vision.read(scope, bytes, mode) end)
                 end)
               end
 
@@ -859,7 +916,7 @@ defmodule DispensaWeb.ImportLive do
     with {:ok, image} <- Dispensa.Imports.Jpeg.clean(bytes) do
       read_image(image, mode)
     else
-      _ -> {:error, "Immagine non valida. Seleziona un altro ritaglio."}
+      _ -> {:error, :invalid_image}
     end
   end
 
@@ -883,10 +940,14 @@ defmodule DispensaWeb.ImportLive do
   def handle_async(kind, outcome, s) do
     a = s.assigns
 
+    local_ran? =
+      kind == :local and not match?({:ok, {:error, :busy}}, outcome) and
+        not match?({:ok, {:error, :invalid_image}}, outcome)
+
     s =
       assign(s,
         busy: nil,
-        photo_read: a.photo_read || kind == :local,
+        photo_read: a.photo_read || local_ran?,
         vision: Vision.available?(a.scope)
       )
 
@@ -914,18 +975,33 @@ defmodule DispensaWeb.ImportLive do
           if a.mode == :receipt do
             push_event(s, "scan-ready", %{})
           else
-            put_flash(
-              s,
+            s
+            |> push_event("scan-done", %{})
+            |> put_flash(
               :info,
               "Lettura completata. Verifica e correggi le righe prima di proseguire."
             )
           end
 
+        {:ok, {:error, :busy}} ->
+          s
+          |> push_event("scan-done", %{})
+          |> put_flash(:error, "È già in corso una scansione. Riprova tra pochi secondi.")
+
+        {:ok, {:error, :invalid_image}} ->
+          s
+          |> push_event("scan-done", %{})
+          |> put_flash(:error, "Immagine non valida. Seleziona un altro ritaglio.")
+
         {:ok, {:error, msg}} when is_binary(msg) ->
-          put_flash(s, :error, msg)
+          s
+          |> push_event("scan-done", %{})
+          |> put_flash(:error, msg)
 
         _ ->
-          put_flash(s, :error, "Lettura non riuscita. Riprova o trascrivi le righe.")
+          s
+          |> push_event("scan-done", %{})
+          |> put_flash(:error, "Lettura non riuscita. Riprova o trascrivi le righe.")
       end
 
     {:noreply, next}
@@ -933,6 +1009,17 @@ defmodule DispensaWeb.ImportLive do
 
   @impl true
   def handle_info({:next_search, tag}, s), do: {:noreply, ReceiptSearch.resume(s, tag)}
+
+  def handle_info(:catalog_changed, s) do
+    snapshot = Discovery.snapshot()
+
+    s =
+      s
+      |> assign(catalog: snapshot, public_index: Recovery.index(snapshot))
+      |> reload(s.assigns.doc)
+
+    {:noreply, if(s.assigns.file, do: reconcile(s), else: s)}
+  end
 
   defp transcription(s, text) do
     check =
@@ -969,45 +1056,6 @@ defmodule DispensaWeb.ImportLive do
     %{valid?: valid?, message: msg, date: receipt["date"]}
   end
 
-  defp plural(1, one, _), do: "1 #{one}"
-  defp plural(n, _, many), do: "#{n} #{many}"
-
-  defp purchase_label(item) do
-    r = item["receipt"]
-    store = if r["store"] in [nil, ""], do: "Supermercato non indicato", else: r["store"]
-    Enum.join([store, r["date"] || "Senza data"], " · ")
-  end
-
-  attr :store, :string, required: true
-  attr :required, :boolean, default: false
-
-  defp store_select(assigns) do
-    ~H"""
-    <select name="store" required={@required}>
-      <option value="">Scegli supermercato</option>
-      <option :for={store <- Stores.retailers()} value={store} selected={@store == store}>
-        {store}
-      </option>
-    </select>
-    """
-  end
-
-  defp purchase(%{packages: n, paid: paid}) when is_integer(n),
-    do: "#{plural(n, "pezzo", "pezzi")} · #{money(paid)}"
-
-  defp purchase(%{lines: [line | _] = rows, paid: paid}) do
-    case {length(rows), Enum.all?(rows, &(&1["paid_cents"] == line["paid_cents"]))} do
-      {1, _} -> "1 riga · #{money(paid)}"
-      {n, true} -> "#{n} × #{money(line["paid_cents"])} = #{money(paid)}"
-      {n, false} -> "#{n} righe · #{money(paid)}"
-    end
-  end
-
-  defp money(nil), do: "—"
-
-  defp money(cents),
-    do: "#{div(cents, 100)},#{String.pad_leading(to_string(rem(cents, 100)), 2, "0")} €"
-
   defp matches(row, a) do
     if String.trim(a.query) == "" do
       Enum.map(row.candidates, &a.foods[&1])
@@ -1043,15 +1091,6 @@ defmodule DispensaWeb.ImportLive do
     if ids != [] && drafts == [] && lead.state == :done, do: nil, else: %{lead | drafts: drafts}
   end
 
-  defp label(:identity), do: "Abbreviazione nota"
-  defp label(:likely), do: "Probabile"
-  defp label(:barcode), do: "Stesso codice"
-  defp label(:alias), do: "Abbreviazione nota"
-  defp label(:uncertain), do: "Da confrontare"
-  defp label(:suggestion), do: "Da confermare"
-  defp label(:none), do: "Da identificare"
-  defp label(:excluded), do: "Solo spesa"
-
   defp visible?(r, "missing", known), do: !known[r.key] && r.match == :none
 
   defp visible?(r, "review", known),
@@ -1060,205 +1099,4 @@ defmodule DispensaWeb.ImportLive do
   defp visible?(row, filter, known), do: filter in [:all, "all", category(row, known)]
   defp category(%{match: :excluded}, _), do: "excluded"
   defp category(r, known), do: if(known[r.key], do: "matched", else: "unresolved")
-
-  defp pack_label(%{"pack_estimated" => true} = f), do: "circa #{fmt(f["pack"])} #{f["unit"]}"
-
-  defp pack_label(f),
-    do: if(f["pack"], do: "#{fmt(f["pack"])} #{f["unit"]}", else: "formato da verificare")
-
-  defp option_label(food, store) do
-    [food["brand"], pack_label(food), Stores.shop(food, [store])]
-    |> Enum.reject(&(&1 in [nil, ""]))
-    |> Enum.uniq()
-    |> Enum.join(" · ")
-  end
-
-  defp identity_status(%{"receipt_only" => true} = f), do: "Solo scontrino · " <> f["reason"]
-  defp identity_status(_), do: "Scheda da completare"
-
-  defp lines(assigns) do
-    assigns = assign_new(assigns, :others, fn -> %{} end)
-
-    ~H"""
-    <div :for={l <- @receipt["lines"]} class="imp-line">
-      <span>
-        {l["position"]}. {l["raw"]}<small :if={l["discount_cents"] > 0}>{money(l["gross_cents"])} − {money(l["discount_cents"])}</small>
-        <small :if={@others[l["key"]]}> · Per altri</small>
-      </span>
-      <b>{money(l["paid_cents"])}</b>
-    </div>
-    """
-  end
-
-  defp compare(assigns) do
-    ~H"""
-    <small>Valori per 100 g o ml. Il trattino indica un dato mancante.</small>
-    <div class="imp-compare"><b>Campo</b><b>Importato</b><b>Catalogo</b></div>
-    <div
-      :for={v <- Review.comparison(@product, @food)}
-      class={["imp-compare", v.status == :conflict && "imp-alert"]}
-    >
-      <span>{v.field}</span><span>{v.incoming || "—"}</span><span>{v.catalog || "—"}</span>
-    </div>
-    <small :if={@food}>Fonte della scheda · {@food["source"]}</small>
-    """
-  end
-
-  defp online_control(assigns) do
-    ~H"""
-    <div class="imp-web">
-      <button
-        type="button"
-        class="imp-toggle"
-        id="receipt-online"
-        role="switch"
-        aria-checked={to_string(@enabled)}
-        phx-click="online"
-        phx-value-enabled={if @enabled, do: "no", else: "yes"}
-        disabled={@busy != nil}
-      >
-        <span>Ricerca online dei prodotti mancanti</span><span>{if @enabled, do: "Attiva", else: "Disattivata"}</span>
-      </button>
-      <small>
-        Se attiva, Dispensa invia a Open Food Facts il supermercato e fino a quattro parole del prodotto. Foto, prezzi e scontrino restano privati. La scelta vale anche per le prossime spese.
-      </small>
-    </div>
-    """
-  end
-
-  defp recovery(assigns) do
-    ~H"""
-    <div :if={@lead && @lead.drafts != []} class="imp-leads">
-      <strong>Possibili prodotti {@store}</strong>
-      <small>Apri una bozza e confronta la confezione prima di salvarla.</small>
-      <button
-        :for={f <- @lead.drafts}
-        type="button"
-        class="imp-option"
-        phx-click="draft"
-        phx-value-key={@row.key}
-        phx-value-ref={Review.fingerprint(f)}
-      >
-        {f["name"]}
-        <small>
-          {option_label(f, @store)}
-          <span :if={f["barcode"]}>· EAN …{String.slice(f["barcode"], -4, 4)}</span>
-        </small>
-        <small>{source_label(f["source"])}</small>
-      </button>
-    </div>
-    <p :if={@lead && @lead.state == :done && @lead.drafts == []} class="imp-note">
-      Nessuna corrispondenza sicura per {@store}. Prova con il codice sulla confezione.
-    </p>
-    <p :if={@lead && @lead.state == :unavailable} class="imp-note">
-      Ricerca non disponibile. Riprova più tardi o controlla il codice.
-    </p>
-    <details id={"code-panel-#{@row.key}"}>
-      <summary>Controlla il codice della confezione</summary>
-      <form phx-submit="pack-code" id={"pack-code-#{@row.key}"}>
-        <input type="hidden" name="key" value={@row.key} />
-        <div id={"pack-scan-#{@row.key}"} phx-hook="PackScan" phx-update="ignore">
-          <label>
-            Codice a barre<input
-              type="text"
-              name="ean"
-              inputmode="numeric"
-              required
-              maxlength="20"
-              autocomplete="off"
-            />
-          </label>
-          <label hidden data-scan-label>
-            Leggi il codice da una foto<input
-              type="file"
-              accept="image/*"
-              capture="environment"
-              hidden
-            />
-          </label>
-          <small data-scan-status role="status"></small>
-        </div>
-        <small>
-          La foto resta sul dispositivo. Se il codice manca nel catalogo, solo il codice viene inviato a Open Food Facts.
-        </small>
-        <button class="secondary" disabled={@busy != nil}>
-          {if @busy == :lookup, do: "Cerco…", else: "Cerca codice"}
-        </button>
-      </form>
-    </details>
-    """
-  end
-
-  defp source_label("https://it.openfoodfacts.org/" <> _), do: "Open Food Facts"
-  defp source_label("https://spesaveg.com/" <> _), do: "SpesaVeg"
-  defp source_label("https://prezzodb.it/" <> _), do: "PrezzoDB · solo formato"
-  defp source_label(_), do: "Da verificare"
-
-  defp personal(assigns) do
-    ~H"""
-    <form phx-submit="create" id="personal">
-      <input type="hidden" name="key" value={@row.key} />
-      <h3>Scheda privata</h3>
-      <small>Verifica i valori per 100 g o ml. La scheda resta fuori dai menù automatici.</small>
-      <small :if={@draft["barcode"]}>EAN {@draft["barcode"]}</small>
-      <small :if={@draft["source"]}>Fonte · {@draft["source"]}</small>
-      <small :if={@draft["reason"]} class="imp-alert">{@draft["reason"]}</small>
-      <label>
-        Nome<input name="name" value={@draft["name"]} required minlength="2" maxlength="90" />
-      </label>
-      <label>Marca<input name="brand" value={@draft["brand"]} maxlength="80" /></label>
-      <div class="fields">
-        <label>
-          Negozio<select name="store"><option
-              :for={v <- ["Altro" | Stores.retailers()]}
-              value={v}
-              selected={v == @draft["store"]}
-            >{v}</option></select>
-        </label>
-        <label>
-          Unità<select name="unit" required><option value="">Scegli</option><option
-              :for={u <- ~w(g ml)}
-              value={u}
-              selected={u == @draft["unit"]}
-            >{u}</option></select>
-        </label>
-        <label :for={
-          {k, v} <- [
-            {"pack", "Formato utile"},
-            {"kcal", "kcal"},
-            {"protein", "Proteine"},
-            {"carbs", "Carboidrati"},
-            {"fat", "Grassi"},
-            {"sugars", "Zuccheri"},
-            {"fiber", "Fibre"},
-            {"saturated", "Saturi"},
-            {"salt", "Sale"}
-          ]
-        }>
-          {v}
-          <input
-            name={k}
-            value={@draft[k]}
-            inputmode="decimal"
-            required={k in ~w(kcal protein carbs fat)}
-          />
-        </label>
-      </div>
-      <label>
-        Ingredienti<textarea name="ingredients" maxlength="3000">{@draft["ingredients"]}</textarea>
-      </label>
-      <label class="check">
-        <input type="checkbox" name="gluten" value="yes" checked={@draft["gluten"] == true} />Contiene glutine
-      </label>
-      <label class="check">
-        <input type="checkbox" name="confirmed" value="yes" required />Ho controllato la confezione e i valori.
-      </label>
-      <label :if={@store in Stores.retailers() && @row.lines != []} class="check">
-        <input type="checkbox" name="remember" value="yes" />Ricorda questa scelta per i prossimi scontrini {@store}
-      </label>
-      <button class="primary">Salva e collega solo per me</button>
-      <button type="button" class="text-btn" phx-click="cancel-draft">Torna alle proposte</button>
-    </form>
-    """
-  end
 end

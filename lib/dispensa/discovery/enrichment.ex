@@ -13,13 +13,14 @@ defmodule Dispensa.Discovery.Enrichment do
       code = f["barcode"]
       due = snapshot.enrichment[code]["due"] || 0
 
-      if (is_nil(f["salt"]) or is_nil(f["fiber"])) and due <= now and
-           not is_nil(Barcode.normalize(code)) do
+      if is_nil(f["duplicate_of"]) and (is_nil(f["salt"]) or is_nil(f["fiber"])) and
+           due <= now and not is_nil(Barcode.normalize(code)) do
         [{code, {:existing, due}}]
       else
         []
       end
     end)
+    |> Enum.uniq_by(&elem(&1, 0))
     |> Enum.sort_by(fn {code, {_, due}} -> {due, code} end)
   end
 
@@ -83,7 +84,7 @@ defmodule Dispensa.Discovery.Enrichment do
   defp matches?(f, data) do
     f["barcode"] == data["barcode"] and f["unit"] == data["unit"] and
       Enum.all?(~w(kcal protein fat carbs), fn k ->
-        is_number(data[k]) and abs(f[k] - data[k]) <= 0.005
+        is_number(f[k]) and is_number(data[k]) and abs(f[k] - data[k]) <= 0.005
       end)
   end
 end

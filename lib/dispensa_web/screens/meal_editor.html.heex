@@ -1,7 +1,7 @@
 <% m = if @panel == "meal", do: @meals[Kitchen.key({@day, @slot})] %>
 <% r = Kitchen.recipe(m, @recipes) %>
 <p class="eyebrow">{slotname(@slot)} · {datelabel(@date)}</p>
-<h2>{if m, do: r["name"], else: "Componi il pasto"}</h2>
+<h2 id="pop-title">{if m, do: r["name"], else: "Componi il pasto"}</h2>
 <div :if={m} class="row">
   <span>{mode(r["mode"])}<span :if={r["total"]}> · {r["total"]} min totali</span></span>
   <button :if={!m["done"]} class="text-btn" phx-click="pin" phx-value-slot={@slot}>
@@ -24,7 +24,14 @@
 </small>
 <form id="portions" phx-change="edit" phx-submit="portions">
   <label :if={!m}>
-    Nome del piatto<input name="name" value={@edit_name} required minlength="2" maxlength="90" />
+    Nome del piatto<input
+      name="name"
+      value={@edit_name}
+      required
+      minlength="2"
+      maxlength="90"
+      phx-debounce="250"
+    />
   </label>
   <h3>Ingredienti per una persona</h3>
   <%= for {id,q}<-Enum.sort(@edit) do %>
@@ -38,6 +45,8 @@
         step="0.01"
         min="0.01"
         max="10000"
+        inputmode="decimal"
+        phx-debounce="250"
         required
         name={"qty[#{id}]"}
         value={q}
@@ -48,7 +57,7 @@
         :if={!m["done"]}
         type="button"
         class="circle"
-        aria-label="Rimuovi ingrediente"
+        aria-label={"Rimuovi #{f["name"]}"}
         phx-click="remove"
         phx-value-id={id}
       >
@@ -73,17 +82,18 @@
   >
     <option value="">+ Aggiungi ingrediente</option>
     <option
-      :for={f <- sorted(Map.values(@foods))}
-      :if={
-        matches_text?(f, @ingredient_search) && !Map.has_key?(@edit, f["id"]) &&
-          @b["ratings"][f["id"]] != 1
+      :for={
+        f <- ingredient_choices(@foods, @b["stock"], @edit, @b["ratings"], @ingredient_search)
       }
       value={f["id"]}
     >
-      {f["name"]} · {f["brand"]} · {f["store"]}
+      {f["name"]} · {f["brand"]} · {f["store"]}{if (@b["stock"][f["id"]] || 0) > 0,
+        do: " · in casa"}
     </option>
   </select>
-  <button :if={!m["done"]} class="primary">Salva e fissa il pasto</button>
+  <button :if={!m["done"]} class="primary" phx-disable-with="Salvo…">
+    Salva e fissa il pasto
+  </button>
   <small :if={m["done"]}>
     Pasto registrato. Annulla la registrazione dal menù per modificare le quantità.
   </small>

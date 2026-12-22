@@ -20,7 +20,7 @@ if config_env() == :prod do
 
   config :dispensa, Dispensa.Repo,
     url: System.fetch_env!("DATABASE_URL"),
-    pool_size: String.to_integer(System.get_env("POOL_SIZE", "5"))
+    pool_size: String.to_integer(System.get_env("POOL_SIZE", "10"))
 else
   test = config_env() == :test
   db = if test, do: "dispensa_test", else: "dispensa_dev"

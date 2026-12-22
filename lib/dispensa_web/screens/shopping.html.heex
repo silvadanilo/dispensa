@@ -5,22 +5,84 @@
   </div>
   {week_nav(assigns)}
 </div>
-<form class="scope" phx-change="range">
-  <select name="range" aria-label="Giorni di spesa">
-    <option value="week" selected={@range == "week"}>Tutta la settimana</option>
-    <option value="rest" selected={@range == "rest"}>Dal {datelabel(@date)} a domenica</option>
-    <option value="today" selected={@range == "today"}>Solo {datelabel(@date)}</option>
-  </select>
-</form>
 <% cost =
   Dispensa.Costs.summary(@b, @foods, @recipes, @monday, @day, @range, @shopping, @planning) %>
-<section class="card stack" aria-label="Stime di spesa">
+<div class="shopping-bar">
+  <form class="scope" phx-change="range">
+    <select name="range" aria-label="Giorni di spesa">
+      <option value="week" selected={@range == "week"}>Tutta la settimana</option>
+      <option value="rest" selected={@range == "rest"}>Dal {datelabel(@date)} a domenica</option>
+      <option value="today" selected={@range == "today"}>Solo {datelabel(@date)}</option>
+    </select>
+  </form>
+  <a :if={cost.needed.cents} href="#cost-estimates" class="pill">
+    Da comprare · {Dispensa.Costs.euro(cost.needed.cents)}
+  </a>
+</div>
+<p class="muted">
+  Solo i pasti ancora da registrare. Le quantità tengono conto delle scorte. Spunta un acquisto per aggiungere le confezioni in casa.
+  <span :if={Map.get(@planning, :expiries, %{}) != %{}}>
+    Per i pasti dopo una scadenza confermata la lista prevede un nuovo acquisto.
+  </span>
+</p>
+<section :if={@shopping == []} class="card empty">
+  <h2>La lista è vuota</h2>
+  <p class="muted">
+    Hai già tutto in casa per questo periodo, oppure tutti i pasti sono già registrati.
+  </p>
+  <div class="row">
+    <button class="secondary" phx-click="nav" phx-value-tab="menu">Torna al menù</button>
+    <a class="text-btn" href="/importa">Importa uno scontrino →</a>
+  </div>
+</section>
+<div :if={@shopping != []} class="groups">
+  <section
+    :for={
+      {store, rows} <-
+        Enum.chunk_by(@shopping, & &1.shop) |> Enum.map(&{hd(&1).shop, &1})
+    }
+    class="card"
+  >
+    <h2>{store} <span class="pill">{length(rows)}</span></h2>
+    <small :if={
+      @prefs["preferred"] != [] and store not in @prefs["preferred"] and store != "Base"
+    }>
+      Fuori dai tuoi negozi preferiti
+    </small>
+    <div :for={row <- rows} class="item">
+      <button
+        class="circle tick"
+        title="Acquistato"
+        aria-label={"Acquistato #{row.food["name"]}"}
+        phx-click="buy"
+        phx-value-id={row.id}
+      >
+        <.icon name="done" />
+      </button>
+      <button phx-click="product" phx-value-id={row.id}>
+        {row.food["name"]}<small>{row.food["brand"]} · mancano {fmt(row.need)} {row.food["unit"]}</small>
+      </button>
+      <b>
+        {if row.packs, do: "#{row.packs} × #{fmt(row.food["pack"])}", else: fmt(row.need)} {row.food[
+          "unit"
+        ]}
+        <small>
+          {if price = cost.prices[row.id],
+            do: Dispensa.Costs.euro(Dispensa.Costs.total(price, row.buy)),
+            else: "Prezzo ignoto"}
+        </small>
+      </b>
+    </div>
+  </section>
+</div>
+<div class="line"></div>
+<section id="cost-estimates" class="card stack" aria-label="Stime di spesa">
   <div class="fields">
     <div :for={
       {label, value} <- [{"Pasti consumati", cost.consumed}, {"Da comprare", cost.needed}]
     }>
       <span class="eyebrow">{label}</span>
-      <h3>{Dispensa.Costs.euro(value.cents)}</h3>
+      <p class="stat-value">{Dispensa.Costs.euro(value.cents)}</p>
       <small :if={value.missing > 0}>
         {if value.cents, do: "Parziale · "}Senza prezzo per {value.missing}
         {if value.missing == 1, do: "prodotto", else: "prodotti"}
@@ -28,7 +90,8 @@
     </div>
   </div>
   <small :if={cost.prices == %{}}>
-    Per stimare i costi, registra uno scontrino e conferma il formato quando colleghi ciascun prodotto.
+    Per stimare i costi, <a href="/importa">registra uno scontrino</a>
+    e conferma il formato quando colleghi ciascun prodotto.
   </small>
   <small :if={cost.prices != %{}}>
     Stime per il periodo selezionato. Il consumato usa le porzioni registrate. La spesa considera le confezioni ancora da acquistare.
@@ -69,7 +132,7 @@
             placeholder="Facoltativo"
             value={Dispensa.Costs.amount(cost.budget)}
           />
-          <button class="secondary">Salva</button>
+          <button class="secondary" phx-disable-with="Salvo…">Salva</button>
         </div>
         <small>
           Lascia vuoto per rimuoverlo. Quando rigeneri la settimana, Dispensa tiene conto del budget e delle scorte confermate in scadenza. Il budget resta indicativo.
@@ -103,53 +166,3 @@
     <% end %>
   </details>
 </section>
-<div class="line"></div>
-<p class="muted">
-  Solo i pasti ancora da registrare. Le quantità tengono conto delle scorte. Spunta un acquisto per aggiungere le confezioni in casa.
-  <span :if={Map.get(@planning, :expiries, %{}) != %{}}>
-    Per i pasti dopo una scadenza confermata la lista prevede un nuovo acquisto.
-  </span>
-</p>
-<section :if={@shopping == []} class="card">
-  <h2>La lista è vuota</h2>
-</section>
-<div class="groups">
-  <section
-    :for={
-      {store, rows} <-
-        Enum.chunk_by(@shopping, & &1.shop) |> Enum.map(&{hd(&1).shop, &1})
-    }
-    class="card"
-  >
-    <h2>{store} <span class="pill">{length(rows)}</span></h2>
-    <small :if={
-      @prefs["preferred"] != [] and store not in @prefs["preferred"] and store != "Base"
-    }>
-      Fuori dai tuoi negozi preferiti
-    </small>
-    <div :for={row <- rows} class="item">
-      <button
-        class="circle tick"
-        title="Acquistato"
-        aria-label={"Acquistato #{row.food["name"]}"}
-        phx-click="buy"
-        phx-value-id={row.id}
-      >
-        <.icon name="done" />
-      </button>
-      <button phx-click="product" phx-value-id={row.id}>
-        {row.food["name"]}<small>{row.food["brand"]} · mancano {fmt(row.need)} {row.food["unit"]}</small>
-      </button>
-      <b>
-        {if row.packs, do: "#{row.packs} × #{fmt(row.food["pack"])}", else: fmt(row.need)} {row.food[
-          "unit"
-        ]}
-        <small>
-          {if price = cost.prices[row.id],
-            do: Dispensa.Costs.euro(Dispensa.Costs.total(price, row.buy)),
-            else: "Prezzo ignoto"}
-        </small>
-      </b>
-    </div>
-  </section>
-</div>

@@ -1,20 +1,21 @@
 <div id="profile" class="profile-page" phx-hook="Profile" data-stage={@stage}>
-  <header>
-    <div class="top">
-      <a class="brand" href={if @first, do: "/profilo", else: "/"}>
-        <img src="/art/logo.svg" alt="" width="38" height="38" />Dispensa
-      </a>
-      <a :if={!@first} href="/" class="text-btn">Vai al menù →</a>
+  <a class="sr-only" href="#main-content">Vai al contenuto</a>
+  <.app_header
+    brand_href={if @first, do: "/profilo", else: "/"}
+    back_href={if !@first, do: "/"}
+    back_label="← Menù"
+  >
+    <:right>
       <form :if={@first} method="post" action="/logout">
         <input type="hidden" name="_csrf_token" value={Plug.CSRFProtection.get_csrf_token()} />
         <button class="text-btn">Esci</button>
       </form>
-    </div>
-  </header>
+    </:right>
+  </.app_header>
   <div class="lost" role="status">
     Connessione interrotta. Riapri il profilo se la bozza non è più visibile.
   </div>
-  <main>
+  <main id="main-content">
     <div class="narrow">
       <button
         :if={@stage != :start}
@@ -24,15 +25,7 @@
       >
         ← Il tuo profilo
       </button>
-      <button
-        :for={k <- [:info, :error]}
-        :if={Phoenix.Flash.get(@flash, k)}
-        role="alert"
-        class={["status-banner", k]}
-        phx-click="dismiss"
-      >
-        {Phoenix.Flash.get(@flash, k)} <span aria-hidden="true">×</span>
-      </button>
+      <.flash_banner flash={@flash} id="profile-flash" />
       <%= case @stage do %>
         <% :start -> %>
           <% person = @doc.body["profile"] %>
@@ -73,7 +66,7 @@
             }
             class="card stack"
           >
-            <h3>Un confronto sui progressi</h3>
+            <h2>Un confronto sui progressi</h2>
             <p>
               Prepara un messaggio con il riepilogo degli ultimi 14 giorni. Puoi modificarlo prima di inviarlo all’assistente.
             </p>
@@ -109,7 +102,10 @@
           </section>
           <details :if={@scope == :home} class="card connect-ai" id="openai">
             <summary>
-              OpenAI <span class="pill">{if @ai, do: "Configurato", else: "Da configurare"}</span>
+              <span class="summary-row">
+                <span>OpenAI</span>
+                <span class="pill">{if @ai, do: "Configurato", else: "Da configurare"}</span>
+              </span>
             </summary>
             <p>
               Ogni account, incluso il tuo, ha un budget totale di 10 USD per chat, vocali e foto, senza rinnovo automatico.
@@ -240,6 +236,7 @@
                   placeholder="Scrivi o registra un vocale…"
                   required
                   maxlength="2000"
+                  phx-debounce="250"
                   disabled={@busy != nil}
                 >{@input}</textarea>
                 <div class="row">
@@ -249,9 +246,16 @@
                   <button class="primary" disabled={@busy != nil}>Invia</button>
                 </div>
               </form>
-              <form id="audio-upload" phx-change="voice-change" phx-submit="voice-change">
+              <form
+                id="audio-upload"
+                phx-change="voice-change"
+                phx-submit="voice-change"
+                hidden={@uploads.voice.entries == []}
+              >
                 <.live_file_input upload={@uploads.voice} hidden tabindex="-1" />
-                <span :for={entry <- @uploads.voice.entries}>Caricamento {entry.progress}%</span>
+                <span :for={entry <- @uploads.voice.entries} data-upload-entry>
+                  Caricamento {entry.progress}%
+                </span>
               </form>
               <small id="recording-status" role="status" phx-update="ignore">
                 Massimo 60 secondi. Controlla la trascrizione prima di inviarla.
@@ -397,7 +401,7 @@
             id="profile-targets"
             phx-submit={if auto, do: "confirm", else: "manual-targets"}
           >
-            <h3>{if auto, do: "Controlla i valori giornalieri", else: "Valori giornalieri"}</h3>
+            <h2>{if auto, do: "Controlla i valori giornalieri", else: "Valori giornalieri"}</h2>
             <div class="fields">
               <label :for={{key, title, unit} <- macros()}>
                 {title} ({unit})<input

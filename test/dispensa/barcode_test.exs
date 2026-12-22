@@ -167,4 +167,21 @@ defmodule Dispensa.BarcodeTest do
       assert {"review", _} = Barcode.classify(ingredients)
     end
   end
+
+  test "accepts singular plant substitutes, gr/e pack labels, exact float weights and unknown gluten" do
+    for label <- [
+          "Latte di mandorla",
+          "Burro di nocciola",
+          "Burro di karite",
+          "Carne vegetale",
+          "Soya milk, cashew butter, shea butter"
+        ] do
+      refute Barcode.blocked?(label)
+    end
+
+    assert {:ok, %{"unit" => "g", "pack" => 500.0}} = preview(%{"quantity" => "500 gr"})
+    assert {:ok, %{"unit" => "g", "pack" => 500.0}} = preview(%{"quantity" => "500 g e"})
+    assert {:ok, %{"unit" => "g", "pack" => 290.0}} = preview(%{"quantity" => "0.29 kg"})
+    assert {:ok, %{"gluten" => nil}} = preview(%{"ingredients_text" => ""})
+  end
 end

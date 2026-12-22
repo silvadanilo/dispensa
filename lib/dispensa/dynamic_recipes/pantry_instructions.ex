@@ -48,7 +48,7 @@ defmodule Dispensa.DynamicRecipes.PantryInstructions do
     dish(
       [p.microwave_burger, p[:legume], p[:warm_potatoes], p[:tomato], p[:vegetable], p[:leaves]],
       [
-        p[:warm_potatoes] && "Scalda le patate precotte seguendo le indicazioni sulla confezione.",
+        p[:warm_potatoes] && "Scalda le patate precotte come indicato in etichetta.",
         p[:vegetable] && "Scalda i broccoli già cotti come da confezione e dividili in cimette.",
         p[:legume] &&
           "Sgocciola i legumi già pronti. Schiacciali con poca acqua fino a ottenere una crema rustica.",

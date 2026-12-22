@@ -172,14 +172,11 @@ defmodule DispensaWeb.HomeLiveTest do
   test "a session left open across midnight does not fill a past week on store change", %{
     view: view
   } do
+    # Open a partial week from the outset. Regenerating a saved past
+    # week is no longer allowed to erase meals to create test gaps.
+    render_submit(view, "save-stores", %{"stores" => ["Crai"], "strict" => "yes"})
     render_click(view, "week", %{"step" => "-7"})
     [week, _] = Map.keys(body()["weeks"]) |> Enum.sort()
-
-    render_submit(view, "save-stores", %{
-      "stores" => ["Crai"],
-      "strict" => "yes",
-      "apply" => "yes"
-    })
 
     previous = meals(week)
     assert map_size(previous) < 28
@@ -461,14 +458,20 @@ defmodule DispensaWeb.HomeLiveTest do
   end
 
   test "day selector, weekly mode, and Wednesday pizza work together", %{view: view, week: week} do
+    before = meals(week)
+    today_day = Date.day_of_week(DispensaWeb.Display.today_in_rome()) - 1
     view |> element(".days button[value='2']") |> render_click()
     assert has_element?(view, "h1", "Mercoledì")
     view |> form(".regen", %{"mode" => "express"}) |> render_submit()
     assert map_size(meals(week)) == 28
     assert recipes()[meals(week)["2-dinner"]["id"]]["pizza"]
 
-    assert Enum.all?(meals(week), fn {_, m} ->
-             recipes()[m["id"]]["mode"] in ~w(instant express)
+    assert Enum.all?(meals(week), fn {k, m} ->
+             day = k |> String.first() |> String.to_integer()
+
+             if day < today_day,
+               do: m == before[k],
+               else: recipes()[m["id"]]["mode"] in ~w(instant express)
            end)
 
     assert has_element?(view, "#dish-dinner img[src='/art/pizza.svg']")
@@ -815,9 +818,30 @@ defmodule DispensaWeb.HomeLiveTest do
     assert job.args["code"] == "11111111"
     assert :ok = Dispensa.LookupWorker.perform(job)
     assert render(view) =~ "Controlla il codice a barre"
+    assert has_element?(view, "#product-manual-ready")
     render_click(view, "dismiss")
     assert has_element?(view, "#pop-new")
     assert body()["foods"] == %{}
+
+    # Typing a valid barcode (even with spaces) preserves it when saving manually without OFF.
+    render_change(view, "draft-code", %{"code" => "800 1234 567897"})
+
+    view
+    |> form("#product-manual-ready", %{
+      "name" => "Hummus manuale",
+      "brand" => "Casa",
+      "store" => "Lidl",
+      "unit" => "g",
+      "pack" => "200",
+      "kcal" => "220",
+      "protein" => "7",
+      "carbs" => "15",
+      "fat" => "14"
+    })
+    |> render_submit()
+
+    saved = body()["foods"] |> Map.values() |> Enum.find(&(&1["name"] == "Hummus manuale"))
+    assert saved["barcode"] == "8001234567897"
   end
 
   test "store preferences are independent of targets, diary and stock", %{view: view} do
@@ -852,8 +876,12 @@ defmodule DispensaWeb.HomeLiveTest do
 
   test "saving strict mode validates stores and optional regeneration preserves locks", %{
     view: view,
-    week: week
+    week: this_week
   } do
+    # Use a full future week even when today is not Monday.
+    history = meals(this_week)
+    render_click(view, "week", %{"step" => "7"})
+    week = this_week |> Date.from_iso8601!() |> Date.add(7) |> Date.to_iso8601()
     render_click(view, "done", %{"slot" => "breakfast"})
     render_click(view, "pin", %{"slot" => "lunch"})
     original = body()
@@ -869,6 +897,7 @@ defmodule DispensaWeb.HomeLiveTest do
     })
 
     assert body()["weeks"][week]["seed"] > original["weeks"][week]["seed"]
+    assert meals(this_week) == history
     current = meals(week)
 
     for k <- ["0-breakfast", "0-lunch"],
@@ -1039,5 +1068,50 @@ defmodule DispensaWeb.HomeLiveTest do
 
     assert [item] = Map.values(body()["foods"])
     assert item["manual_only"] and item["barcode"] == row["barcode"]
+  end
+
+  test "URL parameters open tabs directly, buy supports undo, and product modal returns to meal editor",
+       %{conn: conn, view: view} do
+    {:ok, shop, _} = live(recycle(conn), "/?tab=shopping")
+    assert has_element?(shop, "h1", "Lista della spesa")
+    assert has_element?(shop, "nav button[aria-current=page][phx-value-tab=shopping]")
+
+    # Undo a shopping buy restores stock exactly.
+    item_id =
+      shop
+      |> render()
+      |> LazyHTML.from_fragment()
+      |> LazyHTML.query(".item [phx-click=buy]")
+      |> Enum.at(0)
+      |> LazyHTML.attribute("phx-value-id")
+      |> hd()
+
+    before = body()["stock"][item_id] || 0
+    render_click(shop, "buy", %{"id" => item_id})
+    assert (body()["stock"][item_id] || 0) > before
+    assert has_element?(shop, "button.flash-undo[phx-click=undo-buy]")
+    render_click(shop, "undo-buy")
+    assert (body()["stock"][item_id] || 0) == before
+
+    # Opening an ingredient from meal editor returns to meal editor without losing edits.
+    view |> element("#dish-lunch .dish-main") |> render_click()
+    assert has_element?(view, "#pop-meal")
+
+    first_ing =
+      view
+      |> render()
+      |> LazyHTML.from_fragment()
+      |> LazyHTML.query("#pop-meal .ingredient button[phx-click=product]")
+      |> Enum.at(0)
+      |> LazyHTML.attribute("phx-value-id")
+      |> hd()
+
+    view
+    |> element("#pop-meal .ingredient button[phx-click=product][phx-value-id='#{first_ing}']")
+    |> render_click()
+
+    assert has_element?(view, "#pop-product button[phx-click=back-modal]", "Torna al pasto")
+    view |> element("#pop-product button[phx-click=back-modal]") |> render_click()
+    assert has_element?(view, "#pop-meal")
   end
 end

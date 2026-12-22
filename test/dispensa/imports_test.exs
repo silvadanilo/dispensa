@@ -291,4 +291,68 @@ defmodule Dispensa.ImportsTest do
     assert {:error, _} = Imports.apply_changes(undone, c.ref, c.rows, staged(c.inv), true)
     assert {:error, _} = Imports.undo(put_in(changed, ["stock", "oats"], 124), c.ref)
   end
+
+  test "cannot link a second row to an already-loaded food, avoids float drift on undo, and scopes similar()",
+       c do
+    {:ok, saved} = Imports.apply_changes(c.linked, c.ref, c.rows, staged(c.inv), false)
+    second_row = %{c.p | key: "p2"}
+    assert {:error, _} = Imports.link(saved, c.ref, second_row, @dry, "", false)
+
+    # Float drift: 0.3 + 0.1 -> undo at remaining 0.1 must succeed cleanly at 0.
+    base = put_in(c.linked, ["stock", "oats"], 0.3)
+    inv = Imports.inventory(base, c.ref, [c.p], @foods)
+
+    {:ok, add_one} =
+      Imports.changes(
+        inv,
+        %{"oats" => %{"quantity" => "0,1", "unit" => "g", "mode" => "add"}},
+        true
+      )
+
+    {:ok, added} = Imports.apply_changes(base, c.ref, [c.p], add_one, true)
+    assert added["stock"]["oats"] == 0.4
+    {:ok, undone} = Imports.undo(put_in(added, ["stock", "oats"], 0.1), c.ref)
+    assert undone["stock"]["oats"] == 0
+
+    # A tiny 1-item receipt must not trigger false duplicate alerts on large or distant receipts.
+    {:ok, small} = Imports.record(c.body, c.ref, c.doc, [c.p], "Coop", "2026-01-01", false)
+
+    large_rows = [
+      c.p | for(i <- 1..15, do: %{c.p | key: "x#{i}", product: %{"name" => "Item#{i}"}})
+    ]
+
+    assert [] ==
+             Imports.similar(
+               small,
+               "later",
+               %{"receipt" => %{"date" => "2026-01-02", "store" => "Coop"}},
+               large_rows
+             )
+
+    assert [] ==
+             Imports.similar(
+               small,
+               "distant",
+               %{"receipt" => %{"date" => "2026-03-01", "store" => "Coop"}},
+               [c.p]
+             )
+
+    assert [] ==
+             Imports.similar(
+               small,
+               "other-shop",
+               %{"receipt" => %{"date" => "2026-01-02", "store" => "Lidl"}},
+               [c.p]
+             )
+
+    # set_date and forget_alias
+    {:ok, undated} = Imports.record(c.body, c.ref, c.doc, c.rows, "Coop", "", false)
+    {:ok, dated} = Imports.set_date(undated, c.ref, "2026-05-10")
+    assert Imports.entry(dated, c.ref)["receipt"]["date"] == "2026-05-10"
+    assert {:error, _} = Imports.set_date(dated, c.ref, "2026-05-11")
+    {:ok, aliased} = Imports.link(dated, c.ref, c.p, @dry, "Coop", true)
+    [alias_key] = Map.keys(Imports.aliases(aliased))
+    {:ok, forgotten} = Imports.forget_alias(aliased, alias_key)
+    assert Imports.aliases(forgotten) == %{}
+  end
 end

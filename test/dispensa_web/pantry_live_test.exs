@@ -81,6 +81,7 @@ defmodule DispensaWeb.PantryLiveTest do
 
     saved = Kitchen.load(:home)
     assert saved.version == old.version + 1
+    assert_patch(view, "/")
     assert saved.body["stock"] == @stock
     dinner = meal(c, "dinner")
     assert dinner["pin"] and dinner["items"] == @amounts
@@ -103,6 +104,32 @@ defmodule DispensaWeb.PantryLiveTest do
     assert has_element?(again, "#pop-meal li", "fuori dal fuoco")
     assert has_element?(again, "#line-pasta input[value='70']")
     refute has_element?(again, "#line-pomodorini")
+  end
+
+  test "a meal chosen for a different date opens and reloads the pinned day", c do
+    view = open(c)
+    render_click(view, "week", %{"step" => "7"})
+    monday = Date.add(Date.from_iso8601!(c.week), 7)
+    day = if c.day == 6, do: 5, else: 6
+    date = Date.add(monday, day)
+    old = Kitchen.load(:home)
+    preview(view)
+
+    view
+    |> form("#pantry-filters", day: to_string(day), slot: "dinner", time: "express")
+    |> render_change()
+
+    assert Kitchen.load(:home) == old
+    confirm(view)
+    path = "/?date=#{date}"
+    assert_patch(view, path)
+    assert has_element?(view, "#dish-dinner", "Fissato")
+    saved = Kitchen.load(:home)
+    assert saved.version == old.version + 1
+    assert Kitchen.meals(saved.body, c.week) == Kitchen.meals(old.body, c.week)
+    {:ok, again, _} = live(recycle(c.conn), path)
+    assert has_element?(again, "#dish-dinner", "Pasta di semola con pesto")
+    assert Kitchen.load(:home) == saved
   end
 
   test "record a trial in the diary, correct it and remove it without a second stock deduction",

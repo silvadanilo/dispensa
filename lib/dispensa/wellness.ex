@@ -40,7 +40,7 @@ defmodule Dispensa.Wellness do
       Enum.any?(@flags, &(p[&1] not in [nil, false, "false", "no", 0])) ->
         {:error, @review}
 
-      is_nil(age) or age != trunc(age) or is_nil(height) or is_nil(weight) or
+      is_nil(age) or not is_integer(age) or is_nil(height) or is_nil(weight) or
         is_nil(offset) or is_nil(pal) or goal not in ~w(maintain lose gain) ->
         {:error, @incomplete}
 

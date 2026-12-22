@@ -55,9 +55,13 @@ defmodule Dispensa.Imports.ReceiptDate do
   defp iso(<<_, _>> = year, month, day), do: iso("20" <> year, month, day)
 
   defp iso(year, month, day) do
-    case Date.new(String.to_integer(year), month, String.to_integer(day)) do
-      {:ok, date} -> Date.to_iso8601(date)
-      _ -> nil
+    y = String.to_integer(year)
+
+    if y in 2020..2099 do
+      case Date.new(y, month, String.to_integer(day)) do
+        {:ok, date} -> Date.to_iso8601(date)
+        _ -> nil
+      end
     end
   end
 

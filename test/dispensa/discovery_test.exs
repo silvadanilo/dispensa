@@ -345,4 +345,40 @@ defmodule Dispensa.DiscoveryTest do
                flunk("never send private codes through catalogue")
              end)
   end
+
+  test "quarantines Italian mono- e digliceridi and isolates format errors without stalling batch or wiping 429 cooldown" do
+    alias Dispensa.Discovery.Off
+
+    item = Map.put(@item, "verdict", "ingredients")
+
+    mono = %{
+      "ingredients_text_it" => "Farina di frumento, mono- e digliceridi degli acidi grassi",
+      "ingredients_analysis_tags" => ["en:vegan"],
+      "ingredients_n" => 2,
+      "unknown_ingredients_n" => 0
+    }
+
+    assert {:review, _} = Screen.from_off(item, sample(mono))
+
+    # Format error on code #1 must not halt code #2 or set global error.
+    entries = Discovery.snapshot().candidates |> Enum.take(2) |> Map.new()
+
+    [first, second] =
+      entries
+      |> Enum.sort_by(fn {c, r} -> {String.downcase(r["name"]), c} end)
+      |> Enum.map(&elem(&1, 0))
+
+    Repo.insert!(%Kitchen{key: "catalog.v1.index", body: %{"entries" => entries}})
+
+    get = fn url ->
+      [_, code] = Regex.run(~r{/product/(\d+)\.json}, url)
+      if code == first, do: {:ok, "not-json"}, else: {:ok, sample(%{"code" => code})}
+    end
+
+    assert :ok = Off.batch(get, fn _ -> :ok end)
+    snap = Discovery.snapshot()
+    assert snap.foods["off-" <> second]
+    refute snap.status["barcode"]["error"]
+    assert snap.candidates[first]["check"] == "format"
+  end
 end

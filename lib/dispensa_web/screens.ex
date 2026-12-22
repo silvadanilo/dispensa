@@ -121,6 +121,8 @@ defmodule DispensaWeb.Screens do
 
   defp candidate_nutrition(_), do: "Valori nutrizionali in attesa di controllo"
 
+  defp food_macro(nil), do: %{kcal: 0, protein: 0, carbs: 0, fat: 0}
+
   defp food_macro(f),
     do: %{kcal: f["kcal"], protein: f["protein"], carbs: f["carbs"], fat: f["fat"]}
 
@@ -145,7 +147,7 @@ defmodule DispensaWeb.Screens do
   end
 
   # Score only untried, store-linked items with a quick dish to hand.
-  # Use protein per actual serving instead of per 100 g (e.g. condiments).
+  # Pre-index eligible quick recipes once so lookup is O(R + F) instead of O(F * R).
   defp discover(list, a) do
     quick =
       a.recipes
@@ -169,6 +171,22 @@ defmodule DispensaWeb.Screens do
     end
     |> Enum.sort_by(fn {score, f, _, _} -> {-score, f["id"]} end)
     |> Enum.take(10)
+  end
+
+  defp ingredient_choices(foods, stock, edit, ratings, search) do
+    query = search |> String.trim() |> String.downcase()
+
+    foods
+    |> Map.values()
+    |> Enum.reject(fn f ->
+      f["duplicate_of"] || Map.has_key?(edit, f["id"]) || ratings[f["id"]] == 1 ||
+        !matches_text?(f, search)
+    end)
+    |> Enum.sort_by(fn f ->
+      name = String.downcase(f["name"])
+      {not String.starts_with?(name, query), (stock[f["id"]] || 0) <= 0, name}
+    end)
+    |> Enum.take(if(query == "", do: 60, else: map_size(foods)))
   end
 
   defp options(a) do

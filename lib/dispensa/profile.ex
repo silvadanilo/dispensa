@@ -21,7 +21,7 @@ defmodule Dispensa.Profile do
       "pizza" => target["pizza"] == true,
       "gluten" => Map.get(target, "gluten", true),
       "mode" => target["mode"] || "any",
-      "stores" => body["stores"]["preferred"]
+      "stores" => body["stores"]["preferred"] || []
     })
   end
 
@@ -49,7 +49,11 @@ defmodule Dispensa.Profile do
   defp valid?(_, value), do: is_boolean(value)
 
   def from_form(params) do
-    data = for k <- ~w(age height weight), into: %{}, do: {k, Product.number(params[k], 0, 1000)}
+    data = %{
+      "age" => parse_int(params["age"], 1, 150),
+      "height" => Product.number(params["height"], 0, 1000),
+      "weight" => Product.number(params["weight"], 0, 1000)
+    }
 
     data
     |> Map.merge(Map.take(params, ~w(sex goal activity mode)))
@@ -57,6 +61,16 @@ defmodule Dispensa.Profile do
     |> Map.put("gluten", params["gluten"] == "yes")
     |> Map.put("stores", params["stores"] || [])
   end
+
+  defp parse_int(v, min, max) when is_binary(v) do
+    case Integer.parse(String.trim(v)) do
+      {n, ""} when n >= min and n <= max -> n
+      _ -> nil
+    end
+  end
+
+  defp parse_int(n, min, max) when is_integer(n) and n >= min and n <= max, do: n
+  defp parse_int(_, _, _), do: nil
 
   def proposal(fields, eligibility) do
     with true <- eligibility == "yes",
@@ -76,7 +90,7 @@ defmodule Dispensa.Profile do
          {:ok, prefs} <-
            Stores.parse(%{
              "stores" => fields["stores"],
-             "strict" => if(body["stores"]["strict"], do: "yes")
+             "strict" => if(body["stores"]["strict"] and fields["stores"] != [], do: "yes")
            }) do
       targets =
         Map.merge(values, Map.take(expected, ~w(salt fiber)))

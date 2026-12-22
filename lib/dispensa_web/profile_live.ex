@@ -2,50 +2,46 @@ defmodule DispensaWeb.ProfileLive do
   use Phoenix.LiveView
 
   alias Dispensa.{AiAccess, Discovery, Interview, Kitchen, Profile, Progress, Stores}
-  import DispensaWeb.Display, only: [fmt: 1, today_in_rome: 0]
+  alias DispensaWeb.Auth
+  import DispensaWeb.Display, only: [fmt: 1, today_in_rome: 0, flash_banner: 1, app_header: 1]
 
   @impl true
-  def mount(_params, session, socket) do
-    case DispensaWeb.Auth.kitchen(session) do
-      {:ok, scope} ->
-        doc = Kitchen.load(scope)
+  def mount(_params, _session, socket) do
+    scope = socket.assigns.scope
+    doc = Kitchen.load(scope)
 
-        {:ok,
-         socket
-         |> assign(
-           scope: scope,
-           doc: doc,
-           today: today_in_rome(),
-           ai: Interview.available?(),
-           budget: budget(scope),
-           env_key: AiAccess.environment?(),
-           first: Profile.onboarding?(scope, doc.body),
-           caution: false,
-           fields: Profile.current(doc.body),
-           stage: :start,
-           estimate: nil,
-           messages: [],
-           consent: false,
-           busy: nil,
-           input: "",
-           revision: 0
-         )
-         |> allow_upload(:voice,
-           accept: ~w(.wav),
-           max_entries: 1,
-           max_file_size: 1_920_044,
-           auto_upload: true,
-           progress: &upload/3
-         )}
-
-      :error ->
-        {:ok, redirect(socket, to: "/login")}
-    end
+    {:ok,
+     socket
+     |> assign(
+       page_title: "Profilo",
+       doc: doc,
+       today: today_in_rome(),
+       ai: Interview.available?(),
+       budget: budget(scope),
+       env_key: AiAccess.environment?(),
+       first: Profile.onboarding?(scope, doc.body),
+       caution: false,
+       fields: Profile.current(doc.body),
+       stage: :start,
+       estimate: nil,
+       messages: [],
+       consent: false,
+       busy: nil,
+       input: "",
+       revision: 0
+     )
+     |> allow_upload(:voice,
+       accept: ~w(.wav),
+       max_entries: 1,
+       max_file_size: 1_920_044,
+       auto_upload: true,
+       progress: &upload/3
+     )}
   end
 
   @impl true
   def handle_event(name, params, socket) do
-    s = clear_flash(socket)
+    s = socket |> clear_flash() |> assign(:today, today_in_rome())
     {:noreply, act(name, params, s, s.assigns)}
   end
 
@@ -173,7 +169,7 @@ defmodule DispensaWeb.ProfileLive do
         if(kg, do: "Ultimo peso registrato #{fmt(kg)} kg."),
         if(trend.delta,
           do:
-            "Variazione del peso medio rispetto ai sette giorni precedenti #{fmt(trend.delta)} kg."
+            "Variazione del peso medio rispetto ai sette giorni precedenti #{if trend.delta > 0, do: "+"}#{fmt(trend.delta)} kg."
         ),
         "Ho compilato #{length(recent)} rilevazioni in 14 giorni.",
         if(hunger > 0, do: "Ho segnalato molta fame #{hunger} volte."),
@@ -253,7 +249,7 @@ defmodule DispensaWeb.ProfileLive do
           :error,
           "Profilo cambiato su un altro dispositivo. Controlla i dati e riprova."
         )
-        |> redirect(to: "/profilo")
+        |> push_navigate(to: "/profilo")
 
       _ ->
         put_flash(s, :error, "Salvataggio non riuscito.")
@@ -267,7 +263,8 @@ defmodule DispensaWeb.ProfileLive do
       not entry.done? ->
         {:noreply, socket}
 
-      a.stage != :chat or !a.consent or a.caution or !is_nil(a.busy) ->
+      a.stage != :chat or !a.consent or a.caution or !is_nil(a.busy) or
+          not Auth.session_alive?(a.auth) ->
         {:noreply, cancel_upload(socket, :voice, entry.ref)}
 
       true ->
@@ -287,10 +284,11 @@ defmodule DispensaWeb.ProfileLive do
     end
   end
 
-  # Use an ephemeral task for each request. No transcript in Oban or the database.
+  # Run billable AI requests in an unlinked supervised task so closing the tab
+  # or clearing the chat never cancels reservation settlement.
   defp work(s, kind, fun) do
     key = {kind, make_ref()}
-    s |> assign(busy: key) |> start_async(key, fun)
+    s |> assign(busy: key) |> start_async(key, fn -> AiAccess.run(fun) end)
   end
 
   @impl true
@@ -307,7 +305,8 @@ defmodule DispensaWeb.ProfileLive do
           fields = Profile.merge_fields(a.fields, response["fields"])
 
           caution =
-            response["caution"] == true or (is_number(fields["age"]) && fields["age"] < 19)
+            response["caution"] == true or
+              (is_number(fields["age"]) and (fields["age"] < 19 or fields["age"] > 64))
 
           assign(s,
             fields: fields,

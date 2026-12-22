@@ -2,7 +2,10 @@
 <% checked = Enum.count(@foods, fn {_, f} -> f["off_checked"] == true end) %>
 <details class="scan card" id="discovery-status">
   <summary>
-    Ricerca automatica <span class="pill">{waiting} in coda</span>
+    <span class="summary-row">
+      <span>Ricerca automatica</span>
+      <span class="pill">{waiting} in coda</span>
+    </span>
   </summary>
   <div class="off-counts">
     <span><b>{checked}</b>Verificati OFF</span>

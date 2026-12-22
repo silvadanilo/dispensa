@@ -11,7 +11,7 @@ defmodule Dispensa.Imports.LocalImage do
   # random, private work directory and no command receives a client filename.
   def read(path, mode) do
     case :global.trans({__MODULE__, self()}, fn -> process(path, mode) end, [node()], 0) do
-      :aborted -> {:error, "È già in corso una scansione. Riprova tra pochi secondi."}
+      :aborted -> {:error, :busy}
       result -> result
     end
   end
@@ -24,16 +24,25 @@ defmodule Dispensa.Imports.LocalImage do
       # A closed LiveView may terminate the worker without running its
       # after block. Also erase the files if the worker dies mid-scan.
       owner = self()
+      os_pid_table = :ets.new(:scan_os_pid, [:public, :set])
 
       cleaner =
         spawn(fn ->
           ref = Process.monitor(owner)
 
           receive do
-            {:DOWN, ^ref, :process, ^owner, _} -> File.rm_rf(dir)
-            :cleaned -> :ok
+            {:DOWN, ^ref, :process, ^owner, _} ->
+              kill_active(os_pid_table)
+              :ets.delete(os_pid_table)
+              File.rm_rf(dir)
+
+            :cleaned ->
+              :ets.delete(os_pid_table)
+              :ok
           end
         end)
+
+      Process.put(:local_image_os_pid_table, os_pid_table)
 
       try do
         :ok = File.chmod(dir, 0o700)
@@ -55,6 +64,7 @@ defmodule Dispensa.Imports.LocalImage do
           _ -> {:error, @failure}
         end
       after
+        Process.delete(:local_image_os_pid_table)
         File.rm_rf(dir)
         send(cleaner, :cleaned)
       end
@@ -174,27 +184,33 @@ defmodule Dispensa.Imports.LocalImage do
   # photo. Read each independently. Accept an entire alternative pass, never
   # manufacture a missing amount from the sum or copy a neighbouring price.
   defp columns(dir, image, boxes) do
+    deadline = System.monotonic_time(:millisecond) + 40_000
+
     with {:ok, labels, footer} <- descriptions(boxes) do
       [90, 79, 77, 92, 70, 105]
       |> Enum.reduce_while({nil, nil}, fn scale, {best, total} ->
-        case prices(dir, image, scale, labels) do
-          {:ok, amounts, box} ->
-            total = total || read_footer(dir, box, amounts, labels, footer, scale)
+        if System.monotonic_time(:millisecond) >= deadline do
+          {:halt, {best, total}}
+        else
+          case prices(dir, image, scale, labels) do
+            {:ok, amounts, box} ->
+              scale_total = read_footer(dir, box, amounts, labels, footer, scale) || total
 
-            case align(labels, amounts, scale, total) do
-              {:ok, text} ->
-                checked = reread_labels(dir, labels, amounts, scale, total, text)
-                {:halt, {checked, total}}
+              case align(labels, amounts, scale, scale_total) do
+                {:ok, text} ->
+                  checked = reread_labels(dir, labels, amounts, scale, scale_total, text)
+                  {:halt, {checked, scale_total}}
 
-              {:mismatch, text} ->
-                {:cont, {best || text, total}}
+                {:mismatch, text} ->
+                  {:cont, {best || text, scale_total}}
 
-              :error ->
-                {:cont, {best, total}}
-            end
+                :error ->
+                  {:cont, {best, scale_total}}
+              end
 
-          _ ->
-            {:cont, {best, total}}
+            _ ->
+              {:cont, {best, total}}
+          end
         end
       end)
       |> case do
@@ -549,14 +565,84 @@ defmodule Dispensa.Imports.LocalImage do
 
   # No shell. Hard limits apply even on malformed inputs and decoder timeouts.
   defp cmd(dir, program, args) do
-    opts = [cd: dir, env: @env, stderr_to_stdout: true]
-    bounded = ~w(-k 1s 10s prlimit) ++ @limit ++ [program | args]
+    timeout_bin = System.find_executable("timeout")
 
-    case System.cmd("timeout", bounded, opts) do
-      {output, 0} -> {:ok, output}
-      _ -> :error
+    if is_binary(timeout_bin) do
+      bounded = ~w(-k 1s 10s prlimit) ++ @limit ++ [program | args]
+      env = Enum.map(@env, fn {k, v} -> {String.to_charlist(k), String.to_charlist(v)} end)
+
+      port =
+        Port.open({:spawn_executable, timeout_bin}, [
+          :binary,
+          :exit_status,
+          :stderr_to_stdout,
+          {:cd, String.to_charlist(dir)},
+          {:env, env},
+          {:args, bounded}
+        ])
+
+      table = Process.get(:local_image_os_pid_table)
+
+      with true <- is_reference(table),
+           {:os_pid, os_pid} <- Port.info(port, :os_pid) do
+        :ets.insert(table, {:pid, os_pid})
+      end
+
+      try do
+        collect_port(port, [])
+      after
+        if is_reference(table), do: :ets.delete(table, :pid)
+      end
+    else
+      :error
     end
   rescue
     ErlangError -> :error
+  end
+
+  defp collect_port(port, acc) do
+    receive do
+      {^port, {:data, chunk}} ->
+        collect_port(port, [chunk | acc])
+
+      {^port, {:exit_status, 0}} ->
+        {:ok, acc |> Enum.reverse() |> IO.iodata_to_binary()}
+
+      {^port, {:exit_status, _}} ->
+        :error
+    after
+      12_000 ->
+        kill_port(port)
+        :error
+    end
+  end
+
+  defp kill_port(port) do
+    with {:os_pid, os_pid} <- Port.info(port, :os_pid) do
+      kill_os_pid(os_pid)
+    end
+
+    try do
+      Port.close(port)
+    rescue
+      _ -> :ok
+    end
+  end
+
+  defp kill_active(table) do
+    case :ets.lookup(table, :pid) do
+      [{:pid, os_pid}] -> kill_os_pid(os_pid)
+      _ -> :ok
+    end
+  rescue
+    _ -> :ok
+  end
+
+  defp kill_os_pid(os_pid) when is_integer(os_pid) and os_pid > 0 do
+    if kill = System.find_executable("kill") do
+      System.cmd(kill, ["-KILL", Integer.to_string(os_pid)], stderr_to_stdout: true)
+    end
+  rescue
+    _ -> :ok
   end
 end

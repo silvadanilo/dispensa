@@ -191,4 +191,46 @@ defmodule DispensaWeb.AuthTest do
     assert get_resp_header(limited, "retry-after") == ["60"]
     assert Dispensa.Accounts.allow_attempt?({127, 0, 0, 1}, "franco", :login)
   end
+
+  test "malformed usernames do not exhaust the owner bucket and client_ip trusts only private proxies" do
+    for i <- 1..15 do
+      assert post(build_conn(), "/login", %{
+               "username" => "bad@email-#{i}.test",
+               "password" => "incorrect"
+             }).status in [401, 429]
+    end
+
+    owner =
+      post(build_conn(), "/login", %{"password" => Application.fetch_env!(:dispensa, :password)})
+
+    assert redirected_to(owner) == "/"
+
+    proxied =
+      build_conn()
+      |> Map.put(:remote_ip, {172, 17, 0, 1})
+      |> put_req_header("x-forwarded-for", "1.2.3.4, 203.0.113.9, 10.0.0.2")
+
+    assert Auth.client_ip(proxied) == {203, 0, 113, 9}
+
+    direct =
+      build_conn()
+      |> Map.put(:remote_ip, {198, 51, 100, 7})
+      |> put_req_header("x-forwarded-for", "203.0.113.9")
+
+    assert Auth.client_ip(direct) == {198, 51, 100, 7}
+  end
+
+  test "revoked sessions are blocked on LiveView handle_event and tokens stay out of assigns" do
+    import Phoenix.LiveViewTest
+
+    owner =
+      post(build_conn(), "/login", %{"password" => Application.fetch_env!(:dispensa, :password)})
+
+    {:ok, auth} = Auth.verify_session(get_session(owner))
+    refute inspect(auth) =~ get_session(owner)["access"]
+
+    {:ok, view, _} = live(recycle(owner), "/profilo")
+    Dispensa.Accounts.revoke_session(get_session(owner)["live_socket_id"])
+    assert {:error, {:redirect, %{to: "/login"}}} = render_click(view, "edit")
+  end
 end

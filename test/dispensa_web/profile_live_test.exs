@@ -261,4 +261,29 @@ defmodule DispensaWeb.ProfileLiveTest do
     assert body(scope) == other.body
     refute body(scope)["profile"]
   end
+
+  test "rejects fractional ages near 19/64 and allows clearing strict stores on /profilo" do
+    {member, scope} = signup("age.strict")
+    doc = Kitchen.load(scope)
+
+    {:ok, _} =
+      Kitchen.save(
+        doc,
+        Map.put(doc.body, "stores", %{"preferred" => ["Lidl"], "strict" => true})
+      )
+
+    view = profile(member)
+    view |> element(".consult-options button[phx-click=edit]") |> render_click()
+
+    for bad_age <- ["18.999", "64.004"] do
+      render_submit(view, "estimate", Map.put(@inputs, "age", bad_age))
+      assert has_element?(view, "#profile-form")
+    end
+
+    render_submit(view, "estimate", Map.delete(@inputs, "stores"))
+    assert has_element?(view, "#profile[data-stage=proposal]")
+    accept(view)
+    saved = body(scope)
+    assert saved["stores"] == %{"preferred" => [], "strict" => false}
+  end
 end

@@ -200,7 +200,9 @@ defmodule DispensaWeb.ChangesLiveTest do
     type_command(c.view, "scambia pranzo e cena")
     {:ok, _} = Kitchen.save(Kitchen.load(:home), put_in(c.initial, ["stock", "my-a"], 50))
     confirm(c.view)
-    assert_redirect(c.view, "/correzioni?day=#{Date.day_of_week(c.date) - 1}")
+    {path, flash} = assert_redirect(c.view)
+    assert path == "/correzioni?day=#{Date.day_of_week(c.date) - 1}"
+    assert flash["error"] =~ "Menù modificato altrove"
     next = Kitchen.load(:home).body
     assert next["stock"]["my-a"] == 50
     assert next["weeks"] == c.initial["weeks"]
@@ -233,5 +235,42 @@ defmodule DispensaWeb.ChangesLiveTest do
     assert has_element?(c.view, "#changes-preview", "10 g")
     refute_received {:request, _}
     assert Kitchen.load(:home).body == c.initial
+  end
+
+  test "commands handle elided Italian articles and ignore archived duplicate foods", c do
+    foods =
+      Map.put(c.initial["foods"], "my-dup", %{
+        "id" => "my-dup",
+        "name" => "Acquafinta",
+        "duplicate_of" => "my-c",
+        "unit" => "ml",
+        "kcal" => 100,
+        "protein" => 8,
+        "fat" => 4,
+        "carbs" => 8
+      })
+
+    assert {:ok, preview} =
+             MealChanges.preview(
+               c.initial,
+               c.date,
+               foods,
+               c.initial["recipes"],
+               %{
+                 "slot" => "lunch",
+                 "message" => "Sostituisci risofinto con 90 ml di l'acquafinta"
+               }
+             )
+
+    assert [%{after: %{"items" => %{"my-c" => 90}}}] = preview.rows
+  end
+
+  test "substitute food search narrows select options while keeping matches accessible", c do
+    c.view
+    |> form("#food-change", %{"from" => "my-a", "to" => "", "food_search" => "acqua"})
+    |> render_change()
+
+    assert has_element?(c.view, "#food-change select[name=to] option[value=my-c]")
+    refute has_element?(c.view, "#food-change select[name=to] option[value=my-b]")
   end
 end

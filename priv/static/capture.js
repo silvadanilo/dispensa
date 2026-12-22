@@ -7,6 +7,9 @@ window.addEventListener('phx:import-link', ({detail}) => {
   row?.scrollIntoView({block: 'start'})
 })
 
+const supportedImage = file =>
+  file.size <= 24000000 && (!file.type || /^image\/(jpeg|jpg|png|webp|heic|heif|avif)$/i.test(file.type))
+
 // Keep the unnamed photo input local. Only the editable code is submitted,
 // and only when the shopper explicitly asks for a lookup.
 window.DispensaPackScan = {
@@ -32,7 +35,7 @@ window.DispensaPackScan = {
       photo.value = code.value = ''
       const current = ++generation
       const active = () => current === generation && this.el.isConnected
-      if (file.size > 24000000 || !/^image\/(jpeg|png|webp|heic|heif|avif)$/i.test(file.type)) {
+      if (!supportedImage(file)) {
         status.textContent = 'Scegli una foto fino a 24 MB o digita il codice.'
         return
       }
@@ -68,15 +71,32 @@ window.DispensaCapture = {
     const editor = find('[data-editor]')
     const status = find('[data-local]')
     const canvas = find('canvas')
+    const sendBtn = find('[data-send]')
+    const rotateBtn = find('[data-rotate]')
+    const clearBtn = find('[data-clear]')
     const edges = Array.from(this.el.querySelectorAll('input[data-edge]'))
-    let turn = 0, image = null, crop = null, generation = 0
-    const reset = () => {
+    let turn = 0, image = null, crop = null, generation = 0, inFlight = false, photoNotified = false
+
+    const setBusy = busy => {
+      inFlight = busy
+      for (const el of [sendBtn, rotateBtn, clearBtn, input, ...edges]) {
+        if (el) el.disabled = busy
+      }
+      const visionBtn = document.getElementById('send-vision')
+      if (visionBtn) visionBtn.disabled = busy
+    }
+
+    const reset = (force = false) => {
       crop = null
       generation++
       const consent = document.getElementById('consent-photo')
       if (consent) consent.checked = false
-      this.pushEvent('new-photo', {})
+      if (force || !photoNotified) {
+        photoNotified = true
+        this.pushEvent('new-photo', {})
+      }
     }
+
     const clear = () => {
       if (image) image.close()
       image = crop = null
@@ -84,39 +104,42 @@ window.DispensaCapture = {
       canvas.width = canvas.height = 1
       editor.hidden = true
       status.textContent = ''
+      setBusy(false)
     }
     this.clear = clear
+
     const draw = () => {
       if (!image) return
       reset()
-      const rotated = turn%2
+      const rotated = turn % 2
       const w = rotated ? image.height : image.width
       const h = rotated ? image.width : image.height
-      const {top, left, bottom, right} = Object.fromEntries(edges.map(e => [e.dataset.edge, Number(e.value)/100]))
+      const {top, left, bottom, right} = Object.fromEntries(edges.map(e => [e.dataset.edge, Number(e.value) / 100]))
       if (left + right > .96 || top + bottom > .96) {
         canvas.width = canvas.height = 1
         status.textContent = 'Lascia visibile una parte più grande della foto.'
         return
       }
-      const width = w*(1-left-right), height = h*(1-top-bottom)
-      const scale = Math.min(1,1800/Math.max(width,height))
-      canvas.width = Math.round(width*scale)
-      canvas.height = Math.round(height*scale)
+      const width = w * (1 - left - right), height = h * (1 - top - bottom)
+      const scale = Math.min(1, 1800 / Math.max(width, height))
+      canvas.width = Math.round(width * scale)
+      canvas.height = Math.round(height * scale)
       const ctx = canvas.getContext('2d')
       ctx.fillStyle = 'white'
-      ctx.fillRect(0,0,canvas.width,canvas.height)
-      ctx.scale(scale,scale)
-      ctx.translate(w*(.5-left),h*(.5-top))
-      ctx.rotate(turn*Math.PI/2)
-      ctx.drawImage(image,-image.width/2,-image.height/2)
+      ctx.fillRect(0, 0, canvas.width, canvas.height)
+      ctx.scale(scale, scale)
+      ctx.translate(w * (.5 - left), h * (.5 - top))
+      ctx.rotate(turn * Math.PI / 2)
+      ctx.drawImage(image, -image.width / 2, -image.height / 2)
       status.textContent = 'Controlla il ritaglio prima di inviarlo.'
     }
+
     input.onchange = async () => {
       const file = input.files[0]
       if (!file) return
       clear()
-      reset()
-      if (file.size > 24000000 || !/^image\/(jpeg|png|webp|heic|heif|avif)$/i.test(file.type)) {
+      reset(true)
+      if (!supportedImage(file)) {
         status.textContent = 'Scegli una foto JPEG, PNG o WebP fino a 24 MB.'
         return
       }
@@ -128,44 +151,70 @@ window.DispensaCapture = {
         editor.hidden = false
         turn = 0
         edges.forEach(e => { e.value = 0 })
+        photoNotified = false
         draw()
       } catch {
         status.textContent = 'Foto non leggibile. Prova con un JPEG o trascrivi le righe.'
       }
     }
-    edges.forEach(e => { e.onchange = draw })
-    find('[data-rotate]').onclick = () => { turn = (turn+1)%4; draw() }
-    find('[data-clear]').onclick = () => { clear(); reset() }
+
+    edges.forEach(e => { e.oninput = draw })
+    rotateBtn.onclick = () => { if (!inFlight) { turn = (turn + 1) % 4; draw() } }
+    clearBtn.onclick = () => { if (!inFlight) { clear(); reset(true) } }
     const jpeg = q => new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', q))
+
     const send = async vision => {
+      if (inFlight) return
       const consent = document.getElementById('consent-photo')
-      if (!image || canvas.width < 24 || canvas.height < 24) return
+      if (!image || canvas.width < 24 || canvas.height < 24) {
+        status.textContent = 'Lascia visibile una parte più grande della foto.'
+        return
+      }
       if (vision && (!consent?.checked || !crop)) {
         status.textContent = 'Prima leggi il ritaglio e autorizza l’invio.'
         consent?.focus()
         return
       }
       const current = generation
-      if (!vision) {
-        const first = await jpeg(.90)
-        const result = first?.size > 2000000 ? await jpeg(.82) : first
-        if (current !== generation) return
-        if (!result || result.size > 2000000) {
-          status.textContent = 'Ritaglia una zona più piccola e riprova.'
-          return
+      setBusy(true)
+      try {
+        if (!vision) {
+          status.textContent = 'Preparazione dell’immagine…'
+          const first = await jpeg(.90)
+          const result = first?.size > 2000000 ? await jpeg(.82) : first
+          if (current !== generation || !this.el.isConnected) { setBusy(false); return }
+          if (!result || result.size > 2000000) {
+            status.textContent = 'Ritaglia una zona più piccola e riprova.'
+            setBusy(false)
+            return
+          }
+          crop = result
         }
-        crop = result
+        if (consent) consent.checked = false
+        photoNotified = false
+        this.pushEvent('prepare', {method: vision ? 'vision' : 'local', consent: vision}, reply => {
+          if (current !== generation || !crop || !this.el.isConnected || !reply?.ok) {
+            setBusy(false)
+            return
+          }
+          status.textContent = 'Invio in corso…'
+          this.upload('photo', [new File([crop], 'ritaglio.jpg', {type: 'image/jpeg'})])
+        })
+      } catch {
+        setBusy(false)
+        status.textContent = 'Impossibile preparare il ritaglio. Riprova.'
       }
-      if (consent) consent.checked = false
-      this.pushEvent('prepare',{method: vision ? 'vision' : 'local',consent: vision}, () => {
-        if (current !== generation || !crop || !this.el.isConnected) return
-        this.upload('photo',[new File([crop], 'ritaglio.jpg', {type:'image/jpeg'})])
-        status.textContent = ''
-      })
     }
-    find('[data-send]').onclick = () => send(false)
+
+    sendBtn.onclick = () => send(false)
     this.handleEvent('scan-ready', () => {
-      document.getElementById('receipt-check')?.scrollIntoView({block:'nearest'})
+      setBusy(false)
+      status.textContent = ''
+      document.getElementById('receipt-check')?.scrollIntoView({block: 'nearest'})
+    })
+    this.handleEvent('scan-done', () => {
+      setBusy(false)
+      status.textContent = ''
     })
     this.onVision = event => {
       if (event.target.closest('#send-vision')) send(true)

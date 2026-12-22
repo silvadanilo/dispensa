@@ -292,4 +292,25 @@ defmodule DispensaWeb.ImportLiveTest do
 
     assert merged["my-local"] == personal
   end
+
+  test "undated recorded receipts accept a later date and saved aliases can be forgotten", %{
+    view: view,
+    food: f
+  } do
+    render_submit(view, "analyze", %{"text" => "Lidl Italia S.r.l.\nAVENA 4% 1,30\nTOTALE 1,30"})
+    view |> form("#record") |> render_submit()
+    assert has_element?(view, "#save-date")
+    view |> form("#save-date", %{"date" => "2026-12-20"}) |> render_submit()
+    refute has_element?(view, "#save-date")
+    assert [{_, %{"receipt" => %{"date" => "2026-12-20"}}}] = Map.to_list(Imports.history(body()))
+
+    view |> element("#row-p1 .imp-summary") |> render_click()
+    render_click(view, "choose", %{"id" => f["id"]})
+    render_submit(view, "link", %{"key" => "p1", "remember" => "yes"})
+    assert map_size(Imports.aliases(body())) == 1
+    assert has_element?(view, "#saved-aliases")
+    view |> element("#saved-aliases button[phx-click=forget-alias]") |> render_click()
+    assert Imports.aliases(body()) == %{}
+    refute has_element?(view, "#saved-aliases")
+  end
 end

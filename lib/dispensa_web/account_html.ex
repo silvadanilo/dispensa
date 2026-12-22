@@ -101,7 +101,7 @@ defmodule DispensaWeb.AccountHTML do
   def invites(assigns) do
     ~H"""
     <main class="narrow invitation-page">
-      <a href="/">← Torna a Dispensa</a>
+      <a href="/?tab=settings" class="text-btn">← Preferenze</a>
       <section>
         <p class="eyebrow">Accesso su invito</p>
         <h1>Invita una persona</h1>
@@ -128,6 +128,7 @@ defmodule DispensaWeb.AccountHTML do
           :for={invite <- @invites}
           method="post"
           action={"/inviti/#{invite.id}/revoca"}
+          data-confirm="Revocare questo invito? Il codice non sarà più utilizzabile."
           class="row"
         >
           <.csrf />
@@ -161,6 +162,5 @@ defmodule DispensaWeb.AccountHTML do
   defp message(:password), do: "Scegli una password di almeno 12 caratteri e non più di 256 byte."
   defp message(:taken), do: "Nome utente già in uso. Scegline un altro con lo stesso invito."
 
-  defp expires(seconds),
-    do: seconds |> DateTime.from_unix!() |> Calendar.strftime("%d/%m/%Y alle %H:%M UTC")
+  defp expires(seconds), do: DispensaWeb.Display.format_rome(seconds)
 end

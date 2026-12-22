@@ -18,8 +18,10 @@
         value={i}
         class={[i == @day && "current", date == @today && "today"]}
         aria-pressed={to_string(i == @day)}
+        aria-current={if date == @today, do: "date"}
+        aria-label={"#{dayname(date)} #{datelabel(date)}#{if date == @today, do: ", oggi"}"}
       >
-        <small>{short(date)}</small><b>{date.day}</b>
+        <small aria-hidden="true">{short(date)}</small><b aria-hidden="true">{date.day}</b>
       </button>
     <% end %>
   </div>
@@ -39,7 +41,9 @@
         <% goal = @targets[to_string(key)] %>
         <span>{label}</span>
         <span><b>{round(@daily[key])}</b> / {fmt(goal)} g</span>
-        <div class="track"><i style={"width:#{min(100,round(@daily[key]/goal*100))}%"}></i></div>
+        <div class="track" aria-hidden="true">
+          <i style={"width:#{min(100,round(@daily[key]/goal*100))}%"}></i>
+        </div>
       </div>
     </div>
     <.intake data={@day_details} title="Sale, fibre e altri nutrienti" targets={@targets} />
@@ -71,7 +75,13 @@
         <% t = totals(@foods, m, @recipes) %>
         <section class={["dish", m["done"] && "logged"]} id={"dish-#{slot}"}>
           <button class="dish-main" phx-click="panel" phx-value-panel="meal" phx-value-slot={slot}>
-            <img class={"plate #{slot}"} alt="" src={"/art/#{art(m["id"],slot)}.svg"} />
+            <img
+              class={"plate #{slot}"}
+              alt=""
+              width="120"
+              height="120"
+              src={"/art/#{art(m["id"],slot)}.svg"}
+            />
             <span class="dish-text">
               <span class="over">
                 {slotname(slot)}
@@ -97,7 +107,9 @@
               class={["circle", "tick", m["done"] && "yes"]}
               title={if m["done"], do: "Annulla registrazione", else: "Registra come mangiato"}
               aria-label={
-                if m["done"], do: "Annulla registrazione", else: "Registra come mangiato"
+                if m["done"],
+                  do: "Annulla registrazione · #{slotname(slot)}",
+                  else: "Registra #{String.downcase(slotname(slot))} come mangiato"
               }
               phx-click="done"
               data-confirm={
@@ -112,7 +124,7 @@
               :if={!m["done"]}
               class="circle"
               title="Cambia pasto"
-              aria-label="Cambia pasto"
+              aria-label={"Cambia #{String.downcase(slotname(slot))}"}
               phx-click="panel"
               phx-value-panel="swap"
               phx-value-slot={slot}
@@ -141,7 +153,11 @@
         <option value="express">Veloce · massimo 5 min attivi</option>
         <option value="cook">Con calma · ho tempo</option>
       </select>
-      <button class="primary">
+      <button
+        class="primary"
+        phx-disable-with="Rigenero…"
+        data-confirm="Rigenerare i pasti non fissati e non registrati da oggi in poi?"
+      >
         <.icon name="refresh" />Rigenera la settimana
       </button>
     </form>
