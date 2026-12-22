@@ -27,12 +27,12 @@
 >
   <.icon name="menu" /><span>Cucina con le scorte</span> <.icon name="next" />
 </button>
-<a :if={@tab == "pantry"} class="shops-link" href="/preparazioni">
-  <.icon name="leaf" /><span>Preparazioni e avanzi</span> <.icon name="next" />
-</a>
-<a :if={@tab == "pantry"} id="open-import" class="shops-link" href="/importa">
-  <.icon name="pantry" /><span>Importa da scontrino, foto o JSON</span> <.icon name="next" />
-</a>
+<div :if={@tab == "pantry"} class="pantry-links">
+  <a id="open-import" class="shops-link" href="/importa">
+    <.icon name="plus" /><span>Scontrino o foto</span>
+  </a>
+  <a class="shops-link" href="/preparazioni"><.icon name="leaf" /><span>Avanzi</span></a>
+</div>
 <button :if={@tab == "catalog"} class="shops-link" phx-click="nav" phx-value-tab="settings">
   <.icon name="settings" />
   <span>
@@ -79,7 +79,7 @@
       Verificati OFF
     </option>
     <option :if={@tab == "catalog"} value="pending" selected={@filter == "pending"}>
-      In verifica
+      In verifica ({coverage.pending})
     </option>
     <option
       :for={
@@ -98,10 +98,12 @@
   </select>
 </form>
 <div :if={@tab == "catalog"} class="catalog-tools">
-  <small :if={@filter not in ["", "pending"]}>
+  <small :if={@query != "" && @filter not in ["", "pending"]}>
     Totali per negozio e ricerca, prima del filtro selezionato
   </small>
+  <%!-- The two totals matter while searching. The filter has them otherwise. --%>
   <div
+    :if={@query != ""}
     id="catalog-coverage"
     class="fields"
     role="group"
@@ -135,10 +137,6 @@
       In verifica · {coverage.pending}
     </button>
   </div>
-  <small :if={coverage.pending > 0}>
-    Negli <a href="/importa">scontrini</a> puoi confermare un prodotto del negozio
-    anche quando mancano i valori nutrizionali.
-  </small>
   <div :for={item <- coverage.receipt_only} class="option receipt-only">
     <span>
       {item["name"]}
@@ -147,12 +145,14 @@
     </span>
     <a href="/importa">Solo per scontrini</a>
   </div>
-  {discovery(assigns)}
-  <details :if={@filter != "pending"} class="discover card">
+  <details
+    :if={@filter != "pending"}
+    id={if @query == "", do: "picks", else: "picks-search"}
+    class="discover card"
+    open={@query == ""}
+    phx-mounted={Phoenix.LiveView.JS.ignore_attributes("open")}
+  >
     <summary>Prodotti adatti a te</summary>
-    <p class="muted">
-      Fino a dieci prodotti vegani senza voto e senza scorte. Li ordiniamo per proteine e fibre rispetto alle calorie, sale, obiettivi, voti a prodotti simili e facilità di preparazione. Un dato mancante non dà punti.
-    </p>
     <% picks = discover(list, assigns) %>
     <small :if={picks == []}>Nessun suggerimento con questi filtri.</small>
     <button
@@ -173,16 +173,13 @@
       </span>
       <.icon name="next" />
     </button>
+    <small>
+      Fino a dieci prodotti vegani senza voto e senza scorte. Li ordiniamo per proteine e fibre rispetto alle calorie, sale, obiettivi, voti a prodotti simili e facilità di preparazione. Un dato mancante non dà punti.
+    </small>
   </details>
 </div>
 <p :if={@filter == "pending"} class="warn">
   Apri una scheda in coda per anticipare il controllo. Anche quando i valori sono verificati, gli ingredienti possono richiedere conferma.
-</p>
-<p :if={@filter != "pending"} class="muted">
-  {if @tab == "pantry",
-    do: "Registra un pasto per scalare le scorte. Apri un prodotto per correggere la quantità.",
-    else:
-      "Il negozio è indicativo. Controlla ingredienti, tracce e valori sulla confezione. Base indica un alimento senza negozio assegnato."}
 </p>
 <section :if={list == []} class="card empty">
   <h2>
@@ -238,7 +235,16 @@
     </span>
   </button>
 </div>
-<div :if={@filter != "pending"} class="cards">
+<div :if={@tab == "pantry" && list != []} class="card pantry-rows">
+  <div :for={f <- Enum.take(list, @limit)} class="item">
+    <button phx-click="product" phx-value-id={f["id"]}>
+      {f["name"]}<small>{product_label(f)}</small>
+    </button>
+    <b>{fmt(@b["stock"][f["id"]])} {f["unit"]}</b>
+    <button class="secondary" phx-click="finish" phx-value-id={f["id"]}>Finito</button>
+  </div>
+</div>
+<div :if={@filter != "pending" && @tab != "pantry"} class="cards">
   <button
     :for={f <- Enum.take(list, @limit)}
     class="card food"
@@ -268,3 +274,7 @@
 <button :if={length(list) > @limit} class="secondary more-food" phx-click="more">
   Mostra altri {min(length(list) - @limit, 36)} · {@limit} di {length(list)}
 </button>
+<div :if={@tab == "catalog"} class="catalog-tools">
+  {discovery(assigns)}
+  <small>Il negozio è indicativo. Controlla ingredienti, tracce e valori sulla confezione.</small>
+</div>

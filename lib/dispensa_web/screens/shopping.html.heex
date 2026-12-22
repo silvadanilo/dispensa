@@ -10,8 +10,12 @@
 <div class="shopping-bar">
   <form class="scope" phx-change="range">
     <select name="range" aria-label="Giorni di spesa">
-      <option value="week" selected={@range == "week"}>Tutta la settimana</option>
-      <option value="rest" selected={@range == "rest"}>Dal {datelabel(@date)} a domenica</option>
+      <option value="week" selected={@range == "week"}>
+        {if @week == Kitchen.week_id(@today), do: "Da oggi a domenica", else: "Tutta la settimana"}
+      </option>
+      <option :if={@day > (@planning[:first_day] || 0)} value="rest" selected={@range == "rest"}>
+        Dal {datelabel(@date)} a domenica
+      </option>
       <option value="today" selected={@range == "today"}>Solo {datelabel(@date)}</option>
     </select>
   </form>

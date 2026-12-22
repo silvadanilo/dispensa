@@ -9,35 +9,35 @@
   Ho mangiato altro <.icon name="next" />
 </a>
 <div :if={!m["pin"]} class="stack">
-  <form phx-submit="swap">
-    <label>
-      Tempo per cucinare
-      <select name="mode">
-        <option
-          :for={k <- ~w(any instant express cook)}
-          value={k}
-          selected={k == Kitchen.meal_mode(@b, @week, {@day, @slot})}
-        >
-          {mode(k)}
-        </option>
-      </select>
-    </label>
-    <small>
-      Zero cucina per assemblare o scaldare. Veloce quando hai fino a 5 minuti di lavoro attivo, più la cottura.
-    </small>
-    <label class="check">
-      <input type="checkbox" name="home" value="yes" />Solo con quello che ho in casa
-    </label>
-    <small>Con le sole scorte puoi vedere il piatto prima di fissarlo nel menù.</small>
-    <button class="primary">
-      <.icon name="change" />{if m, do: "Suggerisci un altro piatto", else: "Suggerisci un piatto"}
+  <% current = Kitchen.meal_mode(@b, @week, {@day, @slot}) %>
+  <h3>{if m, do: "Suggerisci un altro piatto", else: "Suggerisci un piatto"}</h3>
+  <div class="quick-modes">
+    <button
+      :for={
+        {k, name, hint} <- [
+          {"instant", "Zero cucina", "assembla o scalda"},
+          {"express", "Veloce", "fino a 5 min"},
+          {"cook", "Con calma", "più elaborato"},
+          {"any", "Qualsiasi", "nessun vincolo"}
+        ]
+      }
+      class={if k == current, do: "primary", else: "secondary"}
+      aria-current={k == current && "true"}
+      phx-click="swap"
+      phx-value-mode={k}
+    >
+      <span>{name}<small>{hint}</small></span>
     </button>
-  </form>
-  <div class="line"></div>
-  <button class="secondary" phx-click="panel" phx-value-panel="compose" phx-value-slot={@slot}>
-    <.icon name="plus" />Componi il tuo pasto
-  </button>
-  <h3>Oppure scegli tu</h3>
+    <button
+      class="secondary from-home"
+      phx-click="swap"
+      phx-value-mode={current}
+      phx-value-home="yes"
+    >
+      <span>Solo con quello che ho in casa</span>
+    </button>
+  </div>
+  <h3>Scegli dalla lista</h3>
   <form id="find-dish" phx-change="find-dish" phx-submit="find-dish">
     <input
       type="search"
@@ -55,23 +55,23 @@
       do: "Nessun piatto disponibile con queste preferenze.",
       else: "Nessun piatto trovato. Prova un altro ingrediente."}
   </small>
-  <button :for={r <- choices} class="option" phx-click="choose" phx-value-id={r["id"]}>
-    <img width="50" height="50" alt="" src={"/art/#{art(r["id"],@slot)}.svg"} />
-    <span>
-      {r["name"]}
-      <small>
-        {if r["template"], do: "Dal catalogo · "}{mode(r["mode"])} · {round(
-          Planner.totals(@foods, r["items"]).kcal
-        )} kcal
-      </small>
-      <small :if={r["total"]}>
-        <%= if r["minutes"] == r["total"] do %>
-          {r["total"]} min
-        <% else %>
-          {r["minutes"]} min attivi · {r["total"]} min totali
-        <% end %>
-      </small>
-    </span>
-    <.icon name="next" />
+  <small :if={choices != []}>Prima i piatti per cui hai già più ingredienti.</small>
+  <% stock = Stock.on_day(@b["stock"], @day, @planning) %>
+  <% rows =
+    choices
+    |> Enum.map(&{&1, at_home(&1, stock)})
+    |> Enum.sort_by(fn {_, {have, all}} -> all - have end) %>
+  <% {top, rest} = if @ingredient_search == "", do: Enum.split(rows, 8), else: {rows, []} %>
+  {swap_rows(%{rows: top, slot: @slot, foods: @foods})}
+  <details
+    :if={rest != []}
+    id="more-dishes"
+    phx-mounted={Phoenix.LiveView.JS.ignore_attributes("open")}
+  >
+    <summary>Altri {length(rest)} piatti</summary>
+    {swap_rows(%{rows: rest, slot: @slot, foods: @foods})}
+  </details>
+  <button class="secondary" phx-click="panel" phx-value-panel="compose" phx-value-slot={@slot}>
+    <.icon name="plus" />Componi il tuo pasto
   </button>
 </div>

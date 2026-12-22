@@ -372,4 +372,17 @@ defmodule Dispensa.KitchenTest do
     undone = Kitchen.toggle_done(logged, @week, "2-lunch", @recipes)
     assert undone["stock"]["beans"] == 0.3
   end
+
+  test "past unrecorded meals neither need shopping nor reserve stock" do
+    foods = %{"x" => %{"id" => "x", "name" => "X", "store" => "Base", "unit" => "g"}}
+    meal = %{"id" => "m", "items" => %{"x" => 100}}
+    meals = %{"0-lunch" => meal, "2-lunch" => meal, "6-dinner" => meal}
+    shop = &Kitchen.shopping(&1, %{}, foods, %{"x" => 100}, [], %{first_day: 2})
+
+    assert [%{need: 200}] = shop.(meals)
+    upcoming = Kitchen.upcoming(meals, %{first_day: 2})
+    assert Map.keys(upcoming) == ["2-lunch", "6-dinner"]
+    assert [%{need: 100}] = shop.(upcoming)
+    assert Kitchen.upcoming(meals, %{}) == meals
+  end
 end

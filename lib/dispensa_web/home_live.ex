@@ -196,8 +196,8 @@ defmodule DispensaWeb.HomeLive do
     to_buy =
       case a.range do
         "today" -> daily
-        "rest" -> Map.filter(meals, fn {k, _} -> String.first(k) >= to_string(a.day) end)
-        _ -> meals
+        "rest" -> Kitchen.upcoming(meals, %{first_day: max(a.day, hints[:first_day] || 0)})
+        _ -> Kitchen.upcoming(meals, hints)
       end
 
     consumed = Enum.filter(daily, fn {_, m} -> m["done"] end)
@@ -764,14 +764,40 @@ defmodule DispensaWeb.HomeLive do
     end
   end
 
+  defp act("finish", %{"id" => id}, s, a) do
+    q = a.b["stock"][id] || 0
+    food = a.foods[id]
+
+    if food && q > 0 do
+      case persist(s, put_in(a.b, ["stock", id], 0)) do
+        %{assigns: %{flash: %{"error" => _}}} = conflict ->
+          conflict
+
+        saved ->
+          saved
+          |> assign(last_buy: %{id: id, delta: -q, name: food["name"], unit: food["unit"]})
+          |> put_flash(:info, "#{food["name"]} tolto dalle scorte.")
+      end
+    else
+      s
+    end
+  end
+
   defp act("undo-buy", _, s, %{last_buy: %{id: id, delta: delta, name: name}} = a) do
     current = a.b["stock"][id] || 0
     next = Product.round_qty(max(0, current - delta))
     b = put_in(a.b, ["stock", id], next)
 
     case persist(assign(s, last_buy: nil), b) do
-      %{assigns: %{flash: %{"error" => _}}} = conflict -> conflict
-      saved -> put_flash(saved, :info, "Acquisto di #{name} annullato.")
+      %{assigns: %{flash: %{"error" => _}}} = conflict ->
+        conflict
+
+      saved ->
+        put_flash(
+          saved,
+          :info,
+          if(delta > 0, do: "Acquisto di #{name} annullato.", else: "#{name} di nuovo in casa.")
+        )
     end
   end
 

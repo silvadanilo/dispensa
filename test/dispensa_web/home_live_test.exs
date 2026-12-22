@@ -372,13 +372,15 @@ defmodule DispensaWeb.HomeLiveTest do
     assert body()["ratings"][id] == 5
 
     render_click(view, "nav", %{"tab" => "menu"})
+    # Sunday is never past, so its shopping is still needed on any test day.
+    render_click(view, "day", %{"value" => "6"})
     render_click(view, "panel", %{"panel" => "compose", "slot" => "lunch"})
     render_change(view, "edit", %{"extra" => id})
     render_submit(view, "portions", %{"name" => "Formaggio personale", "qty" => %{id => "300"}})
-    recipe = meals(week)["0-lunch"]["id"]
+    recipe = meals(week)["6-lunch"]["id"]
     assert body()["recipes"][recipe]["items"] == %{id => 300}
     render_click(view, "regenerate")
-    assert meals(week)["0-lunch"] == %{"id" => recipe, "pin" => true}
+    assert meals(week)["6-lunch"] == %{"id" => recipe, "pin" => true}
     assert Enum.count(meals(week), fn {_, meal} -> meal["id"] == recipe end) == 1
 
     render_click(view, "nav", %{"tab" => "shopping"})
@@ -570,12 +572,16 @@ defmodule DispensaWeb.HomeLiveTest do
     assert %{0 => "mixed", 1 => "any", 5 => "cook"} = Kitchen.day_modes(body(), week)
     assert recipes()[meals(week)["5-dinner"]["id"]]["mode"] == "cook"
     render_click(view, "panel", %{"panel" => "swap", "slot" => "dinner"})
-    assert has_element?(view, "form[phx-submit=swap] option[value='instant'][selected]")
+    assert has_element?(view, "#pop-swap .quick-modes [phx-value-mode=instant][aria-current]")
   end
 
   test "editing one meal keeps a previous swap on the same day", %{view: view, week: week} do
     render_click(view, "panel", %{"panel" => "swap", "slot" => "dinner"})
-    view |> form("form[phx-submit=swap]", %{"mode" => "express"}) |> render_submit()
+
+    view
+    |> element("#pop-swap .quick-modes [phx-value-mode=express]:not(.from-home)")
+    |> render_click()
+
     assert has_element?(view, ".edit-times", "Tempi diversi")
     original = meals(week)
     view |> element(".edit-times") |> render_click()
@@ -801,6 +807,34 @@ defmodule DispensaWeb.HomeLiveTest do
     render_click(view, "day", %{"value" => "1"})
     assert has_element?(view, "[phx-click=buy][phx-value-id=banana]")
     assert Kitchen.load(:home) == saved
+  end
+
+  test "the default list leaves out unrecorded meals of past days", %{conn: conn} do
+    today = DispensaWeb.Display.today_in_rome()
+    {:ok, view, _} = live(recycle(conn), "/?tab=shopping")
+    assert has_element?(view, "[name=range] option[selected]", "Da oggi a domenica")
+    refute has_element?(view, "[name=range] option[value=rest]")
+
+    a = :sys.get_state(view.pid).socket.assigns
+    first = Date.day_of_week(today) - 1
+
+    planned =
+      for {k, m} <- a.meals, String.to_integer(String.first(k)) >= first, into: %{}, do: {k, m}
+
+    expected =
+      Kitchen.shopping(
+        planned,
+        a.recipes,
+        a.foods,
+        a.b["stock"],
+        a.prefs["preferred"],
+        a.planning
+      )
+
+    assert a.shopping == expected
+
+    render_click(view, "week", %{"step" => "7"})
+    assert has_element?(view, "[name=range] option[value=week]", "Tutta la settimana")
   end
 
   test "shopping list can be limited to a single selected day", %{view: view, week: week} do
@@ -1151,5 +1185,44 @@ defmodule DispensaWeb.HomeLiveTest do
     assert has_element?(view, "#pop-product button[phx-click=back-modal]", "Torna al pasto")
     view |> element("#pop-product button[phx-click=back-modal]") |> render_click()
     assert has_element?(view, "#pop-meal")
+  end
+
+  test "a finished product leaves the stock and can be put back", %{view: view} do
+    render_click(view, "nav", %{"tab" => "pantry"})
+    render_click(view, "product", %{"id" => "hummus"})
+    render_submit(view, "stock", %{"qty" => "175"})
+    assert has_element?(view, ".pantry-rows .item", "175")
+
+    view |> element(".pantry-rows [phx-click=finish][phx-value-id=hummus]") |> render_click()
+    assert body()["stock"]["hummus"] == 0
+    refute has_element?(view, ".pantry-rows [phx-value-id=hummus]")
+
+    view |> element(".flash-undo") |> render_click()
+    assert body()["stock"]["hummus"] == 175
+    assert has_element?(view, ".notice", "di nuovo in casa")
+  end
+
+  test "today highlights the first meal still to record", %{view: view} do
+    render_click(view, "week", %{"step" => "0"})
+    assert has_element?(view, "#dish-breakfast.next-meal")
+    view |> element(".next-meal .next-actions [phx-click=done]") |> render_click()
+    assert has_element?(view, "#dish-breakfast.logged")
+    assert has_element?(view, "#dish-lunch.next-meal a[href*='/fuori-menu']")
+    view |> element("#dish-breakfast > .text-btn") |> render_click()
+    assert has_element?(view, "#dish-breakfast.next-meal")
+
+    render_click(view, "week", %{"step" => "7"})
+    refute has_element?(view, ".next-meal")
+  end
+
+  test "the meal list starts with the dishes that need the fewest purchases", %{view: view} do
+    render_click(view, "panel", %{"panel" => "swap", "slot" => "lunch"})
+
+    missing =
+      Regex.scan(~r/in casa (\d+) su (\d+)/, render(view))
+      |> Enum.map(fn [_, have, all] -> String.to_integer(all) - String.to_integer(have) end)
+
+    assert missing != []
+    assert missing == Enum.sort(missing)
   end
 end

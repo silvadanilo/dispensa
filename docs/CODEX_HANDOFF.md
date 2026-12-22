@@ -2,6 +2,10 @@
 
 Ultima verifica del 22 dicembre 2026. Questa pagina integra il [README](../README.md). Verificare sempre i riferimenti Git prima di riprendere il lavoro. Le sezioni numerate riportano lo storico.
 
+## Nuove schermate da telefono, 22 dicembre 2026
+
+Ramo `claude/project-thread-gy2wfw` da `a414e60`, da rivedere in pull request. Cambiano Menù, Cambia pasto, Scopri e In casa. [Uso](../README.md#navigazione-da-telefono). La Spesa della settimana corrente parte da oggi tramite `Kitchen.upcoming/2`, usata anche per il budget. Gli stili sono in `priv/static/pages.css`.
+
 ## Cucina con le scorte su `master`, 22 dicembre 2026
 
 Integrata la revisione `d50bfba` di `feature/ricette-dinamiche` su `master` a partire da `2ae317e`, con le colazioni di `a3f7b5b` e la separazione fra code dei test e dei deploy. Nessuna nuova migrazione o dipendenza. Sul merge locale sono passati il controllo delle dipendenze bloccate, la formattazione e 541 test con avvisi trattati come errori, seme 44 e PostgreSQL 17.7 isolato.

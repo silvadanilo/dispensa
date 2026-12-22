@@ -541,6 +541,13 @@ defmodule Dispensa.Kitchen do
   def sum(meals, recipes),
     do: Enum.reduce(meals, %{}, fn {_, m}, acc -> add(acc, items(m, recipes)) end)
 
+  # A meal left unrecorded on a past day no longer needs shopping, and must not
+  # reserve stock that later meals can use.
+  def upcoming(meals, hints) do
+    first = hints[:first_day] || 0
+    Map.filter(meals, fn {k, _} -> String.to_integer(String.first(k)) >= first end)
+  end
+
   def shopping(meals, recipes, foods, stock, choices \\ [], hints \\ %{}) do
     balance =
       for {key, m} <- meals, !m["done"], reduce: Stock.new(stock) do

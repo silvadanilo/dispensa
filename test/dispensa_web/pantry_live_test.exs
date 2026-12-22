@@ -209,20 +209,18 @@ defmodule DispensaWeb.PantryLiveTest do
     assert Kitchen.load(:home).body == logged.body
     submit.(valid)
     render_click(view, "close")
-    assert has_element?(view, "#dish-lunch .tick[data-confirm]")
+    assert has_element?(view, "#dish-lunch [phx-click=done][data-confirm]")
     render_click(view, "done", %{"slot" => "lunch"})
     assert Kitchen.load(:home).body == before.body
   end
 
-  test "the existing swap checkbox opens the same preview and honors the selected mode", c do
+  test "the swap button for stock only opens the same preview and honors the selected mode", c do
     view = open(c)
     render_click(view, "nav", %{"tab" => "menu"})
     before = Kitchen.load(:home)
     view |> element("#dish-lunch [phx-value-panel=swap]") |> render_click()
 
-    view
-    |> form("form[phx-submit=swap]", %{"mode" => "instant", "home" => "yes"})
-    |> render_submit()
+    render_click(view, "swap", %{"mode" => "instant", "home" => "yes"})
 
     assert has_element?(view, "#pantry-empty", "un’alternativa")
     refute has_element?(view, "#pantry-confirm")
@@ -235,9 +233,7 @@ defmodule DispensaWeb.PantryLiveTest do
     render_click(view, "pin", %{"slot" => "lunch"})
     view |> element("#dish-lunch [phx-value-panel=swap]") |> render_click()
 
-    view
-    |> form("form[phx-submit=swap]", %{"mode" => "express", "home" => "yes"})
-    |> render_submit()
+    render_click(view, "swap", %{"mode" => "express", "home" => "yes"})
 
     assert has_element?(view, "#pantry-empty", "un’alternativa")
     refute has_element?(view, "#pantry-confirm")
@@ -383,7 +379,7 @@ defmodule DispensaWeb.PantryLiveTest do
     render_click(view, "week", %{"step" => "-7"})
     old = Kitchen.load(:home)
     view |> element("#dish-lunch [phx-value-panel=swap]") |> render_click()
-    view |> form("form[phx-submit=swap]", %{"mode" => "any", "home" => "yes"}) |> render_submit()
+    view |> element("#pop-swap .from-home") |> render_click()
     assert has_element?(view, "#pantry-empty", "data è passata")
     refute has_element?(view, "#pantry-confirm")
     render_click(view, "close")
