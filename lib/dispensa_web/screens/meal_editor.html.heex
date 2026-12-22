@@ -17,7 +17,7 @@
   targets={%{}}
 />
 <small :if={m && m["items"] && m["items"] != r["items"] && !m["pin"] && !m["done"]}>
-  Porzioni adattate ai tuoi obiettivi.
+  Le dosi di questo pasto sono diverse da quelle della ricetta base.
 </small>
 <small :if={Enum.any?(@edit, fn {id, _} -> @foods[id]["estimated"] end)}>
   Il totale comprende valori stimati.

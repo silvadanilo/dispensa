@@ -105,6 +105,56 @@ defmodule DispensaWeb.OffMenuLiveTest do
     assert body() == saved
   end
 
+  test "a pantry-only dinner remains reachable when the shop cannot fill it", %{
+    conn: conn,
+    week: week,
+    day: day
+  } do
+    doc = Kitchen.load(:home)
+    stock = %{"pasta" => 85, "ld-pesto-basilico" => 28}
+
+    next =
+      doc.body
+      |> Map.put("stock", stock)
+      |> Map.put("stores", %{"preferred" => ["Crai"], "strict" => true})
+      |> put_in(["weeks", week, "meals"], %{})
+
+    {:ok, _} = Kitchen.save(doc, next)
+    view = open(conn, "slot=snack")
+    eat(view, "500")
+    logged = body()
+    assert has_element?(view, "#rebalance-status", "Solo con quello che ho in casa")
+    view |> element("#rebalance-status button") |> render_click()
+    assert has_element?(view, "#rebalance", "Solo scorte")
+    assert has_element?(view, "#rebalance-dinner", "Pasto da scegliere")
+    assert has_element?(view, "#rebalance-dinner", "70 g")
+    refute has_element?(view, "#rebalance-dinner", "Non risultano in casa")
+    assert body() == logged
+
+    [ref] =
+      view
+      |> render()
+      |> LazyHTML.from_fragment()
+      |> LazyHTML.query("#rebalance [phx-click=confirm]")
+      |> LazyHTML.attribute("phx-value-ref")
+
+    # A click from an older proposal cannot confirm a replacement unseen.
+    send(view.pid, :catalog_changed)
+    assert has_element?(view, "#rebalance", "Solo scorte")
+    render_click(view, "confirm", %{"ref" => ref})
+    assert body() == logged
+    view |> element("#rebalance button", "Conferma") |> render_click()
+    assert has_element?(view, "#rebalance-status", "aggiornati")
+    assert body()["stock"] == stock
+    assert meals(week)["#{day}-snack"]["done"]
+    dinner = meals(week)["#{day}-dinner"]
+    assert dinner["items"] == %{"pasta" => 70, "ld-pesto-basilico" => 28}
+    assert recipes()[dinner["id"]]["template"] == "pasta-pesto"
+    saved = body()
+    render_click(view, "confirm", %{"ref" => ref})
+    assert body() == saved
+  end
+
   test "a missing food can be added without losing the meal", %{conn: conn, week: week, day: day} do
     view = open(conn, "slot=dinner")
     view |> form("#eaten") |> render_change(%{"extra" => "my-feast"})

@@ -458,25 +458,7 @@ defmodule Dispensa.Kitchen do
 
       next =
         for {k, serving} <- plan, not Map.has_key?(locks, k), into: retained do
-          meal =
-            if is_nil(recipes[serving.id]["template"]) and
-                 serving.items == recipes[serving.id]["items"] do
-              %{"id" => serving.id}
-            else
-              %{"id" => serving.id, "items" => serving.items}
-            end
-
-          # Snapshot only the curated title/directions that differ. The
-          # original ID still carries the vote and historical meals keep
-          # their own directions.
-          override = recipes[serving.id]["pantry"]
-
-          meal =
-            if stock_only && is_map(override) && map_size(override) > 0,
-              do: Map.put(meal, "pantry", Map.take(override, ~w(name steps))),
-              else: meal
-
-          {key(k), meal}
+          {key(k), planned_meal(recipes[serving.id], serving, stock_only)}
         end
 
       week_plan = Map.merge(prev, %{"meals" => next, "modes" => modes, "seed" => seed})
@@ -495,7 +477,22 @@ defmodule Dispensa.Kitchen do
     end
   end
 
-  defp prune_dynamic_recipes(body) do
+  @doc "Keep the serving and any pantry-specific directions with this occurrence only."
+  def planned_meal(recipe, serving, stock_only) do
+    meal =
+      if is_nil(recipe["template"]) and serving.items == recipe["items"],
+        do: %{"id" => serving.id},
+        else: %{"id" => serving.id, "items" => serving.items}
+
+    override = recipe["pantry"]
+
+    if stock_only && is_map(override) && map_size(override) > 0,
+      do: Map.put(meal, "pantry", Map.take(override, ~w(name steps))),
+      else: meal
+  end
+
+  @doc "Retain generated recipes used by a meal or vote, along with all private recipes."
+  def prune_dynamic_recipes(body) do
     used =
       for {_, w} <- body["weeks"] || %{},
           {_, m} <- w["meals"] || %{},

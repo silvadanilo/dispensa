@@ -5,7 +5,7 @@ defmodule Dispensa.Rebalance do
   Only meals after the last logged one can change, and never pinned meals or
   past days. The result is a preview: nothing is saved until it is confirmed.
   """
-  alias Dispensa.{Costs, DynamicRecipes, Kitchen, Planner}
+  alias Dispensa.{Costs, DynamicRecipes, Kitchen, Planner, Stock}
 
   @slots Kitchen.slots()
   # The daily tolerances the weekly planner uses for each nutrient.
@@ -20,8 +20,7 @@ defmodule Dispensa.Rebalance do
       []
     else
       for slot <- Enum.drop(@slots, last + 1),
-          meal = meals[slot],
-          !meal["done"] and !meal["pin"],
+          !meals[slot]["done"] and !meals[slot]["pin"],
           do: slot
     end
   end
@@ -32,6 +31,7 @@ defmodule Dispensa.Rebalance do
   """
   def propose(body, date, foods, recipes, today, stock_only \\ false) do
     slots = open_slots(body, date, today)
+    recipes = Map.merge(recipes, body["recipes"])
     before = day_totals(body, date, foods, recipes)
     deviation = deviation(before, body["targets"])
 
@@ -43,16 +43,17 @@ defmodule Dispensa.Rebalance do
         {:error, :balanced}
 
       true ->
-        next = replan(body, date, slots, foods, recipes, today, stock_only)
+        hints = Costs.planning(body, foods, Kitchen.week_id(date), today)
+        next = replan(body, date, slots, foods, recipes, hints, stock_only)
         known = Map.merge(recipes, next["recipes"])
         total = day_totals(next, date, foods, known)
-        rows = rows(body, next, date, slots, foods, known)
+        rows = rows(body, next, date, slots, foods, known, hints)
 
         if rows != [] and deviation(total, body["targets"]) < deviation do
           {:ok,
            %{
              date: date,
-             body: next,
+             body: Kitchen.prune_dynamic_recipes(next),
              rows: rows,
              before: before,
              total: total,
@@ -65,48 +66,47 @@ defmodule Dispensa.Rebalance do
     end
   end
 
-  # The planner checks each home-only dish against the whole pantry. Settle one
-  # meal at a time, so that the next ones only see what is really left.
-  defp replan(body, _, [], _, _, _, true), do: body
-
-  defp replan(body, date, [slot | rest] = slots, foods, recipes, today, true) do
-    planned = plan(body, date, slots, foods, recipes, today, true)
-    path = ["weeks", Kitchen.week_id(date), "meals", meal_key(date, slot)]
-
-    body
-    |> put_in(path, get_in(planned, path))
-    |> Map.put("recipes", planned["recipes"])
-    |> replan(date, rest, foods, recipes, today, true)
+  # Reserve all the other meals of this day, including those which may end
+  # up without a replacement. Never insert an empty key for a missing meal.
+  defp replan(body, date, slots, foods, recipes, hints, true) do
+    Enum.reduce(slots, body, fn slot, current ->
+      plan(current, date, [slot], foods, recipes, hints, true)
+    end)
   end
 
-  defp replan(body, date, slots, foods, recipes, today, false),
-    do: plan(body, date, slots, foods, recipes, today, false)
-
-  defp meal_key(date, slot), do: Kitchen.key({Date.day_of_week(date) - 1, slot})
+  defp replan(body, date, slots, foods, recipes, hints, false),
+    do: plan(body, date, slots, foods, recipes, hints, false)
 
   # Plan this day alone: earlier or later days must not be made up for here.
   # A dish without an eligible replacement stays as it was.
-  defp plan(body, date, slots, foods, recipes, today, stock_only) do
+  defp plan(body, date, slots, foods, recipes, hints, stock_only) do
     week = Kitchen.week_id(date)
     day = Date.day_of_week(date) - 1
     meals = day_meals(body, date)
     known = Map.merge(recipes, body["recipes"])
 
-    # Home-only dishes cannot use what the settled meals of the day still need.
     stock =
-      if stock_only,
-        do: without(body["stock"], for({s, m} <- meals, s not in slots, do: m), known),
-        else: without(body["stock"], upcoming(body, date, today), known)
+      if stock_only do
+        available(body["stock"], meals, slots, known, day, hints)
+      else
+        upcoming_balance(body, date, known, hints)
+      end
 
-    pantry = if stock_only, do: %{body | "stock" => stock}, else: body
-    recipes = DynamicRecipes.expand(recipes, foods, pantry, stock_only)
     targets = body["targets"]
 
     {locks, snapshots} =
       for {slot, meal} <- meals, slot not in slots, reduce: {%{}, []} do
         {locks, snapshots} ->
           id = "rebalance-" <> slot
-          recipe = %{"id" => id, "slots" => [], "items" => Kitchen.items(meal, recipes)}
+
+          recipe = %{
+            "id" => id,
+            "original_id" => meal["id"],
+            "template" => known[meal["id"]]["template"],
+            "slots" => [],
+            "items" => Kitchen.items(meal, known)
+          }
+
           {Map.put(locks, {day, slot}, id), [recipe | snapshots]}
       end
 
@@ -133,18 +133,19 @@ defmodule Dispensa.Rebalance do
         avoid: neighbours(body, date, slots),
         seed: body["weeks"][week]["seed"]
       }
-      |> Map.merge(Costs.planning(body, foods, week, today))
+      |> Map.merge(hints)
 
+    pantry = %{body | "stock" => stock}
+    recipes = DynamicRecipes.expand(recipes, foods, pantry, stock_only, opts)
     plan = Planner.portion_plan(foods, Map.values(recipes) ++ snapshots, opts)
 
-    for slot <- slots, serving = plan[{day, slot}], reduce: body do
+    for slot <- slots,
+        serving = plan[{day, slot}],
+        serving.id != meals[slot]["id"] or serving.items != Kitchen.items(meals[slot], known),
+        reduce: body do
       acc ->
         recipe = recipes[serving.id]
-
-        meal =
-          if serving.items == recipe["items"],
-            do: %{"id" => serving.id},
-            else: %{"id" => serving.id, "items" => serving.items}
+        meal = Kitchen.planned_meal(recipe, serving, stock_only)
 
         acc
         |> put_in(["weeks", week, "meals", Kitchen.key({day, slot})], meal)
@@ -153,24 +154,30 @@ defmodule Dispensa.Rebalance do
   end
 
   # What the other upcoming meals of the week already need.
-  defp upcoming(body, date, today) do
+  defp upcoming_balance(body, date, recipes, hints) do
     monday = Date.beginning_of_week(date)
 
-    for i <- 0..6,
-        other = Date.add(monday, i),
-        other != date and Date.compare(other, today) != :lt,
-        {_, meal} <- day_meals(body, other),
-        do: meal
+    balance =
+      for i <- hints.first_day..6,
+          other = Date.add(monday, i),
+          other != date,
+          {_, meal} <- day_meals(body, other),
+          !meal["done"],
+          reduce: Stock.new(body["stock"]) do
+        acc -> Stock.reserve(acc, Kitchen.items(meal, recipes), i, hints)
+      end
+
+    Stock.on_day(balance.left, Date.day_of_week(date) - 1, hints)
   end
 
   # Logged meals have already been taken out of the pantry.
-  defp without(stock, meals, recipes) do
-    reserved =
-      for meal <- meals, !meal["done"], reduce: %{} do
-        acc -> Kitchen.add(acc, Kitchen.items(meal, recipes))
+  defp available(stock, meals, changes, recipes, day, hints) do
+    balance =
+      for {slot, meal} <- meals, slot not in changes, !meal["done"], reduce: Stock.new(stock) do
+        acc -> Stock.reserve(acc, Kitchen.items(meal, recipes), day, hints)
       end
 
-    Map.new(stock, fn {id, qty} -> {id, max(qty - Map.get(reserved, id, 0), 0)} end)
+    Stock.on_day(balance.left, day, hints)
   end
 
   # Do not repeat a dish from the day before or after, unless it was already here.
@@ -214,35 +221,35 @@ defmodule Dispensa.Rebalance do
   defp day_totals(body, date, foods, recipes),
     do: Planner.totals(foods, Kitchen.sum(day_meals(body, date), recipes))
 
-  defp rows(body, next, date, slots, foods, recipes) do
+  defp rows(body, next, date, slots, foods, recipes, hints) do
     old = day_meals(body, date)
     new = day_meals(next, date)
+    day = Date.day_of_week(date) - 1
+    changes = Enum.filter(slots, &(old[&1] != new[&1]))
+    stock = available(body["stock"], new, changes, recipes, day, hints)
 
     {rows, _} =
-      Enum.flat_map_reduce(slots, body["stock"], fn slot, stock ->
+      Enum.map_reduce(changes, stock, fn slot, stock ->
         items = Kitchen.items(new[slot], recipes)
-        missing = for {id, qty} <- items, Map.get(stock, id, 0) < qty, do: foods[id]["name"]
-        left = Map.new(stock, fn {id, have} -> {id, max(have - Map.get(items, id, 0), 0)} end)
+        %{left: left, needed: needed} = Stock.reserve(Stock.new(stock), items, day, hints)
+        missing = for {id, _} <- needed, do: foods[id]["name"]
         previous = Kitchen.items(old[slot], recipes)
 
-        if old[slot]["id"] == new[slot]["id"] and previous == items do
-          {[], left}
-        else
-          {[
-             %{
-               slot: slot,
-               before: summary(old[slot], previous, foods, recipes),
-               after: summary(new[slot], items, foods, recipes),
-               items: items,
-               missing: Enum.sort(missing)
-             }
-           ], left}
-        end
+        {%{
+           slot: slot,
+           before: summary(old[slot], previous, foods, recipes),
+           after: summary(new[slot], items, foods, recipes),
+           items: items,
+           missing: Enum.sort(missing)
+         }, left}
       end)
 
     rows
   end
 
   defp summary(meal, items, foods, recipes),
-    do: %{name: recipes[meal["id"]]["name"], totals: Planner.totals(foods, items)}
+    do: %{
+      name: Kitchen.recipe(meal, recipes)["name"] || "Pasto da scegliere",
+      totals: Planner.totals(foods, items)
+    }
 end

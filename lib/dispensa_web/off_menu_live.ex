@@ -93,13 +93,19 @@ defmodule DispensaWeb.OffMenuLive do
   defp review(s, stock_only) do
     a = s.assigns
 
+    s =
+      assign(s,
+        review_home: stock_only,
+        review_ref: to_string(System.unique_integer([:positive]))
+      )
+
     case Rebalance.propose(a.doc.body, a.date, a.foods, a.recipes, a.today, stock_only) do
       {:ok, proposal} -> assign(s, proposal: proposal, reason: nil)
       {:error, reason} -> assign(s, proposal: nil, reason: reason)
     end
   end
 
-  defp idle(s), do: assign(s, proposal: nil, reason: nil)
+  defp idle(s), do: assign(s, proposal: nil, reason: nil, review_home: false, review_ref: nil)
 
   @impl true
   def handle_event(event, params, socket) do
@@ -189,17 +195,29 @@ defmodule DispensaWeb.OffMenuLive do
     end
   end
 
-  defp act("home", %{"only" => only}, s, _), do: review(s, only == "yes")
+  defp act("home", %{"only" => only}, s, %{slot: nil}) when only in ~w(yes no),
+    do: review(s, only == "yes")
 
-  defp act("confirm", _, s, %{proposal: %{} = proposal} = a) do
-    if Date.compare(a.date, a.today) == :lt do
-      s |> review() |> put_flash(:error, "La giornata è finita. Il menù resta invariato.")
-    else
-      with {:ok, s} <- save(s, proposal.body) do
-        s
-        |> assign(proposal: nil, reason: :confirmed)
-        |> put_flash(:info, "Pasti rimasti aggiornati.")
-      end
+  defp act("confirm", %{"ref" => ref}, s, %{proposal: %{} = proposal, review_ref: ref} = a) do
+    fresh = review(s, proposal.stock_only)
+
+    cond do
+      Date.before?(a.date, a.today) ->
+        put_flash(fresh, :error, "La giornata è finita. Il menù resta invariato.")
+
+      fresh.assigns.proposal != proposal ->
+        put_flash(
+          fresh,
+          :error,
+          "La proposta è cambiata. Controlla di nuovo prima di confermare."
+        )
+
+      true ->
+        with {:ok, s} <- save(s, proposal.body) do
+          s
+          |> assign(proposal: nil, reason: :confirmed)
+          |> put_flash(:info, "Pasti rimasti aggiornati.")
+        end
     end
   end
 
@@ -260,7 +278,14 @@ defmodule DispensaWeb.OffMenuLive do
 
   @impl true
   def handle_info(:catalog_changed, s) do
-    s = s |> assign(base_foods: Discovery.snapshot().foods) |> assign_doc(s.assigns.doc)
+    a = s.assigns
+
+    s =
+      s
+      |> assign(base_foods: Discovery.snapshot().foods, today: today_in_rome())
+      |> assign_doc(a.doc)
+
+    s = if a.proposal || a.reason == :unavailable, do: review(s, a.review_home), else: s
     {:noreply, s}
   end
 end
