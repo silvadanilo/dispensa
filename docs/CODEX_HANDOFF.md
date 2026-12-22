@@ -2,9 +2,13 @@
 
 Ultima verifica del 22 dicembre 2026. Questa pagina integra il [README](../README.md). Verificare sempre i riferimenti Git prima di riprendere il lavoro. Le sezioni numerate riportano lo storico.
 
+## Ricette di tutti i giorni, 22 dicembre 2026
+
+Ramo `claude/project-thread-57kqak` da `89961a8`, da rivedere in pull request. [Regole corrette](CUCINA_CON_LE_SCORTE.md#prova-con-ricette-di-tutti-i-giorni) partendo da nove pasti reali, ora tutti proposti. [Usa per intero](CUCINA_CON_LE_SCORTE.md#usa-per-intero) è una scelta per prodotto, spenta in partenza. Le scorte si indicano anche in confezioni. 586 test superati, script di verifica rieseguiti. Nessuna migrazione o dipendenza.
+
 ## Evoluzione del generatore, 22 dicembre 2026
 
-Ramo `claude/project-thread-57kqak` da `01dc3f6`, da rivedere in pull request. Nessuna migrazione, dipendenza, chiamata esterna o modifica ai pasti salvati.
+Integrata in `master` con `89961a8` e pubblicata. Nessuna migrazione, dipendenza, chiamata esterna o modifica ai pasti salvati.
 
 - **Poche scorte.** [Forme, componenti e coppie ammesse](CUCINA_CON_LE_SCORTE.md#dal-prodotto-al-piatto-con-pochi-ingredienti). I prodotti riconosciuti passano da 274 a 586. [Prima e dopo](CUCINA_CON_LE_SCORTE.md#campioni-di-verifica) su campioni nuovi.
 - **Preferenze.** [Voti e diario](RICETTE_DINAMICHE.md#voti-e-diario) senza nuovo stato.

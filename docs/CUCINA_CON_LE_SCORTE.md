@@ -35,6 +35,29 @@ Quando le tecniche curate non bastano interviene il modello compositivo, solo ne
 
 A parità di risultato il pianificatore preferisce le tecniche curate.
 
+### Prova con ricette di tutti i giorni
+
+Nove pasti semplici indicati da chi usa l’app, con quegli ingredienti e quelle quantità, hanno mostrato regole troppo rigide. Prima nessuno usciva per intero. Ora escono tutti, uno solo con la spunta [Usa per intero](#usa-per-intero), e sono [prove automatiche](../test/dispensa/everyday_meals_test.exs), con i prodotti reali indicati dopo la prima revisione. La zuppa di ceci Valfrutta mancava ed è stata aggiunta.
+
+- La pasta si abbina anche a tofu e tempeh a pezzi, con una verdura. Accanto a proteina e verdura la dose di partenza è 80 g, quindi bastano 56 g. Le patate già cotte partono da 175 g.
+- Tempeh e patate precotte, che sono già condite, contano come parte del sapore.
+- Una ciotola di zuppa da 450 g può essere un pasto da sola. È leggero o completo secondo i valori del prodotto.
+- Il ragù di legumi accetta anche pasta di legumi, funghi e lievito. Richiede ancora il pomodoro, perché l’app non presume ingredienti non registrati.
+- Il purè proteico e i funghi misti surgelati richiedono cottura. Il campo `cooked_in_recipe` li ammette dopo una revisione della scheda, solo perché il loro unico ruolo comprende quella cottura.
+
+#### Usa per intero
+
+Ogni scheda prodotto ha la spunta **Usa per intero**, spenta in partenza. Serve per ciò che, una volta aperto, va a male, come una ratatouille da 375 g. La scelta è della singola cucina, nel campo `use_whole`. Vale per le proposte con le scorte, il menù settimanale, il riequilibrio e i piatti scelti a mano, non per i pasti già nel menù. Il calcolo è in [Portions](../lib/dispensa/portions.ex).
+
+- Il prodotto spuntato ha una quantità fissa. Gli altri ingredienti restano nel loro intervallo, quindi la pasta può scendere a 60 g e il pianificatore bilancia il resto.
+- Con le scorte si finisce prima la confezione aperta. Un avanzo troppo piccolo per una dose si unisce alla successiva. Il menù settimanale usa sempre una confezione piena.
+- Dove le dosi sono legate da un rapporto, gli altri ingredienti seguono. Se servirebbe uscire dal 70–130%, il piatto non viene proposto. Un piatto scelto a mano in questo caso mantiene la dose della ricetta.
+- La spunta non compare oltre 600 g o 1.000 kcal, ad esempio per 500 g di pasta, né senza peso noto o sui prodotti personali. Nelle confezioni multiple si usa un pezzo se pesa almeno 100 g, altrimenti tutto.
+
+Con sei prodotti spuntati, e anche spuntando tutto il catalogo, tre settimane di prova restano complete e vicine alle calorie previste. Polpette e fagiolini diventano un pasto solo con la spunta, perché la dose normale di 100 g è troppo leggera.
+
+Le preparazioni composte compaiono con le sole scorte e non nel menù settimanale automatico.
+
 ### Pasti completi, leggeri e spuntini
 
 [MealKind](../lib/dispensa/meal_kind.ex) considera completo un pranzo o una cena con almeno 400 kcal e 15 g di proteine. Gli altri sono leggeri e l’anteprima lo scrive. È una soglia di prodotto e non un’indicazione clinica. I piatti composti sotto 200 kcal a colazione, 250 a pranzo o cena e 90 a merenda non vengono proposti. Le dosi minime delle tecniche esistenti sono invariate.
@@ -170,6 +193,8 @@ Questi risultati misurano il comportamento della ricerca limitata. Un insuccesso
 | Per ripiano, 8 prodotti | 114 → 196 | 62 → 161 | 16 → 58 | 92 → 183 | 39 → 87 |
 | Per ripiano, 16 prodotti | 193 → 200 | 135 → 199 | 87 → 152 | 165 → 200 | 99 → 173 |
 
+La revisione successiva, nata dalle [ricette di tutti i giorni](#prova-con-ricette-di-tutti-i-giorni), porta le cucine casuali da 8 prodotti a 179 con una proposta e 94 con un pasto completo. Gli altri valori cambiano di poche unità. I semi erano ormai noti.
+
 La colazione con 8 prodotti resta il caso più difficile. Le cucine sono sintetiche: la tabella confronta due versioni del programma e non stima il successo in una casa reale. Il catalogo dopo comprende 12 prodotti in più, quindi le dispense dello stesso seme possono differire in qualche articolo.
 
 #### Campioni storici
@@ -198,7 +223,7 @@ I due campioni comprendono anche prodotti non riconosciuti e assortimenti poco p
 
 Le altre due prove impostano in memoria 2.000 g o ml per ciascuno dei 643 prodotti.
 
-- `--products` impone un prodotto riconosciuto alla volta e disattiva le ricette curate. Per tutti i **586 prodotti** riconosciuti, erano 274, esiste almeno un pasto che li usa davvero con queste scorte molto ampie. Il risultato dipende dalla presenza degli altri ingredienti.
+- `--products` impone un prodotto riconosciuto alla volta e disattiva le ricette curate. Per tutti i **590 prodotti** riconosciuti, erano 274, esiste almeno un pasto che li usa davvero con queste scorte molto ampie. Il risultato dipende dalla presenza degli altri ingredienti.
 - `--scale` ora rappresenta **90 tecniche** in 951 varianti. Con 2.000 g di ogni prodotto del catalogo il pranzo richiede circa 520 ms, contro circa 340 della base sulla stessa macchina condivisa. È un caso limite: con 16, 60 e 120 prodotti in casa le mediane sono 5, 26 e 64 ms. Prima del modello compositivo la prova controllava la rappresentazione delle **69 tecniche** in 701 varianti complessive e l’uguaglianza del pranzo in undici ripetizioni dopo un primo avvio. Mediane locali su macOS con Elixir 1.19.4 di 120,3 ms senza obiettivi confermati e 159,3 ms con obiettivi confermati. Su Linux ARM locale con Elixir 1.18.4 si misurano rispettivamente 118,3 e 157,5 ms. I tempi dipendono dalla macchina e dal carico.
 
 Con `--additions` si sceglie una variante per tecnica in ordine di ID, con scorte abbondanti dei prodotti riconosciuti. Si individuano i sottoinsiemi minimi dei suoi ingredienti che danno ancora una proposta della stessa tecnica. A ciascun sottoinsieme si aggiungono, uno alla volta, 2.000 g o ml di ogni altro prodotto riconosciuto. In **102.658 aggiunte** sulle 90 tecniche è rimasta disponibile almeno una preparazione della tecnica in esame. Il test non vincola la scelta finale del pianificatore.

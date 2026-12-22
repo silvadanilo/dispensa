@@ -8,7 +8,9 @@ defmodule DispensaWeb.HomeLive do
     DynamicRecipes,
     Intake,
     Kitchen,
+    Packs,
     Planner,
+    Portions,
     Product,
     Profile,
     Stores
@@ -85,6 +87,7 @@ defmodule DispensaWeb.HomeLive do
         last_buy: nil,
         slot: nil,
         product_id: nil,
+        stock_draft: nil,
         lookup: nil,
         draft: %{},
         draft_code: nil,
@@ -630,7 +633,7 @@ defmodule DispensaWeb.HomeLive do
           slot in r["slots"] ->
         s
         |> assign(tab: "menu", page_title: tab_title("menu"))
-        |> save_meal(a, a.b, k, %{"id" => id, "pin" => true})
+        |> save_meal(a, a.b, k, picked(a, r))
         |> push_patch(to: home_path("menu", a.date, a.today))
 
       true ->
@@ -649,7 +652,7 @@ defmodule DispensaWeb.HomeLive do
     if r && !a.meals[k]["done"] && !a.meals[k]["pin"] &&
          (r["mode"] == "manual" or (slot in r["slots"] and Planner.suggestible?(r, a.foods))) &&
          Kitchen.available?(a.b, r, a.foods) do
-      save_meal(s, a, a.b, k, %{"id" => id, "pin" => true})
+      save_meal(s, a, a.b, k, picked(a, r))
     else
       put_flash(
         s,
@@ -688,6 +691,21 @@ defmodule DispensaWeb.HomeLive do
     end
   end
 
+  defp act("use-whole", %{"id" => id}, s, a) do
+    if not Map.has_key?(a.b["foods"], id) and Portions.whole_pack(a.foods[id]) do
+      on = not Map.has_key?(a.b["use_whole"] || %{}, id)
+
+      message =
+        if on,
+          do: "Le prossime proposte useranno la confezione intera.",
+          else: "Le prossime proposte useranno la dose adatta al piatto."
+
+      persist(s, Kitchen.use_whole(a.b, id, on), message)
+    else
+      s
+    end
+  end
+
   defp act("search", p, s, _),
     do:
       assign(s,
@@ -718,18 +736,50 @@ defmodule DispensaWeb.HomeLive do
   defp act("product", %{"id" => id}, s, a) do
     if a.foods[id] do
       ret = if a.panel in ~w(meal compose), do: a.panel, else: nil
-      assign(s, panel: "product", return_panel: ret, product_id: id)
+      assign(s, panel: "product", return_panel: ret, product_id: id, stock_draft: nil)
+    else
+      s
+    end
+  end
+
+  # Changing the unit rewrites the count, not the quantity at home.
+  defp act("stock-draft", %{"qty" => qty, "unit" => unit} = p, s, a) do
+    food = a.foods[a.product_id]
+
+    if food && List.keymember?(Packs.units(food), unit, 0) do
+      draft = stock_draft(a)
+
+      draft =
+        if p["_target"] == ["unit"] do
+          count = if draft.quantity, do: Packs.count(draft.quantity, unit, food)
+          %{draft | unit: unit, count: count}
+        else
+          count = Product.number(qty, 0, 100_000)
+          %{draft | unit: unit, count: count, quantity: Packs.amount(count, unit, food)}
+        end
+
+      assign(s, stock_draft: draft)
     else
       s
     end
   end
 
   defp act("stock", p, s, a) do
-    q = Product.number(p["qty"], 0, 100_000)
+    food = a.foods[a.product_id]
+    count = Product.number(p["qty"], 0, 100_000)
+    draft = food && stock_draft(a)
 
-    if q && a.foods[a.product_id] do
+    # An untouched count can be rounded: keep the exact quantity behind it.
+    q =
+      if food do
+        if count && draft.count == count && draft.unit == p["unit"],
+          do: draft.quantity,
+          else: Packs.amount(count, p["unit"], food)
+      end
+
+    if q && q <= 100_000 do
       s
-      |> assign(panel: nil)
+      |> assign(panel: nil, stock_draft: nil)
       |> persist(put_in(a.b, ["stock", a.product_id], q), "Scorta aggiornata.")
     else
       put_flash(s, :error, "Verifica la quantità in casa.")
@@ -963,6 +1013,20 @@ defmodule DispensaWeb.HomeLive do
     )
     |> persist(b)
     |> push_patch(to: home_path("catalog", a.date, a.today))
+  end
+
+  # A dish chosen by hand also uses up the marked products, unless that would
+  # spoil its proportions. Personal dishes keep the quantities as written.
+  defp picked(a, %{"id" => id} = r) do
+    whole = if r["mode"] == "manual", do: %{}, else: a.b["use_whole"] || %{}
+
+    case Portions.options(r, a.foods, nil, nil, whole) do
+      [items | _] when items != :erlang.map_get("items", r) ->
+        %{"id" => id, "pin" => true, "items" => items}
+
+      _ ->
+        %{"id" => id, "pin" => true}
+    end
   end
 
   defp save_meal(s, a, b, k, m) do

@@ -35,6 +35,46 @@ defmodule DispensaWeb.HomeLiveTest do
     view
   end
 
+  test "a product can be marked to be used whole, off by default", %{view: view, week: week} do
+    id = "tg-bonduelle-ratatouille"
+    planned = body()["weeks"]
+    render_click(view, "product", %{"id" => id})
+    assert has_element?(view, "#use-whole", "tutti i 375 g")
+    refute has_element?(view, "#use-whole input[checked]")
+    view |> element("#use-whole input") |> render_click()
+    assert body()["use_whole"] == %{id => true}
+    assert has_element?(view, "#use-whole input[checked]")
+    assert body()["weeks"] == planned
+    view |> element("#use-whole input") |> render_click()
+    assert body()["use_whole"] == %{}
+
+    # A whole pack of pasta is not a serving.
+    render_click(view, "product", %{"id" => "pasta"})
+    refute has_element?(view, "#use-whole")
+    render_click(view, "use-whole", %{"id" => "pasta"})
+    assert body()["use_whole"] == %{}
+
+    # A dish picked by hand uses it up as well.
+    {dish, food} =
+      Enum.find_value(Kitchen.catalog("recipes"), fn {dish, r} ->
+        food =
+          "lunch" in r["slots"] and r["pizza"] != true and
+            Enum.find(Map.keys(r["items"]), fn food ->
+              pack = Dispensa.Portions.whole_pack(Kitchen.catalog("catalog")[food])
+              pack && pack != r["items"][food]
+            end)
+
+        food && {dish, food}
+      end)
+
+    render_click(view, "use-whole", %{"id" => food})
+    render_click(view, "panel", %{"panel" => "swap", "slot" => "lunch"})
+    render_click(view, "choose", %{"id" => dish})
+    lunch = meals(week)["0-lunch"]
+    assert lunch["id"] == dish
+    assert lunch["items"][food] == Dispensa.Portions.whole_pack(Kitchen.catalog("catalog")[food])
+  end
+
   test "search a cooked dish by ingredient, inspect timing and preserve it across regeneration",
        %{view: view, week: week, conn: conn} do
     before = body()
@@ -380,6 +420,9 @@ defmodule DispensaWeb.HomeLiveTest do
     assert product["manual_only"]
     assert product["ingredients"] == "latte vaccino, sale"
     refute Dispensa.Discovery.snapshot().foods[id]
+    refute has_element?(view, "#use-whole")
+    render_click(view, "use-whole", %{"id" => id})
+    refute body()["use_whole"][id]
     render_click(view, "rate", %{"field" => "ratings", "id" => id, "value" => "5"})
     assert body()["ratings"][id] == 5
 
@@ -1213,6 +1256,38 @@ defmodule DispensaWeb.HomeLiveTest do
     assert has_element?(view, "#pop-product button[phx-click=back-modal]", "Torna al pasto")
     view |> element("#pop-product button[phx-click=back-modal]") |> render_click()
     assert has_element?(view, "#pop-meal")
+  end
+
+  test "stock is entered in packs and shown with its weight", %{view: view} do
+    id = "tg-bonduelle-ratatouille"
+    render_click(view, "product", %{"id" => id})
+    assert has_element?(view, "#stock-form option[selected]", "confezioni")
+    view |> form("#stock-form", qty: "2") |> render_change()
+    assert has_element?(view, "#stock-weight", "In tutto 750 g")
+    view |> form("#stock-form", qty: "2") |> render_submit()
+    assert body()["stock"][id] == 750
+    render_click(view, "nav", %{"tab" => "pantry"})
+    assert has_element?(view, ".pantry-rows .item b", "2 confezioni")
+    assert has_element?(view, ".pantry-rows .item b small", "750 g")
+
+    # Switching unit converts the count and never rounds the saved quantity.
+    render_click(view, "product", %{"id" => id})
+    view |> form("#stock-form", qty: "200", unit: "base") |> render_submit()
+    assert body()["stock"][id] == 200
+    render_click(view, "product", %{"id" => id})
+    assert has_element?(view, "#stock-form option[selected]", "grammi")
+
+    view
+    |> element("#stock-form")
+    |> render_change(%{_target: ["unit"], qty: "200", unit: "pack"})
+
+    assert has_element?(view, "#stock-form input[name=qty][value='0.53']")
+    view |> form("#stock-form") |> render_submit()
+    assert body()["stock"][id] == 200
+
+    render_click(view, "product", %{"id" => id})
+    render_submit(view, "stock", %{"qty" => "9000", "unit" => "pack"})
+    assert body()["stock"][id] == 200
   end
 
   test "a finished product leaves the stock and can be put back", %{view: view} do

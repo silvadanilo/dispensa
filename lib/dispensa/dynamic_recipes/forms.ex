@@ -423,6 +423,45 @@ defmodule Dispensa.DynamicRecipes.Forms do
       label: :first_word
     },
     %{
+      words: ~w(misto mix ortaggi verdure),
+      name: ~r/^((misto|mix) (di )?)?(ortaggi|verdure)\b/u,
+      with:
+        ~r/\b(carot\w*|zucchin\w*|fagiolin\w*|broccol\w*|cavolfior\w*|peperon\w*|melanzan\w*)\b/u,
+      without: ~r/\b(aceto|grano|semola|riso)\b/u,
+      cooked: true,
+      kcal: {10, 100},
+      roles: [:ready_vegetable],
+      label: "verdure miste"
+    },
+    %{
+      words: ~w(funghi),
+      name: ~r/\bfunghi (trifolati|conditi)\b/u,
+      with: ~r/\bolio?\b|\boli\b/u,
+      kcal: {20, 130},
+      frozen: true,
+      roles: [:seasoned_mushrooms],
+      label: "funghi conditi"
+    },
+    %{
+      words: ~w(funghi),
+      name: ~r/^misto funghi\b/u,
+      with: ~r/\b(champignon|porcini|prataiol\w*)\b/u,
+      without: ~r/\b(oli|olio|aglio)\b/u,
+      kcal: {10, 60},
+      frozen: true,
+      roles: [:frozen_mushrooms],
+      label: "funghi"
+    },
+    %{
+      words: ~w(purè pure),
+      name: ~r/^preparato per pur[eè]\b/u,
+      with: ~r/\b(patat\w*|legumi)\b/u,
+      without: ~r/\b(latte|burro)\b/u,
+      kcal: {300, 400},
+      roles: [:mash],
+      label: "purè"
+    },
+    %{
       words: ~w(zucca),
       name: ~r/^purea di zucca\b/u,
       with: ~r/^zucca\b/u,

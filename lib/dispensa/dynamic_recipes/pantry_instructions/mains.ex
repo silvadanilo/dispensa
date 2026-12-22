@@ -438,10 +438,14 @@ defmodule Dispensa.DynamicRecipes.PantryInstructions.Mains do
   end
 
   def build("pasta-ragu-secco", p) do
-    dish(["#{p.pasta} al ragù di legumi"], [
+    dish(["#{p.pasta} al ragù di legumi", p[:frozen_mushrooms]], [
       aromatics(p),
+      p[:frozen_mushrooms] &&
+        "Cuoci completamente i funghi ancora surgelati in una padella a parte, secondo la confezione, finché l’acqua è evaporata.",
       "Porta il pomodoro a leggero bollore. Aggiungi il preparato secco per ragù con l’acqua necessaria, seguendo le dosi e i tempi di cottura indicati in etichetta.",
-      "Nel frattempo pesa la pasta a secco e cuocila secondo la confezione. Scolala al dente e mescolala al ragù ben cotto."
+      "Nel frattempo pesa la pasta a secco e cuocila secondo la confezione. Scolala al dente e mescolala al ragù ben cotto.",
+      p[:frozen_mushrooms] && "Unisci i funghi.",
+      p[:yeast] && "Cospargi con il lievito alimentare in scaglie."
     ])
   end
 

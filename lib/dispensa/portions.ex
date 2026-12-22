@@ -4,7 +4,7 @@ defmodule Dispensa.Portions do
   keeps its ingredients. Portions are evaluated after rounding against
   the label, pantry and preferences. The base serving remains available.
   """
-  alias Dispensa.Stock
+  alias Dispensa.{Packs, Stock}
   alias Dispensa.DynamicRecipes.Remainders
 
   # Units used in the original recipes (one wrap, one bar, one burger).
@@ -95,6 +95,96 @@ defmodule Dispensa.Portions do
     case @unit[id] do
       nil -> minimum(q)
       size -> ceil(minimum(q) / size) * size
+    end
+  end
+
+  @doc """
+  The amount used up when a product is marked "usa per intero", or nil when
+  one person cannot reasonably eat it at once, as with 500 g of pasta. In a
+  multipack of cans or blocks it is one of them, since the others stay sealed.
+  Smaller pieces, such as two 90 g slices of tofu, count as a single pack.
+  """
+  def whole_pack(%{"pack" => pack, "kcal" => kcal} = food)
+      when is_number(pack) and pack >= 1 and is_number(kcal) do
+    piece = Packs.piece(food)
+    amount = trunc(if piece && piece >= 100, do: piece, else: pack)
+    if amount <= 600 and amount * kcal / 100 <= 1000, do: amount
+  end
+
+  def whole_pack(_), do: nil
+
+  @doc """
+  Servings that always use up the products the user marked, `use_whole`.
+  The other ingredients keep their usual range, so the planner can still
+  balance the meal. A dish that would lose its proportions is left out.
+  """
+  def options(recipe, foods, ratio, stock, use_whole) do
+    split = List.flatten(recipe["pairs"] || [])
+
+    # Two partly used packs share one serving: each only has to run out.
+    marked =
+      for {id, base} <- recipe["items"],
+          base = if(id in split, do: 1, else: base),
+          is_map_key(use_whole, id),
+          pack = whole_pack(foods[id]),
+          into: %{},
+          do: {id, whole_amount(pack, base, stock && Stock.quantity(stock[id] || 0))}
+
+    servings = options(recipe, foods, ratio, stock)
+
+    cond do
+      marked == %{} -> servings
+      Enum.any?(marked, fn {_, amount} -> is_nil(amount) end) -> []
+      true -> servings |> Enum.flat_map(&use_up(&1, recipe, marked, stock)) |> Enum.uniq()
+    end
+  end
+
+  # From the pantry finish the pack in use before opening the next one. A
+  # remainder too small for a serving goes together with the next pack.
+  defp whole_amount(pack, _, nil), do: pack
+
+  defp whole_amount(pack, base, available) do
+    available = floor(available)
+    opened = if rem(available, pack) == 0, do: pack, else: rem(available, pack)
+    amount = if opened < minimum(base), do: opened + pack, else: opened
+    if amount <= available, do: amount
+  end
+
+  defp use_up(items, recipe, marked, stock) do
+    {shared, marked} = Map.split(marked, List.flatten(recipe["pairs"] || []))
+
+    tied =
+      cond do
+        recipe["template"] in @proportional and is_nil(recipe["linked"]) -> [Map.keys(items)]
+        recipe["template"] -> recipe["linked"] || []
+        recipe["pizza"] == true or stock -> [Map.keys(items)]
+        true -> []
+      end
+
+    next =
+      Enum.reduce_while(tied, Map.merge(items, marked), fn ids, next ->
+        case for({id, amount} <- marked, id in ids, do: amount / recipe["items"][id]) do
+          [] ->
+            {:cont, next}
+
+          scales ->
+            {low, high} = Enum.min_max(scales)
+            limits = if recipe["pizza"] == true, do: {1, 1}, else: {0.7, 1.3}
+
+            if low >= elem(limits, 0) and high <= elem(limits, 1) and high - low <= 0.1 do
+              rest = Map.take(recipe["items"], ids -- Map.keys(marked))
+              {:cont, Map.merge(next, proportional(rest, (low + high) / 2))}
+            else
+              {:halt, nil}
+            end
+        end
+      end)
+
+    cond do
+      is_nil(next) -> []
+      Enum.any?(shared, fn {id, amount} -> next[id] != amount end) -> []
+      stock && Enum.any?(next, fn {id, q} -> q > Stock.quantity(stock[id] || 0) end) -> []
+      true -> [next]
     end
   end
 

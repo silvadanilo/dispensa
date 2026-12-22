@@ -27,6 +27,7 @@ defmodule Dispensa.Planner do
     gluten: true,
     ratings: %{},
     recipe_ratings: %{},
+    use_whole: %{},
     taste: Taste.none(),
     modes: %{},
     locks: %{},
@@ -107,9 +108,11 @@ defmodule Dispensa.Planner do
       recipe["vegan"] != false and recipe["slots"] not in [nil, []]
   end
 
+  # `cooked_in_recipe` marks a reviewed catalogue product whose only role
+  # includes its mandatory cooking, such as a dry purée mix.
   def suggestible_food?(id, item) do
     is_map(item) and not personal?(id) and item["manual_only"] != true and
-      not Dispensa.Discovery.Screen.requires_cooking?(item) and
+      (not Dispensa.Discovery.Screen.requires_cooking?(item) or item["cooked_in_recipe"] == true) and
       item["vegan"] != false and item["verdict"] not in ["blocked", "review"] and
       not Barcode.blocked?(item["name"]) and not Barcode.blocked?(item["ingredients"])
   end
@@ -131,7 +134,8 @@ defmodule Dispensa.Planner do
     servings =
       for r <- suggestible_recipes(Map.values(all), foods),
           fits_total?(r["total"], opts[:max_total]),
-          items <- Portions.options(r, foods, ratio, if(opts.stock_only, do: opts.stock)),
+          stock <- [if(opts.stock_only, do: opts.stock)],
+          items <- Portions.options(r, foods, ratio, stock, opts.use_whole),
           do: prepare(Map.put(r, "items", items), foods, opts)
 
     pinned =

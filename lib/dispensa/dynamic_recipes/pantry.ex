@@ -100,7 +100,15 @@ defmodule Dispensa.DynamicRecipes.Pantry do
      [microwave_burger: 200, legume: 125, leaves: 55, tomato: 115, lemon: 10, oil: 7],
      [:microwave_burger, [:legume, :warm_potatoes, :tomato, :vegetable]]},
     {"pasta-ragu-secco", @main, "cook", 10, 30,
-     [pasta: 95, dry_ragu: 30, sauce: 300, soffritto: 38, oil: 8], [:pasta, :dry_ragu, :sauce]},
+     [
+       pasta: 85,
+       dry_ragu: 30,
+       sauce: 300,
+       soffritto: 38,
+       oil: 8,
+       frozen_mushrooms: 150,
+       yeast: 10
+     ], [:pasta, :dry_ragu, :sauce]},
     {"cereali-bevanda", ["breakfast"], "instant", 2, 2, [cereal: 70, drink: 220, fruit: 100],
      [:cereal, [:drink, :choc_drink]]},
     {"frutta-crema", ["snack"], "instant", 3, 3, [fruit: 120, peanut: 20, nuts: 10],

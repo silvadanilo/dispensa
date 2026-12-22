@@ -26,9 +26,13 @@ Per scegliere tra piatti altrettanto adatti, Dispensa tiene conto anche dei voti
 
 Il voto su un piatto riguarda quella variante. Una stella su un ingrediente lo esclude dalle proposte automatiche. Dispensa toglie i suggerimenti interessati da oggi in avanti e prova a riempire i vuoti della settimana aperta. Conserva gli altri pasti, quelli fissati o registrati e i giorni passati.
 
+Se un prodotto aperto rischia di andare a male, apri la sua scheda e spunta **Usa per intero**. È una scelta della tua cucina, spenta in partenza. Da quel momento il menù settimanale, le sostituzioni, il riequilibrio e i piatti che scegli a mano usano tutta la confezione. Con le sole scorte usano prima quello che resta di quella aperta. I pasti già nel menù non cambiano. La spunta non compare per confezioni troppo grandi per una persona, senza peso noto o per i prodotti personali. [Regole e limiti](docs/CUCINA_CON_LE_SCORTE.md#usa-per-intero).
+
 I valori derivano dai prodotti e dalle quantità selezionate. I tempi sono indicativi. Controlla le stime, le istruzioni e le scadenze delle confezioni, in particolare per gli alimenti da consumare senza cottura. Vedi i [criteri e le prove](docs/RICETTE_DINAMICHE.md), il [piano di sviluppo](docs/PIANO_RICETTE.md) e le [fonti culinarie](docs/FONTI_RICETTE.md).
 
 ## Cucina con le scorte
+
+Nella scheda di un prodotto puoi indicare quanto ne hai in confezioni, in pezzi per le confezioni multiple, oppure in grammi o millilitri. Cambiando unità la quantità viene convertita. Dispensa salva sempre il peso e mostra anche le confezioni quando il conto è semplice. Se il peso della confezione non è noto, serve la quantità in grammi o millilitri. Le regole sono in [Packs](lib/dispensa/packs.ex).
 
 Apri **In casa → Cucina con le scorte**. Oppure, per sostituire un piatto, scegli **Menù → Cambia pasto → Solo con quello che ho in casa**. L’anteprima propone una porzione vegana con le scorte registrate. Può usare prodotti di qualsiasi negozio già in casa. L’unico ingrediente dato per disponibile è l’acqua.
 
