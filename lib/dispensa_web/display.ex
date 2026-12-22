@@ -1,6 +1,6 @@
 defmodule DispensaWeb.Display do
   use Phoenix.Component
-  alias Dispensa.{Kitchen, Planner}
+  alias Dispensa.{Kitchen, Packs, Planner}
 
   @days ~w(Lunedì Martedì Mercoledì Giovedì Venerdì Sabato Domenica)
   @months ~w(gennaio febbraio marzo aprile maggio giugno luglio agosto settembre ottobre novembre dicembre)
@@ -86,6 +86,51 @@ defmodule DispensaWeb.Display do
   def fmt(v) when is_number(v) and v == round(v), do: round(v)
   def fmt(v) when is_float(v), do: Float.round(v, 2) |> to_string() |> String.replace(".", ",")
   def fmt(_), do: ""
+
+  @doc "What is being typed in the stock form, or the saved stock in its natural unit."
+  def stock_draft(%{stock_draft: %{id: id} = draft, product_id: id}), do: draft
+
+  def stock_draft(%{product_id: id} = a) do
+    food = a.foods[id]
+    quantity = a.b["stock"][id] || 0
+    unit = Packs.natural(quantity, food)
+    %{id: id, unit: unit, quantity: quantity, count: Packs.count(quantity, unit, food)}
+  end
+
+  @doc "Name of a stock unit in the form. Pieces need their weight to be told apart."
+  def stock_unit("base", _, %{"unit" => "ml"}), do: "millilitri"
+  def stock_unit("base", _, _), do: "grammi"
+
+  def stock_unit("pack", _, food), do: unit_name("pack", 2, food)
+
+  def stock_unit(unit, size, food),
+    do: "#{unit_name(unit, 2, food)} da #{fmt(size)} #{food["unit"]}"
+
+  @doc "Stock counted in packs or pieces when it divides well, always with its weight."
+  def stock_text(quantity, food),
+    do:
+      [stock_count(quantity, food), stock_weight(quantity, food)]
+      |> Enum.filter(& &1)
+      |> Enum.join(" · ")
+
+  def stock_weight(quantity, food), do: "#{fmt(quantity)} #{food["unit"]}"
+
+  def stock_count(quantity, food) do
+    case Packs.natural(quantity, food) do
+      "base" ->
+        nil
+
+      unit ->
+        count = Packs.count(quantity, unit, food)
+        "#{fmt(count)} #{unit_name(unit, count, food)}"
+    end
+  end
+
+  defp unit_name("pack", n, %{"pack_estimated" => true}), do: unit_name("piece", n, %{})
+  defp unit_name("pack", 1, _), do: "confezione"
+  defp unit_name("pack", _, _), do: "confezioni"
+  defp unit_name("piece", 1, _), do: "pezzo"
+  defp unit_name("piece", _, _), do: "pezzi"
 
   def art(id, slot) do
     cond do

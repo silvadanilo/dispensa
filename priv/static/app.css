@@ -251,6 +251,7 @@ summary{cursor:pointer}
 .item,.option,.ingredient{display:flex;align-items:center;gap:12px;padding:14px 0;border-bottom:1px solid var(--faint);font-size:15px}
 .item button:nth-child(2),.option span,.ingredient button:first-child,.ingredient label{text-align:left;display:block;font-weight:600;flex:1}
 .item b{font-size:13px;flex-shrink:0;text-align:right;font-variant-numeric:tabular-nums}
+.item b small{display:block;font-weight:400}
 .item:last-child,.option:last-child{border:0}
 .narrow,.login{max-width:640px;margin:auto;overflow-wrap:anywhere}
 .narrow,.stack,.narrow section:not(.progress-panel),.veil>article,.veil>article>div:not(.row,.line,.nutrients,.votes,.fields),.veil>article form,.narrow form,.login form{display:flex;flex-direction:column;gap:16px}

@@ -32,6 +32,8 @@ I valori derivano dai prodotti e dalle quantità selezionate. I tempi sono indic
 
 ## Cucina con le scorte
 
+Nella scheda di un prodotto puoi indicare quanto ne hai in confezioni, in pezzi per le confezioni multiple, oppure in grammi o millilitri. Cambiando unità la quantità viene convertita. Dispensa salva sempre il peso e mostra anche le confezioni quando il conto è semplice. Se il peso della confezione non è noto, serve la quantità in grammi o millilitri. Le regole sono in [Packs](lib/dispensa/packs.ex).
+
 Apri **In casa → Cucina con le scorte**. Oppure, per sostituire un piatto, scegli **Menù → Cambia pasto → Solo con quello che ho in casa**. L’anteprima propone una porzione vegana con le scorte registrate. Può usare prodotti di qualsiasi negozio già in casa. L’unico ingrediente dato per disponibile è l’acqua.
 
 1. Scegli giorno e pasto. **Dal menù** usa la settimana tipo e le eccezioni. Puoi cambiare preparazione per quel pasto o indicare **Pronto entro** per limitare anche cottura, riposo e riscaldamento stimati.

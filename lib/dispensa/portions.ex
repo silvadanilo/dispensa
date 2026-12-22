@@ -4,7 +4,7 @@ defmodule Dispensa.Portions do
   keeps its ingredients. Portions are evaluated after rounding against
   the label, pantry and preferences. The base serving remains available.
   """
-  alias Dispensa.Stock
+  alias Dispensa.{Packs, Stock}
   alias Dispensa.DynamicRecipes.Remainders
 
   # Units used in the original recipes (one wrap, one bar, one burger).
@@ -98,37 +98,20 @@ defmodule Dispensa.Portions do
     end
   end
 
-  @multipack ~r/\b(\d) ?[×x] ?(\d+)/u
-  @cans ~r/\b(due|tre|quattro) lattine\b/iu
-  @numbers %{"due" => 2, "tre" => 3, "quattro" => 4}
-
   @doc """
   The amount used up when a product is marked "usa per intero", or nil when
   one person cannot reasonably eat it at once, as with 500 g of pasta. In a
   multipack of cans or blocks it is one of them, since the others stay sealed.
   Smaller pieces, such as two 90 g slices of tofu, count as a single pack.
   """
-  def whole_pack(%{"pack" => pack, "kcal" => kcal, "name" => name})
+  def whole_pack(%{"pack" => pack, "kcal" => kcal} = food)
       when is_number(pack) and pack >= 1 and is_number(kcal) do
-    amount = trunc(single(pack, name))
+    piece = Packs.piece(food)
+    amount = trunc(if piece && piece >= 100, do: piece, else: pack)
     if amount <= 600 and amount * kcal / 100 <= 1000, do: amount
   end
 
   def whole_pack(_), do: nil
-
-  defp single(pack, name) do
-    with [_, count, size] <- Regex.run(@multipack, name),
-         {count, size} = {String.to_integer(count), String.to_integer(size)},
-         true <- count * size == pack and size >= 100 do
-      size
-    else
-      _ ->
-        case Regex.run(@cans, name) do
-          [_, word] -> pack / @numbers[String.downcase(word)]
-          nil -> pack
-        end
-    end
-  end
 
   @doc """
   Servings that always use up the products the user marked, `use_whole`.

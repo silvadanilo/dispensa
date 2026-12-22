@@ -122,24 +122,44 @@
     Con la spunta, le nuove proposte usano sempre tutti i {fmt(whole)} {f["unit"]}, o quello che resta della confezione aperta.
   </small>
 </div>
-<form phx-submit="stock">
-  <label>
-    Quantità in casa ({f["unit"]})
-    <input
-      name="qty"
-      type="number"
-      required
-      min="0"
-      max="100000"
-      step="0.01"
-      inputmode="decimal"
-      value={@b["stock"][@product_id] || 0}
-    />
-  </label>
-  <small :if={f["pack_estimated"]}>Un pezzo pesa circa {fmt(f["pack"])} {f["unit"]}.</small>
+<% units = Dispensa.Packs.units(f) %>
+<% draft = stock_draft(assigns) %>
+<form id="stock-form" phx-submit="stock" phx-change="stock-draft">
+  <div class="fields">
+    <label>
+      Quantità in casa
+      <%!-- A new id per unit: browsers keep the old count in a focused field. --%>
+      <input
+        id={"stock-qty-" <> draft.unit}
+        name="qty"
+        type="number"
+        required
+        min="0"
+        max="100000"
+        step="0.01"
+        inputmode="decimal"
+        value={draft.count}
+      />
+    </label>
+    <label>
+      Unità
+      <select name="unit">
+        <option :for={{unit, size} <- units} value={unit} selected={unit == draft.unit}>
+          {stock_unit(unit, size, f)}
+        </option>
+      </select>
+    </label>
+  </div>
+  <small :if={draft.unit != "base" && draft.quantity} id="stock-weight">
+    In tutto {fmt(draft.quantity)} {f["unit"]}. Per una metà scrivi 0,5.
+  </small>
+  <small :if={length(units) == 1}>
+    Non conosciamo il peso della confezione, quindi serve la quantità in {stock_unit("base", 1, f)}.
+  </small>
   <small :if={f["pack"] && !f["pack_estimated"]}>
     Una confezione contiene {fmt(f["pack"])} {f["unit"]} utili.
   </small>
+  <small :if={f["pack_estimated"]}>Un pezzo pesa circa {fmt(f["pack"])} {f["unit"]}.</small>
   <button class="primary" phx-disable-with="Aggiorno…">Aggiorna scorta</button>
 </form>
 <%= unless personal do %>

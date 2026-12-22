@@ -240,7 +240,11 @@
     <button phx-click="product" phx-value-id={f["id"]}>
       {f["name"]}<small>{product_label(f)}</small>
     </button>
-    <b>{fmt(@b["stock"][f["id"]])} {f["unit"]}</b>
+    <% count = stock_count(@b["stock"][f["id"]], f) %>
+    <b>
+      {count}<small :if={count}>{stock_weight(@b["stock"][f["id"]], f)}</small>{if !count,
+        do: stock_weight(@b["stock"][f["id"]], f)}
+    </b>
     <button class="secondary" phx-click="finish" phx-value-id={f["id"]}>Finito</button>
   </div>
 </div>
@@ -267,7 +271,7 @@
     </small>
     <small :if={f["off_checked"]} class="checked">Valori verificati · Open Food Facts</small>
     <span :if={(@b["stock"][f["id"]] || 0) > 0} class="stock">
-      In casa · {fmt(@b["stock"][f["id"]])} {f["unit"]}
+      In casa · {stock_text(@b["stock"][f["id"]], f)}
     </span>
   </button>
 </div>
