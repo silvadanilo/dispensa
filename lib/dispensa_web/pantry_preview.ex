@@ -7,6 +7,7 @@ defmodule DispensaWeb.PantryPreview do
   alias Dispensa.DynamicRecipes.Ingredients
 
   @slots Kitchen.slots()
+  @priority ~w(lunch dinner breakfast snack)
   @modes ~w(schedule any instant express cook)
   @days ~w(0 1 2 3 4 5 6)
   @limits [5, 10, 15, 20, 30, 45, 60]
@@ -20,7 +21,7 @@ defmodule DispensaWeb.PantryPreview do
     day = Date.day_of_week(date) - 1
 
     slots =
-      Enum.filter(~w(lunch dinner breakfast snack), fn slot ->
+      Enum.filter(@priority, fn slot ->
         meal = meals[Kitchen.key({day, slot})]
         !meal["pin"] and !meal["done"]
       end)
@@ -49,8 +50,7 @@ defmodule DispensaWeb.PantryPreview do
     food = Map.get(filters, "use_food", p.food)
 
     cond do
-      not is_nil(food) and food != "" and
-          not (is_binary(food) and Map.has_key?(a.b["stock"], food)) ->
+      food not in [nil, ""] and not selectable?(a, food) ->
         p
 
       filters["max_total"] not in [nil, ""] and not is_map_key(@by_value, filters["max_total"]) ->
@@ -70,6 +70,9 @@ defmodule DispensaWeb.PantryPreview do
 
   def use_hint(%{pantry: %{hint: :more_time} = p} = a),
     do: start(a, p.date, p.slot, p.time, p.swap, p.food)
+
+  def use_hint(%{pantry: %{hint: :other_slot} = p} = a),
+    do: start(a, p.date, p.other_slot, p.time, false, p.food, p.max_total)
 
   def use_hint(%{pantry: p} = a),
     do: start(a, p.date, p.slot, p.hint, p.swap, p.food, p.max_total)
@@ -106,6 +109,23 @@ defmodule DispensaWeb.PantryPreview do
   # Suggest changing only one constraint and only after checking that
   # the proposed change really leaves a dish for the selected product.
   defp with_hint(a, %{reason: :unavailable} = p) do
+    if p.food && !supported?(a, p.food) do
+      Map.put(p, :unsupported, true)
+    else
+      time_hint(a, p)
+    end
+  end
+
+  defp with_hint(_, p), do: p
+
+  defp supported?(a, food) do
+    map_size(Ingredients.group(Map.take(a.foods, [food]), a.b["foods"], true)) > 0 or
+      Enum.any?(a.base_recipes, fn {_, r} ->
+        is_map(r["pantry"]) and Map.has_key?(r["items"], food)
+      end)
+  end
+
+  defp time_hint(a, p) do
     case p.mode != "any" && plan(a, %{p | mode: "any"}) do
       {:ok, offer, _} ->
         Map.put(p, :hint, offer.recipe["mode"])
@@ -116,12 +136,26 @@ defmodule DispensaWeb.PantryPreview do
             Map.merge(p, %{hint: :more_time, required_total: offer.recipe["total"]})
 
           _ ->
-            p
+            slot_hint(a, p)
         end
     end
   end
 
-  defp with_hint(_, p), do: p
+  # A swap is already tied to one particular meal. Only suggest a
+  # different slot when starting from home with a mandatory product.
+  defp slot_hint(a, %{swap: false, food: food} = p) when is_binary(food) do
+    Enum.find_value(@priority -- [p.slot], p, fn slot ->
+      candidate = query(a, p.date, slot, p.time, false, food, p.max_total)
+      if candidate.offer, do: Map.merge(p, %{hint: :other_slot, other_slot: slot})
+    end)
+  end
+
+  defp slot_hint(_, p), do: p
+
+  defp selectable?(a, id) do
+    is_binary(id) and (a.b["stock"][id] || 0) > 0 and not Map.has_key?(a.b["foods"], id) and
+      a.b["ratings"][id] != 1 and Ingredients.eligible?(a.foods[id])
+  end
 
   # Keep the choice visible if the date moves past the expiry. The
   # planner will reject it instead of silently switching the ingredient.
@@ -131,12 +165,7 @@ defmodule DispensaWeb.PantryPreview do
 
     expiries = planning[:expiries] || %{}
 
-    for {id, q} <- a.b["stock"],
-        q > 0,
-        f = a.foods[id],
-        !a.b["foods"][id],
-        a.b["ratings"][id] != 1,
-        Ingredients.eligible?(f) do
+    for {id, _} <- a.b["stock"], selectable?(a, id) do
       {id, expiries[id]}
     end
     |> Enum.sort_by(fn {id, expiry} -> {expiry, String.downcase(a.foods[id]["name"]), id} end)

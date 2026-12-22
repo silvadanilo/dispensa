@@ -450,7 +450,7 @@ defmodule DispensaWeb.HomeLive do
          s,
          %{panel: "pantry", pantry: %{ref: ref, hint: mode}} = a
        )
-       when mode in @modes or mode == :more_time do
+       when mode in @modes or mode in [:more_time, :other_slot] do
     assign(s, pantry: PantryPreview.use_hint(a))
   end
 

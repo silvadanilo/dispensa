@@ -96,6 +96,7 @@ defmodule Dispensa.DynamicRecipes do
       end
 
     groups = Ingredients.group(products, body["foods"], stock_only)
+    context = Map.put(context, :use_roles, roles_for(groups, context.use_food))
 
     for base <- templates,
         relevant?(base, requested, opts),
@@ -105,10 +106,26 @@ defmodule Dispensa.DynamicRecipes do
     end
   end
 
+  defp roles_for(_, nil), do: nil
+
+  defp roles_for(groups, id) do
+    for {role, options} <- groups, Enum.any?(options, fn {f, _} -> f["id"] == id end), do: role
+  end
+
+  # Skip unrelated combinations before multiplying pack choices. A bowl
+  # can also use edamame as an extra outside the ordinary list of roles.
+  defp uses_role?(_, nil), do: true
+
+  defp uses_role?(template, roles) do
+    (template.id == "bowl" and :edamame in roles) or
+      Enum.any?(template.roles, fn {role, _} -> role in roles end)
+  end
+
   defp family(base, groups, context) do
     layouts = if context.stock_only, do: Pantry.adapt(base, groups, context), else: [base]
 
     for template <- layouts,
+        uses_role?(template, context.use_roles),
         Enum.all?(template.roles, fn {role, _} -> Map.has_key?(groups, role) end),
         parts <- variants(template, groups, context),
         Planner.fits_total?(Templates.total(template, parts), context.max_total),

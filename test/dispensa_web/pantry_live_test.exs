@@ -426,6 +426,76 @@ defmodule DispensaWeb.PantryLiveTest do
     assert has_element?(view, "#pantry-shared", "Pesto")
   end
 
+  test "a mandatory food can suggest another slot without giving up the time or auto-switching",
+       c do
+    view = open(c)
+    old = Kitchen.load(:home)
+    preview(view)
+
+    for {time, limit} <- [{"instant", "20"}, {"any", "10"}] do
+      view
+      |> form("#pantry-filters",
+        slot: "breakfast",
+        time: time,
+        use_food: "pasta",
+        max_total: limit
+      )
+      |> render_change()
+
+      refute has_element?(view, "#pantry-hint")
+      refute has_element?(view, "#pantry-confirm")
+    end
+
+    filters(view, "breakfast", "any")
+    view |> form("#pantry-filters", max_total: "20") |> render_change()
+    assert has_element?(view, "#pantry-empty", "per colazione")
+    assert has_element?(view, "#pantry-hint", "Pranzo")
+    refute has_element?(view, "#pantry-confirm")
+    view |> element("#pantry-hint") |> render_click()
+    assert has_element?(view, "#pantry-dose-pasta")
+
+    for {name, value} <- [slot: "lunch", time: "any", use_food: "pasta", max_total: "20"] do
+      assert has_element?(
+               view,
+               "#pantry-filters [name=#{name}] option[selected][value='#{value}']"
+             )
+    end
+
+    assert Kitchen.load(:home) == old
+  end
+
+  test "a meal chosen from the hint cannot replace a pinned slot", c do
+    view = open(c)
+    render_click(view, "pin", %{"slot" => "lunch"})
+    saved = Kitchen.load(:home)
+    preview(view)
+
+    view
+    |> form("#pantry-filters", slot: "breakfast", time: "any", use_food: "pasta")
+    |> render_change()
+
+    assert has_element?(view, "#pantry-hint", "Cena")
+    view |> element("#pantry-hint") |> render_click()
+    assert has_element?(view, "#pantry-dose-pasta")
+    assert Kitchen.load(:home) == saved
+  end
+
+  test "unrecognized foods are distinguished from incomplete recipes", c do
+    beans = "kr-fagioli-neri-bio-2-kg"
+    view = open(c, Map.merge(@stock, %{beans => 250, "chia" => 25}))
+    saved = Kitchen.load(:home)
+    preview(view)
+    view |> form("#pantry-filters", time: "any", use_food: beans) |> render_change()
+    assert has_element?(view, "#pantry-unsupported", "Componi il tuo pasto")
+    refute has_element?(view, "#pantry-hint")
+    refute has_element?(view, "#pantry-confirm")
+
+    view |> form("#pantry-filters", use_food: "chia") |> render_change()
+    assert has_element?(view, "#pantry-empty")
+    refute has_element?(view, "#pantry-unsupported")
+    assert Kitchen.load(:home) == saved
+  end
+
   test "a label change during preview requires a new review even for the same recipe ID", c do
     view = open(c)
     before = Kitchen.load(:home)

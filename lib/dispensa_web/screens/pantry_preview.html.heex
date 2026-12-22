@@ -81,6 +81,10 @@
       <p :if={is_integer(expiry) and expiry < p.day} class="warn">
         La scadenza registrata per {@foods[p.food]["name"]} precede la data del pasto.
       </p>
+      <p :if={p[:unsupported]} id="pantry-unsupported">
+        Non ho ancora una preparazione automatica per {@foods[p.food]["name"]}.
+        Puoi usarlo in Menù → Cambia pasto → Componi il tuo pasto.
+      </p>
       <button
         :if={p[:hint]}
         id="pantry-hint"
@@ -89,10 +93,13 @@
         phx-value-ref={p.ref}
       >
         <.icon name="time" />
-        <%= if p.hint == :more_time do %>
-          Togli il limite · Proposta da {p.required_total} min
-        <% else %>
-          Vedi una proposta · {mode(p.hint)}
+        <%= case p.hint do %>
+          <% :more_time -> %>
+            Togli il limite · Proposta da {p.required_total} min
+          <% :other_slot -> %>
+            Vedi una proposta · {slotname(p.other_slot)}
+          <% timing -> %>
+            Vedi una proposta · {mode(timing)}
         <% end %>
       </button>
       <small>
