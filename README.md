@@ -116,6 +116,12 @@ Il limite vale per Dispensa e per le [tariffe standard configurate](lib/dispensa
 
 I test simulano entrambe le API senza effettuare chiamate a pagamento. Per la verifica reale dopo il collegamento, inviare un messaggio di prova privo di dati personali, trascrivere un breve vocale e cancellare la bozza prima del salvataggio.
 
+## Navigazione da telefono
+
+Le sezioni Menù, Scopri, In casa e Spesa restano raggiungibili anche da Importa, Preparazioni, Correzioni e Profilo. Se la pagina contiene una bozza, Dispensa chiede conferma prima di uscire. Il tasto o il gesto **Indietro** chiude il pannello aperto senza lasciare la pagina.
+
+In **Spesa** i pulsanti in alto portano al gruppo di ciascun negozio. Il cerchio vuoto segna l’acquisto e aggiunge le confezioni alle scorte. **Annulla** resta visibile per 12 secondi.
+
 ## Avvio locale
 
 Il [Dockerfile](Dockerfile) usa Elixir 1.18.4 e Erlang/OTP 27.3.4.1. Servono PostgreSQL, Hex e Rebar. Gli asset provengono dalle dipendenze Phoenix, senza Node.js.

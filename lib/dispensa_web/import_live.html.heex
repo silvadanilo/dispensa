@@ -2,18 +2,21 @@
 <div class="lost" role="status">
   Connessione interrotta. Controlla l’importazione prima di riprovare.
 </div>
+<.app_header
+  back_href="/?tab=pantry"
+  back_label="← In casa"
+  active="pantry"
+  confirm={if @file || @text != "", do: leave_message()}
+/>
 <main id="imports">
-  <div class="imp-bar">
-    <a href="/?tab=pantry"><.icon name="back" />In casa</a>
+  <div :if={@file} class="imp-bar">
     <button
-      :if={@file}
       phx-click="reset"
       class="secondary"
       data-confirm="Tornare all’inizio? Le scelte non salvate andranno perse."
     >
       Nuova lettura
     </button>
-    <span :if={!@file} class="pill">Solo per te</span>
   </div>
   <.flash_banner flash={@flash} class="imp-status" id="import-flash" />
   <p class="eyebrow">{if @file, do: "Controllo dei prodotti", else: "Scorte e acquisti"}</p>
@@ -152,13 +155,13 @@
       </form>
     </section>
     <form class="imp-box" id="json-upload" phx-change="upload" phx-submit="upload">
-      <label>
-        Apri un file JSON di Dispensa<.live_file_input
-          upload={@uploads.review}
-          disabled={@busy != nil}
-        />
-      </label>
-      <small>dispensa.review.v1 · massimo 512 KiB. L’anteprima non salva nulla.</small>
+      <details>
+        <summary>Hai un file JSON di Dispensa?</summary>
+        <label>
+          Apri il file<.live_file_input upload={@uploads.review} disabled={@busy != nil} />
+        </label>
+        <small>dispensa.review.v1 · massimo 512 KiB. L’anteprima non salva nulla.</small>
+      </details>
     </form>
   </div>
   <div :if={@file} id="preview">

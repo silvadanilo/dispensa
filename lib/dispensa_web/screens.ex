@@ -107,6 +107,15 @@ defmodule DispensaWeb.Screens do
 
   defp candidate_nutrition(_), do: "Valori nutrizionali in attesa di controllo"
 
+  defp shop_id(store), do: "shop-" <> Integer.to_string(:erlang.phash2(store))
+
+  # The pack column already shows the amount when it equals what is missing.
+  defp shopping_note(row) do
+    brand = if row.food["brand"] not in [nil, "", "Generico", row.shop], do: row.food["brand"]
+    need = if row.need != row.buy, do: "servono #{fmt(row.need)}\u00A0#{row.food["unit"]}"
+    [brand, need] |> Enum.reject(&is_nil/1) |> Enum.join(" · ")
+  end
+
   defp food_macro(nil), do: %{kcal: 0, protein: 0, carbs: 0, fat: 0}
 
   defp food_macro(f),

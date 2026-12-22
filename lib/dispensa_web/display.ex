@@ -271,6 +271,10 @@ defmodule DispensaWeb.Display do
   attr :brand_href, :string, default: "/"
   attr :back_href, :string, default: nil
   attr :back_label, :string, default: nil
+  attr :nav, :boolean, default: true
+  attr :active, :string, default: nil
+  # Set while a page holds a draft that leaving would lose.
+  attr :confirm, :string, default: nil
   slot :right
 
   def app_header(assigns) do
@@ -280,10 +284,33 @@ defmodule DispensaWeb.Display do
         <a class="brand" href={@brand_href}>
           <img src="/art/logo.svg" alt="" width="38" height="38" />Dispensa
         </a>
-        <a :if={@back_href} class="text-btn" href={@back_href}>{@back_label}</a>
+        <nav :if={@nav} aria-label="Sezioni">
+          <a
+            :for={{id, name, href} <- sections()}
+            class={@active == id && "active"}
+            href={href}
+            data-confirm={@confirm}
+          >
+            <.icon name={id} />{name}
+          </a>
+        </nav>
+        <a :if={@back_href} class="text-btn" href={@back_href} data-confirm={@confirm}>
+          {@back_label}
+        </a>
         {render_slot(@right)}
       </div>
     </header>
     """
   end
+
+  defp sections do
+    [
+      {"menu", "Menù", "/"},
+      {"catalog", "Scopri", "/?tab=catalog"},
+      {"pantry", "In casa", "/?tab=pantry"},
+      {"shopping", "Spesa", "/?tab=shopping"}
+    ]
+  end
+
+  def leave_message, do: "Uscire dalla pagina? Le modifiche non salvate andranno perse."
 end
