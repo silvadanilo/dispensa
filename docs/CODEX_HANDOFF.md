@@ -2,7 +2,21 @@
 
 Ultima verifica del 22 dicembre 2026. Questa pagina integra il [README](../README.md). Verificare sempre i riferimenti Git prima di riprendere il lavoro. Le sezioni numerate riportano lo storico.
 
-## Colazioni e ricette dinamiche, 22 dicembre 2026
+## Cucina con le scorte completata in locale, 22 dicembre 2026
+
+Il codice collaudato è `c5be1ca` su `feature/ricette-dinamiche`. Include `origin/master` fino a `c886430` tramite `944dd0f` e le colazioni di `a3f7b5b`. Il ramo di sviluppo è locale. Nessun push, merge su `master`, accesso alla produzione o deploy per questa modifica.
+
+- [Uso](../README.md#cucina-con-le-scorte) e [criteri del generatore](CUCINA_CON_LE_SCORTE.md). Dopo la prima anteprima in `4d6fcee` sono arrivati i residui compatibili in `c2ae47c`, il confronto fra prova privata in cucina e stime in `72943bb`, il riequilibrio dopo un fuori menù in `e76a5da`, le ultime tre tecniche in `b5a42e0` e l’indicazione di dose insufficiente in `eb4adaa`. L’anteprima non scrive nella cucina. La conferma fissa la porzione e solo la registrazione scarica le scorte.
+- [Prove con dispense sintetiche](CUCINA_CON_LE_SCORTE.md#riproduzione-delle-prove). Con un ingrediente mancante le 69 tecniche trovano una proposta in 218 casi su 298 mantenendo la modalità e in 236 a tempo libero. Con otto prodotti estratti dal catalogo i due campioni danno almeno un’idea in 39 e 34 cucine su 100. In 36.090 aggiunte di un prodotto alle combinazioni minime esaminate, nessuna tecnica ha perso tutte le varianti.
+- [Menù settimanale](RICETTE_DINAMICHE.md#risultati-riproducibili). 25 tecniche, 220 varianti e 62 ricette curate. Su 48 menù lo scarto settimanale medio dei carboidrati in Zero cucina scende dal 9,71% al 7,87%. Quello energetico sale dallo 0,67% all’1,15%. Il campione di 64 menù conferma la direzione. Cinque catene su 22, ciascuna con Base, coprono tutti i pasti in tutte le modalità.
+- Verificati dipendenze bloccate con cache locale, formattazione anche degli script, compilazione e suite con avvisi trattati come errori. Su macOS con Elixir 1.19.4, OTP 27.3.4 e PostgreSQL 17.7 sono passati 225 test mirati con seme 44 e 541 della suite con seme 986531. Su Linux ARM locale con Elixir 1.18.4, OTP 27.3.4.1 e PostgreSQL 18.7 sono passati 541 test con seme 44. I due script danno gli stessi risultati salvo i tempi. Database isolati e dati sintetici, nessuna chiamata a pagamento.
+- Chromium locale a 320, 360 e 390 px con tema chiaro e scuro. Verificati stati vuoti, filtri, dosi insufficienti, alternative, conferma, registrazione, prova in cucina, storno, due residui e fuori menù. Una ricarica immediata dopo la chiusura poteva essere interrotta dal ritorno nella cronologia. Con `c5be1ca` sono passati i sei percorsi e 36 ripetizioni di chiusura, ricarica e tasto Indietro. Nessun dispositivo fisico.
+
+[Prossimi interventi](PIANO_RICETTE.md#sviluppi-successivi-in-ordine-di-priorità) dopo il collaudo software. Restano da misurare tempi, resa e gradimento in cucina. Per estendere il catalogo privilegiare abbinamenti con pochi ingredienti e riscontri puntuali per i negozi meno coperti. Le scorte restano aggregate per prodotto. Le [fonti editoriali](FONTI_RICETTE.md) sono riferimenti per preparazioni originali. Nessun archivio esterno importato.
+
+Le indicazioni di ripresa e i collaudi riportati sotto sono storici. Per lo stato corrente usare questa sezione e verificare i riferimenti Git prima di intervenire.
+
+## Colazioni e ricette dinamiche, collaudo precedente del 22 dicembre 2026
 
 Lavoro locale su `feature/ricette-dinamiche`. La base verificata è `7eefb9a`. La correzione indipendente dei filtri di importazione ha aggiornato anche il ramo di lavoro durante il collaudo. Il confronto con `origin/feature/colazioni-automatiche` (`a3f7b5b`) ha dato 0 commit esclusivi della feature e 12 della base. Sono già presenti la correzione del cambio di data `2200f72`, il primo motore `910662a` e la documentazione `d70e45d`. Per questo sviluppo nessun push, merge su master, accesso alla produzione o deploy.
 
