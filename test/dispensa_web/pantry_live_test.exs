@@ -132,6 +132,50 @@ defmodule DispensaWeb.PantryLiveTest do
     assert Kitchen.load(:home) == saved
   end
 
+  test "the last trial for this exact serving is visible before saving, separately from the estimate",
+       c do
+    doc = Kitchen.load(:home)
+    past = Date.add(Display.today_in_rome(), -7)
+    week = Kitchen.week_id(past)
+    key = Kitchen.key({c.day, "lunch"})
+    request = {{c.day, "lunch"}, "express", []}
+    b = Map.put(doc.body, "stock", @stock)
+
+    {:ok, offer, draft} =
+      Kitchen.stock_meal(
+        b,
+        week,
+        Kitchen.catalog("catalog"),
+        Kitchen.catalog("recipes"),
+        request,
+        past
+      )
+
+    logged = Kitchen.toggle_done(draft, week, key, draft["recipes"])
+
+    {:ok, recorded} =
+      Dispensa.CookingTrial.save(logged, week, key, offer.recipe["id"], %{
+        "total" => "26",
+        "texture" => "dry"
+      })
+
+    {:ok, _} = Kitchen.save(doc, recorded)
+    view = open(c)
+    before = Kitchen.load(:home)
+    preview(view)
+    view |> form("#pantry-filters", max_total: "20") |> render_change()
+    assert has_element?(view, "#pantry-offer", "20 min totali")
+    assert has_element?(view, ".previous-trial", "26 min totali")
+    assert has_element?(view, ".previous-trial", "troppo asciutta")
+    assert has_element?(view, ".previous-trial .warn", "superato il limite")
+    assert Kitchen.load(:home) == before
+
+    other = open(c, %{"pasta" => 100, "ld-pesto-basilico" => 40})
+    preview(other)
+    assert has_element?(other, "#pantry-dose-pasta", "100 g")
+    refute has_element?(other, ".previous-trial")
+  end
+
   test "record a trial in the diary, correct it and remove it without a second stock deduction",
        c do
     view = open(c)

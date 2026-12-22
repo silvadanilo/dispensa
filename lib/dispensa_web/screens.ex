@@ -5,6 +5,25 @@ defmodule DispensaWeb.Screens do
 
   embed_templates "screens/*"
 
+  defp previous_trial(assigns) do
+    observation = CookingTrial.previous(assigns.body, assigns.id, assigns.items, assigns.date)
+    assigns = assign(assigns, :observation, observation)
+
+    ~H"""
+    <small :if={@observation} class="previous-trial">
+      Ultima prova con queste dosi · {datelabel(@observation.date)} · {trial_summary(
+        @observation.trial
+      )}
+      <span
+        :if={@limit && @observation.trial["total"] && @observation.trial["total"] > @limit}
+        class="warn"
+      >
+        L’ultima volta hai superato il limite di tempo scelto.
+      </span>
+    </small>
+    """
+  end
+
   defp trial_summary(trial) do
     labels = Map.new(CookingTrial.textures())
 

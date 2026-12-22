@@ -124,6 +124,14 @@
         Il limite di {p.max_total} min comprende cottura e attese stimate.
       </small>
       <small :if={r["total"] == 480} class="warn">Prepara la base la sera prima.</small>
+      <.previous_trial
+        :if={r["template"]}
+        body={@b}
+        id={r["id"]}
+        items={p.offer.items}
+        date={p.date}
+        limit={p.max_total}
+      />
     </div>
     <.nutrition t={Planner.totals(p.offer.products, p.offer.items)} />
     <small :if={Enum.any?(p.offer.products, fn {_, food} -> food["estimated"] end)}>
