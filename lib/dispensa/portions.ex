@@ -7,6 +7,41 @@ defmodule Dispensa.Portions do
   alias Dispensa.Stock
   alias Dispensa.DynamicRecipes.Remainders
 
+  # Opened packs that spoil within days, with the largest amount one person
+  # can reasonably eat at once. Dry, frozen and jarred foods keep, so they
+  # are never here. Bigger packs are simply split over several meals.
+  @finish %{
+    vegetable_stew: 400,
+    ready_vegetable: 400,
+    vegetable: 300,
+    green_beans: 300,
+    seasoned_vegetable: 200,
+    artichokes: 200,
+    ready_soup: 500,
+    soup: 500,
+    legume: 250,
+    edamame: 200,
+    stewed_legume: 250,
+    tofu: 200,
+    smoked_tofu: 200,
+    herb_tofu: 200,
+    ready_tofu: 200,
+    tempeh: 200,
+    strips: 200,
+    falafel: 200,
+    patty: 200,
+    grain: 250,
+    farro: 250,
+    warm_rice: 250,
+    warm_grain: 250,
+    curry_rice: 250,
+    quinoa_mix: 250,
+    warm_potatoes: 250
+  }
+  @frozen ~r/\b(surgelat|congelat)/iu
+  # Vegetables add little energy, so they can be finished on their own.
+  @light 100
+
   # Units used in the original recipes (one wrap, one bar, one burger).
   @unit %{
     "barretta" => 55,
@@ -76,6 +111,64 @@ defmodule Dispensa.Portions do
     end
   end
 
+  @doc """
+  Mark the products of a dynamic recipe worth finishing once opened. Not
+  those tied to others by a ratio, nor servings split between two packs.
+  """
+  def mark_finish(recipe, parts) do
+    tied = List.flatten((recipe["linked"] || []) ++ (recipe["pairs"] || []))
+
+    limits =
+      for part <- parts, limit = @finish[part.role], part.id not in tied, into: %{} do
+        {part.id, limit}
+      end
+
+    if limits == %{}, do: recipe, else: Map.put(recipe, "finish", limits)
+  end
+
+  @doc """
+  For each product to finish, the amount that empties the pack in use. It is
+  left out when the pack is unknown, frozen or too much for one serving. A
+  last spoonful goes together with the next pack.
+  """
+  def finish_amounts(%{"finish" => limits} = r, foods, stock) when is_map(stock) do
+    whole = r["whole"] || []
+
+    for {id, limit} <- limits,
+        base = r["items"][id],
+        minimum = if(id in whole, do: base, else: minimum(id, base)),
+        amount = finish_amount(foods[id], stock[id], minimum, limit),
+        into: %{},
+        do: {id, amount}
+  end
+
+  def finish_amounts(_, _, _), do: %{}
+
+  defp finish_amount(%{"pack" => pack, "name" => name}, available, minimum, limit)
+       when is_number(pack) and pack >= 1 do
+    pack = trunc(pack)
+    available = floor(Stock.quantity(available || 0))
+    opened = if rem(available, pack) == 0, do: pack, else: rem(available, pack)
+    amount = if opened < minimum, do: opened + pack, else: opened
+
+    if amount in minimum..limit//1 and amount <= available and not (name =~ @frozen),
+      do: amount
+  end
+
+  defp finish_amount(_, _, _, _), do: nil
+
+  # Keep the ordinary servings too: the planner weighs the leftover against
+  # the nutritional targets of the day.
+  defp with_finished(servings, r, foods, stock) do
+    amounts = finish_amounts(r, foods, stock)
+    light = Map.filter(amounts, fn {id, _} -> foods[id]["kcal"] <= @light end)
+
+    Enum.uniq(
+      servings ++
+        for(extra <- [amounts, light], items <- servings, do: Map.merge(items, extra))
+    )
+  end
+
   defp link_ratios(%{"template" => family} = recipe, parts) when family in @proportional do
     links =
       for roles <- @links[family],
@@ -115,7 +208,10 @@ defmodule Dispensa.Portions do
       when is_binary(family) and is_map(stock) do
     # Saved variants predating role links used one common scale.
     coupled = r["linked"] || if(family in @proportional, do: [Map.keys(r["items"])], else: [])
-    fit(r, foods, ratio, stock, coupled)
+
+    r
+    |> fit(foods, ratio, stock, coupled)
+    |> with_finished(r, foods, stock)
   end
 
   def options(%{"pizza" => true} = r, foods, ratio, _), do: options(r, foods, ratio)

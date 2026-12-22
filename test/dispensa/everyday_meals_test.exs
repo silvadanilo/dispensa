@@ -1,7 +1,6 @@
 defmodule Dispensa.EverydayMealsTest do
   @moduledoc """
   Simple meals people actually cook, each from exactly these supplies.
-  Products missing from the catalogue are stood in for by synthetic ones.
   """
   use ExUnit.Case, async: true
 
@@ -9,40 +8,15 @@ defmodule Dispensa.EverydayMealsTest do
 
   @week "2026-12-21"
   @today ~D[2026-12-22]
-  @mixed %{
-    "id" => "mixed",
-    "brand" => "Prova",
-    "store" => "Base",
-    "unit" => "g",
-    "pack" => 375,
-    "name" => "Misto ortaggi al vapore",
-    "ingredients" => "Carote, zucchine, fagiolini, acqua, sale",
-    "kcal" => 40,
-    "protein" => 2,
-    "carbs" => 6,
-    "fat" => 0.3,
-    "source" => "https://example.org/mixed"
-  }
-  @soup Map.merge(@mixed, %{
-          "id" => "soup",
-          "pack" => 500,
-          "name" => "Zuppa di ceci",
-          "ingredients" => "Acqua, ceci, carote, olio extravergine di oliva, sale",
-          "kcal" => 75,
-          "protein" => 3.5,
-          "carbs" => 9,
-          "fat" => 2
-        })
 
   setup_all do
-    foods = Map.merge(Kitchen.catalog("catalog"), %{"mixed" => @mixed, "soup" => @soup})
-    %{foods: foods, recipes: Kitchen.catalog("recipes")}
+    %{foods: Kitchen.catalog("catalog"), recipes: Kitchen.catalog("recipes")}
   end
 
-  defp propose(c, stock) do
+  defp propose(c, stock, food \\ nil) do
     kitchen = Map.put(Kitchen.initial(), "stock", stock)
 
-    request = %{key: {1, "lunch"}, mode: "any", skip: [], food: nil, max_total: nil}
+    request = %{key: {1, "lunch"}, mode: "any", skip: [], food: food, max_total: nil}
 
     with {:ok, _, next} <-
            Kitchen.stock_meal(kitchen, @week, c.foods, c.recipes, request, @today),
@@ -50,8 +24,8 @@ defmodule Dispensa.EverydayMealsTest do
   end
 
   for {name, stock} <- [
-        {"pasta, smoked tofu and vegetables",
-         %{"pasta" => 60, "tofu-affumicato" => 180, "mixed" => 375}},
+        {"pasta, smoked tofu and ratatouille",
+         %{"pasta" => 60, "tofu-affumicato" => 180, "tg-bonduelle-ratatouille" => 375}},
         {"tempeh, seasoned mushrooms and potatoes",
          %{"tempeh" => 150, "tg-primia-misto-funghi-trifolati" => 190, "patate-pronte" => 125}},
         {"pea pasta, smoked tofu and ratatouille",
@@ -61,8 +35,15 @@ defmodule Dispensa.EverydayMealsTest do
            "tg-bonduelle-ratatouille" => 375
          }},
         {"burger and green beans", %{"burger-melanzane" => 200, "fagiolini" => 200}},
-        {"lentil pasta, smoked tofu, vegetables and yeast",
-         %{"sedanini" => 60, "tofu-affumicato" => 180, "mixed" => 375, "lievito" => 10}},
+        {"vegetable balls and green beans",
+         %{"tg-garden-gourmet-polpette-vegetali-con-verdure" => 200, "fagiolini" => 200}},
+        {"lentil pasta, smoked tofu, ratatouille and yeast",
+         %{
+           "sedanini" => 60,
+           "tofu-affumicato" => 180,
+           "tg-bonduelle-ratatouille" => 375,
+           "lievito" => 10
+         }},
         {"lentil pasta with pulse ragù",
          %{"sedanini" => 60, "beamy" => 30, "passata" => 300, "lievito" => 10}},
         {"lentil pasta with pulse ragù and mushrooms",
@@ -84,10 +65,41 @@ defmodule Dispensa.EverydayMealsTest do
     end
   end
 
-  test "a bowl of soup with yeast is proposed and declared light", c do
-    items = propose(c, %{"soup" => 500, "lievito" => 10})
-    assert Map.keys(items) == ["lievito", "soup"]
-    assert MealKind.of("lunch", Planner.totals(c.foods, items)) == :light
+  test "a bowl of chickpea soup with yeast is a complete meal", c do
+    items = propose(c, %{"tg-valfrutta-zuppa-ceci" => 500, "lievito" => 10})
+    assert Map.keys(items) == ["lievito", "tg-valfrutta-zuppa-ceci"]
+    assert MealKind.of("lunch", Planner.totals(c.foods, items)) == :complete
+  end
+
+  @stew "tg-bonduelle-ratatouille"
+  @dinner %{"pasta" => 500, "tofu-affumicato" => 180, @stew => 375}
+
+  test "a pack that spoils once opened is finished, dry pasta is not", c do
+    items = propose(c, %{"pasta" => 60, "tofu-affumicato" => 180, @stew => 375})
+    assert items == %{"pasta" => 60, "tofu-affumicato" => 180, @stew => 375}
+
+    # With other dishes possible, ask for the one using the stew.
+    assert %{@stew => 375, "pasta" => pasta} = propose(c, @dinner, @stew)
+    assert pasta < 150
+  end
+
+  test "an opened pack is finished before the next one", c do
+    assert %{@stew => 200} = propose(c, %{@dinner | @stew => 575}, @stew)
+    assert %{@stew => 395} = propose(c, %{@dinner | @stew => 395}, @stew)
+    assert %{@stew => 375} = propose(c, %{@dinner | @stew => 750}, @stew)
+  end
+
+  test "frozen, unknown and family packs keep the ordinary serving", c do
+    for patch <- [
+          %{"name" => "Ratatouille surgelata"},
+          %{"pack" => nil},
+          %{"pack" => 900}
+        ] do
+      food = Map.merge(c.foods[@stew], patch)
+      recipe = %{"items" => %{@stew => 180}, "finish" => %{@stew => 400}}
+      foods = Map.put(c.foods, @stew, food)
+      assert Dispensa.Portions.finish_amounts(recipe, foods, %{@stew => 900}) == %{}
+    end
   end
 
   test "mandatory cooking blocks a product unless its reviewed role cooks it", c do

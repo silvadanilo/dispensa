@@ -102,7 +102,8 @@ defmodule Dispensa.DynamicRecipes do
         relevant?(base, requested, opts),
         {id, template, parts} <- family(base, groups, context),
         into: %{} do
-      {id, body["recipes"][id] || Templates.build(template, id, parts)}
+      recipe = body["recipes"][id] || Templates.build(template, id, parts)
+      {id, if(stock_only, do: Portions.mark_finish(recipe, parts), else: recipe)}
     end
   end
 

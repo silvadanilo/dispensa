@@ -675,7 +675,10 @@ defmodule Dispensa.PantryRulesTest do
           assert Map.keys(items) == Map.keys(base)
 
           for {id, q} <- items do
-            assert q >= small[id] and q <= 1.3 * base[id]
+            # Only a perishable pack being finished can exceed the usual range.
+            finished = Portions.finish_amounts(r, foods, stock)[id]
+            assert q >= small[id] and (q <= 1.3 * base[id] or q == finished)
+            assert is_nil(finished) or finished <= r["finish"][id]
             assert foods[id]["unit"] in ["g", "ml"]
           end
 
