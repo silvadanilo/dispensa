@@ -156,7 +156,7 @@
         {pick.food["name"]} · {Enum.join(Stores.outlets(pick.food), " / ")}
         <small class="fit-reasons">{Enum.join(pick.reasons, " · ")}</small>
         <small :if={pick.cautions != []} class="fit-cautions">
-          {Enum.join(pick.cautions, " · ")}
+          <strong>{Enum.join(pick.cautions, " · ")}</strong>
         </small>
         <small :if={pick.recipe}>
           Idea veloce: {pick.recipe["name"]} · {pick.recipe["minutes"]} min attivi
