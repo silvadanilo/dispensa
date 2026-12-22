@@ -14,6 +14,8 @@
 .consult-options button{width:100%}
 .profile-summary{background:var(--tint-card)}
 .profile-summary p{line-height:1.55}
+#estimate-review{border-top:1px solid var(--faint);padding-top:14px;overflow-wrap:anywhere}
+#estimate-review [role=status] p{margin:4px 0 12px}
 .profile-summary details[open] p{font-size:15px;margin-bottom:12px}
 .profile-numbers,.profile-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .profile-numbers{grid-template-columns:repeat(4,minmax(0,1fr));font-size:13px}

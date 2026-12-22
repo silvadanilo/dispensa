@@ -82,7 +82,7 @@
             </p>
             <%= if @ai and !@caution do %>
               <p>
-                Raccontati a parole tue, anche con un vocale. L’assistente AI farà qualche domanda e compilerà una bozza da controllare.
+                Racconta ad Astra com’è una tua giornata tipo, anche con un vocale. Puoi controllare la bozza e chiedere una revisione della stima prima di salvare.
               </p>
               <button type="button" class="primary" phx-click="chat">
                 {if @consent, do: "Riprendi la conversazione", else: "Parla con l’assistente"}
@@ -166,13 +166,13 @@
           <h1>Prima di parlare</h1>
           <form class="card" phx-submit="consent" id="ai-consent">
             <p>
-              Puoi scrivere o registrare la voce. Dispensa invia a OpenAI il messaggio, gli scambi recenti, i campi del profilo e l’eventuale stima per aiutarti a compilare la scheda. L’audio viene inviato per trascriverlo. Puoi correggere il testo prima di usarlo in chat.
+              Per il colloquio e la revisione facoltativa con GPT-6.3 Astra, Dispensa invia a OpenAI fino agli ultimi 48 messaggi, i campi del profilo e l’eventuale stima, prima per contare i token e poi per ottenere la risposta. Se registri un vocale, OpenAI lo trascrive. Puoi correggerlo prima di inviarlo in chat.
             </p>
             <p>
               Evita nomi, recapiti e dettagli medici. In Dispensa la conversazione dura solo per questa sessione del profilo. L’audio temporaneo viene scartato dopo la lettura. Salviamo i dati del profilo che confermi e i contatori di utilizzo dell’AI.
             </p>
             <p>
-              Il budget per chat e vocali è di 10 USD per account, senza rinnovo. I costi sono a carico del progetto. Puoi sempre continuare a mano.
+              Chat, revisioni, vocali e foto condividono 10 USD per account, senza rinnovo. Il progetto paga fino a 0,59 USD per messaggio o revisione. Puoi sempre continuare a mano.
             </p>
             <small>
               Per le richieste di testo OpenAI può conservare dati nei registri di sicurezza normalmente fino a 30 giorni.
@@ -196,7 +196,7 @@
         <% :chat -> %>
           <h1>Parliamo di te</h1>
           <p id="ai-budget" class="muted">
-            Budget AI disponibile per chat e vocali · {@budget} USD su 10 USD
+            GPT-6.3 Astra · Budget condiviso: {@budget} USD su 10 USD
           </p>
           <div id="conversation" role="log" aria-live="polite">
             <p class="bubble assistant">
@@ -208,12 +208,14 @@
                   "Come sta andando? Puoi raccontarmi cosa è cambiato nella tua giornata."
 
                 true ->
-                  "Come sono le tue giornate e cosa vorresti ottenere? Puoi raccontarmi di lavoro, sport e cucina. Chiederò un dettaglio alla volta."
+                  "Com’è una tua giornata tipo? Puoi raccontarmi di lavoro, spostamenti, sport e orari dei pasti. Chiederò un dettaglio alla volta."
               end}
             </p>
             <p :for={msg <- @messages} class={["bubble", msg["role"]]}>{msg["content"]}</p>
             <p :if={@busy} class="muted" role="status">
-              {if elem(@busy, 0) == :audio, do: "Trascrizione in corso…", else: "Sto leggendo…"}
+              {if elem(@busy, 0) == :audio,
+                do: "Trascrizione in corso…",
+                else: "Astra sta valutando la tua risposta…"}
             </p>
           </div>
           <%= if @caution do %>
@@ -357,7 +359,9 @@
           <section :if={auto} class="card profile-summary">
             <div class="row">
               <h2>{fmt(@estimate["kcal"])} kcal al giorno</h2>
-              <button class="text-btn" phx-click="edit">Modifica dati</button>
+              <button class="text-btn" phx-click="edit" disabled={@busy != nil}>
+                Modifica dati
+              </button>
             </div>
             <p>
               {fmt(@estimate["kcal"] * 7)} kcal a settimana · {label("goal", @fields["goal"])}
@@ -394,7 +398,30 @@
                 </a>
               </small>
             </details>
-            <button :if={@ai} class="secondary" phx-click="chat">Chiedi all’assistente</button>
+            <section :if={@ai && @consent} id="estimate-review" class="stack">
+              <h3>Revisione con Astra</h3>
+              <%= if @review do %>
+                <div role="status">
+                  <strong>Su cosa si basa la stima</strong>
+                  <p>{@review["assumptions"]}</p>
+                  <strong>Cosa resta incerto</strong>
+                  <p>{@review["uncertainty"]}</p>
+                  <strong>Al prossimo confronto</strong>
+                  <p>{@review["follow_up"]}</p>
+                </div>
+              <% else %>
+                <p>
+                  Astra confronta il colloquio con la stima originale di Dispensa. Le modifiche ai valori qui sotto non vengono inviate.
+                </p>
+                <button class="secondary" phx-click="review" disabled={@busy != nil}>
+                  {if @busy, do: "Revisione in corso…", else: "Rivedi la stima con Astra"}
+                </button>
+              <% end %>
+              <small>Budget residuo: {@budget} USD · Fino a 0,59 USD per revisione</small>
+            </section>
+            <button :if={@ai} class="secondary" phx-click="chat" disabled={@busy != nil}>
+              Chiedi all’assistente
+            </button>
           </section>
           <form
             class="card"
@@ -436,7 +463,7 @@
             <small :if={!@first}>
               I pasti fissati e quelli registrati non cambiano. Le altre settimane già salvate restano come sono.
             </small>
-            <button class="primary" phx-disable-with="Salvo…">
+            <button class="primary" phx-disable-with="Salvo…" disabled={@busy != nil}>
               {if @first, do: "Salva e crea il primo menù", else: "Salva obiettivi"}
             </button>
           </form>

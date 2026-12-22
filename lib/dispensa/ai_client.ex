@@ -13,27 +13,56 @@ defmodule Dispensa.AiClient do
 
   def available?, do: is_binary(key())
 
-  def price_range(max_output), do: AiPricing.text(response_model(), max_output)
-  defp response_model, do: model("OPENAI_MODEL", "gpt-5.4-mini")
+  def price_range(max_output) do
+    with {:ok, rates} <- AiPricing.rates(:photo, photo_model()),
+         do: {:ok, AiPricing.text(rates, max_output)}
+  end
+
+  defp photo_model, do: model("OPENAI_MODEL", "gpt-5.4-mini")
 
   def responses(scope, %{instructions: instructions, input: input, text: text}, max_output) do
-    params = %{model: response_model(), instructions: instructions, input: input, text: text}
+    params = %{model: photo_model(), instructions: instructions, input: input, text: text}
+    generate(scope, :photo, params, max_output)
+  end
 
-    with {:ok, range} <- AiPricing.text(params.model, max_output),
-         {:ok, body} <-
-           Jason.encode(
-             Map.merge(params, %{
-               store: false,
-               max_output_tokens: max_output,
-               service_tier: "default"
-             })
-           ),
+  def interview(scope, %{instructions: instructions, input: input, text: text}, max_output) do
+    params = %{
+      model: model("OPENAI_INTERVIEW_MODEL", "gpt-6.3-astra"),
+      instructions: instructions,
+      input: input,
+      text: text,
+      reasoning: %{effort: "high"}
+    }
+
+    generate(scope, :interview, params, max_output)
+  end
+
+  defp generate(scope, kind, params, max_output) do
+    options = %{store: false, max_output_tokens: max_output, service_tier: "default"}
+
+    options =
+      if kind == :interview,
+        do: Map.put(options, :prompt_cache_options, %{mode: "explicit"}),
+        else: options
+
+    with {:ok, rates} <- AiPricing.rates(kind, params.model),
+         {:ok, body} <- Jason.encode(Map.merge(params, options)),
          {:ok, token} <- credential() do
+      range = AiPricing.text(rates, max_output)
+
       AiAccess.metered(scope, "text", range, fn held ->
-        with {:ok, maximum} <- text_ceiling(token, params, held, range.last, max_output) do
+        count? = kind == :interview or held < range.last
+
+        with {:ok, maximum} <- text_ceiling(count?, token, params, held, rates, max_output) do
           bill(
-            request(token, "responses", "application/json", body),
-            fn data -> AiPricing.actual(data["usage"]) || maximum end,
+            request(
+              token,
+              "responses",
+              "application/json",
+              body,
+              if(kind == :interview, do: 120_000, else: 45_000)
+            ),
+            fn data -> AiPricing.actual(rates, data["usage"]) || maximum end,
             maximum
           )
         else
@@ -49,17 +78,23 @@ defmodule Dispensa.AiClient do
       String.trim(s) != "" and String.length(s) <= limit
   end
 
-  # Only when the full context no longer fits, count the identical input and
-  # schema before generation. No generation if counting fails or funds fall short.
-  defp text_ceiling(_, _, held, held, _), do: {:ok, held}
+  defp text_ceiling(false, _, _, held, _, _), do: {:ok, held}
 
-  defp text_ceiling(token, params, held, _, max_output) do
+  defp text_ceiling(true, token, params, held, rates, max_output) do
     case request(token, "responses/input_tokens", "application/json", Jason.encode!(params)) do
       {:ok, %{"input_tokens" => input}} ->
-        case AiPricing.maximum(input, max_output) do
-          nil -> {:error, @unavailable}
-          cost when cost <= held -> {:ok, cost}
-          _ -> {:budget, AiAccess.insufficient()}
+        case AiPricing.maximum(rates, input, max_output) do
+          nil when is_integer(input) and input > rates.limit ->
+            {:error, "Troppi dati per questa richiesta. Riduci il testo o continua a mano."}
+
+          nil ->
+            {:error, @unavailable}
+
+          cost when cost <= held ->
+            {:ok, cost}
+
+          _ ->
+            {:budget, AiAccess.insufficient()}
         end
 
       {:rejected, message} ->
@@ -155,8 +190,8 @@ defmodule Dispensa.AiClient do
     end
   end
 
-  defp request(token, path, type, body) do
-    with send_request = option(:transport, &post/4),
+  defp request(token, path, type, body, timeout \\ 45_000) do
+    with send_request = option(:transport, &post(&1, &2, &3, &4, timeout)),
          headers = [{"authorization", "Bearer " <> token}, {"accept", "application/json"}],
          {:ok, status, result} <- send_request.(@base <> path, headers, type, body) do
       case status do
@@ -187,7 +222,7 @@ defmodule Dispensa.AiClient do
 
   # A single POST per attempt. OTP :httpc transparently retries even non-idempotent
   # requests after some 503 responses, which would bypass the quota reservation.
-  defp post(@base <> path, headers, type, body) do
+  defp post(@base <> path, headers, type, body, timeout) do
     opts = [
       mode: :passive,
       protocols: [:http1],
@@ -195,7 +230,8 @@ defmodule Dispensa.AiClient do
     ]
 
     headers = [{"content-type", type} | headers]
-    deadline = System.monotonic_time(:millisecond) + 45_000
+
+    deadline = System.monotonic_time(:millisecond) + timeout
 
     case Mint.HTTP.connect(:https, "api.openai.com", 443, opts) do
       {:ok, conn} ->

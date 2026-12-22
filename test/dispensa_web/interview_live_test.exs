@@ -36,34 +36,52 @@ defmodule DispensaWeb.InterviewLiveTest do
     pid = self()
 
     transport = fn
+      "https://api.openai.com/v1/responses/input_tokens", _, _, _ ->
+        {:ok, 200, ~s({"input_tokens":1000})}
+
       "https://api.openai.com/v1/responses", _, _, raw ->
-        input = Jason.decode!(raw)["input"]
-        send(pid, {:chat, input})
+        params = Jason.decode!(raw)
+        input = params["input"]
 
-        case List.last(input)["content"] do
-          "Correzione" ->
-            ai_reply(%{"weight" => 79}, false)
+        if params["text"]["format"]["name"] == "revisione_dispensa" do
+          send(pid, {:review, params})
+          message = Enum.at(input, 1)["content"]
 
-          "Aiuto" ->
-            ai_reply(%{"age" => 35}, true)
+          result(%{
+            caution: message == "Avviso",
+            assumptions: "Attività già inclusa nella stima.",
+            uncertainty: "Durata degli spostamenti da verificare.",
+            follow_up: "Osserva come varia la fame.",
+            fields: %{weight: 99}
+          })
+        else
+          send(pid, {:chat, input})
 
-          "Riprova" ->
-            {:ok, 429, ""}
+          case List.last(input)["content"] do
+            "Correzione" ->
+              ai_reply(%{"weight" => 79}, false)
 
-          "Perché?" ->
-            ai_reply(%{}, false)
+            "Aiuto" ->
+              ai_reply(%{"age" => 35}, true)
 
-          "Aspetta" ->
-            send(pid, {:waiting, self()})
+            "Riprova" ->
+              {:ok, 429, ""}
 
-            receive do
-              :continue -> ai_reply(@changes, false)
-            after
-              3_000 -> {:error, :timeout}
-            end
+            "Perché?" ->
+              ai_reply(%{}, false)
 
-          _ ->
-            ai_reply(@changes, false)
+            "Aspetta" ->
+              send(pid, {:waiting, self()})
+
+              receive do
+                :continue -> ai_reply(@changes, false)
+              after
+                3_000 -> {:error, :timeout}
+              end
+
+            _ ->
+              ai_reply(@changes, false)
+          end
         end
 
       "https://api.openai.com/v1/audio/transcriptions", _, _, raw ->
@@ -77,16 +95,15 @@ defmodule DispensaWeb.InterviewLiveTest do
       post(build_conn(), "/login", %{"password" => Application.fetch_env!(:dispensa, :password)})
 
     {:ok, view, _} = live(recycle(conn), "/profilo")
-    %{view: view, initial: Kitchen.load(:home).body}
+    %{view: view, conn: conn, initial: Kitchen.load(:home).body}
   end
 
   defp ai_reply(fields, caution) do
-    text =
-      Jason.encode!(%{
-        "reply" => "Controlla la scheda.",
-        "fields" => fields,
-        "caution" => caution
-      })
+    result(%{reply: "Controlla la scheda.", fields: fields, caution: caution})
+  end
+
+  defp result(data) do
+    text = Jason.encode!(data)
 
     {:ok, 200,
      Jason.encode!(%{
@@ -131,7 +148,7 @@ defmodule DispensaWeb.InterviewLiveTest do
     enter(view)
     assert has_element?(view, "#ai-budget", "10,000 USD")
     assert ask(view, "La mia giornata") =~ "Controlla la scheda."
-    assert has_element?(view, "#ai-budget", "9,998 USD")
+    assert has_element?(view, "#ai-budget", "9,988 USD")
     assert_receive {:chat, [context, %{"content" => "La mia giornata"}]}
     assert Jason.decode!(context["content"])["proposta"] == nil
     assert has_element?(view, ".profile-chips", "44 anni")
@@ -164,19 +181,109 @@ defmodule DispensaWeb.InterviewLiveTest do
     refute Jason.encode!(saved) =~ "La mia giornata"
   end
 
+  test "review requires consent and an estimate, runs once and never edits or saves the draft", %{
+    view: view,
+    initial: initial
+  } do
+    render_click(view, "review")
+    enter(view)
+    render_click(view, "review")
+    ask(view, "La mia giornata")
+    render_click(view, "edit")
+    view |> form("#profile-form", %{"eligible" => "yes"}) |> render_submit()
+    refute_received {:review, _}
+    view |> element("#estimate-review button") |> render_click()
+    render_async(view, 2000)
+    assert_receive {:review, params}
+    assert params["model"] == "gpt-6.3-astra"
+    assert params["reasoning"]["effort"] == "high"
+    assert params["text"]["format"]["strict"]
+    refute Map.has_key?(params["text"]["format"]["schema"]["properties"], "fields")
+    [context, %{"content" => "La mia giornata"}, _] = params["input"]
+    kcal = Jason.decode!(context["content"])["proposta"]["kcal"]
+    assert is_number(kcal)
+    assert has_element?(view, "#estimate-review", "Durata degli spostamenti")
+    assert has_element?(view, "#estimate-review", "Osserva come varia la fame")
+    render_click(view, "review")
+    render_async(view, 2000)
+    refute_received {:review, _}
+    assert Kitchen.load(:home).body == initial
+    view |> form("#profile-targets", %{"confirm" => "yes"}) |> render_submit()
+    assert_redirect(view, "/")
+    saved = Kitchen.load(:home).body
+    assert saved["profile"]["weight"] == 82.4
+    assert saved["targets"]["kcal"] == kcal
+    refute Jason.encode!(saved) =~ "Durata degli spostamenti"
+  end
+
+  test "a warning during review invalidates the proposal", %{view: view, initial: initial} do
+    enter(view)
+    ask(view, "Avviso")
+    render_click(view, "edit")
+    view |> form("#profile-form", %{"eligible" => "yes"}) |> render_submit()
+    render_click(view, "review")
+    render_async(view, 2000)
+    assert has_element?(view, "#conversation", "professionista")
+    refute has_element?(view, "#profile-targets")
+    refute has_element?(view, "#message-form")
+    render_click(view, "proposal")
+    render_submit(view, "confirm", %{"confirm" => "yes"})
+    assert Kitchen.load(:home).body == initial
+    render_click(view, "manual")
+    assert has_element?(view, "#profile-targets[phx-submit=manual-targets]")
+  end
+
   test "correcting a profile invalidates a previous estimate", %{view: view, initial: initial} do
     enter(view)
     ask(view, "La mia giornata")
     render_click(view, "edit")
     view |> form("#profile-form", %{"eligible" => "yes"}) |> render_submit()
     assert has_element?(view, "#profile-targets[phx-submit=confirm]")
+    render_click(view, "review")
+    render_async(view, 2000)
+    assert has_element?(view, "#estimate-review [role=status]")
     render_click(view, "chat")
     ask(view, "Correzione")
     assert has_element?(view, ".profile-chips", "79 kg")
     refute has_element?(view, "[phx-click=proposal]")
     render_click(view, "proposal")
     refute has_element?(view, "#profile-targets")
+    render_click(view, "edit")
+    view |> form("#profile-form", %{"eligible" => "yes"}) |> render_submit()
+    refute has_element?(view, "#estimate-review [role=status]")
     assert Kitchen.load(:home).body == initial
+  end
+
+  test "progress summary uses observed days only and shares just the edited message", %{
+    conn: conn
+  } do
+    today = DispensaWeb.Display.today_in_rome()
+    day = fn offset -> Date.to_iso8601(Date.add(today, offset)) end
+    doc = Kitchen.load(:home)
+    profile = Map.put(@changes, "saved_on", day.(-30))
+
+    progress = %{
+      day.(-20) => %{"weight" => 88.9},
+      day.(-3) => %{"hunger" => "high"},
+      day.(-2) => %{"energy" => "low"},
+      day.(-1) => %{"energy" => "medium"}
+    }
+
+    {:ok, _} =
+      Kitchen.save(doc, Map.merge(doc.body, %{"profile" => profile, "progress" => progress}))
+
+    {:ok, view, _} = live(recycle(conn), "/profilo")
+    render_click(view, "follow-up")
+    view |> form("#ai-consent", @consent) |> render_submit()
+    assert has_element?(view, "#message-form textarea", "Pesate insufficienti")
+    assert has_element?(view, "#message-form textarea", "Fame alta: 1 su 1")
+    assert has_element?(view, "#message-form textarea", "Energia bassa: 1 su 2")
+    refute has_element?(view, "#message-form textarea", "Ultimo peso")
+    refute_received {:chat, _}
+    ask(view, "Vorrei rivedere gli orari.")
+    assert_receive {:chat, [context, %{"content" => "Vorrei rivedere gli orari."}]}
+    refute context["content"] =~ "progress"
+    refute context["content"] =~ "Fame alta"
   end
 
   test "exhausting the account allowance prevents further API calls without blocking manual entry",

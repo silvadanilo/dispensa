@@ -2,6 +2,12 @@
 
 Ultima verifica: 22 dicembre 2026. Questa pagina integra il [README](../README.md), non lo sostituisce. Aggiornare le informazioni temporali alla fine dei compiti; non usare gli SHA storici come ref correnti senza verificare.
 
+## Colloquio con Astra, 22 dicembre 2026
+
+Ramo locale `feature/colloquio-astra`, worktree `dispensa-colloquio-astra` creato da `origin/master` a `b9ba164`. Nessun push o deploy. [Flusso, consenso e tariffe](../README.md#colloquio-facoltativo-con-openai). La revisione usa la stima di `Wellness` e uno schema di sola lettura. Per Astra il conteggio preventivo è obbligatorio per contenere la prenotazione e restare nella fascia di prezzo per contesti brevi. L’uso di Mini per le foto e la trascrizione restano separati.
+
+Elixir 1.19.4, OTP 27 e PostgreSQL locale isolato: 55 test mirati superati (seed 661711), 397 complessivi superati (455723). Chromium a 320, 360 e 390 px con trasporto simulato: consenso, chat vuota, errore 429 e nuovo invio, stima, revisione e cancellazione. Nessuna chiamata a pagamento. Ancora da verificare con autorizzazione e dati sintetici: accesso effettivo del progetto API ad Astra, qualità del colloquio, tempi e consumi reali.
+
 ## Audit, fix di sicurezza/dominio/UX e tema scuro (`feature/audit-fixes-ux`), 22 dicembre 2026
 
 Branch locale `feature/audit-fixes-ux` creato a partire da `master` (`7eefb9a`) senza modificare la working tree di `feature/ricette-dinamiche` (affidata a un altro agente). **Non pushato, non unito a `master`, non distribuito.**
