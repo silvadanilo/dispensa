@@ -69,6 +69,8 @@ defmodule Dispensa.Imports.VisionTest do
     assert {:ok, _} = Review.parse(Jason.encode!(doc))
     assert Review.totals(doc).valid?
     assert_receive {:api, "https://api.openai.com/v1/responses", params}
+    assert params["model"] == "gpt-5.4-mini"
+    refute Map.has_key?(params, "reasoning")
     assert params["store"] == false
     assert params["service_tier"] == "default"
     assert params["max_output_tokens"] == 4096

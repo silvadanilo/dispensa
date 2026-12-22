@@ -24,6 +24,7 @@ defmodule DispensaWeb.ProfileLive do
        fields: Profile.current(doc.body),
        stage: :start,
        estimate: nil,
+       review: nil,
        messages: [],
        consent: false,
        busy: nil,
@@ -60,6 +61,7 @@ defmodule DispensaWeb.ProfileLive do
       input: "",
       fields: Profile.current(a.doc.body),
       estimate: nil,
+      review: nil,
       stage: :start
     )
     |> put_flash(:info, "Conversazione e bozza eliminate da Dispensa.")
@@ -124,13 +126,27 @@ defmodule DispensaWeb.ProfileLive do
     fields = Profile.from_form(params)
 
     case Profile.proposal(fields, params["eligible"]) do
-      {:ok, result} -> assign(s, fields: fields, estimate: result, stage: :proposal)
+      {:ok, result} -> assign(s, fields: fields, estimate: result, review: nil, stage: :proposal)
       {:error, reason} -> put_flash(s, :error, reason)
     end
   end
 
   defp act("proposal", _, s, %{estimate: result, caution: false}) when is_map(result),
     do: assign(s, stage: :proposal)
+
+  defp act("review", _, s, %{
+         stage: :proposal,
+         consent: true,
+         ai: true,
+         caution: false,
+         review: nil,
+         estimate: %{} = estimate,
+         messages: messages,
+         fields: fields,
+         scope: scope
+       }) do
+    work(s, :review, fn -> Interview.review(scope, messages, fields, estimate) end)
+  end
 
   defp act("confirm", %{"confirm" => "yes"} = p, s, %{stage: :proposal, caution: false} = a) do
     case Profile.confirm(a.doc.body, a.fields, a.estimate, p, a.today) do
@@ -154,26 +170,33 @@ defmodule DispensaWeb.ProfileLive do
 
     if body["profile"] && a.input == "" do
       trend = Progress.trend(body, a.today)
-      kg = Progress.latest(body)
 
       recent =
         for date <- Date.range(Date.add(a.today, -13), a.today),
             reading = get_in(body, ["progress", Date.to_iso8601(date)]),
             do: reading
 
-      hunger = Enum.count(recent, &(&1["hunger"] == "high"))
-      energy = Enum.count(recent, &(&1["energy"] == "low"))
+      kg = if Enum.any?(recent, &is_number(&1["weight"])), do: Progress.latest(body)
+      hunger = for %{"hunger" => level} <- recent, do: level
+      energy = for %{"energy" => level} <- recent, do: level
 
       parts = [
         "Vorrei rivedere le mie abitudini.",
-        if(kg, do: "Ultimo peso registrato #{fmt(kg)} kg."),
-        if(trend.delta,
-          do:
-            "Variazione del peso medio rispetto ai sette giorni precedenti #{if trend.delta > 0, do: "+"}#{fmt(trend.delta)} kg."
-        ),
         "Ho compilato #{length(recent)} rilevazioni in 14 giorni.",
-        if(hunger > 0, do: "Ho segnalato molta fame #{hunger} volte."),
-        if(energy > 0, do: "Ho segnalato poca energia #{energy} volte."),
+        if(kg, do: "Ultimo peso del periodo: #{fmt(kg)} kg."),
+        "Pesate: #{trend.recent.count} negli ultimi sette giorni e #{trend.previous.count} nei sette precedenti.",
+        if(trend.delta,
+          do: "Variazione del peso medio: #{if trend.delta > 0, do: "+"}#{fmt(trend.delta)} kg.",
+          else: "Pesate insufficienti per confrontare le medie."
+        ),
+        if(hunger != [],
+          do:
+            "Fame alta: #{Enum.count(hunger, &(&1 == "high"))} su #{length(hunger)} rilevazioni."
+        ),
+        if(energy != [],
+          do:
+            "Energia bassa: #{Enum.count(energy, &(&1 == "low"))} su #{length(energy)} rilevazioni."
+        ),
         "Quali aspetti della giornata dovrei ricontrollare?"
       ]
 
@@ -197,7 +220,7 @@ defmodule DispensaWeb.ProfileLive do
   defp act("review-progress", _, s, %{stage: :start, caution: false} = a) do
     fields = Profile.current(a.doc.body)
     weight = Progress.latest(a.doc.body) || fields["weight"]
-    assign(s, stage: :edit, fields: Map.put(fields, "weight", weight), estimate: nil)
+    assign(s, stage: :edit, fields: Map.put(fields, "weight", weight), estimate: nil, review: nil)
   end
 
   defp act("erase-profile", %{"erase" => "yes"}, s, %{stage: :start} = a) do
@@ -209,6 +232,7 @@ defmodule DispensaWeb.ProfileLive do
       input: "",
       fields: Profile.current(body),
       estimate: nil,
+      review: nil,
       consent: false
     )
     |> save(body, "Profilo e rilevazioni eliminati. Restano i tuoi obiettivi e il diario.")
@@ -226,7 +250,7 @@ defmodule DispensaWeb.ProfileLive do
         recipes = Map.merge(Kitchen.catalog("recipes"), body["recipes"])
 
         # A profile sets the fallback only. Preserve recurring times and dated exceptions.
-        {:ok, next} = Kitchen.generate(body, week, foods, recipes)
+        {:ok, next} = Kitchen.generate(body, week, foods, recipes, :all, a.today)
 
         next
       else
@@ -299,6 +323,13 @@ defmodule DispensaWeb.ProfileLive do
 
     socket =
       case {kind, outcome} do
+        {:review, {:ok, {:ok, %{"caution" => true} = warning}}} ->
+          messages = a.messages ++ [%{"role" => "assistant", "content" => warning["reply"]}]
+          assign(s, messages: messages, stage: :chat, caution: true, estimate: nil, review: nil)
+
+        {:review, {:ok, {:ok, review}}} ->
+          assign(s, review: review)
+
         {:chat, {:ok, {:ok, response}}} ->
           messages = a.messages ++ [%{"role" => "assistant", "content" => response["reply"]}]
           fields = Profile.merge_fields(a.fields, response["fields"])
@@ -310,6 +341,7 @@ defmodule DispensaWeb.ProfileLive do
           assign(s,
             fields: fields,
             messages: messages,
+            review: nil,
             caution: caution,
             estimate: if(fields == a.fields and !caution, do: a.estimate)
           )

@@ -224,6 +224,34 @@ defmodule DispensaWeb.ProfileLiveTest do
     assert Kitchen.meals(revised, week)["0-lunch"] == lunch
   end
 
+  # On a Monday the current week has no past days and only the last assertion bites.
+  test "applying a profile leaves the unlogged past days of the current week alone" do
+    {member, scope} = signup("past.days")
+    view = profile(member)
+    calculate(view)
+    accept(view)
+    doc = Kitchen.load(scope)
+    [week] = Map.keys(doc.body["weeks"])
+
+    # Portions no planner would propose make any rewrite visible.
+    marked =
+      Map.new(Kitchen.meals(doc.body, week), fn {k, m} ->
+        {k, Map.put(m, "items", %{"banana" => 1})}
+      end)
+
+    {:ok, _} = Kitchen.save(doc, put_in(doc.body, ["weeks", week, "meals"], marked))
+    view = profile(member)
+    calculate(view)
+    view |> form("#profile-targets", %{"confirm" => "yes", "apply" => "yes"}) |> render_submit()
+    assert_redirect(view, "/")
+
+    today = Date.day_of_week(DispensaWeb.Display.today_in_rome()) - 1
+    past = for {k, _} <- marked, String.to_integer(String.first(k)) < today, do: k
+    revised = Kitchen.meals(body(scope), week)
+    assert Map.take(revised, past) == Map.take(marked, past)
+    refute Map.drop(revised, past) == Map.drop(marked, past)
+  end
+
   test "applying new profile defaults keeps the routine and dated choices" do
     {member, scope} = signup("meal.times")
     view = profile(member)
