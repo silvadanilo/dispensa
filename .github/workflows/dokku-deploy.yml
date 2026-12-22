@@ -10,7 +10,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: dispensa-production
+  # GitHub keeps one waiting run per group: a pull request must not replace a waiting deploy.
+  group: ${{ github.event_name == 'push' && 'dispensa-production' || format('dispensa-pr-{0}', github.event.pull_request.number) }}
   cancel-in-progress: false
 
 jobs:
