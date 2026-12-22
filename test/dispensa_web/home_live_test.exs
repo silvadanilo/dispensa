@@ -115,22 +115,20 @@ defmodule DispensaWeb.HomeLiveTest do
   end
 
   test "a session left open across midnight does not fill a past week on store change", %{
-    view: view
+    view: view,
+    conn: conn
   } do
     render_click(view, "week", %{"step" => "-7"})
     [week, _] = Map.keys(body()["weeks"]) |> Enum.sort()
 
-    render_submit(view, "save-stores", %{
-      "stores" => ["Crai"],
-      "strict" => "yes",
-      "apply" => "yes"
-    })
-
-    previous = meals(week)
-    assert map_size(previous) < 28
+    doc = Kitchen.load(:home)
+    previous = Map.reject(meals(week), fn {k, _} -> String.ends_with?(k, "-breakfast") end)
+    assert map_size(previous) == 21
+    {:ok, _} = Kitchen.save(doc, put_in(doc.body, ["weeks", week, "meals"], previous))
 
     # Simulate a socket mounted on the last Sunday, before the week ended.
     sunday = Date.add(Date.from_iso8601!(week), 6)
+    {:ok, view, _} = live(recycle(conn), "/?date=#{sunday}")
 
     :sys.replace_state(view.pid, fn state ->
       %{state | socket: Phoenix.Component.assign(state.socket, :today, sunday)}
@@ -140,6 +138,37 @@ defmodule DispensaWeb.HomeLiveTest do
 
     assert body()["stores"]["preferred"] == ~w(Esselunga Lidl Tigros)
     assert meals(week) == previous
+  end
+
+  for action <- ~w(targets stores ratings recipe_ratings) do
+    test "#{action} changes leave the unlogged meals of a past week alone", %{view: view} do
+      render_click(view, "week", %{"step" => "-7"})
+      [week, _] = Map.keys(body()["weeks"]) |> Enum.sort()
+      previous = meals(week)
+      assert map_size(previous) == 28
+      refute Enum.any?(previous, fn {_, m} -> m["done"] || m["pin"] end)
+      lunch = previous["0-lunch"]
+
+      case unquote(action) do
+        "targets" ->
+          params = %{"kcal" => "2200", "protein" => "120", "carbs" => "280", "fat" => "67"}
+          render_submit(view, "targets", params)
+          assert body()["targets"]["kcal"] == 2200
+
+        "stores" ->
+          params = %{"stores" => ["Crai"], "strict" => "yes", "apply" => "yes"}
+          render_submit(view, "save-stores", params)
+          assert body()["stores"]["preferred"] == ["Crai"]
+
+        field ->
+          [food | _] = Map.keys(Kitchen.items(lunch, recipes()))
+          id = if field == "ratings", do: food, else: lunch["id"]
+          render_click(view, "rate", %{"field" => field, "id" => id, "value" => "1"})
+          assert body()[field][id] == 1
+      end
+
+      assert meals(week) == previous
+    end
   end
 
   test "reopening a partial week fills only the missing breakfasts from today onward", %{
@@ -331,7 +360,11 @@ defmodule DispensaWeb.HomeLiveTest do
              Map.values(body()["foods"])
   end
 
-  test "a one-star ingredient disappears from unpinned suggestions", %{view: view, week: week} do
+  test "a one-star ingredient disappears from unpinned suggestions", %{view: view} do
+    # A coming week, so that no meal is protected as already past.
+    render_click(view, "week", %{"step" => "7"})
+    render_click(view, "day", %{"value" => "0"})
+    [_, week] = Map.keys(body()["weeks"]) |> Enum.sort()
     lunch = meals(week)["0-lunch"]
     [id | _] = Map.keys(Kitchen.items(lunch, recipes()))
     render_click(view, "product", %{"id" => id})
@@ -740,9 +773,12 @@ defmodule DispensaWeb.HomeLiveTest do
   end
 
   test "saving strict mode validates stores and optional regeneration preserves locks", %{
-    view: view,
-    week: week
+    view: view
   } do
+    # A coming week, so that no meal is protected as already past.
+    render_click(view, "week", %{"step" => "7"})
+    render_click(view, "day", %{"value" => "0"})
+    [_, week] = Map.keys(body()["weeks"]) |> Enum.sort()
     render_click(view, "done", %{"slot" => "breakfast"})
     render_click(view, "pin", %{"slot" => "lunch"})
     original = body()

@@ -4,7 +4,7 @@ Applicazione privata multiutente su invito. Organizza il menù vegano settimanal
 
 ## Proposte vegane e inserimenti manuali
 
-Per tutti gli account, le proposte del pianificatore, le sostituzioni automatiche, le idee veloci e il colloquio seguono la stessa regola vegana. Voti, scorte e preferenze di negozio non possono disattivarla. Le importazioni condivise verificano anche le indicazioni discordanti sul nome del prodotto e sull’origine degli ingredienti. Questi controlli dipendono dai dati disponibili e non certificano la ricetta reale.
+Per tutti gli account, le proposte del pianificatore, le sostituzioni automatiche, i prodotti consigliati e il colloquio seguono la stessa regola vegana. Voti, scorte e preferenze di negozio non possono disattivarla. Le importazioni condivise verificano anche le indicazioni discordanti sul nome del prodotto e sull’origine degli ingredienti. Questi controlli dipendono dai dati disponibili e non certificano la ricetta reale.
 
 In **Scopri → Aggiungi** è possibile salvare qualsiasi alimento nel proprio catalogo, anche senza una lista degli ingredienti o con un avviso di Open Food Facts. Servono ancora i valori di base per calcolare i totali. Le aggiunte personali si possono usare per comporre o modificare un pasto. Rimangono disponibili nel diario, nelle scorte e nella lista della spesa. Non diventano proposte automatiche, neanche con un voto alto. La rigenerazione conserva i pasti fissati e quelli registrati.
 
@@ -38,13 +38,30 @@ Puoi passare da una griglia all’altra prima di salvare. I puntini indicano le 
 
 ## Supermercati e prodotti
 
-In **Preferenze → Supermercati preferiti** si possono selezionare più catene. Senza preferenze sono disponibili tutti i negozi. Se selezioni la rigenerazione, Dispensa ricalcola la settimana aperta conservando i pasti fissati e registrati.
+In **Preferenze → Supermercati preferiti** si possono selezionare più catene. Senza preferenze sono disponibili tutti i negozi. Se selezioni la rigenerazione, Dispensa ricalcola la settimana aperta da oggi in poi conservando i pasti fissati e registrati.
 
-Quando apri una settimana già salvata, salvi i supermercati o togli un voto di una stella, Dispensa riprova a completare i pasti vuoti da oggi in poi. Mantiene i piatti presenti, le porzioni, le scorte e i tempi di ogni pasto. Se manca ancora una proposta, la scheda indica se dipende dal catalogo, dai voti, dai supermercati o dal tempo disponibile.
+Quando apri una settimana già salvata, salvi i supermercati o togli un voto di una stella, Dispensa riprova a completare i pasti vuoti da oggi in poi. Mantiene i piatti presenti, le porzioni, le scorte e i tempi di ogni pasto. Se manca ancora una proposta, la scheda indica se dipende dal catalogo, dai voti, dai supermercati o dal tempo disponibile. Un voto di una stella, un cambio di obiettivi o di supermercati e la rigenerazione non modificano, tolgono o aggiungono pasti nei giorni passati, neanche se non registrati.
 
-- **Scopri** si apre sui negozi preferiti e sugli alimenti Base. È possibile passare a tutti i prodotti o a un solo negozio. Le idee veloci usano prodotti del catalogo senza voto o scorte e collegati a una ricetta rapida. Il pannello **Ricerca automatica** mostra lo stato delle fonti. I numeri contano le schede e non indicano le giacenze in negozio.
+- **Scopri** si apre sui negozi preferiti e sugli alimenti Base. È possibile passare a tutti i prodotti o a un solo negozio. **Prodotti adatti a te** ordina i prodotti vegani senza voto e senza scorte, come descritto [più avanti](#prodotti-adatti-a-te). Il pannello **Ricerca automatica** mostra lo stato delle fonti. I numeri contano le schede e non indicano le giacenze in negozio.
 - **Menù** favorisce gli acquisti nei negozi scelti. Il filtro esclusivo ammette questi negozi e gli alimenti Base. Può lasciare pasti vuoti. Una sostituzione richiesta esplicitamente con le sole scorte usa invece ciò che è già disponibile.
 - **Spesa** sceglie un solo negozio per prodotto. Per la stessa confezione venduta in più catene, il campo facoltativo `also_at` nel catalogo associa ogni ulteriore catena alla sua fonte. Quantità, scorta e voto rimangono unici.
+
+### Prodotti adatti a te
+
+In **Scopri** l'elenco propone fino a dieci prodotti e spiega in breve il motivo di ogni scelta. Il calcolo è locale, senza chiamate OpenAI, e segue i filtri della pagina. Un prodotto può comparire anche se nessuna ricetta lo usa ancora. Restano fuori le schede personali, quelle in verifica, gli alimenti segnati come da cuocere prima del consumo e chi non ha almeno un buon contenuto di proteine o di fibre.
+
+| Criterio | Peso | Come si calcola |
+| --- | ---: | --- |
+| Proteine | 45 | Grammi ogni 100 kcal. Punteggio pieno da 15 g. |
+| Fibre | 20 | Grammi ogni 100 kcal. Punteggio pieno da 3 g. |
+| Sale | 15 | Pieno fino a 0,3 g per 100 g o ml, nullo da 1,5 g ([soglie NHS](https://www.nhs.uk/live-well/eat-well/food-guidelines-and-food-labels/how-to-read-food-labels/)). |
+| Densità calorica | 10 | Solo se il profilo indica di ridurre o aumentare il peso. |
+| Gradimento | 10 | Voti dati a prodotti con un nome simile. Senza voti vale metà. |
+| Facilità | 10 | Pieno con un piatto Zero cucina, metà con uno Veloce. |
+
+I tuoi obiettivi giornalieri cambiano i pesi di proteine, fibre e sale, da metà a una volta e mezza. Chi ha un obiettivo di proteine più alto rispetto alle calorie vede quindi salire i prodotti proteici. Il punto di partenza è 130 g di proteine, 25 g di fibre e 5 g di sale su 2400 kcal.
+
+Se fibre o sale mancano, quel criterio vale zero e la scheda riporta «Dato mancante». Un valore ignoto non può quindi superare un valore dichiarato. Le schede stimate ricevono l'80% dei punti nutrizionali e la dicitura «Valori stimati». L'elenco mostra al massimo due prodotti dello stesso tipo. I pesi sono una scelta di Dispensa e non una valutazione medica. Il codice è in [ranking.ex](lib/dispensa/discovery/ranking.ex).
 
 ## Importazione privata
 
@@ -101,15 +118,24 @@ Le rilevazioni giornaliere di peso, fame ed energia sono facoltative. Il confron
 
 ## Colloquio facoltativo con OpenAI
 
+In **Profilo → Parla con l’assistente**, Astra fa una domanda alla volta. Puoi descrivere una giornata tipica, distinguere lavoro, spostamenti e sport, parlare degli orari dei pasti, della fame e dell’energia o saltare una domanda. Controlla la bozza, soprattutto il livello di attività, prima di calcolare la proposta.
+
+**Calcola la proposta** usa le formule di Dispensa. Dopo il consenso, **Rivedi la stima con Astra** invia una richiesta separata per spiegare le ipotesi, segnalare incertezze e indicare cosa osservare al prossimo confronto. Si riferisce alla stima originale, anche se hai modificato i valori giornalieri nel modulo. La revisione resta nella sessione e non cambia i valori. Per salvare serve la tua conferma.
+
+Per un colloquio successivo, **Prepara il riepilogo** crea una bozza modificabile degli ultimi 14 giorni. Indica quante rilevazioni sono disponibili per ogni dato e se le pesate bastano a confrontare le medie. Solo il testo che scegli di inviare entra nella conversazione. Le singole rilevazioni e il diario restano nella cucina.
+
 Senza chiave il percorso manuale è completo. Per abilitare l'assistente utilizzare una chiave dedicata da [API Platform](https://platform.openai.com/api-keys). Il proprietario può inserirla su `/profilo` nella sezione OpenAI, riconfermando la propria password. La chiave viene cifrata con Phoenix.Token usando il segreto del server e salvata in PostgreSQL. Non viene mostrata di nuovo. La rotazione di `SECRET_KEY_BASE` invalida sessioni e chiave cifrata. In alternativa impostare `OPENAI_API_KEY` su Dokku. Questa impostazione ha priorità e nasconde la configurazione da interfaccia. Rimuovere la chiave salvata prima di passare a una variabile d'ambiente per evitare che torni in uso alla successiva rimozione della variabile. Per revocare una chiave, intervenire anche sul progetto OpenAI.
 
 Il progetto finanzia le richieste. Ogni account, proprietario incluso, dispone di **10 USD complessivi** condivisi tra testo, trascrizioni e lettura delle foto. Il sistema precedente conservava solo il numero dei tentativi giornalieri. Il budget non si rinnova e rimane associato all’account anche se si cancellano le bozze o il profilo, si cambia dispositivo o si sostituisce la chiave. Il residuo appare nel colloquio. Quando è insufficiente, la compilazione manuale rimane disponibile. Restano i limiti giornalieri UTC di 24 richieste tra messaggi e foto e 6 vocali per persona, con un totale di 200 e 40. I tentativi falliti contano nei limiti giornalieri.
 
-Il server prenota il costo massimo in PostgreSQL prima di inviare la richiesta. Il blocco sulla riga dell’account dura solo per la transazione. Per la chat, la prenotazione copre la finestra di contesto senza sconti e fino a 800 token in uscita. Quando il residuo non copre l’intera finestra, [il conteggio preventivo](https://developers.openai.com/api/docs/guides/token-counting) usa gli stessi input, istruzioni e schema per verificare se la richiesta specifica rientra nel budget. In caso di errore nel conteggio la generazione non parte. Il conguaglio usa i token comunicati da OpenAI, inclusi quelli in cache, anche per risposte incomplete. Un rifiuto HTTP esplicito prima della generazione libera la prenotazione. Un’interruzione, un timeout o dati di utilizzo mancanti possono trattenere l’intero importo prenotato. Per i vocali si conta la durata verificata arrotondata al secondo superiore.
+Il server prenota il costo massimo disponibile in PostgreSQL prima di inviare la richiesta. Il blocco sulla riga dell’account dura solo per la transazione. Per ogni messaggio o revisione con Astra, [il conteggio preventivo](https://developers.openai.com/api/docs/guides/token-counting) invia a OpenAI gli stessi input, istruzioni, schema e livello di ragionamento della generazione. Dispensa ammette fino a 32.768 token in ingresso e riserva fino a 8.192 in uscita, ragionamento incluso. Alle [tariffe standard di Astra](https://developers.openai.com/api/docs/models/gpt-6.3-astra) (8 e 40 USD per milione di token rispettivamente) il massimo è 0,589824 USD per richiesta. La [cache](https://developers.openai.com/api/docs/guides/prompt-caching) è in modalità esplicita senza punti di scrittura. Per le foto il conteggio preventivo serve solo se il residuo non copre l’intera finestra.
+
+Se il conteggio fallisce o la richiesta supera i limiti, la generazione non parte. Il conguaglio usa i token comunicati da OpenAI, inclusi quelli in cache, anche per risposte incomplete. Un rifiuto HTTP esplicito prima della generazione libera la prenotazione. Un’interruzione, un timeout o dati di utilizzo mancanti possono trattenere l’intero importo prenotato. Per i vocali si conta la durata verificata arrotondata al secondo superiore.
 
 Il limite vale per Dispensa e per le [tariffe standard configurate](lib/dispensa/ai_pricing.ex). Verificarle prima di cambiare modello o in caso di variazioni di listino. Modelli privi di tariffa vengono bloccati. Gli importi sono registrati in miliardesimi di dollaro e non includono imposte, sconti di contratto o chiamate esterne all’app. Controllare anche il saldo del progetto OpenAI.
 
-- `OPENAI_MODEL` predefinito `gpt-5.4-mini`. Il server chiama [Responses](https://developers.openai.com/api/docs/guides/structured-outputs) con schema rigoroso, `store: false`, al massimo gli ultimi 12 messaggi, i campi del profilo e l'eventuale stima. [Interview](lib/dispensa/interview.ex) ammette solo modifiche ai campi previsti. Il server esegue il calcolo e valida l'eventuale revisione al salvataggio.
+- `OPENAI_INTERVIEW_MODEL` predefinito `gpt-6.3-astra`, con `reasoning.effort: high`. Il server chiama [Responses](https://developers.openai.com/api/docs/guides/structured-outputs) con schema rigoroso, `store: false`, al massimo gli ultimi 48 messaggi, i campi del profilo e l’eventuale stima. [Interview](lib/dispensa/interview.ex) ammette solo modifiche ai campi previsti nella bozza. La revisione usa uno schema separato senza campi modificabili. Ogni revisione conta come un messaggio ai fini dei limiti.
+- `OPENAI_MODEL` predefinito `gpt-5.4-mini`, riservato alla rilettura delle foto. Le tariffe ammesse sono separate per funzione. Se Astra è indisponibile si può proseguire a mano.
 - `OPENAI_TRANSCRIBE_MODEL` predefinito `gpt-transcribe`. La voce richiede HTTPS, permesso microfono, MediaRecorder e OfflineAudioContext. Il browser converte la registrazione in WAV PCM mono a 16 kHz e 16 bit. Il server verifica intestazione e numero di campioni (massimo 60 secondi, 1.920.044 byte inclusa l’intestazione) prima della trascrizione tramite [Audio](https://developers.openai.com/api/docs/guides/speech-to-text). L'utente può correggere il testo prima di inviarlo al colloquio.
 - Serve il consenso prima dell'invio. I messaggi restano nella sessione LiveView e si perdono uscendo o alla riconnessione. Il file temporaneo viene consumato per la trascrizione. I contenuti del colloquio non finiscono nella cucina o nei job. Si applicano i [controlli di conservazione di OpenAI](https://developers.openai.com/api/docs/guides/your-data). Il profilo confermato e le rilevazioni sono nel database della VPS, accessibile a chi amministra il server.
 

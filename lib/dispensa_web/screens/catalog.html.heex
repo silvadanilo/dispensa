@@ -140,23 +140,26 @@
   </div>
   {discovery(assigns)}
   <details :if={@filter != "pending"} class="discover card">
-    <summary>Idee veloci da provare</summary>
+    <summary>Prodotti adatti a te</summary>
     <p class="muted">
-      Fino a dieci prodotti del catalogo, senza voto e senza scorte. Li ordiniamo per proteine nella porzione e facilità di preparazione. Puoi aggiungere prodotti a mano o con il codice a barre.
+      Fino a dieci prodotti vegani senza voto e senza scorte. Li ordiniamo per proteine e fibre rispetto alle calorie, sale, obiettivi, voti a prodotti simili e facilità di preparazione. Un dato mancante non dà punti.
     </p>
     <% picks = discover(list, assigns) %>
     <small :if={picks == []}>Nessun suggerimento con questi filtri.</small>
     <button
-      :for={{_, f, r, protein} <- picks}
+      :for={pick <- picks}
       phx-click="product"
-      phx-value-id={f["id"]}
+      phx-value-id={pick.food["id"]}
       class="option"
     >
-      <img alt="" width="50" src={"/art/"<>art(r["id"],hd(r["slots"]))<>".svg"} />
       <span>
-        {f["name"]} · {Enum.join(Stores.outlets(f), " / ")}<small>{r["name"]} · {r["minutes"]} min attivi</small>
-        <small>
-          {round(protein)} g di proteine da {fmt(r["items"][f["id"]])} {f["unit"]} di prodotto
+        {pick.food["name"]} · {Enum.join(Stores.outlets(pick.food), " / ")}
+        <small class="fit-reasons">{Enum.join(pick.reasons, " · ")}</small>
+        <small :if={pick.cautions != []} class="fit-cautions">
+          <strong>{Enum.join(pick.cautions, " · ")}</strong>
+        </small>
+        <small :if={pick.recipe}>
+          Idea veloce: {pick.recipe["name"]} · {pick.recipe["minutes"]} min attivi
         </small>
       </span>
       <.icon name="next" />

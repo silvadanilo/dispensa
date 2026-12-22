@@ -288,7 +288,9 @@ defmodule DispensaWeb.HomeLive do
 
       {next, message} =
         if params["apply"] == "yes" do
-          {:ok, updated} = Kitchen.generate(body, a.week, a.foods, a.recipes)
+          {:ok, updated} =
+            Kitchen.generate(body, a.week, a.foods, a.recipes, :all, today_in_rome())
+
           {updated, plan_message(updated, a.week, "Supermercati salvati e settimana aggiornata.")}
         else
           updated = Kitchen.fill_missing(body, a.week, a.foods, a.recipes, a.today)
@@ -307,7 +309,7 @@ defmodule DispensaWeb.HomeLive do
   defp act("targets", p, s, a) do
     case Profile.manual(a.b, p) do
       {:ok, body} ->
-        {:ok, b} = Kitchen.generate(body, a.week, a.foods, a.recipes)
+        {:ok, b} = Kitchen.generate(body, a.week, a.foods, a.recipes, :all, today_in_rome())
 
         s
         |> assign(tab: "menu", page_title: tab_title("menu"))
@@ -539,11 +541,11 @@ defmodule DispensaWeb.HomeLive do
           do: DynamicRecipes.remember(a.b, a.recipes[id]),
           else: a.b
 
-      b = Kitchen.rating(b, f, id, String.to_integer(v), a.recipes)
+      b = Kitchen.rating(b, f, id, String.to_integer(v), a.recipes, today_in_rome())
 
       cond do
         v == "1" ->
-          {:ok, b} = Kitchen.generate(b, a.week, a.foods, a.recipes)
+          {:ok, b} = Kitchen.generate(b, a.week, a.foods, a.recipes, :all, today_in_rome())
 
           s
           |> assign(panel: nil)

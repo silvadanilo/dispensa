@@ -60,12 +60,12 @@ defmodule Dispensa.PlanningCostsTest do
     {body, pinned}
   end
 
-  defp pick(body, day \\ @monday) do
+  defp pick(body, day \\ @monday, slot \\ "0-breakfast") do
     {:ok, planned} = Kitchen.generate(body, @week, @foods, @recipes, :all, day)
     meals = Kitchen.meals(planned, @week)
-    assert Map.delete(meals, "0-breakfast") == Kitchen.meals(body, @week)
+    assert Map.delete(meals, slot) == Kitchen.meals(body, @week)
     assert planned["stock"] == body["stock"]
-    meals["0-breakfast"]["id"]
+    meals[slot]["id"]
   end
 
   test "a tight budget rewards a lower known price but unknown is not a free alternative" do
@@ -85,7 +85,15 @@ defmodule Dispensa.PlanningCostsTest do
     change = %{"after" => 250, "unit" => "g", "expiry" => @week}
     b = put_in(body, ["imports", "a", "changes"], %{"a" => change})
     assert pick(b) == "a"
-    assert pick(b, ~D[2025-01-07]) == "b"
+
+    # On Tuesday Monday's expiry has passed. The gap moves to a day still open to planning.
+    tuesday =
+      update_in(b, ["weeks", @week, "meals"], fn meals ->
+        {breakfast, rest} = Map.pop!(meals, "1-breakfast")
+        Map.put(rest, "0-breakfast", breakfast)
+      end)
+
+    assert pick(tuesday, ~D[2025-01-07], "1-breakfast") == "b"
     assert pick(put_in(b, ["imports", "a", "changes", "a", "expiry"], "2025-01-05")) == "b"
 
     for stale <- [
