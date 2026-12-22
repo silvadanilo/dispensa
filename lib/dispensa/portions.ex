@@ -5,6 +5,7 @@ defmodule Dispensa.Portions do
   the label, pantry and preferences. The base serving remains available.
   """
   alias Dispensa.Stock
+  alias Dispensa.DynamicRecipes.Remainders
 
   # Units used in the original recipes (one wrap, one bar, one burger).
   @unit %{
@@ -67,6 +68,17 @@ defmodule Dispensa.Portions do
 
   # In a pantry request even an unconfigured profile can use a partly
   # opened pack. Never change a recipe's identity or shrink a fixed unit.
+  def options(%{"pairs" => pairs} = r, foods, ratio, stock) when is_map(stock) do
+    {recipe, available} = Remainders.combined(r, stock, pairs)
+
+    recipe
+    |> options(foods, ratio, available)
+    |> Enum.map(&Remainders.split(&1, stock, pairs))
+    |> Enum.filter(fn items ->
+      Enum.all?(items, fn {id, q} -> q > 0 and q <= (stock[id] || 0) end)
+    end)
+  end
+
   def options(%{"template" => family} = r, foods, ratio, stock)
       when is_binary(family) and is_map(stock) do
     # Saved variants predating role links used one common scale.

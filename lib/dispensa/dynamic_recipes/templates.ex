@@ -251,6 +251,7 @@ defmodule Dispensa.DynamicRecipes.Templates do
       "pizza" => template.id in ["marinara", "marinara-orto", "piadipizza"]
     }
     |> Dispensa.Portions.link_products(parts)
+    |> Dispensa.DynamicRecipes.Remainders.attach(parts)
   end
 
   defp instructions("insalata-cereali", [grain, pulse, _, _, _]) do

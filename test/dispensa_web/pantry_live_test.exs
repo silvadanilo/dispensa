@@ -199,6 +199,33 @@ defmodule DispensaWeb.PantryLiveTest do
     refute has_element?(view, "#pantry-confirm")
   end
 
+  test "two open packs are shown, pinned, debited and restored individually", c do
+    stock = %{"pasta" => 90, "ceci" => 43, "ceci-primia" => 55}
+    view = open(c, stock)
+    before = Kitchen.load(:home)
+    preview(view)
+
+    view
+    |> form("#pantry-filters", slot: "lunch", time: "cook", use_food: "ceci")
+    |> render_change()
+
+    assert has_element?(view, "#pantry-dose-ceci b", "43 g")
+    assert has_element?(view, "#pantry-dose-ceci-primia b", "55 g")
+    assert has_element?(view, "#pantry-offer li", "due confezioni")
+    another(view)
+    assert has_element?(view, "#pantry-next", "Ricomincia")
+    assert Kitchen.load(:home) == before
+    confirm(view)
+    assert meal(c)["items"] == stock
+    saved = Kitchen.load(:home)
+    assert saved.body["stock"] == stock
+    render_click(view, "done", %{"slot" => "lunch"})
+    assert meal(c)["used"] == stock
+    assert Enum.all?(Kitchen.load(:home).body["stock"], fn {_, q} -> q == 0 end)
+    render_click(view, "done", %{"slot" => "lunch"})
+    assert Kitchen.load(:home).body == saved.body
+  end
+
   test "another idea is distinct and a stale click cannot choose the previous one", c do
     view = open(c, Map.put(@stock, "passata", 200))
     old = Kitchen.load(:home)

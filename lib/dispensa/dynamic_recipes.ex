@@ -5,7 +5,7 @@ defmodule Dispensa.DynamicRecipes do
   history and ratings but never re-enter the planner through the archive.
   """
   alias Dispensa.{Costs, Planner, Portions, Stock, Stores}
-  alias Dispensa.DynamicRecipes.{Ingredients, Pantry, Templates}
+  alias Dispensa.DynamicRecipes.{Ingredients, Pantry, Remainders, Templates}
 
   @per_role 4
   @per_family 12
@@ -132,7 +132,7 @@ defmodule Dispensa.DynamicRecipes do
   defp already_shown?(_, nil), do: false
 
   defp already_shown?(parts, seen),
-    do: MapSet.member?(seen, Enum.sort(Enum.map(parts, & &1.id)))
+    do: MapSet.member?(seen, Enum.sort(Enum.flat_map(parts, &Remainders.ids/1)))
 
   # A heating clarification must not bypass a veto or replace the same
   # bowl already on the menu just because it has a new version.
@@ -188,8 +188,7 @@ defmodule Dispensa.DynamicRecipes do
 
     choices =
       for {role, amount} <- template.roles do
-        Map.get(groups, role, [])
-        |> Enum.filter(fn {_, label} -> Templates.accepts?(template.id, role, label) end)
+        Pantry.options(template, groups, role, amount, context)
         |> Enum.map(fn {food, label} -> option(role, food, label, amount, context) end)
         |> Enum.reject(&(context.stock_only and &1.unavailable))
         |> Enum.sort_by(& &1.rank)
@@ -248,7 +247,7 @@ defmodule Dispensa.DynamicRecipes do
 
   # Version the preparation and base amounts, independent of seed, votes and targets.
   defp variant_id(template, parts) do
-    items = Enum.map(parts, &[&1.id, &1.amount])
+    items = Enum.map(parts, &Remainders.signature/1)
     digest = :crypto.hash(:sha256, Jason.encode!(items))
     version = Templates.version(template, parts)
     "auto-#{template.id}-v#{version}-" <> Base.url_encode64(digest, padding: false)
@@ -267,15 +266,19 @@ defmodule Dispensa.DynamicRecipes do
     id = f["id"]
     prefs = context.stores
     outside = Stores.outside?(f, prefs["preferred"])
-    stock = Stock.quantity(Map.get(context.stock, id, 0))
-    vote = context.ratings[id]
+
+    stock =
+      Stock.quantity(Map.get(context.stock, id, 0)) +
+        Stock.quantity(context.stock[f[:second]] || 0)
+
+    vote = Remainders.vote(f, context)
 
     unavailable =
       if context.stock_only,
         do: stock < Portions.minimum(role, id, amount),
         else: prefs["strict"] and outside
 
-    expiry = context.expiries[id]
+    expiry = min(context.expiries[id], context.expiries[f[:second]])
     urgent = stock > 0 and is_integer(expiry) and expiry in context.day..(context.day + 2)
     cost = pack_cost(f, amount - stock, context)
 
@@ -293,6 +296,7 @@ defmodule Dispensa.DynamicRecipes do
 
     %{
       id: id,
+      second: f[:second],
       role: role,
       label: label,
       flavour: Templates.flavour(role, f),

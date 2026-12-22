@@ -5,7 +5,7 @@ defmodule Dispensa.DynamicRecipes.Pantry do
   contribute when available. Skip an entire technique if its core is missing.
   """
   alias Dispensa.{Portions, Stock}
-  alias Dispensa.DynamicRecipes.Templates
+  alias Dispensa.DynamicRecipes.{Remainders, Templates}
 
   @main ~w(lunch dinner)
   @extras [
@@ -198,6 +198,22 @@ defmodule Dispensa.DynamicRecipes.Pantry do
     "riso-tofu" => [:rice, [:tofu, :tempeh], [:soy_sauce, :peanut, :tahini, :lemon]]
   }
 
+  def options(template, groups, role, amount, context) do
+    valid =
+      Map.get(groups, role, [])
+      |> Enum.filter(fn {_, label} -> Templates.accepts?(template.id, role, label) end)
+
+    if context.stock_only do
+      valid
+      |> Enum.split_with(fn {f, _} ->
+        Stock.quantity(context.stock[f["id"]]) >= Portions.minimum(role, f["id"], amount)
+      end)
+      |> Remainders.choices(role, Portions.minimum(amount), context)
+    else
+      valid
+    end
+  end
+
   # Resolve at most a few compatible role combinations, never the power
   # set of the pantry. A missing or vetoed garnish disappears. If the
   # only choices have two stars, keep them only when the core needs them.
@@ -210,16 +226,11 @@ defmodule Dispensa.DynamicRecipes.Pantry do
 
         choices =
           for {key, amount} = option <- options,
-              viable =
-                Enum.filter(Map.get(groups, key, []), fn {food, label} ->
-                  Templates.accepts?(template.id, key, label) and
-                    Stock.quantity(context.stock[food["id"]]) >=
-                      Portions.minimum(key, food["id"], amount)
-                end),
+              viable = options(template, groups, key, amount, context),
               viable != [] do
             fallback =
               Enum.all?(viable, fn {f, _} ->
-                f["id"] != context.use_food and context.ratings[f["id"]] == 2
+                f["id"] != context.use_food and Remainders.vote(f, context) == 2
               end)
 
             {option, fallback}
