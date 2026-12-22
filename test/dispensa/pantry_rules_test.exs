@@ -16,6 +16,113 @@ defmodule Dispensa.PantryRulesTest do
         do: r
   end
 
+  test "a fruit base can bind a crunchy breakfast without yogurt or a drink", %{foods: f} do
+    granola = "tg-rigoni-di-asiago-natu-granola-bio-avena-e-semi"
+    puree = "kr-purea-di-pere-bio-350-g"
+    cashews = "kr-anacardi-premium-sgusciati-1-kg"
+
+    for {stock, present, absent} <- [
+          {%{"mela" => 135, "cruesli" => 55}, ~r/Grattugiane.*cereali/, ~r/banana|granella/},
+          {%{"lamponi" => 135, granola => 55}, ~r/lamponi.*salsa/, ~r/mela|biscotti/},
+          {%{"banana" => 135, "biscotti" => 35, "nocciole" => 16}, ~r/banana.*nocciole.*biscotti/,
+           ~r/cereali/},
+          {%{puree => 105, granola => 55, cashews => 16}, ~r/purea.*anacardi.*cereali/,
+           ~r/Lava|Schiaccia/}
+        ] do
+      [meal] = dishes(f, stock, "frutta-croccante")
+      assert meal["items"] == stock
+      assert meal["slots"] == ["breakfast"]
+      text = Enum.join(meal["steps"], " ")
+      assert text =~ present
+      refute text =~ absent
+      refute text =~ ~r/soia|yogurt|bevanda/
+    end
+
+    assert dishes(f, %{"banana" => 135, "biscotti" => 35}, "frutta-croccante") == []
+    assert dishes(f, %{"lamponi" => 135, "cruesli" => 55}, "frutta-croccante") == []
+    assert dishes(f, %{"mela" => 94, granola => 55}, "frutta-croccante") == []
+  end
+
+  test "porridge can use dates or nuts without assuming a plant drink", %{foods: f} do
+    for {food, grams, expected} <- [
+          {"es-491185", 35, "datteri"},
+          {"mandorle", 20, "mandorle"}
+        ] do
+      stock = %{"avena" => 65, food => grams}
+      [meal] = dishes(f, stock, "porridge")
+      assert meal["items"] == stock
+      assert meal["name"] =~ expected
+      steps = Enum.join(meal["steps"], " ")
+      assert steps =~ expected
+      assert steps =~ "acqua"
+      refute steps =~ ~r/bevanda|banana|arachidi/
+    end
+  end
+
+  test "tofu sauce needs flavour and the pasta scales with the tofu", %{foods: f} do
+    for id <- ~w(ld-tofu-naturale silken) do
+      stock = %{"pasta" => 95, id => 150}
+      assert dishes(f, stock, "pasta-tofu") == []
+      assert dishes(f, Map.put(stock, "nocciole", 15), "pasta-tofu") == []
+      [seasoned] = dishes(f, Map.put(stock, "ld-olive-verdi", 25), "pasta-tofu")
+      assert Enum.join(seasoned["steps"]) =~ ~r/olive denocciolate.*Frullalo.*rondelle/
+      assert seasoned["items"][id] == if(id == "silken", do: 135, else: 120)
+    end
+
+    for id <- ~w(tofu-affumicato ld-tofu-basilico) do
+      stock = %{"pasta" => 95, id => 90}
+      [meal] = dishes(f, stock, "pasta-tofu")
+      steps = Enum.join(meal["steps"], " ")
+      assert steps =~ "cottura"
+      refute steps =~ ~r/pesto|olive|lievito|granella/
+      assert Portions.options(meal, f, nil, stock) == [%{"pasta" => 71, id => 90}]
+    end
+  end
+
+  test "pantry toppings have their own serving, technique and compatible dish", %{foods: f} do
+    pesto = "ld-pesto-basilico"
+    spread = "kr-crema-spalmabile-alle-melanzane-bio-380-g"
+    potato = %{"patate-pronte" => 250, "lenticchie" => 150}
+    toast = %{"pane" => 120, "ceci" => 160}
+
+    for {family, base, extra, grams, expected} <- [
+          {"pane-legumi", toast, pesto, 25, "pesto"},
+          {"pane-legumi", toast, spread, 30, "melanzane"},
+          {"insalata-patate", potato, "hummus", 62, "hummus"},
+          {"insalata-patate", potato, pesto, 25, "pesto"},
+          {"zuppa", %{"es-403043" => 330}, "nocciole", 22, "granella"},
+          {"zuppa", %{"es-403043" => 330}, pesto, 20, "spirale"}
+        ] do
+      assert dishes(f, base, family) == []
+      [meal] = dishes(f, Map.put(base, extra, 150), family)
+      assert meal["items"] == Map.put(base, extra, grams)
+      steps = Enum.join(meal["steps"], " ")
+      assert steps =~ expected
+      refute steps =~ ~r/olio|crostini|limone|pomodorini|tahina/
+    end
+  end
+
+  test "keep a two-star flavouring only when a plain sauce would otherwise be incomplete", %{
+    foods: f
+  } do
+    for {id, needs_olives} <- [{"ld-tofu-naturale", true}, {"tofu-affumicato", false}] do
+      kitchen =
+        Kitchen.initial()
+        |> Map.put("stock", %{"pasta" => 95, id => 120, "ld-olive-verdi" => 25})
+        |> put_in(["ratings", "ld-olive-verdi"], 2)
+
+      sauces = fn b ->
+        for {_, r} <- DynamicRecipes.candidates(f, b, true),
+            r["template"] == "pasta-tofu",
+            do: Map.has_key?(r["items"], "ld-olive-verdi")
+      end
+
+      assert sauces.(kitchen) == [needs_olives]
+      vetoed = put_in(kitchen, ["ratings", "ld-olive-verdi"], 1)
+      assert sauces.(vetoed) == if(needs_olives, do: [], else: [false])
+    end
+  end
+
   test "steaming can be an intermediate step, not permission to serve a product cold", %{foods: f} do
     potatoes = f["es-755606"]
     assert potatoes["requires_cooking"]

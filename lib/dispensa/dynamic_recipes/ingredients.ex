@@ -56,6 +56,10 @@ defmodule Dispensa.DynamicRecipes.Ingredients do
       not pantry ->
         regular
 
+      regular[:tofu] == "tofu affumicato" ->
+        # Also fills the seasoning role in a sauce without another flavouring.
+        [smoked_tofu: regular[:tofu]] ++ regular
+
       Regex.match?(@frozen, name <> " " <> ingredients) ->
         regular ++ Dispensa.DynamicRecipes.PantryIngredients.frozen(name, ingredients, food)
 

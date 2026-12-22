@@ -464,6 +464,30 @@ defmodule Dispensa.PantryTest do
     refute DynamicRecipes.candidates(c.foods, b, true, opts)[r["id"]]
   end
 
+  test "fruit pulp preparation is versioned without losing older votes or directions", c do
+    for {family, rest} <- [
+          {"coppa-frutta", %{"sojasun" => 220, "mandorle" => 18}},
+          {"saraceno", %{"grano" => 70, "nocciole" => 20}}
+        ] do
+      stock = Map.put(rest, "mela", 150)
+      [meal] = alternatives(c, family, stock)
+      assert meal["id"] =~ "auto-#{family}-v2-"
+      directions = Enum.join(meal["steps"], " ")
+      assert directions =~ "Grattugiane"
+      refute directions =~ "Schiaccia"
+
+      previous = String.replace_prefix(meal["id"], "auto-#{family}-v2-", "auto-#{family}-v1-")
+      old = Map.merge(meal, %{"id" => previous, "steps" => ["Procedimento precedente"]})
+      saved = put_in(kitchen(stock), ["recipes", previous], old)
+      assert Kitchen.recipe(%{"id" => previous}, saved["recipes"]) == old
+      veto = put_in(saved, ["recipe_ratings", previous], 1)
+      refute DynamicRecipes.candidates(c.foods, veto, true)[meal["id"]]
+      opts = %{avoid: %{{1, "breakfast"} => [previous]}}
+      refute DynamicRecipes.candidates(c.foods, saved, true, opts)[meal["id"]]
+      assert [_] = alternatives(c, family, Map.put(rest, "banana", 125))
+    end
+  end
+
   defp alternatives(c, family, stock) do
     for {_, r} <- DynamicRecipes.candidates(c.foods, kitchen(stock), true),
         r["template"] == family,

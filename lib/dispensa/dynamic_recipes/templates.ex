@@ -14,7 +14,11 @@ defmodule Dispensa.DynamicRecipes.Templates do
       minutes: 5,
       total: 10,
       roles: [warm_potatoes: 250, legume: 150, green_beans: 130, lemon: 12],
-      required: [:warm_potatoes, [:legume, :edamame], [:green_beans, :tomato, :lemon, :tahini]],
+      required: [
+        :warm_potatoes,
+        [:legume, :edamame],
+        [:green_beans, :tomato, :lemon, :tahini, :pesto, :hummus]
+      ],
       flexible: true
     },
     %{
@@ -265,6 +269,8 @@ defmodule Dispensa.DynamicRecipes.Templates do
 
   # Apply constraints on a single role before shortlisting products.
   def accepts?("bowl-kimchi", :grain, grain), do: grain in ["basmati", "quinoa"]
+  def accepts?("zuppa", :nuts, nuts), do: nuts in ["mandorle", "nocciole", "noci"]
+  def accepts?("pasta-tofu", :tofu, label), do: label == "tofu"
   def accepts?("pane-pomodoro", :bread, bread), do: not String.contains?(bread, "morbido")
   def accepts?("porridge", :fruit, fruit), do: fruit in ["banana", "mela"]
   def accepts?("mele-calde", :fruit, fruit), do: fruit == "mela"
@@ -282,6 +288,13 @@ defmodule Dispensa.DynamicRecipes.Templates do
   def accepts?(_, _, _), do: true
 
   def compatible?("yogurt", [%{flavour: :fruit}, %{flavour: :cocoa_or_coffee} | _]), do: false
+
+  def compatible?("frutta-croccante", [
+        %{label: "lamponi freschi"},
+        %{flavour: :cocoa_or_coffee} | _
+      ]),
+      do: false
+
   def compatible?("pasta-legumi", [pasta, pulse | _]), do: pulse.label not in pasta.flavour
   def compatible?("pasta-hummus", [pasta | _]), do: "ceci" not in pasta.flavour
 
@@ -295,6 +308,11 @@ defmodule Dispensa.DynamicRecipes.Templates do
     do: false
 
   def compatible?(_, _), do: true
+
+  def version(%{id: family}, [_, %{role: :fruit} | _])
+      when family in ["coppa-frutta", "saraceno"] do
+    2
+  end
 
   def version(template, [%{flavour: :reheat} | _]), do: Map.get(template, :version, 1) + 1
   def version(template, _), do: Map.get(template, :version, 1)

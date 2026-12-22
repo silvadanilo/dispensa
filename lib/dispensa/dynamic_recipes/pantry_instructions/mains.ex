@@ -196,13 +196,16 @@ defmodule Dispensa.DynamicRecipes.PantryInstructions.Mains do
         "Insalata tiepida di #{p.warm_potatoes}",
         p[:legume] || p[:edamame],
         p[:green_beans] || p[:tomato],
-        p[:lemon] || p[:tahini]
+        p[:lemon] || p[:tahini] || p[:pesto] || p[:hummus]
       ],
       [
         "Scalda le patate già cotte secondo le indicazioni della confezione. Dividi i pezzi più grandi.",
         "Sgocciola i legumi già cotti. Schiacciane un cucchiaio con un po’ di acqua calda per legare l’insalata.",
         p[:lemon] && "Mescola il succo di limone alla crema di legumi.",
         p[:tahini] && "Stempera la tahina nella crema di legumi e diluisci con poca acqua.",
+        p[:hummus] &&
+          "Lavora l’hummus con la crema di legumi, aggiungendo poca acqua per ottenere una salsa morbida.",
+        p[:pesto] && "Aggiungi il pesto alla crema di legumi e amalgama senza scaldarlo.",
         p[:green_beans] && "Sgocciola i fagiolini già cotti e tagliali a metà.",
         p[:tomato] && "Lava i pomodorini e tagliali in quarti.",
         "Mescola le patate tiepide alla crema, incorpora gli altri ingredienti e servi."
@@ -280,13 +283,43 @@ defmodule Dispensa.DynamicRecipes.PantryInstructions.Mains do
   def build(id, p) when id in ["panino-edamame", "pane-legumi"] do
     filling = p[:edamame] || p[:legume]
 
-    dish([p.bread, "crema di #{filling}", p[:tomato], p[:olives], p[:leaves]], [
-      "Sgocciola i legumi già pronti da mangiare. Schiacciali con una forchetta e poca acqua, lasciando alcuni pezzi interi.",
-      p[:olives] && "Trita le olive denocciolate e incorporale nella crema.",
-      season(p),
-      p[:leaves] && "Distribuisci le foglie di insalata già lavata sul pane.",
-      "Spalma la crema sul pane e forma dei solchi con il dorso di un cucchiaio.",
-      tomatoes(p)
+    dish(
+      [
+        p.bread,
+        "crema di #{filling}",
+        p[:tomato],
+        p[:olives],
+        p[:leaves],
+        p[:pesto] || p[:savory_spread]
+      ],
+      [
+        "Sgocciola i legumi già pronti da mangiare. Schiacciali con una forchetta e poca acqua, lasciando alcuni pezzi interi.",
+        p[:olives] && "Trita le olive denocciolate e incorporale nella crema.",
+        p[:pesto] && "Incorpora il pesto nella crema di legumi con una forchetta.",
+        p[:savory_spread] && "Amalgama la #{p.savory_spread} ai legumi.",
+        season(p),
+        p[:leaves] && "Distribuisci le foglie di insalata già lavata sul pane.",
+        "Spalma la crema sul pane e forma dei solchi con il dorso di un cucchiaio.",
+        tomatoes(p)
+      ]
+    )
+  end
+
+  def build("pasta-tofu", p) do
+    tofu = p[:tofu] || p[:silken] || p[:herb_tofu] || p[:smoked_tofu]
+
+    dish(["#{p.pasta} con crema di #{tofu}", p[:olives] || p[:pesto], p[:yeast], p[:nuts]], [
+      "Pesa la pasta a secco e cuocila secondo i tempi della confezione. Conserva una tazza di acqua di cottura.",
+      "Sgocciola il #{tofu} e preparalo secondo le indicazioni in etichetta, compresa l’eventuale cottura.",
+      p[:nuts] && "Trita le #{p.nuts} e tosta brevemente la granella in un padellino asciutto.",
+      p[:olives] &&
+        "Sgocciola le olive denocciolate. Tagliane metà a rondelle e tienile da parte. Metti il resto nel bicchiere del frullatore.",
+      "Trasferisci il tofu nel bicchiere del frullatore. Frullalo versando poca acqua di cottura alla volta fino a ottenere una crema liscia.",
+      p[:yeast] && "Mescola alla crema il lievito alimentare in scaglie.",
+      p[:pesto] && "Unisci il pesto alla crema senza scaldarlo.",
+      "Scola la pasta e amalgamala alla crema fuori dal fuoco. Se necessario, ammorbidisci la salsa con altra acqua di cottura.",
+      p[:olives] && "Distribuisci le rondelle di olive sulla pasta.",
+      p[:nuts] && "Completa con la granella tostata."
     ])
   end
 
@@ -548,14 +581,19 @@ defmodule Dispensa.DynamicRecipes.PantryInstructions.Mains do
   def build("zuppa", p) do
     topping = p[:roasted_broad_beans] || p[:roasted_chickpeas]
 
-    dish([p.soup, p[:bread] || topping, p[:legume], p[:yeast]], [
+    dish([p.soup, p[:bread] || topping || p[:nuts] || p[:pesto], p[:legume], p[:yeast]], [
       "Scalda la zuppa seguendo tempi e modalità della confezione, mescolando per distribuire il calore.",
       p[:legume] &&
         "Sgocciola i legumi già cotti. Schiacciane metà con un mestolo di zuppa, incorporali tutti e scalda ancora.",
       p[:bread] &&
         "Taglia il pane a dadini e tostali in padella antiaderente finché sono croccanti.",
+      p[:nuts] &&
+        "Trita grossolanamente le #{p.nuts} e tosta la granella in padella asciutta finché diventa profumata.",
       "Trasferisci la zuppa calda in una ciotola.",
       p[:yeast] && "Aggiungi il lievito alimentare in scaglie e mescola.",
+      p[:pesto] &&
+        "Stempera il pesto in un cucchiaio di zuppa. Distribuiscilo a spirale in superficie senza riportare a bollore.",
+      p[:nuts] && "Aggiungi la granella tostata all’ultimo momento.",
       p[:bread] && "Distribuisci i crostini in superficie all’ultimo momento.",
       topping &&
         "Spezza grossolanamente una parte dei legumi tostati. Distribuiscili tutti sulla zuppa solo al momento di servire per mantenerli croccanti."

@@ -131,8 +131,7 @@ defmodule Dispensa.DynamicRecipes do
         Planner.fits_total?(Templates.total(template, parts), context.max_total),
         not already_shown?(parts, context.seen),
         is_nil(context.use_food) or Enum.any?(parts, &(&1.id == context.use_food)),
-        id = variant_id(template, parts),
-        not skipped?(id, context) do
+        id = candidate_id(template, parts, context) do
       {id, template, parts}
     end
     |> Enum.sort_by(fn {id, _, parts} ->
@@ -151,14 +150,6 @@ defmodule Dispensa.DynamicRecipes do
   defp already_shown?(parts, seen),
     do: MapSet.member?(seen, Enum.sort(Enum.flat_map(parts, &Remainders.ids/1)))
 
-  # A heating clarification must not bypass a veto or replace the same
-  # bowl already on the menu just because it has a new version.
-  defp skipped?("auto-bowl-v2-" <> digest = id, context) do
-    old = "auto-bowl-v1-" <> digest
-    context.recipe_ratings[old] == 1 or avoided?(old, context) or avoided?(id, context)
-  end
-
-  defp skipped?(id, context), do: avoided?(id, context)
   defp avoided?(id, context), do: Enum.any?(context.avoid, fn {_, ids} -> id in ids end)
 
   # Previews include all modes. During planning skip the families that
@@ -262,12 +253,22 @@ defmodule Dispensa.DynamicRecipes do
 
   defp with_topping(combinations, _, _, _), do: combinations
 
-  # Version the preparation and base amounts, independent of seed, votes and targets.
-  defp variant_id(template, parts) do
+  # A procedure update with the same ingredients and base doses must
+  # not bypass a veto or offer the same meal back during a swap.
+  defp candidate_id(template, parts, context) do
     items = Enum.map(parts, &Remainders.signature/1)
-    digest = :crypto.hash(:sha256, Jason.encode!(items))
+    digest = :crypto.hash(:sha256, Jason.encode!(items)) |> Base.url_encode64(padding: false)
     version = Templates.version(template, parts)
-    "auto-#{template.id}-v#{version}-" <> Base.url_encode64(digest, padding: false)
+    id = "auto-#{template.id}-v#{version}-#{digest}"
+
+    retired =
+      version > 1 and
+        Enum.any?(1..(version - 1), fn v ->
+          old = "auto-#{template.id}-v#{v}-#{digest}"
+          context.recipe_ratings[old] == 1 or avoided?(old, context)
+        end)
+
+    unless retired or avoided?(id, context), do: id
   end
 
   defp combinations([]), do: [[]]

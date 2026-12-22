@@ -360,8 +360,29 @@ defmodule Dispensa.DynamicRecipesTest do
 
     monday = {:swap, {0, "breakfast"}, "instant", true}
     tuesday = {:swap, {1, "breakfast"}, "instant", true}
-    assert {:ok, _} = Kitchen.generate(b, @week, foods, %{}, monday, ~D[2026-12-21])
-    assert {:error, _} = Kitchen.generate(b, @week, foods, %{}, tuesday, ~D[2026-12-21])
+    assert {:ok, first} = Kitchen.generate(b, @week, foods, %{}, monday, ~D[2026-12-21])
+    assert Kitchen.sum(Kitchen.meals(first, @week), first["recipes"])["new"] == 200
+
+    # After expiry the apple and granola still work together. Neither
+    # choosing the yogurt explicitly nor removing the apple can use it.
+    assert {:ok, later} = Kitchen.generate(b, @week, foods, %{}, tuesday, ~D[2026-12-21])
+
+    assert Kitchen.sum(Kitchen.meals(later, @week), later["recipes"]) == %{
+             "fresh" => 100,
+             "oats" => 55
+           }
+
+    assert later["stock"] == b["stock"]
+    forced = {{1, "breakfast"}, "instant", [], "new"}
+
+    assert {:error, :unavailable} =
+             Kitchen.stock_meal(b, @week, foods, %{}, forced, ~D[2026-12-21])
+
+    without_apple = update_in(b, ["stock"], &Map.delete(&1, "fresh"))
+
+    assert {:error, _} =
+             Kitchen.generate(without_apple, @week, foods, %{}, tuesday, ~D[2026-12-21])
+
     assert {:error, _} = Kitchen.generate(b, @week, foods, %{}, monday, ~D[2026-12-22])
     # A fresh purchase remains possible in a normal swap.
     assert {:ok, _} =

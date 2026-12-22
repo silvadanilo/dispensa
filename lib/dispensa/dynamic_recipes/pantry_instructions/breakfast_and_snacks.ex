@@ -76,8 +76,8 @@ defmodule Dispensa.DynamicRecipes.PantryInstructions.BreakfastAndSnacks do
         p[:crispies] || p[:cereal] || p[:puffed]
       ],
       [
-        fruit(p.fruit),
-        "Schiaccia metà della frutta sul fondo della ciotola. Versa la base di soia e mescola appena per creare delle striature.",
+        fruit_base(p),
+        "Versa la base di soia sulla polpa e mescola appena per creare delle striature.",
         "Distribuisci in superficie la frutta rimasta.",
         p[:nuts] && "Trita grossolanamente le #{p.nuts} e distribuiscile sulla frutta.",
         p[:trail_mix] && "Distribuisci il mix croccante sulla frutta.",
@@ -199,6 +199,19 @@ defmodule Dispensa.DynamicRecipes.PantryInstructions.BreakfastAndSnacks do
     )
   end
 
+  def build("frutta-croccante", p) do
+    crunchy = p[:nuts] || p[:cashews]
+
+    dish(["Coppa di #{p[:fruit] || p[:puree]}", p[:cereal] || p[:biscuit], crunchy], [
+      fruit_base(p),
+      p[:fruit] && "Distribuisci la frutta rimasta sulla base morbida.",
+      crunchy &&
+        "Trita grossolanamente una porzione di #{crunchy} e spargi la granella sulla frutta.",
+      p[:cereal] && "Aggiungi i cereali solo al momento di servire per mantenerli croccanti.",
+      p[:biscuit] && "Spezza i biscotti, distribuiscili sulla coppa e servi subito."
+    ])
+  end
+
   def build("frutta-yogurt", p) do
     dish([p.yogurt, p.fruit, p[:nuts]], [
       fruit(p.fruit),
@@ -301,12 +314,14 @@ defmodule Dispensa.DynamicRecipes.PantryInstructions.BreakfastAndSnacks do
       [
         "porridge",
         p[:drink] && "bevanda di #{p.drink}",
-        p[:fruit] || p[:puree],
-        p[:peanut] || p[:nut_spread]
+        p[:fruit] || p[:puree] || p[:dates],
+        p[:peanut] || p[:nut_spread] || p[:nuts]
       ],
       [
         fruit(p[:fruit]),
         "Tosta brevemente i fiocchi in un pentolino. Unisci #{liquid}.",
+        p[:dates] &&
+          "Controlla che i datteri siano denocciolati, tagliali a pezzetti e uniscili ai fiocchi per farli ammorbidire.",
         p[:fruit] && "Aggiungi metà della frutta per addolcire la base.",
         "Cuoci dolcemente secondo la confezione, mescolando finché i fiocchi sono morbidi. Se si asciugano troppo aggiungi poca acqua.",
         p[:puree] && "A fuoco spento incorpora la #{p.puree}.",
@@ -314,7 +329,9 @@ defmodule Dispensa.DynamicRecipes.PantryInstructions.BreakfastAndSnacks do
           "Stempera la crema di arachidi in un cucchiaio di porridge caldo e incorporala.",
         p[:nut_spread] &&
           "Stempera la #{p.nut_spread} in un cucchiaio di porridge caldo e incorporala.",
-        p[:fruit] && "Completa con la frutta rimasta."
+        p[:fruit] && "Completa con la frutta rimasta.",
+        p[:nuts] &&
+          "Trita grossolanamente le #{p.nuts}. Tosta la granella in un padellino asciutto e distribuiscila sul porridge."
       ]
     )
   end
@@ -327,12 +344,12 @@ defmodule Dispensa.DynamicRecipes.PantryInstructions.BreakfastAndSnacks do
 
     dish([title, p[:nuts], p[:cocoa]], [
       "Sciacqua i chicchi di grano saraceno e cuocili in acqua seguendo i tempi in etichetta. Tieni da parte un po’ dell’acqua prima di scolarli.",
-      fruit(p[:fruit]),
+      p[:fruit] && fruit_base(p),
       p[:drink] && "Scalda la bevanda di #{p.drink} insieme ai chicchi cotti.",
       p[:cocoa] && "Sciogli il cacao in poca acqua di cottura e incorporalo al grano saraceno.",
       if(p[:fruit],
         do:
-          "Schiaccia metà della frutta e uniscila ai chicchi. Scalda mescolando finché il fondo diventa cremoso. Regola la densità con poca acqua di cottura.",
+          "Unisci la polpa di frutta ai chicchi. Scalda mescolando finché il fondo diventa cremoso. Regola la densità con poca acqua di cottura.",
         else:
           "Scalda mescolando finché il fondo diventa cremoso. Regola la densità con poca acqua di cottura."
       ),
@@ -376,6 +393,20 @@ defmodule Dispensa.DynamicRecipes.PantryInstructions.BreakfastAndSnacks do
       "Distribuisci i cereali sulla superficie appena prima di mangiare, così restano croccanti."
     ])
   end
+
+  defp fruit_base(%{fruit: "mela"}),
+    do:
+      "Lava la mela e togli il torsolo. Grattugiane metà raccogliendo il succo nella ciotola, poi taglia il resto a dadini."
+
+  defp fruit_base(%{fruit: "banana"}),
+    do: "Sbuccia la banana. Schiacciane metà sul fondo della ciotola e affetta il resto."
+
+  defp fruit_base(%{fruit: "lamponi freschi"}),
+    do:
+      "Sciacqua i lamponi e asciugali delicatamente. Schiacciane metà nella ciotola per ottenere una salsa."
+
+  defp fruit_base(%{puree: puree}),
+    do: "Mescola la #{puree} e distribuiscila sul fondo di una ciotola."
 
   defp fruit("mela"), do: "Lava la mela, elimina il torsolo e tagliala a dadini."
   defp fruit("banana"), do: "Sbuccia la banana e tagliala a rondelle."
