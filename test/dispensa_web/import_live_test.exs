@@ -70,6 +70,46 @@ defmodule DispensaWeb.ImportLiveTest do
 
   defp body, do: Kitchen.load(:home).body
 
+  test "catalog filters change only the visible rows, even with an empty button value", %{
+    view: view,
+    food: food
+  } do
+    original = Kitchen.load(:home)
+    missing = %{"key" => "q", "name" => "Zzzqx", "sources" => ["x"]}
+    expense = %{"key" => "s", "name" => "Sacchetto", "sources" => ["x"], "expense_only" => true}
+    upload(view, update_in(sample(food), ["products"], &(&1 ++ [missing, expense])))
+
+    for {label, expected} <- [
+          {"Casi dubbi", ~w(row-q)},
+          {"Da identificare", ~w(row-q)},
+          {"Da collegare", ~w(row-p row-q)},
+          {"Collegati", []},
+          {"Solo spesa", ~w(row-s)},
+          {"Tutti", ~w(row-p row-q row-s)}
+        ] do
+      # The browser includes button.value even when the value attribute is absent.
+      rows =
+        view
+        |> element("#links .imp-tabs button", label)
+        |> render_click(%{"value" => ""})
+        |> LazyHTML.from_fragment()
+        |> LazyHTML.query("#links .imp-row")
+        |> LazyHTML.attribute("id")
+
+      assert rows == expected
+      assert has_element?(view, "#links button[aria-pressed=true]", label)
+      assert has_element?(view, "#links [role=status]", "Nessun prodotto") == (expected == [])
+      refute has_element?(view, ".imp-status.error")
+    end
+
+    assert Kitchen.load(:home) == original
+    link(view)
+    view |> element("#links .imp-tabs button", "Collegati") |> render_click()
+    assert has_element?(view, "#row-p", "Collegato")
+    refute has_element?(view, "#row-q")
+    refute has_element?(view, "#row-s")
+  end
+
   test "private preview, store confirmation, stock, undo and replay are independent", %{
     view: view,
     food: f

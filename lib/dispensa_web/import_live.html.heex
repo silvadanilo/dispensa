@@ -488,7 +488,7 @@
       <p :if={!@receipt_scan}>
         Verifica la variante prima di collegarla. Le quantità acquistate e quelle visibili possono riferirsi alle stesse confezioni.
       </p>
-      <div class="imp-tabs">
+      <div class="imp-tabs" role="group" aria-label="Filtra i prodotti">
         <button
           :for={
             {id, name} <- [
@@ -500,19 +500,18 @@
               {"excluded", "Solo spesa"}
             ]
           }
+          type="button"
           phx-click="filter"
-          phx-value-value={id}
+          phx-value-filter={id}
+          aria-pressed={if to_string(@filter) == id, do: "true", else: "false"}
           class={if to_string(@filter) == id, do: "primary", else: "secondary"}
         >
           {name}
         </button>
       </div>
-      <article
-        :for={r <- @rows}
-        :if={!@others[r.key] && visible?(r, @filter, @known)}
-        id={"row-#{r.key}"}
-        class="imp-row"
-      >
+      <% visible_rows = Enum.filter(@rows, &(!@others[&1.key] && visible?(&1, @filter, @known))) %>
+      <p :if={visible_rows == []} role="status">Nessun prodotto per questo filtro.</p>
+      <article :for={r <- visible_rows} id={"row-#{r.key}"} class="imp-row">
         <button
           class="imp-summary"
           phx-click="pick"

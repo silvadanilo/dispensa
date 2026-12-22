@@ -495,7 +495,7 @@ defmodule DispensaWeb.ImportLive do
     end
   end
 
-  defp act("filter", %{"value" => v}, s, _)
+  defp act("filter", %{"filter" => v}, s, _)
        when v in ~w(all review unresolved matched excluded missing),
        do: assign(s, filter: v, picked: nil)
 

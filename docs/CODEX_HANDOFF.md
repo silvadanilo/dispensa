@@ -1,6 +1,12 @@
 # Dispensa — passaggio a Codex Cloud
 
-Ultima verifica: 21 dicembre 2026. Questa pagina integra il [README](../README.md), non lo sostituisce. Aggiornare le informazioni temporali alla fine dei compiti; non usare gli SHA storici come ref correnti senza verificare.
+Ultima verifica: 22 dicembre 2026. Questa pagina integra il [README](../README.md), non lo sostituisce. Aggiornare le informazioni temporali alla fine dei compiti; non usare gli SHA storici come ref correnti senza verificare.
+
+## Filtri di importazione, 22 dicembre 2026
+
+Correzione preparata per `master` a partire da `d70e45d`. In `ImportLive` il clic invia `phx-value-filter`: il client LiveView sovrascriveva `phx-value-value` con il valore vuoto del pulsante. Il test di regressione in `import_live_test.exs` riproduce il problema e verifica i sei filtri e la conservazione dei dati. Per l’esito della pubblicazione consultare il [workflow di deploy](https://github.com/silvadanilo/dispensa/actions/workflows/dokku-deploy.yml) del commit «Ripristina i filtri di Collega al catalogo».
+
+Verifiche sul ramo con le modifiche locali preesistenti alle ricette, Elixir 1.19.4/OTP 27 e PostgreSQL locale: 44 test LiveView di importazione e 385 test complessivi superati. Chromium con dati sintetici a 320, 360 e 390 px: filtri del ripiano, elenco vuoto e ritorno a «Tutti». Verificati anche la correzione di un totale errato e il filtro «Solo spesa» nello scontrino a 390 px.
 
 ## 1. Stato del lavoro al 21 dicembre 2026
 
