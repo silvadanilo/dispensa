@@ -3,7 +3,7 @@ defmodule DispensaWeb.PantryPreview do
   Transient state for the stock-only dialog. Keep just the displayed offer
   and filters on the socket. Only a fresh server-side plan can be saved.
   """
-  alias Dispensa.{Costs, Kitchen}
+  alias Dispensa.{Costs, Kitchen, PantryShortage}
   alias Dispensa.DynamicRecipes.Ingredients
 
   @slots Kitchen.slots()
@@ -112,7 +112,16 @@ defmodule DispensaWeb.PantryPreview do
     if p.food && !supported?(a, p.food) do
       Map.put(p, :unsupported, true)
     else
-      time_hint(a, p)
+      case time_hint(a, p) do
+        %{hint: _} = with_alternative ->
+          with_alternative
+
+        _ ->
+          shortage =
+            PantryShortage.explain(a.b, p.week, a.foods, a.base_recipes, request(p), a.today)
+
+          Map.put(p, :shortage, shortage)
+      end
     end
   end
 
@@ -204,10 +213,9 @@ defmodule DispensaWeb.PantryPreview do
     end
   end
 
-  defp plan(a, p) do
-    filters =
-      p |> Map.take([:mode, :skip, :food, :max_total, :seen]) |> Map.put(:key, {p.day, p.slot})
+  defp request(p),
+    do: p |> Map.take([:mode, :skip, :food, :max_total, :seen]) |> Map.put(:key, {p.day, p.slot})
 
-    Kitchen.stock_meal(a.b, p.week, a.foods, a.base_recipes, filters, a.today)
-  end
+  defp plan(a, p),
+    do: Kitchen.stock_meal(a.b, p.week, a.foods, a.base_recipes, request(p), a.today)
 end

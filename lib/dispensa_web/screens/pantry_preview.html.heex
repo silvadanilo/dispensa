@@ -85,6 +85,14 @@
         Non ho ancora una preparazione automatica per {@foods[p.food]["name"]}.
         Puoi usarlo in Menù → Cambia pasto → Componi il tuo pasto.
       </p>
+      <p :if={p[:shortage]} id="pantry-shortage">
+        <% gap = p.shortage %>
+        <% food = @foods[gap.id] %> Per «{gap.name}» servono almeno
+        <b>{fmt(gap.needed)} {food["unit"]}</b>
+        di {food["name"]} ({food["brand"] || food["store"]}). Ne risultano {fmt(gap.have)} {food[
+          "unit"
+        ]} in casa.
+      </p>
       <button
         :if={p[:hint]}
         id="pantry-hint"

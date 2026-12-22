@@ -404,6 +404,78 @@ defmodule DispensaWeb.PantryLiveTest do
     assert Kitchen.load(:home) == old
   end
 
+  test "a short serving is explained but cannot be confirmed even from an older offer", c do
+    view = open(c, %{"pasta" => 85, "passata" => 155, "ld-pesto-basilico" => 27.99})
+    before = Kitchen.load(:home)
+    preview(view)
+
+    [ref] =
+      view
+      |> render()
+      |> LazyHTML.from_fragment()
+      |> LazyHTML.query("#pantry-confirm")
+      |> LazyHTML.attribute("phx-value-ref")
+
+    view
+    |> form("#pantry-filters", slot: "lunch", time: "express", use_food: "ld-pesto-basilico")
+    |> render_change()
+
+    assert has_element?(view, "#pantry-shortage", "28 g")
+    assert has_element?(view, "#pantry-shortage", "27,99 g")
+    assert has_element?(view, "#pantry-shortage", "Pesto vegano")
+    refute has_element?(view, "#pantry-confirm")
+    refute has_element?(view, "#pantry-offer")
+    render_click(view, "pantry-confirm", %{"ref" => ref})
+    assert Kitchen.load(:home) == before
+
+    view |> form("#pantry-filters", max_total: "10") |> render_change()
+    refute has_element?(view, "#pantry-shortage")
+    view |> form("#pantry-filters", max_total: "", use_food: "") |> render_change()
+    refute has_element?(view, "#pantry-shortage")
+    assert has_element?(view, "#pantry-confirm")
+    assert Kitchen.load(:home) == before
+  end
+
+  test "a shortage hint keeps the whole wrap and does not imply several gaps can be fixed at once",
+       c do
+    view = open(c, %{"ld-piadina" => 119, "hummus" => 65})
+    preview(view)
+    filters(view, "lunch", "instant")
+    assert has_element?(view, "#pantry-shortage", "120 g")
+    refute has_element?(view, "#pantry-confirm")
+
+    view = open(c, %{"pasta" => 69, "ld-pesto-basilico" => 27})
+    preview(view)
+    refute has_element?(view, "#pantry-shortage")
+    refute has_element?(view, "#pantry-confirm")
+  end
+
+  test "a shortage never counts expired or vetoed products", c do
+    doc = Kitchen.load(:home)
+    past = Display.today_in_rome() |> Date.add(-1) |> Date.to_iso8601()
+
+    movement = %{
+      "changes" => %{"ld-pesto-basilico" => %{"after" => 25, "unit" => "g", "expiry" => past}}
+    }
+
+    {:ok, _} = Kitchen.save(doc, Map.put(doc.body, "imports", %{"fixture" => movement}))
+    view = open(c, %{"pasta" => 85, "ld-pesto-basilico" => 25, "banana" => 200})
+    preview(view)
+
+    view
+    |> form("#pantry-filters", slot: "lunch", use_food: "ld-pesto-basilico")
+    |> render_change()
+
+    assert has_element?(view, "#pantry-empty", "scadenza")
+    refute has_element?(view, "#pantry-shortage")
+    doc = Kitchen.load(:home)
+    {:ok, _} = Kitchen.save(doc, put_in(doc.body, ["ratings", "pasta"], 1))
+    view = open(c, %{"pasta" => 85, "ld-pesto-basilico" => 26})
+    preview(view)
+    refute has_element?(view, "#pantry-shortage")
+    refute has_element?(view, "#pantry-confirm")
+  end
+
   test "show a time suggestion only when another mode really works, without changing preferences",
        c do
     view = open(c)
