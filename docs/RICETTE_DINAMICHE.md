@@ -1,6 +1,6 @@
 # Generazione dinamica delle ricette
 
-Stato locale del 22 dicembre 2026. Vedi anche [guida utente](../README.md#piatti-composti-dal-catalogo), [decisioni e prossime tappe](PIANO_RICETTE.md), [ricette pubblicate e condizioni d’uso](FONTI_RICETTE.md) e [verifiche di integrazione](CODEX_HANDOFF.md).
+Stato locale del 22 dicembre 2026. Vedi anche [guida utente](../README.md#piatti-composti-dal-catalogo), [decisioni e prossime tappe](PIANO_RICETTE.md), [ricette pubblicate e condizioni d’uso](FONTI_RICETTE.md), [pasto dalle sole scorte](CUCINA_CON_LE_SCORTE.md) e [verifiche di integrazione](CODEX_HANDOFF.md).
 
 ## Come nasce un piatto
 
@@ -12,7 +12,7 @@ Stato locale del 22 dicembre 2026. Vedi anche [guida utente](../README.md#piatti
 
 ## Tecniche e quantità
 
-Dosi iniziali per una persona. Quantità in grammi salvo indicazione in ml. I tempi **attivi / totali** in minuti sono stime di sviluppo per una porzione. Rispettare le istruzioni del prodotto. I nomi delle tecniche identificano famiglie di piatti. Le varianti sono quelle prodotte con `Kitchen.initial()` e il catalogo incluso, prima di applicare le preferenze di una cucina specifica.
+Dosi iniziali per una persona. Quantità in grammi salvo indicazione in ml. I tempi **attivi / totali** in minuti sono stime di sviluppo per una porzione. Rispettare le istruzioni del prodotto. Le 25 tecniche del menù richiedono tutti gli ingredienti indicati, salvo quelli esplicitamente facoltativi. In [dispensa](CUCINA_CON_LE_SCORTE.md) si possono omettere o sostituire alcune parti e si aggiungono 39 tecniche. Le varianti sono quelle prodotte con `Kitchen.initial()` e il catalogo incluso, prima di applicare le preferenze di una cucina specifica.
 
 | Famiglia e varianti | Pasto e modalità | Quantità di partenza e tecnica | Minuti |
 |---|---|---|---:|
@@ -24,25 +24,37 @@ Dosi iniziali per una persona. Quantità in grammi salvo indicazione in ml. I te
 | `crema-legumi` · 8 | Spuntino, Zero cucina | Ceci o cannellini pronti 125, carote 80, limone 10 ml, olio 4, pane 45. Crema rustica da raccogliere con le verdure e il pane. | 5 / 5 |
 | `biscotti` · 2 | Spuntino, Con calma | Avena 40, polpa di banana 80, nocciole o mandorle 14. Breve riposo e cottura in forno. | 8 / 30 |
 | `french-toast` · 12 | Spuntino, Con calma | Pane consistente 65, banana 60, bevanda di soia o avena 35 ml, frutta a guscio 10, olio 4. Fette dorate in padella. | 8 / 12 |
-| `bowl` · 12 | Pranzo o cena, Zero cucina | Quinoa o basmati cotti 160, ceci o lenticchie sgocciolati 140, pomodorini 100, hummus 50. Edamame pronti 100 facoltativi. | 5 / 5 |
+| `bowl` · 12 | Pranzo o cena, Zero cucina | Quinoa o basmati cotti 160, ceci o lenticchie sgocciolati 140, pomodorini 100, hummus 50. Edamame pronti 100 facoltativi. | 5 / 5–7 |
 | `insalata-farro` · 4 | Pranzo o cena, Zero cucina | Farro già cotto 250, legumi sgocciolati 150, fagiolini cotti 100, olive denocciolate 25, succo di limone 12 ml, olio 7. | 5 / 5 |
 | `panino-edamame` · 4 | Pranzo o cena, Zero cucina | Pane 130, edamame già cotti 130, insalata già lavata 30, pomodorini 100, limone 12 ml, olio 10. Gli edamame si schiacciano e si condiscono a freddo. | 5 / 5 |
 | `pasta-pesto` · 12 | Pranzo o cena, Veloce | Pasta secca 100, pesto vegano 40, pomodorini 125. Condimento fuori dal fuoco. | 5 / 20 |
 | `pasta-legumi` · 12 | Pranzo o cena, Con calma | Pasta secca 90, legumi sgocciolati 140, pomodoro 150, soffritto surgelato 40, olio 8. Si evita la crema dello stesso legume presente nella pasta. | 10 / 25 |
 | `pasta-ragu` · 12 | Pranzo o cena, Con calma | Pasta secca 90, tofu 130, pomodoro 160, soffritto surgelato 45, olio 8. Tofu sbriciolato e rosolato prima di aggiungere il pomodoro. | 12 / 30 |
 | `riso-tofu` · 4 | Pranzo o cena, Con calma | Basmati secco 85, tofu 150, carote o broccoli cotti 160, crema di arachidi 20, tamari o salsa di soia 10 ml e limone 10 ml. | 12 / 30 |
+| `gallette` · 6 | Spuntino, Zero cucina | Gallette di riso 40, crema di arachidi 22 e confettura 25. Preparare subito prima di servire. | 3 / 3 |
+| `mele-calde` · 4 | Spuntino, Con calma | Mela 160, frutta a guscio 18 e bevanda vegetale 90 ml. Tostare la frutta a guscio e cuocere la mela in padella. | 7 / 12 |
+| `insalata-cereali` · 12 | Pranzo o cena, Zero cucina | Cereale già cotto 240, legumi sgocciolati 160, pomodorini 120, limone 12 ml e olio 7. | 5 / 5–7 |
+| `riso-mais` · 12 | Pranzo o cena, Zero cucina | Riso da riscaldare 200, legumi sgocciolati 150, mais 100, tahina 20 e limone 12 ml. | 5 / 7 |
+| `panino-hummus` · 12 | Pranzo o cena, Zero cucina | Pane 125, hummus 100, pomodorini 90, carote 75 e insalata già lavata 25. | 5 / 5 |
+| `panino-burger` · 12 | Pranzo o cena, Veloce | Pane 110, burger di soia 110 da cuocere, hummus 50, pomodorini 90 e insalata 35. | 5 / 15 |
+| `pasta-hummus` · 12 | Pranzo o cena, Veloce | Pasta secca 95, hummus 75, pomodorini 90 e limone 8 ml. Stemperare con acqua di cottura. | 5 / 20 |
+| `patate-legumi` · 4 | Pranzo o cena, Con calma | Patate 300, legumi 160, pomodoro 150, soffritto 35 e olio 8. Patate a dadini in umido. | 12 / 40 |
+| `riso-legumi` · 8 | Pranzo o cena, Con calma | Riso 85, legumi cotti 150, verdure 140, pomodoro 120, soffritto 35 e olio 8. | 10 / 30 |
+| `insalata-patate` · 8 | Pranzo o cena, Zero cucina | Patate cotte al rosmarino 250 da riscaldare, legumi sgocciolati 150, fagiolini cotti 130 e limone 12 ml. | 5 / 10 |
 
-Veloce comprende anche Zero cucina. Qualsiasi comprende tutte le modalità. La presenza di una tecnica richiede che ogni ruolo obbligatorio trovi un prodotto utilizzabile. Un cereale pronto e uno secco si riconoscono separatamente. La sola densità energetica non basta.
+Zero cucina ammette l’assemblaggio e il riscaldamento. Per i cereali precotti riconosciuti come da riscaldare si aggiungono due minuti al totale e un passaggio nelle istruzioni. Veloce comprende anche Zero cucina. Qualsiasi comprende tutte le modalità. La presenza di una tecnica richiede che ogni ruolo obbligatorio trovi un prodotto utilizzabile. Un cereale pronto e uno secco si riconoscono separatamente. Per orzo e avena in chicchi pronti da consumare freddi si possono usare le buste verificate. Il mix di tre cereali richiede il riscaldamento. La dicitura «al vapore» da sola non rende le patate pronte da servire. Vedi i [riscontri sulle confezioni](FONTI_RICETTE.md#riscontri-sulle-confezioni).
 
 ## Selezione, filtri e porzioni
 
 - I vincoli di un singolo ruolo si applicano prima del limite di ricerca. Un pane aromatizzato con pomodori e rosmarino può entrare nelle tartine e rimane escluso dalle preparazioni dolci. Una lista di ingredienti troncata o l’indicazione di un prodotto surgelato esclude l’impiego a freddo. Il soffritto surgelato ha un ruolo specifico nelle preparazioni cotte.
 - Per ruolo e gruppo di sapore si considerano al massimo quattro prodotti. Prima si separano disponibilità ed esclusioni, poi si privilegiano etichette diverse all’interno di ogni livello. Così una serie di granole al cacao non nasconde il solo cereale compatibile con il mango. Una seconda confezione può servire dopo un voto negativo sulla variante, per un cambio o per completare una porzione con le sole scorte.
 - La graduatoria tiene conto di negozi, voti, scorte utilizzabili, urgenza, eventuale superamento del budget, obiettivo proteico confermato, data d’ingresso e ID stabile. A condizioni equivalenti si favorisce un prodotto che riduca il deficit di proteine per kcal. Il valore per l’intero pasto e la settimana viene valutato dal planner.
-- Per la bowl si prova al massimo un tipo di edamame e si mantiene la possibilità di ometterlo. Le varianti vengono deduplicate per combinazione di etichette e limitate a 12 per famiglia. Con 15 famiglie il limite è 180 candidati dinamici. La ricerca può omettere ulteriori soluzioni valide.
+- Per la bowl si prova al massimo un tipo di edamame e si mantiene la possibilità di ometterlo. Le varianti vengono deduplicate per combinazione di etichette e limitate a 12 per famiglia. Con 25 famiglie il limite è 300 candidati dinamici per la settimana. La ricerca può omettere ulteriori soluzioni valide.
 - Le esclusioni possono servire a spiegare un vuoto. Il planner riapplica l’idoneità, il filtro esclusivo, i voti, il tipo di pasto e il tempo. Una stella esclude, due riservano la scelta ai casi senza alternative migliori. Lo scambio automatico evita l’ID corrente. La modalità con sole scorte controlla ogni quantità dopo gli arrotondamenti e consente prodotti già posseduti di altri negozi.
-- Con obiettivi confermati il planner prova anche porzioni adattate. Per le varianti dinamiche ogni ingrediente resta fra il 70% e il 130% della quantità iniziale. Porridge, biscotti, french toast e pasta al pesto conservano un fattore comune prima dell’arrotondamento per proteggere consistenza e proporzioni.
-- Cinque passaggi deterministici del planner confrontano le alternative per pasto. Oltre agli obiettivi, ai voti e alla ripetizione del singolo piatto, pesa la frequenza della tecnica nello stesso giorno, nei giorni adiacenti e nel resto della settimana. Sono preferenze morbide. Il seme, i dati, la data e i vincoli a parità di versione rendono la prova riproducibile. Una rigenerazione esplicita cambia il seme.
+- Per il ruolo di cereale già cotto, se una busta intera copre almeno il 90% della quantità indicata e pesa meno della dose iniziale, la quantità di partenza coincide con la busta. Per esempio, un’insalata può partire da 220 g di orzo usando una sola busta, evitando di aprirne due per 240 g. La regola richiede un peso intero in grammi e non si applica ai cereali secchi.
+- Con obiettivi confermati il planner prova anche porzioni adattate. Per le varianti dinamiche ogni ingrediente resta fra il 70% e il 130% della quantità iniziale. Porridge, biscotti, french toast e pasta al pesto conservano un fattore comune prima dell’arrotondamento per proteggere consistenza e proporzioni. I pezzi riconosciuti come interi rimangono tali. Con le sole scorte si può ridurre la porzione anche prima della conferma del profilo.
+- Cinque passaggi deterministici del planner confrontano le alternative per pasto. Oltre agli obiettivi, ai voti e alla ripetizione del singolo piatto, pesa la frequenza della tecnica nello stesso giorno, nei giorni adiacenti e nel resto della settimana. Se a pranzo e a cena il medesimo prodotto apporta più energia degli altri, si aggiungono 2 punti di penalità anche fra preparazioni diverse. Sono preferenze morbide. Il seme, i dati, la data e i vincoli a parità di versione rendono la prova riproducibile. Una rigenerazione esplicita cambia il seme.
+- Per obiettivi confermati e più di un giorno equivalente già assegnato, il punteggio settimanale divide gli scarti di energia, proteine, carboidrati e grassi per il 3%, 6%, 10% e 10% dei rispettivi obiettivi giornalieri prima di elevarli al quadrato e normalizzare per la frazione di settimana. Le scale giornaliere e quelle per il profilo non confermato restano 5,5%, 13%, 23%, 30%. Sono pesi del confronto, senza effetto sui valori mostrati o sui limiti del profilo.
 
 ## Scorte, costo e scadenza
 
@@ -58,68 +70,101 @@ La scorta è aggregata. Se esistono più movimenti o il saldo è cambiato non si
 
 Ogni ID combina famiglia, versione e impronta SHA-256 della lista ordinata di prodotti e quantità base. I numeri di versione sono indipendenti per tecnica. Per cambiare un procedimento, la semantica dei ruoli o i tempi, incrementare `version` nella relativa definizione (predefinita 1). Voti, seme e porzione scelta non modificano l’ID. Due esempi di yogurt e bowl del primo motore sono fissati nei [test di compatibilità](../test/dispensa/dynamic_recipes_test.exs).
 
+Le bowl preparate con un cereale da riscaldare passano alla versione 2 per distinguerne istruzioni e tempo. Si rispettano i veti della versione 1 e il cambio pasto evita di restituire la stessa combinazione aggiornata. Con due confezioni complementari l’identità comprende entrambi i codici di prodotto in ordine stabile. Il prelievo effettivo viene memorizzato sul singolo pasto.
+
 La cucina archivia soltanto le varianti effettivamente salvate o votate, con nome, quantità iniziali, tempi e istruzioni. Il pasto generato conserva anche le quantità effettive. Una scelta diretta a dose base può fare riferimento all’archivio tramite ID. L’archivio rende leggibile una variante uscita dalla selezione, senza riabilitarla automaticamente. Le etichette nutrizionali restano nel catalogo condiviso, referenziate per ID.
 
 Il riempimento di una settimana parziale conserva ciò che è già presente, comprese le porzioni e le eccezioni. Un tentativo a vuoto non cambia il seme. Un voto da una stella rimuove i soli suggerimenti coinvolti da oggi in avanti. In caso di conflitto LiveView rilegge la versione salvata e mostra l’avviso. La conferma viene mostrata solo dopo il salvataggio.
 
 ## Risultati riproducibili
 
-Eseguire dopo il setup di test isolato dalla radice del progetto.
+Dalla radice del progetto, dopo la preparazione dell’ambiente di test isolato, eseguire le due prove. Sono locali, senza accesso al database o a servizi esterni.
 
 ```sh
-MIX_ENV=test mix run --no-start scripts/verify_recipes.exs --stores --scale
+MIX_ENV=test mix run --no-start scripts/verify_recipes.exs --stores --scale --validation
+MIX_ENV=test mix run --no-start scripts/verify_pantry.exs --scale --sparse --products
 ```
 
-[Lo script](../scripts/verify_recipes.exs) usa i 631 prodotti inclusi e 62 ricette curate. Nessun accesso al database o a servizi esterni durante la misura. La prova iniziale sul codice di `d70e45d` produceva 24 varianti con 19 prodotti, di cui 12 assenti dalle ricette curate. Con le stesse impostazioni si ottengono **130 varianti con 56 prodotti distinti, di cui 39 assenti dal ricettario statico**. Sono candidati, la loro selezione dipende dal menù. Un test separato in [CookingTest](../test/dispensa/cooking_test.exs) esclude il ricettario statico e copre tutti i 28 pasti in ciascuna modalità sul campione con tre negozi.
+[Lo script settimanale](../scripts/verify_recipes.exs) usa 631 prodotti e 62 ricette curate. Confronto con `7ad0907` rieseguito con lo stesso metodo, usando per ogni revisione il suo codice e i relativi dati. Cambiano anche le schede e i negozi, quindi il confronto misura l’effetto dell’insieme delle modifiche. I profili sono sintetici e servono unicamente a testare il software.
 
-Per ogni modalità si provano quattro settimane indipendenti dal 21/12/2026 e tre profili sintetici. Le terne kcal, proteine in g e grassi in g sono 1800/90/60, 2400/130/80 e 3000/150/100. I carboidrati coprono l’energia rimanente nel calcolo di prova. Scorte e voti vuoti, porzioni adattive, Lidl, Esselunga e Tigros esclusivi oltre ai prodotti Base. I profili sintetici servono a verificare il software.
+| Menù con `Kitchen.initial()` | Tecniche | Varianti | Prodotti distinti | Di cui assenti nel ricettario curato |
+|---|---:|---:|---:|---:|
+| Prima | 15 | 130 | 56 | 39 |
+| Ora | 25 | 220 | 74 | 55 |
 
-**48 menù completi, 1.344 pasti**, ognuno verificato per tipo, tempo, idoneità automatica e filtro negozi. Gli intervalli sono minimi e massimi su 12 menù per modalità. I piatti sono distinti per ID, le famiglie per tecnica dinamica.
+La selezione finale dipende dalla cucina e dal giorno. [CookingTest](../test/dispensa/cooking_test.exs) verifica anche il caso con le sole proposte dinamiche e tre negozi, 28 pasti in ciascuna modalità. Per un singolo pasto senza acquisti si usano regole ulteriori, verificate con [scorte incomplete e assortimenti indipendenti](CUCINA_CON_LE_SCORTE.md#riproduzione-delle-prove).
+
+### Primo campione
+
+Quattro settimane indipendenti dal 21/12/2026, tre profili con terne kcal, proteine in g e grassi in g di 1800/90/60, 2400/130/80 e 3000/150/100. I carboidrati coprono l’energia rimanente nel calcolo di prova. Scorte e voti vuoti, porzioni adattive, Lidl, Esselunga e Tigros esclusivi oltre ai prodotti Base. **48 menù completi, 1.344 pasti**, verificati per tipo, tempo, idoneità automatica e filtro negozi.
+
+Intervalli osservati su 12 menù per modalità. I piatti sono distinti per ID, le famiglie per tecnica dinamica.
 
 | Modalità | Piatti prima | Piatti ora | Pasti dinamici ora | Famiglie ora |
 |---|---:|---:|---:|---:|
-| Qualsiasi | 14–22 | 19–24 | 8–17 | 6–10 |
-| Zero cucina | 11–19 | 17–23 | 13–18 | 6–7 |
-| Veloce | 14–21 | 18–24 | 9–16 | 5–8 |
-| Con calma | 6 | 20–22 | 15–19 | 7 |
+| Qualsiasi | 19–24 | 19–25 | 8–20 | 5–13 |
+| Zero cucina | 17–23 | 16–23 | 13–23 | 6–10 |
+| Veloce | 18–24 | 16–23 | 9–20 | 5–10 |
+| Con calma | 20–22 | 19–26 | 14–20 | 7–10 |
 
-Scostamento percentuale assoluto del totale settimanale dall’obiettivo, mediato sui 12 menù. Ogni cella indica **prima → ora**. L’indicatore non descrive lo scostamento massimo della singola giornata.
+Scarto percentuale assoluto fra totale della settimana e obiettivo settimanale, mediato sui menù. Le frecce indicano prima e dopo. Δ è lo scarto **con segno** del menù attuale tra kcal delle schede e kcal calcolate come `4 × (proteine + carboidrati) + 9 × grassi`, diviso per sette. L’ultima colonna conta i giorni su 84 in cui lo stesso prodotto dà il maggiore apporto di energia sia a pranzo sia a cena.
 
-| Modalità | Energia | Proteine | Carboidrati | Grassi |
+| Modalità | Energia % | Proteine % | Carboidrati % | Grassi % | Δ kcal/giorno | Giorni con prodotto ripetuto |
+|---|---:|---:|---:|---:|---:|---:|
+| Qualsiasi | 0,41 → 0,76 | 1,27 → 0,98 | 6,45 → 4,71 | 1,71 → 1,96 | 92,50 | 9 → 0 |
+| Zero cucina | 0,67 → 1,15 | 3,40 → 2,56 | 9,71 → 7,87 | 2,28 → 1,67 | 146,13 | 0 → 0 |
+| Veloce | 0,63 → 0,84 | 2,24 → 1,50 | 8,53 → 6,16 | 1,88 → 1,41 | 111,43 | 2 → 0 |
+| Con calma | 0,41 → 0,71 | 1,47 → 1,02 | 5,79 → 5,06 | 1,90 → 1,87 | 94,82 | 14 → 3 |
+
+Nel totale dei 336 giorni la ripetizione del prodotto principale scende da 25 a 3 casi. Una delle tre ripetizioni residue coinvolge due tecniche dinamiche differenti. Il numero minimo di piatti distinti scende di uno in Zero cucina e Con calma, di due in Veloce. La varietà ha un peso nel confronto e non garantisce un minimo.
+
+Scarti **giornalieri** medi attuali, calcolati prima di sommare le giornate.
+
+| Modalità | Energia % | Proteine % | Carboidrati % | Grassi % |
 |---|---:|---:|---:|---:|
-| Qualsiasi | 0,66 → 0,41 | 2,54 → 1,27 | 7,99 → 6,45 | 1,89 → 1,71 |
-| Zero cucina | 0,57 → 0,67 | 4,68 → 3,40 | 11,30 → 9,71 | 5,02 → 2,28 |
-| Veloce | 0,61 → 0,63 | 3,14 → 2,24 | 9,79 → 8,53 | 3,21 → 1,88 |
-| Con calma | 0,70 → 0,41 | 2,91 → 1,47 | 7,62 → 5,79 | 3,73 → 1,90 |
+| Qualsiasi | 1,38 | 2,66 | 5,76 | 6,76 |
+| Zero cucina | 2,15 | 4,21 | 8,37 | 8,22 |
+| Veloce | 1,70 | 3,73 | 6,84 | 6,11 |
+| Con calma | 1,75 | 4,16 | 6,29 | 5,94 |
 
-La tabella seguente usa i totali **giornalieri**. Le percentuali sono medie degli scostamenti assoluti per ciascuna delle 84 giornate per modalità. L’ultima colonna conta le giornate in cui pranzo e cena provengono dalla stessa tecnica dinamica, anche con varianti diverse. Il conteggio esclude i pasti curati ed è insensibile alla ripetizione di uno stesso ingrediente in tecniche diverse.
+### Secondo campione
 
-| Modalità | Energia % | Proteine % | Carboidrati % | Grassi % | Tecnica ripetuta prima → ora |
-|---|---:|---:|---:|---:|---:|
-| Qualsiasi | 0,99 | 2,71 | 6,50 | 5,24 | 8 → 0 |
-| Zero cucina | 1,24 | 3,88 | 9,95 | 6,58 | 31 → 0 |
-| Veloce | 1,15 | 3,35 | 8,57 | 5,45 | 21 → 0 |
-| Con calma | 1,13 | 3,12 | 6,84 | 6,48 | 0 → 0 |
+Con `--validation` si provano altre quattro settimane dal 08/03/2027, gli stessi negozi più KoRo e i profili 1650/83/55, 2150/95/78, 2650/158/85 e 3200/165/108. **64 menù completi, 1.792 pasti**. Stesse metriche settimanali, 16 menù e 112 giorni per modalità.
 
-Con Zero cucina e Veloce l’errore energetico settimanale medio aumenta di 0,10 e 0,02 punti percentuali. Resta più elevato lo scostamento sui carboidrati. Gli scarti dipendono anche dai valori dichiarati o stimati e dalla copertura del catalogo. Nessuna garanzia di un ottimo o di gradimento.
+| Modalità | Energia % | Proteine % | Carboidrati % | Grassi % | Δ kcal/giorno | Giorni con prodotto ripetuto |
+|---|---:|---:|---:|---:|---:|---:|
+| Qualsiasi | 0,40 → 0,59 | 0,73 → 0,60 | 4,27 → 3,44 | 4,10 → 1,98 | 71,97 | 16 → 0 |
+| Zero cucina | 0,56 → 0,82 | 0,98 → 0,83 | 6,17 → 4,45 | 4,11 → 2,67 | 97,30 | 4 → 0 |
+| Veloce | 0,49 → 0,71 | 0,79 → 0,65 | 5,49 → 3,90 | 3,62 → 2,42 | 84,85 | 3 → 0 |
+| Con calma | 0,47 → 0,73 | 0,99 → 0,76 | 4,31 → 4,29 | 4,10 → 2,74 | 93,43 | 22 → 0 |
+
+### Interpretazione e scelta dei pesi
+
+In entrambi i campioni lo scarto energetico medio settimanale aumenta in tutte le modalità. Gli scarti su proteine e carboidrati diminuiscono. Quello sui grassi peggiora in modalità Qualsiasi nel primo campione. In Zero cucina la differenza tra energia delle schede e dei tre macro è particolarmente ampia. Centrare simultaneamente i quattro obiettivi può risultare impossibile. Il programma conserva i valori dichiarati e le eventuali stime. La differenza da sola non identifica un errore in una scheda.
+
+Una prova intermedia con 24 tecniche, prima dell’insalata di patate, con scale settimanali 5%, 8%, 12%, 16% per energia, proteine, carboidrati e grassi portava lo scarto sui carboidrati di Zero cucina al 6,71%, con scarti di 1,60%, 3,12% e 2,05% sugli altri tre valori. A parità di tecniche, la combinazione scelta di 3%, 6%, 10%, 10% portava rispettivamente gli scarti a 7,59% sui carboidrati e a 1,09%, 2,67%, 1,98% sugli altri valori. Si è preferito contenere lo scarto energetico mantenendo il miglioramento sui tre macro rispetto alla base. I prospetti sopra includono anche la venticinquesima tecnica e i nuovi formati. Ulteriori passaggi sulle sole dosi e modifiche di pochi grammi hanno spostato parte dello scarto su altri valori senza un vantaggio complessivo convincente. I risultati si riferiscono a questi cataloghi e profili, senza garanzie per la singola persona.
 
 ### Un supermercato alla volta
 
-L’opzione `--stores` prova i 22 negozi selezionabili in modalità esclusiva con i prodotti Base, per la settimana del 21 dicembre, nelle quattro modalità e con le dosi iniziali. Controlla ogni proposta e riprova il riempimento senza alterare la settimana.
+La prova `--stores` usa il profilo iniziale, una sola catena più Base, nessuna scorta e la settimana dal 21/12/2026. Controlla idoneità e idempotenza del riempimento. **5 catene su 22** coprono tutti i 28 pasti in ognuna delle quattro modalità, rispetto a 4 nella revisione precedente. La tabella riporta il numero di piatti distinti tra i 28.
 
-- Esselunga, KoRo, Lidl e Tigros coprono singolarmente 28 pasti in tutte le modalità. La prova precedente all’introduzione delle quattro tecniche aggiuntive lasciava, per esempio, 7 posti vuoti per Esselunga in Zero cucina e 21 per Lidl in Con calma.
-- Negli altri 18 casi il catalogo incluso permette le sette colazioni e lascia vuoti gli altri 21 pasti. Questo dato riguarda le schede disponibili nell’applicazione. La presenza dei prodotti sugli scaffali rimane da verificare.
+| Catena | Qualsiasi | Zero cucina | Veloce | Con calma |
+|---|---:|---:|---:|---:|
+| Bennet | 13 | 10 | 10 | 8 |
+| Esselunga | 10 | 8 | 7 | 9 |
+| KoRo | 12 | 6 | 10 | 7 |
+| Lidl | 14 | 11 | 14 | 11 |
+| Tigros | 15 | 15 | 14 | 12 |
+
+Il risultato Bennet combina [dieci corrispondenze verificate](FONTI_RICETTE.md#riscontri-sulle-confezioni) e nuove tecniche. Per le altre 17 catene il catalogo disponibile con Base copre solo le sette colazioni con uno o due piatti distinti. Una scheda commerciale non assicura la presenza sullo scaffale. Un collegamento a uno specifico formato richiede riscontri sullo stesso prodotto.
 
 ### Tempi di calcolo
 
-Mediana di 11 esecuzioni dopo una prova di riscaldamento, con catalogo in memoria, in millisecondi. I tempi della settimana includono la composizione e l’ottimizzazione tramite `Kitchen.generate`. Misure indicative su host di sviluppo, soggette al carico della macchina, separate dai tempi del browser e del database.
+Mediane in millisecondi di 11 esecuzioni dopo una prova iniziale. Il test di scala aggiunge in memoria 4 o 40 copie dei prodotti con un ruolo settimanale, con nuovi ID. La generazione produce ancora 220 candidati e rispetta il limite. Confronto su macOS ed ambiente Linux locale ARM, OTP 27. I risultati numerici dei due script coincidono a parte i tempi.
 
-| Ambiente | Candidati | Settimana a dosi base | Settimana adattiva |
-|---|---:|---:|---:|
-| macOS, Elixir 1.19.4, prima | 3,9 | 24,9 | 47,2 |
-| macOS, Elixir 1.19.4, ora | 13,2 | 31,0 | 78,5 |
-| Linux ARM64, Elixir 1.18.4, ora | 13,5 | 28,9 | 80,0 |
+| Ambiente locale | Varianti, 631 prodotti | Settimana base | Settimana adattiva | Varianti, 1.251 prodotti | Varianti, 6.831 prodotti |
+|---|---:|---:|---:|---:|---:|
+| macOS, Elixir 1.19.4 | 20,6 | 65,0 | 185,7 | 64,8 | 463,4 |
+| Linux, Elixir 1.18.4 | 18,0 | 61,1 | 187,6 | 57,7 | 438,3 |
 
-Il costo della settimana adattiva sul Mac è aumentato di circa 31 ms rispetto alla prima versione. A parità di 15 tecniche è sceso da circa 118 a 79 ms verificando l’idoneità di ciascun prodotto una volta per insieme di ricette e prelevando i formati prima dei cinque passaggi del pianificatore. L’insieme dei prodotti ammessi è locale alla richiesta.
-
-L’opzione `--scale` aggiunge in memoria 4 o 40 copie sintetiche per prodotto riconoscibile, con ID diversi, per misurare il caso oneroso di molti prodotti compatibili. Il catalogo ordinario filtra i duplicati all’ingresso. Sul Mac, 1.079 schede hanno richiesto 43,3 ms e 5.111 schede 334,5 ms per generare le varianti. In entrambi i casi le varianti sono rimaste 130 e le esecuzioni ripetute hanno dato risultati identici. Vedi il [piano](PIANO_RICETTE.md) per le priorità.
+Queste misure isolano il calcolo locale ed escludono rete, rendering e salvataggio. La crescita sul catalogo sintetico suggerisce di rivalutare un indice dei ruoli comuni se il catalogo si amplia. I filtri privati e l’ordine delle proposte rimangono specifici della cucina.

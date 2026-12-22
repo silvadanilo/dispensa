@@ -1,0 +1,129 @@
+# Cucina con le scorte
+
+Stato del 22 dicembre 2026 su `feature/ricette-dinamiche`. [Percorso per l’utente](../README.md#cucina-con-le-scorte) · [Pianificatore settimanale](RICETTE_DINAMICHE.md) · [Fonti e limiti](FONTI_RICETTE.md).
+
+## Un pasto, nessun acquisto richiesto
+
+La richiesta riguarda una porzione per un giorno e un pasto. Si può scegliere un prodotto indispensabile e fissare un limite al tempo totale. I prodotti possono provenire da qualunque negozio perché sono già in casa. Valgono le stesse esclusioni automatiche del menù. L’acqua è l’unica risorsa data per presente oltre a utensili, energia e attrezzatura per la tecnica indicata.
+
+Due esempi riproducibili con prodotti del catalogo, senza obiettivi confermati.
+
+- Con 85 g di pasta secca e 28 g di pesto vegano, senza pomodorini, è possibile preparare 70 g di pasta con 28 g di pesto. Il rapporto 100 a 40 determina la porzione. Servono circa 5 minuti attivi e 20 totali. Se il limite è 10 minuti il piatto rimane escluso.
+- Con 90 g di pasta e due residui di ceci cotti da 43 e 55 g si può preparare una crema con parte dei ceci e acqua di cottura. Si raggiungono i 98 g minimi di legumi per la tecnica. Con 42 e 55 g il piatto rimane escluso. Le due confezioni conservano identificativi, valori nutrizionali, voti e prelievi separati.
+
+## Dalla richiesta alla conferma
+
+1. [PantryPreview](../lib/dispensa_web/pantry_preview.ex) mantiene i filtri nella sessione LiveView. Da **In casa** cerca sul giorno selezionato, da oggi in avanti, nell’ordine pranzo, cena, colazione e merenda. Salta i pasti protetti. **Dal menù** applica settimana tipo ed eccezioni. Da **Cambia pasto** esclude il piatto attuale. Le alternative saltano anche gli insiemi di prodotti già mostrati. Cambiare i filtri o ricominciare azzera la sequenza.
+2. [Kitchen.stock_meal/6](../lib/dispensa/kitchen.ex) controlla data, pasto, scorte e vincoli. [Stock](../lib/dispensa/stock.ex) elimina dal saldo utilizzabile i prodotti con una scadenza attendibile precedente alla data. Una scadenza sconosciuta rimane tale. Solo una corrispondenza tra movimento attivo, unità e saldo corrente permette di usare la data dell’importazione. Non ci sono lotti separati per lo stesso codice prodotto.
+3. [DynamicRecipes](../lib/dispensa/dynamic_recipes.ex) riconosce le forme utilizzabili attraverso [Ingredients](../lib/dispensa/dynamic_recipes/ingredients.ex), [PantryIngredients](../lib/dispensa/dynamic_recipes/pantry_ingredients.ex) e [PantryStaples](../lib/dispensa/dynamic_recipes/pantry_staples.ex). Il prodotto richiesto ha priorità prima di limitare le alternative e deve comparire tra gli ingredienti finali. Schede personali, manuali, segnalate come duplicate, in revisione, incomplete o incompatibili con i controlli vegani restano escluse. Lo stesso vale per un ingrediente con una stella. Un voto negativo sul piatto esclude anche una variante con gli stessi prodotti per quel pasto.
+4. [Pantry](../lib/dispensa/dynamic_recipes/pantry.ex) parte dalle 25 tecniche del menù più 39 specifiche. Riconosce ruoli obbligatori, alternative con dosi proprie e gruppi di cui devono essercene almeno due. Sceglie tra le sole alternative disponibili e compatibili. Può omettere le guarnizioni mancanti o poco gradite. Non enumera tutti i sottoinsiemi delle scorte. [PantryInstructions](../lib/dispensa/dynamic_recipes/pantry_instructions.ex) compone titolo e passaggi per gli ingredienti effettivi, distinguendo [colazioni e merende](../lib/dispensa/dynamic_recipes/pantry_instructions/breakfast_and_snacks.ex) da [pranzi e cene](../lib/dispensa/dynamic_recipes/pantry_instructions/mains.ex). Una guarnizione omessa scompare anche dal procedimento.
+5. Le 62 [ricette curate](../priv/recipes.json) sono state controllate per la presenza di ingredienti impliciti. Il campo `pantry` vuoto autorizza il procedimento originale. In 24 casi il campo contiene una variante delle istruzioni o del titolo per la dispensa. Una ricetta futura senza campo resta esclusa da questa modalità. La variante viene salvata solo sul pasto interessato e conserva l’ID per voti e storico.
+6. [Portions](../lib/dispensa/portions.ex) e [Planner](../lib/dispensa/planner.ex) valutano le dosi effettive insieme a obiettivi, resto della giornata, voti e scadenze. Per ogni proposta si ricontrollano i quantitativi arrotondati, i filtri e il tempo. Se nessuna proposta è valida, la finestra può suggerire un cambio di modalità o la rimozione del limite solo dopo aver verificato che tale modifica sia sufficiente. Da **In casa**, con un prodotto obbligatorio, può anche suggerire un altro pasto dello stesso giorno compatibile con i filtri. Se il prodotto è privo di ruolo e di una ricetta verificata, lo segnala e indica la composizione manuale. La scelta resta esplicita.
+7. L’anteprima non scrive nella cucina. Il server rigenera la proposta alla conferma, verifica la corrispondenza con ciò che è stato mostrato e salva con controllo di versione. Il riferimento della finestra protegge dai clic relativi a una proposta precedente. Si fissa il singolo pasto con la porzione mostrata e l’eventuale eccezione di tempo. Il saldo resta invariato. Si segnala se il resto della settimana richiederebbe più scorte delle disponibili. La registrazione scarica la quantità effettiva. Lo storno restituisce il prelievo.
+
+## Dosi e casi limite
+
+- Nella dispensa si adatta la dose anche con profilo ancora da confermare. Si possono ridurre le quantità fino al 70% arrotondato per eccesso. Per le varianti dinamiche il massimo è il 130% arrotondato per difetto. L’arrotondamento non deve mai richiedere più del saldo. Per le ricette curate ridotte si mantiene un fattore comune. Le pizze curate conservano la dose prevista.
+- Rapporti collegati proteggono, fra gli altri, avena e liquidi, banana e avena, impasto del french toast, preparato per ragù e pomodoro, gnocchi e condimento, pasta e pesto. Una guarnizione ridotta non obbliga a ridurre l’intero piatto. Si tengono interi i formati riconosciuti, ad esempio un burger da 110 g, una piadina da 100 o 120 g e una marinara da 375 g.
+- Per i cereali precotti una busta leggermente più piccola della dose di riferimento può bastare. A partire dal 90% della quantità indicata, si usa come dose iniziale la busta intera. Ad esempio 220 g di orzo cotto per un’insalata prevista da 240 g, senza aprire una seconda busta. L’adattamento successivo rispetta la nuova base.
+- [Remainders](../lib/dispensa/dynamic_recipes/remainders.ex) può sommare al massimo due residui di prodotti distinti con lo stesso uso, nome culinario e unità. Ogni parte pesa almeno 10 g o ml. Sono ammessi solo legumi cotti, edamame, mais, bevande, pomodoro, carote e frutta compatibili. Sono esclusi i condimenti discordanti e i codici a barre uguali. Si preferisce una sola confezione sufficiente, salvo esplicita richiesta di un residuo o voto basso. Le quantità della singola confezione si arrotondano per difetto prima della somma. L’ID dipende dalla coppia ordinata e dalla dose di riferimento. Il pasto conserva la divisione reale tra i due prodotti.
+- La selezione è limitata a 12 proposte per tecnica dopo la deduplicazione. Possono esistere ulteriori abbinamenti validi. Un solo alimento, prodotti sconosciuti, forme non supportate, quantità insufficienti o vincoli incompatibili possono lasciare la richiesta senza risposta. Non viene inventato alcun ingrediente per riempire il pasto.
+
+## Tecniche aggiuntive per le scorte
+
+Le [25 tecniche comuni](RICETTE_DINAMICHE.md#tecniche-e-quantità) accettano anche versioni ridotte o ruoli alternativi in dispensa. Le tabelle seguenti descrivono le altre 39. Quantità per una persona in grammi tranne dove indicato. I minuti stimati sono **attivi / totali**. Un cereale precotto da riscaldare riconosciuto nel ruolo `grain` aggiunge due minuti al totale. Controllare le istruzioni della confezione.
+
+### Colazione
+
+| Tecnica | Modalità | Dosi base ed esempi di sostituzione | Minuti |
+|---|---|---|---:|
+| `cereali-bevanda` | Zero cucina | Cereali croccanti 70 e bevanda vegetale 220 ml. Frutta facoltativa. | 2 / 2 |
+| `coppa-croccante` | Zero cucina | Base vegetale 225–240 g o ml, cereali 50 o biscotti 34 e un elemento croccante tra crispies, frutta secca e mix. | 3 / 3 |
+| `coppa-frutta` | Zero cucina | Soia fermentata 220, frutta 110 e almeno una guarnizione croccante. Caffè solo con banana. | 4 / 4 |
+| `fiocchi-freddi` | Zero cucina | Avena 60 adatta al consumo senza cottura, bevanda vegetale o yogurt, frutta, cacao o frutta secca. Anche la bevanda al cacao è sufficiente con l’avena. | 4 / 480 |
+| `frullato-avena` | Zero cucina | Frutta 110, bevanda vegetale 250–260 ml e avena, frutta a guscio o arachidi. Con la mela si evita il cacao. | 5 / 5 |
+| `pane-caldo` | Con calma | Pane 90, mela o banana 140, base di soia o frutta secca. Frutta ammorbidita in padella. | 8 / 15 |
+| `saraceno` | Con calma | Grano saraceno secco 70 e almeno due tra frutta, bevanda vegetale, frutta secca e cacao. | 10 / 30 |
+
+### Pranzo e cena
+
+| Tecnica | Modalità | Dosi base ed esempi di sostituzione | Minuti |
+|---|---|---|---:|
+| `bowl-kimchi` | Zero cucina | Riso precotto 220 o quinoa compatibile, kimchi vegano 55 e almeno uno tra edamame 130 e arachidi in polvere 16. Carote facoltative. | 5 / 7 |
+| `burger-contorno` | Zero cucina | Burger vegetali da microonde 200 e almeno un contorno tra legumi, pomodorini, patate precotte e broccoli cotti. | 5 / 12 |
+| `cereali-verdure` | Zero cucina | Cereale pronto 220–240, ortaggio e condimento. Con solo olio serve anche un elemento saporito come pomodorini o limone. | 5 / 8 |
+| `curry-pronto` | Zero cucina | Ceci al curry 215 e riso o altro cereale già cotto 220–225 da preparare secondo etichetta. | 4 / 7 |
+| `insalata-cremosa` | Zero cucina | Legumi o edamame 195–210, verdure o lievito alimentare e almeno uno tra tahina, hummus e limone. | 5 / 5 |
+| `pane-legumi` | Zero cucina | Pane 120, legumi cotti 160 e almeno uno tra pomodorini, olive, limone e olio. | 5 / 5 |
+| `pane-pomodoro` | Zero cucina | Pane consistente 120 e pomodorini 170. Il succo dei pomodorini si mescola a olio 10 o pesto vegano 32. Facoltative olive e insalata. | 5 / 10 |
+| `piadina` | Zero cucina | Una piadina con legumi o tofu rosso pronto e un condimento o una verdura. Anche il solo hummus può fungere da ripieno. | 5 / 7 |
+| `gnocchi` | Veloce | Gnocchi freschi di patate 250 e una salsa fra pomodoro 170, pomodorini 180, sugo pronto 130 e pesto vegano 38. | 5 / 20 |
+| `marinara` | Veloce | Marinara intera 375 al forno con insalata già lavata 50. | 5 / 25 |
+| `pasta-carciofi` | Veloce | Pasta secca 100 e carciofi grigliati conditi 150. | 5 / 20 |
+| `pasta-pomodoro` | Veloce | Pasta secca 100 con pomodoro 170, pomodorini freschi 180 o sugo pronto 130. | 5 / 25 |
+| `piadina-falafel` | Veloce | Una piadina, falafel 100 da cuocere e almeno uno tra hummus, tahina, limone e pomodorini. | 5 / 25 |
+| `piadipizza` | Veloce | Piadina intera, pomodoro 95 e almeno una farcitura tra tofu, carciofi e olive. | 5 / 18 |
+| `secondo-hummus` | Veloce | Falafel o burger di soia 110, hummus 65 e un contorno tra insalata, pomodorini ed edamame. | 5 / 25 |
+| `tempeh-contorno` | Veloce | Tempeh o tofu 145–170 e almeno due gruppi tra base precotta, verdura cotta e condimento. | 5 / 20 |
+| `zuppa` | Veloce | Zuppa pronta 330 con pane 90, legumi già cotti 115 oppure una guarnizione croccante di ceci o fave tostati. | 5 / 15 |
+| `couscous` | Con calma | Cous cous secco 85, legumi cotti 150 e verdura o condimento. | 8 / 25 |
+| `curry-basmati` | Con calma | Basmati secco 85 e ceci al curry 215. Eventuali bocconcini di piselli da reidratare e cuocere. | 10 / 30 |
+| `marinara-orto` | Con calma | Marinara intera 375 e funghi 150 cotti a parte con olio. | 10 / 30 |
+| `padellata` | Con calma | Spinaci 180 o funghi 160 surgelati. Almeno due tra base di riso, pasta o patate, tofu o tempeh e olio. Per i funghi serve l’olio. | 12 / 35 |
+| `pasta-limone` | Con calma | Pasta secca 95, succo di limone 12 ml e olio 10 o tahina 22. Facoltativi broccoli cotti e lievito alimentare. | 8 / 25 |
+| `pasta-ragu-secco` | Con calma | Pasta secca 95, preparato 30 e pomodoro 300. Conservare il rapporto tra preparato e pomodoro. | 10 / 30 |
+| `patate-tofu` | Con calma | Patate fresche 340 al forno, tofu o tempeh e olio o limone. | 12 / 40 |
+
+### Merenda
+
+| Tecnica | Modalità | Dosi base ed esempi di sostituzione | Minuti |
+|---|---|---|---:|
+| `coppa` | Zero cucina | Base di soia 165 e almeno uno tra biscotti, frutta secca, crispies e cioccolato, con controllo dei sapori. | 3 / 3 |
+| `datteri-ripieni` | Zero cucina | Datteri denocciolati 45 con una crema di frutta a guscio o arachidi 16, oppure frutta a guscio 14. Cioccolato facoltativo. | 4 / 4 |
+| `frullato` | Zero cucina | Banana, mela o lamponi e bevanda vegetale 230 ml. Ingredienti e procedura variano con la frutta. | 4 / 4 |
+| `frutta-crema` | Zero cucina | Frutta 120 con una copertura di arachidi o cioccolato, oppure frutta a guscio o mix croccante. | 3 / 3 |
+| `frutta-yogurt` | Zero cucina | Base di soia 150, frutta 110 e frutta secca facoltativa. | 3 / 3 |
+| `mix-frutta` | Zero cucina | Frutta a guscio 22, con frutta essiccata 25 o cioccolato 15. | 2 / 2 |
+| `spuntino-croccante` | Zero cucina | Almeno due tra legumi tostati (soia 32, fave 30 o ceci 35), frutta a guscio 17 e spremuta 180 ml. | 2 / 2 |
+| `crema-fondente` | Con calma | Tofu vellutato 180, cioccolato fondente 24 e riposo in frigorifero. | 8 / 40 |
+
+## Misure reali e stime
+
+[CookingTrial](../lib/dispensa/cooking_trial.ex) collega una prova facoltativa alla singola porzione registrata. Ammette minuti interi positivi di lavoro, cottura e durata totale, grammi finali e consistenza. Lavoro attivo e cottura possono sovrapporsi. Nessuno dei due può superare il totale dichiarato. Il voto rimane separato. La prova non cambia i valori nutrizionali o l’ordine delle proposte. Il confronto richiede stessa variante, stesse dosi e un giorno precedente. La cancellazione della registrazione elimina anche la relativa prova.
+
+Protocollo di verifica proposto per porridge, biscotti, pasta al pesto e tofu. Provare una dose base e poi gli estremi adattivi, annotando tempo attivo, attese incluse nel totale, peso edibile finale, consistenza e gradimento. Mantenere separati prodotto e metodo di cottura. Una singola osservazione personale non convalida i tempi di tutti. Al 22 dicembre sono stati collaudati il software e la raccolta delle misure con dati sintetici. Nessuna degustazione o misurazione reale è stata effettuata durante lo sviluppo.
+
+## Riproduzione delle prove
+
+```sh
+MIX_ENV=test mix run --no-start scripts/verify_pantry.exs --scale --sparse --products
+MIX_ENV=test mix run --no-start scripts/verify_pantry.exs --misses
+```
+
+[Lo script](../scripts/verify_pantry.exs) parte da cucine sintetiche senza obiettivi confermati, voti o altri pasti. Per ogni ricetta del catalogo usa il primo pasto consentito e la modalità della ricetta. Toglie a turno un ingrediente e tenta un singolo pasto con le quantità rimaste. La prova con tempo libero è separata. Il confronto iniziale è stato eseguito con il codice e i dati di `7ad0907`. Nessun dato di utilizzo reale.
+
+| Scorte di prova | Casi | Prima | Adesso |
+|---|---:|---:|---:|
+| Tutte le dosi di base | 62 | 62 | 62 |
+| Ogni quantità ridotta all’85% e arrotondata per eccesso | 62 | 0 | 53 |
+| Un ingrediente assente, stessa modalità | 298 | 1 | 212 |
+| Un ingrediente assente, Qualsiasi | 298 | 1 | 228 |
+
+Nel terzo scenario le proposte sono tutte dinamiche. Sono coperte 64 colazioni su 84, 128 pranzi su 177 e 20 merende su 37. Le cene condividono le tecniche dei pranzi e sono coperte da test separati. I casi dipendono dallo stesso ricettario usato per progettare alcune regole e non stimano la probabilità di successo in una casa reale. Per ogni esito positivo si verificano saldo invariato, lista della spesa vuota per la porzione, quantità sufficienti, idoneità, tempo e pasto.
+
+Per stimare la sensibilità a scorte piccole, `--sparse` sceglie prodotti indipendentemente dal ricettario. Per ciascuno dei 100 semi ordina i 631 ID per `:erlang.phash2({seme, id})` e ID. Prende i primi 8, 16 o 32 con una confezione ciascuno, oppure 250 g o ml di prova se manca il formato. Interroga i quattro pasti con tempo **Qualsiasi** a saldo invariato. Si contano le cucine con almeno una proposta senza pretendere di poter realizzare tutti i pasti insieme.
+
+| Prodotti in casa | Almeno una proposta prima | Almeno una ora | Colazione | Pranzo | Cena | Merenda |
+|---|---:|---:|---:|---:|---:|---:|
+| 8 | 0 | 28 | 7 | 13 | 13 | 13 |
+| 16 | 0 | 65 | 23 | 43 | 43 | 24 |
+| 32 | 5 | 100 | 58 | 82 | 82 | 69 |
+
+Questo campione comprende anche prodotti non riconosciuti e assortimenti poco plausibili. Con 8 prodotti, per esempio, la maggior parte delle cucine rimane senza una combinazione valida. Una tecnica richiede almeno due ingredienti idonei in quantità sufficiente.
+
+Le altre due prove impostano in memoria 2.000 g o ml per ciascuno dei 631 prodotti.
+
+- `--products` impone un prodotto riconosciuto alla volta e disattiva le ricette curate. Per tutti i **264 prodotti** riconosciuti esiste almeno un pasto che li usa davvero con queste scorte molto ampie. Il risultato dipende dalla presenza degli altri ingredienti.
+- `--scale` controlla la rappresentazione delle **64 tecniche** in 649 varianti complessive e l’uguaglianza del pranzo in undici ripetizioni dopo un primo avvio. Mediane locali su macOS con Elixir 1.19.4 di 100,8 ms senza obiettivi confermati e 148,6 ms con obiettivi confermati. Su Linux ARM locale con Elixir 1.18.4 si misurano rispettivamente 93,0 e 143,6 ms. I tempi dipendono dalla macchina e dal carico.
+
+Le verifiche mirate includono [tutti i sottoinsiemi di un esempio per tecnica](../test/dispensa/pantry_test.exs), [usi a freddo e dosi](../test/dispensa/pantry_rules_test.exs), [doppi residui](../test/dispensa/remainders_test.exs), [prove private](../test/dispensa/cooking_trial_test.exs) e [interazioni LiveView](../test/dispensa_web/pantry_live_test.exs).

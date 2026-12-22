@@ -14,17 +14,35 @@ Il pianificatore affianca alle ricette curate piatti che compone dai prodotti de
 
 | Tempo | Esempi di piatti composti |
 |---|---|
-| Zero cucina | Yogurt di soia con cereali e frutta, pane con crema di arachidi e frutta, bowl con hummus, insalata di farro già cotto, panino con edamame, tartine con pomodorini, crema di ceci o cannellini al limone |
-| Veloce | Anche pasta con pesto vegano e pomodorini, circa 5 minuti attivi e 20 totali |
-| Con calma | Porridge, tofu strapazzato sul pane, biscotti di avena e banana, french toast alla banana, pasta con crema di legumi o ragù di tofu, basmati con tofu e salsa di arachidi |
+| Zero cucina | Yogurt di soia con cereali e frutta, insalata di cereali già cotti o patate e legumi, riso da scaldare con legumi e mais, panino con edamame o hummus, gallette con crema di arachidi e confettura |
+| Veloce | Anche pasta con pesto vegano o hummus e pomodorini, panino con burger di soia |
+| Con calma | Porridge, tofu strapazzato sul pane, biscotti di avena e banana, mele calde, pasta, riso o patate con legumi, basmati con tofu e salsa di arachidi |
 
 In **Menù → Cambia pasto** puoi chiedere un suggerimento con il tempo che hai a disposizione e, se vuoi, con le sole scorte attuali. Per scegliere direttamente, cerca il nome del piatto o di un ingrediente in **Oppure scegli tu**. La dicitura **Dal catalogo** distingue le varianti generate. Apri il dettaglio per vedere prodotti, quantità, tempi e preparazione. La scelta manuale fissa il pasto. Trovi abbinamenti anche tra le idee di **Scopri**.
 
-Un prodotto nuovo può entrare nelle proposte quando nome, ingredienti, unità, stato di preparazione, fonte e valori sono compatibili con una tecnica conosciuta. Per esempio, una bevanda di avena in ml può completare un porridge. La selezione è limitata e la disponibilità in negozio va verificata. L’aggiornamento del catalogo lascia intatti i pasti salvati. Per nuove combinazioni usa **Cambia pasto** o **Rigenera la settimana**.
+Un prodotto nuovo può entrare nelle proposte quando nome, ingredienti, unità, stato di preparazione, fonte e valori sono compatibili con una tecnica conosciuta. Per esempio, una bevanda di avena in ml può completare un porridge. La selezione è limitata e la disponibilità in negozio va verificata. Per un cereale già cotto, quando la confezione è poco più piccola della dose iniziale (almeno il 90%), il calcolo parte dalla busta intera. Le porzioni possono poi adattarsi al profilo. L’aggiornamento del catalogo lascia intatti i pasti salvati. Per nuove combinazioni usa **Cambia pasto** o **Rigenera la settimana**.
 
 Il voto su un piatto riguarda quella variante. Una stella su un ingrediente lo esclude dalle proposte automatiche. Dispensa toglie i suggerimenti interessati da oggi in avanti e prova a riempire i vuoti della settimana aperta. Conserva gli altri pasti, quelli fissati o registrati e i giorni passati.
 
 I valori derivano dai prodotti e dalle quantità selezionate. I tempi sono indicativi. Controlla le stime, le istruzioni e le scadenze delle confezioni, in particolare per gli alimenti da consumare senza cottura. Vedi i [criteri e le prove](docs/RICETTE_DINAMICHE.md), il [piano di sviluppo](docs/PIANO_RICETTE.md) e le [fonti culinarie](docs/FONTI_RICETTE.md).
+
+## Cucina con le scorte
+
+Apri **In casa → Cucina con le scorte**. Oppure, per sostituire un piatto, scegli **Menù → Cambia pasto → Solo con quello che ho in casa**. L’anteprima propone una porzione vegana con le scorte registrate. Può usare prodotti di qualsiasi negozio già in casa. L’unico ingrediente dato per disponibile è l’acqua.
+
+1. Scegli giorno e pasto. **Dal menù** usa la settimana tipo e le eccezioni. Puoi cambiare preparazione per quel pasto o indicare **Pronto entro** per limitare anche cottura, riposo e riscaldamento stimati.
+2. Se vuoi consumare un ingrediente preciso, selezionalo in **Prodotto da usare**. Controlla quantità, disponibilità e passaggi. **Un’altra idea** cerca una combinazione diversa. Se manca una proposta, Dispensa verifica se basta cambiare il tempo. Da **In casa** può anche suggerire un altro pasto dello stesso giorno per il prodotto scelto. Tocca il suggerimento per vederlo in anteprima.
+3. **Fissa nel menù** salva la porzione mostrata e l’eventuale cambio di tempo per quel pasto. Puoi chiudere l’anteprima senza salvare. I pasti passati, fissati o già registrati restano al loro posto.
+
+Con pasta secca e ceci in scatola, ad esempio, Dispensa può preparare una crema con parte dei ceci e acqua di cottura anche se mancano soffritto, olio e passata. Può sommare due confezioni compatibili e ridurre la porzione entro limiti verificati dal programma. Se manca una base essenziale o la dose è insufficiente, lascia il pasto invariato. Se un prodotto è ancora privo di preparazioni compatibili, la finestra lo indica. Le aggiunte personali rimangono disponibili nella composizione manuale.
+
+Le scorte si scalano quando registri il pasto. Se altri pasti della settimana richiedono gli stessi prodotti e la quantità complessiva è insufficiente, l’anteprima ti avverte. Controlla sempre disponibilità e scadenza effettive prima di cucinare. Vedi [come vengono adattate le ricette e quali limiti rimangono](docs/CUCINA_CON_LE_SCORTE.md).
+
+### Prova in cucina
+
+Apri un piatto **Dal catalogo** già registrato e tocca **Com’è andata in cucina?**. Puoi annotare minuti di lavoro attivo, cottura, tempo totale, peso finale e consistenza. Per il gusto usa il voto sul piatto. Le misure sono private e restano nel diario finché il pasto è registrato. Puoi modificarle o eliminarle. Non cambiano i valori nutrizionali, le scorte o le ricette degli altri utenti.
+
+Per la stessa variante e le stesse quantità Dispensa mostra l’ultima prova di un giorno precedente accanto alla stima, anche in anteprima. Se quella volta ci è voluto più tempo del limite scelto, lo segnala.
 
 ## Tempo per cucinare
 
