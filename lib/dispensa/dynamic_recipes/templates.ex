@@ -306,9 +306,6 @@ defmodule Dispensa.DynamicRecipes.Templates do
   def compatible?("pasta-legumi", [pasta, pulse | _]), do: pulse.label not in pasta.flavour
   def compatible?("pasta-hummus", [pasta | _]), do: "ceci" not in pasta.flavour
 
-  def compatible?("pasta-ragu-secco", [pasta | _]),
-    do: not Enum.any?(pasta.flavour, &(&1 in ["lenticchie", "piselli"]))
-
   def compatible?("coppa-frutta", [%{role: :coffee_yogurt}, fruit | _]),
     do: fruit.label == "banana"
 

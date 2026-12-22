@@ -35,12 +35,13 @@ defmodule Dispensa.DynamicRecipes.Composer do
     :couscous
   ]
   @potatoes [:warm_potatoes, :oven_potatoes, :potatoes]
+  @soups [:ready_soup, :soup_mix, :soup]
   @proteins @pulses ++ @tofu ++ @seconds ++ [:curry, :textured_protein, :slices]
   @pasta [:pasta, :small_pasta, :filled_pasta, :gnocchi, :polenta]
   @starches @grains ++
               @potatoes ++
               @pasta ++
-              [:bread, :flatbread, :frisella, :wrap, :crackers, :curry_rice, :quinoa_mix]
+              [:mash, :bread, :flatbread, :frisella, :wrap, :crackers, :curry_rice, :quinoa_mix]
   @vegetables [
     :green_beans,
     :vegetable,
@@ -51,6 +52,7 @@ defmodule Dispensa.DynamicRecipes.Composer do
     :frozen_vegetable,
     :frozen_spinach,
     :frozen_mushrooms,
+    :seasoned_mushrooms,
     :salad,
     :leaves,
     :tomato,
@@ -100,7 +102,6 @@ defmodule Dispensa.DynamicRecipes.Composer do
   @with_soy_sauce @grains ++ @tofu ++ [:edamame, :strips, :textured_protein]
   @nuts [:nuts, :cashews, :pistachios]
   @fruit [:fruit, :fresh_fruit]
-  @soups [:ready_soup, :soup_mix, :soup]
   @soup_with_starch ~r/\b(pasta|farro|orzo|cereali|riso|quinoa)\b/u
   @meal_extras [@vegetables, @dressings, [:oil], [:lemon], [:yeast, :savory_seeds, :seeds]]
 
@@ -120,10 +121,15 @@ defmodule Dispensa.DynamicRecipes.Composer do
         {@potatoes, @tofu ++ @seconds ++ [:legume, :stewed_legume]},
         {[:polenta],
          [:legume, :stewed_legume, :tempeh, :strips, :textured_protein, :dry_lentils]},
-        {[:pasta], [:legume, :edamame, :split_lentils, :dry_lentils, :textured_protein, :strips]},
+        {[:pasta],
+         @tofu ++
+           [:legume, :edamame, :split_lentils, :dry_lentils, :textured_protein, :strips]},
+        {[:mash], @tofu ++ @seconds ++ [:legume, :stewed_legume]},
         {[:gnocchi], [:legume, :strips, :smoked_tofu]}
       ],
-      extras: @meal_extras
+      extras: @meal_extras,
+      # Next to a protein and vegetables the starch is a side, not the dish.
+      doses: %{pasta: 80, warm_potatoes: 175}
     },
     %{
       id: "primo",
@@ -220,6 +226,14 @@ defmodule Dispensa.DynamicRecipes.Composer do
         tofu: 120,
         smoked_tofu: 120
       }
+    },
+    # A large bowl of soup is a meal by itself, although a light one.
+    %{
+      id: "zuppa-sola",
+      efforts: [0, 1],
+      cores: [{@soups, [nil]}],
+      extras: [[:yeast], [:savory_seeds, :seeds], [:oil]],
+      doses: %{ready_soup: 450, soup: 450, soup_mix: 450}
     },
     %{
       id: "pronto",
@@ -635,6 +649,9 @@ defmodule Dispensa.DynamicRecipes.Composer do
         [
           "Unisci alla zuppa calda i legumi, i cereali o il tofu. Lascia per ultimi gli ingredienti croccanti."
         ]
+
+      structure == "zuppa-sola" ->
+        ["Versa la zuppa calda in una ciotola e completa al momento di servire."]
 
       structure == "frittata-ceci" ->
         [

@@ -49,6 +49,7 @@ defmodule Dispensa.DynamicRecipes.Components do
       dose: 130,
       effort: 1,
       total: 15,
+      taste: 1,
       prep:
         "Taglia il tempeh a fettine e doralo in padella antiaderente sui due lati, seguendo la confezione."
     },
@@ -178,7 +179,16 @@ defmodule Dispensa.DynamicRecipes.Components do
     warm_potatoes: %{
       dose: 220,
       total: 10,
+      taste: 1,
       prep: "Scalda le patate già cotte secondo la confezione."
+    },
+    mash: %{
+      dose: 80,
+      effort: 1,
+      total: 15,
+      taste: 1,
+      prep:
+        "Pesa il preparato per purè a secco, aggiungi l’acqua indicata sulla confezione e cuocilo mescolando per il tempo richiesto."
     },
     oven_potatoes: %{
       dose: 220,
@@ -322,6 +332,15 @@ defmodule Dispensa.DynamicRecipes.Components do
       total: 20,
       prep:
         "Versa i funghi ancora surgelati in padella e cuocili completamente secondo la confezione, finché l’acqua è evaporata."
+    },
+    seasoned_mushrooms: %{
+      dose: 160,
+      effort: 1,
+      total: 15,
+      taste: 2,
+      cuisine: :mediterranean,
+      prep:
+        "Versa i funghi già conditi ancora surgelati in padella e cuocili completamente secondo la confezione."
     },
 
     # Soups and ready meals
