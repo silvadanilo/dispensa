@@ -130,16 +130,27 @@
           >
             Annulla
           </button>
-          <button
-            :if={!m["done"] && slot != next}
-            class="circle"
-            aria-label={"Cambia #{String.downcase(slotname(slot))}"}
-            phx-click="panel"
-            phx-value-panel="swap"
-            phx-value-slot={slot}
-          >
-            <.icon name="change" />
-          </button>
+          <div :if={!m["done"] && slot != next} class="actions">
+            <button
+              class="circle tick"
+              title="Registra come mangiato"
+              aria-label={"Registra #{String.downcase(slotname(slot))} come mangiato"}
+              phx-click="done"
+              phx-value-slot={slot}
+            >
+              <.icon name="done" />
+            </button>
+            <button
+              class="circle"
+              title="Cambia pasto"
+              aria-label={"Cambia #{String.downcase(slotname(slot))}"}
+              phx-click="panel"
+              phx-value-panel="swap"
+              phx-value-slot={slot}
+            >
+              <.icon name="change" />
+            </button>
+          </div>
           <div :if={slot == next} class="next-actions">
             <button class="primary" phx-click="done" phx-value-slot={slot}>
               <.icon name="done" />L’ho mangiato

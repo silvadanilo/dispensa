@@ -31,6 +31,7 @@ main .discover[open],main .scan[open]{padding-bottom:16px}
 #how-it-works p{margin-top:12px}
 
 /* Prototype: menu, stock, discovery and meal change */
+.compact .actions{flex-direction:row}
 .next-meal{flex-wrap:wrap;border:2px solid var(--pine)}
 .next-meal .dish-main{flex:1 1 100%}
 .next-actions{display:flex;gap:8px;width:100%;padding-left:6px}
@@ -65,5 +66,5 @@ a.secondary{display:inline-flex;align-items:center;justify-content:center;text-d
   .dish.logged.compact .dish-text{gap:0;min-width:0}
   .dish.logged.compact strong{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 }
-@media(max-width:360px){.heading:has(.week-nav){flex-wrap:wrap}.next-actions{flex-wrap:wrap}}
+@media(max-width:360px){.compact .actions{flex-direction:column}.heading:has(.week-nav){flex-wrap:wrap}.next-actions{flex-wrap:wrap}}
 .quick-modes .from-home{grid-column:1/-1}

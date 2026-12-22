@@ -809,6 +809,22 @@ defmodule DispensaWeb.HomeLiveTest do
     assert Kitchen.load(:home) == saved
   end
 
+  test "a meal other than the next one can be recorded from any day", %{conn: conn, week: week} do
+    {:ok, view, _} = live(recycle(conn), "/")
+    today = :sys.get_state(view.pid).socket.assigns.day
+
+    # Today, dinner can be recorded while earlier meals are still open.
+    view |> element("#dish-dinner [phx-click=done]") |> render_click()
+
+    assert meals(week)["#{today}-dinner"]["done"]
+
+    other = if today == 0, do: 1, else: today - 1
+    render_click(view, "day", %{"value" => "#{other}"})
+    refute has_element?(view, ".next-meal")
+    view |> element("#dish-lunch [phx-click=done]") |> render_click()
+    assert has_element?(view, "#dish-lunch.logged", "Annulla")
+  end
+
   test "the default list leaves out unrecorded meals of past days", %{conn: conn} do
     today = DispensaWeb.Display.today_in_rome()
     {:ok, view, _} = live(recycle(conn), "/?tab=shopping")

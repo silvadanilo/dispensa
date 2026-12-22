@@ -177,7 +177,7 @@ I test simulano entrambe le API senza effettuare chiamate a pagamento. Per la ve
 
 Le sezioni Menù, Scopri, In casa e Spesa restano raggiungibili anche da Importa, Preparazioni, Correzioni e Profilo. Se la pagina contiene una bozza, Dispensa chiede conferma prima di uscire. Il tasto o il gesto **Indietro** chiude il pannello aperto senza lasciare la pagina.
 
-Nel **Menù** di oggi il primo pasto da registrare è in evidenza, con **L’ho mangiato**, **Cambia** e **Altro** per un fuori menù. I pasti registrati si riducono a una riga. **Tempo per cucinare** è sotto i pasti. In **In casa** il pulsante **Finito** azzera la scorta di un prodotto, con **Annulla** per 12 secondi.
+Nel **Menù** di oggi il primo pasto da registrare è in evidenza, con **L’ho mangiato**, **Cambia** e **Altro** per un fuori menù. Per gli altri pasti, anche dei giorni passati, usa il segno di spunta. I pasti registrati si riducono a una riga. **Tempo per cucinare** è sotto i pasti. In **In casa** il pulsante **Finito** azzera la scorta di un prodotto, con **Annulla** per 12 secondi.
 
 In **Spesa** la lista della settimana corrente parte da oggi. I pasti dei giorni passati rimasti da registrare non richiedono acquisti e non impegnano le scorte. Puoi limitarla a un solo giorno o farla partire da un giorno successivo. I pulsanti in alto portano al gruppo di ciascun negozio. Il cerchio vuoto segna l’acquisto e aggiunge le confezioni alle scorte. **Annulla** resta visibile per 12 secondi.
 
