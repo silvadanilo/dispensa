@@ -1,6 +1,6 @@
 defmodule DispensaWeb.ImportLive do
   use Phoenix.LiveView
-  import DispensaWeb.Display, only: [icon: 1, fmt: 1]
+  import DispensaWeb.Display, only: [icon: 1, fmt: 1, flash_banner: 1]
   alias Dispensa.{AiAccess, Barcode, Costs, Discovery, Imports, Kitchen, Product, Stores}
   alias Dispensa.Imports.{Batch, Identities, Resume, Review, Scan, Vision}
   alias DispensaWeb.{Auth, ReceiptSearch}
@@ -15,6 +15,7 @@ defmodule DispensaWeb.ImportLive do
     s =
       s
       |> assign(
+        page_title: "Importa",
         catalog: snapshot,
         public_index: Recovery.index(snapshot)
       )
@@ -242,9 +243,30 @@ defmodule DispensaWeb.ImportLive do
   end
 
   @impl true
+  def handle_event("prepare", params, s) do
+    s = clear_flash(s)
+    a = s.assigns
+
+    cond do
+      not is_nil(a.busy) or not is_nil(a.file) ->
+        {:reply, %{ok: false}, s}
+
+      match?(%{"method" => "local"}, params) ->
+        {:reply, %{ok: true}, assign(s, method: :local, previous_text: a.text)}
+
+      match?(%{"method" => "vision", "consent" => true}, params) and a.photo_read and a.vision ->
+        {:reply, %{ok: true}, assign(s, method: :vision)}
+
+      true ->
+        {:reply, %{ok: false}, s}
+    end
+  end
+
   def handle_event(event, params, s) do
     {:noreply, act(event, params, clear_flash(s), s.assigns)}
   end
+
+  defp act("dismiss", _, s, _), do: s
 
   defp act("upload", _, s, a) do
     for name <- [:photo, :review],
@@ -291,16 +313,6 @@ defmodule DispensaWeb.ImportLive do
         photo_store: nil,
         store_override: nil
       )
-
-  defp act("prepare", %{"method" => "local"}, s, %{file: nil} = a),
-    do: assign(s, method: :local, previous_text: a.text)
-
-  defp act("prepare", %{"method" => "vision", "consent" => true}, s, %{
-         photo_read: true,
-         file: nil,
-         vision: true
-       }),
-       do: assign(s, method: :vision)
 
   defp act("text", %{"text" => text}, s, _) when is_binary(text) and byte_size(text) <= 64000,
     do: transcription(s, text)
@@ -955,24 +967,33 @@ defmodule DispensaWeb.ImportLive do
           if a.mode == :receipt do
             push_event(s, "scan-ready", %{})
           else
-            put_flash(
-              s,
+            s
+            |> push_event("scan-done", %{})
+            |> put_flash(
               :info,
               "Lettura completata. Verifica e correggi le righe prima di proseguire."
             )
           end
 
         {:ok, {:error, :busy}} ->
-          put_flash(s, :error, "È già in corso una scansione. Riprova tra pochi secondi.")
+          s
+          |> push_event("scan-done", %{})
+          |> put_flash(:error, "È già in corso una scansione. Riprova tra pochi secondi.")
 
         {:ok, {:error, :invalid_image}} ->
-          put_flash(s, :error, "Immagine non valida. Seleziona un altro ritaglio.")
+          s
+          |> push_event("scan-done", %{})
+          |> put_flash(:error, "Immagine non valida. Seleziona un altro ritaglio.")
 
         {:ok, {:error, msg}} when is_binary(msg) ->
-          put_flash(s, :error, msg)
+          s
+          |> push_event("scan-done", %{})
+          |> put_flash(:error, msg)
 
         _ ->
-          put_flash(s, :error, "Lettura non riuscita. Riprova o trascrivi le righe.")
+          s
+          |> push_event("scan-done", %{})
+          |> put_flash(:error, "Lettura non riuscita. Riprova o trascrivi le righe.")
       end
 
     {:noreply, next}

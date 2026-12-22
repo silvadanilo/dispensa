@@ -7,5 +7,10 @@
   "display": "standalone",
   "background_color": "#f8f7f1",
   "theme_color": "#164b3c",
-  "icons": [{"src":"/art/logo.svg","type":"image/svg+xml","sizes":"any","purpose":"any"}]
+  "icons": [
+    {"src": "/art/icon-192.png", "type": "image/png", "sizes": "192x192", "purpose": "any"},
+    {"src": "/art/icon-512.png", "type": "image/png", "sizes": "512x512", "purpose": "any"},
+    {"src": "/art/icon-maskable-512.png", "type": "image/png", "sizes": "512x512", "purpose": "maskable"},
+    {"src": "/art/logo.svg", "type": "image/svg+xml", "sizes": "any", "purpose": "any"}
+  ]
 }

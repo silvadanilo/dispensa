@@ -1,6 +1,6 @@
 <% m = @meals[Kitchen.key({@day, @slot})] %>
 <p class="eyebrow">{slotname(@slot)} · {datelabel(@date)}</p>
-<h2>Cosa ti va?</h2>
+<h2 id="pop-title">Cosa ti va?</h2>
 <p :if={m} class="muted">{@recipes[m["id"]]["name"]}</p>
 <button :if={m["pin"]} class="secondary" phx-click="pin" phx-value-slot={@slot}>
   <.icon name="pin" />Sblocca il pasto per cambiarlo
@@ -35,7 +35,7 @@
   </button>
   <h3>Oppure scegli tu</h3>
   <button :for={r <- options(assigns)} class="option" phx-click="choose" phx-value-id={r["id"]}>
-    <img width="50" alt="" src={"/art/#{art(r["id"],@slot)}.svg"} />
+    <img width="50" height="50" alt="" src={"/art/#{art(r["id"],@slot)}.svg"} />
     <span>
       {r["name"]}<small>{if r["template"], do: "Dal catalogo · " }{mode(r["mode"])} · {round(Planner.totals(@foods,r["items"]).kcal)} kcal</small>
     </span>

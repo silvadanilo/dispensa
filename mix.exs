@@ -12,7 +12,7 @@ defmodule Dispensa.MixProject do
       aliases: [
         setup: ["deps.get", "ecto.create", "ecto.migrate", "assets"],
         assets: ["compile", "dispensa.assets"],
-        test: ["ecto.create --quiet", "ecto.migrate --quiet", "test"]
+        test: ["ecto.create --quiet", "ecto.migrate --quiet", "dispensa.assets", "test"]
       ]
     ]
   end

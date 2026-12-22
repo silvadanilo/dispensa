@@ -200,7 +200,9 @@ defmodule DispensaWeb.ChangesLiveTest do
     type_command(c.view, "scambia pranzo e cena")
     {:ok, _} = Kitchen.save(Kitchen.load(:home), put_in(c.initial, ["stock", "my-a"], 50))
     confirm(c.view)
-    assert_redirect(c.view, "/correzioni?day=#{Date.day_of_week(c.date) - 1}")
+    {path, flash} = assert_redirect(c.view)
+    assert path == "/correzioni?day=#{Date.day_of_week(c.date) - 1}"
+    assert flash["error"] =~ "Menù modificato altrove"
     next = Kitchen.load(:home).body
     assert next["stock"]["my-a"] == 50
     assert next["weeks"] == c.initial["weeks"]

@@ -1,17 +1,14 @@
+<a class="sr-only" href="#imports">Vai al contenuto</a>
+<div class="lost" role="status">
+  Connessione interrotta. Controlla l’importazione prima di riprovare.
+</div>
 <main id="imports">
   <div class="imp-bar">
     <a href="/?tab=pantry"><.icon name="back" />In casa</a>
     <button :if={@file} phx-click="reset" class="secondary">Nuova lettura</button>
     <span :if={!@file} class="pill">Solo per te</span>
   </div>
-  <div
-    :for={k <- [:error, :info]}
-    :if={Phoenix.Flash.get(@flash, k)}
-    class={["imp-status", k]}
-    role="status"
-  >
-    {Phoenix.Flash.get(@flash, k)}
-  </div>
+  <.flash_banner flash={@flash} class="imp-status" id="import-flash" />
   <p class="eyebrow">{if @file, do: "Controllo dei prodotti", else: "Scorte e acquisti"}</p>
   <h1>{if @file, do: "Rivedi l’importazione", else: "Cosa hai in casa?"}</h1>
   <div :if={!@file} class="imp-start">
@@ -38,7 +35,7 @@
         class={if kind == @mode, do: "primary", else: "secondary"}
         phx-click="mode"
         phx-value-type={kind}
-        aria-pressed={kind == @mode}
+        aria-pressed={to_string(kind == @mode)}
         disabled={@busy != nil}
       >
         {label}
@@ -56,7 +53,7 @@
               do: "articoli, sconti, totale e data di acquisto",
               else: "i prodotti e le etichette"}. Togli dati personali, carte e pagamenti prima dell’invio.
           </p>
-          <canvas aria-label="Anteprima del ritaglio"></canvas>
+          <canvas role="img" aria-label="Anteprima del ritaglio"></canvas>
           <div class="fields">
             <label :for={
               {key, name} <- [
@@ -308,7 +305,12 @@
                     else: "#{length(r.lines)} righe raggruppate"}
                 </small>
                 <small :if={@others[r.key]}>Per altri</small>
-                <small :if={@item["changes"][@known[r.key]]}>Movimento già registrato</small>
+                <small :if={@item["changes"][@known[r.key]]["undone"]}>Movimento annullato</small>
+                <small :if={
+                  @item["changes"][@known[r.key]] && !@item["changes"][@known[r.key]]["undone"]
+                }>
+                  Movimento già registrato
+                </small>
               </span>
               <span>{money(r.paid)}</span>
             </button>
@@ -517,7 +519,7 @@
           phx-click="pick"
           phx-value-key={r.key}
           disabled={r.match == :excluded}
-          aria-expanded={@picked == r.key}
+          aria-expanded={to_string(@picked == r.key)}
         >
           <div>
             <small :if={r.product["brand"]}>{r.product["brand"]}</small>
@@ -645,6 +647,7 @@
                 type="search"
                 name="q"
                 value={@query}
+                maxlength="200"
                 placeholder="Nome, ingrediente, marca o codice"
                 phx-debounce="160"
               />
@@ -874,7 +877,7 @@
                   line.food["unit"]
                 }>{line.food["unit"]}</option>
               <option
-                  :if={line.pack && (!purchase || line.bought)}
+                  :if={line.pack}
                   value="pack"
                 >Intere da {fmt(line.pack)} {line.food["unit"]}</option>
             </select>

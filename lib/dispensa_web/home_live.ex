@@ -1,7 +1,18 @@
 defmodule DispensaWeb.HomeLive do
   use Phoenix.LiveView
   import DispensaWeb.Display
-  alias Dispensa.{Discovery, DynamicRecipes, Intake, Kitchen, Planner, Product, Profile, Stores}
+
+  alias Dispensa.{
+    Barcode,
+    Discovery,
+    DynamicRecipes,
+    Intake,
+    Kitchen,
+    Planner,
+    Product,
+    Profile,
+    Stores
+  }
 
   @slots ~w(breakfast lunch snack dinner)
   @modes ~w(any instant express cook)
@@ -18,11 +29,14 @@ defmodule DispensaWeb.HomeLive do
     if connected?(socket), do: Discovery.subscribe()
     catalog = Discovery.snapshot()
 
+    tab = if params["tab"] == "pantry", do: "pantry", else: "menu"
+
     socket =
       socket
       |> assign(
+        page_title: tab_title(tab),
         today: today,
-        tab: if(params["tab"] == "pantry", do: "pantry", else: "menu"),
+        tab: tab,
         query: "",
         range: "week",
         store: "",
@@ -32,6 +46,8 @@ defmodule DispensaWeb.HomeLive do
         product_id: nil,
         lookup: nil,
         draft: %{},
+        draft_code: nil,
+        draft_rev: 0,
         edit: %{},
         edit_name: "",
         base_foods: catalog.foods,
@@ -155,6 +171,7 @@ defmodule DispensaWeb.HomeLive do
     filter = if tab == "catalog" and a.prefs["preferred"] != [], do: "mine", else: ""
 
     assign(s,
+      page_title: tab_title(tab),
       tab: tab,
       panel: nil,
       lookup: nil,
@@ -206,7 +223,7 @@ defmodule DispensaWeb.HomeLive do
         {:ok, b} = Kitchen.generate(body, a.week, a.foods, a.recipes)
 
         s
-        |> assign(tab: "menu")
+        |> assign(tab: "menu", page_title: tab_title("menu"))
         |> persist(b)
         |> put_flash(:info, "Obiettivi salvati e settimana aggiornata.")
 
@@ -395,7 +412,10 @@ defmodule DispensaWeb.HomeLive do
 
       r && Planner.suggestible?(r, a.foods) && Kitchen.available?(a.b, r, a.foods) &&
           slot in r["slots"] ->
-        save_meal(assign(s, tab: "menu"), a, a.b, k, %{"id" => id, "pin" => true})
+        save_meal(assign(s, tab: "menu", page_title: tab_title("menu")), a, a.b, k, %{
+          "id" => id,
+          "pin" => true
+        })
 
       true ->
         put_flash(
@@ -471,7 +491,7 @@ defmodule DispensaWeb.HomeLive do
   defp act("candidate", %{"code" => code}, s, a) do
     if row = a.candidates[code] do
       draft = row |> Map.merge(row["preview"] || %{}) |> Map.put("candidate", true)
-      socket = assign(s, panel: "new", lookup: nil, draft: draft)
+      socket = assign(s, panel: "new", lookup: nil, draft: draft, draft_code: code, draft_rev: 0)
 
       if is_nil(row["check"]) do
         act("lookup", %{"code" => code}, socket, socket.assigns)
@@ -515,33 +535,56 @@ defmodule DispensaWeb.HomeLive do
     end
   end
 
-  defp act("new", _, s, _), do: assign(s, panel: "new", draft: %{}, lookup: nil)
+  defp act("new", _, s, _),
+    do: assign(s, panel: "new", draft: %{}, draft_code: nil, draft_rev: 0, lookup: nil)
 
-  defp act("lookup", %{"code" => code}, s, %{lookup: nil} = a) when byte_size(code) in 8..64 do
+  defp act("draft-code", %{"code" => raw}, s, %{panel: "new"} = a) when is_binary(raw) do
+    if a.draft["candidate"] == true do
+      s
+    else
+      trimmed = String.trim(raw)
+      code = if trimmed == "", do: nil, else: Barcode.normalize(trimmed) || trimmed
+      assign(s, draft: Map.put(a.draft, "barcode", code))
+    end
+  end
+
+  defp act("lookup", %{"code" => raw}, s, %{lookup: nil} = a) when is_binary(raw) do
     candidate = a.draft["candidate"] == true
-    code = if candidate, do: a.draft["barcode"], else: code
-    topic = Product.uid()
-    Phoenix.PubSub.subscribe(Dispensa.PubSub, topic)
+    cleaned = raw |> String.trim() |> then(&Regex.replace(~r/[\s-]+/, &1, ""))
+    code = if candidate, do: a.draft["barcode"], else: cleaned
 
-    case Oban.insert(
-           Dispensa.LookupWorker.new(%{
-             "code" => code,
-             "topic" => topic,
-             "candidate" => candidate
-           })
-         ) do
-      {:ok, _} ->
-        Process.send_after(
-          self(),
-          {:preview, topic, {:error, "Tempo scaduto. Inserisci l’etichetta a mano."}},
-          15_000
-        )
+    if is_binary(code) and byte_size(code) in 8..64 do
+      topic = Product.uid()
+      Phoenix.PubSub.subscribe(Dispensa.PubSub, topic)
 
-        assign(s, lookup: topic)
+      case Oban.insert(
+             Dispensa.LookupWorker.new(%{
+               "code" => code,
+               "topic" => topic,
+               "candidate" => candidate
+             })
+           ) do
+        {:ok, _} ->
+          Process.send_after(
+            self(),
+            {:preview, topic, {:error, "Tempo scaduto. Inserisci l’etichetta a mano."}},
+            15_000
+          )
 
-      _ ->
-        Phoenix.PubSub.unsubscribe(Dispensa.PubSub, topic)
-        put_flash(s, :error, "Ricerca non disponibile.")
+          draft =
+            case Barcode.normalize(code) do
+              nil -> a.draft
+              valid -> Map.put(a.draft, "barcode", valid)
+            end
+
+          assign(s, lookup: topic, draft: draft)
+
+        _ ->
+          Phoenix.PubSub.unsubscribe(Dispensa.PubSub, topic)
+          put_flash(s, :error, "Ricerca non disponibile.")
+      end
+    else
+      put_flash(s, :error, "Controlla le cifre del codice a barre.")
     end
   end
 
@@ -648,7 +691,8 @@ defmodule DispensaWeb.HomeLive do
       range: "week",
       store: "",
       filter: "",
-      tab: "catalog"
+      tab: "catalog",
+      page_title: tab_title("catalog")
     )
     |> persist(b)
   end
@@ -715,7 +759,11 @@ defmodule DispensaWeb.HomeLive do
                else: %{}
 
           {:noreply,
-           assign(s, draft: Map.merge(Map.drop(original, Dispensa.Nutrients.keys()), draft))}
+           assign(s,
+             draft: Map.merge(Map.drop(original, Dispensa.Nutrients.keys()), draft),
+             draft_code: draft["barcode"],
+             draft_rev: s.assigns.draft_rev + 1
+           )}
 
         {:error, msg} ->
           {:noreply, put_flash(s, :error, msg)}
@@ -745,4 +793,11 @@ defmodule DispensaWeb.HomeLive do
 
   @impl true
   def render(assigns), do: DispensaWeb.Screens.home(assigns)
+
+  defp tab_title("menu"), do: "Menù"
+  defp tab_title("catalog"), do: "Scopri"
+  defp tab_title("pantry"), do: "In casa"
+  defp tab_title("shopping"), do: "Spesa"
+  defp tab_title("settings"), do: "Preferenze"
+  defp tab_title(_), do: "Menù"
 end

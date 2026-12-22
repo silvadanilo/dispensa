@@ -1,4 +1,5 @@
-<div id="kitchen" phx-hook="Kitchen">
+<div id="kitchen" phx-hook="Kitchen" data-tab={@tab}>
+  <a class="sr-only" href="#main-content">Vai al contenuto</a>
   <header>
     <div class="top">
       <button class="brand" phx-click="nav" phx-value-tab="menu">
@@ -15,6 +16,7 @@
             ]
           }
           class={@tab == id && "active"}
+          aria-current={if @tab == id, do: "page"}
           phx-click="nav"
           phx-value-tab={id}
         >
@@ -24,6 +26,7 @@
       <button
         class={["circle", @tab == "settings" && "active"]}
         aria-label="Obiettivi e impostazioni"
+        aria-current={if @tab == "settings", do: "page"}
         title="Obiettivi e impostazioni"
         phx-click="nav"
         phx-value-tab="settings"
@@ -33,7 +36,7 @@
     </div>
   </header>
   <div class="lost" role="status">Connessione interrotta. Riconnessione in corso…</div>
-  <main>
+  <main id="main-content">
     <%= case @tab do %>
       <% "menu" -> %>
         {menu(assigns)}
@@ -51,7 +54,7 @@
       id={"pop-#{@panel}"}
       role="dialog"
       aria-modal="true"
-      aria-label={if @panel == "times", do: "Tempo per cucinare", else: "Dettagli"}
+      aria-labelledby="pop-title"
     >
       <button class="circle close" aria-label="Chiudi" phx-click="close">
         <.icon name="close" />
@@ -70,13 +73,5 @@
       <% end %>
     </article>
   </div>
-  <button
-    :for={k <- [:info, :error]}
-    :if={Phoenix.Flash.get(@flash, k)}
-    class={["notice", k]}
-    role="status"
-    phx-click="dismiss"
-  >
-    {Phoenix.Flash.get(@flash, k)}<.icon name="close" />
-  </button>
+  <.flash_banner flash={@flash} class="notice" id="home-flash" />
 </div>

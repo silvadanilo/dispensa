@@ -683,9 +683,30 @@ defmodule DispensaWeb.HomeLiveTest do
     assert job.args["code"] == "11111111"
     assert :ok = Dispensa.LookupWorker.perform(job)
     assert render(view) =~ "Controlla il codice a barre"
+    assert has_element?(view, "#product-manual-ready")
     render_click(view, "dismiss")
     assert has_element?(view, "#pop-new")
     assert body()["foods"] == %{}
+
+    # Typing a valid barcode (even with spaces) preserves it when saving manually without OFF.
+    render_change(view, "draft-code", %{"code" => "800 1234 567897"})
+
+    view
+    |> form("#product-manual-ready", %{
+      "name" => "Hummus manuale",
+      "brand" => "Casa",
+      "store" => "Lidl",
+      "unit" => "g",
+      "pack" => "200",
+      "kcal" => "220",
+      "protein" => "7",
+      "carbs" => "15",
+      "fat" => "14"
+    })
+    |> render_submit()
+
+    saved = body()["foods"] |> Map.values() |> Enum.find(&(&1["name"] == "Hummus manuale"))
+    assert saved["barcode"] == "8001234567897"
   end
 
   test "store preferences are independent of targets, diary and stock", %{view: view} do

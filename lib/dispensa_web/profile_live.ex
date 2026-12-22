@@ -3,7 +3,7 @@ defmodule DispensaWeb.ProfileLive do
 
   alias Dispensa.{AiAccess, Discovery, Interview, Kitchen, Profile, Progress, Stores}
   alias DispensaWeb.Auth
-  import DispensaWeb.Display, only: [fmt: 1, today_in_rome: 0]
+  import DispensaWeb.Display, only: [fmt: 1, today_in_rome: 0, flash_banner: 1]
 
   @impl true
   def mount(_params, _session, socket) do
@@ -13,6 +13,7 @@ defmodule DispensaWeb.ProfileLive do
     {:ok,
      socket
      |> assign(
+       page_title: "Profilo",
        doc: doc,
        today: today_in_rome(),
        ai: Interview.available?(),
@@ -247,7 +248,7 @@ defmodule DispensaWeb.ProfileLive do
           :error,
           "Profilo cambiato su un altro dispositivo. Controlla i dati e riprova."
         )
-        |> redirect(to: "/profilo")
+        |> push_navigate(to: "/profilo")
 
       _ ->
         put_flash(s, :error, "Salvataggio non riuscito.")

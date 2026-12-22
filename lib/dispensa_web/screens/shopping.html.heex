@@ -19,7 +19,7 @@
       {label, value} <- [{"Pasti consumati", cost.consumed}, {"Da comprare", cost.needed}]
     }>
       <span class="eyebrow">{label}</span>
-      <h3>{Dispensa.Costs.euro(value.cents)}</h3>
+      <p class="stat-value">{Dispensa.Costs.euro(value.cents)}</p>
       <small :if={value.missing > 0}>
         {if value.cents, do: "Parziale · "}Senza prezzo per {value.missing}
         {if value.missing == 1, do: "prodotto", else: "prodotti"}

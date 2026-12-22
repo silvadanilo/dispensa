@@ -2,7 +2,9 @@ defmodule DispensaWeb.PreparationLive do
   use Phoenix.LiveView
 
   alias Dispensa.{Discovery, Kitchen, Planner, Preparations}
-  import DispensaWeb.Display, only: [fmt: 1, icon: 1, nutrition: 1, matches_text?: 2]
+
+  import DispensaWeb.Display,
+    only: [fmt: 1, icon: 1, nutrition: 1, matches_text?: 2, flash_banner: 1]
 
   @empty %{"qty" => %{}, "name" => "", "yield" => "", "search" => ""}
 
@@ -13,6 +15,7 @@ defmodule DispensaWeb.PreparationLive do
     {:ok,
      socket
      |> assign(
+       page_title: "Preparazioni e avanzi",
        catalog: Discovery.snapshot().foods,
        draft: @empty
      )

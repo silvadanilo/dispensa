@@ -12,7 +12,8 @@ defmodule DispensaWeb.ChangesLive do
       datelabel: 1,
       slotname: 1,
       nutrition: 1,
-      sorted: 1
+      sorted: 1,
+      flash_banner: 1
     ]
 
   @impl true
@@ -30,6 +31,7 @@ defmodule DispensaWeb.ChangesLive do
     {:ok,
      socket
      |> assign(
+       page_title: "Correggi i pasti",
        date: date,
        monday: monday,
        recipes: Map.merge(Kitchen.catalog("recipes"), doc.body["recipes"]),
@@ -173,7 +175,7 @@ defmodule DispensaWeb.ChangesLive do
       :stale ->
         s
         |> put_flash(:error, "Menù modificato altrove. Controlla di nuovo prima di confermare.")
-        |> redirect(to: "/correzioni?day=#{Date.day_of_week(a.date) - 1}")
+        |> push_navigate(to: "/correzioni?day=#{Date.day_of_week(a.date) - 1}")
 
       _ ->
         put_flash(s, :error, "Salvataggio non riuscito. Riprova.")

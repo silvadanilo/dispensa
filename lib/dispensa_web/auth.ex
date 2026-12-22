@@ -255,7 +255,8 @@ defmodule DispensaWeb.SessionController do
   end
 
   defp form(conn, page, reason) do
-    conn |> put_view(html: AccountHTML) |> render(page, error: reason)
+    title = if page == :login, do: "Accedi", else: "Registrati"
+    conn |> put_view(html: AccountHTML) |> render(page, error: reason, page_title: title)
   end
 
   defp disconnect(conn) do
@@ -298,7 +299,11 @@ defmodule DispensaWeb.InvitationController do
   defp list(conn, created) do
     conn
     |> put_view(html: AccountHTML)
-    |> render(:invites, created: created, invites: Accounts.list_invitations(:home))
+    |> render(:invites,
+      created: created,
+      invites: Accounts.list_invitations(:home),
+      page_title: "Inviti"
+    )
   end
 
   def revoke(conn, %{"id" => raw_id}) do

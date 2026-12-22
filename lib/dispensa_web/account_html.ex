@@ -161,6 +161,5 @@ defmodule DispensaWeb.AccountHTML do
   defp message(:password), do: "Scegli una password di almeno 12 caratteri e non più di 256 byte."
   defp message(:taken), do: "Nome utente già in uso. Scegline un altro con lo stesso invito."
 
-  defp expires(seconds),
-    do: seconds |> DateTime.from_unix!() |> Calendar.strftime("%d/%m/%Y alle %H:%M UTC")
+  defp expires(seconds), do: DispensaWeb.Display.format_rome(seconds)
 end

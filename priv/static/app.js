@@ -1,12 +1,22 @@
 const csrf = document.querySelector("meta[name=csrf-token]").content
+
+const focusables = root => [...root.querySelectorAll(
+  'button:not(:disabled),a[href],input:not(:disabled):not([type=hidden]),select:not(:disabled),textarea:not(:disabled),summary,[tabindex]:not([tabindex="-1"])'
+)].filter(el => !el.closest('[hidden]') && !(el.closest('details:not([open])') && !el.closest('summary')))
+
 const Kitchen = {
   mounted() {
+    this.tab = this.el.dataset.tab
     this.updatePanel()
     this.onKey = event => {
       if (!this.panel || event.key !== 'Tab') return
-      const focus = [...this.panel.querySelectorAll("button:not(:disabled),a,input:not(:disabled),select,textarea")]
+      const focus = focusables(this.panel)
+      if (!focus.length) return
       const first = focus[0], last = focus.at(-1)
-      if (event.shiftKey && document.activeElement === first) {
+      if (!this.panel.contains(document.activeElement)) {
+        event.preventDefault()
+        first.focus()
+      } else if (event.shiftKey && document.activeElement === first) {
         event.preventDefault()
         last.focus()
       } else if (!event.shiftKey && document.activeElement === last) {
@@ -15,24 +25,41 @@ const Kitchen = {
       }
     }
     this.onClick = event => {
-      if (event.target.closest('button[phx-click="nav"]')) window.scrollTo(0,0)
+      if (event.target.closest('button[phx-click="nav"]')) window.scrollTo(0, 0)
     }
     document.addEventListener('keydown', this.onKey)
     this.el.addEventListener('click', this.onClick)
   },
-  updated() { this.updatePanel() },
+  updated() {
+    if (this.el.dataset.tab && this.el.dataset.tab !== this.tab) {
+      this.tab = this.el.dataset.tab
+      window.scrollTo(0, 0)
+    }
+    this.updatePanel()
+  },
   destroyed() {
     document.removeEventListener('keydown', this.onKey)
     this.el.removeEventListener('click', this.onClick)
+    this.setInert(false)
     clearTimeout(this.timer)
+  },
+  setInert(active) {
+    this.el.querySelectorAll(':scope > header, :scope > main').forEach(el => {
+      el.inert = active
+    })
   },
   updatePanel() {
     const next = this.el.querySelector('[role=dialog]')
     if (next !== this.panel) {
+      this.setInert(!!next)
       if (next) {
         if (!this.panel) this.before = document.activeElement
-        next.querySelector('.close').focus({preventScroll:true})
-      } else if (this.before) this.before.focus({preventScroll:true})
+        const target = next.querySelector('.close') || focusables(next)[0]
+        target?.focus({preventScroll: true})
+      } else {
+        if (this.before?.isConnected) this.before.focus({preventScroll: true})
+        this.before = null
+      }
       this.panel = next
     }
     clearTimeout(this.timer)
@@ -40,10 +67,11 @@ const Kitchen = {
     if (notice) this.timer = setTimeout(() => this.pushEvent("dismiss", {}), 4000)
   }
 }
+
 const Profile = {
   mounted() { this.stage = this.el.dataset.stage },
   updated() {
-    if (this.stage !== this.el.dataset.stage || this.el.querySelector('.status-banner')) {
+    if (this.stage !== this.el.dataset.stage) {
       this.stage = this.el.dataset.stage
       window.scrollTo(0, 0)
     }
@@ -92,6 +120,9 @@ const Voice = {
   mounted() {
     this.button = this.el.querySelector('[data-record]')
     this.status = this.el.querySelector('#recording-status')
+    this.uploading = false
+    this.sawUploadEntry = false
+    this.wasBusy = this.el.dataset.busy === 'yes'
     this.button.addEventListener('click', () => this.record())
     this.onHide = () => { if (document.hidden) this.stop(true) }
     document.addEventListener('visibilitychange', this.onHide)
@@ -103,55 +134,105 @@ const Voice = {
   },
   updated() {
     if (this.unsupported) this.button.disabled = true
+    const busy = this.el.dataset.busy === 'yes'
+    const hasEntry = !!this.el.querySelector('#audio-upload [data-upload-entry]')
+    if (hasEntry) this.sawUploadEntry = true
+    if (busy) {
+      this.uploading = false
+      this.sawUploadEntry = false
+    } else if (this.uploading) {
+      const hasError = !!document.querySelector('.status-banner.error')
+      if ((this.sawUploadEntry && !hasEntry) || hasError) {
+        this.uploading = false
+        this.sawUploadEntry = false
+      }
+    }
+    if (this.wasBusy && !busy && !document.querySelector('.status-banner.error')) {
+      this.status.textContent = 'Controlla la trascrizione prima di procedere.'
+    }
+    this.wasBusy = busy
     if (this.recorder) {
-      if (this.el.dataset.busy === 'yes') this.stop(true)
+      if (busy) this.stop(true)
       else this.state(this.recorder.state === 'recording')
+    } else if (this.uploading) {
+      this.state(false)
     }
   },
   destroyed() {
     this.unmounted = true
     document.removeEventListener('visibilitychange', this.onHide)
     this.stop(true)
+    this.releaseStream()
   },
-  disconnected() { this.stop(true) },
+  disconnected() {
+    this.uploading = false
+    this.stop(true)
+    this.releaseStream()
+  },
+  releaseStream() {
+    this.stream?.getTracks().forEach(t => t.stop())
+    this.stream = null
+  },
   state(active) {
-    const disabled = this.el.dataset.busy === 'yes' || (!!this.recorder && !active)
+    const busy = this.el.dataset.busy === 'yes' || this.uploading
+    const disabled = busy || (!!this.recorder && !active)
     this.button.textContent = active ? 'Termina e trascrivi' : 'Registra vocale'
     this.button.classList.toggle('recording', active)
     this.button.disabled = this.unsupported || disabled
-    this.el.querySelector('#message-form .primary').disabled = active || disabled
+    const submit = this.el.querySelector('#message-form .primary')
+    if (submit) submit.disabled = active || disabled
   },
   stop(discard) {
     this.discard = discard
     clearTimeout(this.timer)
-    if (this.recorder?.state === 'recording') this.recorder.stop()
-    this.stream?.getTracks().forEach(t => t.stop())
+    if (this.recorder?.state === 'recording') {
+      this.recorder.stop()
+      if (discard || this.unmounted) this.releaseStream()
+    } else {
+      this.releaseStream()
+    }
     if (!this.unmounted) this.state(false)
   },
   async record() {
     if (this.recorder?.state === 'recording') { this.stop(false); return }
-    if (this.waiting || this.recorder || this.el.dataset.busy === 'yes') return
+    if (this.waiting || this.uploading || this.recorder || this.el.dataset.busy === 'yes') return
     this.waiting = true
     this.discard = false
     try {
       const mime = ['audio/webm;codecs=opus','audio/mp4','audio/ogg;codecs=opus'].find(t => MediaRecorder.isTypeSupported(t))
       if (!mime) throw new Error('unsupported')
       this.stream = await navigator.mediaDevices.getUserMedia({audio:true})
-      if (this.discard || this.unmounted || this.el.dataset.busy === 'yes' || document.hidden) { this.stop(true); return }
+      if (this.discard || this.unmounted || this.el.dataset.busy === 'yes' || document.hidden) {
+        this.releaseStream()
+        return
+      }
       this.recorder = new MediaRecorder(this.stream, {mimeType: mime, audioBitsPerSecond:64000})
       const chunks = []
       this.recorder.ondataavailable = e => { if (e.data.size) chunks.push(e.data) }
-      this.recorder.onerror = () => this.stop(true)
+      this.recorder.onerror = () => {
+        this.discard = true
+        clearTimeout(this.timer)
+        this.releaseStream()
+        this.recorder = null
+        if (!this.unmounted) {
+          this.status.textContent = 'Registrazione interrotta. Riprova o scrivi il messaggio.'
+          this.state(false)
+        }
+      }
       this.recorder.onstop = async () => {
-        this.stop(this.discard)
+        clearTimeout(this.timer)
+        this.releaseStream()
         try {
           if (this.unmounted || this.discard || !chunks.length) return
           this.status.textContent = 'Preparazione del vocale…'
           const file = await voiceWav(chunks)
           if (this.unmounted || this.discard || document.hidden || this.el.dataset.busy === 'yes') return
-          this.status.textContent = 'Controlla la trascrizione prima di inviarla.'
+          this.uploading = true
+          this.sawUploadEntry = false
+          this.status.textContent = 'Caricamento e trascrizione…'
           this.upload('voice', [file])
         } catch {
+          this.uploading = false
           this.status.textContent = 'Audio non leggibile. Riprova o scrivi il messaggio.'
         } finally {
           this.recorder = null
@@ -167,8 +248,11 @@ const Voice = {
       this.timer = setTimeout(() => this.stop(false), 60000)
     } catch {
       this.recorder = null
-      this.stop(true)
-      this.status.textContent = 'Microfono non disponibile. Verifica i permessi o scrivi il messaggio.'
+      this.releaseStream()
+      if (!this.unmounted) {
+        this.state(false)
+        this.status.textContent = 'Microfono non disponibile. Verifica i permessi o scrivi il messaggio.'
+      }
     } finally { this.waiting = false }
   }
 }

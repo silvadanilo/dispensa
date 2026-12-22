@@ -23,16 +23,16 @@
 .profile-numbers div{padding:11px 9px;border-radius:13px;background:var(--cream)}
 .profile-numbers b{font-size:20px}
 .profile-page .store-choice{grid-template-columns:auto minmax(0,1fr)}
-.profile-page .status-banner,.check-in{justify-content:space-between;align-items:center;gap:14px;border:1px solid #b2d8be;background:var(--soft);text-align:left;padding:13px 15px;border-radius:14px;font-size:15px}
+.profile-page .status-banner,.check-in{display:flex;justify-content:space-between;align-items:center;gap:14px;border:1px solid #b2d8be;background:var(--soft);text-align:left;padding:12px 14px;border-radius:14px;font-size:15px}
 .profile-page .status-banner.error{background:#fff0d6;color:#743404;border-color:#ffc492}
 .check-in{margin-bottom:14px;color:var(--pine);font-weight:600}
 .profile-page .status-banner{position:sticky;top:8px;z-index:5}
-.profile-page .status-banner span{font-size:21px}
 .profile-page .narrow .voice-card{gap:8px}
 .voice-card #message-form{margin:0;gap:10px}
 .voice-card textarea{min-height:84px;resize:vertical}
 .voice-card input[hidden]{display:none}
 .voice-card #audio-upload{margin-top:0}
+.voice-card #audio-upload[hidden]{display:none}
 .voice-card [data-record].recording{color:#7b351d;background:#ffe0cc}
 #conversation{display:flex;flex-direction:column;gap:12px;max-height:43dvh;overflow-y:auto;scrollbar-width:thin;padding-right:4px}
 .bubble{padding:14px 18px;font-size:16px;max-width:91%;border-radius:18px;white-space:pre-wrap;overflow-wrap:anywhere}

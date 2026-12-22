@@ -12,6 +12,16 @@ defmodule DispensaWeb.Layouts do
     defp asset(unquote(name)), do: unquote("/" <> name <> "?v=" <> digest)
   end
 
+  for {app, name} <- [phoenix: "phoenix.min.js", phoenix_live_view: "phoenix_live_view.min.js"] do
+    path = Path.join([Application.app_dir(app), "priv", "static", name])
+    @external_resource path
+    digest =
+      :crypto.hash(:sha256, File.read!(path)) |> Base.encode16(case: :lower) |> binary_part(0, 16)
+
+    defp asset(unquote("vendor/" <> name)),
+      do: unquote("/vendor/" <> name <> "?v=" <> digest)
+  end
+
   def root(assigns) do
     ~H"""
     <!DOCTYPE html>
@@ -19,20 +29,23 @@ defmodule DispensaWeb.Layouts do
       <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-        <meta name="theme-color" content="#164b3c" />
+        <meta name="theme-color" media="(prefers-color-scheme: light)" content="#164b3c" />
+        <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0f231d" />
+        <meta name="apple-mobile-web-app-title" content="Dispensa" />
         <meta name="csrf-token" content={Plug.CSRFProtection.get_csrf_token()} />
-        <title>Dispensa</title>
+        <.live_title default="Dispensa" suffix=" · Dispensa">{assigns[:page_title]}</.live_title>
         <link rel="icon" type="image/svg+xml" href="/art/logo.svg" />
+        <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
         <link rel="manifest" href="/manifest.webmanifest" />
         <link rel="stylesheet" href={asset("app.css")} />
         <link rel="stylesheet" href={asset("accounts.css")} />
         <link rel="stylesheet" href={asset("profile.css")} />
         <link rel="stylesheet" href={asset("progress.css")} />
-        <script defer src="/vendor/phoenix.min.js">
-        </script>
-        <script defer src="/vendor/phoenix_live_view.min.js">
-        </script>
         <link rel="stylesheet" href={asset("imports.css")} />
+        <script defer src={asset("vendor/phoenix.min.js")}>
+        </script>
+        <script defer src={asset("vendor/phoenix_live_view.min.js")}>
+        </script>
         <script defer src={asset("capture.js")}>
         </script>
         <script defer src={asset("app.js")}>

@@ -23,7 +23,7 @@ a.shops-link span{flex:1}
 #imports .imp-totals{background:var(--soft);padding:14px;border-radius:12px;gap:8px}
 .imp-alert,.imp-status,.check-me.pill{background:#ffead6;color:#894009}
 .imp-alert,.imp-status{padding:10px 12px;border-radius:12px;font-size:14px}
-.imp-status{position:sticky;z-index:5;top:8px;margin-bottom:12px;box-shadow:var(--shadow)}
+.imp-status{position:sticky;z-index:5;top:8px;margin-bottom:12px;box-shadow:var(--shadow);display:flex;align-items:center;justify-content:space-between;gap:10px}
 .imp-status.info{color:var(--pine);background:var(--soft)}
 .imp-view{margin:10px 0}
 .imp-row,.imp-line{border-top:1px solid var(--faint);padding-top:12px}
@@ -48,7 +48,7 @@ a.shops-link span{flex:1}
   #imports input[type=date]{max-width:100%;appearance:none;min-height:46px}
   #imports .imp-totals{font-size:14px}
 }
-#imports article.imp-row{width:100%;display:block;max-height:none;overflow:visible;overscroll-behavior:auto;border-radius:0;padding:14px 0 0;box-shadow:none}
+#imports article.imp-row{padding:14px 0 0}
 #imports article.imp-row>.imp-view{display:grid;gap:12px}
 #imports article.imp-row .imp-summary{padding:4px 0}
 #imports .imp-row .imp-view form{padding:0}
@@ -92,7 +92,7 @@ a.shops-link span{flex:1}
 #ownership .imp-share>span:last-child{font-variant-numeric:tabular-nums;white-space:nowrap}
 #ownership .imp-mark{display:grid;place-items:center;height:21px;border-radius:5px;border:1px solid var(--green);font-size:16px;line-height:1;font-weight:700}
 #ownership [aria-checked=true] .imp-mark{color:white;background:var(--green)}
-#ownership [aria-checked=false] .imp-name{color:var(--muted);text-decoration:line-through}
+#ownership [aria-checked=false] .imp-name{color:var(--grey);text-decoration:line-through}
 #ownership .imp-share small{display:block;font-weight:550}
 #ownership .imp-share:disabled{opacity:.7;cursor:default}
 #imports [data-scan-label][hidden]{display:none}
