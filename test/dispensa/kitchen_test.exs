@@ -283,6 +283,35 @@ defmodule Dispensa.KitchenTest do
     assert Kitchen.meals(rejected, @week) == %{"0-lunch" => pinned, "1-lunch" => eaten}
   end
 
+  test "one star keeps the dish on days before today" do
+    body = with_meals(Map.new(~w(0-lunch 3-lunch 4-lunch), &{&1, @meal}))
+    body = put_in(body, ["weeks", "2026-12-07"], body["weeks"][@week])
+    today = ~D[2026-12-17]
+
+    for {field, id} <- [{"ratings", "beans"}, {"recipe_ratings", "bowl"}] do
+      next = Kitchen.rating(body, field, id, 1, @recipes, today)
+      assert next["weeks"]["2026-12-07"] == body["weeks"]["2026-12-07"]
+      assert Kitchen.meals(next, @week) == %{"0-lunch" => @meal}
+    end
+  end
+
+  test "regenerating never fills, drops or changes meals before today" do
+    unavailable = %{"id" => "bowl", "items" => %{"discontinued" => 100}}
+    body = with_meals(%{"0-lunch" => unavailable, "1-lunch" => @meal, "4-lunch" => @meal})
+
+    for change <- [:all, {:week, "express"}] do
+      assert {:ok, next} =
+               Kitchen.generate(body, @week, @foods, @recipes, change, ~D[2026-12-17])
+
+      meals = Kitchen.meals(next, @week)
+
+      assert Map.take(meals, ~w(0-lunch 1-lunch 2-lunch)) ==
+               %{"0-lunch" => unavailable, "1-lunch" => @meal}
+
+      assert Map.has_key?(meals, "3-lunch")
+    end
+  end
+
   test "regenerating an existing week preserves unlogged past days and avoids float drift on toggle_done" do
     alt = %{@bowl | "id" => "alt", "items" => %{"beans" => 100, "rice" => 100}}
     recipes = Map.put(@recipes, "alt", alt)

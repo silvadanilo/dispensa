@@ -258,14 +258,16 @@ defmodule Dispensa.Kitchen do
         do: Date.diff(today, Date.from_iso8601!(week)),
         else: 0
 
+    active_keys = for {day, _} = k <- @keys, day >= first_day, do: k
+
     {requested, modes, stock_only, avoid} =
       case change do
         :all ->
-          {@keys, saved, false, %{}}
+          {active_keys, saved, false, %{}}
 
         {:week, mode} ->
-          active_keys = for {day, _} = k <- @keys, day >= first_day, do: k
-          {@keys, Enum.reduce(active_keys, saved, &select_mode(body, &2, &1, mode)), false, %{}}
+          {active_keys, Enum.reduce(active_keys, saved, &select_mode(body, &2, &1, mode)), false,
+           %{}}
 
         {:days, changes} ->
           keys = for {day, _} = k <- @keys, Map.has_key?(changes, day), do: k
@@ -343,8 +345,18 @@ defmodule Dispensa.Kitchen do
 
     with :ok <- check_plan(change, plan, opts, old) do
       # For individual edits, keep even historical dishes whose ingredients
-      # can no longer be loaded into the optimiser.
-      retained = if match?({:meals, _}, change), do: old, else: %{}
+      # can no longer be loaded into the optimiser. The same holds for past days.
+      retained =
+        if match?({:meals, _}, change),
+          do: old,
+          else:
+            for(
+              {day, _} = k <- @keys,
+              day < first_day,
+              m = old[key(k)],
+              into: %{},
+              do: {key(k), m}
+            )
 
       next =
         for {k, serving} <- plan, into: retained do
@@ -470,24 +482,28 @@ defmodule Dispensa.Kitchen do
       not Enum.any?(recipe["items"], fn {id, _} -> body["ratings"][id] == 1 end)
   end
 
-  def rating(body, field, id, value, recipes) do
+  @doc "Save a vote. One star also drops the dish from pending meals, never from days before today."
+  def rating(body, field, id, value, recipes, today \\ nil) do
     votes = if value == 0, do: Map.delete(body[field], id), else: Map.put(body[field], id, value)
     body = Map.put(body, field, votes)
 
     if value == 1 do
       # Invalidate pending suggestions, including those in already opened weeks.
       weeks =
-        Map.new(body["weeks"], fn {key, w} ->
+        Map.new(body["weeks"], fn {week, w} ->
+          first_day = if today, do: Date.diff(today, Date.from_iso8601!(week)), else: 0
+          past = for {day, _} = k <- @keys, day < first_day, do: key(k)
+
           rest =
-            Map.reject(w["meals"], fn {_, m} ->
-              !m["done"] && !m["pin"] &&
+            Map.reject(w["meals"], fn {k, m} ->
+              k not in past && !m["done"] && !m["pin"] &&
                 if(field == "ratings",
                   do: Map.has_key?(items(m, recipes), id),
                   else: m["id"] == id
                 )
             end)
 
-          {key, Map.put(w, "meals", rest)}
+          {week, Map.put(w, "meals", rest)}
         end)
 
       Map.put(body, "weeks", weeks)

@@ -226,7 +226,7 @@ defmodule DispensaWeb.ProfileLive do
         recipes = Map.merge(Kitchen.catalog("recipes"), body["recipes"])
 
         # A profile sets the fallback only. Preserve recurring times and dated exceptions.
-        {:ok, next} = Kitchen.generate(body, week, foods, recipes)
+        {:ok, next} = Kitchen.generate(body, week, foods, recipes, :all, a.today)
 
         next
       else
