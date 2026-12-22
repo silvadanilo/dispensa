@@ -106,7 +106,12 @@ defmodule DispensaWeb.HomeLiveTest do
 
     Repo.insert!(%Kitchen{key: "catalog.v1.barcode", body: %{"added" => %{id => soy}}})
     send(view.pid, :catalog_changed)
-    render_click(view, "product", %{"id" => id})
+    render_click(view, "nav", %{"tab" => "catalog"})
+    render_change(view, "search", %{"query" => "", "store" => "Crai", "filter" => "recent"})
+    suggestion = ".discover [phx-value-id='#{id}']"
+    assert has_element?(view, suggestion <> " .fit-reasons", "proteine")
+    assert has_element?(view, suggestion, "Idea veloce")
+    view |> element(suggestion) |> render_click()
     assert has_element?(view, "#pop-product .suggest", "mirtilli")
     assert body() == old
 
