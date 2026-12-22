@@ -3,6 +3,8 @@ defmodule Dispensa.InterviewTest do
   alias Dispensa.{AiAccess, Interview, Repo}
   alias Ecto.Adapters.SQL.Sandbox
   @message %{"role" => "user", "content" => "Ho 44 anni."}
+  @ceiling 1500 * 8000 + 8192 * 40_000
+  @cost 1500 * 8000 + 100 * 40_000
 
   setup do
     owner = Sandbox.start_owner!(Repo, shared: true)
@@ -20,14 +22,15 @@ defmodule Dispensa.InterviewTest do
     :ok
   end
 
-  defp simulate(response, key \\ "test")
-
-  defp simulate(response, key) do
+  defp simulate(response, opts \\ []) do
     Application.put_env(:dispensa, Interview,
-      api_key: key,
+      api_key: Keyword.get(opts, :key, "test"),
       transport: fn url, headers, content_type, payload ->
         send(self(), {:request, url, headers, content_type, payload})
-        response
+
+        if String.ends_with?(url, "/input_tokens"),
+          do: Keyword.get(opts, :count, {:ok, 200, ~s({"input_tokens":1500})}),
+          else: response
       end
     )
   end
@@ -45,7 +48,7 @@ defmodule Dispensa.InterviewTest do
        status: "completed",
        usage: %{
          input_tokens: 1500,
-         input_tokens_details: %{cached_tokens: 1000},
+         input_tokens_details: %{cached_tokens: 0},
          output_tokens: 100
        },
        output: [
@@ -62,12 +65,14 @@ defmodule Dispensa.InterviewTest do
 
     history =
       [%{@message | "content" => "private"}] ++
-        List.duplicate(Map.put(@message, "name", "private"), 12)
+        List.duplicate(Map.put(@message, "name", "private"), 48)
 
     assert Interview.available?()
 
     assert {:ok, %{"fields" => ^changes, "caution" => false}} =
              Interview.chat(:home, history, profile, %{"kcal" => 2000, "notes" => "private"})
+
+    assert_receive {:request, "https://api.openai.com/v1/responses/input_tokens", _, _, count}
 
     assert_receive {:request, "https://api.openai.com/v1/responses", headers, "application/json",
                     raw}
@@ -77,8 +82,13 @@ defmodule Dispensa.InterviewTest do
     data = Jason.decode!(raw)
     assert data["store"] == false
     assert data["service_tier"] == "default"
-    assert data["max_output_tokens"] == 800
-    assert AiAccess.remaining(:home) == 10_000_000_000 - 900_000
+    assert data["model"] == "gpt-6.3-astra"
+    assert data["reasoning"] == %{"effort" => "high"}
+    assert data["prompt_cache_options"] == %{"mode" => "explicit"}
+    refute raw =~ "prompt_cache_breakpoint"
+    assert data["max_output_tokens"] == 8192
+    assert Jason.decode!(count) == Map.take(data, ~w(model instructions input text reasoning))
+    assert AiAccess.remaining(:home) == 10_000_000_000 - @cost
     assert data["text"]["format"]["strict"]
     assert data["text"]["format"]["type"] == "json_schema"
     schema = data["text"]["format"]["schema"]
@@ -87,7 +97,7 @@ defmodule Dispensa.InterviewTest do
     assert fields["additionalProperties"] == false
     assert Enum.sort(fields["required"]) == Enum.sort(Map.keys(fields["properties"]))
     assert fields["properties"]["stores"]["items"]["enum"] == Dispensa.Stores.retailers()
-    assert length(data["input"]) == 13
+    assert length(data["input"]) == 49
 
     assert Jason.decode!(hd(data["input"])["content"]) ==
              %{"profilo" => %{"weight" => 80}, "proposta" => %{"kcal" => 2000}}
@@ -109,6 +119,30 @@ defmodule Dispensa.InterviewTest do
       assert fields == %{}
       assert reply =~ "professionista"
     end
+  end
+
+  test "review rejects invalid sections and never exposes new targets or unsafe suggestions" do
+    for text <- ["Prova con 1600 kcal.", "Mangia una bistecca.", " ", nil] do
+      data = %{
+        assumptions: "Attività.",
+        uncertainty: text,
+        follow_up: "Rivedi gli orari.",
+        caution: false
+      }
+
+      item = %{type: "message", content: [%{type: "output_text", text: Jason.encode!(data)}]}
+      simulate({:ok, 200, Jason.encode!(%{status: "completed", output: [item]})})
+
+      assert {:error, "Risposta incompleta" <> _} =
+               Interview.review(:home, [], %{"age" => 32}, %{"kcal" => 2000})
+    end
+  end
+
+  test "model prices cannot cross between photos and interviews" do
+    assert {:error, _} = Dispensa.AiPricing.rates(:photo, "gpt-6.3-astra")
+    assert {:error, _} = Dispensa.AiPricing.rates(:interview, "gpt-5.4-mini")
+    assert {:ok, rates} = Dispensa.AiPricing.rates(:interview, "gpt-6.3-astra")
+    assert Dispensa.AiPricing.text(rates, 8192).last == 589_824_000
   end
 
   test "handles unknown values, malformed and refused responses without exposing raw output" do
@@ -156,7 +190,7 @@ defmodule Dispensa.InterviewTest do
 
     assert {:error, _} = Interview.transcribe(:home, "a", "text/plain")
     assert {:error, _} = Interview.transcribe(:home, :binary.copy(<<0>>, 4_000_001), "audio/webm")
-    simulate(response(%{}), "")
+    simulate(response(%{}), key: "")
     refute Interview.available?()
     assert {:error, _} = Interview.chat(:home, [@message], %{}, nil)
     assert {:error, _} = Interview.transcribe(:home, "a", "audio/webm")
@@ -221,13 +255,13 @@ defmodule Dispensa.InterviewTest do
   end
 
   test "near the cap, preflight includes instructions and schema and reserves all output tokens" do
-    leave(4_725_000)
-    simulate({:ok, 200, Jason.encode!(%{input_tokens: 1501})})
+    leave(@ceiling)
+    simulate(response(%{}), count: {:ok, 200, ~s({"input_tokens":1501})})
     assert {:error, msg} = Interview.chat(:home, [@message], %{}, nil)
     assert msg =~ "10 USD"
     assert_receive {:request, "https://api.openai.com/v1/responses/input_tokens", _, _, _}
     refute_received {:request, _, _, _, _}
-    assert AiAccess.remaining(:home) == 4_725_000
+    assert AiAccess.remaining(:home) == @ceiling
 
     Application.put_env(:dispensa, Interview,
       api_key: "mock",
@@ -243,30 +277,33 @@ defmodule Dispensa.InterviewTest do
     assert {:ok, _} = Interview.chat(:home, [@message], %{}, nil)
     assert_receive {:api, count}
     assert_receive {:api, full}
-    assert count == Map.take(full, ~w(model instructions input text))
-    assert AiAccess.remaining(:home) == 4_725_000 - 900_000
+    assert count == Map.take(full, ~w(model instructions input text reasoning))
+    assert AiAccess.remaining(:home) == @ceiling - @cost
   end
 
   test "failed token preflight never generates or consumes the remaining balance" do
-    leave(5_000_000)
-
-    for result <- [{:error, :timeout}, {:ok, 200, "{}"}, {:ok, 200, ~s({"input_tokens":-1})}] do
-      simulate(result)
+    for result <- [
+          {:error, :timeout},
+          {:ok, 200, "{}"},
+          {:ok, 200, ~s({"input_tokens":-1})},
+          {:ok, 200, ~s({"input_tokens":32769})}
+        ] do
+      simulate(response(%{}), count: result)
       assert {:error, _} = Interview.chat(:home, [@message], %{}, nil)
       assert_receive {:request, "https://api.openai.com/v1/responses/input_tokens", _, _, _}
       refute_received {:request, _, _, _, _}
-      assert AiAccess.remaining(:home) == 5_000_000
+      assert AiAccess.remaining(:home) == 10_000_000_000
     end
   end
 
   test "billed incomplete replies count, explicit refusals release the hold, timeouts keep it" do
     simulate(
       {:ok, 200,
-       Jason.encode!(%{status: "incomplete", usage: %{input_tokens: 2000, output_tokens: 800}})}
+       Jason.encode!(%{status: "incomplete", usage: %{input_tokens: 1500, output_tokens: 800}})}
     )
 
     assert {:error, _} = Interview.chat(:home, [@message], %{}, nil)
-    left = 10_000_000_000 - 5_100_000
+    left = 10_000_000_000 - (1500 * 8000 + 800 * 40_000)
     assert AiAccess.remaining(:home) == left
 
     for status <- [401, 429] do
@@ -277,14 +314,14 @@ defmodule Dispensa.InterviewTest do
 
     simulate({:error, :timeout})
     assert {:error, _} = Interview.chat(:home, [@message], %{}, nil)
-    assert AiAccess.remaining(:home) == left - 303_600_000
+    assert AiAccess.remaining(:home) == left - @ceiling
     simulate({:ok, 200, ~s({"usage":{"input_tokens":-1,"output_tokens":5}})})
     assert {:error, _} = Interview.chat(:home, [@message], %{}, nil)
-    assert AiAccess.remaining(:home) == left - 607_200_000
+    assert AiAccess.remaining(:home) == left - 2 * @ceiling
   end
 
   test "unpriced model overrides cannot use the API" do
-    names = ~w(OPENAI_MODEL OPENAI_TRANSCRIBE_MODEL)
+    names = ~w(OPENAI_INTERVIEW_MODEL OPENAI_TRANSCRIBE_MODEL)
     original = Map.new(names, &{&1, System.get_env(&1)})
 
     on_exit(fn ->
@@ -353,14 +390,14 @@ defmodule Dispensa.InterviewTest do
   end
 
   test "near-cap preflight budget rejection does not burn daily text attempts" do
-    leave(4_725_000)
-    simulate({:ok, 200, Jason.encode!(%{input_tokens: 1501})})
+    leave(@ceiling)
+    simulate(response(%{}), count: {:ok, 200, ~s({"input_tokens":1501})})
 
     for _ <- 1..25 do
       assert {:error, msg} = Interview.chat(:home, [@message], %{}, nil)
       assert msg =~ "10 USD"
     end
 
-    assert AiAccess.remaining(:home) == 4_725_000
+    assert AiAccess.remaining(:home) == @ceiling
   end
 end

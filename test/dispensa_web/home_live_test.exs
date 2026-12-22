@@ -170,7 +170,8 @@ defmodule DispensaWeb.HomeLiveTest do
   end
 
   test "a session left open across midnight does not fill a past week on store change", %{
-    view: view
+    view: view,
+    conn: conn
   } do
     # Open a partial week from the outset. Regenerating a saved past
     # week is no longer allowed to erase meals to create test gaps.
@@ -183,6 +184,7 @@ defmodule DispensaWeb.HomeLiveTest do
 
     # Simulate a socket mounted on the last Sunday, before the week ended.
     sunday = Date.add(Date.from_iso8601!(week), 6)
+    {:ok, view, _} = live(recycle(conn), "/?date=#{sunday}")
 
     :sys.replace_state(view.pid, fn state ->
       %{state | socket: Phoenix.Component.assign(state.socket, :today, sunday)}
@@ -192,6 +194,37 @@ defmodule DispensaWeb.HomeLiveTest do
 
     assert body()["stores"]["preferred"] == ~w(Esselunga Lidl Tigros)
     assert meals(week) == previous
+  end
+
+  for action <- ~w(targets stores ratings recipe_ratings) do
+    test "#{action} changes leave the unlogged meals of a past week alone", %{view: view} do
+      render_click(view, "week", %{"step" => "-7"})
+      [week, _] = Map.keys(body()["weeks"]) |> Enum.sort()
+      previous = meals(week)
+      assert map_size(previous) == 28
+      refute Enum.any?(previous, fn {_, m} -> m["done"] || m["pin"] end)
+      lunch = previous["0-lunch"]
+
+      case unquote(action) do
+        "targets" ->
+          params = %{"kcal" => "2200", "protein" => "120", "carbs" => "280", "fat" => "67"}
+          render_submit(view, "targets", params)
+          assert body()["targets"]["kcal"] == 2200
+
+        "stores" ->
+          params = %{"stores" => ["Crai"], "strict" => "yes", "apply" => "yes"}
+          render_submit(view, "save-stores", params)
+          assert body()["stores"]["preferred"] == ["Crai"]
+
+        field ->
+          [food | _] = Map.keys(Kitchen.items(lunch, recipes()))
+          id = if field == "ratings", do: food, else: lunch["id"]
+          render_click(view, "rate", %{"field" => field, "id" => id, "value" => "1"})
+          assert body()[field][id] == 1
+      end
+
+      assert meals(week) == previous
+    end
   end
 
   test "reopening a partial week fills only the missing breakfasts from today onward", %{

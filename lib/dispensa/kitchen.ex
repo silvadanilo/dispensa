@@ -599,6 +599,7 @@ defmodule Dispensa.Kitchen do
       not Enum.any?(recipe["items"], fn {id, _} -> body["ratings"][id] == 1 end)
   end
 
+  @doc "Save a vote. One star also drops the dish from pending meals, never from days before today."
   def rating(body, field, id, value, recipes, today \\ nil) do
     votes = if value == 0, do: Map.delete(body[field], id), else: Map.put(body[field], id, value)
     body = Map.put(body, field, votes)
@@ -606,19 +607,20 @@ defmodule Dispensa.Kitchen do
     if value == 1 do
       # Invalidate affected suggestions in all open weeks, preserving the past.
       weeks =
-        Map.new(body["weeks"], fn {key, w} ->
-          first_day = if today, do: Date.diff(today, Date.from_iso8601!(key)), else: 0
+        Map.new(body["weeks"], fn {week, w} ->
+          first_day = if today, do: Date.diff(today, Date.from_iso8601!(week)), else: 0
+          past = for {day, _} = k <- @keys, day < first_day, do: key(k)
 
           rest =
-            Map.reject(w["meals"], fn {slot, m} ->
-              String.to_integer(String.first(slot)) >= first_day && !m["done"] && !m["pin"] &&
+            Map.reject(w["meals"], fn {k, m} ->
+              k not in past && !m["done"] && !m["pin"] &&
                 if(field == "ratings",
                   do: Map.has_key?(items(m, recipes), id),
                   else: m["id"] == id
                 )
             end)
 
-          {key, Map.put(w, "meals", rest)}
+          {week, Map.put(w, "meals", rest)}
         end)
 
       Map.put(body, "weeks", weeks)
