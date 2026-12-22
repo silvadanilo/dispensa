@@ -32,6 +32,7 @@ defmodule Dispensa.RebalanceTest do
       "name" => "Ricetta #{id}",
       "slots" => slots,
       "mode" => mode,
+      "total" => 10,
       "items" => %{food => 100},
       "pantry" => %{},
       "steps" => []
@@ -126,8 +127,8 @@ defmodule Dispensa.RebalanceTest do
       assert propose(put_in(after_feast(), [field, id], 1)) == {:error, :unavailable}
     end
 
-    cook = put_in(after_feast(), ["weeks", @week, "modes"], %{"2-dinner" => "cook"})
-    assert propose(cook) == {:error, :unavailable}
+    hurry = put_in(after_feast(), ["weeks", @week, "modes"], %{"2-dinner" => "5"})
+    assert propose(hurry) == {:error, :unavailable}
   end
 
   test "home-only proposals need the pantry, and missing products are listed otherwise" do
@@ -186,7 +187,7 @@ defmodule Dispensa.RebalanceTest do
     assert home.(put_in(input, ["ratings", "pasta"], 1)) == {:error, :unavailable}
     assert home.(put_in(input, ["foods", "pasta"], foods["pasta"])) == {:error, :unavailable}
 
-    assert home.(put_in(input, ["weeks", @week, "modes", "2-dinner"], "instant")) ==
+    assert home.(put_in(input, ["weeks", @week, "modes", "2-dinner"], "5")) ==
              {:error, :unavailable}
 
     veto =
@@ -221,7 +222,7 @@ defmodule Dispensa.RebalanceTest do
     stock =
       after_feast(%{"2-snack" => %{"id" => "rich"}, "2-dinner" => %{"id" => "small"}})
       |> put_in(["stock", "light"], 100)
-      |> put_in(["weeks", @week, "modes", "2-dinner"], "cook")
+      |> put_in(["weeks", @week, "modes", "2-dinner"], "5")
 
     assert {:error, :unavailable} = propose(stock, @today, true)
     assert {:ok, %{rows: [%{slot: "snack", missing: ["Piatto leggero"]}]}} = propose(stock)

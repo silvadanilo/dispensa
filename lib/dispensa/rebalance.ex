@@ -5,7 +5,18 @@ defmodule Dispensa.Rebalance do
   Only meals after the last logged one can change, and never pinned meals or
   past days. The result is a preview: nothing is saved until it is confirmed.
   """
-  alias Dispensa.{Costs, DynamicRecipes, Kitchen, Planner, Stock, Taste}
+  alias Dispensa.{
+    Costs,
+    DynamicRecipes,
+    Kitchen,
+    Menu,
+    Pairings,
+    Plan,
+    Planner,
+    Stock,
+    Taste,
+    Times
+  }
 
   @slots Kitchen.slots()
   # The daily tolerances the weekly planner uses for each nutrient.
@@ -19,8 +30,12 @@ defmodule Dispensa.Rebalance do
     if Date.compare(date, today) == :lt or is_nil(last) do
       []
     else
+      week = Kitchen.week_id(date)
+      day = Date.day_of_week(date) - 1
+
       for slot <- Enum.drop(@slots, last + 1),
           !meals[slot]["done"] and !meals[slot]["pin"],
+          not Times.closed?(Kitchen.meal_mode(body, week, {day, slot})),
           do: slot
     end
   end
@@ -127,19 +142,45 @@ defmodule Dispensa.Rebalance do
         taste: Taste.build(body, recipes, foods, week),
         stores: body["stores"],
         stock: stock,
-        stock_only: stock_only,
         requested: Enum.map(slots, &{day, &1}),
         locks: locks,
         consumed_keys: for({key, _} <- locks, stock_only or meals[elem(key, 1)]["done"], do: key),
-        modes: Map.new(slots, &{{day, &1}, Kitchen.meal_mode(body, week, {day, &1})}),
         avoid: neighbours(body, date, slots),
         seed: body["weeks"][week]["seed"]
       }
       |> Map.merge(hints)
 
-    pantry = %{body | "stock" => stock}
-    recipes = DynamicRecipes.expand(recipes, foods, pantry, stock_only, opts)
-    plan = Planner.portion_plan(foods, Map.values(recipes) ++ snapshots, opts)
+    times = Map.new(slots, &{{day, &1}, Kitchen.meal_mode(body, week, {day, &1})})
+
+    {plan, recipes} =
+      if stock_only do
+        # One slot at a time, so its limit is the only one that applies.
+        limit = times |> Map.values() |> Enum.map(&Times.limit/1) |> Enum.min()
+
+        opts =
+          Map.merge(opts, %{
+            stock_only: true,
+            max_total: limit,
+            modes: Map.new(times, fn {key, _} -> {key, "any"} end)
+          })
+
+        recipes = DynamicRecipes.expand(recipes, foods, %{body | "stock" => stock}, true, opts)
+        {Planner.portion_plan(foods, Map.values(recipes) ++ snapshots, opts), recipes}
+      else
+        opts =
+          opts
+          |> Map.merge(Plan.options(body, foods))
+          |> Map.merge(%{
+            minutes: Map.new(times, fn {key, time} -> {key, Times.limit(time)} end),
+            modes: Map.new(times, fn {key, _} -> {key, "any"} end),
+            pairings: Pairings.table(),
+            month: date.month
+          })
+
+        recipes = DynamicRecipes.expand(recipes, foods, %{body | "stock" => stock}, false, opts)
+        result = Menu.plan(foods, Map.values(recipes) ++ snapshots, opts)
+        {result.meals, Map.merge(recipes, result.recipes)}
+      end
 
     for slot <- slots,
         serving = plan[{day, slot}],

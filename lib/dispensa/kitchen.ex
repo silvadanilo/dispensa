@@ -5,7 +5,22 @@ defmodule Dispensa.Kitchen do
   """
   use Ecto.Schema
   import Ecto.Changeset
-  alias Dispensa.{Costs, DynamicRecipes, Planner, Product, Repo, Stock, Stores, Taste}
+
+  alias Dispensa.{
+    Costs,
+    DynamicRecipes,
+    Menu,
+    Pairings,
+    Plan,
+    Planner,
+    Product,
+    Repo,
+    Stock,
+    Stores,
+    Taste,
+    Times
+  }
+
   @primary_key {:key, :string, autogenerate: false}
   schema "kitchen_documents" do
     field :body, :map
@@ -15,7 +30,9 @@ defmodule Dispensa.Kitchen do
 
   @slots ~w(breakfast lunch snack dinner)
   @keys for day <- 0..6, slot <- @slots, do: {day, slot}
-  @modes ~w(any instant express cook)
+  @modes Times.values()
+  # The effort of a recipe: it only narrows a search in the pantry.
+  @efforts ~w(any instant express cook)
   @targets %{
     "kcal" => 2400,
     "protein" => 130,
@@ -88,7 +105,7 @@ defmodule Dispensa.Kitchen do
   def meals(body, week), do: get_in(body, ["weeks", week, "meals"]) || %{}
 
   defp weekly_mode(body, k) do
-    body["weekly_modes"][key(k)] || body["targets"]["mode"] || "any"
+    Times.normalize(body["weekly_modes"][key(k)] || body["targets"]["mode"])
   end
 
   def weekly_modes(body), do: Map.new(@keys, &{&1, weekly_mode(body, &1)})
@@ -97,11 +114,15 @@ defmodule Dispensa.Kitchen do
   # Keep those choices local, even when they happen to match the routine.
   def exceptions(body, week) do
     saved = body["weeks"][week]["modes"] || %{}
-    for k <- @keys, mode = saved[key(k)], mode in @modes, into: %{}, do: {k, mode}
+    for k <- @keys, mode = saved[key(k)], into: %{}, do: {k, Times.normalize(mode)}
   end
 
+  @doc "The time available for one meal, from this week's exception or the usual week."
   def meal_mode(body, week, k) do
-    body["weeks"][week]["modes"][key(k)] || weekly_mode(body, k)
+    case body["weeks"][week]["modes"][key(k)] do
+      nil -> weekly_mode(body, k)
+      mode -> Times.normalize(mode)
+    end
   end
 
   def meal_modes(body, week), do: Map.new(@keys, &{&1, meal_mode(body, week, &1)})
@@ -211,7 +232,11 @@ defmodule Dispensa.Kitchen do
     first_day = Date.diff(today, Date.from_iso8601!(week))
 
     missing =
-      for {day, _} = k <- @keys, day >= first_day, not Map.has_key?(old, key(k)), do: k
+      for {day, _} = k <- @keys,
+          day >= first_day,
+          not Map.has_key?(old, key(k)),
+          not Times.closed?(meal_mode(body, week, k)),
+          do: k
 
     if missing == [] or is_nil(body["weeks"][week]) do
       body
@@ -244,8 +269,10 @@ defmodule Dispensa.Kitchen do
 
   def generate(body, week, foods, recipes, {:swap, k, mode, true}, %Date{} = today) do
     skip = List.wrap(meals(body, week)[key(k)]["id"])
+    limit = Times.limit(mode)
+    request = %{key: k, mode: "any", skip: skip, food: nil, max_total: limit}
 
-    case stock_meal(body, week, foods, recipes, {k, mode, skip}, today) do
+    case stock_meal(body, week, foods, recipes, request, today) do
       {:ok, _, draft} -> {:ok, draft}
       _ -> {:error, "Nessuna alternativa con le scorte disponibili per questo pasto."}
     end
@@ -274,7 +301,7 @@ defmodule Dispensa.Kitchen do
         %{key: {day, _} = k, mode: mode, skip: skip, food: food, max_total: limit} = request,
         %Date{} = today
       )
-      when k in @keys and mode in @modes and is_list(skip) and (is_nil(food) or is_binary(food)) and
+      when k in @keys and mode in @efforts and is_list(skip) and (is_nil(food) or is_binary(food)) and
              (is_nil(limit) or (is_integer(limit) and limit > 0)) do
     date = Date.add(Date.from_iso8601!(week), day)
     current = meals(body, week)[key(k)]
@@ -297,10 +324,11 @@ defmodule Dispensa.Kitchen do
           use_food: food,
           max_total: limit,
           seen: request[:seen],
+          effort: mode,
           hints: hints
         ]
 
-        case plan(body, week, foods, recipes, {:swap, k, mode, true}, today, filters) do
+        case plan(body, week, foods, recipes, {:swap, k, nil, true}, today, filters) do
           {:ok, draft} ->
             meal = meals(draft, week)[key(k)]
             all = recipes |> Map.merge(body["recipes"]) |> Map.merge(draft["recipes"])
@@ -385,14 +413,20 @@ defmodule Dispensa.Kitchen do
           {keys, saved, false, %{}}
 
         {:swap, k, m, home} ->
-          avoid = filters[:avoid] || [get_in(old, [key(k), "id"])]
-          {[k], select_mode(body, saved, k, m), home, %{k => avoid}}
+          avoid = filters[:avoid] || List.wrap(get_in(old, [key(k), "id"]))
+          modes = if m, do: select_mode(body, saved, k, m), else: saved
+          {[k], modes, home, %{k => avoid}}
       end
+
+    times = Map.new(@keys, &{&1, Times.normalize(modes[key(&1)] || weekly_mode(body, &1))})
+    closed = for {k, time} <- times, Times.closed?(time), into: %{}, do: {k, time}
 
     locked =
       for {day, _} = k <- @keys,
           meal = old[key(k)],
           meal["done"] || meal["pin"] || day < first_day || k not in requested,
+          # Nothing to cook when the person eats out: the planned dish goes.
+          !(k in requested && closed[k] && editable?(meal)),
           do: {k, meal}
 
     # A locked dish can have its own portions. Give each such occurrence its
@@ -436,22 +470,21 @@ defmodule Dispensa.Kitchen do
       use_whole: body["use_whole"] || %{},
       taste: Taste.build(body, recipes, foods, week),
       stock: body["stock"],
-      stock_only: stock_only,
-      use_food: filters[:use_food],
-      max_total: filters[:max_total],
-      seen: filters[:seen],
       stores: body["stores"],
-      requested: requested,
+      requested: Enum.reject(requested, &is_map_key(closed, &1)),
+      closed: closed,
       locks: locks,
       seed: seed,
       avoid: avoid,
-      consumed_keys: for({k, m} <- locked, m["done"], do: k),
-      modes: Map.new(@keys, &{&1, modes[key(&1)] || weekly_mode(body, &1)})
+      consumed_keys: for({k, m} <- locked, m["done"], do: k)
     }
 
     opts = Map.merge(opts, hints)
-    recipes = DynamicRecipes.expand(recipes, foods, body, stock_only, opts)
-    plan = Planner.portion_plan(foods, Map.values(recipes) ++ snapshots, opts)
+
+    {plan, recipes} =
+      if stock_only,
+        do: from_pantry(body, foods, recipes, snapshots, opts, filters),
+        else: from_menu(body, week, foods, recipes, snapshots, times, opts)
 
     with :ok <- check_plan(change, plan, opts, old) do
       # A missing historical product can keep a lock out of the optimiser.
@@ -477,6 +510,52 @@ defmodule Dispensa.Kitchen do
 
       {:ok, body}
     end
+  end
+
+  # Only what is at home, for one meal: the pantry generator also knows how to
+  # use remainders and to adapt the directions to them.
+  defp from_pantry(body, foods, recipes, snapshots, opts, filters) do
+    opts =
+      Map.merge(opts, %{
+        stock_only: true,
+        use_food: filters[:use_food],
+        max_total: filters[:max_total],
+        seen: filters[:seen],
+        modes: Map.new(opts.requested, &{&1, filters[:effort] || "any"})
+      })
+
+    recipes = DynamicRecipes.expand(recipes, foods, body, true, opts)
+    {Planner.portion_plan(foods, Map.values(recipes) ++ snapshots, opts), recipes}
+  end
+
+  # The usual proposal: few packs that combine, following the plan.
+  defp from_menu(body, week, foods, recipes, snapshots, times, opts) do
+    opts =
+      opts
+      |> Map.merge(Plan.options(body, foods))
+      |> Map.merge(%{
+        minutes: Map.new(times, fn {k, time} -> {k, Times.limit(time)} end),
+        modes: Map.new(@keys, &{&1, "any"}),
+        pairings: Pairings.table(),
+        familiar: familiar(body, week, recipes),
+        use_soon: body["use_soon"] || %{},
+        month: Date.from_iso8601!(week).month
+      })
+
+    recipes = DynamicRecipes.expand(recipes, foods, body, false, opts)
+    result = Menu.plan(foods, Map.values(recipes) ++ snapshots, opts)
+    {result.meals, Map.merge(recipes, result.recipes)}
+  end
+
+  # What was on the table in the previous week needs no new choice at the shop.
+  defp familiar(body, week, recipes) do
+    before = week |> Date.from_iso8601!() |> Date.add(-7) |> Date.to_iso8601()
+    known = Map.merge(recipes, body["recipes"] || %{})
+
+    for {_, meal} <- meals(body, before),
+        {id, _} <- items(meal, known),
+        into: MapSet.new(),
+        do: id
   end
 
   @doc "Keep the serving and any pantry-specific directions with this occurrence only."

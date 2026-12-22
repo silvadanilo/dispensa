@@ -46,6 +46,11 @@ config :phoenix, :filter_parameters, [
 
 config :logger, level: :info
 
+if config_env() == :test do
+  # Tests check the rules of a menu, not how good it is.
+  config :dispensa, Dispensa.Menu, steps: 600
+end
+
 if config_env() == :prod do
   # The VPS runs all discovery. Keep barcode lookups on a separate queue.
   config :dispensa, Oban,
