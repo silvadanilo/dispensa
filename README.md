@@ -10,13 +10,21 @@ In **Scopri → Aggiungi** è possibile salvare qualsiasi alimento nel proprio c
 
 ## Piatti composti dal catalogo
 
-Accanto alle ricette curate, Dispensa può proporre **colazioni con yogurt di soia, cereali e frutta** e **bowl con cereali e legumi già cotti, pomodorini e hummus**, anche con edamame. Sono piatti da assemblare, adatti a Zero cucina, Veloce e Qualsiasi. Non servono chiavi o chiamate OpenAI.
+Il pianificatore affianca alle ricette curate piatti che compone dai prodotti del catalogo comune. La generazione avviene sul server di Dispensa, senza chiamate a servizi di ricette o a OpenAI.
 
-In **Menù → Cambia pasto** cerca la dicitura **Dal catalogo**. Apri il piatto per controllare ingredienti, porzioni, tempi e preparazione. Il voto riguarda la variante scelta. Puoi trovare abbinamenti anche nelle idee di **Scopri**.
+| Tempo | Esempi di piatti composti |
+|---|---|
+| Zero cucina | Yogurt di soia con cereali e frutta, pane con crema di arachidi e frutta, bowl con hummus, insalata di farro già cotto, panino con edamame, tartine con pomodorini, crema di ceci o cannellini al limone |
+| Veloce | Anche pasta con pesto vegano e pomodorini, circa 5 minuti attivi e 20 totali |
+| Con calma | Porridge, tofu strapazzato sul pane, biscotti di avena e banana, french toast alla banana, pasta con crema di legumi o ragù di tofu, basmati con tofu e salsa di arachidi |
 
-Un nuovo prodotto del catalogo comune può entrare nelle proposte quando nome, ingredienti, unità e valori nutrizionali permettono di riconoscerne l'uso. Le proposte seguono i filtri del menù. La selezione è limitata e la disponibilità in negozio va verificata. Un aggiornamento del catalogo lascia intatti i pasti salvati. Per provare nuove combinazioni usa **Cambia pasto** o **Rigenera la settimana**.
+In **Menù → Cambia pasto** puoi chiedere un suggerimento con il tempo che hai a disposizione e, se vuoi, con le sole scorte attuali. Per scegliere direttamente, cerca il nome del piatto o di un ingrediente in **Oppure scegli tu**. La dicitura **Dal catalogo** distingue le varianti generate. Apri il dettaglio per vedere prodotti, quantità, tempi e preparazione. La scelta manuale fissa il pasto. Trovi abbinamenti anche tra le idee di **Scopri**.
 
-I valori sono calcolati sui prodotti e sulle quantità selezionate. Controlla le stime e le istruzioni della confezione, in particolare per gli alimenti da consumare senza cottura. I [criteri, le fonti e le prove locali](docs/RICETTE_DINAMICHE.md) descrivono i limiti di questa prima versione.
+Un prodotto nuovo può entrare nelle proposte quando nome, ingredienti, unità, stato di preparazione, fonte e valori sono compatibili con una tecnica conosciuta. Per esempio, una bevanda di avena in ml può completare un porridge. La selezione è limitata e la disponibilità in negozio va verificata. L’aggiornamento del catalogo lascia intatti i pasti salvati. Per nuove combinazioni usa **Cambia pasto** o **Rigenera la settimana**.
+
+Il voto su un piatto riguarda quella variante. Una stella su un ingrediente lo esclude dalle proposte automatiche. Dispensa toglie i suggerimenti interessati da oggi in avanti e prova a riempire i vuoti della settimana aperta. Conserva gli altri pasti, quelli fissati o registrati e i giorni passati.
+
+I valori derivano dai prodotti e dalle quantità selezionate. I tempi sono indicativi. Controlla le stime, le istruzioni e le scadenze delle confezioni, in particolare per gli alimenti da consumare senza cottura. Vedi i [criteri e le prove](docs/RICETTE_DINAMICHE.md), il [piano di sviluppo](docs/PIANO_RICETTE.md) e le [fonti culinarie](docs/FONTI_RICETTE.md).
 
 ## Tempo per cucinare
 
@@ -77,7 +85,11 @@ Da **In casa → Preparazioni e avanzi** si pesano ingredienti e resa. Confermar
 
 Dal menù della settimana corrente si possono scambiare o correggere pasti ancora da registrare. I comandi scritti o dettati richiedono un’anteprima. Una quantità abituale è privata e revocabile, distinta dal formato di vendita.
 
-**Spesa** confronta costi delle porzioni registrate e delle confezioni mancanti. Le stime usano prezzi netti di formati confermati e segnalano i dati mancanti. Il budget settimanale è facoltativo e orientativo. La rigenerazione esplicita considera anche le scadenze confermate quando la giacenza è riconducibile a un unico movimento attivo.
+**Spesa** confronta costi delle porzioni registrate e delle confezioni mancanti. Le stime usano prezzi netti di formati confermati e segnalano i dati mancanti. Il budget settimanale è facoltativo e orientativo. Se lo imposti, il pianificatore considera il costo delle confezioni da acquistare rispetto al budget residuo.
+
+Menù e spesa tengono conto di una scadenza quando il saldo e l’unità corrispondono a un solo movimento attivo con data confermata. La scorta copre i pasti fino a quella data inclusa. Per i pasti successivi la lista prevede un nuovo acquisto e **Solo con quello che ho in casa** esclude quella scorta. In caso di movimenti multipli o saldo cambiato la data resta incerta. Il calcolo lascia invariata la giacenza.
+
+Se lasci la lista aperta oltre mezzanotte, Dispensa la aggiorna alla prima interazione. Se nel frattempo è cambiata la quantità, il primo tocco su **Acquistato** mostra la variazione e lascia intatte le scorte. Controlla la riga aggiornata prima di confermare l’acquisto.
 
 ## Account e profilo
 
@@ -208,7 +220,7 @@ In produzione Oban esegue la ricerca nella coda dedicata `discovery` con concorr
 
 Il pannello **Ricerca automatica** indica l’esito e l’ora dell’ultimo controllo riuscito per fonte. Se una fonte fallisce, l’ultima versione valida resta disponibile.
 
-**Nuovi arrivi** mostra le schede aggiunte dalla prima espansione, ordinate dalle più recenti. L’importazione automatica richiede codice valido, riscontro vegetale, unità e valori coerenti per energia e tre macronutrienti. Le schede automatiche e le stime vanno confrontate con l’etichetta. Si possono cercare, votare, aggiungere alle scorte e selezionare quando si compone o modifica un pasto. Le ricette continuano a usare i propri identificativi. La ricerca non rigenera il menù salvato.
+**Nuovi arrivi** mostra le schede aggiunte dalla prima espansione, ordinate dalle più recenti. L’importazione automatica richiede codice valido, riscontro vegetale, unità e valori coerenti per energia e tre macronutrienti. Le schede automatiche e le stime vanno confrontate con l’etichetta. Si possono cercare, votare, aggiungere alle scorte e selezionare quando si compone o modifica un pasto. Gli arrivi compatibili possono partecipare ai [piatti composti dal catalogo](#piatti-composti-dal-catalogo). La ricerca conserva il menù salvato.
 
 I documenti condivisi `catalog.v1.*` in PostgreSQL conservano indice, avanzamento, esiti e schede acquisite separatamente dai dati personali. Nessun dato su preferenze, pasti o scorte viene inviato alle fonti del catalogo. La copertura è parziale. Le schede iniziali riportano il link di origine e una sintesi degli ingredienti. Le precedenti stime restano segnalate dove non sono passati i nuovi controlli. Le schede [Open Food Facts già incluse](priv/products/openfoodfacts.json) usano gli stessi identificativi pubblici dell’importazione periodica.
 

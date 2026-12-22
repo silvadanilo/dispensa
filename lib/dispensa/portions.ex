@@ -14,6 +14,10 @@ defmodule Dispensa.Portions do
     "kr-gallette-di-riso-integrale-al-cioccolato-fondente-90-g" => 18
   }
 
+  def ratio(%{"set" => true, "kcal" => kcal, "protein" => protein}), do: ratio(kcal, protein)
+  def ratio(_), do: nil
+  def ratio(kcal, protein), do: {kcal / 2400, protein / kcal}
+
   def options(%{"pizza" => true} = r, _, _), do: [r["items"]]
   def options(r, _, nil), do: [r["items"]]
 
@@ -21,10 +25,16 @@ defmodule Dispensa.Portions do
     # Stay close to a useful serving, including for very high or low
     # manual targets. Don't scale an earlier day's scaled quantities.
     centre = min(max(ratio, 0.6), 1.85)
-    factors = balance(r["items"], foods, protein_per_kcal)
+    # Keep the coating, liquid or binder in proportion to the base.
+    adjustments =
+      if r["template"] in ~w(porridge biscotti french-toast pasta-pesto) do
+        [%{}]
+      else
+        [%{}, balance(r["items"], foods, protein_per_kcal)]
+      end
 
     adjusted =
-      for offset <- [-0.15, 0.0, 0.15], weights <- [%{}, factors] do
+      for offset <- [-0.15, 0.0, 0.15], weights <- adjustments do
         scale = min(max(centre + offset, 0.55), 1.9)
 
         Map.new(r["items"], fn {id, q} ->

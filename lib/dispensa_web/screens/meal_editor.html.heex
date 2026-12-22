@@ -16,7 +16,7 @@
   title="Dettagli nutrizionali"
   targets={%{}}
 />
-<small :if={m && m["items"] && !m["pin"] && !m["done"]}>
+<small :if={m && m["items"] && m["items"] != r["items"] && !m["pin"] && !m["done"]}>
   Porzioni adattate ai tuoi obiettivi.
 </small>
 <small :if={Enum.any?(@edit, fn {id, _} -> @foods[id]["estimated"] end)}>

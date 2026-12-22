@@ -33,7 +33,7 @@ defmodule Dispensa.Costs do
   def euro(nil), do: "—"
   def euro(cents), do: amount(cents) <> " €"
 
-  def summary(body, foods, recipes, monday, day, range, shopping) do
+  def summary(body, foods, recipes, monday, day, range, shopping, hints \\ %{}) do
     start = Date.to_iso8601(monday)
     {receipts, spent, prices} = history(body, foods, start, monday)
     meals = Kitchen.meals(body, start)
@@ -54,7 +54,7 @@ defmodule Dispensa.Costs do
         needed
       else
         meals
-        |> Kitchen.shopping(recipes, foods, body["stock"])
+        |> Kitchen.shopping(recipes, foods, body["stock"], [], hints)
         |> outstanding(prices)
       end
 
@@ -96,7 +96,7 @@ defmodule Dispensa.Costs do
     {receipts, spent, prices}
   end
 
-  @doc "Read-only hints for a user-requested regeneration, anchored to the local day."
+  @doc "Read-only hints for planning and shopping, anchored to the local day."
   def planning(body, foods, week, today) do
     monday = Date.from_iso8601!(week)
     first = max(0, Date.diff(today, monday))

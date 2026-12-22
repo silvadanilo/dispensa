@@ -149,6 +149,11 @@ defmodule Dispensa.Discovery.Screen do
   def requires_cooking?(food),
     do: food["requires_cooking"] == true or food["barcode"] == "4056489449980"
 
+  # Older catalogue entries can predate validation at ingestion.
+  def incomplete_ingredients?(text) do
+    String.match?(text, @missing) or String.contains?(text, ["…", "...", "<", ">"])
+  end
+
   def admit(f), do: admit(f, "ingredients")
 
   defp admit(f, evidence) do
@@ -173,8 +178,7 @@ defmodule Dispensa.Discovery.Screen do
         :review
 
       (evidence == "ingredients" and not String.match?(ingredients, ~r/\p{L}{3}/u)) or
-        String.match?(ingredients, @missing) or
-          String.contains?(ingredients, ["…", "...", "<", ">"]) ->
+          incomplete_ingredients?(ingredients) ->
         :review
 
       not valid_macros?(f) or f["unit"] not in ["g", "ml"] ->

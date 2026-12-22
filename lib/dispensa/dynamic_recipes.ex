@@ -4,17 +4,13 @@ defmodule Dispensa.DynamicRecipes do
   archives only selected variants. Retired variants remain readable for
   history and ratings but never re-enter the planner through the archive.
   """
-  alias Dispensa.{Planner, Stores}
-  alias Dispensa.Discovery.Screen
+  alias Dispensa.{Costs, Planner, Portions, Stock, Stores}
+  alias Dispensa.DynamicRecipes.{Ingredients, Templates}
 
   @per_role 4
   @per_family 12
-  @templates [
-    {"yogurt", [yogurt: 200, cereal: 65, fruit: 100]},
-    {"bowl", [grain: 160, pulse: 140, tomato: 100, hummus: 50]}
-  ]
 
-  def expand(recipes, foods, body, stock_only \\ false) do
+  def expand(recipes, foods, body, stock_only \\ false, opts \\ %{}) do
     archived =
       Map.new(body["recipes"], fn
         {id, %{"template" => _} = r} -> {id, %{r | "slots" => []}}
@@ -24,7 +20,7 @@ defmodule Dispensa.DynamicRecipes do
     recipes
     |> Map.reject(fn {_, r} -> r["template"] != nil end)
     |> Map.merge(archived)
-    |> Map.merge(candidates(foods, body, stock_only))
+    |> Map.merge(candidates(foods, body, stock_only, opts))
   end
 
   def remember(body, recipe) do
@@ -35,45 +31,76 @@ defmodule Dispensa.DynamicRecipes do
     end
   end
 
-  def candidates(foods, body, stock_only \\ false) do
-    groups =
-      for {id, %{"id" => id, "unit" => "g", "name" => name} = f} <- foods,
-          is_binary(name),
-          not Map.has_key?(body["foods"], id),
-          !f["duplicate_of"],
-          {role, label} <- classify(String.downcase(name)),
-          eligible?(role, f),
-          reduce: %{} do
-        acc -> Map.update(acc, role, [{f, label}], &[{f, label} | &1])
-      end
+  def candidates(foods, body, stock_only \\ false, opts \\ %{}) do
+    requested = Enum.reject(opts[:requested] || [], &opts[:locks][&1])
+    groups = Ingredients.group(foods, body["foods"])
+    context = context(body, stock_only, requested, opts)
 
-    for {template, roles} <- @templates,
-        {id, parts} <- variants(template, roles, groups, body, stock_only),
+    for template <- Templates.all(),
+        relevant?(template, requested, opts),
+        Enum.all?(template.roles, fn {role, _} -> Map.has_key?(groups, role) end),
+        {id, parts} <- variants(template, groups, context, foods),
         into: %{} do
-      dish =
-        body["recipes"][id] ||
-          build(template, id, Enum.map(parts, & &1.label), Map.new(parts, &{&1.id, &1.grams}))
-
-      {id, dish}
+      {id, body["recipes"][id] || Templates.build(template, id, parts)}
     end
   end
 
-  defp variants(template, roles, groups, body, stock_only) do
+  # Previews include all modes. During planning skip the families that
+  # cannot fit any requested meal, especially for single-meal swaps.
+  defp relevant?(_, _, opts) when not is_map_key(opts, :requested), do: true
+
+  defp relevant?(template, requested, opts) do
+    Enum.any?(requested, fn {_, slot} = key ->
+      slot in template.slots and Planner.fits_mode?(template, opts.modes[key])
+    end)
+  end
+
+  defp context(body, stock_only, requested, opts) do
+    first = Enum.min(Enum.map(requested, &elem(&1, 0)), fn -> 0 end)
+    day = max(first, opts[:first_day] || 0)
+
+    %{
+      stock: Stock.on_day(body["stock"], day, opts),
+      stock_only: stock_only,
+      day: day,
+      prices: opts[:prices] || %{},
+      remaining: opts[:remaining],
+      expiries: opts[:expiries] || %{},
+      avoid: opts[:avoid] || %{},
+      stores: body["stores"],
+      ratings: body["ratings"],
+      recipe_ratings: body["recipe_ratings"],
+      ratio: Portions.ratio(body["targets"])
+    }
+  end
+
+  defp variants(template, groups, context, foods) do
+    # With no vote or swap targeting a particular variant, only the best
+    # pack of each label can win. Stock-only swaps can depend on rounding.
+    prefix = "auto-#{template.id}-"
+
+    alternatives? =
+      context.stock_only or context.avoid != %{} or
+        Enum.any?(context.recipe_ratings, fn {id, _} -> String.starts_with?(id, prefix) end)
+
     choices =
-      for {role, grams} <- roles do
+      for {role, amount} <- template.roles do
         Map.get(groups, role, [])
-        |> Enum.map(fn {food, label} -> option(food, label, grams, body, stock_only) end)
+        |> Enum.filter(fn {_, label} -> Templates.accepts?(template.id, role, label) end)
+        |> Enum.map(fn {food, label} -> option(role, food, label, amount, context) end)
+        |> Enum.reject(&(context.stock_only and &1.unavailable))
         |> Enum.sort_by(& &1.rank)
-        |> Enum.take(@per_role)
-        |> Enum.with_index(&Map.put(&1, :index, &2))
+        |> shortlist(alternatives?)
       end
 
     combinations(choices)
-    |> with_topping(template, groups, body, stock_only)
-    |> Enum.filter(fn parts -> compatible?(template, Enum.map(parts, & &1.label)) end)
+    |> with_topping(template.id, groups, context)
+    |> Enum.filter(&Templates.compatible?(template.id, &1))
     |> Enum.map(fn parts -> {variant_id(template, parts), parts} end)
+    |> Enum.reject(fn {id, _} -> Enum.any?(context.avoid, fn {_, ids} -> id in ids end) end)
+    |> Enum.filter(fn {_, parts} -> fits_stock?(template.id, parts, foods, context) end)
     |> Enum.sort_by(fn {id, parts} ->
-      vote = body["recipe_ratings"][id]
+      vote = context.recipe_ratings[id]
       votes = [vote | Enum.map(parts, & &1.vote)]
 
       {Enum.any?(parts, & &1.unavailable), 1 in votes, 2 in votes, -(vote || 0),
@@ -83,12 +110,49 @@ defmodule Dispensa.DynamicRecipes do
     |> Enum.take(@per_family)
   end
 
+  defp fits_stock?(_, _, _, %{stock_only: false}), do: true
+
+  defp fits_stock?(template, parts, foods, context) do
+    items = Map.new(parts, &{&1.id, &1.amount})
+    recipe = %{"template" => template, "items" => items}
+
+    Planner.stocked?(items, context.stock) or
+      (context.ratio != nil and
+         Enum.any?(
+           Portions.options(recipe, foods, context.ratio),
+           &Planner.stocked?(&1, context.stock)
+         ))
+  end
+
+  # Limit each flavour separately so that several chocolate cereals
+  # cannot crowd out the only option compatible with a mango base.
+  defp shortlist(options, alternatives?) do
+    ranked =
+      options
+      |> Enum.group_by(& &1.flavour)
+      |> Enum.flat_map(fn {_, group} ->
+        # A lower-priority flavour must not replace an acceptable alternate
+        # pack, e.g. after vetoing the recipe that used the first pack.
+        group
+        |> Enum.chunk_by(&{&1.unavailable, &1.vote == 1, &1.vote == 2})
+        |> Enum.flat_map(fn tier ->
+          distinct = Enum.uniq_by(tier, & &1.label)
+          Enum.uniq_by(distinct ++ tier, & &1.id)
+        end)
+        |> Enum.take(@per_role)
+      end)
+      |> Enum.sort_by(& &1.rank)
+      |> Enum.with_index(&Map.put(&1, :index, &2))
+
+    if alternatives?, do: ranked, else: Enum.uniq_by(ranked, &{&1.flavour, &1.label})
+  end
+
   # Only the highest-ranked ready topping may double a bowl candidate.
   # Keep the plain variant even when the topping is in stock.
-  defp with_topping(combinations, "bowl", groups, body, stock_only) do
+  defp with_topping(combinations, "bowl", groups, context) do
     topping =
       Map.get(groups, :edamame, [])
-      |> Enum.map(fn {food, label} -> option(food, label, 100, body, stock_only) end)
+      |> Enum.map(fn {food, label} -> option(:edamame, food, label, 100, context) end)
       |> Enum.min_by(& &1.rank, fn -> nil end)
 
     if topping && !topping.unavailable && topping.vote != 1 do
@@ -99,13 +163,14 @@ defmodule Dispensa.DynamicRecipes do
     end
   end
 
-  defp with_topping(combinations, _, _, _, _), do: combinations
+  defp with_topping(combinations, _, _, _), do: combinations
 
   # Version the preparation and base amounts, independent of seed, votes and targets.
   defp variant_id(template, parts) do
-    items = Enum.map(parts, &[&1.id, &1.grams])
+    items = Enum.map(parts, &[&1.id, &1.amount])
     digest = :crypto.hash(:sha256, Jason.encode!(items))
-    "auto-#{template}-v1-" <> Base.url_encode64(digest, padding: false)
+    version = Map.get(template, :version, 1)
+    "auto-#{template.id}-v#{version}-" <> Base.url_encode64(digest, padding: false)
   end
 
   defp combinations([]), do: [[]]
@@ -117,132 +182,50 @@ defmodule Dispensa.DynamicRecipes do
 
   # Rank rather than discard blocked choices here so the UI can explain a
   # gap. Planner checks eligibility again on the final rounded quantities.
-  defp option(f, label, grams, body, stock_only) do
+  defp option(role, f, label, amount, context) do
     id = f["id"]
-    prefs = body["stores"]
+    prefs = context.stores
     outside = Stores.outside?(f, prefs["preferred"])
-    stock = Map.get(body["stock"], id, 0)
-    vote = body["ratings"][id]
-    unavailable = if stock_only, do: stock < grams, else: prefs["strict"] and outside
+    stock = Stock.quantity(Map.get(context.stock, id, 0))
+    vote = context.ratings[id]
+    minimum = if context.ratio, do: ceil(amount * 0.7), else: amount
+    unavailable = if context.stock_only, do: stock < minimum, else: prefs["strict"] and outside
+    expiry = context.expiries[id]
+    urgent = stock > 0 and is_integer(expiry) and expiry in context.day..(context.day + 2)
+    cost = pack_cost(f, amount - stock, context)
+
+    # When a target is set, break otherwise equal ties in favour of foods
+    # that close the protein gap. Leave the final meal score to the planner.
+    gap =
+      case context.ratio do
+        {_, target} -> max(0.0, target - f["protein"] / f["kcal"])
+        nil -> 0.0
+      end
 
     rank =
-      {unavailable, vote == 1, vote == 2, stock < grams, stock == 0, outside, -(vote || 0),
-       -(f["added_at"] || 0), id}
-
-    %{id: id, label: label, grams: grams, vote: vote, unavailable: unavailable, rank: rank}
-  end
-
-  # Match the role against the ingredient list too. A flavour or a marketing
-  # name is insufficient, even when the underlying product is plant-based.
-  @evidence %{
-    yogurt: ~r/\bsoia\b/iu,
-    cereal: ~r/\b(avena|frumento|orzo|segale|farro|riso|mais)\b/iu,
-    fruit: ~r/\b(banana|mela|lamponi)\b/iu,
-    grain: ~r/\b(quinoa|basmati|riso)\b/iu,
-    pulse: ~r/\b(ceci|lenticchie)\b/iu,
-    tomato: ~r/\bpomodor(i|ini)\b/iu,
-    edamame: ~r/\b(soia|edamame)\b/iu,
-    hummus: ~r/\bceci\b/iu
-  }
-
-  defp eligible?(role, f) do
-    is_binary(f["source"]) and f["source"] != "" and
-      is_binary(f["ingredients"]) and Regex.match?(@evidence[role], f["ingredients"]) and
-      not Regex.match?(
-        ~r/\b(da cuocere|consumare previa cottura|non consumare crud\w*)\b/iu,
-        f["ingredients"]
-      ) and
-      Screen.valid_macros?(f) and Planner.suggestible_food?(f["id"], f)
-  end
-
-  defp compatible?("yogurt", [base, cereal, _]) do
-    not (String.contains?(base, ["mango", "frutti di bosco"]) and
-           String.contains?(cereal, ["cacao", "cioccolato", "caffè"]))
-  end
-
-  defp compatible?("bowl", _), do: true
-
-  # Narrow, ready-to-eat forms only. A mention in the ingredient list
-  # alone says nothing about preparation, texture or flavour.
-  defp classify(name) do
-    cond do
-      name =~
-          ~r/\b(secc\w*|disidratat\w*|polvere|crud\w*|surgelat\w*|salat\w*|da cuocere|da bere|preparato)\b/u ->
-        []
-
-      name =~
-          ~r/^(soia fermentata|yogurt (?:di |alla )?soia)(?: (?:bianc[oa]|naturale|al naturale|alla vaniglia|al mango|ai mirtilli|ai frutti di bosco|senza zuccheri))?$/u ->
-        [{:yogurt, name}]
-
-      name =~ ~r/^(granola|cruesli|muesli)\b/u ->
-        [{:cereal, name}]
-
-      name in ["banana", "banana senza buccia"] ->
-        [{:fruit, "banana"}]
-
-      name in ["mela", "lamponi freschi"] ->
-        [{:fruit, name}]
-
-      name in ["pomodorini", "pomodorini freschi"] ->
-        [{:tomato, "pomodorini"}]
-
-      name =~ ~r/^(quinoa|basmati|riso basmati)\b.*\b(pront[oa]|al vapore|cott[oa])\b/u ->
-        [{:grain, if(String.starts_with?(name, "quinoa"), do: "quinoa", else: "basmati")}]
-
-      name =~
-          ~r/^(i pronti, )?(ceci|lenticchie)\b.*\b(al vapore|in lattina|in scatola|lessat[ie]|cott[ie])\b/u ->
-        [{:pulse, if(String.contains?(name, "lenticchie"), do: "lenticchie", else: "ceci")}]
-
-      name in ["edamame al vapore", "edamame in lattina, sgocciolati"] ->
-        [{:edamame, "edamame"}]
-
-      name =~ ~r/^hummus(?: cremoso)? (?:classico|di ceci|con barbabietola|piccante)\b/u ->
-        [{:hummus, name}]
-
-      true ->
-        []
-    end
-  end
-
-  defp build(template, id, labels, items) do
-    {name, slots, minutes, steps} = instructions(template, labels)
+      {unavailable, vote == 1, vote == 2, not urgent, stock < amount, stock == 0, outside,
+       -(vote || 0), cost, gap, -(f["added_at"] || 0), id}
 
     %{
-      "id" => id,
-      "template" => template,
-      "name" => name,
-      "slots" => slots,
-      "items" => items,
-      "mode" => "instant",
-      "minutes" => minutes,
-      "total" => minutes,
-      "steps" => steps,
-      "pizza" => false
+      id: id,
+      label: label,
+      flavour: Templates.flavour(role, f),
+      amount: amount,
+      vote: vote,
+      unavailable: unavailable,
+      rank: rank
     }
   end
 
-  defp instructions("yogurt", [base, cereal, fruit]) do
-    prep =
-      case fruit do
-        "banana" -> "Sbuccia la banana e tagliala a rondelle."
-        "mela" -> "Lava la mela, elimina il torsolo e tagliala a dadini."
-        _ -> "Sciacqua delicatamente i lamponi e asciugali."
-      end
+  defp pack_cost(_, need, _) when need <= 0, do: 0
+  defp pack_cost(_, _, %{remaining: nil}), do: 0
 
-    {"#{String.capitalize(base)}, #{cereal} e #{fruit}", ["breakfast"], 3,
-     [
-       prep,
-       "Versa la base di soia in una ciotola, distribuisci la frutta e aggiungi i cereali solo al momento di servire."
-     ]}
-  end
-
-  defp instructions("bowl", [grain, pulse, _, hummus | extra]) do
-    legumes = if extra == [], do: pulse, else: "#{pulse}, edamame"
-
-    {"Bowl di #{grain}, #{legumes} e #{hummus}", ["lunch", "dinner"], 5,
-     [
-       "Usa #{grain} e legumi già cotti. Sgocciola i legumi e sgrana il cereale con una forchetta.",
-       "Lava e taglia i pomodorini. Ammorbidisci l’hummus con poca acqua e mescolalo ai legumi. Servi sul cereale con i pomodorini."
-     ]}
+  defp pack_cost(f, need, context) do
+    if price = context.prices[f["id"]] do
+      purchase = Stock.packs(need, f["pack"]) * f["pack"]
+      max(0, Costs.total(price, purchase) - context.remaining)
+    else
+      :unknown
+    end
   end
 end

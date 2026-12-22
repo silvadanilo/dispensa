@@ -222,7 +222,8 @@ defmodule DispensaWeb.ProfileLive do
 
   defp save_plan(s, body, p) do
     a = s.assigns
-    week = Kitchen.week_id(a.today)
+    today = today_in_rome()
+    week = Kitchen.week_id(today)
 
     body =
       if a.first or p["apply"] == "yes" do
@@ -230,7 +231,7 @@ defmodule DispensaWeb.ProfileLive do
         recipes = Map.merge(Kitchen.catalog("recipes"), body["recipes"])
 
         # A profile sets the fallback only. Preserve recurring times and dated exceptions.
-        {:ok, next} = Kitchen.generate(body, week, foods, recipes)
+        {:ok, next} = Kitchen.generate(body, week, foods, recipes, :all, today)
 
         next
       else

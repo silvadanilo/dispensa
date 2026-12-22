@@ -5,7 +5,7 @@ defmodule Dispensa.Kitchen do
   """
   use Ecto.Schema
   import Ecto.Changeset
-  alias Dispensa.{DynamicRecipes, Repo, Planner, Stores}
+  alias Dispensa.{Costs, DynamicRecipes, Repo, Planner, Stock, Stores}
   @primary_key {:key, :string, autogenerate: false}
   schema "kitchen_documents" do
     field :body, :map
@@ -278,8 +278,6 @@ defmodule Dispensa.Kitchen do
           {[k], select_mode(body, saved, k, m), home, %{k => [get_in(old, [key(k), "id"])]}}
       end
 
-    recipes = DynamicRecipes.expand(recipes, foods, body, stock_only)
-
     locked =
       for k <- @keys,
           meal = old[key(k)],
@@ -293,8 +291,15 @@ defmodule Dispensa.Kitchen do
         if m["items"] do
           id = "snapshot-" <> key(k)
 
+          original = body["recipes"][m["id"]] || recipes[m["id"]] || %{}
+
           r =
-            Map.merge(recipes[m["id"]] || %{}, %{"id" => id, "slots" => [], "items" => m["items"]})
+            Map.merge(original, %{
+              "id" => id,
+              "original_id" => m["id"],
+              "slots" => [],
+              "items" => m["items"]
+            })
 
           {Map.put(ls, k, id), [r | rs]}
         else
@@ -302,6 +307,7 @@ defmodule Dispensa.Kitchen do
         end
       end)
 
+    hints = if today, do: Costs.planning(body, foods, week, today), else: %{}
     t = body["targets"]
 
     opts = %{
@@ -327,26 +333,23 @@ defmodule Dispensa.Kitchen do
       modes: Map.new(@keys, &{&1, modes[key(&1)] || weekly_mode(body, &1)})
     }
 
-    # Explicit planning also takes the remaining budget into account.
-    opts =
-      if today && not match?({:swap, _, _, _}, change),
-        do: Map.merge(opts, Dispensa.Costs.planning(body, foods, week, today)),
-        else: opts
-
+    opts = Map.merge(opts, hints)
+    recipes = DynamicRecipes.expand(recipes, foods, body, stock_only, opts)
     plan = Planner.portion_plan(foods, Map.values(recipes) ++ snapshots, opts)
 
     with :ok <- check_plan(change, plan, opts, old) do
-      # For individual edits, keep even historical dishes whose ingredients
-      # can no longer be loaded into the optimiser.
-      retained = if match?({:meals, _}, change), do: old, else: %{}
+      # A missing historical product can keep a lock out of the optimiser.
+      # Always preserve the saved meal in that case, including on a swap.
+      retained = Map.new(locked, fn {k, meal} -> {key(k), meal} end)
 
       next =
-        for {k, serving} <- plan, into: retained do
+        for {k, serving} <- plan, not Map.has_key?(locks, k), into: retained do
           meal =
-            cond do
-              locks[k] -> old[key(k)]
-              serving.items == recipes[serving.id]["items"] -> %{"id" => serving.id}
-              true -> %{"id" => serving.id, "items" => serving.items}
+            if is_nil(recipes[serving.id]["template"]) and
+                 serving.items == recipes[serving.id]["items"] do
+              %{"id" => serving.id}
+            else
+              %{"id" => serving.id, "items" => serving.items}
             end
 
           {key(k), meal}
@@ -388,12 +391,17 @@ defmodule Dispensa.Kitchen do
   def sum(meals, recipes),
     do: Enum.reduce(meals, %{}, fn {_, m}, acc -> add(acc, items(m, recipes)) end)
 
-  def shopping(meals, recipes, foods, stock, choices \\ []) do
-    need = meals |> Enum.reject(fn {_, m} -> m["done"] end) |> sum(recipes)
+  def shopping(meals, recipes, foods, stock, choices \\ [], hints \\ %{}) do
+    balance =
+      for {key, m} <- meals, !m["done"], reduce: Stock.new(stock) do
+        current ->
+          day = key |> String.first() |> String.to_integer()
+          Stock.reserve(current, items(m, recipes), day, hints)
+      end
 
-    for {id, q} <- need, remaining = q - Map.get(stock, id, 0), remaining > 0 do
+    for {id, remaining} <- balance.needed do
       f = foods[id]
-      packs = if f["pack"], do: ceil(remaining / f["pack"])
+      packs = Stock.packs(remaining, f["pack"])
 
       %{
         id: id,
@@ -438,17 +446,19 @@ defmodule Dispensa.Kitchen do
       not Enum.any?(recipe["items"], fn {id, _} -> body["ratings"][id] == 1 end)
   end
 
-  def rating(body, field, id, value, recipes) do
+  def rating(body, field, id, value, recipes, today \\ nil) do
     votes = if value == 0, do: Map.delete(body[field], id), else: Map.put(body[field], id, value)
     body = Map.put(body, field, votes)
 
     if value == 1 do
-      # Invalidate pending suggestions, including those in already opened weeks.
+      # Invalidate affected suggestions in all open weeks, preserving the past.
       weeks =
         Map.new(body["weeks"], fn {key, w} ->
+          first_day = if today, do: Date.diff(today, Date.from_iso8601!(key)), else: 0
+
           rest =
-            Map.reject(w["meals"], fn {_, m} ->
-              !m["done"] && !m["pin"] &&
+            Map.reject(w["meals"], fn {slot, m} ->
+              String.to_integer(String.first(slot)) >= first_day && !m["done"] && !m["pin"] &&
                 if(field == "ratings",
                   do: Map.has_key?(items(m, recipes), id),
                   else: m["id"] == id

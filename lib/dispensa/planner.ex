@@ -11,7 +11,7 @@ defmodule Dispensa.Planner do
   across the whole week. The result is a suggestion, not an exact optimum.
   """
 
-  alias Dispensa.{Barcode, Intake, Portions, Stores}
+  alias Dispensa.{Barcode, Intake, Portions, Stock, Stores}
 
   @zero %{kcal: 0.0, protein: 0.0, carbs: 0.0, fat: 0.0}
   @shares %{"breakfast" => 0.25, "lunch" => 0.31, "snack" => 0.14, "dinner" => 0.30}
@@ -81,9 +81,29 @@ defmodule Dispensa.Planner do
   # explicit edits and include pinned/logged meals in all nutritional totals.
   # Personal ids predate the manual_only flag.
   def suggestible?(recipe, foods) do
-    recipe["mode"] != "manual" and not personal?(recipe["id"]) and
-      recipe["vegan"] != false and recipe["slots"] not in [nil, []] and
+    automatic?(recipe) and
       Enum.all?(recipe["items"], fn {id, _} -> suggestible_food?(id, foods[id]) end)
+  end
+
+  @doc "Apply the same rules as suggestible?/2 once per distinct product in this request."
+  def suggestible_recipes(recipes, foods) do
+    candidates = Enum.filter(recipes, &automatic?/1)
+
+    valid =
+      candidates
+      |> Enum.flat_map(&Map.keys(&1["items"]))
+      |> Enum.uniq()
+      |> Enum.filter(&suggestible_food?(&1, foods[&1]))
+      |> MapSet.new()
+
+    Enum.filter(candidates, fn r ->
+      Enum.all?(r["items"], fn {id, _} -> MapSet.member?(valid, id) end)
+    end)
+  end
+
+  defp automatic?(recipe) do
+    recipe["mode"] != "manual" and not personal?(recipe["id"]) and
+      recipe["vegan"] != false and recipe["slots"] not in [nil, []]
   end
 
   def suggestible_food?(id, item) do
@@ -100,7 +120,7 @@ defmodule Dispensa.Planner do
   def portion_plan(foods, recipes, opts) do
     opts = Map.merge(@defaults, Map.new(opts))
     locks = Map.take(opts.locks, @slots)
-    ratio = if opts.adaptive, do: {opts.kcal / @defaults.kcal, opts.protein / opts.kcal}
+    ratio = if opts.adaptive, do: Portions.ratio(opts.kcal, opts.protein)
 
     all =
       recipes
@@ -108,8 +128,7 @@ defmodule Dispensa.Planner do
       |> Map.new(&{&1["id"], &1})
 
     servings =
-      for r <- Map.values(all),
-          suggestible?(r, foods),
+      for r <- suggestible_recipes(Map.values(all), foods),
           items <- Portions.options(r, foods, ratio),
           do: prepare(Map.put(r, "items", items), foods, opts)
 
@@ -123,7 +142,7 @@ defmodule Dispensa.Planner do
     domains =
       for key <- opts.requested,
           not Map.has_key?(locks, key),
-          choices = eligible(servings, key, opts),
+          choices = eligible(servings, key, for_day(opts, elem(key, 0))),
           choices != [],
           do: {key, choices}
 
@@ -134,15 +153,14 @@ defmodule Dispensa.Planner do
         domains
         |> Enum.sort_by(fn {key, _} -> :erlang.phash2({opts.seed, pass, key}) end)
         |> Enum.reduce(plan, fn {key, choices}, plan ->
-          context = context(Map.delete(plan, key), key)
-
-          local = for_day(opts, elem(key, 0))
-          penalties = budget_penalties(choices, context.used, foods, local)
+          context = context(Map.delete(plan, key), key, opts)
+          local = for_day(%{opts | stock: context.balance.left}, elem(key, 0))
+          penalties = budget_penalties(choices, context.balance.needed, foods, local)
 
           meal =
             Enum.min_by(choices, fn m ->
               extra = Map.get(penalties, {m.id, m.items}, 0.0)
-              {cost(m, context, key, foods, local) + extra, m.id, m.items}
+              {cost(m, context, key, local) + extra, m.id, m.items}
             end)
 
           Map.put(plan, key, meal)
@@ -161,22 +179,21 @@ defmodule Dispensa.Planner do
 
     %{
       id: r["id"],
+      dish: r["original_id"] || r["id"],
+      family: r["template"],
       slots: r["slots"] || [],
       mode: r["mode"],
       pizza: r["pizza"] == true,
       items: r["items"],
       reserved: r["items"],
+      # Pack formats are constant across all days and optimisation passes.
+      products: for({id, q} <- r["items"], do: {id, q, foods[id]["pack"]}),
       macros: totals(foods, r["items"]),
       nutrients: Intake.totals(foods, r["items"], ~w(salt fiber)),
       excluded: 1 in [recipe_vote | votes],
       fallback: 2 in [recipe_vote | votes],
       elsewhere: elsewhere,
-      available:
-        if(opts.stock_only,
-          do:
-            Enum.all?(r["items"], fn {id, quantity} -> Map.get(opts.stock, id, 0) >= quantity end),
-          else: not opts.stores["strict"] or elsewhere == []
-        ),
+      available: opts.stock_only or not opts.stores["strict"] or elsewhere == [],
       preference:
         reward(recipe_vote) + Enum.sum(Enum.map(votes, &reward/1)) / max(length(ids), 1) -
           if(gluten and opts.gluten, do: 0.9, else: 0.0)
@@ -193,10 +210,10 @@ defmodule Dispensa.Planner do
     opts = Map.merge(@defaults, Map.take(opts, [:ratings, :recipe_ratings, :stores]))
 
     candidates =
-      for r <- recipes,
-          slot in (r["slots"] || []),
-          suggestible?(r, foods),
-          do: prepare(r, foods, opts)
+      recipes
+      |> Enum.filter(&(slot in (&1["slots"] || [])))
+      |> suggestible_recipes(foods)
+      |> Enum.map(&prepare(&1, foods, opts))
 
     available = Enum.filter(candidates, & &1.available)
     accepted = Enum.reject(available, & &1.excluded)
@@ -210,8 +227,12 @@ defmodule Dispensa.Planner do
     end
   end
 
-  defp fits_mode?(meal, mode),
+  def fits_mode?(meal, mode),
     do: mode in [nil, "any", meal.mode] or (mode == "express" and meal.mode == "instant")
+
+  def stocked?(items, stock) do
+    Enum.all?(items, fn {id, quantity} -> Stock.quantity(Map.get(stock, id, 0)) >= quantity end)
+  end
 
   defp eligible(meals, {_, slot} = key, opts) do
     avoid = Map.get(opts.avoid, key, [])
@@ -220,7 +241,7 @@ defmodule Dispensa.Planner do
     choices =
       Enum.filter(meals, fn m ->
         slot in m.slots and m.id not in avoid and not m.excluded and m.available and
-          fits_mode?(m, mode)
+          fits_mode?(m, mode) and (not opts.stock_only or stocked?(m.items, opts.stock))
       end)
 
     choices = prefer(choices, &(not &1.fallback))
@@ -239,7 +260,7 @@ defmodule Dispensa.Planner do
     end
   end
 
-  defp context(plan, {day, slot}) do
+  defp context(plan, {day, slot}, opts) do
     share = @shares[slot]
 
     initial = %{
@@ -249,8 +270,9 @@ defmodule Dispensa.Planner do
       weekly: @zero,
       day_share: share,
       week_share: share,
-      used: %{},
+      balance: Stock.new(opts.stock),
       repeats: %{},
+      families: %{},
       today: MapSet.new(),
       adjacent: MapSet.new()
     }
@@ -260,8 +282,9 @@ defmodule Dispensa.Planner do
         acc
         | weekly: add(acc.weekly, meal.macros),
           week_share: acc.week_share + @shares[s],
-          used: Map.merge(acc.used, meal.reserved, fn _, x, y -> x + y end),
-          repeats: Map.update(acc.repeats, meal.id, 1, &(&1 + 1))
+          balance: Stock.reserve(acc.balance, meal.reserved, d, opts),
+          repeats: Map.update(acc.repeats, meal.dish, 1, &(&1 + 1)),
+          families: count_family(acc.families, meal.family, abs(d - day))
       }
 
       cond do
@@ -272,11 +295,11 @@ defmodule Dispensa.Planner do
               known_salt: known_sum(acc.known_salt, meal.nutrients["salt"].value),
               known_fiber: known_sum(acc.known_fiber, meal.nutrients["fiber"].value),
               day_share: acc.day_share + @shares[s],
-              today: MapSet.put(acc.today, meal.id)
+              today: MapSet.put(acc.today, meal.dish)
           }
 
         abs(d - day) == 1 ->
-          %{acc | adjacent: MapSet.put(acc.adjacent, meal.id)}
+          %{acc | adjacent: MapSet.put(acc.adjacent, meal.dish)}
 
         true ->
           acc
@@ -284,13 +307,24 @@ defmodule Dispensa.Planner do
     end)
   end
 
-  # Expiry affects only the incentive to use an existing pack. A product can
-  # still be bought fresh, and a locked meal is never moved or rewritten.
-  defp for_day(%{expiries: expiries} = opts, _) when map_size(expiries) == 0, do: opts
+  # Distinct products need not imply a different cooking experience.
+  # Encourage alternating techniques, while allowing a repeat when needed.
+  defp count_family(families, nil, _), do: families
 
+  defp count_family(families, family, distance) do
+    penalty =
+      case distance do
+        0 -> 6.0
+        1 -> 1.4
+        _ -> 0.35
+      end
+
+    Map.update(families, family, penalty, &(&1 + penalty))
+  end
+
+  # A fresh purchase remains possible unless a swap requires pantry stock.
   defp for_day(opts, day) do
-    expired = for {id, until} <- opts.expiries, until < max(day, opts.first_day), do: id
-    %{opts | stock: Map.drop(opts.stock, expired)}
+    %{opts | stock: Stock.on_day(opts.stock, day, opts)}
   end
 
   defp urgency(id, {day, _}, opts) do
@@ -305,12 +339,12 @@ defmodule Dispensa.Planner do
 
   defp budget_penalties(_, _, _, %{prices: prices}) when map_size(prices) == 0, do: %{}
 
-  defp budget_penalties(choices, used, foods, opts) do
+  defp budget_penalties(choices, needed, foods, opts) do
     # Compare only the extra whole packs required by a choice. Already
     # consumed locks have empty reservations and have no further cost.
     existing =
-      for {id, qty} <- used, price = opts.prices[id], reduce: 0 do
-        sum -> sum + purchase(price, foods[id]["pack"], qty - Map.get(opts.stock, id, 0))
+      for {id, qty} <- needed, price = opts.prices[id], reduce: 0 do
+        sum -> sum + purchase(price, foods[id]["pack"], qty)
       end
 
     available = max(0, opts.remaining - existing)
@@ -318,20 +352,20 @@ defmodule Dispensa.Planner do
     scores =
       for meal <- choices, into: %{} do
         extra =
-          Enum.reduce_while(meal.items, 0, fn {id, qty}, total ->
-            prior = Map.get(used, id, 0) - Map.get(opts.stock, id, 0)
+          Enum.reduce_while(meal.products, 0, fn {id, qty, pack}, total ->
+            prior = Map.get(needed, id, 0)
+            missing = qty - Map.get(opts.stock, id, 0)
             price = opts.prices[id]
-            pack = foods[id]["pack"]
 
             cond do
-              prior + qty <= 0 ->
+              missing <= 0 ->
                 {:cont, total}
 
               is_nil(price) ->
                 {:halt, nil}
 
               true ->
-                delta = purchase(price, pack, prior + qty) - purchase(price, pack, prior)
+                delta = purchase(price, pack, prior + missing) - purchase(price, pack, prior)
                 {:cont, total + delta}
             end
           end)
@@ -347,25 +381,25 @@ defmodule Dispensa.Planner do
   end
 
   defp purchase(price, pack, need),
-    do: Dispensa.Costs.total(price, ceil(max(need, 0) / pack) * pack)
+    do: Dispensa.Costs.total(price, Stock.packs(need, pack) * pack)
 
-  defp cost(m, c, key, foods, opts) do
+  defp cost(m, c, key, opts) do
     daily = nutrients(add(c.daily, m.macros), c.day_share, opts)
     weekly = nutrients(add(c.weekly, m.macros), c.week_share, opts)
     repeats = Map.get(c.repeats, m.id, 0)
 
     variety =
-      0.65 * repeats * repeats +
+      Map.get(c.families, m.family, 0.0) + 0.65 * repeats * repeats +
         if(MapSet.member?(c.today, m.id), do: 16.0, else: 0.0) +
         if(MapSet.member?(c.adjacent, m.id), do: 2.0, else: 0.0)
 
     packs =
-      Enum.reduce(m.items, 0.0, fn {id, amount}, sum ->
-        previous = Map.get(c.used, id, 0) - Map.get(opts.stock, id, 0)
-        benefit = min(amount, max(-previous, 0)) / max(amount, 1)
-        pack = foods[id]["pack"]
+      Enum.reduce(m.products, 0.0, fn {id, amount, pack}, sum ->
+        previous = Map.get(c.balance.needed, id, 0)
+        covered = min(amount, Map.get(opts.stock, id, 0))
+        benefit = covered / max(amount, 1)
 
-        sum + 0.6 * (waste(previous + amount, pack) - waste(previous, pack)) -
+        sum + 0.6 * (waste(previous + amount - covered, pack) - waste(previous, pack)) -
           benefit * (1 + urgency(id, key, opts))
       end)
 
@@ -374,7 +408,7 @@ defmodule Dispensa.Planner do
     # Charge a preference cost only for products that would need a purchase.
     trips =
       Enum.count(m.elsewhere, fn id ->
-        Map.get(c.used, id, 0) + m.items[id] > Map.get(opts.stock, id, 0)
+        m.items[id] > Map.get(opts.stock, id, 0)
       end)
 
     # Keep meal sizes near their share of the day. Otherwise an arbitrary
@@ -394,6 +428,8 @@ defmodule Dispensa.Planner do
 
   # A known subtotal can establish that salt is over a ceiling or fiber
   # has reached a minimum. Unknowns don't prove either nutrient is low.
+  defp limits(_, _, %{salt: nil, fiber: nil}), do: 0.0
+
   defp limits(data, c, opts) do
     salt = known_sum(c.known_salt, data["salt"].value)
     fiber = known_sum(c.known_fiber, data["fiber"].value)

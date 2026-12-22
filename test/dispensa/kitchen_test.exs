@@ -262,6 +262,36 @@ defmodule Dispensa.KitchenTest do
     assert [] == Kitchen.shopping(meals, @recipes, @foods, %{"beans" => 350, "rice" => 200})
   end
 
+  test "fractional servings do not trigger a phantom purchase at zero or at a pack boundary" do
+    servings = [
+      {"0-lunch", %{"items" => %{"beans" => 100.2}}},
+      {"1-lunch", %{"items" => %{"beans" => 1.1}}}
+    ]
+
+    for order <- [servings, Enum.reverse(servings)] do
+      assert Kitchen.shopping(order, %{}, @foods, %{"beans" => 101.3}) == []
+      extra = {"3-dinner", %{"items" => %{"beans" => 200}}}
+
+      assert [%{need: need, packs: 1}] =
+               Kitchen.shopping([extra | order], %{}, @foods, %{"beans" => 101.3})
+
+      assert need == 200
+    end
+  end
+
+  test "a vote from midweek keeps older days even when the dish is no longer wanted" do
+    meals = Map.new(0..6, &{"#{&1}-lunch", @meal})
+    saved = with_meals(meals)
+    weeks = Map.new(~w(2026-12-07 2026-12-14 2026-12-21), &{&1, saved["weeks"][@week]})
+
+    for {field, id} <- [{"ratings", "beans"}, {"recipe_ratings", "bowl"}] do
+      b = Kitchen.rating(Map.put(saved, "weeks", weeks), field, id, 1, @recipes, ~D[2026-12-16])
+      assert Kitchen.meals(b, "2026-12-07") == meals
+      assert Kitchen.meals(b, @week) == Map.take(meals, ~w(0-lunch 1-lunch))
+      assert Kitchen.meals(b, "2026-12-21") == %{}
+    end
+  end
+
   test "one star removes only affected pending meals across weeks, respecting overrides" do
     pinned = Map.put(@meal, "pin", true)
     eaten = Map.put(@meal, "done", true)

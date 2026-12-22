@@ -115,25 +115,40 @@ defmodule DispensaWeb.Screens do
   defp ideas(a, id) do
     a.recipes
     |> Map.values()
-    |> Enum.filter(fn r ->
-      r["items"][id] && Planner.suggestible?(r, a.foods) && Kitchen.available?(a.b, r, a.foods)
-    end)
+    |> Enum.filter(&Map.has_key?(&1["items"], id))
+    |> ranked_ideas(a)
+  end
+
+  defp ranked_ideas(recipes, a) do
+    recipes
+    |> Planner.suggestible_recipes(a.foods)
+    |> Enum.filter(&Kitchen.available?(a.b, &1, a.foods))
     |> Enum.sort_by(fn r ->
       {r["mode"] not in ~w(instant express),
        length(Stores.outside_items(r["items"], a.foods, a.prefs["preferred"])), r["minutes"],
-       r["name"]}
+       r["name"], r["id"]}
     end)
   end
 
   # Score only untried, store-linked items with a quick dish to hand.
   # Use protein per actual serving instead of per 100 g (e.g. condiments).
   defp discover(list, a) do
+    quick =
+      a.recipes
+      |> Map.values()
+      |> Enum.filter(&(&1["mode"] in ~w(instant express)))
+      |> ranked_ideas(a)
+
+    first =
+      for r <- quick, {id, _} <- r["items"], reduce: %{} do
+        acc -> Map.put_new(acc, id, r)
+      end
+
     for f <- list,
         f["store"] != "Base",
         !a.b["ratings"][f["id"]],
         Map.get(a.b["stock"], f["id"], 0) == 0,
-        r = List.first(ideas(a, f["id"])),
-        r["mode"] in ~w(instant express) do
+        r = first[f["id"]] do
       protein = f["protein"] * r["items"][f["id"]] / 100
       score = protein + if(r["mode"] == "instant", do: 4, else: 0)
       {score, f, r, protein}
@@ -143,12 +158,25 @@ defmodule DispensaWeb.Screens do
   end
 
   defp options(a) do
-    a.recipes
-    |> Map.values()
-    |> Enum.filter(fn r ->
-      (r["mode"] == "manual" or (a.slot in r["slots"] and Planner.suggestible?(r, a.foods))) and
-        Kitchen.available?(a.b, r, a.foods)
-    end)
+    query = search_text(String.trim(a.ingredient_search))
+    {manual, recipes} = Enum.split_with(Map.values(a.recipes), &(&1["mode"] == "manual"))
+    candidates = Enum.filter(recipes, &(a.slot in (&1["slots"] || [])))
+
+    (manual ++ Planner.suggestible_recipes(candidates, a.foods))
+    |> Enum.filter(&(Kitchen.available?(a.b, &1, a.foods) and matches_dish?(&1, a.foods, query)))
     |> sorted()
+  end
+
+  defp search_text(text) do
+    text |> String.downcase() |> String.normalize(:nfd) |> String.replace(~r/\p{Mn}/u, "")
+  end
+
+  defp matches_dish?(_, _, ""), do: true
+
+  defp matches_dish?(recipe, foods, query) do
+    String.contains?(search_text(recipe["name"]), query) or
+      Enum.any?(recipe["items"], fn {id, _} ->
+        String.contains?(search_text(foods[id]["name"] || ""), query)
+      end)
   end
 end

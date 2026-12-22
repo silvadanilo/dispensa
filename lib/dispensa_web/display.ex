@@ -96,13 +96,13 @@ defmodule DispensaWeb.Display do
       String.starts_with?(id, ["zuppa", "toscana", "pasta-fagioli", "stufato", "crema", "curry"]) ->
         "soup"
 
-      String.starts_with?(id, ["pasta", "fusilli"]) ->
+      String.starts_with?(id, ["pasta", "fusilli", "auto-pasta-"]) ->
         "pasta"
 
-      String.contains?(id, ["burger", "piadina"]) ->
+      String.contains?(id, ["burger", "piadina", "auto-panino-"]) ->
         "wrap"
 
-      String.starts_with?(id, ["riso", "tofu", "tempeh", "quinoa"]) ->
+      String.starts_with?(id, ["riso", "tofu", "tempeh", "quinoa", "auto-riso-"]) ->
         "rice"
 
       true ->

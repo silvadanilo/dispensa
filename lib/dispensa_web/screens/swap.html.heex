@@ -34,10 +34,39 @@
     <.icon name="plus" />Componi il tuo pasto
   </button>
   <h3>Oppure scegli tu</h3>
-  <button :for={r <- options(assigns)} class="option" phx-click="choose" phx-value-id={r["id"]}>
+  <form id="find-dish" phx-change="find-dish" phx-submit="find-dish">
+    <input
+      type="search"
+      name="query"
+      value={@ingredient_search}
+      maxlength="100"
+      aria-label="Cerca per piatto o ingrediente"
+      placeholder="Cerca per piatto o ingrediente"
+      phx-debounce="180"
+    />
+  </form>
+  <% choices = options(assigns) %>
+  <small :if={choices == []} role="status">
+    {if @ingredient_search == "",
+      do: "Nessun piatto disponibile con queste preferenze.",
+      else: "Nessun piatto trovato. Prova un altro ingrediente."}
+  </small>
+  <button :for={r <- choices} class="option" phx-click="choose" phx-value-id={r["id"]}>
     <img width="50" alt="" src={"/art/#{art(r["id"],@slot)}.svg"} />
     <span>
-      {r["name"]}<small>{if r["template"], do: "Dal catalogo · " }{mode(r["mode"])} · {round(Planner.totals(@foods,r["items"]).kcal)} kcal</small>
+      {r["name"]}
+      <small>
+        {if r["template"], do: "Dal catalogo · "}{mode(r["mode"])} · {round(
+          Planner.totals(@foods, r["items"]).kcal
+        )} kcal
+      </small>
+      <small :if={r["total"]}>
+        <%= if r["minutes"] == r["total"] do %>
+          {r["total"]} min
+        <% else %>
+          {r["minutes"]} min attivi · {r["total"]} min totali
+        <% end %>
+      </small>
     </span>
     <.icon name="next" />
   </button>

@@ -12,7 +12,8 @@
     <option value="today" selected={@range == "today"}>Solo {datelabel(@date)}</option>
   </select>
 </form>
-<% cost = Dispensa.Costs.summary(@b, @foods, @recipes, @monday, @day, @range, @shopping) %>
+<% cost =
+  Dispensa.Costs.summary(@b, @foods, @recipes, @monday, @day, @range, @shopping, @planning) %>
 <section class="card stack" aria-label="Stime di spesa">
   <div class="fields">
     <div :for={
@@ -105,6 +106,9 @@
 <div class="line"></div>
 <p class="muted">
   Solo i pasti ancora da registrare. Le quantità tengono conto delle scorte. Spunta un acquisto per aggiungere le confezioni in casa.
+  <span :if={Map.get(@planning, :expiries, %{}) != %{}}>
+    Per i pasti dopo una scadenza confermata la lista prevede un nuovo acquisto.
+  </span>
 </p>
 <section :if={@shopping == []} class="card">
   <h2>La lista è vuota</h2>
