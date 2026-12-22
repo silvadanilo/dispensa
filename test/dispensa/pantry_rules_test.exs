@@ -24,6 +24,45 @@ defmodule Dispensa.PantryRulesTest do
     refute Planner.suggestible_food?("es-755606", potatoes)
   end
 
+  test "cold grain pouches and the three-grain mix use the stated preparation", %{foods: f} do
+    for {id, label, total} <- [
+          {"tg-riso-gallo-avena-pronta-da-gustare", "avena in chicchi", 5},
+          {"tg-riso-gallo-orzo-pronto-da-gustare", "orzo", 5},
+          {"es-107138", "riso, farro e orzo", 7}
+        ] do
+      item = Map.put(Map.fetch!(f, id), "id", "sample")
+      foods = Map.put(f, "sample", item)
+      stock = %{"sample" => item["pack"], "es-412673" => 150}
+      [meal] = dishes(foods, stock, "insalata-cereali")
+      assert meal["name"] =~ label
+      assert meal["name"] =~ "fave"
+      assert meal["total"] == total
+      assert String.contains?(Enum.join(meal["steps"]), "Scalda il cereale") == (total == 7)
+      assert dishes(foods, Map.put(stock, "banana", 125), "porridge") == []
+
+      for patch <- [%{"brand" => "Sample"}, %{"pack" => 1}, %{"ingredients" => "Orzo secco"}] do
+        edited = Map.put(foods, "sample", Map.merge(item, patch))
+        assert dishes(edited, stock, "insalata-cereali") == []
+      end
+    end
+  end
+
+  test "a potato salad only uses cooked potatoes, pulses and an available dressing or vegetable",
+       %{foods: f} do
+    stock = %{"tg-ortonuovo-patate-al-rosmarino" => 250, "edamame" => 130, "tahina" => 20}
+    [dish] = dishes(f, stock, "insalata-patate")
+    assert dish["name"] =~ "rosmarino"
+    assert dish["mode"] == "instant"
+    assert Enum.join(dish["steps"]) =~ "tahina"
+    refute Enum.join(dish["steps"]) =~ ~r/limone|fagiolini|pomodorini/
+    assert dishes(f, Map.delete(stock, "edamame"), "insalata-patate") == []
+    assert dishes(f, Map.delete(stock, "tahina"), "insalata-patate") == []
+
+    for id <- ~w(patate es-755606 es-602611) do
+      assert dishes(f, %{id => 350, "ceci" => 200, "limone" => 15}, "insalata-patate") == []
+    end
+  end
+
   test "an ingredient list can contradict the flavour or form on the front", %{foods: f} do
     for {id, role, ingredients} <- [
           {"soia", :drink, "Acqua, soia, zucchero e cacao"},

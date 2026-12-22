@@ -161,9 +161,6 @@ defmodule Dispensa.DynamicRecipes.PantryIngredients do
           kcal >= 270 ->
         [dry_chunks: "bocconcini di piselli"]
 
-      name == "patate rustiche precotte" and ingredients =~ ~r/^patate, olio\b/u and kcal < 180 ->
-        [warm_potatoes: "patate precotte"]
-
       name =~ ~r/^cous cous (?:integrale secco|di mais senza glutine bio|perlato)$/u and
         ingredients =~ ~r/\b(semola|farina|mais|grano)\b/u and kcal >= 270 ->
         [

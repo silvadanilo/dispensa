@@ -97,6 +97,45 @@ defmodule Dispensa.DynamicRecipes.Ingredients do
        }),
        do: [soy_burger: "burger di soia"]
 
+  defp packaged("fave al vapore", "fave, acqua, zucchero, sale, aroma naturale", %{
+         "unit" => "g",
+         "brand" => "Bonduelle",
+         "pack" => 265,
+         "barcode" => "3083681003888"
+       }),
+       do: [legume: "fave"]
+
+  # Cold use was verified for the two 220 g pouches. The 250 g mix
+  # needs reheating. Do not infer either use from "precotto" alone.
+  defp packaged(name, ingredients, %{"unit" => "g", "brand" => "Riso Gallo", "pack" => pack}) do
+    case {name, ingredients, pack} do
+      {"orzo pronto da gustare",
+       "orzo perlato precotto, acqua, olio extravergine di oliva e sale", 220} ->
+        [grain: "orzo"]
+
+      {"avena pronta da gustare", "avena precotta, acqua, olio extravergine di oliva e sale", 220} ->
+        [grain: "avena in chicchi"]
+
+      {"bontà pronte, tre cereali", "riso, farro, orzo, acqua, olio di girasole e sale", 250} ->
+        [grain: "riso, farro e orzo"]
+
+      _ ->
+        []
+    end
+  end
+
+  defp packaged(
+         "patate al rosmarino",
+         "patate con olio extravergine d'oliva, rosmarino, sale, pepe e curcuma",
+         %{
+           "unit" => "g",
+           "brand" => "Ortonuovo",
+           "pack" => 250,
+           "barcode" => "8021465001557"
+         }
+       ),
+       do: [warm_potatoes: "patate al rosmarino"]
+
   defp packaged(_, _, _), do: []
 
   defp classify(name, ingredients, "ml", _) do
@@ -331,6 +370,9 @@ defmodule Dispensa.DynamicRecipes.Ingredients do
 
       name == "patate fresche" and ingredients =~ ~r/\bpatate\b/u and kcal < 130 ->
         [potatoes: "patate"]
+
+      name == "patate rustiche precotte" and ingredients =~ ~r/^patate, olio\b/u and kcal < 180 ->
+        [warm_potatoes: "patate precotte"]
 
       name =~
         ~r/^tofu (?:bio )?(?:al naturale|plain|naturale|affumicato)(?: bio)?(?:, [\d ×]+ g)?$/u and

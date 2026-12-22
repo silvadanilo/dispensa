@@ -3,6 +3,26 @@ defmodule Dispensa.DynamicRecipes.PantryInstructions do
   Compose directions from the roles actually used. Water is the only
   untracked ingredient. The complete weekly versions live in Templates.
   """
+  def build("insalata-patate", p) do
+    dish(
+      [
+        "Insalata tiepida di #{p.warm_potatoes}",
+        p[:legume] || p[:edamame],
+        p[:green_beans] || p[:tomato],
+        p[:lemon] || p[:tahini]
+      ],
+      [
+        "Scalda le patate già cotte secondo le indicazioni della confezione. Dividi i pezzi più grandi.",
+        "Sgocciola i legumi già cotti. Schiacciane un cucchiaio con un po’ di acqua calda per legare l’insalata.",
+        p[:lemon] && "Mescola il succo di limone alla crema di legumi.",
+        p[:tahini] && "Stempera la tahina nella crema di legumi e diluisci con poca acqua.",
+        p[:green_beans] && "Sgocciola i fagiolini già cotti e tagliali a metà.",
+        p[:tomato] && "Lava i pomodorini e tagliali in quarti.",
+        "Mescola le patate tiepide alla crema, incorpora gli altri ingredienti e servi."
+      ]
+    )
+  end
+
   def build("datteri-ripieni", p) do
     cream = p[:nut_spread] || p[:peanut]
     crunchy = p[:nuts] || p[:cashews]

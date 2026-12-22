@@ -7,7 +7,7 @@ defmodule Dispensa.CookingTest do
   @week "2026-12-21"
   @monday ~D[2026-12-21]
   @cook ~w(biscotti french-toast mele-calde pasta-legumi pasta-ragu patate-legumi porridge riso-legumi riso-tofu tofu-strapazzato)
-  @instant ~w(bowl crema-legumi gallette insalata-cereali insalata-farro pane-frutta panino-edamame panino-hummus riso-mais tartine yogurt)
+  @instant ~w(bowl crema-legumi gallette insalata-cereali insalata-farro insalata-patate pane-frutta panino-edamame panino-hummus riso-mais tartine yogurt)
   @families @cook ++ @instant ++ ~w(pasta-pesto pasta-hummus panino-burger)
 
   setup_all do

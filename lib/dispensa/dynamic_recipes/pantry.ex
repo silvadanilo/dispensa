@@ -146,6 +146,9 @@ defmodule Dispensa.DynamicRecipes.Pantry do
   # cannot replace an equal weight of whole fruit, nor fresh tomatoes
   # an identical amount of concentrated sauce.
   @alternatives %{
+    {"insalata-patate", :legume} => [edamame: 130],
+    {"insalata-patate", :green_beans} => [tomato: 120],
+    {"insalata-patate", :lemon} => [tahini: 22],
     {"datteri-ripieni", :nut_spread} => [peanut: 16],
     {"datteri-ripieni", :nuts} => [cashews: 14],
     {"mix-frutta", :nuts} => [cashews: 22],

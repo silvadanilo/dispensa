@@ -8,6 +8,16 @@ defmodule Dispensa.DynamicRecipes.Templates do
     # The weekly planner uses these complete. Only a pantry request
     # may omit optional roles or choose the reviewed alternatives.
     %{
+      id: "insalata-patate",
+      slots: @main,
+      mode: "instant",
+      minutes: 5,
+      total: 10,
+      roles: [warm_potatoes: 250, legume: 150, green_beans: 130, lemon: 12],
+      required: [:warm_potatoes, [:legume, :edamame], [:green_beans, :tomato, :lemon, :tahini]],
+      flexible: true
+    },
+    %{
       id: "panino-burger",
       slots: @main,
       mode: "express",
@@ -235,7 +245,7 @@ defmodule Dispensa.DynamicRecipes.Templates do
     description = String.downcase(f["name"] <> " " <> f["ingredients"])
 
     Enum.filter(
-      ~w(ceci lenticchie cannellini borlotti piselli) ++ ["fagioli neri", "fagioli rossi"],
+      ~w(ceci lenticchie cannellini borlotti piselli fave) ++ ["fagioli neri", "fagioli rossi"],
       &String.contains?(description, &1)
     )
   end
@@ -243,7 +253,12 @@ defmodule Dispensa.DynamicRecipes.Templates do
   # "Pronto" alone can still mean a precooked pouch to reheat. Keep
   # it distinct from steamed grains where cold use has been checked.
   def flavour(:grain, f) do
-    if Regex.match?(~r/\bpront[oa]\b/iu, f["name"]), do: :reheat, else: :plain
+    case String.downcase(f["name"]) do
+      "bontà pronte, tre cereali" -> :reheat
+      "avena pronta da gustare" -> :plain
+      "orzo pronto da gustare" -> :plain
+      name -> if Regex.match?(~r/\bpront[oa]\b/u, name), do: :reheat, else: :plain
+    end
   end
 
   def flavour(_, _), do: :plain
