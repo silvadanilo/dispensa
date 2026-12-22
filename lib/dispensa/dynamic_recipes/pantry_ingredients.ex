@@ -31,11 +31,13 @@ defmodule Dispensa.DynamicRecipes.PantryIngredients do
         [orange_juice: "spremuta di arancia"]
 
       name =~ ~r/^(?:bevanda di )?soia(?: protein)? al (?:cioccolato|cacao)$/u and
-        ingredients =~ ~r/\bsoia\b/u and ingredients =~ ~r/\bcacao\b/u ->
+        ingredients =~ ~r/\bsoia\b/u and ingredients =~ ~r/\bcacao\b/u and
+          not Regex.match?(@savoury, ingredients) ->
         [choc_drink: "bevanda di soia al cacao"]
 
       name in ["avena drink", "avena senza zucchero da 500 ml"] and
         ingredients =~ ~r/\bavena\b/u and ingredients =~ ~r/\bacqua\b/u and
+        not Regex.match?(@dessert, ingredients) and
           not Regex.match?(@savoury, ingredients) ->
         [drink: "avena"]
 

@@ -16,6 +16,39 @@ defmodule Dispensa.PantryRulesTest do
         do: r
   end
 
+  test "steaming can be an intermediate step, not permission to serve a product cold", %{foods: f} do
+    potatoes = f["es-755606"]
+    assert potatoes["requires_cooking"]
+    assert potatoes["label_instructions"] =~ "Cuoci prima"
+    refute Ingredients.eligible?(potatoes)
+    refute Planner.suggestible_food?("es-755606", potatoes)
+  end
+
+  test "an ingredient list can contradict the flavour or form on the front", %{foods: f} do
+    for {id, role, ingredients} <- [
+          {"soia", :drink, "Acqua, soia, zucchero e cacao"},
+          {"latte-avena", :drink, "Avena, acqua, basilico"},
+          {"ld-soia", :drink, "Acqua, soia e purea di frutta congelata"},
+          {"tg-valsoia-avena-drink", :drink, "Avena, acqua, caffè"},
+          {"alpro-cacao", :choc_drink, "Acqua, soia, cacao e peperoncino"},
+          {"tg-alpro-soia-fermentata-bianca", :yogurt, "Soia, aglio e spezie"},
+          {"mandorle", :nuts, "Mandorle tostate al cioccolato"},
+          {"nocciole", :nuts, "Nocciole, sale marino"},
+          {"avena", :oats, "Fiocchi di avena, cioccolato al caramello"},
+          {"avena", :oats, "Avena. Necessita di cottura"},
+          {"ceci", :legume, "Ceci, acqua, sale. Cuocere per almeno 15 minuti"},
+          {"ceci", :legume, "Ceci. Il prodotto deve essere cotto prima del consumo"}
+        ] do
+      item = Map.fetch!(f, id)
+      assert Map.has_key?(Ingredients.group(%{id => item}, %{}, true), role), id
+      updated = Map.put(item, "ingredients", ingredients)
+
+      for pantry <- [false, true] do
+        refute Map.has_key?(Ingredients.group(%{id => updated}, %{}, pantry), role), ingredients
+      end
+    end
+  end
+
   test "new staples require matching form and flavour even when a user requests them", %{foods: f} do
     for {id, role, changes} <- [
           {"ld-fette-integrali", :rusks, %{"ingredients" => "Frumento, rosmarino e olio"}},
@@ -148,6 +181,7 @@ defmodule Dispensa.PantryRulesTest do
           %{"manual_only" => true},
           %{"ingredients" => ""},
           %{"ingredients" => "Legumi e pollo"},
+          %{"ingredients" => "Legumi. Cottura obbligatoria"},
           %{"duplicate_of" => "sample"}
         ] do
       foods = Map.update!(f, "toscana", &Map.merge(&1, patch))

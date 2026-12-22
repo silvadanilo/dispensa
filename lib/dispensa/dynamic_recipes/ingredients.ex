@@ -6,7 +6,13 @@ defmodule Dispensa.DynamicRecipes.Ingredients do
   alias Dispensa.Discovery.Screen
   alias Dispensa.Planner
 
-  @unsuitable ~r/\b(seitan|da cuocere|previa cottura|consumare (?:solo )?dopo (?:la )?cottura|non consumare crud\w*|non consumare a crudo|da consumare cott\w*|cuocere prima|non edibile a crudo)\b/iu
+  @unsuitable ~r/\b(
+    seitan | da\s+cuocere | previa\s+cottura | cottura\s+obbligatoria | terminare\s+la\s+cottura |
+    (?:necessita|necessitano)\s+di\s+cottura | (?:deve|devono)\s+essere\s+cott[oaie] |
+    consumare\s+(?:solo\s+)?dopo\s+(?:la\s+)?cottura | non\s+consumare\s+crud\w* |
+    non\s+consumare\s+a\s+crudo | da\s+consumare\s+cott\w* |
+    cuocere\s+(?:prima|per|almeno|\d+) | non\s+edibile\s+a\s+crudo
+  )\b/iux
   @dessert ~r/\b(cacao|cioccolat\w*|vaniglia|caramello|caff[eè]|dolce)\b/u
   @savoury ~r/\b(peperoncino|aglio|cipoll[ae]|salat[ei]|pomodor\w*|rosmarino|basilico|curry|origano|pesto|olive)\b/u
   @frozen ~r/\b(surgelat\w*|congelat\w*)\b/u
@@ -95,10 +101,17 @@ defmodule Dispensa.DynamicRecipes.Ingredients do
 
   defp classify(name, ingredients, "ml", _) do
     cond do
+      ingredients =~ @frozen ->
+        []
+
       name =~
           ~r/^bevanda (?:bio )?(?:a base |vegetale )?di (soia|avena)(?: (?:senza zuccheri|zero zuccheri|uht|bio|al naturale))?$/u ->
         base = if String.contains?(name, "soia"), do: "soia", else: "avena"
-        if String.contains?(ingredients, base), do: [drink: base], else: []
+
+        if ingredients =~ ~r/\bacqua\b/u and String.contains?(ingredients, base) and
+             not Regex.match?(@dessert, ingredients) and not Regex.match?(@savoury, ingredients),
+           do: [drink: base],
+           else: []
 
       name in ["tamari", "salsa tamari", "salsa di soia"] and ingredients =~ ~r/\bsoia\b/u ->
         [soy_sauce: if(name == "salsa di soia", do: name, else: "tamari")]
@@ -129,7 +142,8 @@ defmodule Dispensa.DynamicRecipes.Ingredients do
 
       name =~
         ~r/^(soia fermentata|yogurt (?:di |alla )?soia)(?: (?:bianc[oa]|naturale|al naturale|alla vaniglia|al mango|ai mirtilli|ai frutti di bosco|senza zuccheri))?$/u and
-          ingredients =~ ~r/\bsoia\b/u ->
+        ingredients =~ ~r/\bsoia\b/u and not Regex.match?(@savoury, ingredients) and
+          not Regex.match?(~r/\b(cacao|cioccolat\w*|caff[eè])\b/u, ingredients) ->
         [yogurt: name]
 
       name =~ ~r/^(granola|cruesli|muesli)\b/u and
@@ -258,6 +272,7 @@ defmodule Dispensa.DynamicRecipes.Ingredients do
     cond do
       name =~ ~r/^fiocchi (?:grandi |piccoli )?(?:di |d')avena\b/u and
         ingredients =~ ~r/\bavena\b/u and kcal >= 270 and
+        not Regex.match?(@dessert, name <> " " <> ingredients) and
           not Regex.match?(@savoury, name <> " " <> ingredients) ->
         [oats: "avena"]
 
@@ -278,7 +293,11 @@ defmodule Dispensa.DynamicRecipes.Ingredients do
 
       name =~ ~r/^(mandorle|nocciole) (?:sgusciate|tostate|al naturale|pelate)\b/u and
         not Regex.match?(@savoury, name <> " " <> ingredients) and
-          not String.contains?(ingredients, "zucchero") ->
+        not Regex.match?(@dessert, name <> " " <> ingredients) and
+          not Regex.match?(
+            ~r/\b(zuccher\w*|sale)\b/u,
+            String.replace(ingredients, "senza sale", "")
+          ) ->
         nut = hd(String.split(name))
         if String.contains?(ingredients, nut), do: [nuts: nut], else: []
 
