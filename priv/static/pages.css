@@ -1,0 +1,31 @@
+/* Section links on the pages outside the main view */
+a.brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)}
+nav a{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:11px 16px;font-size:15px;font-weight:600;line-height:1.35;border-radius:30px;color:var(--nav-ink);min-height:44px;text-decoration:none}
+nav a.active{color:var(--secondary-ink);background:var(--soft)}
+.top>.text-btn{display:inline-flex;align-items:center;flex-shrink:0}
+@media(hover:hover){nav a:hover{background:var(--soft-hover);color:var(--secondary-ink)}}
+@media(max-width:950px){nav a{padding-inline:11px}}
+@media(max-width:760px){
+  header nav a{border-radius:14px;flex-direction:column;gap:3px;font-size:12px;padding:7px 0;min-height:48px}
+  .profile-page:has(header nav) main{padding-bottom:calc(108px + env(safe-area-inset-bottom))}
+  header~#imports{padding-bottom:calc(108px + env(safe-area-inset-bottom))}
+}
+#imports>.imp-bar{justify-content:flex-end}
+
+/* Shopping list */
+main .shop-jump{position:static;display:flex;flex-wrap:wrap;gap:8px;width:auto;margin-top:12px;padding:0;border:0;background:none}
+main .shop-jump a{flex-direction:row;min-height:44px;padding:8px 14px;border-radius:22px;font-size:14px;color:var(--secondary-ink);background:var(--soft)}
+.shop-group{scroll-margin-top:12px}
+.shop-group .item{padding:10px 0}
+.item .buy{background:var(--cream);border:2px solid var(--field-border);width:44px;height:44px}
+.item .buy .icon{opacity:0}
+.item .buy:active .icon,.item .buy.phx-click-loading .icon{opacity:1}
+.item>button:nth-child(2){min-height:44px}
+@media(hover:hover){.item .buy:hover .icon{opacity:1}}
+
+/* Larger touch targets for collapsible sections */
+main .card>summary,main .card>details>summary,main .shops-card summary{padding-block:10px}
+main .discover.card,main .scan.card{padding-block:4px}
+main .discover[open],main .scan[open]{padding-bottom:16px}
+#how-it-works>summary{font-size:18px;font-weight:700}
+#how-it-works p{margin-top:12px}

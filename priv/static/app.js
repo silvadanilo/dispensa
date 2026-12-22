@@ -7,6 +7,18 @@ const focusables = root => [...root.querySelectorAll(
 const Kitchen = {
   mounted() {
     this.tab = this.el.dataset.tab
+    // Back closes an open sheet instead of leaving the page. The extra entry has
+    // the same URL, so LiveView ignores it.
+    this.onPop = () => {
+      if (!this.panel) return
+      if (this.panel.querySelector('.back-modal')) {
+        this.holdBack()
+        this.pushEvent('back-modal', {})
+      } else {
+        this.pushEvent('close', {})
+      }
+    }
+    window.addEventListener('popstate', this.onPop)
     this.updatePanel()
     this.onKey = event => {
       if (!this.panel || event.key !== 'Tab') return
@@ -38,6 +50,8 @@ const Kitchen = {
     this.updatePanel()
   },
   destroyed() {
+    window.removeEventListener('popstate', this.onPop)
+    clearTimeout(this.releaseTimer)
     document.removeEventListener('keydown', this.onKey)
     this.el.removeEventListener('click', this.onClick)
     this.setInert(false)
@@ -48,9 +62,21 @@ const Kitchen = {
       el.inert = active
     })
   },
+  holdBack() {
+    if (!history.state?.sheet) history.pushState({...history.state, sheet: true}, '', location.href)
+  },
+  // Wait for a possible change of address in the same reply, which has its own entry.
+  releaseBack() {
+    clearTimeout(this.releaseTimer)
+    this.releaseTimer = setTimeout(() => {
+      if (!this.panel && history.state?.sheet) history.back()
+    }, 60)
+  },
   updatePanel() {
     const next = this.el.querySelector('[role=dialog]')
     if (next !== this.panel) {
+      if (next && !this.panel) this.holdBack()
+      if (!next) this.releaseBack()
       this.setInert(!!next)
       if (next) {
         if (!this.panel) this.before = document.activeElement
@@ -64,7 +90,7 @@ const Kitchen = {
     }
     clearTimeout(this.timer)
     const notice = this.el.querySelector('.notice.info')
-    if (notice) this.timer = setTimeout(() => this.pushEvent("dismiss", {}), 4000)
+    if (notice) this.timer = setTimeout(() => this.pushEvent("dismiss", {}), notice.querySelector('.flash-undo') ? 12000 : 4000)
   }
 }
 

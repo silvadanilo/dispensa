@@ -1,6 +1,11 @@
 <div class="profile-page" id="preparations">
   <a class="sr-only" href="#main-content">Vai al contenuto</a>
-  <.app_header back_href="/?tab=pantry" back_label="← In casa" />
+  <.app_header
+    back_href="/?tab=pantry"
+    back_label="← In casa"
+    active="pantry"
+    confirm={if @preview || @draft["qty"] != %{}, do: leave_message()}
+  />
   <div class="lost" role="status">
     Connessione interrotta. Verifica le scorte prima di riprovare.
   </div>

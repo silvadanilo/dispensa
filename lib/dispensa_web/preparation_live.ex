@@ -4,7 +4,15 @@ defmodule DispensaWeb.PreparationLive do
   alias Dispensa.{Discovery, Kitchen, Planner, Preparations}
 
   import DispensaWeb.Display,
-    only: [fmt: 1, icon: 1, nutrition: 1, matches_text?: 2, flash_banner: 1, app_header: 1]
+    only: [
+      fmt: 1,
+      icon: 1,
+      nutrition: 1,
+      matches_text?: 2,
+      flash_banner: 1,
+      app_header: 1,
+      leave_message: 0
+    ]
 
   @empty %{"qty" => %{}, "name" => "", "yield" => "", "search" => ""}
 

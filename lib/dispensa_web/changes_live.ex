@@ -14,7 +14,8 @@ defmodule DispensaWeb.ChangesLive do
       nutrition: 1,
       matches_text?: 2,
       flash_banner: 1,
-      app_header: 1
+      app_header: 1,
+      leave_message: 0
     ]
 
   @impl true
@@ -54,6 +55,10 @@ defmodule DispensaWeb.ChangesLive do
        progress: &upload/3
      )}
   end
+
+  # Number inputs need a dot, and whole amounts read better without ".0".
+  defp input_number(v) when is_float(v) and v == trunc(v), do: trunc(v)
+  defp input_number(v), do: v
 
   defp select_meal(s, date, preferred) do
     a = s.assigns

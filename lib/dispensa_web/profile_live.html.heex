@@ -4,6 +4,8 @@
     brand_href={if @first, do: "/profilo", else: "/"}
     back_href={if !@first, do: "/"}
     back_label="← Menù"
+    nav={!@first}
+    confirm={if @stage != :start, do: leave_message()}
   >
     <:right>
       <form :if={@first} method="post" action="/logout">
