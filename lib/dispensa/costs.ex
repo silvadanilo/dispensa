@@ -64,6 +64,7 @@ defmodule Dispensa.Costs do
         needed
       else
         meals
+        |> Kitchen.upcoming(hints)
         |> Kitchen.shopping(recipes, foods, body["stock"], [], hints)
         |> outstanding(prices)
       end

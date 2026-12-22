@@ -1,6 +1,6 @@
 defmodule DispensaWeb.Screens do
   use Phoenix.Component
-  alias Dispensa.{CookingTrial, Kitchen, Planner, Product, Stores}
+  alias Dispensa.{CookingTrial, Kitchen, Planner, Product, Stock, Stores}
   alias Dispensa.Discovery.Ranking
   import DispensaWeb.Display
 
@@ -148,6 +148,36 @@ defmodule DispensaWeb.Screens do
     brand = if row.food["brand"] not in [nil, "", "Generico", row.shop], do: row.food["brand"]
     need = if row.need != row.buy, do: "servono #{fmt(row.need)}\u00A0#{row.food["unit"]}"
     [brand, need] |> Enum.reject(&is_nil/1) |> Enum.join(" · ")
+  end
+
+  defp at_home(r, stock),
+    do: {Enum.count(r["items"], fn {id, q} -> (stock[id] || 0) >= q end), map_size(r["items"])}
+
+  defp swap_rows(assigns) do
+    ~H"""
+    <button :for={{r, {have, all}} <- @rows} class="option" phx-click="choose" phx-value-id={r["id"]}>
+      <img width="50" height="50" alt="" src={"/art/#{art(r["id"], @slot)}.svg"} />
+      <span>
+        {r["name"]}
+        <small>
+          {if r["template"], do: "Dal catalogo · "}{mode(r["mode"])} · {round(
+            Planner.totals(@foods, r["items"]).kcal
+          )} kcal ·
+          <b class={have == all && "checked"}>
+            {if have == all, do: "hai tutto", else: "in casa #{have} su #{all}"}
+          </b>
+        </small>
+        <small :if={r["total"]}>
+          <%= if r["minutes"] == r["total"] do %>
+            {r["total"]} min
+          <% else %>
+            {r["minutes"]} min attivi · {r["total"]} min totali
+          <% end %>
+        </small>
+      </span>
+      <.icon name="next" />
+    </button>
+    """
   end
 
   defp food_macro(nil), do: %{kcal: 0, protein: 0, carbs: 0, fat: 0}

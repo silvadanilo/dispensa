@@ -18,7 +18,7 @@ Il pianificatore affianca alle ricette curate piatti che compone dai prodotti de
 | Veloce | Anche pasta con pesto vegano o hummus e pomodorini, panino con burger di soia |
 | Con calma | Porridge, tofu strapazzato sul pane, biscotti di avena e banana, mele calde, pasta, riso o patate con legumi, basmati con tofu e salsa di arachidi |
 
-In **Menù → Cambia pasto** puoi chiedere un suggerimento con il tempo che hai a disposizione e, se vuoi, con le sole scorte attuali. Per scegliere direttamente, cerca il nome del piatto o di un ingrediente in **Oppure scegli tu**. La dicitura **Dal catalogo** distingue le varianti generate. Apri il dettaglio per vedere prodotti, quantità, tempi e preparazione. La scelta manuale fissa il pasto. Trovi abbinamenti anche tra le idee di **Scopri**.
+In **Menù → Cambia pasto** puoi chiedere un suggerimento con il tempo che hai a disposizione e, se vuoi, con le sole scorte attuali. Per scegliere direttamente, cerca il nome del piatto o di un ingrediente in **Scegli dalla lista**, che mostra per primi i piatti con più ingredienti già in casa. La dicitura **Dal catalogo** distingue le varianti generate. Apri il dettaglio per vedere prodotti, quantità, tempi e preparazione. La scelta manuale fissa il pasto. Trovi abbinamenti anche tra le idee di **Scopri**.
 
 Un prodotto nuovo può entrare nelle proposte quando nome, ingredienti, unità, stato di preparazione, fonte e valori sono compatibili con una tecnica conosciuta. Per esempio, una bevanda di avena in ml può completare un porridge. La selezione è limitata e la disponibilità in negozio va verificata. Per un cereale già cotto, quando la confezione è poco più piccola della dose iniziale (almeno il 90%), il calcolo parte dalla busta intera. Le porzioni possono poi adattarsi al profilo. L’aggiornamento del catalogo lascia intatti i pasti salvati. Per nuove combinazioni usa **Cambia pasto** o **Rigenera la settimana**.
 
@@ -126,7 +126,7 @@ Su richiesta esplicita, dopo il tentativo locale, si può rileggere lo stesso ri
 
 ### Preparazioni, correzioni e costi
 
-Da **In casa → Preparazioni e avanzi** si pesano ingredienti e resa. Confermare la preparazione scarica una volta gli ingredienti disponibili. Per registrare un pasto personale si usa il preparato nel diario. Il prelievo diretto, utile ad esempio per un ospite, riguarda solo le scorte.
+Da **In casa → Avanzi** si pesano ingredienti e resa. Confermare la preparazione scarica una volta gli ingredienti disponibili. Per registrare un pasto personale si usa il preparato nel diario. Il prelievo diretto, utile ad esempio per un ospite, riguarda solo le scorte.
 
 Dal menù della settimana corrente si possono scambiare o correggere pasti ancora da registrare. I comandi scritti o dettati richiedono un’anteprima. Una quantità abituale è privata e revocabile, distinta dal formato di vendita.
 
@@ -177,7 +177,9 @@ I test simulano entrambe le API senza effettuare chiamate a pagamento. Per la ve
 
 Le sezioni Menù, Scopri, In casa e Spesa restano raggiungibili anche da Importa, Preparazioni, Correzioni e Profilo. Se la pagina contiene una bozza, Dispensa chiede conferma prima di uscire. Il tasto o il gesto **Indietro** chiude il pannello aperto senza lasciare la pagina.
 
-In **Spesa** i pulsanti in alto portano al gruppo di ciascun negozio. Il cerchio vuoto segna l’acquisto e aggiunge le confezioni alle scorte. **Annulla** resta visibile per 12 secondi.
+Nel **Menù** di oggi il primo pasto da registrare è in evidenza, con **L’ho mangiato**, **Cambia** e **Altro** per un fuori menù. Per gli altri pasti, anche dei giorni passati, usa il segno di spunta. I pasti registrati si riducono a una riga. **Tempo per cucinare** è sotto i pasti. In **In casa** il pulsante **Finito** azzera la scorta di un prodotto, con **Annulla** per 12 secondi.
+
+In **Spesa** la lista della settimana corrente parte da oggi. I pasti dei giorni passati rimasti da registrare non richiedono acquisti e non impegnano le scorte. Puoi limitarla a un solo giorno o farla partire da un giorno successivo. I pulsanti in alto portano al gruppo di ciascun negozio. Il cerchio vuoto segna l’acquisto e aggiunge le confezioni alle scorte. **Annulla** resta visibile per 12 secondi.
 
 ## Avvio locale
 

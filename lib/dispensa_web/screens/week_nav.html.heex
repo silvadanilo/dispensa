@@ -2,8 +2,8 @@
   <button class="circle" aria-label="Settimana precedente" phx-click="week" phx-value-step="-7">
     <.icon name="back" />
   </button>
-  <button title="Torna a oggi" phx-click="week" phx-value-step="0">
-    {if @today == @date, do: "Oggi", else: "Vai a oggi"}
+  <button :if={@today != @date} title="Torna a oggi" phx-click="week" phx-value-step="0">
+    Oggi
   </button>
   <button class="circle" aria-label="Settimana successiva" phx-click="week" phx-value-step="7">
     <.icon name="next" />

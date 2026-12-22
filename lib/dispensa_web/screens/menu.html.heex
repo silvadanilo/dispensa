@@ -46,13 +46,20 @@
         </div>
       </div>
     </div>
-    <.intake data={@day_details} title="Sale, fibre e altri nutrienti" targets={@targets} />
     <details class="eaten">
       <summary>
-        Registrate <b>{round(@eaten.kcal)} kcal</b>
-        · {max(0, round(@targets["kcal"] - @eaten.kcal))} rimanenti
+        Mangiate <b>{round(@eaten.kcal)} kcal</b>
+        · restano {max(0, round(@targets["kcal"] - @eaten.kcal))} kcal e {max(
+          0,
+          round(@targets["protein"] - @eaten.protein)
+        )} g di proteine
       </summary>
       <.nutrition t={@eaten} />
+      <.intake
+        data={@day_details}
+        title="Sale, fibre e altri nutrienti del giorno"
+        targets={@targets}
+      />
       <.intake
         :if={@eaten.kcal > 0}
         data={@eaten_details}
@@ -62,18 +69,25 @@
     </details>
   </section>
   <div class="dishes">
-    <button class="card edit-times" phx-click="edit-times" aria-haspopup="dialog">
-      <.icon name="time" />
-      <span>Tempo per cucinare<small>Settimana tipo ed eccezioni</small></span>
-      <span class="pill">{mode(@day_modes[@day])}</span>
-      <.icon name="next" />
-    </button>
+    <% next =
+      @date == @today &&
+        Enum.find(Kitchen.slots(), fn sl ->
+          (m = @meals[Kitchen.key({@day, sl})]) && !m["done"]
+        end) %>
     <%= for slot <- Kitchen.slots() do %>
       <% m = @meals[Kitchen.key({@day, slot})] %>
       <%= if m do %>
         <% r = Kitchen.recipe(m, @recipes) %>
         <% t = totals(@foods, m, @recipes) %>
-        <section class={["dish", m["done"] && "logged"]} id={"dish-#{slot}"}>
+        <section
+          class={[
+            "dish",
+            m["done"] && "logged",
+            slot == next && "next-meal",
+            slot != next && "compact"
+          ]}
+          id={"dish-#{slot}"}
+        >
           <button class="dish-main" phx-click="panel" phx-value-panel="meal" phx-value-slot={slot}>
             <img
               class={"plate #{slot}"}
@@ -84,7 +98,8 @@
             />
             <span class="dish-text">
               <span class="over">
-                {slotname(slot)}
+                {if slot == next, do: "Prossimo pasto · "}{slotname(slot)}{if m["done"],
+                  do: " · mangiato"}
                 <span
                   :if={@exceptions[{@day, slot}] && !m["done"] && !m["pin"]}
                   class="inline time-override"
@@ -97,31 +112,35 @@
               <span class="meta">
                 <b>{round(t.kcal)} kcal</b> <span>·</span> {round(t.protein)} g proteine
               </span>
-              <span class="timing">
+              <span :if={!m["done"]} class="timing">
                 <.icon name="time" />{mode(r["mode"])}<span :if={r["minutes"]}> · {r["minutes"]} min attivi</span>
               </span>
             </span>
           </button>
-          <div class="actions">
+          <button
+            :if={m["done"]}
+            class="text-btn"
+            aria-label={"Annulla registrazione · #{slotname(slot)}"}
+            phx-click="done"
+            data-confirm={
+              m["trial"] &&
+                "Annullando la registrazione elimini anche le misure salvate per questa prova. Continuare?"
+            }
+            phx-value-slot={slot}
+          >
+            Annulla
+          </button>
+          <div :if={!m["done"] && slot != next} class="actions">
             <button
-              class={["circle", "tick", m["done"] && "yes"]}
-              title={if m["done"], do: "Annulla registrazione", else: "Registra come mangiato"}
-              aria-label={
-                if m["done"],
-                  do: "Annulla registrazione · #{slotname(slot)}",
-                  else: "Registra #{String.downcase(slotname(slot))} come mangiato"
-              }
+              class="circle tick"
+              title="Registra come mangiato"
+              aria-label={"Registra #{String.downcase(slotname(slot))} come mangiato"}
               phx-click="done"
-              data-confirm={
-                m["trial"] &&
-                  "Annullando la registrazione elimini anche le misure salvate per questa prova. Continuare?"
-              }
               phx-value-slot={slot}
             >
               <.icon name="done" />
             </button>
             <button
-              :if={!m["done"]}
               class="circle"
               title="Cambia pasto"
               aria-label={"Cambia #{String.downcase(slotname(slot))}"}
@@ -132,11 +151,31 @@
               <.icon name="change" />
             </button>
           </div>
+          <div :if={slot == next} class="next-actions">
+            <button class="primary" phx-click="done" phx-value-slot={slot}>
+              <.icon name="done" />L’ho mangiato
+            </button>
+            <button
+              class="secondary"
+              phx-click="panel"
+              phx-value-panel="swap"
+              phx-value-slot={slot}
+            >
+              <.icon name="change" />Cambia
+            </button>
+            <a class="secondary" href={"/fuori-menu?date=#{@date}&slot=#{slot}"}>Altro</a>
+          </div>
         </section>
       <% else %>
         {empty_meal(assigns, slot)}
       <% end %>
     <% end %>
+    <button class="card edit-times" phx-click="edit-times" aria-haspopup="dialog">
+      <.icon name="time" />
+      <span>Tempo per cucinare<small>Settimana tipo ed eccezioni</small></span>
+      <span class="pill">{mode(@day_modes[@day])}</span>
+      <.icon name="next" />
+    </button>
   </div>
   <section class="card week-card">
     <p class="eyebrow">Dal {datelabel(@monday)} al {datelabel(Date.add(@monday, 6))}</p>

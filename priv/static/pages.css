@@ -29,3 +29,42 @@ main .discover.card,main .scan.card{padding-block:4px}
 main .discover[open],main .scan[open]{padding-bottom:16px}
 #how-it-works>summary{font-size:18px;font-weight:700}
 #how-it-works p{margin-top:12px}
+
+/* Prototype: menu, stock, discovery and meal change */
+.compact .actions{flex-direction:row}
+.next-meal{flex-wrap:wrap;border:2px solid var(--pine)}
+.next-meal .dish-main{flex:1 1 100%}
+.next-actions{display:flex;gap:8px;width:100%;padding-left:6px}
+.next-actions>*{flex:1 1 auto;padding:10px 12px;font-size:14px}
+.next-actions .primary{flex-grow:2}
+a.secondary{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+@media(max-width:760px){
+  .dish.compact{padding-block:7px}
+  .dish.compact .plate{width:52px}
+  .dish.compact strong{font-size:15px}
+  .dish.logged .dish-main{opacity:.75}
+  .planner .dishes{gap:8px}
+  .summary .row .over{display:none}
+  .summary .row{float:right}
+  .summary .eaten summary{padding-block:6px}
+  .planner .summary{padding-bottom:6px}
+  .heading:has(.week-nav){flex-wrap:nowrap}
+  .heading:has(.week-nav) .week-nav{width:auto}
+  .heading:has(.week-nav) h1{font-size:24px}
+}
+.quick-modes{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.quick-modes small{color:inherit}
+.pantry-links{display:grid;grid-template-columns:1.4fr 1fr;gap:8px}
+.pantry-links .icon:last-child{margin-left:0}
+.pantry-rows{margin-top:12px;padding-block:6px}
+.pantry-rows .item{padding:8px 0}
+.pantry-rows .item>button:first-child{flex:1;display:block;text-align:left;font-weight:600;min-height:44px}
+.pantry-rows .item>.secondary{flex:none;min-height:44px;padding:8px 12px;font-size:13px;display:inline-flex}
+@media(max-width:760px){
+  .dish.logged.compact{padding-block:2px;padding-left:14px}
+  .dish.logged.compact .plate,.dish.logged.compact .meta{display:none}
+  .dish.logged.compact .dish-text{gap:0;min-width:0}
+  .dish.logged.compact strong{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}
+@media(max-width:360px){.compact .actions{flex-direction:column}.heading:has(.week-nav){flex-wrap:wrap}.next-actions{flex-wrap:wrap}}
+.quick-modes .from-home{grid-column:1/-1}
