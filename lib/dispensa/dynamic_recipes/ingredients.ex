@@ -20,15 +20,15 @@ defmodule Dispensa.DynamicRecipes.Ingredients do
     "carote",
     "carote fresche"
   ]
-  @dry ~r/\bsecc(?:o|a|hi|he)\b/u
-  @ready_pulse ~r/^(?:i pronti, )?(ceci|lenticchie|fagioli (?:borlotti|cannellini))\b.*\b(al vapore|in lattina|in scatola|in vetro|lessat[ie]|cott[ie])\b/u
+  # Match the entire description so that a prepared dish mentioning
+  # cooked pulses does not stand in for plain, drained pulses.
+  @ready_pulse ~r/^(?:i pronti, )?(ceci|lenticchie|cannellini|piselli|fagioli (?:borlotti|cannellini|rossi|neri))(?: (?:bio|kidney|bianchi|marroni|medi|piccoli|fini|al naturale))*,? (?:al vapore|in lattina|in scatola|in vetro|lessat[ie]|cott[ie](?: al vapore)?|pront[ei] all'uso(?: in barattolo)?|sgocciolati|(?:in )?tre lattine)(?: bio)?(?:, (?:tre lattine|(?:[\d ×]+ g (?:netti e \d+ g )?)?sgocciolati))?(?: \([\d ×]+ g\))?$/u
 
-  def group(foods, personal) do
+  def group(foods, personal, pantry \\ false) do
     for {id, %{"id" => id, "name" => name, "ingredients" => ingredients} = food} <- foods,
         is_binary(name) and is_binary(ingredients),
         not Map.has_key?(personal, id),
-        !food["duplicate_of"],
-        roles = classify(normalize(name), normalize(ingredients), food["unit"], food["kcal"]),
+        roles = roles(normalize(name), normalize(ingredients), food, pantry),
         roles != [],
         eligible?(food),
         {role, label} <- roles,
@@ -41,8 +41,21 @@ defmodule Dispensa.DynamicRecipes.Ingredients do
     value |> String.downcase() |> String.replace("’", "'") |> String.trim()
   end
 
-  defp eligible?(food) do
-    is_binary(food["source"]) and String.trim(food["source"]) != "" and
+  defp roles(name, ingredients, food, pantry) do
+    regular = classify(name, ingredients, food["unit"], food["kcal"])
+
+    if pantry and not Regex.match?(@frozen, name <> " " <> ingredients) do
+      regular ++ Dispensa.DynamicRecipes.PantryIngredients.classify(name, ingredients, food)
+    else
+      regular
+    end
+  end
+
+  def eligible?(%{"id" => id, "name" => name, "ingredients" => ingredients} = food)
+      when is_binary(id) and is_binary(name) and is_binary(ingredients) do
+    !food["duplicate_of"] and food["unit"] in ["g", "ml"] and
+      is_binary(food["source"]) and String.trim(food["source"]) != "" and
+      String.trim(name) != "" and String.trim(ingredients) != "" and
       food["nutrition_checked"] != false and
       (is_nil(food["pack"]) or (is_number(food["pack"]) and food["pack"] > 0)) and
       not Screen.incomplete_ingredients?(food["ingredients"]) and
@@ -50,6 +63,8 @@ defmodule Dispensa.DynamicRecipes.Ingredients do
       not Regex.match?(@unsuitable, food["ingredients"]) and
       Screen.valid_macros?(food) and Planner.suggestible_food?(food["id"], food)
   end
+
+  def eligible?(_), do: false
 
   defp classify(name, ingredients, "ml", _) do
     cond do
@@ -99,6 +114,28 @@ defmodule Dispensa.DynamicRecipes.Ingredients do
           ) ->
         [cereal: name]
 
+      name =~ ~r/^corn flakes(?: bio| biologici| al naturale)?$/u and
+        ingredients =~ ~r/\bmais\b/u and not Regex.match?(@savoury, ingredients) ->
+        [cereal: "corn flakes"]
+
+      name =~
+        ~r/^gallette di riso(?: integrale)?(?: 7 semi| bio| senza sale| con amaranto e miglio)*$/u and
+        ingredients =~ ~r/\briso\b/u and not Regex.match?(@savoury, ingredients) and
+          not Regex.match?(@dessert, ingredients) ->
+        [cakes: name]
+
+      name =~ ~r/^confettura (?:extra )?di (?:frutti di bosco|lamponi)(?: bio)?$/u and
+        ingredients =~ ~r/\blamponi\b/u and not Regex.match?(@savoury, ingredients) ->
+        [jam: String.replace_suffix(name, " bio", "")]
+
+      name =~ ~r/^purea (?:di |100% )mela(?: bio)?$/u and ingredients =~ ~r/\bmel[ae]\b/u and
+          not Regex.match?(@savoury, ingredients) ->
+        [puree: "purea di mela"]
+
+      name =~ ~r/^purea (?:di |100% )pere(?: bio)?$/u and ingredients =~ ~r/\bper[ae]\b/u and
+          not Regex.match?(@savoury, ingredients) ->
+        [puree: "purea di pera"]
+
       name in ["banana", "banana senza buccia"] and ingredients =~ ~r/\bbanana\b/u ->
         [fruit: "banana", banana: "banana"]
 
@@ -115,8 +152,9 @@ defmodule Dispensa.DynamicRecipes.Ingredients do
         ingredients =~ ~r/\binsalata lavata\b/u and not String.contains?(ingredients, "da lavare") ->
         [leaves: "insalata"]
 
-      name =~ ~r/^(quinoa|basmati|riso basmati)\b.*\b(pront[oa]|al vapore|cott[oa])\b/u and
-        not Regex.match?(@dry, name) and
+      name =~
+        ~r/^(quinoa|basmati|riso basmati)(?: bianca e rossa| bio)? (?:pront[oa]|al vapore|cott[oa](?: al vapore)?)(?: al naturale| bio)?$/u and
+        not Regex.match?(@dessert, ingredients) and
           kcal < 250 ->
         grain = if String.starts_with?(name, "quinoa"), do: "quinoa", else: "basmati"
         if String.contains?(ingredients, grain), do: [grain: grain], else: []
@@ -124,6 +162,19 @@ defmodule Dispensa.DynamicRecipes.Ingredients do
       name =~ ~r/^(i pronti, farro|farro (?:pronto|cotto|cotto al vapore|al vapore))$/u and
         ingredients =~ ~r/\bfarro\b/u and kcal < 250 ->
         [farro: "farro"]
+
+      name in ["i pronti, bulgur e quinoa", "bulgur e quinoa pronti"] and
+        ingredients =~ ~r/\bbulgur\b/u and ingredients =~ ~r/\bquinoa\b/u and kcal < 250 ->
+        [grain: "bulgur e quinoa"]
+
+      name in ["riso rapido per insalate", "basmati apri e scalda"] and
+        ingredients =~ ~r/\briso\b/u and ingredients =~ ~r/\bacqua\b/u and kcal < 250 ->
+        [warm_rice: if(String.starts_with?(name, "basmati"), do: "basmati", else: "riso")]
+
+      name =~
+        ~r/^mais(?: italiano| bio)? (?:in scatola|cotto a[l]? vapore)(?:, [\d ×]+ g sgocciolati)?$/u and
+        ingredients =~ ~r/\bmais\b/u and kcal < 180 ->
+        [corn: "mais"]
 
       name in ["fagiolini al vapore", "fagiolini finissimi, sgocciolati", "fagiolini cotti"] and
           ingredients =~ ~r/\bfagiolini\b/u ->
@@ -133,10 +184,12 @@ defmodule Dispensa.DynamicRecipes.Ingredients do
           ingredients =~ ~r/\bolive\b/u ->
         [olives: "olive verdi"]
 
-      name =~ @ready_pulse and kcal < 230 and not Regex.match?(@dry, name) and
-          not Regex.match?(@dessert, name <> " " <> ingredients) ->
+      name =~ @ready_pulse and kcal < 230 and not Regex.match?(@dessert, ingredients) ->
         [_, pulse | _] = Regex.run(@ready_pulse, name)
         legume(pulse, ingredients)
+
+      name == "i pronti, ceci con olio evo" and ingredients =~ ~r/\bceci\b/u and kcal < 230 ->
+        [pulse: "ceci", legume: "ceci"]
 
       name in ["edamame al vapore", "edamame in lattina, sgocciolati"] and
           ingredients =~ ~r/\b(soia|edamame)\b/u ->
@@ -158,9 +211,17 @@ defmodule Dispensa.DynamicRecipes.Ingredients do
     label = List.last(String.split(pulse))
 
     cond do
-      not String.contains?(ingredients, label) -> []
-      label in ["ceci", "lenticchie"] -> [pulse: label, legume: label]
-      true -> [legume: label]
+      label in ["neri", "rossi"] ->
+        if String.contains?(ingredients, pulse), do: [legume: pulse], else: []
+
+      not String.contains?(ingredients, label) ->
+        []
+
+      label in ["ceci", "lenticchie"] ->
+        [pulse: label, legume: label]
+
+      true ->
+        [legume: label]
     end
   end
 
@@ -174,8 +235,13 @@ defmodule Dispensa.DynamicRecipes.Ingredients do
         [oats: "avena"]
 
       name =~ ~r/^crema di arachidi(?: crunchy)?(?: bio| pura)?$/u and
-        ingredients =~ ~r/\barachidi\b/u and not Regex.match?(@dessert, ingredients) ->
+        ingredients =~ ~r/\barachidi\b/u and not Regex.match?(@dessert, ingredients) and
+          not Regex.match?(@savoury, ingredients) ->
         [peanut: "crema di arachidi"]
+
+      name =~ ~r/^tahina(?: bianca| nera| scura)?(?: bio)?$/u and
+        ingredients =~ ~r/\bsesamo\b/u and not Regex.match?(@dessert, ingredients) ->
+        [tahini: String.replace_suffix(name, " bio", "")]
 
       name =~
         ~r/^pane (?:integrale(?: senza sale)?|proteico(?: ai semi| con lino e soia)?|morbido di grano tenero)$/u and
@@ -189,7 +255,8 @@ defmodule Dispensa.DynamicRecipes.Ingredients do
         nut = hd(String.split(name))
         if String.contains?(ingredients, nut), do: [nuts: nut], else: []
 
-      name =~ ~r/^(fusilli|penne|pennette|sedanini|rigatoni|farfalle|pasta di semola)\b/u and
+      name =~
+        ~r/^(?:al bronzo, )?(fusilli|penne|pennette|sedanini|rigatoni|farfalle|spaghetti|spaghettoni|pasta di semola)\b/u and
         not Regex.match?(@dessert, name <> " " <> ingredients) and
         not Regex.match?(~r/\b(fresc\w*|cott\w*|ripien\w*|pront\w*|sugo|istantane\w*)\b/u, name) and
         kcal >= 270 and ingredients =~ ~r/\b(farina|semola|grano duro|frumento)\b/u ->
@@ -211,6 +278,13 @@ defmodule Dispensa.DynamicRecipes.Ingredients do
       name =~ ~r/^(?:riso )?basmati(?: bianco| secco| bio)*$/u and
         ingredients =~ ~r/\bbasmati\b/u and kcal >= 270 ->
         [rice: "basmati"]
+
+      name =~ ~r/^tempeh(?: bio)?(?: di soia)?(?: bio)?$/u and ingredients =~ ~r/\bsoia\b/u and
+          not Regex.match?(@dessert, ingredients) ->
+        [tempeh: "tempeh"]
+
+      name == "patate fresche" and ingredients =~ ~r/\bpatate\b/u and kcal < 130 ->
+        [potatoes: "patate"]
 
       name =~
         ~r/^tofu (?:bio )?(?:al naturale|plain|naturale|affumicato)(?: bio)?(?:, [\d ×]+ g)?$/u and

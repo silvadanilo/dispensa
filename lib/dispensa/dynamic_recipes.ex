@@ -5,7 +5,7 @@ defmodule Dispensa.DynamicRecipes do
   history and ratings but never re-enter the planner through the archive.
   """
   alias Dispensa.{Costs, Planner, Portions, Stock, Stores}
-  alias Dispensa.DynamicRecipes.{Ingredients, Templates}
+  alias Dispensa.DynamicRecipes.{Ingredients, Pantry, Templates}
 
   @per_role 4
   @per_family 12
@@ -20,7 +20,59 @@ defmodule Dispensa.DynamicRecipes do
     recipes
     |> Map.reject(fn {_, r} -> r["template"] != nil end)
     |> Map.merge(archived)
+    |> reviewed_for_stock(stock_only, body, foods)
     |> Map.merge(candidates(foods, body, stock_only, opts))
+    |> respect_stock_votes(stock_only, body, opts)
+  end
+
+  # A curated dish can also be constructed from the same pantry products.
+  # For one requested slot, do not reintroduce a vetoed or replaced dish
+  # under a second ID merely by changing its portions. Keep locked records.
+  defp respect_stock_votes(recipes, true, body, %{requested: [{_, slot} = key]} = opts) do
+    skipped = get_in(opts, [:avoid, key]) || []
+    vetoes = for {id, 1} <- body["recipe_ratings"], do: id
+
+    excluded =
+      for id <- skipped ++ vetoes,
+          r = body["recipes"][id] || recipes[id],
+          slot in (r["slots"] || []),
+          into: MapSet.new(),
+          do: Enum.sort(Map.keys(r["items"]))
+
+    if MapSet.size(excluded) == 0 do
+      recipes
+    else
+      Map.new(recipes, fn {id, r} ->
+        if MapSet.member?(excluded, Enum.sort(Map.keys(r["items"]))),
+          do: {id, Map.put(r, "slots", [])},
+          else: {id, r}
+      end)
+    end
+  end
+
+  defp respect_stock_votes(recipes, _, _, _), do: recipes
+
+  # Older curated directions can call for unlisted spices. An empty
+  # pantry map means the original directions were checked as written.
+  # Keep unreviewed records readable for locked meals.
+  defp reviewed_for_stock(recipes, false, _, _), do: recipes
+
+  defp reviewed_for_stock(recipes, true, body, foods) do
+    # Apply the same product gates even when following curated steps.
+    allowed =
+      for {id, q} <- body["stock"],
+          q > 0 and not Map.has_key?(body["foods"], id),
+          foods[id]["id"] == id and Ingredients.eligible?(foods[id]),
+          into: MapSet.new(),
+          do: id
+
+    Map.new(recipes, fn {id, r} ->
+      stocked =
+        is_map(r["pantry"]) and
+          Enum.all?(r["items"], fn {item, _} -> MapSet.member?(allowed, item) end)
+
+      {id, if(stocked, do: r, else: Map.put(r, "slots", []))}
+    end)
   end
 
   def remember(body, recipe) do
@@ -33,17 +85,57 @@ defmodule Dispensa.DynamicRecipes do
 
   def candidates(foods, body, stock_only \\ false, opts \\ %{}) do
     requested = Enum.reject(opts[:requested] || [], &opts[:locks][&1])
-    groups = Ingredients.group(foods, body["foods"])
     context = context(body, stock_only, requested, opts)
 
-    for template <- Templates.all(),
-        relevant?(template, requested, opts),
-        Enum.all?(template.roles, fn {role, _} -> Map.has_key?(groups, role) end),
-        {id, parts} <- variants(template, groups, context, foods),
+    {templates, products} =
+      if stock_only do
+        ids = for {id, q} <- context.stock, q > 0, context.ratings[id] != 1, do: id
+        {Templates.all() ++ Pantry.extras(), Map.take(foods, ids)}
+      else
+        {Templates.all(), foods}
+      end
+
+    groups = Ingredients.group(products, body["foods"], stock_only)
+
+    for base <- templates,
+        relevant?(base, requested, opts),
+        {id, template, parts} <- family(base, groups, context),
         into: %{} do
       {id, body["recipes"][id] || Templates.build(template, id, parts)}
     end
   end
+
+  defp family(base, groups, context) do
+    layouts = if context.stock_only, do: Pantry.adapt(base, groups, context), else: [base]
+
+    for template <- layouts,
+        Enum.all?(template.roles, fn {role, _} -> Map.has_key?(groups, role) end),
+        parts <- variants(template, groups, context),
+        is_nil(context.use_food) or Enum.any?(parts, &(&1.id == context.use_food)),
+        id = variant_id(template, parts),
+        not skipped?(id, context) do
+      {id, template, parts}
+    end
+    |> Enum.sort_by(fn {id, _, parts} ->
+      vote = context.recipe_ratings[id]
+      votes = [vote | Enum.map(parts, & &1.vote)]
+
+      {Enum.any?(parts, & &1.unavailable), 1 in votes, 2 in votes, -(vote || 0),
+       Enum.sum(Enum.map(parts, & &1.index)), id}
+    end)
+    |> Enum.uniq_by(fn {_, _, parts} -> Enum.map(parts, & &1.label) end)
+    |> Enum.take(@per_family)
+  end
+
+  # A heating clarification must not bypass a veto or replace the same
+  # bowl already on the menu just because it has a new version.
+  defp skipped?("auto-bowl-v2-" <> digest = id, context) do
+    old = "auto-bowl-v1-" <> digest
+    context.recipe_ratings[old] == 1 or avoided?(old, context) or avoided?(id, context)
+  end
+
+  defp skipped?(id, context), do: avoided?(id, context)
+  defp avoided?(id, context), do: Enum.any?(context.avoid, fn {_, ids} -> id in ids end)
 
   # Previews include all modes. During planning skip the families that
   # cannot fit any requested meal, especially for single-meal swaps.
@@ -62,6 +154,7 @@ defmodule Dispensa.DynamicRecipes do
     %{
       stock: Stock.on_day(body["stock"], day, opts),
       stock_only: stock_only,
+      use_food: if(stock_only, do: opts[:use_food]),
       day: day,
       prices: opts[:prices] || %{},
       remaining: opts[:remaining],
@@ -74,7 +167,7 @@ defmodule Dispensa.DynamicRecipes do
     }
   end
 
-  defp variants(template, groups, context, foods) do
+  defp variants(template, groups, context) do
     # With no vote or swap targeting a particular variant, only the best
     # pack of each label can win. Stock-only swaps can depend on rounding.
     prefix = "auto-#{template.id}-"
@@ -93,35 +186,13 @@ defmodule Dispensa.DynamicRecipes do
         |> shortlist(alternatives?)
       end
 
-    combinations(choices)
-    |> with_topping(template.id, groups, context)
-    |> Enum.filter(&Templates.compatible?(template.id, &1))
-    |> Enum.map(fn parts -> {variant_id(template, parts), parts} end)
-    |> Enum.reject(fn {id, _} -> Enum.any?(context.avoid, fn {_, ids} -> id in ids end) end)
-    |> Enum.filter(fn {_, parts} -> fits_stock?(template.id, parts, foods, context) end)
-    |> Enum.sort_by(fn {id, parts} ->
-      vote = context.recipe_ratings[id]
-      votes = [vote | Enum.map(parts, & &1.vote)]
+    dishes = with_topping(combinations(choices), template.id, groups, context)
 
-      {Enum.any?(parts, & &1.unavailable), 1 in votes, 2 in votes, -(vote || 0),
-       Enum.sum(Enum.map(parts, & &1.index)), id}
-    end)
-    |> Enum.uniq_by(fn {_, parts} -> Enum.map(parts, & &1.label) end)
-    |> Enum.take(@per_family)
-  end
-
-  defp fits_stock?(_, _, _, %{stock_only: false}), do: true
-
-  defp fits_stock?(template, parts, foods, context) do
-    items = Map.new(parts, &{&1.id, &1.amount})
-    recipe = %{"template" => template, "items" => items}
-
-    Planner.stocked?(items, context.stock) or
-      (context.ratio != nil and
-         Enum.any?(
-           Portions.options(recipe, foods, context.ratio),
-           &Planner.stocked?(&1, context.stock)
-         ))
+    for dish <- dishes,
+        parts = Pantry.finish(template, dish),
+        length(Enum.uniq_by(parts, & &1.id)) == length(parts),
+        Templates.compatible?(template.id, parts),
+        do: parts
   end
 
   # Limit each flavour separately so that several chocolate cereals
@@ -169,7 +240,7 @@ defmodule Dispensa.DynamicRecipes do
   defp variant_id(template, parts) do
     items = Enum.map(parts, &[&1.id, &1.amount])
     digest = :crypto.hash(:sha256, Jason.encode!(items))
-    version = Map.get(template, :version, 1)
+    version = Templates.version(template, parts)
     "auto-#{template.id}-v#{version}-" <> Base.url_encode64(digest, padding: false)
   end
 
@@ -188,8 +259,12 @@ defmodule Dispensa.DynamicRecipes do
     outside = Stores.outside?(f, prefs["preferred"])
     stock = Stock.quantity(Map.get(context.stock, id, 0))
     vote = context.ratings[id]
-    minimum = if context.ratio, do: ceil(amount * 0.7), else: amount
-    unavailable = if context.stock_only, do: stock < minimum, else: prefs["strict"] and outside
+
+    unavailable =
+      if context.stock_only,
+        do: stock < Portions.minimum(id, amount),
+        else: prefs["strict"] and outside
+
     expiry = context.expiries[id]
     urgent = stock > 0 and is_integer(expiry) and expiry in context.day..(context.day + 2)
     cost = pack_cost(f, amount - stock, context)
@@ -203,11 +278,12 @@ defmodule Dispensa.DynamicRecipes do
       end
 
     rank =
-      {unavailable, vote == 1, vote == 2, not urgent, stock < amount, stock == 0, outside,
-       -(vote || 0), cost, gap, -(f["added_at"] || 0), id}
+      {id != context.use_food, unavailable, vote == 1, vote == 2, not urgent, stock < amount,
+       stock == 0, outside, -(vote || 0), cost, gap, -(f["added_at"] || 0), id}
 
     %{
       id: id,
+      role: role,
       label: label,
       flavour: Templates.flavour(role, f),
       amount: amount,

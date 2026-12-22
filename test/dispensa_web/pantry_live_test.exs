@@ -1,0 +1,338 @@
+defmodule DispensaWeb.PantryLiveTest do
+  use ExUnit.Case, async: false
+  import Phoenix.ConnTest
+  import Phoenix.LiveViewTest
+
+  alias Dispensa.{Kitchen, Repo}
+  alias DispensaWeb.Display
+  alias Ecto.Adapters.SQL.Sandbox
+  @endpoint DispensaWeb.Endpoint
+  @stock %{"pasta" => 85, "ld-pesto-basilico" => 28}
+  @amounts %{"pasta" => 70, "ld-pesto-basilico" => 28}
+
+  setup do
+    owner = Sandbox.start_owner!(Repo, shared: true)
+    on_exit(fn -> Sandbox.stop_owner(owner) end)
+    today = Display.today_in_rome()
+
+    conn =
+      post(build_conn(), "/login", %{"password" => Application.fetch_env!(:dispensa, :password)})
+
+    %{conn: conn, week: Kitchen.week_id(today), day: Date.day_of_week(today) - 1}
+  end
+
+  defp open(c, stock \\ @stock) do
+    doc = Kitchen.load(:home)
+    {:ok, _} = Kitchen.save(doc, Map.put(doc.body, "stock", stock))
+    {:ok, view, _} = live(recycle(c.conn), "/?tab=pantry")
+    view
+  end
+
+  defp meal(c, slot \\ "lunch") do
+    Kitchen.meals(Kitchen.load(:home).body, c.week)[Kitchen.key({c.day, slot})]
+  end
+
+  defp preview(view), do: view |> element("#cook-stock") |> render_click()
+
+  defp filters(view, slot, time),
+    do: view |> form("#pantry-filters", slot: slot, time: time) |> render_change()
+
+  defp confirm(view), do: view |> element("#pantry-confirm") |> render_click()
+  defp another(view), do: view |> element("#pantry-next") |> render_click()
+
+  test "preview and alternatives are read-only, save pins only the shown serving and replays are inert",
+       c do
+    view = open(c)
+    old = Kitchen.load(:home)
+    preview(view)
+    assert has_element?(view, "#pop-pantry", "Cosa preparo?")
+    assert has_element?(view, "#pantry-offer", "Pasta di semola con pesto")
+    assert has_element?(view, "#pantry-dose-pasta", "70 g")
+    assert has_element?(view, "#pantry-dose-pasta small", "su 85 g")
+    refute has_element?(view, "#pantry-dose-pomodorini")
+    assert has_element?(view, "#pantry-offer li", "fuori dal fuoco")
+    assert has_element?(view, "#pantry-offer .nutrients b", "kcal")
+    assert Kitchen.load(:home) == old
+    another(view)
+    assert has_element?(view, "#pantry-next", "Ricomincia")
+    another(view)
+    refute has_element?(view, "#pantry-next", "Ricomincia")
+    render_click(view, "close")
+    assert Kitchen.load(:home) == old
+    preview(view)
+    filters(view, "dinner", "express")
+    assert has_element?(view, "#pantry-offer", "Cena")
+
+    [ref] =
+      render(view)
+      |> LazyHTML.from_fragment()
+      |> LazyHTML.query("#pantry-confirm")
+      |> LazyHTML.attribute("phx-value-ref")
+
+    render_click(view, "pantry-confirm", %{"ref" => "bogus", "id" => "other"})
+    assert Kitchen.load(:home) == old
+
+    render_click(view, "pantry-confirm", %{
+      "ref" => ref,
+      "items" => %{"pasta" => 1000},
+      "slot" => "breakfast",
+      "id" => "other"
+    })
+
+    saved = Kitchen.load(:home)
+    assert saved.version == old.version + 1
+    assert saved.body["stock"] == @stock
+    dinner = meal(c, "dinner")
+    assert dinner["pin"] and dinner["items"] == @amounts
+    assert saved.body["recipes"][dinner["id"]]["template"] == "pasta-pesto"
+    assert Kitchen.meal_mode(saved.body, c.week, {c.day, "dinner"}) == "express"
+    other = fn doc -> Map.delete(Kitchen.meals(doc.body, c.week), "#{c.day}-dinner") end
+    assert other.(saved) == other.(old)
+    assert has_element?(view, "#dish-dinner", "Fissato")
+    assert has_element?(view, ".notice.info", "Pasto fissato")
+    render_click(view, "pantry-confirm", %{"ref" => ref})
+    assert Kitchen.load(:home) == saved
+    render_click(view, "done", %{"slot" => "dinner"})
+    assert meal(c, "dinner")["used"] == @amounts
+    assert Kitchen.load(:home).body["stock"] == %{"pasta" => 15, "ld-pesto-basilico" => 0}
+    render_click(view, "done", %{"slot" => "dinner"})
+    assert Kitchen.load(:home).body == saved.body
+
+    {:ok, again, _} = live(recycle(c.conn), "/")
+    again |> element("#dish-dinner .dish-main") |> render_click()
+    assert has_element?(again, "#pop-meal li", "fuori dal fuoco")
+    assert has_element?(again, "#line-pasta input[value='70']")
+    refute has_element?(again, "#line-pomodorini")
+  end
+
+  test "record a trial in the diary, correct it and remove it without a second stock deduction",
+       c do
+    view = open(c)
+    preview(view)
+    confirm(view)
+    before = Kitchen.load(:home)
+    view |> element("#dish-lunch .dish-main") |> render_click()
+    refute has_element?(view, "#trial-form")
+    render_click(view, "close")
+    render_click(view, "done", %{"slot" => "lunch"})
+    logged = Kitchen.load(:home)
+    view |> element("#dish-lunch .dish-main") |> render_click()
+    trial = %{"active" => "6", "total" => "5", "texture" => "dry"}
+    submit = fn data -> view |> form("#trial-form", %{"trial" => data}) |> render_submit() end
+    submit.(trial)
+    assert has_element?(view, "#cooking-trial[open] [role=alert]", "tempo totale")
+    assert has_element?(view, "#trial-form input[name='trial[active]'][value='6']")
+    assert Kitchen.load(:home) == logged
+    valid = Map.put(trial, "total", "22")
+    submit.(valid)
+    assert has_element?(view, ".trial-result", "22 min totali")
+    assert has_element?(view, ".trial-result", "troppo asciutta")
+    saved = Kitchen.load(:home)
+    assert saved.body["stock"] == logged.body["stock"]
+    assert meal(c)["trial"]["active"] == 6
+    submit.(valid)
+    assert Kitchen.load(:home) == saved
+    submit.(Map.put(valid, "active", "5"))
+    assert meal(c)["trial"]["active"] == 5
+    view |> element("#trial-form [phx-click=delete-trial]") |> render_click()
+    assert Kitchen.load(:home).body == logged.body
+    submit.(valid)
+    render_click(view, "close")
+    assert has_element?(view, "#dish-lunch .tick[data-confirm]")
+    render_click(view, "done", %{"slot" => "lunch"})
+    assert Kitchen.load(:home).body == before.body
+  end
+
+  test "the existing swap checkbox opens the same preview and honors the selected mode", c do
+    view = open(c)
+    render_click(view, "nav", %{"tab" => "menu"})
+    before = Kitchen.load(:home)
+    view |> element("#dish-lunch [phx-value-panel=swap]") |> render_click()
+
+    view
+    |> form("form[phx-submit=swap]", %{"mode" => "instant", "home" => "yes"})
+    |> render_submit()
+
+    assert has_element?(view, "#pantry-empty", "un’alternativa")
+    refute has_element?(view, "#pantry-confirm")
+    filters(view, "lunch", "express")
+    assert has_element?(view, "#pantry-offer")
+    assert Kitchen.load(:home) == before
+    confirm(view)
+    assert meal(c)["items"] == @amounts
+
+    render_click(view, "pin", %{"slot" => "lunch"})
+    view |> element("#dish-lunch [phx-value-panel=swap]") |> render_click()
+
+    view
+    |> form("form[phx-submit=swap]", %{"mode" => "express", "home" => "yes"})
+    |> render_submit()
+
+    assert has_element?(view, "#pantry-empty", "un’alternativa")
+    refute has_element?(view, "#pantry-confirm")
+  end
+
+  test "another idea is distinct and a stale click cannot choose the previous one", c do
+    view = open(c, Map.put(@stock, "passata", 200))
+    old = Kitchen.load(:home)
+    preview(view)
+    name = fn -> view |> element("#pantry-offer h3") |> render() end
+    first = name.()
+
+    [ref] =
+      render(view)
+      |> LazyHTML.from_fragment()
+      |> LazyHTML.query("#pantry-confirm")
+      |> LazyHTML.attribute("phx-value-ref")
+
+    another(view)
+    refute name.() == first
+    second = name.()
+    render_click(view, "pantry-confirm", %{"ref" => ref})
+    assert Kitchen.load(:home) == old
+    confirm(view)
+    now = Kitchen.load(:home)
+    assert second =~ now.body["recipes"][meal(c)["id"]]["name"]
+    assert now.body["stock"] == old.body["stock"]
+    assert now.version == old.version + 1
+  end
+
+  test "empty pantry, time, unavailable slot and locked meals are actionable with no write", c do
+    view = open(c, %{})
+    before = Kitchen.load(:home)
+    preview(view)
+    assert has_element?(view, "#pantry-empty", "Non hai ancora scorte")
+    refute has_element?(view, "#pantry-confirm")
+    render_click(view, "pantry-confirm", %{"ref" => "fake"})
+    view |> element("#pantry-empty [phx-value-tab=catalog]") |> render_click()
+    assert has_element?(view, "h1", "Scopri i prodotti")
+    assert Kitchen.load(:home) == before
+
+    view = open(c)
+    render_click(view, "pin", %{"slot" => "lunch"})
+    render_click(view, "done", %{"slot" => "dinner"})
+    saved = Kitchen.load(:home)
+    preview(view)
+
+    for slot <- ~w(lunch dinner) do
+      filters(view, slot, "any")
+      assert has_element?(view, "#pantry-empty", "fissato o già registrato")
+      refute has_element?(view, "#pantry-confirm")
+    end
+
+    filters(view, "breakfast", "instant")
+    assert has_element?(view, "#pantry-empty", "per colazione")
+    render_change(view, "pantry-preview", %{"day" => "9", "slot" => "bad", "time" => "bad"})
+    refute has_element?(view, "#pantry-confirm")
+    assert Kitchen.load(:home) == saved
+  end
+
+  test "concurrent stock edits cause a conflict without changes to the menu or a false success",
+       c do
+    view = open(c)
+    preview(view)
+    doc = Kitchen.load(:home)
+    {:ok, other} = Kitchen.save(doc, put_in(doc.body, ["stock", "pasta"], 0))
+    confirm(view)
+    assert has_element?(view, ".notice.error", "altro dispositivo")
+    refute has_element?(view, ".notice.info")
+    assert Kitchen.load(:home) == other
+  end
+
+  test "past menu cells cannot be used to save a pantry suggestion", c do
+    view = open(c)
+    render_click(view, "nav", %{"tab" => "menu"})
+    render_click(view, "week", %{"step" => "-7"})
+    old = Kitchen.load(:home)
+    view |> element("#dish-lunch [phx-value-panel=swap]") |> render_click()
+    view |> form("form[phx-submit=swap]", %{"mode" => "any", "home" => "yes"}) |> render_submit()
+    assert has_element?(view, "#pantry-empty", "data è passata")
+    refute has_element?(view, "#pantry-confirm")
+    render_click(view, "close")
+    render_click(view, "nav", %{"tab" => "pantry"})
+    preview(view)
+    assert has_element?(view, "#pantry-filters option[selected]", "Oggi")
+    assert has_element?(view, "#pantry-offer")
+    assert Kitchen.load(:home) == old
+  end
+
+  test "the pantry can find a snack when there is no lunch or breakfast", c do
+    view = open(c, %{"banana" => 100, "burro" => 20})
+    old = Kitchen.load(:home)
+    preview(view)
+    assert has_element?(view, "#pantry-filters [name=slot] option[selected][value=snack]")
+    assert has_element?(view, "#pantry-dose-banana")
+    assert has_element?(view, "#pantry-dose-burro")
+    assert Kitchen.load(:home) == old
+  end
+
+  test "show a time suggestion only when another mode really works, without changing preferences",
+       c do
+    view = open(c)
+    old = Kitchen.load(:home)
+    preview(view)
+    filters(view, "breakfast", "instant")
+    refute has_element?(view, "#pantry-hint")
+    filters(view, "lunch", "instant")
+    assert has_element?(view, "#pantry-hint", "Veloce")
+    refute has_element?(view, "#pantry-confirm")
+    view |> element("#pantry-hint") |> render_click()
+    assert has_element?(view, "#pantry-offer", "Pasta di semola")
+    assert has_element?(view, "#pantry-filters [name=time] option[selected][value=express]")
+    assert Kitchen.load(:home) == old
+
+    confirm(view)
+    render_click(view, "nav", %{"tab" => "pantry"})
+    preview(view)
+    assert has_element?(view, "#pantry-shared", "Pasta di semola")
+    assert has_element?(view, "#pantry-shared", "Pesto")
+  end
+
+  test "a label change during preview requires a new review even for the same recipe ID", c do
+    view = open(c)
+    before = Kitchen.load(:home)
+    preview(view)
+
+    :sys.replace_state(view.pid, fn state ->
+      updated = put_in(state.socket.assigns.foods, ["pasta", "kcal"], 345)
+      socket = Phoenix.Component.assign(state.socket, :foods, updated)
+      %{state | socket: socket}
+    end)
+
+    confirm(view)
+    assert has_element?(view, ".notice.error", "proposta è cambiata")
+    refute has_element?(view, "#pantry-confirm")
+    assert Kitchen.load(:home) == before
+  end
+
+  test "selecting one product persists across time hints, new ideas and confirmation", c do
+    view = open(c, Map.merge(@stock, %{"passata" => 180, "banana" => 120}))
+    old = Kitchen.load(:home)
+    preview(view)
+
+    filter = fn food, time ->
+      view
+      |> form("#pantry-filters", slot: "lunch", time: time, use_food: food)
+      |> render_change()
+    end
+
+    filter.("passata", "instant")
+    assert has_element?(view, "#pantry-hint")
+    view |> element("#pantry-hint") |> render_click()
+    assert has_element?(view, "#pantry-dose-passata")
+    refute has_element?(view, "#pantry-dose-ld-pesto-basilico")
+    another(view)
+    assert has_element?(view, "#pantry-next", "Ricomincia")
+    another(view)
+    assert has_element?(view, "#pantry-filters [name=use_food] option[selected][value=passata]")
+    assert has_element?(view, "#pantry-dose-passata")
+    filter.("banana", "any")
+    assert has_element?(view, "#pantry-empty", "altro prodotto")
+    refute has_element?(view, "#pantry-confirm")
+    filter.("ld-pesto-basilico", "express")
+    refute has_element?(view, "#pantry-dose-passata")
+    assert Kitchen.load(:home) == old
+    confirm(view)
+    assert meal(c)["items"] == @amounts
+  end
+end

@@ -150,8 +150,13 @@ defmodule Dispensa.DynamicRecipesTest do
     b = Map.put(b, "stock", stock)
     swap = {:swap, {0, "breakfast"}, "instant", true}
 
-    assert {:error, _} =
+    assert {:ok, adjusted} =
              Kitchen.generate(put_in(b, ["stock", "oats"], 64), @week, foods, %{}, swap)
+
+    assert Kitchen.meals(adjusted, @week)["0-breakfast"]["items"]["oats"] == 64
+
+    assert {:error, _} =
+             Kitchen.generate(put_in(b, ["stock", "oats"], 45), @week, foods, %{}, swap)
 
     {:ok, next} = Kitchen.generate(b, @week, foods, %{}, swap)
     assert next["stock"] == stock
@@ -265,7 +270,7 @@ defmodule Dispensa.DynamicRecipesTest do
     assert MapSet.subset?(
              families,
              MapSet.new(
-               ~w(yogurt bowl pane-frutta tartine insalata-farro panino-edamame crema-legumi)
+               ~w(yogurt bowl pane-frutta tartine insalata-farro insalata-cereali panino-edamame crema-legumi gallette riso-mais)
              )
            )
 

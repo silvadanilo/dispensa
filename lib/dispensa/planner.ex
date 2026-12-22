@@ -129,7 +129,7 @@ defmodule Dispensa.Planner do
 
     servings =
       for r <- suggestible_recipes(Map.values(all), foods),
-          items <- Portions.options(r, foods, ratio),
+          items <- Portions.options(r, foods, ratio, if(opts.stock_only, do: opts.stock)),
           do: prepare(Map.put(r, "items", items), foods, opts)
 
     pinned =
@@ -181,6 +181,7 @@ defmodule Dispensa.Planner do
       id: r["id"],
       dish: r["original_id"] || r["id"],
       family: r["template"],
+      lead: lead_food(foods, r["items"]),
       slots: r["slots"] || [],
       mode: r["mode"],
       pizza: r["pizza"] == true,
@@ -198,6 +199,15 @@ defmodule Dispensa.Planner do
         reward(recipe_vote) + Enum.sum(Enum.map(votes, &reward/1)) / max(length(ids), 1) -
           if(gluten and opts.gluten, do: 0.9, else: 0.0)
     }
+  end
+
+  # Count the main source of energy by product, not the heaviest
+  # ingredient (often a liquid). A stable ID breaks exact ties.
+  defp lead_food(foods, items) do
+    case Enum.max_by(items, fn {id, q} -> {foods[id]["kcal"] * q, id} end, fn -> nil end) do
+      {id, _} -> id
+      nil -> nil
+    end
   end
 
   defp reward(5), do: 2.5
@@ -241,7 +251,10 @@ defmodule Dispensa.Planner do
     choices =
       Enum.filter(meals, fn m ->
         slot in m.slots and m.id not in avoid and not m.excluded and m.available and
-          fits_mode?(m, mode) and (not opts.stock_only or stocked?(m.items, opts.stock))
+          fits_mode?(m, mode) and
+          (not opts.stock_only or
+             ((is_nil(opts[:use_food]) or Map.has_key?(m.items, opts[:use_food])) and
+                stocked?(m.items, opts.stock)))
       end)
 
     choices = prefer(choices, &(not &1.fallback))
@@ -273,6 +286,7 @@ defmodule Dispensa.Planner do
       balance: Stock.new(opts.stock),
       repeats: %{},
       families: %{},
+      other_main: nil,
       today: MapSet.new(),
       adjacent: MapSet.new()
     }
@@ -295,6 +309,11 @@ defmodule Dispensa.Planner do
               known_salt: known_sum(acc.known_salt, meal.nutrients["salt"].value),
               known_fiber: known_sum(acc.known_fiber, meal.nutrients["fiber"].value),
               day_share: acc.day_share + @shares[s],
+              other_main:
+                if(slot in ~w(lunch dinner) and s in ~w(lunch dinner),
+                  do: meal.lead,
+                  else: acc.other_main
+                ),
               today: MapSet.put(acc.today, meal.dish)
           }
 
@@ -390,6 +409,7 @@ defmodule Dispensa.Planner do
 
     variety =
       Map.get(c.families, m.family, 0.0) + 0.65 * repeats * repeats +
+        if(m.lead && m.lead == c.other_main, do: 2.0, else: 0.0) +
         if(MapSet.member?(c.today, m.id), do: 16.0, else: 0.0) +
         if(MapSet.member?(c.adjacent, m.id), do: 2.0, else: 0.0)
 
@@ -466,10 +486,18 @@ defmodule Dispensa.Planner do
   # Normalize by the amount of the week already assigned. A small miss is
   # tolerated daily; repeated misses in the same direction cost much more.
   defp nutrients(amount, share, target) do
-    (square((amount.kcal - target.kcal * share) / max(target.kcal * 0.055, 1)) +
-       square((amount.protein - target.protein * share) / max(target.protein * 0.13, 1)) +
-       square((amount.carbs - target.carbs * share) / max(target.carbs * 0.23, 1)) +
-       square((amount.fat - target.fat * share) / max(target.fat * 0.30, 1))) / max(share, 1)
+    # Give sustained macro gaps more weight across several days. Label
+    # energy and energy from the three macros need not agree. Keep the
+    # original daily scoring and the unconfirmed profile unchanged.
+    {energy, protein, carbs, fat} =
+      if target.adaptive and share > 1.000001,
+        do: {0.05, 0.08, 0.12, 0.16},
+        else: {0.055, 0.13, 0.23, 0.30}
+
+    (square((amount.kcal - target.kcal * share) / max(target.kcal * energy, 1)) +
+       square((amount.protein - target.protein * share) / max(target.protein * protein, 1)) +
+       square((amount.carbs - target.carbs * share) / max(target.carbs * carbs, 1)) +
+       square((amount.fat - target.fat * share) / max(target.fat * fat, 1))) / max(share, 1)
   end
 
   defp square(x), do: x * x

@@ -6,6 +6,22 @@ defmodule Dispensa.DynamicRecipes.Templates do
   @main ~w(lunch dinner)
   @templates [
     %{
+      id: "riso-mais",
+      slots: @main,
+      mode: "instant",
+      minutes: 5,
+      total: 7,
+      roles: [warm_rice: 200, legume: 150, corn: 100, tahini: 20, lemon: 12]
+    },
+    %{
+      id: "gallette",
+      slots: ["snack"],
+      mode: "instant",
+      minutes: 3,
+      total: 3,
+      roles: [cakes: 40, peanut: 22, jam: 25]
+    },
+    %{
       id: "yogurt",
       slots: ["breakfast"],
       mode: "instant",
@@ -28,6 +44,14 @@ defmodule Dispensa.DynamicRecipes.Templates do
       minutes: 4,
       total: 4,
       roles: [sweet_bread: 90, peanut: 25, fruit: 100, drink: 200]
+    },
+    %{
+      id: "insalata-cereali",
+      slots: @main,
+      mode: "instant",
+      minutes: 5,
+      total: 5,
+      roles: [grain: 240, legume: 160, tomato: 120, lemon: 12, oil: 7]
     },
     %{
       id: "insalata-farro",
@@ -147,23 +171,70 @@ defmodule Dispensa.DynamicRecipes.Templates do
 
   def flavour(:pasta, f) do
     description = String.downcase(f["name"] <> " " <> f["ingredients"])
-    Enum.filter(~w(ceci lenticchie cannellini borlotti), &String.contains?(description, &1))
+
+    Enum.filter(
+      ~w(ceci lenticchie cannellini borlotti piselli) ++ ["fagioli neri", "fagioli rossi"],
+      &String.contains?(description, &1)
+    )
+  end
+
+  # "Pronto" alone can still mean a precooked pouch to reheat. Keep
+  # it distinct from steamed grains where cold use has been checked.
+  def flavour(:grain, f) do
+    if Regex.match?(~r/\bpront[oa]\b/iu, f["name"]), do: :reheat, else: :plain
   end
 
   def flavour(_, _), do: :plain
 
   # Apply constraints on a single role before shortlisting products.
   def accepts?("porridge", :fruit, fruit), do: fruit in ["banana", "mela"]
+  def accepts?("mele-calde", :fruit, fruit), do: fruit == "mela"
+  def accepts?("pane-caldo", :fruit, fruit), do: fruit in ["mela", "banana"]
+
+  def accepts?(id, :vegetable, label) when id in ["tempeh-contorno", "burger-contorno"],
+    do: label == "broccoli"
+
   def accepts?("crema-legumi", :legume, pulse), do: pulse in ["ceci", "cannellini"]
   def accepts?("french-toast", :sweet_bread, bread), do: not String.contains?(bread, "morbido")
   def accepts?(_, _, _), do: true
 
-  def compatible?("yogurt", [%{flavour: :fruit}, %{flavour: :cocoa_or_coffee}, _]), do: false
+  def compatible?("yogurt", [%{flavour: :fruit}, %{flavour: :cocoa_or_coffee} | _]), do: false
   def compatible?("pasta-legumi", [pasta, pulse | _]), do: pulse.label not in pasta.flavour
+  def compatible?("pasta-hummus", [pasta | _]), do: "ceci" not in pasta.flavour
+
+  def compatible?("pasta-ragu-secco", [pasta | _]),
+    do: not Enum.any?(pasta.flavour, &(&1 in ["lenticchie", "piselli"]))
+
+  def compatible?("coppa-frutta", [%{role: :coffee_yogurt}, fruit | _]),
+    do: fruit.label == "banana"
+
+  def compatible?("insalata-cereali", [%{role: :quinoa_mix}, %{label: "piselli"} | _]),
+    do: false
+
   def compatible?(_, _), do: true
 
+  def version(template, [%{flavour: :reheat} | _]), do: Map.get(template, :version, 1) + 1
+  def version(template, _), do: Map.get(template, :version, 1)
+
   def build(template, id, parts) do
-    {name, steps} = instructions(template.id, Enum.map(parts, & &1.label))
+    {name, steps} =
+      if template[:flexible] do
+        labels = Map.new(parts, &{&1.role, &1.label})
+        Dispensa.DynamicRecipes.PantryInstructions.build(template.id, labels)
+      else
+        instructions(template.id, Enum.map(parts, & &1.label))
+      end
+
+    {total, steps} =
+      if hd(parts).flavour == :reheat do
+        {template.total + 2,
+         [
+           "Scalda il cereale precotto secondo le istruzioni della confezione prima di comporre il piatto."
+           | steps
+         ]}
+      else
+        {template.total, steps}
+      end
 
     %{
       "id" => id,
@@ -173,10 +244,37 @@ defmodule Dispensa.DynamicRecipes.Templates do
       "items" => Map.new(parts, &{&1.id, &1.amount}),
       "mode" => template.mode,
       "minutes" => template.minutes,
-      "total" => template.total,
+      "total" => total,
       "steps" => steps,
       "pizza" => false
     }
+    |> Dispensa.Portions.link_products(parts)
+  end
+
+  defp instructions("insalata-cereali", [grain, pulse, _, _, _]) do
+    {"Insalata di #{grain} e #{pulse} con pomodorini al limone",
+     [
+       "Usa #{grain} e legumi già cotti e pronti da mangiare. Sgocciola i legumi e sgrana il cereale.",
+       "Lava i pomodorini e tagliali in quarti. Schiacciane alcuni nella ciotola, poi emulsiona il loro succo con olio e succo di limone.",
+       "Mescola i legumi nel condimento, aggiungi il cereale e completa con gli spicchi rimasti."
+     ]}
+  end
+
+  defp instructions("riso-mais", [rice, pulse, _, tahini, _]) do
+    {"#{String.capitalize(rice)} con #{pulse}, mais e #{tahini} al limone",
+     [
+       "Scalda il riso già precotto seguendo le istruzioni della confezione. Sgranalo con una forchetta.",
+       "Sgocciola il mais e i legumi già pronti. Lavora la tahina con il succo di limone, poi diluiscila con poca acqua tiepida fino a ottenere una crema liscia.",
+       "Distribuisci il mais e i legumi sul riso caldo e condisci a filo con la crema di sesamo."
+     ]}
+  end
+
+  defp instructions("gallette", [cakes, _, jam]) do
+    {"#{String.capitalize(cakes)} con crema di arachidi e #{jam}",
+     [
+       "Mescola la crema di arachidi fino a renderla omogenea. Stendila sulle gallette in uno strato sottile.",
+       "Distribuisci la confettura a piccole cucchiaiate sullo strato di crema. Servi subito, prima che le gallette perdano croccantezza."
+     ]}
   end
 
   defp instructions("yogurt", [base, cereal, fruit]) do

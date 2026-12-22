@@ -1,9 +1,23 @@
 defmodule DispensaWeb.Screens do
   use Phoenix.Component
-  alias Dispensa.{Kitchen, Planner, Product, Stores}
+  alias Dispensa.{CookingTrial, Kitchen, Planner, Product, Stores}
   import DispensaWeb.Display
 
   embed_templates "screens/*"
+
+  defp trial_summary(trial) do
+    labels = Map.new(CookingTrial.textures())
+
+    [
+      trial["active"] && "#{trial["active"]} min attivi",
+      trial["cook"] && "#{trial["cook"]} min di cottura",
+      trial["total"] && "#{trial["total"]} min totali",
+      trial["yield_g"] && "#{trial["yield_g"]} g finali",
+      trial["texture"] && "consistenza #{String.downcase(labels[trial["texture"]])}"
+    ]
+    |> Enum.reject(&is_nil/1)
+    |> Enum.join(" · ")
+  end
 
   defp empty_meal(assigns, slot) do
     cooking = Kitchen.meal_mode(assigns.b, assigns.week, {assigns.day, slot})

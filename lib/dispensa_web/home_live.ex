@@ -2,6 +2,7 @@ defmodule DispensaWeb.HomeLive do
   use Phoenix.LiveView
   import DispensaWeb.Display
   alias Dispensa.{Discovery, DynamicRecipes, Intake, Kitchen, Planner, Product, Profile, Stores}
+  alias DispensaWeb.PantryPreview
 
   @slots ~w(breakfast lunch snack dinner)
   @modes ~w(any instant express cook)
@@ -40,12 +41,14 @@ defmodule DispensaWeb.HomeLive do
         store: "",
         filter: "",
         panel: nil,
+        pantry: nil,
         slot: nil,
         product_id: nil,
         lookup: nil,
         draft: %{},
         edit: %{},
         edit_name: "",
+        trial_edit: nil,
         base_foods: catalog.foods,
         index: catalog.candidates,
         scan_status: catalog.status,
@@ -69,6 +72,7 @@ defmodule DispensaWeb.HomeLive do
         day: Date.day_of_week(date) - 1,
         week: week,
         monday: Date.beginning_of_week(date),
+        pantry: nil,
         panel: nil
       )
 
@@ -196,6 +200,7 @@ defmodule DispensaWeb.HomeLive do
     assign(s,
       tab: tab,
       panel: nil,
+      pantry: nil,
       lookup: nil,
       query: "",
       store: filter,
@@ -207,7 +212,7 @@ defmodule DispensaWeb.HomeLive do
   end
 
   defp act("dismiss", _, s, _), do: s
-  defp act("close", _, s, _), do: assign(s, panel: nil, lookup: nil)
+  defp act("close", _, s, _), do: assign(s, panel: nil, lookup: nil, pantry: nil)
 
   defp act("day", %{"value" => v}, s, a) when v in @days,
     do: open_day(s, Date.add(a.monday, String.to_integer(v)))
@@ -310,7 +315,7 @@ defmodule DispensaWeb.HomeLive do
   defp act("panel", %{"panel" => panel, "slot" => slot}, s, a)
        when panel in ~w(meal swap compose) and slot in @slots do
     m = a.meals[Kitchen.key({a.day, slot})]
-    s = assign(s, ingredient_search: "")
+    s = assign(s, ingredient_search: "", trial_edit: nil)
 
     cond do
       panel == "meal" && is_nil(m) ->
@@ -324,7 +329,7 @@ defmodule DispensaWeb.HomeLive do
           panel: panel,
           slot: slot,
           edit: Kitchen.items(m, a.recipes),
-          edit_name: a.recipes[m["id"]]["name"]
+          edit_name: Kitchen.recipe(m, a.recipes)["name"]
         )
 
       true ->
@@ -336,11 +341,69 @@ defmodule DispensaWeb.HomeLive do
     assign(s, ingredient_search: String.slice(query, 0, 100))
   end
 
-  defp act("swap", %{"mode" => mode} = p, s, %{slot: slot} = a)
+  defp act("cook-stock", _, s, %{tab: "pantry"} = a),
+    do: assign(s, panel: "pantry", pantry: PantryPreview.open(a))
+
+  defp act("pantry-preview", p, s, %{panel: "pantry"} = a),
+    do: assign(s, pantry: PantryPreview.change(a, p))
+
+  defp act(
+         "pantry-hint",
+         %{"ref" => ref},
+         s,
+         %{panel: "pantry", pantry: %{ref: ref, hint: mode}} = a
+       )
+       when mode in @modes do
+    assign(s, pantry: PantryPreview.use_hint(a))
+  end
+
+  defp act(
+         "pantry-next",
+         %{"ref" => ref},
+         s,
+         %{panel: "pantry", pantry: %{ref: ref, offer: offer}} = a
+       )
+       when not is_nil(offer),
+       do: assign(s, pantry: PantryPreview.next(a))
+
+  defp act(
+         "pantry-confirm",
+         %{"ref" => ref},
+         s,
+         %{panel: "pantry", pantry: %{ref: ref, offer: offer} = p} = a
+       )
+       when not is_nil(offer) do
+    case PantryPreview.confirm(a) do
+      {:ok, body} ->
+        s
+        |> assign(
+          tab: "menu",
+          panel: nil,
+          pantry: nil,
+          slot: nil,
+          week: p.week,
+          monday: p.monday,
+          date: p.date,
+          day: p.day
+        )
+        |> persist(body, "Pasto fissato nel menù. Le scorte si scalano quando lo registri.")
+
+      :changed ->
+        s
+        |> assign(panel: nil, pantry: nil)
+        |> put_flash(:error, "La proposta è cambiata. Controlla la data e riprova.")
+    end
+  end
+
+  defp act("swap", %{"mode" => mode, "home" => "yes"}, s, %{panel: "swap", slot: slot} = a)
+       when mode in @modes and slot in @slots,
+       do: assign(s, panel: "pantry", pantry: PantryPreview.swap(a, mode))
+
+  defp act("swap", %{"mode" => mode}, s, %{panel: "swap", slot: slot} = a)
        when mode in @modes and slot in @slots do
     k = {a.day, slot}
 
-    change = {:swap, k, mode, p["home"] == "yes"}
+    change = {:swap, k, mode, false}
 
     case Kitchen.generate(a.b, a.week, a.foods, a.recipes, change, a.today) do
       {:ok, b} -> s |> assign(panel: nil) |> persist(b)
@@ -378,6 +441,31 @@ defmodule DispensaWeb.HomeLive do
   end
 
   defp act("remove", %{"id" => id}, s, a), do: assign(s, edit: Map.delete(a.edit, id))
+
+  defp act(event, %{"meal" => id} = params, s, %{panel: "meal", slot: slot} = a)
+       when event in ~w(cooking-trial delete-trial) and slot in @slots do
+    fields = if event == "delete-trial", do: :delete, else: params["trial"]
+
+    case Dispensa.CookingTrial.save(a.b, a.week, Kitchen.key({a.day, slot}), id, fields) do
+      {:ok, body} when body == a.b ->
+        assign(s, trial_edit: %{})
+
+      {:ok, body} ->
+        message = if fields == :delete, do: "Prova eliminata.", else: "Prova salvata nel diario."
+        persist(assign(s, trial_edit: %{}), body, message)
+
+      {:error, msg} ->
+        values =
+          if is_map(fields) do
+            for {key, value} <- Map.take(fields, ~w(active cook total yield_g texture)),
+                is_binary(value) and byte_size(value) <= 8,
+                into: %{},
+                do: {key, value}
+          end
+
+        assign(s, trial_edit: %{values: values, error: msg})
+    end
+  end
 
   defp act("portions", p, s, %{slot: slot} = a) when slot in @slots do
     k = Kitchen.key({a.day, slot})

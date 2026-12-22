@@ -249,4 +249,13 @@ defmodule Dispensa.PlannerTest do
       assert Planner.suggestible?(recipe, foods), recipe["name"]
     end
   end
+
+  test "different main dishes prefer different leading ingredients when the rest is equal" do
+    lunch = meal("fixed", "beans", "lunch", 310)
+    same = meal("a", "beans", "dinner", 300)
+    other = meal("b", "peas", "dinner", 300)
+    opts = %{locks: %{{0, "lunch"} => "fixed"}, requested: [{0, "dinner"}]}
+    assert Planner.generate(@foods, [lunch, same, other], opts)[{0, "dinner"}] == "b"
+    assert Planner.generate(@foods, [lunch, same], opts)[{0, "dinner"}] == "a"
+  end
 end

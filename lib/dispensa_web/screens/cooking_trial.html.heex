@@ -1,0 +1,57 @@
+<% trial = @draft[:values] || @meal["trial"] || %{} %>
+<details class="intake" id="cooking-trial" open={!is_nil(@draft)}>
+  <summary>Com’è andata in cucina?</summary>
+  <small :if={@meal["trial"]} class="trial-result">{trial_summary(@meal["trial"])}</small>
+  <small>
+    Misure facoltative per questa porzione. Restano nel tuo diario finché il pasto è registrato. Per il gusto usa il voto sul piatto.
+  </small>
+  <form id="trial-form" phx-submit="cooking-trial">
+    <input type="hidden" name="meal" value={@meal["id"]} />
+    <div class="trial-inputs">
+      <label :for={
+        {key, label} <- [
+          {"active", "Lavoro attivo (min)"},
+          {"cook", "Cottura (min)"},
+          {"total", "Tempo totale (min)"},
+          {"yield_g", "Peso finale (g)"}
+        ]
+      }>
+        {label}
+        <input
+          type="number"
+          inputmode="numeric"
+          name={"trial[#{key}]"}
+          min="1"
+          max={if key == "yield_g", do: 10000, else: 1440}
+          step="1"
+          value={trial[key]}
+        />
+      </label>
+    </div>
+    <label>
+      Consistenza
+      <select name="trial[texture]">
+        <option value="" selected={!trial["texture"]}>Non indicata</option>
+        <option
+          :for={{key, label} <- CookingTrial.textures()}
+          value={key}
+          selected={trial["texture"] == key}
+        >
+          {label}
+        </option>
+      </select>
+    </label>
+    <p :if={@draft[:error]} id="trial-error" role="alert" class="warn">{@draft.error}</p>
+    <button class="secondary">Salva prova</button>
+    <button
+      :if={@meal["trial"]}
+      type="button"
+      class="text-btn"
+      phx-click="delete-trial"
+      phx-value-meal={@meal["id"]}
+      data-confirm="Eliminare le misure di questa prova?"
+    >
+      Elimina prova
+    </button>
+  </form>
+</details>

@@ -1,7 +1,7 @@
 <% m = @meals[Kitchen.key({@day, @slot})] %>
 <p class="eyebrow">{slotname(@slot)} · {datelabel(@date)}</p>
 <h2>Cosa ti va?</h2>
-<p :if={m} class="muted">{@recipes[m["id"]]["name"]}</p>
+<p :if={m} class="muted">{Kitchen.recipe(m, @recipes)["name"]}</p>
 <button :if={m["pin"]} class="secondary" phx-click="pin" phx-value-slot={@slot}>
   <.icon name="pin" />Sblocca il pasto per cambiarlo
 </button>
@@ -25,6 +25,7 @@
     <label class="check">
       <input type="checkbox" name="home" value="yes" />Solo con quello che ho in casa
     </label>
+    <small>Con le sole scorte puoi vedere il piatto prima di fissarlo nel menù.</small>
     <button class="primary">
       <.icon name="change" />{if m, do: "Suggerisci un altro piatto", else: "Suggerisci un piatto"}
     </button>

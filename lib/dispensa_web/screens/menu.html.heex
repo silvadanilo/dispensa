@@ -67,7 +67,7 @@
     <%= for slot <- Kitchen.slots() do %>
       <% m = @meals[Kitchen.key({@day, slot})] %>
       <%= if m do %>
-        <% r = @recipes[m["id"]] %>
+        <% r = Kitchen.recipe(m, @recipes) %>
         <% t = totals(@foods, m, @recipes) %>
         <section class={["dish", m["done"] && "logged"]} id={"dish-#{slot}"}>
           <button class="dish-main" phx-click="panel" phx-value-panel="meal" phx-value-slot={slot}>
@@ -100,6 +100,10 @@
                 if m["done"], do: "Annulla registrazione", else: "Registra come mangiato"
               }
               phx-click="done"
+              data-confirm={
+                m["trial"] &&
+                  "Annullando la registrazione elimini anche le misure salvate per questa prova. Continuare?"
+              }
               phx-value-slot={slot}
             >
               <.icon name="done" />

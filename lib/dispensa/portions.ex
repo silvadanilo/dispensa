@@ -4,6 +4,8 @@ defmodule Dispensa.Portions do
   keeps its ingredients. Portions are evaluated after rounding against
   the label, pantry and preferences. The base serving remains available.
   """
+  alias Dispensa.Stock
+
   # Units used in the original recipes (one wrap, one bar, one burger).
   @unit %{
     "barretta" => 55,
@@ -13,6 +15,100 @@ defmodule Dispensa.Portions do
     "es-720154" => 50,
     "kr-gallette-di-riso-integrale-al-cioccolato-fondente-90-g" => 18
   }
+
+  @links %{
+    "fiocchi-freddi" => [[:oats, :drink, :yogurt, :choc_drink]],
+    "crema-fondente" => [[:silken, :chocolate]],
+    "pasta-ragu-secco" => [[:dry_ragu, :sauce]],
+    "porridge" => [[:oats, :drink]],
+    "biscotti" => [[:oats, :banana]],
+    "french-toast" => [[:sweet_bread, :banana, :drink]],
+    "pasta-pesto" => [[:pasta, :pesto]],
+    "riso-tofu" => [[:rice, :tofu, :tempeh], [:peanut, :tahini, :soy_sauce, :lemon]]
+  }
+  @proportional Map.keys(@links)
+
+  # Store the products that must scale together. A smaller garnish
+  # should not shrink the entire plate, e.g. tomatoes on pesto pasta.
+  def link_products(%{"template" => family} = recipe, parts) when family in @proportional do
+    links =
+      for roles <- @links[family],
+          ids = for(part <- parts, part.role in roles, do: part.id),
+          length(ids) > 1,
+          do: ids
+
+    Map.put(recipe, "linked", links)
+  end
+
+  def link_products(recipe, _), do: recipe
+
+  def minimum(q), do: ceil(q * 0.7)
+
+  def minimum(id, q) do
+    case @unit[id] do
+      nil -> minimum(q)
+      size -> ceil(minimum(q) / size) * size
+    end
+  end
+
+  # In a pantry request even an unconfigured profile can use a partly
+  # opened pack. Never change a recipe's identity or shrink a fixed unit.
+  def options(%{"pizza" => true} = r, foods, ratio, _), do: options(r, foods, ratio)
+
+  def options(%{"template" => family} = r, foods, ratio, stock)
+      when is_binary(family) and is_map(stock) do
+    # Saved variants predating role links used one common scale.
+    coupled = r["linked"] || if(family in @proportional, do: [Map.keys(r["items"])], else: [])
+    fit(r, foods, ratio, stock, coupled)
+  end
+
+  def options(%{"pantry" => pantry} = r, foods, ratio, stock)
+      when is_map(pantry) and is_map(stock) do
+    # Keep the whole reviewed recipe in proportion. Its directions can
+    # depend on the ratio between any two ingredients.
+    fit(r, foods, ratio, stock, [Map.keys(r["items"])])
+  end
+
+  def options(r, foods, ratio, _), do: options(r, foods, ratio)
+
+  defp fit(%{"items" => base} = r, foods, ratio, stock, linked) do
+    available =
+      Map.new(base, fn {id, _} -> {id, floor(Stock.quantity(Map.get(stock, id, 0)))} end)
+
+    if Enum.all?(base, fn {id, q} -> available[id] >= minimum(id, q) end) do
+      options(r, foods, ratio)
+      |> Enum.map(fn items ->
+        clipped =
+          Map.new(items, fn {id, q} -> {id, in_range(id, min(q, available[id]), base[id])} end)
+
+        for ids <- linked, Enum.any?(ids, &(items[&1] > available[&1])), reduce: clipped do
+          fitted ->
+            limit = Enum.min(for id <- ids, do: available[id] / base[id])
+            Map.merge(fitted, proportional(Map.take(base, ids), limit))
+        end
+      end)
+      |> Enum.uniq()
+    else
+      []
+    end
+  end
+
+  defp in_range(id, q, base) do
+    bounded = min(max(q, minimum(id, base)), floor(base * 1.3))
+
+    case @unit[id] do
+      nil -> bounded
+      size -> floor(bounded / size) * size
+    end
+  end
+
+  # Pack rounding a liquid independently can change the consistency of
+  # a batter or sauce. Use the same scale and round to whole g/ml once.
+  defp proportional(base, scale) do
+    Map.new(base, fn {id, q} ->
+      {id, in_range(id, round(q * scale), q)}
+    end)
+  end
 
   def ratio(%{"set" => true, "kcal" => kcal, "protein" => protein}), do: ratio(kcal, protein)
   def ratio(_), do: nil
@@ -25,28 +121,27 @@ defmodule Dispensa.Portions do
     # Stay close to a useful serving, including for very high or low
     # manual targets. Don't scale an earlier day's scaled quantities.
     centre = min(max(ratio, 0.6), 1.85)
-    # Keep the coating, liquid or binder in proportion to the base.
-    adjustments =
-      if r["template"] in ~w(porridge biscotti french-toast pasta-pesto) do
-        [%{}]
-      else
-        [%{}, balance(r["items"], foods, protein_per_kcal)]
-      end
 
     adjusted =
-      for offset <- [-0.15, 0.0, 0.15], weights <- adjustments do
-        scale = min(max(centre + offset, 0.55), 1.9)
+      if r["template"] in @proportional do
+        for offset <- [-0.15, 0.0, 0.15], do: proportional(r["items"], centre + offset)
+      else
+        adjustments = [%{}, balance(r["items"], foods, protein_per_kcal)]
 
-        Map.new(r["items"], fn {id, q} ->
-          factor = scale * Map.get(weights, id, 1)
-          grams = amount(id, q * min(max(factor, 0.4), 2), foods[id]["pack"])
-          # Keep the new assembly recipes close to their culinary proportions.
-          if r["template"] do
-            {id, min(max(grams, ceil(q * 0.7)), floor(q * 1.3))}
-          else
-            {id, grams}
-          end
-        end)
+        for offset <- [-0.15, 0.0, 0.15], weights <- adjustments do
+          scale = min(max(centre + offset, 0.55), 1.9)
+
+          Map.new(r["items"], fn {id, q} ->
+            factor = scale * Map.get(weights, id, 1)
+            grams = amount(id, q * min(max(factor, 0.4), 2), foods[id]["pack"])
+            # Keep the new assembly recipes close to their culinary proportions.
+            if r["template"] do
+              {id, in_range(id, grams, q)}
+            else
+              {id, grams}
+            end
+          end)
+        end
       end
 
     Enum.uniq([r["items"] | adjusted])

@@ -1,4 +1,4 @@
-# MIX_ENV=test mix run --no-start scripts/verify_recipes.exs [--stores] [--scale]
+# MIX_ENV=test mix run --no-start scripts/verify_recipes.exs [--stores] [--scale] [--validation]
 # Only bundled data and synthetic kitchens. No Repo, network or user session.
 defmodule VerifyRecipes do
   alias Dispensa.{DynamicRecipes, Kitchen, Planner, Stores}
@@ -29,10 +29,41 @@ defmodule VerifyRecipes do
 
     kitchen = Map.put(body, "stores", %{"strict" => true, "preferred" => @shops})
 
+    verify(body, foods, recipes, @shops, @start, @targets)
+
+    if "--validation" in System.argv() do
+      IO.puts("Secondo campione · 4 profili, 4 settimane, 4 catene")
+
+      verify(body, foods, recipes, @shops ++ ["KoRo"], ~D[2027-03-08], [
+        {1650, 83, 55},
+        {2150, 95, 78},
+        {2650, 158, 85},
+        {3200, 165, 108}
+      ])
+    end
+
+    for adaptive <- [false, true] do
+      input = put_in(kitchen, ["targets", "set"], adaptive)
+
+      time =
+        median_ms(fn ->
+          Kitchen.generate(input, Kitchen.week_id(@start), foods, recipes, :all, @start)
+        end)
+
+      IO.inspect(time, label: "Settimana (ms), porzioni adattive #{adaptive}")
+    end
+
+    if "--stores" in System.argv(), do: stores(body, foods, recipes)
+    if "--scale" in System.argv(), do: scale(body, foods)
+  end
+
+  defp verify(body, foods, recipes, shops, start, profiles) do
+    kitchen = Map.put(body, "stores", %{"strict" => true, "preferred" => shops})
+
     for mode <- @modes do
       plans =
-        for {energy, protein, fat} <- @targets, offset <- 0..3 do
-          week = Date.add(@start, offset * 7) |> Date.to_iso8601()
+        for {energy, protein, fat} <- profiles, offset <- 0..3 do
+          week = Date.add(start, offset * 7) |> Date.to_iso8601()
 
           targets =
             Map.merge(kitchen["targets"], %{
@@ -44,8 +75,8 @@ defmodule VerifyRecipes do
             })
 
           input = Map.put(kitchen, "targets", targets)
-          {:ok, next} = Kitchen.generate(input, week, foods, recipes, {:week, mode}, @start)
-          check(next, week, foods, recipes, mode)
+          {:ok, next} = Kitchen.generate(input, week, foods, recipes, {:week, mode}, start)
+          check(next, week, foods, recipes, mode, shops)
         end
 
       IO.inspect(
@@ -71,25 +102,13 @@ defmodule VerifyRecipes do
           protein_error_pct: mean(days, :protein_error),
           carbs_error_pct: mean(days, :carbs_error),
           fat_error_pct: mean(days, :fat_error),
-          same_dynamic_main: Enum.count(days, & &1.same_main)
+          same_dynamic_main: Enum.count(days, & &1.same_main),
+          same_lead_product: Enum.count(days, & &1.same_lead),
+          same_lead_across_techniques: Enum.count(days, & &1.shared_lead)
         },
         label: mode <> " (giorni)"
       )
     end
-
-    for adaptive <- [false, true] do
-      input = put_in(kitchen, ["targets", "set"], adaptive)
-
-      time =
-        median_ms(fn ->
-          Kitchen.generate(input, Kitchen.week_id(@start), foods, recipes, :all, @start)
-        end)
-
-      IO.inspect(time, label: "Settimana (ms), porzioni adattive #{adaptive}")
-    end
-
-    if "--stores" in System.argv(), do: stores(body, foods, recipes)
-    if "--scale" in System.argv(), do: scale(body, foods)
   end
 
   # Synthetic duplicates deliberately exercise the expensive, compatible path.
@@ -160,11 +179,11 @@ defmodule VerifyRecipes do
     end
   end
 
-  defp check(body, week, foods, recipes, mode) do
+  defp check(body, week, foods, recipes, mode, shops) do
     recipes = Map.merge(recipes, body["recipes"])
     meals = Kitchen.meals(body, week)
     28 = map_size(meals)
-    dishes = audit(meals, foods, recipes, mode, @shops)
+    dishes = audit(meals, foods, recipes, mode, shops)
 
     totals = Planner.totals(foods, Kitchen.sum(meals, recipes))
     dynamic = Enum.filter(dishes, & &1["template"])
@@ -178,8 +197,21 @@ defmodule VerifyRecipes do
 
         lunch = recipes[day_meals["lunch"]["id"]]["template"]
         dinner = recipes[day_meals["dinner"]["id"]]["template"]
+        # Compare actual servings, counting the highest energy contribution.
+        lead = fn slot ->
+          Kitchen.items(day_meals[slot], recipes)
+          |> Enum.max_by(fn {id, q} -> {foods[id]["kcal"] * q, id} end)
+          |> elem(0)
+        end
+
         totals = Planner.totals(foods, Kitchen.sum(day_meals, recipes))
-        Map.put(errors(totals, body["targets"], 1), :same_main, lunch != nil and lunch == dinner)
+        same_lead = lead.("lunch") == lead.("dinner")
+
+        Map.merge(errors(totals, body["targets"], 1), %{
+          same_main: lunch != nil and lunch == dinner,
+          same_lead: same_lead,
+          shared_lead: same_lead and lunch != nil and dinner != nil and lunch != dinner
+        })
       end
 
     Map.merge(errors(totals, body["targets"], 7), %{

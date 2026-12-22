@@ -1,0 +1,179 @@
+defmodule Dispensa.PantryRulesTest do
+  use ExUnit.Case, async: true
+
+  alias Dispensa.{DynamicRecipes, Kitchen, Planner, Portions}
+  alias Dispensa.DynamicRecipes.{Ingredients, Pantry, Templates}
+
+  setup_all do
+    %{foods: Kitchen.catalog("catalog")}
+  end
+
+  defp dishes(foods, stock, family) do
+    kitchen = Map.put(Kitchen.initial(), "stock", stock)
+
+    for {_, r} <- DynamicRecipes.candidates(foods, kitchen, true),
+        r["template"] == family,
+        do: r
+  end
+
+  test "ready uses and special products require a matching label", %{foods: f} do
+    for {id, role, changes} <- [
+          {"tofu-rosso", :ready_tofu,
+           [%{"brand" => "Sample"}, %{"pack" => 300}, %{"ingredients" => "Soia e olio"}]},
+          {"quinoa-piselli", :quinoa_mix,
+           [%{"brand" => "Sample"}, %{"ingredients" => "Quinoa, piselli"}]},
+          {"es-720154", :microwave_burger, [%{"brand" => "Sample"}, %{"pack" => 250}]},
+          {"tg-bonduelle-il-tuo-tocco-edamame-al-naturale", :edamame,
+           [%{"brand" => "Sample"}, %{"ingredients" => "Edamame secchi"}]},
+          {"ceci", :legume,
+           [
+             %{"name" => "Ceci e peperoni in lattina"},
+             %{"name" => "Ceci in lattina con cioccolato"}
+           ]},
+          {"riso-pronto", :grain,
+           [%{"name" => "Basmati con verdure pronto"}, %{"ingredients" => "Basmati e cacao"}]},
+          {"es-231103", :jam, [%{"ingredients" => "Lamponi e peperoncino"}]},
+          {"burro", :peanut, [%{"ingredients" => "Arachidi e aglio"}]},
+          {"arachidi", :powder, [%{"ingredients" => "Arachidi e vaniglia"}]},
+          {"tempeh", :tempeh, [%{"name" => "Tempeh di soia al cacao"}]},
+          {"kr-mais-bio-in-scatola-140-g", :corn,
+           [%{"name" => "Mais secco"}, %{"name" => "Mais da popcorn"}]}
+        ] do
+      input = %{id => f[id]}
+      assert Map.has_key?(Ingredients.group(input, %{}, true), role), id
+      refute Map.has_key?(Ingredients.group(input, input, true), role)
+
+      for patch <-
+            changes ++
+              [
+                %{"unit" => "ml"},
+                %{"name" => f[id]["name"] <> " surgelato"},
+                %{"ingredients" => f[id]["ingredients"] <> " da consumare previa cottura"},
+                %{"requires_cooking" => true},
+                %{"vegan" => false},
+                %{"ingredients" => f[id]["ingredients"] <> ", latte vaccino"},
+                %{"manual_only" => true},
+                %{"duplicate_of" => "sample"},
+                %{"source" => nil},
+                %{"nutrition_checked" => false}
+              ] do
+        updated = Map.merge(f[id], patch)
+
+        refute Map.has_key?(Ingredients.group(%{id => updated}, %{}, true), role),
+               inspect({id, patch})
+      end
+    end
+  end
+
+  test "trusted curated directions do not override a questionable product label", %{foods: f} do
+    recipes = Kitchen.catalog("recipes")
+    b = Map.put(Kitchen.initial(), "stock", recipes["toscana"]["items"])
+    request = {{1, "lunch"}, "express", []}
+
+    for patch <- [
+          %{"source" => " "},
+          %{"nutrition_checked" => false},
+          %{"manual_only" => true},
+          %{"ingredients" => ""},
+          %{"ingredients" => "Legumi e pollo"},
+          %{"duplicate_of" => "sample"}
+        ] do
+      foods = Map.update!(f, "toscana", &Map.merge(&1, patch))
+
+      assert {:error, :unavailable} =
+               Kitchen.stock_meal(b, "2026-12-21", foods, recipes, request, ~D[2026-12-22]),
+             inspect(patch)
+    end
+  end
+
+  test "avoid duplicating corn and omit incompatible cocoa toppings from fruit yogurt",
+       %{foods: f} do
+    base = %{"quinoa-piselli" => 220, "edamame" => 140, "kr-mais-bio-in-scatola-140-g" => 100}
+    [dish] = dishes(f, base, "insalata-cereali")
+    assert map_size(dish["items"]) == 2
+    refute dish["items"]["kr-mais-bio-in-scatola-140-g"]
+    refute Enum.join(dish["steps"]) =~ "Sgocciola il mais"
+    peas = %{"quinoa-piselli" => 220, "piselli" => 155}
+    assert dishes(f, peas, "insalata-cereali") == []
+
+    fruit = %{"tg-alpro-soia-fermentata-al-mango" => 190, "crispies" => 20, "banana" => 100}
+    assert dishes(f, fruit, "coppa-frutta") == []
+    [bowl] = dishes(f, Map.put(fruit, "mandorle", 20), "coppa-frutta")
+    refute bowl["items"]["crispies"]
+    refute Enum.join(bowl["steps"]) =~ "crispies"
+    assert bowl["items"]["mandorle"]
+  end
+
+  test "powder, dry products and ready tofu have specific instructions", %{foods: f} do
+    for {family, stock, required, prohibited} <- [
+          {"pane-frutta", %{"pane" => 90, "arachidi" => 22}, ~r/polvere.*acqua/u, ~r/banana/},
+          {"fiocchi-freddi", %{"avena" => 60, "alpro-cacao" => 250}, ~r/frigorifero/,
+           ~r/cuoci/iu},
+          {"patate-legumi", %{"patate" => 340, "bocconcini" => 50, "passata" => 180},
+           ~r/reidratali/, ~r/sgocciolati/},
+          {"pasta-ragu-secco", %{"pasta" => 100, "beamy" => 30, "passata" => 300},
+           ~r/preparato secco/, ~r/tofu/i},
+          {"insalata-cereali", %{"quinoa" => 200, "tofu-rosso" => 110}, ~r/tofu rosso pronto/,
+           ~r/legumi/},
+          {"piadina", %{"piadina" => 100, "tofu-rosso" => 120, "insalata" => 50},
+           ~r/tofu rosso pronto/, ~r/legumi|hummus/},
+          {"burger-contorno", %{"burger-melanzane" => 200, "broccoli" => 240}, ~r/microonde/,
+           ~r/olio|legumi/},
+          {"frullato", %{"banana" => 110, "soia" => 230}, ~r/Frulla/, ~r/cacao|arachidi/},
+          {"curry-pronto", %{"curry" => 215, "riso-pronto" => 225}, ~r/Scalda il cereale/,
+           ~r/secco/}
+        ] do
+      [r] = dishes(f, stock, family)
+      text = Enum.join(r["steps"], " ")
+      assert text =~ required, family
+      refute text =~ prohibited, family
+      assert Enum.sort(Map.keys(stock)) == Enum.sort(Map.keys(r["items"]))
+    end
+  end
+
+  test "all full-pantry variants have bounded doses, valid units and coherent times", %{
+    foods: foods
+  } do
+    storage = Map.new(foods, fn {id, _} -> {id, 2000} end)
+    b = Map.put(Kitchen.initial(), "stock", storage)
+    full = DynamicRecipes.candidates(foods, b, true)
+    families = Templates.all() ++ Pantry.extras()
+    assert length(families) == length(Enum.uniq_by(families, & &1.id))
+    assert MapSet.new(families, & &1.id) == MapSet.new(full, fn {_, r} -> r["template"] end)
+
+    for {_, r} <- full do
+      assert Planner.suggestible?(r, foods)
+      assert r["minutes"] > 0 and r["minutes"] <= r["total"]
+      assert r["mode"] == "cook" or r["minutes"] <= 5
+      assert map_size(r["items"]) >= 2
+      refute Enum.join(r["steps"], " ") =~ ~r/\b(aglio|cannella|sale|pepe|rosmarino|origano)\b/u
+      base = r["items"]
+      small = Map.new(base, fn {id, amount} -> {id, Portions.minimum(id, amount)} end)
+
+      for stock <- [storage, small],
+          ratio <- [nil, {0.6, 0.03}, {1.65, 0.08}] do
+        servings = Portions.options(r, foods, ratio, stock)
+        assert servings != []
+
+        for items <- servings do
+          assert Planner.stocked?(items, stock)
+          assert Map.keys(items) == Map.keys(base)
+
+          for {id, q} <- items do
+            assert q >= small[id] and q <= 1.3 * base[id]
+            assert foods[id]["unit"] in ["g", "ml"]
+          end
+
+          for group <- r["linked"] || [], id <- group do
+            # Integer rounding can move each of the two weights by at most half a unit.
+            ref = hd(group)
+
+            assert_in_delta items[id] / base[id],
+                            items[ref] / base[ref],
+                            0.5 / base[id] + 0.5 / base[ref] + 0.000001
+          end
+        end
+      end
+    end
+  end
+end

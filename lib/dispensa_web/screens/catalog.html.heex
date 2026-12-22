@@ -18,6 +18,15 @@
     <.icon name="plus" />Scorte
   </button>
 </div>
+<button
+  :if={@tab == "pantry"}
+  class="shops-link"
+  id="cook-stock"
+  phx-click="cook-stock"
+  aria-haspopup="dialog"
+>
+  <.icon name="menu" /><span>Cucina con le scorte</span> <.icon name="next" />
+</button>
 <a :if={@tab == "pantry"} class="shops-link" href="/preparazioni">
   <.icon name="leaf" /><span>Preparazioni e avanzi</span> <.icon name="next" />
 </a>

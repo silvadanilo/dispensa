@@ -7,7 +7,7 @@ defmodule Dispensa.CookingTest do
   @week "2026-12-21"
   @monday ~D[2026-12-21]
   @cook ~w(biscotti french-toast pasta-legumi pasta-ragu porridge riso-tofu tofu-strapazzato)
-  @instant ~w(bowl crema-legumi insalata-farro pane-frutta panino-edamame tartine yogurt)
+  @instant ~w(bowl crema-legumi gallette insalata-cereali insalata-farro pane-frutta panino-edamame riso-mais tartine yogurt)
   @families @cook ++ @instant ++ ["pasta-pesto"]
 
   setup_all do
@@ -87,7 +87,8 @@ defmodule Dispensa.CookingTest do
 
       if mode == "instant" do
         families = MapSet.new(Map.values(planned["recipes"]), & &1["template"])
-        assert families == MapSet.new(@instant)
+        assert MapSet.subset?(families, MapSet.new(@instant))
+        assert MapSet.size(families) >= 7
       end
 
       for {key, m} <- meals do
@@ -301,9 +302,21 @@ defmodule Dispensa.CookingTest do
     assert {:error, _} =
              Kitchen.generate(b, @week, foods, %{}, put_elem(swap, 2, "instant"), @monday)
 
-    assert {:error, _} =
+    assert {:ok, adjusted} =
              Kitchen.generate(
                put_in(b, ["stock", "sedanini"], 99),
+               @week,
+               foods,
+               %{},
+               swap,
+               @monday
+             )
+
+    assert Kitchen.meals(adjusted, @week)["1-lunch"]["items"]["sedanini"] == 99
+
+    assert {:error, _} =
+             Kitchen.generate(
+               put_in(b, ["stock", "sedanini"], 69),
                @week,
                foods,
                %{},
@@ -314,6 +327,7 @@ defmodule Dispensa.CookingTest do
     {:ok, next} = Kitchen.generate(b, @week, foods, %{}, swap, @monday)
     meal = Kitchen.meals(next, @week)["1-lunch"]
     assert meal["items"] == stock
+    assert meal["id"] == Kitchen.meals(adjusted, @week)["1-lunch"]["id"]
     dish = next["recipes"][meal["id"]]
     assert dish["template"] == "pasta-pesto"
     assert dish["minutes"] == 5 and dish["total"] == 20

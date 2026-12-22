@@ -30,6 +30,8 @@ defmodule DispensaWeb.Layouts do
         <link rel="stylesheet" href={asset("progress.css")} />
         <script defer src="/vendor/phoenix.min.js">
         </script>
+        <script defer src="/vendor/phoenix_html.js">
+        </script>
         <script defer src="/vendor/phoenix_live_view.min.js">
         </script>
         <link rel="stylesheet" href={asset("imports.css")} />
