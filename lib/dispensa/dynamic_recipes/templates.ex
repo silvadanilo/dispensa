@@ -5,6 +5,68 @@ defmodule Dispensa.DynamicRecipes.Templates do
   """
   @main ~w(lunch dinner)
   @templates [
+    # The weekly planner uses these complete. Only a pantry request
+    # may omit optional roles or choose the reviewed alternatives.
+    %{
+      id: "panino-burger",
+      slots: @main,
+      mode: "express",
+      minutes: 5,
+      total: 15,
+      roles: [bread: 110, soy_burger: 110, hummus: 50, tomato: 90, leaves: 35],
+      required: [:bread, :soy_burger, [:hummus, :tomato, :leaves]],
+      flexible: true
+    },
+    %{
+      id: "patate-legumi",
+      slots: @main,
+      mode: "cook",
+      minutes: 12,
+      total: 40,
+      roles: [potatoes: 300, legume: 160, sauce: 150, soffritto: 35, oil: 8],
+      required: [:potatoes, [:legume, :dry_chunks], [:sauce, :oil, :soffritto]],
+      flexible: true
+    },
+    %{
+      id: "panino-hummus",
+      slots: @main,
+      mode: "instant",
+      minutes: 5,
+      total: 5,
+      roles: [bread: 125, hummus: 100, tomato: 90, carrot: 75, leaves: 25],
+      required: [:bread, :hummus],
+      flexible: true
+    },
+    %{
+      id: "pasta-hummus",
+      slots: @main,
+      mode: "express",
+      minutes: 5,
+      total: 20,
+      roles: [pasta: 95, hummus: 75, tomato: 90, lemon: 8],
+      required: [:pasta, :hummus],
+      flexible: true
+    },
+    %{
+      id: "riso-legumi",
+      slots: @main,
+      mode: "cook",
+      minutes: 10,
+      total: 30,
+      roles: [rice: 85, legume: 150, vegetable: 140, sauce: 120, soffritto: 35, oil: 8],
+      required: [:rice, :legume],
+      flexible: true
+    },
+    %{
+      id: "mele-calde",
+      slots: ["snack"],
+      mode: "cook",
+      minutes: 7,
+      total: 12,
+      roles: [fruit: 160, nuts: 18, drink: 90],
+      required: [:fruit, :nuts],
+      flexible: true
+    },
     %{
       id: "riso-mais",
       slots: @main,

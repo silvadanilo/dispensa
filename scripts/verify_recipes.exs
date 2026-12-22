@@ -140,7 +140,10 @@ defmodule VerifyRecipes do
 
   defp stores(body, foods, recipes) do
     week = Kitchen.week_id(@start)
-    IO.puts("Filtro esclusivo, pasti coperti su 28. Ordine: " <> Enum.join(@modes, ", "))
+
+    IO.puts(
+      "Filtro esclusivo, pasti su 28 e piatti distinti. Ordine: " <> Enum.join(@modes, ", ")
+    )
 
     for shop <- Stores.retailers() do
       kitchen = Map.put(body, "stores", %{"strict" => true, "preferred" => [shop]})
@@ -150,10 +153,10 @@ defmodule VerifyRecipes do
           {:ok, next} = Kitchen.generate(kitchen, week, foods, recipes, {:week, mode}, @start)
           meals = Kitchen.meals(next, week)
           all = Map.merge(recipes, next["recipes"])
-          audit(meals, foods, all, mode, [shop])
+          dishes = audit(meals, foods, all, mode, [shop])
           for day <- 0..6, do: Map.fetch!(meals, Kitchen.key({day, "breakfast"}))
           ^next = Kitchen.fill_missing(next, week, foods, recipes, @start)
-          map_size(meals)
+          "#{map_size(meals)} (#{length(Enum.uniq_by(dishes, & &1["id"]))})"
         end
 
       IO.puts(shop <> "  " <> Enum.join(counts, " / "))

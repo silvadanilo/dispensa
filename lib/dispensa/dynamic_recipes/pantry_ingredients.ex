@@ -106,10 +106,6 @@ defmodule Dispensa.DynamicRecipes.PantryIngredients do
           ingredients == "impasto di frumento, pomodoro, origano, aglio e olio" ->
         [marinara: "pizza marinara"]
 
-      name == "burger vegetale di soia" and product["brand"] == "Unconventional" and
-        product["pack"] == 220 and ingredients == "soia, oli vegetali, amidi, aromi e fibre" ->
-        [soy_burger: "burger di soia"]
-
       product["brand"] == "Kioene" and product["pack"] == 200 and
         name == "mini burger con broccoli, zucchine e carote (4 pezzi)" and
         ingredients =~ ~r/\bbroccoli\b/u and ingredients =~ ~r/\bcarote\b/u ->
@@ -122,11 +118,6 @@ defmodule Dispensa.DynamicRecipes.PantryIngredients do
       name == "ceci al curry con ortaggi" and ingredients =~ ~r/\bceci\b/u and
         ingredients =~ ~r/\bcocco\b/u and kcal < 160 ->
         [curry: "ceci al curry"]
-
-      name == "edamame al naturale" and product["brand"] == "Bonduelle Il tuo tocco" and
-        ingredients =~ ~r/\bedamame\b/u and
-        ingredients =~ ~r/\bacqua\b/u and kcal < 190 ->
-        [edamame: "edamame"]
 
       name == "insalata di quinoa e piselli" and product["brand"] == "Pedon" and
         ingredients =~ ~r/^quinoa, piselli, mais, carote\b/u and

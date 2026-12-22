@@ -42,7 +42,9 @@ defmodule Dispensa.DynamicRecipes.Ingredients do
   end
 
   defp roles(name, ingredients, food, pantry) do
-    regular = classify(name, ingredients, food["unit"], food["kcal"])
+    regular =
+      classify(name, ingredients, food["unit"], food["kcal"]) ++
+        packaged(name, ingredients, food)
 
     cond do
       not pantry ->
@@ -70,6 +72,26 @@ defmodule Dispensa.DynamicRecipes.Ingredients do
   end
 
   def eligible?(_), do: false
+
+  # Distinguish the verified drained can from frozen edamame and
+  # the two-burger pack from products needing a different method.
+  defp packaged("edamame al naturale", "soia edamame, acqua, sale e cloruro di calcio", %{
+         "unit" => "g",
+         "brand" => "Bonduelle Il tuo tocco",
+         "pack" => 130,
+         "barcode" => "3083681079647"
+       }),
+       do: [edamame: "edamame"]
+
+  defp packaged("burger vegetale di soia", "soia, oli vegetali, amidi, aromi e fibre", %{
+         "unit" => "g",
+         "brand" => "Unconventional",
+         "pack" => 220,
+         "barcode" => "8002670504019"
+       }),
+       do: [soy_burger: "burger di soia"]
+
+  defp packaged(_, _, _), do: []
 
   defp classify(name, ingredients, "ml", _) do
     cond do

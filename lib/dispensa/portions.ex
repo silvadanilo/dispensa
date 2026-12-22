@@ -26,6 +26,7 @@ defmodule Dispensa.Portions do
     "biscotti" => [[:oats, :banana]],
     "french-toast" => [[:sweet_bread, :banana, :drink]],
     "pasta-pesto" => [[:pasta, :pesto]],
+    "pasta-hummus" => [[:pasta, :hummus]],
     "riso-tofu" => [[:rice, :tofu, :tempeh], [:peanut, :tahini, :soy_sauce, :lemon]]
   }
   @proportional Map.keys(@links)
@@ -171,6 +172,16 @@ defmodule Dispensa.Portions do
             end
           end)
         end
+      end
+
+    adjusted =
+      case r["whole"] do
+        nil ->
+          adjusted
+
+        ids ->
+          whole = Map.take(r["items"], ids)
+          Enum.map(adjusted, &Map.merge(&1, whole))
       end
 
     Enum.uniq([r["items"] | adjusted])

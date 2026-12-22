@@ -89,7 +89,7 @@ defmodule DispensaWeb.Display do
 
   def art(id, slot) do
     cond do
-      String.starts_with?(id, "pizza") ->
+      String.starts_with?(id, ["pizza", "auto-piadipizza-", "auto-marinara-"]) ->
         "pizza"
 
       slot == "breakfast" ->
@@ -98,7 +98,17 @@ defmodule DispensaWeb.Display do
       slot == "snack" ->
         "snack"
 
-      String.starts_with?(id, ["zuppa", "toscana", "pasta-fagioli", "stufato", "crema", "curry"]) ->
+      String.starts_with?(id, [
+        "zuppa",
+        "toscana",
+        "pasta-fagioli",
+        "stufato",
+        "crema",
+        "curry",
+        "auto-zuppa-",
+        "auto-patate-legumi-",
+        "auto-curry-"
+      ]) ->
         "soup"
 
       String.starts_with?(id, ["pasta", "fusilli", "auto-pasta-"]) ->

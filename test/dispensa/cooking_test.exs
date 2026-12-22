@@ -6,9 +6,9 @@ defmodule Dispensa.CookingTest do
 
   @week "2026-12-21"
   @monday ~D[2026-12-21]
-  @cook ~w(biscotti french-toast pasta-legumi pasta-ragu porridge riso-tofu tofu-strapazzato)
-  @instant ~w(bowl crema-legumi gallette insalata-cereali insalata-farro pane-frutta panino-edamame riso-mais tartine yogurt)
-  @families @cook ++ @instant ++ ["pasta-pesto"]
+  @cook ~w(biscotti french-toast mele-calde pasta-legumi pasta-ragu patate-legumi porridge riso-legumi riso-tofu tofu-strapazzato)
+  @instant ~w(bowl crema-legumi gallette insalata-cereali insalata-farro pane-frutta panino-edamame panino-hummus riso-mais tartine yogurt)
+  @families @cook ++ @instant ++ ~w(pasta-pesto pasta-hummus panino-burger)
 
   setup_all do
     %{foods: Kitchen.catalog("catalog")}
@@ -108,7 +108,7 @@ defmodule Dispensa.CookingTest do
   } do
     recipes = Kitchen.catalog("recipes")
 
-    for retailer <- ~w(Esselunga KoRo Lidl Tigros),
+    for retailer <- ~w(Bennet Esselunga KoRo Lidl Tigros),
         mode <- ~w(instant express cook any) do
       prefs = %{"strict" => true, "preferred" => [retailer]}
       b = Map.put(Kitchen.initial(), "stores", prefs)
@@ -125,6 +125,45 @@ defmodule Dispensa.CookingTest do
         assert Planner.fits_mode?(%{mode: r["mode"]}, mode)
         assert Planner.suggestible?(r, foods)
       end
+    end
+  end
+
+  test "a narrow shop selection can alternate cooked bases without relaxing its filter", %{
+    foods: foods
+  } do
+    recipes = Kitchen.catalog("recipes")
+    prefs = %{"strict" => true, "preferred" => ["Bennet"]}
+    b = Map.put(Kitchen.initial(), "stores", prefs)
+    {:ok, planned} = Kitchen.generate(b, @week, foods, recipes, {:week, "cook"}, @monday)
+    meals = Kitchen.meals(planned, @week)
+    all = Map.merge(recipes, planned["recipes"])
+
+    for day <- 0..6 do
+      techniques =
+        for slot <- ~w(lunch dinner) do
+          meal = Map.fetch!(meals, Kitchen.key({day, slot}))
+          all[meal["id"]]["template"] || meal["id"]
+        end
+
+      assert length(Enum.uniq(techniques)) == 2
+    end
+  end
+
+  test "a verified burger remains whole even if the product ID changes", %{foods: foods} do
+    renamed = Map.put(foods["burger"], "id", "sample-burger")
+    catalog = foods |> Map.delete("burger") |> Map.put("sample-burger", renamed)
+
+    variants =
+      for {_, r} <- DynamicRecipes.candidates(catalog, Kitchen.initial()),
+          r["template"] == "panino-burger",
+          do: r
+
+    assert variants != []
+
+    for r <- variants,
+        ratio <- [{0.6, 0.03}, {1.65, 0.08}],
+        items <- Portions.options(r, catalog, ratio) do
+      assert items["sample-burger"] == 110
     end
   end
 
