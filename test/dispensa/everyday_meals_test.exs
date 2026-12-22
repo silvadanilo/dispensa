@@ -141,6 +141,16 @@ defmodule Dispensa.EverydayMealsTest do
            ) == []
   end
 
+  test "a marked remainder joined with another pack only has to run out", c do
+    # 90 g of pasta with two partly used packs of chickpeas, 43 and 55 g.
+    stock = %{"pasta" => 90, "ceci" => 43, "ceci-primia" => 55}
+    assert propose(c, stock) == stock
+    assert propose(c, stock, ["ceci"]) == stock
+    assert propose(c, stock, ["ceci", "ceci-primia"]) == stock
+    # Marked, but the serving would leave part of it.
+    assert %{"ceci" => 43} = propose(c, %{stock | "ceci-primia" => 200}, ["ceci"], "ceci")
+  end
+
   test "the option is offered only for what one person can finish", c do
     assert Portions.whole_pack(c.foods[@stew]) == 375
     assert Portions.whole_pack(c.foods["tofu-affumicato"]) == 180

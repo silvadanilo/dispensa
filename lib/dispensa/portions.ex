@@ -136,8 +136,12 @@ defmodule Dispensa.Portions do
   balance the meal. A dish that would lose its proportions is left out.
   """
   def options(recipe, foods, ratio, stock, use_whole) do
+    split = List.flatten(recipe["pairs"] || [])
+
+    # Two partly used packs share one serving: each only has to run out.
     marked =
       for {id, base} <- recipe["items"],
+          base = if(id in split, do: 1, else: base),
           is_map_key(use_whole, id),
           pack = whole_pack(foods[id]),
           into: %{},
@@ -164,7 +168,7 @@ defmodule Dispensa.Portions do
   end
 
   defp use_up(items, recipe, marked, stock) do
-    split = List.flatten(recipe["pairs"] || [])
+    {shared, marked} = Map.split(marked, List.flatten(recipe["pairs"] || []))
 
     tied =
       cond do
@@ -195,7 +199,7 @@ defmodule Dispensa.Portions do
 
     cond do
       is_nil(next) -> []
-      Enum.any?(split, &(is_map_key(marked, &1) and items[&1] != marked[&1])) -> []
+      Enum.any?(shared, fn {id, amount} -> next[id] != amount end) -> []
       stock && Enum.any?(next, fn {id, q} -> q > Stock.quantity(stock[id] || 0) end) -> []
       true -> [next]
     end

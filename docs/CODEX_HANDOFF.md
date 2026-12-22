@@ -4,7 +4,7 @@ Ultima verifica del 22 dicembre 2026. Questa pagina integra il [README](../READM
 
 ## Ricette di tutti i giorni, 22 dicembre 2026
 
-Ramo `claude/project-thread-57kqak` da `89961a8`, da rivedere in pull request. [Regole corrette](CUCINA_CON_LE_SCORTE.md#prova-con-ricette-di-tutti-i-giorni) partendo da nove pasti reali, ora tutti proposti. [Usa per intero](CUCINA_CON_LE_SCORTE.md#usa-per-intero) è una scelta per prodotto, spenta in partenza. 581 test superati, script di verifica rieseguiti. Nessuna migrazione o dipendenza.
+Ramo `claude/project-thread-57kqak` da `89961a8`, da rivedere in pull request. [Regole corrette](CUCINA_CON_LE_SCORTE.md#prova-con-ricette-di-tutti-i-giorni) partendo da nove pasti reali, ora tutti proposti. [Usa per intero](CUCINA_CON_LE_SCORTE.md#usa-per-intero) è una scelta per prodotto, spenta in partenza. 582 test superati, script di verifica rieseguiti. Nessuna migrazione o dipendenza.
 
 ## Evoluzione del generatore, 22 dicembre 2026
 
