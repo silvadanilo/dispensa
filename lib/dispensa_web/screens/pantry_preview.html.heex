@@ -14,7 +14,7 @@
         selected={day == p.day}
       >
         <% date = Date.add(p.monday, day) %>
-        {if date == @today, do: "Oggi", else: short(date)} {datelabel(date)}
+        {if date == @today, do: "Oggi", else: short(date)} {Calendar.strftime(date, "%d/%m")}
       </option>
     </select>
   </label>
@@ -29,13 +29,12 @@
   <label>
     Preparazione
     <select name="time">
-      <option value="schedule" selected={p.time == "schedule"}>
-        Dal menù · {mode(p.scheduled)}
-      </option>
+      <option value="schedule" selected={p.time == "schedule"}>Dal menù</option>
       <option :for={k <- ~w(any instant express cook)} value={k} selected={p.time == k}>
         {mode(k)}
       </option>
     </select>
+    <small :if={p.time == "schedule"}>{mode(p.scheduled)}</small>
   </label>
   <label>
     Pronto entro
