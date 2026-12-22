@@ -7,7 +7,11 @@
 <div class="heading">
   <div>
     <p class="eyebrow">
-      {length(list)} {if @filter == "pending", do: "candidati", else: "alimenti"}
+      <%= if @archive do %>
+        Archivio OFF · {@archive.total} risultati
+      <% else %>
+        {length(list)} {if @filter == "pending", do: "candidati", else: "alimenti"}
+      <% end %>
     </p>
     <h1>{if @tab == "pantry", do: "In casa", else: "Scopri i prodotti"}</h1>
   </div>
@@ -53,19 +57,19 @@
   />
   <select name="store" aria-label="Negozio">
     <option :if={@prefs["preferred"] != []} value="mine" selected={@store == "mine"}>
-      Preferiti + Base
+      {if @archive, do: "Negozi preferiti", else: "Preferiti + Base"}
     </option>
     <option value="" selected={@store == ""}>Tutti i negozi</option>
     <option
       :for={store <- Product.stores()}
       :if={
-        @store_counts[store] || pending_counts[store] || store in @prefs["preferred"] ||
+        @archive || @store_counts[store] || pending_counts[store] || store in @prefs["preferred"] ||
           store == @store
       }
       value={store}
       selected={@store == store}
     >
-      {store} ({counts[store] || 0})
+      {store}{if !@archive, do: " (#{counts[store] || 0})"}
     </option>
   </select>
   <select name="filter" aria-label="Preferenza">
@@ -80,6 +84,9 @@
     </option>
     <option :if={@tab == "catalog"} value="pending" selected={@filter == "pending"}>
       In verifica ({coverage.pending})
+    </option>
+    <option :if={@tab == "catalog"} value="archive" selected={@filter == "archive"}>
+      Archivio OFF
     </option>
     <option
       :for={
@@ -137,6 +144,18 @@
       In verifica · {coverage.pending}
     </button>
   </div>
+  <button
+    :if={!@archive}
+    id="catalog-archive"
+    class="secondary"
+    phx-click="search"
+    phx-value-query={@query}
+    phx-value-store={@store}
+    phx-value-filter="archive"
+  >
+    Cerca nell’archivio OFF
+  </button>
+  {if @archive, do: archive_results(assigns)}
   <div :for={item <- coverage.receipt_only} class="option receipt-only">
     <span>
       {item["name"]}
@@ -146,7 +165,7 @@
     <a href="/importa">Solo per scontrini</a>
   </div>
   <details
-    :if={@filter != "pending"}
+    :if={@filter != "pending" && !@archive}
     id={if @query == "", do: "picks", else: "picks-search"}
     class="discover card"
     open={@query == ""}
@@ -181,7 +200,7 @@
 <p :if={@filter == "pending"} class="warn">
   Apri una scheda in coda per anticipare il controllo. Anche quando i valori sono verificati, gli ingredienti possono richiedere conferma.
 </p>
-<section :if={list == []} class="card empty">
+<section :if={list == [] && !@archive} class="card empty">
   <h2>
     {cond do
       @tab == "pantry" ->
@@ -248,7 +267,7 @@
     <button class="secondary" phx-click="finish" phx-value-id={f["id"]}>Finito</button>
   </div>
 </div>
-<div :if={@filter != "pending" && @tab != "pantry"} class="cards">
+<div :if={@filter != "pending" && @tab != "pantry" && !@archive} class="cards">
   <button
     :for={f <- Enum.take(list, @limit)}
     class="card food"

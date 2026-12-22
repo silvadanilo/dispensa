@@ -8,6 +8,16 @@ Per tutti gli account, le proposte del pianificatore, le sostituzioni automatich
 
 In **Scopri → Aggiungi** è possibile salvare qualsiasi alimento nel proprio catalogo, anche senza una lista degli ingredienti o con un avviso di Open Food Facts. Servono ancora i valori di base per calcolare i totali. Le aggiunte personali si possono usare per comporre o modificare un pasto. Rimangono disponibili nel diario, nelle scorte e nella lista della spesa. Non diventano proposte automatiche, neanche con un voto alto. La rigenerazione conserva i pasti fissati e quelli registrati.
 
+## Archivio OFF
+
+In **Scopri → Cerca nell’archivio OFF** puoi cercare per nome, marca, ingrediente o codice. Il filtro del negozio resta attivo. Scegli **Tutti i negozi** per includere anche le schede senza un supermercato noto. L’archivio restituisce 24 risultati per pagina.
+
+Le 12.563 schede sono riferimenti da verificare. Possono avere dati incompleti o discordanti, anche sull’origine vegetale. Controlla ingredienti, allergeni, tracce, preparazione e valori sulla confezione. Se l’EAN esiste già si apre la scheda disponibile. Altrimenti puoi completare la bozza e salvarla per uso personale: occorrono l’unità (100 g o 100 ml) e i quattro valori di base, mentre il formato della confezione è facoltativo. Un identificativo OFF non valido come EAN resta solo un riferimento alla fonte.
+
+La ricerca non modifica la cucina. L’archivio è separato dalle proposte automatiche e dalla ricerca negli scontrini. Per collegare un prodotto nuovo a uno scontrino salva prima la sua scheda personale.
+
+Fonti del 22 dicembre 2026: [contributori Open Food Facts](https://world.openfoodfacts.org/data) e [SpesaVeg](https://spesaveg.com/), [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Le indicazioni dei negozi possono essere datate. L’estratto distribuito con Dispensa è una copia statica.
+
 ## Piatti composti dal catalogo
 
 Il pianificatore affianca alle ricette curate piatti che compone dai prodotti del catalogo comune. La generazione avviene sul server di Dispensa, senza chiamate a servizi di ricette o a OpenAI.

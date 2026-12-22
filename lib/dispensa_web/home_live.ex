@@ -17,6 +17,7 @@ defmodule DispensaWeb.HomeLive do
   }
 
   alias DispensaWeb.PantryPreview
+  alias Dispensa.Discovery.Archive
 
   @slots ~w(breakfast lunch snack dinner)
   @modes ~w(any instant express cook)
@@ -45,6 +46,7 @@ defmodule DispensaWeb.HomeLive do
           pantry: nil,
           return_panel: nil,
           lookup: nil,
+          archive: nil,
           query: "",
           store: default_store,
           filter: "",
@@ -77,6 +79,7 @@ defmodule DispensaWeb.HomeLive do
         page_title: tab_title(tab),
         today: today,
         tab: tab,
+        archive: nil,
         query: "",
         range: "week",
         store: default_store,
@@ -293,6 +296,7 @@ defmodule DispensaWeb.HomeLive do
       pantry: nil,
       return_panel: nil,
       lookup: nil,
+      archive: nil,
       query: "",
       store: filter,
       filter: "",
@@ -706,14 +710,39 @@ defmodule DispensaWeb.HomeLive do
     end
   end
 
-  defp act("search", p, s, _),
-    do:
-      assign(s,
-        limit: 36,
-        query: String.slice(p["query"] || "", 0, 90),
-        store: p["store"] || "",
-        filter: p["filter"] || ""
-      )
+  defp act("search", p, s, a) do
+    query = String.slice(p["query"] || "", 0, 90)
+    store = p["store"] || ""
+    filter = p["filter"] || ""
+
+    archive =
+      if a.tab == "catalog" and filter == "archive",
+        do: Archive.search(query, store, a.prefs["preferred"])
+
+    assign(s, limit: 36, query: query, store: store, filter: filter, archive: archive)
+  end
+
+  defp act("archive-page", %{"dir" => dir}, s, %{archive: %{page: page}} = a)
+       when dir in ["prev", "next"] do
+    next = if dir == "next", do: page + 1, else: page - 1
+    assign(s, archive: Archive.search(a.query, a.store, a.prefs["preferred"], next))
+  end
+
+  defp act("archive-open", %{"code" => code}, s, %{archive: %{items: items}} = a) do
+    case Enum.find(items, &(&1["code"] == code)) do
+      nil ->
+        put_flash(s, :error, "Ripeti la ricerca nell’archivio.")
+
+      item ->
+        draft = Archive.draft(item, a.store, a.prefs["preferred"])
+
+        if existing = existing_food(a.foods, draft, draft) do
+          act("product", %{"id" => existing}, s, a)
+        else
+          assign(s, panel: "new", lookup: nil, draft: draft, draft_code: code, draft_rev: 0)
+        end
+    end
+  end
 
   defp act("more", _, s, a),
     do: assign(s, limit: min(a.limit + 36, map_size(a.foods) + map_size(a.candidates)))
@@ -854,6 +883,8 @@ defmodule DispensaWeb.HomeLive do
   defp act("new", _, s, _),
     do: assign(s, panel: "new", draft: %{}, draft_code: nil, draft_rev: 0, lookup: nil)
 
+  defp act(event, _, s, %{draft: %{"code" => _}}) when event in ["draft-code", "lookup"], do: s
+
   defp act("draft-code", %{"code" => raw}, s, %{panel: "new"} = a) when is_binary(raw) do
     if a.draft["candidate"] == true do
       s
@@ -907,19 +938,20 @@ defmodule DispensaWeb.HomeLive do
   defp act("add", _, s, %{lookup: topic}) when not is_nil(topic), do: s
 
   defp act("add", p, s, a) do
+    p = if a.draft["code"], do: Map.delete(p, "barcode"), else: p
+
     case Product.from_form(p, a.draft) do
       {:ok, f} ->
-        existing =
-          f["barcode"] &&
-            Enum.find_value(a.foods, fn {id, item} ->
-              if item["barcode"] == f["barcode"], do: id
-            end)
-
-        if existing do
+        if existing = existing_food(a.foods, f, a.draft) do
           s
           |> assign(panel: "product", product_id: existing)
           |> put_flash(:info, "Codice già presente. Ho aperto la scheda esistente.")
         else
+          f =
+            if a.draft["code"],
+              do: Map.merge(f, Map.take(a.draft, ~w(allergens traces reason))),
+              else: f
+
           add_food(s, a, f)
         end
 
@@ -929,6 +961,14 @@ defmodule DispensaWeb.HomeLive do
   end
 
   defp act(_, _, s, _), do: s
+
+  defp existing_food(foods, food, draft) do
+    Enum.find_value(foods, fn {id, item} ->
+      same_code = food["barcode"] && item["barcode"] == food["barcode"]
+      same_reference = draft["code"] && !food["barcode"] && item["source"] == draft["source"]
+      if !item["duplicate_of"] && (same_code || same_reference), do: id
+    end)
+  end
 
   defp plan_message(body, week, message) do
     case 28 - map_size(Kitchen.meals(body, week)) do
@@ -1004,6 +1044,7 @@ defmodule DispensaWeb.HomeLive do
       panel: "product",
       return_panel: nil,
       product_id: f["id"],
+      archive: nil,
       query: "",
       range: "week",
       store: "",

@@ -9,7 +9,20 @@
 >
   Scheda SpesaVeg <.icon name="next" />
 </a>
-<form phx-submit="lookup" phx-change="draft-code">
+<div :if={@draft["code"]}>
+  <a href={@draft["source"]} target="_blank" rel="noopener noreferrer">
+    Open Food Facts · {@draft["code"]} · ODbL
+  </a>
+  <p :if={!@draft["barcode"]} class="warn">
+    Codice non valido come EAN. La scheda sarà salvata senza codice a barre.
+  </p>
+  <p>
+    Controlla sulla confezione gli ingredienti, gli allergeni, l’unità e i valori riportati da OFF.
+  </p>
+  <small :if={@draft["allergens"]}>Allergeni OFF: {@draft["allergens"]}</small>
+  <small :if={@draft["traces"]}>Possibili tracce: {@draft["traces"]}</small>
+</div>
+<form :if={!@draft["code"]} phx-submit="lookup" phx-change="draft-code">
   <label>
     Codice a barre{if !candidate, do: " (facoltativo)"}<input
       readonly={candidate}
@@ -84,7 +97,7 @@
     </label>
     <label>
       Unità<select name="unit" required><option
-          :if={is_nil(@draft["unit"]) && @draft["barcode"]}
+          :if={is_nil(@draft["unit"]) && (@draft["barcode"] || @draft["code"])}
           value=""
           disabled
           selected

@@ -1,6 +1,14 @@
 # Dispensa — passaggio a Codex Cloud
 
-Ultima verifica del 22 dicembre 2026. Questa pagina integra il [README](../README.md). Verificare sempre i riferimenti Git prima di riprendere il lavoro. Le sezioni numerate riportano lo storico.
+Ultima verifica del 23 dicembre 2026. Questa pagina integra il [README](../README.md). Verificare sempre i riferimenti Git prima di riprendere il lavoro. Le sezioni numerate riportano lo storico.
+
+## Archivio prodotti, 23 dicembre 2026
+
+Rilascio mirato da `cc76e49` su `feature/archivio-prodotti-off`. [Uso e fonti](../README.md#archivio-off). Il [file compresso](../priv/discovery/off-20261222.json.gz) contiene le identità ricavate localmente dalla [revisione OFF del 22 dicembre](https://huggingface.co/datasets/openfoodfacts/product-database/tree/48f366d610f13e12a03eaa9652b49cd44e265749) e incrociate con SpesaVeg. Dei 12.641 candidati italiani con marchio o analisi vegan, 78 restano esclusi. Le 12.563 schede includono 84 riferimenti al seitan e 13 riesaminati per tracce, negazioni o origine incerta. Nessuna promozione automatica. L’estratto omette campi con possibili contatti, valori incoerenti e micronutrienti incerti. I 176 identificativi non validi come EAN restano consultabili.
+
+La [migrazione](../priv/repo/migrations/20261222000001_create_off_products.exs) verifica SHA-256 e conteggio nella transazione di predeploy. Conservare il file per le nuove installazioni. Per aggiornamenti futuri usare una nuova migrazione. [Archive](../lib/dispensa/discovery/archive.ex) interroga solo `off_products`, fuori da `Discovery.snapshot/0`. Il rollback dell’app può lasciare la tabella inutilizzata. Il ramo separato `feature/cataloghi-supermercati` contiene modifiche alle scansioni e ai filtri di importazione escluse da questo rilascio. Resta da integrare la ricerca diretta negli scontrini.
+
+Prove locali con PostgreSQL isolato: migrazione, rollback, nuova applicazione e ripetizione senza modifiche, 54 test mirati e 591 complessivi superati, formattazione e dipendenze bloccate verificate. Chromium a 320 e 390 px: filtri, pagine, stati vuoti, avvisi e unità sconosciuta; salvataggio personale a 390 px. Verificare l’esito di [Deploy su Dokku](https://github.com/silvadanilo/dispensa/actions/workflows/dokku-deploy.yml) per il commit pubblicato.
 
 ## Ricette di tutti i giorni, 22 dicembre 2026
 

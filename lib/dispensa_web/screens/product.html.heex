@@ -71,6 +71,8 @@
 <p :if={f["evidence"] != "label"}>
   {if f["ingredients"] in [nil, ""], do: "Ingredienti non indicati.", else: f["ingredients"]}
 </p>
+<p :if={personal && f["reason"]} class="warn">Nota della fonte: {f["reason"]}</p>
+<p :if={personal && f["allergens"]}><strong>Allergeni OFF</strong> · {f["allergens"]}</p>
 <p :if={f["traces"]}><strong>Possibili tracce</strong> · {f["traces"]}</p>
 <a
   :if={f["ingredients_source"]}
