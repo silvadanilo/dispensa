@@ -268,6 +268,9 @@ defmodule Dispensa.DynamicRecipes.Templates do
   def flavour(_, _), do: :plain
 
   # Apply constraints on a single role before shortlisting products.
+  def accepts?("crema-cacao", :fruit, fruit), do: fruit in ["banana", "lamponi freschi"]
+  def accepts?("legumi-sugo", :ready_sauce, label), do: label != "ragù alla bolognese vegan"
+  def accepts?("insalata-pesto", :legume, label), do: label not in ["fagioli neri", "piselli"]
   def accepts?("bowl-kimchi", :grain, grain), do: grain in ["basmati", "quinoa"]
   def accepts?("zuppa", :nuts, nuts), do: nuts in ["mandorle", "nocciole", "noci"]
   def accepts?("pasta-tofu", :tofu, label), do: label == "tofu"
@@ -317,6 +320,7 @@ defmodule Dispensa.DynamicRecipes.Templates do
   def version(template, [%{flavour: :reheat} | _]), do: Map.get(template, :version, 1) + 1
   def version(template, _), do: Map.get(template, :version, 1)
 
+  def total(%{id: "legumi-sugo"}, [_, %{role: :sauce} | _]), do: 25
   def total(template, [%{flavour: :reheat} | _]), do: template.total + 2
   def total(template, _), do: template.total
 

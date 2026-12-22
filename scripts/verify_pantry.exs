@@ -1,4 +1,4 @@
-# MIX_ENV=test mix run --no-start scripts/verify_pantry.exs [--misses] [--scale] [--sparse] [--products] [--diagnose]
+# MIX_ENV=test mix run --no-start scripts/verify_pantry.exs [--misses] [--scale] [--sparse] [--products] [--diagnose] [--additions]
 # Synthetic pantries derived from the bundled data. No connection or writes.
 defmodule VerifyPantry do
   alias Dispensa.{DynamicRecipes, Kitchen, Planner}
@@ -63,6 +63,7 @@ defmodule VerifyPantry do
 
     if diagnose?, do: sparse(kitchen, foods, recipes, 1001..1100, true)
     if "--products" in System.argv(), do: products(kitchen, foods)
+    if "--additions" in System.argv(), do: additions(kitchen, foods)
   end
 
   # Counterfactuals for synthetic failures only. Keep the product IDs
@@ -153,6 +154,64 @@ defmodule VerifyPantry do
         uniq: true,
         do: food["id"]
   end
+
+  # For one variant per technique find the smallest still usable sets
+  # of its ingredients. An extra product should not make them unusable.
+  # This checks feasibility, not the ranking or identity of the winner.
+  defp additions(kitchen, foods) do
+    ids = Enum.sort(recognized(foods))
+    stock = Map.new(ids, &{&1, 2000})
+    all = DynamicRecipes.candidates(foods, Map.put(kitchen, "stock", stock), true)
+    families = Templates.all() ++ Pantry.extras()
+
+    checks =
+      for t <- families do
+        sample =
+          all
+          |> Map.values()
+          |> Enum.filter(&(&1["template"] == t.id))
+          |> Enum.min_by(& &1["id"])
+
+        key = {1, hd(t.slots)}
+        opts = %{requested: [key], modes: %{key => t.mode}}
+
+        feasible = fn amounts ->
+          body = Map.put(kitchen, "stock", amounts)
+          recipes = DynamicRecipes.candidates(foods, body, true, opts)
+          Enum.any?(recipes, fn {_, r} -> r["template"] == t.id end)
+        end
+
+        valid =
+          for subset <- subsets(Enum.sort(sample["items"])),
+              length(subset) >= 2,
+              amounts = Map.new(subset),
+              feasible.(amounts),
+              do: amounts
+
+        true = valid != []
+
+        minimal =
+          Enum.reject(valid, fn amounts ->
+            Enum.any?(valid, fn other ->
+              other != amounts and Map.take(amounts, Map.keys(other)) == other
+            end)
+          end)
+
+        for amounts <- minimal, id <- ids, not is_map_key(amounts, id), reduce: 0 do
+          count ->
+            unless feasible.(Map.put(amounts, id, 2000)) do
+              raise "Tecnica persa con una scorta in più: #{inspect({t.id, amounts, id})}"
+            end
+
+            count + 1
+        end
+      end
+
+    IO.inspect({length(families), Enum.sum(checks)}, label: "Tecniche e aggiunte controllate")
+  end
+
+  defp subsets([]), do: [[]]
+  defp subsets([head | tail]), do: for(rest <- subsets(tail), x <- [[], [head]], do: x ++ rest)
 
   # Force one recognized product at a time in a very full pantry.
   # No curated fallback, so the role and candidate caps are exercised.

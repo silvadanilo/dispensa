@@ -108,6 +108,13 @@ defmodule Dispensa.DynamicRecipes.PantryIngredients do
           ingredients =~ ~r/^cacao amaro(?: in polvere)?$/u ->
         [cocoa: "cacao amaro"]
 
+      name == "cacao in polvere fortemente sgrassato fairtrade" and ingredients == "fave di cacao" ->
+        [cocoa: "cacao amaro"]
+
+      name == "bottoni di cioccolato fondente" and
+          ingredients == "zucchero, pasta e burro di cacao, lecitina di soia e vaniglia" ->
+        [chocolate: "cioccolato fondente"]
+
       name in ["grano saraceno in chicchi", "grano saraceno in chicchi bio"] and
         ingredients =~ ~r/^grano saraceno\b/u and kcal >= 270 ->
         [buckwheat: "grano saraceno"]

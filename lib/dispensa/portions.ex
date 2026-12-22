@@ -20,6 +20,9 @@ defmodule Dispensa.Portions do
   }
 
   @links %{
+    "legumi-sugo" => [[:legume, :ready_sauce, :sauce]],
+    "insalata-pesto" => [[:legume, :pesto, :savory_spread]],
+    "crema-cacao" => [[:silken, :cocoa, :maple]],
     "gnocchi" => [[:gnocchi, :sauce, :ready_sauce, :tomato, :pesto]],
     "fiocchi-freddi" => [[:oats, :drink, :yogurt, :choc_drink]],
     "crema-fondente" => [[:silken, :chocolate]],

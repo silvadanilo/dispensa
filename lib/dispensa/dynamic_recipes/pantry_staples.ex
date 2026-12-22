@@ -42,6 +42,15 @@ defmodule Dispensa.DynamicRecipes.PantryStaples do
 
   def drinks(name, ingredients) do
     cond do
+      name in [
+        "100% succo di arancia rossa",
+        "100% succo di arancia bionda",
+        "100% succo d'arancia"
+      ] and
+          ingredients =~
+            ~r/^(?:puro )?succo (?:di |d')aranc(?:ia|e)(?: ross[ae]| biond[ae]| da concentrato\. frutta: 100%\.)?$/u ->
+        [orange_juice: "succo di arancia"]
+
       name == "bevanda bio di avena e cacao" and
         ingredients =~ ~r/\bavena\b.*\bcacao\b/u and not Regex.match?(@savoury, ingredients) ->
         [choc_drink: "bevanda di avena al cacao"]
@@ -50,7 +59,7 @@ defmodule Dispensa.DynamicRecipes.PantryStaples do
         Regex.match?(@savoury, ingredients) or Regex.match?(@sweet, ingredients) ->
         []
 
-      name in ["bevanda di avena barista", "avena classica da 500 ml"] and
+      name in ["bevanda di avena barista", "avena classica da 500 ml", "barista avena"] and
           ingredients =~ ~r/\bavena\b/u ->
         [drink: "avena"]
 
@@ -71,6 +80,19 @@ defmodule Dispensa.DynamicRecipes.PantryStaples do
     name = String.replace_suffix(product, " bio", "")
 
     cond do
+      name in ["sciroppo di acero", "sciroppo d'acero"] and
+          ingredients in ["sciroppo di acero", "sciroppo d'acero", "100% sciroppo d'acero"] ->
+        [maple: "sciroppo d’acero"]
+
+      name == "il delicato, passata di pomodoro toscano" and
+        ingredients == "pomodoro (99,5%) e sale" and kcal < 60 ->
+        [sauce: "pomodoro"]
+
+      name == "top, sugo al pomodoro di pachino igp" and kcal < 120 and
+          ingredients ==
+            "pomodoro di pachino (97%), cipolla, basilico, olio extravergine di oliva e sale" ->
+        [ready_sauce: "sugo al pomodoro di Pachino"]
+
       name == "datteri deglet nour denocciolati koro" and ingredients == "datteri" ->
         [dates: "datteri"]
 

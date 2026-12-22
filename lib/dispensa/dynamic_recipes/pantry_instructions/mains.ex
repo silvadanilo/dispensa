@@ -123,6 +123,34 @@ defmodule Dispensa.DynamicRecipes.PantryInstructions.Mains do
     ])
   end
 
+  def build("insalata-pesto", p) do
+    dressing = p[:pesto] || p[:savory_spread]
+
+    dish(["Insalata di #{p.legume} con #{dressing}", p[:tomato], p[:bread]], [
+      "Sgocciola i legumi già cotti e pronti da mangiare. Schiacciane un cucchiaio in una ciotola.",
+      "Incorpora il condimento ai legumi schiacciati e diluisci con poca acqua fino a ottenere una crema che vela il cucchiaio.",
+      p[:tomato] &&
+        "Lava i pomodorini e tagliali in quarti sopra la ciotola per raccogliere il succo.",
+      "Aggiungi i legumi interi e mescola delicatamente per distribuirvi la crema.",
+      p[:leaves] && "Servi sulle foglie di insalata già lavata.",
+      p[:bread] && "Accompagna con il pane, da intingere nel condimento rimasto."
+    ])
+  end
+
+  def build("legumi-sugo", p) do
+    sauce = if p[:ready_sauce], do: "con #{p.ready_sauce}", else: "al pomodoro"
+
+    dish(["#{p.legume} in umido #{sauce}", p[:bread]], [
+      "Sgocciola i legumi già cotti. Schiacciane una parte con poca acqua per legare il fondo.",
+      aromatics(p),
+      p[:sauce] &&
+        "Versa la passata sul soffritto e falla restringere a fuoco dolce per circa dieci minuti.",
+      p[:ready_sauce] && "Scalda il sugo pronto secondo le indicazioni in etichetta.",
+      "Mescola i legumi schiacciati al sugo, poi unisci quelli interi. Scalda mescolando finché il fondo li avvolge.",
+      p[:bread] && "Servi con il pane a fette per raccogliere il sugo."
+    ])
+  end
+
   def build("insalata-cremosa", p) do
     pulse = p[:legume] || p[:edamame]
 

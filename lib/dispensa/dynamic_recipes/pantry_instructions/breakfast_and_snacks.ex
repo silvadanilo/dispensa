@@ -11,9 +11,11 @@ defmodule Dispensa.DynamicRecipes.PantryInstructions.BreakfastAndSnacks do
   end
 
   def build("cereali-bevanda", p) do
-    dish([p.cereal, "bevanda di #{p.drink}", p[:fruit]], [
+    drink = p[:choc_drink] || "bevanda di #{p.drink}"
+
+    dish([p.cereal, drink, p[:fruit]], [
       fruit(p[:fruit]),
-      "Versa la bevanda di #{p.drink} in una ciotola.",
+      "Versa la #{drink} in una ciotola.",
       if(p[:fruit],
         do: "Unisci la frutta e completa con i cereali.",
         else: "Aggiungi i cereali poco per volta per mantenerli croccanti."
@@ -86,6 +88,17 @@ defmodule Dispensa.DynamicRecipes.PantryInstructions.BreakfastAndSnacks do
         p[:crispies] && "Completa con i crispies di soia appena prima di servire."
       ]
     )
+  end
+
+  def build("crema-cacao", p) do
+    dish(["Crema di tofu vellutato al cacao", p[:fruit]], [
+      "Sgocciola il tofu vellutato e preparalo secondo le istruzioni della confezione. Lascialo intiepidire se necessario.",
+      "Setaccia il cacao amaro e lavoralo con lo sciroppo d’acero e un cucchiaio di tofu fino a sciogliere i grumi.",
+      "Frulla la pasta di cacao con il resto del tofu. Raccogli la crema dai bordi e frulla ancora fino a renderla liscia.",
+      "Versa in una coppetta e fai raffreddare in frigorifero per circa 25 minuti. La crema rimarrà morbida.",
+      fruit(p[:fruit]),
+      p[:fruit] && "Distribuisci la frutta sulla crema prima di servirla."
+    ])
   end
 
   def build("crema-fondente", p) do
@@ -253,10 +266,13 @@ defmodule Dispensa.DynamicRecipes.PantryInstructions.BreakfastAndSnacks do
   end
 
   def build("mix-frutta", p) do
-    crunchy = p[:nuts] || p[:cashews]
+    crunchy = p[:nuts] || p[:cashews] || p[:roasted_soy]
 
     dish(["Mix di #{crunchy}", p[:dried_fruit], p[:chocolate]], [
-      "Pesa una porzione di #{crunchy} e spezza a metà i pezzi più grandi.",
+      if(p[:roasted_soy],
+        do: "Versa la soia già tostata e salata in una ciotolina.",
+        else: "Pesa una porzione di #{crunchy} e spezza a metà i pezzi più grandi."
+      ),
       p[:dried_fruit] && "Taglia a pezzetti la frutta essiccata.",
       p[:chocolate] && "Spezzetta il cioccolato fondente con un coltello.",
       "Riunisci gli ingredienti in una ciotolina e mescola."
@@ -374,7 +390,7 @@ defmodule Dispensa.DynamicRecipes.PantryInstructions.BreakfastAndSnacks do
       nuts && p[:roasted_soy] && "Mescola la frutta secca alla soia croccante.",
       nuts && p[:roasted_chickpeas] && "Unisci la frutta secca ai ceci croccanti.",
       nuts && p[:roasted_broad_beans] && "Unisci la frutta secca alle fave croccanti.",
-      p[:orange_juice] && "Accompagna lo spuntino con la spremuta di arancia."
+      p[:orange_juice] && "Accompagna lo spuntino con #{juice(p.orange_juice)}."
     ])
   end
 
@@ -407,6 +423,9 @@ defmodule Dispensa.DynamicRecipes.PantryInstructions.BreakfastAndSnacks do
 
   defp fruit_base(%{puree: puree}),
     do: "Mescola la #{puree} e distribuiscila sul fondo di una ciotola."
+
+  defp juice("spremuta di arancia"), do: "la spremuta di arancia"
+  defp juice(label), do: "il " <> label
 
   defp fruit("mela"), do: "Lava la mela, elimina il torsolo e tagliala a dadini."
   defp fruit("banana"), do: "Sbuccia la banana e tagliala a rondelle."

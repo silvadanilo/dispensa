@@ -197,6 +197,16 @@ defmodule Dispensa.PantryRulesTest do
 
   test "new staples require matching form and flavour even when a user requests them", %{foods: f} do
     for {id, role, changes} <- [
+          {"off-8002330124458", :orange_juice, %{"ingredients" => "Arance e carote"}},
+          {"off-4056489126737", :orange_juice, %{"name" => "Bibita all'arancia"}},
+          {"tg-alpro-barista-avena", :drink, %{"ingredients" => "Avena, cacao e acqua"}},
+          {"es-411058", :sauce, %{"ingredients" => "Pomodoro concentrato e sale"}},
+          {"es-377160", :ready_sauce, %{"ingredients" => "Pomodoro e sale"}},
+          {"sciroppo", :maple, %{"ingredients" => "Acqua e aroma di acero"}},
+          {"tg-zaini-emilia-bottoni-di-cioccolato-fondente", :chocolate,
+           %{"ingredients" => "Zucchero e nocciole"}},
+          {"kr-cacao-in-polvere-fortemente-sgrassato-fairtrade-500-g", :cocoa,
+           %{"ingredients" => "Fave di cacao e zucchero"}},
           {"es-729080", :gnocchi, %{"ingredients" => "Patate, frumento, ripieno di spinaci"}},
           {"tg-de-cecco-gnocchi-di-patate-fresche", :gnocchi, %{"name" => "Gnocchi sardi"}},
           {"fave", :roasted_broad_beans, %{"ingredients" => "Fave, acqua e sale"}},
@@ -236,6 +246,87 @@ defmodule Dispensa.PantryRulesTest do
         refute Map.has_key?(Ingredients.group(edited, %{}, true), role), inspect({id, patch})
       end
     end
+  end
+
+  test "beans have separate directions and deadlines for a ready sauce or a tomato base", %{
+    foods: f
+  } do
+    ready = %{"ceci" => 235, "es-377160" => 130}
+    [r] = dishes(f, ready, "legumi-sugo")
+    assert r["items"] == ready
+    assert r["total"] == 15
+    assert Enum.join(r["steps"]) =~ "Scalda il sugo pronto"
+    refute Enum.join(r["steps"]) =~ ~r/soffritto|passata|pane/
+    assert [^r] = dishes(f, Map.put(ready, "soffritto", 40), "legumi-sugo")
+
+    assert [%{"ceci" => 199, "es-377160" => 110}] =
+             Portions.options(r, f, nil, Map.put(ready, "es-377160", 110))
+
+    for dry <- ~w(kr-ceci-bio-2-kg kr-fagioli-neri-bio-2-kg edamame-tostati) do
+      assert dishes(f, %{dry => 250, "es-377160" => 130}, "legumi-sugo") == []
+    end
+
+    plain = %{"lenticchie" => 235, "es-411058" => 175}
+    assert dishes(f, plain, "legumi-sugo") == []
+    stock = Map.put(plain, "soffritto", 35)
+    [r] = dishes(f, stock, "legumi-sugo")
+    assert r["total"] == 25
+    assert Enum.join(r["steps"]) =~ "passata sul soffritto"
+    refute Enum.join(r["steps"]) =~ "sugo pronto"
+    b = Map.put(Kitchen.initial(), "stock", stock)
+    query = %{key: {1, "dinner"}, mode: "express", skip: [], food: "es-411058", max_total: 20}
+    plan = fn q -> Kitchen.stock_meal(b, "2026-12-21", f, %{}, q, ~D[2026-12-22]) end
+    assert {:error, :unavailable} = plan.(query)
+    assert {:ok, %{items: ^stock}, _} = plan.(%{query | max_total: 30})
+  end
+
+  test "a ready dressing works with drained pulses and is kept in proportion", %{foods: f} do
+    for {id, amount, title} <- [
+          {"ld-pesto-rosso", 30, "pesto rosso"},
+          {"kr-crema-spalmabile-alle-melanzane-bio-380-g", 35, "melanzane"}
+        ] do
+      stock = %{"ceci" => 230, id => amount}
+      [meal] = dishes(f, stock, "insalata-pesto")
+      assert meal["items"] == stock
+      assert meal["name"] =~ title
+      assert Enum.join(meal["steps"]) =~ "pronti da mangiare"
+      refute Enum.join(meal["steps"]) =~ ~r/olio|pane|pomodorini|scalda|insalata/
+      assert [reduced] = Portions.options(meal, f, nil, Map.put(stock, "ceci", 184))
+      assert reduced == %{"ceci" => 184, id => round(0.8 * amount)}
+      assert dishes(f, %{"piselli" => 230, id => amount}, "insalata-pesto") == []
+      assert dishes(f, %{"ceci" => 160, id => amount}, "insalata-pesto") == []
+    end
+  end
+
+  test "silken tofu and cocoa need syrup for a soft cream without chocolate", %{foods: f} do
+    stock = %{"silken" => 200, "sciroppo" => 10, "cacao" => 10, "lamponi" => 100}
+    [r] = dishes(f, stock, "crema-cacao")
+    assert Enum.join(r["steps"]) =~ ~r/sciroppo d’acero.*frigorifero.*lamponi/
+    refute Enum.join(r["steps"]) =~ ~r/cioccolato|fondente|bagnomaria/
+    assert [amounts] = Portions.options(r, f, nil, stock)
+    assert amounts == %{"silken" => 121, "sciroppo" => 10, "cacao" => 6, "lamponi" => 85}
+    refute Map.has_key?(amounts, "fondente")
+    assert dishes(f, Map.delete(stock, "sciroppo"), "crema-cacao") == []
+
+    assert dishes(f, Map.put(Map.delete(stock, "silken"), "ld-tofu-naturale", 200), "crema-cacao") ==
+             []
+  end
+
+  test "cocoa drinks, juice and roasted soy have distinct uses", %{foods: f} do
+    breakfast = %{"cruesli" => 60, "alpro-cacao" => 200, "mela" => 140}
+    [r] = dishes(f, breakfast, "cereali-bevanda")
+    assert Map.keys(r["items"]) == ["alpro-cacao", "cruesli"]
+    assert Enum.join(r["steps"]) =~ "bevanda di soia al cacao"
+    refute Enum.join(r["steps"]) =~ ~r/mela|frutta/
+    assert dishes(f, %{"ld-muesli-rossi" => 100, "alpro-cacao" => 200}, "cereali-bevanda") == []
+
+    dried = "kr-banana-essiccata-a-fettine-bio-1-kg"
+    [mix] = dishes(f, %{"edamame-tostati" => 30, dried => 25}, "mix-frutta")
+    assert Enum.join(mix["steps"]) =~ ~r/soia già tostata.*frutta essiccata/
+    assert dishes(f, %{"edamame" => 130, dried => 25}, "mix-frutta") == []
+    [snack] = dishes(f, %{"off-4056489126737" => 180, "mandorle" => 17}, "spuntino-croccante")
+    assert Enum.join(snack["steps"]) =~ "il succo di arancia"
+    refute Enum.join(snack["steps"]) =~ "spremuta"
   end
 
   test "gnocchi use a fresh serving, the sauce on hand and proportional quantities", %{foods: f} do
