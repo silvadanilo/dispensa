@@ -18,6 +18,14 @@ Un nuovo prodotto del catalogo comune può entrare nelle proposte quando nome, i
 
 I valori sono calcolati sui prodotti e sulle quantità selezionate. Controlla le stime e le istruzioni della confezione, in particolare per gli alimenti da consumare senza cottura. I [criteri, le fonti e le prove locali](docs/RICETTE_DINAMICHE.md) descrivono i limiti di questa prima versione.
 
+## Fuori menù e giornata da riequilibrare
+
+Se hai mangiato qualcosa di diverso dal piatto proposto, apri **Cambia pasto → Ho mangiato altro** oppure **Registra un fuori menù** in fondo al menù. Scegli gli alimenti e le quantità, poi tocca **Registra il pasto**. Il nome è facoltativo. **Parti dal piatto previsto** riprende gli ingredienti del menù, utile se hai cambiato solo le quantità. Vale qualsiasi alimento, anche non vegano. Se manca nel catalogo, **Non lo trovi?** lo salva tra i tuoi e lo aggiunge al pasto.
+
+Dopo la registrazione, se la giornata si allontana dagli obiettivi, Dispensa propone come cambiare i pasti successivi e mostra il prima e il dopo. Il menù cambia solo con **Conferma i nuovi pasti**. Puoi limitare la proposta a quello che hai in casa. Riaprendo la pagina la proposta viene ricalcolata.
+
+La proposta usa le regole del pianificatore, senza chiamate OpenAI: piatti vegani, voti, supermercati e tempo di ogni pasto. Lascia invariati i pasti fissati, quelli registrati, quelli che precedono l’ultimo registrato e i giorni passati. Un pasto precedente non registrato resta nel conteggio come previsto. Se nessun piatto avvicina la giornata agli obiettivi, il menù non cambia.
+
 ## Tempo per cucinare
 
 In **Menù → Tempo per cucinare** imposta la disponibilità per ogni pasto. **Zero cucina** propone piatti da assemblare o scaldare. **Veloce** consente fino a 5 minuti di lavoro attivo per pasto, oltre alla cottura. **Con calma** propone ricette più elaborate. **Qualsiasi** lascia la scelta al pianificatore.

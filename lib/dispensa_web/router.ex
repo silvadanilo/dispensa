@@ -45,6 +45,7 @@ defmodule DispensaWeb.Router do
     live_session :menu, on_mount: [{DispensaWeb.Auth, :require_ready}] do
       live "/", HomeLive, :index
       live "/correzioni", ChangesLive, :index
+      live "/fuori-menu", OffMenuLive, :index
     end
 
     live_session :private, on_mount: [{DispensaWeb.Auth, :require_kitchen}] do
