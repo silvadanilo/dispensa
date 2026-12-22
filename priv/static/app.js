@@ -10,7 +10,12 @@ const Kitchen = {
     // Back closes an open sheet instead of leaving the page. The extra entry has
     // the same URL, so LiveView ignores it.
     this.onPop = () => {
+      // history.back() runs asynchronously. A new sheet may have opened
+      // while the previous entry was still being removed, e.g. after reload.
+      const released = this.releasingBack === location.href
+      this.releasingBack = null
       if (!this.panel) return
+      if (released) return this.holdBack()
       if (this.panel.querySelector('.back-modal')) {
         this.holdBack()
         this.pushEvent('back-modal', {})
@@ -69,7 +74,10 @@ const Kitchen = {
   releaseBack() {
     clearTimeout(this.releaseTimer)
     this.releaseTimer = setTimeout(() => {
-      if (!this.panel && history.state?.sheet) history.back()
+      if (!this.panel && history.state?.sheet && !this.releasingBack) {
+        this.releasingBack = location.href
+        history.back()
+      }
     }, 60)
   },
   updatePanel() {
