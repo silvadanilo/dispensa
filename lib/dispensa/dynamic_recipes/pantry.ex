@@ -9,9 +9,29 @@ defmodule Dispensa.DynamicRecipes.Pantry do
 
   @main ~w(lunch dinner)
   @extras [
+    {"padellata", @main, "cook", 12, 35,
+     [rice: 85, frozen_spinach: 180, tofu: 145, oil: 7, soffritto: 36, yeast: 10],
+     [[:rice, :pasta, :potatoes], [:frozen_spinach, :frozen_mushrooms], [:oil, :tofu, :tempeh]]},
+    {"panino-burger", @main, "express", 5, 15,
+     [bread: 110, soy_burger: 110, hummus: 50, tomato: 90, leaves: 35],
+     [:bread, :soy_burger, [:hummus, :tomato, :leaves]]},
+    {"piadipizza", @main, "express", 5, 18,
+     [wrap: 100, sauce: 95, tofu: 90, artichokes: 75, yeast: 10, oil: 5],
+     [:wrap, :sauce, [:tofu, :artichokes, :olives]]},
+    {"marinara", @main, "express", 5, 25, [marinara: 375, leaves: 50, lemon: 10, yeast: 10],
+     [:marinara, :leaves]},
+    {"marinara-orto", @main, "cook", 10, 30,
+     [marinara: 375, frozen_mushrooms: 150, oil: 6, yeast: 10],
+     [:marinara, :frozen_mushrooms, :oil]},
+    {"frullato-avena", ["breakfast"], "instant", 5, 5,
+     [banana: 110, drink: 260, oats: 50, peanut: 20, cocoa: 5],
+     [:banana, [:drink, :choc_drink], [:oats, :peanut, :powder]]},
+    {"spuntino-croccante", ["snack"], "instant", 2, 2,
+     [roasted_soy: 32, nuts: 17, orange_juice: 180],
+     [[:roasted_soy, :nuts], [:roasted_soy, :orange_juice], [:nuts, :orange_juice]]},
     {"coppa-frutta", ["breakfast"], "instant", 4, 4,
      [yogurt: 220, fruit: 110, crispies: 20, nuts: 18],
-     [[:yogurt, :coffee_yogurt], :fruit, [:crispies, :nuts]]},
+     [[:yogurt, :coffee_yogurt], :fruit, [:crispies, :nuts, :cereal, :trail_mix]]},
     {"pane-caldo", ["breakfast"], "cook", 8, 15,
      [sweet_bread: 90, fruit: 140, yogurt: 190, nuts: 18],
      [:sweet_bread, :fruit, [:yogurt, :nuts]]},
@@ -30,7 +50,7 @@ defmodule Dispensa.DynamicRecipes.Pantry do
     {"cereali-bevanda", ["breakfast"], "instant", 2, 2, [cereal: 70, drink: 220, fruit: 100],
      [:cereal, :drink]},
     {"frutta-crema", ["snack"], "instant", 3, 3, [fruit: 120, peanut: 20, nuts: 10],
-     [:fruit, [:peanut, :powder, :nuts]]},
+     [:fruit, [:peanut, :powder, :nuts, :chocolate, :trail_mix]]},
     {"frutta-yogurt", ["snack"], "instant", 3, 3, [yogurt: 150, fruit: 110, nuts: 15],
      [:yogurt, :fruit]},
     {"panino-hummus", @main, "instant", 5, 5,
@@ -57,7 +77,7 @@ defmodule Dispensa.DynamicRecipes.Pantry do
     {"crema-fondente", ["snack"], "cook", 8, 40,
      [silken: 180, chocolate: 24, cocoa: 6, fruit: 80], [:silken, :chocolate]},
     {"coppa", ["snack"], "instant", 3, 3, [yogurt: 165, crispies: 18, chocolate: 10, nuts: 14],
-     [[:yogurt, :coffee_yogurt], [:crispies, :chocolate, :nuts]]},
+     [[:yogurt, :coffee_yogurt], [:crispies, :chocolate, :nuts, :biscuit]]},
     {"insalata-cremosa", @main, "instant", 5, 5,
      [legume: 210, leaves: 45, tomato: 115, tahini: 20, lemon: 12, yeast: 10],
      [
@@ -112,6 +132,16 @@ defmodule Dispensa.DynamicRecipes.Pantry do
   # cannot replace an equal weight of whole fruit, nor fresh tomatoes
   # an identical amount of concentrated sauce.
   @alternatives %{
+    {"padellata", :rice} => [pasta: 95, potatoes: 330],
+    {"padellata", :frozen_spinach} => [frozen_mushrooms: 160],
+    {"padellata", :tofu} => [tempeh: 135],
+    {"piadipizza", :artichokes} => [olives: 30],
+    {"frullato-avena", :drink} => [choc_drink: 250],
+    {"frullato-avena", :peanut} => [powder: 18],
+    {"coppa-frutta", :crispies} => [cereal: 42],
+    {"coppa-frutta", :nuts} => [trail_mix: 18],
+    {"coppa", :crispies} => [biscuit: 23],
+    {"frutta-crema", :nuts} => [trail_mix: 22],
     {"coppa-frutta", :yogurt} => [coffee_yogurt: 220],
     {"curry-pronto", :warm_rice} => [grain: 225],
     {"burger-contorno", :legume} => [warm_potatoes: 170],
@@ -122,7 +152,7 @@ defmodule Dispensa.DynamicRecipes.Pantry do
     {"frullato", :peanut} => [powder: 16],
     {"coppa", :yogurt} => [coffee_yogurt: 165],
     {"pane-frutta", :peanut} => [powder: 22],
-    {"frutta-crema", :peanut} => [powder: 18],
+    {"frutta-crema", :peanut} => [powder: 18, chocolate: 20],
     {"insalata-cremosa", :legume} => [edamame: 195],
     {"insalata-cremosa", :tomato} => [carrot: 90, artichokes: 110],
     {"insalata-cremosa", :tahini} => [hummus: 68],
@@ -184,7 +214,7 @@ defmodule Dispensa.DynamicRecipes.Pantry do
                 Enum.filter(Map.get(groups, key, []), fn {food, label} ->
                   Templates.accepts?(template.id, key, label) and
                     Stock.quantity(context.stock[food["id"]]) >=
-                      Portions.minimum(food["id"], amount)
+                      Portions.minimum(key, food["id"], amount)
                 end),
               viable != [] do
             fallback =
@@ -229,11 +259,27 @@ defmodule Dispensa.DynamicRecipes.Pantry do
   def finish(%{id: id, required: required}, parts)
       when id in ["fiocchi-freddi", "coppa-frutta", "coppa"] do
     if Enum.any?(parts, &(&1.role == :yogurt and &1.flavour == :fruit)) do
-      plain = Enum.reject(parts, &(&1.role in [:cocoa, :chocolate, :crispies]))
+      plain =
+        Enum.reject(
+          parts,
+          &(&1.role in [:cocoa, :chocolate, :crispies] or &1.flavour == :cocoa_or_coffee)
+        )
+
       if complete?(Enum.map(plain, &{&1.role, &1.amount}), required), do: plain
     else
       parts
     end
+  end
+
+  def finish(%{id: "padellata"}, parts) do
+    roles = Enum.map(parts, & &1.role)
+    if :frozen_mushrooms not in roles or :oil in roles, do: parts
+  end
+
+  def finish(%{id: "frullato-avena"}, parts) do
+    if Enum.any?(parts, &(&1.role == :choc_drink)),
+      do: Enum.reject(parts, &(&1.role == :cocoa)),
+      else: parts
   end
 
   def finish(_, parts), do: parts

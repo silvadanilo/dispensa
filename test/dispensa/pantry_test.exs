@@ -257,6 +257,7 @@ defmodule Dispensa.PantryTest do
             meal["template"] == t.id do
           assert map_size(meal["items"]) >= 2
           assert length(meal["steps"]) >= 2
+          assert Enum.all?(meal["steps"], &(is_binary(&1) and String.length(&1) > 10))
           assert meal["minutes"] <= meal["total"]
           text = Enum.join([meal["name"] | meal["steps"]], " ")
           refute text =~ ~r/\bnil\b|  | ,|\. \./

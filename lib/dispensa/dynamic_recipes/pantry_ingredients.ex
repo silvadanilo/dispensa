@@ -7,8 +7,28 @@ defmodule Dispensa.DynamicRecipes.PantryIngredients do
   @dessert ~r/\b(cacao|cioccolat\w*|vaniglia|caramello|caff[eè]|dolce)\b/u
   @savoury ~r/\b(peperoncino|aglio|cipoll[ae]|salat[ei]|pomodor\w*|rosmarino|basilico|curry|origano|pesto|olive)\b/u
 
+  # Never reuse these roles in a cold dish or as a cooked vegetable.
+  def frozen("spinaci millefoglie surgelati", "spinaci", %{
+        "unit" => "g",
+        "brand" => "Bonduelle",
+        "pack" => 750
+      }),
+      do: [frozen_spinach: "spinaci"]
+
+  def frozen("fantasia di funghi surgelati", "prataioli, geloni, boleti e porcini", %{
+        "unit" => "g",
+        "brand" => "Valle degli Orti",
+        "pack" => 300
+      }),
+      do: [frozen_mushrooms: "funghi"]
+
+  def frozen(_, _, _), do: []
+
   def classify(name, ingredients, %{"unit" => "ml"}) do
     cond do
+      name == "spremuta di arancia" and ingredients == "arance spremute" ->
+        [orange_juice: "spremuta di arancia"]
+
       name =~ ~r/^(?:bevanda di )?soia(?: protein)? al (?:cioccolato|cacao)$/u and
         ingredients =~ ~r/\bsoia\b/u and ingredients =~ ~r/\bcacao\b/u ->
         [choc_drink: "bevanda di soia al cacao"]
@@ -42,6 +62,22 @@ defmodule Dispensa.DynamicRecipes.PantryIngredients do
         ingredients =~ ~r/\bsoia\b/u and ingredients =~ ~r/\bcacao\b/u ->
         [crispies: "crispies di soia al cacao"]
 
+      name == "biscoff originali" and product["brand"] == "Lotus" and
+        ingredients =~ ~r/\bfrumento\b/u and ingredients =~ ~r/\bcannella\b/u ->
+        [biscuit: "biscotti speziati"]
+
+      name == "bbmix proteico" and
+          ingredients == "arachidi, semi di zucca, mandorle e mirtilli essiccati" ->
+        [trail_mix: "frutta secca, semi e mirtilli"]
+
+      name == "cioccorito mandorle e banana" and
+          ingredients == "ceci e soia al fondente, mandorle, banana, uvetta" ->
+        [trail_mix: "mandorle e legumi al fondente"]
+
+      name in ["edamame tostati e salati", "fagioli neri di soia tostati e salati"] and
+          ingredients =~ ~r/^soia(?: nera)?, sale e carbonato di sodio$/u ->
+        [roasted_soy: name]
+
       name in ["arachidi in polvere", "burro di arachidi in polvere"] and
           ingredients =~ ~r/^(?:100% )?arachidi(?: tostate)?$/u ->
         [powder: "arachidi in polvere"]
@@ -64,6 +100,15 @@ defmodule Dispensa.DynamicRecipes.PantryIngredients do
 
       ingredients =~ @dessert ->
         []
+
+      name == "la numero uno marinara" and product["brand"] == "Italpizza" and
+        product["pack"] == 375 and
+          ingredients == "impasto di frumento, pomodoro, origano, aglio e olio" ->
+        [marinara: "pizza marinara"]
+
+      name == "burger vegetale di soia" and product["brand"] == "Unconventional" and
+        product["pack"] == 220 and ingredients == "soia, oli vegetali, amidi, aromi e fibre" ->
+        [soy_burger: "burger di soia"]
 
       product["brand"] == "Kioene" and product["pack"] == 200 and
         name == "mini burger con broccoli, zucchine e carote (4 pezzi)" and

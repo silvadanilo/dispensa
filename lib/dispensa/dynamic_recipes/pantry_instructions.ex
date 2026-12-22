@@ -3,16 +3,93 @@ defmodule Dispensa.DynamicRecipes.PantryInstructions do
   Compose directions from the roles actually used. Water is the only
   untracked ingredient. The complete weekly versions live in Templates.
   """
+  def build("padellata", p) do
+    base = p[:rice] || p[:pasta] || p[:potatoes]
+    vegetable = p[:frozen_spinach] || p[:frozen_mushrooms]
+    protein = p[:tofu] || p[:tempeh]
+
+    dish(["#{base} in padella con #{vegetable}", protein], [
+      p[:rice] && "Pesa il basmati a secco, cuocilo secondo la confezione e sgranalo.",
+      p[:pasta] &&
+        "Pesa la pasta a secco. Mentre cuociono gli ortaggi lessala al dente e conserva poca acqua di cottura.",
+      p[:potatoes] &&
+        "Lava e sbuccia le patate. Tagliale a dadini, lessale finché la forchetta entra senza sfaldarle e scolale.",
+      aromatics(p),
+      p[:frozen_spinach] &&
+        "Cuoci gli spinaci ancora surgelati in padella antiaderente seguendo la confezione. Mescola e lascia evaporare l’acqua in eccesso.",
+      p[:frozen_mushrooms] && mushrooms(),
+      protein &&
+        "Taglia a cubetti il #{protein} e fallo dorare a parte in una padella antiaderente, rispettando la cottura indicata in etichetta. Uniscilo agli ortaggi cotti.",
+      p[:pasta] && "Scola la pasta e saltala nel condimento con poca acqua di cottura.",
+      if(!p[:pasta],
+        do:
+          "Aggiungi alla padella la base già cotta, allargala sul fondo e lasciala dorare prima di mescolare."
+      ),
+      p[:yeast] && "Fuori dal fuoco distribuisci il lievito alimentare in scaglie."
+    ])
+  end
+
+  def build("panino-burger", p) do
+    dish(["#{p.soy_burger} nel #{p.bread}", p[:hummus], p[:tomato], p[:leaves]], [
+      "Cuoci il burger su entrambi i lati in una padella antiaderente fino a completa cottura secondo le istruzioni della confezione.",
+      "Scalda il pane tagliato a metà sulla piastra dal lato interno.",
+      p[:hummus] && "Spalma l’hummus sulla base del panino.",
+      p[:leaves] && "Aggiungi le foglie di insalata già lavata.",
+      p[:tomato] && "Lava e affetta i pomodorini, lasciali scolare e disponili sul pane.",
+      "Adagia il burger caldo sul ripieno e chiudi il panino."
+    ])
+  end
+
+  def build("piadipizza", p) do
+    dish(["Piadipizza al pomodoro", p[:tofu], p[:artichokes], p[:olives]], [
+      "Versa il pomodoro in una padella e fallo restringere fino a ottenere una salsa densa.",
+      p[:tofu] &&
+        "Asciuga il tofu, sbriciolalo e fallo dorare in una padella antiaderente a parte, seguendo le istruzioni di cottura in etichetta.",
+      p[:artichokes] && "Sgocciola i carciofi e affettali sottilmente.",
+      p[:olives] && "Taglia le olive denocciolate a rondelle.",
+      "Scalda la piadina come indicato sulla confezione. Stendi un velo di salsa, distribuisci la farcitura e copri per un minuto a fuoco basso.",
+      p[:oil] && "Completa con un filo d’olio.",
+      p[:yeast] && "Aggiungi il lievito alimentare in scaglie fuori dal fuoco."
+    ])
+  end
+
+  def build(id, p) when id in ["marinara", "marinara-orto"] do
+    dish(["Pizza marinara", p[:frozen_mushrooms], p[:leaves]], [
+      "Preriscalda il forno come indicato sulla confezione della pizza.",
+      aromatics(p),
+      p[:frozen_mushrooms] && mushrooms(),
+      "Cuoci la marinara in forno fino a completa cottura rispettando le istruzioni della scatola.",
+      p[:frozen_mushrooms] && "Distribuisci i funghi ben cotti sulla pizza appena sfornata.",
+      p[:yeast] && "Cospargi la pizza di lievito alimentare in scaglie.",
+      p[:leaves] && "Servi a parte l’insalata già lavata.",
+      p[:lemon] && "Condisci l’insalata con il succo di limone."
+    ])
+  end
+
+  def build("spuntino-croccante", p) do
+    dish([p[:roasted_soy], p[:nuts], p[:orange_juice]], [
+      p[:roasted_soy] && "Versa la porzione di soia tostata in una ciotolina.",
+      p[:nuts] && "Pesa le #{p.nuts} e spezzettale grossolanamente.",
+      p[:nuts] && p[:roasted_soy] && "Mescola la frutta secca alla soia croccante.",
+      p[:orange_juice] && "Accompagna lo spuntino con la spremuta di arancia."
+    ])
+  end
+
   def build("coppa-frutta", p) do
     base = p[:yogurt] || p[:coffee_yogurt]
 
-    dish(["Coppa di #{base} con #{p.fruit}", p[:nuts], p[:crispies]], [
-      fruit(p.fruit),
-      "Schiaccia metà della frutta sul fondo della ciotola. Versa la base di soia e mescola appena per creare delle striature.",
-      "Distribuisci in superficie la frutta rimasta.",
-      p[:nuts] && "Trita grossolanamente le #{p.nuts} e distribuiscile sulla frutta.",
-      p[:crispies] && "Completa con i crispies di soia appena prima di servire."
-    ])
+    dish(
+      ["Coppa di #{base} con #{p.fruit}", p[:nuts] || p[:trail_mix], p[:crispies] || p[:cereal]],
+      [
+        fruit(p.fruit),
+        "Schiaccia metà della frutta sul fondo della ciotola. Versa la base di soia e mescola appena per creare delle striature.",
+        "Distribuisci in superficie la frutta rimasta.",
+        p[:nuts] && "Trita grossolanamente le #{p.nuts} e distribuiscile sulla frutta.",
+        p[:trail_mix] && "Distribuisci il mix croccante sulla frutta.",
+        p[:cereal] && "Aggiungi i cereali solo al momento di servire.",
+        p[:crispies] && "Completa con i crispies di soia appena prima di servire."
+      ]
+    )
   end
 
   def build("pane-caldo", p) do
@@ -87,11 +164,13 @@ defmodule Dispensa.DynamicRecipes.PantryInstructions do
     ])
   end
 
-  def build("frullato", p) do
+  def build(id, p) when id in ["frullato", "frullato-avena"] do
     base = p[:choc_drink] || "bevanda di #{p[:drink]}"
 
-    dish(["Frullato di banana con #{base}", p[:peanut] || p[:powder], p[:cocoa]], [
+    dish(["Frullato di banana con #{base}", p[:oats], p[:peanut] || p[:powder], p[:cocoa]], [
       "Sbuccia la banana e taglia la polpa a pezzi.",
+      p[:oats] &&
+        "Usa solo fiocchi di avena adatti al consumo senza cottura. Tritali finemente nel frullatore prima di aggiungere i liquidi.",
       p[:peanut] && "Stempera la crema di arachidi con poca bevanda vegetale.",
       p[:powder] && "Stempera le arachidi in polvere con poca bevanda vegetale.",
       p[:cocoa] && "Setaccia il cacao e scioglilo in un po’ della bevanda.",
@@ -123,13 +202,23 @@ defmodule Dispensa.DynamicRecipes.PantryInstructions do
   end
 
   def build("coppa", p) do
-    dish(["Coppa di #{p[:coffee_yogurt] || p[:yogurt]}", p[:crispies], p[:chocolate], p[:nuts]], [
-      "Mescola la base di soia finché è liscia, poi trasferiscila in una coppa.",
-      p[:chocolate] &&
-        "Riduci il fondente in scaglie sottili e incorporane metà alla crema. Distribuisci il resto in superficie.",
-      p[:nuts] && "Trita le #{p.nuts} e cospargile sulla crema.",
-      p[:crispies] && "Aggiungi i crispies di soia al momento di servire, così restano croccanti."
-    ])
+    dish(
+      [
+        "Coppa di #{p[:coffee_yogurt] || p[:yogurt]}",
+        p[:crispies] || p[:biscuit],
+        p[:chocolate],
+        p[:nuts]
+      ],
+      [
+        "Mescola la base di soia finché è liscia, poi trasferiscila in una coppa.",
+        p[:biscuit] && "Sbriciola i biscotti grossolanamente e distribuiscili sulla crema.",
+        p[:chocolate] &&
+          "Riduci il fondente in scaglie sottili e incorporane metà alla crema. Distribuisci il resto in superficie.",
+        p[:nuts] && "Trita le #{p.nuts} e cospargile sulla crema.",
+        p[:crispies] &&
+          "Aggiungi i crispies di soia al momento di servire, così restano croccanti."
+      ]
+    )
   end
 
   def build("insalata-cremosa", p) do
@@ -322,8 +411,10 @@ defmodule Dispensa.DynamicRecipes.PantryInstructions do
   end
 
   def build("frutta-crema", p) do
-    dish([p.fruit, p[:peanut] || p[:powder], p[:nuts]], [
+    dish([p.fruit, p[:peanut] || p[:powder] || p[:chocolate], p[:nuts] || p[:trail_mix]], [
       fruit(p.fruit),
+      p[:chocolate] && "Riduci il fondente in scaglie sottili e distribuiscilo sulla frutta.",
+      p[:trail_mix] && "Aggiungi il mix croccante alla frutta poco prima di servire.",
       p[:powder] &&
         "Stemperando le arachidi in polvere con poca acqua ottieni una salsa. Distribuiscila sulla frutta.",
       p[:peanut] &&
@@ -432,8 +523,10 @@ defmodule Dispensa.DynamicRecipes.PantryInstructions do
         p[:corn] && "Sgocciola il mais e aggiungilo nella ciotola.",
         p[:carrot] &&
           "Lava e spunta le carote. Riducile a nastri sottili con un pelapatate e aggiungile nella ciotola.",
-        (map_size(p) == 2 and is_nil(p[:ready_tofu])) &&
-          "Schiaccia metà dei legumi con poca acqua fino a ottenere una crema rustica che leghi i chicchi.",
+        if(map_size(p) == 2 and is_nil(p[:ready_tofu]),
+          do:
+            "Schiaccia metà dei legumi con poca acqua fino a ottenere una crema rustica che leghi i chicchi."
+        ),
         p[:tomato] &&
           "Lava i pomodorini, tagliali a spicchi e schiacciane alcuni nella ciotola per raccogliere il succo.",
         p[:olives] && "Taglia le olive denocciolate a rondelle e uniscile al resto.",
@@ -445,7 +538,7 @@ defmodule Dispensa.DynamicRecipes.PantryInstructions do
 
   def build("crema-legumi", p) do
     dish(["Crema di #{p.legume}", p[:lemon], p[:carrot], p[:bread]], [
-      "Sgocciola i #{p.legume} già cotti e pronti da mangiare. Schiacciali con una forchetta e incorpora poca acqua fino a ottenere una crema densa.",
+      "Sgocciola i legumi già cotti e pronti da mangiare. Schiacciali con una forchetta e incorpora poca acqua fino a ottenere una crema densa.",
       season(p),
       p[:carrot] && "Lava e spunta le carote. Tagliale a bastoncini da intingere nella crema.",
       p[:bread] && "Ricava delle strisce di pane e servile con la crema."
@@ -587,6 +680,10 @@ defmodule Dispensa.DynamicRecipes.PantryInstructions do
       p[:dry_chunks] &&
         "Unisci i bocconcini di piselli ben cotti e lasciali insaporire nel fondo caldo."
     ])
+  end
+
+  defp mushrooms do
+    "Versa i funghi ancora surgelati nella padella e cuocili completamente secondo le istruzioni in etichetta. Lascia evaporare l’acqua prima di toglierli dal fuoco."
   end
 
   defp dish(parts, steps), do: {String.capitalize(list(parts)), Enum.reject(steps, &is_nil/1)}

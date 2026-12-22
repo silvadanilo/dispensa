@@ -131,6 +131,68 @@ defmodule Dispensa.PantryRulesTest do
     end
   end
 
+  test "frozen products are never served cold or confused with cooked vegetables", %{foods: f} do
+    for {id, role} <- [{"spinaci", :frozen_spinach}, {"funghi", :frozen_mushrooms}] do
+      item = %{id => f[id]}
+      assert Ingredients.group(item, %{}) == %{}
+      assert Map.keys(Ingredients.group(item, %{}, true)) == [role]
+
+      for patch <- [
+            %{"brand" => "Unknown"},
+            %{"pack" => 90},
+            %{"unit" => "ml"},
+            %{"requires_cooking" => true},
+            %{"ingredients" => "Verdure miste"},
+            %{"manual_only" => true}
+          ] do
+        assert Ingredients.group(%{id => Map.merge(f[id], patch)}, %{}, true) == %{}
+      end
+
+      for {base, qty} <- [{"riso", 85}, {"patate", 310}, {"sedanini", 80}] do
+        stock = %{id => 160, base => qty, "olio" => 8}
+        [r] = dishes(f, stock, "padellata")
+        instructions = Enum.join(r["steps"], " ")
+        assert instructions =~ "surgelati"
+        assert instructions =~ if(id == "spinaci", do: "spinaci", else: "funghi")
+        assert String.contains?(instructions, "pasta") == (base == "sedanini")
+        assert String.contains?(instructions, "patate") == (base == "patate")
+        assert String.contains?(instructions, "basmati") == (base == "riso")
+        refute instructions =~ ~r/tofu|tempeh|lievito|soffritto/i
+        assert r["mode"] == "cook"
+        assert [serving] = Portions.options(r, f, nil, stock)
+        assert Planner.stocked?(serving, stock)
+      end
+    end
+
+    stock = %{"riso" => 90, "funghi" => 160, "tempeh" => 150}
+    assert dishes(f, stock, "padellata") == []
+  end
+
+  test "a full burger or marinara stays whole even under a different catalogue id", %{foods: f} do
+    for {id, quantity, family, sides} <- [
+          {"pizza-marinara", 375, "marinara", %{"insalata" => 35}},
+          {"pizza-marinara", 375, "marinara-orto", %{"funghi" => 120, "olio" => 6}},
+          {"burger", 110, "panino-burger", %{"pane" => 85, "insalata" => 30}}
+        ] do
+      product = Map.put(f[id], "id", "sample")
+      foods = Map.put(f, "sample", product)
+      stock = Map.put(sides, "sample", quantity)
+      [meal] = dishes(foods, stock, family)
+      assert meal["pizza"] == (id == "pizza-marinara")
+      assert meal["whole"] == ["sample"]
+      assert Enum.join(meal["steps"]) =~ "completa cottura"
+      less = Map.put(stock, "sample", quantity - 1)
+      assert dishes(foods, less, family) == []
+
+      for ratio <- [nil, {0.6, 0.05}, {1.6, 0.03}] do
+        assert Portions.options(meal, foods, ratio, less) == []
+        assert [serving | _] = Portions.options(meal, foods, ratio, stock)
+        assert serving["sample"] == quantity
+        assert Planner.stocked?(serving, stock)
+      end
+    end
+  end
+
   test "all full-pantry variants have bounded doses, valid units and coherent times", %{
     foods: foods
   } do
@@ -146,6 +208,7 @@ defmodule Dispensa.PantryRulesTest do
       assert r["minutes"] > 0 and r["minutes"] <= r["total"]
       assert r["mode"] == "cook" or r["minutes"] <= 5
       assert map_size(r["items"]) >= 2
+      assert Enum.all?(r["steps"], &(is_binary(&1) and String.length(&1) > 10))
       refute Enum.join(r["steps"], " ") =~ ~r/\b(aglio|cannella|sale|pepe|rosmarino|origano)\b/u
       base = r["items"]
       small = Map.new(base, fn {id, amount} -> {id, Portions.minimum(id, amount)} end)

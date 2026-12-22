@@ -272,7 +272,7 @@ defmodule Dispensa.DynamicRecipes do
 
     unavailable =
       if context.stock_only,
-        do: stock < Portions.minimum(id, amount),
+        do: stock < Portions.minimum(role, id, amount),
         else: prefs["strict"] and outside
 
     expiry = context.expiries[id]

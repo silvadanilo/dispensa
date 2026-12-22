@@ -10,6 +10,7 @@ defmodule Dispensa.Portions do
   @unit %{
     "barretta" => 55,
     "piadina" => 100,
+    "pizza-marinara" => 375,
     "burger" => 110,
     "burger-melanzane" => 100,
     "es-720154" => 50,
@@ -30,7 +31,18 @@ defmodule Dispensa.Portions do
 
   # Store the products that must scale together. A smaller garnish
   # should not shrink the entire plate, e.g. tomatoes on pesto pasta.
-  def link_products(%{"template" => family} = recipe, parts) when family in @proportional do
+  @whole [:marinara, :soy_burger]
+
+  def link_products(recipe, parts) do
+    r = link_ratios(recipe, parts)
+
+    case for(part <- parts, part.role in @whole, do: part.id) do
+      [] -> r
+      ids -> Map.put(r, "whole", ids)
+    end
+  end
+
+  defp link_ratios(%{"template" => family} = recipe, parts) when family in @proportional do
     links =
       for roles <- @links[family],
           ids = for(part <- parts, part.role in roles, do: part.id),
@@ -40,9 +52,11 @@ defmodule Dispensa.Portions do
     Map.put(recipe, "linked", links)
   end
 
-  def link_products(recipe, _), do: recipe
+  defp link_ratios(recipe, _), do: recipe
 
   def minimum(q), do: ceil(q * 0.7)
+  def minimum(role, _, q) when role in @whole, do: q
+  def minimum(_, id, q), do: minimum(id, q)
 
   def minimum(id, q) do
     case @unit[id] do
@@ -53,14 +67,14 @@ defmodule Dispensa.Portions do
 
   # In a pantry request even an unconfigured profile can use a partly
   # opened pack. Never change a recipe's identity or shrink a fixed unit.
-  def options(%{"pizza" => true} = r, foods, ratio, _), do: options(r, foods, ratio)
-
   def options(%{"template" => family} = r, foods, ratio, stock)
       when is_binary(family) and is_map(stock) do
     # Saved variants predating role links used one common scale.
     coupled = r["linked"] || if(family in @proportional, do: [Map.keys(r["items"])], else: [])
     fit(r, foods, ratio, stock, coupled)
   end
+
+  def options(%{"pizza" => true} = r, foods, ratio, _), do: options(r, foods, ratio)
 
   def options(%{"pantry" => pantry} = r, foods, ratio, stock)
       when is_map(pantry) and is_map(stock) do
@@ -75,7 +89,9 @@ defmodule Dispensa.Portions do
     available =
       Map.new(base, fn {id, _} -> {id, floor(Stock.quantity(Map.get(stock, id, 0)))} end)
 
-    if Enum.all?(base, fn {id, q} -> available[id] >= minimum(id, q) end) do
+    whole = Map.take(base, r["whole"] || [])
+
+    if Enum.all?(base, fn {id, q} -> available[id] >= (whole[id] || minimum(id, q)) end) do
       options(r, foods, ratio)
       |> Enum.map(fn items ->
         clipped =
@@ -87,6 +103,7 @@ defmodule Dispensa.Portions do
             Map.merge(fitted, proportional(Map.take(base, ids), limit))
         end
       end)
+      |> Enum.map(&Map.merge(&1, whole))
       |> Enum.uniq()
     else
       []

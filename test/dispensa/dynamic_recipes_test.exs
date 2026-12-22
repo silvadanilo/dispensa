@@ -155,8 +155,18 @@ defmodule Dispensa.DynamicRecipesTest do
 
     assert Kitchen.meals(adjusted, @week)["0-breakfast"]["items"]["oats"] == 64
 
-    assert {:error, _} =
+    # 45 g cannot cover the 65 g cereal base, but can top a fruit cup.
+    assert {:ok, bowl} =
              Kitchen.generate(put_in(b, ["stock", "oats"], 45), @week, foods, %{}, swap)
+
+    meal = Kitchen.meals(bowl, @week)["0-breakfast"]
+    assert bowl["recipes"][meal["id"]]["template"] == "coppa-frutta"
+    assert meal["items"] == %{"new" => 200, "fresh" => 100, "oats" => 42}
+    assert bowl["stock"]["oats"] == 45
+    assert Kitchen.toggle_done(bowl, @week, "0-breakfast", bowl["recipes"])["stock"]["oats"] == 3
+
+    assert {:error, _} =
+             Kitchen.generate(put_in(b, ["stock", "oats"], 29), @week, foods, %{}, swap)
 
     {:ok, next} = Kitchen.generate(b, @week, foods, %{}, swap)
     assert next["stock"] == stock

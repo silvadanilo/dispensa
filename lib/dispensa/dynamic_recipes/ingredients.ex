@@ -44,10 +44,15 @@ defmodule Dispensa.DynamicRecipes.Ingredients do
   defp roles(name, ingredients, food, pantry) do
     regular = classify(name, ingredients, food["unit"], food["kcal"])
 
-    if pantry and not Regex.match?(@frozen, name <> " " <> ingredients) do
-      regular ++ Dispensa.DynamicRecipes.PantryIngredients.classify(name, ingredients, food)
-    else
-      regular
+    cond do
+      not pantry ->
+        regular
+
+      Regex.match?(@frozen, name <> " " <> ingredients) ->
+        regular ++ Dispensa.DynamicRecipes.PantryIngredients.frozen(name, ingredients, food)
+
+      true ->
+        regular ++ Dispensa.DynamicRecipes.PantryIngredients.classify(name, ingredients, food)
     end
   end
 

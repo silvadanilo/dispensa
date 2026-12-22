@@ -160,9 +160,9 @@ defmodule Dispensa.DynamicRecipes.Templates do
       else: :plain
   end
 
-  def flavour(:cereal, f) do
+  def flavour(role, f) when role in [:cereal, :trail_mix] do
     if Regex.match?(
-         ~r/\b(cacao|cioccolat\w*|caff[eè])\b/iu,
+         ~r/\b(cacao|cioccolat\w*|caff[eè]|fondente)\b/iu,
          f["name"] <> " " <> f["ingredients"]
        ),
        do: :cocoa_or_coffee,
@@ -248,7 +248,7 @@ defmodule Dispensa.DynamicRecipes.Templates do
       "minutes" => template.minutes,
       "total" => total(template, parts),
       "steps" => steps,
-      "pizza" => false
+      "pizza" => template.id in ["marinara", "marinara-orto", "piadipizza"]
     }
     |> Dispensa.Portions.link_products(parts)
   end
