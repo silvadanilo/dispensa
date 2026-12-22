@@ -5,6 +5,9 @@
 <button :if={m["pin"]} class="secondary" phx-click="pin" phx-value-slot={@slot}>
   <.icon name="pin" />Sblocca il pasto per cambiarlo
 </button>
+<a class="text-btn" href={"/fuori-menu?date=#{@date}&slot=#{@slot}"}>
+  Ho mangiato altro <.icon name="next" />
+</a>
 <div :if={!m["pin"]} class="stack">
   <form phx-submit="swap">
     <label>

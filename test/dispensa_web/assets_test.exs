@@ -6,7 +6,8 @@ defmodule DispensaWeb.AssetsTest do
   test "the layout requests the shipped JavaScript and styles by content version" do
     html = get(build_conn(), "/login") |> html_response(200)
 
-    for name <- ~w(capture.js app.js imports.css app.css progress.css accounts.css profile.css) do
+    for name <-
+          ~w(capture.js app.js imports.css pages.css app.css progress.css accounts.css profile.css) do
       data = File.read!(Application.app_dir(:dispensa, "priv/static/" <> name))
       version = :crypto.hash(:sha256, data) |> Base.encode16(case: :lower) |> binary_part(0, 16)
       path = "/#{name}?v=#{version}"

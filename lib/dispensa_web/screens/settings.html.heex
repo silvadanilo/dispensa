@@ -49,8 +49,8 @@
       </button>
     </form>
   </section>
-  <section class="card">
-    <h2>Come funziona</h2>
+  <details id="how-it-works" class="card">
+    <summary>Come funziona</summary>
     <p>
       Dispensa propone solo piatti vegani, senza seitan. Puoi aggiungere liberamente alimenti e pasti a mano. Restano nel tuo catalogo personale e nel diario, anche se dai loro cinque stelle.
     </p>
@@ -63,7 +63,7 @@
     <p>
       Le ricette e i dati nutrizionali sono indicativi. Controlla ogni etichetta, in particolare per le ricette che cambiano tra paesi e formati.
     </p>
-  </section>
+  </details>
   <section :if={map_size(@b["recipe_ratings"]) > 0} class="card">
     <h2>Piatti votati</h2>
     <div

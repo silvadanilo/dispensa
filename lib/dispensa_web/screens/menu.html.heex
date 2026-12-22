@@ -168,6 +168,10 @@
     </button>
   </section>
 </div>
+<a href={"/fuori-menu?date=#{@date}"} class="shops-link">
+  <.icon name="refresh" /><span>Registra un fuori menù o riequilibra la giornata</span>
+  <.icon name="next" />
+</a>
 <a :if={@week == Kitchen.week_id(@today)} href={"/correzioni?day=#{@day}"} class="shops-link">
   <.icon name="change" /><span>Correggi pasti e porzioni abituali</span> <.icon name="next" />
 </a>

@@ -44,6 +44,14 @@ Apri un piatto **Dal catalogo** già registrato e tocca **Com’è andata in cuc
 
 Per la stessa variante e le stesse quantità Dispensa mostra l’ultima prova di un giorno precedente accanto alla stima, anche in anteprima. Se quella volta ci è voluto più tempo del limite scelto, lo segnala.
 
+## Fuori menù e giornata da riequilibrare
+
+Se hai mangiato qualcosa di diverso dal piatto proposto, apri **Cambia pasto → Ho mangiato altro** oppure **Registra un fuori menù** in fondo al menù. Scegli gli alimenti e le quantità, poi tocca **Registra il pasto**. Il nome è facoltativo. **Parti dal piatto previsto** riprende gli ingredienti del menù, utile se hai cambiato solo le quantità. Vale qualsiasi alimento, anche non vegano. Se manca nel catalogo, **Non lo trovi?** lo salva tra i tuoi e lo aggiunge al pasto.
+
+Dopo la registrazione, se la giornata si allontana dagli obiettivi, Dispensa propone come cambiare i pasti successivi e mostra il prima e il dopo. Il menù cambia solo con **Conferma i nuovi pasti**. Puoi limitare la proposta a quello che hai in casa. Riaprendo la pagina la proposta viene ricalcolata.
+
+La proposta usa le regole del pianificatore, senza chiamate OpenAI: piatti vegani, voti, supermercati e tempo di ogni pasto. Lascia invariati i pasti fissati, quelli registrati, quelli che precedono l’ultimo registrato e i giorni passati. Un pasto precedente non registrato resta nel conteggio come previsto. Se nessun piatto avvicina la giornata agli obiettivi, il menù non cambia.
+
 ## Tempo per cucinare
 
 In **Menù → Tempo per cucinare** imposta la disponibilità per ogni pasto. **Zero cucina** propone piatti da assemblare o scaldare. **Veloce** consente fino a 5 minuti di lavoro attivo per pasto, oltre alla cottura. **Con calma** propone ricette più elaborate. **Qualsiasi** lascia la scelta al pianificatore.
@@ -162,6 +170,12 @@ Il limite vale per Dispensa e per le [tariffe standard configurate](lib/dispensa
 - Serve il consenso prima dell'invio. I messaggi restano nella sessione LiveView e si perdono uscendo o alla riconnessione. Il file temporaneo viene consumato per la trascrizione. I contenuti del colloquio non finiscono nella cucina o nei job. Si applicano i [controlli di conservazione di OpenAI](https://developers.openai.com/api/docs/guides/your-data). Il profilo confermato e le rilevazioni sono nel database della VPS, accessibile a chi amministra il server.
 
 I test simulano entrambe le API senza effettuare chiamate a pagamento. Per la verifica reale dopo il collegamento, inviare un messaggio di prova privo di dati personali, trascrivere un breve vocale e cancellare la bozza prima del salvataggio.
+
+## Navigazione da telefono
+
+Le sezioni Menù, Scopri, In casa e Spesa restano raggiungibili anche da Importa, Preparazioni, Correzioni e Profilo. Se la pagina contiene una bozza, Dispensa chiede conferma prima di uscire. Il tasto o il gesto **Indietro** chiude il pannello aperto senza lasciare la pagina.
+
+In **Spesa** i pulsanti in alto portano al gruppo di ciascun negozio. Il cerchio vuoto segna l’acquisto e aggiunge le confezioni alle scorte. **Annulla** resta visibile per 12 secondi.
 
 ## Avvio locale
 

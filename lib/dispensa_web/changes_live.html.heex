@@ -1,6 +1,11 @@
 <div id="meal-changes" class="profile-page">
   <a class="sr-only" href="#main-content">Vai al contenuto</a>
-  <.app_header back_href="/" back_label="← Menù" />
+  <.app_header
+    back_href="/"
+    back_label="← Menù"
+    active="menu"
+    confirm={if @preview || @message != "", do: leave_message()}
+  />
   <div class="lost" role="status">Connessione interrotta. Ricontrolla la bozza.</div>
   <main id="main-content">
     <div class="narrow">
@@ -184,7 +189,7 @@
                   phx-debounce="250"
                   required
                   disabled={@busy}
-                  value={if !@to, do: @items[@from]}
+                  value={if !@to, do: input_number(@items[@from])}
                 />
               </label>
               <input type="hidden" name="unit" value={@foods[target]["unit"]} />
