@@ -209,6 +209,35 @@ defmodule Dispensa.DynamicRecipes do
   defp realize(template, groups, context),
     do: Enum.map(variants(template, groups, context), &{template, &1})
 
+  # A composition multiplies role pairs, so two products for each side of the
+  # core and one per garnish keep the search bounded in a full pantry. The
+  # rules between products apply before that limit: a clashing one never
+  # hides another that fits.
+  defp variants(%{core: core} = template, groups, context) do
+    ranked =
+      for {role, amount} <- template.roles,
+          do: {role, ranked(template, groups, role, amount, context)}
+
+    {main, extras} = Enum.split_with(ranked, fn {role, _} -> role in core end)
+
+    choices =
+      for {role, options} <- main do
+        others = for {other, options} <- main, other != role, do: options
+
+        options
+        |> Enum.filter(fn option ->
+          Enum.all?(others, fn many -> Enum.any?(many, &Composer.compatible?([option, &1])) end)
+        end)
+        |> shortlist(true, 2)
+      end
+
+    for dish <- combinations(choices),
+        distinct_products?(dish),
+        Composer.compatible?(dish),
+        parts <- with_extras([dish], extras, context),
+        do: parts
+  end
+
   defp variants(template, groups, context) do
     # With no vote or swap targeting a particular variant, only the best
     # pack of each label can win. Stock-only swaps can depend on rounding.
@@ -220,29 +249,50 @@ defmodule Dispensa.DynamicRecipes do
 
     choices =
       for {role, amount} <- template.roles do
-        Pantry.options(template, groups, role, amount, context)
-        |> Enum.map(fn {food, label} -> option(role, food, label, amount, context) end)
-        |> Enum.reject(&(context.stock_only and &1.unavailable))
-        |> Enum.sort_by(& &1.rank)
-        |> shortlist(alternatives?, per_role(template, role))
+        template
+        |> ranked(groups, role, amount, context)
+        |> shortlist(alternatives?, @per_role)
       end
 
     dishes = with_topping(combinations(choices), template.id, groups, context)
 
     for dish <- dishes,
         parts = Pantry.finish(template, dish),
-        length(Enum.uniq_by(parts, & &1.id)) == length(parts),
-        compatible?(template, parts),
+        distinct_products?(parts),
+        Templates.compatible?(template.id, parts),
         do: parts
   end
 
-  # A composition multiplies role pairs. Two products for each side of the
-  # core and the best garnish keep the search bounded in a full pantry.
-  defp per_role(%{core: core}, role), do: if(role in core, do: 2, else: 1)
-  defp per_role(_, _), do: @per_role
+  defp ranked(template, groups, role, amount, context) do
+    Pantry.options(template, groups, role, amount, context)
+    |> Enum.map(fn {food, label} -> option(role, food, label, amount, context) end)
+    |> Enum.reject(&(context.stock_only and &1.unavailable))
+    |> Enum.sort_by(& &1.rank)
+  end
 
-  defp compatible?(%{structure: _}, parts), do: Composer.compatible?(parts)
-  defp compatible?(template, parts), do: Templates.compatible?(template.id, parts)
+  defp distinct_products?(parts), do: length(Enum.uniq_by(parts, & &1.id)) == length(parts)
+
+  # For each flavour, the best garnish that fits what is already in the dish.
+  # A poorly rated one is not worth adding, unless explicitly requested.
+  defp with_extras(dishes, extras, context) do
+    Enum.reduce(extras, dishes, fn {_, options}, dishes ->
+      flavours =
+        options
+        |> Enum.reject(&(&1.vote in [1, 2] and &1.id != context.use_food))
+        |> Enum.with_index(&Map.put(&1, :index, &2))
+        |> Enum.group_by(& &1.flavour)
+        |> Map.values()
+
+      for parts <- dishes,
+          options <- flavours,
+          extra =
+            Enum.find(options, fn option ->
+              dish = parts ++ [option]
+              distinct_products?(dish) and Composer.compatible?(dish)
+            end),
+          do: parts ++ [extra]
+    end)
+  end
 
   # Limit each flavour separately so that several chocolate cereals
   # cannot crowd out the only option compatible with a mango base.

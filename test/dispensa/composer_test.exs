@@ -168,6 +168,27 @@ defmodule Dispensa.ComposerTest do
            end)
   end
 
+  test "a clashing product never hides another one of the same role", %{foods: foods} do
+    lentils = "tg-colfiorito-lenticchie-rosse-decorticate"
+    olives = "kr-crema-spalmabile-di-olive-nere-bio-350-g"
+    mango = "kr-crema-spalmabile-al-mango-e-curry-bio-380-g"
+    base = %{"pasta" => 300, lentils => 300, olives => 100}
+    dish? = fn r -> Enum.all?([lentils, "pasta", olives], &Map.has_key?(r["items"], &1)) end
+
+    for stock <- [base, Map.put(base, mango, 100)] do
+      assert Enum.any?(composed(foods, stock), dish?)
+    end
+
+    # A garnish voted down gives way instead of taking the dish with it.
+    kitchen =
+      Kitchen.initial()
+      |> Map.put("stock", Map.put(base, mango, 100))
+      |> Map.put("ratings", %{olives => 1})
+
+    for {_, recipe} <- DynamicRecipes.candidates(foods, kitchen, true),
+        do: refute(Map.has_key?(recipe["items"], olives))
+  end
+
   test "an unseasoned pair, strong cuisines together and out of place dressings are refused", %{
     foods: foods
   } do

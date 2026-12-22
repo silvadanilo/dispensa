@@ -31,7 +31,7 @@ Quando le tecniche curate non bastano interviene il modello compositivo, solo ne
 - [Forms](../lib/dispensa/dynamic_recipes/forms.ex) assegna a ogni prodotto una forma culinaria a partire da nome, ingredienti e stato di conservazione. Aromi dolci e salati non si scambiano, i surgelati entrano solo nelle forme che ne prevedono la cottura, i legumi secchi non passano per cotti. Un prodotto nuovo compatibile entra senza altre modifiche.
 - [Components](../lib/dispensa/dynamic_recipes/components.ex) raccoglie i fatti di cucina per forma: dose, impegno, tempo, capacità di condire, cucina di appartenenza e frase del procedimento. Non contiene prodotti.
 - [Composer](../lib/dispensa/dynamic_recipes/composer.ex) elenca le coppie ammesse, per esempio cereale e tofu, zuppa e pane, yogurt e frutta a guscio. Una coppia assente non viene mai proposta, qualunque siano i suoi valori. Gli extra sono al massimo uno per gruppo e non rendono il piatto più lungo. Un pranzo deve avere un componente che dia sapore. Soia, curry, pesto e salsa messicana non si mescolano.
-- Se un extra impedisce di chiudere il piatto si riprova senza. Un prodotto in più in casa non fa perdere una proposta.
+- Le incompatibilità fra prodotti si controllano prima di limitare le alternative: una crema al mango e curry non nasconde la crema di olive adatta alla pasta. Se nessun prodotto di un gruppo va bene, si riprova senza quell’extra.
 
 A parità di risultato il pianificatore preferisce le tecniche curate.
 
