@@ -1,8 +1,8 @@
-# MIX_ENV=test mix run --no-start scripts/verify_pantry.exs [--misses] [--scale] [--sparse] [--products] [--diagnose] [--additions]
+# MIX_ENV=test mix run --no-start scripts/verify_pantry.exs [--misses] [--scale] [--sparse] [--products] [--diagnose] [--additions] [--typical] [--validation] [--samples-only]
 # Synthetic pantries derived from the bundled data. No connection or writes.
 defmodule VerifyPantry do
-  alias Dispensa.{DynamicRecipes, Kitchen, Planner}
-  alias Dispensa.DynamicRecipes.{Ingredients, Pantry, Templates}
+  alias Dispensa.{DynamicRecipes, Kitchen, MealKind, Planner}
+  alias Dispensa.DynamicRecipes.{Composer, Ingredients, Pantry, Templates}
 
   @today ~D[2026-12-22]
   @week Kitchen.week_id(@today)
@@ -14,10 +14,17 @@ defmodule VerifyPantry do
     false = kitchen["targets"]["set"]
     diagnose? = "--diagnose" in System.argv()
 
-    for scenario <- [:full, :partial, :missing, :any_time] do
-      results =
+    scenarios =
+      if "--samples-only" in System.argv(), do: [], else: ~w(full partial missing any_time)a
+
+    for scenario <- scenarios do
+      cases =
         for {id, r} <- Enum.sort(recipes),
-            stock <- stocks(scenario, r["items"]) do
+            stock <- stocks(scenario, r["items"]),
+            do: {id, r, stock}
+
+      results =
+        parallel(cases, fn {id, r, stock} ->
           slot = hd(r["slots"])
           mode = if scenario == :any_time, do: "any", else: r["mode"]
           meal = propose(Map.put(kitchen, "stock", stock), foods, recipes, slot, mode)
@@ -31,7 +38,7 @@ defmodule VerifyPantry do
               do: diagnose(kitchen, foods, recipes, slot, mode, stock)
 
           %{slot: slot, mode: mode, meal: meal, reason: reason}
-        end
+        end)
 
       found = Enum.filter(results, & &1.meal)
       variants = Enum.filter(found, & &1.meal["template"])
@@ -42,6 +49,7 @@ defmodule VerifyPantry do
           covered: length(found),
           generated: length(variants),
           techniques: length(Enum.uniq_by(variants, & &1.meal["template"])),
+          kinds: kinds(results),
           slots: summarize(results, :slot),
           modes: summarize(results, :mode)
         },
@@ -62,6 +70,14 @@ defmodule VerifyPantry do
       do: sparse(kitchen, foods, recipes, 1..100, diagnose?)
 
     if diagnose?, do: sparse(kitchen, foods, recipes, 1001..1100, true)
+
+    # Samples never read while writing the grammar. Do not tune on them.
+    if "--validation" in System.argv() do
+      sparse(kitchen, foods, recipes, 5001..5200, true)
+      typical(kitchen, foods, recipes, 6001..6200)
+    end
+
+    if "--typical" in System.argv(), do: typical(kitchen, foods, recipes, 1..200)
     if "--products" in System.argv(), do: products(kitchen, foods)
     if "--additions" in System.argv(), do: additions(kitchen, foods)
   end
@@ -98,13 +114,8 @@ defmodule VerifyPantry do
 
     for size <- [8, 16, 32] do
       rows =
-        for seed <- seeds do
-          stock =
-            foods
-            |> Enum.sort_by(fn {id, _} -> {:erlang.phash2({seed, id}), id} end)
-            |> Enum.take(size)
-            |> Map.new(fn {id, f} -> {id, f["pack"] || 250} end)
-
+        parallel(seeds, fn seed ->
+          stock = foods |> shuffled(seed) |> Enum.take(size) |> packs()
           body = Map.put(kitchen, "stock", stock)
 
           meals =
@@ -131,21 +142,105 @@ defmodule VerifyPantry do
             end
 
           %{meals: meals, reason: reason}
-        end
+        end)
 
-      IO.inspect(
-        %{
-          first_seed: seeds.first,
-          products: size,
-          kitchens: length(rows),
-          at_least_one: Enum.count(rows, &(&1.reason == :covered)),
-          slots: summarize(Enum.flat_map(rows, & &1.meals), :slot)
-        },
-        label: "Campione indipendente dal ricettario"
-      )
+      report(rows, seeds, size, "Campione indipendente dal ricettario")
 
       if diagnose?, do: IO.inspect(Enum.frequencies_by(rows, & &1.reason), label: "Esiti")
     end
+  end
+
+  # A household does not own random products: it has something from each
+  # shelf. The shelves read names only, never the roles of the generator.
+  # The mix is an assumption, useful to compare versions, not a survey.
+  @shelves [
+    starch:
+      {2,
+       ~r/^(pasta|penne|spaghetti|fusilli|riso|basmati|farro|orzo|quinoa|cous ?cous|bulgur|pane|pan |gnocchi|patate|piadin|gallette|cracker)/iu},
+    protein:
+      {2,
+       ~r/^(ceci|fagioli|lenticchie|cannellini|borlotti|piselli|edamame|tofu|tempeh|hummus|burger|falafel|polpett|cotolett|straccetti)/iu},
+    vegetable:
+      {1,
+       ~r/(spinaci|broccol|zucchin|fagiolini|carot|insalat|pomodorini|funghi|champignon|carciof|minestr|verdur)/iu},
+    breakfast:
+      {1,
+       ~r/^(yogurt|soia|bevanda|fiocchi|cereali|granola|muesli|cruesli|corn flakes|biscotti|fette)/iu},
+    sweet:
+      {1,
+       ~r/^(banana|mela|mele|pere|arance|kiwi|lamponi|mandorle|noci|nocciole|datteri|confettura|crema)/iu},
+    condiment:
+      {1,
+       ~r/^(olio|passata|polpa|pelati|sugo|pesto|salsa|tamari|succo di limone|lievito|olive|tahin)/iu}
+  ]
+
+  defp typical(kitchen, foods, recipes, seeds) do
+    for servings <- [1, 2] do
+      rows =
+        parallel(seeds, fn seed ->
+          order = shuffled(foods, seed)
+
+          stock =
+            for({_, {count, name}} <- @shelves, do: pick(order, name, count * servings))
+            |> List.flatten()
+            |> packs()
+
+          body = Map.put(kitchen, "stock", stock)
+
+          meals =
+            for slot <- Kitchen.slots(),
+                do: %{slot: slot, meal: propose(body, foods, recipes, slot, "any")}
+
+          %{meals: meals, reason: if(Enum.any?(meals, & &1.meal), do: :covered)}
+        end)
+
+      report(rows, seeds, 8 * servings, "Dispensa con un prodotto per ripiano")
+    end
+  end
+
+  defp pick(order, name, count) do
+    order |> Enum.filter(fn {_, f} -> f["name"] =~ name end) |> Enum.take(count)
+  end
+
+  defp shuffled(foods, seed),
+    do: Enum.sort_by(foods, fn {id, _} -> {:erlang.phash2({seed, id}), id} end)
+
+  defp packs(products), do: Map.new(products, fn {id, f} -> {id, f["pack"] || 250} end)
+
+  defp report(rows, seeds, size, label) do
+    meals = Enum.flat_map(rows, & &1.meals)
+
+    IO.inspect(
+      %{
+        first_seed: seeds.first,
+        products: size,
+        kitchens: length(rows),
+        at_least_one: Enum.count(rows, &(&1.reason == :covered)),
+        complete_meal:
+          Enum.count(rows, fn row ->
+            Enum.any?(row.meals, &(&1.meal && &1.meal["kind"] == :complete))
+          end),
+        slots: summarize(meals, :slot),
+        kinds: kinds(meals)
+      },
+      label: label
+    )
+  end
+
+  # Complete meals, light meals, breakfasts and snacks are counted apart.
+  # `composed` tells how many proposals come from the grammar.
+  defp kinds(rows) do
+    found = for %{meal: meal} <- rows, meal, do: meal
+
+    found
+    |> Enum.frequencies_by(& &1["kind"])
+    |> Map.put(:composed, Enum.count(found, & &1["composed"]))
+  end
+
+  defp parallel(items, fun) do
+    items
+    |> Task.async_stream(fun, timeout: :infinity, ordered: true)
+    |> Enum.map(fn {:ok, result} -> result end)
   end
 
   defp recognized(foods) do
@@ -162,10 +257,10 @@ defmodule VerifyPantry do
     ids = Enum.sort(recognized(foods))
     stock = Map.new(ids, &{&1, 2000})
     all = DynamicRecipes.candidates(foods, Map.put(kitchen, "stock", stock), true)
-    families = Templates.all() ++ Pantry.extras()
+    families = techniques()
 
     checks =
-      for t <- families do
+      parallel(families, fn t ->
         sample =
           all
           |> Map.values()
@@ -205,7 +300,7 @@ defmodule VerifyPantry do
 
             count + 1
         end
-      end
+      end)
 
     IO.inspect({length(families), Enum.sum(checks)}, label: "Tecniche e aggiunte controllate")
   end
@@ -220,8 +315,8 @@ defmodule VerifyPantry do
 
     body = Map.put(kitchen, "stock", Map.new(foods, fn {id, _} -> {id, 2000} end))
 
-    missing =
-      Enum.reject(ids, fn id ->
+    offered =
+      parallel(ids, fn id ->
         Enum.any?(~w(lunch breakfast snack dinner), fn slot ->
           case Kitchen.stock_meal(body, @week, foods, %{}, {{1, slot}, "any", [], id}, @today) do
             {:ok, offer, draft} ->
@@ -239,13 +334,17 @@ defmodule VerifyPantry do
         end)
       end)
 
+    missing = for {id, false} <- Enum.zip(ids, offered), do: id
+
     IO.inspect(%{recognized: length(ids), missing: missing}, label: "Prodotto da usare")
   end
+
+  defp techniques, do: Templates.all() ++ Pantry.extras() ++ Composer.all()
 
   # Stress the candidate limits using a deliberately unrealistic pantry.
   # Each product has abundant stock, including all compatible alternatives.
   defp scale(kitchen, foods, recipes) do
-    candidates = length(Templates.all()) + length(Pantry.extras())
+    candidates = length(techniques())
     stock = Map.new(foods, fn {id, _} -> {id, 2000} end)
     b = Map.put(kitchen, "stock", stock)
     dishes = DynamicRecipes.candidates(foods, b, true)
@@ -308,7 +407,8 @@ defmodule VerifyPantry do
     true = Planner.suggestible?(r, foods)
     true = Planner.stocked?(Kitchen.items(meal, all), stock)
     [] = Kitchen.shopping(meals, all, foods, stock)
-    r
+    macros = Planner.totals(foods, Kitchen.items(meal, all))
+    Map.put(r, "kind", MealKind.of(slot, macros))
   end
 end
 

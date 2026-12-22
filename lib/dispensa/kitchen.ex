@@ -5,7 +5,7 @@ defmodule Dispensa.Kitchen do
   """
   use Ecto.Schema
   import Ecto.Changeset
-  alias Dispensa.{Costs, DynamicRecipes, Planner, Product, Repo, Stock, Stores}
+  alias Dispensa.{Costs, DynamicRecipes, Planner, Product, Repo, Stock, Stores, Taste}
   @primary_key {:key, :string, autogenerate: false}
   schema "kitchen_documents" do
     field :body, :map
@@ -433,6 +433,7 @@ defmodule Dispensa.Kitchen do
       pizza: t["pizza"],
       ratings: body["ratings"],
       recipe_ratings: body["recipe_ratings"],
+      taste: Taste.build(body, recipes, foods, week),
       stock: body["stock"],
       stock_only: stock_only,
       use_food: filters[:use_food],

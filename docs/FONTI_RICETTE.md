@@ -62,6 +62,19 @@ Confronti del 22 dicembre 2026 per le [varianti da dispensa](CUCINA_CON_LE_SCORT
 | Tofu e cacao | [Vegan Chocolate Mousse](https://eatplant-based.com/chocolate-mousse/), Terri Edwards, EatPlant-Based. Il tipo di tofu influenza la consistenza. Fra gli ingredienti possibili figurano cacao e sciroppo d’acero. | Il tofu vellutato dà una crema morbida. Il cacao si scioglie prima di frullare. Nella variante locale non si presume di avere vaniglia o cioccolato. |
 | Soia tostata e frutta | [Edamame Trail Mix](https://kansassoybeans.org/recipe/edamame-trail-mix/), Kansas Soybeans. Soia tostata, mirtilli rossi essiccati e cioccolato. | Si abbina la soia croccante e salata a frutta essiccata compatibile come banana o mango, oppure a cioccolato vegano. |
 
+### Abbinamenti del modello compositivo
+
+Queste ricette sono state lette per controllare coppie, tecniche e ordine di grandezza delle dosi. Le dosi di Dispensa sono scelte proprie, pensate per una porzione unica con legumi già cotti. Nessun testo è stato copiato.
+
+| Coppia | Riscontro | Confronto con Dispensa |
+|---|---|---|
+| Farina di ceci e verdure | [Frittata senza uova](https://blog.giallozafferano.it/alimentazionesalute/ricetta-frittata-senza-uova-con-farina-di-ceci/), Francesca. Per due persone 100 g di farina e 280 ml di acqua, con carota e zucchina. | Stesso rapporto di circa 1 a 3. La dose è 75 g perché il piatto fa da secondo unico. |
+| Cereale e legumi | [Bulgur, fagioli neri e friggitelli](https://www.greenme.it/salute-e-alimentazione/ricette/bulgur-fagioli-neri-friggitelli/), Ilaria Zizza. Per quattro persone 200 g di bulgur e 200 g di fagioli secchi. | 75 g di cereale secco e 160 g di legumi cotti. |
+| Polenta e legumi | [Polenta con fagioli](https://blog.giallozafferano.it/cucinoperpassione/ricetta-polenta-con-fagioli/), Barbara Benetti. Per quattro persone 250 g di farina di mais, fagioli e pomodoro. | 75 g di farina. Il tempo dipende dalla confezione. |
+| Gnocchi, legumi e pesto | [Gnocchi al pesto e ceci](https://blog.giallozafferano.it/pelledipollo/ricetta-gnocchi-al-pesto-di-basilico-e-ceci/), Anna. Per due persone 400 g di gnocchi, 100 g di ceci e 100 g di pesto. La ricetta originale non è vegana perché il pesto contiene formaggio. | 220 g di gnocchi e solo pesto vegano, 25 g. |
+
+Le altre coppie derivano dalle tecniche già documentate o da scelte di sviluppo e aspettano una prova in cucina.
+
 ## Riscontri sulle confezioni
 
 Nel catalogo la marca, il nome, l’unità e la forma di preparazione restringono l’uso di ciascun prodotto. La scheda più pertinente è quella della confezione in uso. Una pagina di un negozio può cambiare o riguardare un assortimento locale. Le fonti citate sono riscontri puntuali, senza importare immagini o schede editoriali.
@@ -77,6 +90,15 @@ Nel catalogo la marca, il nome, l’unità e la forma di preparazione restringon
 - [Fave al vapore Bonduelle](https://www.bonduelle.it/prodotti/p/fave-al-vapore/03083681003888) da 310 g, 265 g sgocciolati, e [fave tostate KoRo](https://www.koro-shop.it/fave-tostate-al-limone-e-pepe-nero-500-g) in confezione da 500 g hanno ruoli diversi. Per la [zuppa Pedon](https://www.pedon.it/prodotti/zuppa-di-legumi-con-cereali/) è previsto il riscaldamento. La [minestra Zerbinati](https://zerbinati.com/it/prodotto/minestra-con-quinoa-e-ceci-310g/) con quinoa e ceci richiede una procedura specifica di bollitura. Rimane esclusa dal riconoscimento generico delle zuppe pronte.
 - Gli gnocchi freschi [Esselunga](https://spesaonline.esselunga.it/commerce/nav/supermercato/store/prodotto/729080/esselunga-gli-sfarinati-gnocchi-freschi-di-patate-500-g) e [De Cecco](https://shop.dececco.com/it-sm/prodotto/gnocchi-gnocchi-di-patate-fresche-de-cecco) si lessano in acqua. Si prendono dal catalogo i valori del prodotto prima della cottura. Le istruzioni rimandano alla confezione per i tempi. Gli gnocchi sardi di semola restano fuori da questa tecnica.
 - Aggiunti dieci riferimenti Bennet su prodotti già presenti in [catalogo](../priv/catalog.json), [Tigros](../priv/products/tigros.json) ed [Esselunga](../priv/products/esselunga.json). Per ogni collegamento `also_at` è confrontata la scheda del negozio con marca, tipo, formato, ingredienti e valori disponibili. Per [ceci](https://www.bennet.com/Categories/DISPENSA/CEREALI-LEGUMI-E-FUNGHI/LEGUMI-IN-SCATOLA/BONDUELLE-CECI-VAPORE/p/P_1256148) ed [edamame](https://www.bennet.com/Categories/DISPENSA/CEREALI-LEGUMI-E-FUNGHI/MAIS-IN-SCATOLA/BOND-IL-TUO-TOCCO-EDAM/p/P_2286508) i dati del produttore confermano i pesi netti e sgocciolati, rispettivamente [310 e 265 g](https://www.bonduelle.it/prodotti/p/ceci-al-vapore/03083681003949) e [160 e 130 g](https://www.bonduelle.it/prodotti/p/il-tuo-tocco-di-soia-edamame/03083681079647). La lista usa il peso sgocciolato. Per le corrispondenze senza GTIN c’è più incertezza. I link non garantiscono la disponibilità a scaffale.
+
+### Prodotti a marchio
+
+[marchi.json](../priv/products/marchi.json) contiene 12 prodotti di Conad, Coop, Carrefour, Despar, Eurospin, Pam e Selex, quest’ultimo associato a Famila. I dati vengono dalle singole schede di [Open Food Facts](https://it.openfoodfacts.org), collegate nel campo `source`. La banca dati è pubblicata con licenza [ODbL](https://opendatacommons.org/licenses/odbl/1-0/) e richiede attribuzione e condivisione allo stesso modo del database derivato. Nessuna immagine è stata copiata.
+
+- Ogni scheda è stata letta una per una, controllando codice a barre, ingredienti e coerenza fra energia e macro.
+- Dove il peso sgocciolato non era verificabile `pack` è nullo. L’app non inventa quindi il numero di confezioni.
+- Hummus e tofu Conad sono stati scartati per valori di kcal e kJ incoerenti. Scartati anche i prodotti con ingredienti mancanti.
+- I dati sono inseriti da volontari. Una scheda non garantisce la presenza a scaffale e l’etichetta in mano prevale.
 
 ## Condizioni delle fonti editoriali
 

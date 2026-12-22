@@ -52,6 +52,7 @@ defmodule DispensaWeb.PantryLiveTest do
     refute has_element?(view, "#pantry-dose-pomodorini")
     assert has_element?(view, "#pantry-offer li", "fuori dal fuoco")
     assert has_element?(view, "#pantry-offer .nutrients b", "kcal")
+    assert has_element?(view, "#pantry-light", "pasto leggero")
     assert Kitchen.load(:home) == old
     another(view)
     assert has_element?(view, "#pantry-next", "Ricomincia")

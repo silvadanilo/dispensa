@@ -4,6 +4,7 @@ defmodule Dispensa.DynamicRecipes.Ingredients do
   unit, not just an ingredient mentioned somewhere in a product description.
   """
   alias Dispensa.Discovery.Screen
+  alias Dispensa.DynamicRecipes.{Forms, PantryIngredients}
   alias Dispensa.Planner
 
   @unsuitable ~r/\b(
@@ -15,6 +16,8 @@ defmodule Dispensa.DynamicRecipes.Ingredients do
   )\b/iux
   @dessert ~r/\b(cacao|cioccolat\w*|vaniglia|caramello|caff[eè]|dolce)\b/u
   @savoury ~r/\b(peperoncino|aglio|cipoll[ae]|salat[ei]|pomodor\w*|rosmarino|basilico|curry|origano|pesto|olive)\b/u
+  # Roles of `Pantry.weekly/0` that no other weekly technique uses.
+  @weekly_pantry [:soup, :dry_ragu]
   @frozen ~r/\b(surgelat\w*|congelat\w*)\b/u
   @produce [
     "banana",
@@ -52,19 +55,27 @@ defmodule Dispensa.DynamicRecipes.Ingredients do
       classify(name, ingredients, food["unit"], food["kcal"]) ++
         packaged(name, ingredients, food)
 
-    cond do
-      not pantry ->
-        regular
+    known =
+      cond do
+        pantry -> regular ++ pantry_roles(regular, name, ingredients, food)
+        regular != [] -> regular
+        true -> Keyword.take(pantry_roles([], name, ingredients, food), @weekly_pantry)
+      end
 
+    if known == [], do: Forms.classify(name, ingredients, food, not pantry), else: known
+  end
+
+  defp pantry_roles(regular, name, ingredients, food) do
+    cond do
       regular[:tofu] == "tofu affumicato" ->
         # Also fills the seasoning role in a sauce without another flavouring.
-        [smoked_tofu: regular[:tofu]] ++ regular
+        [smoked_tofu: regular[:tofu]]
 
       Regex.match?(@frozen, name <> " " <> ingredients) ->
-        regular ++ Dispensa.DynamicRecipes.PantryIngredients.frozen(name, ingredients, food)
+        PantryIngredients.frozen(name, ingredients, food)
 
       true ->
-        regular ++ Dispensa.DynamicRecipes.PantryIngredients.classify(name, ingredients, food)
+        PantryIngredients.classify(name, ingredients, food)
     end
   end
 

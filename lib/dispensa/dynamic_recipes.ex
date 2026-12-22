@@ -5,7 +5,7 @@ defmodule Dispensa.DynamicRecipes do
   history and ratings but never re-enter the planner through the archive.
   """
   alias Dispensa.{Costs, Planner, Portions, Stock, Stores}
-  alias Dispensa.DynamicRecipes.{Ingredients, Pantry, Remainders, Templates}
+  alias Dispensa.DynamicRecipes.{Composer, Ingredients, Pantry, Remainders, Templates}
 
   @per_role 4
   @per_family 12
@@ -90,9 +90,9 @@ defmodule Dispensa.DynamicRecipes do
     {templates, products} =
       if stock_only do
         ids = for {id, q} <- context.stock, q > 0, context.ratings[id] != 1, do: id
-        {Templates.all() ++ Pantry.extras(), Map.take(foods, ids)}
+        {Templates.all() ++ Pantry.extras() ++ Composer.all(), Map.take(foods, ids)}
       else
-        {Templates.all(), foods}
+        {Templates.all() ++ Pantry.weekly(), foods}
       end
 
     groups = Ingredients.group(products, body["foods"], stock_only)
@@ -117,17 +117,22 @@ defmodule Dispensa.DynamicRecipes do
   defp uses_role?(_, nil), do: true
 
   defp uses_role?(template, roles) do
-    (template.id == "bowl" and :edamame in roles) or
+    is_map_key(template, :structure) or (template.id == "bowl" and :edamame in roles) or
       Enum.any?(template.roles, fn {role, _} -> role in roles end)
   end
 
   defp family(base, groups, context) do
-    layouts = if context.stock_only, do: Pantry.adapt(base, groups, context), else: [base]
+    layouts =
+      cond do
+        is_map_key(base, :structure) -> Composer.layouts(base, groups, context)
+        context.stock_only -> Pantry.adapt(base, groups, context)
+        true -> [base]
+      end
 
-    for template <- layouts,
-        uses_role?(template, context.use_roles),
-        Enum.all?(template.roles, fn {role, _} -> Map.has_key?(groups, role) end),
-        parts <- variants(template, groups, context),
+    for layout <- layouts,
+        uses_role?(layout, context.use_roles),
+        Enum.all?(layout.roles, fn {role, _} -> Map.has_key?(groups, role) end),
+        {template, parts} <- realize(layout, groups, context),
         Planner.fits_total?(Templates.total(template, parts), context.max_total),
         not already_shown?(parts, context.seen),
         is_nil(context.use_food) or Enum.any?(parts, &(&1.id == context.use_food)),
@@ -141,9 +146,13 @@ defmodule Dispensa.DynamicRecipes do
       {Enum.any?(parts, & &1.unavailable), 1 in votes, 2 in votes, -(vote || 0),
        Enum.sum(Enum.map(parts, & &1.index)), id}
     end)
-    |> Enum.uniq_by(fn {_, _, parts} -> Enum.map(parts, & &1.label) end)
+    |> Enum.uniq_by(fn {_, _, parts} -> Enum.map(parts, &same_food/1) end)
     |> Enum.take(@per_family)
   end
+
+  # Tamari and soy sauce are the same choice: they do not count as two dishes.
+  defp same_food(%{role: :soy_sauce}), do: :soy_sauce
+  defp same_food(part), do: part.label
 
   defp already_shown?(_, nil), do: false
 
@@ -185,6 +194,50 @@ defmodule Dispensa.DynamicRecipes do
     }
   end
 
+  # Use the first list of roles whose actual products are compatible.
+  defp realize(%{fallbacks: fallbacks} = layout, groups, context) do
+    Enum.find_value([layout.roles | fallbacks], [], fn roles ->
+      template = %{layout | roles: roles}
+
+      case variants(template, groups, context) do
+        [] -> nil
+        found -> Enum.map(found, &{template, &1})
+      end
+    end)
+  end
+
+  defp realize(template, groups, context),
+    do: Enum.map(variants(template, groups, context), &{template, &1})
+
+  # A composition multiplies role pairs, so two products for each side of the
+  # core and one per garnish keep the search bounded in a full pantry. The
+  # rules between products apply before that limit: a clashing one never
+  # hides another that fits.
+  defp variants(%{core: core} = template, groups, context) do
+    ranked =
+      for {role, amount} <- template.roles,
+          do: {role, ranked(template, groups, role, amount, context)}
+
+    {main, extras} = Enum.split_with(ranked, fn {role, _} -> role in core end)
+
+    choices =
+      for {role, options} <- main do
+        others = for {other, options} <- main, other != role, do: options
+
+        options
+        |> Enum.filter(fn option ->
+          Enum.all?(others, fn many -> Enum.any?(many, &Composer.compatible?([option, &1])) end)
+        end)
+        |> shortlist(true, 2)
+      end
+
+    for dish <- combinations(choices),
+        distinct_products?(dish),
+        Composer.compatible?(dish),
+        parts <- with_extras([dish], extras, context),
+        do: parts
+  end
+
   defp variants(template, groups, context) do
     # With no vote or swap targeting a particular variant, only the best
     # pack of each label can win. Stock-only swaps can depend on rounding.
@@ -196,25 +249,54 @@ defmodule Dispensa.DynamicRecipes do
 
     choices =
       for {role, amount} <- template.roles do
-        Pantry.options(template, groups, role, amount, context)
-        |> Enum.map(fn {food, label} -> option(role, food, label, amount, context) end)
-        |> Enum.reject(&(context.stock_only and &1.unavailable))
-        |> Enum.sort_by(& &1.rank)
-        |> shortlist(alternatives?)
+        template
+        |> ranked(groups, role, amount, context)
+        |> shortlist(alternatives?, @per_role)
       end
 
     dishes = with_topping(combinations(choices), template.id, groups, context)
 
     for dish <- dishes,
         parts = Pantry.finish(template, dish),
-        length(Enum.uniq_by(parts, & &1.id)) == length(parts),
+        distinct_products?(parts),
         Templates.compatible?(template.id, parts),
         do: parts
   end
 
+  defp ranked(template, groups, role, amount, context) do
+    Pantry.options(template, groups, role, amount, context)
+    |> Enum.map(fn {food, label} -> option(role, food, label, amount, context) end)
+    |> Enum.reject(&(context.stock_only and &1.unavailable))
+    |> Enum.sort_by(& &1.rank)
+  end
+
+  defp distinct_products?(parts), do: length(Enum.uniq_by(parts, & &1.id)) == length(parts)
+
+  # For each flavour, the best garnish that fits what is already in the dish.
+  # A poorly rated one is not worth adding, unless explicitly requested.
+  defp with_extras(dishes, extras, context) do
+    Enum.reduce(extras, dishes, fn {_, options}, dishes ->
+      flavours =
+        options
+        |> Enum.reject(&(&1.vote in [1, 2] and &1.id != context.use_food))
+        |> Enum.with_index(&Map.put(&1, :index, &2))
+        |> Enum.group_by(& &1.flavour)
+        |> Map.values()
+
+      for parts <- dishes,
+          options <- flavours,
+          extra =
+            Enum.find(options, fn option ->
+              dish = parts ++ [option]
+              distinct_products?(dish) and Composer.compatible?(dish)
+            end),
+          do: parts ++ [extra]
+    end)
+  end
+
   # Limit each flavour separately so that several chocolate cereals
   # cannot crowd out the only option compatible with a mango base.
-  defp shortlist(options, alternatives?) do
+  defp shortlist(options, alternatives?, limit) do
     ranked =
       options
       |> Enum.group_by(& &1.flavour)
@@ -227,7 +309,7 @@ defmodule Dispensa.DynamicRecipes do
           distinct = Enum.uniq_by(tier, & &1.label)
           Enum.uniq_by(distinct ++ tier, & &1.id)
         end)
-        |> Enum.take(@per_role)
+        |> Enum.take(limit)
       end)
       |> Enum.sort_by(& &1.rank)
       |> Enum.with_index(&Map.put(&1, :index, &2))

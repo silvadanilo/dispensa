@@ -42,6 +42,8 @@ Dosi iniziali per una persona. Quantità in grammi salvo indicazione in ml. I te
 | `riso-legumi` · 8 | Pranzo o cena, Con calma | Riso 85, legumi cotti 150, verdure 140, pomodoro 120, soffritto 35 e olio 8. | 10 / 30 |
 | `insalata-patate` · 8 | Pranzo o cena, Zero cucina | Patate cotte al rosmarino 250 da riscaldare, legumi sgocciolati 150, fagiolini cotti 130 e limone 12 ml. | 5 / 10 |
 
+Alle 25 si aggiungono quattro tecniche della dispensa che riescono anche con i soli prodotti Base: `pasta-pomodoro`, `pasta-ragu-secco`, `zuppa` e `frutta-crema`. Dosi e tempi sono nella [guida alle scorte](CUCINA_CON_LE_SCORTE.md#tecniche-aggiuntive-per-le-scorte). Nel menù settimanale richiedono tutti gli ingredienti e servono a riempire le catene con pochi prodotti.
+
 Zero cucina ammette l’assemblaggio e il riscaldamento. Per i cereali precotti riconosciuti come da riscaldare si aggiungono due minuti al totale e un passaggio nelle istruzioni. Veloce comprende anche Zero cucina. Qualsiasi comprende tutte le modalità. La presenza di una tecnica richiede che ogni ruolo obbligatorio trovi un prodotto utilizzabile. Un cereale pronto e uno secco si riconoscono separatamente. Per orzo e avena in chicchi pronti da consumare freddi si possono usare le buste verificate. Il mix di tre cereali richiede il riscaldamento. La dicitura «al vapore» da sola non rende le patate pronte da servire. Vedi i [riscontri sulle confezioni](FONTI_RICETTE.md#riscontri-sulle-confezioni).
 
 ## Selezione, filtri e porzioni
@@ -55,6 +57,17 @@ Zero cucina ammette l’assemblaggio e il riscaldamento. Per i cereali precotti 
 - Con obiettivi confermati il planner prova anche porzioni adattate. Per le varianti dinamiche ogni ingrediente resta fra il 70% e il 130% della quantità iniziale. Porridge, biscotti, french toast e pasta al pesto conservano un fattore comune prima dell’arrotondamento per proteggere consistenza e proporzioni. I pezzi riconosciuti come interi rimangono tali. Con le sole scorte si può ridurre la porzione anche prima della conferma del profilo.
 - Cinque passaggi deterministici del planner confrontano le alternative per pasto. Oltre agli obiettivi, ai voti e alla ripetizione del singolo piatto, pesa la frequenza della tecnica nello stesso giorno, nei giorni adiacenti e nel resto della settimana. Se a pranzo e a cena il medesimo prodotto apporta più energia degli altri, si aggiungono 2 punti di penalità anche fra preparazioni diverse. Sono preferenze morbide. Il seme, i dati, la data e i vincoli a parità di versione rendono la prova riproducibile. Una rigenerazione esplicita cambia il seme.
 - Per obiettivi confermati e più di un giorno equivalente già assegnato, il punteggio settimanale divide gli scarti di energia, proteine, carboidrati e grassi per il 3%, 6%, 10% e 10% dei rispettivi obiettivi giornalieri prima di elevarli al quadrato e normalizzare per la frazione di settimana. Le scale giornaliere e quelle per il profilo non confermato restano 5,5%, 13%, 23%, 30%. Sono pesi del confronto, senza effetto sui valori mostrati o sui limiti del profilo.
+
+### Voti e diario
+
+[Taste](../lib/dispensa/taste.ex) ricava le preferenze da voti e diario a ogni calcolo e non salva nulla. Per questo è reversibile: tolto un voto, sparisce anche il suo effetto.
+
+- Un voto su un piatto si estende ai piatti con gli stessi due prodotti principali e, più debolmente, alla stessa tecnica. Con pochi voti il segnale è attenuato e l’effetto totale è limitato a un punto. Una stella continua a escludere solo ciò che è stato votato.
+- Nei 14 giorni precedenti un piatto già registrato e, meno, la sua tecnica perdono precedenza. Conta il diario e non il menù proposto.
+- L’anteprima con le scorte mostra il motivo quando un voto o il diario hanno inciso.
+- Senza voti né diario il risultato coincide con quello del solo pianificatore.
+
+I pesi sono scelte di progetto. Non esistono ancora dati d’uso su cui calibrarli.
 
 ## Scorte, costo e scadenza
 
@@ -144,7 +157,43 @@ In entrambi i campioni lo scarto energetico medio settimanale aumenta in tutte l
 
 Una prova intermedia con 24 tecniche, prima dell’insalata di patate, con scale settimanali 5%, 8%, 12%, 16% per energia, proteine, carboidrati e grassi portava lo scarto sui carboidrati di Zero cucina al 6,71%, con scarti di 1,60%, 3,12% e 2,05% sugli altri tre valori. A parità di tecniche, la combinazione scelta di 3%, 6%, 10%, 10% portava rispettivamente gli scarti a 7,59% sui carboidrati e a 1,09%, 2,67%, 1,98% sugli altri valori. Si è preferito contenere lo scarto energetico mantenendo il miglioramento sui tre macro rispetto alla base. I prospetti sopra includono anche la venticinquesima tecnica e i nuovi formati. Ulteriori passaggi sulle sole dosi e modifiche di pochi grammi hanno spostato parte dello scarto su altri valori senza un vantaggio complessivo convincente. I risultati si riferiscono a questi cataloghi e profili, senza garanzie per la singola persona.
 
+### Fibre e carboidrati
+
+L’energia in etichetta attribuisce circa 2 kcal a ogni grammo di fibra, che però non figura tra i carboidrati. Un piatto ricco di legumi e cereali integrali centra quindi l’energia e resta sotto sui carboidrati. Con la revisione attuale, sul primo campione:
+
+| Scarto settimanale medio, % | Energia | Proteine | Carboidrati | Carboidrati con le fibre note | Grassi |
+|---|---:|---:|---:|---:|---:|
+| Qualsiasi | 0,71 | 1,01 | 4,55 | 0,57 | 1,77 |
+| Zero cucina | 1,04 | 2,70 | 7,76 | 1,17 | 1,85 |
+| Veloce | 0,83 | 1,74 | 6,21 | 0,67 | 1,68 |
+| Con calma | 0,63 | 1,07 | 4,67 | 0,84 | 2,16 |
+
+Sul secondo campione i carboidrati con le fibre restano fra 0,40% e 1,47%. La colonna converte in carboidrati equivalenti l’energia delle sole fibre dichiarate.
+
+Si è provato a usare questa conversione nel punteggio. In Zero cucina energia, proteine e grassi miglioravano a 0,38%, 1,5% e 0,52%, ma lo scarto dei carboidrati mostrati all’utente saliva all’11,81%. La modifica è stata scartata: il totale visibile si sarebbe allontanato dall’obiettivo dichiarato. Pesi e valori mostrati restano invariati e lo script misura entrambe le letture. Il passaggio da 9,71% a 7,87% della revisione precedente va letto così: era in gran parte uno scarto contabile, pagato con un piccolo aumento dello scarto energetico.
+
 ### Un supermercato alla volta
+
+Con le quattro tecniche Base e i [prodotti a marchio](FONTI_RICETTE.md#prodotti-a-marchio) tutte le 22 catene riempiono i 28 pasti in Qualsiasi e Veloce. Prima alle altre 17 riuscivano solo le colazioni. Le catene complete in tutte e quattro le modalità restano cinque: Bennet, Esselunga, KoRo, Lidl e Tigros. Ogni cella riporta pasti coperti e, tra parentesi, piatti distinti.
+
+| Catena | Qualsiasi | Zero cucina | Veloce | Con calma |
+|---|---:|---:|---:|---:|
+| Bennet | 28 (13) | 28 (11) | 28 (10) | 28 (9) |
+| Carrefour | 28 (8) | 28 (5) | 28 (7) | 21 (5) |
+| Conad | 28 (8) | 14 (3) | 28 (5) | 21 (5) |
+| Coop | 28 (9) | 28 (4) | 28 (6) | 21 (5) |
+| Despar | 28 (8) | 28 (4) | 28 (7) | 21 (5) |
+| Esselunga | 28 (11) | 28 (9) | 28 (8) | 28 (10) |
+| Eurospin, Famila | 28 (9) | 14 (4) | 28 (6) | 21 (5) |
+| KoRo | 28 (12) | 28 (6) | 28 (10) | 28 (9) |
+| Lidl | 28 (14) | 28 (17) | 28 (14) | 28 (13) |
+| Pam | 28 (8) | 14 (4) | 28 (6) | 21 (5) |
+| Tigros | 28 (13) | 28 (14) | 28 (14) | 28 (10) |
+| Aldi, Crai, In’s, Iper, Iperal, MD, NaturaSì, Penny, Prix, Unes | 28 (7) | 14 (3) | 28 (5) | 21 (3) |
+
+**La copertura non è varietà.** Le dieci catene dell’ultima riga usano solo prodotti Base e ripetono al massimo sette piatti. In Zero cucina, dove mancano legumi e cereali pronti della catena, restano scoperti pranzi o cene. In Con calma mancano le merende.
+
+I risultati seguenti sono quelli della revisione precedente.
 
 La prova `--stores` usa il profilo iniziale, una sola catena più Base, nessuna scorta e la settimana dal 21/12/2026. Controlla idoneità e idempotenza del riempimento. **5 catene su 22** coprono tutti i 28 pasti in ognuna delle quattro modalità, rispetto a 4 nella revisione precedente. La tabella riporta il numero di piatti distinti tra i 28.
 
@@ -159,6 +208,8 @@ La prova `--stores` usa il profilo iniziale, una sola catena più Base, nessuna 
 Il risultato Bennet combina [dieci corrispondenze verificate](FONTI_RICETTE.md#riscontri-sulle-confezioni) e nuove tecniche. Per le altre 17 catene il catalogo disponibile con Base copre solo le sette colazioni con uno o due piatti distinti. Una scheda commerciale non assicura la presenza sullo scaffale. Un collegamento a uno specifico formato richiede riscontri sullo stesso prodotto.
 
 ### Tempi di calcolo
+
+Nella revisione attuale, misurata in un container condiviso con quattro core insieme alla base `01dc3f6`, la generazione delle varianti passa da 31 a 51 ms, la settimana base da 108 a 139 ms e quella adattiva da 360 a 431 ms. L’aumento viene dal riconoscimento di più prodotti e dalle nuove tecniche. La tabella è storica e non confrontabile con questi valori.
 
 Mediane in millisecondi di 11 esecuzioni dopo una prova iniziale. Il test di scala aggiunge in memoria 4 o 40 copie dei prodotti con un ruolo settimanale, con nuovi ID. La generazione produce ancora 220 candidati e rispetta il limite. Confronto su macOS ed ambiente Linux locale ARM, OTP 27. I risultati numerici dei due script coincidono a parte i tempi.
 

@@ -2,7 +2,7 @@ defmodule Dispensa.PantryTest do
   use ExUnit.Case, async: true
 
   alias Dispensa.{DynamicRecipes, Kitchen, Planner, Portions}
-  alias Dispensa.DynamicRecipes.{Ingredients, Pantry, Templates}
+  alias Dispensa.DynamicRecipes.{Composer, Ingredients, Pantry, Templates}
 
   @week "2026-12-21"
   @today ~D[2026-12-22]
@@ -442,7 +442,8 @@ defmodule Dispensa.PantryTest do
 
     all = Map.new(c.foods, fn {id, _} -> {id, 2000} end)
     dishes = DynamicRecipes.candidates(c.foods, kitchen(all), true)
-    assert map_size(dishes) <= 12 * (length(Templates.all()) + length(Pantry.extras()))
+    techniques = Templates.all() ++ Pantry.extras() ++ Composer.all()
+    assert map_size(dishes) <= 12 * length(techniques)
 
     for {_, count} <- Enum.frequencies_by(Map.values(dishes), & &1["template"]),
         do: assert(count <= 12)

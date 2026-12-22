@@ -5,7 +5,7 @@ defmodule Dispensa.Rebalance do
   Only meals after the last logged one can change, and never pinned meals or
   past days. The result is a preview: nothing is saved until it is confirmed.
   """
-  alias Dispensa.{Costs, DynamicRecipes, Kitchen, Planner, Stock}
+  alias Dispensa.{Costs, DynamicRecipes, Kitchen, Planner, Stock, Taste}
 
   @slots Kitchen.slots()
   # The daily tolerances the weekly planner uses for each nutrient.
@@ -123,6 +123,7 @@ defmodule Dispensa.Rebalance do
         pizza: targets["pizza"],
         ratings: body["ratings"],
         recipe_ratings: body["recipe_ratings"],
+        taste: Taste.build(body, recipes, foods, week),
         stores: body["stores"],
         stock: stock,
         stock_only: stock_only,

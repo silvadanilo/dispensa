@@ -22,6 +22,8 @@ In **Menù → Cambia pasto** puoi chiedere un suggerimento con il tempo che hai
 
 Un prodotto nuovo può entrare nelle proposte quando nome, ingredienti, unità, stato di preparazione, fonte e valori sono compatibili con una tecnica conosciuta. Per esempio, una bevanda di avena in ml può completare un porridge. La selezione è limitata e la disponibilità in negozio va verificata. Per un cereale già cotto, quando la confezione è poco più piccola della dose iniziale (almeno il 90%), il calcolo parte dalla busta intera. Le porzioni possono poi adattarsi al profilo. L’aggiornamento del catalogo lascia intatti i pasti salvati. Per nuove combinazioni usa **Cambia pasto** o **Rigenera la settimana**.
 
+Per scegliere tra piatti altrettanto adatti, Dispensa tiene conto anche dei voti che hai già dato a preparazioni simili e di ciò che hai registrato negli ultimi 14 giorni. L’effetto è limitato e viene ricalcolato ogni volta: se cambi o togli un voto, sparisce. Il dettaglio è in **Impostazioni → Piatti votati**.
+
 Il voto su un piatto riguarda quella variante. Una stella su un ingrediente lo esclude dalle proposte automatiche. Dispensa toglie i suggerimenti interessati da oggi in avanti e prova a riempire i vuoti della settimana aperta. Conserva gli altri pasti, quelli fissati o registrati e i giorni passati.
 
 I valori derivano dai prodotti e dalle quantità selezionate. I tempi sono indicativi. Controlla le stime, le istruzioni e le scadenze delle confezioni, in particolare per gli alimenti da consumare senza cottura. Vedi i [criteri e le prove](docs/RICETTE_DINAMICHE.md), il [piano di sviluppo](docs/PIANO_RICETTE.md) e le [fonti culinarie](docs/FONTI_RICETTE.md).
@@ -35,6 +37,8 @@ Apri **In casa → Cucina con le scorte**. Oppure, per sostituire un piatto, sce
 3. **Fissa nel menù** salva la porzione mostrata e l’eventuale cambio di tempo per quel pasto. Puoi chiudere l’anteprima senza salvare. I pasti passati, fissati o già registrati restano al loro posto.
 
 Con pasta secca e ceci in scatola, ad esempio, Dispensa può preparare una crema con parte dei ceci e acqua di cottura anche se mancano soffritto, olio e passata. Può sommare due confezioni compatibili e ridurre la porzione entro limiti verificati dal programma. Se manca una base essenziale o la dose è insufficiente, lascia il pasto invariato. Se basta aumentare la quantità di un solo prodotto già presente, può indicarti la dose minima verificata per una preparazione. Per esempio, con 85 g di pasta e 27,99 g di pesto, la pasta al pesto richiede almeno 28 g di pesto. Se un prodotto è ancora privo di preparazioni compatibili, la finestra lo indica. Le aggiunte personali rimangono disponibili nella composizione manuale.
+
+Con pochi prodotti Dispensa può anche comporre un abbinamento semplice, come riso e tofu o zuppa e pane. Lo fa solo per coppie previste, dopo le preparazioni più curate. Se la proposta non basta per un pranzo o una cena completi, l’anteprima scrive **È un pasto leggero**.
 
 Le scorte si scalano quando registri il pasto. Se altri pasti della settimana richiedono gli stessi prodotti e la quantità complessiva è insufficiente, l’anteprima ti avverte. Controlla sempre disponibilità e scadenza effettive prima di cucinare. Vedi [come vengono adattate le ricette e quali limiti rimangono](docs/CUCINA_CON_LE_SCORTE.md).
 

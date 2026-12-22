@@ -147,7 +147,12 @@
         limit={p.max_total}
       />
     </div>
-    <.nutrition t={Planner.totals(p.offer.products, p.offer.items)} />
+    <% totals = Planner.totals(p.offer.products, p.offer.items) %>
+    <.nutrition t={totals} />
+    <small :if={MealKind.of(p.slot, totals) == :light} id="pantry-light">
+      È un pasto leggero. Se hai altro in casa puoi completarlo.
+    </small>
+    <small :for={reason <- Taste.reasons(@b, @recipes, @foods, p.week, r, p.day)}>{reason}</small>
     <small :if={Enum.any?(p.offer.products, fn {_, food} -> food["estimated"] end)}>
       Il totale comprende valori stimati.
     </small>

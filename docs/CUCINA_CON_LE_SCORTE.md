@@ -1,6 +1,6 @@
 # Cucina con le scorte
 
-Stato del 22 dicembre 2026 su `feature/ricette-dinamiche`. [Percorso per l’utente](../README.md#cucina-con-le-scorte) · [Pianificatore settimanale](RICETTE_DINAMICHE.md) · [Fonti e limiti](FONTI_RICETTE.md).
+Stato del 22 dicembre 2026, con il modello compositivo. [Percorso per l’utente](../README.md#cucina-con-le-scorte) · [Pianificatore settimanale](RICETTE_DINAMICHE.md) · [Fonti e limiti](FONTI_RICETTE.md).
 
 ## Un pasto, nessun acquisto richiesto
 
@@ -23,6 +23,21 @@ Tre esempi riproducibili con prodotti del catalogo, senza obiettivi confermati.
 7. L’anteprima non scrive nella cucina. Il server rigenera la proposta alla conferma, verifica la corrispondenza con ciò che è stato mostrato e salva con controllo di versione. Il riferimento della finestra protegge dai clic relativi a una proposta precedente. Si fissa il singolo pasto con la porzione mostrata e l’eventuale eccezione di tempo. Il saldo resta invariato. Si segnala se il resto della settimana richiederebbe più scorte delle disponibili. La registrazione scarica la quantità effettiva. Lo storno restituisce il prelievo.
 
 Quando mancano sia una proposta sia un suggerimento di tempo o pasto, [PantryShortage](../lib/dispensa/pantry_shortage.ex) può spiegare una dose insufficiente. Cerca preparazioni per cui manchi parte di un solo prodotto già disponibile e valido alla data scelta. Prova al massimo tre soglie in ordine di scarto relativo crescente. Mostra una soglia soltanto se il pianificatore, con la sola quantità corretta in memoria, conferma una preparazione che richiede quella dose. Non mostra un piatto da fissare, non altera le scorte e non garantisce di individuare tutte le carenze. Le combinazioni di due residui sono escluse da questa spiegazione.
+
+### Dal prodotto al piatto con pochi ingredienti
+
+Quando le tecniche curate non bastano interviene il modello compositivo, solo nella modalità con le sole scorte.
+
+- [Forms](../lib/dispensa/dynamic_recipes/forms.ex) assegna a ogni prodotto una forma culinaria a partire da nome, ingredienti e stato di conservazione. Aromi dolci e salati non si scambiano, i surgelati entrano solo nelle forme che ne prevedono la cottura, i legumi secchi non passano per cotti. Un prodotto nuovo compatibile entra senza altre modifiche.
+- [Components](../lib/dispensa/dynamic_recipes/components.ex) raccoglie i fatti di cucina per forma: dose, impegno, tempo, capacità di condire, cucina di appartenenza e frase del procedimento. Non contiene prodotti.
+- [Composer](../lib/dispensa/dynamic_recipes/composer.ex) elenca le coppie ammesse, per esempio cereale e tofu, zuppa e pane, yogurt e frutta a guscio. Una coppia assente non viene mai proposta, qualunque siano i suoi valori. Gli extra sono al massimo uno per gruppo e non rendono il piatto più lungo. Un pranzo deve avere un componente che dia sapore. Soia, curry, pesto e salsa messicana non si mescolano.
+- Le incompatibilità fra prodotti si controllano prima di limitare le alternative: una crema al mango e curry non nasconde la crema di olive adatta alla pasta. Se nessun prodotto di un gruppo va bene, si riprova senza quell’extra.
+
+A parità di risultato il pianificatore preferisce le tecniche curate.
+
+### Pasti completi, leggeri e spuntini
+
+[MealKind](../lib/dispensa/meal_kind.ex) considera completo un pranzo o una cena con almeno 400 kcal e 15 g di proteine. Gli altri sono leggeri e l’anteprima lo scrive. È una soglia di prodotto e non un’indicazione clinica. I piatti composti sotto 200 kcal a colazione, 250 a pranzo o cena e 90 a merenda non vengono proposti. Le dosi minime delle tecniche esistenti sono invariate.
 
 ### Dopo un fuori menù
 
@@ -114,33 +129,52 @@ Protocollo di verifica proposto per porridge, biscotti, pasta al pesto e tofu. P
 ```sh
 MIX_ENV=test mix run --no-start scripts/verify_pantry.exs --scale --diagnose --products --additions
 MIX_ENV=test mix run --no-start scripts/verify_pantry.exs --misses
+MIX_ENV=test mix run --no-start scripts/verify_pantry.exs --samples-only --validation --typical
 ```
 
 [Lo script](../scripts/verify_pantry.exs) parte da cucine sintetiche senza obiettivi confermati, voti o altri pasti. Per ogni ricetta del catalogo usa il primo pasto consentito e la modalità della ricetta. Toglie a turno un ingrediente e tenta un singolo pasto con le quantità rimaste. La prova con tempo libero è separata. Il confronto iniziale è stato eseguito con il codice e i dati di `7ad0907`. Nessun dato di utilizzo reale.
 
-| Scorte di prova | Casi | Prima | Adesso |
-|---|---:|---:|---:|
-| Tutte le dosi di base | 62 | 62 | 62 |
-| Ogni quantità ridotta all’85% e arrotondata per eccesso | 62 | 0 | 54 |
-| Un ingrediente assente, stessa modalità | 298 | 1 | 218 |
-| Un ingrediente assente, Qualsiasi | 298 | 1 | 236 |
+| Scorte di prova | Casi | `7ad0907` | `01dc3f6` | Con il modello compositivo |
+|---|---:|---:|---:|---:|
+| Tutte le dosi di base | 62 | 62 | 62 | 62 |
+| Ogni quantità ridotta all’85% e arrotondata per eccesso | 62 | 0 | 54 | 55 |
+| Un ingrediente assente, stessa modalità | 298 | 1 | 218 | 230 |
+| Un ingrediente assente, Qualsiasi | 298 | 1 | 236 | 247 |
 
-Nel terzo scenario le proposte sono tutte dinamiche. Sono coperte 68 colazioni su 84, 128 pranzi su 177 e 22 merende su 37. Le cene condividono le tecniche dei pranzi e sono coperte da test separati. I casi dipendono dallo stesso ricettario usato per progettare alcune regole e non stimano la probabilità di successo in una casa reale. Per ogni esito positivo si verificano saldo invariato, lista della spesa vuota per la porzione, quantità sufficienti, idoneità, tempo e pasto.
+Nel terzo scenario le proposte sono tutte dinamiche. Sono coperte 68 colazioni su 84, 139 pranzi su 177 e 23 merende su 37. Dei 139 pranzi, 111 sono completi e 28 leggeri. Le cene condividono le tecniche dei pranzi e sono coperte da test separati. I casi dipendono dallo stesso ricettario usato per progettare alcune regole e non stimano la probabilità di successo in una casa reale. Per ogni esito positivo si verificano saldo invariato, lista della spesa vuota per la porzione, quantità sufficienti, idoneità, tempo e pasto.
 
-Con `--diagnose`, per gli 80 casi senza proposta nella modalità richiesta si ripete la prova sullo stesso pasto usando gli stessi codici. Si cambia un vincolo alla volta. Un controllo usa tempo libero, l’altro porta ogni quantità ad almeno 2.000 g o ml. Le quantità maggiorate sono sintetiche e rimangono nello script.
+Con `--diagnose`, per i 68 casi senza proposta nella modalità richiesta si ripete la prova sullo stesso pasto usando gli stessi codici. Si cambia un vincolo alla volta. Un controllo usa tempo libero, l’altro porta ogni quantità ad almeno 2.000 g o ml. Le quantità maggiorate sono sintetiche e rimangono nello script.
 
 | Quando compare una proposta | Casi |
 |---|---:|
-| Solo allentando il tempo, a parità di quantità | 17 |
-| Solo aumentando le quantità, a parità di tempo | 8 |
+| Solo allentando il tempo, a parità di quantità | 16 |
+| Solo aumentando le quantità, a parità di tempo | 11 |
 | Funziona ciascuna delle due modifiche per conto proprio | 1 |
 | Occorrono entrambe le modifiche | 2 |
 | Rimane un solo ingrediente | 6 |
-| Nessuna combinazione trovata anche con entrambi i vincoli allentati e più di un ingrediente | 46 |
+| Nessuna combinazione trovata anche con entrambi i vincoli allentati e più di un ingrediente | 32 |
 
-Questi risultati misurano il comportamento della ricerca limitata. Un insuccesso non dimostra l’impossibilità di cucinare con quei prodotti. I 17 casi più il caso in cui basta una delle due modifiche spiegano le 18 proposte aggiuntive con tempo libero.
+Questi risultati misurano il comportamento della ricerca limitata. Un insuccesso non dimostra l’impossibilità di cucinare con quei prodotti. I 16 casi più il caso in cui basta una delle due modifiche spiegano le 17 proposte aggiuntive con tempo libero.
 
 ### Dispense indipendenti dal ricettario
+
+#### Campioni di verifica
+
+`--validation` usa 200 cucine casuali con i semi 5001–5200. `--typical` ne costruisce altre 200 con i semi 6001–6200 prendendo un prodotto per ripiano, quindi più simili a una dispensa vera. Nessuno dei due gruppi è stato esaminato caso per caso durante lo sviluppo. La base è `01dc3f6`. Una cucina conta per il pasto completo se ottiene almeno un pranzo o una cena completi.
+
+| Cucine su 200, prima → dopo | Almeno una proposta | Pasto completo | Colazione | Pranzo e cena | Merenda |
+|---|---:|---:|---:|---:|---:|
+| Casuali, 8 prodotti | 67 → 174 | 23 → 90 | 12 → 41 | 44 → 138 | 22 → 90 |
+| Casuali, 16 prodotti | 154 → 200 | 71 → 178 | 49 → 127 | 99 → 195 | 76 → 171 |
+| Casuali, 32 prodotti | 199 → 200 | 175 → 200 | 117 → 186 | 192 → 200 | 156 → 200 |
+| Per ripiano, 8 prodotti | 114 → 196 | 62 → 161 | 16 → 58 | 92 → 183 | 39 → 87 |
+| Per ripiano, 16 prodotti | 193 → 200 | 135 → 199 | 87 → 152 | 165 → 200 | 99 → 173 |
+
+La colazione con 8 prodotti resta il caso più difficile. Le cucine sono sintetiche: la tabella confronta due versioni del programma e non stima il successo in una casa reale. Il catalogo dopo comprende 12 prodotti in più, quindi le dispense dello stesso seme possono differire in qualche articolo.
+
+#### Campioni storici
+
+Le tabelle seguenti descrivono le 69 tecniche prima del modello compositivo. Sugli stessi semi, ormai noti, le cucine con almeno una proposta sono ora 90, 100 e 100 nel primo gruppo e 88, 99 e 100 nel secondo.
 
 Per stimare la sensibilità a scorte piccole, `--sparse` sceglie prodotti indipendentemente dal ricettario. Per ciascuno dei 100 semi ordina i 631 ID per `:erlang.phash2({seme, id})` e ID. Prende i primi 8, 16 o 32 con una confezione ciascuno, oppure 250 g o ml di prova se manca il formato. Interroga i quattro pasti con tempo **Qualsiasi** a saldo invariato. Si contano le cucine con almeno una proposta senza pretendere di poter realizzare tutti i pasti insieme.
 
@@ -162,11 +196,11 @@ I due campioni comprendono anche prodotti non riconosciuti e assortimenti poco p
 
 ### Copertura con tutte le scorte
 
-Le altre due prove impostano in memoria 2.000 g o ml per ciascuno dei 631 prodotti.
+Le altre due prove impostano in memoria 2.000 g o ml per ciascuno dei 643 prodotti.
 
-- `--products` impone un prodotto riconosciuto alla volta e disattiva le ricette curate. Per tutti i **274 prodotti** riconosciuti esiste almeno un pasto che li usa davvero con queste scorte molto ampie. Il risultato dipende dalla presenza degli altri ingredienti.
-- `--scale` controlla la rappresentazione delle **69 tecniche** in 701 varianti complessive e l’uguaglianza del pranzo in undici ripetizioni dopo un primo avvio. Mediane locali su macOS con Elixir 1.19.4 di 120,3 ms senza obiettivi confermati e 159,3 ms con obiettivi confermati. Su Linux ARM locale con Elixir 1.18.4 si misurano rispettivamente 118,3 e 157,5 ms. I tempi dipendono dalla macchina e dal carico.
+- `--products` impone un prodotto riconosciuto alla volta e disattiva le ricette curate. Per tutti i **586 prodotti** riconosciuti, erano 274, esiste almeno un pasto che li usa davvero con queste scorte molto ampie. Il risultato dipende dalla presenza degli altri ingredienti.
+- `--scale` ora rappresenta **90 tecniche** in 951 varianti. Con 2.000 g di ogni prodotto del catalogo il pranzo richiede circa 520 ms, contro circa 340 della base sulla stessa macchina condivisa. È un caso limite: con 16, 60 e 120 prodotti in casa le mediane sono 5, 26 e 64 ms. Prima del modello compositivo la prova controllava la rappresentazione delle **69 tecniche** in 701 varianti complessive e l’uguaglianza del pranzo in undici ripetizioni dopo un primo avvio. Mediane locali su macOS con Elixir 1.19.4 di 120,3 ms senza obiettivi confermati e 159,3 ms con obiettivi confermati. Su Linux ARM locale con Elixir 1.18.4 si misurano rispettivamente 118,3 e 157,5 ms. I tempi dipendono dalla macchina e dal carico.
 
-Con `--additions` si sceglie una variante per tecnica in ordine di ID, con scorte abbondanti dei prodotti riconosciuti. Si individuano i sottoinsiemi minimi dei suoi ingredienti che danno ancora una proposta della stessa tecnica. A ciascun sottoinsieme si aggiungono, uno alla volta, 2.000 g o ml di ogni altro prodotto riconosciuto. In **36.090 aggiunte** sulle 69 tecniche è rimasta disponibile almeno una preparazione della tecnica in esame. Il test non vincola la scelta finale del pianificatore.
+Con `--additions` si sceglie una variante per tecnica in ordine di ID, con scorte abbondanti dei prodotti riconosciuti. Si individuano i sottoinsiemi minimi dei suoi ingredienti che danno ancora una proposta della stessa tecnica. A ciascun sottoinsieme si aggiungono, uno alla volta, 2.000 g o ml di ogni altro prodotto riconosciuto. In **102.658 aggiunte** sulle 90 tecniche è rimasta disponibile almeno una preparazione della tecnica in esame. Il test non vincola la scelta finale del pianificatore.
 
 Le verifiche mirate includono [tutti i sottoinsiemi di un esempio per tecnica](../test/dispensa/pantry_test.exs), [usi a freddo e dosi](../test/dispensa/pantry_rules_test.exs), [doppi residui](../test/dispensa/remainders_test.exs), [prove private](../test/dispensa/cooking_trial_test.exs) e [interazioni LiveView](../test/dispensa_web/pantry_live_test.exs).

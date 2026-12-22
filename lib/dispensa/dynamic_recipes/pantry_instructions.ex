@@ -4,6 +4,9 @@ defmodule Dispensa.DynamicRecipes.PantryInstructions do
   ingredient is water. Dishes that cross meal types share one method.
   """
   alias __MODULE__.{BreakfastAndSnacks, Mains}
+  alias Dispensa.DynamicRecipes.Composer
+
+  def build(%{structure: _} = template, p), do: Composer.directions(template, p)
 
   def build(%{id: "tartine"}, p) when is_map_key(p, :cakes) or is_map_key(p, :savory_spread) do
     spread = p[:hummus] || p[:savory_spread]
