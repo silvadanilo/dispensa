@@ -70,7 +70,8 @@ const Kitchen = {
   holdBack() {
     if (!history.state?.sheet) history.pushState({...history.state, sheet: true}, '', location.href)
   },
-  // Wait for a possible change of address in the same reply, which has its own entry.
+  // LiveView applies live_patch after the DOM update in the same reply.
+  // Yield just that turn so a delayed back cannot cancel a subsequent reload.
   releaseBack() {
     clearTimeout(this.releaseTimer)
     this.releaseTimer = setTimeout(() => {
@@ -78,7 +79,7 @@ const Kitchen = {
         this.releasingBack = location.href
         history.back()
       }
-    }, 60)
+    }, 0)
   },
   updatePanel() {
     const next = this.el.querySelector('[role=dialog]')
