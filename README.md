@@ -4,7 +4,7 @@ Applicazione privata multiutente su invito. Organizza il menù vegano settimanal
 
 ## Proposte vegane e inserimenti manuali
 
-Per tutti gli account, le proposte del pianificatore, le sostituzioni automatiche, le idee veloci e il colloquio seguono la stessa regola vegana. Voti, scorte e preferenze di negozio non possono disattivarla. Le importazioni condivise verificano anche le indicazioni discordanti sul nome del prodotto e sull’origine degli ingredienti. Questi controlli dipendono dai dati disponibili e non certificano la ricetta reale.
+Per tutti gli account, le proposte del pianificatore, le sostituzioni automatiche, i prodotti consigliati e il colloquio seguono la stessa regola vegana. Voti, scorte e preferenze di negozio non possono disattivarla. Le importazioni condivise verificano anche le indicazioni discordanti sul nome del prodotto e sull’origine degli ingredienti. Questi controlli dipendono dai dati disponibili e non certificano la ricetta reale.
 
 In **Scopri → Aggiungi** è possibile salvare qualsiasi alimento nel proprio catalogo, anche senza una lista degli ingredienti o con un avviso di Open Food Facts. Servono ancora i valori di base per calcolare i totali. Le aggiunte personali si possono usare per comporre o modificare un pasto. Rimangono disponibili nel diario, nelle scorte e nella lista della spesa. Non diventano proposte automatiche, neanche con un voto alto. La rigenerazione conserva i pasti fissati e quelli registrati.
 
@@ -34,9 +34,26 @@ In **Preferenze → Supermercati preferiti** si possono selezionare più catene.
 
 Quando apri una settimana già salvata, salvi i supermercati o togli un voto di una stella, Dispensa riprova a completare i pasti vuoti da oggi in poi. Mantiene i piatti presenti, le porzioni, le scorte e i tempi di ogni pasto. Se manca ancora una proposta, la scheda indica se dipende dal catalogo, dai voti, dai supermercati o dal tempo disponibile.
 
-- **Scopri** si apre sui negozi preferiti e sugli alimenti Base. È possibile passare a tutti i prodotti o a un solo negozio. Le idee veloci usano prodotti del catalogo senza voto o scorte e collegati a una ricetta rapida. Il pannello **Ricerca automatica** mostra lo stato delle fonti. I numeri contano le schede e non indicano le giacenze in negozio.
+- **Scopri** si apre sui negozi preferiti e sugli alimenti Base. È possibile passare a tutti i prodotti o a un solo negozio. **Prodotti adatti a te** ordina i prodotti vegani senza voto e senza scorte, come descritto [più avanti](#prodotti-adatti-a-te). Il pannello **Ricerca automatica** mostra lo stato delle fonti. I numeri contano le schede e non indicano le giacenze in negozio.
 - **Menù** favorisce gli acquisti nei negozi scelti. Il filtro esclusivo ammette questi negozi e gli alimenti Base. Può lasciare pasti vuoti. Una sostituzione richiesta esplicitamente con le sole scorte usa invece ciò che è già disponibile.
 - **Spesa** sceglie un solo negozio per prodotto. Per la stessa confezione venduta in più catene, il campo facoltativo `also_at` nel catalogo associa ogni ulteriore catena alla sua fonte. Quantità, scorta e voto rimangono unici.
+
+### Prodotti adatti a te
+
+In **Scopri** l'elenco propone fino a dieci prodotti e spiega in breve il motivo di ogni scelta. Il calcolo è locale, senza chiamate OpenAI, e segue i filtri della pagina. Un prodotto può comparire anche se nessuna ricetta lo usa ancora. Restano fuori le schede personali, quelle in verifica, gli alimenti segnati come da cuocere prima del consumo e chi non ha almeno un buon contenuto di proteine o di fibre.
+
+| Criterio | Peso | Come si calcola |
+| --- | ---: | --- |
+| Proteine | 45 | Grammi ogni 100 kcal. Punteggio pieno da 15 g. |
+| Fibre | 20 | Grammi ogni 100 kcal. Punteggio pieno da 3 g. |
+| Sale | 15 | Pieno fino a 0,3 g per 100 g o ml, nullo da 1,5 g ([soglie NHS](https://www.nhs.uk/live-well/eat-well/food-guidelines-and-food-labels/how-to-read-food-labels/)). |
+| Densità calorica | 10 | Solo se il profilo indica di ridurre o aumentare il peso. |
+| Gradimento | 10 | Voti dati a prodotti con un nome simile. Senza voti vale metà. |
+| Facilità | 10 | Pieno con un piatto Zero cucina, metà con uno Veloce. |
+
+I tuoi obiettivi giornalieri cambiano i pesi di proteine, fibre e sale, da metà a una volta e mezza. Chi ha un obiettivo di proteine più alto rispetto alle calorie vede quindi salire i prodotti proteici. Il punto di partenza è 130 g di proteine, 25 g di fibre e 5 g di sale su 2400 kcal.
+
+Se fibre o sale mancano, quel criterio vale zero e la scheda riporta «Dato mancante». Un valore ignoto non può quindi superare un valore dichiarato. Le schede stimate ricevono l'80% dei punti nutrizionali e la dicitura «Valori stimati». L'elenco mostra al massimo due prodotti dello stesso tipo. I pesi sono una scelta di Dispensa e non una valutazione medica. Il codice è in [ranking.ex](lib/dispensa/discovery/ranking.ex).
 
 ## Importazione privata
 

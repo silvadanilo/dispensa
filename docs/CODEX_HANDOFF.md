@@ -2,6 +2,15 @@
 
 Ultima verifica: 22 dicembre 2026. Questa pagina integra il [README](../README.md), non lo sostituisce. Aggiornare le informazioni temporali alla fine dei compiti; non usare gli SHA storici come ref correnti senza verificare.
 
+## Classifica dei prodotti in Scopri, 22 dicembre 2026
+
+Preparata su un ramo separato da `master` (`b9ba164`), da rivedere prima dell'unione. Non pubblicata. «Prodotti adatti a te» sostituisce «Idee veloci da provare». Criteri e pesi sono nel [README](../README.md#prodotti-adatti-a-te), il calcolo in `lib/dispensa/discovery/ranking.ex`. Nessuna modifica a pianificatore, ricette dinamiche o schema DB.
+
+- Un prodotto non ha più bisogno di una ricetta veloce per comparire. Così i nuovi arrivi sono visibili subito.
+- Fibre o sale mancanti valgono zero punti. I prodotti senza questi dati, per esempio molti tofu, restano quindi in basso finché l'arricchimento da Open Food Facts non li completa.
+- I pesi sono ipotesi da verificare con l'uso. Il gradimento si basa solo sulla somiglianza dei nomi.
+- Verifiche: 406 test superati in tre partizioni (Elixir 1.18.4, OTP 27.3.4.1, PostgreSQL 16). Chromium a 320 e 390 px, tema chiaro, e a 390 px, tema scuro, senza scorrimento orizzontale.
+
 ## Audit, fix di sicurezza/dominio/UX e tema scuro (`feature/audit-fixes-ux`), 22 dicembre 2026
 
 Branch locale `feature/audit-fixes-ux` creato a partire da `master` (`7eefb9a`) senza modificare la working tree di `feature/ricette-dinamiche` (affidata a un altro agente). **Non pushato, non unito a `master`, non distribuito.**
