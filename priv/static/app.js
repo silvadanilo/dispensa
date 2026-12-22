@@ -354,17 +354,18 @@ const liveSocket = new LiveView.LiveSocket("/live", Phoenix.Socket, {
   hooks:{Kitchen, MealTimes, Profile, Voice, Capture:window.DispensaCapture, PackScan:window.DispensaPackScan}
 })
 liveSocket.connect()
-// A LiveView button sends a click, even when it isn't part of a form.
-// Intercept before the delegated handler and leave form submission separate.
 document.addEventListener('click', event => {
-  const button = event.target.closest?.('button[phx-click][data-confirm]')
-  if (button && !window.confirm(button.dataset.confirm)) {
+  const el = event.target.closest('[data-confirm]:not(form)')
+  if (el && el.dataset.confirm && !window.confirm(el.dataset.confirm)) {
     event.preventDefault()
-    event.stopPropagation()
+    event.stopImmediatePropagation()
   }
 }, true)
 document.addEventListener('submit', event => {
   const form = event.target.closest('form[data-confirm]')
-  if (form && !window.confirm(form.dataset.confirm)) event.preventDefault()
-})
+  if (form && form.dataset.confirm && !window.confirm(form.dataset.confirm)) {
+    event.preventDefault()
+    event.stopImmediatePropagation()
+  }
+}, true)
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(()=>{})
