@@ -9,11 +9,9 @@
 .profile-page summary,.intake summary{font-weight:600}
 .profile-page details[open] summary{margin-bottom:10px}
 .profile-page .consult-options{display:block}
-.consult-options img{float:right;width:80px;height:80px;margin:-6px 0 8px 12px}
-.consult-options p{font-size:15px;margin-top:12px}
-.consult-options button{margin-top:12px;width:100%}
-.consult-options small{margin-top:13px}
-.consult-options .primary{clear:both}
+.consult-options img{width:76px;height:76px;align-self:flex-start}
+.consult-options p{font-size:15px}
+.consult-options button{width:100%}
 .profile-summary{background:var(--tint-card)}
 .profile-summary p{line-height:1.55}
 .profile-summary details[open] p{font-size:15px;margin-bottom:12px}

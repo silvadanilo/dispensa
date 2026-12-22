@@ -2,6 +2,39 @@
 
 Ultima verifica: 22 dicembre 2026. Questa pagina integra il [README](../README.md), non lo sostituisce. Aggiornare le informazioni temporali alla fine dei compiti; non usare gli SHA storici come ref correnti senza verificare.
 
+## Audit, fix di sicurezza/dominio/UX e tema scuro (`feature/audit-fixes-ux`), 22 dicembre 2026
+
+Branch locale `feature/audit-fixes-ux` creato a partire da `master` (`7eefb9a`) senza modificare la working tree di `feature/ricette-dinamiche` (affidata a un altro agente). **Non pushato, non unito a `master`, non distribuito.**
+
+### Interventi completati (Fasi 1–5, escluso ambito ricette dinamiche)
+1. **Sicurezza, sessioni LiveView, budget AI e profilo (`ad4c683`):**
+   - `DispensaWeb.Auth.Session` + `on_mount(:require_kitchen | :require_ready)` + hook `:verify_session` su `handle_event`, rimozione token raw `session["access"]` dagli assigns LiveView, fiducia selettiva su `X-Forwarded-For` solo da proxy loopback/RFC1918, limiti password owner ≤ 256 byte, bucket `:invalid` e `:ai_config` in `Accounts`, probe DB su `/health`, `force_ssl` con esclusione `/health`, header `x-frame-options: DENY` e `referrer-policy: same-origin`.
+   - `Dispensa.TaskSupervisor` + `AiAccess.run/1` (evita hold orfani su disconnect/`cancel_async`), rimborso tentativo su preflight `:budget`, `AiClient` con `{:connect_error, _}` non addebitato e iodata/streaming sicuro, `Oban.Plugins.Lifeline`, `POOL_SIZE=10`, CI anche su PR con `mix format --check-formatted`, immagine Debian fissata in `Dockerfile`.
+   - `Interview` anti-falso-positivo su frasi di cautela vegana, parsing decimale rigoroso (`Product.number/3`), età intera in `Profile`/`Wellness`, disattivazione automatica `stores.strict` quando si svuotano i supermercati preferiti.
+2. **Dominio cucina, scorte, costi e comandi (`acd5109`):**
+   - Protezione dei giorni passati della settimana corrente in `Kitchen.generate/6`, normalizzazione float (`Product.round_qty/1`) in `Kitchen`/`Preparations`, potatura `body["recipes"]` non referenziate (`prune_dynamic_recipes/1`), formattazione importi negativi in `Costs.amount/1`, supporto articoli elisi (`l’`) ed esclusione `duplicate_of` in `MealChanges`.
+3. **Importazioni scontrini, OCR/Vision, screening vegano e OFF (`975747d`):**
+   - Blocco doppio link su prodotto già caricato in `Imports.link/7`, `Imports.set_date/3` e `Imports.forget_alias/2`, finestra temporale/negozio in `Imports.similar/4`, ricerca accent-insensitive in `Review.search/4`.
+   - Fix screening vegano/glutine (`Barcode` singolari vegetali, `gr`/`grammo`/`℮`, glutine `nil` senza ingredienti; `Discovery.Screen` `mono- e digliceridi` e controllo `seitan` completo; KoRo glutine ed entità HTML; `Discovery.Off` isolamento `:format` e conservazione `paused_until`; `Discovery.Client` streaming Mint con limite 4 MB).
+   - Fix `Scan` `@sensitive` strutturale (accetta es. `"Via Verde Bio"`), `Vision` tollerante, `Jpeg` `0xFF 0xFF`, `ReceiptDate` anni `2020..2099`, `LocalImage` budget/cleanup processi orfani e `:busy`.
+4. **PWA, hook JS, specificità CSS, form LiveView e accessibilità (`b2eae38`):**
+   - Icone PWA raster (`icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `apple-touch-icon.png`), `manifest.webmanifest`, `sw.js` con `skipWaiting`/`clients.claim`/fallback dark-aware, digest `?v=` anche sui JS vendor Phoenix/LiveView, `<.live_title>`.
+   - Scoping CSS `.veil > article` e `.dish-text strong, .food strong`, fix `.fields`/`.progress-panel`/`#pop-times` media query e `var(--grey)`.
+   - Fix hook `Kitchen` (focus trap + `inert` + scroll su cambio tab), `Profile` (no scroll jump su banner), `Voice` (lock upload + rilascio MediaStream in `onstop`/`onerror`), `Capture`/`PackScan` (MIME vuoto, live crop `oninput`, lock invio, reply `{ok: true}` su `prepare`).
+   - Form ID stabile in `new_product` (nessuna perdita campi su lookup fallito) + conservazione barcode manuale, `push_navigate` su `:stale` in `ChangesLive`/`ProfileLive`, flash live-region accessibile (`<.flash_banner>`), orari in ora italiana.
+5. **Tema scuro, UX mobile-first, navigazione URL e refactoring (`89c8ddc` + fix selettore barre macro):**
+   - Sistema completo di token CSS (`:root`) + **tema scuro automatico** `@media (prefers-color-scheme: dark)` con 37/37 coppie di contrasto verificate WCAG AA/AAA, `@media (prefers-reduced-motion: reduce)`, target touch ≥ 44 px, toast mobile in alto, safe-area complete, layout 320–380 px.
+   - `HomeLive` URL-backed (`?tab=` e `?date=` via `handle_params`/`push_patch`), stack di ritorno tra modali (`← Torna al pasto`), caching `DynamicRecipes.expand/3` in `HomeLive.refresh/2`, `discover/2` ottimizzato $O(R+F)$, lista della spesa sopra le stime di costo + annullamento rapido (`undo-buy`), ricerca su `<select>` di `ChangesLive` e `meal_editor`, `set-date` e gestione abbreviazioni salvate in `ImportLive`, estrazione di `DispensaWeb.ImportComponents` e `<.app_header>`.
+
+### Verifiche locali eseguite
+- `mix deps.get --check-locked`, `mix format --check-formatted`, `git diff --check`: superati.
+- `mix test` completo su PostgreSQL locale isolato (`dispensa_test_audit`, Elixir 1.19.4 / OTP 27.3.4): **392 test, 0 fallimenti**.
+- Collaudo Chromium headless su server locale isolato (`dispensa_dev_audit`) in **tema chiaro e tema scuro** a **320, 360, 390 e 1280 px**: 40/40 viste e flussi autenticati verificati (login errore+accesso, menù, `#pop-times`, `#pop-meal` → `#pop-product` → ritorno, spesa con checklist sopra costi e toast `Annulla` in alto, scopri, in casa, preferenze, importa, profilo, correzioni, preparazioni, inviti, manifest e icone PNG), zero overflow orizzontale, zero errori JS di pagina.
+
+### Punti aperti prima della promozione
+- **Coordinamento con `feature/ricette-dinamiche`:** al termine del lavoro dell'altro agente, fare rebase/merge ordinato prima dell'eventuale promozione autorizzata su `master`.
+- **IP VPS in workflow CI:** valutare lo spostamento dell'IP hardcoded in `.github/workflows/dokku-deploy.yml` in un secret/variabile GitHub `DOKKU_HOST` (non cambiato ora per non rompere il deploy finché il secret non è configurato su GitHub).
+
 ## Filtri di importazione, 22 dicembre 2026
 
 Correzione preparata per `master` a partire da `d70e45d`. In `ImportLive` il clic invia `phx-value-filter`: il client LiveView sovrascriveva `phx-value-value` con il valore vuoto del pulsante. Il test di regressione in `import_live_test.exs` riproduce il problema e verifica i sei filtri e la conservazione dei dati. Per l’esito della pubblicazione consultare il [workflow di deploy](https://github.com/silvadanilo/dispensa/actions/workflows/dokku-deploy.yml) del commit «Ripristina i filtri di Collega al catalogo».

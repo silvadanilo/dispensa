@@ -26,7 +26,7 @@ In **Menù → Tempo per cucinare** imposta la disponibilità per ogni pasto. **
 - **Eccezioni** vale solo per la settimana aperta. Per un venerdì festivo seleziona **Con calma** e tocca il pranzo della data esatta. Il bordo arancione segnala l’eccezione. Puoi cambiare anche l’intera giornata. Le scelte già salvate per date specifiche restano eccezioni anche dopo un cambio della settimana tipo.
 - Per togliere un’eccezione, scegli **Come da settimana tipo** e tocca il pasto interessato. Se vuoi ripristinare tutta la settimana aperta, tocca **Tutti**. **Copia settimana scorsa** riprende i tempi della settimana precedente come eccezioni per le sole differenze.
 
-Puoi passare da una griglia all’altra prima di salvare. I puntini indicano le modifiche in sospeso. **Annulla modifica** torna indietro di un passaggio. Chiudi il pannello per scartare tutto. Alla conferma cambiano solo i pasti interessati. I pasti fissati o registrati restano al loro posto. Se un pasto esistente resterebbe vuoto, il menù rimane invariato e appare la data da controllare. **Rigenera la settimana** conserva i tempi salvo scelta esplicita di una modalità unica per quella settimana.
+Puoi passare da una griglia all’altra prima di salvare. I puntini indicano le modifiche in sospeso. **Annulla modifica** torna indietro di un passaggio. Chiudi il pannello per scartare tutto. Alla conferma cambiano solo i pasti interessati. I pasti fissati o registrati restano al loro posto. Se un pasto esistente resterebbe vuoto, il menù rimane invariato e appare la data da controllare. **Rigenera la settimana** conserva i giorni passati della settimana corrente (oltre a pasti fissati e registrati) e mantiene i tempi salvo scelta esplicita di una modalità unica da oggi in avanti.
 
 ## Supermercati e prodotti
 
@@ -65,7 +65,7 @@ In **In casa → Importa**, «Ricerca online dei prodotti mancanti» è una pref
 
 ### Lettura delle foto
 
-Per gli scontrini includi nel ritaglio anche la data di acquisto, che può trovarsi in alto o dopo il totale. Controllala nell’anteprima. Se manca o ci sono date discordanti, puoi inserirla nel riepilogo prima di registrare la spesa. Le letture successive non correggono automaticamente lo storico.
+Per gli scontrini includi nel ritaglio anche la data di acquisto, che può trovarsi in alto o dopo il totale. Controllala nell’anteprima. Se manca o ci sono date discordanti, puoi inserirla nel riepilogo prima di registrare la spesa oppure aggiungerla in seguito su uno scontrino già registrato senza data. Dalla stessa pagina è anche possibile visualizzare e rimuovere le abbreviazioni salvate per supermercato. Le letture successive non correggono automaticamente lo storico.
 
 Il browser ritaglia, ruota e ricodifica in JPEG. Prima di inviare, escludere indirizzi, dati di pagamento e tessere. Il server accetta ritagli fino a 2 MB e 1800 pixel per lato. Il Dockerfile include `libjpeg-turbo-progs`, `imagemagick-6.q16`, `tesseract-ocr`, `tesseract-ocr-ita`, `zbar-tools` e `util-linux`. L’OCR locale può confondere cifre o marchi. Per i ripiani fotografare anche i singoli codici. Le immagini temporanee vengono eliminate dopo la lettura.
 
@@ -77,7 +77,7 @@ Da **In casa → Preparazioni e avanzi** si pesano ingredienti e resa. Confermar
 
 Dal menù della settimana corrente si possono scambiare o correggere pasti ancora da registrare. I comandi scritti o dettati richiedono un’anteprima. Una quantità abituale è privata e revocabile, distinta dal formato di vendita.
 
-**Spesa** confronta costi delle porzioni registrate e delle confezioni mancanti. Le stime usano prezzi netti di formati confermati e segnalano i dati mancanti. Il budget settimanale è facoltativo e orientativo. La rigenerazione esplicita considera anche le scadenze confermate quando la giacenza è riconducibile a un unico movimento attivo.
+**Spesa** mostra subito la lista di controllo per negozio e, subito sotto, confronta i costi delle porzioni registrate e delle confezioni mancanti. Spuntare un acquisto aggiunge le confezioni alle scorte con opzione immediata di annullamento dall’avviso. Le stime usano prezzi netti di formati confermati e segnalano i dati mancanti. Il budget settimanale è facoltativo e orientativo. La rigenerazione esplicita considera anche le scadenze confermate quando la giacenza è riconducibile a un unico movimento attivo.
 
 ## Account e profilo
 
@@ -129,7 +129,7 @@ Produzione: [Dispensa](https://dispensa.html5.it). Dal ramo `master` basta esegu
 git push origin master
 ```
 
-Il [workflow di GitHub Actions](https://github.com/silvadanilo/dispensa/actions/workflows/dokku-deploy.yml) esegue `mix test` con PostgreSQL. Se i test passano, invia lo stesso commit a Dokku e verifica che `/health` risponda `ok` via HTTPS. Anche un merge su `master` avvia il deploy. Per correggere una versione già pubblicata, crea un commit di revert e fai push normalmente.
+Il [workflow di GitHub Actions](https://github.com/silvadanilo/dispensa/actions/workflows/dokku-deploy.yml) esegue `mix format --check-formatted` e `mix test` con PostgreSQL su pull request e push verso `master`. Su push a `master`, se i test passano, invia lo stesso commit a Dokku e verifica che `/health` risponda `ok` via HTTPS. Anche un merge su `master` avvia il deploy. Per correggere una versione già pubblicata, crea un commit di revert e fai push normalmente.
 
 La sessione che fa il push deve avere solo accesso in scrittura a GitHub. La chiave privata è nel secret Actions `DOKKU_SSH_PRIVATE_KEY`. Sulla VPS la riga `github-actions-dispensa` in `/home/dokku/.ssh/authorized_keys` limita la chiave al comando `git-receive-pack 'dispensa'`. La chiave pubblica del server è in [`.github/dokku_known_hosts`](.github/dokku_known_hosts).
 
@@ -160,7 +160,7 @@ git remote add dokku "dokku@${DOKKU_HOST:?}:dispensa"
 git push dokku HEAD:master
 ```
 
-Dokku esegue `/app/bin/migrate` in predeploy tramite [app.json](app.json). Il processo web avvia `/app/bin/server`. Dokku verifica `/health` prima di inviare traffico al nuovo container. I valori predefiniti sono `PORT=5000` e `POOL_SIZE=5`.
+Dokku esegue `/app/bin/migrate` in predeploy tramite [app.json](app.json). Il processo web avvia `/app/bin/server`. Dokku verifica `/health` (incluso controllo connessione PostgreSQL) prima di inviare traffico al nuovo container. I valori predefiniti sono `PORT=5000` e `POOL_SIZE=10`.
 
 Dopo il primo push abilita HTTPS sulla VPS. Imposta `ACME_EMAIL` per il certificato e verifica che sia previsto il rinnovo automatico.
 
@@ -181,7 +181,7 @@ curl -sS -D - -o /dev/null "https://$PHX_HOST/"
 
 1. Verifica che `/health` restituisca `ok` e che `/` senza sessione reindirizzi a `/login`.
 2. Accedi, modifica una quantità in dispensa e ricarica la pagina. La modifica deve persistere. Ripristina la quantità precedente.
-3. Nei browser compatibili aggiungi la PWA alla schermata Home. LiveView richiede una connessione al server anche dopo l'installazione. Le modifiche offline non vengono sincronizzate.
+3. Nei browser compatibili aggiungi la PWA alla schermata Home (sono incluse icone PNG 192/512/maskable e `apple-touch-icon` 180×180). L’interfaccia segue automaticamente il tema chiaro o scuro di sistema (`prefers-color-scheme`) e mantiene sezione e data nell’URL (`?tab=` e `?date=`). LiveView richiede una connessione al server anche dopo l'installazione. Le modifiche offline non vengono sincronizzate.
 
 ## Catalogo e codici a barre
 

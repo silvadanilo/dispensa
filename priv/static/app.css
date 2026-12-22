@@ -199,8 +199,8 @@ main{padding-block:36px 64px}
 .macros b{color:var(--hero-ink);font-size:16px}
 .track{grid-column:span 2;background:var(--hero-track);height:7px;border-radius:9px;overflow:hidden}
 .track i{display:block;height:100%;border-radius:9px;background:var(--hero-bar-1)}
-.macros div:nth-child(2) i{background:var(--hero-bar-2)}
-.macros div:nth-child(3) i{background:var(--hero-bar-3)}
+.macros>div:nth-child(2) i{background:var(--hero-bar-2)}
+.macros>div:nth-child(3) i{background:var(--hero-bar-3)}
 .eaten{margin-top:22px;border-top:1px solid var(--hero-track);padding-top:14px;font-size:13px;color:var(--hero-ink)}
 summary{cursor:pointer}
 .summary-row{display:inline-flex;width:calc(100% - 20px);align-items:center;justify-content:space-between;gap:8px;vertical-align:middle}
