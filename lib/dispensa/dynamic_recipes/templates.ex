@@ -306,7 +306,7 @@ defmodule Dispensa.DynamicRecipes.Templates do
     {name, steps} =
       if template[:flexible] do
         labels = Map.new(parts, &{&1.role, &1.label})
-        Dispensa.DynamicRecipes.PantryInstructions.build(template.id, labels)
+        Dispensa.DynamicRecipes.PantryInstructions.build(template, labels)
       else
         instructions(template.id, Enum.map(parts, & &1.label))
       end
