@@ -16,7 +16,9 @@ defmodule DispensaWeb.Router do
 
     plug :put_secure_browser_headers, %{
       "content-security-policy" => @csp,
-      "cache-control" => "no-store"
+      "cache-control" => "no-store",
+      "x-frame-options" => "DENY",
+      "referrer-policy" => "same-origin"
     }
 
     plug :protect_from_forgery
@@ -39,12 +41,19 @@ defmodule DispensaWeb.Router do
 
   scope "/", DispensaWeb do
     pipe_through [:browser, :private]
-    live "/", HomeLive, :index
+
+    live_session :menu, on_mount: [{DispensaWeb.Auth, :require_ready}] do
+      live "/", HomeLive, :index
+      live "/correzioni", ChangesLive, :index
+    end
+
+    live_session :private, on_mount: [{DispensaWeb.Auth, :require_kitchen}] do
+      live "/importa", ImportLive, :index
+      live "/preparazioni", PreparationLive, :index
+      live "/profilo", ProfileLive, :index
+    end
+
     post "/configura-ai", AiController, :save
-    live "/importa", ImportLive, :index
-    live "/preparazioni", PreparationLive, :index
-    live "/correzioni", ChangesLive, :index
-    live "/profilo", ProfileLive, :index
     get "/inviti", InvitationController, :index
     post "/inviti", InvitationController, :create
     post "/inviti/:id/revoca", InvitationController, :revoke

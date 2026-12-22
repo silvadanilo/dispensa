@@ -1,22 +1,127 @@
 defmodule DispensaWeb.Auth do
   @moduledoc "Session verification shared by HTTP and LiveView mounts."
-  alias Dispensa.Accounts
+  import Bitwise
+  import Phoenix.Component, only: [assign: 2]
+  import Phoenix.LiveView, only: [attach_hook: 4, redirect: 2]
+  alias Dispensa.{Accounts, Kitchen, Profile}
   alias DispensaWeb.Endpoint
+
+  defmodule Session do
+    @derive {Inspect, only: [:scope]}
+    defstruct [:scope, :id, :expires_at, :salt_digest]
+  end
 
   @member_salt "dispensa-member-v1"
   def valid?(session), do: match?({:ok, _}, kitchen(session))
 
-  def kitchen(%{"live_socket_id" => id, "access" => token})
+  def kitchen(session) do
+    case verify_session(session) do
+      {:ok, %Session{scope: scope}} -> {:ok, scope}
+      :error -> :error
+    end
+  end
+
+  def verify_session(%{"live_socket_id" => id, "access" => token} = session)
       when is_binary(id) and is_binary(token) do
-    with {:ok, scope} <- verify(id, token),
+    now = System.system_time(:second)
+    expires_at = session["session_expires_at"]
+
+    with true <- is_nil(expires_at) or (is_integer(expires_at) and expires_at > now),
+         {:ok, scope} <- verify(id, token),
          false <- Accounts.revoked?(id) do
-      {:ok, scope}
+      {:ok,
+       %Session{
+         scope: scope,
+         id: id,
+         expires_at: expires_at || now + Accounts.session_ttl(),
+         salt_digest: if(scope == :home, do: salt_digest())
+       }}
     else
       _ -> :error
     end
   end
 
-  def kitchen(_session), do: :error
+  def verify_session(_session), do: :error
+
+  def session_alive?(%Session{scope: scope, id: id, expires_at: expires_at, salt_digest: digest}) do
+    now = System.system_time(:second)
+
+    now < expires_at and not Accounts.revoked?(id) and
+      case scope do
+        :home -> is_binary(digest) and Plug.Crypto.secure_compare(digest, salt_digest())
+        {:user, user_id} -> Accounts.active?(user_id)
+      end
+  end
+
+  def session_alive?(_), do: false
+
+  def on_mount(:require_kitchen, _params, session, socket) do
+    case verify_session(session) do
+      {:ok, %Session{scope: scope} = auth} ->
+        socket =
+          socket
+          |> assign(auth: auth, scope: scope)
+          |> attach_hook(:verify_session, :handle_event, fn _event, _params, s ->
+            if session_alive?(s.assigns.auth),
+              do: {:cont, s},
+              else: {:halt, redirect(s, to: "/login")}
+          end)
+
+        {:cont, socket}
+
+      :error ->
+        {:halt, redirect(socket, to: "/login")}
+    end
+  end
+
+  def on_mount(:require_ready, params, session, socket) do
+    case on_mount(:require_kitchen, params, session, socket) do
+      {:cont, socket} ->
+        doc = Kitchen.load(socket.assigns.scope)
+
+        if Profile.onboarding?(socket.assigns.scope, doc.body) do
+          {:halt, redirect(socket, to: "/profilo")}
+        else
+          {:cont, assign(socket, doc: doc)}
+        end
+
+      halt ->
+        halt
+    end
+  end
+
+  # Trust X-Forwarded-For only when the direct peer is loopback or a private
+  # reverse-proxy network (e.g. Dokku Nginx / Docker bridge), picking the
+  # rightmost non-private address so spoofed leftmost entries cannot bypass limits.
+  def client_ip(%Plug.Conn{remote_ip: remote} = conn) do
+    if trusted_proxy?(remote) do
+      conn
+      |> Plug.Conn.get_req_header("x-forwarded-for")
+      |> Enum.flat_map(&String.split(&1, ","))
+      |> Enum.map(&parse_ip/1)
+      |> Enum.reject(&is_nil/1)
+      |> Enum.reverse()
+      |> Enum.find(fn ip -> not trusted_proxy?(ip) end)
+      |> Kernel.||(remote)
+    else
+      remote
+    end
+  end
+
+  defp parse_ip(raw) do
+    case raw |> String.trim() |> String.to_charlist() |> :inet.parse_address() do
+      {:ok, ip} -> ip
+      _ -> nil
+    end
+  end
+
+  defp trusted_proxy?({127, _, _, _}), do: true
+  defp trusted_proxy?({10, _, _, _}), do: true
+  defp trusted_proxy?({172, b, _, _}) when b in 16..31, do: true
+  defp trusted_proxy?({192, 168, _, _}), do: true
+  defp trusted_proxy?({0, 0, 0, 0, 0, 0, 0, 1}), do: true
+  defp trusted_proxy?({a, _, _, _, _, _, _, _}) when (a &&& 0xFE00) == 0xFC00, do: true
+  defp trusted_proxy?(_), do: false
 
   defp verify(id, token) do
     opts = [max_age: Accounts.session_ttl()]
@@ -34,7 +139,8 @@ defmodule DispensaWeb.Auth do
     end
   end
 
-  def owner_password?(password) when is_binary(password) and password != "" do
+  def owner_password?(password)
+      when is_binary(password) and byte_size(password) in 1..256 do
     Plug.Crypto.secure_compare(
       :crypto.hash(:sha256, password),
       :crypto.hash(:sha256, password!())
@@ -72,16 +178,24 @@ defmodule DispensaWeb.Auth do
 
   # Preserve the original owner token format and invalidate on password rotation.
   defp salt, do: "dispensa-access:" <> :crypto.hash(:sha256, password!())
+  defp salt_digest, do: :crypto.hash(:sha256, salt())
   defp password!, do: Application.fetch_env!(:dispensa, :password)
 end
 
 defmodule DispensaWeb.SessionController do
   use Phoenix.Controller, formats: [:html], layouts: []
 
-  alias Dispensa.Accounts
+  alias Dispensa.{Accounts, Repo}
   alias DispensaWeb.{AccountHTML, Auth, Endpoint}
 
-  def health(conn, _params), do: text(conn, "ok")
+  def health(conn, _params) do
+    case Repo.query("SELECT 1", [], timeout: 2_000) do
+      {:ok, _} -> text(conn, "ok")
+      _ -> conn |> put_status(:service_unavailable) |> text("error")
+    end
+  rescue
+    _ -> conn |> put_status(:service_unavailable) |> text("error")
+  end
 
   def new(conn, _params), do: show(conn, :login)
   def signup(conn, _params), do: show(conn, :signup)
@@ -102,7 +216,7 @@ defmodule DispensaWeb.SessionController do
     username = values["username"]
     action = if page == :signup, do: :register, else: :login
 
-    if Accounts.allow_attempt?(conn.remote_ip, username, action) do
+    if Accounts.allow_attempt?(Auth.client_ip(conn), username, action) do
       result =
         case page do
           :login -> Auth.authenticate(username, values["password"])
@@ -119,6 +233,10 @@ defmodule DispensaWeb.SessionController do
           |> clear_session()
           |> put_session(:live_socket_id, id)
           |> put_session(:access, access)
+          |> put_session(
+            :session_expires_at,
+            System.system_time(:second) + Accounts.session_ttl()
+          )
           |> redirect(to: "/")
 
         :error ->

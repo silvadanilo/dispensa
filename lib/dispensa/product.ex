@@ -3,12 +3,16 @@ defmodule Dispensa.Product do
   def uid, do: "my-" <> Base.url_encode64(:crypto.strong_rand_bytes(12), padding: false)
 
   def number(v, min, max) when is_binary(v) do
-    case Float.parse(String.replace(v, ",", ".")) do
-      {q, ""} when q >= min and q <= max ->
-        if q == round(q), do: round(q), else: Float.round(q, 2)
+    trimmed = v |> String.trim() |> String.replace(",", ".")
 
-      _ ->
-        nil
+    if Regex.match?(~r/\A\d+(?:\.\d+)?\z/, trimmed) do
+      case Float.parse(trimmed) do
+        {q, ""} when q >= min and q <= max ->
+          if q == round(q), do: round(q), else: Float.round(q, 2)
+
+        _ ->
+          nil
+      end
     end
   end
 

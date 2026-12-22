@@ -7,8 +7,9 @@ defmodule DispensaWeb.AiController do
     params = conn.body_params
 
     with {:ok, :home} <- Auth.kitchen(get_session(conn)),
-         true <- Dispensa.Accounts.allow_attempt?(conn.remote_ip, nil, :login),
-         true <- Auth.owner_password?(params["password"]),
+         {:limit, true} <-
+           {:limit, Dispensa.Accounts.allow_attempt?(Auth.client_ip(conn), nil, :ai_config)},
+         {:password, true} <- {:password, Auth.owner_password?(params["password"])},
          :ok <- AiAccess.configure(params["mode"], params["secret"] || "") do
       text =
         if params["mode"] == "remove",
@@ -19,6 +20,11 @@ defmodule DispensaWeb.AiController do
     else
       {:ok, {:user, _}} ->
         send_resp(conn, 403, "Accesso riservato.")
+
+      {:limit, false} ->
+        conn
+        |> put_flash(:error, "Troppi tentativi. Riprova tra un minuto.")
+        |> redirect(to: "/profilo")
 
       {:error, reason} when is_binary(reason) ->
         conn |> put_flash(:error, reason) |> redirect(to: "/profilo")

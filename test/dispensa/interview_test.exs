@@ -326,4 +326,41 @@ defmodule Dispensa.InterviewTest do
              "vegan"
            )
   end
+
+  test "pre-flight connect errors release the hold and policy disclaimers stay intact" do
+    simulate({:connect_error, :econnrefused})
+    assert {:error, _} = Interview.chat(:home, [@message], %{}, nil)
+    assert AiAccess.remaining(:home) == 10_000_000_000
+
+    {:ok, 200, raw} = response(%{"age" => 40})
+
+    simulate(
+      {:ok, 200,
+       String.replace(
+         raw,
+         "Qual è il tuo obiettivo?",
+         "Le proposte non includono prodotti di origine animale. Quanti anni hai?"
+       )}
+    )
+
+    assert {:ok, %{"reply" => reply}} = Interview.chat(:home, [@message], %{}, nil)
+    assert reply =~ "Quanti anni hai?"
+
+    simulate({:ok, 200, String.replace(raw, "Qual è il tuo obiettivo?", "Mangia una bistecca.")})
+    assert {:ok, %{"reply" => blocked}} = Interview.chat(:home, [@message], %{}, nil)
+    assert blocked =~ "solo piatti vegani"
+    refute blocked =~ "bistecca"
+  end
+
+  test "near-cap preflight budget rejection does not burn daily text attempts" do
+    leave(4_725_000)
+    simulate({:ok, 200, Jason.encode!(%{input_tokens: 1501})})
+
+    for _ <- 1..25 do
+      assert {:error, msg} = Interview.chat(:home, [@message], %{}, nil)
+      assert msg =~ "10 USD"
+    end
+
+    assert AiAccess.remaining(:home) == 4_725_000
+  end
 end

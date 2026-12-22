@@ -1,47 +1,40 @@
 defmodule DispensaWeb.ImportLive do
   use Phoenix.LiveView
   import DispensaWeb.Display, only: [icon: 1, fmt: 1]
-  alias Dispensa.{Barcode, Costs, Discovery, Imports, Kitchen, Product, Stores}
+  alias Dispensa.{AiAccess, Barcode, Costs, Discovery, Imports, Kitchen, Product, Stores}
   alias Dispensa.Imports.{Batch, Identities, Resume, Review, Scan, Vision}
   alias DispensaWeb.{Auth, ReceiptSearch}
   alias Dispensa.Imports.Recovery
 
   @impl true
-  def mount(_params, session, s) do
-    case Auth.kitchen(session) do
-      {:ok, scope} ->
-        snapshot = Discovery.snapshot()
+  def mount(_params, _session, s) do
+    scope = s.assigns.scope
+    snapshot = Discovery.snapshot()
 
-        s =
-          s
-          |> assign(
-            scope: scope,
-            session: session,
-            catalog: snapshot,
-            public_index: Recovery.index(snapshot)
-          )
-          |> reload(Kitchen.load(scope))
-          |> reset()
-          |> allow_upload(:review,
-            accept: ~w(.json),
-            auto_upload: true,
-            max_entries: 1,
-            max_file_size: 524_288,
-            progress: &upload/3
-          )
-          |> allow_upload(:photo,
-            accept: ~w(.jpg .jpeg),
-            auto_upload: true,
-            max_entries: 1,
-            max_file_size: 2_000_000,
-            progress: &upload/3
-          )
+    s =
+      s
+      |> assign(
+        catalog: snapshot,
+        public_index: Recovery.index(snapshot)
+      )
+      |> reload(Kitchen.load(scope))
+      |> reset()
+      |> allow_upload(:review,
+        accept: ~w(.json),
+        auto_upload: true,
+        max_entries: 1,
+        max_file_size: 524_288,
+        progress: &upload/3
+      )
+      |> allow_upload(:photo,
+        accept: ~w(.jpg .jpeg),
+        auto_upload: true,
+        max_entries: 1,
+        max_file_size: 2_000_000,
+        progress: &upload/3
+      )
 
-        {:ok, s}
-
-      :error ->
-        {:ok, redirect(s, to: "/login")}
-    end
+    {:ok, s}
   end
 
   defp reset(s) do
@@ -249,13 +242,7 @@ defmodule DispensaWeb.ImportLive do
 
   @impl true
   def handle_event(event, params, s) do
-    a = s.assigns
-
-    if Auth.kitchen(a.session) == {:ok, a.scope} do
-      {:noreply, act(event, params, clear_flash(s), a)}
-    else
-      {:noreply, redirect(s, to: "/login")}
-    end
+    {:noreply, act(event, params, clear_flash(s), s.assigns)}
   end
 
   defp act("upload", _, s, a) do
@@ -816,7 +803,7 @@ defmodule DispensaWeb.ImportLive do
         {:noreply, s}
 
       a.busy || a.file || (name == :photo && is_nil(a.method)) ||
-          Auth.kitchen(a.session) != {:ok, a.scope} ->
+          not Auth.session_alive?(a.auth) ->
         {:noreply, cancel_upload(s, name, entry.ref)}
 
       true ->
@@ -843,7 +830,7 @@ defmodule DispensaWeb.ImportLive do
                 |> work(method, fn ->
                   if method == :local,
                     do: scan(bytes, mode),
-                    else: Vision.read(scope, bytes, mode)
+                    else: AiAccess.run(fn -> Vision.read(scope, bytes, mode) end)
                 end)
               end
 

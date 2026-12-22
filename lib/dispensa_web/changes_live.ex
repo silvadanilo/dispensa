@@ -1,7 +1,7 @@
 defmodule DispensaWeb.ChangesLive do
   use Phoenix.LiveView
 
-  alias Dispensa.{Discovery, Interview, Kitchen, MealChanges, Planner, Profile}
+  alias Dispensa.{AiAccess, Discovery, Interview, Kitchen, MealChanges, Planner}
   alias DispensaWeb.Auth
 
   import DispensaWeb.Display,
@@ -16,47 +16,38 @@ defmodule DispensaWeb.ChangesLive do
     ]
 
   @impl true
-  def mount(params, session, socket) do
-    with {:ok, scope} <- Auth.kitchen(session),
-         doc = Kitchen.load(scope),
-         false <- Profile.onboarding?(scope, doc.body) do
-      today = today_in_rome()
-      monday = Date.beginning_of_week(today)
+  def mount(params, _session, socket) do
+    doc = socket.assigns.doc
+    today = today_in_rome()
+    monday = Date.beginning_of_week(today)
 
-      date =
-        if params["day"] in ~w(0 1 2 3 4 5 6),
-          do: Date.add(monday, String.to_integer(params["day"])),
-          else: today
+    date =
+      if params["day"] in ~w(0 1 2 3 4 5 6),
+        do: Date.add(monday, String.to_integer(params["day"])),
+        else: today
 
-      {:ok,
-       socket
-       |> assign(
-         session: session,
-         scope: scope,
-         doc: doc,
-         date: date,
-         monday: monday,
-         recipes: Map.merge(Kitchen.catalog("recipes"), doc.body["recipes"]),
-         foods: Discovery.for_kitchen(Discovery.snapshot().foods, doc.body),
-         ai: Interview.available?(),
-         voice: false,
-         busy: false,
-         revision: 0,
-         message: "",
-         preview: nil
-       )
-       |> select_meal(date, "lunch")
-       |> allow_upload(:voice,
-         accept: ~w(.wav),
-         max_entries: 1,
-         max_file_size: 1_920_044,
-         auto_upload: true,
-         progress: &upload/3
-       )}
-    else
-      true -> {:ok, redirect(socket, to: "/profilo")}
-      :error -> {:ok, redirect(socket, to: "/login")}
-    end
+    {:ok,
+     socket
+     |> assign(
+       date: date,
+       monday: monday,
+       recipes: Map.merge(Kitchen.catalog("recipes"), doc.body["recipes"]),
+       foods: Discovery.for_kitchen(Discovery.snapshot().foods, doc.body),
+       ai: Interview.available?(),
+       voice: false,
+       busy: false,
+       revision: 0,
+       message: "",
+       preview: nil
+     )
+     |> select_meal(date, "lunch")
+     |> allow_upload(:voice,
+       accept: ~w(.wav),
+       max_entries: 1,
+       max_file_size: 1_920_044,
+       auto_upload: true,
+       progress: &upload/3
+     )}
   end
 
   defp select_meal(s, date, preferred) do
@@ -86,9 +77,6 @@ defmodule DispensaWeb.ChangesLive do
     a = socket.assigns
 
     cond do
-      Auth.kitchen(a.session) != {:ok, a.scope} ->
-        {:noreply, redirect(socket, to: "/login")}
-
       Kitchen.week_id(today_in_rome()) != Kitchen.week_id(a.date) ->
         {:noreply, redirect(socket, to: "/correzioni")}
 
@@ -198,7 +186,7 @@ defmodule DispensaWeb.ChangesLive do
       !entry.done? ->
         {:noreply, s}
 
-      !a.voice or a.busy or a.preview != nil or Auth.kitchen(a.session) != {:ok, a.scope} ->
+      !a.voice or a.busy or a.preview != nil or not Auth.session_alive?(a.auth) ->
         {:noreply, cancel_upload(s, :voice, entry.ref)}
 
       true ->
@@ -210,7 +198,9 @@ defmodule DispensaWeb.ChangesLive do
             {:noreply,
              s
              |> assign(busy: true)
-             |> start_async(:voice, fn -> Interview.transcribe(scope, bytes, mime) end)}
+             |> start_async(:voice, fn ->
+               AiAccess.run(fn -> Interview.transcribe(scope, bytes, mime) end)
+             end)}
 
           _ ->
             {:noreply, put_flash(s, :error, "Audio non disponibile. Riprova.")}

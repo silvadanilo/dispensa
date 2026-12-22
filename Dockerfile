@@ -10,7 +10,7 @@ RUN apt-get update \
 
 COPY mix.exs mix.lock ./
 COPY config/config.exs config/
-RUN mix deps.get --only prod && mix deps.compile
+RUN mix deps.get --only prod --check-locked && mix deps.compile
 
 COPY lib lib
 COPY priv priv
@@ -18,7 +18,7 @@ COPY config/runtime.exs config/
 COPY rel rel
 RUN mix assets && mix release
 
-FROM debian:bookworm-slim
+FROM debian:bookworm-20250630-slim
 
 ENV LANG=C.UTF-8 PORT=5000
 RUN apt-get update \

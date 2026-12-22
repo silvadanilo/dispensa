@@ -54,6 +54,8 @@ defmodule DispensaWeb.InterviewLiveTest do
             ai_reply(%{}, false)
 
           "Aspetta" ->
+            send(pid, {:waiting, self()})
+
             receive do
               :continue -> ai_reply(@changes, false)
             after
@@ -217,7 +219,9 @@ defmodule DispensaWeb.InterviewLiveTest do
     assert_receive {:chat, _}
     render_submit(view, "ask", %{"message" => "Aspetta"})
     assert_receive {:chat, _}, 2000
+    assert_receive {:waiting, worker}, 2000
     render_click(view, "clear-chat")
+    send(worker, :continue)
     refute render_async(view, 2000) =~ "Bozza privata"
     render_click(view, "chat")
     assert has_element?(view, "#ai-consent")

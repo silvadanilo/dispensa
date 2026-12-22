@@ -38,7 +38,8 @@ config :phoenix, :filter_parameters, [
   "age",
   "sex",
   "activity",
-  "goal"
+  "goal",
+  "username"
 ]
 
 config :logger, level: :info
@@ -49,6 +50,7 @@ if config_env() == :prod do
     queues: [catalog: 1, discovery: 1],
     plugins: [
       {Oban.Plugins.Pruner, max_age: 86400},
+      {Oban.Plugins.Lifeline, rescue_after: :timer.minutes(6)},
       {Oban.Cron,
        crontab: [
          {"@reboot", Dispensa.Discovery.Worker, args: %{task: "start"}},
@@ -59,7 +61,7 @@ if config_env() == :prod do
     ]
 
   config :dispensa, DispensaWeb.Endpoint,
-    force_ssl: [rewrite_on: [:x_forwarded_proto], hsts: true],
+    force_ssl: [rewrite_on: [:x_forwarded_proto], hsts: true, exclude: [paths: ["/health"]]],
     secret_key_base: nil
 
   config :dispensa, secure_cookie: true

@@ -9,20 +9,8 @@ defmodule DispensaWeb.HomeLive do
   @days ~w(0 1 2 3 4 5 6)
 
   @impl true
-  def mount(params, session, socket) do
-    case DispensaWeb.Auth.kitchen(session) do
-      {:ok, scope} ->
-        doc = Kitchen.load(scope)
-
-        if Profile.onboarding?(scope, doc.body) do
-          {:ok, redirect(socket, to: "/profilo")}
-        else
-          mount_kitchen(socket, scope, doc, params)
-        end
-
-      :error ->
-        {:ok, redirect(socket, to: "/login")}
-    end
+  def mount(params, _session, socket) do
+    mount_kitchen(socket, socket.assigns.scope, socket.assigns.doc, params)
   end
 
   defp mount_kitchen(socket, scope, doc, params) do

@@ -96,4 +96,49 @@ defmodule DispensaWeb.AiAccessTest do
     assert AiAccess.remaining({:user, 5}) == 75_000
     assert AiAccess.remaining(:home) == 9_999_999_999
   end
+
+  test "trims whitespace on OPENAI_API_KEY and settles budget when caller dies mid-request", %{
+    conn: conn,
+    pw: pw
+  } do
+    System.put_env("OPENAI_API_KEY", "  sk-env-trimmed-key\n")
+    assert AiAccess.environment?()
+    assert AiAccess.api_key() == "sk-env-trimmed-key"
+    assert Dispensa.AiClient.available?()
+    System.delete_env("OPENAI_API_KEY")
+
+    parent = self()
+
+    caller =
+      spawn(fn ->
+        AiAccess.run(fn ->
+          AiAccess.metered(:home, "text", 1_000..300_000_000, fn _held ->
+            send(parent, {:worker, self()})
+
+            receive do
+              :finish ->
+                send(parent, :done)
+                {:ok, 50_000}
+            after
+              2_000 -> {:error, 50_000}
+            end
+          end)
+        end)
+      end)
+
+    assert_receive {:worker, worker}, 2_000
+    Process.exit(caller, :kill)
+    send(worker, :finish)
+    assert_receive :done, 2_000
+    # Wait briefly for settlement transaction to commit.
+    Process.sleep(40)
+    assert AiAccess.remaining(:home) == 10_000_000_000 - 50_000
+
+    for _ <- 1..10 do
+      post(conn, "/configura-ai", %{"mode" => "remove", "password" => "wrong"})
+    end
+
+    limited = post(conn, "/configura-ai", %{"mode" => "remove", "password" => pw})
+    assert Phoenix.Flash.get(limited.assigns.flash, :error) =~ "Troppi tentativi"
+  end
 end

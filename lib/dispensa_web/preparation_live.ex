@@ -2,28 +2,19 @@ defmodule DispensaWeb.PreparationLive do
   use Phoenix.LiveView
 
   alias Dispensa.{Discovery, Kitchen, Planner, Preparations}
-  alias DispensaWeb.Auth
   import DispensaWeb.Display, only: [fmt: 1, icon: 1, nutrition: 1, matches_text?: 2]
 
   @empty %{"qty" => %{}, "name" => "", "yield" => "", "search" => ""}
 
   @impl true
-  def mount(_params, session, socket) do
-    case Auth.kitchen(session) do
-      {:ok, scope} ->
-        {:ok,
-         socket
-         |> assign(
-           scope: scope,
-           session: session,
-           catalog: Discovery.snapshot().foods,
-           draft: @empty
-         )
-         |> reload(Kitchen.load(scope))}
-
-      :error ->
-        {:ok, redirect(socket, to: "/login")}
-    end
+  def mount(_params, _session, socket) do
+    {:ok,
+     socket
+     |> assign(
+       catalog: Discovery.snapshot().foods,
+       draft: @empty
+     )
+     |> reload(Kitchen.load(socket.assigns.scope))}
   end
 
   defp reload(socket, doc) do
@@ -55,13 +46,7 @@ defmodule DispensaWeb.PreparationLive do
 
   @impl true
   def handle_event(event, params, socket) do
-    a = socket.assigns
-
-    if Auth.kitchen(a.session) == {:ok, a.scope} do
-      {:noreply, act(event, params, clear_flash(socket), a)}
-    else
-      {:noreply, redirect(socket, to: "/login")}
-    end
+    {:noreply, act(event, params, clear_flash(socket), socket.assigns)}
   end
 
   defp act("edit", params, s, a) do

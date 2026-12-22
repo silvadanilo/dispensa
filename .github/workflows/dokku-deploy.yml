@@ -3,6 +3,8 @@ name: Deploy su Dokku
 on:
   push:
     branches: [master]
+  pull_request:
+    branches: [master]
 
 permissions:
   contents: read
@@ -36,9 +38,11 @@ jobs:
           otp-version: '27.3.4.1'
           elixir-version: '1.18.4'
       - run: mix deps.get --check-locked
+      - run: mix format --check-formatted
       - run: mix test
 
   deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
     needs: test
     runs-on: ubuntu-24.04
     timeout-minutes: 20
