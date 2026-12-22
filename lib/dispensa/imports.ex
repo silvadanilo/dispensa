@@ -40,6 +40,37 @@ defmodule Dispensa.Imports do
     end
   end
 
+  def set_date(body, ref, date) do
+    receipt = entry(body, ref)["receipt"]
+
+    cond do
+      not is_map(receipt) ->
+        reject("Spesa non trovata.")
+
+      not (is_binary(date) and byte_size(date) == 10 and valid_date?(date)) ->
+        reject("Controlla la data dello scontrino.")
+
+      receipt["date"] == date ->
+        {:ok, body}
+
+      receipt["date"] in [nil, ""] ->
+        {:ok, put_in(body, ["imports", ref, "receipt", "date"], date)}
+
+      true ->
+        reject("La data è già stata confermata.")
+    end
+  end
+
+  def forget_alias(body, key) when is_binary(key) do
+    if Map.has_key?(aliases(body), key) do
+      {:ok, Map.put(body, "receipt_aliases", Map.delete(aliases(body), key))}
+    else
+      reject("Abbreviazione non trovata.")
+    end
+  end
+
+  def forget_alias(_, _), do: reject("Abbreviazione non trovata.")
+
   def set_others(body, ref, flags) when is_map(flags) do
     item = entry(body, ref)
     previous = item["for_others"] || %{}
@@ -70,17 +101,36 @@ defmodule Dispensa.Imports do
   defp reject(message), do: {:error, message}
 
   # Similar photos can yield different OCR. Flag a matching net total or
-  # substantial overlap, never silently merge independent purchases.
+  # substantial overlap within a plausible date/store window, never silently
+  # merge independent purchases.
   def similar(body, ref, doc, rows) do
     names = tokens(rows)
     total = doc["receipt"]["total_cents"]
+    date = doc["receipt"]["date"]
+    store = doc["receipt"]["store"] || doc["receipt"]["store_hint"]
 
     for {id, item} <- history(body),
         id != ref,
+        same_window?(date, item["receipt"]["date"]),
+        same_store?(store, item["receipt"]["store"]),
         (is_integer(total) and item["receipt"]["total_cents"] == total) or
           overlap?(names, item["products"] || []),
         do: item
   end
+
+  defp same_window?(a, b) when is_binary(a) and is_binary(b) do
+    with {:ok, da} <- Date.from_iso8601(a),
+         {:ok, db} <- Date.from_iso8601(b) do
+      abs(Date.diff(da, db)) <= 14
+    else
+      _ -> true
+    end
+  end
+
+  defp same_window?(_, _), do: true
+
+  defp same_store?(a, b) when is_binary(a) and a != "" and is_binary(b) and b != "", do: a == b
+  defp same_store?(_, _), do: true
 
   defp tokens(rows) do
     rows
@@ -94,10 +144,12 @@ defmodule Dispensa.Imports do
   defp overlap?([], _), do: false
   defp overlap?(_, []), do: false
 
-  defp overlap?(a, b),
-    do:
-      2 * MapSet.size(MapSet.intersection(MapSet.new(a), MapSet.new(b))) >=
-        min(length(a), length(b))
+  defp overlap?(a, b) do
+    la = length(a)
+    lb = length(b)
+    common = MapSet.size(MapSet.intersection(MapSet.new(a), MapSet.new(b)))
+    2 * common >= max(min(la, lb), div(max(la, lb) + 1, 2))
+  end
 
   def record(body, ref, doc, rows, store, date, distinct) do
     cond do
@@ -164,7 +216,7 @@ defmodule Dispensa.Imports do
       remember && row.product["pack"] && food["pack"] && row.product["pack"] != food["pack"] ->
         reject("Formati discordanti. Impossibile memorizzare questa abbreviazione.")
 
-      old && item["changes"][old] ->
+      (old && item["changes"][old]) || item["changes"][food["id"]] ->
         reject("La scorta è già stata confermata con questa scheda.")
 
       remember &&
@@ -318,7 +370,7 @@ defmodule Dispensa.Imports do
              [p["shelf"], p["lot"]],
              &(is_nil(&1) or (is_binary(&1) and byte_size(&1) <= 100))
            ),
-         target = qty * multiplier + if(add, do: row.current, else: 0),
+         target = Product.round_qty(qty * multiplier + if(add, do: row.current, else: 0)),
          true <- target <= 1_000_000 do
       details =
         Map.take(p, ~w(lot expiry shelf opened)) |> Map.reject(fn {_, v} -> v in [nil, ""] end)
@@ -327,7 +379,7 @@ defmodule Dispensa.Imports do
        Map.merge(details, %{
          "before" => row.current,
          "after" => target,
-         "delta" => target - row.current,
+         "delta" => Product.round_qty(target - row.current),
          "unit" => row.food["unit"]
        })}
     else
@@ -362,7 +414,11 @@ defmodule Dispensa.Imports do
   def undo(body, ref) do
     item = entry(body, ref)
     active = Map.reject(item["changes"] || %{}, fn {_, c} -> c["undone"] == true end)
-    after_undo = Map.new(active, fn {id, c} -> {id, (body["stock"][id] || 0) - c["delta"]} end)
+
+    after_undo =
+      Map.new(active, fn {id, c} ->
+        {id, Product.round_qty((body["stock"][id] || 0) - c["delta"])}
+      end)
 
     cond do
       active == %{} ->

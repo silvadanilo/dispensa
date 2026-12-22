@@ -104,7 +104,7 @@ defmodule Dispensa.Imports.Review do
           [name, food["brand"], food["barcode"], food["ingredients"] | outlets] ++
             (food["article_codes"] || [])
 
-        text = fields |> Enum.join(" ") |> String.downcase()
+        text = fields |> Enum.join(" ") |> normalize()
         missing = Enum.reject(terms, &String.contains?(text, &1))
 
         if missing == [] or (id in candidates and missing == ["bio"] and length(terms) > 1) do

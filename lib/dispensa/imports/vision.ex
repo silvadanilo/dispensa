@@ -148,6 +148,9 @@ defmodule Dispensa.Imports.Vision do
 
   defp line(%{"name" => name, "count" => count, "brand" => brand, "barcode" => code}, :shelf)
        when count in 1..999 do
+    brand = if is_binary(brand), do: String.trim(brand)
+    brand = if brand == "", do: nil, else: brand
+
     if label?(name) and (is_nil(brand) or label?(brand)) do
       prefix = "#{count}x #{String.trim(name)}"
 
@@ -161,7 +164,7 @@ defmodule Dispensa.Imports.Vision do
   defp line(_, _), do: nil
 
   defp label?(value) do
-    is_binary(value) and String.length(value) in 1..120 and Regex.match?(~r/\p{L}/u, value) and
+    is_binary(value) and String.length(value) in 2..120 and Regex.match?(~r/\p{L}{2}/u, value) and
       not Regex.match?(~r/[\p{C}\p{Zl}\p{Zp}|@<>]|\d{7}|(?:\d[ -]*){12}/u, value)
   end
 
@@ -169,10 +172,17 @@ defmodule Dispensa.Imports.Vision do
 
   defp footer(%{"total" => total, "date" => date}, :receipt)
        when (is_nil(total) or total in 0..9_999_999) and (is_nil(date) or is_binary(date)) do
-    if is_nil(date) or match?({:ok, _}, Date.from_iso8601(date)) do
-      rows = [if(date, do: "DATA #{date}"), if(total, do: "TOTALE #{money(total)}")]
-      {:ok, Enum.reject(rows, &is_nil/1)}
-    end
+    valid_date =
+      with s when is_binary(s) <- date,
+           trimmed = String.trim(s),
+           {:ok, _} <- Date.from_iso8601(trimmed) do
+        trimmed
+      else
+        _ -> nil
+      end
+
+    rows = [if(valid_date, do: "DATA #{valid_date}"), if(total, do: "TOTALE #{money(total)}")]
+    {:ok, Enum.reject(rows, &is_nil/1)}
   end
 
   defp footer(_, _), do: :error

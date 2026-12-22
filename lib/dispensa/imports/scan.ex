@@ -13,19 +13,22 @@ defmodule Dispensa.Imports.Scan do
   @invalid "Controlla le righe e le quantità. Usa una riga per ogni articolo."
   @empty "Non ho trovato articoli leggibili. Ritaglia meglio la foto o trascrivili a mano."
   @sensitive ~r/\b(?:
-    cart[ae]|tessera|bancomat|visa|mastercard|conto|fedelt[àa]|punti|elettronico|pagamento|
-    contanti?|codice|cliente|cass[ai](?:er[ae])?|operatore|documento|transazione|autorizzazione|
-    resto|bonifico|pos|iban|pin|cvc|cvv|telefono|tel|lotteria|fiscale|indirizzo|via|viale|
-    piazza|mail|p[.]?\s*iva|partita|srl|s[.]p[.]a|www|https?|cod[.]?\s*fisc|nome|cognome|
+    cart[ae]\s+(?:di\s+credito|fedelt[àa]|bancomat|pagamento|prepagat\w*|elettronic\w*|debito|club|spesa)|
+    tessera|bancomat|visa|mastercard|conto|fedelt[àa]|punti|elettronico|pagamento|
+    contanti?|codice|cliente|cass[ai]\s+\d+|cassier[ae]|operatore|documento|transazione|autorizzazione|
+    resto|bonifico|pos|iban|pin\s*(?:[:#]|\d)|cvc|cvv|telefono|tel|lotteria|fiscale|indirizzo|
+    (?:via|viale|piazza)\s+(?:[\p{L}'’.]+\s+){1,4}\d+(?![.,]\d\d\b)|
+    mail|p[.]?\s*iva|partita|srl|s[.]p[.]a|www|https?|cod[.]?\s*fisc|nome|cognome|
     accumulo|saldo|numero
-  )\b|[@*#]|(?:[0-9][ .-]*){7}|[A-Z]{6}\d\d[A-Z]\d\d[A-Z]\d{3}[A-Z]/iux
+  )\b|[@#]|\*{2,}|(?:[0-9][ .-]*){7}|[A-Z]{6}\d\d[A-Z]\d\d[A-Z]\d{3}[A-Z]/iux
   @end_items ~r/^(?:valore sconti|sub[ -]?totale|di cui iva|l[i1]d[l1i] pay|sconto a pagare|importo pagato)\b/iu
   @summary ~r/^(?:di cui|iva|imponibile|totale (?:sconti|risparmio|iva|buoni)|importo|articoli(?! da cucina\b)|risparmio|prezzo|aliquota|coupon|descrizione)\b/iu
   @total ~r/^tot(?:ale)?(?:\b|\.)/iu
-  @discount ~r/^(?:scont[oi]|abbuono|promozione|riduzione)\b/iu
+  @discount ~r/^(?:scont[oi]|abbuono|riduzione)\b/iu
+  @promo ~r/^promozione\b/iu
   @discount_noise ~r/^(?:[^\p{L}\d]*\p{L}{0,3}[^\p{L}\d]*)?(?:s[ceg]ont[oi0]|[a-z0-9]{1,7}[o0]nt[o0]\s+val[o0]re)\b/iu
   @non_food ~r/^(?:shopper|bust[ae] (?:bio|spesa)|sacchett[oi] (?:bio|spesa)|articoli da cucina$)\b/iu
-  @money ~r/^(.*?)\s+(?:€\s*)?(-?)\s*(\d{1,6})[,.](\d\d)(-?)\s*(?:€|eur|[a-z]|\d{1,2}(?:[.,]00)?%)?$/iu
+  @money ~r/^(.*?)\s+(?:€\s*)?([-−–]?)\s*(\d{1,6})[,.](\d\d)([-−–]?)\s*(?:€|eur|[a-z]|\d{1,2}(?:[.,]00)?%)?$/iu
 
   def read(path, mode) when is_binary(path) and mode in [:shelf, :receipt] do
     with {:ok, result} <- LocalImage.read(path, mode) do
@@ -182,6 +185,8 @@ defmodule Dispensa.Imports.Scan do
   defp parse(line, _) when byte_size(line) > 420, do: :invalid
 
   defp parse(line, :receipt) do
+    line = String.replace(line, ~r/^\*(?!\*)\s*/, "")
+
     cond do
       date = ReceiptDate.parse(line) ->
         {:date, date}
@@ -247,17 +252,21 @@ defmodule Dispensa.Imports.Scan do
       [_, raw, sign, euro, cents, trailing] ->
         amount = String.to_integer(euro) * 100 + String.to_integer(cents)
         {qty, name} = quantity(raw)
+        minus? = sign != "" or trailing != ""
 
         cond do
           Regex.match?(@discount, raw) ->
             {:discount, amount}
 
+          Regex.match?(@promo, raw) ->
+            if minus?, do: {:discount, amount}, else: {:check_discount, amount}
+
           Regex.match?(@discount_noise, raw) or String.upcase(raw) == "VERIFICA SCONTO" ->
-            if sign == "-" or trailing == "-",
+            if minus?,
               do: {:discount, amount},
               else: {:check_discount, amount}
 
-          sign == "-" or trailing == "-" ->
+          minus? ->
             :invalid
 
           Regex.match?(@total, raw) ->
@@ -396,6 +405,7 @@ defmodule Dispensa.Imports.Scan do
   end
 
   defp apply_row({:date, date}, %{date: nil} = state), do: %{state | date: date}
+  defp apply_row({:date, date}, %{date: date} = state), do: state
   defp apply_row({:total, cents}, %{total: nil} = state), do: %{state | total: cents}
 
   defp apply_row({:discount, cents}, %{items: [prev | rest], total: nil} = state) do

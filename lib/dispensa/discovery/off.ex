@@ -50,7 +50,10 @@ defmodule Dispensa.Discovery.Off do
         |> Enum.reduce_while([], fn {code, row}, acc ->
           if acc != [], do: pause.(@spacing)
           result = fetch(code, row, get)
-          action = if match?({:error, _}, result), do: :halt, else: :cont
+
+          action =
+            if match?({:error, reason} when reason != :format, result), do: :halt, else: :cont
+
           {action, [{code, result} | acc]}
         end)
 
@@ -62,7 +65,7 @@ defmodule Dispensa.Discovery.Off do
           case commit(entries) do
             {:ok, _} ->
               case hd(entries) do
-                {_, {:error, reason}} -> {:error, reason}
+                {_, {:error, reason}} when reason != :format -> {:error, reason}
                 _ -> :ok
               end
 
@@ -119,7 +122,10 @@ defmodule Dispensa.Discovery.Off do
   end
 
   defp find_food(foods, code),
-    do: Enum.find_value(foods, fn {id, f} -> if f["barcode"] == code, do: id end)
+    do:
+      Enum.find_value(foods, fn {id, f} ->
+        if is_nil(f["duplicate_of"]) and f["barcode"] == code, do: id
+      end)
 
   # No HTTP during a transaction. The batch may have taken almost a minute
   # while a user fetched the same EAN. Re-check against the freshest records
@@ -132,7 +138,13 @@ defmodule Dispensa.Discovery.Off do
       Repo.transaction(fn ->
         doc = Repo.one!(from k in Kitchen, where: k.key == @key, lock: "FOR UPDATE")
         %{foods: foods, candidates: candidates} = Discovery.snapshot()
-        known = for {id, food} <- foods, token <- Screen.tokens(food), into: %{}, do: {token, id}
+
+        known =
+          for {id, food} <- foods,
+              is_nil(food["duplicate_of"]),
+              token <- Screen.tokens(food),
+              into: %{},
+              do: {token, id}
 
         {updated, _, replies, count} =
           Enum.reduce(results, {doc.body, known, %{}, 0}, fn {code, result},
@@ -143,7 +155,10 @@ defmodule Dispensa.Discovery.Off do
                   body =
                     if foods[id] && (match?({:enrich, _}, result) or match?({:error, _}, result)) do
                       delay =
-                        if match?({:error, _}, result), do: @pause, else: @retry_days * 86400
+                        case result do
+                          {:error, reason} when reason != :format -> @pause
+                          _ -> @retry_days * 86400
+                        end
 
                       Enrichment.save(body, foods[id], result, stamp + delay)
                     else
@@ -166,15 +181,22 @@ defmodule Dispensa.Discovery.Off do
           end)
 
         changes = Map.merge(updated, %{"attempt" => stamp, "count" => count})
+        existing_pause = doc.body["paused_until"] || 0
 
         changes =
           case hd(results) do
-            {_, {:error, reason}} ->
+            {_, {:error, reason}} when reason != :format ->
               seconds = if reason in [:busy, :rate_limit], do: @pause, else: 60
-              Map.merge(changes, %{"error" => true, "paused_until" => stamp + seconds})
+
+              Map.merge(changes, %{
+                "error" => true,
+                "paused_until" => max(existing_pause, stamp + seconds)
+              })
 
             _ ->
-              Map.merge(changes, %{"error" => false, "success" => stamp, "paused_until" => 0})
+              paused = if existing_pause > stamp, do: existing_pause, else: 0
+
+              Map.merge(changes, %{"error" => false, "success" => stamp, "paused_until" => paused})
           end
 
         case Kitchen.save(doc, changes) do
@@ -225,6 +247,13 @@ defmodule Dispensa.Discovery.Off do
 
   defp apply_result(body, seen, code, {:review, draft}, stamp) do
     {check(body, code, "review", draft, stamp), seen, {:ok, draft}, 0}
+  end
+
+  defp apply_result(body, seen, code, {:error, :format}, stamp) do
+    previous = get_in(body, ["checks", code, "preview"])
+
+    {check(body, code, "format", previous, stamp), seen,
+     {:error, "Dati Open Food Facts non validi. Compila la scheda dall’etichetta."}, 0}
   end
 
   defp apply_result(body, seen, code, {:error, _}, stamp) do

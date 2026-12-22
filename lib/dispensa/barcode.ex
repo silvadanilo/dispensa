@@ -100,11 +100,19 @@ defmodule Dispensa.Barcode do
     {unit, pack} = package(p)
 
     gluten =
-      "en:gluten" in allergens or
-        Regex.match?(
-          ~r/\b(?:frumento|grano(?! saraceno)|farro|orzo|segale|kamut|wheat|rye|barley|glutine di)\b/u,
-          clean(ingredients)
-        )
+      cond do
+        "en:gluten" in allergens ->
+          true
+
+        ingredients == "" ->
+          nil
+
+        true ->
+          Regex.match?(
+            ~r/\b(?:frumento|grano(?! saraceno)|farro|orzo|segale|kamut|wheat|rye|barley|glutine di)\b/u,
+            clean(ingredients)
+          )
+      end
 
     %{
       "barcode" => code,
@@ -161,9 +169,9 @@ defmodule Dispensa.Barcode do
 
   defp dimensions(quantity, reported) do
     matches =
-      Regex.scan(~r/\d\s*(kg|g|grammi?|grams?|ml|cl|l|litri|litro)\b/iu, text(quantity),
-        capture: :all_but_first
-      )
+      Regex.scan(
+        ~r/\d\s*(kg|gr|g|gramm[oi]|grammi|grams?|ml|cl|l|litri|litro)\b/iu,
+        text(quantity), capture: :all_but_first)
       |> List.flatten()
 
     for u <- [text(reported) | matches], u != "", uniq: true do
@@ -184,10 +192,10 @@ defmodule Dispensa.Barcode do
     unit = unit(p)
 
     pack =
-      case Regex.run(~r/\A(\d+(?:[.,]\d+)?)\s*(kg|g|ml|cl|l)\z/, q) do
+      case Regex.run(~r/\A(\d+(?:[.,]\d+)?)\s*(kg|gr|g|ml|cl|l)(?:\s*[e℮])?\z/u, q) do
         [_, size, u] ->
-          factor = %{"g" => 1, "kg" => 1000, "l" => 1000, "cl" => 10, "ml" => 1}[u]
-          (number(size, 100_000) || 0) * factor
+          factor = %{"g" => 1, "gr" => 1, "kg" => 1000, "l" => 1000, "cl" => 10, "ml" => 1}[u]
+          Float.round((number(size, 100_000) || 0) * factor * 1.0, 2)
 
         _ ->
           if q == "" and reported_unit in ["g", "ml"], do: number(p["product_quantity"], 100_000)
@@ -198,16 +206,18 @@ defmodule Dispensa.Barcode do
 
   @animal ~r/\b(?:
     (?:non|not)[\s-]*(?:vegan\w*|vegetarian\w*)|origine\s+animale|grass[oi]\s+animal[ei]|
-    latte|latticini|lattosio|siero|panna|burro|casein\w*|formaggi[oi]|parmigian\w*|grana\spadano|
-    pecorino|ricotta|mozzarella|mascarpone|burrata|gorgonzola|feta|yogh?urt|caglio|uov[ao]|
-    tuorl[oi]|album[ie]|ovoprodotti|miele|cera\sd['’]api|pappa\sreale|
-    strutto|lardo|pancetta|carn[ei]|manzo|suin[ao]|maiale|bovin[ao]|pollo|tacchino|agnello|coniglio|
-    prosciutto|salsicc(?:ia|e)|salam[ie]|salumi|bacon|chorizo|speck\w*|bresaola|würstel|mortadella|
-    tonn[io]|salmone|pesc[ei]|acciugh[ae]|alici|gamber\w+|mollusch[io]|crostace[io]|sardin[ae]|
+    latte|latticini|lattosio|latticello|siero|panna|burro|casein\w*|formaggi[oi]|parmigian\w*|grana\spadano|
+    pecorino|ricotta|mozzarella|mascarpone|burrata|gorgonzola|feta|bufala|scamorza|provolone|stracchino|
+    emmental|cheddar|yogh?urt|caglio|uov[ao]|tuorl[oi]|album[ie]|ovoprodotti|miele|cera\sd['’]api|pappa\sreale|
+    strutto|lardo|pancetta|carn[ei]|manzo|vitell[oa]|suin[ao]|maiale|bovin[ao]|pollo|tacchino|anatra|agnello|coniglio|
+    prosciutto|salsicc(?:ia|e)|salam[ie]|salumi|bacon|chorizo|speck\w*|bresaola|w[üu]rstel|mortadella|
+    tonn[io]|salmone|pesc[ei]|acciugh[ae]|alici|gamber\w+|mollusch[io]|crostace[io]|sardin[ae]|sgombro|trota|seppi[ae]|
     caviale|calamar[io]|granchio|sogliola|polpo|cozze|vongole|merluzzo|
-    gelatina(?!\s+vegetale)|collagene|cocciniglia|carminio|gommalacca|e[\s-]?(?:120|901|904)|
+    gelatina(?!\s+vegetale)|collagene|cocciniglia|carminio|carmine|gommalacca|shellac|beeswax|lisozima|
+    e[\s-]?(?:120|441|542|901|904|913|966|1105)|
     milk|butter|eggs?|cheese|whey|honey|lard|pork|beef|fish|tuna|shrimp|salmon|ham|gelatin[e]?|
-    chicken|sausage|lamb|dairy(?![-\s]free)|lait|œufs?|beurre|miel|saumon|milch|eier|leche|huevos?|pescado
+    chicken|sausage|lamb|dairy(?![-\s]free)|lait|œufs?|beurre|miel|saumon|fromage|viande|
+    milch|eier|k[äa]se|honig|fleisch|leche|huevos?|pescado
   )\b/ux
 
   # Used for additional names/ingredients that must not contradict a positive
@@ -258,11 +268,11 @@ defmodule Dispensa.Barcode do
     )
     |> String.replace(~r/\bburro di cacao\b/u, "cacao")
     |> String.replace(
-      ~r/\b(?:latte|burro|panna|yogh?urt|formaggio) (?:vegetale|vegan[ao]?|di (cocco|arachidi|soia|riso|avena|mandorle|anacardi|karité|nocciole|piselli))\b/u,
+      ~r/\b(?:latte|burro|panna|yogh?urt|formaggio|carne) (?:vegetale|vegan[ao]?|di (cocco|arachidi|soia|riso|avena|mandorl[ae]|anacard[io]|karit[eé]|nocciol[ae]|pisell[io]))\b/u,
       " \\1 "
     )
     |> String.replace(
-      ~r/\b(?:(?:peanut|cocoa|almond) butter|(?:coconut|oat|soy|almond|rice) milk)\b/u,
+      ~r/\b(?:(?:peanut|cocoa|almond|cashew|shea) butter|(?:coconut|oat|soya?|almond|rice) milk)\b/u,
       ""
     )
   end

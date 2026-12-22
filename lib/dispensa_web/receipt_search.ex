@@ -44,7 +44,7 @@ defmodule DispensaWeb.ReceiptSearch do
 
     if a.leads[key] && a.doc.body["receipt_search"] == true && words != [] && !a.looking &&
          !a.failed do
-      lead = %{a.leads[key] | query: words, terms: words, drafts: [], state: :queued}
+      lead = %{a.leads[key] | query: words, terms: words, size: nil, drafts: [], state: :queued}
       s |> assign(:leads, Map.put(a.leads, key, lead)) |> next()
     else
       s
@@ -82,7 +82,7 @@ defmodule DispensaWeb.ReceiptSearch do
       a.looking != tag ->
         s
 
-      outcome == {:ok, :disabled} || Auth.kitchen(a.session) != {:ok, a.scope} ->
+      outcome == {:ok, :disabled} || not Auth.session_alive?(a.auth) ->
         clear(s)
 
       true ->
@@ -122,7 +122,7 @@ defmodule DispensaWeb.ReceiptSearch do
       a.looking != tag ->
         s
 
-      Auth.kitchen(a.session) != {:ok, a.scope} ->
+      not Auth.session_alive?(a.auth) ->
         clear(s)
 
       true ->

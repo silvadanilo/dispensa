@@ -52,7 +52,7 @@ defmodule Dispensa.Discovery.Screen do
         "en:vegan" in tags and p["unknown_ingredients_n"] == 0 and
         is_integer(p["ingredients_n"]) and p["ingredients_n"] > 0 and
         not Regex.match?(
-          ~r/\b(?:e[\s-]?\d{3,4}|aromi?|mono[- ]?e[- ]digliceridi)\b/iu,
+          ~r/\b(?:e[\s-]?\d{3,4}|aromi?|mono[-\s]+(?:e|and)[-\s]+diglicerid\w*|monoglicerid\w*|diglicerid\w*|flavour\w*|flavor\w*)\b/iu,
           food["ingredients"]
         )
 
@@ -60,7 +60,17 @@ defmodule Dispensa.Discovery.Screen do
 
     cond do
       draft["verdict"] == "blocked" or
-          String.contains?(String.downcase(food["name"] <> " " <> food["ingredients"]), "seitan") ->
+          Enum.any?(
+            [
+              food["name"],
+              food["ingredients"],
+              p["product_name"],
+              p["product_name_it"],
+              p["ingredients_text"],
+              record["name"]
+            ],
+            &(is_binary(&1) and String.contains?(String.downcase(&1), "seitan"))
+          ) ->
         :blocked
 
       Enum.any?(

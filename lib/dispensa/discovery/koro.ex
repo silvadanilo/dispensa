@@ -164,11 +164,7 @@ defmodule Dispensa.Discovery.Koro do
         "fat" => fat,
         "ingredients" => ingredients,
         "estimated" => false,
-        "gluten" =>
-          Regex.match?(
-            ~r/\b(frumento|grano(?! saraceno)|farro|avena|segale|orzo|glutine)\b/iu,
-            ingredients
-          ),
+        "gluten" => has_gluten?(ingredients),
         "vegan_label" => vegan?(html, title, rows["Denominazione di vendita"] || "")
       }
       |> Map.merge(
@@ -234,12 +230,39 @@ defmodule Dispensa.Discovery.Koro do
     end
   end
 
+  defp has_gluten?(ingredients) do
+    cleaned =
+      ingredients
+      |> String.downcase()
+      |> String.replace(
+        ~r/\b(?:pu[oò] contenere|potrebbe contenere|tracce di|may contain)\b[^.;\n)]*/u,
+        ""
+      )
+      |> String.replace(~r/\b(?:senza|privo di)\s+glutine\b/u, "")
+
+    Regex.match?(
+      ~r/\b(frumento|grano(?! saraceno)|farro|avena|segale|orzo|glutine)\b/iu,
+      cleaned
+    )
+  end
+
   defp plain(html) do
     html
     |> String.replace(~r/<[^>]*>/, " ")
     |> String.replace("&nbsp;", " ")
     |> String.replace("&amp;", "&")
     |> String.replace("&#39;", "'")
+    |> String.replace("&#x27;", "'")
+    |> String.replace("&rsquo;", "’")
+    |> String.replace("&lsquo;", "‘")
+    |> String.replace("&ndash;", "–")
+    |> String.replace("&mdash;", "—")
+    |> String.replace("&agrave;", "à")
+    |> String.replace("&egrave;", "è")
+    |> String.replace("&eacute;", "é")
+    |> String.replace("&igrave;", "ì")
+    |> String.replace("&ograve;", "ò")
+    |> String.replace("&ugrave;", "ù")
     |> String.replace("&quot;", "\"")
     |> String.replace(~r/\s+/u, " ")
     |> String.trim()

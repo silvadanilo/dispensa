@@ -8,6 +8,8 @@ defmodule DispensaWeb.PreparationLive do
 
   @impl true
   def mount(_params, _session, socket) do
+    if connected?(socket), do: Discovery.subscribe()
+
     {:ok,
      socket
      |> assign(
@@ -129,6 +131,12 @@ defmodule DispensaWeb.PreparationLive do
 
   defp act("cancel", _, s, _), do: assign(s, preview: nil, serving: nil)
   defp act(_, _, s, _), do: s
+
+  @impl true
+  def handle_info(:catalog_changed, socket) do
+    foods = Discovery.for_kitchen(Discovery.snapshot().foods, socket.assigns.doc.body)
+    {:noreply, assign(socket, catalog: Discovery.snapshot().foods, foods: foods)}
+  end
 
   defp persist(s, result, msg, reset \\ false)
   defp persist(s, {:error, error}, _, _), do: put_flash(s, :error, error)

@@ -8,6 +8,7 @@ defmodule DispensaWeb.ImportLive do
 
   @impl true
   def mount(_params, _session, s) do
+    if connected?(s), do: Discovery.subscribe()
     scope = s.assigns.scope
     snapshot = Discovery.snapshot()
 
@@ -376,14 +377,29 @@ defmodule DispensaWeb.ImportLive do
 
     if p["store"] in (Stores.retailers() ++ [""]) && is_binary(p["date"]) &&
          byte_size(p["date"]) <= 10 && !a.item["receipt"] do
-      s =
-        if p["store"] != a.store,
-          do: assign(s, picked: nil, selected: nil, draft: nil, all_stores: false, choices: %{}),
-          else: s
+      store_changed? = p["store"] != a.store
+      date_changed? = p["date"] != a.date
 
-      s
-      |> assign(store: p["store"], date: p["date"], store_override: p["store"])
-      |> reconcile()
+      if store_changed? or date_changed? do
+        s =
+          if store_changed?,
+            do:
+              assign(s,
+                picked: nil,
+                selected: nil,
+                draft: nil,
+                all_stores: false,
+                choices: %{},
+                store_override: if(p["store"] == "", do: nil, else: p["store"])
+              ),
+            else: s
+
+        s
+        |> assign(store: p["store"], date: p["date"])
+        |> reconcile()
+      else
+        s
+      end
     else
       s
     end
@@ -394,6 +410,22 @@ defmodule DispensaWeb.ImportLive do
       s,
       Imports.set_store(a.doc.body, ref, store),
       "Supermercato salvato. Scorte invariate."
+    )
+  end
+
+  defp act("set-date", %{"ref" => ref, "date" => date}, s, %{ref: ref, receipt_scan: true} = a) do
+    persist(
+      s,
+      Imports.set_date(a.doc.body, ref, date),
+      "Data salvata. Scorte invariate."
+    )
+  end
+
+  defp act("forget-alias", %{"alias" => key}, s, a) do
+    persist(
+      s,
+      Imports.forget_alias(a.doc.body, key),
+      "Abbreviazione rimossa."
     )
   end
 
@@ -690,7 +722,21 @@ defmodule DispensaWeb.ImportLive do
   defp act("lookup", %{"key" => key}, s, %{picked: key} = a) do
     row = Enum.find(a.rows, &(&1.key == key))
     code = row && row.product["barcode"]
-    if Barcode.normalize(code), do: work(s, :lookup, fn -> Barcode.lookup(code) end), else: s
+    store = if a.store == "", do: row && row.product["store"], else: a.store
+
+    if Barcode.normalize(code) do
+      work(s, :lookup, fn ->
+        case Barcode.lookup(code) do
+          {:ok, draft} when is_binary(store) and store != "" ->
+            {:ok, Map.put(draft, "store", store)}
+
+          other ->
+            other
+        end
+      end)
+    else
+      s
+    end
   end
 
   defp act("manual", %{"key" => key}, s, %{picked: key} = a) do
@@ -722,7 +768,9 @@ defmodule DispensaWeb.ImportLive do
              Enum.all?(Map.values(p), &is_binary/1),
          {:ok, food} <- Product.from_form(p, draft),
          candidate =
-           if(Discovery.NameSearch.page_reference?(food),
+           if(
+             Discovery.NameSearch.page_reference?(food) or
+               not is_nil(Recovery.identity_id(food)),
              do: food,
              else: Map.delete(food, "source")
            ),
@@ -731,7 +779,9 @@ defmodule DispensaWeb.ImportLive do
          b = put_in(a.doc.body, ["foods", food["id"]], food),
          b = Identities.resolve(b, %{food["id"] => food}),
          :ok <- remember_store(p, a.store, food),
-         {:ok, next} <- Imports.link(b, a.ref, row, food, a.store, p["remember"] == "yes", true) do
+         pack_mode = if(Imports.uncounted?(row), do: :one_per_line, else: true),
+         {:ok, next} <-
+           Imports.link(b, a.ref, row, food, a.store, p["remember"] == "yes", pack_mode) do
       persist(
         s,
         {:ok, next},
@@ -846,7 +896,7 @@ defmodule DispensaWeb.ImportLive do
     with {:ok, image} <- Dispensa.Imports.Jpeg.clean(bytes) do
       read_image(image, mode)
     else
-      _ -> {:error, "Immagine non valida. Seleziona un altro ritaglio."}
+      _ -> {:error, :invalid_image}
     end
   end
 
@@ -870,10 +920,14 @@ defmodule DispensaWeb.ImportLive do
   def handle_async(kind, outcome, s) do
     a = s.assigns
 
+    local_ran? =
+      kind == :local and not match?({:ok, {:error, :busy}}, outcome) and
+        not match?({:ok, {:error, :invalid_image}}, outcome)
+
     s =
       assign(s,
         busy: nil,
-        photo_read: a.photo_read || kind == :local,
+        photo_read: a.photo_read || local_ran?,
         vision: Vision.available?(a.scope)
       )
 
@@ -908,6 +962,12 @@ defmodule DispensaWeb.ImportLive do
             )
           end
 
+        {:ok, {:error, :busy}} ->
+          put_flash(s, :error, "È già in corso una scansione. Riprova tra pochi secondi.")
+
+        {:ok, {:error, :invalid_image}} ->
+          put_flash(s, :error, "Immagine non valida. Seleziona un altro ritaglio.")
+
         {:ok, {:error, msg}} when is_binary(msg) ->
           put_flash(s, :error, msg)
 
@@ -920,6 +980,17 @@ defmodule DispensaWeb.ImportLive do
 
   @impl true
   def handle_info({:next_search, tag}, s), do: {:noreply, ReceiptSearch.resume(s, tag)}
+
+  def handle_info(:catalog_changed, s) do
+    snapshot = Discovery.snapshot()
+
+    s =
+      s
+      |> assign(catalog: snapshot, public_index: Recovery.index(snapshot))
+      |> reload(s.assigns.doc)
+
+    {:noreply, if(s.assigns.file, do: reconcile(s), else: s)}
+  end
 
   defp transcription(s, text) do
     check =
@@ -1231,6 +1302,17 @@ defmodule DispensaWeb.ImportLive do
           />
         </label>
       </div>
+      <details>
+        <summary>Altri nutrienti per 100 g/ml (facoltativi)</summary>
+        <div class="fields">
+          <label
+            :for={{k, label, unit} <- Dispensa.Nutrients.fields()}
+            :if={k not in ~w(sugars fiber saturated salt)}
+          >
+            {label} ({unit}) <input name={k} value={@draft[k]} inputmode="decimal" />
+          </label>
+        </div>
+      </details>
       <label>
         Ingredienti<textarea name="ingredients" maxlength="3000">{@draft["ingredients"]}</textarea>
       </label>

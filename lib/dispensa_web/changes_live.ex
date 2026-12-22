@@ -17,6 +17,7 @@ defmodule DispensaWeb.ChangesLive do
 
   @impl true
   def mount(params, _session, socket) do
+    if connected?(socket), do: Discovery.subscribe()
     doc = socket.assigns.doc
     today = today_in_rome()
     monday = Date.beginning_of_week(today)
@@ -230,5 +231,11 @@ defmodule DispensaWeb.ChangesLive do
         {:noreply,
          put_flash(s, :error, "Trascrizione non disponibile. Puoi digitare la correzione.")}
     end
+  end
+
+  @impl true
+  def handle_info(:catalog_changed, socket) do
+    foods = Discovery.for_kitchen(Discovery.snapshot().foods, socket.assigns.doc.body)
+    {:noreply, assign(socket, foods: foods)}
   end
 end
