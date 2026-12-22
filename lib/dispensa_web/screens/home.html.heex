@@ -73,5 +73,10 @@
       <% end %>
     </article>
   </div>
-  <.flash_banner flash={@flash} class="notice" id="home-flash" />
+  <.flash_banner
+    flash={@flash}
+    class="notice"
+    id="home-flash"
+    undo_event={if @last_buy, do: "undo-buy"}
+  />
 </div>

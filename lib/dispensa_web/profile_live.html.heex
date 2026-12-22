@@ -1,17 +1,17 @@
 <div id="profile" class="profile-page" phx-hook="Profile" data-stage={@stage}>
   <a class="sr-only" href="#main-content">Vai al contenuto</a>
-  <header>
-    <div class="top">
-      <a class="brand" href={if @first, do: "/profilo", else: "/"}>
-        <img src="/art/logo.svg" alt="" width="38" height="38" />Dispensa
-      </a>
-      <a :if={!@first} href="/" class="text-btn">Vai al menù →</a>
+  <.app_header
+    brand_href={if @first, do: "/profilo", else: "/"}
+    back_href={if !@first, do: "/"}
+    back_label="← Menù"
+  >
+    <:right>
       <form :if={@first} method="post" action="/logout">
         <input type="hidden" name="_csrf_token" value={Plug.CSRFProtection.get_csrf_token()} />
         <button class="text-btn">Esci</button>
       </form>
-    </div>
-  </header>
+    </:right>
+  </.app_header>
   <div class="lost" role="status">
     Connessione interrotta. Riapri il profilo se la bozza non è più visibile.
   </div>
@@ -102,7 +102,10 @@
           </section>
           <details :if={@scope == :home} class="card connect-ai" id="openai">
             <summary>
-              OpenAI <span class="pill">{if @ai, do: "Configurato", else: "Da configurare"}</span>
+              <span class="summary-row">
+                <span>OpenAI</span>
+                <span class="pill">{if @ai, do: "Configurato", else: "Da configurare"}</span>
+              </span>
             </summary>
             <p>
               Ogni account, incluso il tuo, ha un budget totale di 10 USD per chat, vocali e foto, senza rinnovo automatico.

@@ -929,4 +929,49 @@ defmodule DispensaWeb.HomeLiveTest do
     assert [item] = Map.values(body()["foods"])
     assert item["manual_only"] and item["barcode"] == row["barcode"]
   end
+
+  test "URL parameters open tabs directly, buy supports undo, and product modal returns to meal editor",
+       %{conn: conn, view: view} do
+    {:ok, shop, _} = live(recycle(conn), "/?tab=shopping")
+    assert has_element?(shop, "h1", "Lista della spesa")
+    assert has_element?(shop, "nav button[aria-current=page][phx-value-tab=shopping]")
+
+    # Undo a shopping buy restores stock exactly.
+    item_id =
+      shop
+      |> render()
+      |> LazyHTML.from_fragment()
+      |> LazyHTML.query(".item [phx-click=buy]")
+      |> Enum.at(0)
+      |> LazyHTML.attribute("phx-value-id")
+      |> hd()
+
+    before = body()["stock"][item_id] || 0
+    render_click(shop, "buy", %{"id" => item_id})
+    assert (body()["stock"][item_id] || 0) > before
+    assert has_element?(shop, "button.flash-undo[phx-click=undo-buy]")
+    render_click(shop, "undo-buy")
+    assert (body()["stock"][item_id] || 0) == before
+
+    # Opening an ingredient from meal editor returns to meal editor without losing edits.
+    view |> element("#dish-lunch .dish-main") |> render_click()
+    assert has_element?(view, "#pop-meal")
+
+    first_ing =
+      view
+      |> render()
+      |> LazyHTML.from_fragment()
+      |> LazyHTML.query("#pop-meal .ingredient button[phx-click=product]")
+      |> Enum.at(0)
+      |> LazyHTML.attribute("phx-value-id")
+      |> hd()
+
+    view
+    |> element("#pop-meal .ingredient button[phx-click=product][phx-value-id='#{first_ing}']")
+    |> render_click()
+
+    assert has_element?(view, "#pop-product button[phx-click=back-modal]", "Torna al pasto")
+    view |> element("#pop-product button[phx-click=back-modal]") |> render_click()
+    assert has_element?(view, "#pop-meal")
+  end
 end

@@ -149,7 +149,11 @@
         <option value="express">Veloce · massimo 5 min attivi</option>
         <option value="cook">Con calma · ho tempo</option>
       </select>
-      <button class="primary">
+      <button
+        class="primary"
+        phx-disable-with="Rigenero…"
+        data-confirm="Rigenerare i pasti non fissati e non registrati da oggi in poi?"
+      >
         <.icon name="refresh" />Rigenera la settimana
       </button>
     </form>

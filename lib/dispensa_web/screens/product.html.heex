@@ -1,5 +1,13 @@
 <% f = @foods[@product_id] %>
 <% personal = Map.has_key?(@b["foods"], @product_id) %>
+<button
+  :if={@return_panel}
+  type="button"
+  class="text-btn back-modal"
+  phx-click="back-modal"
+>
+  ← Torna al pasto
+</button>
 <p class="eyebrow">{product_label(f)}</p>
 <h2 id="pop-title">{f["name"]}</h2>
 <p :if={personal} class="muted">
@@ -118,7 +126,7 @@
   <small :if={f["pack"] && !f["pack_estimated"]}>
     Una confezione contiene {fmt(f["pack"])} {f["unit"]} utili.
   </small>
-  <button class="primary">Aggiorna scorta</button>
+  <button class="primary" phx-disable-with="Aggiorno…">Aggiorna scorta</button>
 </form>
 <%= unless personal do %>
   <% suggestions = ideas(assigns, @product_id) %>

@@ -12,8 +12,9 @@ defmodule DispensaWeb.ChangesLive do
       datelabel: 1,
       slotname: 1,
       nutrition: 1,
-      sorted: 1,
-      flash_banner: 1
+      matches_text?: 2,
+      flash_banner: 1,
+      app_header: 1
     ]
 
   @impl true
@@ -41,6 +42,7 @@ defmodule DispensaWeb.ChangesLive do
        busy: false,
        revision: 0,
        message: "",
+       food_search: "",
        preview: nil
      )
      |> select_meal(date, "lunch")
@@ -71,8 +73,34 @@ defmodule DispensaWeb.ChangesLive do
       items: items,
       preview: nil,
       from: List.first(Map.keys(items)),
-      to: nil
+      to: nil,
+      food_search: ""
     )
+  end
+
+  defp substitute_choices(foods, doc, items, search, selected_to) do
+    stock = doc.body["stock"] || %{}
+    ratings = doc.body["ratings"] || %{}
+    query = search |> String.trim() |> String.downcase()
+
+    matches =
+      foods
+      |> Map.values()
+      |> Enum.reject(fn f ->
+        f["duplicate_of"] || items[f["id"]] || ratings[f["id"]] == 1 ||
+          !matches_text?(f, search)
+      end)
+      |> Enum.sort_by(fn f ->
+        name = String.downcase(f["name"])
+        {not String.starts_with?(name, query), (stock[f["id"]] || 0) <= 0, name}
+      end)
+      |> Enum.take(if(query == "", do: 60, else: map_size(foods)))
+
+    if selected_to && foods[selected_to] && !Enum.any?(matches, &(&1["id"] == selected_to)) do
+      [foods[selected_to] | matches]
+    else
+      matches
+    end
   end
 
   @impl true
@@ -100,11 +128,16 @@ defmodule DispensaWeb.ChangesLive do
   defp act("compose", %{"message" => text}, s, _) when is_binary(text),
     do: assign(s, message: String.slice(text, 0, 300), preview: nil)
 
-  defp act("ingredients", %{"from" => from, "to" => to}, s, a) do
+  defp act("ingredients", %{"from" => from, "to" => to} = p, s, a) do
+    search =
+      if is_binary(p["food_search"]),
+        do: String.slice(p["food_search"], 0, 90),
+        else: a.food_search
+
     if a.items[from] && (to == "" || a.foods[to]) do
-      assign(s, from: from, to: if(to != "", do: to), preview: nil)
+      assign(s, from: from, to: if(to != "", do: to), food_search: search, preview: nil)
     else
-      s
+      assign(s, food_search: search)
     end
   end
 

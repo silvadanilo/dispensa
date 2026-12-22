@@ -101,7 +101,7 @@ defmodule DispensaWeb.AccountHTML do
   def invites(assigns) do
     ~H"""
     <main class="narrow invitation-page">
-      <a href="/">← Torna a Dispensa</a>
+      <a href="/?tab=settings" class="text-btn">← Preferenze</a>
       <section>
         <p class="eyebrow">Accesso su invito</p>
         <h1>Invita una persona</h1>
@@ -128,6 +128,7 @@ defmodule DispensaWeb.AccountHTML do
           :for={invite <- @invites}
           method="post"
           action={"/inviti/#{invite.id}/revoca"}
+          data-confirm="Revocare questo invito? Il codice non sarà più utilizzabile."
           class="row"
         >
           <.csrf />

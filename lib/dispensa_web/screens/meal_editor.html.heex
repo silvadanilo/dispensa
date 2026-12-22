@@ -82,17 +82,18 @@
   >
     <option value="">+ Aggiungi ingrediente</option>
     <option
-      :for={f <- sorted(Map.values(@foods))}
-      :if={
-        matches_text?(f, @ingredient_search) && !Map.has_key?(@edit, f["id"]) &&
-          @b["ratings"][f["id"]] != 1
+      :for={
+        f <- ingredient_choices(@foods, @b["stock"], @edit, @b["ratings"], @ingredient_search)
       }
       value={f["id"]}
     >
-      {f["name"]} · {f["brand"]} · {f["store"]}
+      {f["name"]} · {f["brand"]} · {f["store"]}{if (@b["stock"][f["id"]] || 0) > 0,
+        do: " · in casa"}
     </option>
   </select>
-  <button :if={!m["done"]} class="primary">Salva e fissa il pasto</button>
+  <button :if={!m["done"]} class="primary" phx-disable-with="Salvo…">
+    Salva e fissa il pasto
+  </button>
   <small :if={m["done"]}>
     Pasto registrato. Annulla la registrazione dal menù per modificare le quantità.
   </small>

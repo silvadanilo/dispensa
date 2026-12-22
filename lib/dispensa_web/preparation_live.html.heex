@@ -1,18 +1,11 @@
 <div class="profile-page" id="preparations">
   <a class="sr-only" href="#main-content">Vai al contenuto</a>
-  <header>
-    <div class="top">
-      <a class="brand" href="/">
-        <img src="/art/logo.svg" alt="" width="38" height="38" />Dispensa
-      </a>
-      <a class="text-btn" href="/?tab=pantry">← Scorte</a>
-    </div>
-  </header>
+  <.app_header back_href="/?tab=pantry" back_label="← In casa" />
   <div class="lost" role="status">
     Connessione interrotta. Verifica le scorte prima di riprovare.
   </div>
   <main id="main-content">
-    <div class="narrow" style="overflow-wrap:anywhere">
+    <div class="narrow">
       <.flash_banner flash={@flash} id="prep-flash" />
       <div class="profile-heading">
         <p class="eyebrow">La tua cucina</p>
@@ -49,7 +42,7 @@
             class="ingredient"
           >
             <% food = @foods[id] %>
-            <label for={"amount-#{id}"} style="flex:1">
+            <label for={"amount-#{id}"}>
               {food["name"]}
               <small>{food["brand"]} · {fmt(stock[id] || 0)} {food["unit"]} in casa</small>
             </label>
@@ -151,8 +144,10 @@
         </button>
         <button class="text-btn" phx-click="cancel">Modifica</button>
       </section>
+      <% {active_batches, depleted_batches} =
+        Enum.split_with(@batches, fn f -> (stock[f["id"]] || 0) > 0 end) %>
       <h2 :if={@batches != []}>I tuoi piatti</h2>
-      <section :for={f <- @batches} class="card" id={"batch-#{f["id"]}"}>
+      <section :for={f <- active_batches} class="card" id={"batch-#{f["id"]}"}>
         <% batch = f["batch"] %>
         <% id = f["id"] %>
         <% left = stock[id] || 0 %>
@@ -215,6 +210,27 @@
           Annulla la preparazione
         </button>
       </section>
+      <details :if={depleted_batches != []} class="depleted-batches">
+        <summary>Piatti terminati ({length(depleted_batches)})</summary>
+        <section :for={f <- depleted_batches} class="card" id={"batch-#{f["id"]}"}>
+          <% batch = f["batch"] %>
+          <% id = f["id"] %>
+          <div>
+            <p class="eyebrow">Terminato · Resa {fmt(batch["yield"])} g</p>
+            <h3>{f["name"]}</h3>
+            <small>{f["ingredients"]}</small>
+          </div>
+          <button
+            :if={batch["withdrawals"] != []}
+            phx-click="restore"
+            class="text-btn"
+            phx-value-id={id}
+            phx-value-version={@doc.version}
+          >
+            Annulla l’ultimo prelievo di {fmt(hd(batch["withdrawals"]))} g
+          </button>
+        </section>
+      </details>
     </div>
   </main>
 </div>

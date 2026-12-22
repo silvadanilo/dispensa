@@ -1,13 +1,6 @@
 <div id="meal-changes" class="profile-page">
   <a class="sr-only" href="#main-content">Vai al contenuto</a>
-  <header>
-    <div class="top">
-      <a class="brand" href="/">
-        <img src="/art/logo.svg" alt="" width="38" height="38" />Dispensa
-      </a>
-      <a class="text-btn" href="/">Torna al menù →</a>
-    </div>
-  </header>
+  <.app_header back_href="/" back_label="← Menù" />
   <div class="lost" role="status">Connessione interrotta. Ricontrolla la bozza.</div>
   <main id="main-content">
     <div class="narrow">
@@ -47,7 +40,7 @@
               </small>
             <% end %>
             <input type="hidden" name="apply" value="yes" />
-            <button class="primary">Conferma modifica</button>
+            <button class="primary" phx-disable-with="Salvo…">Conferma modifica</button>
             <button class="text-btn" type="button" phx-click="cancel">Annulla</button>
           </form>
         </section>
@@ -150,18 +143,29 @@
                 </select>
               </label>
               <label>
+                Filtra sostituto (facoltativo)
+                <input
+                  type="search"
+                  name="food_search"
+                  value={@food_search}
+                  placeholder="Nome, marca o ingrediente"
+                  maxlength="90"
+                  phx-debounce="180"
+                  disabled={@busy}
+                />
+              </label>
+              <label>
                 Sostituisci con
                 <select name="to" disabled={@busy}>
                   <option value="" selected={!@to}>Mantieni l’ingrediente</option>
                   <option
-                    :for={f <- sorted(Map.values(@foods))}
-                    :if={
-                      !f["duplicate_of"] && !@items[f["id"]] && @doc.body["ratings"][f["id"]] != 1
-                    }
+                    :for={f <- substitute_choices(@foods, @doc, @items, @food_search, @to)}
                     value={f["id"]}
                     selected={@to == f["id"]}
                   >
-                    {f["name"]} · {f["brand"]} · {f["store"]} {if f["pack"],
+                    {f["name"]} · {f["brand"]} · {f["store"]}{if (@doc.body["stock"][f["id"]] || 0) >
+                                                                   0,
+                                                                 do: " · in casa"} {if f["pack"],
                       do: "#{fmt(f["pack"])} #{f["unit"]}"}
                   </option>
                 </select>

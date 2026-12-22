@@ -239,12 +239,17 @@ defmodule DispensaWeb.Display do
   attr :flash, :map, required: true
   attr :class, :string, default: "status-banner"
   attr :id, :string, default: "flash-banner"
+  attr :undo_event, :string, default: nil
+  attr :undo_label, :string, default: "Annulla"
 
   def flash_banner(assigns) do
     ~H"""
     <div id={"#{@id}-info"} class="flash-region" aria-live="polite" aria-atomic="true">
       <div :if={msg = Phoenix.Flash.get(@flash, :info)} class={[@class, :info]} role="status">
         <span>{msg}</span>
+        <button :if={@undo_event} type="button" class="flash-undo" phx-click={@undo_event}>
+          {@undo_label}
+        </button>
         <button type="button" class="flash-close" aria-label="Chiudi avviso" phx-click="dismiss">
           <.icon name="close" />
         </button>
@@ -258,6 +263,25 @@ defmodule DispensaWeb.Display do
         </button>
       </div>
     </div>
+    """
+  end
+
+  attr :brand_href, :string, default: "/"
+  attr :back_href, :string, default: nil
+  attr :back_label, :string, default: nil
+  slot :right
+
+  def app_header(assigns) do
+    ~H"""
+    <header>
+      <div class="top">
+        <a class="brand" href={@brand_href}>
+          <img src="/art/logo.svg" alt="" width="38" height="38" />Dispensa
+        </a>
+        <a :if={@back_href} class="text-btn" href={@back_href}>{@back_label}</a>
+        {render_slot(@right)}
+      </div>
+    </header>
     """
   end
 end

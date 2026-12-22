@@ -171,7 +171,9 @@ defmodule Dispensa.Barcode do
     matches =
       Regex.scan(
         ~r/\d\s*(kg|gr|g|gramm[oi]|grammi|grams?|ml|cl|l|litri|litro)\b/iu,
-        text(quantity), capture: :all_but_first)
+        text(quantity),
+        capture: :all_but_first
+      )
       |> List.flatten()
 
     for u <- [text(reported) | matches], u != "", uniq: true do

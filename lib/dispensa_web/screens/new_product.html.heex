@@ -148,7 +148,7 @@
   <label class="check">
     <input type="checkbox" name="gluten" value="yes" checked={@draft["gluten"]} />Contiene glutine
   </label>
-  <button class="primary" disabled={!is_nil(@lookup)}>
+  <button class="primary" disabled={!is_nil(@lookup)} phx-disable-with="Salvo…">
     Salva nel mio catalogo
   </button>
 </form>

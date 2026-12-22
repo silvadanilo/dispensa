@@ -354,4 +354,8 @@ const liveSocket = new LiveView.LiveSocket("/live", Phoenix.Socket, {
   hooks:{Kitchen, MealTimes, Profile, Voice, Capture:window.DispensaCapture, PackScan:window.DispensaPackScan}
 })
 liveSocket.connect()
+document.addEventListener('submit', event => {
+  const form = event.target.closest('form[data-confirm]')
+  if (form && !window.confirm(form.dataset.confirm)) event.preventDefault()
+})
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(()=>{})

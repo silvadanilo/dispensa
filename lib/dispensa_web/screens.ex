@@ -128,20 +128,55 @@ defmodule DispensaWeb.Screens do
   end
 
   # Score only untried, store-linked items with a quick dish to hand.
-  # Use protein per actual serving instead of per 100 g (e.g. condiments).
+  # Pre-index eligible quick recipes once so lookup is O(R + F) instead of O(F * R).
   defp discover(list, a) do
+    quick_recipes =
+      a.recipes
+      |> Map.values()
+      |> Enum.filter(fn r ->
+        r["mode"] in ~w(instant express) && Planner.suggestible?(r, a.foods) &&
+          Kitchen.available?(a.b, r, a.foods)
+      end)
+      |> Enum.sort_by(fn r ->
+        {r["mode"] != "instant",
+         length(Stores.outside_items(r["items"], a.foods, a.prefs["preferred"])), r["minutes"],
+         r["name"]}
+      end)
+
+    best_by_food =
+      Enum.reduce(quick_recipes, %{}, fn r, acc ->
+        Enum.reduce(Map.keys(r["items"] || %{}), acc, fn id, map ->
+          Map.put_new(map, id, r)
+        end)
+      end)
+
     for f <- list,
         f["store"] != "Base",
         !a.b["ratings"][f["id"]],
         Map.get(a.b["stock"], f["id"], 0) == 0,
-        r = List.first(ideas(a, f["id"])),
-        r["mode"] in ~w(instant express) do
+        r = Map.get(best_by_food, f["id"]) do
       protein = f["protein"] * r["items"][f["id"]] / 100
       score = protein + if(r["mode"] == "instant", do: 4, else: 0)
       {score, f, r, protein}
     end
     |> Enum.sort_by(fn {score, f, _, _} -> {-score, f["id"]} end)
     |> Enum.take(10)
+  end
+
+  defp ingredient_choices(foods, stock, edit, ratings, search) do
+    query = search |> String.trim() |> String.downcase()
+
+    foods
+    |> Map.values()
+    |> Enum.reject(fn f ->
+      f["duplicate_of"] || Map.has_key?(edit, f["id"]) || ratings[f["id"]] == 1 ||
+        !matches_text?(f, search)
+    end)
+    |> Enum.sort_by(fn f ->
+      name = String.downcase(f["name"])
+      {not String.starts_with?(name, query), (stock[f["id"]] || 0) <= 0, name}
+    end)
+    |> Enum.take(if(query == "", do: 60, else: map_size(foods)))
   end
 
   defp options(a) do

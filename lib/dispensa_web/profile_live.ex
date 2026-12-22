@@ -3,7 +3,7 @@ defmodule DispensaWeb.ProfileLive do
 
   alias Dispensa.{AiAccess, Discovery, Interview, Kitchen, Profile, Progress, Stores}
   alias DispensaWeb.Auth
-  import DispensaWeb.Display, only: [fmt: 1, today_in_rome: 0, flash_banner: 1]
+  import DispensaWeb.Display, only: [fmt: 1, today_in_rome: 0, flash_banner: 1, app_header: 1]
 
   @impl true
   def mount(_params, _session, socket) do

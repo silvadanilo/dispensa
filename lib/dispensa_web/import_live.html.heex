@@ -5,7 +5,14 @@
 <main id="imports">
   <div class="imp-bar">
     <a href="/?tab=pantry"><.icon name="back" />In casa</a>
-    <button :if={@file} phx-click="reset" class="secondary">Nuova lettura</button>
+    <button
+      :if={@file}
+      phx-click="reset"
+      class="secondary"
+      data-confirm="Tornare all’inizio? Le scelte non salvate andranno perse."
+    >
+      Nuova lettura
+    </button>
     <span :if={!@file} class="pill">Solo per te</span>
   </div>
   <.flash_banner flash={@flash} class="imp-status" id="import-flash" />
@@ -235,8 +242,12 @@
           Supermercato
           <.store_select store={@file["receipt"]["store_hint"] || @photo_store || ""} required />
         </label>
-        <button class="secondary">Salva supermercato</button>
+        <button class="secondary" phx-disable-with="Salvo…">Salva supermercato</button>
       </form>
+      <.set_date_form
+        :if={@receipt_scan && @item["receipt"] && @item["receipt"]["date"] in [nil, ""]}
+        ref={@ref}
+      />
       <div :if={@receipt_scan && @item["changes"]} id="stock-result" class="imp-resume">
         <% loaded = Enum.count(@item["changes"], fn {_, c} -> !c["undone"] end) %>
         <strong>
@@ -739,7 +750,8 @@
           <% manual = Recovery.manual(@query) %>
           <button
             :if={
-              @leads[r.key] && !@draft && @doc.body["receipt_search"] && manual != [] && !@failed
+              @receipt_scan && !@known[r.key] && @store in Stores.retailers() && !@draft &&
+                @doc.body["receipt_search"] && manual != [] && !@failed
             }
             type="button"
             class="secondary"
@@ -824,12 +836,18 @@
       <p :if={@inventory == []}>
         Collega un prodotto per confermarne la quantità. Le scorte già confermate sono nello storico.
       </p>
-      <form :if={@inventory != [] && !@pending} phx-submit="stage" id="stage">
+      <form
+        :if={@inventory != [] && !@pending}
+        phx-change="stage-draft"
+        phx-submit="stage"
+        id="stage"
+      >
         <small>
           Lascia in bianco le quantità incerte. Indica zero solo se hai verificato che il prodotto è finito. Per un pacco aperto inserisci il residuo effettivo.
         </small>
         <section :for={line <- @inventory} class="imp-row">
           <% prefix = "stock[#{line.id}]" %>
+          <% draft_line = @stage_draft[line.id] || %{} %>
           <% purchase = @receipt_scan && line.receipt_only %>
           <% suggested =
             if purchase && line.confirmed_pack && line.bought &&
@@ -851,8 +869,12 @@
           <label :if={purchase}>
             Operazione
             <select name={prefix<>"[mode]"}>
-              <option value="add">Aggiungi il nuovo acquisto</option>
-              <option value="count">Conferma il totale attuale</option>
+              <option value="add" selected={draft_line["mode"] != "count"}>
+                Aggiungi il nuovo acquisto
+              </option>
+              <option value="count" selected={draft_line["mode"] == "count"}>
+                Conferma il totale attuale
+              </option>
             </select>
           </label>
           <input
@@ -866,19 +888,22 @@
               Quantità<input
                 type="text"
                 name={prefix<>"[quantity]"}
-                value={if suggested, do: fmt(suggested)}
+                value={Map.get(draft_line, "quantity", if(suggested, do: fmt(suggested)))}
                 placeholder="Da confermare"
                 inputmode="decimal"
+                phx-debounce="250"
               />
             </label>
             <label>
               Unità<select name={prefix<>"[unit]"}>
-              <option value={
-                  line.food["unit"]
-                }>{line.food["unit"]}</option>
+              <option
+                  value={line.food["unit"]}
+                  selected={draft_line["unit"] != "pack"}
+                >{line.food["unit"]}</option>
               <option
                   :if={line.pack}
                   value="pack"
+                  selected={draft_line["unit"] == "pack"}
                 >Intere da {fmt(line.pack)} {line.food["unit"]}</option>
             </select>
             </label>
@@ -886,11 +911,33 @@
           <details>
             <summary>Ripiano, lotto e scadenza</summary>
             <div class="fields">
-              <label>Ripiano<input name={prefix<>"[shelf]"} maxlength="50" /></label>
-              <label>Lotto<input name={prefix<>"[lot]"} maxlength="50" /></label>
-              <label>Scadenza<input type="date" name={prefix<>"[expiry]"} /></label>
               <label>
-                Stato<select name={prefix<>"[opened]"}><option value="">Non noto</option><option value="no">Integro</option><option value="yes">Aperto</option></select>
+                Ripiano<input
+                  name={prefix<>"[shelf]"}
+                  value={draft_line["shelf"]}
+                  maxlength="50"
+                  phx-debounce="250"
+                />
+              </label>
+              <label>
+                Lotto<input
+                  name={prefix<>"[lot]"}
+                  value={draft_line["lot"]}
+                  maxlength="50"
+                  phx-debounce="250"
+                />
+              </label>
+              <label>
+                Scadenza<input type="date" name={prefix<>"[expiry]"} value={draft_line["expiry"]} />
+              </label>
+              <label>
+                Stato<select name={prefix<>"[opened]"}><option
+                    value=""
+                    selected={draft_line["opened"] in [nil, ""]}
+                  >Non noto</option><option value="no" selected={draft_line["opened"] == "no"}>Integro</option><option
+                    value="yes"
+                    selected={draft_line["opened"] == "yes"}
+                  >Aperto</option></select>
               </label>
             </div>
           </details>
@@ -968,4 +1015,5 @@
       </button>
     </details>
   </section>
+  <.saved_aliases aliases={Imports.aliases(@doc.body)} foods={@foods} identities={@identities} />
 </main>

@@ -33,7 +33,16 @@ defmodule DispensaWeb.ReceiptSearch do
           {key, %{current | drafts: Enum.reject(current.drafts, &Recovery.seen?(seen, &1))}}
         end
 
-      s |> assign(search_id: search_id, leads: leads) |> next()
+      extra =
+        for {key, current} <- s.assigns.leads,
+            not Map.has_key?(leads, key),
+            not Map.has_key?(a.known, key),
+            Enum.any?(a.rows, &(&1.key == key && &1.match != :excluded)),
+            into: %{} do
+          {key, %{current | drafts: Enum.reject(current.drafts, &Recovery.seen?(seen, &1))}}
+        end
+
+      s |> assign(search_id: search_id, leads: Map.merge(extra, leads)) |> next()
     else
       clear(s)
     end
@@ -41,10 +50,12 @@ defmodule DispensaWeb.ReceiptSearch do
 
   def manual(s, key, words) do
     a = s.assigns
+    row = Enum.find(a.rows, &(&1.key == key && &1.match != :excluded && !a.known[key]))
 
-    if a.leads[key] && a.doc.body["receipt_search"] == true && words != [] && !a.looking &&
-         !a.failed do
-      lead = %{a.leads[key] | query: words, terms: words, size: nil, drafts: [], state: :queued}
+    if a.receipt_scan && a.store in Stores.retailers() && a.doc.body["receipt_search"] == true &&
+         words != [] && !a.looking && !a.failed && (a.leads[key] || row) do
+      base = a.leads[key] || %{terms: words, query: words, drafts: [], size: nil}
+      lead = %{base | query: words, terms: words, size: nil, drafts: [], state: :queued}
       s |> assign(:leads, Map.put(a.leads, key, lead)) |> next()
     else
       s

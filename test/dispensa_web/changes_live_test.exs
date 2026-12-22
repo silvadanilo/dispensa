@@ -264,4 +264,13 @@ defmodule DispensaWeb.ChangesLiveTest do
 
     assert [%{after: %{"items" => %{"my-c" => 90}}}] = preview.rows
   end
+
+  test "substitute food search narrows select options while keeping matches accessible", c do
+    c.view
+    |> form("#food-change", %{"from" => "my-a", "to" => "", "food_search" => "acqua"})
+    |> render_change()
+
+    assert has_element?(c.view, "#food-change select[name=to] option[value=my-c]")
+    refute has_element?(c.view, "#food-change select[name=to] option[value=my-b]")
+  end
 end
