@@ -85,6 +85,7 @@ defmodule VerifyRecipes do
           distinct: range(plans, :distinct),
           dynamic: range(plans, :dynamic),
           families: range(plans, :families),
+          label_gap_kcal_per_day: mean(plans, :label_gap),
           kcal_error_pct: mean(plans, :kcal_error),
           protein_error_pct: mean(plans, :protein_error),
           carbs_error_pct: mean(plans, :carbs_error),
@@ -217,8 +218,14 @@ defmodule VerifyRecipes do
         })
       end
 
+    # The synthetic profiles allocate all energy to three macros.
+    # Catalogue energy is independent. Measure the signed difference
+    # without changing any label, servings or preferences.
+    macro_energy = 4 * (totals.protein + totals.carbs) + 9 * totals.fat
+
     Map.merge(errors(totals, body["targets"], 7), %{
       daily: daily,
+      label_gap: (totals.kcal - macro_energy) / 7,
       distinct: length(Enum.uniq_by(dishes, & &1["id"])),
       dynamic: length(dynamic),
       families: length(Enum.uniq_by(dynamic, & &1["template"]))

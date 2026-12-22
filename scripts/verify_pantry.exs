@@ -1,7 +1,8 @@
-# MIX_ENV=test mix run --no-start scripts/verify_pantry.exs [--misses] [--scale]
-# Synthetic pantries derived from the bundled recipes. No connection or writes.
+# MIX_ENV=test mix run --no-start scripts/verify_pantry.exs [--misses] [--scale] [--sparse] [--products]
+# Synthetic pantries derived from the bundled data. No connection or writes.
 defmodule VerifyPantry do
-  alias Dispensa.{Kitchen, Planner}
+  alias Dispensa.{DynamicRecipes, Kitchen, Planner}
+  alias Dispensa.DynamicRecipes.{Ingredients, Pantry, Templates}
 
   @today ~D[2026-12-22]
   @week Kitchen.week_id(@today)
@@ -43,16 +44,80 @@ defmodule VerifyPantry do
       )
     end
 
-    if "--scale" in System.argv() do
-      scale(kitchen, foods, recipes)
+    if "--scale" in System.argv(), do: scale(kitchen, foods, recipes)
+    if "--sparse" in System.argv(), do: sparse(kitchen, foods, recipes)
+    if "--products" in System.argv(), do: products(kitchen, foods)
+  end
+
+  # Take nested samples directly from all catalogue IDs, independent
+  # of the recipe book. For loose foods assume a synthetic 250 g/ml.
+  defp sparse(kitchen, foods, recipes) do
+    for size <- [8, 16, 32] do
+      rows =
+        for seed <- 1..100 do
+          stock =
+            foods
+            |> Enum.sort_by(fn {id, _} -> {:erlang.phash2({seed, id}), id} end)
+            |> Enum.take(size)
+            |> Map.new(fn {id, f} -> {id, f["pack"] || 250} end)
+
+          body = Map.put(kitchen, "stock", stock)
+
+          for slot <- Kitchen.slots(),
+              do: %{slot: slot, meal: propose(body, foods, recipes, slot, "any")}
+        end
+
+      IO.inspect(
+        %{
+          products: size,
+          kitchens: length(rows),
+          at_least_one: Enum.count(rows, fn row -> Enum.any?(row, & &1.meal) end),
+          slots: summarize(List.flatten(rows), :slot)
+        },
+        label: "Campione indipendente dal ricettario"
+      )
     end
+  end
+
+  # Force one recognized product at a time in a very full pantry.
+  # No curated fallback, so the role and candidate caps are exercised.
+  defp products(kitchen, foods) do
+    ids =
+      foods
+      |> Ingredients.group(%{}, true)
+      |> Map.values()
+      |> List.flatten()
+      |> Enum.map(fn {food, _} -> food["id"] end)
+      |> Enum.uniq()
+      |> Enum.sort()
+
+    body = Map.put(kitchen, "stock", Map.new(foods, fn {id, _} -> {id, 2000} end))
+
+    missing =
+      Enum.reject(ids, fn id ->
+        Enum.any?(~w(lunch breakfast snack dinner), fn slot ->
+          case Kitchen.stock_meal(body, @week, foods, %{}, {{1, slot}, "any", [], id}, @today) do
+            {:ok, offer, draft} ->
+              true = Map.fetch!(offer.items, id) > 0
+
+              true =
+                offer.items ==
+                  Kitchen.items(Kitchen.meals(draft, @week)["1-#{slot}"], draft["recipes"])
+
+              check(body, draft, foods, %{}, slot, "any")
+
+            {:error, :unavailable} ->
+              false
+          end
+        end)
+      end)
+
+    IO.inspect(%{recognized: length(ids), missing: missing}, label: "Prodotto da usare")
   end
 
   # Stress the candidate limits using a deliberately unrealistic pantry.
   # Each product has abundant stock, including all compatible alternatives.
   defp scale(kitchen, foods, recipes) do
-    alias Dispensa.DynamicRecipes
-    alias DynamicRecipes.{Pantry, Templates}
     candidates = length(Templates.all()) + length(Pantry.extras())
     stock = Map.new(foods, fn {id, _} -> {id, 2000} end)
     b = Map.put(kitchen, "stock", stock)
@@ -98,24 +163,25 @@ defmodule VerifyPantry do
     change = {:swap, key, mode, true}
 
     case Kitchen.generate(body, @week, foods, recipes, change, @today) do
-      {:ok, next} ->
-        stock = body["stock"]
-        ^stock = next["stock"]
-        all = Map.merge(recipes, next["recipes"])
-        meals = Kitchen.meals(next, @week)
-        1 = map_size(meals)
-        meal = Map.fetch!(meals, Kitchen.key(key))
-        r = Map.fetch!(all, meal["id"])
-        true = slot in r["slots"]
-        true = Planner.fits_mode?(%{mode: r["mode"]}, mode)
-        true = Planner.suggestible?(r, foods)
-        true = Planner.stocked?(Kitchen.items(meal, all), stock)
-        [] = Kitchen.shopping(meals, all, foods, stock)
-        r
-
-      {:error, _} ->
-        nil
+      {:ok, next} -> check(body, next, foods, recipes, slot, mode)
+      {:error, _} -> nil
     end
+  end
+
+  defp check(body, next, foods, recipes, slot, mode) do
+    stock = body["stock"]
+    ^stock = next["stock"]
+    all = Map.merge(recipes, next["recipes"])
+    meals = Kitchen.meals(next, @week)
+    1 = map_size(meals)
+    meal = Map.fetch!(meals, Kitchen.key({1, slot}))
+    r = Map.fetch!(all, meal["id"])
+    true = slot in r["slots"]
+    true = Planner.fits_mode?(%{mode: r["mode"]}, mode)
+    true = Planner.suggestible?(r, foods)
+    true = Planner.stocked?(Kitchen.items(meal, all), stock)
+    [] = Kitchen.shopping(meals, all, foods, stock)
+    r
   end
 end
 

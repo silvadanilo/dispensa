@@ -497,7 +497,7 @@ defmodule Dispensa.Planner do
     # original daily scoring and the unconfirmed profile unchanged.
     {energy, protein, carbs, fat} =
       if target.adaptive and share > 1.000001,
-        do: {0.05, 0.08, 0.12, 0.16},
+        do: {0.03, 0.06, 0.10, 0.10},
         else: {0.055, 0.13, 0.23, 0.30}
 
     (square((amount.kcal - target.kcal * share) / max(target.kcal * energy, 1)) +
