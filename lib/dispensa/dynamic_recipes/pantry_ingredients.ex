@@ -4,6 +4,7 @@ defmodule Dispensa.DynamicRecipes.PantryIngredients do
   through the same product, unit, source and dietary gates as regular roles.
   Ready mixes are not interchangeable with their dry ingredients.
   """
+  alias Dispensa.DynamicRecipes.PantryStaples
   @dessert ~r/\b(cacao|cioccolat\w*|vaniglia|caramello|caff[eè]|dolce)\b/u
   @savoury ~r/\b(peperoncino|aglio|cipoll[ae]|salat[ei]|pomodor\w*|rosmarino|basilico|curry|origano|pesto|olive)\b/u
 
@@ -39,7 +40,7 @@ defmodule Dispensa.DynamicRecipes.PantryIngredients do
         [drink: "avena"]
 
       true ->
-        []
+        PantryStaples.drinks(name, ingredients)
     end
   end
 
@@ -174,7 +175,7 @@ defmodule Dispensa.DynamicRecipes.PantryIngredients do
         [soup: String.replace_suffix(name, " monoporzione", "")]
 
       true ->
-        []
+        PantryStaples.foods(name, ingredients, kcal)
     end
   end
 

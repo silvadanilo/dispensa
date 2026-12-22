@@ -16,6 +16,78 @@ defmodule Dispensa.PantryRulesTest do
         do: r
   end
 
+  test "new staples require matching form and flavour even when a user requests them", %{foods: f} do
+    for {id, role, changes} <- [
+          {"ld-fette-integrali", :rusks, %{"ingredients" => "Frumento, rosmarino e olio"}},
+          {"ld-gallette-mais", :cakes, %{"ingredients" => "Mais con peperoncino"}},
+          {"es-377131", :ready_sauce, %{"ingredients" => "Basilico e olio"}},
+          {"kr-crema-di-mandorle-bianca-500-g", :nut_spread,
+           %{"ingredients" => "Mandorle e aglio"}},
+          {"kr-crema-spalmabile-alle-melanzane-bio-380-g", :savory_spread,
+           %{"ingredients" => "Nocciole e cacao"}},
+          {"kr-composta-spalmabile-di-fragole-bio-460-g", :compote,
+           %{"ingredients" => "Fragole, peperoncino"}},
+          {"kr-farro-soffiato-bio-400-g", :puffed, %{"name" => "Farro perlato secco"}},
+          {"ld-bevanda-riso", :drink, %{"ingredients" => "Acqua, riso e cacao"}},
+          {"es-412508", :legume, %{"name" => "Borlotti secchi"}},
+          {"es-491185", :dates, %{"ingredients" => "Datteri con ripieno di cacao"}},
+          {"kr-anacardi-premium-sgusciati-1-kg", :cashews, %{"ingredients" => "Anacardi e sale"}},
+          {"kr-noci-pecan-sgusciate-1-kg", :nuts, %{"ingredients" => "Noci pecan e curry"}},
+          {"kr-banana-essiccata-a-fettine-bio-1-kg", :dried_fruit,
+           %{"ingredients" => "Banana in polvere"}},
+          {"tg-ventura-ceci-tostati-salati", :roasted_chickpeas,
+           %{"ingredients" => "Ceci secchi"}}
+        ] do
+      item = Map.put(Map.fetch!(f, id), "id", "sample")
+      assert Map.has_key?(Ingredients.group(%{"sample" => item}, %{}, true), role), id
+
+      for patch <- [
+            changes,
+            %{"source" => nil},
+            %{"vegan" => false},
+            %{"unit" => "kg"},
+            %{"ingredients" => item["ingredients"] <> ", burro di latte"}
+          ] do
+        edited = %{"sample" => Map.merge(item, patch)}
+        refute Map.has_key?(Ingredients.group(edited, %{}, true), role), inspect({id, patch})
+      end
+    end
+  end
+
+  test "savoury and sweet substitutions have distinct doses and procedures", %{foods: f} do
+    almond = "kr-crema-di-mandorle-bianca-500-g"
+    eggplant = "kr-crema-spalmabile-alle-melanzane-bio-380-g"
+    compote = "kr-composta-spalmabile-di-fragole-bio-460-g"
+    cashews = "kr-anacardi-premium-sgusciati-1-kg"
+    dried = "kr-banana-essiccata-a-fettine-bio-1-kg"
+
+    for {family, stock, expected, absent} <- [
+          {"gallette", %{"ld-fette" => 42, compote => 25}, ~r/fette biscottate.*composta/,
+           ~r/gallette|arachidi/},
+          {"pane-frutta", %{"ld-fette" => 60, almond => 25}, ~r/mandorle.*fette biscottate/,
+           ~r/pane|arachidi/},
+          {"tartine", %{"ld-gallette-mais" => 38, eggplant => 32}, ~r/gallette/, ~r/pane|hummus/},
+          {"pasta-pomodoro", %{"pasta" => 100, "es-377131" => 130}, ~r/già pronto/,
+           ~r/pomodorini|sobbollire/},
+          {"mix-frutta", %{cashews => 22, dried => 25}, ~r/anacardi.*essiccata/,
+           ~r/Sbuccia|cioccolato/},
+          {"datteri-ripieni", %{"es-491185" => 45, almond => 16}, ~r/nocciolo.*mandorle/,
+           ~r/cioccolato/},
+          {"coppa-croccante",
+           %{"ld-bevanda-riso" => 225, "kr-farro-soffiato-bio-400-g" => 35, dried => 24},
+           ~r/essiccata.*soffiato/, ~r/arachidi|soia/}
+        ] do
+      [meal] = dishes(f, stock, family)
+      assert meal["items"] == stock
+      assert Enum.join(meal["steps"]) =~ expected
+      refute Enum.join(meal["steps"]) =~ absent
+    end
+
+    assert dishes(f, %{"ld-fette" => 60, eggplant => 40}, "pane-frutta") == []
+    assert dishes(f, %{"ld-gallette-mais" => 40, eggplant => 40}, "gallette") == []
+    assert dishes(f, %{"ld-gallette-mais" => 40, almond => 25}, "tartine") == []
+  end
+
   test "ready uses and special products require a matching label", %{foods: f} do
     for {id, role, changes} <- [
           {"tofu-rosso", :ready_tofu,

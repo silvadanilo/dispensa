@@ -3,6 +3,31 @@ defmodule Dispensa.DynamicRecipes.PantryInstructions do
   Compose directions from the roles actually used. Water is the only
   untracked ingredient. The complete weekly versions live in Templates.
   """
+  def build("datteri-ripieni", p) do
+    cream = p[:nut_spread] || p[:peanut]
+    crunchy = p[:nuts] || p[:cashews]
+
+    dish(["Datteri ripieni", cream, crunchy, p[:chocolate]], [
+      "Incidi i datteri per il lungo senza dividerli del tutto. Verifica che siano privi di nocciolo e pesa la polpa.",
+      cream && "Mescola la #{cream} e distribuiscila con un cucchiaino nelle cavità.",
+      crunchy &&
+        "Trita grossolanamente una porzione di #{crunchy} e premi la granella dentro i datteri.",
+      p[:chocolate] && "Riduci il fondente in scaglie e distribuiscile sul ripieno.",
+      "Accosta i lembi di ogni dattero e disponili sul piatto con il ripieno rivolto in alto."
+    ])
+  end
+
+  def build("mix-frutta", p) do
+    crunchy = p[:nuts] || p[:cashews]
+
+    dish(["Mix di #{crunchy}", p[:dried_fruit], p[:chocolate]], [
+      "Pesa una porzione di #{crunchy} e spezza a metà i pezzi più grandi.",
+      p[:dried_fruit] && "Taglia a pezzetti la frutta essiccata.",
+      p[:chocolate] && "Spezzetta il cioccolato fondente con un coltello.",
+      "Riunisci gli ingredienti in una ciotolina e mescola."
+    ])
+  end
+
   def build("pasta-limone", p) do
     dish(["#{p.pasta} al limone", p[:tahini], p[:vegetable], p[:yeast]], [
       "Pesa la pasta a secco e lessala seguendo la confezione. Conserva una tazza di acqua di cottura.",
@@ -59,12 +84,19 @@ defmodule Dispensa.DynamicRecipes.PantryInstructions do
     base = p[:coffee_yogurt] || p[:yogurt] || "bevanda di #{p[:drink]}"
 
     dish(
-      ["Coppa di #{base}", p[:cereal] || p[:biscuit], p[:nuts] || p[:trail_mix], p[:crispies]],
+      [
+        "Coppa di #{base}",
+        p[:cereal] || p[:biscuit] || p[:puffed],
+        p[:nuts] || p[:trail_mix] || p[:dried_fruit],
+        p[:crispies]
+      ],
       [
         p[:biscuit] && "Spezza i biscotti in pezzi grossolani.",
         p[:nuts] && "Trita grossolanamente le #{p.nuts}.",
         "Versa la base vegetale in una ciotola.",
         p[:cereal] && "Distribuisci i cereali in superficie.",
+        p[:dried_fruit] && "Riduci la frutta essiccata a pezzetti e mescolala alla base.",
+        p[:puffed] && "Versa il cereale soffiato sulla coppa appena prima di servirla.",
         p[:biscuit] && "Aggiungi i pezzi di biscotto.",
         p[:nuts] && "Distribuisci la granella sulla coppa.",
         p[:trail_mix] && "Unisci il mix croccante.",
@@ -142,10 +174,16 @@ defmodule Dispensa.DynamicRecipes.PantryInstructions do
   end
 
   def build("spuntino-croccante", p) do
-    dish([p[:roasted_soy], p[:nuts], p[:orange_juice]], [
+    roasted = p[:roasted_soy] || p[:roasted_chickpeas]
+    nuts = p[:nuts] || p[:cashews]
+
+    dish([roasted, nuts, p[:orange_juice]], [
       p[:roasted_soy] && "Versa la porzione di soia tostata in una ciotolina.",
+      p[:roasted_chickpeas] && "Versa i ceci tostati in una ciotolina.",
       p[:nuts] && "Pesa le #{p.nuts} e spezzettale grossolanamente.",
-      p[:nuts] && p[:roasted_soy] && "Mescola la frutta secca alla soia croccante.",
+      p[:cashews] && "Pesa gli anacardi e spezzettali grossolanamente.",
+      nuts && p[:roasted_soy] && "Mescola la frutta secca alla soia croccante.",
+      nuts && p[:roasted_chickpeas] && "Unisci la frutta secca ai ceci croccanti.",
       p[:orange_juice] && "Accompagna lo spuntino con la spremuta di arancia."
     ])
   end
@@ -154,7 +192,11 @@ defmodule Dispensa.DynamicRecipes.PantryInstructions do
     base = p[:yogurt] || p[:coffee_yogurt]
 
     dish(
-      ["Coppa di #{base} con #{p.fruit}", p[:nuts] || p[:trail_mix], p[:crispies] || p[:cereal]],
+      [
+        "Coppa di #{base} con #{p.fruit}",
+        p[:nuts] || p[:trail_mix],
+        p[:crispies] || p[:cereal] || p[:puffed]
+      ],
       [
         fruit(p.fruit),
         "Schiaccia metà della frutta sul fondo della ciotola. Versa la base di soia e mescola appena per creare delle striature.",
@@ -162,6 +204,7 @@ defmodule Dispensa.DynamicRecipes.PantryInstructions do
         p[:nuts] && "Trita grossolanamente le #{p.nuts} e distribuiscile sulla frutta.",
         p[:trail_mix] && "Distribuisci il mix croccante sulla frutta.",
         p[:cereal] && "Aggiungi i cereali solo al momento di servire.",
+        p[:puffed] && "Completa con il cereale soffiato solo al momento di servire.",
         p[:crispies] && "Completa con i crispies di soia appena prima di servire."
       ]
     )
@@ -483,48 +526,77 @@ defmodule Dispensa.DynamicRecipes.PantryInstructions do
   end
 
   def build("pane-frutta", p) do
+    spread = p[:nut_spread] || "crema di arachidi"
+
     dish(
       [
-        p.sweet_bread,
-        p[:peanut] || p[:powder],
-        p[:fruit] || p[:jam],
+        p[:sweet_bread] || p[:rusks],
+        p[:peanut] || p[:powder] || p[:nut_spread],
+        p[:fruit] || p[:jam] || p[:compote],
         p[:drink] && "bevanda di #{p.drink}"
       ],
       [
         fruit(p[:fruit]),
         p[:powder] &&
           "Lavora le arachidi in polvere con acqua, un cucchiaino alla volta, fino a ottenere una crema spalmabile.",
-        "Taglia il pane a fette. Mescola la crema di arachidi e spalmala fino ai bordi.",
+        if(p[:rusks],
+          do: "Mescola la #{spread} e stendila sulle fette biscottate.",
+          else: "Taglia il pane a fette. Mescola la #{spread} e spalmala fino ai bordi."
+        ),
         p[:fruit] && "Appoggia la frutta sullo strato di crema, premendo appena.",
         p[:jam] && "Stendi un velo di confettura sulla crema.",
+        p[:compote] && "Distribuisci la composta a cucchiaini sulla crema.",
         p[:drink] && "Accompagna con un bicchiere di bevanda di #{p.drink}.",
-        "Dividi le fette in triangoli e servi."
+        if(p[:rusks],
+          do: "Servi subito per mantenere la croccantezza.",
+          else: "Dividi le fette in triangoli e servi."
+        )
       ]
     )
   end
 
   def build("gallette", p) do
-    dish([p.cakes, p[:peanut], p[:jam] || p[:banana]], [
-      "Disponi le gallette su un piatto senza sovrapporle.",
-      p[:peanut] && "Mescola la crema di arachidi e distribuiscila in uno strato sottile.",
-      p[:jam] && "Spalma la confettura con il dorso di un cucchiaino.",
-      p[:banana] && "Sbuccia la banana, tagliala a rondelle e appoggiale sulla crema.",
-      "Servi subito per mantenere le gallette croccanti."
-    ])
+    base = if p[:cakes], do: "gallette", else: "fette biscottate"
+
+    dish(
+      [
+        p[:cakes] || p[:rusks],
+        p[:peanut] || p[:nut_spread],
+        p[:jam] || p[:banana] || p[:compote]
+      ],
+      [
+        "Disponi le #{base} su un piatto senza sovrapporle.",
+        p[:peanut] && "Mescola la crema di arachidi e distribuiscila in uno strato sottile.",
+        p[:nut_spread] && "Mescola la #{p.nut_spread} e distribuiscila in uno strato sottile.",
+        p[:jam] && "Spalma la confettura con il dorso di un cucchiaino.",
+        p[:compote] && "Stendi un velo di composta con il dorso di un cucchiaino.",
+        p[:banana] && "Sbuccia la banana, tagliala a rondelle e appoggiale sulla crema.",
+        "Servi subito per mantenere le #{base} croccanti."
+      ]
+    )
   end
 
   def build("frutta-crema", p) do
-    dish([p.fruit, p[:peanut] || p[:powder] || p[:chocolate], p[:nuts] || p[:trail_mix]], [
-      fruit(p.fruit),
-      p[:chocolate] && "Riduci il fondente in scaglie sottili e distribuiscilo sulla frutta.",
-      p[:trail_mix] && "Aggiungi il mix croccante alla frutta poco prima di servire.",
-      p[:powder] &&
-        "Stemperando le arachidi in polvere con poca acqua ottieni una salsa. Distribuiscila sulla frutta.",
-      p[:peanut] &&
-        "Lavora la crema di arachidi con qualche goccia d’acqua tiepida e versala a filo sulla frutta.",
-      p[:nuts] &&
-        "Trita grossolanamente le #{p.nuts} e distribuiscile sulla frutta per dare croccantezza."
-    ])
+    dish(
+      [
+        p.fruit,
+        p[:peanut] || p[:powder] || p[:chocolate] || p[:nut_spread],
+        p[:nuts] || p[:trail_mix]
+      ],
+      [
+        fruit(p.fruit),
+        p[:chocolate] && "Riduci il fondente in scaglie sottili e distribuiscilo sulla frutta.",
+        p[:trail_mix] && "Aggiungi il mix croccante alla frutta poco prima di servire.",
+        p[:powder] &&
+          "Stemperando le arachidi in polvere con poca acqua ottieni una salsa. Distribuiscila sulla frutta.",
+        p[:peanut] &&
+          "Lavora la crema di arachidi con qualche goccia d’acqua tiepida e versala a filo sulla frutta.",
+        p[:nut_spread] &&
+          "Mescola la #{p.nut_spread} fino a renderla omogenea e versala a filo sulla frutta.",
+        p[:nuts] &&
+          "Trita grossolanamente le #{p.nuts} e distribuiscile sulla frutta per dare croccantezza."
+      ]
+    )
   end
 
   def build("frutta-yogurt", p) do
@@ -541,16 +613,26 @@ defmodule Dispensa.DynamicRecipes.PantryInstructions do
         do: "la bevanda di #{p.drink}",
         else: "circa 3,5 ml di acqua per grammo di fiocchi"
 
-    dish(["porridge", p[:drink] && "bevanda di #{p.drink}", p[:fruit] || p[:puree], p[:peanut]], [
-      fruit(p[:fruit]),
-      "Tosta brevemente i fiocchi in un pentolino. Unisci #{liquid}.",
-      p[:fruit] && "Aggiungi metà della frutta per addolcire la base.",
-      "Cuoci dolcemente secondo la confezione, mescolando finché i fiocchi sono morbidi. Se si asciugano troppo aggiungi poca acqua.",
-      p[:puree] && "A fuoco spento incorpora la #{p.puree}.",
-      p[:peanut] &&
-        "Stempera la crema di arachidi in un cucchiaio di porridge caldo e incorporala.",
-      p[:fruit] && "Completa con la frutta rimasta."
-    ])
+    dish(
+      [
+        "porridge",
+        p[:drink] && "bevanda di #{p.drink}",
+        p[:fruit] || p[:puree],
+        p[:peanut] || p[:nut_spread]
+      ],
+      [
+        fruit(p[:fruit]),
+        "Tosta brevemente i fiocchi in un pentolino. Unisci #{liquid}.",
+        p[:fruit] && "Aggiungi metà della frutta per addolcire la base.",
+        "Cuoci dolcemente secondo la confezione, mescolando finché i fiocchi sono morbidi. Se si asciugano troppo aggiungi poca acqua.",
+        p[:puree] && "A fuoco spento incorpora la #{p.puree}.",
+        p[:peanut] &&
+          "Stempera la crema di arachidi in un cucchiaio di porridge caldo e incorporala.",
+        p[:nut_spread] &&
+          "Stempera la #{p.nut_spread} in un cucchiaio di porridge caldo e incorporala.",
+        p[:fruit] && "Completa con la frutta rimasta."
+      ]
+    )
   end
 
   def build("biscotti", _) do
@@ -648,6 +730,18 @@ defmodule Dispensa.DynamicRecipes.PantryInstructions do
     ])
   end
 
+  def build("tartine", p) when is_map_key(p, :cakes) or is_map_key(p, :savory_spread) do
+    spread = p[:hummus] || p[:savory_spread]
+
+    dish(["Tartine di #{p[:cakes] || p[:bread]}", spread, p[:tomato]], [
+      p[:cakes] && "Distribuisci le gallette sul piatto senza sovrapporle.",
+      p[:bread] && "Taglia il pane in fette sottili.",
+      "Mescola la crema e stendila in modo uniforme sulla base.",
+      p[:tomato] && "Lava e taglia i pomodorini. Lasciali scolare e disponili sulla crema.",
+      "Servi subito per evitare che la base si ammorbidisca."
+    ])
+  end
+
   def build(id, p) when id in ["panino-hummus", "tartine"] do
     base = if id == "tartine", do: "Tartine di #{p.bread}", else: "Panino di #{p.bread}"
 
@@ -681,6 +775,14 @@ defmodule Dispensa.DynamicRecipes.PantryInstructions do
     dish(["#{p.pasta} con #{p.pesto}"], [
       "Pesa la pasta a secco e cuocila secondo le istruzioni della confezione. Tieni da parte un po’ di acqua di cottura.",
       "Stempera il pesto in una ciotola con poca acqua di cottura. Scola la pasta e mescolala al pesto fuori dal fuoco."
+    ])
+  end
+
+  def build("pasta-pomodoro", %{ready_sauce: sauce} = p) do
+    dish(["#{p.pasta} con #{sauce}"], [
+      "Pesa la pasta a secco e lessala seguendo la confezione. Tieni da parte poca acqua di cottura.",
+      "Scalda il condimento già pronto seguendo le istruzioni della confezione.",
+      "Scola la pasta e mescolala al sugo caldo. Aggiungi un cucchiaio di acqua di cottura se il sugo è troppo denso."
     ])
   end
 
