@@ -9,6 +9,10 @@ defmodule DispensaWeb.PantryPreview do
   @slots Kitchen.slots()
   @modes ~w(schedule any instant express cook)
   @days ~w(0 1 2 3 4 5 6)
+  @limits [5, 10, 15, 20, 30, 45, 60]
+  @by_value Map.new(@limits, &{Integer.to_string(&1), &1})
+
+  def limits, do: @limits
 
   def open(a) do
     date = if Date.before?(a.date, a.today), do: a.today, else: a.date
@@ -45,29 +49,40 @@ defmodule DispensaWeb.PantryPreview do
     food = Map.get(filters, "use_food", p.food)
 
     cond do
-      food in [nil, ""] ->
-        start(a, date, slot, time, p.swap, nil)
+      not is_nil(food) and food != "" and
+          not (is_binary(food) and Map.has_key?(a.b["stock"], food)) ->
+        p
 
-      is_binary(food) and Map.has_key?(a.b["stock"], food) ->
-        start(a, date, slot, time, p.swap, food)
+      filters["max_total"] not in [nil, ""] and not is_map_key(@by_value, filters["max_total"]) ->
+        p
 
       true ->
-        p
+        total =
+          if Map.has_key?(filters, "max_total"),
+            do: @by_value[filters["max_total"]],
+            else: p.max_total
+
+        start(a, date, slot, time, p.swap, if(food != "", do: food), total)
     end
   end
 
   def change(a, _), do: a.pantry
 
-  def use_hint(%{pantry: p} = a), do: start(a, p.date, p.slot, p.hint, p.swap, p.food)
+  def use_hint(%{pantry: %{hint: :more_time} = p} = a),
+    do: start(a, p.date, p.slot, p.time, p.swap, p.food)
+
+  def use_hint(%{pantry: p} = a),
+    do: start(a, p.date, p.slot, p.hint, p.swap, p.food, p.max_total)
 
   def next(%{pantry: %{exhausted: true} = p} = a) do
-    start(a, p.date, p.slot, p.time, p.swap, p.food)
+    start(a, p.date, p.slot, p.time, p.swap, p.food, p.max_total)
   end
 
   def next(%{pantry: p} = a) do
     skipped = [p.offer.recipe["id"] | p.skip]
+    seen = MapSet.put(p.seen, Enum.sort(Map.keys(p.offer.items)))
 
-    case suggest(a, %{p | skip: skipped}) do
+    case suggest(a, %{p | skip: skipped, seen: seen}) do
       %{reason: :unavailable} -> %{p | exhausted: true}
       result -> result
     end
@@ -84,14 +99,25 @@ defmodule DispensaWeb.PantryPreview do
     end
   end
 
-  defp start(a, date, slot, time, swap, food) do
-    with_hint(a, query(a, date, slot, time, swap, food))
+  defp start(a, date, slot, time, swap, food, total \\ nil) do
+    with_hint(a, query(a, date, slot, time, swap, food, total))
   end
 
-  defp with_hint(a, %{reason: :unavailable, mode: mode} = p) when mode != "any" do
-    case plan(a, %{p | mode: "any"}) do
-      {:ok, offer, _} -> Map.put(p, :hint, offer.recipe["mode"])
-      _ -> p
+  # Suggest changing only one constraint and only after checking that
+  # the proposed change really leaves a dish for the selected product.
+  defp with_hint(a, %{reason: :unavailable} = p) do
+    case p.mode != "any" && plan(a, %{p | mode: "any"}) do
+      {:ok, offer, _} ->
+        Map.put(p, :hint, offer.recipe["mode"])
+
+      _ ->
+        case p.max_total && plan(a, %{p | max_total: nil}) do
+          {:ok, offer, _} ->
+            Map.merge(p, %{hint: :more_time, required_total: offer.recipe["total"]})
+
+          _ ->
+            p
+        end
     end
   end
 
@@ -116,7 +142,7 @@ defmodule DispensaWeb.PantryPreview do
     |> Enum.sort_by(fn {id, expiry} -> {expiry, String.downcase(a.foods[id]["name"]), id} end)
   end
 
-  defp query(a, date, slot, time, swap, food) do
+  defp query(a, date, slot, time, swap, food, total \\ nil) do
     week = Kitchen.week_id(date)
     day = Date.day_of_week(date) - 1
     k = {day, slot}
@@ -130,6 +156,8 @@ defmodule DispensaWeb.PantryPreview do
       day: day,
       slot: slot,
       food: food,
+      max_total: total,
+      seen: MapSet.new(),
       time: time,
       mode: if(time == "schedule", do: scheduled, else: time),
       scheduled: scheduled,
@@ -148,7 +176,9 @@ defmodule DispensaWeb.PantryPreview do
   end
 
   defp plan(a, p) do
-    filters = {{p.day, p.slot}, p.mode, p.skip, p.food}
+    filters =
+      p |> Map.take([:mode, :skip, :food, :max_total, :seen]) |> Map.put(:key, {p.day, p.slot})
+
     Kitchen.stock_meal(a.b, p.week, a.foods, a.base_recipes, filters, a.today)
   end
 end

@@ -36,7 +36,7 @@ defmodule Dispensa.DynamicRecipes do
       for id <- skipped ++ vetoes,
           r = body["recipes"][id] || recipes[id],
           slot in (r["slots"] || []),
-          into: MapSet.new(),
+          into: opts[:seen] || MapSet.new(),
           do: Enum.sort(Map.keys(r["items"]))
 
     if MapSet.size(excluded) == 0 do
@@ -111,6 +111,8 @@ defmodule Dispensa.DynamicRecipes do
     for template <- layouts,
         Enum.all?(template.roles, fn {role, _} -> Map.has_key?(groups, role) end),
         parts <- variants(template, groups, context),
+        Planner.fits_total?(Templates.total(template, parts), context.max_total),
+        not already_shown?(parts, context.seen),
         is_nil(context.use_food) or Enum.any?(parts, &(&1.id == context.use_food)),
         id = variant_id(template, parts),
         not skipped?(id, context) do
@@ -127,6 +129,11 @@ defmodule Dispensa.DynamicRecipes do
     |> Enum.take(@per_family)
   end
 
+  defp already_shown?(_, nil), do: false
+
+  defp already_shown?(parts, seen),
+    do: MapSet.member?(seen, Enum.sort(Enum.map(parts, & &1.id)))
+
   # A heating clarification must not bypass a veto or replace the same
   # bowl already on the menu just because it has a new version.
   defp skipped?("auto-bowl-v2-" <> digest = id, context) do
@@ -142,9 +149,10 @@ defmodule Dispensa.DynamicRecipes do
   defp relevant?(_, _, opts) when not is_map_key(opts, :requested), do: true
 
   defp relevant?(template, requested, opts) do
-    Enum.any?(requested, fn {_, slot} = key ->
-      slot in template.slots and Planner.fits_mode?(template, opts.modes[key])
-    end)
+    Planner.fits_total?(template.total, opts[:max_total]) and
+      Enum.any?(requested, fn {_, slot} = key ->
+        slot in template.slots and Planner.fits_mode?(template, opts.modes[key])
+      end)
   end
 
   defp context(body, stock_only, requested, opts) do
@@ -155,6 +163,8 @@ defmodule Dispensa.DynamicRecipes do
       stock: Stock.on_day(body["stock"], day, opts),
       stock_only: stock_only,
       use_food: if(stock_only, do: opts[:use_food]),
+      max_total: opts[:max_total],
+      seen: opts[:seen],
       day: day,
       prices: opts[:prices] || %{},
       remaining: opts[:remaining],

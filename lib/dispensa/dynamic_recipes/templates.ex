@@ -216,6 +216,9 @@ defmodule Dispensa.DynamicRecipes.Templates do
   def version(template, [%{flavour: :reheat} | _]), do: Map.get(template, :version, 1) + 1
   def version(template, _), do: Map.get(template, :version, 1)
 
+  def total(template, [%{flavour: :reheat} | _]), do: template.total + 2
+  def total(template, _), do: template.total
+
   def build(template, id, parts) do
     {name, steps} =
       if template[:flexible] do
@@ -225,15 +228,14 @@ defmodule Dispensa.DynamicRecipes.Templates do
         instructions(template.id, Enum.map(parts, & &1.label))
       end
 
-    {total, steps} =
+    steps =
       if hd(parts).flavour == :reheat do
-        {template.total + 2,
-         [
-           "Scalda il cereale precotto secondo le istruzioni della confezione prima di comporre il piatto."
-           | steps
-         ]}
+        [
+          "Scalda il cereale precotto secondo le istruzioni della confezione prima di comporre il piatto."
+          | steps
+        ]
       else
-        {template.total, steps}
+        steps
       end
 
     %{
@@ -244,7 +246,7 @@ defmodule Dispensa.DynamicRecipes.Templates do
       "items" => Map.new(parts, &{&1.id, &1.amount}),
       "mode" => template.mode,
       "minutes" => template.minutes,
-      "total" => total,
+      "total" => total(template, parts),
       "steps" => steps,
       "pizza" => false
     }

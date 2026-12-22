@@ -129,6 +129,7 @@ defmodule Dispensa.Planner do
 
     servings =
       for r <- suggestible_recipes(Map.values(all), foods),
+          fits_total?(r["total"], opts[:max_total]),
           items <- Portions.options(r, foods, ratio, if(opts.stock_only, do: opts.stock)),
           do: prepare(Map.put(r, "items", items), foods, opts)
 
@@ -239,6 +240,11 @@ defmodule Dispensa.Planner do
 
   def fits_mode?(meal, mode),
     do: mode in [nil, "any", meal.mode] or (mode == "express" and meal.mode == "instant")
+
+  # An explicit deadline includes waiting, cooling and reheating. An
+  # unknown duration cannot be relied on to meet that deadline.
+  def fits_total?(_, nil), do: true
+  def fits_total?(minutes, limit), do: is_integer(minutes) and minutes > 0 and minutes <= limit
 
   def stocked?(items, stock) do
     Enum.all?(items, fn {id, quantity} -> Stock.quantity(Map.get(stock, id, 0)) >= quantity end)

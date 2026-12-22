@@ -261,8 +261,21 @@ defmodule Dispensa.Kitchen do
   def stock_meal(body, week, foods, recipes, {k, mode, skip}, today),
     do: stock_meal(body, week, foods, recipes, {k, mode, skip, nil}, today)
 
-  def stock_meal(body, week, foods, recipes, {{day, _} = k, mode, skip, food}, %Date{} = today)
-      when k in @keys and mode in @modes and is_list(skip) and (is_nil(food) or is_binary(food)) do
+  def stock_meal(body, week, foods, recipes, {k, mode, skip, food}, today) do
+    request = %{key: k, mode: mode, skip: skip, food: food, max_total: nil}
+    stock_meal(body, week, foods, recipes, request, today)
+  end
+
+  def stock_meal(
+        body,
+        week,
+        foods,
+        recipes,
+        %{key: {day, _} = k, mode: mode, skip: skip, food: food, max_total: limit} = request,
+        %Date{} = today
+      )
+      when k in @keys and mode in @modes and is_list(skip) and (is_nil(food) or is_binary(food)) and
+             (is_nil(limit) or (is_integer(limit) and limit > 0)) do
     date = Date.add(Date.from_iso8601!(week), day)
     current = meals(body, week)[key(k)]
 
@@ -278,7 +291,14 @@ defmodule Dispensa.Kitchen do
 
       true ->
         hints = Costs.planning(body, foods, week, today)
-        filters = [avoid: skip, use_food: food, hints: hints]
+
+        filters = [
+          avoid: skip,
+          use_food: food,
+          max_total: limit,
+          seen: request[:seen],
+          hints: hints
+        ]
 
         case plan(body, week, foods, recipes, {:swap, k, mode, true}, today, filters) do
           {:ok, draft} ->
@@ -416,6 +436,8 @@ defmodule Dispensa.Kitchen do
       stock: body["stock"],
       stock_only: stock_only,
       use_food: filters[:use_food],
+      max_total: filters[:max_total],
+      seen: filters[:seen],
       stores: body["stores"],
       requested: requested,
       locks: locks,

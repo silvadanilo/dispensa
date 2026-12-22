@@ -27,13 +27,26 @@
     </select>
   </label>
   <label>
-    Tempo per cucinare
+    Preparazione
     <select name="time">
       <option value="schedule" selected={p.time == "schedule"}>
         Dal menù · {mode(p.scheduled)}
       </option>
       <option :for={k <- ~w(any instant express cook)} value={k} selected={p.time == k}>
         {mode(k)}
+      </option>
+    </select>
+  </label>
+  <label>
+    Pronto entro
+    <select name="max_total">
+      <option value="" selected={is_nil(p.max_total)}>Nessun limite</option>
+      <option
+        :for={mins <- DispensaWeb.PantryPreview.limits()}
+        value={mins}
+        selected={p.max_total == mins}
+      >
+        {mins} min
       </option>
     </select>
   </label>
@@ -76,7 +89,12 @@
         phx-click="pantry-hint"
         phx-value-ref={p.ref}
       >
-        <.icon name="time" /> Vedi una proposta · {mode(p.hint)}
+        <.icon name="time" />
+        <%= if p.hint == :more_time do %>
+          Togli il limite · Proposta da {p.required_total} min
+        <% else %>
+          Vedi una proposta · {mode(p.hint)}
+        <% end %>
       </button>
       <small>
         <%= if p.food do %>
@@ -102,6 +120,9 @@
     <div role="status">
       <h3>{r["name"]}</h3>
       <small>{mode(r["mode"])} · {r["minutes"]} min attivi · {r["total"]} min totali</small>
+      <small :if={p.max_total}>
+        Il limite di {p.max_total} min comprende cottura e attese stimate.
+      </small>
       <small :if={r["total"] == 480} class="warn">Prepara la base la sera prima.</small>
     </div>
     <.nutrition t={Planner.totals(p.offer.products, p.offer.items)} />

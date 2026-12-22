@@ -31,6 +31,34 @@ defmodule Dispensa.PantryTest do
   defp kitchen(stock), do: Map.put(Kitchen.initial(), "stock", stock)
   defp plan(b, c, filters), do: Kitchen.stock_meal(b, @week, c.foods, c.recipes, filters, @today)
 
+  test "a total time cap includes waiting, heating and the full curated preparation", c do
+    lunch = %{key: {1, "lunch"}, mode: "express", skip: [], food: nil, max_total: 20}
+    assert {:ok, offer, _} = plan(kitchen(@pesto), c, lunch)
+    assert offer.recipe["total"] == 20
+    assert {:error, :unavailable} = plan(kitchen(@pesto), c, %{lunch | max_total: 19})
+    assert {:error, :invalid} = plan(kitchen(@pesto), c, %{lunch | max_total: 0})
+
+    breakfast = %{lunch | key: {1, "breakfast"}, mode: "instant", max_total: 60}
+    oats = kitchen(%{"avena" => 60, "alpro-cacao" => 240})
+    assert {:error, :unavailable} = plan(oats, c, breakfast)
+    assert {:ok, rested, _} = plan(oats, c, %{breakfast | max_total: nil})
+    assert rested.recipe["total"] == 480
+
+    hot = kitchen(%{"riso-pronto" => 220, "ceci" => 160})
+    assert {:error, :unavailable} = plan(hot, c, %{lunch | max_total: 5})
+    assert {:ok, reheated, _} = plan(hot, c, %{lunch | max_total: 7})
+    assert reheated.recipe["total"] == 7
+
+    soup = kitchen(c.recipes["toscana"]["items"])
+    assert {:ok, curated, _} = plan(soup, c, %{lunch | max_total: 9})
+    assert curated.recipe["id"] == "toscana"
+    assert {:error, :unavailable} = plan(soup, c, %{lunch | max_total: 8})
+    unknown = update_in(c.recipes, ["toscana"], &Map.delete(&1, "total"))
+    assert {:error, :unavailable} = plan(soup, %{c | recipes: unknown}, %{lunch | max_total: 9})
+    request = Map.put(lunch, :seen, MapSet.new([Enum.sort(Map.keys(soup["stock"]))]))
+    assert {:error, :unavailable} = plan(soup, c, request)
+  end
+
   test "incomplete pantries yield a real serving, with no shopping or debit until logged", c do
     for {slot, mode, stock, family} <- @examples do
       input = kitchen(stock)

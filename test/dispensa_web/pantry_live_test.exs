@@ -224,6 +224,46 @@ defmodule DispensaWeb.PantryLiveTest do
     assert now.version == old.version + 1
   end
 
+  test "the total time filter survives changes, suggestions and restart without altering the schedule",
+       c do
+    view = open(c, Map.put(@stock, "passata", 150))
+    old = Kitchen.load(:home)
+    preview(view)
+    change = fn fields -> view |> form("#pantry-filters", fields) |> render_change() end
+    change.(max_total: "10", use_food: "pasta")
+    assert has_element?(view, "#pantry-hint", "Togli il limite")
+    refute has_element?(view, "#pantry-confirm")
+    view |> element("#pantry-hint") |> render_click()
+    assert has_element?(view, "#pantry-offer")
+    assert has_element?(view, ~s|[name=max_total] option[value=""][selected]|)
+    change.(max_total: "20", time: "instant")
+    assert has_element?(view, "#pantry-hint", "Veloce")
+    view |> element("#pantry-hint") |> render_click()
+    assert has_element?(view, "#pantry-offer", "20 min totali")
+    assert has_element?(view, "#pantry-dose-ld-pesto-basilico")
+    another(view)
+    assert has_element?(view, "#pantry-next", "Ricomincia")
+    another(view)
+    assert has_element?(view, ~s|[name=max_total] option[value="20"][selected]|)
+    assert has_element?(view, "[name=use_food] option[value=pasta][selected]")
+    filters(view, "dinner", "schedule")
+
+    render_change(view, "pantry-preview", %{
+      "day" => to_string(c.day),
+      "slot" => "lunch",
+      "time" => "any",
+      "max_total" => "999"
+    })
+
+    assert has_element?(view, "#pantry-offer", "Cena")
+    assert Kitchen.load(:home) == old
+    confirm(view)
+    saved = Kitchen.load(:home)
+    assert meal(c, "dinner")["items"] == @amounts
+    assert saved.body["weeks"][c.week]["modes"] == old.body["weeks"][c.week]["modes"]
+    assert saved.body["stock"] == old.body["stock"]
+  end
+
   test "empty pantry, time, unavailable slot and locked meals are actionable with no write", c do
     view = open(c, %{})
     before = Kitchen.load(:home)
