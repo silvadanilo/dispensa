@@ -5,7 +5,7 @@ defmodule Dispensa.Kitchen do
   """
   use Ecto.Schema
   import Ecto.Changeset
-  alias Dispensa.{DynamicRecipes, Product, Repo, Planner, Stores}
+  alias Dispensa.{Costs, DynamicRecipes, Planner, Product, Repo, Stock, Stores}
   @primary_key {:key, :string, autogenerate: false}
   schema "kitchen_documents" do
     field :body, :map
@@ -242,10 +242,110 @@ defmodule Dispensa.Kitchen do
     end
   end
 
+  def generate(body, week, foods, recipes, {:swap, k, mode, true}, %Date{} = today) do
+    skip = List.wrap(meals(body, week)[key(k)]["id"])
+
+    case stock_meal(body, week, foods, recipes, {k, mode, skip}, today) do
+      {:ok, _, draft} -> {:ok, draft}
+      _ -> {:error, "Nessuna alternativa con le scorte disponibili per questo pasto."}
+    end
+  end
+
   def generate(body, week, foods, recipes, change, today),
     do: plan(body, week, foods, recipes, change, today)
 
-  defp plan(body, week, foods, recipes, change, today) do
+  @doc """
+  A single-meal preview, with no writes. The caller can exclude previously
+  shown recipes and must verify the same offer again before saving the draft.
+  """
+  def stock_meal(body, week, foods, recipes, {k, mode, skip}, today),
+    do: stock_meal(body, week, foods, recipes, {k, mode, skip, nil}, today)
+
+  def stock_meal(body, week, foods, recipes, {k, mode, skip, food}, today) do
+    request = %{key: k, mode: mode, skip: skip, food: food, max_total: nil}
+    stock_meal(body, week, foods, recipes, request, today)
+  end
+
+  def stock_meal(
+        body,
+        week,
+        foods,
+        recipes,
+        %{key: {day, _} = k, mode: mode, skip: skip, food: food, max_total: limit} = request,
+        %Date{} = today
+      )
+      when k in @keys and mode in @modes and is_list(skip) and (is_nil(food) or is_binary(food)) and
+             (is_nil(limit) or (is_integer(limit) and limit > 0)) do
+    date = Date.add(Date.from_iso8601!(week), day)
+    current = meals(body, week)[key(k)]
+
+    cond do
+      Date.before?(date, today) ->
+        {:error, :past}
+
+      !editable?(current) ->
+        {:error, :locked}
+
+      not Enum.any?(body["stock"], fn {_, q} -> q > 0 end) ->
+        {:error, :empty}
+
+      true ->
+        hints = Costs.planning(body, foods, week, today)
+
+        filters = [
+          avoid: skip,
+          use_food: food,
+          max_total: limit,
+          seen: request[:seen],
+          hints: hints
+        ]
+
+        case plan(body, week, foods, recipes, {:swap, k, mode, true}, today, filters) do
+          {:ok, draft} ->
+            meal = meals(draft, week)[key(k)]
+            all = recipes |> Map.merge(body["recipes"]) |> Map.merge(draft["recipes"])
+            recipe = recipe(meal, all)
+            amounts = meal["items"] || recipe["items"]
+            expires = Map.take(hints.expiries, Map.keys(amounts))
+            shared = shared_stock(body, week, k, all, amounts, hints)
+
+            offer = %{
+              recipe: recipe,
+              items: amounts,
+              products: Map.take(foods, Map.keys(amounts)),
+              expires: expires,
+              shared: shared,
+              replaces: recipe(current, all)["name"]
+            }
+
+            {:ok, offer, draft}
+
+          {:error, _} ->
+            {:error, :unavailable}
+        end
+    end
+  end
+
+  def stock_meal(_, _, _, _, _, _), do: {:error, :invalid}
+
+  # A single serving is checked against today's real stock. Show when
+  # using it leaves less than the other unlogged meals would need.
+  defp shared_stock(body, week, selected, recipes, amounts, hints) do
+    meals = meals(body, week)
+
+    left =
+      for {day, _} = k <- @keys,
+          k != selected and day >= hints.first_day,
+          m = meals[key(k)],
+          !m["done"],
+          reduce: Stock.new(body["stock"]) do
+        balance -> Stock.reserve(balance, items(m, recipes) || %{}, day, hints)
+      end
+
+    for {id, q} <- amounts, Stock.quantity(left.left[id] || 0) < q, do: id
+  end
+
+  defp plan(body, week, foods, recipes, change, today, filters \\ []) do
     prev = body["weeks"][week] || empty_week(week)
 
     seed = prev["seed"] + 1
@@ -254,10 +354,12 @@ defmodule Dispensa.Kitchen do
     saved = prev["modes"] || %{}
 
     first_day =
-      if today && old != %{} && (change == :all or match?({:week, _}, change)),
+      if today && body["weeks"][week] && (change == :all or match?({:week, _}, change)),
         do: Date.diff(today, Date.from_iso8601!(week)),
         else: 0
 
+    # Locks protect saved meals. A missing past meal has no lock and
+    # must also stay outside the set the planner can fill.
     active_keys = for {day, _} = k <- @keys, day >= first_day, do: k
 
     {requested, modes, stock_only, avoid} =
@@ -283,10 +385,9 @@ defmodule Dispensa.Kitchen do
           {keys, saved, false, %{}}
 
         {:swap, k, m, home} ->
-          {[k], select_mode(body, saved, k, m), home, %{k => [get_in(old, [key(k), "id"])]}}
+          avoid = filters[:avoid] || [get_in(old, [key(k), "id"])]
+          {[k], select_mode(body, saved, k, m), home, %{k => avoid}}
       end
-
-    recipes = DynamicRecipes.expand(recipes, foods, body, stock_only)
 
     locked =
       for {day, _} = k <- @keys,
@@ -301,8 +402,15 @@ defmodule Dispensa.Kitchen do
         if m["items"] do
           id = "snapshot-" <> key(k)
 
+          original = body["recipes"][m["id"]] || recipes[m["id"]] || %{}
+
           r =
-            Map.merge(recipes[m["id"]] || %{}, %{"id" => id, "slots" => [], "items" => m["items"]})
+            Map.merge(original, %{
+              "id" => id,
+              "original_id" => m["id"],
+              "slots" => [],
+              "items" => m["items"]
+            })
 
           {Map.put(ls, k, id), [r | rs]}
         else
@@ -310,6 +418,7 @@ defmodule Dispensa.Kitchen do
         end
       end)
 
+    hints = filters[:hints] || if today, do: Costs.planning(body, foods, week, today), else: %{}
     t = body["targets"]
 
     opts = %{
@@ -326,6 +435,9 @@ defmodule Dispensa.Kitchen do
       recipe_ratings: body["recipe_ratings"],
       stock: body["stock"],
       stock_only: stock_only,
+      use_food: filters[:use_food],
+      max_total: filters[:max_total],
+      seen: filters[:seen],
       stores: body["stores"],
       requested: requested,
       locks: locks,
@@ -335,39 +447,18 @@ defmodule Dispensa.Kitchen do
       modes: Map.new(@keys, &{&1, modes[key(&1)] || weekly_mode(body, &1)})
     }
 
-    # Explicit planning also takes the remaining budget into account.
-    opts =
-      if today && not match?({:swap, _, _, _}, change),
-        do: Map.merge(opts, Dispensa.Costs.planning(body, foods, week, today)),
-        else: opts
-
+    opts = Map.merge(opts, hints)
+    recipes = DynamicRecipes.expand(recipes, foods, body, stock_only, opts)
     plan = Planner.portion_plan(foods, Map.values(recipes) ++ snapshots, opts)
 
     with :ok <- check_plan(change, plan, opts, old) do
-      # For individual edits, keep even historical dishes whose ingredients
-      # can no longer be loaded into the optimiser. The same holds for past days.
-      retained =
-        if match?({:meals, _}, change),
-          do: old,
-          else:
-            for(
-              {day, _} = k <- @keys,
-              day < first_day,
-              m = old[key(k)],
-              into: %{},
-              do: {key(k), m}
-            )
+      # A missing historical product can keep a lock out of the optimiser.
+      # Always preserve the saved meal in that case, including on a swap.
+      retained = Map.new(locked, fn {k, meal} -> {key(k), meal} end)
 
       next =
-        for {k, serving} <- plan, into: retained do
-          meal =
-            cond do
-              locks[k] -> old[key(k)]
-              serving.items == recipes[serving.id]["items"] -> %{"id" => serving.id}
-              true -> %{"id" => serving.id, "items" => serving.items}
-            end
-
-          {key(k), meal}
+        for {k, serving} <- plan, not Map.has_key?(locks, k), into: retained do
+          {key(k), planned_meal(recipes[serving.id], serving, stock_only)}
         end
 
       week_plan = Map.merge(prev, %{"meals" => next, "modes" => modes, "seed" => seed})
@@ -386,7 +477,22 @@ defmodule Dispensa.Kitchen do
     end
   end
 
-  defp prune_dynamic_recipes(body) do
+  @doc "Keep the serving and any pantry-specific directions with this occurrence only."
+  def planned_meal(recipe, serving, stock_only) do
+    meal =
+      if is_nil(recipe["template"]) and serving.items == recipe["items"],
+        do: %{"id" => serving.id},
+        else: %{"id" => serving.id, "items" => serving.items}
+
+    override = recipe["pantry"]
+
+    if stock_only && is_map(override) && map_size(override) > 0,
+      do: Map.put(meal, "pantry", Map.take(override, ~w(name steps))),
+      else: meal
+  end
+
+  @doc "Retain generated recipes used by a meal or vote, along with all private recipes."
+  def prune_dynamic_recipes(body) do
     used =
       for {_, w} <- body["weeks"] || %{},
           {_, m} <- w["meals"] || %{},
@@ -420,6 +526,11 @@ defmodule Dispensa.Kitchen do
 
   defp check_plan(_, _, _, _), do: :ok
 
+  def recipe(%{"id" => id, "pantry" => override}, recipes) when is_map(override),
+    do: Map.merge(recipes[id] || %{}, Map.take(override, ~w(name steps)))
+
+  def recipe(m, recipes), do: recipes[m["id"]]
+
   def items(m, recipes), do: m["items"] || get_in(recipes, [m["id"], "items"]) || %{}
 
   def add(a, b) when is_map(b),
@@ -430,14 +541,17 @@ defmodule Dispensa.Kitchen do
   def sum(meals, recipes),
     do: Enum.reduce(meals, %{}, fn {_, m}, acc -> add(acc, items(m, recipes)) end)
 
-  def shopping(meals, recipes, foods, stock, choices \\ []) do
-    need = meals |> Enum.reject(fn {_, m} -> m["done"] end) |> sum(recipes)
+  def shopping(meals, recipes, foods, stock, choices \\ [], hints \\ %{}) do
+    balance =
+      for {key, m} <- meals, !m["done"], reduce: Stock.new(stock) do
+        current ->
+          day = key |> String.first() |> String.to_integer()
+          Stock.reserve(current, items(m, recipes), day, hints)
+      end
 
-    for {id, q} <- need,
-        remaining = Product.round_qty(q - Map.get(stock, id, 0)),
-        remaining > 0 do
+    for {id, q} <- balance.needed, remaining = Product.round_qty(q), remaining > 0 do
       f = foods[id]
-      packs = if f["pack"], do: ceil(Float.round(remaining / f["pack"], 10))
+      packs = Stock.packs(remaining, f["pack"])
 
       %{
         id: id,
@@ -456,7 +570,7 @@ defmodule Dispensa.Kitchen do
 
     {next, stock} =
       if m["done"] do
-        {Map.drop(m, ["done", "used"]), add(body["stock"], m["used"] || %{})}
+        {Map.drop(m, ["done", "used", "trial"]), add(body["stock"], m["used"] || %{})}
       else
         used =
           for {id, q} <- items(m, recipes),
@@ -488,7 +602,7 @@ defmodule Dispensa.Kitchen do
     body = Map.put(body, field, votes)
 
     if value == 1 do
-      # Invalidate pending suggestions, including those in already opened weeks.
+      # Invalidate affected suggestions in all open weeks, preserving the past.
       weeks =
         Map.new(body["weeks"], fn {week, w} ->
           first_day = if today, do: Date.diff(today, Date.from_iso8601!(week)), else: 0

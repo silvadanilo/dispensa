@@ -1,5 +1,5 @@
 <% m = if @panel == "meal", do: @meals[Kitchen.key({@day, @slot})] %>
-<% r = @recipes[m["id"]] %>
+<% r = Kitchen.recipe(m, @recipes) %>
 <p class="eyebrow">{slotname(@slot)} · {datelabel(@date)}</p>
 <h2 id="pop-title">{if m, do: r["name"], else: "Componi il pasto"}</h2>
 <div :if={m} class="row">
@@ -16,8 +16,8 @@
   title="Dettagli nutrizionali"
   targets={%{}}
 />
-<small :if={m && m["items"] && !m["pin"] && !m["done"]}>
-  Porzioni adattate ai tuoi obiettivi.
+<small :if={m && m["items"] && m["items"] != r["items"] && !m["pin"] && !m["done"]}>
+  Le dosi di questo pasto sono diverse da quelle della ricetta base.
 </small>
 <small :if={Enum.any?(@edit, fn {id, _} -> @foods[id]["estimated"] end)}>
   Il totale comprende valori stimati.
@@ -104,6 +104,13 @@
     <li :for={step <- r["steps"]}>{step}</li>
   </ol>
 </div>
+<%= if m && r["template"] do %>
+  <%= if m["done"] do %>
+    <.cooking_trial meal={m} draft={@trial_edit} />
+  <% else %>
+    <.previous_trial body={@b} id={m["id"]} items={@edit} date={@date} limit={nil} />
+  <% end %>
+<% end %>
 <div :if={m}>
   <h3>Quanto ti piace questo piatto?</h3>
   <.vote id={m["id"]} value={@b["recipe_ratings"][m["id"]]} field="recipe_ratings" />

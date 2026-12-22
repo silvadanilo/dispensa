@@ -85,15 +85,24 @@ defmodule Dispensa.PlanningCostsTest do
     change = %{"after" => 250, "unit" => "g", "expiry" => @week}
     b = put_in(body, ["imports", "a", "changes"], %{"a" => change})
     assert pick(b) == "a"
+    # On Tuesday a Monday gap is in the past. Check expiry on a slot
+    # the planner may still edit and keep the historical gap empty.
+    tuesday = update_in(b, ["weeks", @week, "meals"], &Map.delete(&1, "1-breakfast"))
+
+    assert {:ok, planned} =
+             Kitchen.generate(tuesday, @week, @foods, @recipes, :all, ~D[2025-01-07])
+
+    refute Kitchen.meals(planned, @week)["0-breakfast"]
+    assert Kitchen.meals(planned, @week)["1-breakfast"]["id"] == "b"
 
     # On Tuesday Monday's expiry has passed. The gap moves to a day still open to planning.
-    tuesday =
+    with_history =
       update_in(b, ["weeks", @week, "meals"], fn meals ->
         {breakfast, rest} = Map.pop!(meals, "1-breakfast")
         Map.put(rest, "0-breakfast", breakfast)
       end)
 
-    assert pick(tuesday, ~D[2025-01-07], "1-breakfast") == "b"
+    assert pick(with_history, ~D[2025-01-07], "1-breakfast") == "b"
     assert pick(put_in(b, ["imports", "a", "changes", "a", "expiry"], "2025-01-05")) == "b"
 
     for stale <- [

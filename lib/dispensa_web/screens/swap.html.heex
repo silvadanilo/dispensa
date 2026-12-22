@@ -1,7 +1,7 @@
 <% m = @meals[Kitchen.key({@day, @slot})] %>
 <p class="eyebrow">{slotname(@slot)} · {datelabel(@date)}</p>
 <h2 id="pop-title">Cosa ti va?</h2>
-<p :if={m} class="muted">{@recipes[m["id"]]["name"]}</p>
+<p :if={m} class="muted">{Kitchen.recipe(m, @recipes)["name"]}</p>
 <button :if={m["pin"]} class="secondary" phx-click="pin" phx-value-slot={@slot}>
   <.icon name="pin" />Sblocca il pasto per cambiarlo
 </button>
@@ -28,6 +28,7 @@
     <label class="check">
       <input type="checkbox" name="home" value="yes" />Solo con quello che ho in casa
     </label>
+    <small>Con le sole scorte puoi vedere il piatto prima di fissarlo nel menù.</small>
     <button class="primary">
       <.icon name="change" />{if m, do: "Suggerisci un altro piatto", else: "Suggerisci un piatto"}
     </button>
@@ -37,10 +38,39 @@
     <.icon name="plus" />Componi il tuo pasto
   </button>
   <h3>Oppure scegli tu</h3>
-  <button :for={r <- options(assigns)} class="option" phx-click="choose" phx-value-id={r["id"]}>
+  <form id="find-dish" phx-change="find-dish" phx-submit="find-dish">
+    <input
+      type="search"
+      name="query"
+      value={@ingredient_search}
+      maxlength="100"
+      aria-label="Cerca per piatto o ingrediente"
+      placeholder="Cerca per piatto o ingrediente"
+      phx-debounce="180"
+    />
+  </form>
+  <% choices = options(assigns) %>
+  <small :if={choices == []} role="status">
+    {if @ingredient_search == "",
+      do: "Nessun piatto disponibile con queste preferenze.",
+      else: "Nessun piatto trovato. Prova un altro ingrediente."}
+  </small>
+  <button :for={r <- choices} class="option" phx-click="choose" phx-value-id={r["id"]}>
     <img width="50" height="50" alt="" src={"/art/#{art(r["id"],@slot)}.svg"} />
     <span>
-      {r["name"]}<small>{if r["template"], do: "Dal catalogo · " }{mode(r["mode"])} · {round(Planner.totals(@foods,r["items"]).kcal)} kcal</small>
+      {r["name"]}
+      <small>
+        {if r["template"], do: "Dal catalogo · "}{mode(r["mode"])} · {round(
+          Planner.totals(@foods, r["items"]).kcal
+        )} kcal
+      </small>
+      <small :if={r["total"]}>
+        <%= if r["minutes"] == r["total"] do %>
+          {r["total"]} min
+        <% else %>
+          {r["minutes"]} min attivi · {r["total"]} min totali
+        <% end %>
+      </small>
     </span>
     <.icon name="next" />
   </button>

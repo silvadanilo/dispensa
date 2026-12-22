@@ -68,6 +68,8 @@
           {new_product(assigns)}
         <% "swap" -> %>
           {swap(assigns)}
+        <% "pantry" -> %>
+          {pantry_preview(assigns)}
         <% _ -> %>
           {meal_editor(assigns)}
       <% end %>

@@ -21,7 +21,7 @@
             <h3>{slotname(row.slot)}</h3>
             <div :for={{label, meal} <- [{"Prima", row.before}, {"Dopo", row.after}]}>
               <span class="eyebrow">{label}</span>
-              <strong>{@recipes[meal["id"]]["name"]}</strong>
+              <strong>{Kitchen.recipe(meal, @recipes)["name"]}</strong>
               <small :for={{id, qty} <- Enum.sort(Kitchen.items(meal, @recipes))}>
                 {fmt(qty)} {@foods[id]["unit"]} · {@foods[id]["name"]} {@foods[id]["brand"]}
               </small>
@@ -64,7 +64,7 @@
               Pasto da registrare
               <select name="slot" disabled={@busy}>
                 <option :for={{slot, m} <- @pending} value={slot} selected={slot == @slot}>
-                  {slotname(slot)} · {@recipes[m["id"]]["name"]}
+                  {slotname(slot)} · {Kitchen.recipe(m, @recipes)["name"]}
                 </option>
               </select>
             </label>
@@ -212,7 +212,7 @@
                 Scambia {String.downcase(slotname(@slot))} con
                 <select name="swap" disabled={@busy}>
                   <option :for={{slot, m} <- @pending} :if={slot != @slot} value={slot}>
-                    {slotname(slot)} · {@recipes[m["id"]]["name"]}
+                    {slotname(slot)} · {Kitchen.recipe(m, @recipes)["name"]}
                   </option>
                 </select>
               </label>

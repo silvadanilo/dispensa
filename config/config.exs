@@ -24,6 +24,8 @@ config :phoenix, :filter_parameters, [
   "shelf",
   "lot",
   "quantity",
+  "trial",
+  "use_food",
   "photo",
   "transcript",
   "password",

@@ -4,15 +4,168 @@ defmodule Dispensa.Portions do
   keeps its ingredients. Portions are evaluated after rounding against
   the label, pantry and preferences. The base serving remains available.
   """
+  alias Dispensa.Stock
+  alias Dispensa.DynamicRecipes.Remainders
+
   # Units used in the original recipes (one wrap, one bar, one burger).
   @unit %{
     "barretta" => 55,
     "piadina" => 100,
+    "ld-piadina" => 120,
+    "pizza-marinara" => 375,
     "burger" => 110,
     "burger-melanzane" => 100,
     "es-720154" => 50,
     "kr-gallette-di-riso-integrale-al-cioccolato-fondente-90-g" => 18
   }
+
+  @links %{
+    "legumi-sugo" => [[:legume, :ready_sauce, :sauce]],
+    "insalata-pesto" => [[:legume, :pesto, :savory_spread]],
+    "crema-cacao" => [[:silken, :cocoa, :maple]],
+    "gnocchi" => [[:gnocchi, :sauce, :ready_sauce, :tomato, :pesto]],
+    "fiocchi-freddi" => [[:oats, :drink, :yogurt, :choc_drink]],
+    "crema-fondente" => [[:silken, :chocolate]],
+    "pasta-ragu-secco" => [[:dry_ragu, :sauce]],
+    "porridge" => [[:oats, :drink]],
+    "biscotti" => [[:oats, :banana]],
+    "french-toast" => [[:sweet_bread, :banana, :drink]],
+    "pasta-pesto" => [[:pasta, :pesto]],
+    "pasta-hummus" => [[:pasta, :hummus]],
+    "pasta-tofu" => [[:pasta, :tofu, :silken, :herb_tofu, :smoked_tofu]],
+    "pasta-limone" => [[:pasta, :lemon, :oil, :tahini]],
+    "riso-tofu" => [[:rice, :tofu, :tempeh], [:peanut, :tahini, :soy_sauce, :lemon]]
+  }
+  @proportional Map.keys(@links)
+
+  # Store the products that must scale together. A smaller garnish
+  # should not shrink the entire plate, e.g. tomatoes on pesto pasta.
+  @whole [:marinara, :soy_burger, :wrap]
+
+  # Three wraps to the 360 g pack. The weight is specific to this
+  # barcode. Other wraps cannot inherit it from the pack size alone.
+  def base(:wrap, %{"barcode" => "4056489043034", "pack" => 360}, _), do: 120
+
+  # A ready grain can use a single pouch instead of opening a second
+  # for the last few grams. Do not apply this to dry weights or batters.
+  def base(:grain, %{"pack" => size}, amount)
+      when is_number(size) and size < amount and size * 10 >= amount * 9 and size == trunc(size),
+      do: trunc(size)
+
+  def base(_, _, amount), do: amount
+
+  # For the two verified microwave packs, keep whole pieces where the
+  # piece size is known. A new ID can only use the full 200 g portion.
+  defp whole?(:microwave_burger, id), do: not Map.has_key?(@unit, id)
+  defp whole?(role, _), do: role in @whole
+
+  def link_products(recipe, parts) do
+    r = link_ratios(recipe, parts)
+
+    case for(part <- parts, whole?(part.role, part.id), do: part.id) do
+      [] -> r
+      ids -> Map.put(r, "whole", ids)
+    end
+  end
+
+  defp link_ratios(%{"template" => family} = recipe, parts) when family in @proportional do
+    links =
+      for roles <- @links[family],
+          ids = for(part <- parts, part.role in roles, do: part.id),
+          length(ids) > 1,
+          do: ids
+
+    Map.put(recipe, "linked", links)
+  end
+
+  defp link_ratios(recipe, _), do: recipe
+
+  def minimum(q), do: ceil(q * 0.7)
+  def minimum(role, id, q), do: if(whole?(role, id), do: q, else: minimum(id, q))
+
+  def minimum(id, q) do
+    case @unit[id] do
+      nil -> minimum(q)
+      size -> ceil(minimum(q) / size) * size
+    end
+  end
+
+  # In a pantry request even an unconfigured profile can use a partly
+  # opened pack. Never change a recipe's identity or shrink a fixed unit.
+  def options(%{"pairs" => pairs} = r, foods, ratio, stock) when is_map(stock) do
+    {recipe, available} = Remainders.combined(r, stock, pairs)
+
+    recipe
+    |> options(foods, ratio, available)
+    |> Enum.map(&Remainders.split(&1, stock, pairs))
+    |> Enum.filter(fn items ->
+      Enum.all?(items, fn {id, q} -> q > 0 and q <= (stock[id] || 0) end)
+    end)
+  end
+
+  def options(%{"template" => family} = r, foods, ratio, stock)
+      when is_binary(family) and is_map(stock) do
+    # Saved variants predating role links used one common scale.
+    coupled = r["linked"] || if(family in @proportional, do: [Map.keys(r["items"])], else: [])
+    fit(r, foods, ratio, stock, coupled)
+  end
+
+  def options(%{"pizza" => true} = r, foods, ratio, _), do: options(r, foods, ratio)
+
+  def options(%{"pantry" => pantry} = r, foods, ratio, stock)
+      when is_map(pantry) and is_map(stock) do
+    # Keep the whole reviewed recipe in proportion. Its directions can
+    # depend on the ratio between any two ingredients.
+    fit(r, foods, ratio, stock, [Map.keys(r["items"])])
+  end
+
+  def options(r, foods, ratio, _), do: options(r, foods, ratio)
+
+  defp fit(%{"items" => base} = r, foods, ratio, stock, linked) do
+    available =
+      Map.new(base, fn {id, _} -> {id, floor(Stock.quantity(Map.get(stock, id, 0)))} end)
+
+    whole = Map.take(base, r["whole"] || [])
+
+    if Enum.all?(base, fn {id, q} -> available[id] >= (whole[id] || minimum(id, q)) end) do
+      options(r, foods, ratio)
+      |> Enum.map(fn items ->
+        clipped =
+          Map.new(items, fn {id, q} -> {id, in_range(id, min(q, available[id]), base[id])} end)
+
+        for ids <- linked, Enum.any?(ids, &(items[&1] > available[&1])), reduce: clipped do
+          fitted ->
+            limit = Enum.min(for id <- ids, do: available[id] / base[id])
+            Map.merge(fitted, proportional(Map.take(base, ids), limit))
+        end
+      end)
+      |> Enum.map(&Map.merge(&1, whole))
+      |> Enum.uniq()
+    else
+      []
+    end
+  end
+
+  defp in_range(id, q, base) do
+    bounded = min(max(q, minimum(id, base)), floor(base * 1.3))
+
+    case @unit[id] do
+      nil -> bounded
+      size -> floor(bounded / size) * size
+    end
+  end
+
+  # Pack rounding a liquid independently can change the consistency of
+  # a batter or sauce. Use the same scale and round to whole g/ml once.
+  defp proportional(base, scale) do
+    Map.new(base, fn {id, q} ->
+      {id, in_range(id, round(q * scale), q)}
+    end)
+  end
+
+  def ratio(%{"set" => true, "kcal" => kcal, "protein" => protein}), do: ratio(kcal, protein)
+  def ratio(_), do: nil
+  def ratio(kcal, protein), do: {kcal / 2400, protein / kcal}
 
   def options(%{"pizza" => true} = r, _, _), do: [r["items"]]
   def options(r, _, nil), do: [r["items"]]
@@ -21,22 +174,37 @@ defmodule Dispensa.Portions do
     # Stay close to a useful serving, including for very high or low
     # manual targets. Don't scale an earlier day's scaled quantities.
     centre = min(max(ratio, 0.6), 1.85)
-    factors = balance(r["items"], foods, protein_per_kcal)
 
     adjusted =
-      for offset <- [-0.15, 0.0, 0.15], weights <- [%{}, factors] do
-        scale = min(max(centre + offset, 0.55), 1.9)
+      if r["template"] in @proportional do
+        for offset <- [-0.15, 0.0, 0.15], do: proportional(r["items"], centre + offset)
+      else
+        adjustments = [%{}, balance(r["items"], foods, protein_per_kcal)]
 
-        Map.new(r["items"], fn {id, q} ->
-          factor = scale * Map.get(weights, id, 1)
-          grams = amount(id, q * min(max(factor, 0.4), 2), foods[id]["pack"])
-          # Keep the new assembly recipes close to their culinary proportions.
-          if r["template"] do
-            {id, min(max(grams, ceil(q * 0.7)), floor(q * 1.3))}
-          else
-            {id, grams}
-          end
-        end)
+        for offset <- [-0.15, 0.0, 0.15], weights <- adjustments do
+          scale = min(max(centre + offset, 0.55), 1.9)
+
+          Map.new(r["items"], fn {id, q} ->
+            factor = scale * Map.get(weights, id, 1)
+            grams = amount(id, q * min(max(factor, 0.4), 2), foods[id]["pack"])
+            # Keep the new assembly recipes close to their culinary proportions.
+            if r["template"] do
+              {id, in_range(id, grams, q)}
+            else
+              {id, grams}
+            end
+          end)
+        end
+      end
+
+    adjusted =
+      case r["whole"] do
+        nil ->
+          adjusted
+
+        ids ->
+          whole = Map.take(r["items"], ids)
+          Enum.map(adjusted, &Map.merge(&1, whole))
       end
 
     Enum.uniq([r["items"] | adjusted])

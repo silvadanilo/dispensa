@@ -91,6 +91,32 @@ defmodule Dispensa.StoresTest do
     end
   end
 
+  test "Bennet uses the shared packs and calculates purchases from drained weights" do
+    foods = Kitchen.catalog("catalog")
+    edamame = "tg-bonduelle-il-tuo-tocco-edamame-al-naturale"
+
+    for id <- ~w(ceci soia burger es-109188 tg-bonduelle-lenticchie-in-lattina
+          tg-mezete-hummus-classico-gourmet tg-sacla-hummus-di-ceci-senza-glutine
+          tg-alpro-soia-fermentata-alla-vaniglia tg-alpro-soia-fermentata-al-mango) ++ [edamame] do
+      food = Map.fetch!(foods, id)
+      assert URI.parse(food["also_at"]["Bennet"]).host == "www.bennet.com"
+      assert Stores.shop(food, ["Bennet"]) == "Bennet"
+      assert Stores.shop(food, []) == food["store"]
+    end
+
+    for {id, grams} <- [{"ceci", 265}, {edamame, 130}] do
+      food = foods[id]
+      assert food["pack"] == grams and grams == food["drained_g"]
+      assert food["net_g"] > grams
+      assert Enum.count(foods, fn {_, f} -> f["barcode"] == food["barcode"] end) == 1
+      meals = %{"1-lunch" => %{"items" => %{id => grams + 1}}}
+      assert [%{shop: "Bennet", packs: 2}] = Kitchen.shopping(meals, %{}, foods, %{}, ["Bennet"])
+
+      assert [%{id: ^id, need: ^grams, shop: "Bennet", packs: 1}] =
+               Kitchen.shopping(meals, %{}, foods, %{id => 1}, ["Bennet"])
+    end
+  end
+
   test "one product has a single shopping line even if more than one shop stocks it" do
     foods = %{
       "soia" => %{

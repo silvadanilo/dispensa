@@ -25,6 +25,61 @@ defmodule DispensaWeb.HomeLiveTest do
   defp body, do: Kitchen.load(:home).body
   defp meals(week), do: Kitchen.meals(body(), week)
 
+  test "search a cooked dish by ingredient, inspect timing and preserve it across regeneration",
+       %{view: view, week: week, conn: conn} do
+    before = body()
+    view |> element("#dish-lunch [phx-value-panel=swap]") |> render_click()
+    view |> form("#find-dish", query: "inesistente") |> render_change()
+    assert has_element?(view, "#pop-swap [role=status]", "Nessun piatto trovato")
+    refute has_element?(view, "#pop-swap .option")
+    view |> form("#find-dish", query: "  RAGU DI TOFU ") |> render_change()
+    assert has_element?(view, "#pop-swap [phx-value-id^=auto-pasta-ragu-]", "ragù di tofu")
+    view |> form("#find-dish", query: "Soffritto") |> render_change()
+    selector = "#pop-swap .option[phx-value-id^=auto-pasta-legumi-]"
+    assert has_element?(view, selector, "10 min attivi · 25 min totali")
+    refute has_element?(view, "#pop-swap [phx-value-id^=auto-bowl-]")
+    assert body() == before
+
+    [id | _] =
+      LazyHTML.from_fragment(render(view))
+      |> LazyHTML.query(selector)
+      |> LazyHTML.attribute("phx-value-id")
+
+    view |> element("#pop-swap [phx-value-id='#{id}']") |> render_click()
+    saved = body()["recipes"][id]
+    assert saved["items"]["soffritto"] == 40
+    assert meals(week)["0-lunch"] == %{"id" => id, "pin" => true}
+    view |> form(".regen", mode: "instant") |> render_submit()
+    assert meals(week)["0-lunch"]["id"] == id
+    assert body()["recipes"][id] == saved
+    assert body()["stock"] == before["stock"]
+    {:ok, again, _} = live(recycle(conn), "/")
+    render_click(again, "day", %{"value" => "0"})
+    assert has_element?(again, "#dish-lunch img[src='/art/pasta.svg']")
+    again |> element("#dish-lunch .dish-main") |> render_click()
+    assert has_element?(again, "#pop-meal li", "sgocciolati")
+    assert has_element?(again, "#pop-meal", "25 min totali")
+    assert has_element?(again, "#pop-meal", "10 min attivi")
+  end
+
+  test "a stale breakfast choice never overwrites a concurrent save or reports success", %{
+    view: view,
+    week: week,
+    conn: conn
+  } do
+    render_click(view, "panel", %{"panel" => "swap", "slot" => "breakfast"})
+    {:ok, other, _} = live(recycle(conn), "/")
+    render_click(other, "day", %{"value" => "0"})
+    render_click(other, "done", %{"slot" => "breakfast"})
+    saved = Kitchen.load(:home)
+    assert Kitchen.meals(saved.body, week)["0-breakfast"]["done"]
+    render_click(view, "choose", %{"id" => "limone-cruesli"})
+    assert has_element?(view, ".notice.error", "altro dispositivo")
+    refute has_element?(view, ".notice.info")
+    assert has_element?(view, "#dish-breakfast.logged")
+    assert Kitchen.load(:home) == saved
+  end
+
   test "a shared arrival supplies a new idea without changing saved meals or overriding a later filter",
        %{view: view, week: week} do
     render_submit(view, "save-stores", %{"stores" => ["Crai"], "strict" => "yes"})
@@ -51,7 +106,12 @@ defmodule DispensaWeb.HomeLiveTest do
 
     Repo.insert!(%Kitchen{key: "catalog.v1.barcode", body: %{"added" => %{id => soy}}})
     send(view.pid, :catalog_changed)
-    render_click(view, "product", %{"id" => id})
+    render_click(view, "nav", %{"tab" => "catalog"})
+    render_change(view, "search", %{"query" => "", "store" => "Crai", "filter" => "recent"})
+    suggestion = ".discover [phx-value-id='#{id}']"
+    assert has_element?(view, suggestion <> " .fit-reasons", "proteine")
+    assert has_element?(view, suggestion, "Idea veloce")
+    view |> element(suggestion) |> render_click()
     assert has_element?(view, "#pop-product .suggest", "mirtilli")
     assert body() == old
 
@@ -118,13 +178,14 @@ defmodule DispensaWeb.HomeLiveTest do
     view: view,
     conn: conn
   } do
+    # Open a partial week from the outset. Regenerating a saved past
+    # week is no longer allowed to erase meals to create test gaps.
+    render_submit(view, "save-stores", %{"stores" => ["Crai"], "strict" => "yes"})
     render_click(view, "week", %{"step" => "-7"})
     [week, _] = Map.keys(body()["weeks"]) |> Enum.sort()
 
-    doc = Kitchen.load(:home)
-    previous = Map.reject(meals(week), fn {k, _} -> String.ends_with?(k, "-breakfast") end)
-    assert map_size(previous) == 21
-    {:ok, _} = Kitchen.save(doc, put_in(doc.body, ["weeks", week, "meals"], previous))
+    previous = meals(week)
+    assert map_size(previous) < 28
 
     # Simulate a socket mounted on the last Sunday, before the week ended.
     sunday = Date.add(Date.from_iso8601!(week), 6)
@@ -360,12 +421,15 @@ defmodule DispensaWeb.HomeLiveTest do
              Map.values(body()["foods"])
   end
 
-  test "a one-star ingredient disappears from unpinned suggestions", %{view: view} do
-    # A coming week, so that no meal is protected as already past.
+  test "a one-star ingredient changes only affected pending suggestions", %{
+    view: view,
+    week: week
+  } do
+    before = meals(week)
     render_click(view, "week", %{"step" => "7"})
-    render_click(view, "day", %{"value" => "0"})
-    [_, week] = Map.keys(body()["weeks"]) |> Enum.sort()
-    lunch = meals(week)["0-lunch"]
+    [_, future] = Map.keys(body()["weeks"]) |> Enum.sort()
+    planned = meals(future)
+    lunch = planned["0-lunch"]
     [id | _] = Map.keys(Kitchen.items(lunch, recipes()))
     render_click(view, "product", %{"id" => id})
     render_click(view, "rate", %{"field" => "ratings", "id" => id, "value" => "1"})
@@ -373,9 +437,23 @@ defmodule DispensaWeb.HomeLiveTest do
 
     recipes = recipes()
 
-    refute Enum.any?(meals(week), fn {_, meal} ->
+    next = meals(future)
+
+    refute Enum.any?(next, fn {_, meal} ->
              Map.has_key?(Kitchen.items(meal, recipes), id)
            end)
+
+    for {key, meal} <- planned, not Map.has_key?(Kitchen.items(meal, recipes), id) do
+      assert next[key] == meal
+    end
+
+    today = DispensaWeb.Display.today_in_rome()
+    first = Date.diff(today, Date.from_iso8601!(week))
+    after_vote = meals(week)
+
+    for {key, meal} <- before, String.to_integer(String.first(key)) < first do
+      assert after_vote[key] == meal
+    end
   end
 
   test "valid targets regenerate the menu while retaining logged and pinned meals", %{
@@ -692,6 +770,39 @@ defmodule DispensaWeb.HomeLiveTest do
     refute body()["ratings"]["toscana"]
   end
 
+  test "the shopping list uses a confirmed balance only through the expiry day", %{
+    conn: conn,
+    week: week
+  } do
+    doc = Kitchen.load(:home)
+    monday = Date.add(Date.from_iso8601!(week), 7)
+    future = Kitchen.week_id(monday)
+    foods = Kitchen.catalog("catalog")
+    {:ok, planned} = Kitchen.generate(doc.body, future, foods, recipes(), :all, monday)
+    meal = %{"id" => "pane-banana-cacao", "pin" => true}
+    change = %{"unit" => "g", "after" => 1000, "expiry" => future}
+
+    b =
+      planned
+      |> put_in(["weeks", future, "meals", "0-breakfast"], meal)
+      |> put_in(["weeks", future, "meals", "1-breakfast"], meal)
+      |> put_in(["stock", "banana"], 1000)
+      |> Map.put("imports", %{"sample" => %{"changes" => %{"banana" => change}}})
+
+    {:ok, saved} = Kitchen.save(doc, b)
+    {:ok, view, _} = live(recycle(conn), "/")
+    render_click(view, "week", %{"step" => "7"})
+    render_click(view, "day", %{"value" => "0"})
+    render_click(view, "nav", %{"tab" => "shopping"})
+    assert has_element?(view, ".muted", "dopo una scadenza confermata")
+    assert has_element?(view, "[phx-click=buy][phx-value-id=banana]")
+    render_change(view, "range", %{"range" => "today"})
+    refute has_element?(view, "[phx-click=buy][phx-value-id=banana]")
+    render_click(view, "day", %{"value" => "1"})
+    assert has_element?(view, "[phx-click=buy][phx-value-id=banana]")
+    assert Kitchen.load(:home) == saved
+  end
+
   test "shopping list can be limited to a single selected day", %{view: view, week: week} do
     render_click(view, "nav", %{"tab" => "shopping"})
     render_change(view, "range", %{"range" => "today"})
@@ -706,6 +817,35 @@ defmodule DispensaWeb.HomeLiveTest do
 
     assert Enum.count(LazyHTML.from_fragment(render(view)) |> LazyHTML.query(".item")) ==
              map_size(expected)
+  end
+
+  test "a purchase from a tab left open overnight cannot silently change quantity", %{view: view} do
+    render_click(view, "nav", %{"tab" => "shopping"})
+    before = Kitchen.load(:home)
+    [row | _] = :sys.get_state(view.pid).socket.assigns.shopping
+
+    # Simulate the smaller quantity shown while more stock was still usable.
+    :sys.replace_state(view.pid, fn state ->
+      a = state.socket.assigns
+      stale = [%{row | buy: row.buy / 2} | tl(a.shopping)]
+
+      socket =
+        Phoenix.Component.assign(state.socket,
+          today: Date.add(a.today, -1),
+          shopping: stale
+        )
+
+      %{state | socket: socket}
+    end)
+
+    selector = "[phx-click=buy][phx-value-id='#{row.id}']"
+    view |> element(selector) |> render_click()
+    assert has_element?(view, ".notice.error", "quantità")
+    assert Kitchen.load(:home) == before
+    assert row in :sys.get_state(view.pid).socket.assigns.shopping
+    view |> element(selector) |> render_click()
+    assert body()["stock"][row.id] == row.buy
+    assert body()["weeks"] == before.body["weeks"]
   end
 
   test "a lookup is queued for preview and does not add a product", %{view: view} do
@@ -773,12 +913,13 @@ defmodule DispensaWeb.HomeLiveTest do
   end
 
   test "saving strict mode validates stores and optional regeneration preserves locks", %{
-    view: view
+    view: view,
+    week: this_week
   } do
-    # A coming week, so that no meal is protected as already past.
+    # Use a full future week even when today is not Monday.
+    history = meals(this_week)
     render_click(view, "week", %{"step" => "7"})
-    render_click(view, "day", %{"value" => "0"})
-    [_, week] = Map.keys(body()["weeks"]) |> Enum.sort()
+    week = this_week |> Date.from_iso8601!() |> Date.add(7) |> Date.to_iso8601()
     render_click(view, "done", %{"slot" => "breakfast"})
     render_click(view, "pin", %{"slot" => "lunch"})
     original = body()
@@ -794,6 +935,7 @@ defmodule DispensaWeb.HomeLiveTest do
     })
 
     assert body()["weeks"][week]["seed"] > original["weeks"][week]["seed"]
+    assert meals(this_week) == history
     current = meals(week)
 
     for k <- ["0-breakfast", "0-lunch"],

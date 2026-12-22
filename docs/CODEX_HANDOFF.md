@@ -1,6 +1,44 @@
 # Dispensa — passaggio a Codex Cloud
 
-Ultima verifica: 22 dicembre 2026. Questa pagina integra il [README](../README.md), non lo sostituisce. Aggiornare le informazioni temporali alla fine dei compiti; non usare gli SHA storici come ref correnti senza verificare.
+Ultima verifica del 22 dicembre 2026. Questa pagina integra il [README](../README.md). Verificare sempre i riferimenti Git prima di riprendere il lavoro. Le sezioni numerate riportano lo storico.
+
+## Cucina con le scorte su `master`, 22 dicembre 2026
+
+Integrata la revisione `d50bfba` di `feature/ricette-dinamiche` su `master` a partire da `2ae317e`, con le colazioni di `a3f7b5b` e la separazione fra code dei test e dei deploy. Nessuna nuova migrazione o dipendenza. Sul merge locale sono passati il controllo delle dipendenze bloccate, la formattazione e 541 test con avvisi trattati come errori, seme 44 e PostgreSQL 17.7 isolato.
+
+Il push autorizzato avvia il [workflow di rilascio](https://github.com/silvadanilo/dispensa/actions/workflows/dokku-deploy.yml?query=branch%3Amaster+event%3Apush). Per l’esito di test, invio a Dokku e controllo HTTPS consultare la run associata al commit di merge. Il collaudo dei percorsi autenticati riportato qui è locale e usa dati sintetici.
+
+- [Uso](../README.md#cucina-con-le-scorte) e [criteri del generatore](CUCINA_CON_LE_SCORTE.md). Dopo la prima anteprima in `4d6fcee` sono arrivati i residui compatibili in `c2ae47c`, il confronto fra prova privata in cucina e stime in `72943bb`, il riequilibrio dopo un fuori menù in `e76a5da`, le ultime tre tecniche in `b5a42e0` e l’indicazione di dose insufficiente in `eb4adaa`. L’anteprima non scrive nella cucina. La conferma fissa la porzione e solo la registrazione scarica le scorte.
+- [Prove con dispense sintetiche](CUCINA_CON_LE_SCORTE.md#riproduzione-delle-prove). Con un ingrediente mancante le 69 tecniche trovano una proposta in 218 casi su 298 mantenendo la modalità e in 236 a tempo libero. Con otto prodotti estratti dal catalogo i due campioni danno almeno un’idea in 39 e 34 cucine su 100. In 36.090 aggiunte di un prodotto alle combinazioni minime esaminate, nessuna tecnica ha perso tutte le varianti.
+- [Menù settimanale](RICETTE_DINAMICHE.md#risultati-riproducibili). 25 tecniche, 220 varianti e 62 ricette curate. Su 48 menù lo scarto settimanale medio dei carboidrati in Zero cucina scende dal 9,71% al 7,87%. Quello energetico sale dallo 0,67% all’1,15%. Il campione di 64 menù conferma la direzione. Cinque catene su 22, ciascuna con Base, coprono tutti i pasti in tutte le modalità.
+- Verificati dipendenze bloccate con cache locale, formattazione anche degli script, compilazione e suite con avvisi trattati come errori. Su macOS con Elixir 1.19.4, OTP 27.3.4 e PostgreSQL 17.7 sono passati 225 test mirati con seme 44 e 541 della suite con seme 986531. Su Linux ARM locale con Elixir 1.18.4, OTP 27.3.4.1 e PostgreSQL 18.7 sono passati 541 test con seme 44. I due script danno gli stessi risultati salvo i tempi. Database isolati e dati sintetici, nessuna chiamata a pagamento.
+- Chromium locale a 320, 360 e 390 px con tema chiaro e scuro. Verificati stati vuoti, filtri, dosi insufficienti, alternative, conferma, registrazione, prova in cucina, storno, due residui e fuori menù. Una ricarica immediata dopo la chiusura poteva essere interrotta dal ritorno nella cronologia. Con `c5be1ca` sono passati i sei percorsi e 36 ripetizioni di chiusura, ricarica e tasto Indietro. Nessun dispositivo fisico.
+
+[Prossimi interventi](PIANO_RICETTE.md#sviluppi-successivi-in-ordine-di-priorità) dopo il collaudo software. Restano da misurare tempi, resa e gradimento in cucina. Per estendere il catalogo privilegiare abbinamenti con pochi ingredienti e riscontri puntuali per i negozi meno coperti. Le scorte restano aggregate per prodotto. Le [fonti editoriali](FONTI_RICETTE.md) sono riferimenti per preparazioni originali. Nessun archivio esterno importato.
+
+Le indicazioni di ripresa e i collaudi riportati sotto sono storici. Per lo stato corrente usare questa sezione e verificare i riferimenti Git prima di intervenire.
+
+## Colazioni e ricette dinamiche, collaudo precedente del 22 dicembre 2026
+
+Lavoro locale su `feature/ricette-dinamiche`. La base verificata è `7eefb9a`. La correzione indipendente dei filtri di importazione ha aggiornato anche il ramo di lavoro durante il collaudo. Il confronto con `origin/feature/colazioni-automatiche` (`a3f7b5b`) ha dato 0 commit esclusivi della feature e 12 della base. Sono già presenti la correzione del cambio di data `2200f72`, il primo motore `910662a` e la documentazione `d70e45d`. Per questo sviluppo nessun push, merge su master, accesso alla produzione o deploy.
+
+- **Colazioni.** Eseguite le suite di `a3f7b5b` (363 test) e `d70e45d` (374), entrambe verdi. Corretti i casi in cui il limite di selezione nascondeva l’unico cereale compatibile o una confezione con quantità sufficiente. Un voto negativo preserva giorni passati e pasti fissati o registrati. I conflitti di versione non mostrano conferme di salvataggio.
+- **Motore.** [Flusso e misure](RICETTE_DINAMICHE.md) per 15 tecniche, 130 varianti e 62 ricette curate. Le prove con un arrivo sintetico coprono sia una colazione fredda sia il porridge. [Stock](../lib/dispensa/stock.ex) calcola la copertura delle scorte per data e la spesa in confezioni. Al cambio di giorno LiveView ricalcola la lista prima di registrare un acquisto. Nessuna modifica allo schema, ai prodotti, al ricettario statico o alle dipendenze.
+- **Ricerca.** [Fonti, licenze e limiti](FONTI_RICETTE.md) con esempi pubblicati per ogni tecnica. Nessuna raccolta importata e nessuna chiamata a pagamento. Le istruzioni e le dosi sono locali.
+- **Priorità successive.** [Piano e motivazioni](PIANO_RICETTE.md). Verificare in cucina le dosi e i tempi stimati, migliorare Zero cucina e la disponibilità per singolo negozio. Il saldo delle scorte rimane aggregato. Una pubblicazione richiede autorizzazione esplicita.
+
+### Collaudo del ramo di sviluppo
+
+| Prova | Risultato |
+|---|---|
+| macOS, Elixir 1.19.4, OTP 27.3.4, PostgreSQL 17.7 | 153 test mirati superati (seme 44). Suite completa con avvisi trattati come errori, 400 test superati sia con seme 0 sia con seme 41. |
+| Container Linux ARM64 locali, Elixir 1.18.4, OTP 27.3.4.1, PostgreSQL 18.7 | Ultima esecuzione con seme 41, 400 test superati. Vedi la nota sull’orologio. Versioni della CI, nessuna esecuzione su GitHub Actions per questo sviluppo. |
+| [Prova riproducibile](../scripts/verify_recipes.exs) | 48 menù adattivi completi su entrambi gli ambienti. Sul Mac anche 88 prove con un solo negozio, tutte con 7 colazioni, e misure sintetiche fino a 5.111 prodotti. |
+| Chromium locale a 320, 360 e 390 px con dati sintetici | Accesso, errore per filtro esclusivo senza negozi, pasti mancanti e ripristino, ricerca con e senza risultati, scelta, dettaglio, istruzioni e sblocco per tutte le 15 tecniche. Controllate lista della spesa e conferma di acquisto a 390 px. Nessun errore JavaScript o scorrimento orizzontale osservato. Nessun dispositivo fisico. |
+
+Verificati `mix deps.get --check-locked` nel setup, `mix format --check-formatted` anche sullo script, collegamenti locali e `git diff --check`. Database locali distinti per sviluppo e test. Nessun dato di una cucina reale.
+
+**Intermittenza Linux locale.** Durante alcune esecuzioni LiveView ha restituito una sessione invalida o un rinvio al login. Una prima esecuzione dei 400 test ha avuto un errore in `ImportIdentityLiveTest`. Anche il codice originale di `7eefb9a` ha mostrato il problema in test diversi. Una sonda temporanea nella sola copia di collaudo della base ha misurato tre arretramenti dell’orologio della macchina virtuale di 99 ms, a intervalli di dieci secondi, uno in corrispondenza dell’errore. È una causa plausibile. Nessuna modifica all’autenticazione, ai test di importazione o all’orologio. Se ricapita, controllare la sincronizzazione della macchina virtuale e ripetere su un host con orologio stabile.
 
 ## Colloquio con Astra, 22 dicembre 2026
 
@@ -144,7 +182,9 @@ Far approvare la revisione prima di un eventuale push o merge su master. Valutar
 - Controllare esplosione combinatoria con filtri preliminari, generazione limitata e ranking riproducibile; preservare identità stabile e snapshot/versione di ingredienti/porzioni/istruzioni per pasti salvati. Nessun cambiamento retroattivo ai pasti esistenti, scorte o diario. Prototipare dapprima colazioni e bowl/ricette semplici, poi estendere alle altre famiglie; eventuali chiamate AI solo opzionali, con i consensi e budget esistenti, mai indispensabili per generare il menù.
 - Introdurre feedback su piatti/varianti e test su qualità e ripetitività. Usare ingredienti e sostituzioni coerenti: non creare combinazioni casuali solo per raggiungere calorie/proteine.
 
-### Fonti di ispirazione, da valutare
+### Fonti di ispirazione individuate il 21 dicembre
+
+La [verifica del 22 dicembre](FONTI_RICETTE.md) aggiorna questa prima lista con i limiti riscontrati e altre fonti.
 Prima ricognizione web del 21/12/2026; non è stata effettuata alcuna importazione né verificata una licenza generale di riutilizzo.
 - [Vegolosi — ricette vegane](https://www.vegolosi.it/ricette-vegane/): archivio italiano con oltre 2.500 ricette dichiarate testate e fotografate, categorie per ingrediente e tipo di piatto.
 - [Cucina Botanica](https://www.cucinabotanica.com/): preparazioni vegetali semplici, tempi, ingredienti e suggerimenti di sostituzione; utile per il mercato italiano.
@@ -160,7 +200,7 @@ Nel task di ricerca confrontare copertura, veganismo effettivo, tempi, unità/in
 3. Produrre più varianti sensate per ogni famiglia supportata; calcolare i totali dai singoli prodotti e quantità, mantenere varietà e tempi reali, conservare snapshot dei pasti fissati/registrati e rispettare eccezioni.
 4. Test deterministici, regressione rispetto alle ricette statiche, convalida su casi sintetici realistici e verifica mobile; nessuna chiamata a pagamento necessaria. Prima misurare qualità dei candidati e costo computazionale, poi estendere progressivamente.
 
-## 7. Primo sviluppo delle ricette dinamiche
+## 7. Primo sviluppo delle ricette dinamiche in `910662a` (storico)
 
 [Dettagli, misure e fonti](RICETTE_DINAMICHE.md) · [Guida utente](../README.md#piatti-composti-dal-catalogo)
 

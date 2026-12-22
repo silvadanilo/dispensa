@@ -1,10 +1,43 @@
 defmodule DispensaWeb.Screens do
   use Phoenix.Component
-  alias Dispensa.{Kitchen, Planner, Product, Stores}
+  alias Dispensa.{CookingTrial, Kitchen, Planner, Product, Stores}
   alias Dispensa.Discovery.Ranking
   import DispensaWeb.Display
 
   embed_templates "screens/*"
+
+  defp previous_trial(assigns) do
+    observation = CookingTrial.previous(assigns.body, assigns.id, assigns.items, assigns.date)
+    assigns = assign(assigns, :observation, observation)
+
+    ~H"""
+    <small :if={@observation} class="previous-trial">
+      Ultima prova con queste dosi · {datelabel(@observation.date)} · {trial_summary(
+        @observation.trial
+      )}
+      <span
+        :if={@limit && @observation.trial["total"] && @observation.trial["total"] > @limit}
+        class="warn"
+      >
+        L’ultima volta hai superato il limite di tempo scelto.
+      </span>
+    </small>
+    """
+  end
+
+  defp trial_summary(trial) do
+    labels = Map.new(CookingTrial.textures())
+
+    [
+      trial["active"] && "#{trial["active"]} min attivi",
+      trial["cook"] && "#{trial["cook"]} min di cottura",
+      trial["total"] && "#{trial["total"]} min totali",
+      trial["yield_g"] && "#{trial["yield_g"]} g finali",
+      trial["texture"] && "consistenza #{String.downcase(labels[trial["texture"]])}"
+    ]
+    |> Enum.reject(&is_nil/1)
+    |> Enum.join(" · ")
+  end
 
   defp empty_meal(assigns, slot) do
     cooking = Kitchen.meal_mode(assigns.b, assigns.week, {assigns.day, slot})
@@ -127,13 +160,18 @@ defmodule DispensaWeb.Screens do
   defp ideas(a, id) do
     a.recipes
     |> Map.values()
-    |> Enum.filter(fn r ->
-      r["items"][id] && Planner.suggestible?(r, a.foods) && Kitchen.available?(a.b, r, a.foods)
-    end)
+    |> Enum.filter(&Map.has_key?(&1["items"], id))
+    |> ranked_ideas(a, ~w(instant express))
+  end
+
+  defp ranked_ideas(recipes, a, preferred_modes) do
+    recipes
+    |> Planner.suggestible_recipes(a.foods)
+    |> Enum.filter(&Kitchen.available?(a.b, &1, a.foods))
     |> Enum.sort_by(fn r ->
-      {r["mode"] not in ~w(instant express),
+      {r["mode"] not in preferred_modes,
        length(Stores.outside_items(r["items"], a.foods, a.prefs["preferred"])), r["minutes"],
-       r["name"]}
+       r["name"], r["id"]}
     end)
   end
 
@@ -141,25 +179,16 @@ defmodule DispensaWeb.Screens do
   # required, so new arrivals appear before any recipe uses them.
   # Pre-index eligible quick recipes once so lookup is O(R + F) instead of O(F * R).
   defp discover(list, a) do
-    quick_recipes =
+    quick =
       a.recipes
       |> Map.values()
-      |> Enum.filter(fn r ->
-        r["mode"] in ~w(instant express) && Planner.suggestible?(r, a.foods) &&
-          Kitchen.available?(a.b, r, a.foods)
-      end)
-      |> Enum.sort_by(fn r ->
-        {r["mode"] != "instant",
-         length(Stores.outside_items(r["items"], a.foods, a.prefs["preferred"])), r["minutes"],
-         r["name"]}
-      end)
+      |> Enum.filter(&(&1["mode"] in ~w(instant express)))
+      |> ranked_ideas(a, ["instant"])
 
     best_by_food =
-      Enum.reduce(quick_recipes, %{}, fn r, acc ->
-        Enum.reduce(Map.keys(r["items"] || %{}), acc, fn id, map ->
-          Map.put_new(map, id, r)
-        end)
-      end)
+      for r <- quick, {id, _} <- r["items"], reduce: %{} do
+        acc -> Map.put_new(acc, id, r)
+      end
 
     pairs =
       for f <- list,
@@ -194,12 +223,25 @@ defmodule DispensaWeb.Screens do
   end
 
   defp options(a) do
-    a.recipes
-    |> Map.values()
-    |> Enum.filter(fn r ->
-      (r["mode"] == "manual" or (a.slot in r["slots"] and Planner.suggestible?(r, a.foods))) and
-        Kitchen.available?(a.b, r, a.foods)
-    end)
+    query = search_text(String.trim(a.ingredient_search))
+    {manual, recipes} = Enum.split_with(Map.values(a.recipes), &(&1["mode"] == "manual"))
+    candidates = Enum.filter(recipes, &(a.slot in (&1["slots"] || [])))
+
+    (manual ++ Planner.suggestible_recipes(candidates, a.foods))
+    |> Enum.filter(&(Kitchen.available?(a.b, &1, a.foods) and matches_dish?(&1, a.foods, query)))
     |> sorted()
+  end
+
+  defp search_text(text) do
+    text |> String.downcase() |> String.normalize(:nfd) |> String.replace(~r/\p{Mn}/u, "")
+  end
+
+  defp matches_dish?(_, _, ""), do: true
+
+  defp matches_dish?(recipe, foods, query) do
+    String.contains?(search_text(recipe["name"]), query) or
+      Enum.any?(recipe["items"], fn {id, _} ->
+        String.contains?(search_text(foods[id]["name"] || ""), query)
+      end)
   end
 end

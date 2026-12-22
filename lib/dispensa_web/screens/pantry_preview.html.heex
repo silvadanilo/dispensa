@@ -1,0 +1,205 @@
+<% p = @pantry %>
+<% foods = DispensaWeb.PantryPreview.foods(assigns, p) %>
+<% expiry = Enum.find_value(foods, fn {id, day} -> if id == p.food, do: day end) %>
+<p class="eyebrow">In casa · Solo scorte</p>
+<h2 id="pop-title">Cosa preparo?</h2>
+<form id="pantry-filters" phx-change="pantry-preview" phx-submit="pantry-preview">
+  <label>
+    Giorno
+    <select name="day">
+      <option
+        :for={day <- 0..6}
+        :if={day == p.day or not Date.before?(Date.add(p.monday, day), @today)}
+        value={day}
+        selected={day == p.day}
+      >
+        <% date = Date.add(p.monday, day) %>
+        {if date == @today, do: "Oggi", else: short(date)} {Calendar.strftime(date, "%d/%m")}
+      </option>
+    </select>
+  </label>
+  <label>
+    Pasto
+    <select name="slot">
+      <option :for={slot <- Kitchen.slots()} value={slot} selected={slot == p.slot}>
+        {slotname(slot)}
+      </option>
+    </select>
+  </label>
+  <label>
+    Preparazione
+    <select name="time">
+      <option value="schedule" selected={p.time == "schedule"}>Dal menù</option>
+      <option :for={k <- ~w(any instant express cook)} value={k} selected={p.time == k}>
+        {mode(k)}
+      </option>
+    </select>
+    <small :if={p.time == "schedule"}>{mode(p.scheduled)}</small>
+  </label>
+  <label>
+    Pronto entro
+    <select name="max_total">
+      <option value="" selected={is_nil(p.max_total)}>Nessun limite</option>
+      <option
+        :for={mins <- DispensaWeb.PantryPreview.limits()}
+        value={mins}
+        selected={p.max_total == mins}
+      >
+        {mins} min
+      </option>
+    </select>
+  </label>
+  <label :if={foods != []}>
+    Prodotto da usare
+    <select name="use_food">
+      <option value="" selected={is_nil(p.food)}>Qualsiasi prodotto</option>
+      <option :for={{id, expiry} <- foods} value={id} selected={p.food == id}>
+        <% f = @foods[id] %>
+        {if expiry, do: "Scad. " <> datelabel(Date.add(p.monday, expiry)) <> " · "}{f["name"]} · {f[
+          "brand"
+        ] || f["store"]} · {fmt(@b["stock"][id])} {f["unit"]}
+      </option>
+    </select>
+  </label>
+</form>
+<div :if={p.reason} role="status" id="pantry-empty">
+  <%= case p.reason do %>
+    <% :empty -> %>
+      <p>
+        Non hai ancora scorte. Apri un prodotto in Scopri e indica la quantità che hai in casa.
+      </p>
+    <% :past -> %>
+      <p>Questa data è passata. Scegli un giorno da oggi in avanti.</p>
+    <% :locked -> %>
+      <p>Questo pasto è fissato o già registrato. Scegli un altro pasto o un’altra data.</p>
+    <% _ -> %>
+      <p>
+        Con queste scorte non trovo {if p.swap, do: "un’alternativa", else: "un piatto"} per {String.downcase(
+          slotname(p.slot)
+        )}.
+      </p>
+      <p :if={is_integer(expiry) and expiry < p.day} class="warn">
+        La scadenza registrata per {@foods[p.food]["name"]} precede la data del pasto.
+      </p>
+      <p :if={p[:unsupported]} id="pantry-unsupported">
+        Non ho ancora una preparazione automatica per {@foods[p.food]["name"]}.
+        Puoi usarlo in Menù → Cambia pasto → Componi il tuo pasto.
+      </p>
+      <p :if={p[:shortage]} id="pantry-shortage">
+        <% gap = p.shortage %>
+        <% food = @foods[gap.id] %> Per «{gap.name}» servono almeno
+        <b>{fmt(gap.needed)} {food["unit"]}</b>
+        di {food["name"]} ({food["brand"] || food["store"]}). Ne risultano {fmt(gap.have)} {food[
+          "unit"
+        ]} in casa.
+      </p>
+      <button
+        :if={p[:hint]}
+        id="pantry-hint"
+        class="primary"
+        phx-click="pantry-hint"
+        phx-value-ref={p.ref}
+      >
+        <.icon name="time" />
+        <%= case p.hint do %>
+          <% :more_time -> %>
+            Togli il limite · Proposta da {p.required_total} min
+          <% :other_slot -> %>
+            Vedi una proposta · {slotname(p.other_slot)}
+          <% timing -> %>
+            Vedi una proposta · {mode(timing)}
+        <% end %>
+      </button>
+      <small>
+        <%= if p.food do %>
+          Prova un altro prodotto o lascia la scelta a Dispensa.
+        <% else %>
+          Prova un altro pasto o cambia il tempo.
+        <% end %>
+        Controlla quantità, scadenze e voti. I prodotti personali sono disponibili solo nella composizione manuale.
+      </small>
+  <% end %>
+  <button
+    :if={p.reason in [:empty, :unavailable]}
+    class="secondary"
+    phx-click="nav"
+    phx-value-tab="catalog"
+  >
+    <.icon name="plus" /> Aggiorna le scorte
+  </button>
+</div>
+<%= if p.offer do %>
+  <% r = p.offer.recipe %>
+  <section id="pantry-offer" class="stack">
+    <div role="status">
+      <h3>{r["name"]}</h3>
+      <small>{mode(r["mode"])} · {r["minutes"]} min attivi · {r["total"]} min totali</small>
+      <small :if={p.max_total}>
+        Il limite di {p.max_total} min comprende cottura e attese stimate.
+      </small>
+      <small :if={r["total"] == 480} class="warn">Prepara la base la sera prima.</small>
+      <.previous_trial
+        :if={r["template"]}
+        body={@b}
+        id={r["id"]}
+        items={p.offer.items}
+        date={p.date}
+        limit={p.max_total}
+      />
+    </div>
+    <.nutrition t={Planner.totals(p.offer.products, p.offer.items)} />
+    <small :if={Enum.any?(p.offer.products, fn {_, food} -> food["estimated"] end)}>
+      Il totale comprende valori stimati.
+    </small>
+    <div>
+      <small>Per una persona · Dose e disponibilità</small>
+      <div
+        :for={{id, qty} <- Enum.sort(p.offer.items)}
+        class="pantry-dose"
+        id={"pantry-dose-#{id}"}
+      >
+        <% f = p.offer.products[id] %>
+        <span>
+          {f["name"]}<small>{f["brand"] || f["store"]}{if f["estimated"], do: " · stima"}</small>
+          <small :if={p.offer.expires[id]}>
+            Scadenza · {datelabel(Date.add(p.monday, p.offer.expires[id]))}
+          </small>
+        </span>
+        <span>
+          <b>{fmt(qty)} {f["unit"]}</b><small>su {fmt(@b["stock"][id])} {f["unit"]}</small>
+        </span>
+      </div>
+    </div>
+    <small :if={p.offer.shared != []} class="warn" id="pantry-shared">
+      Anche altri pasti della settimana usano {Enum.map_join(
+        Enum.sort(p.offer.shared),
+        ", ",
+        &p.offer.products[&1]["name"]
+      )}. Per prepararli tutti dovrai integrare le scorte.
+    </small>
+    <small>
+      Verifica le scadenze e segui le indicazioni in etichetta. Per la preparazione si dà per disponibile l’acqua.
+    </small>
+    <details id={"pantry-steps-#{p.ref}"}>
+      <summary>Come si prepara</summary>
+      <ol>
+        <li :for={step <- r["steps"]}>{step}</li>
+      </ol>
+    </details>
+    <small :if={p.exhausted} role="status">Hai visto tutte le proposte con questi filtri.</small>
+    <button id="pantry-next" class="secondary" phx-click="pantry-next" phx-value-ref={p.ref}>
+      <.icon name="change" /> {if p.exhausted, do: "Ricomincia", else: "Un’altra idea"}
+    </button>
+    <div>
+      <b>{slotname(p.slot)} · {datelabel(p.date)}</b>
+      <small :if={p.offer.replaces}>Nel menù ora c’è «{p.offer.replaces}».</small>
+      <small :if={p.mode != p.scheduled}>
+        Per questo pasto il tempo diventa «{mode(p.mode)}».
+      </small>
+      <small>Le scorte restano disponibili per altri pasti finché non registri il piatto.</small>
+    </div>
+    <button id="pantry-confirm" class="primary" phx-click="pantry-confirm" phx-value-ref={p.ref}>
+      <.icon name="pin" /> Fissa nel menù
+    </button>
+  </section>
+<% end %>

@@ -93,6 +93,43 @@ defmodule Dispensa.CostsTest do
     assert costs(kitchen()).prices == %{}
   end
 
+  test "confirmed expiry splits pantry use from new purchases in any order and shopping range" do
+    meals = [
+      {"0-breakfast", %{"items" => %{"x" => 100}, "done" => true}},
+      {"1-lunch", %{"items" => %{"x" => 140}}},
+      {"2-dinner", %{"items" => %{"x" => 260}, "pin" => true}},
+      {"6-lunch", %{"items" => %{"x" => 150}}}
+    ]
+
+    b = kitchen() |> buy("a", "2025-01-06", 200, 1)
+    {:ok, b} = Costs.set_budget(b, "10")
+    change = %{"expiry" => "2025-01-07", "after" => 180, "unit" => "g"}
+    foods = %{"x" => @food}
+    week = "2025-01-06"
+
+    b =
+      b
+      |> put_in(["weeks", week, "meals"], Map.new(meals))
+      |> put_in(["imports", "a", "changes"], %{"x" => change})
+
+    hints = Costs.planning(b, foods, week, @monday)
+    list = fn rows -> Kitchen.shopping(rows, %{}, foods, b["stock"], [], hints) end
+    assert [%{need: 410, buy: 800, packs: 2}] = list.(meals)
+    assert list.(meals) == list.(Enum.reverse(meals))
+    assert list.(Enum.take(meals, 2)) == []
+    assert [%{need: 410}] = list.(Enum.drop(meals, 2))
+    costs = Costs.summary(b, foods, %{}, @monday, 1, "today", [], hints)
+    assert costs.needed.cents == 0
+    assert costs.week.cents == 400
+    assert costs.balance == 387
+
+    # Once the stock has expired even the first unlogged meal needs a purchase.
+    later = Costs.planning(b, foods, week, ~D[2025-01-08])
+    assert [%{need: 550}] = Kitchen.shopping(meals, %{}, foods, b["stock"], [], later)
+    assert [%{need: 370}] = Kitchen.shopping(meals, %{}, foods, b["stock"])
+    assert b["stock"] == %{"x" => 180}
+  end
+
   test "never invent a price for unknown, incompatible, unconfirmed or changed pack sizes" do
     for opts <- [
           [confirm: false],

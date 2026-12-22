@@ -42,6 +42,33 @@ defmodule Dispensa.PlannerTest do
     Path.expand("../../priv/#{name}.json", __DIR__) |> File.read!() |> Jason.decode!()
   end
 
+  test "batch checks match individual checks with no shared verdict between kitchens" do
+    recipes =
+      menu() ++
+        [
+          meal("blocked", "milk", "snack", 120),
+          meal("hidden", "peas", "lunch", 120, "manual"),
+          meal("my-bowl", "peas", "lunch", 120),
+          meal("personal", "my-beans", "snack", 120),
+          meal("missing", "unknown", "lunch", 120),
+          Map.put(meal("archived", "beans", "lunch", 120), "slots", []),
+          Map.put(meal("non-vegan", "beans", "lunch", 120), "vegan", false)
+        ]
+
+    base = Map.merge(@foods, %{"my-beans" => @food, "milk" => Map.put(@food, "name", "Latte")})
+
+    for foods <- [
+          base,
+          put_in(base, ["peas", "manual_only"], true),
+          Map.delete(base, "beans"),
+          base
+        ] do
+      expected = Enum.filter(recipes, &Planner.suggestible?(&1, foods))
+      assert Planner.suggestible_recipes(recipes, foods) == expected
+      assert Enum.all?(expected, &(&1 in menu()))
+    end
+  end
+
   test "totals applies the label per 100 units without rounding individual items" do
     assert Planner.totals(@foods, %{}) == %{kcal: 0.0, protein: 0.0, carbs: 0.0, fat: 0.0}
     totals = Planner.totals(@foods, %{"beans" => 23, "peas" => 28})
@@ -221,5 +248,14 @@ defmodule Dispensa.PlannerTest do
     for recipe <- read_json("recipes") do
       assert Planner.suggestible?(recipe, foods), recipe["name"]
     end
+  end
+
+  test "different main dishes prefer different leading ingredients when the rest is equal" do
+    lunch = meal("fixed", "beans", "lunch", 310)
+    same = meal("a", "beans", "dinner", 300)
+    other = meal("b", "peas", "dinner", 300)
+    opts = %{locks: %{{0, "lunch"} => "fixed"}, requested: [{0, "dinner"}]}
+    assert Planner.generate(@foods, [lunch, same, other], opts)[{0, "dinner"}] == "b"
+    assert Planner.generate(@foods, [lunch, same], opts)[{0, "dinner"}] == "a"
   end
 end

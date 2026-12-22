@@ -5,7 +5,8 @@
   </div>
   {week_nav(assigns)}
 </div>
-<% cost = Dispensa.Costs.summary(@b, @foods, @recipes, @monday, @day, @range, @shopping) %>
+<% cost =
+  Dispensa.Costs.summary(@b, @foods, @recipes, @monday, @day, @range, @shopping, @planning) %>
 <div class="shopping-bar">
   <form class="scope" phx-change="range">
     <select name="range" aria-label="Giorni di spesa">
@@ -18,7 +19,12 @@
     Da comprare · {Dispensa.Costs.euro(cost.needed.cents)}
   </a>
 </div>
-<p class="muted">Tocca il cerchio quando compri: le confezioni passano in casa.</p>
+<p class="muted">
+  Tocca il cerchio quando compri per aggiungere le confezioni alle scorte.
+  <span :if={Map.get(@planning, :expiries, %{}) != %{}}>
+    Per i pasti dopo una scadenza confermata la lista prevede un nuovo acquisto.
+  </span>
+</p>
 <section :if={@shopping == []} class="card empty">
   <h2>La lista è vuota</h2>
   <p class="muted">

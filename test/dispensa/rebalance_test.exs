@@ -6,7 +6,12 @@ defmodule Dispensa.RebalanceTest do
   # Monday to Sunday, with "today" on Wednesday.
   @week "2026-12-14"
   @today ~D[2026-12-16]
-  @base %{"store" => "Shop", "unit" => "g"}
+  @base %{
+    "store" => "Shop",
+    "unit" => "g",
+    "source" => "https://example.org/fixture",
+    "ingredients" => "Ingredienti vegetali di prova"
+  }
   @foods %{
     "big" => Map.merge(@base, %{"kcal" => 700, "protein" => 38, "carbs" => 85, "fat" => 23}),
     "light" => Map.merge(@base, %{"kcal" => 250, "protein" => 14, "carbs" => 30, "fat" => 8}),
@@ -28,6 +33,7 @@ defmodule Dispensa.RebalanceTest do
       "slots" => slots,
       "mode" => mode,
       "items" => %{food => 100},
+      "pantry" => %{},
       "steps" => []
     }
   end
@@ -152,5 +158,75 @@ defmodule Dispensa.RebalanceTest do
     assert propose(stocked.(pinned, 100), @today, true) == {:error, :unavailable}
     assert {:ok, free} = propose(stocked.(pinned, 200), @today, true)
     assert slots.(free) == ["snack"]
+  end
+
+  test "a missing snack stays empty and only the feasible dinner is archived, with actual doses" do
+    foods = Map.merge(foods(), Kitchen.catalog("catalog"))
+    stock = %{"pasta" => 85, "ld-pesto-basilico" => 28}
+    input = Map.put(body(%{"2-lunch" => logged("out")}), "stock", stock)
+    home = fn b -> Rebalance.propose(b, @today, foods, recipes(), @today, true) end
+
+    assert {:ok, result} = home.(input)
+    assert home.(input) == {:ok, result}
+    assert [%{slot: "dinner", before: %{name: "Pasto da scegliere"}, missing: []}] = result.rows
+
+    assert %{"2-lunch" => %{"done" => true}, "2-dinner" => dinner} =
+             Kitchen.meals(result.body, @week)
+
+    refute Map.has_key?(Kitchen.meals(result.body, @week), "2-snack")
+    assert dinner["items"] == %{"pasta" => 70, "ld-pesto-basilico" => 28}
+    assert Map.keys(result.body["recipes"]) == [dinner["id"]]
+    assert result.body["recipes"][dinner["id"]]["template"] == "pasta-pesto"
+    assert result.body["stock"] == stock
+
+    change = %{"after" => 28, "unit" => "g", "expiry" => "2026-12-15"}
+    imports = %{"sample" => %{"changes" => %{"ld-pesto-basilico" => change}}}
+    assert home.(Map.put(input, "imports", imports)) == {:error, :unavailable}
+    assert home.(put_in(input, ["stock", "ld-pesto-basilico"], 27.99)) == {:error, :unavailable}
+    assert home.(put_in(input, ["ratings", "pasta"], 1)) == {:error, :unavailable}
+    assert home.(put_in(input, ["foods", "pasta"], foods["pasta"])) == {:error, :unavailable}
+
+    assert home.(put_in(input, ["weeks", @week, "modes", "2-dinner"], "instant")) ==
+             {:error, :unavailable}
+
+    veto =
+      input
+      |> Map.put("recipes", result.body["recipes"])
+      |> put_in(["recipe_ratings", dinner["id"]], 1)
+
+    assert home.(veto) == {:error, :unavailable}
+  end
+
+  test "the proposal shows and saves reviewed pantry directions for the changed meal only" do
+    stock = put_in(after_feast(), ["stock", "light"], 200)
+    override = %{"name" => "Solo quello che ho", "steps" => ["Servi."]}
+    reviewed = put_in(recipes(), ["small", "pantry"], override)
+    assert {:ok, r} = Rebalance.propose(stock, @today, foods(), reviewed, @today, true)
+    assert [%{slot: "dinner", after: %{name: "Solo quello che ho"}}] = r.rows
+    assert Kitchen.meals(r.body, @week)["2-dinner"]["pantry"] == override
+    assert Kitchen.meals(r.body, @week)["2-snack"] == %{"id" => "small"}
+
+    assert {:error, :unavailable} =
+             Rebalance.propose(
+               stock,
+               @today,
+               foods(),
+               put_in(reviewed, ["small", "pantry"], nil),
+               @today,
+               true
+             )
+  end
+
+  test "an unchanged dinner without a replacement has first claim on the pantry" do
+    stock =
+      after_feast(%{"2-snack" => %{"id" => "rich"}, "2-dinner" => %{"id" => "small"}})
+      |> put_in(["stock", "light"], 100)
+      |> put_in(["weeks", @week, "modes", "2-dinner"], "cook")
+
+    assert {:error, :unavailable} = propose(stock, @today, true)
+    assert {:ok, %{rows: [%{slot: "snack", missing: ["Piatto leggero"]}]}} = propose(stock)
+
+    assert {:ok, %{rows: [%{slot: "snack", missing: []}]}} =
+             propose(put_in(stock, ["stock", "light"], 170), @today, true)
   end
 end

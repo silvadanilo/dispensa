@@ -16,7 +16,8 @@
               Pasto
               <select name="slot">
                 <option :for={slot <- @pending} value={slot} selected={slot == @slot}>
-                  {slotname(slot)}{if m = @meals[slot], do: " · #{@recipes[m["id"]]["name"]}"}
+                  {slotname(slot)}{if m = @meals[slot],
+                    do: " · #{Kitchen.recipe(m, @recipes)["name"]}"}
                 </option>
               </select>
             </label>
@@ -140,6 +141,9 @@
       <% end %>
       <section :if={@proposal} class="card" id="rebalance">
         <h2>Riequilibra i pasti rimasti</h2>
+        <p :if={@proposal.stock_only}>
+          Solo scorte. Il calcolo tiene conto degli altri pasti di questa giornata.
+        </p>
         <p>
           La giornata passerebbe da <b>{round(@proposal.before.kcal)}</b>
           a <b>{round(@proposal.total.kcal)} kcal</b>, su un obiettivo di {fmt(
@@ -175,7 +179,12 @@
         <small>
           Gli obiettivi sono un riferimento: non serve saltare i pasti. Quelli fissati e registrati restano invariati.
         </small>
-        <button class="primary" phx-click="confirm" phx-disable-with="Aggiorno…">
+        <button
+          class="primary"
+          phx-click="confirm"
+          phx-value-ref={@review_ref}
+          phx-disable-with="Aggiorno…"
+        >
           Conferma i nuovi pasti
         </button>
         <button
@@ -195,9 +204,11 @@
           :if={@reason == :unavailable}
           class="text-btn"
           phx-click="home"
-          phx-value-only="no"
+          phx-value-only={if @review_home, do: "no", else: "yes"}
         >
-          Riprova con tutti i prodotti
+          {if @review_home,
+            do: "Riprova con tutti i prodotti",
+            else: "Solo con quello che ho in casa"}
         </button>
         <a class="text-btn" href={"/?date=#{@date}"}>Torna al menù</a>
       </section>

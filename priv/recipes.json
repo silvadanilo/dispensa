@@ -15,7 +15,8 @@
     "steps": [
       "Versa lo yogurt di soia al limone in una ciotola. Aggiungi i Cruesli al cioccolato poco alla volta per tenerli croccanti."
     ],
-    "pizza": false
+    "pizza": false,
+    "pantry": {}
   },
   {
     "id": "pane-banana-cacao",
@@ -37,7 +38,8 @@
       "Mescola la crema di arachidi con il cacao e un goccio di bevanda di soia. Spalmala sul pane ai semi.",
       "Schiaccia la banana sulle fette con una forchetta e accompagna con il resto della bevanda."
     ],
-    "pizza": false
+    "pizza": false,
+    "pantry": {}
   },
   {
     "id": "granola-lamponi",
@@ -58,7 +60,8 @@
       "Schiaccia metà dei lamponi sul fondo della ciotola e mescolali alla soia fermentata.",
       "Aggiungi la granola, le nocciole tostate e i lamponi rimasti."
     ],
-    "pizza": false
+    "pizza": false,
+    "pantry": {}
   },
   {
     "id": "saraceno-banana-cacao",
@@ -80,7 +83,8 @@
       "Trita le mandorle e tostale in padella. Schiaccia la banana con il cacao e stempera con poca acqua di cottura.",
       "Mescola la crema al grano ancora caldo e completa con le mandorle tostate."
     ],
-    "pizza": false
+    "pizza": false,
+    "pantry": {}
   },
   {
     "id": "pane-mele-limone",
@@ -102,7 +106,8 @@
       "Taglia la mela a fettine sottili. Cuocila in padella con un cucchiaio d’acqua finché è tenera, poi aggiungi lo sciroppo d’acero e fai restringere.",
       "Tosta il pane e trita le nocciole. Distribuisci sulle fette una parte dello yogurt di soia, le mele e le nocciole. Servi il resto dello yogurt a fianco."
     ],
-    "pizza": false
+    "pizza": false,
+    "pantry": {}
   },
   {
     "id": "yogurt-croccante",
@@ -123,7 +128,8 @@
       "Mescola lo yogurt al limone e coprilo con i due tipi di cereali solo prima di mangiare, per mantenerli croccanti.",
       "Accompagna con la bevanda al cioccolato fredda."
     ],
-    "pizza": false
+    "pizza": false,
+    "pantry": {}
   },
   {
     "id": "avena-notte",
@@ -145,7 +151,13 @@
       "La sera mescola avena, chia, polvere di arachidi e bevanda al cioccolato. Copri e lascia una notte in frigorifero.",
       "Al mattino schiaccia metà banana nella crema e spezzetta il resto sopra."
     ],
-    "pizza": false
+    "pizza": false,
+    "pantry": {
+      "steps": [
+        "La sera mescola avena, chia, polvere di arachidi e bevanda al cioccolato. Copri e lascia una notte in frigorifero.",
+        "Al mattino schiaccia metà della banana pesata nella crema e spezzetta il resto sopra."
+      ]
+    }
   },
   {
     "id": "caffe-croccante",
@@ -167,7 +179,8 @@
       "Sbriciola i biscotti sul fondo della tazza e alterna strati di yogurt al caffè e banana spezzata.",
       "Completa con nocciole e cereali al cacao."
     ],
-    "pizza": false
+    "pizza": false,
+    "pantry": {}
   },
   {
     "id": "porridge-caldo",
@@ -189,7 +202,8 @@
       "Cuoci avena e bevanda per il tempo indicato sulla confezione, mescolando. Aggiungi un goccio d’acqua se serve.",
       "Schiaccia la banana nel porridge. Completa con crema di arachidi e scaglie di fondente."
     ],
-    "pizza": false
+    "pizza": false,
+    "pantry": {}
   },
   {
     "id": "pane-crema",
@@ -211,7 +225,8 @@
       "Stempera le arachidi in polvere con acqua, un cucchiaino alla volta. Spalma sul pane e schiaccia sopra i lamponi.",
       "Servi con mandorle e un bicchiere di bevanda al cacao."
     ],
-    "pizza": false
+    "pizza": false,
+    "pantry": {}
   },
   {
     "id": "frutta-croccante",
@@ -233,7 +248,8 @@
       "Versa il mix con mirtilli secchi e i cereali nello yogurt al limone.",
       "Lava la mela e gustala intera a parte."
     ],
-    "pizza": false
+    "pizza": false,
+    "pantry": {}
   },
   {
     "id": "frullato-avena",
@@ -256,7 +272,8 @@
       "Frulla la bevanda di soia con la banana, le arachidi e metà dei lamponi.",
       "Versa in una ciotola, incorpora l’avena e aggiungi i lamponi rimasti e il fondente spezzato."
     ],
-    "pizza": false
+    "pizza": false,
+    "pantry": {}
   },
   {
     "id": "pancake",
@@ -281,7 +298,8 @@
       "Ungi una padella antiaderente e versa la pastella a piccole dosi. Cuoci da entrambi i lati finché il cuore è cotto.",
       "Mescola le arachidi con poca acqua e lo sciroppo. Servi sui pancake con i lamponi."
     ],
-    "pizza": false
+    "pizza": false,
+    "pantry": {}
   },
   {
     "id": "grano-colazione",
@@ -303,7 +321,14 @@
       "Sciacqua il grano saraceno e cuocilo in acqua secondo la confezione. Taglia la mela a dadini.",
       "Unisci la bevanda di avena, la mela e le arachidi in polvere e fai addensare. Profuma con cannella e aggiungi le mandorle."
     ],
-    "pizza": false
+    "pizza": false,
+    "pantry": {
+      "name": "Grano saraceno con mela e mandorle",
+      "steps": [
+        "Sciacqua il grano saraceno e cuocilo in acqua secondo la confezione. Taglia la mela a dadini.",
+        "Unisci la bevanda di avena, la mela e le arachidi in polvere e fai addensare. Completa con le mandorle."
+      ]
+    }
   },
   {
     "id": "crema-lampone",
@@ -326,7 +351,8 @@
       "Mescola chia, yogurt e bevanda di soia in un barattolo. Mescola ancora dopo dieci minuti e lascia in frigorifero almeno quattro ore.",
       "Completa con lamponi e cereali appena prima di servire."
     ],
-    "pizza": false
+    "pizza": false,
+    "pantry": {}
   },
   {
     "id": "toscana",
@@ -348,7 +374,14 @@
       "Scalda la zuppa seguendo la confezione. Incorpora le lenticchie già cotte e mescola bene.",
       "Spezza il pane senza sale nella ciotola o tienilo a parte. Aggiungi rosmarino e pepe, senza altro sale."
     ],
-    "pizza": false
+    "pizza": false,
+    "pantry": {
+      "steps": [
+        "Versa la porzione di zuppa in una ciotola da microonde. Metti subito in frigo l’eventuale parte rimasta in un contenitore chiuso.",
+        "Scalda la zuppa seguendo la confezione. Incorpora le lenticchie già cotte e mescola bene.",
+        "Spezza il pane senza sale nella ciotola o tienilo a parte."
+      ]
+    }
   },
   {
     "id": "quinoa-edamame",
@@ -371,7 +404,8 @@
       "Sgrana la quinoa nella busta e versala in una ciotola con gli edamame scolati.",
       "Stempera la tahina con succo di limone e poca acqua. Versa sulla quinoa e completa con le scaglie di lievito."
     ],
-    "pizza": false
+    "pizza": false,
+    "pantry": {}
   },
   {
     "id": "riso-kimchi",
@@ -394,7 +428,8 @@
       "Scalda il basmati come da confezione e condiscilo con gli edamame sgocciolati.",
       "Mescola le arachidi in polvere con limone e poca acqua. Versa sul riso e termina con il kimchi freddo."
     ],
-    "pizza": false
+    "pizza": false,
+    "pantry": {}
   },
   {
     "id": "insalata-fave",
@@ -418,7 +453,8 @@
       "Sgrana le lenticchie e aggiungile alle foglie pronte con i carciofi e il loro condimento.",
       "Aggiungi limone e fave tostate solo alla fine. Accompagna con il pane."
     ],
-    "pizza": false
+    "pizza": false,
+    "pantry": {}
   },
   {
     "id": "quinoa-rossa",
@@ -441,7 +477,8 @@
       "Riscalda la quinoa e i broccoli separatamente al microonde, seguendo le due confezioni.",
       "Sbriciola il tofu rosso sulla quinoa. Mescola con i broccoli, il succo di limone e il lievito."
     ],
-    "pizza": false
+    "pizza": false,
+    "pantry": {}
   },
   {
     "id": "curry-croccante",
@@ -463,7 +500,13 @@
       "Versa metà del curry in una ciotola da microonde. Conserva subito la seconda metà in frigorifero in un contenitore chiuso.",
       "Scalda separatamente curry e riso come indicato sulle confezioni. Riuniscili e completa con limone ed edamame tostati."
     ],
-    "pizza": false
+    "pizza": false,
+    "pantry": {
+      "steps": [
+        "Versa la porzione di curry in una ciotola da microonde. Conserva subito l’eventuale avanzo in frigorifero in un contenitore chiuso.",
+        "Scalda separatamente curry e riso come indicato sulle confezioni. Riuniscili e completa con limone ed edamame tostati."
+      ]
+    }
   },
   {
     "id": "crema-ceci",
@@ -487,7 +530,13 @@
       "Unisci la tahina al limone, allungala con poca acqua e aggiungi pepe nero.",
       "Versa la salsa sui ceci già cotti e mescola con l’insalata. Finisci con fave croccanti e lievito."
     ],
-    "pizza": false
+    "pizza": false,
+    "pantry": {
+      "steps": [
+        "Unisci la tahina al limone e allungala con poca acqua.",
+        "Versa la salsa sui ceci già cotti e mescola con l’insalata. Finisci con fave croccanti e lievito."
+      ]
+    }
   },
   {
     "id": "insalata-piccante",
@@ -511,7 +560,8 @@
       "Mescola quinoa, ceci ed edamame sgocciolati con le foglie di insalata.",
       "Stempera l’hummus piccante con il limone e un cucchiaio d’acqua e versa sulla ciotola."
     ],
-    "pizza": false
+    "pizza": false,
+    "pantry": {}
   },
   {
     "id": "pasta-carciofi",
@@ -534,7 +584,8 @@
       "Sbriciola il tofu in padella e fallo dorare con i carciofi già conditi. Schiacciane alcuni con la forchetta.",
       "Unisci pasta, acqua di cottura e lievito. Mescola finché il fondo diventa cremoso."
     ],
-    "pizza": false
+    "pizza": false,
+    "pantry": {}
   },
   {
     "id": "quinoa-tempeh",
@@ -557,7 +608,13 @@
       "Sbriciola il tempeh in padella e rosolalo nell’olio con paprika affumicata, seguendo la cottura della confezione.",
       "Riscalda separatamente quinoa e broccoli al microonde. Uniscili al tempeh e condisci con limone e pepe."
     ],
-    "pizza": false
+    "pizza": false,
+    "pantry": {
+      "steps": [
+        "Sbriciola il tempeh in padella e rosolalo nell’olio, seguendo la cottura della confezione.",
+        "Riscalda separatamente quinoa e broccoli al microonde. Uniscili al tempeh e condisci con limone."
+      ]
+    }
   },
   {
     "id": "tempeh-patate",
@@ -580,7 +637,13 @@
       "Fai dorare il tempeh spezzato a mano con l’olio e il rosmarino. Rispetta le indicazioni di cottura.",
       "Riscalda patate e fagiolini come da confezione. Condisci i fagiolini con limone e servi con le patate e il tempeh."
     ],
-    "pizza": false
+    "pizza": false,
+    "pantry": {
+      "steps": [
+        "Fai dorare il tempeh spezzato a mano con l’olio. Rispetta le indicazioni di cottura.",
+        "Riscalda patate e fagiolini come da confezione. Condisci i fagiolini con limone e servi con le patate e il tempeh."
+      ]
+    }
   },
   {
     "id": "zuppa-crostini",
@@ -603,7 +666,8 @@
       "Porta a bollore la zuppa e falla sobbollire almeno tre minuti, mescolando come da confezione.",
       "Tosta il pane. Mescola tahina e limone con poca acqua, poi spalma sul pane. Accompagna con fave croccanti."
     ],
-    "pizza": false
+    "pizza": false,
+    "pantry": {}
   },
   {
     "id": "piadina-fagioli",
@@ -627,7 +691,8 @@
       "Scalda i frijoles con il tofu sbriciolato in padella e fai restringere il sugo.",
       "Schiaccia i piselli ben scolati con limone e hummus. Scalda la piadina come da confezione e distribuisci i due ripieni. Servi il ripieno in più a parte."
     ],
-    "pizza": false
+    "pizza": false,
+    "pantry": {}
   },
   {
     "id": "pasta-fagioli-calda",
@@ -651,7 +716,13 @@
       "Scalda la pasta e fagioli secondo la confezione. Tosta il pane.",
       "Schiaccia i fagioli rossi scolati con olio, limone, lievito e rosmarino. Spalma sui crostoni e servi accanto alla zuppa."
     ],
-    "pizza": false
+    "pizza": false,
+    "pantry": {
+      "steps": [
+        "Scalda la pasta e fagioli secondo la confezione. Tosta il pane.",
+        "Schiaccia i fagioli rossi scolati con olio, limone e lievito. Spalma sui crostoni e servi accanto alla zuppa."
+      ]
+    }
   },
   {
     "id": "burger-orto",
@@ -673,7 +744,13 @@
       "Cuoci i burger al microonde secondo la confezione, fuori dalla vaschetta.",
       "Riscalda separatamente le patate e i broccoli come indicato. Condisci i broccoli con il succo di limone e pepe."
     ],
-    "pizza": false
+    "pizza": false,
+    "pantry": {
+      "steps": [
+        "Cuoci i burger al microonde secondo la confezione, fuori dalla vaschetta.",
+        "Riscalda separatamente le patate e i broccoli come indicato. Condisci i broccoli con il succo di limone."
+      ]
+    }
   },
   {
     "id": "burger-senape",
@@ -697,7 +774,13 @@
       "Cuoci il burger in padella secondo la confezione, girandolo a metà cottura.",
       "Farcisci il pane con hummus, insalata e burger. Condisci gli edamame sgocciolati con limone e pepe e servili a lato."
     ],
-    "pizza": false
+    "pizza": false,
+    "pantry": {
+      "steps": [
+        "Cuoci il burger in padella secondo la confezione, girandolo a metà cottura.",
+        "Farcisci il pane con hummus, insalata e burger. Condisci gli edamame sgocciolati con limone e servili a lato."
+      ]
+    }
   },
   {
     "id": "falafel-piadina",
@@ -721,7 +804,8 @@
       "Cuoci i falafel in forno già caldo a 180 °C per 9–11 minuti, girandoli una volta. Scalda la piadina come da confezione.",
       "Diluisci l’hummus con limone e poca acqua. Farcisci con insalata, crema e falafel. Servi gli edamame scolati a parte."
     ],
-    "pizza": false
+    "pizza": false,
+    "pantry": {}
   },
   {
     "id": "pizza-rossa",
@@ -743,7 +827,13 @@
       "Cuoci la pizza surgelata in forno preriscaldato per il tempo indicato sulla scatola.",
       "Fuori dal forno aggiungi lievito alimentare e origano. Servi con insalata e limone, senza altro sale."
     ],
-    "pizza": true
+    "pizza": true,
+    "pantry": {
+      "steps": [
+        "Cuoci la pizza surgelata in forno preriscaldato per il tempo indicato sulla scatola.",
+        "Fuori dal forno aggiungi lievito alimentare. Servi con insalata e limone."
+      ]
+    }
   },
   {
     "id": "pizza-orto",
@@ -765,7 +855,14 @@
       "Preriscalda il forno come indicato sulla pizza. Cuoci i funghi surgelati nell’olio con aglio in polvere per almeno 15 minuti o secondo confezione.",
       "Cuoci la marinara seguendo la scatola. Completa con funghi ben cotti, lievito e origano."
     ],
-    "pizza": true
+    "pizza": true,
+    "pantry": {
+      "name": "Pizza marinara ai funghi",
+      "steps": [
+        "Preriscalda il forno come indicato sulla pizza. Cuoci i funghi surgelati nell’olio per almeno 15 minuti o secondo confezione.",
+        "Cuoci la marinara seguendo la scatola. Completa con funghi ben cotti e lievito."
+      ]
+    }
   },
   {
     "id": "pizza-piadina",
@@ -789,7 +886,14 @@
       "Scalda la passata con origano e olio finché si addensa. Rosola il tofu sbriciolato a lato.",
       "Scalda la piadina come indicato, condisci con sugo, tofu e carciofi. Copri per un minuto, poi completa con lievito."
     ],
-    "pizza": true
+    "pizza": true,
+    "pantry": {
+      "name": "Piadipizza rossa con tofu e carciofi",
+      "steps": [
+        "Scalda la passata con l’olio finché si addensa. Rosola il tofu sbriciolato a lato.",
+        "Scalda la piadina come indicato, condisci con sugo, tofu e carciofi. Copri per un minuto, poi completa con lievito."
+      ]
+    }
   },
   {
     "id": "pasta-funghi",
@@ -815,7 +919,8 @@
       "Cuoci i funghi con l’olio rimasto in un’altra padella per almeno 15 minuti, come da confezione. Nel frattempo lessa la pasta.",
       "Condisci i sedanini con ragù e funghi e completa con il lievito."
     ],
-    "pizza": false
+    "pizza": false,
+    "pantry": {}
   },
   {
     "id": "pasta-ragu",
@@ -839,7 +944,14 @@
       "Fai rosolare il soffritto in olio. Versa la passata, unisci il preparato con acqua secondo le istruzioni e cuoci 15–20 minuti.",
       "Lessa la pasta, scolala al dente e falla saltare nel ragù. Completa con basilico secco e lievito a fuoco spento."
     ],
-    "pizza": false
+    "pizza": false,
+    "pantry": {
+      "name": "Pasta al ragù vegetale",
+      "steps": [
+        "Fai rosolare il soffritto in olio. Versa la passata, unisci il preparato con acqua secondo le istruzioni e cuoci 15–20 minuti.",
+        "Lessa la pasta, scolala al dente e falla saltare nel ragù. Completa con il lievito a fuoco spento."
+      ]
+    }
   },
   {
     "id": "fusilli-piselli",
@@ -862,7 +974,13 @@
       "Scalda i piselli scolati. Frullane metà con olio, limone, lievito e qualche cucchiaio di acqua calda.",
       "Cuoci i fusilli per 5–6 minuti come da confezione. Mescola con la crema e i piselli interi. Completa con pepe nero."
     ],
-    "pizza": false
+    "pizza": false,
+    "pantry": {
+      "steps": [
+        "Scalda i piselli scolati. Frullane metà con olio, limone, lievito e qualche cucchiaio di acqua calda.",
+        "Cuoci i fusilli per 5–6 minuti come da confezione. Mescola con la crema e i piselli interi."
+      ]
+    }
   },
   {
     "id": "stufato",
@@ -886,7 +1004,15 @@
       "Fai rosolare il soffritto con olio. Aggiungi le patate, la passata, rosmarino e acqua quanto basta. Copri e cuoci finché le patate sono tenere.",
       "Strizza i bocconcini e ripassali in padella come indicato prima di unirli allo stufato. Fai restringere e aggiusta di pepe."
     ],
-    "pizza": false
+    "pizza": false,
+    "pantry": {
+      "name": "Spezzatino al pomodoro con patate",
+      "steps": [
+        "Reidrata i bocconcini secondo la confezione. Lava le patate e tagliale a dadini.",
+        "Fai rosolare il soffritto con olio. Aggiungi le patate, la passata e acqua quanto basta. Copri e cuoci finché le patate sono tenere.",
+        "Strizza i bocconcini e ripassali in padella come indicato prima di unirli allo stufato. Fai restringere il fondo di cottura."
+      ]
+    }
   },
   {
     "id": "tempeh-lime",
@@ -913,7 +1039,8 @@
       "Cuoci i funghi nell’olio per almeno 15 minuti come da confezione. Rosola a parte tempeh e carote, poi uniscili ai funghi.",
       "Versa tamari, limone e sciroppo. Lascia restringere e servi sul riso."
     ],
-    "pizza": false
+    "pizza": false,
+    "pantry": {}
   },
   {
     "id": "tofu-forno",
@@ -936,7 +1063,14 @@
       "Lava le patate, tagliale a spicchi e condiscile con metà olio, paprika e rosmarino. Cuoci a 200 °C per 25–30 minuti, finché tenere.",
       "Taglia il tofu a cubetti e fallo dorare con l’olio rimasto. Ripassa i broccoli in padella per cinque minuti mescolando e aggiungi il limone."
     ],
-    "pizza": false
+    "pizza": false,
+    "pantry": {
+      "name": "Tofu affumicato con patate al forno",
+      "steps": [
+        "Lava le patate, tagliale a spicchi e condiscile con metà dell’olio. Cuoci a 200 °C per 25–30 minuti, finché tenere.",
+        "Taglia il tofu a cubetti e fallo dorare con l’olio rimasto. Ripassa i broccoli in padella per cinque minuti mescolando e aggiungi il limone."
+      ]
+    }
   },
   {
     "id": "curry-piselli",
@@ -960,7 +1094,14 @@
       "Strizza i bocconcini, rosolali con l’olio e completa la cottura come indicato. Aggiungi metà lattina di curry e scalda per due minuti.",
       "Servi sul riso con il succo di limone. Conserva il curry rimasto in frigorifero in un recipiente chiuso."
     ],
-    "pizza": false
+    "pizza": false,
+    "pantry": {
+      "steps": [
+        "Reidrata i bocconcini in acqua calda secondo la confezione e cuoci il riso a parte.",
+        "Strizza i bocconcini, rosolali con l’olio e completa la cottura come indicato. Aggiungi la porzione di curry e scalda per due minuti.",
+        "Servi sul riso con il succo di limone. Conserva l’eventuale curry rimasto in frigorifero in un recipiente chiuso."
+      ]
+    }
   },
   {
     "id": "riso-spinaci",
@@ -983,7 +1124,13 @@
       "Cuoci il riso. In parallelo cuoci gli spinaci surgelati in padella per almeno 12 minuti, come da confezione.",
       "Taglia il tofu a dadini, rosolalo con olio e aglio in polvere e saltalo con riso e spinaci. Finisci con il limone."
     ],
-    "pizza": false
+    "pizza": false,
+    "pantry": {
+      "steps": [
+        "Cuoci il riso. In parallelo cuoci gli spinaci surgelati in padella per almeno 12 minuti, come da confezione.",
+        "Taglia il tofu a dadini, rosolalo con olio e saltalo con riso e spinaci. Finisci con il limone."
+      ]
+    }
   },
   {
     "id": "mousse",
@@ -1005,7 +1152,8 @@
       "Sciogli il cioccolato a bagnomaria. Frullalo con il tofu vellutato sgocciolato, il cacao e lo sciroppo.",
       "Lascia rassodare in frigo per mezz’ora e servi con i lamponi."
     ],
-    "pizza": false
+    "pizza": false,
+    "pantry": {}
   },
   {
     "id": "yogurt-cacao",
@@ -1024,7 +1172,8 @@
     "steps": [
       "Spezza il cioccolato sullo yogurt freddo e completa con i cereali al cacao."
     ],
-    "pizza": false
+    "pizza": false,
+    "pantry": {}
   },
   {
     "id": "snack-mela",
@@ -1043,7 +1192,12 @@
     "steps": [
       "Gusta la mela intera con il mix di frutta e legumi al cioccolato e un bicchiere di bevanda di soia."
     ],
-    "pizza": false
+    "pizza": false,
+    "pantry": {
+      "steps": [
+        "Gusta la mela a spicchi con il mix di frutta e legumi al cioccolato e un bicchiere di bevanda di soia."
+      ]
+    }
   },
   {
     "id": "snack-salato",
@@ -1062,7 +1216,8 @@
     "steps": [
       "Mescola gli edamame tostati alle mandorle e servi con la spremuta."
     ],
-    "pizza": false
+    "pizza": false,
+    "pantry": {}
   },
   {
     "id": "snack-brownie",
@@ -1080,7 +1235,8 @@
     "steps": [
       "Porta con te la barretta e mangiala con la banana fresca."
     ],
-    "pizza": false
+    "pizza": false,
+    "pantry": {}
   },
   {
     "id": "banana-arachidi",
@@ -1100,7 +1256,8 @@
     "steps": [
       "Mescola cacao e polvere di arachidi con acqua aggiunta a cucchiaini. Versa la crema sulla banana spezzata e aggiungi le nocciole."
     ],
-    "pizza": false
+    "pizza": false,
+    "pantry": {}
   },
   {
     "id": "caffe-biscotti",
@@ -1119,7 +1276,8 @@
     "steps": [
       "Sbriciola i biscotti. Alternali alla crema di soia al caffè e aggiungi i cereali al momento di servire."
     ],
-    "pizza": false
+    "pizza": false,
+    "pantry": {}
   },
   {
     "id": "pane-fave",
@@ -1138,7 +1296,8 @@
     "steps": [
       "Tosta il pane, spalma l’hummus e guarnisci con fave croccanti spezzate grossolanamente."
     ],
-    "pizza": false
+    "pizza": false,
+    "pantry": {}
   },
   {
     "id": "pera-cacao",
@@ -1158,7 +1317,8 @@
     "steps": [
       "Frulla la banana con la bevanda fredda, il cacao e la crema di arachidi fino a ottenere una schiuma densa."
     ],
-    "pizza": false
+    "pizza": false,
+    "pantry": {}
   },
   {
     "id": "mele-padella",
@@ -1179,7 +1339,14 @@
       "Lava la mela, tagliala a spicchi e falla ammorbidire in padella con cannella e poca acqua.",
       "Mescola a freddo la bevanda di avena e le arachidi in polvere, poi scalda mescolando finché addensa. Servi sulla mela con le nocciole tritate."
     ],
-    "pizza": false
+    "pizza": false,
+    "pantry": {
+      "name": "Mele in padella con crema di arachidi",
+      "steps": [
+        "Lava la mela, tagliala a spicchi e falla ammorbidire in padella con poca acqua.",
+        "Mescola a freddo la bevanda di avena e le arachidi in polvere, poi scalda mescolando finché addensa. Servi sulla mela con le nocciole tritate."
+      ]
+    }
   },
   {
     "id": "avena-arachidi",
@@ -1202,7 +1369,8 @@
       "Schiaccia la banana con la forchetta. Unisci il cacao, le arachidi in polvere e un po’ della bevanda di avena.",
       "Aggiungi i fiocchi e il resto della bevanda. Mescola e completa con le mandorle."
     ],
-    "pizza": false
+    "pizza": false,
+    "pantry": {}
   },
   {
     "id": "ceci-pomodorini",
@@ -1227,7 +1395,13 @@
       "Sciacqua e scola i ceci. Schiacciane un paio di cucchiai con il succo di limone, l’olio e il lievito.",
       "Mescola con i ceci rimasti, i pomodorini interi lavati e l’insalata. Profuma con origano e servi con il pane."
     ],
-    "pizza": false
+    "pizza": false,
+    "pantry": {
+      "steps": [
+        "Sciacqua e scola i ceci. Schiacciane un paio di cucchiai con il succo di limone, l’olio e il lievito.",
+        "Mescola con i ceci rimasti, i pomodorini interi lavati e l’insalata. Servi con il pane."
+      ]
+    }
   },
   {
     "id": "avena-cacao-croccante",
@@ -1249,7 +1423,8 @@
       "Schiaccia la banana con una forchetta, poi mescola con lo yogurt e il cacao.",
       "Aggiungi i fiocchi di avena e completa con le palline croccanti di soia al momento di mangiare."
     ],
-    "pizza": false
+    "pizza": false,
+    "pantry": {}
   },
   {
     "id": "piadina-tofu-kimchi",
@@ -1273,7 +1448,8 @@
       "Mescola le arachidi in polvere con il succo di limone e poca acqua per ottenere una crema.",
       "Scalda la piadina come indicato sulla confezione. Spalma la crema e aggiungi il tofu pronto sbriciolato, il kimchi sgocciolato e l’insalata. Arrotola e servi."
     ],
-    "pizza": false
+    "pizza": false,
+    "pantry": {}
   },
   {
     "id": "toscana-focaccia",
@@ -1293,7 +1469,14 @@
       "Scalda la zuppa DimmidiSì come indicato sulla vaschetta e versala in una ciotola.",
       "Scalda la focaccia seguendo la confezione. Profumala con rosmarino, spezzala con le mani e intingila nella zuppa un pezzo alla volta."
     ],
-    "pizza": false
+    "pizza": false,
+    "pantry": {
+      "name": "Zuppa toscana con focaccia",
+      "steps": [
+        "Scalda la zuppa DimmidiSì come indicato sulla vaschetta e versala in una ciotola.",
+        "Scalda la focaccia seguendo la confezione. Spezzala con le mani e intingila nella zuppa un pezzo alla volta."
+      ]
+    }
   },
   {
     "id": "fusilli-pesto-rosso",
@@ -1316,7 +1499,8 @@
       "Sbriciola il tofu con le mani. Scaldalo in padella con i pomodorini interi lavati, seguendo le istruzioni del tofu.",
       "Stempera il pesto con due cucchiai di acqua di cottura. A fuoco spento amalgama i fusilli con la salsa, il tofu e i pomodorini."
     ],
-    "pizza": false
+    "pizza": false,
+    "pantry": {}
   },
   {
     "id": "quinoa-limone",
@@ -1339,7 +1523,8 @@
       "Mescola l’hummus alle erbette con il succo di limone e un cucchiaio d’acqua fino a ottenere una crema.",
       "Apri la busta di bulgur e quinoa e prepara i cereali come da confezione. Unisci gli edamame scolati e l’insalata. Distribuisci la crema sopra e mescola."
     ],
-    "pizza": false
+    "pizza": false,
+    "pantry": {}
   },
   {
     "id": "burger-ceci",
@@ -1364,7 +1549,14 @@
       "Scola una lattina di ceci, schiacciali con una forchetta e condiscili con olio, limone e un goccio d’acqua. Aggiungi un pizzico di paprica a piacere.",
       "Servi i burger sulla crema con l’insalata già lavata e i pomodorini interi."
     ],
-    "pizza": false
+    "pizza": false,
+    "pantry": {
+      "steps": [
+        "Cuoci i mini burger come indicato sulla confezione.",
+        "Scola i ceci, schiacciali con una forchetta e condiscili con olio, limone e un goccio d’acqua.",
+        "Servi i burger sulla crema con l’insalata già lavata e i pomodorini interi."
+      ]
+    }
   },
   {
     "id": "snack-soia-nera",
@@ -1383,6 +1575,7 @@
     "steps": [
       "Spezzetta le gallette al fondente e mescolale alla soia nera tostata e alla banana essiccata. Per portarlo con te, chiudi il mix in un barattolo asciutto."
     ],
-    "pizza": false
+    "pizza": false,
+    "pantry": {}
   }
 ]
