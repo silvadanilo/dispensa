@@ -48,7 +48,9 @@ Per la stessa variante e le stesse quantità Dispensa mostra l’ultima prova di
 
 Se hai mangiato qualcosa di diverso dal piatto proposto, apri **Cambia pasto → Ho mangiato altro** oppure **Registra un fuori menù** in fondo al menù. Scegli gli alimenti e le quantità, poi tocca **Registra il pasto**. Il nome è facoltativo. **Parti dal piatto previsto** riprende gli ingredienti del menù, utile se hai cambiato solo le quantità. Vale qualsiasi alimento, anche non vegano. Se manca nel catalogo, **Non lo trovi?** lo salva tra i tuoi e lo aggiunge al pasto.
 
-Dopo la registrazione, se la giornata si allontana dagli obiettivi, Dispensa propone come cambiare i pasti successivi e mostra il prima e il dopo. Il menù cambia solo con **Conferma i nuovi pasti**. Puoi limitare la proposta a quello che hai in casa. Riaprendo la pagina la proposta viene ricalcolata.
+Dopo la registrazione, se la giornata si allontana dagli obiettivi, Dispensa propone come cambiare i pasti successivi e mostra il prima e il dopo. Può anche suggerire un piatto per un pasto rimasto vuoto. Il menù cambia solo con **Conferma i nuovi pasti**. Riaprendo la pagina la proposta viene ricalcolata.
+
+Con **Solo con quello che ho in casa** puoi cercare anche se i supermercati selezionati non offrono un piatto. Ogni nuova porzione deve rientrare nelle scorte utilizzabili in quella data, tenendo conto delle quantità per gli altri pasti della stessa giornata. Le scorte si scalano quando registri i pasti. La proposta riguarda solo i pasti indicati nel confronto. Per gli altri potrebbe comunque servire la spesa.
 
 La proposta usa le regole del pianificatore, senza chiamate OpenAI: piatti vegani, voti, supermercati e tempo di ogni pasto. Lascia invariati i pasti fissati, quelli registrati, quelli che precedono l’ultimo registrato e i giorni passati. Un pasto precedente non registrato resta nel conteggio come previsto. Se nessun piatto avvicina la giornata agli obiettivi, il menù non cambia.
 

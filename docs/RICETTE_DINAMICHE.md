@@ -12,7 +12,7 @@ Stato locale del 22 dicembre 2026. Vedi anche [guida utente](../README.md#piatti
 
 ## Tecniche e quantità
 
-Dosi iniziali per una persona. Quantità in grammi salvo indicazione in ml. I tempi **attivi / totali** in minuti sono stime di sviluppo per una porzione. Rispettare le istruzioni del prodotto. Le 25 tecniche del menù richiedono tutti gli ingredienti indicati, salvo quelli esplicitamente facoltativi. In [dispensa](CUCINA_CON_LE_SCORTE.md) si possono omettere o sostituire alcune parti e si aggiungono 39 tecniche. Le varianti sono quelle prodotte con `Kitchen.initial()` e il catalogo incluso, prima di applicare le preferenze di una cucina specifica.
+Dosi iniziali per una persona. Quantità in grammi salvo indicazione in ml. I tempi **attivi / totali** in minuti sono stime di sviluppo per una porzione. Rispettare le istruzioni del prodotto. Le 25 tecniche del menù richiedono tutti gli ingredienti indicati, salvo quelli esplicitamente facoltativi. In [dispensa](CUCINA_CON_LE_SCORTE.md) si possono omettere o sostituire alcune parti e si aggiungono 41 tecniche. Le varianti sono quelle prodotte con `Kitchen.initial()` e il catalogo incluso, prima di applicare le preferenze di una cucina specifica.
 
 | Famiglia e varianti | Pasto e modalità | Quantità di partenza e tecnica | Minuti |
 |---|---|---|---:|
@@ -70,7 +70,7 @@ La scorta è aggregata. Se esistono più movimenti o il saldo è cambiato non si
 
 Ogni ID combina famiglia, versione e impronta SHA-256 della lista ordinata di prodotti e quantità base. I numeri di versione sono indipendenti per tecnica. Per cambiare un procedimento, la semantica dei ruoli o i tempi, incrementare `version` nella relativa definizione (predefinita 1). Voti, seme e porzione scelta non modificano l’ID. Due esempi di yogurt e bowl del primo motore sono fissati nei [test di compatibilità](../test/dispensa/dynamic_recipes_test.exs).
 
-Le bowl preparate con un cereale da riscaldare passano alla versione 2 per distinguerne istruzioni e tempo. Si rispettano i veti della versione 1 e il cambio pasto evita di restituire la stessa combinazione aggiornata. Con due confezioni complementari l’identità comprende entrambi i codici di prodotto in ordine stabile. Il prelievo effettivo viene memorizzato sul singolo pasto.
+I piatti che richiedono il passaggio aggiuntivo di riscaldamento del cereale passano alla versione 2. Lo stesso vale per le coppe `coppa-frutta` e il porridge di grano saraceno con frutta fresca dopo la distinzione tra polpa grattugiata e schiacciata. Per la stessa tecnica, con gli stessi prodotti e dosi di base, si rispettano i veti delle versioni precedenti e il cambio pasto evita di restituire la stessa combinazione aggiornata. Con due confezioni complementari l’identità comprende entrambi i codici di prodotto in ordine stabile. Il prelievo effettivo viene memorizzato sul singolo pasto.
 
 La cucina archivia soltanto le varianti effettivamente salvate o votate, con nome, quantità iniziali, tempi e istruzioni. Il pasto generato conserva anche le quantità effettive. Una scelta diretta a dose base può fare riferimento all’archivio tramite ID. L’archivio rende leggibile una variante uscita dalla selezione, senza riabilitarla automaticamente. Le etichette nutrizionali restano nel catalogo condiviso, referenziate per ID.
 
@@ -82,7 +82,7 @@ Dalla radice del progetto, dopo la preparazione dell’ambiente di test isolato,
 
 ```sh
 MIX_ENV=test mix run --no-start scripts/verify_recipes.exs --stores --scale --validation
-MIX_ENV=test mix run --no-start scripts/verify_pantry.exs --scale --sparse --products
+MIX_ENV=test mix run --no-start scripts/verify_pantry.exs --scale --diagnose --products
 ```
 
 [Lo script settimanale](../scripts/verify_recipes.exs) usa 631 prodotti e 62 ricette curate. Confronto con `7ad0907` rieseguito con lo stesso metodo, usando per ogni revisione il suo codice e i relativi dati. Cambiano anche le schede e i negozi, quindi il confronto misura l’effetto dell’insieme delle modifiche. I profili sono sintetici e servono unicamente a testare il software.
@@ -164,7 +164,7 @@ Mediane in millisecondi di 11 esecuzioni dopo una prova iniziale. Il test di sca
 
 | Ambiente locale | Varianti, 631 prodotti | Settimana base | Settimana adattiva | Varianti, 1.251 prodotti | Varianti, 6.831 prodotti |
 |---|---:|---:|---:|---:|---:|
-| macOS, Elixir 1.19.4 | 20,6 | 65,0 | 185,7 | 64,8 | 463,4 |
-| Linux, Elixir 1.18.4 | 18,0 | 61,1 | 187,6 | 57,7 | 438,3 |
+| macOS, Elixir 1.19.4 | 19,8 | 60,5 | 181,6 | 59,0 | 437,8 |
+| Linux, Elixir 1.18.4 | 17,5 | 62,5 | 184,7 | 58,8 | 424,1 |
 
 Queste misure isolano il calcolo locale ed escludono rete, rendering e salvataggio. La crescita sul catalogo sintetico suggerisce di rivalutare un indice dei ruoli comuni se il catalogo si amplia. I filtri privati e l’ordine delle proposte rimangono specifici della cucina.
