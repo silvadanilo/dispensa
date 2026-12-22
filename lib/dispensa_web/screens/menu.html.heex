@@ -151,10 +151,11 @@
       </select>
       <button
         class="primary"
-        phx-disable-with="Rigenero…"
         data-confirm="Rigenerare i pasti non fissati e non registrati da oggi in poi?"
       >
-        <.icon name="refresh" />Rigenera la settimana
+        <.icon name="refresh" />
+        <span class="idle-label">Rigenera la settimana</span>
+        <span class="busy-label">Rigenero…</span>
       </button>
     </form>
     <small>I pasti registrati e quelli fissati restano al loro posto.</small>
