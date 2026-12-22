@@ -9,6 +9,7 @@ defmodule DispensaWeb.HomeLive do
     Intake,
     Kitchen,
     Planner,
+    Portions,
     Product,
     Profile,
     Stores
@@ -630,7 +631,7 @@ defmodule DispensaWeb.HomeLive do
           slot in r["slots"] ->
         s
         |> assign(tab: "menu", page_title: tab_title("menu"))
-        |> save_meal(a, a.b, k, %{"id" => id, "pin" => true})
+        |> save_meal(a, a.b, k, picked(a, r))
         |> push_patch(to: home_path("menu", a.date, a.today))
 
       true ->
@@ -649,7 +650,7 @@ defmodule DispensaWeb.HomeLive do
     if r && !a.meals[k]["done"] && !a.meals[k]["pin"] &&
          (r["mode"] == "manual" or (slot in r["slots"] and Planner.suggestible?(r, a.foods))) &&
          Kitchen.available?(a.b, r, a.foods) do
-      save_meal(s, a, a.b, k, %{"id" => id, "pin" => true})
+      save_meal(s, a, a.b, k, picked(a, r))
     else
       put_flash(
         s,
@@ -683,6 +684,21 @@ defmodule DispensaWeb.HomeLive do
         true ->
           persist(s, b)
       end
+    else
+      s
+    end
+  end
+
+  defp act("use-whole", %{"id" => id}, s, a) do
+    if not Map.has_key?(a.b["foods"], id) and Portions.whole_pack(a.foods[id]) do
+      on = not Map.has_key?(a.b["use_whole"] || %{}, id)
+
+      message =
+        if on,
+          do: "Le prossime proposte useranno la confezione intera.",
+          else: "Le prossime proposte useranno la dose adatta al piatto."
+
+      persist(s, Kitchen.use_whole(a.b, id, on), message)
     else
       s
     end
@@ -963,6 +979,20 @@ defmodule DispensaWeb.HomeLive do
     )
     |> persist(b)
     |> push_patch(to: home_path("catalog", a.date, a.today))
+  end
+
+  # A dish chosen by hand also uses up the marked products, unless that would
+  # spoil its proportions. Personal dishes keep the quantities as written.
+  defp picked(a, %{"id" => id} = r) do
+    whole = if r["mode"] == "manual", do: %{}, else: a.b["use_whole"] || %{}
+
+    case Portions.options(r, a.foods, nil, nil, whole) do
+      [items | _] when items != :erlang.map_get("items", r) ->
+        %{"id" => id, "pin" => true, "items" => items}
+
+      _ ->
+        %{"id" => id, "pin" => true}
+    end
   end
 
   defp save_meal(s, a, b, k, m) do

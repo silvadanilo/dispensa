@@ -433,6 +433,7 @@ defmodule Dispensa.Kitchen do
       pizza: t["pizza"],
       ratings: body["ratings"],
       recipe_ratings: body["recipe_ratings"],
+      use_whole: body["use_whole"] || %{},
       taste: Taste.build(body, recipes, foods, week),
       stock: body["stock"],
       stock_only: stock_only,
@@ -603,6 +604,13 @@ defmodule Dispensa.Kitchen do
       body["recipe_ratings"][recipe["id"]] != 1 and
       not Enum.any?(recipe["items"], fn {id, _} -> body["ratings"][id] == 1 end)
   end
+
+  @doc "Always use up a whole pack of this product in new proposals. Saved meals do not change."
+  def use_whole(body, id, true),
+    do: Map.put(body, "use_whole", Map.put(body["use_whole"] || %{}, id, true))
+
+  def use_whole(body, id, false),
+    do: Map.put(body, "use_whole", Map.delete(body["use_whole"] || %{}, id))
 
   @doc "Save a vote. One star also drops the dish from pending meals, never from days before today."
   def rating(body, field, id, value, recipes, today \\ nil) do

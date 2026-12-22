@@ -108,6 +108,20 @@
 <h3>Quanto ti piace?</h3>
 <.vote field="ratings" id={@product_id} value={@b["ratings"][@product_id]} />
 <small>Premi di nuovo il voto per toglierlo.</small>
+<div :if={whole = !personal && Dispensa.Portions.whole_pack(f)} id="use-whole">
+  <label class="check">
+    <input
+      type="checkbox"
+      phx-click="use-whole"
+      phx-value-id={@product_id}
+      checked={Map.has_key?(@b["use_whole"] || %{}, @product_id)}
+      aria-describedby="use-whole-help"
+    />Usa per intero
+  </label>
+  <small id="use-whole-help">
+    Con la spunta, le nuove proposte usano sempre tutti i {fmt(whole)} {f["unit"]}, o quello che resta della confezione aperta.
+  </small>
+</div>
 <form phx-submit="stock">
   <label>
     Quantità in casa ({f["unit"]})

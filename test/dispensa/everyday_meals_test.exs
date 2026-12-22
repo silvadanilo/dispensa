@@ -4,7 +4,7 @@ defmodule Dispensa.EverydayMealsTest do
   """
   use ExUnit.Case, async: true
 
-  alias Dispensa.{Kitchen, MealKind, Planner}
+  alias Dispensa.{Kitchen, MealKind, Planner, Portions}
 
   @week "2026-12-21"
   @today ~D[2026-12-22]
@@ -13,9 +13,15 @@ defmodule Dispensa.EverydayMealsTest do
     %{foods: Kitchen.catalog("catalog"), recipes: Kitchen.catalog("recipes")}
   end
 
-  defp propose(c, stock, food \\ nil) do
-    kitchen = Map.put(Kitchen.initial(), "stock", stock)
+  @balls "tg-garden-gourmet-polpette-vegetali-con-verdure"
+  @stew "tg-bonduelle-ratatouille"
+  @soup "tg-valfrutta-zuppa-ceci"
+  @dinner %{"pasta" => 500, "tofu-affumicato" => 180, @stew => 375}
 
+  # `whole` lists the products marked "usa per intero".
+  defp propose(c, stock, whole \\ [], food \\ nil) do
+    kitchen = Map.put(Kitchen.initial(), "stock", stock)
+    kitchen = Enum.reduce(whole, kitchen, &Kitchen.use_whole(&2, &1, true))
     request = %{key: {1, "lunch"}, mode: "any", skip: [], food: food, max_total: nil}
 
     with {:ok, _, next} <-
@@ -35,8 +41,6 @@ defmodule Dispensa.EverydayMealsTest do
            "tg-bonduelle-ratatouille" => 375
          }},
         {"burger and green beans", %{"burger-melanzane" => 200, "fagiolini" => 200}},
-        {"vegetable balls and green beans",
-         %{"tg-garden-gourmet-polpette-vegetali-con-verdure" => 200, "fagiolini" => 200}},
         {"lentil pasta, smoked tofu, ratatouille and yeast",
          %{
            "sedanini" => 60,
@@ -66,40 +70,87 @@ defmodule Dispensa.EverydayMealsTest do
   end
 
   test "a bowl of chickpea soup with yeast is a complete meal", c do
-    items = propose(c, %{"tg-valfrutta-zuppa-ceci" => 500, "lievito" => 10})
-    assert Map.keys(items) == ["lievito", "tg-valfrutta-zuppa-ceci"]
+    items = propose(c, %{@soup => 500, "lievito" => 10})
+    assert Enum.sort(Map.keys(items)) == Enum.sort(["lievito", @soup])
     assert MealKind.of("lunch", Planner.totals(c.foods, items)) == :complete
+    assert %{@soup => 500} = propose(c, %{@soup => 500, "lievito" => 10}, [@soup])
   end
 
-  @stew "tg-bonduelle-ratatouille"
-  @dinner %{"pasta" => 500, "tofu-affumicato" => 180, @stew => 375}
-
-  test "a pack that spoils once opened is finished, dry pasta is not", c do
-    items = propose(c, %{"pasta" => 60, "tofu-affumicato" => 180, @stew => 375})
-    assert items == %{"pasta" => 60, "tofu-affumicato" => 180, @stew => 375}
-
-    # With other dishes possible, ask for the one using the stew.
-    assert %{@stew => 375, "pasta" => pasta} = propose(c, @dinner, @stew)
-    assert pasta < 150
+  test "vegetable balls and green beans are a meal when used whole", c do
+    stock = %{@balls => 200, "fagiolini" => 200}
+    assert propose(c, stock, [@balls, "fagiolini"]) == stock
   end
 
-  test "an opened pack is finished before the next one", c do
-    assert %{@stew => 200} = propose(c, %{@dinner | @stew => 575}, @stew)
-    assert %{@stew => 395} = propose(c, %{@dinner | @stew => 395}, @stew)
-    assert %{@stew => 375} = propose(c, %{@dinner | @stew => 750}, @stew)
+  test "only the marked products are used whole", c do
+    stock = %{"pasta" => 60, "tofu-affumicato" => 180, @stew => 375}
+    assert %{@stew => usual} = propose(c, stock)
+    assert usual < 375
+    assert %{@stew => 375, "tofu-affumicato" => tofu} = propose(c, stock, [@stew])
+    assert tofu < 180
+    assert propose(c, stock, [@stew, "tofu-affumicato"]) == stock
   end
 
-  test "frozen, unknown and family packs keep the ordinary serving", c do
-    for patch <- [
-          %{"name" => "Ratatouille surgelata"},
-          %{"pack" => nil},
-          %{"pack" => 900}
-        ] do
-      food = Map.merge(c.foods[@stew], patch)
-      recipe = %{"items" => %{@stew => 180}, "finish" => %{@stew => 400}}
-      foods = Map.put(c.foods, @stew, food)
-      assert Dispensa.Portions.finish_amounts(recipe, foods, %{@stew => 900}) == %{}
+  test "the opened pack is finished before the next one", c do
+    for {stock, used} <- [{575, 200}, {395, 395}, {750, 375}] do
+      assert %{@stew => ^used} = propose(c, %{@dinner | @stew => stock}, [@stew], @stew)
     end
+  end
+
+  test "whole packs reach the weekly menu and never change saved meals", c do
+    before = Kitchen.initial()
+    {:ok, saved} = Kitchen.generate(before, @week, c.foods, c.recipes, :all)
+    known = Map.merge(c.recipes, saved["recipes"])
+    used = for {_, m} <- Kitchen.meals(saved, @week), {id, _} <- Kitchen.items(m, known), do: id
+    ids = for id <- Enum.uniq(used), Portions.whole_pack(c.foods[id]), do: id
+    assert ids != []
+    marked = Enum.reduce(ids, before, &Kitchen.use_whole(&2, &1, true))
+    assert Kitchen.use_whole(saved, hd(ids), true)["weeks"] == saved["weeks"]
+
+    {:ok, next} = Kitchen.generate(marked, @week, c.foods, c.recipes, :all)
+    recipes = Map.merge(c.recipes, next["recipes"])
+    meals = Kitchen.meals(next, @week)
+    assert map_size(meals) == 28
+
+    for {_, meal} <- meals, {id, q} <- Kitchen.items(meal, recipes), id in ids do
+      assert q == Portions.whole_pack(c.foods[id])
+    end
+  end
+
+  test "linked ingredients follow, or the dish is left out", c do
+    recipe = fn tofu ->
+      %{
+        "template" => "pasta-tofu",
+        "items" => %{"pasta" => 95, "tofu-affumicato" => tofu},
+        "linked" => [["pasta", "tofu-affumicato"]]
+      }
+    end
+
+    whole = %{"tofu-affumicato" => true}
+
+    assert [%{"tofu-affumicato" => 180, "pasta" => 114}] =
+             Portions.options(recipe.(150), c.foods, nil, nil, whole)
+
+    assert Portions.options(recipe.(120), c.foods, nil, nil, whole) == []
+
+    assert Portions.options(
+             recipe.(150),
+             c.foods,
+             nil,
+             %{"pasta" => 100, "tofu-affumicato" => 180},
+             whole
+           ) == []
+  end
+
+  test "the option is offered only for what one person can finish", c do
+    assert Portions.whole_pack(c.foods[@stew]) == 375
+    assert Portions.whole_pack(c.foods["tofu-affumicato"]) == 180
+    refute Portions.whole_pack(c.foods["pasta"])
+    refute Portions.whole_pack(c.foods["olio"])
+    refute Portions.whole_pack(%{c.foods[@stew] | "pack" => nil})
+    can = %{"kcal" => 100, "pack" => 420, "name" => "Ceci al vapore, tre lattine"}
+    assert Portions.whole_pack(can) == 140
+    assert Portions.whole_pack(%{can | "pack" => 480, "name" => "Ceci, 2 × 240 g"}) == 240
+    assert Portions.whole_pack(%{can | "pack" => 180, "name" => "Tofu, 2 × 90 g"}) == 180
   end
 
   test "mandatory cooking blocks a product unless its reviewed role cooks it", c do

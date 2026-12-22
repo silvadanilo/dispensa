@@ -123,6 +123,7 @@ defmodule Dispensa.Rebalance do
         pizza: targets["pizza"],
         ratings: body["ratings"],
         recipe_ratings: body["recipe_ratings"],
+        use_whole: body["use_whole"] || %{},
         taste: Taste.build(body, recipes, foods, week),
         stores: body["stores"],
         stock: stock,

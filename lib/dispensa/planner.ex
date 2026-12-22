@@ -15,8 +15,6 @@ defmodule Dispensa.Planner do
 
   @zero %{kcal: 0.0, protein: 0.0, carbs: 0.0, fat: 0.0}
   @shares %{"breakfast" => 0.25, "lunch" => 0.31, "snack" => 0.14, "dinner" => 0.30}
-  # Finishing an opened pack is worth a moderate distance from the targets.
-  @leftover 6.0
   @slots for day <- 0..6, slot <- Map.keys(@shares), do: {day, slot}
   @defaults %{
     kcal: 2400,
@@ -29,6 +27,7 @@ defmodule Dispensa.Planner do
     gluten: true,
     ratings: %{},
     recipe_ratings: %{},
+    use_whole: %{},
     taste: Taste.none(),
     modes: %{},
     locks: %{},
@@ -136,10 +135,8 @@ defmodule Dispensa.Planner do
       for r <- suggestible_recipes(Map.values(all), foods),
           fits_total?(r["total"], opts[:max_total]),
           stock <- [if(opts.stock_only, do: opts.stock)],
-          # Opened packs that spoil, with the amount that would empty them.
-          finishing = Portions.finish_amounts(r, foods, stock),
-          items <- Portions.options(r, foods, ratio, stock),
-          do: prepare(Map.merge(r, %{"items" => items, "finishing" => finishing}), foods, opts)
+          items <- Portions.options(r, foods, ratio, stock, opts.use_whole),
+          do: prepare(Map.put(r, "items", items), foods, opts)
 
     pinned =
       for {key, id} <- locks, recipe = all[id], into: %{} do
@@ -199,7 +196,6 @@ defmodule Dispensa.Planner do
       reserved: r["items"],
       # Pack formats are constant across all days and optimisation passes.
       products: for({id, q} <- r["items"], do: {id, q, foods[id]["pack"]}),
-      leftovers: Enum.count(r["finishing"] || %{}, fn {id, q} -> r["items"][id] != q end),
       macros: totals(foods, r["items"]),
       nutrients: Intake.totals(foods, r["items"], ~w(salt fiber)),
       excluded: 1 in [recipe_vote | votes],
@@ -470,8 +466,7 @@ defmodule Dispensa.Planner do
 
     recent = Taste.recent(opts.taste, m.dish, m.family, elem(key, 0))
 
-    daily + 5.0 * weekly + variety + recent + packs + @leftover * m.leftovers - m.preference +
-      jitter + 3.5 * trips + size +
+    daily + 5.0 * weekly + variety + recent + packs - m.preference + jitter + 3.5 * trips + size +
       limits(m.nutrients, c, opts)
   end
 

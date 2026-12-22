@@ -35,6 +35,46 @@ defmodule DispensaWeb.HomeLiveTest do
     view
   end
 
+  test "a product can be marked to be used whole, off by default", %{view: view, week: week} do
+    id = "tg-bonduelle-ratatouille"
+    planned = body()["weeks"]
+    render_click(view, "product", %{"id" => id})
+    assert has_element?(view, "#use-whole", "tutti i 375 g")
+    refute has_element?(view, "#use-whole input[checked]")
+    view |> element("#use-whole input") |> render_click()
+    assert body()["use_whole"] == %{id => true}
+    assert has_element?(view, "#use-whole input[checked]")
+    assert body()["weeks"] == planned
+    view |> element("#use-whole input") |> render_click()
+    assert body()["use_whole"] == %{}
+
+    # A whole pack of pasta is not a serving.
+    render_click(view, "product", %{"id" => "pasta"})
+    refute has_element?(view, "#use-whole")
+    render_click(view, "use-whole", %{"id" => "pasta"})
+    assert body()["use_whole"] == %{}
+
+    # A dish picked by hand uses it up as well.
+    {dish, food} =
+      Enum.find_value(Kitchen.catalog("recipes"), fn {dish, r} ->
+        food =
+          "lunch" in r["slots"] and r["pizza"] != true and
+            Enum.find(Map.keys(r["items"]), fn food ->
+              pack = Dispensa.Portions.whole_pack(Kitchen.catalog("catalog")[food])
+              pack && pack != r["items"][food]
+            end)
+
+        food && {dish, food}
+      end)
+
+    render_click(view, "use-whole", %{"id" => food})
+    render_click(view, "panel", %{"panel" => "swap", "slot" => "lunch"})
+    render_click(view, "choose", %{"id" => dish})
+    lunch = meals(week)["0-lunch"]
+    assert lunch["id"] == dish
+    assert lunch["items"][food] == Dispensa.Portions.whole_pack(Kitchen.catalog("catalog")[food])
+  end
+
   test "search a cooked dish by ingredient, inspect timing and preserve it across regeneration",
        %{view: view, week: week, conn: conn} do
     before = body()
@@ -380,6 +420,9 @@ defmodule DispensaWeb.HomeLiveTest do
     assert product["manual_only"]
     assert product["ingredients"] == "latte vaccino, sale"
     refute Dispensa.Discovery.snapshot().foods[id]
+    refute has_element?(view, "#use-whole")
+    render_click(view, "use-whole", %{"id" => id})
+    refute body()["use_whole"][id]
     render_click(view, "rate", %{"field" => "ratings", "id" => id, "value" => "5"})
     assert body()["ratings"][id] == 5
 
