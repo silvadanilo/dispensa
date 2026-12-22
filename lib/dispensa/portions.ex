@@ -40,6 +40,13 @@ defmodule Dispensa.Portions do
   # Three wraps to the 360 g pack. The weight is specific to this
   # barcode. Other wraps cannot inherit it from the pack size alone.
   def base(:wrap, %{"barcode" => "4056489043034", "pack" => 360}, _), do: 120
+
+  # A ready grain can use a single pouch instead of opening a second
+  # for the last few grams. Do not apply this to dry weights or batters.
+  def base(:grain, %{"pack" => size}, amount)
+      when is_number(size) and size < amount and size * 10 >= amount * 9 and size == trunc(size),
+      do: trunc(size)
+
   def base(_, _, amount), do: amount
 
   # For the two verified microwave packs, keep whole pieces where the

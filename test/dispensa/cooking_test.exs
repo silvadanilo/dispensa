@@ -74,6 +74,27 @@ defmodule Dispensa.CookingTest do
     end)
   end
 
+  test "a slightly smaller ready cereal pack supplies one salad without a second purchase",
+       %{foods: foods} do
+    for id <-
+          ~w(quinoa tg-riso-gallo-orzo-pronto-da-gustare tg-riso-gallo-avena-pronta-da-gustare) do
+      pantry = Map.take(foods, [id | ~w(ceci pomodorini limone olio)])
+      [meal] = Map.values(DynamicRecipes.candidates(pantry, Kitchen.initial()))
+      assert meal["template"] == "insalata-cereali"
+      assert meal["items"][id] == 220
+      other = Map.delete(meal["items"], id)
+      meals = %{"0-lunch" => %{"id" => meal["id"], "items" => meal["items"]}}
+      recipes = %{meal["id"] => meal}
+      assert [%{id: ^id, need: 220, packs: 1}] = Kitchen.shopping(meals, recipes, pantry, other)
+      assert Kitchen.shopping(meals, recipes, pantry, Map.put(other, id, 220)) == []
+    end
+
+    assert Portions.base(:grain, %{"pack" => 140}, 240) == 240
+    assert Portions.base(:grain, %{"pack" => 250}, 240) == 240
+    assert Portions.base(:grain, %{"pack" => 220}, 160) == 160
+    assert Portions.base(:pasta, %{"pack" => 95}, 100) == 100
+  end
+
   test "the bundled products cover every slot and mode even without static recipes", %{
     foods: foods
   } do
