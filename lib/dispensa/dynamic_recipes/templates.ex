@@ -264,6 +264,8 @@ defmodule Dispensa.DynamicRecipes.Templates do
   def flavour(_, _), do: :plain
 
   # Apply constraints on a single role before shortlisting products.
+  def accepts?("bowl-kimchi", :grain, grain), do: grain in ["basmati", "quinoa"]
+  def accepts?("pane-pomodoro", :bread, bread), do: not String.contains?(bread, "morbido")
   def accepts?("porridge", :fruit, fruit), do: fruit in ["banana", "mela"]
   def accepts?("mele-calde", :fruit, fruit), do: fruit == "mela"
   def accepts?("pane-caldo", :fruit, fruit), do: fruit in ["mela", "banana"]

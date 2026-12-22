@@ -90,6 +90,11 @@ defmodule Dispensa.PantryRulesTest do
 
   test "new staples require matching form and flavour even when a user requests them", %{foods: f} do
     for {id, role, changes} <- [
+          {"es-729080", :gnocchi, %{"ingredients" => "Patate, frumento, ripieno di spinaci"}},
+          {"tg-de-cecco-gnocchi-di-patate-fresche", :gnocchi, %{"name" => "Gnocchi sardi"}},
+          {"fave", :roasted_broad_beans, %{"ingredients" => "Fave, acqua e sale"}},
+          {"es-403043", :soup, %{"name" => "Preparato secco per zuppa di legumi con cereali"}},
+          {"kimchi", :kimchi, %{"ingredients" => "Cavolo cinese, spezie e salsa di pesce"}},
           {"ld-fette-integrali", :rusks, %{"ingredients" => "Frumento, rosmarino e olio"}},
           {"ld-gallette-mais", :cakes, %{"ingredients" => "Mais con peperoncino"}},
           {"es-377131", :ready_sauce, %{"ingredients" => "Basilico e olio"}},
@@ -126,6 +131,62 @@ defmodule Dispensa.PantryRulesTest do
     end
   end
 
+  test "gnocchi use a fresh serving, the sauce on hand and proportional quantities", %{foods: f} do
+    for product <- ~w(es-729080 tg-de-cecco-gnocchi-di-patate-fresche),
+        {id, qty, expected, absent} <- [
+          {"passata", 170, ~r/sobbollire/, ~r/pesto|pomodorini/},
+          {"pomodorini", 180, ~r/Lava e taglia i pomodorini/, ~r/pesto|passata/},
+          {"es-377131", 130, ~r/Scalda il sugo pronto/, ~r/pesto|pomodorini/},
+          {"ld-pesto-basilico", 38, ~r/pesto fuori dal fuoco/, ~r/sugo|pomodoro/}
+        ] do
+      stock = %{product => 200, id => qty}
+      [meal] = dishes(f, stock, "gnocchi")
+      assert meal["items"] == %{product => 250, id => qty}
+      assert [serving] = Portions.options(meal, f, nil, stock)
+      assert serving == %{product => 200, id => round(qty * 0.8)}
+      assert Enum.join(meal["steps"]) =~ expected
+      refute Enum.join(meal["steps"]) =~ absent
+      assert dishes(f, %{product => 174, id => qty}, "gnocchi") == []
+    end
+
+    dry = "tg-garofalo-gnocchi-sardi-n-36-pasta-secca"
+    assert dishes(f, %{dry => 300, "passata" => 170}, "gnocchi") == []
+  end
+
+  test "the rice bowl accepts a cold or reheated base but never dry rice or fish sauce",
+       %{foods: f} do
+    stock = %{"riso-pronto" => 220, "kimchi" => 55, "arachidi" => 16}
+    [meal] = dishes(f, stock, "bowl-kimchi")
+    assert meal["total"] == 9
+    assert hd(meal["steps"]) =~ "Scalda il cereale"
+    assert meal["items"] == stock
+    refute Enum.join(meal["steps"]) =~ ~r/edamame|carote|limone/
+    assert dishes(f, Map.delete(stock, "arachidi"), "bowl-kimchi") == []
+    assert dishes(f, Map.put(Map.delete(stock, "riso-pronto"), "riso", 220), "bowl-kimchi") == []
+
+    cold = %{
+      "tg-valfrutta-quinoa-bianca-e-rossa-al-vapore" => 220,
+      "kimchi" => 55,
+      "edamame" => 130
+    }
+
+    [bowl] = dishes(f, cold, "bowl-kimchi")
+    assert bowl["total"] == 7
+    refute Enum.join(bowl["steps"]) =~ ~r/Scalda|arachidi/
+    changes = put_in(f, ["kimchi", "ingredients"], "Cavolo e salsa di pesce")
+    assert dishes(changes, stock, "bowl-kimchi") == []
+  end
+
+  test "roasted pulses can be a crunchy garnish but cannot replace drained pulses", %{foods: f} do
+    [soup] = dishes(f, %{"es-403043" => 300, "fave" => 25}, "zuppa")
+    assert Enum.join(soup["steps"]) =~ "legumi tostati"
+    refute Enum.join(soup["steps"]) =~ "pane"
+    assert dishes(f, %{"es-403043" => 300, "fave" => 17}, "zuppa") == []
+    assert dishes(f, %{"fave" => 180, "pasta" => 100}, "pasta-legumi") == []
+    assert dishes(f, %{"es-412673" => 35, "mandorle" => 20}, "spuntino-croccante") == []
+    assert [_] = dishes(f, %{"fave" => 30, "mandorle" => 20}, "spuntino-croccante")
+  end
+
   test "savoury and sweet substitutions have distinct doses and procedures", %{foods: f} do
     almond = "kr-crema-di-mandorle-bianca-500-g"
     eggplant = "kr-crema-spalmabile-alle-melanzane-bio-380-g"
@@ -134,6 +195,10 @@ defmodule Dispensa.PantryRulesTest do
     dried = "kr-banana-essiccata-a-fettine-bio-1-kg"
 
     for {family, stock, expected, absent} <- [
+          {"pane-pomodoro", %{"pane" => 120, "pomodorini" => 170, "olio" => 10}, ~r/olio.*pane/,
+           ~r/pesto|olive|foglie/},
+          {"pane-pomodoro", %{"pane" => 120, "pomodorini" => 170, "ld-pesto-basilico" => 32},
+           ~r/pesto.*pane/, ~r/olio|olive|foglie/},
           {"gallette", %{"ld-fette" => 42, compote => 25}, ~r/fette biscottate.*composta/,
            ~r/gallette|arachidi/},
           {"pane-frutta", %{"ld-fette" => 60, almond => 25}, ~r/mandorle.*fette biscottate/,

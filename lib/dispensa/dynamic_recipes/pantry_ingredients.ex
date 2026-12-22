@@ -49,6 +49,25 @@ defmodule Dispensa.DynamicRecipes.PantryIngredients do
   def classify(name, ingredients, %{"unit" => "g", "kcal" => kcal} = product)
       when is_number(kcal) do
     cond do
+      name in ["gnocchi freschi di patate", "gnocchi di patate fresche"] and
+        ingredients =~ ~r/^patate\b/u and ingredients =~ ~r/\b(frumento|fecola|farina)\b/u and
+        not Regex.match?(~r/\b(ripien\w*|sugo|condit\w*|pesto|cacao)\b/u, ingredients) and
+        kcal >= 100 and kcal < 240 ->
+        [gnocchi: "gnocchi di patate"]
+
+      name == "kimchi vegan" and product["brand"] == "KoRo" and product["pack"] == 350 and
+          ingredients == "cavolo cinese, salsa di soia senza glutine, spezie e ortaggi" ->
+        [kimchi: "kimchi vegano"]
+
+      name == "fave tostate, limone e pepe" and product["brand"] == "KoRo" and
+          ingredients == "fave, olio di girasole, sale, limone e pepe" ->
+        [roasted_broad_beans: "fave tostate al limone e pepe"]
+
+      name == "i pronti, zuppa di legumi con cereali" and product["barcode"] == "8008703162225" and
+        product["pack"] == 300 and product["brand"] == "Pedon" and
+        ingredients =~ ~r/^acqua, legumi\b.+\borzo e farro\b/u and kcal < 160 ->
+        [soup: "zuppa di legumi con cereali"]
+
       name == "banane bio, parte edibile" and
           ingredients =~ ~r/^banane(?: biologiche)? senza buccia$/u ->
         [fruit: "banana", banana: "banana"]

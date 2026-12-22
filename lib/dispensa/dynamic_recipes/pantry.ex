@@ -9,6 +9,14 @@ defmodule Dispensa.DynamicRecipes.Pantry do
 
   @main ~w(lunch dinner)
   @extras [
+    {"pane-pomodoro", @main, "instant", 5, 10,
+     [bread: 120, tomato: 170, oil: 10, olives: 25, leaves: 35],
+     [:bread, :tomato, [:oil, :pesto]]},
+    {"gnocchi", @main, "express", 5, 20, [gnocchi: 250, sauce: 170, yeast: 10],
+     [:gnocchi, [:sauce, :ready_sauce, :tomato, :pesto]]},
+    {"bowl-kimchi", @main, "instant", 5, 7,
+     [warm_rice: 220, kimchi: 55, edamame: 130, carrot: 90, powder: 16],
+     [[:warm_rice, :grain], :kimchi, [:edamame, :powder]]},
     {"datteri-ripieni", ["snack"], "instant", 4, 4,
      [dates: 45, nut_spread: 16, chocolate: 10, nuts: 14],
      [:dates, [:nut_spread, :peanut, :nuts, :cashews]]},
@@ -54,7 +62,14 @@ defmodule Dispensa.DynamicRecipes.Pantry do
      [[:banana, :fruit], [:drink, :choc_drink], [:oats, :peanut, :powder, :nuts]]},
     {"spuntino-croccante", ["snack"], "instant", 2, 2,
      [roasted_soy: 32, nuts: 17, orange_juice: 180],
-     [{:at_least, 2, [[:roasted_soy, :roasted_chickpeas], [:nuts, :cashews], :orange_juice]}]},
+     [
+       {:at_least, 2,
+        [
+          [:roasted_soy, :roasted_chickpeas, :roasted_broad_beans],
+          [:nuts, :cashews],
+          :orange_juice
+        ]}
+     ]},
     {"coppa-frutta", ["breakfast"], "instant", 4, 4,
      [yogurt: 220, fruit: 110, crispies: 20, nuts: 18],
      [[:yogurt, :coffee_yogurt], :fruit, [:crispies, :nuts, :cereal, :trail_mix, :puffed]]},
@@ -111,7 +126,7 @@ defmodule Dispensa.DynamicRecipes.Pantry do
      [wrap: 100, falafel: 100, hummus: 55, leaves: 35, tomato: 80, lemon: 10],
      [:wrap, :falafel, [:hummus, :tahini, :lemon, :tomato]]},
     {"zuppa", @main, "express", 5, 15, [soup: 330, bread: 90, legume: 115, yeast: 10],
-     [:soup, [:bread, :legume]]},
+     [:soup, [:bread, :legume, :roasted_broad_beans, :roasted_chickpeas]]},
     {"pasta-carciofi", @main, "express", 5, 20,
      [pasta: 100, artichokes: 150, yeast: 10, lemon: 10], [:pasta, :artichokes]},
     {"couscous", @main, "cook", 8, 25,
@@ -146,13 +161,17 @@ defmodule Dispensa.DynamicRecipes.Pantry do
   # cannot replace an equal weight of whole fruit, nor fresh tomatoes
   # an identical amount of concentrated sauce.
   @alternatives %{
+    {"pane-pomodoro", :oil} => [pesto: 32],
+    {"gnocchi", :sauce} => [ready_sauce: 130, tomato: 180, pesto: 38],
+    {"bowl-kimchi", :warm_rice} => [grain: 220],
+    {"zuppa", :bread} => [roasted_broad_beans: 25, roasted_chickpeas: 32],
     {"insalata-patate", :legume} => [edamame: 130],
     {"insalata-patate", :green_beans} => [tomato: 120],
     {"insalata-patate", :lemon} => [tahini: 22],
     {"datteri-ripieni", :nut_spread} => [peanut: 16],
     {"datteri-ripieni", :nuts} => [cashews: 14],
     {"mix-frutta", :nuts} => [cashews: 22],
-    {"spuntino-croccante", :roasted_soy} => [roasted_chickpeas: 35],
+    {"spuntino-croccante", :roasted_soy} => [roasted_chickpeas: 35, roasted_broad_beans: 30],
     {"spuntino-croccante", :nuts} => [cashews: 17],
     {"tartine", :bread} => [cakes: 38],
     {"tartine", :hummus} => [savory_spread: 32],

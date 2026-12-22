@@ -20,6 +20,7 @@ defmodule Dispensa.Portions do
   }
 
   @links %{
+    "gnocchi" => [[:gnocchi, :sauce, :ready_sauce, :tomato, :pesto]],
     "fiocchi-freddi" => [[:oats, :drink, :yogurt, :choc_drink]],
     "crema-fondente" => [[:silken, :chocolate]],
     "pasta-ragu-secco" => [[:dry_ragu, :sauce]],

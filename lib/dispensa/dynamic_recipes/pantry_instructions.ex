@@ -3,6 +3,58 @@ defmodule Dispensa.DynamicRecipes.PantryInstructions do
   Compose directions from the roles actually used. Water is the only
   untracked ingredient. The complete weekly versions live in Templates.
   """
+  def build("pane-pomodoro", p) do
+    dish(["Insalata di #{p.bread} e pomodorini", p[:pesto], p[:olives], p[:leaves]], [
+      "Lava i pomodorini e tagliali in quarti sopra una ciotola. Schiacciane qualcuno per raccoglierne il succo.",
+      p[:oil] && "Versa l’olio nel succo e sbatti con una forchetta.",
+      p[:pesto] && "Stempera il pesto nel succo dei pomodorini.",
+      "Spezza il pane a bocconi, aggiungilo nella ciotola e mescola. Se è molto asciutto bagnalo con qualche goccia di acqua.",
+      p[:olives] && "Taglia a rondelle le olive denocciolate e uniscile al pane.",
+      "Lascia insaporire per cinque minuti, finché il pane assorbe il condimento.",
+      p[:leaves] && "Incorpora l’insalata già lavata solo al momento di servire."
+    ])
+  end
+
+  def build("gnocchi", p) do
+    sauce = p[:sauce] || p[:tomato] || p[:pesto] || p[:ready_sauce]
+
+    dish(["Gnocchi di patate con #{sauce}", p[:yeast]], [
+      "Porta a bollore una pentola di acqua. Prepara prima il condimento, perché gli gnocchi cuociono rapidamente.",
+      p[:sauce] &&
+        "Fai sobbollire il pomodoro in una padella larga fino a restringerlo leggermente.",
+      p[:tomato] &&
+        "Lava e taglia i pomodorini, falli ammorbidire in padella con poca acqua e schiacciali per ottenere un fondo cremoso.",
+      p[:ready_sauce] && "Scalda il sugo pronto secondo le indicazioni della confezione.",
+      p[:pesto] && "Metti il pesto in una ciotola e stemperalo con poca acqua calda.",
+      "Immergi gli gnocchi freschi nell’acqua bollente e cuocili seguendo la confezione. Raccoglili delicatamente con una schiumarola.",
+      if(p[:pesto],
+        do: "Condiscili con il pesto fuori dal fuoco.",
+        else: "Trasferiscili nel sugo e mescola delicatamente."
+      ),
+      p[:yeast] && "Completa con il lievito alimentare in scaglie."
+    ])
+  end
+
+  def build("bowl-kimchi", p) do
+    dish(
+      [
+        "Bowl di #{p[:warm_rice] || p[:grain]} con kimchi vegano",
+        p[:edamame],
+        p[:carrot],
+        p[:powder]
+      ],
+      [
+        p[:warm_rice] && "Scalda il riso precotto secondo le istruzioni della confezione.",
+        "Sgrana i chicchi già cotti e distribuiscili nella ciotola.",
+        p[:edamame] && "Sgocciola gli edamame già pronti e disponili su un lato.",
+        p[:carrot] && "Lava e spunta le carote. Ricava dei nastri sottili e adagiali sui chicchi.",
+        "Scola leggermente il kimchi vegano, taglialo a bocconi e uniscilo alla bowl.",
+        p[:powder] &&
+          "Lavora le arachidi in polvere con acqua, un cucchiaino alla volta. Distribuisci la crema a filo sul piatto."
+      ]
+    )
+  end
+
   def build("insalata-patate", p) do
     dish(
       [
@@ -194,16 +246,18 @@ defmodule Dispensa.DynamicRecipes.PantryInstructions do
   end
 
   def build("spuntino-croccante", p) do
-    roasted = p[:roasted_soy] || p[:roasted_chickpeas]
+    roasted = p[:roasted_soy] || p[:roasted_chickpeas] || p[:roasted_broad_beans]
     nuts = p[:nuts] || p[:cashews]
 
     dish([roasted, nuts, p[:orange_juice]], [
       p[:roasted_soy] && "Versa la porzione di soia tostata in una ciotolina.",
       p[:roasted_chickpeas] && "Versa i ceci tostati in una ciotolina.",
+      p[:roasted_broad_beans] && "Versa le fave tostate in una ciotolina.",
       p[:nuts] && "Pesa le #{p.nuts} e spezzettale grossolanamente.",
       p[:cashews] && "Pesa gli anacardi e spezzettali grossolanamente.",
       nuts && p[:roasted_soy] && "Mescola la frutta secca alla soia croccante.",
       nuts && p[:roasted_chickpeas] && "Unisci la frutta secca ai ceci croccanti.",
+      nuts && p[:roasted_broad_beans] && "Unisci la frutta secca alle fave croccanti.",
       p[:orange_juice] && "Accompagna lo spuntino con la spremuta di arancia."
     ])
   end
@@ -453,7 +507,9 @@ defmodule Dispensa.DynamicRecipes.PantryInstructions do
   end
 
   def build("zuppa", p) do
-    dish([p.soup, p[:bread], p[:legume], p[:yeast]], [
+    topping = p[:roasted_broad_beans] || p[:roasted_chickpeas]
+
+    dish([p.soup, p[:bread] || topping, p[:legume], p[:yeast]], [
       "Scalda la zuppa seguendo tempi e modalità della confezione, mescolando per distribuire il calore.",
       p[:legume] &&
         "Sgocciola i legumi già cotti. Schiacciane metà con un mestolo di zuppa, incorporali tutti e scalda ancora.",
@@ -461,7 +517,9 @@ defmodule Dispensa.DynamicRecipes.PantryInstructions do
         "Taglia il pane a dadini e tostali in padella antiaderente finché sono croccanti.",
       "Trasferisci la zuppa calda in una ciotola.",
       p[:yeast] && "Aggiungi il lievito alimentare in scaglie e mescola.",
-      p[:bread] && "Distribuisci i crostini in superficie all’ultimo momento."
+      p[:bread] && "Distribuisci i crostini in superficie all’ultimo momento.",
+      topping &&
+        "Spezza grossolanamente una parte dei legumi tostati. Distribuiscili tutti sulla zuppa solo al momento di servire per mantenerli croccanti."
     ])
   end
 
