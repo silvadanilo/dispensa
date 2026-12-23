@@ -48,6 +48,15 @@ defmodule Dispensa.PlatesTest do
     assert Plates.minutes(Map.delete(food, "minutes"), info) == 15
   end
 
+  test "cutlets of a known weight are served whole", %{foods: foods} do
+    food = foods["cotolette-vemondo"]
+    info = Bands.info(food)
+
+    assert Plates.sizes(food, info) == [100, 200]
+    assert Plates.sizes(food, Map.put(info, :side, true)) == [100]
+    refute Bands.name(food, info) =~ "100"
+  end
+
   test "no step names a food that is not in the dish, whatever the product", %{foods: foods} do
     # Alone and beside each kind of base, because the closing sentence depends on it.
     beside = [nil, "ld-minestrone", "ld-filone", "ld-piadina", "ld-pinsa", "sedanini", "riso"]

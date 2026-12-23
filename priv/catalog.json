@@ -1435,7 +1435,7 @@
   },
   {
     "id": "cotolette-vemondo",
-    "name": "Cotolette impanate vegetali",
+    "name": "Cotolette impanate vegetali, 2 × 100 g",
     "brand": "Vemondo",
     "store": "Lidl",
     "unit": "g",
@@ -1456,6 +1456,7 @@
     "requires_cooking": true,
     "cooked_in_recipe": true,
     "minutes": 5,
+    "whole_pieces": true,
     "estimated": false,
     "gluten": true
   }
