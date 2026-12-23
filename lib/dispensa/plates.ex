@@ -277,8 +277,11 @@ defmodule Dispensa.Plates do
 
   @doc """
   Estimated minutes from the fridge to the table for one piece. The food counts
-  and not only its role: red lentil pasta is ready before durum wheat pasta.
+  and not only its role: red lentil pasta is ready before durum wheat pasta. A
+  product checked on its label can state its own time.
   """
+  def minutes(%{"minutes" => minutes}, _) when is_integer(minutes) and minutes > 0, do: minutes
+
   def minutes(food, info),
     do: Components.minutes(known(info.role), "#{food["name"]} #{info.label}")
 

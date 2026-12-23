@@ -1432,5 +1432,31 @@
     "ingredients": "Grano saraceno in chicchi",
     "estimated": true,
     "gluten": false
+  },
+  {
+    "id": "cotolette-vemondo",
+    "name": "Cotolette impanate vegetali",
+    "brand": "Vemondo",
+    "store": "Lidl",
+    "unit": "g",
+    "pack": 200,
+    "kcal": 273,
+    "protein": 10,
+    "carbs": 25,
+    "fat": 14,
+    "saturated": 1.1,
+    "sugars": 2.1,
+    "fiber": 3.7,
+    "salt": 1.1,
+    "barcode": "4056489892106",
+    "source": "https://it.openfoodfacts.org/product/4056489892106",
+    "nutrition_note": "Valori e ingredienti controllati sull'etichetta della confezione il 23 dicembre 2026.",
+    "ingredients": "Acqua, pangrattato di mais 17% (farina di mais, mais, paprica in polvere, curcuma in polvere, destrosio), olio di semi di girasole, concentrato proteico di pisello giallo 11%, amido di mais, glutine di frumento, semola di grano duro, amido di patate, fibre vegetali (bamboo, agrumi), farine (riso, mais, frumento), addensanti: metilcellulosa, gomma di xanthan; aromi naturali, sale, correttore di acidità: aceto tamponato; agente lievitante: carbonati di sodio; estratto di lievito, olio di colza",
+    "traces": "Sedano, soia, senape, latte, uovo, arachidi. Linee di lavorazione condivise con prodotti a base di carne.",
+    "requires_cooking": true,
+    "cooked_in_recipe": true,
+    "minutes": 5,
+    "estimated": false,
+    "gluten": true
   }
 ]
