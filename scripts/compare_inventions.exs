@@ -405,8 +405,8 @@ defmodule CompareInventions do
           size = Bands.info(food).piece,
           size <= 400,
           have = c.home["stock"][id] || 0,
-          left =
-            if(have > 0, do: min(have - q, size - rem(round(q), round(size))), else: size - q),
+          rest = size - rem(round(q), round(size)),
+          left = if(have > 0, do: min(have - q, rest), else: rest),
           left >= size / 4 and rem(round(q), round(size)) != 0,
           do: "confezione aperta: #{id}"
 
