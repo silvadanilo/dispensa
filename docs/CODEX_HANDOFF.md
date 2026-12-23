@@ -4,7 +4,7 @@ Ultima verifica del 23 dicembre 2026. Questa pagina integra il [README](../READM
 
 ## Contorno di legumi, 23 dicembre 2026
 
-Ramo `feat/contorno-proteico`, da rivedere nella [PR 15](https://github.com/silvadanilo/dispensa/pull/15). Non ancora su `master`. La correzione degli abbinamenti degli edamame (ratatouille, purè) è già in produzione con la [PR 14](https://github.com/silvadanilo/dispensa/pull/14).
+Ramo `feat/contorno-proteico`, unito in `master` con la [PR 15](https://github.com/silvadanilo/dispensa/pull/15) dopo il via libera; l’esito del deploy è nelle run di GitHub Actions. La correzione degli abbinamenti degli edamame (ratatouille, purè) è già in produzione con la [PR 14](https://github.com/silvadanilo/dispensa/pull/14).
 
 - **Che cosa cambia.** A pranzo e cena, accanto a una proteina e a una verdura può stare una piccola porzione di legumi (edamame, ceci, lupini, fagioli, lenticchie). Vale per i menu automatici, per «Scegli un altro piatto» e a mano, con «Un legume di contorno». Il nome del piatto cita entrambe le proteine.
 - **Scelta.** Non è una quarta categoria del catalogo: il legume occupa nel piatto la posizione `L` solo quando accompagna un’altra proteina ([Plates](../lib/dispensa/plates.ex), [Menu](../lib/dispensa/menu.ex)).
