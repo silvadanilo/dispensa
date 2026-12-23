@@ -70,3 +70,32 @@
 .kcal-100 small{font-size:12px;font-weight:500;color:var(--muted)}
 .archive-note{padding-block:12px;font-size:15px}
 .exact.code{grid-template-columns:minmax(0,1fr) auto}
+
+/* how it is going */
+.trend-head{padding:max(16px,env(safe-area-inset-top,0px)) 20px 4px;display:grid;gap:8px}
+.chart{position:relative;margin:0;padding:6px 20px 0;touch-action:pan-y}
+.chart svg{width:100%;height:auto;overflow:visible}
+.chart text{font-size:13px;fill:var(--muted);font-variant-numeric:tabular-nums}
+.chart .grid{stroke:var(--line);stroke-width:1}
+.chart .reading{fill:var(--dim);opacity:.6}
+.chart .trend-line{fill:none;stroke:var(--red);stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+.chart .last{fill:var(--red);stroke:var(--page);stroke-width:2}
+.chart .cross{stroke:var(--ink);stroke-width:1.5}
+.chart figcaption{padding-top:4px;font-size:14px;color:var(--muted)}
+.chart:focus-visible{outline-offset:-3px}
+.tip{position:absolute;top:0;pointer-events:none;padding:6px 10px;border-radius:10px;background:var(--fill);color:var(--on-fill);font-size:13px;line-height:1.35;white-space:nowrap;transform:translateX(-50%)}
+.tip b{display:block;font-size:17px;font-stretch:84%}
+.weigh{padding:14px 20px 16px;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:4px 8px}
+.weigh .small{min-height:54px;min-width:104px}
+.weigh .text-btn{justify-self:start}
+.feelings{grid-column:1/-1;display:grid;gap:12px;padding-top:8px}
+.feelings>div{display:grid;gap:6px}
+.toggle label{position:relative;cursor:pointer}
+.toggle input{position:absolute;opacity:0;pointer-events:none}
+.toggle label:has(input:checked){background:var(--fill);color:var(--on-fill)}
+.toggle label:has(input:focus-visible){outline:3px solid var(--focus);outline-offset:-4px}
+.primary.on-yellow{background:#16171a;color:#fff}
+.list-title{padding-bottom:6px}
+.times{flex:none;font-size:15px;font-weight:700;font-stretch:88%}
+.plan-now{border-top:8px solid var(--stone);margin-top:16px;padding-top:20px}
+.offer .ingredients{flex:1;min-width:0}

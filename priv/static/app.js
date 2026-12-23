@@ -92,6 +92,52 @@ const Shell = {
 
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
+// A line chart: the nearest reading follows the finger, the mouse or the arrows.
+const Chart = {
+  mounted() {
+    this.tip = this.el.querySelector('.tip')
+    this.svg = this.el.querySelector('svg')
+    this.at = null
+    const near = event => {
+      const box = this.svg.getBoundingClientRect()
+      const x = (event.clientX - box.left) / box.width * 350
+      const points = this.points()
+      this.show(points.reduce((best, p, i) => Math.abs(p[0] - x) < Math.abs(points[best][0] - x) ? i : best, 0))
+    }
+    this.el.addEventListener('pointermove', near)
+    this.el.addEventListener('pointerdown', near)
+    this.el.addEventListener('pointerleave', () => this.hide())
+    this.el.addEventListener('blur', () => this.hide())
+    this.el.addEventListener('keydown', event => {
+      const step = {ArrowLeft: -1, ArrowRight: 1}[event.key]
+      if (!step) return
+      event.preventDefault()
+      const last = this.points().length - 1
+      this.show(Math.max(0, Math.min(last, (this.at === null ? last + 1 : this.at) + step)))
+    })
+  },
+  updated() { this.hide() },
+  points() { return JSON.parse(this.el.dataset.points) },
+  show(i) {
+    const [x, y, day, kg, level] = this.points()[i]
+    this.at = i
+    this.el.querySelector('.cross').setAttribute('d', `M${x} 14V162M${x - 4} ${y}h8`)
+    const value = document.createElement('b')
+    value.textContent = kg
+    this.tip.replaceChildren(value, document.createTextNode(`${day}, di fondo ${level}`))
+    this.tip.hidden = false
+    const box = this.svg.getBoundingClientRect(), frame = this.el.getBoundingClientRect()
+    const half = this.tip.offsetWidth / 2 + 4
+    const left = box.left - frame.left + x / 350 * box.width
+    this.tip.style.left = Math.max(half, Math.min(frame.width - half, left)) + 'px'
+  },
+  hide() {
+    this.at = null
+    this.tip.hidden = true
+    this.el.querySelector('.cross').setAttribute('d', '')
+  }
+}
+
 // One band of the plate. Sliding it, or its arrows, brings in another product.
 const Track = {
   mounted() {
@@ -322,7 +368,7 @@ const Voice = {
 
 const liveSocket = new LiveView.LiveSocket("/live", Phoenix.Socket, {
   params:{_csrf_token:csrf},
-  hooks:{Shell, Track, Chat, Voice, Capture:window.DispensaCapture, PackScan:window.DispensaPackScan}
+  hooks:{Shell, Track, Chart, Chat, Voice, Capture:window.DispensaCapture, PackScan:window.DispensaPackScan}
 })
 liveSocket.connect()
 document.addEventListener('click', event => {

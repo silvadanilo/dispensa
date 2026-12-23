@@ -48,6 +48,7 @@ defmodule DispensaWeb.Router do
       live "/spesa", ShopLive
       live "/casa", PantryLive, :index
       live "/prodotti", ProductsLive, :index
+      live "/andamento", TrendLive, :index
       live "/vecchia", HomeLive, :index
       live "/correzioni", ChangesLive, :index
       live "/fuori-menu", OffMenuLive, :index
