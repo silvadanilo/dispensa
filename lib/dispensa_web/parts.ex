@@ -59,6 +59,7 @@ defmodule DispensaWeb.Parts do
   attr :undo, :string, default: nil, doc: "event that takes back the last change"
   attr :bare, :boolean, default: false, doc: "without the sections, for the first visit"
   attr :wide, :boolean, default: false
+  attr :confirm, :string, default: nil, doc: "question before leaving with unsaved work"
   attr :id, :string, default: "app"
   slot :inner_block, required: true
   slot :over, doc: "sheets shown above the page"
@@ -69,7 +70,7 @@ defmodule DispensaWeb.Parts do
       <a class="sr-only" href="#contenuto">Vai al contenuto</a>
       <p class="lost" role="status">Connessione interrotta. Le modifiche riprendono appena torna.</p>
       <main id="contenuto" class={@wide && "wide-page"}>{render_slot(@inner_block)}</main>
-      <.tabs :if={!@bare} active={@active} />
+      <.tabs :if={!@bare} active={@active} confirm={@confirm} />
       <.toast flash={@flash} undo={@undo} />
       {render_slot(@over)}
     </div>
@@ -77,21 +78,27 @@ defmodule DispensaWeb.Parts do
   end
 
   attr :active, :string, default: nil
+  attr :confirm, :string, default: nil
 
   def tabs(assigns) do
     ~H"""
     <nav class="tabs" aria-label="Sezioni">
-      <.link navigate="/" aria-current={@active == "oggi" && "page"}>
+      <.link navigate="/" data-confirm={@confirm} aria-current={@active == "oggi" && "page"}>
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="2.2" />
           <path d="M12 6.5a5.5 5.5 0 1 1-5.500 5.500H12z" fill="currentColor" />
         </svg>
         Oggi
       </.link>
-      <.link navigate="/spesa" aria-current={@active == "spesa" && "page"}>
+      <.link navigate="/spesa" data-confirm={@confirm} aria-current={@active == "spesa" && "page"}>
         <.line d="M3 10h18l-2 10H5zM8 10l3-6M16 10l-3-6" /> Spesa
       </.link>
-      <.link navigate="/registra" class="plus" aria-label="Cosa è successo? Aggiungi">
+      <.link
+        navigate="/registra"
+        data-confirm={@confirm}
+        class="plus"
+        aria-label="Cosa è successo? Aggiungi"
+      >
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path
             d="M12 4.500v15M4.500 12h15"
@@ -101,11 +108,15 @@ defmodule DispensaWeb.Parts do
           />
         </svg>
       </.link>
-      <.link navigate="/casa" aria-current={@active == "casa" && "page"}>
+      <.link navigate="/casa" data-confirm={@confirm} aria-current={@active == "casa" && "page"}>
         <.line d="M3 11.500h18M3 21h18M5.500 11.500V5h5v6.500M13.500 11.500V7h5v4.500M6 21v-5h4.500v5M14 21v-6.500h4.500V21" />
         In casa
       </.link>
-      <.link navigate="/andamento" aria-current={@active == "andamento" && "page"}>
+      <.link
+        navigate="/andamento"
+        data-confirm={@confirm}
+        aria-current={@active == "andamento" && "page"}
+      >
         <.line d="M3 6l6 5 4-2.500 8 8.500M21 12v5h-5" /> Andamento
       </.link>
     </nav>

@@ -8,16 +8,17 @@ const offlineHtml =
   '<meta name="color-scheme" content="light dark">' +
   '<title>Offline · Dispensa</title>' +
   '<style>' +
-  ':root{color-scheme:light dark;--bg:#f8f7f1;--ink:#193f35;--btn:#164b3c;--btn-ink:#fff;--link:#21654e}' +
-  '@media(prefers-color-scheme:dark){:root{--bg:#0f1a16;--ink:#edf4ef;--btn:#2a7d62;--btn-ink:#fff;--link:#69c9a0}}' +
-  'body{margin:0;color:var(--ink);background:var(--bg);padding:max(2rem,env(safe-area-inset-top)) max(1.5rem,env(safe-area-inset-right)) max(2rem,env(safe-area-inset-bottom)) max(1.5rem,env(safe-area-inset-left));font:18px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;max-width:34rem}' +
-  'h1{font-family:Georgia,serif;margin:0 0 .75rem}p{margin:0 0 1.25rem}' +
-  '.actions{display:flex;gap:.75rem;flex-wrap:wrap;align-items:center}' +
-  'a{display:inline-flex;align-items:center;min-height:44px;padding:0 1.1rem;border-radius:12px;font-weight:600;text-decoration:none}' +
-  '.retry{background:var(--btn);color:var(--btn-ink)}.home{color:var(--link)}' +
-  '</style><body><h1>Dispensa</h1>' +
-  '<p>Serve una connessione per aprire questa pagina.</p>' +
-  '<div class="actions"><a class="retry" href="">Riprova</a><a class="home" href="/">Torna al menù</a></div>' +
+  ':root{color-scheme:light dark;--bg:#fff;--ink:#16171a;--fill:#16171a;--on:#fff}' +
+  '@media(prefers-color-scheme:dark){:root{--bg:#131417;--ink:#f6f5f2;--fill:#f6f5f2;--on:#16171a}}' +
+  '@font-face{font-family:Archivo;src:url(/fonts/archivo.woff2) format("woff2");font-weight:400 800;font-stretch:62% 125%}' +
+  'body{margin:0;color:var(--ink);background:var(--bg);padding:max(2rem,env(safe-area-inset-top)) 1.25rem;font:18px/1.45 Archivo,"Helvetica Neue",Arial,sans-serif;max-width:34rem}' +
+  'h1{font-size:44px;line-height:1;font-weight:800;font-stretch:78%;margin:0 0 1rem}p{margin:0 0 1.25rem}' +
+  '.actions{display:flex;gap:.75rem;flex-wrap:wrap}' +
+  'a{display:inline-flex;align-items:center;min-height:54px;padding:0 1.25rem;border:1.5px solid var(--ink);border-radius:14px;font-weight:700;text-decoration:none;color:inherit}' +
+  '.retry{background:var(--fill);color:var(--on)}' +
+  '</style><body><h1>Sei senza rete</h1>' +
+  '<p>Dispensa ha bisogno di una connessione. Quello che hai già salvato è al sicuro.</p>' +
+  '<div class="actions"><a class="retry" href="">Riprova</a><a href="/">Vai a Oggi</a></div>' +
   '</body></html>'
 
 self.addEventListener('fetch', event => {
