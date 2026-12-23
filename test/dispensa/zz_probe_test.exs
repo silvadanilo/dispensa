@@ -12,6 +12,7 @@ defmodule Dispensa.ZzProbeTest do
     on_exit(fn -> Application.put_env(:dispensa, Menu, short) end)
     foods = Kitchen.catalog("catalog")
     recipes = Kitchen.catalog("recipes")
+
     home = %{
       "tg-kioene-cotolette-vegetali" => 400,
       "tg-bonduelle-ratatouille" => 750,
