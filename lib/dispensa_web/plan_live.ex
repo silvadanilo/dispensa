@@ -2,6 +2,8 @@ defmodule DispensaWeb.PlanLive do
   @moduledoc """
   The plan in use, and the way to decide one without the consultation. A new
   plan is always shown first and changes the menus only when it is accepted.
+  When the consultation found a reason to ask a professional, there is no
+  estimate here either: only the values agreed with them.
   """
   use Phoenix.LiveView
   @behaviour DispensaWeb.Board
@@ -20,6 +22,7 @@ defmodule DispensaWeb.PlanLive do
      Board.open(socket,
        page_title: "Il piano",
        edit: nil,
+       caution: false,
        draft: nil,
        form: nil,
        fields: %{},
@@ -31,10 +34,12 @@ defmodule DispensaWeb.PlanLive do
   def handle_params(params, _uri, socket) do
     a = socket.assigns
     edit = @edits[params["modifica"]] || if(a.ready, do: nil, else: :mano)
+    caution = Consultation.caution?(a.scope)
 
     {:noreply,
      assign(socket,
-       edit: edit,
+       edit: if(caution and edit == :mano, do: :concordati, else: edit),
+       caution: caution,
        draft: nil,
        form: a.body["plan"] || Plan.kept(a.body),
        fields: Consultation.known(Consultation.load(a.scope).body, a.body)
@@ -47,7 +52,15 @@ defmodule DispensaWeb.PlanLive do
     assign(socket, ready: Plan.ready?(body), plan: body["plan"])
   end
 
+  # The caution may have come on another device while this page was open.
   @impl true
+  def handle_event(event, params, %{assigns: %{edit: :mano} = a} = socket)
+      when event in ~w(draft-plan accept) do
+    if Consultation.caution?(a.scope),
+      do: {:noreply, assign(socket, edit: :concordati, caution: true, draft: nil)},
+      else: {:noreply, act(event, params, socket, a)}
+  end
+
   def handle_event(event, params, socket),
     do: {:noreply, act(event, params, socket, socket.assigns)}
 
