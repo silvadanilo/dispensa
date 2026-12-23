@@ -75,7 +75,7 @@ defmodule Dispensa.Discovery.NameSearchTest do
       %{},
       Map.put(@product, "code", "4335619451781"),
       Map.put(@product, "product_name_it", %{}),
-      Map.put(@product, "product_name", "Fette di seitan"),
+      Map.put(@product, "product_name", "Fette di pollo"),
       Map.put(@product, "ingredients_text", "Milk"),
       Map.put(@product, "ingredients_analysis_tags", ["en:non-vegan"]),
       Map.put(@product, "labels_tags", ["en:non-vegan"]),
@@ -86,6 +86,8 @@ defmodule Dispensa.Discovery.NameSearchTest do
     match =
       Map.merge(@product, %{
         "code" => "4056489068211",
+        "product_name_it" => "Fette di seitan",
+        "ingredients_text_it" => "Seitan e sale",
         "stores_tags" => nil,
         "stores" => "Coop, LIDL"
       })
@@ -93,6 +95,7 @@ defmodule Dispensa.Discovery.NameSearchTest do
     assert {:ok, [draft]} = request(gate, rejected ++ [match])
     assert draft["store"] == "Lidl"
     assert draft["barcode"] == "4056489068211"
+    assert draft["name"] == "Fette di seitan"
   end
 
   test "malformed queries are rejected before reserving a request", %{gate: gate} do

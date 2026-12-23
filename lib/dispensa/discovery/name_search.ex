@@ -120,8 +120,7 @@ defmodule Dispensa.Discovery.NameSearch do
     not Enum.any?(~w(product_name_it product_name ingredients_text_it ingredients_text), fn key ->
       value = p[key] || ""
 
-      not is_binary(value) or byte_size(value) > 12_000 or Barcode.blocked?(value) or
-        String.contains?(String.downcase(value), "seitan")
+      not is_binary(value) or byte_size(value) > 12_000 or Barcode.blocked?(value)
     end) and "en:non-vegan" not in List.wrap(p["labels_tags"])
   end
 end

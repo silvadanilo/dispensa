@@ -369,8 +369,10 @@ defmodule DispensaWeb.ProductsLiveTest do
 
     foods = Discovery.current().foods
 
+    assert Stores.counts(foods)["MD"] == 19
+
     assert [%{"barcode" => "4058094300502"} = food] =
-             Enum.filter(Map.values(foods), &Stores.preferred?(&1, ["MD"]))
+             Enum.filter(Map.values(foods), &(&1["barcode"] == "4058094300502"))
 
     assert Stores.shop(food, ["MD"]) == "MD"
     assert Stores.shop(food, ["Coop"]) == "Coop"
@@ -390,6 +392,10 @@ defmodule DispensaWeb.ProductsLiveTest do
     search(view, "8019730069524")
     assert has_element?(view, "#negozio-archivio option[value=MD][selected]")
     view |> element("button[phx-click=archive-open]") |> render_click()
+    assert has_element?(view, "#prodotto", "MD")
+    refute has_element?(view, "#nuovo")
+    view = open(conn, "?vista=archivio&negozio=MD&cerca=8019730113685")
+    view |> element("button[phx-click=archive-open]") |> render_click()
     assert has_element?(view, "#nuovo select[name=store] option[value=MD][selected]")
     assert Kitchen.load(:home) == before
   end
@@ -408,6 +414,28 @@ defmodule DispensaWeb.ProductsLiveTest do
     view |> element("nav[aria-label=Elenchi] a", "Catalogo") |> render_click()
     assert_patch(view, "/prodotti")
     refute has_element?(view, "#negozio-archivio")
+  end
+
+  test "promoted cards disclose the evidence and usable quantities without saving", %{conn: conn} do
+    ready()
+    before = Kitchen.load(:home)
+
+    for {code, text} <- [
+          {"8001440132087", "manca la lista"},
+          {"8017596122452", "Contiene o può contenere glutine"},
+          {"8019730009865", "Peso netto 400 g, sgocciolato 240 g"}
+        ] do
+      view = open(conn, "?vista=archivio&cerca=#{code}")
+      view |> element("button[phx-click=archive-open]") |> render_click()
+      assert has_element?(view, "#prodotto details.label", text)
+    end
+
+    view = open(conn, "?vista=archivio&cerca=8019730036366")
+    view |> element("button[phx-click=archive-open]") |> render_click()
+    assert has_element?(view, "#prodotto", "Formato della confezione sconosciuto")
+    assert has_element?(view, "#prodotto button[phx-click=at-home]", "Aggiungi 100 g")
+    assert has_element?(view, "#prodotto button[aria-label^='Aggiungi 50 g']")
+    assert Kitchen.load(:home) == before
   end
 
   test "the archive is only read until a card is completed by hand", %{conn: conn} do

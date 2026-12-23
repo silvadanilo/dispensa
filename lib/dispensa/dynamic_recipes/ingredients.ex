@@ -8,7 +8,7 @@ defmodule Dispensa.DynamicRecipes.Ingredients do
   alias Dispensa.DynamicRecipes.{Forms, PantryIngredients}
 
   @unsuitable ~r/\b(
-    seitan | da\s+cuocere | previa\s+cottura | cottura\s+obbligatoria | terminare\s+la\s+cottura |
+    da\s+cuocere | previa\s+cottura | cottura\s+obbligatoria | terminare\s+la\s+cottura |
     (?:necessita|necessitano)\s+di\s+cottura | (?:deve|devono)\s+essere\s+cott[oaie] |
     consumare\s+(?:solo\s+)?dopo\s+(?:la\s+)?cottura | non\s+consumare\s+crud\w* |
     non\s+consumare\s+a\s+crudo | da\s+consumare\s+cott\w* |
@@ -93,7 +93,8 @@ defmodule Dispensa.DynamicRecipes.Ingredients do
       when is_binary(id) and is_binary(name) and is_binary(ingredients) do
     !food["duplicate_of"] and food["unit"] in ["g", "ml"] and
       is_binary(food["source"]) and String.trim(food["source"]) != "" and
-      String.trim(name) != "" and String.trim(ingredients) != "" and
+      String.trim(name) != "" and (String.trim(ingredients) != "" or Screen.single?(food)) and
+      (not Regex.match?(~r/\bseitan\b/iu, ingredients) or Regex.match?(~r/\bseitan\b/iu, name)) and
       food["nutrition_checked"] != false and
       (is_nil(food["pack"]) or (is_number(food["pack"]) and food["pack"] > 0)) and
       not Screen.incomplete_ingredients?(food["ingredients"]) and

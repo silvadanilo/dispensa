@@ -568,6 +568,10 @@ defmodule Dispensa.DynamicRecipes.Components do
   def roles, do: Map.keys(@components)
 
   @doc "The preparation sentence, naming the actual food."
+  def prep(:strips, "seitan"),
+    do:
+      "Taglia il seitan a strisce e rosolalo in padella seguendo le istruzioni della confezione."
+
   def prep(role, label), do: String.replace(fetch!(role).prep, "%", label)
 
   @doc "How the food appears in a title."

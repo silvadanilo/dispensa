@@ -8,7 +8,7 @@ defmodule Dispensa.Discovery.Koro do
   @index "https://www.koro-shop.it/sitemap.xml"
   @sitemap ~r{\Ahttps://www\.koro-shop\.it/sitemap-proxy/[\w-]+/[\w-]+\.xml(?:\.gz)?\z}
   @product ~r{\Ahttps://www\.koro-shop\.it/[a-z0-9-]+-\d+-(?:k?g|m?l)\z}
-  @skip ~r{account|checkout|wishlist|admin|store-changer|ersatzteil|cmpscreencustom|-(?:x|seitan|miele|whey|collagene)-|/(?:barattolo|shampoo|integratore|detersivo|seitan|miele|borraccia|accessori)-}
+  @skip ~r{account|checkout|wishlist|admin|store-changer|ersatzteil|cmpscreencustom|-(?:x|miele|whey|collagene)-|/(?:barattolo|shampoo|integratore|detersivo|miele|borraccia|accessori)-}
   @batch 8
   @max_xml 2_000_000
 
@@ -241,7 +241,7 @@ defmodule Dispensa.Discovery.Koro do
       |> String.replace(~r/\b(?:senza|privo di)\s+glutine\b/u, "")
 
     Regex.match?(
-      ~r/\b(frumento|grano(?! saraceno)|farro|avena|segale|orzo|glutine)\b/iu,
+      ~r/\b(seitan|frumento|grano(?! saraceno)|farro|avena|segale|orzo|glutine)\b/iu,
       cleaned
     )
   end

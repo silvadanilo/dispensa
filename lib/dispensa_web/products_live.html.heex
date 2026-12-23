@@ -221,7 +221,9 @@
             phx-value-id={@product}
             phx-disable-with="Un momento…"
           >
-            Ce l’ho in casa
+            {if @foods[@product]["pack"],
+              do: "Ce l’ho in casa",
+              else: "Aggiungi 100 #{@foods[@product]["unit"]}"}
           </button>
         </div>
         <button

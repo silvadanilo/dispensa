@@ -203,6 +203,8 @@ defmodule Dispensa.MenuTest do
     ideas = fn body, key -> Kitchen.ideas(body, @week, key, c.foods, c.recipes, @today, 5) end
     now = Kitchen.meals(c.week, @week)["0-lunch"]["id"]
     known = Map.merge(c.recipes, c.week["recipes"])
+    # A fixed recipe at its original serving keeps quantities on the recipe.
+    items = fn idea -> Kitchen.items(idea.meal, %{idea.recipe["id"] => idea.recipe}) end
 
     for key <- ~w(0-breakfast 0-lunch 3-snack 2-dinner) do
       found = ideas.(c.week, key)
@@ -212,7 +214,8 @@ defmodule Dispensa.MenuTest do
 
       for idea <- found do
         assert idea.recipe["total"] <= 60
-        assert Enum.all?(Map.keys(idea.meal["items"]), &c.foods[&1])
+        assert map_size(items.(idea)) > 0
+        assert Enum.all?(Map.keys(items.(idea)), &c.foods[&1])
       end
     end
 
@@ -222,7 +225,7 @@ defmodule Dispensa.MenuTest do
     # Five dishes and at least four different things to build them around.
     leads =
       for idea <- lunches do
-        idea.meal["items"]
+        items.(idea)
         |> Enum.map(fn {id, q} -> {Bands.info(c.foods[id]), q} end)
         |> Enum.filter(fn {info, _} -> info.band in ~w(P U) end)
         |> Enum.max_by(&elem(&1, 1), fn -> {%{family: nil}, 0} end)
@@ -234,9 +237,9 @@ defmodule Dispensa.MenuTest do
 
     # A product voted «Mai» does not come back through this door either.
     [first | _] = lunches
-    {never, _} = Enum.max_by(first.meal["items"], &elem(&1, 1))
+    {never, _} = Enum.max_by(items.(first), &elem(&1, 1))
     voted = put_in(c.week, ["ratings", never], 1)
-    refute Enum.any?(ideas.(voted, "0-lunch"), &is_map_key(&1.meal["items"], never))
+    refute Enum.any?(ideas.(voted, "0-lunch"), &is_map_key(items.(&1), never))
   end
 
   test "a time nobody can respect leaves the meal open instead of breaking the rule", c do

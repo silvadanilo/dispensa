@@ -120,8 +120,7 @@ defmodule Dispensa.Discovery.Index do
   defp merge(nil, name, brand, chain, verdict) do
     if verdict in @allowed and String.length(name) in 2..90 and String.length(brand) <= 80 and
          rem(length(String.split(name, "\"")), 2) == 1 and
-         Regex.match?(~r/\p{L}/u, name) and not String.contains?(String.downcase(name), "seitan") and
-         not Barcode.blocked?(name) do
+         Regex.match?(~r/\p{L}/u, name) and not Barcode.blocked?(name) do
       {name, brand, MapSet.new([chain]), verdict}
     else
       :reject
