@@ -1997,8 +1997,12 @@ defmodule Dispensa.Menu do
 
     vegetables = if "V" in side, do: several.("V"), else: [nil]
 
-    for v <- vegetables, b <- several.("B") do
-      for {band, piece} <- [{"V", v}, {"B", b}], reduce: pieces do
+    # The same plate with and without its side are two dishes to choose from.
+    sides =
+      if pieces["L"] && "L" not in fixed, do: [pieces["L"], nil], else: [pieces["L"]]
+
+    for v <- vegetables, b <- several.("B"), l <- sides do
+      for {band, piece} <- [{"V", v}, {"B", b}, {"L", l}], reduce: pieces do
         pieces -> if piece, do: Map.put(pieces, band, piece), else: Map.delete(pieces, band)
       end
     end

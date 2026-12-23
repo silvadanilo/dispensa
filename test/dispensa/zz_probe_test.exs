@@ -12,7 +12,7 @@ defmodule Dispensa.ZzProbeTest do
     on_exit(fn -> Application.put_env(:dispensa, Menu, short) end)
     foods = Kitchen.catalog("catalog")
     recipes = Kitchen.catalog("recipes")
-    home = %{"off-4056489469087" => 400, "tg-bonduelle-ratatouille" => 750, "edamame" => 520}
+    home = %{"tg-kioene-cotolette-vegetali" => 400, "tg-bonduelle-ratatouille" => 750, "edamame" => 520}
 
     for week <- ~w(2027-01-11 2027-01-18 2027-01-25), stock <- [%{}, home] do
       body = Kitchen.initial() |> Kitchens.planned(%{}, @today) |> Map.put("stock", stock)

@@ -289,7 +289,7 @@ defmodule Dispensa.MenuTest do
   end
 
   test "a lunch can have legumes beside its protein, in the serving of a side", c do
-    cutlet = "off-4056489469087"
+    cutlet = "tg-kioene-cotolette-vegetali"
     greens = "tg-bonduelle-ratatouille"
     must = for id <- [cutlet, "edamame", greens], do: MapSet.new([id])
     opts = %{requested: [{0, "lunch"}], must: must, month: 1}

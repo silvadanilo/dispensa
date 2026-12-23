@@ -297,7 +297,7 @@ defmodule Dispensa.Pieces do
         end
 
       case old do
-        nil -> Enum.at(sizes, div(length(sizes), 2))
+        nil -> Enum.at(sizes, middle(sizes, info))
         {before, qty} -> Enum.min_by(sizes, &distance(&1, food, info, before, qty))
       end
     else
@@ -306,6 +306,10 @@ defmodule Dispensa.Pieces do
       if home?(kitchen) and stock > 0, do: min(dose, Product.round_qty(stock)), else: dose
     end
   end
+
+  # A side starts from the smaller of the two middle servings.
+  defp middle(sizes, %{side: true}), do: div(length(sizes) - 1, 2)
+  defp middle(sizes, _), do: div(length(sizes), 2)
 
   defp whole?(body, food), do: is_map_key(body["use_whole"] || %{}, food["id"])
 
