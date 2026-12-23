@@ -9,7 +9,7 @@ defmodule DispensaWeb.SettingsLive do
 
   import DispensaWeb.Display, only: [n: 1, budget: 1]
   import DispensaWeb.Parts
-  alias Dispensa.{AiAccess, AiClient, Discovery, Kitchen, Pairings, Stores}
+  alias Dispensa.{AiAccess, AiClient, Discovery, Kitchen, Pairings, Plan, Stores}
   alias Dispensa.Discovery.Roles
   alias DispensaWeb.Board
 
@@ -49,6 +49,7 @@ defmodule DispensaWeb.SettingsLive do
       end
 
     assign(socket,
+      ready: Plan.ready?(a.body),
       prefs: prefs,
       counts: counts,
       known: known,
@@ -183,10 +184,10 @@ defmodule DispensaWeb.SettingsLive do
   defp habit?(body, "gluten"), do: Map.get(body["targets"], "gluten", true) == true
   defp habit?(body, name), do: body["targets"][name] == true
 
-  defp plan_line(body) do
-    %{"kcal" => kcal, "protein" => protein} = body["targets"]
-    "#{n(kcal)} kcal e #{n(protein)} g di proteine al giorno"
-  end
+  defp plan_line(%{"plan" => %{"kcal" => kcal, "protein" => protein}}),
+    do: "#{n(kcal)} kcal e #{n(protein)} g di proteine al giorno"
+
+  defp plan_line(_), do: "Ancora da decidere"
 
   defp count(1, one, _), do: "1 #{one}"
   defp count(n, _, many), do: "#{n} #{many}"

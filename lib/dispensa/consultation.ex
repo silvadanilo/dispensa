@@ -144,6 +144,13 @@ defmodule Dispensa.Consultation do
 
   def missing(fields), do: Enum.reject(@metrics, &field?(&1, fields[&1]))
 
+  @doc "What the person already said, here or elsewhere, so that it is not asked twice."
+  def known(talk, body) do
+    fields = Map.merge(talk["fields"] || %{}, Map.take(body["profile"] || %{}, @metrics))
+    weight = Progress.latest(body)
+    if weight, do: Map.put(fields, "weight", weight), else: fields
+  end
+
   def add_user(body, text) do
     if valid_text?(text, @max_text) do
       message = %{"role" => "user", "text" => String.trim(text)}

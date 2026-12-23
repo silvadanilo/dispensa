@@ -6,7 +6,7 @@ defmodule DispensaWeb.ConsultationLive do
   use Phoenix.LiveView
   @behaviour DispensaWeb.Board
 
-  import DispensaWeb.Display, only: [budget: 1, datelabel: 1]
+  import DispensaWeb.Display, only: [budget: 1, datelabel: 1, n: 1]
   import DispensaWeb.Parts
   import DispensaWeb.PlanParts
   alias Dispensa.{AiAccess, Consultation, Kitchen, Plan}

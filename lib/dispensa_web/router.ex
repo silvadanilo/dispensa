@@ -50,12 +50,13 @@ defmodule DispensaWeb.Router do
       live "/prodotti", ProductsLive, :index
       live "/andamento", TrendLive, :index
       live "/registra", HappenedLive, :index
-      live "/impostazioni", SettingsLive, :index
     end
 
     live_session :private, on_mount: [{DispensaWeb.Auth, :require_kitchen}] do
       live "/consulenza", ConsultationLive, :index
       live "/piano", PlanLive, :index
+      # The key of the consultant is typed in here, so it comes before the plan.
+      live "/impostazioni", SettingsLive, :index
       live "/importa", ImportLive, :index
       live "/preparazioni", PreparationLive, :index
     end

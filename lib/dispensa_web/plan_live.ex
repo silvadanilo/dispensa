@@ -9,7 +9,7 @@ defmodule DispensaWeb.PlanLive do
   import DispensaWeb.Display, only: [n: 1, datelabel: 1]
   import DispensaWeb.Parts
   import DispensaWeb.PlanParts
-  alias Dispensa.{Consultation, Kitchen, Plan, Progress}
+  alias Dispensa.{Consultation, Kitchen, Plan}
   alias DispensaWeb.Board
 
   @edits %{"mano" => :mano, "concordati" => :concordati}
@@ -36,8 +36,8 @@ defmodule DispensaWeb.PlanLive do
      assign(socket,
        edit: edit,
        draft: nil,
-       form: a.body["plan"],
-       fields: known(a)
+       form: a.body["plan"] || Plan.kept(a.body),
+       fields: Consultation.known(Consultation.load(a.scope).body, a.body)
      )}
   end
 
@@ -45,14 +45,6 @@ defmodule DispensaWeb.PlanLive do
   def load(socket) do
     body = socket.assigns.body
     assign(socket, ready: Plan.ready?(body), plan: body["plan"])
-  end
-
-  # What was already said, here or in the conversation, is not asked again.
-  defp known(a) do
-    talk = Consultation.load(a.scope).body["fields"] || %{}
-    fields = Map.merge(talk, a.body["profile"] || %{})
-    weight = Progress.latest(a.body)
-    if weight, do: Map.put(fields, "weight", weight), else: fields
   end
 
   @impl true

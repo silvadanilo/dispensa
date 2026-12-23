@@ -1,6 +1,8 @@
-<.shell active="andamento" flash={@flash} undo={@undo && "undo"}>
+<.shell active="andamento" flash={@flash} undo={@undo && "undo"} bare={!@ready}>
   <header class="head">
-    <.link navigate="/andamento" class="back"><.icon name="back" size={20} />Andamento</.link>
+    <.link navigate={if @ready, do: "/andamento", else: "/consulenza"} class="back">
+      <.icon name="back" size={20} />{if @ready, do: "Andamento", else: "Consulenza"}
+    </.link>
   </header>
   <h1 class="pad">Impostazioni</h1>
 
@@ -19,7 +21,7 @@
       </span>
       <.icon name="next" size={20} />
     </.link>
-    <.link navigate="/prodotti" class="row">
+    <.link :if={@ready} navigate="/prodotti" class="row">
       <span class="text">
         <b>Prodotti</b>
         <small>Cerca, vota, escludi o aggiungi i tuoi</small>

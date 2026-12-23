@@ -42,7 +42,7 @@ defmodule DispensaWeb.ConsultationLiveTest do
   test "everything starts from here, and nothing leaves before the consent", %{conn: conn} do
     simulate(says())
 
-    for path <- ~w(/ /settimana /spesa /casa /prodotti /andamento /registra /impostazioni),
+    for path <- ~w(/ /settimana /spesa /casa /prodotti /andamento /registra),
         do: assert({:error, {:redirect, %{to: "/consulenza"}}} = live(conn, path))
 
     view = open(conn)
@@ -60,6 +60,41 @@ defmodule DispensaWeb.ConsultationLiveTest do
     assert talk()["fields"]["age"] == 38
     refute_received {:request, _, _, _, _}
     assert body()["plan"] == nil
+  end
+
+  # The key is typed in the settings: they cannot ask for a plan first.
+  test "the settings open before there is a plan", %{conn: conn} do
+    {:ok, view, _} = live(conn, "/impostazioni")
+    assert has_element?(view, "a.back[href='/consulenza']")
+    assert has_element?(view, "a[href='/piano']", "Ancora da decidere")
+    view |> element("button[phx-value-name=key]") |> render_click()
+    assert has_element?(view, "form[action='/configura-ai'] input[name=secret]")
+  end
+
+  test "a kitchen of the earlier version starts here too, or keeps its values", %{conn: conn} do
+    doc = Kitchen.load(:home)
+
+    values = %{"kcal" => 2300, "protein" => 140, "carbs" => 270, "fat" => 73}
+    targets = Map.merge(doc.body["targets"], Map.merge(values, %{"set" => true, "pizza" => true}))
+    stock = %{"b-riso" => 500}
+    {:ok, _} = Kitchen.save(doc, Map.merge(doc.body, %{"targets" => targets, "stock" => stock}))
+
+    assert {:error, {:redirect, %{to: "/consulenza"}}} = live(conn, "/")
+    assert has_element?(open(conn), "#tieni-valori", "2.300 kcal e 140 g")
+
+    {:ok, view, _} = live(conn, "/piano?modifica=concordati")
+
+    for {key, value} <- values,
+        do: assert(has_element?(view, "input[name=#{key}][value='#{value}']"))
+
+    view |> form("#piano-form", agreed: "yes") |> render_submit()
+    view |> element("button[phx-click=accept]") |> render_click()
+
+    assert %{"kcal" => 2300, "source" => "concordato"} = body()["plan"]
+    assert %{"pizza" => true, "fat" => 73} = body()["targets"]
+    assert body()["stock"] == stock
+    assert {:ok, _, _} = live(conn, "/")
+    refute has_element?(open(conn), "#tieni-valori")
   end
 
   test "the conversation ends with a plan, and only a yes makes the menus follow it", %{

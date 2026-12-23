@@ -53,16 +53,9 @@
     <% true -> %>
       <div class="pad stack">
         <h1>Il piano</h1>
-        <p :if={@plan}>
-          {source(@plan)}, in uso dal {day(@plan["decided_on"])}.
-        </p>
+        <p>{source(@plan)}, in uso dal {day(@plan["decided_on"])}.</p>
       </div>
-      <.plan_card :if={@plan} plan={@plan} />
-      <div :if={!@plan} class="block">
-        <p>
-          Oggi i menù seguono {n(@body["targets"]["kcal"])} kcal e {n(@body["targets"]["protein"])} g di proteine al giorno. Con una consulenza tengono conto anche di tempi, gusti e abitudini.
-        </p>
-      </div>
+      <.plan_card plan={@plan} />
       <div class="block">
         <.link :if={@ai} navigate="/consulenza" class="primary wide">
           Parlane con il consulente

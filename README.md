@@ -16,7 +16,7 @@ Al primo accesso si apre la consulenza con Astra, un modello di OpenAI. Racconti
 
 L’ultima parola sui numeri ce l’ha il server. [Plan](lib/dispensa/plan.ex) riporta ogni valore negli intervalli prudenti calcolati da [Wellness](lib/dispensa/wellness.ex) per la stessa persona e dice che cosa ha dovuto correggere. Nessun piano scende sotto le 1.500 kcal. Se nella conversazione emergono gravidanza, disturbi alimentari, patologie o altre situazioni che chiedono un professionista, la consulenza si ferma e propone di inserire i **valori concordati** con chi ti segue.
 
-La conversazione è salvata nella tua cucina, così la riprendi quando cambia qualcosa, e si elimina con un tocco. Senza AI, o senza volerla usare, **Preferisco fare da me** compila lo stesso piano a mano, con gli stessi controlli.
+La conversazione è salvata nella tua cucina, così la riprendi quando cambia qualcosa, e si elimina con un tocco. Senza AI, o senza volerla usare, **Preferisco fare da me** compila lo stesso piano a mano, con gli stessi controlli. Chi usava una versione precedente può tenere i propri valori con **Tengo questi valori**.
 
 ## Come nasce la settimana
 

@@ -431,7 +431,7 @@ defmodule Dispensa.Plan do
   """
   def accept(body, plan, fields, today, source) do
     # The two habits of the settings are choices of the person, not of the plan.
-    habit = &(ready?(body) and body["targets"][&1] == true)
+    habit = &(body["targets"]["set"] == true and body["targets"][&1] == true)
 
     targets =
       plan
@@ -506,7 +506,27 @@ defmodule Dispensa.Plan do
   end
 
   def current(body), do: body["plan"]
-  def ready?(body), do: body["targets"]["set"] == true
+
+  # Everything starts from the plan. A kitchen that only has the daily values of
+  # an earlier version goes through the consultation, or keeps them in two taps.
+  def ready?(body), do: is_map(body["plan"])
+
+  @doc "The daily values a kitchen without a plan already follows, as a form."
+  def kept(%{"plan" => %{}}), do: nil
+
+  def kept(%{"targets" => %{"set" => true} = targets} = body) do
+    cents = Costs.budget(body)
+
+    targets
+    |> Map.take(~w(kcal protein carbs fat))
+    |> Map.merge(%{
+      "stores" => body["stores"]["preferred"] || [],
+      "only_stores" => body["stores"]["strict"] == true,
+      "budget" => cents && div(cents, 100)
+    })
+  end
+
+  def kept(_), do: nil
 
   # ------------------------------------------------------------------ menus
 

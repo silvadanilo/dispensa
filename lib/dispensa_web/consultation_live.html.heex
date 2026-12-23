@@ -25,7 +25,7 @@
 
     <form :if={@ai} id="consenso" phx-submit="start" class="block welcome-form">
       <h2>Quattro numeri per cominciare</h2>
-      <.body_fields fields={@talk.body["fields"]} />
+      <.body_fields fields={Consultation.known(@talk.body, @body)} />
       <label class="check consent">
         <input type="checkbox" name="share" value="yes" required />
         <span>
@@ -65,6 +65,15 @@
       </p>
       <.link navigate="/piano?modifica=mano" class="primary wide">Compila il piano</.link>
       <.link :if={@scope == :home} navigate="/impostazioni" class="secondary">Impostazioni</.link>
+    </div>
+
+    <div :if={kept = Plan.kept(@body)} id="tieni-valori" class="block">
+      <p>
+        Finora i menù hanno seguito {n(kept["kcal"])} kcal e {n(kept["protein"])} g di proteine al giorno. Scorte, voti e diario sono ancora qui.
+      </p>
+      <.link navigate="/piano?modifica=concordati" class="secondary wide">
+        Tengo questi valori
+      </.link>
     </div>
   <% else %>
     <h1 class="sr-only">Consulenza</h1>
