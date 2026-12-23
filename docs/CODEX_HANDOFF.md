@@ -4,7 +4,7 @@ Ultima verifica del 23 dicembre 2026. Questa pagina integra il [README](../READM
 
 ## Ricerca al singolare, 23 dicembre 2026
 
-Ramo `fix/ricerca-singolare`, unito in `master` con la [PR 19](https://github.com/silvadanilo/dispensa/pull/19) dopo il via libera; l’esito del deploy è nelle run di GitHub Actions. In **Quantità → Aggiungi un prodotto** «cotoletta» non trovava nulla, perché la ricerca confrontava solo le lettere scritte: ora vale anche una parola intera con la stessa radice. Restano solo i primi otto risultati, ordinati per presenza in casa e lunghezza del nome: con una marca («vemondo») un nome lungo resta escluso.
+Ramo `fix/ricerca-singolare`, unito in `master` con la [PR 19](https://github.com/silvadanilo/dispensa/pull/19) dopo il via libera; l’esito del deploy è nelle run di GitHub Actions. Il primo controllo su `master` (`8d4e0ff`, run 51387969336) è fallito per il limite di 60 secondi di un test lento, `CookingTest` «a single well-stocked retailer…», che genera 20 settimane e non usa la ricerca; lo stesso codice era passato nella run della PR (743 test). Il controllo è ripetuto con questo commit di sole note. Se si ripete, va deciso come alleggerire quel test o alzarne il limite. In **Quantità → Aggiungi un prodotto** «cotoletta» non trovava nulla, perché la ricerca confrontava solo le lettere scritte: ora vale anche una parola intera con la stessa radice. Restano solo i primi otto risultati, ordinati per presenza in casa e lunghezza del nome: con una marca («vemondo») un nome lungo resta escluso.
 
 ## Integrazione catalogo OFF, negozi e Amazon, 23 dicembre 2026
 
