@@ -441,6 +441,37 @@ defmodule DispensaWeb.TodayLiveTest do
     assert has_element?(view, ".home-only [role=switch][aria-checked=false]")
   end
 
+  test "what expires before a meal is not at home for it, wherever the page says so", %{
+    conn: conn,
+    today: today
+  } do
+    change = %{"after" => 300, "unit" => "g", "expiry" => Date.to_iso8601(today)}
+    dated = %{"sample" => %{"changes" => %{"tempeh" => change}}}
+    stock = Map.put(@stock, "tempeh", 300)
+    ready(&Map.merge(&1, %{"stock" => stock, "imports" => dated, "home_only" => true}))
+
+    view = open(conn, "dinner")
+    assert has_element?(view, ".band[data-band=P] .stop:not([aria-hidden]) em", "in casa")
+    assert has_element?(view, ".why", "Tempeh: scade oggi.")
+    refute has_element?(view, ".home-only", "manca")
+    assert "tempeh" in alternatives(open(conn, "lunch"), "P")
+
+    # Tomorrow the same dish needs another pack, and nothing else offers this one.
+    day = "/?giorno=#{Date.add(today, 1)}"
+    {:ok, view, _} = live(conn, day <> "&pasto=cena")
+    assert has_element?(view, ".band[data-band=P] .stop:not([aria-hidden]) em", "non in casa")
+    assert has_element?(view, ".home-only", "Per questo piatto ti manca tempeh.")
+    refute has_element?(view, ".why", "scade")
+    {:ok, lunch, _} = live(conn, day <> "&pasto=pranzo")
+    refute "tempeh" in alternatives(lunch, "P")
+    assert "tofu-affumicato" in alternatives(view, "P")
+
+    view |> element(".home-only button", "Cosa posso fare") |> render_click()
+    render_async(view, 20_000)
+    refute has_element?(view, "#idee button[phx-click=with][phx-value-id=tempeh]")
+    refute has_element?(view, "#piatti-home .idea", ~r/tempeh/i)
+  end
+
   test "the open list follows the kitchen and what is asked", %{conn: conn} do
     ready(&(&1 |> Map.put("stock", @stock) |> Map.put("home_only", true)))
     view = open(conn, "dinner")

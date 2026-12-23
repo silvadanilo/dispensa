@@ -12,10 +12,10 @@ defmodule Dispensa.Stock do
   def with_staples(stock), do: Map.merge(@staples, stock || %{})
   def staple?(id), do: is_map_key(@staples, id)
 
+  @doc "What will still be at home on that day of the week: nothing of what expires before."
   def on_day(stock, day, %{expiries: expiries} = hints) when map_size(expiries) > 0 do
     day = max(day, hints[:first_day] || 0)
-    expired = for {id, until} <- expiries, until < day, do: id
-    Map.drop(stock, expired)
+    for {id, until} <- expiries, until < day, into: stock, do: {id, 0}
   end
 
   def on_day(stock, _, _), do: stock

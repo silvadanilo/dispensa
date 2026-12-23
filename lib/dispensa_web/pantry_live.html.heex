@@ -115,7 +115,7 @@
     >
       <:actions>
         <.link
-          :if={cookable?(assigns, @product) and (@body["stock"][@product] || 0) > 0}
+          :if={cookable?(assigns, @product)}
           navigate={TodayLive.cook_path(assigns, @product)}
           class="secondary wide"
         >

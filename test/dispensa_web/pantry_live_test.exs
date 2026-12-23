@@ -135,7 +135,7 @@ defmodule DispensaWeb.PantryLiveTest do
     assert body()["weeks"] == saved.body["weeks"]
   end
 
-  test "what should be finished comes first and can be cooked", %{conn: conn} do
+  test "what should be finished comes first and can be cooked", %{conn: conn, today: today} do
     ready(&Map.put(&1, "use_soon", %{"tempeh" => true}))
     soon = "section[aria-label='Da finire presto']"
     assert has_element?(open(conn), soon <> " .row", "Tempeh")
@@ -149,12 +149,20 @@ defmodule DispensaWeb.PantryLiveTest do
     assert has_element?(view, "#idee button[phx-value-id=funghi][aria-pressed=true]")
     refute has_element?(open(conn, "/casa?prodotto=olio"), "[role=dialog] a", "Cosa ci faccio?")
 
-    # Nothing to look for with a product that is never offered.
+    # Nothing to look for with a product that is never offered, or that expired.
     doc = Kitchen.load(:home)
     {:ok, _} = Kitchen.save(doc, put_in(doc.body, ["ratings", "tempeh"], 1))
     view = open(conn)
     assert has_element?(view, soon <> " .row", "Tempeh")
     refute has_element?(view, soon <> " a", "Cosa ci faccio?")
+
+    past = %{"after" => 400, "unit" => "g", "expiry" => Date.to_iso8601(Date.add(today, -1))}
+    doc = Kitchen.load(:home)
+    dated = %{"sample" => %{"changes" => %{"funghi" => past}}}
+    {:ok, _} = Kitchen.save(doc, Map.put(doc.body, "imports", dated))
+    view = open(conn, "/casa?prodotto=funghi")
+    assert has_element?(view, soon <> " .row", "scaduto")
+    refute has_element?(view, "a", "Cosa ci faccio?")
   end
 
   test "a pantry that makes no dish says what is missing", %{conn: conn} do

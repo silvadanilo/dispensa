@@ -60,6 +60,7 @@ Con le sole scorte (`home: true`):
 
 - entrano solo prodotti presenti, in porzioni che ci stanno. Un avanzo vale come porzione se arriva all’80% della dose minima. Piadine, burger di soia e marinara si contano a pezzi interi;
 - valgono anche le tecniche riservate alla dispensa. A colazione e merenda ci sono pure le [composizioni con pochi ingredienti](CUCINA_CON_LE_SCORTE.md#dal-prodotto-al-piatto-con-pochi-ingredienti), a pranzo e cena bastano i piatti a pezzi;
+- quello che scade prima del giorno del pasto non conta (`Offers.counted/4`). La stessa regola vale per le frecce, per la scritta «in casa» e per quello che la pagina dice che manca;
 - una proteina con una base è un piatto anche senza verdura, tofu e lievito da soli no;
 - un prodotto che serve a un pasto dei prossimi 14 giorni resta disponibile, ma a parità di piatto passa dopo. Se il piatto scelto lo toglie a un altro pasto, l’app lo rimette nella lista della spesa e lo dice;
 - l’olio si considera in casa finché la persona non lo conta, anche a zero (`Stock.with_staples/1`).

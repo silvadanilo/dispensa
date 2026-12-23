@@ -31,13 +31,14 @@ defmodule DispensaWeb.Reasons do
   defp ready(%{ready: true}), do: "È già pronto: basta scaldarlo."
   defp ready(_), do: nil
 
+  # In time for this meal: what expires before is something to buy again.
   defp expiring(a, meal) do
     hints = Board.hints(a, meal.week)
-    today = Date.diff(a.today, Date.from_iso8601!(meal.week))
+    [today, date] = for d <- [a.today, a.date], do: Date.diff(d, Date.from_iso8601!(meal.week))
 
     meal.pieces
     |> Enum.map(&{&1, hints[:expiries][&1.id]})
-    |> Enum.filter(fn {_, day} -> is_integer(day) and (day - today) in 0..4 end)
+    |> Enum.filter(fn {_, day} -> is_integer(day) and (day - today) in 0..4 and day >= date end)
     |> Enum.min_by(&elem(&1, 1), fn -> nil end)
     |> case do
       nil -> nil
@@ -71,7 +72,7 @@ defmodule DispensaWeb.Reasons do
   defp finishes(a, meal) do
     open =
       for piece <- meal.pieces,
-          stock = a.body["stock"][piece.id] || 0,
+          stock = a.pantry[piece.id] || 0,
           size = piece.info.piece,
           is_number(size) and stock > 0 and stock < size * 0.95,
           stock <= piece.qty * 1.05 and stock >= piece.qty * @enough,
@@ -84,9 +85,9 @@ defmodule DispensaWeb.Reasons do
     end
   end
 
-  @doc "The products of a dish that are not at home, or are far too little."
+  @doc "The products of a dish that will not be at home that day, or are far too little."
   def gone(a, meal) do
-    stock = Stock.with_staples(a.body["stock"])
+    stock = Stock.with_staples(a.pantry)
 
     for piece <- meal.pieces,
         (stock[piece.id] || 0) < piece.qty * @enough,

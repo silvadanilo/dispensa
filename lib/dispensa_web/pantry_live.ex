@@ -9,7 +9,7 @@ defmodule DispensaWeb.PantryLive do
   import DispensaWeb.Display
   import DispensaWeb.Parts
   import DispensaWeb.ProductParts, only: [product_sheet: 1, stepper: 1]
-  alias Dispensa.{Bands, Finder, Kitchen, Packs}
+  alias Dispensa.{Bands, Finder, Kitchen, Offers, Packs}
   alias DispensaWeb.{Board, ProductParts, TodayLive}
 
   @impl true
@@ -52,7 +52,14 @@ defmodule DispensaWeb.PantryLive do
 
     rows = Enum.sort_by(rows, &{Bands.order(&1.info.band), ProductParts.name(&1.food), &1.id})
 
-    assign(socket, rows: rows, soon: Enum.filter(rows, & &1.soon))
+    # What is still good at the meal for which a dish is chosen from here.
+    {date, _} = TodayLive.next_main(a)
+
+    assign(socket,
+      rows: rows,
+      soon: Enum.filter(rows, & &1.soon),
+      usable: Offers.counted(a.body, a.foods, date, a.today)
+    )
   end
 
   # Coming dishes for each product.
@@ -131,7 +138,9 @@ defmodule DispensaWeb.PantryLive do
   end
 
   # A dish can start from it: the pieces of a plate, not the spices, and nothing
-  # that the person never wants to be offered.
-  defp cookable?(a, id),
-    do: a.body["ratings"][id] != 1 and Bands.info(a.foods[id]).band in ~w(P V B U)
+  # that expired or that the person never wants to be offered.
+  defp cookable?(a, id) do
+    (a.usable[id] || 0) > 0 and a.body["ratings"][id] != 1 and
+      Bands.info(a.foods[id]).band in ~w(P V B U)
+  end
 end

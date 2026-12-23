@@ -47,6 +47,7 @@ defmodule DispensaWeb.TodayLive do
        tracks: %{},
        home: false,
        home_now: false,
+       pantry: %{},
        coming: nil,
        ask: nil,
        asked: nil,
@@ -108,7 +109,7 @@ defmodule DispensaWeb.TodayLive do
 
   defp arrive(socket, _), do: socket
 
-  defp at_hand(%{assigns: a}), do: for({id, qty} <- a.body["stock"], qty > 0, do: id)
+  defp at_hand(%{assigns: a}), do: for({id, qty} <- a.pantry, qty > 0, do: id)
 
   @doc """
   Where to choose a dish made with the pantry alone, and with one product if it
@@ -124,7 +125,8 @@ defmodule DispensaWeb.TodayLive do
     "/?" <> URI.encode_query(query)
   end
 
-  defp next_main(a) do
+  @doc "The date and the slot of that meal."
+  def next_main(a) do
     meals = for i <- 0..2, slot <- ~w(lunch dinner), do: {Date.add(a.today, i), slot}
     late? = to_rome(DateTime.utc_now()).hour >= 16
     meals = if late?, do: tl(meals), else: meals
@@ -169,6 +171,8 @@ defmodule DispensaWeb.TodayLive do
     # they come from «In casa».
     home = socket.assigns.home_now or socket.assigns.body["home_only"] == true
     a = Map.put(socket.assigns, :home, home)
+    # What expires before the day of the page is not at home for its meals.
+    pantry = Offers.counted(a.body, a.foods, a.date, a.today)
     day = Board.day(a, a.date)
     slot = a.slot || next(day)
     current = Enum.find(day.meals, &(&1.slot == slot))
@@ -177,6 +181,7 @@ defmodule DispensaWeb.TodayLive do
     socket
     |> assign(
       home: home,
+      pantry: pantry,
       day: day,
       current: current,
       open: current != nil and current.state in [:planned, :empty, :out, :skip],
@@ -226,7 +231,7 @@ defmodule DispensaWeb.TodayLive do
        when state in [:planned] do
     a = socket.assigns
     ids = Enum.map(current.pieces, & &1.id)
-    stock = a.home and a.body["stock"]
+    stock = a.home and a.pantry
     rules = {Map.take(a.body, ~w(ratings stores foods plan)), current.time, stock}
     rules = :erlang.phash2(rules)
     same = {a.date, current.slot, rules}
@@ -255,7 +260,7 @@ defmodule DispensaWeb.TodayLive do
       a |> Board.basket() |> Map.fetch!(:rows) |> Enum.map(& &1.id) |> MapSet.new()
 
     Pieces.prepare(%{
-      body: a.body,
+      body: on_that_day(a),
       foods: a.foods,
       home: a.home,
       basket: needed,
@@ -294,10 +299,12 @@ defmodule DispensaWeb.TodayLive do
     end
   end
 
-  defp simple(a), do: %{body: a.body, foods: a.foods, home: a.home}
+  defp simple(a), do: %{body: on_that_day(a), foods: a.foods, home: a.home}
+
+  defp on_that_day(a), do: %{a.body | "stock" => a.pantry}
 
   defp note(a, id, qty) do
-    stock = a.body["stock"][id] || 0
+    stock = a.pantry[id] || 0
 
     cond do
       stock > 0 and stock >= (qty || 0) -> "in casa"
@@ -628,7 +635,7 @@ defmodule DispensaWeb.TodayLive do
   # A product brought from «In casa» opens the row, and what is asked for stays in
   # sight, to be taken away, even if it is finished meanwhile.
   defp starters(%{ask: ask} = a) do
-    ids = Offers.starters(a.body, a.foods, a.current.slot, Board.soon(a))
+    ids = Offers.starters(on_that_day(a), a.foods, a.current.slot, Board.soon(a))
 
     for id <- Enum.uniq(ask.lead ++ ids ++ ask.with), food = a.foods[id] do
       {id, label(food, Bands.info(food))}

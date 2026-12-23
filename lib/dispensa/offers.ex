@@ -91,7 +91,7 @@ defmodule Dispensa.Offers do
       book =
         for {id, recipe} <- recipes,
             recipe["name"] not in known,
-            servable?(recipe, body, slot, foods),
+            servable?(recipe, %{body | "stock" => stock}, slot, foods),
             asked?.(%{name: recipe["name"], parts: Map.to_list(recipe["items"])}),
             not ask.home or stocked?(recipe["items"], stock),
             do: %{meal: %{"id" => id}, recipe: recipe}
@@ -147,11 +147,15 @@ defmodule Dispensa.Offers do
       end)
   end
 
-  @doc "What is at home for a meal of that date: what expires before does not count."
-  def at_home(body, foods, date, today) do
+  @doc "The stock counted by the person for a meal of that date, without what expires before."
+  def counted(body, foods, date, today) do
     hints = Costs.planning(body, foods, Kitchen.week_id(date), today)
-    body["stock"] |> Stock.with_staples() |> Stock.on_day(Date.day_of_week(date) - 1, hints)
+    Stock.on_day(body["stock"], Date.day_of_week(date) - 1, hints)
   end
+
+  @doc "What is at home for a meal of that date: the stock of `counted/4` and the staples."
+  def at_home(body, foods, date, today),
+    do: Stock.with_staples(counted(body, foods, date, today))
 
   @doc "Whether all of it is at home."
   def stocked?(items, stock), do: lacking(items, stock) == []
