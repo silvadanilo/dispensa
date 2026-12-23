@@ -6,7 +6,7 @@ defmodule DispensaWeb.ConsultationLive do
   use Phoenix.LiveView
   @behaviour DispensaWeb.Board
 
-  import DispensaWeb.Display, only: [datelabel: 1]
+  import DispensaWeb.Display, only: [budget: 1, datelabel: 1]
   import DispensaWeb.Parts
   import DispensaWeb.PlanParts
   alias Dispensa.{AiAccess, Consultation, Kitchen, Plan}
@@ -293,13 +293,4 @@ defmodule DispensaWeb.ConsultationLive do
     do:
       is_map(message["plan"]) and message == Consultation.proposal(a.talk.body) and
         is_nil(message["accepted_on"])
-
-  defp budget(scope) do
-    case AiAccess.remaining(scope) do
-      n when n < 10_000_000 -> "quasi niente"
-      n -> "#{div(n, 1_000_000_000)},#{pad(div(rem(n, 1_000_000_000), 10_000_000))} USD"
-    end
-  end
-
-  defp pad(n), do: n |> to_string() |> String.pad_leading(2, "0")
 end

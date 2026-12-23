@@ -50,6 +50,7 @@ defmodule DispensaWeb.Router do
       live "/prodotti", ProductsLive, :index
       live "/andamento", TrendLive, :index
       live "/registra", HappenedLive, :index
+      live "/impostazioni", SettingsLive, :index
       live "/vecchia", HomeLive, :index
       live "/correzioni", ChangesLive, :index
       live "/fuori-menu", OffMenuLive, :index

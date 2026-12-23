@@ -183,6 +183,18 @@ defmodule DispensaWeb.Display do
 
   def halves(_, _), do: nil
 
+  @doc "What is left of the ten dollars every account has for the paid requests."
+  def budget(scope) do
+    case Dispensa.AiAccess.remaining(scope) do
+      n when n < 10_000_000 ->
+        "quasi 0"
+
+      n ->
+        cents = rem(n, 1_000_000_000) |> div(10_000_000) |> to_string()
+        "#{div(n, 1_000_000_000)},#{String.pad_leading(cents, 2, "0")}"
+    end
+  end
+
   @doc "The name of a shop as it is written in a list."
   def shop_name("Base"), do: "Ovunque"
   def shop_name("Altro"), do: "Altro negozio"

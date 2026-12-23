@@ -1,0 +1,143 @@
+defmodule DispensaWeb.SettingsLive do
+  @moduledoc """
+  What the person sets once: shops, two habits, the dishes already judged, the
+  key of the assistant, invitations. Every tap is saved, menus change only on
+  request.
+  """
+  use Phoenix.LiveView
+  @behaviour DispensaWeb.Board
+
+  import DispensaWeb.Display, only: [n: 1, budget: 1]
+  import DispensaWeb.Parts
+  alias Dispensa.{AiAccess, Interview, Kitchen, Stores}
+  alias DispensaWeb.Board
+
+  @impl true
+  def mount(_params, _session, socket) do
+    {:ok,
+     Board.open(socket,
+       page_title: "Impostazioni",
+       all_shops: false,
+       changed: false,
+       dish: nil,
+       ai: Interview.available?(),
+       env_key: AiAccess.environment?()
+     )}
+  end
+
+  @impl true
+  def handle_params(_params, _uri, socket), do: {:noreply, socket}
+
+  # ------------------------------------------------------------------ load
+
+  @impl true
+  def load(socket) do
+    a = socket.assigns
+    prefs = a.body["stores"]
+    counts = Stores.counts(a.foods)
+
+    # Shops with products first: they are the ones that change a menu.
+    {known, other} =
+      Enum.split_with(Stores.retailers(), &(is_map_key(counts, &1) or &1 in prefs["preferred"]))
+
+    judged =
+      for {id, vote} <- a.body["recipe_ratings"], recipe = a.recipes[id] do
+        %{id: id, name: recipe["name"], vote: vote}
+      end
+
+    assign(socket,
+      prefs: prefs,
+      counts: counts,
+      known: known,
+      other: other,
+      judged: Enum.sort_by(judged, &{-&1.vote, String.downcase(&1.name)})
+    )
+  end
+
+  # ----------------------------------------------------------------- events
+
+  @impl true
+  def handle_event(event, params, socket),
+    do: {:noreply, act(event, params, socket, socket.assigns)}
+
+  defp act("shop", %{"name" => name}, s, a) do
+    chosen = a.prefs["preferred"]
+    chosen = if name in chosen, do: List.delete(chosen, name), else: [name | chosen]
+    # The exclusive filter makes no sense without a shop.
+    shops(s, a, chosen, a.prefs["strict"] and chosen != [])
+  end
+
+  defp act("only-shops", _, s, a),
+    do: shops(s, a, a.prefs["preferred"], not a.prefs["strict"])
+
+  defp act("all-shops", _, s, _), do: assign(s, all_shops: true)
+
+  defp act("habit", %{"name" => name}, s, a) when name in ~w(pizza gluten) do
+    targets = Map.put(a.body["targets"], name, not habit?(a.body, name))
+    Board.save(s, Map.put(a.body, "targets", targets), assign: [changed: true])
+  end
+
+  # The menus follow at once only if the person asks: a shopping list may be
+  # half done already.
+  defp act("compose", _, s, a) do
+    s =
+      Board.save(s, Kitchen.restart(a.body, a.today),
+        message: "Fatto. Ricompongo i pasti ancora da mangiare, quelli fissati restano.",
+        undo: true,
+        assign: [changed: false]
+      )
+
+    if Board.saved?(s), do: Board.prepare(s, Enum.map(0..6, &Date.add(a.today, &1))), else: s
+  end
+
+  defp act("dish", %{"id" => id}, s, a),
+    do: if(a.recipes[id], do: assign(s, sheet: "dish", dish: id), else: s)
+
+  defp act("rate", %{"field" => "recipe_ratings", "id" => id, "vote" => vote}, s, a) do
+    with %{} <- a.recipes[id], {vote, ""} when vote in 0..5 <- Integer.parse(to_string(vote)) do
+      body = Kitchen.rating(a.body, "recipe_ratings", id, vote, a.recipes, a.today)
+      s |> Board.save(body) |> Board.prepare([a.today])
+    else
+      _ -> s
+    end
+  end
+
+  defp act("sheet", %{"name" => name}, s, _) when name in ~w(dishes how key),
+    do: assign(s, sheet: name)
+
+  defp act(_, _, s, _), do: s
+
+  defp shops(s, a, chosen, strict) do
+    params = %{"stores" => chosen, "strict" => if(strict, do: "yes")}
+
+    case Stores.parse(params) do
+      {:ok, prefs} ->
+        body = a.body |> Map.put("stores", prefs) |> follow_plan(prefs)
+        Board.save(s, body, assign: [changed: true])
+
+      {:error, message} ->
+        put_flash(s, :error, message)
+    end
+  end
+
+  # The card of the plan shows the shops too: the two always say the same.
+  defp follow_plan(%{"plan" => %{} = plan} = body, prefs) do
+    plan = Map.merge(plan, %{"stores" => prefs["preferred"], "only_stores" => prefs["strict"]})
+    Map.put(body, "plan", plan)
+  end
+
+  defp follow_plan(body, _), do: body
+
+  # ------------------------------------------------------------------ view
+
+  defp habit?(body, "gluten"), do: Map.get(body["targets"], "gluten", true) == true
+  defp habit?(body, name), do: body["targets"][name] == true
+
+  defp plan_line(body) do
+    %{"kcal" => kcal, "protein" => protein} = body["targets"]
+    "#{n(kcal)} kcal e #{n(protein)} g di proteine al giorno"
+  end
+
+  defp count(1, one, _), do: "1 #{one}"
+  defp count(n, _, many), do: "#{n} #{many}"
+end
