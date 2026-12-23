@@ -885,8 +885,7 @@ defmodule Dispensa.Kitchen do
   end
 
   defp to_buy(needed, foods, choices) do
-    for {id, q} <- needed, remaining = Product.round_qty(q), remaining > 0 do
-      f = foods[id]
+    for {id, q} <- needed, f = foods[id], remaining = Product.round_qty(q), remaining > 0 do
       packs = Stock.packs(remaining, f["pack"])
 
       %{

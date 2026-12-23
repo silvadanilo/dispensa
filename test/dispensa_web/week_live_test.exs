@@ -53,6 +53,30 @@ defmodule DispensaWeb.WeekLiveTest do
     assert open(conn, Date.add(today, 60)) |> has_element?("h1", "Questa settimana")
   end
 
+  test "the packs of this week are the ones of the shopping until Sunday", %{
+    conn: conn,
+    today: today
+  } do
+    # Loose fruit and vegetables are in the list too.
+    ready(fn body ->
+      foods = Dispensa.Discovery.current().foods
+      recipes = Map.merge(Kitchen.catalog("recipes"), body["recipes"])
+      items = %{"tofu-affumicato" => 125, "carote" => 200, "pane" => 70}
+      Dispensa.Dishes.put(body, today, "dinner", items, foods, recipes, pin: false)
+    end)
+
+    number = fn view, place ->
+      view |> element(place) |> render() |> LazyHTML.from_fragment() |> LazyHTML.text()
+    end
+
+    view = open(conn, today)
+    days = 8 - Date.day_of_week(today)
+    assert has_element?(view, "a.week-packs[href='/spesa?giorni=#{days}']")
+    {:ok, shop, _} = live(conn, "/spesa?giorni=#{days}")
+    render_async(shop, 30_000)
+    assert number.(view, ".week-packs .big") == number.(shop, ".shop-total .big")
+  end
+
   test "a week nobody could fill is tried again when a new product arrives", %{
     conn: conn,
     monday: monday

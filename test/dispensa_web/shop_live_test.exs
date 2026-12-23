@@ -33,6 +33,22 @@ defmodule DispensaWeb.ShopLiveTest do
     Kitchen.basket(body, foods, recipes, Display.today_in_rome(), days)
   end
 
+  test "a product that is no longer known does not close the page", %{conn: conn} do
+    ready(fn body ->
+      update_in(body["recipes"], fn recipes ->
+        Map.new(recipes, fn {id, recipe} ->
+          {id, put_in(recipe, ["items", "non-esiste-più"], 100)}
+        end)
+      end)
+      |> quiet()
+    end)
+
+    for path <- ~w(/spesa / /settimana /casa /andamento /registra) do
+      assert {:ok, _, html} = live(conn, path)
+      refute html =~ "non-esiste-più"
+    end
+  end
+
   test "the list is made of whole packs, minus what is at home", %{conn: conn} do
     ready(&quiet/1)
     view = open(conn)

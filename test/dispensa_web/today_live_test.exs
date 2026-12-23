@@ -308,7 +308,7 @@ defmodule DispensaWeb.TodayLiveTest do
   test "the lunch replaced by cooking twice comes back with its dish", %{conn: conn, today: today} do
     tomorrow = Date.add(today, 1)
     foods = Dispensa.Discovery.current().foods
-    items = %{"tofu-affumicato" => 125, "zucchine" => 200, "pane-integrale" => 70}
+    items = %{"tofu-affumicato" => 125, "carote" => 200, "pane" => 70}
 
     # Nobody else in the calendar has this dish.
     ready(fn body ->

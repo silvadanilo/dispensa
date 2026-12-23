@@ -81,8 +81,8 @@ defmodule DispensaWeb.WeekLive do
     %{kcal: kcal / 7, protein: hd(days).target.protein}
   end
 
-  # What this week adds to the shopping: the packs until its Sunday, without
-  # the ones already needed before it begins.
+  # What this week adds to the shopping: the packs until its Sunday, counted as
+  # «Spesa» does, without the ones already needed before it begins.
   defp packs(a) do
     sunday = Date.add(a.monday, 6)
     total = Date.diff(sunday, a.today) + 1
@@ -96,7 +96,7 @@ defmodule DispensaWeb.WeekLive do
   defp bought(_, 0), do: 0
 
   defp bought(a, days) do
-    for row <- Board.basket(a, days).rows, row.food["store"] != "Base", reduce: 0 do
+    for row <- Board.basket(a, days).rows, reduce: 0 do
       acc -> acc + (row.packs || 1)
     end
   end
