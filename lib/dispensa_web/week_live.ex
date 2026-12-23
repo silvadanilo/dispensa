@@ -130,7 +130,7 @@ defmodule DispensaWeb.WeekLive do
   defp act("time-scope", %{"scope" => scope}, s, _) when scope in ~w(once weekday always),
     do: assign(s, scope_time: scope)
 
-  defp act("time", %{"value" => value}, s, %{timing: {date, slot}} = a) do
+  defp act("time", %{"time" => value}, s, %{timing: {date, slot}} = a) do
     if Times.valid?(value),
       do: Board.change_time(s, date || a.monday, slot, value, a.scope_time),
       else: s

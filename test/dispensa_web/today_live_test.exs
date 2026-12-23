@@ -185,7 +185,7 @@ defmodule DispensaWeb.TodayLiveTest do
       view = open(conn, "dinner")
       view |> element("button[phx-value-name=time]") |> render_click()
       render_click(view, "time-scope", %{"scope" => scope})
-      render_click(view, "time", %{"value" => "out"})
+      view |> element("#tempo button[phx-value-time=out]") |> render_click()
 
       assert map_size(Kitchen.exceptions(body(), week)) == exceptions
       assert Kitchen.meal_mode(body(), week, {day, "dinner"}) == "out"
@@ -204,7 +204,7 @@ defmodule DispensaWeb.TodayLiveTest do
     dinner = key(today, "dinner")
     ready(&update_in(&1, ["weeks", week, "meals"], fn meals -> Map.delete(meals, dinner) end))
     view = open(conn, "dinner")
-    render_click(view, "time", %{"value" => "out"})
+    render_click(view, "time", %{"time" => "out"})
     render_async(view, 30_000)
     refute meal(today, "dinner")
     assert Kitchen.meal_mode(body(), week, {Date.day_of_week(today) - 1, "dinner"}) == "out"

@@ -319,7 +319,7 @@ defmodule DispensaWeb.TodayLive do
   defp act("time-scope", %{"scope" => scope}, s, _) when scope in ~w(once weekday always),
     do: assign(s, scope_time: scope)
 
-  defp act("time", %{"value" => value}, s, a) do
+  defp act("time", %{"time" => value}, s, a) do
     if Times.valid?(value),
       do: Board.change_time(s, a.date, a.current.slot, value, a.scope_time, tracks: %{}),
       else: s

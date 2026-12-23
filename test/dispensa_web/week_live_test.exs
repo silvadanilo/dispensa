@@ -29,6 +29,9 @@ defmodule DispensaWeb.WeekLiveTest do
   defp click(view, event, date, slot),
     do: render_click(view, event, %{"date" => Date.to_iso8601(date), "slot" => slot})
 
+  defp choose_time(view, time),
+    do: view |> element("#tempo button[phx-value-time='#{time}']") |> render_click()
+
   test "every meal of the week has its dish, its time and what it adds to the shopping", %{
     conn: conn,
     today: today,
@@ -60,7 +63,7 @@ defmodule DispensaWeb.WeekLiveTest do
     before = Kitchen.meals(body(), Date.to_iso8601(monday))
     click(view, "timing", tuesday, "lunch")
     assert has_element?(view, "#tempo, [role=dialog]", "Pranzo di martedì")
-    render_click(view, "time", %{"value" => "out"})
+    choose_time(view, "out")
     refute meal(tuesday, "lunch")
     assert Kitchen.meals(body(), Date.to_iso8601(monday)) == Map.delete(before, "1-lunch")
 
@@ -70,20 +73,20 @@ defmodule DispensaWeb.WeekLiveTest do
     view = open(conn, monday, "&vista=tempi")
     assert has_element?(view, ".times-grid button[data-time='15']")
     render_click(view, "timing-column", %{"slot" => "dinner"})
-    render_click(view, "time", %{"value" => "free"})
+    choose_time(view, "free")
     assert Enum.all?(0..6, &(Kitchen.weekly_modes(body())[{&1, "dinner"}] == "free"))
     # More time is not a reason to change dishes that were fine.
     assert Kitchen.meals(body(), Date.to_iso8601(monday)) == before
 
     click(view, "timing", tuesday, "dinner")
     render_click(view, "time-scope", %{"scope" => "once"})
-    render_click(view, "time", %{"value" => "skip"})
+    choose_time(view, "skip")
     assert has_element?(view, "button.only-here", "Salto")
     assert Kitchen.exceptions(body(), Date.to_iso8601(monday)) == %{{1, "dinner"} => "skip"}
     # A value nobody offers is ignored.
     saved = Kitchen.load(:home)
     click(view, "timing", tuesday, "lunch")
-    render_click(view, "time", %{"value" => "mai"})
+    render_click(view, "time", %{"time" => "mai"})
     assert Kitchen.load(:home) == saved
   end
 

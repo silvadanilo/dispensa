@@ -35,6 +35,14 @@ defmodule DispensaWeb.AssetsTest do
     assert html =~ ~s[media="(prefers-color-scheme: dark)"]
   end
 
+  # LiveView puts the element's own value, which is "" for a button, over phx-value-value:
+  # the tests would pass and the browser would send nothing.
+  test "no button sends a parameter called value" do
+    for path <- Path.wildcard("lib/dispensa_web/**/*.{ex,heex}") do
+      refute File.read!(path) =~ "phx-value-value", path
+    end
+  end
+
   test "PWA manifest and raster icons are served" do
     manifest =
       get(build_conn(), "/manifest.webmanifest")

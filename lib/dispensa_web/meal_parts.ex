@@ -42,7 +42,7 @@ defmodule DispensaWeb.MealParts do
           :for={{value, text, detail} <- Times.options()}
           type="button"
           phx-click="time"
-          phx-value-value={value}
+          phx-value-time={value}
           aria-pressed={to_string(@value == value)}
           phx-disable-with="Cerco un piatto…"
         >
