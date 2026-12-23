@@ -119,6 +119,8 @@ defmodule Dispensa.CookingTest do
     end
   end
 
+  # Genera 20 settimane intere: sui runner di CI supera i 60 secondi di default.
+  @tag timeout: 180_000
   test "a single well-stocked retailer plus base staples can cover every time setting", %{
     foods: foods
   } do

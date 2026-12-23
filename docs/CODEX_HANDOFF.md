@@ -2,6 +2,10 @@
 
 Ultima verifica del 23 dicembre 2026. Questa pagina integra il [README](../README.md). Verificare sempre i riferimenti Git prima di riprendere il lavoro. Le sezioni numerate riportano lo storico.
 
+## Limite di tempo di un test lento, 23 dicembre 2026
+
+Ramo `fix/timeout-cooking-test`, unito in `master` con la [PR 20](https://github.com/silvadanilo/dispensa/pull/20) dopo il via libera; l’esito del deploy è nelle run di GitHub Actions. Anche la run su `5792e5a` (51389678970) è fallita per lo stesso timeout, quindi la ricerca al singolare è in `master` ma non in produzione. Il test «a single well-stocked retailer…» ha ora 180 secondi invece di 60: le verifiche non cambiano. Resta aperto capire quanto tempo richiede la generazione di una settimana con il catalogo ampliato.
+
 ## Ricerca al singolare, 23 dicembre 2026
 
 Ramo `fix/ricerca-singolare`, unito in `master` con la [PR 19](https://github.com/silvadanilo/dispensa/pull/19) dopo il via libera; l’esito del deploy è nelle run di GitHub Actions. Il primo controllo su `master` (`8d4e0ff`, run 51387969336) è fallito per il limite di 60 secondi di un test lento, `CookingTest` «a single well-stocked retailer…», che genera 20 settimane e non usa la ricerca; lo stesso codice era passato nella run della PR (743 test). Il controllo è ripetuto con questo commit di sole note. Se si ripete, va deciso come alleggerire quel test o alzarne il limite. In **Quantità → Aggiungi un prodotto** «cotoletta» non trovava nulla, perché la ricerca confrontava solo le lettere scritte: ora vale anche una parola intera con la stessa radice. Restano solo i primi otto risultati, ordinati per presenza in casa e lunghezza del nome: con una marca («vemondo») un nome lungo resta escluso.
