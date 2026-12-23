@@ -67,6 +67,31 @@ defmodule Dispensa.ConsultationTest do
     refute Map.has_key?(fields["properties"], "vegan")
   end
 
+  test "coming back, the model knows how it is going, or that nothing can be said yet" do
+    simulate(says())
+    kitchen = Kitchens.planned(Kitchen.initial(), %{}, @today)
+
+    weigh = fn count ->
+      for i <- 0..(count - 1), into: %{} do
+        {Date.to_iso8601(Date.add(@today, -2 * i)), %{"weight" => 79.0 + i * 0.1}}
+      end
+    end
+
+    trend = fn kitchen ->
+      {:ok, _} = reply(said("Come sta andando?", Kitchens.fields()), kitchen)
+      assert_receive {:request, @url, _, _, raw}
+      [context | _] = Jason.decode!(raw)["input"]
+      Jason.decode!(context["content"])["andamento"]
+    end
+
+    refute trend.(kitchen)
+    one = trend.(Map.put(kitchen, "progress", weigh.(1)))
+    assert %{"ultimo_peso" => 79.0, "tendenza" => "poche misure" <> _} = one
+    refute one["variazione_a_settimana"]
+    month = trend.(Map.put(kitchen, "progress", weigh.(12)))
+    assert %{"peso_di_fondo" => 79.0, "variazione_a_settimana" => -0.35, "misure" => 12} = month
+  end
+
   test "a plan is checked by the server and changes nothing until it is accepted" do
     # 1,200 kcal and 400 g of protein are not acceptable for anyone.
     draft = Kitchens.draft(%{"kcal" => 1200, "protein" => 400, "why" => "Bastano 1200 kcal."})

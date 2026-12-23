@@ -378,7 +378,8 @@ defmodule Dispensa.Plan do
     |> Map.reject(fn {_, value} -> value in [nil, ""] end)
   end
 
-  defp whole(n) when is_number(n), do: round(n)
+  # Rounding 18.9 would let in somebody the estimate is not meant for.
+  defp whole(n) when is_number(n) and n == trunc(n), do: trunc(n)
   defp whole(_), do: nil
 
   defp split_words(text) when is_binary(text),
@@ -406,13 +407,16 @@ defmodule Dispensa.Plan do
   decides whether to generate the week again.
   """
   def accept(body, plan, fields, today, source) do
+    # The two habits of the settings are choices of the person, not of the plan.
+    habit = &(ready?(body) and body["targets"][&1] == true)
+
     targets =
       plan
       |> Map.take(~w(kcal protein carbs fat fiber salt))
       |> Map.merge(%{
         "set" => true,
-        "pizza" => body["targets"]["pizza"] == true and source == "manuale",
-        "gluten" => Map.get(body["targets"], "gluten", false) and source == "manuale"
+        "pizza" => habit.("pizza"),
+        "gluten" => habit.("gluten")
       })
 
     plan =

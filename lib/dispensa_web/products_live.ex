@@ -48,7 +48,7 @@ defmodule DispensaWeb.ProductsLive do
   def handle_params(params, _uri, socket) do
     view = params["vista"]
     view = if Enum.any?(@views, fn {key, _} -> key == view end), do: view
-    band = if params["banda"] in Bands.all(), do: params["banda"]
+    band = if List.keymember?(Bands.all(), params["banda"], 0), do: params["banda"]
     query = String.slice(params["cerca"] || "", 0, 60)
 
     {:noreply,
@@ -378,6 +378,16 @@ defmodule DispensaWeb.ProductsLive do
       vote && String.downcase(vote)
     ]
     |> Enum.filter(& &1)
+    |> Enum.join(", ")
+  end
+
+  # «Altro» stands for a shop nobody knows, and a brand can be its own shop.
+  defp origin(brand, shops) do
+    [brand | shops]
+    |> Enum.flat_map(&String.split(&1 || "", ","))
+    |> Enum.map(&String.trim/1)
+    |> Enum.reject(&(&1 in ["", "Altro"]))
+    |> Enum.uniq_by(&String.downcase/1)
     |> Enum.join(", ")
   end
 

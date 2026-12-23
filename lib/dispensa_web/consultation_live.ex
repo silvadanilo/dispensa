@@ -55,7 +55,7 @@ defmodule DispensaWeb.ConsultationLive do
         assign(socket, busy: :elsewhere)
 
       true ->
-        assign(socket, failed: "La risposta non è arrivata. Il tuo messaggio è salvo.")
+        unanswered(socket)
     end
   end
 
@@ -250,7 +250,7 @@ defmodule DispensaWeb.ConsultationLive do
     if version > s.assigns.talk.version or s.assigns.busy == :elsewhere do
       talk = Consultation.load(s.assigns.scope)
       busy = if s.assigns.busy == :elsewhere, do: nil, else: s.assigns.busy
-      {:noreply, assign(s, talk: talk, busy: busy, failed: nil)}
+      {:noreply, s |> assign(talk: talk, busy: busy, failed: nil) |> unanswered()}
     else
       {:noreply, s}
     end
@@ -258,12 +258,12 @@ defmodule DispensaWeb.ConsultationLive do
 
   def handle_info(:late, %{assigns: %{busy: :elsewhere}} = s) do
     s = assign(s, busy: nil, talk: Consultation.load(s.assigns.scope))
-    {:noreply, resume_late(s)}
+    {:noreply, unanswered(s)}
   end
 
   def handle_info(_, s), do: {:noreply, s}
 
-  defp resume_late(s) do
+  defp unanswered(s) do
     if Consultation.waiting?(s.assigns.talk.body),
       do: assign(s, failed: "La risposta non è arrivata. Il tuo messaggio è salvo."),
       else: s

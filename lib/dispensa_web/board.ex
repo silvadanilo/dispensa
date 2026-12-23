@@ -173,24 +173,18 @@ defmodule DispensaWeb.Board do
     a = socket.assigns
     socket = assign(socket, planning: MapSet.difference(a.planning, MapSet.new(weeks)))
 
-    # Something may have been logged while the menu was being composed: only
-    # the slots still empty are filled.
-    body =
-      Enum.reduce(weeks, a.body, fn week, body ->
-        fresh = planned["weeks"][week] || %{}
-        current = body["weeks"][week]
-        meals = Map.merge(fresh["meals"] || %{}, (current && current["meals"]) || %{})
+    # A vote, a shop or a time changed in the meantime asks for another menu.
+    if asked(planned, weeks) == asked(a.body, weeks) do
+      body = Enum.reduce(weeks, a.body, &fill(&2, &1, planned))
+      body = Map.update!(body, "recipes", &Map.merge(planned["recipes"] || %{}, &1))
 
-        plan =
-          (current || fresh) |> Map.put("meals", meals) |> Map.put("tried", tried(body))
-
-        put_in(body, ["weeks", week], plan)
-      end)
-      |> Map.update!("recipes", &Map.merge(planned["recipes"] || %{}, &1))
-
-    if body == a.body,
-      do: {:halt, socket.view.load(socket)},
-      else: {:halt, save(socket, body, follows: true)}
+      if body == a.body,
+        do: {:halt, socket.view.load(socket)},
+        else: {:halt, save(socket, body, follows: true)}
+    else
+      socket = prepare(socket, Enum.map(weeks, &Date.from_iso8601!/1))
+      {:halt, socket.view.load(socket)}
+    end
   end
 
   defp async({:menu, weeks}, {:exit, _}, socket) do
@@ -202,6 +196,18 @@ defmodule DispensaWeb.Board do
   end
 
   defp async(_, _, socket), do: {:cont, socket}
+
+  defp asked(body, weeks),
+    do: {tried(body), Enum.map(weeks, &(body["weeks"][&1]["modes"] || %{}))}
+
+  # Something may have been logged while the menu was being composed: only the
+  # slots still empty are filled.
+  defp fill(body, week, planned) do
+    fresh = planned["weeks"][week] || %{}
+    current = body["weeks"][week] || fresh
+    meals = Map.merge(fresh["meals"] || %{}, current["meals"] || %{})
+    put_in(body, ["weeks", week], Map.merge(current, %{"meals" => meals, "tried" => tried(body)}))
+  end
 
   # ----------------------------------------------------------------- events
 

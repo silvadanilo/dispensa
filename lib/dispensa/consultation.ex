@@ -17,7 +17,7 @@ defmodule Dispensa.Consultation do
   """
   use Ecto.Schema
   import Ecto.Changeset
-  alias Dispensa.{AiClient, Plan, Progress, Repo, Stores, Times, Wellness}
+  alias Dispensa.{AiClient, Balance, Kitchen, Plan, Progress, Repo, Stores, Times}
 
   @primary_key {:kitchen, :string, autogenerate: false}
   schema "consultations" do
@@ -103,13 +103,26 @@ defmodule Dispensa.Consultation do
   @doc "Ask for the next reply, save it and tell the open pages."
   def answer(scope, %__MODULE__{} = doc, kitchen, foods, today) do
     with {:ok, body} <- reply(scope, doc.body, kitchen, foods, today),
-         {:ok, saved} <- save(doc, Map.delete(body, "asked_at")) do
-      Phoenix.PubSub.broadcast(Dispensa.PubSub, topic(scope), {:consultation, saved.version})
+         {:ok, saved} <- settle(scope, doc, body) do
       {:ok, saved}
     else
-      :stale -> {:error, "La conversazione è cambiata in un’altra scheda."}
-      {:error, message} when is_binary(message) -> {:error, message}
-      _ -> {:error, @unexpected}
+      :stale ->
+        {:error, "La conversazione è cambiata in un’altra scheda."}
+
+      # Nothing is on its way any more: a page opened now can say so at once.
+      {:error, message} when is_binary(message) ->
+        settle(scope, doc, doc.body)
+        {:error, message}
+
+      _ ->
+        {:error, @unexpected}
+    end
+  end
+
+  defp settle(scope, doc, body) do
+    with {:ok, saved} <- save(doc, Map.delete(body, "asked_at")) do
+      Phoenix.PubSub.broadcast(Dispensa.PubSub, topic(scope), {:consultation, saved.version})
+      {:ok, saved}
     end
   end
 
@@ -301,27 +314,58 @@ defmodule Dispensa.Consultation do
       "piano_attuale" =>
         kitchen["plan"] &&
           Map.drop(kitchen["plan"], ~w(why tips maintenance)),
-      "andamento" => progress(kitchen, today),
+      "andamento" => progress(kitchen, foods, today),
       "voti" => votes(kitchen, foods),
       "negozi_possibili" => Stores.retailers(),
       "negozi_attuali" => kitchen["stores"]["preferred"]
     }
   end
 
-  defp progress(kitchen, today) do
-    trend = Progress.trend(kitchen, today)
+  # The same figures the person reads in «Andamento». A few weigh-ins are no
+  # trend, and the model is told so.
+  defp progress(kitchen, foods, today) do
+    weights = Balance.weights(kitchen)
+    recipes = Map.merge(Kitchen.catalog("recipes"), kitchen["recipes"] || %{})
 
-    if trend.recent.count > 0 do
-      %{
-        "peso_medio_ultimi_7_giorni" => rounded(trend.recent.mean),
-        "misure" => trend.recent.count,
-        "variazione_rispetto_ai_7_giorni_prima" => trend.delta,
-        "nota" => Progress.prompt(kitchen, today)
-      }
-    end
+    weight =
+      case Balance.trend(kitchen, today) do
+        nil when weights == [] ->
+          %{}
+
+        nil ->
+          {date, kg} = List.last(weights)
+
+          %{
+            "ultimo_peso" => rounded(kg),
+            "misurato_il" => Date.to_iso8601(date),
+            "tendenza" => "poche misure, nessuna conclusione"
+          }
+
+        trend ->
+          %{
+            "peso_di_fondo" => rounded(trend.now),
+            "variazione_a_settimana" => Float.round(trend.weekly * 1.0, 2),
+            "misure" => trend.count
+          }
+      end
+
+    eaten =
+      case Balance.intake(kitchen, foods, recipes, today) do
+        %{days: days} = eaten when days >= 3 ->
+          %{
+            "giorni_segnati" => days,
+            "kcal_mangiate_in_media" => round(eaten.kcal),
+            "proteine_mangiate_in_media" => round(eaten.protein)
+          }
+
+        _ ->
+          %{}
+      end
+
+    found = Map.merge(weight, eaten)
+    if found != %{}, do: Map.put(found, "nota", Progress.prompt(kitchen, today))
   end
 
-  defp rounded(nil), do: nil
   defp rounded(n), do: Float.round(n * 1.0, 1)
 
   defp votes(kitchen, foods) do
@@ -391,8 +435,9 @@ defmodule Dispensa.Consultation do
       invita a guardare la scheda, sempre senza cifre.
     - Se la persona chiede una modifica, ridai il piano completo aggiornato. Se
       dice che va bene, invitala a toccare il pulsante sotto la scheda.
-    - Se c'è già un piano_attuale, usa l'andamento: una settimana non basta per
-      correggere, due medie settimanali sì. Cambia poco per volta.
+    - Se c'è già un piano_attuale, usa l'andamento: senza una tendenza del peso
+      non correggere le calorie; se c'è, confronta le kcal mangiate in media con
+      quelle del piano. Cambia poco per volta.
 
     Limiti
     - caution è true, senza altri consigli, con: gravidanza o allattamento,
@@ -509,6 +554,4 @@ defmodule Dispensa.Consultation do
   def label("maintain"), do: "Mantenere"
   def label("gain"), do: "Aumentare"
   def label(time), do: Times.label(time)
-
-  def estimate(fields), do: Wellness.estimate(fields)
 end

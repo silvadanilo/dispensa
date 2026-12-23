@@ -50,12 +50,12 @@
 
   <nav :if={@counts != %{}} class="band-links" aria-label="Sfoglia per tipo">
     <.link
-      :for={band <- Bands.all()}
+      :for={{band, _, name} <- Bands.all()}
       :if={@counts[band]}
       patch={path(assigns, band: band)}
       data-band={band}
     >
-      <b>{Bands.many(band)}</b><span>{@counts[band]}</span>
+      <b>{name}</b><span>{@counts[band]}</span>
     </.link>
   </nav>
 
@@ -101,9 +101,7 @@
     >
       <span class="text">
         <b>{row["name"]}</b>
-        <small>
-          {[row["brand"], row["store"]] |> Enum.reject(&(&1 in [nil, ""])) |> Enum.join(", ")}
-        </small>
+        <small>{origin(row["brand"], [row["store"]])}</small>
       </span>
       <.icon name="search" size={20} />
     </button>
@@ -128,11 +126,7 @@
     >
       <span class="text">
         <b>{if item["name"] in [nil, ""], do: "Senza nome", else: item["name"]}</b>
-        <small>
-          {[item["brand"], Enum.join(item["shops"] || [], ", ")]
-          |> Enum.reject(&(&1 in [nil, ""]))
-          |> Enum.join(", ")}
-        </small>
+        <small>{origin(item["brand"], item["shops"] || [])}</small>
       </span>
       <.icon name="next" size={20} />
     </button>
@@ -250,6 +244,9 @@
       <p :if={@draft["code"]} class="note">
         Scheda dell’archivio: controlla sulla confezione ingredienti, allergeni e valori prima di salvare.
       </p>
+      <p :if={@draft["code"] && !@draft["barcode"]} class="note">
+        Il codice della scheda non è valido: il prodotto resta senza codice a barre.
+      </p>
       <p :if={@draft["allergens"]}>Allergeni secondo Open Food Facts: {@draft["allergens"]}</p>
       <p :if={@draft["traces"]}>Possibili tracce: {@draft["traces"]}</p>
       <p class="muted">
@@ -281,6 +278,9 @@
           <label>
             Unità
             <select name="unit" required>
+              <option :if={@draft["code"] && !@draft["unit"]} value="" disabled selected>
+                Scegli
+              </option>
               <option
                 :for={{unit, name} <- [{"g", "grammi"}, {"ml", "millilitri"}]}
                 value={unit}

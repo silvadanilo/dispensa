@@ -99,7 +99,7 @@ defmodule DispensaWeb.ImportLiveTest do
       assert rows == expected
       assert has_element?(view, "#links button[aria-pressed=true]", label)
       assert has_element?(view, "#links [role=status]", "Nessun prodotto") == (expected == [])
-      refute has_element?(view, ".imp-status.error")
+      refute has_element?(view, "[data-toast=error]")
     end
 
     assert Kitchen.load(:home) == original
@@ -157,7 +157,7 @@ defmodule DispensaWeb.ImportLiveTest do
     original = Kitchen.load(:home)
     doc = sample(f)
     upload(view, put_in(doc, ["receipt", "lines", Access.at(0), "key"], "missing"))
-    assert has_element?(view, ".imp-status.error")
+    assert has_element?(view, "[data-toast=error]")
     assert Kitchen.load(:home) == original
     upload(view, doc)
     link(view)
@@ -169,7 +169,7 @@ defmodule DispensaWeb.ImportLiveTest do
     before = Kitchen.load(:home)
     {:ok, changed} = Kitchen.save(before, put_in(before.body, ["stock", f["id"]], 300))
     render_submit(view, "apply", %{"confirm" => "yes"})
-    assert has_element?(view, ".imp-status.error", "altro dispositivo")
+    assert has_element?(view, "[data-toast=error]", "altro dispositivo")
     refute has_element?(view, "#apply")
     assert has_element?(view, "#stage", "300 g")
     assert changed == Kitchen.load(:home)

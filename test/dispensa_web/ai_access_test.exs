@@ -2,7 +2,7 @@ defmodule DispensaWeb.AiAccessTest do
   use ExUnit.Case, async: false
   import Phoenix.ConnTest
   import Phoenix.LiveViewTest
-  alias Dispensa.{AiAccess, Kitchen, Repo}
+  alias Dispensa.{AiAccess, Kitchen, Kitchens, Repo}
   alias Ecto.Adapters.SQL.Sandbox
   @endpoint DispensaWeb.Endpoint
 
@@ -36,12 +36,14 @@ defmodule DispensaWeb.AiAccessTest do
     post(conn, "/configura-ai", %{data | "secret" => "bad"})
     refute AiAccess.api_key()
     saved = post(conn, "/configura-ai", data)
-    assert redirected_to(saved) == "/profilo"
+    assert redirected_to(saved) == "/impostazioni"
     assert AiAccess.api_key() == secret
     refute Jason.encode!(Repo.get!(Kitchen, "integration.openai.v1").body) =~ secret
-    {:ok, _, html} = live(recycle(saved), "/profilo")
-    assert html =~ "Configurato"
-    refute html =~ secret
+    Kitchens.ready()
+    {:ok, view, _} = live(recycle(saved), "/impostazioni")
+    view |> element("button[phx-value-name=key]") |> render_click()
+    assert has_element?(view, "button[name=mode][value=remove]")
+    refute render(view) =~ secret
     refute Jason.encode!(Kitchen.load(:home).body) =~ secret
     post(saved, "/configura-ai", %{"password" => pw, "mode" => "remove"})
     refute AiAccess.api_key()
@@ -52,7 +54,10 @@ defmodule DispensaWeb.AiAccessTest do
     System.put_env("OPENAI_API_KEY", value)
     assert AiAccess.api_key() == value
     assert {:error, _} = AiAccess.configure("remove", "")
-    {:ok, _, html} = live(recycle(conn), "/profilo")
+    Kitchens.ready()
+    {:ok, view, _} = live(recycle(conn), "/impostazioni")
+    html = view |> element("button[phx-value-name=key]") |> render_click()
+    assert html =~ "La chiave è configurata sul server"
     refute html =~ value
     refute html =~ ~s(name="secret")
   end

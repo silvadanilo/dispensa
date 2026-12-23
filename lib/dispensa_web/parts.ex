@@ -98,6 +98,7 @@ defmodule DispensaWeb.Parts do
         data-confirm={@confirm}
         class="plus"
         aria-label="Cosa è successo? Aggiungi"
+        aria-current={@active == "registra" && "page"}
       >
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path

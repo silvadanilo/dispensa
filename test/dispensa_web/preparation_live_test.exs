@@ -43,7 +43,7 @@ defmodule DispensaWeb.PreparationLiveTest do
     assert saved.body["weeks"] == doc.body["weeks"]
     refute Kitchen.load({:user, 99}).body["foods"][id]
     view |> form("#portion-#{id}", %{"grams" => "130"}) |> render_submit()
-    assert has_element?(view, "#batch-#{id}", "Resterebbero 220 g")
+    assert has_element?(view, "#batch-#{id}", "Ne resterebbero 220")
     assert Kitchen.load(:home).version == saved.version
     render_click(view, "withdraw", %{"id" => id})
     render_click(view, "withdraw", %{"id" => id})

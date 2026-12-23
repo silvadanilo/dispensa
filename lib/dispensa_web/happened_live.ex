@@ -81,7 +81,8 @@ defmodule DispensaWeb.HappenedLive do
   @impl true
   def load(socket) do
     a = socket.assigns
-    ctx = %{foods: a.foods, body: a.body, today: a.today, hour: hour()}
+    listed = for row <- Board.basket(a).rows, do: row.id
+    ctx = %{foods: a.foods, body: a.body, today: a.today, hour: hour(), listed: listed}
     read = Happened.read(a.text, ctx)
 
     # What the person or the model explained takes the place of the unknown.

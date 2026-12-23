@@ -227,7 +227,7 @@ defmodule DispensaWeb.ShopLive do
   defp act("have", _, s, %{product: %{} = row} = a) do
     body =
       a.body
-      |> Map.update!("stock", &Kitchen.add(&1, %{row.id => row.buy}))
+      |> Map.update!("stock", &Kitchen.add(&1, %{row.id => row.take}))
       |> update_cart(&Map.delete(&1, row.id))
 
     Board.save(s, body,

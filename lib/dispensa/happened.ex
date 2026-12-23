@@ -79,6 +79,8 @@ defmodule Dispensa.Happened do
     mi ci si sera casa grammi gr g kg ml cl l manca mancano serve servono comprare aggiungi lista
     spesa devo ho)
 
+  @noise @noise ++ Map.keys(@numbers)
+
   def common, do: @common
 
   @doc "What a line means, in the order it was written. An empty line means nothing."
@@ -228,7 +230,7 @@ defmodule Dispensa.Happened do
 
   # Anything can be written on the list, also what is not a product here.
   defp wanted(written, clause, ctx) do
-    food = product(clause, ctx, :any)
+    food = product(clause, ctx, :list)
 
     name =
       Regex.replace(
@@ -265,7 +267,7 @@ defmodule Dispensa.Happened do
   end
 
   defp thing(clause, :bought, ctx) do
-    if food = product(clause, ctx, :any) do
+    if food = product(clause, ctx, :list) do
       {count, grams, _} = quantity(clause)
       pack = food["pack"] || 100
 
@@ -453,16 +455,23 @@ defmodule Dispensa.Happened do
     end
   end
 
+  # Among many brands of the same thing the person means the one at home or the
+  # one on the list. For a purchase the list comes first.
   defp product(clause, ctx, where) do
     words = for word <- words(clause), not (word =~ ~r/^\d/), do: root(word)
     stock = ctx.body["stock"] || %{}
+    home = fn -> Map.filter(ctx.foods, fn {id, _} -> (stock[id] || 0) > 0 end) end
+    listed = fn -> Map.take(ctx.foods, ctx[:listed] || []) end
+    all = fn -> ctx.foods end
 
-    if words == [] do
-      nil
-    else
-      home = Map.filter(ctx.foods, fn {id, _} -> (stock[id] || 0) > 0 end)
-      pick(home, words) || if(where == :any, do: pick(ctx.foods, words))
-    end
+    places =
+      case where do
+        :home -> [home]
+        :any -> [home, listed, all]
+        :list -> [listed, home, all]
+      end
+
+    if words != [], do: Enum.find_value(places, &pick(&1.(), words))
   end
 
   # Singular and plural: funghi and fungo, tempeh stays whole.

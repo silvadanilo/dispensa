@@ -394,7 +394,7 @@ defmodule DispensaWeb.ImportBatchLiveTest do
     assert item["receipt"]["total_cents"] == 879
     assert length(item["receipt"]["lines"]) == 4
     assert item["changes"]["cereal"]["delta"] == 700
-    assert has_element?(view, "#stock-result a[href='/?tab=pantry']")
+    assert has_element?(view, "#stock-result a[href='/casa']")
     refute has_element?(view, "#quick-stock")
     render_submit(view, "record", params)
     assert Kitchen.load(:home) == saved

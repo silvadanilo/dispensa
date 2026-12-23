@@ -8,8 +8,6 @@ defmodule Dispensa.Progress do
 
   @levels ~w(low medium high)
 
-  def levels, do: @levels
-
   def record(%{"profile" => profile} = body, %Date{} = today, params)
       when is_map(profile) and is_map(params) do
     date = Date.to_iso8601(today)
@@ -46,7 +44,7 @@ defmodule Dispensa.Progress do
     trimmed = String.trim(value)
 
     if Regex.match?(~r/^[0-9]{1,3}([.,][0-9]{1,2})?$/, trimmed),
-      do: Product.number(trimmed, 1, 500) || :invalid,
+      do: Product.number(trimmed, 30, 300) || :invalid,
       else: :invalid
   end
 
@@ -80,38 +78,5 @@ defmodule Dispensa.Progress do
       true ->
         "Sono cambiati i tuoi ritmi o gli allenamenti?"
     end
-  end
-
-  @doc "Two adjacent seven-day windows. Missing days never count as zero."
-  def trend(body, %Date{} = today) do
-    history = body["progress"] || %{}
-    recent = window(history, today)
-    previous = window(history, Date.add(today, -7))
-
-    delta =
-      if recent.count >= 2 and previous.count >= 2 do
-        Float.round(recent.mean - previous.mean, 2)
-      end
-
-    %{recent: recent, previous: previous, delta: delta}
-  end
-
-  defp window(history, last_day) do
-    first_day = Date.add(last_day, -6)
-
-    values =
-      for date <- Date.range(first_day, last_day),
-          kg = get_in(history, [Date.to_iso8601(date), "weight"]),
-          is_number(kg),
-          do: kg
-
-    count = length(values)
-
-    %{
-      from: first_day,
-      to: last_day,
-      count: count,
-      mean: if(count > 0, do: Enum.sum(values) / count)
-    }
   end
 end

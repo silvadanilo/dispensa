@@ -235,6 +235,9 @@ defmodule DispensaWeb.TodayLive do
   defp act("slot", %{"slot" => slot}, s, a) when slot in @slots,
     do: push_patch(s, to: path(a.date, slot, a.today))
 
+  # The day was completed on another device while a sheet was open here.
+  defp act(event, _, s, %{current: nil}) when event in ~w(sheet time choose draft-save), do: s
+
   defp act("piece", %{"from" => from, "to" => to}, s, %{current: %{state: :planned} = m} = a) do
     allowed = (a.tracks[:lists] || %{})[from] || []
 

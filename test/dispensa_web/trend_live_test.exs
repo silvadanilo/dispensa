@@ -1,0 +1,155 @@
+defmodule DispensaWeb.TrendLiveTest do
+  use ExUnit.Case, async: false
+  import Phoenix.LiveViewTest
+  import Phoenix.ConnTest
+  alias Dispensa.{Kitchen, Kitchens, Planner, Repo}
+  alias DispensaWeb.Display
+  alias Ecto.Adapters.SQL.Sandbox
+  @endpoint DispensaWeb.Endpoint
+
+  setup do
+    owner = Sandbox.start_owner!(Repo, shared: true)
+    on_exit(fn -> Sandbox.stop_owner(owner) end)
+    %{conn: Kitchens.sign_in(), today: Display.today_in_rome()}
+  end
+
+  defp body, do: Kitchen.load(:home).body
+
+  defp ready(change \\ & &1),
+    do: Kitchens.ready(:home, &(&1 |> Kitchens.with_menu() |> change.()))
+
+  defp open(conn) do
+    {:ok, view, _} = live(conn, "/andamento")
+    view
+  end
+
+  # A weight every other day, moving by `weekly` kg a week.
+  defp weigh(body, today, weekly, days \\ 28) do
+    progress =
+      for i <- 0..(days - 1)//2, into: %{} do
+        {Date.to_iso8601(Date.add(today, -i)),
+         %{"weight" => Float.round(79.6 - weekly * i / 7, 1)}}
+      end
+
+    Map.put(body, "progress", progress)
+  end
+
+  # Four weeks of meals, all logged as eaten.
+  defp diary(body, today) do
+    body = body |> Kitchens.with_menu(Date.add(today, -21)) |> Kitchens.with_menu(today)
+
+    for i <- 1..27, date = Date.add(today, -i), slot <- Kitchen.slots(), reduce: body do
+      body ->
+        key = Kitchen.key({Date.day_of_week(date) - 1, slot})
+        put_in(body, ["weeks", Kitchen.week_id(date), "meals", key, "done"], true)
+    end
+  end
+
+  defp eaten(body, today) do
+    foods = Dispensa.Discovery.current().foods
+    recipes = Map.merge(Kitchen.catalog("recipes"), body["recipes"])
+
+    for slot <- Kitchen.slots(), reduce: 0 do
+      sum ->
+        meal = Kitchens.meal(body, Date.add(today, -1), slot)
+        sum + Planner.totals(foods, Kitchen.items(meal, recipes)).kcal
+    end
+  end
+
+  test "the plan works without a scale and says what the dishes bring", %{conn: conn} do
+    ready()
+    view = open(conn)
+    assert has_element?(view, "h1", "Come sta andando")
+    refute has_element?(view, "#peso")
+    assert has_element?(view, "section[aria-label=Medie]", "Nei piatti dei prossimi giorni")
+    assert has_element?(view, "section[aria-label=Medie] .stat", "di proteine su 145")
+    assert has_element?(view, ".plan-now", "Per perdere peso piano, deciso nella consulenza")
+    assert has_element?(view, ".plan-now", "vitamina B12")
+    assert render(view) =~ "mi servono sei misure"
+  end
+
+  test "a weight is checked, saved for today and can be taken back", %{conn: conn, today: today} do
+    ready()
+    view = open(conn)
+    iso = Date.to_iso8601(today)
+
+    for bad <- ["", "abc", "12", "900"] do
+      view |> form("#peso-form", weight: bad) |> render_submit()
+      assert has_element?(view, "[data-toast=error]")
+      assert (body()["progress"] || %{}) == %{}
+    end
+
+    view |> element("button[phx-click=feelings]") |> render_click()
+    view |> form("#peso-form", weight: "78,1", hunger: "high") |> render_submit()
+    assert %{"weight" => 78.1, "hunger" => "high"} = body()["progress"][iso]
+    view |> element("button[phx-click=undo]") |> render_click()
+    assert (body()["progress"] || %{}) == %{}
+
+    view |> form("#peso-form", weight: "78,1") |> render_submit()
+    assert has_element?(view, "h1", "Raccolgo le prime misure")
+    # A slip is removed from the list, the rest of the day stays.
+    view |> element("button[phx-click=forget][phx-value-day='#{iso}']") |> render_click()
+    refute body()["progress"][iso]["weight"]
+  end
+
+  test "the chart shows the readings and the line underneath", %{conn: conn, today: today} do
+    ready(&weigh(&1, today, -0.4))
+    view = open(conn)
+    assert has_element?(view, "h1", "Cali piano, nella direzione giusta")
+    assert has_element?(view, "header", "0,4 kg in meno a settimana")
+    html = view |> render() |> LazyHTML.from_document()
+    assert html |> LazyHTML.query("#peso circle.reading") |> Enum.count() == 14
+    assert [points] = html |> LazyHTML.query("#peso") |> LazyHTML.attribute("data-points")
+    assert length(Jason.decode!(points)) == 14
+  end
+
+  test "one correction at a time, within the limits, only with a yes", %{conn: conn, today: today} do
+    # The person eats what the menus say and the weight does not move.
+    ready(&(&1 |> diary(today) |> weigh(today, 0)))
+    before = body()
+    view = open(conn)
+    assert has_element?(view, "h1", "Il peso è fermo")
+
+    if has_element?(view, "section[aria-label='Una proposta']") do
+      view |> element("button[phx-click=proposal][phx-value-answer=no]") |> render_click()
+      refute has_element?(view, "section[aria-label='Una proposta']")
+      assert body()["plan"]["kcal"] == before["plan"]["kcal"]
+      # Refused: it stays quiet for two weeks.
+      refute conn |> open() |> has_element?("section[aria-label='Una proposta']")
+      view |> element("button[phx-click=undo]") |> render_click()
+      view = open(conn)
+      view |> element("button[phx-click=proposal][phx-value-answer=yes]") |> render_click()
+      after_ = body()
+      assert abs(after_["plan"]["kcal"] - before["plan"]["kcal"]) in 50..150
+      assert after_["targets"]["kcal"] == after_["plan"]["kcal"]
+      assert after_["plan"]["protein"] == before["plan"]["protein"]
+      # This week is already bought: its dishes stay.
+      week = Kitchen.week_id(today)
+      assert Kitchen.meals(after_, week) == Kitchen.meals(before, week)
+    else
+      flunk("expected a correction, eaten #{round(eaten(before, today))} kcal a day")
+    end
+  end
+
+  test "dishes that come back are listed and can be voted", %{conn: conn, today: today} do
+    ready(&diary(&1, today))
+    view = open(conn)
+    assert has_element?(view, "section[aria-label=Medie]", "Ultimi 7 giorni")
+    assert has_element?(view, "section[aria-label='I tuoi piatti'] .times", "27 volte")
+
+    [id | _] =
+      view
+      |> render()
+      |> LazyHTML.from_document()
+      |> LazyHTML.query("section[aria-label='I tuoi piatti'] .row")
+      |> LazyHTML.attribute("phx-value-id")
+
+    view
+    |> element("section[aria-label='I tuoi piatti'] [phx-value-id='#{id}']")
+    |> render_click()
+
+    view |> element("#piatto .votes button[phx-value-vote='5']") |> render_click()
+    assert body()["recipe_ratings"][id] == 5
+    assert has_element?(view, "[phx-value-id='#{id}']", "Preferito")
+  end
+end

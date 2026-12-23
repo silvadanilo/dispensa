@@ -4,7 +4,7 @@ defmodule Dispensa.Kitchens do
   the consultation and a signed-in browser. Never real data.
   """
   import Phoenix.ConnTest
-  alias Dispensa.{Discovery, Kitchen, Plan}
+  alias Dispensa.{Discovery, Dishes, Kitchen, Plan}
   alias DispensaWeb.Display
 
   @endpoint DispensaWeb.Endpoint
@@ -74,22 +74,44 @@ defmodule Dispensa.Kitchens do
     doc
   end
 
-  @doc "Add the week that contains `date`, composed from the installed catalogue."
-  def with_week(body, date \\ Display.today_in_rome()) do
+  @plates %{
+    "lunch" => %{"tofu-affumicato" => 180, "tg-bonduelle-ratatouille" => 375, "sedanini" => 60},
+    "dinner" => %{"tempeh" => 150, "funghi" => 150, "riso" => 70}
+  }
+  @small %{"breakfast" => "avena-arachidi", "snack" => "banana-arachidi"}
+
+  @doc "The products `with_menu/2` serves at lunch or at dinner."
+  def plate(slot), do: @plates[slot]
+
+  @doc """
+  The same four meals every day for the week of `date`, the one before and the
+  two after. Nothing is searched, so a test does not wait for a menu.
+  """
+  def with_menu(body, date \\ Display.today_in_rome()) do
     foods = Discovery.current().foods
     recipes = Kitchen.catalog("recipes")
+    monday = Date.beginning_of_week(date)
 
-    {:ok, body} =
-      Kitchen.generate(
-        body,
-        Kitchen.week_id(date),
-        foods,
-        recipes,
-        :all,
-        Date.beginning_of_week(date)
-      )
+    body =
+      for weeks <- -1..2, week = Kitchen.week_id(Date.add(monday, 7 * weeks)), reduce: body do
+        body -> put_in(body, ["weeks", week], %{"meals" => %{}, "modes" => %{}, "seed" => 1})
+      end
 
-    body
+    for offset <- -7..20, slot <- Kitchen.slots(), reduce: body do
+      body ->
+        date = Date.add(monday, offset)
+        known = Map.merge(recipes, body["recipes"])
+
+        if items = @plates[slot],
+          do: Dishes.put(body, date, slot, items, foods, known, pin: false),
+          else: Kitchen.put_meal(body, date, slot, %{"id" => @small[slot]}, known)
+    end
+  end
+
+  @doc "A meal as it is saved in the calendar."
+  def meal(body, date, slot) do
+    key = Kitchen.key({Date.day_of_week(date) - 1, slot})
+    Kitchen.meals(body, Kitchen.week_id(date))[key]
   end
 
   @doc "The browser of the owner, already signed in."

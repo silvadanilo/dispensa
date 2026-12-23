@@ -35,6 +35,7 @@ defmodule Dispensa.ProgressTest do
           %{},
           %{"weight" => ""},
           %{"weight" => "0"},
+          %{"weight" => "7,81"},
           %{"weight" => "-72"},
           %{"weight" => "1.1.1"},
           %{"weight" => "67.111"},
@@ -59,26 +60,5 @@ defmodule Dispensa.ProgressTest do
 
     assert Progress.prompt(history, day) =~ "poca energia"
     refute Progress.prompt(history, Date.add(day, 1)) =~ "poca energia"
-  end
-
-  test "trend compares consecutive weeks across calendar boundaries and skips missing weights" do
-    day = ~D[2027-01-05]
-
-    history =
-      Enum.reduce(
-        [{0, 79.5}, {-6, 79.7}, {-7, 80}, {-13, 80.4}, {-14, 89}, {1, 68}],
-        @body,
-        fn {offset, weight}, body ->
-          {:ok, body} = Progress.record(body, Date.add(day, offset), %{"weight" => weight})
-          body
-        end
-      )
-
-    {:ok, history} = Progress.record(history, ~D[2027-01-04], %{"energy" => "low"})
-    result = Progress.trend(history, day)
-    assert %{recent: %{count: 2}, previous: %{count: 2}, delta: -0.6} = result
-    assert_in_delta result.recent.mean, 79.6, 0.001
-    assert_in_delta result.previous.mean, 80.2, 0.001
-    assert Progress.trend(history, Date.add(day, -7)).delta == nil
   end
 end

@@ -273,8 +273,10 @@ defmodule DispensaWeb.TrendLive do
 
   defp origin(goal, plan) do
     decided = plan["decided_on"] && Date.from_iso8601!(plan["decided_on"])
+    source = source_name(plan["source"])
 
-    "Per #{goal_name(goal)}, #{source_name(plan["source"])}" <>
+    # The goal is personal data: it can have been erased.
+    if(goal, do: "Per #{goal_name(goal)}, #{source}", else: String.capitalize(source)) <>
       if(decided, do: " il #{datelabel(decided)}.", else: ".")
   end
 
