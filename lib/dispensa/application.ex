@@ -9,6 +9,7 @@ defmodule Dispensa.Application do
       {Dispensa.Discovery.NameSearch, name: Dispensa.Discovery.NameSearch},
       {Phoenix.PubSub, name: Dispensa.PubSub},
       {Task.Supervisor, name: Dispensa.TaskSupervisor},
+      Dispensa.Undo,
       {Oban, Application.fetch_env!(:dispensa, Oban)},
       DispensaWeb.Endpoint
     ]

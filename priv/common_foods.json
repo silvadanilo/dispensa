@@ -1,0 +1,2778 @@
+{
+ "note": "Porzioni e valori tipici, scritti a mano come stima per il diario. Non sono dati di un prodotto. Gli intervalli dicono quanto può variare una porzione comune.",
+ "foods": [
+  {
+   "name": "Pizza margherita",
+   "words": [
+    [
+     "pizz"
+    ],
+    [
+     "pizz",
+     "margher"
+    ]
+   ],
+   "serving": "1 intera",
+   "grams": 330,
+   "kcal": 850,
+   "protein": 33,
+   "carbs": 110,
+   "fat": 29,
+   "low": 650,
+   "high": 1100,
+   "meal": true
+  },
+  {
+   "name": "Pizza marinara",
+   "words": [
+    [
+     "pizz",
+     "marinar"
+    ]
+   ],
+   "serving": "1 intera",
+   "grams": 300,
+   "kcal": 640,
+   "protein": 17,
+   "carbs": 112,
+   "fat": 14,
+   "low": 550,
+   "high": 800,
+   "meal": true
+  },
+  {
+   "name": "Pizza vegana",
+   "words": [
+    [
+     "pizz",
+     "vegan"
+    ],
+    [
+     "pizz",
+     "verdur"
+    ],
+    [
+     "pizz",
+     "vegetal"
+    ],
+    [
+     "pizz",
+     "senza",
+     "mozzarell"
+    ]
+   ],
+   "serving": "1 intera",
+   "grams": 330,
+   "kcal": 720,
+   "protein": 21,
+   "carbs": 115,
+   "fat": 19,
+   "low": 600,
+   "high": 900,
+   "meal": true
+  },
+  {
+   "name": "Pizza al taglio",
+   "words": [
+    [
+     "pizz",
+     "tagli"
+    ],
+    [
+     "pizz",
+     "tranci"
+    ],
+    [
+     "tranci",
+     "pizz"
+    ],
+    [
+     "pezz",
+     "pizz"
+    ],
+    [
+     "fett",
+     "pizz"
+    ]
+   ],
+   "serving": "1 trancio",
+   "grams": 150,
+   "kcal": 395,
+   "protein": 13,
+   "carbs": 56,
+   "fat": 13,
+   "low": 300,
+   "high": 520
+  },
+  {
+   "name": "Calzone",
+   "words": [
+    [
+     "calzon"
+    ]
+   ],
+   "serving": "1",
+   "grams": 350,
+   "kcal": 895,
+   "protein": 35,
+   "carbs": 105,
+   "fat": 37,
+   "low": 750,
+   "high": 1100,
+   "meal": true
+  },
+  {
+   "name": "Focaccia",
+   "words": [
+    [
+     "focacc"
+    ]
+   ],
+   "serving": "1 trancio",
+   "grams": 100,
+   "kcal": 320,
+   "protein": 8,
+   "carbs": 46,
+   "fat": 11.5,
+   "low": 250,
+   "high": 420
+  },
+  {
+   "name": "Piadina farcita",
+   "words": [
+    [
+     "piadin"
+    ]
+   ],
+   "serving": "1",
+   "grams": 220,
+   "kcal": 545,
+   "protein": 18,
+   "carbs": 62,
+   "fat": 25,
+   "low": 420,
+   "high": 700,
+   "meal": true
+  },
+  {
+   "name": "Panino imbottito",
+   "words": [
+    [
+     "panin"
+    ]
+   ],
+   "serving": "1",
+   "grams": 200,
+   "kcal": 480,
+   "protein": 17,
+   "carbs": 56,
+   "fat": 21,
+   "low": 350,
+   "high": 650,
+   "meal": true
+  },
+  {
+   "name": "Toast",
+   "words": [
+    [
+     "toast"
+    ]
+   ],
+   "serving": "1",
+   "grams": 120,
+   "kcal": 330,
+   "protein": 14,
+   "carbs": 32,
+   "fat": 16,
+   "low": 250,
+   "high": 420
+  },
+  {
+   "name": "Tramezzino",
+   "words": [
+    [
+     "tramezzin"
+    ]
+   ],
+   "serving": "1",
+   "grams": 110,
+   "kcal": 300,
+   "protein": 9,
+   "carbs": 28,
+   "fat": 17,
+   "low": 220,
+   "high": 380
+  },
+  {
+   "name": "Hamburger nel pane",
+   "words": [
+    [
+     "hamburger"
+    ],
+    [
+     "burger"
+    ],
+    [
+     "cheeseburger"
+    ]
+   ],
+   "serving": "1",
+   "grams": 230,
+   "kcal": 545,
+   "protein": 27,
+   "carbs": 44,
+   "fat": 29,
+   "low": 430,
+   "high": 750,
+   "meal": true
+  },
+  {
+   "name": "Burger vegetale nel pane",
+   "words": [
+    [
+     "burger",
+     "vegetal"
+    ],
+    [
+     "burger",
+     "vegan"
+    ],
+    [
+     "burger",
+     "veg"
+    ],
+    [
+     "burger",
+     "soi"
+    ],
+    [
+     "burger",
+     "legum"
+    ],
+    [
+     "hamburger",
+     "vegetal"
+    ],
+    [
+     "hamburger",
+     "vegan"
+    ],
+    [
+     "veggie",
+     "burger"
+    ]
+   ],
+   "serving": "1",
+   "grams": 220,
+   "kcal": 480,
+   "protein": 20,
+   "carbs": 52,
+   "fat": 21,
+   "low": 380,
+   "high": 620,
+   "meal": true
+  },
+  {
+   "name": "Panino con falafel",
+   "words": [
+    [
+     "falafel"
+    ]
+   ],
+   "serving": "1",
+   "grams": 300,
+   "kcal": 615,
+   "protein": 18,
+   "carbs": 75,
+   "fat": 27,
+   "low": 480,
+   "high": 800,
+   "meal": true
+  },
+  {
+   "name": "Kebab",
+   "words": [
+    [
+     "kebab"
+    ]
+   ],
+   "serving": "1 panino",
+   "grams": 330,
+   "kcal": 695,
+   "protein": 35,
+   "carbs": 60,
+   "fat": 35,
+   "low": 550,
+   "high": 900,
+   "meal": true
+  },
+  {
+   "name": "Sushi",
+   "words": [
+    [
+     "sushi"
+    ],
+    [
+     "hosomak"
+    ],
+    [
+     "uramak"
+    ],
+    [
+     "nigir"
+    ]
+   ],
+   "serving": "10 pezzi",
+   "grams": 280,
+   "kcal": 445,
+   "protein": 17,
+   "carbs": 72,
+   "fat": 10,
+   "low": 350,
+   "high": 600,
+   "meal": true,
+   "pieces": 10
+  },
+  {
+   "name": "Poke",
+   "words": [
+    [
+     "poke"
+    ]
+   ],
+   "serving": "1 ciotola",
+   "grams": 400,
+   "kcal": 645,
+   "protein": 25,
+   "carbs": 85,
+   "fat": 23,
+   "low": 500,
+   "high": 850,
+   "meal": true
+  },
+  {
+   "name": "Pasta al pomodoro",
+   "words": [
+    [
+     "past"
+    ],
+    [
+     "spaghett"
+    ],
+    [
+     "penn"
+    ],
+    [
+     "fusill"
+    ],
+    [
+     "maccheron"
+    ],
+    [
+     "past",
+     "pomodor"
+    ]
+   ],
+   "serving": "1 piatto",
+   "grams": 280,
+   "kcal": 380,
+   "protein": 12,
+   "carbs": 65,
+   "fat": 8,
+   "low": 320,
+   "high": 520,
+   "meal": true
+  },
+  {
+   "name": "Pasta al pesto",
+   "words": [
+    [
+     "past",
+     "pest"
+    ],
+    [
+     "trofi",
+     "pest"
+    ],
+    [
+     "spaghett",
+     "pest"
+    ]
+   ],
+   "serving": "1 piatto",
+   "grams": 270,
+   "kcal": 500,
+   "protein": 14,
+   "carbs": 64,
+   "fat": 21,
+   "low": 420,
+   "high": 620,
+   "meal": true
+  },
+  {
+   "name": "Pasta e legumi",
+   "words": [
+    [
+     "past",
+     "fagiol"
+    ],
+    [
+     "past",
+     "cec"
+    ],
+    [
+     "past",
+     "lenticch"
+    ]
+   ],
+   "serving": "1 piatto",
+   "grams": 350,
+   "kcal": 380,
+   "protein": 16,
+   "carbs": 58,
+   "fat": 9,
+   "low": 300,
+   "high": 480,
+   "meal": true
+  },
+  {
+   "name": "Lasagne",
+   "words": [
+    [
+     "lasagn"
+    ]
+   ],
+   "serving": "1 porzione",
+   "grams": 300,
+   "kcal": 555,
+   "protein": 26,
+   "carbs": 45,
+   "fat": 30,
+   "low": 430,
+   "high": 700,
+   "meal": true
+  },
+  {
+   "name": "Risotto",
+   "words": [
+    [
+     "risott"
+    ]
+   ],
+   "serving": "1 piatto",
+   "grams": 300,
+   "kcal": 425,
+   "protein": 9,
+   "carbs": 68,
+   "fat": 13,
+   "low": 350,
+   "high": 580,
+   "meal": true
+  },
+  {
+   "name": "Gnocchi al sugo",
+   "words": [
+    [
+     "gnocc"
+    ]
+   ],
+   "serving": "1 piatto",
+   "grams": 280,
+   "kcal": 420,
+   "protein": 10,
+   "carbs": 75,
+   "fat": 9,
+   "low": 340,
+   "high": 540,
+   "meal": true
+  },
+  {
+   "name": "Ramen",
+   "words": [
+    [
+     "ramen"
+    ]
+   ],
+   "serving": "1 ciotola",
+   "grams": 500,
+   "kcal": 550,
+   "protein": 22,
+   "carbs": 72,
+   "fat": 19,
+   "low": 430,
+   "high": 750,
+   "meal": true
+  },
+  {
+   "name": "Noodles saltati",
+   "words": [
+    [
+     "noodl"
+    ],
+    [
+     "spaghett",
+     "riso"
+    ],
+    [
+     "spaghett",
+     "soi"
+    ]
+   ],
+   "serving": "1 porzione",
+   "grams": 320,
+   "kcal": 520,
+   "protein": 14,
+   "carbs": 78,
+   "fat": 17,
+   "low": 400,
+   "high": 700,
+   "meal": true
+  },
+  {
+   "name": "Curry con riso",
+   "words": [
+    [
+     "curry"
+    ]
+   ],
+   "serving": "1 piatto",
+   "grams": 400,
+   "kcal": 600,
+   "protein": 17,
+   "carbs": 85,
+   "fat": 21,
+   "low": 470,
+   "high": 800,
+   "meal": true
+  },
+  {
+   "name": "Burrito",
+   "words": [
+    [
+     "burrit"
+    ]
+   ],
+   "serving": "1",
+   "grams": 300,
+   "kcal": 650,
+   "protein": 22,
+   "carbs": 82,
+   "fat": 26,
+   "low": 500,
+   "high": 850,
+   "meal": true
+  },
+  {
+   "name": "Tacos",
+   "words": [
+    [
+     "taco"
+    ],
+    [
+     "tacos"
+    ]
+   ],
+   "serving": "3 tacos",
+   "grams": 250,
+   "kcal": 495,
+   "protein": 17,
+   "carbs": 55,
+   "fat": 23,
+   "low": 380,
+   "high": 680,
+   "meal": true,
+   "pieces": 3
+  },
+  {
+   "name": "Insalatona",
+   "words": [
+    [
+     "insalaton"
+    ]
+   ],
+   "serving": "1",
+   "grams": 350,
+   "kcal": 345,
+   "protein": 12,
+   "carbs": 25,
+   "fat": 22,
+   "low": 250,
+   "high": 500,
+   "meal": true
+  },
+  {
+   "name": "Cous cous con verdure",
+   "words": [
+    [
+     "cous"
+    ],
+    [
+     "couscous"
+    ],
+    [
+     "cuscus"
+    ]
+   ],
+   "serving": "1 piatto",
+   "grams": 300,
+   "kcal": 415,
+   "protein": 13,
+   "carbs": 66,
+   "fat": 11,
+   "low": 340,
+   "high": 550,
+   "meal": true
+  },
+  {
+   "name": "Zuppa",
+   "words": [
+    [
+     "zupp"
+    ],
+    [
+     "minestr"
+    ],
+    [
+     "minestron"
+    ]
+   ],
+   "serving": "1 piatto",
+   "grams": 300,
+   "kcal": 220,
+   "protein": 9,
+   "carbs": 33,
+   "fat": 6,
+   "low": 150,
+   "high": 320,
+   "meal": true
+  },
+  {
+   "name": "Vellutata",
+   "words": [
+    [
+     "vellutat"
+    ]
+   ],
+   "serving": "1 piatto",
+   "grams": 300,
+   "kcal": 180,
+   "protein": 5,
+   "carbs": 22,
+   "fat": 8,
+   "low": 120,
+   "high": 260,
+   "meal": true
+  },
+  {
+   "name": "Polenta",
+   "words": [
+    [
+     "polent"
+    ]
+   ],
+   "serving": "1 piatto",
+   "grams": 300,
+   "kcal": 255,
+   "protein": 6,
+   "carbs": 53,
+   "fat": 2,
+   "low": 200,
+   "high": 340,
+   "meal": true
+  },
+  {
+   "name": "Parmigiana di melanzane",
+   "words": [
+    [
+     "parmigian",
+     "melanzan"
+    ],
+    [
+     "parmigian"
+    ]
+   ],
+   "serving": "1 porzione",
+   "grams": 250,
+   "kcal": 420,
+   "protein": 17,
+   "carbs": 18,
+   "fat": 31,
+   "low": 320,
+   "high": 560,
+   "meal": true
+  },
+  {
+   "name": "Arancino",
+   "words": [
+    [
+     "arancin"
+    ],
+    [
+     "suppl"
+    ]
+   ],
+   "serving": "1",
+   "grams": 150,
+   "kcal": 350,
+   "protein": 8,
+   "carbs": 45,
+   "fat": 15,
+   "low": 250,
+   "high": 480,
+   "each": 1
+  },
+  {
+   "name": "Torta salata",
+   "words": [
+    [
+     "tort",
+     "salat"
+    ],
+    [
+     "quich"
+    ]
+   ],
+   "serving": "1 fetta",
+   "grams": 150,
+   "kcal": 400,
+   "protein": 12,
+   "carbs": 30,
+   "fat": 26,
+   "low": 300,
+   "high": 520
+  },
+  {
+   "name": "Riso bianco",
+   "words": [
+    [
+     "ris"
+    ]
+   ],
+   "serving": "1 piatto",
+   "grams": 220,
+   "kcal": 290,
+   "protein": 6,
+   "carbs": 64,
+   "fat": 1,
+   "low": 250,
+   "high": 380,
+   "meal": true
+  },
+  {
+   "name": "Ravioli o tortellini",
+   "words": [
+    [
+     "raviol"
+    ],
+    [
+     "tortellin"
+    ]
+   ],
+   "serving": "1 piatto",
+   "grams": 250,
+   "kcal": 482,
+   "protein": 18,
+   "carbs": 62,
+   "fat": 18,
+   "low": 380,
+   "high": 600,
+   "meal": true
+  },
+  {
+   "name": "Insalata di riso o di pasta",
+   "words": [
+    [
+     "insalat",
+     "ris"
+    ],
+    [
+     "insalat",
+     "past"
+    ],
+    [
+     "past",
+     "fredd"
+    ],
+    [
+     "ris",
+     "fredd"
+    ]
+   ],
+   "serving": "1 piatto",
+   "grams": 300,
+   "kcal": 419,
+   "protein": 11,
+   "carbs": 60,
+   "fat": 15,
+   "low": 320,
+   "high": 540,
+   "meal": true
+  },
+  {
+   "name": "Riso e legumi",
+   "words": [
+    [
+     "ris",
+     "fagiol"
+    ],
+    [
+     "ris",
+     "lenticch"
+    ],
+    [
+     "ris",
+     "cec"
+    ]
+   ],
+   "serving": "1 piatto",
+   "grams": 320,
+   "kcal": 393,
+   "protein": 15,
+   "carbs": 72,
+   "fat": 5,
+   "low": 310,
+   "high": 480,
+   "meal": true
+  },
+  {
+   "name": "Pizzetta",
+   "words": [
+    [
+     "pizzett"
+    ]
+   ],
+   "serving": "1",
+   "grams": 60,
+   "kcal": 166,
+   "protein": 5,
+   "carbs": 23,
+   "fat": 6,
+   "low": 90,
+   "high": 280,
+   "each": 2
+  },
+  {
+   "name": "Patatine fritte",
+   "words": [
+    [
+     "patatin"
+    ],
+    [
+     "patatin",
+     "fritt"
+    ],
+    [
+     "patat",
+     "fritt"
+    ]
+   ],
+   "serving": "1 porzione",
+   "grams": 120,
+   "kcal": 380,
+   "protein": 4.5,
+   "carbs": 45,
+   "fat": 20,
+   "low": 300,
+   "high": 480
+  },
+  {
+   "name": "Patatine in busta",
+   "words": [
+    [
+     "patatin",
+     "bust"
+    ],
+    [
+     "bustin",
+     "patatin"
+    ],
+    [
+     "chips"
+    ]
+   ],
+   "serving": "1 bustina",
+   "grams": 28,
+   "kcal": 150,
+   "protein": 1.7,
+   "carbs": 15,
+   "fat": 9.5,
+   "low": 130,
+   "high": 190
+  },
+  {
+   "name": "Popcorn",
+   "words": [
+    [
+     "popcorn"
+    ],
+    [
+     "pop",
+     "corn"
+    ]
+   ],
+   "serving": "1 ciotola",
+   "grams": 30,
+   "kcal": 138,
+   "protein": 3,
+   "carbs": 18,
+   "fat": 6,
+   "low": 100,
+   "high": 220
+  },
+  {
+   "name": "Hummus",
+   "words": [
+    [
+     "hummus"
+    ],
+    [
+     "humus"
+    ]
+   ],
+   "serving": "2 cucchiai",
+   "grams": 60,
+   "kcal": 150,
+   "protein": 4.5,
+   "carbs": 9,
+   "fat": 10.5,
+   "low": 120,
+   "high": 200,
+   "pieces": 2
+  },
+  {
+   "name": "Olive",
+   "words": [
+    [
+     "oliv"
+    ]
+   ],
+   "serving": "10 olive",
+   "grams": 40,
+   "kcal": 62,
+   "protein": 0.4,
+   "carbs": 1.5,
+   "fat": 6,
+   "low": 40,
+   "high": 90,
+   "pieces": 10
+  },
+  {
+   "name": "Taralli",
+   "words": [
+    [
+     "tarall"
+    ]
+   ],
+   "serving": "5 taralli",
+   "grams": 40,
+   "kcal": 187,
+   "protein": 4,
+   "carbs": 26,
+   "fat": 7.5,
+   "low": 150,
+   "high": 230,
+   "pieces": 5
+  },
+  {
+   "name": "Grissini",
+   "words": [
+    [
+     "grissin"
+    ]
+   ],
+   "serving": "5 grissini",
+   "grams": 30,
+   "kcal": 125,
+   "protein": 3.5,
+   "carbs": 21,
+   "fat": 3,
+   "low": 100,
+   "high": 150,
+   "pieces": 5
+  },
+  {
+   "name": "Cracker",
+   "words": [
+    [
+     "cracker"
+    ]
+   ],
+   "serving": "1 pacchetto",
+   "grams": 30,
+   "kcal": 130,
+   "protein": 3,
+   "carbs": 21,
+   "fat": 3.7,
+   "low": 110,
+   "high": 150
+  },
+  {
+   "name": "Gallette",
+   "words": [
+    [
+     "gallett"
+    ]
+   ],
+   "serving": "1 galletta",
+   "grams": 9,
+   "kcal": 35,
+   "protein": 0.7,
+   "carbs": 7.4,
+   "fat": 0.3,
+   "low": 28,
+   "high": 40,
+   "each": 2
+  },
+  {
+   "name": "Pane",
+   "words": [
+    [
+     "pan"
+    ],
+    [
+     "panin",
+     "pan"
+    ],
+    [
+     "fett",
+     "pan"
+    ]
+   ],
+   "serving": "1 fetta",
+   "grams": 50,
+   "kcal": 133,
+   "protein": 4.5,
+   "carbs": 27,
+   "fat": 0.7,
+   "low": 110,
+   "high": 160
+  },
+  {
+   "name": "Bruschetta",
+   "words": [
+    [
+     "bruschett"
+    ],
+    [
+     "friselle"
+    ],
+    [
+     "frisell"
+    ]
+   ],
+   "serving": "1",
+   "grams": 70,
+   "kcal": 172,
+   "protein": 4.5,
+   "carbs": 26,
+   "fat": 5.5,
+   "low": 130,
+   "high": 230,
+   "each": 2
+  },
+  {
+   "name": "Insalata condita",
+   "words": [
+    [
+     "insalat"
+    ]
+   ],
+   "serving": "1 ciotola",
+   "grams": 120,
+   "kcal": 114,
+   "protein": 2,
+   "carbs": 4,
+   "fat": 10,
+   "low": 60,
+   "high": 180
+  },
+  {
+   "name": "Verdure condite",
+   "words": [
+    [
+     "verdur"
+    ],
+    [
+     "verdur",
+     "grigliat"
+    ],
+    [
+     "contorn"
+    ],
+    [
+     "ortagg"
+    ],
+    [
+     "melanzan"
+    ],
+    [
+     "zucchin"
+    ],
+    [
+     "peperon"
+    ],
+    [
+     "broccol"
+    ],
+    [
+     "spinac"
+    ],
+    [
+     "carciof"
+    ],
+    [
+     "cavol"
+    ],
+    [
+     "cavolfior"
+    ],
+    [
+     "fungh"
+    ],
+    [
+     "asparag"
+    ],
+    [
+     "finocch"
+    ],
+    [
+     "bietol"
+    ],
+    [
+     "cicor"
+    ],
+    [
+     "carot"
+    ],
+    [
+     "pomodor"
+    ],
+    [
+     "cetriol"
+    ],
+    [
+     "zucca"
+    ],
+    [
+     "radicch"
+    ]
+   ],
+   "serving": "1 porzione",
+   "grams": 200,
+   "kcal": 120,
+   "protein": 4,
+   "carbs": 10,
+   "fat": 7,
+   "low": 80,
+   "high": 180
+  },
+  {
+   "name": "Patate al forno",
+   "words": [
+    [
+     "patat"
+    ]
+   ],
+   "serving": "1 porzione",
+   "grams": 200,
+   "kcal": 230,
+   "protein": 4.5,
+   "carbs": 36,
+   "fat": 7.5,
+   "low": 170,
+   "high": 300
+  },
+  {
+   "name": "Legumi",
+   "words": [
+    [
+     "lenticch"
+    ],
+    [
+     "fagiol"
+    ],
+    [
+     "cec"
+    ],
+    [
+     "legum"
+    ],
+    [
+     "pisell"
+    ]
+   ],
+   "serving": "1 porzione",
+   "grams": 150,
+   "kcal": 160,
+   "protein": 11,
+   "carbs": 25,
+   "fat": 1.5,
+   "low": 130,
+   "high": 230
+  },
+  {
+   "name": "Gelato",
+   "words": [
+    [
+     "gelat"
+    ]
+   ],
+   "serving": "2 gusti",
+   "grams": 120,
+   "kcal": 255,
+   "protein": 4.5,
+   "carbs": 32,
+   "fat": 12,
+   "low": 200,
+   "high": 350,
+   "pieces": 2
+  },
+  {
+   "name": "Sorbetto",
+   "words": [
+    [
+     "sorbett"
+    ]
+   ],
+   "serving": "1 coppetta",
+   "grams": 120,
+   "kcal": 150,
+   "protein": 0.5,
+   "carbs": 36,
+   "fat": 0.3,
+   "low": 120,
+   "high": 190
+  },
+  {
+   "name": "Granita",
+   "words": [
+    [
+     "granit"
+    ]
+   ],
+   "serving": "1 bicchiere",
+   "grams": 250,
+   "kcal": 160,
+   "protein": 0,
+   "carbs": 40,
+   "fat": 0,
+   "low": 120,
+   "high": 220
+  },
+  {
+   "name": "Cornetto",
+   "words": [
+    [
+     "cornett"
+    ],
+    [
+     "brioch"
+    ],
+    [
+     "croissant"
+    ],
+    [
+     "briosc"
+    ]
+   ],
+   "serving": "1",
+   "grams": 60,
+   "kcal": 287,
+   "protein": 5,
+   "carbs": 33,
+   "fat": 15,
+   "low": 230,
+   "high": 380
+  },
+  {
+   "name": "Cornetto vegano",
+   "words": [
+    [
+     "cornett",
+     "vegan"
+    ],
+    [
+     "brioch",
+     "vegan"
+    ],
+    [
+     "croissant",
+     "vegan"
+    ]
+   ],
+   "serving": "1",
+   "grams": 60,
+   "kcal": 268,
+   "protein": 5,
+   "carbs": 35,
+   "fat": 12,
+   "low": 220,
+   "high": 340
+  },
+  {
+   "name": "Biscotti",
+   "words": [
+    [
+     "biscott"
+    ]
+   ],
+   "serving": "1 biscotto",
+   "grams": 10,
+   "kcal": 47,
+   "protein": 0.7,
+   "carbs": 6.7,
+   "fat": 2,
+   "low": 37,
+   "high": 57,
+   "each": 3
+  },
+  {
+   "name": "Torta",
+   "words": [
+    [
+     "tort"
+    ]
+   ],
+   "serving": "1 fetta",
+   "grams": 100,
+   "kcal": 345,
+   "protein": 5,
+   "carbs": 45,
+   "fat": 16,
+   "low": 270,
+   "high": 460
+  },
+  {
+   "name": "Crostata",
+   "words": [
+    [
+     "crostat"
+    ]
+   ],
+   "serving": "1 fetta",
+   "grams": 90,
+   "kcal": 347,
+   "protein": 4.5,
+   "carbs": 52,
+   "fat": 13.5,
+   "low": 280,
+   "high": 430
+  },
+  {
+   "name": "Tiramisù",
+   "words": [
+    [
+     "tiramis"
+    ]
+   ],
+   "serving": "1 porzione",
+   "grams": 130,
+   "kcal": 396,
+   "protein": 8,
+   "carbs": 37,
+   "fat": 24,
+   "low": 320,
+   "high": 520
+  },
+  {
+   "name": "Muffin",
+   "words": [
+    [
+     "muffin"
+    ]
+   ],
+   "serving": "1",
+   "grams": 90,
+   "kcal": 353,
+   "protein": 5,
+   "carbs": 45,
+   "fat": 17,
+   "low": 270,
+   "high": 450
+  },
+  {
+   "name": "Crêpe dolce",
+   "words": [
+    [
+     "crep"
+    ],
+    [
+     "crepes"
+    ]
+   ],
+   "serving": "1",
+   "grams": 120,
+   "kcal": 343,
+   "protein": 7,
+   "carbs": 45,
+   "fat": 15,
+   "low": 260,
+   "high": 480
+  },
+  {
+   "name": "Panettone",
+   "words": [
+    [
+     "panetton"
+    ]
+   ],
+   "serving": "1 fetta",
+   "grams": 100,
+   "kcal": 380,
+   "protein": 7,
+   "carbs": 52,
+   "fat": 16,
+   "low": 320,
+   "high": 440
+  },
+  {
+   "name": "Pandoro",
+   "words": [
+    [
+     "pandor"
+    ]
+   ],
+   "serving": "1 fetta",
+   "grams": 100,
+   "kcal": 417,
+   "protein": 8,
+   "carbs": 49,
+   "fat": 21,
+   "low": 350,
+   "high": 480
+  },
+  {
+   "name": "Torrone",
+   "words": [
+    [
+     "torron"
+    ]
+   ],
+   "serving": "1 pezzo",
+   "grams": 30,
+   "kcal": 143,
+   "protein": 3,
+   "carbs": 17,
+   "fat": 7,
+   "low": 110,
+   "high": 180
+  },
+  {
+   "name": "Cioccolato fondente",
+   "words": [
+    [
+     "cioccolat"
+    ],
+    [
+     "cioccolat",
+     "fondent"
+    ]
+   ],
+   "serving": "2 quadretti",
+   "grams": 20,
+   "kcal": 115,
+   "protein": 1.7,
+   "carbs": 8,
+   "fat": 8.5,
+   "low": 90,
+   "high": 140,
+   "pieces": 2
+  },
+  {
+   "name": "Cioccolatini",
+   "words": [
+    [
+     "cioccolatin"
+    ]
+   ],
+   "serving": "1 cioccolatino",
+   "grams": 12,
+   "kcal": 66,
+   "protein": 1,
+   "carbs": 6.5,
+   "fat": 4,
+   "low": 50,
+   "high": 85,
+   "each": 2
+  },
+  {
+   "name": "Caramelle",
+   "words": [
+    [
+     "caramell"
+    ]
+   ],
+   "serving": "1 caramella",
+   "grams": 5,
+   "kcal": 19,
+   "protein": 0,
+   "carbs": 4.8,
+   "fat": 0,
+   "low": 15,
+   "high": 25,
+   "each": 3
+  },
+  {
+   "name": "Marmellata",
+   "words": [
+    [
+     "marmellat"
+    ],
+    [
+     "confettur"
+    ]
+   ],
+   "serving": "1 cucchiaio",
+   "grams": 20,
+   "kcal": 48,
+   "protein": 0.1,
+   "carbs": 12,
+   "fat": 0,
+   "low": 35,
+   "high": 60
+  },
+  {
+   "name": "Miele",
+   "words": [
+    [
+     "miel"
+    ]
+   ],
+   "serving": "1 cucchiaio",
+   "grams": 20,
+   "kcal": 61,
+   "protein": 0,
+   "carbs": 16,
+   "fat": 0,
+   "low": 45,
+   "high": 75
+  },
+  {
+   "name": "Pasticcini",
+   "words": [
+    [
+     "pasticcin"
+    ]
+   ],
+   "serving": "1",
+   "grams": 25,
+   "kcal": 107,
+   "protein": 1.2,
+   "carbs": 12,
+   "fat": 6,
+   "low": 80,
+   "high": 130,
+   "each": 2
+  },
+  {
+   "name": "Mela",
+   "words": [
+    [
+     "mel"
+    ]
+   ],
+   "serving": "1",
+   "grams": 180,
+   "kcal": 97,
+   "protein": 0.5,
+   "carbs": 23,
+   "fat": 0.3,
+   "low": 75,
+   "high": 120,
+   "each": 1
+  },
+  {
+   "name": "Banana",
+   "words": [
+    [
+     "banan"
+    ]
+   ],
+   "serving": "1",
+   "grams": 120,
+   "kcal": 109,
+   "protein": 1.3,
+   "carbs": 25,
+   "fat": 0.4,
+   "low": 85,
+   "high": 130,
+   "each": 1
+  },
+  {
+   "name": "Pera",
+   "words": [
+    [
+     "pera"
+    ],
+    [
+     "pere"
+    ]
+   ],
+   "serving": "1",
+   "grams": 170,
+   "kcal": 95,
+   "protein": 0.6,
+   "carbs": 22.5,
+   "fat": 0.2,
+   "low": 75,
+   "high": 120,
+   "each": 1
+  },
+  {
+   "name": "Arancia",
+   "words": [
+    [
+     "aranc"
+    ]
+   ],
+   "serving": "1",
+   "grams": 200,
+   "kcal": 90,
+   "protein": 1.8,
+   "carbs": 20,
+   "fat": 0.3,
+   "low": 70,
+   "high": 110,
+   "each": 1
+  },
+  {
+   "name": "Mandarino",
+   "words": [
+    [
+     "mandarin"
+    ],
+    [
+     "clementin"
+    ]
+   ],
+   "serving": "1",
+   "grams": 80,
+   "kcal": 40,
+   "protein": 0.6,
+   "carbs": 9,
+   "fat": 0.1,
+   "low": 30,
+   "high": 50,
+   "each": 2
+  },
+  {
+   "name": "Kiwi",
+   "words": [
+    [
+     "kiwi"
+    ]
+   ],
+   "serving": "1",
+   "grams": 80,
+   "kcal": 48,
+   "protein": 0.9,
+   "carbs": 10.5,
+   "fat": 0.5,
+   "low": 40,
+   "high": 60,
+   "each": 1
+  },
+  {
+   "name": "Uva",
+   "words": [
+    [
+     "uva"
+    ]
+   ],
+   "serving": "1 grappolo",
+   "grams": 150,
+   "kcal": 104,
+   "protein": 1,
+   "carbs": 25,
+   "fat": 0.2,
+   "low": 70,
+   "high": 130
+  },
+  {
+   "name": "Fragole",
+   "words": [
+    [
+     "fragol"
+    ]
+   ],
+   "serving": "1 ciotola",
+   "grams": 200,
+   "kcal": 62,
+   "protein": 1.5,
+   "carbs": 13,
+   "fat": 0.5,
+   "low": 50,
+   "high": 80
+  },
+  {
+   "name": "Frutti di bosco",
+   "words": [
+    [
+     "mirtill"
+    ],
+    [
+     "lampon"
+    ],
+    [
+     "mor"
+    ],
+    [
+     "frutt",
+     "bosc"
+    ]
+   ],
+   "serving": "1 ciotola",
+   "grams": 125,
+   "kcal": 65,
+   "protein": 1.2,
+   "carbs": 14,
+   "fat": 0.5,
+   "low": 45,
+   "high": 85
+  },
+  {
+   "name": "Pesca",
+   "words": [
+    [
+     "pesc",
+     "noc"
+    ],
+    [
+     "pesca"
+    ],
+    [
+     "pesch"
+    ]
+   ],
+   "serving": "1",
+   "grams": 150,
+   "kcal": 60,
+   "protein": 1.3,
+   "carbs": 13.5,
+   "fat": 0.2,
+   "low": 45,
+   "high": 75,
+   "each": 1
+  },
+  {
+   "name": "Anguria",
+   "words": [
+    [
+     "anguri"
+    ],
+    [
+     "cocomer"
+    ]
+   ],
+   "serving": "1 fetta",
+   "grams": 300,
+   "kcal": 95,
+   "protein": 2,
+   "carbs": 21,
+   "fat": 0.4,
+   "low": 70,
+   "high": 120
+  },
+  {
+   "name": "Melone",
+   "words": [
+    [
+     "melon"
+    ]
+   ],
+   "serving": "1 fetta",
+   "grams": 200,
+   "kcal": 68,
+   "protein": 1.6,
+   "carbs": 15,
+   "fat": 0.3,
+   "low": 50,
+   "high": 90
+  },
+  {
+   "name": "Frutta",
+   "words": [
+    [
+     "frutt"
+    ]
+   ],
+   "serving": "1 frutto",
+   "grams": 150,
+   "kcal": 80,
+   "protein": 1,
+   "carbs": 18.5,
+   "fat": 0.3,
+   "low": 50,
+   "high": 120
+  },
+  {
+   "name": "Macedonia",
+   "words": [
+    [
+     "macedon"
+    ]
+   ],
+   "serving": "1 coppetta",
+   "grams": 200,
+   "kcal": 112,
+   "protein": 1,
+   "carbs": 26,
+   "fat": 0.4,
+   "low": 80,
+   "high": 150
+  },
+  {
+   "name": "Avocado",
+   "words": [
+    [
+     "avocad"
+    ]
+   ],
+   "serving": "mezzo avocado",
+   "grams": 80,
+   "kcal": 135,
+   "protein": 1.6,
+   "carbs": 3,
+   "fat": 12.5,
+   "low": 110,
+   "high": 170
+  },
+  {
+   "name": "Datteri",
+   "words": [
+    [
+     "datter"
+    ]
+   ],
+   "serving": "1 dattero",
+   "grams": 24,
+   "kcal": 66,
+   "protein": 0.4,
+   "carbs": 16,
+   "fat": 0,
+   "low": 50,
+   "high": 75,
+   "each": 2
+  },
+  {
+   "name": "Frutta secca",
+   "words": [
+    [
+     "frutt",
+     "secc"
+    ],
+    [
+     "anacard"
+    ],
+    [
+     "pistacch"
+    ]
+   ],
+   "serving": "1 manciata",
+   "grams": 30,
+   "kcal": 186,
+   "protein": 5.5,
+   "carbs": 5,
+   "fat": 16,
+   "low": 150,
+   "high": 220
+  },
+  {
+   "name": "Noci",
+   "words": [
+    [
+     "noc"
+    ]
+   ],
+   "serving": "6 noci",
+   "grams": 30,
+   "kcal": 199,
+   "protein": 4.3,
+   "carbs": 4,
+   "fat": 18.5,
+   "low": 160,
+   "high": 230,
+   "pieces": 6
+  },
+  {
+   "name": "Mandorle o nocciole",
+   "words": [
+    [
+     "mandorl"
+    ],
+    [
+     "nocciol"
+    ]
+   ],
+   "serving": "20 mandorle",
+   "grams": 25,
+   "kcal": 152,
+   "protein": 5,
+   "carbs": 3,
+   "fat": 13.5,
+   "low": 130,
+   "high": 180,
+   "pieces": 20
+  },
+  {
+   "name": "Arachidi",
+   "words": [
+    [
+     "arachid"
+    ],
+    [
+     "noccioline"
+    ]
+   ],
+   "serving": "1 manciata",
+   "grams": 30,
+   "kcal": 183,
+   "protein": 8,
+   "carbs": 4,
+   "fat": 15,
+   "low": 150,
+   "high": 220
+  },
+  {
+   "name": "Crema di arachidi",
+   "words": [
+    [
+     "burr",
+     "arachid"
+    ],
+    [
+     "crem",
+     "arachid"
+    ]
+   ],
+   "serving": "1 cucchiaio",
+   "grams": 15,
+   "kcal": 92,
+   "protein": 4,
+   "carbs": 2,
+   "fat": 7.5,
+   "low": 80,
+   "high": 110
+  },
+  {
+   "name": "Barretta",
+   "words": [
+    [
+     "barrett"
+    ]
+   ],
+   "serving": "1",
+   "grams": 40,
+   "kcal": 172,
+   "protein": 6,
+   "carbs": 19,
+   "fat": 8,
+   "low": 130,
+   "high": 220
+  },
+  {
+   "name": "Barretta proteica",
+   "words": [
+    [
+     "barrett",
+     "protei"
+    ],
+    [
+     "barrett",
+     "proteic"
+    ]
+   ],
+   "serving": "1",
+   "grams": 50,
+   "kcal": 195,
+   "protein": 18,
+   "carbs": 17,
+   "fat": 6.5,
+   "low": 160,
+   "high": 230
+  },
+  {
+   "name": "Shake proteico",
+   "words": [
+    [
+     "shak"
+    ],
+    [
+     "shak",
+     "protei"
+    ],
+    [
+     "frullat",
+     "protei"
+    ],
+    [
+     "protein",
+     "polver"
+    ],
+    [
+     "misurin",
+     "protein"
+    ]
+   ],
+   "serving": "1 misurino",
+   "grams": 30,
+   "kcal": 113,
+   "protein": 23,
+   "carbs": 2,
+   "fat": 1.5,
+   "low": 100,
+   "high": 130
+  },
+  {
+   "name": "Birra",
+   "words": [
+    [
+     "birr"
+    ]
+   ],
+   "serving": "33 cl",
+   "grams": 330,
+   "kcal": 140,
+   "protein": 1.5,
+   "carbs": 11,
+   "fat": 0,
+   "low": 120,
+   "high": 160
+  },
+  {
+   "name": "Birra media",
+   "words": [
+    [
+     "birr",
+     "medi"
+    ]
+   ],
+   "serving": "40 cl",
+   "grams": 400,
+   "kcal": 170,
+   "protein": 1.8,
+   "carbs": 13.5,
+   "fat": 0,
+   "low": 150,
+   "high": 210
+  },
+  {
+   "name": "Birra analcolica",
+   "words": [
+    [
+     "birr",
+     "analcol"
+    ]
+   ],
+   "serving": "33 cl",
+   "grams": 330,
+   "kcal": 75,
+   "protein": 1,
+   "carbs": 17,
+   "fat": 0,
+   "low": 50,
+   "high": 90
+  },
+  {
+   "name": "Vino",
+   "words": [
+    [
+     "vin"
+    ],
+    [
+     "calic"
+    ]
+   ],
+   "serving": "1 calice",
+   "grams": 125,
+   "kcal": 105,
+   "protein": 0.1,
+   "carbs": 3,
+   "fat": 0,
+   "low": 90,
+   "high": 130
+  },
+  {
+   "name": "Prosecco",
+   "words": [
+    [
+     "prosecc"
+    ],
+    [
+     "spumant"
+    ],
+    [
+     "champagn"
+    ],
+    [
+     "bollicin"
+    ]
+   ],
+   "serving": "1 calice",
+   "grams": 100,
+   "kcal": 80,
+   "protein": 0.2,
+   "carbs": 2,
+   "fat": 0,
+   "low": 65,
+   "high": 95
+  },
+  {
+   "name": "Spritz",
+   "words": [
+    [
+     "spritz"
+    ]
+   ],
+   "serving": "1",
+   "grams": 200,
+   "kcal": 160,
+   "protein": 0.2,
+   "carbs": 17,
+   "fat": 0,
+   "low": 130,
+   "high": 220
+  },
+  {
+   "name": "Gin tonic",
+   "words": [
+    [
+     "gin"
+    ]
+   ],
+   "serving": "1",
+   "grams": 220,
+   "kcal": 190,
+   "protein": 0,
+   "carbs": 17,
+   "fat": 0,
+   "low": 150,
+   "high": 240
+  },
+  {
+   "name": "Cocktail",
+   "words": [
+    [
+     "cocktail"
+    ],
+    [
+     "negron"
+    ],
+    [
+     "mojit"
+    ],
+    [
+     "drink"
+    ],
+    [
+     "margarit"
+    ]
+   ],
+   "serving": "1",
+   "grams": 180,
+   "kcal": 200,
+   "protein": 0.2,
+   "carbs": 15,
+   "fat": 0,
+   "low": 150,
+   "high": 280
+  },
+  {
+   "name": "Amaro",
+   "words": [
+    [
+     "amar"
+    ],
+    [
+     "grapp"
+    ],
+    [
+     "limoncell"
+    ],
+    [
+     "digestiv"
+    ],
+    [
+     "liquor"
+    ]
+   ],
+   "serving": "1 bicchierino",
+   "grams": 40,
+   "kcal": 100,
+   "protein": 0,
+   "carbs": 8,
+   "fat": 0,
+   "low": 80,
+   "high": 130
+  },
+  {
+   "name": "Caffè",
+   "words": [
+    [
+     "caff"
+    ],
+    [
+     "espress"
+    ]
+   ],
+   "serving": "1 tazzina",
+   "grams": 30,
+   "kcal": 3,
+   "protein": 0.2,
+   "carbs": 0.4,
+   "fat": 0,
+   "low": 1,
+   "high": 5
+  },
+  {
+   "name": "Caffè zuccherato",
+   "words": [
+    [
+     "caff",
+     "zuccher"
+    ]
+   ],
+   "serving": "1 tazzina",
+   "grams": 35,
+   "kcal": 23,
+   "protein": 0.2,
+   "carbs": 5.4,
+   "fat": 0,
+   "low": 20,
+   "high": 30
+  },
+  {
+   "name": "Cappuccino",
+   "words": [
+    [
+     "cappuccin"
+    ]
+   ],
+   "serving": "1",
+   "grams": 180,
+   "kcal": 98,
+   "protein": 5.5,
+   "carbs": 8.5,
+   "fat": 4.7,
+   "low": 70,
+   "high": 130
+  },
+  {
+   "name": "Cappuccino vegetale",
+   "words": [
+    [
+     "cappuccin",
+     "soi"
+    ],
+    [
+     "cappuccin",
+     "aven"
+    ],
+    [
+     "cappuccin",
+     "vegetal"
+    ],
+    [
+     "cappuccin",
+     "vegan"
+    ]
+   ],
+   "serving": "1",
+   "grams": 180,
+   "kcal": 71,
+   "protein": 5,
+   "carbs": 6,
+   "fat": 3,
+   "low": 50,
+   "high": 110
+  },
+  {
+   "name": "Cioccolata calda",
+   "words": [
+    [
+     "cioccolat",
+     "cald"
+    ]
+   ],
+   "serving": "1 tazza",
+   "grams": 200,
+   "kcal": 249,
+   "protein": 7,
+   "carbs": 35,
+   "fat": 9,
+   "low": 200,
+   "high": 330
+  },
+  {
+   "name": "Tè o tisana",
+   "words": [
+    [
+     "te"
+    ],
+    [
+     "tisan"
+    ],
+    [
+     "infus"
+    ]
+   ],
+   "serving": "1 tazza",
+   "grams": 250,
+   "kcal": 2,
+   "protein": 0,
+   "carbs": 0.4,
+   "fat": 0,
+   "low": 0,
+   "high": 5
+  },
+  {
+   "name": "Bibita",
+   "words": [
+    [
+     "cola"
+    ],
+    [
+     "coca"
+    ],
+    [
+     "cocacol"
+    ],
+    [
+     "aranciat"
+    ],
+    [
+     "bibit"
+    ],
+    [
+     "chinott"
+    ],
+    [
+     "gassos"
+    ]
+   ],
+   "serving": "1 lattina",
+   "grams": 330,
+   "kcal": 139,
+   "protein": 0,
+   "carbs": 35,
+   "fat": 0,
+   "low": 120,
+   "high": 150
+  },
+  {
+   "name": "Bibita senza zucchero",
+   "words": [
+    [
+     "coca",
+     "zero"
+    ],
+    [
+     "cola",
+     "zero"
+    ],
+    [
+     "bibit",
+     "zero"
+    ],
+    [
+     "bibit",
+     "senza",
+     "zuccher"
+    ]
+   ],
+   "serving": "1 lattina",
+   "grams": 330,
+   "kcal": 1,
+   "protein": 0,
+   "carbs": 0.1,
+   "fat": 0,
+   "low": 0,
+   "high": 5
+  },
+  {
+   "name": "Succo di frutta",
+   "words": [
+    [
+     "succ"
+    ],
+    [
+     "succ",
+     "frutt"
+    ]
+   ],
+   "serving": "1 bicchiere",
+   "grams": 200,
+   "kcal": 100,
+   "protein": 0.5,
+   "carbs": 24,
+   "fat": 0.1,
+   "low": 80,
+   "high": 120
+  },
+  {
+   "name": "Spremuta",
+   "words": [
+    [
+     "sprem"
+    ]
+   ],
+   "serving": "1 bicchiere",
+   "grams": 200,
+   "kcal": 85,
+   "protein": 1.2,
+   "carbs": 19,
+   "fat": 0.2,
+   "low": 70,
+   "high": 100
+  },
+  {
+   "name": "Frullato di frutta",
+   "words": [
+    [
+     "frullat"
+    ],
+    [
+     "smoothie"
+    ]
+   ],
+   "serving": "1 bicchiere",
+   "grams": 300,
+   "kcal": 158,
+   "protein": 3,
+   "carbs": 33,
+   "fat": 1.5,
+   "low": 110,
+   "high": 250
+  },
+  {
+   "name": "Bevanda vegetale",
+   "words": [
+    [
+     "latte",
+     "soi"
+    ],
+    [
+     "latte",
+     "aven"
+    ],
+    [
+     "latte",
+     "mandorl"
+    ],
+    [
+     "latte",
+     "ris"
+    ],
+    [
+     "bevand",
+     "vegetal"
+    ],
+    [
+     "latte",
+     "vegetal"
+    ]
+   ],
+   "serving": "1 bicchiere",
+   "grams": 200,
+   "kcal": 84,
+   "protein": 5,
+   "carbs": 8,
+   "fat": 3.5,
+   "low": 60,
+   "high": 110
+  },
+  {
+   "name": "Latte",
+   "words": [
+    [
+     "latte"
+    ]
+   ],
+   "serving": "1 bicchiere",
+   "grams": 200,
+   "kcal": 98,
+   "protein": 7,
+   "carbs": 10,
+   "fat": 3.3,
+   "low": 70,
+   "high": 130
+  },
+  {
+   "name": "Yogurt",
+   "words": [
+    [
+     "yogurt"
+    ]
+   ],
+   "serving": "1 vasetto",
+   "grams": 125,
+   "kcal": 84,
+   "protein": 5,
+   "carbs": 8,
+   "fat": 3.5,
+   "low": 55,
+   "high": 120
+  },
+  {
+   "name": "Yogurt greco",
+   "words": [
+    [
+     "yogurt",
+     "grec"
+    ]
+   ],
+   "serving": "1 vasetto",
+   "grams": 150,
+   "kcal": 107,
+   "protein": 14,
+   "carbs": 6,
+   "fat": 3,
+   "low": 80,
+   "high": 150
+  },
+  {
+   "name": "Uovo",
+   "words": [
+    [
+     "uov"
+    ]
+   ],
+   "serving": "1",
+   "grams": 55,
+   "kcal": 75,
+   "protein": 6.5,
+   "carbs": 0.3,
+   "fat": 5.3,
+   "low": 60,
+   "high": 90,
+   "each": 2
+  },
+  {
+   "name": "Formaggio",
+   "words": [
+    [
+     "formagg"
+    ],
+    [
+     "parmigian",
+     "regg"
+    ],
+    [
+     "gran",
+     "padan"
+    ]
+   ],
+   "serving": "1 pezzo",
+   "grams": 50,
+   "kcal": 192,
+   "protein": 12,
+   "carbs": 1,
+   "fat": 15.5,
+   "low": 130,
+   "high": 220
+  },
+  {
+   "name": "Mozzarella",
+   "words": [
+    [
+     "mozzarell"
+    ]
+   ],
+   "serving": "1",
+   "grams": 125,
+   "kcal": 312,
+   "protein": 23,
+   "carbs": 1,
+   "fat": 24,
+   "low": 280,
+   "high": 340
+  },
+  {
+   "name": "Affettati",
+   "words": [
+    [
+     "prosciutt"
+    ],
+    [
+     "affettat"
+    ],
+    [
+     "salam"
+    ],
+    [
+     "speck"
+    ],
+    [
+     "bresaol"
+    ]
+   ],
+   "serving": "1 porzione",
+   "grams": 60,
+   "kcal": 129,
+   "protein": 16,
+   "carbs": 0.5,
+   "fat": 7,
+   "low": 90,
+   "high": 220
+  },
+  {
+   "name": "Pollo",
+   "words": [
+    [
+     "poll"
+    ]
+   ],
+   "serving": "1 porzione",
+   "grams": 150,
+   "kcal": 218,
+   "protein": 42,
+   "carbs": 0,
+   "fat": 5.5,
+   "low": 180,
+   "high": 300
+  },
+  {
+   "name": "Carne",
+   "words": [
+    [
+     "bistecc"
+    ],
+    [
+     "carn"
+    ]
+   ],
+   "serving": "1 porzione",
+   "grams": 150,
+   "kcal": 269,
+   "protein": 38,
+   "carbs": 0,
+   "fat": 13,
+   "low": 200,
+   "high": 380
+  },
+  {
+   "name": "Pesce",
+   "words": [
+    [
+     "pesc"
+    ],
+    [
+     "salmon"
+    ],
+    [
+     "orat"
+    ],
+    [
+     "branzin"
+    ],
+    [
+     "merluzz"
+    ]
+   ],
+   "serving": "1 porzione",
+   "grams": 180,
+   "kcal": 216,
+   "protein": 36,
+   "carbs": 0,
+   "fat": 8,
+   "low": 150,
+   "high": 350
+  },
+  {
+   "name": "Tonno in scatola",
+   "words": [
+    [
+     "tonn"
+    ]
+   ],
+   "serving": "1 scatoletta",
+   "grams": 80,
+   "kcal": 139,
+   "protein": 20,
+   "carbs": 0,
+   "fat": 6.5,
+   "low": 90,
+   "high": 170
+  },
+  {
+   "name": "Olio",
+   "words": [
+    [
+     "oli"
+    ]
+   ],
+   "serving": "1 cucchiaio",
+   "grams": 10,
+   "kcal": 90,
+   "protein": 0,
+   "carbs": 0,
+   "fat": 10,
+   "low": 80,
+   "high": 120
+  },
+  {
+   "name": "Zucchero",
+   "words": [
+    [
+     "zuccher"
+    ]
+   ],
+   "serving": "1 cucchiaino",
+   "grams": 5,
+   "kcal": 20,
+   "protein": 0,
+   "carbs": 5,
+   "fat": 0,
+   "low": 15,
+   "high": 25
+  },
+  {
+   "name": "Burro",
+   "words": [
+    [
+     "burr"
+    ]
+   ],
+   "serving": "1 noce",
+   "grams": 10,
+   "kcal": 75,
+   "protein": 0.1,
+   "carbs": 0.1,
+   "fat": 8.3,
+   "low": 60,
+   "high": 90
+  },
+  {
+   "name": "Maionese",
+   "words": [
+    [
+     "maiones"
+    ]
+   ],
+   "serving": "1 cucchiaio",
+   "grams": 15,
+   "kcal": 100,
+   "protein": 0.2,
+   "carbs": 0.3,
+   "fat": 11,
+   "low": 80,
+   "high": 110
+  },
+  {
+   "name": "Ketchup",
+   "words": [
+    [
+     "ketchup"
+    ]
+   ],
+   "serving": "1 cucchiaio",
+   "grams": 15,
+   "kcal": 17,
+   "protein": 0.2,
+   "carbs": 4,
+   "fat": 0,
+   "low": 12,
+   "high": 22
+  }
+ ]
+}

@@ -99,3 +99,15 @@
 .times{flex:none;font-size:15px;font-weight:700;font-stretch:88%}
 .plan-now{border-top:8px solid var(--stone);margin-top:16px;padding-top:20px}
 .offer .ingredients{flex:1;min-width:0}
+
+/* what happened */
+.happened{padding-top:4px}
+.say{position:relative}
+.say textarea{min-height:92px;padding-right:58px;font-size:20px;line-height:1.35;border-width:2px;border-color:var(--ink)}
+.say .mic{position:absolute;right:6px;bottom:8px}
+.understood{flex-wrap:wrap;min-height:68px}
+.mark{flex:none;width:14px;height:38px;border-radius:4px;background:var(--dim)}
+.mark[data-band]{background:var(--band)}
+.explain{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:2px 0 8px 26px}
+.explain.fields{display:grid;align-items:end}
+.already{padding-block:14px}

@@ -23,7 +23,8 @@ defmodule DispensaWeb.Board do
     Planner,
     Product,
     Swaps,
-    Times
+    Times,
+    Undo
   }
 
   @callback load(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
@@ -41,7 +42,7 @@ defmodule DispensaWeb.Board do
       base_recipes: Kitchen.catalog("recipes"),
       planning: MapSet.new(),
       sheet: nil,
-      undo: nil
+      undo: Phoenix.Flash.get(socket.assigns.flash, :info) && Undo.get(doc.key, doc.version)
     )
     |> assign(extra)
     |> attach_hook(:board, :handle_event, &event/3)
@@ -69,7 +70,8 @@ defmodule DispensaWeb.Board do
 
   @doc """
   Save the kitchen. `:message` is shown, `:undo` lets the person take the
-  change back until the next one, `:assign` applies only when it succeeds.
+  change back until the next one, `:assign` applies only when it succeeds, `:to`
+  moves to another page, which keeps the message and the way back.
   With `:follows` the change completes the previous one, for instance the menu
   composed after a new plan, and undoing takes back both.
   """
@@ -85,13 +87,17 @@ defmodule DispensaWeb.Board do
             true -> nil
           end
 
-        socket =
+        socket = if opts[:message], do: put_flash(socket, :info, opts[:message]), else: socket
+
+        if path = opts[:to] do
+          if undo, do: Undo.put(doc.key, doc.version, undo.body)
+          push_navigate(socket, to: path)
+        else
           socket
           |> assign(undo: undo)
           |> assign(opts[:assign] || [])
           |> refresh(doc)
-
-        if opts[:message], do: put_flash(socket, :info, opts[:message]), else: socket
+        end
 
       :stale ->
         socket

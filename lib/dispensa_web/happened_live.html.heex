@@ -1,0 +1,229 @@
+<.shell active="registra" flash={@flash} undo={@undo && "undo"}>
+  <header class="head">
+    <h1>Cosa è successo?</h1>
+    <.link navigate="/" class="round" aria-label="Chiudi"><.icon name="close" /></.link>
+  </header>
+
+  <div
+    id="composer"
+    class="block happened"
+    phx-hook={@voice && "Voice"}
+    data-busy={if @busy, do: "yes", else: "no"}
+  >
+    <form id="frase" class="say" phx-change="read" phx-submit="add">
+      <textarea
+        id={"testo-#{@revision}"}
+        name="text"
+        rows="2"
+        maxlength="300"
+        aria-label="Scrivi cosa è successo"
+        placeholder="Scrivilo come viene"
+        autocomplete="off"
+        phx-debounce="250"
+        phx-mounted={Phoenix.LiveView.JS.focus()}
+      >{@text}</textarea>
+      <button
+        :if={@voice}
+        type="button"
+        class="round mic"
+        data-record
+        aria-label="Registra un vocale"
+        disabled={@busy != nil}
+      >
+        <.icon name="mic" />
+      </button>
+    </form>
+    <form
+      :if={@voice}
+      id="audio-upload"
+      phx-change="voice-change"
+      phx-submit="voice-change"
+      hidden={@uploads.voice.entries == []}
+    >
+      <.live_file_input upload={@uploads.voice} hidden tabindex="-1" />
+      <span :for={entry <- @uploads.voice.entries} data-upload-entry>
+        Caricamento {entry.progress}%
+      </span>
+    </form>
+    <small :if={@voice} id="recording-status" role="status" phx-update="ignore"></small>
+    <p :if={match?({:audio, _}, @busy)} role="status" class="muted">Trascrivo il vocale…</p>
+
+    <div :if={String.trim(@text) == ""} class="chips">
+      <button
+        :for={text <- examples()}
+        type="button"
+        class="chip quiet"
+        phx-click="example"
+        phx-value-text={text}
+      >
+        {text}
+      </button>
+    </div>
+  </div>
+
+  <section :if={@items != []} aria-label="Ho capito">
+    <div :for={item <- @items} class="row understood" id={"capito-#{item.n}"}>
+      <i class="mark" data-band={band(item, assigns)} aria-hidden="true"></i>
+      <span class="text">
+        <b>{title(item, assigns)}</b>
+        <small>{note(item, assigns)}</small>
+      </span>
+      <div :if={item.type == :food} class="half-steps">
+        <button
+          type="button"
+          class="round"
+          phx-click="more"
+          phx-value-name={item.name}
+          phx-value-dir="down"
+          aria-label={"Meno #{item.name}"}
+        >
+          <.icon name="minus" size={20} />
+        </button>
+        <button
+          type="button"
+          class="round"
+          phx-click="more"
+          phx-value-name={item.name}
+          phx-value-dir="up"
+          aria-label={"Più #{item.name}"}
+        >
+          <.icon name="plus" size={20} />
+        </button>
+      </div>
+      <div :if={item.type == :unknown and @form != item.text} class="explain">
+        <button
+          type="button"
+          class="chip"
+          phx-click="by-hand"
+          phx-value-text={item.text}
+        >
+          Scrivo io le calorie
+        </button>
+        <button
+          :if={@ai}
+          type="button"
+          class="chip"
+          phx-click="estimate"
+          phx-value-text={item.text}
+          disabled={@busy != nil}
+        >
+          {if match?({{:estimate, _}, _}, @busy), do: "Ci penso…", else: "Chiedi una stima all’AI"}
+        </button>
+        <small :if={@ai} class="muted">Invio a OpenAI solo queste parole.</small>
+      </div>
+      <form
+        :if={item.type == :unknown and @form == item.text}
+        id="a-mano"
+        class="explain fields"
+        phx-submit="explain"
+      >
+        <label>
+          Che cosa <input name="name" value={String.capitalize(item.text)} maxlength="60" />
+        </label>
+        <label>
+          Calorie
+          <input name="kcal" inputmode="decimal" maxlength="6" placeholder="Anche a occhio" />
+        </label>
+        <label>
+          Proteine, g
+          <input name="protein" inputmode="decimal" maxlength="5" placeholder="Se le sai" />
+        </label>
+        <button class="secondary small">Va bene</button>
+      </form>
+    </div>
+  </section>
+
+  <div :if={foods?(@items)} class="block">
+    <h2>Quando</h2>
+    <div class="chips">
+      <button
+        type="button"
+        class="chip"
+        phx-click="when"
+        phx-value-day="today"
+        aria-pressed={to_string(@date == @today)}
+      >
+        Oggi
+      </button>
+      <button
+        type="button"
+        class="chip"
+        phx-click="when"
+        phx-value-day="yesterday"
+        aria-pressed={to_string(@date == Date.add(@today, -1))}
+      >
+        Ieri
+      </button>
+      <span
+        :if={@date not in [@today, Date.add(@today, -1)]}
+        class="chip"
+        aria-pressed="true"
+      >
+        {said(@date, @today)}
+      </span>
+    </div>
+    <div :if={@open != []} class="chips" role="group" aria-label="Al posto di un pasto o in più">
+      <button
+        type="button"
+        class="chip"
+        phx-click="when"
+        phx-value-slot="extra"
+        aria-pressed={to_string(is_nil(@slot))}
+      >
+        In più
+      </button>
+      <button
+        :for={slot <- @open}
+        type="button"
+        class="chip"
+        phx-click="when"
+        phx-value-slot={slot}
+        aria-pressed={to_string(@slot == slot)}
+      >
+        Al posto {if slot in ~w(breakfast snack dinner), do: "della", else: "del"} {String.downcase(
+          slotname(slot)
+        )}
+      </button>
+    </div>
+    <p :if={name = replaced(assigns)} class="muted">
+      «{name}» resta tra le proposte e quello che c’è in casa non si tocca.
+    </p>
+  </div>
+
+  <div :if={ready?(@items)} class="act">
+    <button
+      type="button"
+      class="primary wide"
+      phx-click="add"
+      phx-disable-with="Un momento…"
+    >
+      Aggiungi
+    </button>
+  </div>
+
+  <section :if={@items == []} aria-label="Altri modi">
+    <.link navigate="/importa" class="row">
+      <.icon name="camera" />
+      <span class="text">
+        <b>Scontrino, foto o codice a barre</b>
+        <small>Metti in casa la spesa, con i prezzi</small>
+      </span>
+      <.icon name="next" size={20} />
+    </.link>
+    <.link navigate="/casa" class="row">
+      <.icon name="search" />
+      <span class="text">
+        <b>Correggi quello che hai in casa</b>
+        <small>Mezze confezioni in più o in meno</small>
+      </span>
+      <.icon name="next" size={20} />
+    </.link>
+    <p :if={today_extras(assigns) != []} class="pad muted already">
+      Oggi hai già segnato {Enum.map_join(
+        today_extras(assigns),
+        ", ",
+        &String.downcase(&1["name"])
+      )}. Per toglierlo, vai a <.link navigate="/">Oggi</.link>.
+    </p>
+  </section>
+</.shell>

@@ -4,9 +4,9 @@ defmodule Dispensa.Extras do
 
   Each entry belongs to a date and keeps the estimate it was logged with. An
   entry can take the place of a planned meal: the slot is then closed as
-  `"libero"`, the planned dish is remembered to undo the choice, and nothing
-  is taken from the pantry. Entries count in the day, in the averages and in
-  the menus still to be eaten.
+  `"libero"` and the planned dish is remembered to undo the choice. Only a
+  product of this kitchen, with `"food"` and `"qty"`, leaves the pantry. Entries
+  count in the day, in the averages and in the menus still to be eaten.
   """
   alias Dispensa.{Kitchen, Product}
 
@@ -21,7 +21,8 @@ defmodule Dispensa.Extras do
 
   @doc "Add estimates to a day. With a slot, the first one replaces the planned meal."
   def add(body, %Date{} = date, entries, slot \\ nil) do
-    entries = for entry <- entries, do: entry(entry, slot)
+    {entries, body} =
+      Enum.map_reduce(entries, body, fn entry, body -> entry |> entry(slot) |> take(body) end)
 
     body
     |> Map.put_new("extras", %{})
@@ -29,9 +30,21 @@ defmodule Dispensa.Extras do
     |> close(date, slot)
   end
 
+  # What was at home is remembered in the entry, to give it back.
+  defp take(%{"food" => id, "qty" => qty} = entry, body) when is_binary(id) and is_number(qty) do
+    used = Product.round_qty(min(body["stock"][id] || 0, qty))
+
+    if used > 0,
+      do: {Map.put(entry, "used", used), update_in(body, ["stock", id], &left(&1, used))},
+      else: {entry, body}
+  end
+
+  defp take(entry, body), do: {entry, body}
+  defp left(stock, used), do: Product.round_qty(stock - used)
+
   defp entry(entry, slot) do
     entry
-    |> Map.take(~w(name amount source low high) ++ @macros)
+    |> Map.take(~w(name amount source low high food qty) ++ @macros)
     |> Map.merge(%{"id" => Product.uid(), "slot" => slot})
   end
 
@@ -62,6 +75,8 @@ defmodule Dispensa.Extras do
         do: update_in(body, [Access.key("extras", %{})], &Map.delete(&1, day)),
         else: put_in(body, ["extras", day], rest)
 
+    body = Enum.reduce(gone, body, &give_back/2)
+
     case gone do
       [%{"slot" => slot}] when is_binary(slot) ->
         if Enum.any?(rest, &(&1["slot"] == slot)), do: body, else: reopen(body, date, slot)
@@ -70,6 +85,11 @@ defmodule Dispensa.Extras do
         body
     end
   end
+
+  defp give_back(%{"food" => id, "used" => used}, body),
+    do: Map.update!(body, "stock", &Kitchen.add(&1, %{id => used}))
+
+  defp give_back(_, body), do: body
 
   @doc "Put the planned dish back in a slot that was closed as eaten elsewhere."
   def reopen(body, date, slot) do
