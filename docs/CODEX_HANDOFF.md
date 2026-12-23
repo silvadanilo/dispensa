@@ -2,6 +2,16 @@
 
 Ultima verifica del 23 dicembre 2026. Questa pagina integra il [README](../README.md). Verificare sempre i riferimenti Git prima di riprendere il lavoro. Le sezioni numerate riportano lo storico.
 
+## Contorno di legumi, 23 dicembre 2026
+
+Ramo `feat/contorno-proteico`, da rivedere nella [PR 15](https://github.com/silvadanilo/dispensa/pull/15). Non ancora su `master`. La correzione degli abbinamenti degli edamame (ratatouille, purè) è già in produzione con la [PR 14](https://github.com/silvadanilo/dispensa/pull/14).
+
+- **Che cosa cambia.** A pranzo e cena, accanto a una proteina e a una verdura può stare una piccola porzione di legumi (edamame, ceci, lupini, fagioli, lenticchie). Vale per i menu automatici, per «Scegli un altro piatto» e a mano, con «Un legume di contorno». Il nome del piatto cita entrambe le proteine.
+- **Scelta.** Non è una quarta categoria del catalogo: il legume occupa nel piatto la posizione `L` solo quando accompagna un’altra proteina ([Plates](../lib/dispensa/plates.ex), [Menu](../lib/dispensa/menu.ex)).
+- **Misura.** Su tre settimane di prova, da 2 a 5 pasti principali su 14 hanno due proteine.
+- **Limite noto.** La cotoletta Vemondo del catalogo è `manual_only` e `requires_cooking`: i menu automatici non la propongono da soli. Le cotolette Kioene sì.
+- **Verifiche.** `mix format --check-formatted` e `mix test` in CI: 690 test, 0 fallimenti. Nessuna prova su telefono.
+
 ## Inventa un piatto, 23 dicembre 2026
 
 Ramo `claude/project-thread-16ryzh`, da rivedere nella [PR 13](https://github.com/silvadanilo/dispensa/pull/13). Danilo ha votato alla cieca i piatti di quattro modelli, poi un secondo giro con Sol: 7 «Subito» e 5 «Sì» su 12. Ha chiesto una chat breve che dia tre proposte già alla prima risposta. [Come funziona](../README.md#inventa-un-piatto).
