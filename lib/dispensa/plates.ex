@@ -117,8 +117,7 @@ defmodule Dispensa.Plates do
   the person's meals: bases move the most, vegetables do not move.
   """
   def sizes(food, info, scale \\ 1.0, whole \\ false) do
-    {low, high} = range(info.role, info.label, info.band, scale)
-    {low, high} = if info.band == "B", do: dry(food, info, {low, high}), else: {low, high}
+    {low, high} = range(food, info, scale)
     pack = info.piece
 
     cond do
@@ -145,11 +144,34 @@ defmodule Dispensa.Plates do
     end
   end
 
+  # Eaten by the piece: half a wrap is not a small wrap.
+  @units ~w(wrap soy_burger marinara)a
+
+  @doc """
+  The servings among `sizes` that a quantity at home allows. What is left of a
+  pack is a serving as well, when it is about enough for someone: half a pack of
+  potatoes is a side dish even for those who usually eat more of them. A product
+  to use whole finishes the open pack before the next one.
+  """
+  def at_home(sizes, food, info, home, whole \\ false) do
+    if whole && Portions.whole_pack(food) do
+      List.wrap(Portions.whole_amount(Portions.whole_pack(food), Enum.min(sizes), home))
+    else
+      rest = floor(home)
+      fitting = Enum.filter(sizes, &(&1 <= home))
+      {low, _} = range(food, info, 1.0)
+
+      if info.role in @units or rest < 0.8 * low or rest > Enum.max(sizes),
+        do: fitting,
+        else: Enum.uniq(fitting ++ [rest])
+    end
+  end
+
   # Carrots by the plateful, or a pack of salad per person, are arithmetic and
   # not a dish.
-  defp range(role, label, band, scale) do
+  defp range(food, %{band: band} = info, scale) do
     {low, high} =
-      if label == "carote", do: @doses.carrot, else: Map.get(@doses, role, {50, 150})
+      if info.label == "carote", do: @doses.carrot, else: Map.get(@doses, info.role, {50, 150})
 
     factor =
       case band do
@@ -159,7 +181,8 @@ defmodule Dispensa.Plates do
         _ -> 1.0
       end
 
-    if low == high, do: {low, high}, else: {low * min(factor, 1.15), high * factor}
+    range = if low == high, do: {low, high}, else: {low * min(factor, 1.15), high * factor}
+    if band == "B", do: dry(food, info, range), else: range
   end
 
   # Breads come soft or dry. Half a pack of carasau has the energy of two

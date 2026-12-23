@@ -16,6 +16,23 @@ defmodule DispensaWeb.MealParts do
   def time_text("skip"), do: "Lo salto"
   def time_text(minutes), do: "Ho #{minutes} minuti"
 
+  attr :on, :boolean, required: true
+
+  @doc "On the page of the day and above the dishes to choose: the same setting."
+  def home_switch(assigns) do
+    ~H"""
+    <button
+      type="button"
+      class="switch"
+      role="switch"
+      phx-click="home-only"
+      aria-checked={to_string(@on)}
+    >
+      <span><b>Solo quello che ho in casa</b></span><i></i>
+    </button>
+    """
+  end
+
   attr :date, :any, required: true, doc: "nil to change a whole column of the week"
   attr :today, :any, required: true
   attr :value, :string, default: nil

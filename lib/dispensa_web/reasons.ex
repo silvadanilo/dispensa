@@ -5,8 +5,11 @@ defmodule DispensaWeb.Reasons do
   saying, nothing is said.
   """
   import DispensaWeb.Display
-  alias Dispensa.{Bands, Intake, Pairings}
+  alias Dispensa.{Bands, Intake, Pairings, Stock}
   alias DispensaWeb.Board
+
+  # A few grams less do not send anyone to the shop.
+  @enough 0.9
 
   def about(_, %{state: state}) when state not in [:planned], do: []
 
@@ -63,14 +66,15 @@ defmodule DispensaWeb.Reasons do
     end
   end
 
-  # An open pack used up is the kindest thing a menu can do.
+  # An open pack used up is the kindest thing a menu can do. One that is not
+  # enough is something to buy.
   defp finishes(a, meal) do
     open =
       for piece <- meal.pieces,
           stock = a.body["stock"][piece.id] || 0,
           size = piece.info.piece,
           is_number(size) and stock > 0 and stock < size * 0.95,
-          stock <= piece.qty * 1.05,
+          stock <= piece.qty * 1.05 and stock >= piece.qty * @enough,
           do: name(piece)
 
     case open do
@@ -80,17 +84,23 @@ defmodule DispensaWeb.Reasons do
     end
   end
 
-  defp missing(a, meal) do
-    gone =
-      for piece <- meal.pieces,
-          piece.food["store"] != "Base",
-          (a.body["stock"][piece.id] || 0) < piece.qty * 0.9,
-          do: String.downcase(name(piece))
+  @doc "The products of a dish that are not at home, or are far too little."
+  def gone(a, meal) do
+    stock = Stock.with_staples(a.body["stock"])
 
-    cond do
-      gone == [] and meal.pieces != [] -> "Hai già tutto in casa."
-      length(gone) in 1..2 -> "Ti manca: #{Enum.join(gone, " e ")}."
-      true -> nil
+    for piece <- meal.pieces,
+        (stock[piece.id] || 0) < piece.qty * @enough,
+        do: String.downcase(name(piece))
+  end
+
+  defp missing(a, meal) do
+    case gone(a, meal) do
+      [] -> if meal.pieces != [], do: "Hai già tutto in casa."
+      # The page says it already, beside the switch.
+      _ when a.home -> nil
+      [one] -> "Ti manca: #{one}."
+      [one, two] -> "Ti mancano: #{one} e #{two}."
+      _ -> nil
     end
   end
 

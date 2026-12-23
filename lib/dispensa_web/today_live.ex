@@ -9,6 +9,7 @@ defmodule DispensaWeb.TodayLive do
   import DispensaWeb.Display
   import DispensaWeb.Parts
   import DispensaWeb.MealParts
+  import DispensaWeb.DishSheet, only: [dish_sheet: 1]
 
   alias Dispensa.{
     Bands,
@@ -16,14 +17,16 @@ defmodule DispensaWeb.TodayLive do
     DynamicRecipes,
     Extras,
     Kitchen,
+    Offers,
     Pieces,
     Planner,
     Plates,
     Product,
+    Stock,
     Times
   }
 
-  alias DispensaWeb.{Board, Reasons}
+  alias DispensaWeb.{Board, DishSheet, Reasons}
 
   @slots ~w(breakfast lunch snack dinner)
   @paths %{
@@ -42,7 +45,14 @@ defmodule DispensaWeb.TodayLive do
        date: nil,
        slot: nil,
        tracks: %{},
-       ideas: nil,
+       home: false,
+       home_now: false,
+       coming: nil,
+       ask: nil,
+       asked: nil,
+       offers: nil,
+       looking: false,
+       shown: DishSheet.first(),
        query: "",
        draft: nil,
        scope_time: "once",
@@ -63,12 +73,70 @@ defmodule DispensaWeb.TodayLive do
         slot: asked,
         sheet: nil,
         tracks: %{},
-        ideas: nil,
+        home_now: false,
         draft: nil,
         page_title: if(date == a.today, do: "Oggi", else: dayname(date))
       )
 
-    {:noreply, socket |> Board.prepare([date]) |> Board.reload()}
+    {:noreply, socket |> Board.prepare([date]) |> Board.reload() |> arrive(params)}
+  end
+
+  # «In casa» leads here to choose a dish. The address forgets it at once: going
+  # back, or a connection that returns, does not open the sheet again.
+  defp arrive(socket, %{"piatti" => "casa"} = params) do
+    %{date: date, slot: slot, today: today} = socket.assigns
+
+    if connected?(socket),
+      do:
+        socket
+        |> assign(coming: params["con"] || "")
+        |> push_patch(to: path(date, slot, today), replace: true),
+      else: socket
+  end
+
+  defp arrive(%{assigns: %{coming: id, current: current}} = socket, _) when is_binary(id) do
+    socket = assign(socket, coming: nil)
+
+    if current != nil and current.state in [:planned, :empty],
+      do:
+        socket
+        |> assign(home_now: true)
+        |> Board.reload()
+        |> choose_among(for(^id <- at_hand(socket), do: id)),
+      else: socket
+  end
+
+  defp arrive(socket, _), do: socket
+
+  defp at_hand(%{assigns: a}), do: for({id, qty} <- a.body["stock"], qty > 0, do: id)
+
+  @doc """
+  Where to choose a dish made with the pantry alone, and with one product if it
+  is given: the next lunch or dinner still to eat.
+  """
+  def cook_path(a, id \\ nil) do
+    {date, slot} = next_main(a)
+
+    query =
+      [{"giorno", Date.to_iso8601(date)}, {"pasto", @paths[slot]}, {"piatti", "casa"}] ++
+        if(id, do: [{"con", id}], else: [])
+
+    "/?" <> URI.encode_query(query)
+  end
+
+  defp next_main(a) do
+    meals = for i <- 0..2, slot <- ~w(lunch dinner), do: {Date.add(a.today, i), slot}
+    late? = to_rome(DateTime.utc_now()).hour >= 16
+    meals = if late?, do: tl(meals), else: meals
+
+    Enum.find(meals, hd(meals), fn {date, slot} ->
+      week = Kitchen.week_id(date)
+      key = {Date.day_of_week(date) - 1, slot}
+      meal = Kitchen.meals(a.body, week)[Kitchen.key(key)] || %{}
+
+      not (is_map_key(meal, "ready") or meal["done"] == true) and
+        not Times.closed?(Kitchen.meal_mode(a.body, week, key))
+    end)
   end
 
   @doc "A date from the address, never further than a year."
@@ -97,7 +165,10 @@ defmodule DispensaWeb.TodayLive do
   def load(%{assigns: %{date: nil}} = socket), do: socket
 
   def load(socket) do
-    a = socket.assigns
+    # Only what is at home: a setting of the person, or for this visit alone when
+    # they come from «In casa».
+    home = socket.assigns.home_now or socket.assigns.body["home_only"] == true
+    a = Map.put(socket.assigns, :home, home)
     day = Board.day(a, a.date)
     slot = a.slot || next(day)
     current = Enum.find(day.meals, &(&1.slot == slot))
@@ -105,6 +176,7 @@ defmodule DispensaWeb.TodayLive do
 
     socket
     |> assign(
+      home: home,
       day: day,
       current: current,
       open: current != nil and current.state in [:planned, :empty, :out, :skip],
@@ -114,12 +186,13 @@ defmodule DispensaWeb.TodayLive do
       shift: shift(a, day)
     )
     |> tracks()
+    |> look()
   end
 
   # The meal of the open sheet may have been eaten meanwhile, and another one
   # taken its place on the page.
   @impl true
-  def start_over(socket), do: assign(socket, sheet: nil, draft: nil, ideas: nil)
+  def start_over(socket), do: assign(socket, sheet: nil, draft: nil, offers: nil)
 
   # After a pizza at lunch, dinner can make up for it. Only a day that moved away
   # from the plan by something outside the menu is worth a question.
@@ -147,12 +220,15 @@ defmodule DispensaWeb.TodayLive do
 
   # Every piece can be changed by sliding its band. A band keeps its name on the
   # page and the order of its products while the person looks through them. All
-  # start again when a vote, a shop or the time changes, here or elsewhere.
+  # start again when a vote, a shop or the time changes, here or elsewhere, and
+  # with the stock when only what is at home is a choice.
   defp tracks(%{assigns: %{current: %{state: state} = current}} = socket)
        when state in [:planned] do
     a = socket.assigns
     ids = Enum.map(current.pieces, & &1.id)
-    rules = :erlang.phash2({Map.take(a.body, ~w(ratings stores foods plan)), current.time})
+    stock = a.home and a.body["stock"]
+    rules = {Map.take(a.body, ~w(ratings stores foods plan)), current.time, stock}
+    rules = :erlang.phash2(rules)
     same = {a.date, current.slot, rules}
 
     if a.tracks[:for] == same and a.tracks[:ids] == ids do
@@ -181,6 +257,7 @@ defmodule DispensaWeb.TodayLive do
     Pieces.prepare(%{
       body: a.body,
       foods: a.foods,
+      home: a.home,
       basket: needed,
       minutes: Times.limit(meal.time),
       month: a.date.month
@@ -208,7 +285,7 @@ defmodule DispensaWeb.TodayLive do
             info: info,
             qty: items[id],
             current: same,
-            note: note(a, food, id, items[id])
+            note: note(a, id, items[id])
           }
         end
 
@@ -217,15 +294,16 @@ defmodule DispensaWeb.TodayLive do
     end
   end
 
-  defp simple(a), do: %{body: a.body, foods: a.foods}
+  defp simple(a), do: %{body: a.body, foods: a.foods, home: a.home}
 
-  defp note(a, food, id, qty) do
+  defp note(a, id, qty) do
     stock = a.body["stock"][id] || 0
 
     cond do
-      food["store"] == "Base" and stock <= 0 -> nil
-      stock >= (qty || 0) -> "in casa"
+      stock > 0 and stock >= (qty || 0) -> "in casa"
       stock > 0 -> "in casa poco"
+      Stock.staple?(id) -> nil
+      a.home -> "non in casa"
       true -> "da comprare"
     end
   end
@@ -241,6 +319,15 @@ defmodule DispensaWeb.TodayLive do
 
   # The day was completed on another device while a sheet was open here.
   defp act(event, _, s, %{current: nil}) when event in ~w(sheet time choose draft-save), do: s
+
+  defp act("home-only", _, s, a) do
+    on = not a.home
+    s = assign(s, home_now: false)
+
+    if on == (a.body["home_only"] == true),
+      do: Board.reload(s),
+      else: Board.save(s, Map.put(a.body, "home_only", on))
+  end
 
   defp act("piece", %{"from" => from, "to" => to}, s, %{current: %{state: :planned} = m} = a) do
     {_, allowed} = track = a.tracks[:lists][from] || {nil, []}
@@ -260,10 +347,21 @@ defmodule DispensaWeb.TodayLive do
   defp act("add-band", %{"band" => band}, s, %{current: %{state: :planned} = m} = a)
        when band in ~w(P V B T) do
     case Pieces.additions(kitchen(a, m), m.items, band) do
-      [%{id: id} | _] -> save_items(s, m, Pieces.add(simple(a), m.items, id))
-      [] -> put_flash(s, :error, "Non trovo niente di adatto da aggiungere con questi limiti.")
+      [%{id: id} | _] ->
+        save_items(s, m, Pieces.add(simple(a), m.items, id),
+          message: "Aggiunto: #{piece(a, id)}."
+        )
+
+      [] ->
+        where = if a.home, do: "In casa non trovo", else: "Con questi limiti non trovo"
+        put_flash(s, :error, "#{where} niente di adatto da aggiungere.")
     end
   end
+
+  # The last piece stays: a dish with nothing in it is not a dish.
+  defp act("piece-remove", %{"id" => id}, s, %{current: %{state: :planned} = m} = a)
+       when is_map_key(m.items, id) and map_size(m.items) > 1,
+       do: save_items(s, m, Map.delete(m.items, id), message: "Tolto: #{piece(a, id)}.")
 
   defp act("done", params, s, a) do
     slot = params["slot"] || (a.current && a.current.slot)
@@ -305,15 +403,7 @@ defmodule DispensaWeb.TodayLive do
 
   defp act("sheet", %{"name" => "time"}, s, _), do: assign(s, sheet: "time", scope_time: "once")
 
-  defp act("sheet", %{"name" => "ideas"}, s, a) do
-    %{body: body, foods: foods, recipes: recipes, today: today, current: m} = a
-
-    s
-    |> assign(sheet: "ideas", ideas: nil, query: "")
-    |> start_async(:ideas, fn ->
-      Kitchen.ideas(body, m.week, m.key, foods, recipes, today, 5)
-    end)
-  end
+  defp act("sheet", %{"name" => "ideas"}, s, _), do: choose_among(s)
 
   defp act("sheet", %{"name" => "amounts"}, s, a),
     do: assign(s, sheet: "amounts", draft: a.current.items, query: "")
@@ -329,16 +419,27 @@ defmodule DispensaWeb.TodayLive do
       else: s
   end
 
-  defp act("find", %{"query" => query}, s, _), do: assign(s, query: String.slice(query, 0, 60))
+  defp act("find", %{"query" => query}, s, %{ask: %{}} = a),
+    do: ask(s, %{a.ask | query: String.slice(query, 0, 80)})
+
+  # Three products in one dish are already a precise request.
+  defp act("with", %{"id" => id}, s, %{ask: %{with: ids}} = a) do
+    cond do
+      id in ids -> ask(s, %{a.ask | with: List.delete(ids, id)})
+      is_map_key(a.foods, id) -> ask(s, %{a.ask | with: Enum.take([id | ids], 3)})
+      true -> s
+    end
+  end
+
+  defp act("more", %{"list" => list}, s, a),
+    do: assign(s, shown: DishSheet.more(a.shown, list))
 
   defp act("choose", %{"id" => id}, s, %{sheet: "ideas"} = a) do
-    m = a.current
-    idea = Enum.find(a.ideas || [], &(&1.recipe["id"] == id))
+    row = Enum.find_value(a.offers || %{}, fn {_, rows} -> Enum.find(rows, &(&1.id == id)) end)
 
     cond do
-      m.state in [:done, :free] -> s
-      idea -> choose(s, a, idea.recipe, idea.meal)
-      recipe = found(a, id) -> choose(s, a, recipe, %{"id" => id})
+      a.current.state in [:done, :free] -> s
+      row -> choose(s, a, row.recipe, row.meal)
       true -> put_flash(s, :error, "Piatto non più disponibile. Riapri l’elenco.")
     end
   end
@@ -369,7 +470,7 @@ defmodule DispensaWeb.TodayLive do
   defp act("draft-save", _, s, a) do
     if a.draft == %{},
       do: put_flash(s, :error, "Il piatto è vuoto. Aggiungi almeno un prodotto."),
-      else: save_items(s, a.current, a.draft, sheet: nil)
+      else: save_items(s, a.current, a.draft, assign: [sheet: nil])
   end
 
   defp act("pin", _, s, %{current: %{meal: %{}, state: :planned} = m} = a) do
@@ -427,31 +528,107 @@ defmodule DispensaWeb.TodayLive do
   defp forget(body, date),
     do: update_in(body, ["weeks", Kitchen.week_id(date)], &(&1 && Map.delete(&1, "tried")))
 
-  defp save_items(s, m, items, assigns \\ []) do
+  defp save_items(s, m, items, opts \\ []) do
     a = s.assigns
     body = Dishes.put(a.body, a.date, m.slot, items, a.foods, a.recipes)
-    Board.save(s, body, undo: true, assign: assigns)
+    Board.save(s, body, [undo: true] ++ opts)
+  end
+
+  defp piece(a, id) do
+    food = a.foods[id]
+    food |> label(Bands.info(food)) |> String.downcase()
   end
 
   defp choose(s, a, recipe, meal) do
     m = a.current
+    recipes = Map.put(a.recipes, recipe["id"], recipe)
 
     body =
       a.body
       |> DynamicRecipes.remember(recipe)
-      |> Kitchen.put_meal(
-        a.date,
-        m.slot,
-        Map.put(meal, "pin", true),
-        Map.put(a.recipes, recipe["id"], recipe)
-      )
+      |> Kitchen.put_meal(a.date, m.slot, Map.put(meal, "pin", true), recipes)
       |> Kitchen.prune_dynamic_recipes()
 
     Board.save(s, body,
-      message: "#{slotname(m.slot)}: #{recipe["name"]}.",
+      message: "#{slotname(m.slot)}: #{recipe["name"]}.#{shopping(a, body, recipes, meal)}",
       undo: true,
       assign: [sheet: nil, tracks: %{}]
     )
+  end
+
+  # What this choice adds to the shopping list of the next days: something for
+  # the dish, or what it takes away from another meal.
+  defp shopping(a, body, recipes, meal) do
+    ids = fn a -> for row <- Board.basket(a).rows, do: row.id end
+    new = ids.(%{a | body: body, recipes: recipes}) -- ids.(a)
+    names = for id <- new, do: piece(a, id)
+    stock = Offers.at_home(a.body, a.foods, a.date, a.today)
+
+    cond do
+      new == [] ->
+        nil
+
+      length(new) > 3 ->
+        " Nella spesa ci sono #{length(new)} prodotti in più."
+
+      Offers.stocked?(Kitchen.items(meal, recipes), stock) ->
+        " Per gli altri giorni ho messo in lista #{listed(names)}."
+
+      true ->
+        " Nella spesa: #{Enum.join(names, ", ")}."
+    end
+  end
+
+  # ---------------------------------------------------------- dishes to choose
+
+  defp choose_among(s, ids \\ []) do
+    s
+    |> assign(sheet: "ideas", offers: nil, asked: nil, shown: DishSheet.first())
+    |> ask(%{with: ids, query: ""})
+  end
+
+  defp ask(s, ask), do: s |> assign(ask: ask, shown: DishSheet.first()) |> look()
+
+  # The dishes of the open sheet follow the kitchen: with a product finished,
+  # bought or voted, here or elsewhere, the search starts again by itself.
+  defp look(%{assigns: %{sheet: "ideas", current: %{state: state}} = a} = s)
+       when state in [:planned, :empty] do
+    kitchen = {a.doc.version, a.today, a.date, a.slot}
+    ask = Map.put(a.ask, :home, a.home)
+    asked = {kitchen, %{ask | query: Offers.words(ask.query)}}
+
+    cond do
+      a.asked == asked ->
+        s
+
+      not connected?(s) ->
+        s
+
+      true ->
+        %{body: body, date: date, foods: foods, recipes: recipes, today: today} = a
+        slot = a.current.slot
+        # What was found in another kitchen is no longer a choice.
+        offers = if a.asked && elem(a.asked, 0) == kitchen, do: a.offers
+
+        s
+        |> cancel_async(:offers)
+        |> assign(asked: asked, offers: offers, looking: true)
+        |> start_async(:offers, fn ->
+          stock = Offers.at_home(body, foods, date, today)
+
+          body
+          |> Offers.find(date, slot, foods, recipes, today, ask)
+          |> DishSheet.rows(body, foods, stock)
+        end)
+    end
+  end
+
+  defp look(s), do: s
+
+  defp starters(a) do
+    for id <- Offers.starters(a.body, a.foods, a.current.slot, Board.soon(a)) do
+      {id, label(a.foods[id], Bands.info(a.foods[id]))}
+    end
   end
 
   defp step(food, qty, dir) do
@@ -472,38 +649,7 @@ defmodule DispensaWeb.TodayLive do
 
   # ----------------------------------------------------------------- lists
 
-  @doc "Recipes and personal dishes that contain what was typed."
-  def matches(%{query: query}) when byte_size(query) < 2, do: []
-
-  def matches(a) do
-    words = query_words(a.query)
-
-    for {id, recipe} <- a.recipes,
-        found(a, id),
-        text = String.downcase("#{recipe["name"]} #{names(a, recipe)}"),
-        Enum.all?(words, &String.contains?(text, &1)) do
-      recipe
-    end
-    |> Enum.sort_by(&{-(a.body["recipe_ratings"][&1["id"]] || 0), &1["name"]})
-    |> Enum.take(12)
-  end
-
   defp query_words(query), do: query |> String.downcase() |> String.split(~r/\s+/u, trim: true)
-
-  defp names(a, recipe),
-    do: Enum.map_join(recipe["items"], " ", fn {id, _} -> a.foods[id]["name"] || "" end)
-
-  # The rules of the proposals hold for a stale page as well.
-  defp found(a, id) do
-    recipe = a.recipes[id]
-
-    if recipe && map_size(recipe["items"] || %{}) > 0 &&
-         Enum.all?(recipe["items"], fn {food, _} -> a.foods[food] end) &&
-         (recipe["mode"] == "manual" or
-            (a.current.slot in (recipe["slots"] || []) and Planner.suggestible?(recipe, a.foods))) &&
-         Kitchen.available?(a.body, recipe, a.foods),
-       do: recipe
-  end
 
   @doc "Products to add by hand: everything can enter the diary, home first."
   def products(%{query: query}) when byte_size(query) < 2, do: []
@@ -526,11 +672,15 @@ defmodule DispensaWeb.TodayLive do
   def draft_totals(a), do: Planner.totals(a.foods, a.draft)
 
   @impl true
-  def handle_async(:ideas, {:ok, ideas}, s), do: {:noreply, assign(s, ideas: ideas)}
+  def handle_async(:offers, {:ok, offers}, s),
+    do: {:noreply, assign(s, offers: offers, looking: false)}
 
-  def handle_async(:ideas, {:exit, _}, s),
-    do:
-      {:noreply, s |> assign(ideas: []) |> put_flash(:error, "Non riesco a proporre altro ora.")}
+  def handle_async(:offers, {:exit, _}, s) do
+    {:noreply,
+     s
+     |> assign(sheet: nil, offers: nil, looking: false)
+     |> put_flash(:error, "Non riesco a cercare altri piatti. Riprova.")}
+  end
 
   def handle_async(:adjust, {:ok, {version, result}}, s) do
     a = s.assigns
@@ -596,6 +746,13 @@ defmodule DispensaWeb.TodayLive do
 
   defp reasons(a), do: Reasons.about(a, a.current)
 
+  defp listed([one]), do: one
+  defp listed(names), do: Enum.join(Enum.drop(names, -1), ", ") <> " e " <> List.last(names)
+
+  # Said beside the switch, with a way out.
+  defp gone(%{home: true, current: %{state: :planned} = meal} = a), do: Reasons.gone(a, meal)
+  defp gone(_), do: []
+
   defp around(piece, by) do
     count = length(piece.options)
     Enum.at(piece.options, Integer.mod(piece.index + by, count)).id
@@ -612,72 +769,81 @@ defmodule DispensaWeb.TodayLive do
   defp add_label("B"), do: "Una base"
   defp add_label("T"), do: "Un tocco"
 
-  attr :day, :map, required: true
-  attr :current, :map, required: true
+  # The figures of the page are of one meal: a sentence gives those of the day,
+  # when every meal has something to count.
+  defp whole_day(%{shift: %{}}), do: nil
 
-  # Three parts of each bar: eaten, this meal, still planned.
+  defp whole_day(%{day: day} = a) do
+    states = Enum.map(day.meals, & &1.state)
+    gap = round(day.planned.kcal - day.target.kcal)
+    total = "Tutta la giornata: #{n(day.planned.kcal)} kcal"
+
+    cond do
+      :empty in states -> nil
+      :out in states -> "#{total}, senza il pasto fuori."
+      close?(day.planned.kcal, day.target.kcal) -> "#{total}, in linea con il piano."
+      gap > 0 -> "#{total}, #{n(gap)} oltre il piano.#{whole_week(a)}"
+      true -> "#{total}, #{n(-gap)} sotto il piano.#{whole_week(a)}"
+    end
+  end
+
+  # One richer day is not a mistake when the others make up for it.
+  defp whole_week(a) do
+    monday = Date.beginning_of_week(a.date)
+    days = for i <- 0..6, do: Board.day(a, Date.add(monday, i))
+
+    whole? =
+      Enum.all?(days, fn day -> Enum.all?(day.meals, &(&1.state not in [:empty, :out])) end)
+
+    sum = fn key -> days |> Enum.map(& &1[key].kcal) |> Enum.sum() end
+    if whole? and close?(sum.(:planned), sum.(:target)), do: " La settimana resta in linea."
+  end
+
+  defp close?(kcal, target), do: abs(kcal - target) <= 0.03 * target
+
+  attr :day, :map, required: true
+
+  # The number and the length of the bar say the same thing: what was eaten and
+  # what is still planned today. The line is the plan.
   defp day_meters(assigns) do
     ~H"""
     <div class="meters">
-      <.bar label="kcal del giorno" key={:kcal} unit="" day={@day} current={@current} />
-      <.bar label="proteine" key={:protein} unit=" g" day={@day} current={@current} />
+      <.bar label="Calorie" key={:kcal} unit="kcal" day={@day} />
+      <.bar label="Proteine" key={:protein} unit="g" day={@day} />
+      <p class="legend" aria-hidden="true">
+        <span :if={@day.eaten.kcal > 0}><i class="eaten"></i>mangiato</span>
+        <span :if={@day.planned.kcal - @day.eaten.kcal >= 1}><i class="planned"></i>previsto</span>
+        <span><i class="goal"></i>piano</span>
+      </p>
     </div>
     """
   end
 
-  defp bar(assigns) do
-    %{day: day, current: current, key: key} = assigns
+  defp bar(%{day: day, key: key} = assigns) do
     target = max(day.target[key], 1)
-    now = if current.state == :planned, do: current.totals[key], else: 0
-    parts = [day.eaten[key], now, max(day.planned[key] - day.eaten[key] - now, 0)]
-    scale = max(target, Enum.sum(parts))
+    total = day.planned[key]
+    scale = max(1.25 * target, 1.05 * total)
+    share = fn value -> "#{Float.round(value / scale * 100, 1)}%" end
 
     assigns =
       assign(assigns,
-        total: day.planned[key],
+        total: total,
         target: target,
-        widths: Enum.map(parts, &"#{Float.round(&1 / scale * 100, 1)}%")
+        eaten: share.(min(day.eaten[key], total)),
+        planned: share.(max(total - day.eaten[key], 0)),
+        goal: share.(target)
       )
 
     ~H"""
     <div class="meter">
-      <span>
-        <em>{n(@total)}{@unit} di {n(@target)}{@unit} {@label}</em>
-      </span>
-      <i><b :for={width <- @widths} style={"width:#{width}"}></b></i>
+      <span><b>{@label}</b> <em><strong>{n(@total)}</strong> su {n(@target)} {@unit}</em></span>
+      <i>
+        <b class="eaten" style={"width:#{@eaten}"}></b><b class="planned" style={"width:#{@planned}"}></b><b
+          class="goal"
+          style={"left:#{@goal}"}
+        ></b>
+      </i>
     </div>
-    """
-  end
-
-  attr :a, :map, required: true
-  attr :recipe, :map, required: true
-  attr :items, :map, required: true
-
-  defp idea(assigns) do
-    a = assigns.a
-    items = Map.take(assigns.items, Map.keys(a.foods))
-
-    missing =
-      for {id, q} <- items, a.foods[id]["store"] != "Base", (a.body["stock"][id] || 0) < q, do: id
-
-    assigns =
-      assign(assigns,
-        pieces: Pieces.list(items, a.foods),
-        totals: Planner.totals(a.foods, items),
-        missing: length(missing)
-      )
-
-    ~H"""
-    <.plate pieces={@pieces} size={52} rim={false} />
-    <span class="text">
-      <b>{@recipe["name"]}</b>
-      <small>
-        {n(@totals.kcal)} kcal, {n(@totals.protein)} g di proteine{if @recipe["total"],
-          do: ", #{@recipe["total"]} min"}. {if @missing == 0,
-          do: "Hai tutto in casa",
-          else: "#{@missing} da comprare"}
-      </small>
-    </span>
     """
   end
 end

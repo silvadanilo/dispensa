@@ -9,8 +9,8 @@ defmodule DispensaWeb.ShopLive do
 
   import DispensaWeb.Display
   import DispensaWeb.Parts
-  alias Dispensa.{Bands, Costs, Dishes, Finder, Kitchen, Packs, Product, Swaps}
-  alias DispensaWeb.Board
+  alias Dispensa.{Bands, Costs, Finder, Kitchen, Packs, Product, Swaps}
+  alias DispensaWeb.{Board, TodayLive}
 
   @longest 21
 
@@ -315,11 +315,9 @@ defmodule DispensaWeb.ShopLive do
         |> Map.put("list", a.list -- done)
 
       s = Board.save(s, body, message: "Tutto in casa.", undo: true, assign: [sheet: nil])
-      a = s.assigns
-      count = map_size(bought) + map_size(products)
 
       if Board.saved?(s),
-        do: assign(s, stored: %{count: count, dishes: Dishes.possible(a.body, a.foods)}),
+        do: assign(s, stored: map_size(bought) + map_size(products)),
         else: s
     end
   end

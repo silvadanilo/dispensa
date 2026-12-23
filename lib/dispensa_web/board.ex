@@ -455,6 +455,23 @@ defmodule DispensaWeb.Board do
 
   def hints(a, week), do: Costs.planning(a.body, a.foods, week, a.today)
 
+  @doc "The products to finish first: marked by the person, or close to their date."
+  def soon(a) do
+    week = Kitchen.week_id(a.today)
+    day = Date.day_of_week(a.today) - 1
+
+    dated =
+      for {id, until} <- hints(a, week)[:expiries] || %{}, until - day <= 4, into: %{} do
+        {id,
+         if(until < day,
+           do: "scaduto",
+           else: "scade #{said(Date.add(a.today, until - day), a.today)}"
+         )}
+      end
+
+    Map.merge(Map.new(a.body["use_soon"] || %{}, fn {id, _} -> {id, "da finire"} end), dated)
+  end
+
   @doc "The dishes of the next days that use a product, ready to be listed."
   def uses(a, id, days \\ 7) do
     for {date, slot, meal} <- Swaps.uses(a.body, a.recipes, a.today, days, id) do

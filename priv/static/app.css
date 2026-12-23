@@ -229,13 +229,6 @@ input[type=date]{appearance:none}
 .figures{display:flex;gap:18px}
 .figures div{display:grid;gap:2px}
 .figures small{line-height:1.2}
-.meter{display:grid;gap:3px}
-.meter span{display:flex;justify-content:space-between;gap:10px;font-size:13px;line-height:1.2}
-.meter i{position:relative;display:flex;height:7px;border-radius:4px;overflow:hidden;background:var(--line)}
-.meter b{display:block;height:100%}
-.meter b:nth-child(1){background:var(--ink)}
-.meter b:nth-child(2){background:var(--dim)}
-.meter b:nth-child(3){background:var(--dim);opacity:.42}
 
 /* rows of products and meals */
 .row{

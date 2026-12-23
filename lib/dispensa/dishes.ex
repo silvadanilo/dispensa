@@ -4,7 +4,7 @@ defmodule Dispensa.Dishes do
   quantity corrected, something added. The same products keep the same dish;
   other products make another one, with its own name, time and votes.
   """
-  alias Dispensa.{Bands, DynamicRecipes, Kitchen, Pairings, Planner, Plates, Product}
+  alias Dispensa.{Bands, DynamicRecipes, Kitchen, Planner, Plates, Product}
 
   @doc """
   Save `items` as the dish of a slot. It stays there unless `pin: false`. A
@@ -62,36 +62,6 @@ defmodule Dispensa.Dishes do
       }
     end
   end
-
-  @doc """
-  How many different plates the pantry allows: kinds of protein, vegetable and
-  base that go together, counted once for each kind, plus the ready dishes.
-  """
-  def possible(body, foods) do
-    table = Pairings.table()
-
-    kinds =
-      for {id, qty} <- body["stock"] || %{},
-          food = foods[id],
-          body["ratings"][id] != 1,
-          info = Bands.info(food),
-          Plates.role?(info.role),
-          qty >= smallest(food, info),
-          uniq: true,
-          do: {info.band, info.family}
-
-    of = fn band -> for {^band, family} <- kinds, do: family end
-    good = fn a, b -> Pairings.score(table, a, b) >= 0 end
-
-    plates =
-      for p <- of.("P"), v <- of.("V"), good.(p, v), b <- [nil | of.("B")] do
-        is_nil(b) or (good.(p, b) and good.(v, b))
-      end
-
-    Enum.count(plates, & &1) + length(of.("U"))
-  end
-
-  defp smallest(food, info), do: food |> Plates.sizes(info) |> Enum.min(fn -> 0 end)
 
   # The three products that weigh the most, energy first.
   defp name(pieces) do

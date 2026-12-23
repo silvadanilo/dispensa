@@ -200,7 +200,10 @@ defmodule Dispensa.MenuTest do
   end
 
   test "other dishes for a meal are real alternatives, within its time and the votes", c do
-    ideas = fn body, key -> Kitchen.ideas(body, @week, key, c.foods, c.recipes, @today, 5) end
+    ideas = fn body, key ->
+      Kitchen.ideas(body, @week, key, c.foods, c.recipes, @today, count: 5)
+    end
+
     now = Kitchen.meals(c.week, @week)["0-lunch"]["id"]
     known = Map.merge(c.recipes, c.week["recipes"])
 

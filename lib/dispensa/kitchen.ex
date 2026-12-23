@@ -381,9 +381,18 @@ defmodule Dispensa.Kitchen do
   @doc """
   Other dishes for one meal, best first, each different from the ones before.
   Nothing is written. Asked for by the person, so a pinned dish can change too.
+
+  * `:count`: how many at most;
+  * `:home`: only with what is at home now, in quantities that are there;
+  * `:with`: sets of products, the dish has at least one of each;
+  * `:minutes`: `:any` for no limit instead of the time of the meal;
+  * `:only`: a function that accepts or refuses `%{name, parts, minutes}`, where
+    `parts` are `{id, quantity}` and a plate composed here has no name yet.
   """
-  def ideas(body, week, key, foods, recipes, today, count) do
-    k = Enum.find(@keys, &(key(&1) == key))
+  def ideas(body, week, key, foods, recipes, today, asked \\ []) do
+    {day, slot} = k = Enum.find(@keys, &(key(&1) == key))
+    count = asked[:count] || 5
+    home = asked[:home] == true
     meal = meals(body, week)[key]
 
     body =
@@ -393,18 +402,58 @@ defmodule Dispensa.Kitchen do
 
     now = body["recipes"][meal["id"]] || recipes[meal["id"]] || %{}
     request = request(body, week, foods, recipes, {:swap, k, nil, false}, today, [])
-    {opts, recipes} = proposals(body, week, foods, recipes, request)
+
+    must = asked[:with] || []
+    opts = Map.put(request.opts, :must, must)
+
+    opts =
+      if home do
+        date = Date.add(Date.from_iso8601!(week), day)
+
+        # What is there now, not what will be after the shopping.
+        Map.merge(opts, %{
+          home: true,
+          stock: body["stock"] |> Stock.with_staples() |> Stock.on_day(day, opts),
+          reserved: reserved(body, recipes, today, {date, slot})
+        })
+      else
+        opts
+      end
+
+    times = if asked[:minutes] == :any, do: Map.put(request.times, k, "free"), else: request.times
+    {opts, recipes} = proposals(body, week, foods, recipes, %{opts: opts, times: times})
+
+    only = asked[:only] || (&has_all?(&1, must))
+    only = fn dish -> only.(Map.put(dish, :name, recipes[dish.id]["name"])) end
 
     foods
-    |> Menu.choices(Map.values(recipes) ++ request.snapshots, opts, 2 * count)
+    |> Menu.choices(
+      Map.values(recipes) ++ request.snapshots,
+      Map.put(opts, :only, only),
+      2 * count
+    )
     |> Enum.map(fn %{meals: %{^k => serving}, recipes: composed} ->
       recipe = composed[serving.id] || recipes[serving.id]
-      %{meal: planned_meal(recipe, serving, false), recipe: recipe}
+      %{meal: planned_meal(recipe, serving, home), recipe: recipe}
     end)
     # Two products of the same kind make two dishes with the same name.
     |> Enum.reject(&(&1.recipe["name"] == now["name"]))
     |> Enum.uniq_by(& &1.recipe["name"])
     |> Enum.take(count)
+  end
+
+  defp has_all?(%{parts: parts}, groups),
+    do: Enum.all?(groups, fn group -> Enum.any?(parts, fn {id, _} -> id in group end) end)
+
+  # What the other meals of the next two weeks count on.
+  defp reserved(body, recipes, today, selected) do
+    known = Map.merge(recipes, body["recipes"])
+
+    for {date, slot, meal} <- window(body, today, 14),
+        {date, slot} != selected and !meal["done"],
+        reduce: %{} do
+      sum -> add(sum, items(meal, known))
+    end
   end
 
   @doc """
@@ -698,13 +747,25 @@ defmodule Dispensa.Kitchen do
         month: Date.from_iso8601!(week).month
       })
 
+    # With the pantry alone more techniques apply: remainders, salads, soups.
+    home = opts[:home] == true
+
+    usable =
+      if home, do: Map.filter(foods, fn {id, _} -> (opts.stock[id] || 0) > 0 end), else: foods
+
+    expand =
+      Map.merge(opts, %{skip: Breakfasts.replaces(), use_food: single(opts[:must])})
+
     recipes =
       recipes
-      |> DynamicRecipes.expand(foods, body, false, Map.put(opts, :skip, Breakfasts.replaces()))
-      |> Map.merge(Breakfasts.candidates(foods, opts))
+      |> DynamicRecipes.expand(foods, body, home, expand)
+      |> Map.merge(Breakfasts.candidates(usable, opts))
 
     {opts, recipes}
   end
+
+  defp single(groups),
+    do: Enum.find_value(groups || [], &(MapSet.size(&1) == 1 && hd(MapSet.to_list(&1))))
 
   # The plan can ask to cook on weekday evenings for the next lunch as well.
   defp mirror(body, requested) do

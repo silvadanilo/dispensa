@@ -7,14 +7,10 @@
         finisci la spesa.
       </p>
     <% else %>
-      <p>
-        {if @possible == 1, do: "Con queste cose esce", else: "Con queste cose puoi comporre"}
-        <b>{if @possible == 1, do: "un piatto", else: "#{@possible} piatti diversi"}</b>. Si aggiorna da
-        sola quando segni un pasto o finisci la spesa.
-      </p>
-      <button type="button" class="primary wide" phx-click="cook">
-        Cucina con quello che c’è
-      </button>
+      <p>Si aggiorna da sola quando segni un pasto o finisci la spesa.</p>
+      <.link navigate={TodayLive.cook_path(assigns)} class="primary wide">
+        Cosa posso cucinare adesso
+      </.link>
     <% end %>
     <form id="cerca-casa" phx-change="find" phx-submit="find" role="search">
       <input
@@ -39,15 +35,13 @@
         <b>{label(row.food, row.info)}</b>
         <small>{stock_text(row.quantity, row.food)}, {row.soon}</small>
       </span>
-      <button
-        :if={row.info.band in ~w(P V B U)}
-        type="button"
+      <.link
+        :if={cookable?(row.info)}
+        navigate={TodayLive.cook_path(assigns, row.id)}
         class="chip"
-        phx-click="cook"
-        phx-value-food={row.id}
       >
         Cosa ci faccio?
-      </button>
+      </.link>
     </div>
   </section>
 
@@ -120,18 +114,13 @@
       uses={Board.uses(assigns, @product)}
     >
       <:actions>
-        <button
-          :if={
-            Bands.info(@foods[@product]).band in ~w(P V B U) and
-              (@body["stock"][@product] || 0) > 0
-          }
-          type="button"
+        <.link
+          :if={cookable?(Bands.info(@foods[@product])) and (@body["stock"][@product] || 0) > 0}
+          navigate={TodayLive.cook_path(assigns, @product)}
           class="secondary wide"
-          phx-click="cook"
-          phx-value-food={@product}
         >
-          Cosa ci cucino ora?
-        </button>
+          Cosa ci faccio?
+        </.link>
         <button
           :if={(@body["stock"][@product] || 0) > 0}
           type="button"
@@ -143,79 +132,5 @@
         </button>
       </:actions>
     </.product_sheet>
-
-    <.sheet :if={@sheet == "cook" and @cook} id="cucina" title="Cucina con quello che c’è">
-      <form id="cucina-form" class="stack" phx-change="cook-set">
-        <fieldset :if={@cook.slots != []}>
-          <legend class="sr-only">Per quale pasto</legend>
-          <div class="chips">
-            <label :for={slot <- @cook.slots} class="chip">
-              <input type="radio" name="meal" value={slot_id(slot)} checked={slot == @cook.key} />
-              {meal_name(slot, @today) |> String.capitalize()}
-            </label>
-          </div>
-        </fieldset>
-        <fieldset>
-          <legend class="sr-only">In quanto tempo</legend>
-          <div class="chips">
-            <label :for={{limit, text} <- limits()} class="chip quiet">
-              <input type="radio" name="limit" value={limit} checked={limit == @cook.limit} />
-              {text}
-            </label>
-          </div>
-        </fieldset>
-        <label>
-          Vorrei finire
-          <select name="food">
-            <option value="">Quello che va prima</option>
-            <option :for={row <- cookable(@rows)} value={row.id} selected={row.id == @cook.food}>
-              {label(row.food, row.info)}
-            </option>
-          </select>
-        </label>
-      </form>
-
-      <%= case @cook.offer do %>
-        <% nil -> %>
-          <p class="wait" role="status">Guardo cosa c’è…</p>
-        <% {:error, reason} -> %>
-          <p class="note">{why_not(reason)}</p>
-        <% {:ok, offer, _, _} -> %>
-          <% totals = offer_totals(assigns, offer) %>
-          <article class="offer">
-            <.plate pieces={Pieces.list(offer.items, @foods)} size={132} />
-            <div>
-              <h2>{offer.recipe["name"]}</h2>
-              <p>
-                {n(totals.kcal)} kcal, {n(totals.protein)} g di proteine{if offer.recipe["total"],
-                  do: ", #{offer.recipe["total"]} minuti"}
-              </p>
-            </div>
-          </article>
-          <ul class="ingredients">
-            <li :for={piece <- Pieces.list(offer.items, @foods)}>
-              <span>{label(piece.food, piece.info)}</span>
-              <b>{serving(piece.food, piece.info, piece.qty)}</b>
-            </li>
-          </ul>
-          <details :if={offer.recipe["steps"] not in [nil, []]}>
-            <summary>Come si fa</summary>
-            <ol class="steps">
-              <li :for={step <- offer.recipe["steps"]}>{step}</li>
-            </ol>
-          </details>
-          <button
-            type="button"
-            class="primary wide"
-            phx-click="cook-put"
-            phx-disable-with="Un momento…"
-          >
-            Lo metto a {meal_name(@cook.key, @today)}
-          </button>
-          <button type="button" class="secondary wide" phx-click="cook-next">
-            Un altro
-          </button>
-      <% end %>
-    </.sheet>
   </:over>
 </.shell>

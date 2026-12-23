@@ -4,6 +4,14 @@ defmodule Dispensa.Stock do
   to the current balance only. Later meals can still use a new purchase.
   """
 
+  # Oil is in every kitchen and few people write it down. Once it has been
+  # counted, even as finished, the number of the person is the right one.
+  @staples %{"olio" => 1000}
+
+  @doc "What a dish made with the pantry alone can use."
+  def with_staples(stock), do: Map.merge(@staples, stock || %{})
+  def staple?(id), do: is_map_key(@staples, id)
+
   def on_day(stock, day, %{expiries: expiries} = hints) when map_size(expiries) > 0 do
     day = max(day, hints[:first_day] || 0)
     expired = for {id, until} <- expiries, until < day, do: id
