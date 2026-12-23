@@ -1,6 +1,6 @@
 # Come nasce un menù
 
-Descrive il motore dei menù introdotto il 23 dicembre 2026. [Uso](../README.md#come-nasce-la-settimana). Il generatore precedente resta per **Cucina con quello che c’è** e per alcune ricette di colazioni e spuntini: vedi [Cucina con le scorte](CUCINA_CON_LE_SCORTE.md) e [Generazione dinamica](RICETTE_DINAMICHE.md).
+Descrive il motore dei menù introdotto il 23 dicembre 2026. [Uso](../README.md#come-nasce-la-settimana). Le tecniche del generatore precedente restano per alcune colazioni e spuntini e per i piatti fatti solo con le scorte: vedi [Cucina con le scorte](CUCINA_CON_LE_SCORTE.md) e [Generazione dinamica](RICETTE_DINAMICHE.md).
 
 ## I moduli
 
@@ -13,6 +13,8 @@ Descrive il motore dei menù introdotto il 23 dicembre 2026. [Uso](../README.md#
 | [Breakfasts](../lib/dispensa/breakfasts.ex) | 27 combinazioni di colazione e spuntino, riempite con pochi prodotti per settimana. |
 | [Season](../lib/dispensa/season.ex) | I mesi della frutta e della verdura fresca. |
 | [Menu](../lib/dispensa/menu.ex) | La ricerca della settimana intera, di un pasto, di altri piatti. |
+| [Offers](../lib/dispensa/offers.ex) | I piatti che si possono scegliere per un pasto: con le scorte, con più tempo, con la spesa, dal ricettario. |
+| [Pieces](../lib/dispensa/pieces.ex) | Che cosa può prendere il posto di un pezzo, e in che quantità. |
 | [Kitchen](../lib/dispensa/kitchen.ex) | Che cosa si può cambiare e che cosa resta fermo. Salva il risultato. |
 
 ## Regole che non si scambiano con altro
@@ -34,11 +36,36 @@ Tutto è nella stessa unità. Un prodotto in più da comprare vale 10 punti.
 | Carboidrati, grassi, sale, fibre | Tolleranze più larghe. Il sale conta solo sopra il limite, le fibre solo sotto. |
 | Verdura e frutta | Solo sotto i 400 g al giorno indicati dall’OMS. |
 | Confezioni | Prodotti diversi, confezioni, prezzo se il piano ha un budget, deperibili che restano aperti, scadenze vicine. |
-| Gusto | Abbinamenti, voti ai prodotti e ai piatti, gusti detti nella consulenza. Ogni gusto trovato nei negozi arriva in tavola almeno una volta. |
+| Gusto | Abbinamenti, voti ai prodotti e ai piatti, gusti detti nella consulenza. Ogni gusto trovato nei negozi arriva in tavola almeno una volta. Una delle 83 combinazioni note vale 6 punti in più dei suoi abbinamenti. |
+| Piatti preferiti | La settimana che dimentica un piatto votato «Preferito» paga 60 punti, circa quanto due prodotti comprati fuori dai negozi preferiti. Con più preferiti il seme ne sceglie tre: il primo vale 60 punti, gli altri 16. Un piatto «Spesso» ne vale 9. Il condimento può cambiare. |
 | Varietà | Stessa proteina, verdura o base in due pasti vicini, stesso piatto due volte, quante volte torna una famiglia. Il piano sceglie tra bassa, media e alta. |
 | Stagione | I prodotti freschi fuori stagione restano possibili, ma vengono dopo. |
 
-La ricerca è una ricottura simulata con un numero fisso di passi e un seme, seguita da una rifinitura sistematica. La stessa richiesta dà sempre lo stesso menù. È un buon menù e non un ottimo dimostrato. **Altro piatto** usa una ricerca diversa: per una dozzina di proteine costruisce il piatto migliore intorno al resto della settimana, poi sceglie cinque proposte che non si somiglino.
+La ricerca è una ricottura simulata con un numero fisso di passi e un seme, seguita da una rifinitura sistematica. La stessa richiesta dà sempre lo stesso menù. È un buon menù e non un ottimo dimostrato.
+
+## Scegli un altro piatto
+
+`Menu.choices/4` usa una ricerca diversa. Per una dozzina di proteine, per i piatti votati 4 o 5 e per le combinazioni note costruisce il piatto migliore intorno al resto della settimana. Poi ordina le proposte in modo che due vicine non si somiglino. I piatti «Preferito» vengono prima di tutti.
+
+[Offers](../lib/dispensa/offers.ex) la interroga in parallelo, fuori dalla pagina, e restituisce quattro elenchi:
+
+- **Hai già tutto in casa**, fino a 150 piatti, così il numero mostrato è quello vero;
+- **Hai già tutto, con più tempo**, quando il pasto ha un limite;
+- **Con qualcosa da comprare**, al massimo 18, ognuno con i prodotti che mancano. Un piatto già possibile con le scorte non si ripete qui con una dose più grande, solo se con un altro prodotto è più veloce;
+- **Dal ricettario**, solo per una ricerca: ricette fisse e piatti della persona con quelle parole.
+
+Chi chiede un prodotto o scrive qualche parola vede anche i piatti che superano il tempo del pasto, con i minuti, e quello che il pasto ha già, segnato «già in programma». Ogni parola deve trovarsi nel nome del piatto o in un suo prodotto. Una parola che nessuno ha scritto così perde l’ultima lettera: «carota» trova le carote. Se non esce niente per una scelta fatta in passato, come un voto «Mai» o **Solo questi negozi**, la schermata lo dice.
+
+Con le sole scorte (`home: true`):
+
+- entrano solo prodotti presenti, in porzioni che ci stanno. Un avanzo vale come porzione se arriva all’80% della dose minima. Piadine, burger di soia e marinara si contano a pezzi interi;
+- valgono anche le tecniche riservate alla dispensa. A colazione e merenda ci sono pure le [composizioni con pochi ingredienti](CUCINA_CON_LE_SCORTE.md#dal-prodotto-al-piatto-con-pochi-ingredienti), a pranzo e cena bastano i piatti a pezzi;
+- quello che scade prima del giorno del pasto non conta (`Offers.counted/4`). La stessa regola vale per le frecce, per la scritta «in casa» e per quello che la pagina dice che manca;
+- una proteina con una base è un piatto anche senza verdura, tofu e lievito da soli no;
+- un prodotto che serve a un pasto dei prossimi 14 giorni resta disponibile, ma a parità di piatto passa dopo. Se il piatto scelto lo toglie a un altro pasto, l’app lo rimette nella lista della spesa e lo dice;
+- l’olio si considera in casa finché la persona non lo conta, anche a zero (`Stock.with_staples/1`).
+
+La pagina ripete la ricerca quando cambia qualcosa nella cucina. Non salva niente finché non si sceglie un piatto.
 
 ## Misure
 
@@ -50,11 +77,11 @@ MIX_ENV=test mix run --no-start scripts/verify_menu.exs --seeds 16
 
 | Persona di prova | Prodotti | Confezioni | Piatti diversi su 14 | Settimana | Giorno più lontano | Proteine del giorno più basso |
 |---|---:|---:|---:|---:|---:|---:|
-| 2.450 kcal, Esselunga e Tigros | 24,3 | 46,9 | 13,1 | 0,6% | 2,4% | 89% |
-| 2.100 kcal, Esselunga e Tigros | 24,3 | 46,7 | 13,2 | 0,5% | 2,3% | 89% |
-| 2.450 kcal, solo Lidl | 24,1 | 44,4 | 12,6 | 0,6% | 2,9% | 85% |
+| 2.450 kcal, Esselunga e Tigros | 24,0 | 45,6 | 12,7 | 0,5% | 3,7% | 86% |
+| 2.100 kcal, Esselunga e Tigros | 25,2 | 45,1 | 13,3 | 0,5% | 2,6% | 88% |
+| 2.450 kcal, solo Lidl | 24,3 | 45,3 | 12,6 | 0,7% | 3,1% | 83% |
 
-Le confezioni sono tante perché molti prodotti si vendono in buste o vasetti da una porzione. Dalla seconda settimana la lista si accorcia con quello che è rimasto in casa. Sul container di sviluppo una settimana richiede da 1,5 a 2,5 secondi e «Altro piatto» circa mezzo secondo. I test usano una ricerca più breve (`config :dispensa, Dispensa.Menu, steps: 600`) e controllano le regole, non la qualità.
+Le confezioni sono tante perché molti prodotti si vendono in buste o vasetti da una porzione. Dalla seconda settimana la lista si accorcia con quello che è rimasto in casa. Sul container di sviluppo una settimana richiede da 1,5 a 2,5 secondi, l’elenco dei piatti con le sole scorte circa 0,2 e quello completo tra 0,4 e 0,7. I test usano una ricerca più breve (`config :dispensa, Dispensa.Menu, steps: 600`) e controllano le regole, non la qualità.
 
 ## Prodotti e abbinamenti nuovi
 

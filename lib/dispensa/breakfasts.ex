@@ -102,10 +102,14 @@ defmodule Dispensa.Breakfasts do
     prices: %{},
     remaining: nil,
     month: nil,
-    seed: 0
+    seed: 0,
+    must: []
   }
 
-  @doc "The dishes to choose from for the request of `Dispensa.Menu.plan/3`, by ID."
+  @doc """
+  The dishes to choose from for the request of `Dispensa.Menu.plan/3`, by ID. The
+  products of `opts.must` come before any other.
+  """
   def candidates(foods, opts) do
     opts = Map.merge(@defaults, Map.reject(Map.new(opts), fn {_, v} -> is_nil(v) end))
     requested = opts[:requested] || [{0, "breakfast"}, {0, "snack"}]
@@ -152,6 +156,7 @@ defmodule Dispensa.Breakfasts do
             role: role,
             word: word(role, label),
             tags: tags(role, "#{label} #{food["name"]}"),
+            asked: Enum.any?(opts.must, &(id in &1)),
             rank: rank(id, food, info, shops[id], opts)
           }
 
@@ -186,7 +191,9 @@ defmodule Dispensa.Breakfasts do
   # A cocoa muesli and a plain one are not: only the second goes with a mango.
   defp few(options, piece, count) do
     distinct =
-      options |> Enum.sort_by(& &1.rank) |> Enum.uniq_by(&{kind(piece, &1.word), &1.tags})
+      options
+      |> Enum.sort_by(&{not &1.asked, &1.rank})
+      |> Enum.uniq_by(&{kind(piece, &1.word), &1.tags})
 
     kept = Enum.take(distinct, count)
 
@@ -225,7 +232,9 @@ defmodule Dispensa.Breakfasts do
     |> Enum.map(fn chosen -> {fit(chosen), chosen} end)
     |> Enum.sort_by(fn {fit, chosen} ->
       ids = for {_, o, _} <- chosen, do: o.food["id"]
-      {-fit - length(for({_, %{rank: r}, _} <- chosen, not elem(r, 0), do: r)), order(seed, ids)}
+      home = Enum.count(chosen, fn {_, o, _} -> not elem(o.rank, 0) end)
+      asked = Enum.count(chosen, fn {_, o, _} -> o.asked end)
+      {-fit - home - 20 * asked, order(seed, ids)}
     end)
     |> Enum.take(@per_pattern)
     |> Enum.map(fn {fit, chosen} -> recipe(slot, id, total, chosen, fit) end)

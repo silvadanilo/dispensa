@@ -120,6 +120,9 @@ defmodule Dispensa.DynamicRecipes.Composer do
     :savory_seeds
   ]
   @breads [:bread, :pan_bread, :flatbread, :frisella, :wrap]
+  # What goes on a dish already served, in the structures that have such a moment.
+  @served ~w(piatto completo primo secondo pronto zuppa zuppa-sola)
+  @last [:oil, :lemon, :yeast, :soy_sauce, :seeds, :savory_seeds, :savory_nuts, :mayo, :salsa]
   @with_soy_sauce @grains ++ @tofu ++ [:edamame, :strips, :textured_protein]
   @nuts [:nuts, :cashews, :pistachios]
   @fruit [:fruit, :fresh_fruit]
@@ -662,22 +665,23 @@ defmodule Dispensa.DynamicRecipes.Composer do
     link = if title =~ " con ", do: ", più ", else: " con "
     name = if names == [], do: title, else: title <> link <> join(names)
 
-    steps = Enum.map(roles, &Components.prep(&1, labels[&1])) ++ finish(template, roles)
+    {last, first} = Enum.split_with(roles, &(&1 in @last and template.structure in @served))
+    prepare = &Components.prep(&1, labels[&1])
+    steps = Enum.map(first, prepare) ++ finish(template, roles, labels) ++ Enum.map(last, prepare)
     {capitalize(name), steps}
   end
 
-  defp finish(%{structure: structure}, roles) do
+  # The closing sentence names what is in the dish and nothing else.
+  defp finish(%{structure: structure}, roles, labels) do
     cond do
+      match?([_], roles) and structure != "zuppa-sola" ->
+        ["Servi subito."]
+
       :wrap in roles ->
         ["Farcisci la piadina con gli ingredienti preparati, arrotolala e servi subito."]
 
-      structure == "zuppa" ->
-        [
-          "Unisci alla zuppa calda i legumi, i cereali o il tofu. Lascia per ultimi gli ingredienti croccanti."
-        ]
-
-      structure == "zuppa-sola" ->
-        ["Versa la zuppa calda in una ciotola e completa al momento di servire."]
+      structure in ["zuppa", "zuppa-sola"] ->
+        [soup(roles, labels)]
 
       structure == "frittata-ceci" ->
         [
@@ -696,11 +700,30 @@ defmodule Dispensa.DynamicRecipes.Composer do
       Enum.any?(roles, &(&1 in [:pasta, :fresh_pasta, :gnocchi, :filled_pasta])) ->
         ["Riunisci tutto in padella o in una ciotola, mescola e servi subito."]
 
-      Enum.any?(roles, &(&1 in [:bread, :pan_bread, :flatbread, :frisella])) ->
-        ["Disponi tutto nel piatto con la base di pane accanto, oppure farciscila e servi."]
+      :bread in roles or :pan_bread in roles ->
+        ["Farcisci il pane con il resto, oppure servilo accanto."]
+
+      base = Enum.find(roles, &(&1 in [:flatbread, :frisella])) ->
+        ["Distribuisci il resto sulla base (#{labels[base]}) e servi subito."]
 
       true ->
-        ["Riunisci gli ingredienti nel piatto, mescola il condimento e servi."]
+        ["Riunisci tutto nel piatto e servi."]
+    end
+  end
+
+  # Bread stays beside the bowl, the rest goes in it.
+  defp soup(roles, labels) do
+    {side, inside} =
+      (roles -- (@soups ++ @last))
+      |> Enum.split_with(&(&1 in (@breads ++ [:crackers])))
+
+    names = fn roles -> join(Enum.map(roles, &Components.title(&1, labels[&1]))) end
+
+    case {inside, side} do
+      {[], []} -> "Versa la zuppa calda in una ciotola."
+      {[], side} -> "Versa la zuppa calda in una ciotola e accompagnala con #{names.(side)}."
+      {inside, []} -> "Unisci alla zuppa calda #{names.(inside)}."
+      _ -> "Unisci alla zuppa calda #{names.(inside)} e accompagna con #{names.(side)}."
     end
   end
 

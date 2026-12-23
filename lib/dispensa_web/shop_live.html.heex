@@ -5,12 +5,9 @@
         {if @rows == [], do: "Sei a posto fino a #{said(@until, @today)}", else: "Tutto in casa"}
       </h1>
       <p>
-        {if @stored.count == 1,
+        {if @stored == 1,
           do: "Un prodotto è già",
-          else: "#{@stored.count} prodotti sono già"} nella dispensa.
-        <span :if={@stored.dishes > 1}>
-          Con quello che c’è ora puoi comporre {@stored.dishes} piatti diversi.
-        </span>
+          else: "#{@stored} prodotti sono già"} nella dispensa.
       </p>
       <p :if={@rows != []}>
         In lista {if length(@rows) == 1,
@@ -18,6 +15,9 @@
           else: "restano #{length(@rows)} prodotti"}.
       </p>
       <.link navigate="/" class="secondary">Vai al prossimo pasto</.link>
+      <.link navigate={TodayLive.cook_path(assigns)} class="secondary">
+        Cosa posso cucinare adesso
+      </.link>
       <button :if={@rows != []} type="button" class="secondary" phx-click="continue">
         Torna alla lista
       </button>

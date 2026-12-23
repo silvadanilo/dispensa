@@ -4,10 +4,10 @@ Applicazione privata, su invito. Tutto parte da una consulenza alimentare: ne es
 
 | Sezione | A che cosa serve |
 |---|---|
-| **Oggi** | Il prossimo piatto, a pezzi: proteina, verdura, base, tocco. Ogni pezzo si cambia da solo. Dal calendario in alto si apre la **Settimana**. |
+| **Oggi** | Il prossimo piatto, a pezzi: proteina, verdura, base, tocco. Ogni pezzo si cambia, si aggiunge o si toglie da solo. Dal calendario in alto si apre la **Settimana**. |
 | **Spesa** | Che cosa comprare da oggi in avanti, negozio per negozio. |
 | **+** | Una riga per tutto quello che succede: «pizza e una birra», «finito il lievito», «peso 78,1». |
-| **In casa** | Le scorte, e che cosa si può cucinare adesso. Da qui si aprono i **Prodotti**. |
+| **In casa** | Le scorte, e tutti i piatti che si possono fare adesso. Da qui si aprono i **Prodotti**. |
 | **Andamento** | Il peso di fondo, le medie e una correzione del piano alla volta. Da qui si aprono **Piano** e **Impostazioni**. |
 
 ## Consulenza e piano
@@ -25,14 +25,23 @@ Il motore [Menu](lib/dispensa/menu.ex) non sceglie 28 piatti separati: cerca poc
 - **Pranzi e cene** sono piatti a pezzi oppure una delle ricette fisse del [ricettario](priv/recipes.json). Colazioni e spuntini nascono da [27 combinazioni](lib/dispensa/breakfasts.ex) e dalle ricette fisse.
 - **I pezzi** vengono dal catalogo: ogni prodotto idoneo ha un ruolo, una dose sensata e un nome di tutti i giorni ([Bands](lib/dispensa/bands.ex), [Plates](lib/dispensa/plates.ex)).
 - **Gli abbinamenti** sono oltre 2.000 giudizi tra tipi di prodotto, da −3 a 3, scritti da un modello linguistico e distribuiti con l’app in [pairings.json](priv/pairings.json). Quando nel catalogo arriva un tipo di prodotto nuovo, l’app chiede di notte solo i giudizi che mancano. Fino ad allora il prodotto è neutro.
+- **I piatti che ti piacciono tornano.** Un pranzo o una cena con voto «Preferito» c’è ogni settimana, se il tempo e i negozi lo permettono. Quando i preferiti sono tanti fanno a turno. «Spesso» conta un po’ meno. Il menù della settimana prossima, se è già composto, non cambia da solo: dopo il voto la pagina lo dice.
 - **Si pesano insieme** le calorie di ogni giorno e della settimana, le proteine, quante confezioni comprare, che cosa resterebbe aperto, i voti, la stagione della frutta e della verdura, la varietà tra un pasto e l’altro e quello che hai mangiato fuori menù.
 - **Non si scambiano mai con altro** i pasti fissati o già mangiati, i giorni passati, i voti «Mai», la regola vegana, il tempo del pasto e il filtro sui negozi.
 
-Con una persona di prova da 2.450 kcal, senza niente in casa e con Esselunga e Tigros, una settimana chiede in media 24 prodotti e 47 confezioni, con 13 piatti diversi su 14 pranzi e cene. L’energia della settimana resta entro l’1% dal piano, il giorno più lontano intorno al 2,4%. Nel giorno più basso le proteine arrivano in media all’89% dell’obiettivo. [Regole, misure e limiti](docs/MENU.md).
+Con una persona di prova da 2.450 kcal, senza niente in casa e con Esselunga e Tigros, una settimana chiede in media 24 prodotti e 46 confezioni, con 13 piatti diversi su 14 pranzi e cene. L’energia della settimana resta entro l’1% dal piano, il giorno più lontano intorno al 3,7%. Nel giorno più basso le proteine arrivano in media all’86% dell’obiettivo. [Regole, misure e limiti](docs/MENU.md).
 
 ## Oggi e Settimana
 
-**Oggi** mostra il prossimo pasto da segnare. Le frecce su ogni pezzo propongono un’alternativa che tiene conto di quello che hai in casa e della spesa, con una quantità che conserva l’energia del pasto. **Un tocco** aggiunge un condimento. **Altro piatto** propone cinque piatti diversi in pochi istanti, oppure lascia cercare. **Cucino doppio** mette la stessa cena nel pranzo del giorno dopo. **Mangiato** segna il pasto nel diario e scala le scorte.
+**Oggi** mostra il prossimo pasto da segnare. In alto ci sono i valori di quel pasto e una frase sulla giornata intera. Le barre di calorie e proteine stanno più in basso, in **La giornata**: mostrano quello che hai mangiato, quello previsto e la linea del piano.
+
+Le frecce su ogni pezzo propongono un’alternativa che tiene conto di quello che hai in casa e della spesa, con una quantità che conserva l’energia del pasto. **Un tocco** aggiunge un condimento, la × toglie un pezzo.
+
+**Scegli un altro piatto** apre l’elenco di quello che si può mangiare a quel pasto: prima i piatti per cui hai già tutto, poi quelli con qualcosa da comprare, con scritto che cosa. Si parte da un prodotto che hai in casa oppure si scrivono il nome di un piatto o qualche ingrediente. I piatti votati «Preferito» sono i primi.
+
+Con **Solo quello che ho in casa** l’elenco e le frecce usano soltanto le scorte, nelle quantità che ci sono, e cambiano insieme alle scorte. La pagina dice che cosa manca per il piatto già in programma, che resta finché non ne scegli un altro. L’interruttore resta come lo lasci. L’olio si considera in casa finché non lo conti tu.
+
+**Cucino doppio** mette la stessa cena nel pranzo del giorno dopo. **Mangiato** segna il pasto nel diario e scala le scorte.
 
 **Ho 15 minuti** dice quanto tempo c’è davvero: 5, 15 o 30 minuti, nessun limite, **Fuori** o **Salto**. Vale solo per quel giorno, per ogni settimana in quel giorno o sempre. Se il piatto non ci sta, ne arriva un altro. Se niente rispetta quel tempo, il pasto resta vuoto e la schermata lo spiega.
 
@@ -50,7 +59,7 @@ Dopo ogni modifica un avviso offre per qualche secondo **Annulla**, che riporta 
 
 La lista parte da oggi e arriva a quattro giorni, a sette o a domenica. Un prodotto venduto in più catene si compra in un solo negozio. Toccare il cerchio lo mette nel carrello. **Spesa fatta** porta il carrello in casa. Se un prodotto non c’è, il menu accanto lo sostituisce in tutti i piatti che lo usano. Una volta alla settimana l’app può proporre uno scambio motivato, per esempio verso un prodotto con più proteine.
 
-**In casa** conta le confezioni, anche a metà. **Cucina con quello che c’è** propone una porzione con le sole scorte. In alto compaiono i prodotti da finire presto. Se il peso della confezione non è noto, serve la quantità in grammi o millilitri.
+**In casa** conta le confezioni, anche a metà. **Cosa posso cucinare adesso** apre l’elenco dei piatti fatti solo con le scorte, per il prossimo pranzo o la prossima cena. In alto compaiono i prodotti da finire presto, ognuno con **Cosa ci faccio?**. Se il peso della confezione non è noto, serve la quantità in grammi o millilitri.
 
 Nella scheda di un prodotto ci sono i valori, il voto e **Usa per intero**. Con la spunta, quando il prodotto entra in un piatto si finisce tutta la confezione. È spenta in partenza e non compare per confezioni troppo grandi, senza peso noto o per i prodotti personali. [Regole e limiti](docs/CUCINA_CON_LE_SCORTE.md#usa-per-intero).
 
@@ -140,7 +149,7 @@ In **Impostazioni → Preparazioni e avanzi** si pesano ingredienti e resa. Conf
 
 Le stime di costo usano i prezzi netti di formati confermati negli scontrini e segnalano i dati mancanti. Il budget settimanale fa parte del piano, è facoltativo e orientativo. Se c’è, il motore considera il costo delle confezioni da acquistare rispetto a quello che resta.
 
-Menù e spesa tengono conto di una scadenza quando il saldo e l’unità corrispondono a un solo movimento attivo con data confermata. La scorta copre i pasti fino a quella data inclusa. Per i pasti successivi la lista prevede un nuovo acquisto e **Cucina con quello che c’è** esclude quella scorta. In caso di movimenti multipli o saldo cambiato la data resta incerta. Il calcolo lascia invariata la giacenza.
+Menù e spesa tengono conto di una scadenza quando il saldo e l’unità corrispondono a un solo movimento attivo con data confermata. La scorta copre i pasti fino a quella data inclusa. Per i pasti successivi la lista prevede un nuovo acquisto e l’elenco dei piatti fatti con le scorte esclude quella scorta. In caso di movimenti multipli o saldo cambiato la data resta incerta. Il calcolo lascia invariata la giacenza.
 
 ## Account e dati
 

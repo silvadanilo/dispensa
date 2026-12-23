@@ -139,11 +139,13 @@ defmodule Dispensa.Portions do
     end
   end
 
-  # From the pantry finish the pack in use before opening the next one. A
-  # remainder too small for a serving goes together with the next pack.
-  defp whole_amount(pack, _, nil), do: pack
+  @doc """
+  From the pantry finish the pack in use before opening the next one. A
+  remainder too small for a serving goes together with the next pack.
+  """
+  def whole_amount(pack, _, nil), do: pack
 
-  defp whole_amount(pack, base, available) do
+  def whole_amount(pack, base, available) do
     available = floor(available)
     opened = if rem(available, pack) == 0, do: pack, else: rem(available, pack)
     amount = if opened < minimum(base), do: opened + pack, else: opened
