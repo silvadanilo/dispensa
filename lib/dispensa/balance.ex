@@ -142,14 +142,15 @@ defmodule Dispensa.Balance do
 
     * `{:change, %{kcal, from, used, delta}}`
     * `{:steady, %{used}}` when the plan already works
-    * `{:wait, reason}` with `:weights` or `:diary` when data are missing, or
-      `{:corrected, date}` until the weeks after the last correction can speak
+    * `{:wait, reason}` with `:weights` or `:diary` when data are missing,
+      `:agreed` when the values come from a professional, or `{:corrected, date}`
+      until the weeks after the last correction can speak
     * `{:odd, %{used}}` when the figures disagree too much to be trusted
     * `{:review, message}` when the profile needs a professional
   """
   def proposal(body, foods, recipes, %Date{} = today) do
     with %{} = plan <- body["plan"] || :none,
-         :ok <- rest(plan, today),
+         :ok <- open(plan, today),
          {:profile, %{} = profile} <- {:profile, body["profile"]},
          {:trend, %{} = trend} <- {:trend, trend(body, today)},
          {:intake, %{days: days} = intake} when days >= 14 <-
@@ -160,7 +161,7 @@ defmodule Dispensa.Balance do
       correct(plan, limits, used)
     else
       :none -> {:wait, :plan}
-      {:corrected, _} = reason -> {:wait, reason}
+      {:closed, reason} -> {:wait, reason}
       {:profile, _} -> {:wait, :plan}
       {:trend, _} -> {:wait, :weights}
       {:intake, _} -> {:wait, :diary}
@@ -168,13 +169,16 @@ defmodule Dispensa.Balance do
     end
   end
 
-  # One correction at a time: the next one waits for new weigh-ins and meals.
-  defp rest(%{"source" => "andamento", "decided_on" => day} = plan, today) do
+  # Values agreed elsewhere are never touched. Otherwise one correction at a
+  # time: the next one waits for new weigh-ins and meals.
+  defp open(%{"source" => "concordato"}, _), do: {:closed, :agreed}
+
+  defp open(%{"source" => "andamento", "decided_on" => day} = plan, today) do
     until = day |> Date.from_iso8601!() |> Date.add(plan["review_days"] || 14)
-    if Date.compare(today, until) == :lt, do: {:corrected, until}, else: :ok
+    if Date.compare(today, until) == :lt, do: {:closed, {:corrected, until}}, else: :ok
   end
 
-  defp rest(_, _), do: :ok
+  defp open(_, _), do: :ok
 
   defp correct(plan, limits, used) do
     maintenance = plan["maintenance"] || limits["mantenimento"]

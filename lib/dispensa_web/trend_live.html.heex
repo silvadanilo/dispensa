@@ -122,7 +122,7 @@
       </section>
     <% {:wait, reason} -> %>
       <section :if={waiting(reason)} class="block tinted">
-        <h2>Il piano si corregge da solo, un passo alla volta</h2>
+        <h2>{waiting_title(reason)}</h2>
         <p>{waiting(reason)}</p>
       </section>
     <% _ -> %>

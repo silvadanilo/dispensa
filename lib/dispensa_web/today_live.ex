@@ -141,17 +141,20 @@ defmodule DispensaWeb.TodayLive do
   end
 
   # Every piece can be changed by sliding its band. The order of the
-  # alternatives stays the same while the person looks through them.
+  # alternatives stays the same while the person looks through them, unless a
+  # vote, a shop or the time changes, here or on another device.
   defp tracks(%{assigns: %{current: %{state: state} = current}} = socket)
        when state in [:planned] do
     a = socket.assigns
     ids = Enum.map(current.pieces, & &1.id)
+    rules = :erlang.phash2({Map.take(a.body, ~w(ratings stores foods plan)), current.time})
+    same = {a.date, current.slot, rules}
 
-    if a.tracks[:for] == {a.date, current.slot} and a.tracks[:ids] == ids do
+    if a.tracks[:for] == same and a.tracks[:ids] == ids do
       socket
     else
       kitchen = kitchen(a, current)
-      last = if a.tracks[:for] == {a.date, current.slot}, do: a.tracks[:lists] || %{}, else: %{}
+      last = if a.tracks[:for] == same, do: a.tracks[:lists] || %{}, else: %{}
 
       lists =
         for piece <- current.pieces, into: %{} do
@@ -167,7 +170,7 @@ defmodule DispensaWeb.TodayLive do
           {piece.id, Enum.filter(others, &(&1 == piece.id or not is_map_key(current.items, &1)))}
         end
 
-      assign(socket, tracks: %{for: {a.date, current.slot}, ids: ids, lists: lists})
+      assign(socket, tracks: %{for: same, ids: ids, lists: lists})
     end
   end
 

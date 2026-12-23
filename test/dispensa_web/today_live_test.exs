@@ -125,6 +125,24 @@ defmodule DispensaWeb.TodayLiveTest do
     |> LazyHTML.attribute("data-id")
   end
 
+  test "a product refused on another device is not accepted at the second try", %{
+    conn: conn,
+    today: today
+  } do
+    ready()
+    view = open(conn, "lunch")
+    [new | _] = alternatives(view, "P")
+    doc = Kitchen.load(:home)
+    {:ok, _} = Kitchen.save(doc, put_in(doc.body, [Access.key("ratings", %{}), new], 1))
+    before = meal(today, "lunch")
+
+    render_click(view, "piece", %{"from" => "tofu-affumicato", "to" => new})
+    assert has_element?(view, "[data-toast=error]", "altro dispositivo")
+    refute new in alternatives(view, "P")
+    render_click(view, "piece", %{"from" => "tofu-affumicato", "to" => new})
+    assert meal(today, "lunch") == before
+  end
+
   test "the alternatives respect votes and shops", %{conn: conn} do
     ready()
     [first, second | _] = alternatives(open(conn, "lunch"), "P")

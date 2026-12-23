@@ -499,7 +499,11 @@ defmodule Dispensa.Plan do
   The times, the shops and the budget chosen since then are not touched, and the
   energy that keeps the weight moves by the same step: the distance between the
   two is what was agreed, so the same weeks never ask for the same step twice.
+  Values that come from a professional are not corrected here.
   """
+  def adjust(%{"plan" => %{"source" => "concordato"}}, _, _),
+    do: {:error, "Questi valori sono concordati: si cambiano solo dalla pagina del piano."}
+
   def adjust(body, kcal, today) do
     with %{} = plan <- body["plan"],
          %{} = fields <- body["profile"],

@@ -139,6 +139,30 @@ defmodule DispensaWeb.TrendLiveTest do
     end
   end
 
+  test "values agreed with a professional are never corrected here", %{conn: conn, today: today} do
+    agreed = &put_in(&1, ["plan", "source"], "concordato")
+    ready(&(&1 |> diary(today) |> weigh(today, 0) |> agreed.()))
+    before = body()
+    view = open(conn)
+    refute has_element?(view, "section[aria-label='Una proposta']")
+    assert has_element?(view, "h2", "Il piano resta com’è")
+    assert has_element?(view, ".plan-now", "concordato il")
+    render_click(view, "proposal", %{"answer" => "yes"})
+    assert body()["plan"] == before["plan"]
+    assert {:error, message} = Dispensa.Plan.adjust(before, 2600, today)
+    assert message =~ "concordati"
+  end
+
+  test "no correction when the consultation found a caution", %{conn: conn, today: today} do
+    ready(&(&1 |> diary(today) |> weigh(today, 0)))
+    assert conn |> open() |> has_element?("section[aria-label='Una proposta']")
+    talk = Dispensa.Consultation.load(:home)
+    {:ok, _} = Dispensa.Consultation.save(talk, Map.put(talk.body, "caution", true))
+    view = open(conn)
+    refute has_element?(view, "section[aria-label='Una proposta']")
+    assert render(view) =~ "con un medico o un professionista"
+  end
+
   test "the same four weeks lead to one energy, not to a step after another", %{today: today} do
     # Losing more than agreed: the plan has to go up, and to stop there.
     ready(&(&1 |> diary(today) |> weigh(today, -0.55)))

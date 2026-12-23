@@ -9,15 +9,18 @@ defmodule DispensaWeb.TrendLive do
 
   import DispensaWeb.Display
   import DispensaWeb.Parts
-  alias Dispensa.{Balance, Kitchen, Pieces, Plan, Product, Progress, Swaps}
+  alias Dispensa.{Balance, Consultation, Kitchen, Pieces, Plan, Product, Progress, Swaps}
   alias DispensaWeb.Board
 
   @doc "Days a refused correction stays quiet."
   @quiet 14
 
   @impl true
-  def mount(_params, _session, socket),
-    do: {:ok, Board.open(socket, page_title: "Andamento", dish: nil, open: false)}
+  def mount(_params, _session, socket) do
+    caution = Consultation.load(socket.assigns.scope).body["caution"] == true
+
+    {:ok, Board.open(socket, page_title: "Andamento", dish: nil, open: false, caution: caution)}
+  end
 
   @impl true
   def handle_params(_, _uri, socket),
@@ -58,7 +61,12 @@ defmodule DispensaWeb.TrendLive do
     quiet =
       is_binary(refused) and Date.diff(a.today, Date.from_iso8601!(refused)) < @quiet
 
-    if quiet, do: :quiet, else: Balance.proposal(a.body, a.foods, a.recipes, a.today)
+    cond do
+      quiet -> :quiet
+      # The consultation found a situation that needs a professional.
+      a.caution -> {:wait, :professional}
+      true -> Balance.proposal(a.body, a.foods, a.recipes, a.today)
+    end
   end
 
   # ----------------------------------------------------------------- chart
@@ -263,11 +271,22 @@ defmodule DispensaWeb.TrendLive do
     do:
       "Per capire quanto consumi davvero mi servono due settimane di pasti segnati. Basta un tocco su ogni piatto."
 
+  defp waiting(:agreed),
+    do:
+      "I valori del piano sono concordati, quindi non li correggo io. Il grafico può servirti per parlarne con chi ti segue."
+
+  defp waiting(:professional),
+    do:
+      "Per la tua situazione le calorie vanno decise con un medico o un professionista della nutrizione. Qui non propongo correzioni."
+
   defp waiting({:corrected, date}),
     do:
       "L’ho appena corretto. Lo riguardo dal #{datelabel(date)}, quando ci saranno altri pesi e altri pasti segnati."
 
   defp waiting(_), do: nil
+
+  defp waiting_title(reason) when reason in [:agreed, :professional], do: "Il piano resta com’è"
+  defp waiting_title(_), do: "Il piano si corregge da solo, un passo alla volta"
 
   defp levels, do: [{"low", "Bassa"}, {"medium", "Media"}, {"high", "Alta"}]
 
@@ -286,5 +305,6 @@ defmodule DispensaWeb.TrendLive do
 
   defp source_name("consulenza"), do: "deciso nella consulenza"
   defp source_name("andamento"), do: "corretto dall’andamento"
+  defp source_name("concordato"), do: "concordato"
   defp source_name(_), do: "scritto da te"
 end
