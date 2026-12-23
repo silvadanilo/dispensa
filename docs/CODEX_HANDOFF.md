@@ -2,6 +2,14 @@
 
 Ultima verifica del 23 dicembre 2026. Questa pagina integra il [README](../README.md). Verificare sempre i riferimenti Git prima di riprendere il lavoro. Le sezioni numerate riportano lo storico.
 
+## Negozi nell’archivio OFF, 23 dicembre 2026
+
+`feature/negozi-archivio-off`, commit `3cc3a60` da `origin/master` `221c414`. Solo locale, nessun deploy. Per il filtro e la distinzione tra archivio e catalogo vedi [README](../README.md#archivio-open-food-facts).
+
+- [Estrazione](../scripts/off_shops.py) eseguita sui dati locali del 22 dicembre: `python3 scripts/off_shops.py <examples.jsonl>` richiede `barcode` e `raw.stores_tags` per tutti i 12.563 codici. Le marche vengono dall’archivio già distribuito. Confronto per etichette intere e varianti esplicite: «Netto MD» non identifica MD. I nomi ambigui e i refusi restano esclusi.
+- La [migrazione reversibile](../priv/repo/migrations/20261223000002_restore_off_shops.exs) usa il [supplemento](../priv/discovery/off-shops-20261222.json) di 16.422 byte: 287 associazioni su 274 schede, più 378 schede con il solo marchio. Nessun file grezzo richiesto sul server. Conservare entrambi gli estratti immutati per le migrazioni successive. In `archivio.json` aggiunti 11 collegamenti su 8 prodotti esistenti con codice, unità e formato coincidenti. Per ampliare il catalogo dei menù occorre ancora verificare singolarmente le altre schede, inclusi ingredienti e valori.
+- PostgreSQL locale: confronto di tutte le righe con l’estratto iniziale, rollback e riapplicazione con impronte identiche ai rispettivi stati. Passati 24 test mirati, 625 nella suite, controllo dipendenze bloccate, compilazione, formato e diff. Chromium a 320 e 390 px con cucina sintetica: accesso, filtro, pagine, nessun risultato, avviso sul marchio, errore di compilazione della scheda e apertura del prodotto esistente. Hex segnala un avviso di gravità bassa su Plug 1.20.6 (`GHSA-98gh-x2cw-f3v8`), dipendenze invariate.
+
 ## Nuova Dispensa, 23 dicembre 2026
 
 Ramo `claude/project-thread-171brj` da `47a606b`, da rivedere in pull request. Cambia il punto di partenza dell’app: prima la consulenza, poi il piano, e sul piano i menù. [Uso](../README.md), [motore](MENU.md). Nessuna dipendenza nuova.
