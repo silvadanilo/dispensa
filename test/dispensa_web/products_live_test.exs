@@ -2,7 +2,7 @@ defmodule DispensaWeb.ProductsLiveTest do
   use ExUnit.Case, async: false
   import Phoenix.LiveViewTest
   import Phoenix.ConnTest
-  alias Dispensa.{Barcode, Discovery, Kitchen, Kitchens, LookupWorker, Repo}
+  alias Dispensa.{Barcode, Discovery, Kitchen, Kitchens, LookupWorker, Repo, Stores}
   alias Dispensa.Discovery.{Archive, Off}
   alias Ecto.Adapters.SQL.Sandbox
   @endpoint DispensaWeb.Endpoint
@@ -328,7 +328,7 @@ defmodule DispensaWeb.ProductsLiveTest do
 
   test "the archive holds every reviewed code, keeps the blocks and pages without overlap" do
     assert %{total: 12_563} = Archive.search("", "", [])
-    assert %{total: 383} = Archive.search("", "Esselunga", [])
+    assert %{total: 386} = Archive.search("", "Esselunga", [])
     assert %{total: 135} = Archive.search("", "Tigros", [])
 
     for code <-
@@ -348,6 +348,66 @@ defmodule DispensaWeb.ProductsLiveTest do
     assert length(Enum.uniq_by(products, & &1["code"])) == 84
     assert Enum.all?(products, & &1["gluten"])
     assert %{total: 0} = Archive.search("%_", "", [])
+  end
+
+  test "shop evidence is distinct from brand hints, including when a card has multiple shops" do
+    items = for page <- 0..3, item <- Archive.search("", "MD", [], page).items, do: item
+    assert length(Enum.uniq_by(items, & &1["code"])) == 85
+    assert Enum.count(items, &("MD" in &1["shops"])) == 79
+    assert Enum.count(items, &(&1["brand_shops"] == ["MD"])) == 6
+    # Netto MD in the original data refers to another chain.
+    assert %{total: 0} = Archive.search("8000500426494", "MD", [])
+
+    assert %{items: [hummus], total: 1} =
+             Archive.search("4058094300502", "mine", ["MD", "Coop"])
+
+    assert hummus["shops"] == ["Coop", "MD"]
+    assert Archive.draft(hummus, "", [])["store"] == "Coop"
+    assert Archive.draft(hummus, "MD", [])["store"] == "MD"
+    assert %{items: [gnocchi]} = Archive.search("8009915008707", "Iperal", [])
+    assert gnocchi["shops"] == ~w(Esselunga Pam Iper Coop Crai Famila Iperal)
+
+    foods = Discovery.current().foods
+
+    assert [%{"barcode" => "4058094300502"} = food] =
+             Enum.filter(Map.values(foods), &Stores.preferred?(&1, ["MD"]))
+
+    assert Stores.shop(food, ["MD"]) == "MD"
+    assert Stores.shop(food, ["Coop"]) == "Coop"
+  end
+
+  test "archive filter survives paging and search without changing the kitchen", %{conn: conn} do
+    ready()
+    before = Kitchen.load(:home)
+    view = open(conn, "?vista=archivio")
+    view |> form("#negozio-archivio", shop: "MD") |> render_change()
+    assert_patch(view, "/prodotti?vista=archivio&negozio=MD")
+    assert has_element?(view, "section[aria-label=Archivio] .how-many", "85")
+    view |> element("button[phx-value-dir=next]") |> render_click()
+    assert has_element?(view, "section[aria-label=Archivio] .how-many", "85")
+    search(view, "8000500426494")
+    assert has_element?(view, "section[aria-label=Archivio]", "Nessuna scheda")
+    search(view, "8019730069524")
+    assert has_element?(view, "#negozio-archivio option[value=MD][selected]")
+    view |> element("button[phx-click=archive-open]") |> render_click()
+    assert has_element?(view, "#nuovo select[name=store] option[value=MD][selected]")
+    assert Kitchen.load(:home) == before
+  end
+
+  test "brand-only results never prefill the shop or follow the user into the catalogue", %{
+    conn: conn
+  } do
+    ready()
+    view = open(conn, "?vista=archivio&negozio=MD&cerca=8019730106243")
+    assert has_element?(view, "button[phx-click=archive-open]", "solo marchio")
+    view |> element("button[phx-click=archive-open]") |> render_click()
+    assert has_element?(view, "#nuovo", "Verifica il negozio")
+    assert has_element?(view, "#nuovo select[name=store] option[value=Altro][selected]")
+
+    view = open(conn, "?vista=archivio&negozio=MD")
+    view |> element("nav[aria-label=Elenchi] a", "Catalogo") |> render_click()
+    assert_patch(view, "/prodotti")
+    refute has_element?(view, "#negozio-archivio")
   end
 
   test "the archive is only read until a card is completed by hand", %{conn: conn} do

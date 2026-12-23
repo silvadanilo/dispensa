@@ -14,6 +14,7 @@ defmodule DispensaWeb.ProductsLive do
 
   alias Dispensa.{Bands, Barcode, Discovery, Finder, Kitchen, Nutrients, Planner, Plates, Product}
   alias Dispensa.Discovery.{Archive, Ranking}
+  alias Dispensa.Stores
   alias DispensaWeb.{Board, ProductParts}
 
   @page 30
@@ -31,6 +32,7 @@ defmodule DispensaWeb.ProductsLive do
      Board.open(socket,
        page_title: "Prodotti",
        view: nil,
+       shop: "",
        query: "",
        band: nil,
        limit: @page,
@@ -51,9 +53,14 @@ defmodule DispensaWeb.ProductsLive do
     band = if List.keymember?(Bands.all(), params["banda"], 0), do: params["banda"]
     query = String.slice(params["cerca"] || "", 0, 60)
 
+    shop =
+      if view == "archivio" && params["negozio"] in Stores.retailers(),
+        do: params["negozio"],
+        else: ""
+
     {:noreply,
      socket
-     |> assign(view: view, band: band, query: query, limit: @page, found: [])
+     |> assign(view: view, band: band, query: query, shop: shop, limit: @page, found: [])
      |> Board.reload()
      |> archive(0)}
   end
@@ -171,7 +178,7 @@ defmodule DispensaWeb.ProductsLive do
     a = socket.assigns
 
     if a.view == "archivio" or (is_nil(a.view) and String.length(String.trim(a.query)) >= 3),
-      do: assign(socket, archive: Archive.search(a.query, "", [], page)),
+      do: assign(socket, archive: Archive.search(a.query, a.shop, [], page)),
       else: assign(socket, archive: nil)
   end
 
@@ -183,6 +190,10 @@ defmodule DispensaWeb.ProductsLive do
 
   defp act("find", %{"query" => query}, s, a),
     do: push_patch(s, to: path(a, query: String.slice(query, 0, 60)), replace: true)
+
+  defp act("filter-shop", %{"shop" => shop}, s, %{view: "archivio"} = a)
+       when is_binary(shop),
+       do: push_patch(s, to: path(a, shop: shop))
 
   defp act("more", _, s, a), do: assign(s, limit: a.limit + @page)
 
@@ -212,7 +223,7 @@ defmodule DispensaWeb.ProductsLive do
 
   defp act("archive-open", %{"code" => code}, s, %{archive: %{items: items}} = a) do
     if item = Enum.find(items, &(&1["code"] == code)) do
-      draft = Archive.draft(item, "", a.body["stores"]["preferred"])
+      draft = Archive.draft(item, a.shop, a.body["stores"]["preferred"])
 
       if existing = existing(a.foods, draft, draft),
         do: assign(s, product: existing, sheet: "product"),
@@ -356,10 +367,11 @@ defmodule DispensaWeb.ProductsLive do
   defp views, do: @views
 
   defp path(a, changes) do
-    values = Map.merge(%{view: a.view, band: a.band, query: a.query}, Map.new(changes))
+    values = Map.merge(Map.take(a, [:view, :band, :query, :shop]), Map.new(changes))
+    values = if values.view == "archivio", do: values, else: Map.delete(values, :shop)
 
     query =
-      for {key, name} <- [query: "cerca", view: "vista", band: "banda"],
+      for {key, name} <- [query: "cerca", view: "vista", band: "banda", shop: "negozio"],
           value = values[key],
           value != "",
           do: {name, value}

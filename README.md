@@ -91,6 +91,8 @@ I valori derivano dai prodotti e dalle quantità selezionate. I tempi sono indic
 
 In **Prodotti → Archivio** ci sono 12.563 schede vendute in Italia, da cercare per nome, marca, ingrediente o codice. Sono riferimenti da verificare: possono avere dati incompleti o discordanti, anche sull’origine vegetale. Se il codice esiste già si apre la scheda disponibile. Altrimenti si completa la bozza e la si salva tra i propri prodotti: occorrono l’unità (100 g o 100 ml) e i quattro valori di base, mentre il formato della confezione è facoltativo.
 
+Con **Negozio** puoi limitare la ricerca a una catena senza cambiare i preferiti. Per esempio, scegliendo **MD** trovi 79 schede che indicano il negozio e 6 con la dicitura **solo marchio, negozio da verificare**. In queste ultime il marchio è un indizio: la bozza lascia «Altro negozio» finché non scegli tu. Il numero in **Impostazioni → Dove fai la spesa** conta i prodotti già in catalogo, escludendo le schede disponibili soltanto nell’archivio.
+
 Dall’archivio 378 prodotti sono stati scelti uno per uno, controllati negli ingredienti e nei valori, e aggiunti al catalogo dei menù in [archivio.json](priv/products/archivio.json). Gli altri restano solo consultabili.
 
 Fonti del 22 dicembre 2026: [contributori Open Food Facts](https://world.openfoodfacts.org/data) e [SpesaVeg](https://spesaveg.com/), [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Le indicazioni dei negozi possono essere datate. L’estratto distribuito con Dispensa è una copia statica.

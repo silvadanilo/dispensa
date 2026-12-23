@@ -17,7 +17,7 @@
         phx-debounce="250"
       />
     </form>
-    <nav class="chips line" aria-label="Elenchi">
+    <nav class="chips" aria-label="Elenchi">
       <.link
         :for={{key, name} <- views()}
         patch={path(assigns, view: key, band: nil)}
@@ -108,10 +108,33 @@
   </section>
 
   <section :if={@archive && (@archive.total > 0 or @view == "archivio")} aria-label="Archivio">
+    <form
+      :if={@view == "archivio"}
+      class="pad stack"
+      id="negozio-archivio"
+      phx-change="filter-shop"
+    >
+      <label>
+        Negozio
+        <select name="shop">
+          <option value="" selected={@shop == ""}>Tutti i negozi</option>
+          <option
+            :for={shop <- Stores.retailers()}
+            value={shop}
+            selected={@shop == shop}
+          >
+            {shop}
+          </option>
+        </select>
+      </label>
+    </form>
     <h2 class="section-title plain">
       Archivio Open Food Facts <span class="how-many">{n(@archive.total)}</span>
     </h2>
-    <p class="pad archive-note">
+    <p :if={@archive.total == 0} class="pad archive-note" role="status">
+      Nessuna scheda trovata. Prova a cambiare negozio o ricerca.
+    </p>
+    <p :if={@archive.total > 0} class="pad archive-note">
       Schede scritte dalle persone, non controllate da Dispensa. Aprine una per completarla e tenerla
       tra i tuoi prodotti.
     </p>
@@ -127,6 +150,9 @@
       <span class="text">
         <b>{if item["name"] in [nil, ""], do: "Senza nome", else: item["name"]}</b>
         <small>{origin(item["brand"], item["shops"] || [])}</small>
+        <small :if={item["brand_shops"]}>
+          {Enum.join(item["brand_shops"], ", ")}: solo marchio, negozio da verificare
+        </small>
       </span>
       <.icon name="next" size={20} />
     </button>
@@ -243,6 +269,9 @@
       <p :if={@draft["reason"]} class="note">{@draft["reason"]}</p>
       <p :if={@draft["code"]} class="note">
         Scheda dell’archivio: controlla sulla confezione ingredienti, allergeni e valori prima di salvare.
+      </p>
+      <p :if={@draft["brand_shops"]} class="note">
+        {Enum.join(@draft["brand_shops"], ", ")} compare solo nel marchio. Verifica il negozio.
       </p>
       <p :if={@draft["code"] && !@draft["barcode"]} class="note">
         Il codice della scheda non è valido: il prodotto resta senza codice a barre.

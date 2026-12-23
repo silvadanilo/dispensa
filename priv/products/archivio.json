@@ -2089,7 +2089,9 @@
     "name": "Datteri",
     "brand": "Noberasco",
     "store": "Tigros",
-    "also_at": {},
+    "also_at": {
+      "Coop": "https://it.openfoodfacts.org/product/8005120210294"
+    },
     "unit": "g",
     "pack": 200,
     "ingredients": "Datteri, acqua",
@@ -3626,7 +3628,8 @@
     "also_at": {
       "Tigros": "https://it.openfoodfacts.org/product/8001250160348",
       "Coop": "https://it.openfoodfacts.org/product/8001250160348",
-      "Bennet": "https://it.openfoodfacts.org/product/8001250160348"
+      "Bennet": "https://it.openfoodfacts.org/product/8001250160348",
+      "Iperal": "https://it.openfoodfacts.org/product/8001250160348"
     },
     "unit": "g",
     "pack": 1000,
@@ -3841,7 +3844,8 @@
     "store": "Esselunga",
     "also_at": {
       "Carrefour": "https://it.openfoodfacts.org/product/8032804430501",
-      "Bennet": "https://it.openfoodfacts.org/product/8032804430501"
+      "Bennet": "https://it.openfoodfacts.org/product/8032804430501",
+      "Iperal": "https://it.openfoodfacts.org/product/8032804430501"
     },
     "unit": "g",
     "pack": 250,
@@ -4220,7 +4224,11 @@
     "store": "Esselunga",
     "also_at": {
       "Pam": "https://it.openfoodfacts.org/product/8009915008707",
-      "Iper": "https://it.openfoodfacts.org/product/8009915008707"
+      "Iper": "https://it.openfoodfacts.org/product/8009915008707",
+      "Coop": "https://it.openfoodfacts.org/product/8009915008707",
+      "Crai": "https://it.openfoodfacts.org/product/8009915008707",
+      "Famila": "https://it.openfoodfacts.org/product/8009915008707",
+      "Iperal": "https://it.openfoodfacts.org/product/8009915008707"
     },
     "unit": "g",
     "pack": 500,
@@ -4369,7 +4377,9 @@
     "name": "Hummus di ceci",
     "brand": "NOA",
     "store": "Coop",
-    "also_at": {},
+    "also_at": {
+      "MD": "https://it.openfoodfacts.org/product/4058094300502"
+    },
     "unit": "g",
     "pack": 175,
     "ingredients": "ceci cotti (60%)* (acqua, ceci), acqua, olio d'oliva (10%), crema di sesamo (8%), sale, acidificante: acido citrico; zucchero di canna grezzo, spezie",
@@ -8632,7 +8642,9 @@
     "name": "Semi di sesamo",
     "brand": "Primia",
     "store": "Tigros",
-    "also_at": {},
+    "also_at": {
+      "Iperal": "https://it.openfoodfacts.org/product/8030582015262"
+    },
     "unit": "g",
     "pack": 250,
     "ingredients": "Semi di SESAMO . Può contenere tracce di sedano e senape .",
@@ -8767,7 +8779,8 @@
     "store": "Esselunga",
     "also_at": {
       "Carrefour": "https://it.openfoodfacts.org/product/8032804430440",
-      "Bennet": "https://it.openfoodfacts.org/product/8032804430440"
+      "Bennet": "https://it.openfoodfacts.org/product/8032804430440",
+      "Iperal": "https://it.openfoodfacts.org/product/8032804430440"
     },
     "unit": "g",
     "pack": 400,
@@ -8794,7 +8807,9 @@
     "name": "Spaghetti di lenticchie gialle",
     "brand": "Felicia",
     "store": "Carrefour",
-    "also_at": {},
+    "also_at": {
+      "Iperal": "https://it.openfoodfacts.org/product/8032804430785"
+    },
     "unit": "g",
     "pack": 250,
     "ingredients": "90% farina di lenticchie gialle bio, 10% farina di riso integrale bio",
