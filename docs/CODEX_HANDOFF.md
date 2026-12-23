@@ -48,9 +48,17 @@ Ramo `feat/contorno-proteico`, unito in `master` con la [PR 15](https://github.c
 - **Limite noto.** La cotoletta Vemondo del catalogo è `manual_only` e `requires_cooking`: i menu automatici non la propongono da soli. Le cotolette Kioene sì.
 - **Verifiche.** `mix format --check-formatted` e `mix test` in CI: 690 test, 0 fallimenti. Nessuna prova su telefono.
 
+## Tempo e piatti salvati in «Inventa un piatto», 24 dicembre 2026
+
+Ramo `claude/project-thread-16ryzh` da `942a5a6`, da rivedere in pull request. Tre richieste di Danilo dopo il primo uso: chiedere il tempo, salvare un piatto per un altro pasto, verdura fresca con tempo e già pronta quando ce n’è poco. [Come funziona](../README.md#inventa-un-piatto). Nessuna migrazione.
+
+- **Tempo.** È nella conversazione (`"time"`), non nel pasto: la settimana tipo non cambia. Una conversazione aperta prima di questa versione usa il tempo del pasto.
+- **Piatti salvati.** Sono ricette personali in `body["recipes"]` con la data in `"saved"`. `Offers.find/7` li restituisce in `saved`.
+- **Verdura.** `Invention.offered/1` decide quella da comprare, le istruzioni al modello il resto. I menù composti dall’app non hanno ancora questa preferenza: guardano minuti e stagione.
+
 ## Inventa un piatto, 23 dicembre 2026
 
-Ramo `claude/project-thread-16ryzh`, da rivedere nella [PR 13](https://github.com/silvadanilo/dispensa/pull/13). Danilo ha votato alla cieca i piatti di quattro modelli, poi un secondo giro con Sol: 7 «Subito» e 5 «Sì» su 12. Ha chiesto una chat breve che dia tre proposte già alla prima risposta. [Come funziona](../README.md#inventa-un-piatto).
+In `master` con la [PR 13](https://github.com/silvadanilo/dispensa/pull/13). Danilo ha votato alla cieca i piatti di quattro modelli, poi un secondo giro con Sol: 7 «Subito» e 5 «Sì» su 12. Ha chiesto una chat breve che dia tre proposte già alla prima risposta. [Come funziona](../README.md#inventa-un-piatto).
 
 - **Codice.** [Invention](../lib/dispensa/invention.ex) (prodotti ammessi, richiesta, controlli), [InventionLive](../lib/dispensa_web/invention_live.ex) su `/inventa`. [Talk](../lib/dispensa/talk.ex) è il salvataggio delle conversazioni, prima dentro `Consultation`. Nessuna migrazione: la riga ha chiave `piatto:` più la cucina.
 - **Edamame Lidl.** Due lattine da 130 g, come dice l’etichetta: un piatto può usarne una.

@@ -210,6 +210,7 @@ defmodule Dispensa.OffersTest do
     assert find(c, excluded, %{query: "cena speciale", home: false}).book == []
 
     assert find(c, excluded, %{with: [tofu], home: false}) == %{
+             saved: [],
              home: [],
              longer: [],
              shop: [],
@@ -237,7 +238,14 @@ defmodule Dispensa.OffersTest do
       assert Enum.any?(home, &uses?(&1, id))
     end
 
-    assert find(c, kitchen, %{query: "pizza"}) == %{home: [], longer: [], shop: [], book: []}
+    assert find(c, kitchen, %{query: "pizza"}) == %{
+             saved: [],
+             home: [],
+             longer: [],
+             shop: [],
+             book: []
+           }
+
     assert Offers.words("Pasta con le Zucchine e il tofu") == ~w(pasta zucchine tofu)
     assert Offers.words(" a e il ") == []
   end
@@ -299,7 +307,7 @@ defmodule Dispensa.OffersTest do
     assert Offers.stocked?(%{"olio" => 10}, Offers.at_home(body(%{}), c.foods, @today, @today))
     counted = Offers.at_home(body(%{"olio" => 0}), c.foods, @today, @today)
     assert Offers.lacking(%{"olio" => 10}, counted) == ["olio"]
-    assert find(c, body(%{})) == %{home: [], longer: [], shop: [], book: []}
+    assert find(c, body(%{})) == %{saved: [], home: [], longer: [], shop: [], book: []}
   end
 
   test "breakfast and snack have their own dishes from the pantry", c do

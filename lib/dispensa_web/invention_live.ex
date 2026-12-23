@@ -1,7 +1,7 @@
 defmodule DispensaWeb.InventionLive do
   @moduledoc """
-  «Inventa un piatto»: three dishes at the first answer, then corrections in
-  words. The figures of a dish are read from the labels each time it is shown,
+  «Inventa un piatto»: how long the person has, three dishes at the first
+  answer, then corrections in words. A dish can also be saved for another meal. The figures of a dish are read from the labels each time it is shown,
   and what has to be bought from the pantry of that moment.
   """
   use Phoenix.LiveView
@@ -9,7 +9,7 @@ defmodule DispensaWeb.InventionLive do
 
   import DispensaWeb.Display
   import DispensaWeb.Parts
-  import DispensaWeb.MealParts, only: [home_switch: 1]
+  import DispensaWeb.MealParts, only: [home_switch: 1, time_text: 1]
 
   alias Dispensa.{
     AiAccess,
@@ -74,6 +74,7 @@ defmodule DispensaWeb.InventionLive do
       current: Enum.find(day.meals, &(&1.slot == a.slot)),
       stock: Offers.at_home(a.body, a.foods, a.date, a.today),
       home: a.body["home_only"] == true,
+      saved: Invention.saved_dishes(a.body),
       chat: Invention.about(a.talk.body, a.date, a.slot)
     )
   end
@@ -99,7 +100,25 @@ defmodule DispensaWeb.InventionLive do
   def handle_event(event, params, socket),
     do: {:noreply, act(event, params, socket, socket.assigns)}
 
-  defp act("sheet", %{"name" => "options"}, s, _), do: assign(s, sheet: "options")
+  defp act("sheet", %{"name" => name}, s, _) when name in ~w(options saved time),
+    do: assign(s, sheet: name)
+
+  # Saving does not touch the conversation: it can happen while an answer arrives.
+  defp act("save", %{"id" => id}, s, a) do
+    with %{} = dish <- Invention.dish(a.chat, id),
+         {:ok, body} <- Invention.save(a.body, dish, a.today) do
+      Board.save(s, body, message: "Salvato. Lo ritrovi quando scegli un pranzo o una cena.")
+    else
+      nil -> put_flash(s, :error, "Piatto non più disponibile.")
+      {:error, message} -> put_flash(s, :error, message)
+    end
+  end
+
+  defp act("unsave", %{"id" => id}, s, a) do
+    if is_map_key(Invention.saved(a.body), id),
+      do: Board.save(s, Invention.unsave(a.body, id), message: "Tolto dai piatti salvati."),
+      else: s
+  end
 
   defp act("delete", _, s, a) do
     s = if match?({_, _}, a.busy), do: cancel_async(s, a.busy), else: s
@@ -116,7 +135,7 @@ defmodule DispensaWeb.InventionLive do
   defp act("home-only", _, s, a), do: Board.save(s, Map.put(a.body, "home_only", not a.home))
 
   defp act("choose", %{"id" => id}, s, a) do
-    dish = Invention.dish(a.chat, id)
+    dish = Invention.dish(a.chat, id) || Enum.find(a.saved, &(&1["id"] == id))
 
     cond do
       is_nil(dish) ->
@@ -129,7 +148,7 @@ defmodule DispensaWeb.InventionLive do
         put_flash(s, :error, reason)
 
       true ->
-        choose(s, a, Invention.recipe(dish, a.slot))
+        choose(s, a, dish)
     end
   end
 
@@ -141,11 +160,18 @@ defmodule DispensaWeb.InventionLive do
   defp act("start", _, s, _),
     do: put_flash(s, :error, "Per inventare un piatto serve il consenso all’invio dei dati.")
 
+  defp act("time", %{"time" => value}, s, a) do
+    if is_binary(a.chat["consent_on"]) and open?(a) and
+         List.keymember?(Invention.times(), value, 0),
+       do: s |> assign(sheet: nil) |> keep(Map.put(a.chat, "time", value)),
+       else: s
+  end
+
   defp act("compose", %{"text" => text}, s, _) when is_binary(text),
     do: assign(s, input: String.slice(text, 0, 2000))
 
   defp act("say", %{"text" => text}, s, a) when is_binary(text) do
-    with true <- is_binary(a.chat["consent_on"]) and open?(a),
+    with true <- is_binary(a.chat["consent_on"]) and is_binary(time(a)) and open?(a),
          {:ok, chat} <- Talk.add_user(a.chat, text) do
       s = keep(s, chat)
 
@@ -182,21 +208,27 @@ defmodule DispensaWeb.InventionLive do
     end
   end
 
-  defp choose(s, a, recipe) do
-    meal = %{"id" => recipe["id"], "items" => recipe["items"], "pin" => true}
-    recipes = Map.put(a.recipes, recipe["id"], recipe)
+  # How long the person said they have. A conversation begun before the question
+  # existed goes on with the time of the meal.
+  defp time(%{chat: %{"time" => value}}), do: value
+  defp time(%{chat: %{"messages" => []}}), do: nil
+  defp time(%{current: %{time: value}}), do: value
+
+  defp choose(s, a, dish) do
+    meal = %{"id" => dish["id"], "items" => dish["items"], "pin" => true}
     week = Kitchen.week_id(a.date)
     empty = %{"meals" => %{}, "modes" => %{}, "seed" => 1}
+    body = Invention.remember(a.body, dish)
+    recipes = Map.merge(a.recipes, body["recipes"])
 
     body =
-      a.body
-      |> put_in(["recipes", recipe["id"]], recipe)
+      body
       |> Map.update!("weeks", &Map.put_new(&1, week, empty))
       |> Kitchen.put_meal(a.date, a.slot, meal, recipes)
       |> Kitchen.prune_dynamic_recipes()
 
     Board.save(s, body,
-      message: "#{slotname(a.slot)}: #{recipe["name"]}.",
+      message: "#{slotname(a.slot)}: #{dish["name"]}.",
       undo: true,
       to: TodayLive.path(a.date, a.slot, a.today)
     )
@@ -225,7 +257,7 @@ defmodule DispensaWeb.InventionLive do
         meals: a.day.meals,
         eaten: a.day.eaten,
         target: a.day.target,
-        minutes: Times.limit(a.current.time),
+        minutes: Times.limit(time(a)),
         soon: Map.keys(Board.soon(a))
       })
 
@@ -279,7 +311,37 @@ defmodule DispensaWeb.InventionLive do
 
   defp chips(a) do
     last = List.last(a.chat["messages"])
-    if a.busy || a.failed || last["role"] != "assistant", do: [], else: last["chips"] || []
+    dishes = Enum.find(Enum.reverse(a.chat["messages"]), & &1["dishes"])
+
+    # The dishes above were made for another time.
+    again =
+      if is_map_key(dishes || %{}, "limit") and dishes["limit"] != Times.limit(time(a)),
+        do: ["Tre idee per il tempo che ho"],
+        else: []
+
+    if a.busy || a.failed || last["role"] != "assistant",
+      do: [],
+      else: again ++ (last["chips"] || [])
+  end
+
+  defp saved?(saved, dish), do: Enum.any?(saved, &(&1["id"] == dish["id"]))
+
+  attr :value, :string, default: nil
+
+  defp time_options(assigns) do
+    ~H"""
+    <div class="options four" role="group" aria-label="Quanto tempo hai?">
+      <button
+        :for={{value, text, detail} <- Invention.times()}
+        type="button"
+        phx-click="time"
+        phx-value-time={value}
+        aria-pressed={@value && to_string(@value == value)}
+      >
+        <b>{text}</b><small>{detail}</small>
+      </button>
+    </div>
+    """
   end
 
   attr :dish, :map, required: true
@@ -290,6 +352,8 @@ defmodule DispensaWeb.InventionLive do
   attr :open, :boolean, required: true
   attr :obstacle, :string, default: nil, doc: "why it cannot be chosen now"
   attr :busy, :boolean, required: true
+  attr :saved, :boolean, required: true
+  attr :id, :string, default: "piatto", doc: "a saved dish may be on the page twice"
 
   defp dish_card(%{dish: dish, foods: foods, stock: stock} = assigns) do
     items = Map.take(dish["items"], Map.keys(foods))
@@ -309,12 +373,12 @@ defmodule DispensaWeb.InventionLive do
       )
 
     ~H"""
-    <article class="dish" id={"piatto-#{@dish["id"]}"} aria-labelledby={"nome-#{@dish["id"]}"}>
+    <article class="dish" id={"#{@id}-#{@dish["id"]}"} aria-labelledby={"#{@id}-nome-#{@dish["id"]}"}>
       <header>
         <.plate pieces={@pieces} size={64} rim={false} />
         <div>
-          <small>{String.capitalize(@dish["style"])}</small>
-          <h2 id={"nome-#{@dish["id"]}"}>{@dish["name"]}</h2>
+          <small :if={@dish["style"]}>{String.capitalize(@dish["style"])}</small>
+          <h2 id={"#{@id}-nome-#{@dish["id"]}"}>{@dish["name"]}</h2>
         </div>
       </header>
       <div class="figures">
@@ -322,7 +386,7 @@ defmodule DispensaWeb.InventionLive do
         <div><span class="big">{n(@totals.protein)} g</span><small>proteine</small></div>
         <div><span class="big">{minutes(@dish["minutes"])}</span><small>minuti</small></div>
       </div>
-      <p :if={@dish["why"] != ""}>{@dish["why"]}</p>
+      <p :if={@dish["why"] not in [nil, ""]}>{@dish["why"]}</p>
       <ul class="ingredients">
         <li :for={piece <- @pieces}>
           <span>
@@ -360,6 +424,15 @@ defmodule DispensaWeb.InventionLive do
         phx-disable-with="Un momento…"
       >
         Scelgo questo
+      </button>
+      <button
+        type="button"
+        class="secondary wide"
+        phx-click={if @saved, do: "unsave", else: "save"}
+        phx-value-id={@dish["id"]}
+      >
+        <.icon name={if @saved, do: "close", else: "star"} size={20} />
+        {if @saved, do: "Togli dai salvati", else: "Salva per un altro pasto"}
       </button>
     </article>
     """

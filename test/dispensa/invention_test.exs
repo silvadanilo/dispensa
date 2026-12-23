@@ -253,4 +253,88 @@ defmodule Dispensa.InventionTest do
     assert Invention.delete(:home) == :ok
     assert Invention.load(:home).body["consent_on"] == nil
   end
+
+  test "little time brings prepared vegetables, more time fresh ones first" do
+    role = fn {_, food} -> Dispensa.Bands.info(food).role end
+    fresh = ~w(fr-cavolo-nero fr-broccoli patate)
+    prepared = ~w(insalata tg-bonduelle-ratatouille)
+    offered = fn minutes, changes -> Invention.offered(%{meal(changes) | minutes: minutes}) end
+
+    for minutes <- [5, 15] do
+      list = offered.(minutes, %{})
+      for id <- fresh, do: refute(is_map_key(list, id), id)
+      for id <- prepared, do: assert(is_map_key(list, id), id)
+      assert Enum.any?(list, &(role.(&1) == :frozen_vegetable))
+      # What is already at home stays: the person may ask for it.
+      assert is_map_key(offered.(minutes, %{"stock" => %{"fr-broccoli" => 300}}), "fr-broccoli")
+    end
+
+    for minutes <- [30, nil] do
+      list = offered.(minutes, %{})
+      for id <- fresh ++ prepared, do: assert(is_map_key(list, id), id)
+      # In December there are no fresh courgettes.
+      refute is_map_key(list, "fr-zucchine")
+    end
+
+    # A vote does not make a cauliflower faster, a dish to correct keeps it.
+    loved = %{"ratings" => %{"fr-broccoli" => 5}}
+    refute is_map_key(offered.(15, loved), "fr-broccoli")
+    assert is_map_key(offered.(30, loved), "fr-broccoli")
+    named = meal() |> Map.put(:named, ["fr-broccoli"]) |> Invention.offered()
+    assert is_map_key(named, "fr-broccoli")
+
+    simulate(invents())
+    {:ok, _} = Invention.reply(:home, asked(), %{meal() | minutes: 30})
+    facts = Jason.decode!(hd(request()["input"])["content"])
+    assert facts["tempo"] == "con calma"
+    line = &Enum.find(facts["prodotti"], fn line -> String.starts_with?(line, &1 <> " |") end)
+    assert line.("fr-broccoli") =~ "| fresca |"
+    assert line.("insalata") =~ "| pronta |"
+  end
+
+  test "a saved dish waits for another meal, inside the rules of the person" do
+    simulate(invents())
+    meal = meal()
+    {:ok, chat} = Invention.reply(:home, asked(), meal)
+    [dish, other, _] = last(chat)["dishes"]
+    {:ok, body} = Invention.save(meal.body, dish, @today)
+    {:ok, body} = Invention.save(body, other, @today)
+    assert Invention.save(body, other, @today) == {:ok, body}
+    assert [_, _] = Invention.saved_dishes(body)
+
+    find = fn body, slot, ask ->
+      ask = Map.merge(%{home: false, with: [], query: ""}, ask)
+      foods = meal.foods
+      found = Dispensa.Offers.find(body, @today, slot, foods, body["recipes"], @today, ask)
+      for %{recipe: r} <- found.saved, do: r["name"]
+    end
+
+    assert find.(body, "dinner", %{}) == [other["name"], dish["name"]] |> Enum.sort(:desc)
+    assert find.(body, "breakfast", %{}) == []
+    assert find.(body, "lunch", %{query: "golosa"}) == ["Pasta golosa"]
+    assert find.(body, "lunch", %{with: ["fr-broccoli"]}) == []
+    assert find.(%{body | "stock" => %{}}, "lunch", %{home: true}) == []
+    assert length(find.(body, "lunch", %{home: true})) == 2
+    refused = Map.put(body, "ratings", %{"sedanini" => 1})
+    assert find.(refused, "lunch", %{}) == []
+    assert find.(put_in(body["plan"]["avoid"], ["tofu"]), "lunch", %{}) == []
+    hated = Map.put(body, "recipe_ratings", %{dish["id"] => 1})
+    assert find.(hated, "lunch", %{}) == [other["name"]]
+
+    # The model knows them, so as not to propose them again.
+    simulate(invents())
+    {:ok, _} = Invention.reply(:home, asked(), %{meal | body: body})
+    request()
+    names = Jason.decode!(hd(request()["input"])["content"])["piatti_salvati"]
+    assert Enum.sort(names) == Enum.sort([dish["name"], other["name"]])
+
+    refute is_map_key(Invention.unsave(body, dish["id"])["recipes"], dish["id"])
+    kept = Invention.unsave(hated, dish["id"])
+    assert is_map_key(kept["recipes"], dish["id"])
+    refute is_map_key(Invention.saved(kept), dish["id"])
+
+    many = Map.new(1..60, &{"r#{&1}", %{"saved" => "2026-12-01"}})
+    assert {:error, message} = Invention.save(%{body | "recipes" => many}, dish, @today)
+    assert message =~ "60 piatti"
+  end
 end
