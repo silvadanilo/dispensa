@@ -232,7 +232,9 @@ defmodule DispensaWeb.ProductParts do
       <div class="at-home">
         <div>
           <h2>In casa</h2>
-          <small class="muted">{stock_text(@quantity, @food)}</small>
+          <small class="muted">
+            {if @quantity > 0, do: stock_text(@quantity, @food), else: "Per ora non ne hai"}
+          </small>
         </div>
         <.stepper food={@food} quantity={@quantity} />
       </div>

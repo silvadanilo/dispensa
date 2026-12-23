@@ -59,3 +59,14 @@
 .offer{display:flex;align-items:center;gap:14px}
 .offer .plate{flex:none}
 .offer>div{display:grid;gap:4px}
+
+/* the catalogue */
+.how-many{float:right;font-weight:500}
+.band-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.band-links a{min-height:84px;padding:12px 20px;display:flex;flex-direction:column;justify-content:space-between;background:var(--band);color:var(--on-band);text-decoration:none}
+.band-links b{font-size:18px;line-height:1.15;font-stretch:84%}
+.band-links span{font-size:15px}
+.kcal-100{flex:none;display:grid;justify-items:end;font-size:19px;line-height:1.05;font-weight:700;font-stretch:80%;font-variant-numeric:tabular-nums}
+.kcal-100 small{font-size:12px;font-weight:500;color:var(--muted)}
+.archive-note{padding-block:12px;font-size:15px}
+.exact.code{grid-template-columns:minmax(0,1fr) auto}
