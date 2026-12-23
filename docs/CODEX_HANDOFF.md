@@ -4,7 +4,7 @@ Ultima verifica del 23 dicembre 2026. Questa pagina integra il [README](../READM
 
 ## Seconda proteina a mano, 23 dicembre 2026
 
-Ramo `feat/seconda-proteina`, in pull request. Non ancora su `master`. Danilo mangia anche due proteine diverse nello stesso pasto: a mano il pulsante è ora «Un’altra proteina», con qualsiasi proteina accanto a quella che c’è, anche se è un legume. La seconda ha circa mezza porzione; una proteina principale aggiunta accanto a soli legumi tiene la sua. I menu automatici non cambiano: affiancano solo i legumi ([Pieces](../lib/dispensa/pieces.ex)).
+Ramo `feat/seconda-proteina`, unito in `master` con la [PR 16](https://github.com/silvadanilo/dispensa/pull/16) dopo il via libera; l’esito del deploy è nelle run di GitHub Actions. Danilo mangia anche due proteine diverse nello stesso pasto: a mano il pulsante è ora «Un’altra proteina», con qualsiasi proteina accanto a quella che c’è, anche se è un legume. La seconda ha circa mezza porzione; una proteina principale aggiunta accanto a soli legumi tiene la sua. I menu automatici non cambiano: affiancano solo i legumi ([Pieces](../lib/dispensa/pieces.ex)).
 
 ## Contorno di legumi, 23 dicembre 2026
 
