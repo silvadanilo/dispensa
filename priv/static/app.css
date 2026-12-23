@@ -238,7 +238,7 @@ input[type=date]{appearance:none}
   display:flex;align-items:center;gap:12px;text-align:left;text-decoration:none;
 }
 .row .pack{width:42px;height:42px}
-.row .text{flex:1;min-width:0;display:grid;gap:1px}
+.row .text{flex:1;min-width:0;display:grid;gap:1px;overflow-wrap:anywhere}
 .row .text>b{font-size:17px;line-height:1.2;font-weight:600}
 .row .text>small{color:var(--muted);line-height:1.3}
 .row .count{flex:none;font-size:24px;line-height:1;font-weight:800;font-stretch:78%;font-variant-numeric:tabular-nums}
