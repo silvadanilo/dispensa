@@ -4,7 +4,7 @@ Applicazione privata, su invito. Tutto parte da una consulenza alimentare: ne es
 
 | Sezione | A che cosa serve |
 |---|---|
-| **Oggi** | Il prossimo piatto, a pezzi: proteina, verdura, base, tocco. Ogni pezzo si cambia, si aggiunge o si toglie da solo. Accanto alla proteina può stare un piccolo contorno di legumi, per esempio edamame con una cotoletta. Dal calendario in alto si apre la **Settimana**. |
+| **Oggi** | Il prossimo piatto, a pezzi: proteina, verdura, base, tocco. Ogni pezzo si cambia, si aggiunge o si toglie da solo. Accanto alla proteina può starne una seconda, in porzione più piccola: a mano una qualsiasi, nei menu automatici un contorno di legumi, per esempio edamame con una cotoletta. Dal calendario in alto si apre la **Settimana**. |
 | **Spesa** | Che cosa comprare da oggi in avanti, negozio per negozio. |
 | **+** | Una riga per tutto quello che succede: «pizza e una birra», «finito il lievito», «peso 78,1». |
 | **In casa** | Le scorte, e tutti i piatti che si possono fare adesso. Da qui si aprono i **Prodotti**. |

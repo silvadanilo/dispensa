@@ -114,14 +114,14 @@ defmodule Dispensa.Pieces do
 
   @doc """
   The bands a plate could still receive. A soup or a ready meal is complete.
-  "L" stands for legumes beside the protein.
+  "L" stands for a second protein beside the one that is there.
   """
   def open_bands(items, foods) do
     infos = for piece <- list(items, foods), do: piece.info
     bands = for info <- infos, do: info.band
-    side = if Plates.takes_side?(infos), do: ["L"], else: []
+    second = if Enum.count(bands, &(&1 == "P")) == 1, do: ["L"], else: []
 
-    if "U" in bands or "C" in bands, do: [], else: (~w(P V B T) -- bands) ++ side
+    if "U" in bands or "C" in bands, do: [], else: (~w(P V B T) -- bands) ++ second
   end
 
   @doc "The dish with `id` replaced by another product, in the quantity that fits."
@@ -130,7 +130,7 @@ defmodule Dispensa.Pieces do
          %{} = old <- kitchen.foods[id],
          false <- is_map_key(items, new) do
       rest = Map.delete(items, id)
-      info = portion_info(kitchen, rest, Bands.info(food))
+      info = portion_info(kitchen, rest, Bands.info(food), false)
       qty = quantity(kitchen, food, info, {old, items[id]})
       Map.put(rest, new, qty)
     else
@@ -144,30 +144,44 @@ defmodule Dispensa.Pieces do
         items
 
       food ->
-        info = portion_info(kitchen, items, Bands.info(food))
+        info = portion_info(kitchen, items, Bands.info(food), true)
         Map.put_new(items, new, quantity(kitchen, food, info, nil))
     end
   end
 
-  # Legumes that join a main protein come in the serving of a side.
-  defp portion_info(kitchen, others, info) do
-    infos = for {id, _} <- others, food = kitchen.foods[id], do: Bands.info(food)
+  # Legumes beside another protein come in the serving of a side. So does any
+  # second protein that is added, unless it joins only legumes: it leads then.
+  defp portion_info(kitchen, others, info, added?) do
+    proteins = proteins(kitchen, others)
 
-    if Plates.side_role?(info.role) and Plates.takes_side?(infos),
-      do: Map.put(info, :side, true),
-      else: info
+    side? =
+      info.band == "P" and proteins != [] and
+        (Plates.side_role?(info.role) or (added? and main_protein?(proteins)))
+
+    if side?, do: Map.put(info, :side, true), else: info
   end
+
+  defp proteins(kitchen, items) do
+    for {id, _} <- items, food = kitchen.foods[id], info = Bands.info(food), info.band == "P" do
+      info
+    end
+  end
+
+  defp main_protein?(proteins), do: Enum.any?(proteins, &(not Plates.side_role?(&1.role)))
 
   # --------------------------------------------------------------- choice
 
   defp ranked(kitchen, rest, wanted, old) do
     context = context(kitchen, rest)
+    # Beside a main protein, legumes are the first second protein to offer.
+    legumes_first? = wanted.band == "L" and main_protein?(proteins(kitchen, rest))
 
     for {id, food} <- kitchen.foods,
         not is_map_key(rest, id),
         old == nil or id != elem(old, 0)["id"],
         info = Bands.info(food),
         same_place?(info, wanted),
+        wanted.band != "L" or info.family not in context.others,
         suits?(context, id, food, info) do
       home = (kitchen.body["stock"][id] || 0) > 0
 
@@ -175,13 +189,13 @@ defmodule Dispensa.Pieces do
         id: id,
         food: food,
         info: info,
-        qty: quantity(kitchen, food, portion_info(kitchen, rest, info), old),
+        qty: quantity(kitchen, food, portion_info(kitchen, rest, info, old == nil), old),
         home: home,
         basket: id in context.basket,
         score: score(context, id, food, info)
       }
     end
-    |> Enum.sort_by(&{-&1.score, &1.id})
+    |> Enum.sort_by(&{legumes_first? and not Plates.side_role?(&1.info.role), -&1.score, &1.id})
     |> distinct()
     |> Enum.take(kitchen[:limit] || @limit)
   end
@@ -209,7 +223,8 @@ defmodule Dispensa.Pieces do
 
   # In a plate every product of the band competes, as in the menu. Elsewhere
   # only what plays the same part, such as a yogurt for a yogurt.
-  defp same_place?(info, %{role: nil, band: "L"}), do: Plates.side_role?(info.role)
+  defp same_place?(info, %{role: nil, band: "L"}),
+    do: info.band == "P" and Plates.role?(info.role)
 
   defp same_place?(info, %{role: nil, band: band}),
     do: info.band == band and Plates.role?(info.role)
