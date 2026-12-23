@@ -106,6 +106,22 @@ defmodule Dispensa.AiClient do
     end
   end
 
+  @doc "The JSON object a finished generation was asked for, or :error."
+  def json(%{"status" => "completed", "output" => items}) when is_list(items) do
+    texts =
+      for %{"type" => "message", "content" => content} when is_list(content) <- items,
+          %{"type" => "output_text", "text" => text} when is_binary(text) <- content,
+          do: text
+
+    with [json] <- texts, {:ok, %{} = data} <- Jason.decode(json) do
+      {:ok, data}
+    else
+      _ -> :error
+    end
+  end
+
+  def json(_), do: :error
+
   # Accept only canonical mono 16 kHz, 16-bit PCM. Validate against actual
   # sample bytes, not browser timers, compressed file sizes or claimed duration.
   def transcribe(

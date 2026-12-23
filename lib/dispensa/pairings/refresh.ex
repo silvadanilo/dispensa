@@ -1,13 +1,15 @@
 defmodule Dispensa.Pairings.Refresh do
   @moduledoc """
-  Keeps the pairings up to date. The catalogue grows by itself: when a kind of
-  product that nobody has judged appears, a small model says what it goes with
-  and `Dispensa.Pairings` remembers the answer. Until then the new product is
-  neutral, so the menus never wait for it.
+  Keeps the menus in step with the catalogue, which grows by itself. Every
+  night `Dispensa.Discovery.Roles` finds a place on the plate for new products
+  with an unusual name. Then, when a kind of product that nobody has judged
+  appears, a small model says what it goes with and `Dispensa.Pairings`
+  remembers the answer. Until then the new kind is neutral, so the menus never
+  wait for it.
 
-  Most nights there is nothing to ask and nothing is spent. The request uses
+  Most nights there is nothing to ask and nothing is spent. The requests use
   the metered budget of the owner, only after the owner has accepted the
-  external service in the consultation, and carries names of kinds of food:
+  external service in the consultation, and carry public product labels:
   no votes, no stock, no personal data.
   """
   use Oban.Worker,
@@ -16,6 +18,7 @@ defmodule Dispensa.Pairings.Refresh do
     unique: [period: 72_000, states: [:scheduled, :available, :executing, :retryable]]
 
   alias Dispensa.{AiAccess, AiClient, Bands, Consultation, Discovery, Pairings, Plan, Planner}
+  alias Dispensa.Discovery.Roles
 
   @batch 6
   @pairs 60
@@ -24,7 +27,7 @@ defmodule Dispensa.Pairings.Refresh do
   @impl true
   def perform(_job) do
     # The next night tries again: there is no reason to insist.
-    run()
+    catch_up()
     :ok
   end
 
@@ -46,6 +49,22 @@ defmodule Dispensa.Pairings.Refresh do
   @doc "Whether the owner has connected the service and accepted to use it."
   def allowed?,
     do: AiClient.available?() and is_binary(Consultation.load(:home).body["consent_on"])
+
+  @doc """
+  All that the catalogue is waiting for: a place for the new products, then
+  what they go with. Returns `{:ok, products, judgements}`, `:off` or
+  `{:error, message}`.
+  """
+  def catch_up do
+    if allowed?() do
+      placed = Roles.run()
+
+      # Without an answer on the products, the known kinds can still be judged.
+      with {:ok, judged} <- run(), {:ok, products} <- placed, do: {:ok, products, judged}
+    else
+      :off
+    end
+  end
 
   @doc """
   Judge the next few kinds. Returns `{:ok, count}` with the judgements stored,
@@ -88,7 +107,7 @@ defmodule Dispensa.Pairings.Refresh do
     bands = for {band, families} <- known, family <- families, into: %{}, do: {family, band}
     kinds = Map.new(new, fn {family, band, _} -> {family, band} end)
 
-    with {:ok, judged} when is_list(judged) <- parse(response) do
+    with {:ok, %{"judgements" => judged}} when is_list(judged) <- AiClient.json(response) do
       rows =
         for %{"family" => family, "pairs" => pairs} when is_list(pairs) <- judged,
             band = kinds[family],
@@ -102,17 +121,6 @@ defmodule Dispensa.Pairings.Refresh do
       _ -> {:error, "Risposta incompleta. Gli abbinamenti restano quelli di prima."}
     end
   end
-
-  defp parse(%{"status" => "completed", "output" => items}) when is_list(items) do
-    texts =
-      for %{"type" => "message", "content" => content} when is_list(content) <- items,
-          %{"type" => "output_text", "text" => text} when is_binary(text) <- content,
-          do: text
-
-    with [json] <- texts, {:ok, %{"judgements" => rows}} <- Jason.decode(json), do: {:ok, rows}
-  end
-
-  defp parse(_), do: :error
 
   @names %{
     "P" => "proteine",

@@ -5,7 +5,7 @@ defmodule Dispensa.Discovery do
   errors, redeploys and incomplete feeds. Changes never regenerate a menu.
   """
   alias Dispensa.{Kitchen, Repo}
-  alias Dispensa.Discovery.{Client, Enrichment, Index, Koro, Off, Screen}
+  alias Dispensa.Discovery.{Client, Enrichment, Index, Koro, Off, Roles, Screen}
   import Ecto.Query
   @sources ~w(index barcode koro)
   @prefix "catalog.v1."
@@ -36,7 +36,7 @@ defmodule Dispensa.Discovery do
   end
 
   defp states do
-    keys = Enum.map(@sources, &(@prefix <> &1))
+    keys = Enum.map(["roles" | @sources], &(@prefix <> &1))
 
     Repo.all(from d in Kitchen, where: d.key in ^keys)
     |> Map.new(&{String.replace_prefix(&1.key, @prefix, ""), &1.body})
@@ -51,6 +51,7 @@ defmodule Dispensa.Discovery do
       |> add_discovered(get_in(state, ["barcode", "added"]) || %{})
       |> add_discovered(get_in(state, ["koro", "added"]) || %{})
       |> Enrichment.merge(enrichment)
+      |> Roles.merge(state["roles"]["roles"] || %{})
 
     seen = Screen.known(foods)
     checks = get_in(state, ["barcode", "checks"]) || %{}

@@ -708,9 +708,8 @@ defmodule Dispensa.Happened do
   end
 
   defp estimated(response) do
-    with text when is_binary(text) <- output(response),
-         {:ok, %{"name" => name} = data} when is_binary(name) and name != "" <-
-           Jason.decode(text),
+    with {:ok, %{"name" => name} = data} when is_binary(name) and name != "" <-
+           AiClient.json(response),
          true <- Enum.all?(@macros ++ ~w(low high), &(is_number(data[&1]) and data[&1] >= 0)),
          true <-
            data["kcal"] <= 3000 and data["low"] <= data["kcal"] and data["kcal"] <= data["high"],
@@ -722,18 +721,6 @@ defmodule Dispensa.Happened do
       _ -> :error
     end
   end
-
-  defp output(%{"status" => "completed", "output" => output}) when is_list(output) do
-    Enum.find_value(output, fn
-      %{"type" => "message", "content" => [%{"type" => "output_text", "text" => text} | _]} ->
-        text
-
-      _ ->
-        nil
-    end)
-  end
-
-  defp output(_), do: nil
 
   @doc "A food whose values come from the person or from an estimate."
   def typed(name, serving, base, source) do

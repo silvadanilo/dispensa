@@ -9,7 +9,8 @@ defmodule DispensaWeb.SettingsLive do
 
   import DispensaWeb.Display, only: [n: 1, budget: 1]
   import DispensaWeb.Parts
-  alias Dispensa.{AiAccess, AiClient, Kitchen, Pairings, Stores}
+  alias Dispensa.{AiAccess, AiClient, Discovery, Kitchen, Pairings, Stores}
+  alias Dispensa.Discovery.Roles
   alias DispensaWeb.Board
 
   @impl true
@@ -21,7 +22,7 @@ defmodule DispensaWeb.SettingsLive do
        changed: false,
        dish: nil,
        ai: AiClient.available?(),
-       unjudged: [],
+       waiting: [],
        judging: false,
        env_key: AiAccess.environment?()
      )}
@@ -105,15 +106,11 @@ defmodule DispensaWeb.SettingsLive do
   end
 
   defp act("sheet", %{"name" => "key"}, s, %{scope: :home} = a),
-    do: assign(s, sheet: "key", unjudged: Pairings.Refresh.pending(a.foods))
+    do: assign(s, sheet: "key", waiting: waiting(a.foods))
 
-  # A new kind of product is judged at night. Whoever cannot wait asks now.
-  defp act("judge", _, s, %{scope: :home, ai: true, judging: false} = a) do
-    foods = a.foods
-
-    s
-    |> assign(judging: true)
-    |> start_async(:judge, fn -> Pairings.Refresh.run(foods) end)
+  # New products are studied at night. Whoever cannot wait asks now.
+  defp act("judge", _, s, %{scope: :home, ai: true, judging: false}) do
+    s |> assign(judging: true) |> start_async(:judge, &Pairings.Refresh.catch_up/0)
   end
 
   defp act("sheet", %{"name" => name}, s, _) when name in ~w(dishes how key),
@@ -123,15 +120,15 @@ defmodule DispensaWeb.SettingsLive do
 
   @impl true
   def handle_async(:judge, result, s) do
-    s = assign(s, judging: false, unjudged: Pairings.Refresh.pending(s.assigns.foods))
+    s = assign(s, judging: false, waiting: waiting(Discovery.current().foods))
 
     {:noreply,
      case result do
-       {:ok, {:ok, 0}} ->
-         put_flash(s, :info, "Nessun abbinamento da aggiungere.")
+       {:ok, {:ok, 0, 0}} ->
+         put_flash(s, :info, "Nessuna novità da aggiungere.")
 
-       {:ok, {:ok, n}} ->
-         put_flash(s, :info, "#{n} abbinamenti aggiunti. Valgono dal prossimo menù.")
+       {:ok, {:ok, products, pairs}} ->
+         put_flash(s, :info, "#{learned(products, pairs)}. Valgono dal prossimo menù.")
 
        {:ok, :off} ->
          put_flash(s, :error, "Prima apri la consulenza e accetta l’uso di OpenAI.")
@@ -142,6 +139,22 @@ defmodule DispensaWeb.SettingsLive do
        {:exit, _} ->
          put_flash(s, :error, "Non ci sono riuscito. Riprova più tardi.")
      end}
+  end
+
+  # What the nightly job still has to study, in words.
+  defp waiting(foods) do
+    products = for food <- Roles.pending(foods), do: food["name"]
+    kinds = for {family, _, _} <- Pairings.Refresh.pending(foods), do: family
+    Enum.take(products ++ kinds, 12)
+  end
+
+  defp learned(products, pairs) do
+    [
+      products > 0 && count(products, "prodotto riconosciuto", "prodotti riconosciuti"),
+      pairs > 0 && count(pairs, "abbinamento aggiunto", "abbinamenti aggiunti")
+    ]
+    |> Enum.filter(& &1)
+    |> Enum.join(", ")
   end
 
   defp shops(s, a, chosen, strict) do

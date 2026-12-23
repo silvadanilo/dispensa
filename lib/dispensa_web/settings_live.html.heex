@@ -245,17 +245,17 @@
           <button :if={@ai} name="mode" value="remove" class="secondary">Togli la chiave</button>
         </form>
 
-        <h3>Abbinamenti</h3>
+        <h3>Prodotti nuovi</h3>
         <p>
-          Dispensa sa che cosa sta bene con che cosa per {length(Dispensa.Pairings.families())} tipi di prodotto. Quando ne arriva uno nuovo nel catalogo, di notte un modello lo giudica con pochi centesimi del tuo budget. Invia solo il nome del tipo, niente di tuo.
+          Dispensa sa che cosa sta bene con che cosa per {length(Pairings.families())} tipi di prodotto. Quando nel catalogo ne arriva uno nuovo, di notte un modello capisce che posto ha nel piatto e con cosa si abbina. Costa pochi centesimi del tuo budget e invia solo dati di etichette pubbliche, niente di tuo.
         </p>
-        <p :if={@unjudged == []}>Ora non ce n’è nessuno da giudicare.</p>
-        <div :if={@unjudged != []} class="stack">
+        <p :if={@waiting == []}>Ora non c’è niente da studiare.</p>
+        <div :if={@waiting != []} class="stack">
           <p>
-            Da giudicare: {Enum.map_join(@unjudged, ", ", &elem(&1, 0))}. Fino ad allora sono neutri.
+            Da studiare: {Enum.join(@waiting, ", ")}. Fino ad allora sono neutri o restano fuori dai piatti.
           </p>
           <button :if={@ai} type="button" class="secondary" phx-click="judge" disabled={@judging}>
-            {if @judging, do: "Ci sto pensando…", else: "Giudicali adesso"}
+            {if @judging, do: "Ci sto pensando…", else: "Studiali adesso"}
           </button>
         </div>
       <% end %>

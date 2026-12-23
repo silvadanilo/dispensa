@@ -478,11 +478,8 @@ defmodule Dispensa.Consultation do
 
   # ------------------------------------------------------------------ parse
 
-  defp parse(%{"status" => "completed", "output" => items}) when is_list(items) do
-    messages = for %{"type" => "message", "content" => content} <- items, do: content
-
-    with [[%{"type" => "output_text", "text" => json}]] when is_binary(json) <- messages,
-         {:ok, %{"caution" => caution, "reply" => reply} = answer} <- Jason.decode(json),
+  defp parse(response) do
+    with {:ok, %{"caution" => caution, "reply" => reply} = answer} <- AiClient.json(response),
          true <- is_boolean(caution),
          true <- caution or valid_text?(reply, 1500),
          true <- is_map(answer["fields"] || %{}) do
@@ -498,8 +495,6 @@ defmodule Dispensa.Consultation do
       _ -> :error
     end
   end
-
-  defp parse(_), do: :error
 
   defp chips(list) when is_list(list) do
     list

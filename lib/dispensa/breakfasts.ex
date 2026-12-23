@@ -77,6 +77,9 @@ defmodule Dispensa.Breakfasts do
   @per_pattern 10
   @proteins ~w(yogurt drink cereal toast bread dessert bar)a
 
+  @doc "Roles that can be a piece of a breakfast or a snack."
+  def roles, do: for({_, {roles, _}} <- @pieces, role <- roles, uniq: true, do: role)
+
   @doc "Techniques of the older generator with the same products as these."
   def replaces, do: ~w(yogurt porridge pane-frutta tartine gallette crema-legumi frutta-crema)
 
