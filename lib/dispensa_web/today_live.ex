@@ -699,6 +699,31 @@ defmodule DispensaWeb.TodayLive do
     |> Enum.take(8)
   end
 
+  @doc """
+  The results, each with what tells two of the same name apart: the brand or
+  else the shop, and the pack when that is not enough.
+  """
+  def found(a) do
+    foods = products(a)
+    twins = Enum.frequencies_by(foods, &twin_key/1)
+
+    for food <- foods do
+      pack = food["pack"]
+      size = if twins[twin_key(food)] > 1 and is_number(pack), do: "#{fmt(pack)} #{food["unit"]}"
+      detail = [whose(food), size] |> Enum.reject(&(&1 in [nil, ""])) |> Enum.join(", ")
+      {food, Bands.short(food, 40), detail}
+    end
+  end
+
+  defp twin_key(food),
+    do: {String.downcase(Bands.short(food, 40)), String.downcase(whose(food))}
+
+  defp whose(food) do
+    if food["brand"] in [nil, "", "Generico"],
+      do: DispensaWeb.ProductParts.place(food),
+      else: food["brand"]
+  end
+
   # Anche «cotoletta» deve trovare «Cotolette»: oltre alle lettere scritte vale
   # una parola intera con la stessa radice, al singolare o al plurale.
   defp same_root?(text, word) do

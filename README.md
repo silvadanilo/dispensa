@@ -35,7 +35,7 @@ In 16 settimane simulate con un piano da 2.450 kcal, senza niente in casa e con 
 
 **Oggi** mostra il prossimo pasto da segnare. In alto ci sono i valori di quel pasto e una frase sulla giornata intera. Le barre di calorie e proteine stanno più in basso, in **La giornata**: mostrano quello che hai mangiato, quello previsto e la linea del piano.
 
-Le frecce su ogni pezzo propongono un’alternativa che tiene conto di quello che hai in casa e della spesa, con una quantità che conserva l’energia del pasto. **Un tocco** aggiunge un condimento, la × toglie un pezzo. In **Quantità → Aggiungi un prodotto** si cerca per nome e marca: il singolare trova anche il plurale («cotoletta» trova «Cotolette») e l’elenco mostra i primi otto risultati, prima quelli in casa.
+Le frecce su ogni pezzo propongono un’alternativa che tiene conto di quello che hai in casa e della spesa, con una quantità che conserva l’energia del pasto. **Un tocco** aggiunge un condimento, la × toglie un pezzo. In **Quantità → Aggiungi un prodotto** si cerca per nome e marca: il singolare trova anche il plurale («cotoletta» trova «Cotolette») e l’elenco mostra i primi otto risultati, prima quelli in casa. Sotto ogni nome c’è la marca, o il negozio se la marca manca; due risultati ancora uguali riportano anche il formato.
 
 **Scegli un altro piatto** apre l’elenco di quello che si può mangiare a quel pasto: prima i piatti per cui hai già tutto, poi quelli con qualcosa da comprare, con scritto che cosa. Si parte da un prodotto che hai in casa oppure si scrivono il nome di un piatto o qualche ingrediente. I piatti votati «Preferito» sono i primi.
 

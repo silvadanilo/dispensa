@@ -2,6 +2,12 @@
 
 Ultima verifica del 23 dicembre 2026. Questa pagina integra il [README](../README.md). Verificare sempre i riferimenti Git prima di riprendere il lavoro. Le sezioni numerate riportano lo storico.
 
+## Marca nei risultati di «Quantità», 23 dicembre 2026
+
+Ramo `feat/marca-nei-risultati`, unito in `master` con la [PR 21](https://github.com/silvadanilo/dispensa/pull/21) dopo il via libera; l’esito del deploy è nelle run di GitHub Actions. Nella ricerca di **Quantità → Aggiungi un prodotto** comparivano pulsanti con lo stesso nome per prodotti diversi. Ora ogni risultato ha sotto il nome la marca, o il negozio se manca, e il formato quando nome e marca coincidono. La scheda scelta, nell’elenco sopra, mostra ancora solo il nome.
+
+Restano due schede Vemondo per le cotolette: `off-4056489469087` («Cotolette vegetali», `manual_only`, mai proposta dalle frecce) e `cotolette-vemondo`. Se le scorte sono sulla vecchia, vanno spostate a mano sulla nuova.
+
 ## Limite di tempo di un test lento, 23 dicembre 2026
 
 Ramo `fix/timeout-cooking-test`, unito in `master` con la [PR 20](https://github.com/silvadanilo/dispensa/pull/20) dopo il via libera; l’esito del deploy è nelle run di GitHub Actions. Anche la run su `5792e5a` (51389678970) è fallita per lo stesso timeout, quindi la ricerca al singolare è in `master` ma non in produzione. Il test «a single well-stocked retailer…» ha ora 180 secondi invece di 60: le verifiche non cambiano. Resta aperto capire quanto tempo richiede la generazione di una settimana con il catalogo ampliato.
