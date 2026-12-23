@@ -9,7 +9,7 @@ defmodule DispensaWeb.ShopLive do
 
   import DispensaWeb.Display, except: [icon: 1]
   import DispensaWeb.Parts
-  alias Dispensa.{Bands, Costs, Dishes, Kitchen, Packs, Product, Swaps}
+  alias Dispensa.{Bands, Costs, Dishes, Finder, Kitchen, Packs, Product, Swaps}
   alias DispensaWeb.Board
 
   @longest 21
@@ -416,24 +416,6 @@ defmodule DispensaWeb.ShopLive do
   defp anywhere?(%{shop: "Base", food: food}), do: food["brand"] not in [nil, "", "Generico"]
   defp anywhere?(_), do: false
 
-  defp shop_name("Base"), do: "Ovunque"
-  defp shop_name("Altro"), do: "Altro negozio"
-  defp shop_name(name), do: name
-
-  defp dishes_with(a, id) do
-    for {date, slot, meal} <- Swaps.uses(a.body, a.recipes, a.today, a.days, id) do
-      recipe = Kitchen.recipe(meal, a.recipes)
-      food = a.foods[id]
-      qty = Kitchen.items(meal, a.recipes)[id]
-
-      %{
-        when: "#{String.capitalize(said(date, a.today))} a #{String.downcase(slotname(slot))}",
-        name: recipe["name"],
-        qty: "#{fmt(Product.round_qty(qty))} #{food["unit"]}"
-      }
-    end
-  end
-
   defp reason(%{kind: :salt} = swap) do
     under = if swap.before >= 5 and swap.after < 5, do: ", sotto i 5 consigliati", else: ""
     "Il sale scende da #{d(swap.before)} a #{d(swap.after)} g al giorno#{under}."
@@ -477,18 +459,8 @@ defmodule DispensaWeb.ShopLive do
   defp found(%{query: query}) when byte_size(query) < 3, do: []
 
   defp found(a) do
-    words = a.query |> String.downcase() |> String.split(~r/\s+/u, trim: true)
-
-    for {id, food} <- a.foods,
-        is_nil(food["duplicate_of"]),
-        text = String.downcase("#{food["name"]} #{food["brand"]}"),
-        Enum.all?(words, &String.contains?(text, &1)) do
-      {id, food}
-    end
-    |> Enum.sort_by(fn {id, food} ->
-      {Dispensa.Stores.outside?(food, a.body["stores"]["preferred"]), String.length(food["name"]),
-       id}
-    end)
-    |> Enum.take(5)
+    for food <-
+          Finder.search(a.foods, a.query, preferred: a.body["stores"]["preferred"], limit: 5),
+        do: {food["id"], food}
   end
 end

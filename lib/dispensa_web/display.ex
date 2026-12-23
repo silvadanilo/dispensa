@@ -183,6 +183,11 @@ defmodule DispensaWeb.Display do
 
   def halves(_, _), do: nil
 
+  @doc "The name of a shop as it is written in a list."
+  def shop_name("Base"), do: "Ovunque"
+  def shop_name("Altro"), do: "Altro negozio"
+  def shop_name(name), do: name
+
   @doc "A short name for a product, without the commercial details."
   defdelegate label(food, info), to: Dispensa.Bands, as: :name
 

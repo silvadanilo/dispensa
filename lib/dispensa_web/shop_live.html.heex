@@ -321,8 +321,8 @@
           <.icon name="plus" />
         </button>
       </div>
-      <ul :if={dishes_with(assigns, @product.id) != []} class="ingredients">
-        <li :for={use <- dishes_with(assigns, @product.id)}>
+      <ul :if={Board.uses(assigns, @product.id, @days) != []} class="ingredients">
+        <li :for={use <- Board.uses(assigns, @product.id, @days)}>
           <span><b>{use.when}</b> <br />{use.name}</span><b>{use.qty}</b>
         </li>
       </ul>

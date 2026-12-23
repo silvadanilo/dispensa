@@ -45,7 +45,8 @@ defmodule DispensaWeb.Router do
     live_session :menu, on_mount: [{DispensaWeb.Auth, :require_ready}] do
       live "/", TodayLive, :index
       live "/settimana", WeekLive, :index
-      live "/spesa", ShopLive, :index
+      live "/spesa", ShopLive
+      live "/casa", PantryLive, :index
       live "/vecchia", HomeLive, :index
       live "/correzioni", ChangesLive, :index
       live "/fuori-menu", OffMenuLive, :index

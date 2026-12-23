@@ -11,9 +11,20 @@ defmodule DispensaWeb.Board do
   import Phoenix.LiveView
 
   import DispensaWeb.Display,
-    only: [today_in_rome: 0, slotname: 1, dayname: 1, said: 2, label: 2]
+    only: [today_in_rome: 0, slotname: 1, dayname: 1, said: 2, label: 2, fmt: 1]
 
-  alias Dispensa.{Bands, Costs, Discovery, Extras, Kitchen, Pieces, Planner, Times}
+  alias Dispensa.{
+    Bands,
+    Costs,
+    Discovery,
+    Extras,
+    Kitchen,
+    Pieces,
+    Planner,
+    Product,
+    Swaps,
+    Times
+  }
 
   @callback load(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
 
@@ -406,4 +417,16 @@ defmodule DispensaWeb.Board do
   def basket(a, days \\ 7), do: Kitchen.basket(a.body, a.foods, a.recipes, a.today, days)
 
   def hints(a, week), do: Costs.planning(a.body, a.foods, week, a.today)
+
+  @doc "The dishes of the next days that use a product, ready to be listed."
+  def uses(a, id, days \\ 7) do
+    for {date, slot, meal} <- Swaps.uses(a.body, a.recipes, a.today, days, id) do
+      %{
+        when: "#{String.capitalize(said(date, a.today))} a #{String.downcase(slotname(slot))}",
+        name: Kitchen.recipe(meal, a.recipes)["name"],
+        qty:
+          "#{fmt(Product.round_qty(Kitchen.items(meal, a.recipes)[id]))} #{a.foods[id]["unit"]}"
+      }
+    end
+  end
 end

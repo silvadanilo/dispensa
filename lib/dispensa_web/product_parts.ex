@@ -1,0 +1,459 @@
+defmodule DispensaWeb.ProductParts do
+  @moduledoc """
+  The product sheet and its commands, shared by «In casa» and «Prodotti»: what
+  is at home, how often the person wants it, the label and where every value
+  comes from.
+  """
+  use Phoenix.Component
+
+  import DispensaWeb.Display, except: [icon: 1]
+  import DispensaWeb.Parts
+
+  import Phoenix.LiveView, only: [put_flash: 3]
+
+  alias Dispensa.Discovery.Screen
+  alias Dispensa.{Bands, Kitchen, Nutrients, Packs, Pairings, Portions, Product, Stores}
+  alias DispensaWeb.Board
+
+  # ---------------------------------------------------------------- commands
+
+  @doc "Handle a command of the sheet, or nil when the event is not one of these."
+  def act(event, params, socket, assigns)
+
+  def act("product", %{"id" => id}, s, a),
+    do: if(a.foods[id], do: assign(s, product: id, sheet: "product"), else: s)
+
+  def act("stock", %{"id" => id, "dir" => dir}, s, a) when dir in ~w(up down) do
+    if food = a.foods[id] do
+      before = a.body["stock"][id] || 0
+      stock(s, a, food, step(before, food, dir), before)
+    else
+      s
+    end
+  end
+
+  def act("stock-exact", %{"qty" => raw, "unit" => unit}, s, a) do
+    food = a.foods[a.product]
+
+    with count when is_number(count) <- Product.number(raw, 0, 100_000),
+         quantity when is_number(quantity) <- Packs.amount(count, unit, food),
+         true <- quantity <= 100_000 do
+      stock(s, a, food, quantity, nil)
+    else
+      _ -> put_flash(s, :error, "Scrivi una quantità valida, per esempio 1,5.")
+    end
+  end
+
+  def act("gone", %{"id" => id}, s, a),
+    do: if(a.foods[id], do: stock(s, a, a.foods[id], 0, 1), else: s)
+
+  def act("soon", %{"id" => id}, s, a) do
+    soon = a.body["use_soon"] || %{}
+
+    soon =
+      if is_map_key(soon, id),
+        do: Map.delete(soon, id),
+        else: Map.put(soon, id, Date.to_iso8601(a.today))
+
+    if a.foods[id], do: Board.save(s, Map.put(a.body, "use_soon", soon)), else: s
+  end
+
+  def act("rate", %{"field" => "ratings", "id" => id, "vote" => vote}, s, a) do
+    with %{} = food <- a.foods[id],
+         {vote, ""} when vote in 0..5 <- Integer.parse(to_string(vote)) do
+      body = Kitchen.rating(a.body, "ratings", id, vote, a.recipes, a.today)
+      removed = body["weeks"] != a.body["weeks"]
+
+      s
+      |> Board.save(body, message: voted(food, vote, removed), undo: true)
+      |> then(&if(removed, do: Board.prepare(&1, week_ahead(a.today)), else: &1))
+    else
+      _ -> s
+    end
+  end
+
+  def act("whole", %{"id" => id}, s, a) do
+    food = a.foods[id]
+    on = !is_map_key(a.body["use_whole"] || %{}, id)
+
+    if food && !personal?(a, id) && Portions.whole_pack(food),
+      do: Board.save(s, Kitchen.use_whole(a.body, id, on)),
+      else: s
+  end
+
+  def act("to-list", %{"id" => id}, s, a) do
+    if food = a.foods[id] do
+      item = %{"id" => Product.uid(), "name" => name(food), "food" => id, "done" => false}
+      list = Enum.reject(a.body["list"] || [], &(&1["food"] == id)) ++ [item]
+
+      Board.save(s, Map.put(a.body, "list", list),
+        message: "#{name(food)}: aggiunto alla lista della spesa.",
+        undo: true
+      )
+    else
+      s
+    end
+  end
+
+  def act(_, _, _, _), do: nil
+
+  defp stock(s, _, _, same, same), do: s
+
+  defp stock(s, a, food, quantity, _) do
+    id = food["id"]
+    body = put_in(a.body, ["stock", id], quantity)
+
+    if quantity > 0 do
+      Board.save(s, body)
+    else
+      body
+      |> Map.update("use_soon", %{}, &Map.delete(&1, id))
+      |> then(&Board.save(s, &1, message: "#{name(food)}: finito.", undo: true))
+    end
+  end
+
+  # Half a pack at a time, on the halves. Without a known pack, 50 g or 50 ml.
+  defp step(quantity, food, dir) do
+    half = half(food)
+
+    next =
+      if dir == "up",
+        do: (trunc(quantity / half + 0.001) + 1) * half,
+        else: max((ceil(quantity / half - 0.001) - 1) * half, 0)
+
+    Product.round_qty(min(next, 100_000))
+  end
+
+  defp half(food) do
+    case Packs.piece(food) || food["pack"] do
+      size when is_number(size) and size > 0 -> size / 2
+      _ -> 50
+    end
+  end
+
+  defp voted(food, 0, _), do: "#{name(food)}: voto tolto."
+
+  defp voted(food, 1, true),
+    do: "#{name(food)}: non te lo propongo più. Cambio i piatti che lo usavano."
+
+  defp voted(food, 1, _), do: "#{name(food)}: non te lo propongo più."
+  defp voted(food, vote, _), do: "#{name(food)}: #{String.downcase(vote_name(vote))}."
+
+  defp week_ahead(today), do: for(i <- 0..6, do: Date.add(today, i))
+  defp personal?(a, id), do: is_map_key(a.body["foods"] || %{}, id)
+  def name(food), do: label(food, Bands.info(food))
+
+  # ------------------------------------------------------------------- stock
+
+  attr :food, :map, required: true
+  attr :quantity, :any, required: true
+
+  @doc "Half packs up and down. The weight underneath is the one the planner uses."
+  def stepper(assigns) do
+    assigns =
+      assign(assigns,
+        name: name(assigns.food),
+        count: halves(assigns.quantity, Packs.piece(assigns.food) || assigns.food["pack"])
+      )
+
+    ~H"""
+    <div class="half-steps">
+      <button
+        type="button"
+        class="round"
+        phx-click="stock"
+        phx-value-id={@food["id"]}
+        phx-value-dir="down"
+        aria-label={"Togli mezza confezione di #{@name}"}
+        disabled={@quantity <= 0}
+      >
+        <.icon name="minus" />
+      </button>
+      <span :if={@count} class="count">{@count}</span>
+      <span :if={!@count} class="count weight">{fmt(@quantity)}<small>{@food["unit"]}</small></span>
+      <button
+        type="button"
+        class="round"
+        phx-click="stock"
+        phx-value-id={@food["id"]}
+        phx-value-dir="up"
+        aria-label={"Aggiungi mezza confezione di #{@name}"}
+      >
+        <.icon name="plus" />
+      </button>
+    </div>
+    """
+  end
+
+  # ------------------------------------------------------------------- sheet
+
+  attr :id, :string, required: true
+  attr :body, :map, required: true
+  attr :foods, :map, required: true
+  attr :uses, :list, default: [], doc: "coming dishes with this product: when, name, qty"
+  slot :actions
+
+  def product_sheet(assigns) do
+    food = assigns.foods[assigns.id]
+    info = Bands.info(food)
+    quantity = assigns.body["stock"][assigns.id] || 0
+    unit = Packs.natural(quantity, food)
+
+    assigns =
+      assign(assigns,
+        food: food,
+        info: info,
+        personal: personal?(assigns, assigns.id),
+        quantity: quantity,
+        unit: unit,
+        count: Packs.count(quantity, unit, food),
+        whole: Portions.whole_pack(food),
+        partners: partners(assigns, info),
+        cooking: Screen.requires_cooking?(food)
+      )
+
+    ~H"""
+    <.sheet id="prodotto" title={label(@food, @info)}>
+      <div class="product-id">
+        <.pack info={@info} />
+        <div>
+          <p>{@food["name"]}</p>
+          <p class="muted">{place(@food)}</p>
+          <span :if={@info.role} class="kind" data-band={@info.band}>{@info.label}</span>
+        </div>
+      </div>
+      <p :if={@personal} class="note">
+        È un prodotto tuo: lo usi nei piatti che componi tu, non nelle proposte automatiche.
+      </p>
+      <p :if={@cooking} class="note">
+        {@food["label_instructions"] || "Va cotto prima di mangiarlo."}
+      </p>
+
+      <div class="at-home">
+        <div>
+          <h2>In casa</h2>
+          <small class="muted">{stock_text(@quantity, @food)}</small>
+        </div>
+        <.stepper food={@food} quantity={@quantity} />
+      </div>
+      <details>
+        <summary>Scrivi la quantità precisa</summary>
+        <form id="scorta-form" class="exact" phx-submit="stock-exact">
+          <label>
+            Quantità
+            <input
+              id={"scorta-#{@id}-#{@quantity}"}
+              name="qty"
+              inputmode="decimal"
+              value={fmt(@count)}
+              maxlength="8"
+              autocomplete="off"
+            />
+          </label>
+          <label>
+            Unità
+            <select name="unit">
+              <option
+                :for={{unit, size} <- Packs.units(@food)}
+                value={unit}
+                selected={unit == @unit}
+              >
+                {stock_unit(unit, size, @food)}
+              </option>
+            </select>
+          </label>
+          <button class="secondary small">Salva</button>
+        </form>
+      </details>
+      <label :if={@quantity > 0} class="check">
+        <input
+          type="checkbox"
+          phx-click="soon"
+          phx-value-id={@id}
+          checked={is_map_key(@body["use_soon"] || %{}, @id)}
+        />
+        <span>Da finire presto. Le prossime proposte lo usano per primo.</span>
+      </label>
+      <label :if={@whole && !@personal} class="check">
+        <input
+          type="checkbox"
+          phx-click="whole"
+          phx-value-id={@id}
+          checked={is_map_key(@body["use_whole"] || %{}, @id)}
+        />
+        <span>
+          Usa per intero. Quando entra in un piatto si finiscono tutti i {fmt(@whole)} {@food["unit"]}, o quello che resta della confezione aperta.
+        </span>
+      </label>
+
+      <h2>Quanto spesso lo vuoi</h2>
+      <.votes field="ratings" id={@id} value={@body["ratings"][@id]} />
+
+      <ul :if={@uses != []} class="ingredients" aria-label="Nei prossimi piatti">
+        <li :for={use <- @uses}>
+          <span><b>{use.when}</b> <br />{use.name}</span><b>{use.qty}</b>
+        </li>
+      </ul>
+      <p :if={@partners != []}>
+        Sta bene con {Enum.join(@partners, ", ")}.
+      </p>
+
+      <h2>Per 100 {@food["unit"]}</h2>
+      <.values food={@food} />
+      <p :if={@food["estimated"]} class="muted">
+        Valori stimati o da verificare sulla confezione.
+      </p>
+      <.label_details food={@food} personal={@personal} />
+      {render_slot(@actions)}
+    </.sheet>
+    """
+  end
+
+  # Families that go very well with this one, through a product at home first.
+  defp partners(a, %{family: family}) when is_binary(family) do
+    table = Pairings.table()
+
+    for {id, food} <- a.foods,
+        (a.body["stock"][id] || 0) > 0,
+        info = Bands.info(food),
+        info.family not in [nil, family],
+        score = Pairings.score(table, family, info.family),
+        score >= 2 do
+      {-score, info.family, String.downcase(label(food, info))}
+    end
+    |> Enum.sort()
+    |> Enum.uniq_by(&elem(&1, 1))
+    |> Enum.take(4)
+    |> Enum.map(&elem(&1, 2))
+  end
+
+  defp partners(_, _), do: []
+
+  @doc "Brand and shops of a product in one line."
+  def place(food) do
+    shops = Stores.outlets(food)
+    brand = food["brand"]
+
+    [if(brand not in [nil, "", "Generico"] and brand not in shops, do: brand) | shops]
+    |> Enum.reject(&is_nil/1)
+    |> Enum.map_join(", ", &shop_name/1)
+  end
+
+  attr :food, :map, required: true
+
+  def values(assigns) do
+    ~H"""
+    <dl class="values">
+      <div :for={{key, name, unit} <- shown(@food)}>
+        <dt>{name}</dt>
+        <dd>
+          {Nutrients.format(rounded(@food[key]))}<small :if={is_number(@food[key])}>{unit}</small>
+        </dd>
+      </div>
+    </dl>
+    <p :if={is_nil(@food["salt"]) or is_nil(@food["fiber"])} class="muted">
+      Il trattino vuol dire che l’etichetta non lo dichiara.
+    </p>
+    """
+  end
+
+  defp shown(food) do
+    main = [
+      {"kcal", "Energia", "kcal"},
+      {"protein", "Proteine", "g"},
+      {"carbs", "Carboidrati", "g"},
+      {"fat", "Grassi", "g"}
+    ]
+
+    others =
+      for {key, name, unit} <- Nutrients.fields(),
+          key in ~w(fiber salt) or is_number(food[key]),
+          do: {key, name, unit}
+
+    main ++ others
+  end
+
+  defp rounded(value) when is_float(value), do: Float.round(value, 2)
+  defp rounded(value), do: value
+
+  attr :food, :map, required: true
+  attr :personal, :boolean, default: false
+
+  @doc "Ingredients, allergens and the sources of each value, with their licences."
+  def label_details(assigns) do
+    ~H"""
+    <details class="label">
+      <summary>Ingredienti e fonti</summary>
+      <div class="stack">
+        <p :if={@food["evidence"] == "label"}>
+          Open Food Facts riporta il marchio vegan ma non elenca gli ingredienti. Controlla sulla confezione allergeni e ingredienti che vuoi evitare.
+        </p>
+        <p :if={@food["evidence"] != "label"}>
+          {if @food["ingredients"] in [nil, ""],
+            do: "Ingredienti non indicati.",
+            else: @food["ingredients"]}
+        </p>
+        <p :if={@personal && @food["reason"]} class="note">Nota della fonte: {@food["reason"]}</p>
+        <p :if={@personal && @food["allergens"]}>
+          Allergeni secondo Open Food Facts: {@food[
+            "allergens"
+          ]}
+        </p>
+        <p :if={@food["traces"]}>Possibili tracce: {@food["traces"]}</p>
+        <p :if={@food["gluten"]}>Contiene o può contenere glutine.</p>
+        <p :if={@food["nutrition_note"]} class="note">{@food["nutrition_note"]}</p>
+        <p :if={@food["net_g"]}>
+          Peso netto {fmt(@food["net_g"])} g, sgocciolato {fmt(@food["drained_g"])} g.
+        </p>
+        <p :if={@food["pack_estimated"]}>Un pezzo pesa circa {fmt(@food["pack"])} {@food["unit"]}.</p>
+        <p :if={@food["barcode"]} class="muted">Codice a barre {@food["barcode"]}</p>
+        <p :if={@food["article_codes"]} class="muted">
+          Codice articolo {@food["store"]} {Enum.join(@food["article_codes"], " o ")}
+        </p>
+        <p :if={@food["discovered"]} class="muted">
+          Scheda raccolta in automatico{if @food["off_checked"],
+            do: " e con valori controllati su Open Food Facts",
+            else: ": confronta ingredienti e valori con la confezione"}.
+        </p>
+        <ul class="sources">
+          <li :for={{name, url} <- sources(@food)}>
+            <a href={url} target="_blank" rel="noopener noreferrer">{name}</a>
+          </li>
+        </ul>
+        <p :if={sources(@food) == [] and is_binary(@food["source"])} class="muted">
+          Fonte: {@food["source"]}
+        </p>
+      </div>
+    </details>
+    """
+  end
+
+  # The licences ask for the name of the source next to the data.
+  defp sources(food) do
+    off = food["off_nutrients"] && "https://it.openfoodfacts.org/product/" <> food["barcode"]
+
+    [
+      {source_name(food["source"], food), food["source"]},
+      {"Open Food Facts, ODbL", food["off_source"]},
+      {"SpesaVeg, ODbL", food["index_source"]},
+      {"Open Food Facts, ODbL (altri valori)", off},
+      {"Fonte dei valori nutrizionali", food["nutrition_source"]},
+      {"Foto degli ingredienti", food["ingredients_source"]},
+      {"Formato indicato da #{food["store"]}", food["pack_source"]}
+      | for({store, url} <- food["also_at"] || %{}, do: {"Scheda su #{store}", url})
+    ]
+    |> Enum.filter(fn {_, url} -> is_binary(url) and String.starts_with?(url, "https://") end)
+    |> Enum.uniq_by(&elem(&1, 1))
+  end
+
+  defp source_name(url, food) when is_binary(url) do
+    cond do
+      String.contains?(url, "openfoodfacts.org/") -> "Open Food Facts, ODbL"
+      String.contains?(url, "altroconsumo.it/") -> "Altroconsumo"
+      String.contains?(url, "spesaveg.com/") -> "SpesaVeg, ODbL"
+      true -> "Scheda su #{food["store"]}"
+    end
+  end
+
+  defp source_name(_, _), do: nil
+end
