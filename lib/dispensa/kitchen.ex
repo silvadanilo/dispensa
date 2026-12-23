@@ -383,6 +383,7 @@ defmodule Dispensa.Kitchen do
   Nothing is written. Asked for by the person, so a pinned dish can change too.
 
   * `:count`: how many at most;
+  * `:same`: the dish of now is an answer too, as when it is looked for by name;
   * `:home`: only with what is at home now, in quantities that are there;
   * `:with`: sets of products, the dish has at least one of each;
   * `:minutes`: `:any` for no limit instead of the time of the meal;
@@ -401,7 +402,9 @@ defmodule Dispensa.Kitchen do
         else: body
 
     now = body["recipes"][meal["id"]] || recipes[meal["id"]] || %{}
-    request = request(body, week, foods, recipes, {:swap, k, nil, false}, today, [])
+    same = asked[:same] == true
+    filters = if same, do: [avoid: []], else: []
+    request = request(body, week, foods, recipes, {:swap, k, nil, false}, today, filters)
 
     must = asked[:with] || []
     opts = Map.put(request.opts, :must, must)
@@ -437,7 +440,7 @@ defmodule Dispensa.Kitchen do
       %{meal: planned_meal(recipe, serving, home), recipe: recipe}
     end)
     # Two products of the same kind make two dishes with the same name.
-    |> Enum.reject(&(&1.recipe["name"] == now["name"]))
+    |> Enum.reject(&(not same and &1.recipe["name"] == now["name"]))
     |> Enum.uniq_by(& &1.recipe["name"])
     |> Enum.take(count)
   end

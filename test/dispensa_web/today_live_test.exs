@@ -381,6 +381,28 @@ defmodule DispensaWeb.TodayLiveTest do
     assert Kitchen.load(:home) == saved
   end
 
+  test "a search finds the dish of now, and says when a choice of the person hides one", %{
+    conn: conn
+  } do
+    shops = %{"preferred" => ["Tigros"], "strict" => true}
+    stock = Map.delete(@stock, "sedanini")
+    ready(&Map.merge(&1, %{"stock" => stock, "stores" => shops}))
+    view = open(conn, "dinner")
+    [now] = texts(view, ".why button")
+    view |> element("button[phx-value-name=ideas]") |> render_click()
+    render_async(view, 20_000)
+    refute has_element?(view, "#idee .idea", "già in programma")
+    search(view, "tempeh funghi")
+    assert has_element?(view, "#piatti-home .idea", ~r/#{now}\s+già in programma/)
+
+    search(view, "sedanini di lenticchie")
+    assert has_element?(view, "#idee", "Nessun piatto con «sedanini di lenticchie»: si trova da")
+    assert has_element?(view, "#idee a[href='/impostazioni']", "Cambia i tuoi negozi")
+    search(view, "seitan inesistente")
+    assert has_element?(view, "#idee", "Nessun piatto con «seitan inesistente».")
+    refute has_element?(view, "#idee a[href='/impostazioni']")
+  end
+
   test "with only what is at home, the dish says what is missing and the list has the rest", %{
     conn: conn,
     today: today
@@ -483,6 +505,8 @@ defmodule DispensaWeb.TodayLiveTest do
     render_async(view, 20_000)
     assert has_element?(view, "#idee [role=switch][aria-checked=true]")
     assert has_element?(view, "#idee button[phx-value-id=tempeh][aria-pressed=true]")
+    # What the person came with opens the row, where it can be taken away.
+    assert ["tempeh" | _] = view |> render() |> ids("#idee button[phx-click=with]")
     assert [_ | _] = texts(view, "#piatti-home .idea b")
     refute body()["home_only"]
     view |> element(".rest .meal-row a", "Colazione") |> render_click()

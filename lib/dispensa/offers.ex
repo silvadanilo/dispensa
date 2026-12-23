@@ -13,7 +13,19 @@ defmodule Dispensa.Offers do
   a limit any more: the dish says how long it takes and the person decides. The
   lists follow the stock of the moment, and nothing is saved.
   """
-  alias Dispensa.{Bands, Breakfasts, Costs, Finder, Kitchen, Planner, Plates, Stock, Times}
+  alias Dispensa.{
+    Bands,
+    Breakfasts,
+    Costs,
+    Finder,
+    Kitchen,
+    Plan,
+    Planner,
+    Plates,
+    Stock,
+    Stores,
+    Times
+  }
 
   @main ~w(lunch dinner)
   # More than anyone reads, so that the length of a list is the real number.
@@ -32,9 +44,9 @@ defmodule Dispensa.Offers do
     day = Date.day_of_week(date) - 1
     limit = Times.limit(Kitchen.meal_mode(body, week, {day, slot}))
     stock = at_home(body, foods, date, today)
-    words = words(ask.query)
+    says = if words(ask.query) == [], do: %{}, else: said(foods)
+    words = words(ask.query, Map.values(says) ++ for({_, r} <- recipes, do: plain(r["name"])))
     free? = ask.with != [] or words != []
-    says = if words == [], do: %{}, else: Map.new(foods, fn {id, food} -> {id, text(food)} end)
     asked? = &asked?(&1, ask.with, words, says)
 
     # A dish has at least one product for each word.
@@ -61,8 +73,8 @@ defmodule Dispensa.Offers do
       |> Enum.filter(&elem(&1, 1))
       |> Task.async_stream(
         fn {list, options} ->
-          options =
-            Keyword.merge([with: groups, minutes: if(free?, do: :any), only: asked?], options)
+          common = [with: groups, minutes: if(free?, do: :any), only: asked?, same: free?]
+          options = Keyword.merge(common, options)
 
           key = Kitchen.key({day, slot})
           {list, Kitchen.ideas(body, week, key, foods, recipes, today, options)}
@@ -106,14 +118,27 @@ defmodule Dispensa.Offers do
     for word <- Finder.words(query), String.length(word) > 2, word not in @joining, do: word
   end
 
+  # One carrot is found among the carrots: a word that nobody wrote like that
+  # loses its last letter.
+  defp words(query, texts) do
+    for word <- words(query) do
+      if String.length(word) < 5 or Enum.any?(texts, &String.contains?(&1, word)),
+        do: word,
+        else: String.slice(word, 0..-2//1)
+    end
+  end
+
+  defp said(foods), do: Map.new(foods, fn {id, food} -> {id, text(food)} end)
+  defp plain(text), do: Finder.plain(text || "")
+
   # What a product can be called: name, brand, kind.
   defp text(food) do
     info = Bands.info(food)
-    Finder.plain("#{food["name"]} #{food["brand"]} #{info.label} #{info.family}")
+    plain("#{food["name"]} #{food["brand"]} #{info.label} #{info.family}")
   end
 
   defp asked?(dish, ids, words, says) do
-    name = if words == [], do: "", else: Finder.plain(dish.name)
+    name = if words == [], do: "", else: plain(dish.name)
 
     Enum.all?(ids, &List.keymember?(dish.parts, &1, 0)) and
       Enum.all?(words, fn word ->
@@ -171,5 +196,41 @@ defmodule Dispensa.Offers do
       "V" not in bands and "B" not in bands -> :side
       true -> :other
     end
+  end
+
+  @doc """
+  The choice of the person that keeps the words of a search out of every dish:
+  `:never` for a food they refused, `{:shops, names}` for one sold only outside
+  the shops they allow. Nil when there is no such reason.
+  """
+  def barred(body, foods, query) do
+    if words(query) != [], do: barring(body, foods, query, said(foods))
+  end
+
+  defp barring(body, foods, query, says) do
+    avoided = Plan.containing(foods, body["plan"]["avoid"])
+    shops = if body["stores"]["strict"] == true, do: body["stores"]["preferred"], else: []
+
+    Enum.find_value(words(query, Map.values(says)), fn word ->
+      found =
+        for {id, text} <- says, String.contains?(text, word) do
+          food = foods[id]
+
+          cond do
+            body["ratings"][id] == 1 or id in avoided -> :never
+            (body["stock"][id] || 0) > 0 -> :free
+            Stores.outside?(food, shops) -> {:shops, Stores.outlets(food)}
+            true -> :free
+          end
+        end
+
+      sold = for {:shops, names} <- found, name <- names, uniq: true, do: name
+
+      cond do
+        found == [] or :free in found -> nil
+        sold == [] -> :never
+        true -> {:shops, Enum.sort(sold)}
+      end
+    end)
   end
 end

@@ -584,7 +584,7 @@ defmodule DispensaWeb.TodayLive do
   defp choose_among(s, ids \\ []) do
     s
     |> assign(sheet: "ideas", offers: nil, asked: nil, shown: DishSheet.first())
-    |> ask(%{with: ids, query: ""})
+    |> ask(%{with: ids, query: "", lead: ids})
   end
 
   defp ask(s, ask), do: s |> assign(ask: ask, shown: DishSheet.first()) |> look()
@@ -606,7 +606,7 @@ defmodule DispensaWeb.TodayLive do
 
       true ->
         %{body: body, date: date, foods: foods, recipes: recipes, today: today} = a
-        slot = a.current.slot
+        %{slot: slot, name: now} = a.current
         # What was found in another kitchen is no longer a choice.
         offers = if a.asked && elem(a.asked, 0) == kitchen, do: a.offers
 
@@ -618,16 +618,20 @@ defmodule DispensaWeb.TodayLive do
 
           body
           |> Offers.find(date, slot, foods, recipes, today, ask)
-          |> DishSheet.rows(body, foods, stock)
+          |> DishSheet.rows(body, foods, stock, now)
         end)
     end
   end
 
   defp look(s), do: s
 
-  defp starters(a) do
-    for id <- Offers.starters(a.body, a.foods, a.current.slot, Board.soon(a)) do
-      {id, label(a.foods[id], Bands.info(a.foods[id]))}
+  # A product brought from «In casa» opens the row, and what is asked for stays in
+  # sight, to be taken away, even if it is finished meanwhile.
+  defp starters(%{ask: ask} = a) do
+    ids = Offers.starters(a.body, a.foods, a.current.slot, Board.soon(a))
+
+    for id <- Enum.uniq(ask.lead ++ ids ++ ask.with), food = a.foods[id] do
+      {id, label(food, Bands.info(food))}
     end
   end
 

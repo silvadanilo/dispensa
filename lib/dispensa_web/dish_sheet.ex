@@ -20,8 +20,11 @@ defmodule DispensaWeb.DishSheet do
 
   def more(shown, _), do: shown
 
-  @doc "The dishes of `Dispensa.Offers` with what a line says about each."
-  def rows(offers, body, foods, stock) do
+  @doc """
+  The dishes of `Dispensa.Offers` with what a line says about each. `now` is the
+  name of the dish that the meal already has.
+  """
+  def rows(offers, body, foods, stock, now) do
     Map.new(offers, fn {list, ideas} ->
       {list,
        for %{meal: meal, recipe: recipe} <- ideas do
@@ -35,6 +38,7 @@ defmodule DispensaWeb.DishSheet do
            pieces: Pieces.list(items, foods),
            totals: Planner.totals(foods, items),
            minutes: recipe["total"],
+           now: recipe["name"] == now,
            buy: for(id <- Offers.lacking(items, stock), do: product(foods[id])),
            vote: vote(body["recipe_ratings"][recipe["id"]])
          }
@@ -51,11 +55,12 @@ defmodule DispensaWeb.DishSheet do
   attr :day, :string, required: true, doc: "as it is said: oggi, domani, giovedì 24"
   attr :time, :string, required: true
   attr :ask, :map, required: true, doc: "home, with, query"
-  attr :offers, :map, default: nil, doc: "from rows/4, nil while looking"
+  attr :offers, :map, default: nil, doc: "from rows/5, nil while looking"
   attr :looking, :boolean, default: false
   attr :shown, :map, required: true
   attr :starters, :list, required: true, doc: "products at home, `{id, name}`"
   attr :none, :atom, required: true, doc: "from Dispensa.Offers.why_none/3"
+  attr :barred, :any, default: nil, doc: "from Dispensa.Offers.barred/3"
 
   def dish_sheet(assigns) do
     assigns =
@@ -106,11 +111,12 @@ defmodule DispensaWeb.DishSheet do
             Guarda anche con qualcosa da comprare
           </button>
         </div>
-        <p :if={!@ask.home and @lists == [] and !@looking}>
-          {if @asked,
-            do: "Nessun piatto con #{@asked}.",
-            else: "In questo tempo non trovo altro. Dai più tempo al pasto o scrivi cosa ti va."}
-        </p>
+        <div :if={!@ask.home and @lists == [] and !@looking} class="stack none">
+          <p>{nothing(@asked, @barred)}</p>
+          <.link :if={match?({:shops, _}, @barred)} navigate="/impostazioni" class="secondary">
+            Cambia i tuoi negozi
+          </.link>
+        </div>
         <section :for={{list, title, rows} <- @lists} id={"piatti-#{list}"} aria-label={title}>
           <h2>{title} <small :if={list == :home}>{count(rows, @limit, @asked)}</small></h2>
           <button
@@ -165,7 +171,13 @@ defmodule DispensaWeb.DishSheet do
         true -> "#{minutes(row.minutes)} min"
       end
 
-    ["#{n(row.totals.kcal)} kcal", "#{n(row.totals.protein)} g di proteine", time, row.vote]
+    [
+      if(row.now, do: "già in programma"),
+      "#{n(row.totals.kcal)} kcal",
+      "#{n(row.totals.protein)} g di proteine",
+      time,
+      row.vote
+    ]
     |> Enum.filter(& &1)
     |> Enum.join(", ")
   end
@@ -202,6 +214,19 @@ defmodule DispensaWeb.DishSheet do
     do: "Una proteina c’è, ma niente da metterci accanto: bastano una verdura o del riso."
 
   defp none(_, _), do: "Con quello che hai in casa, in questo tempo, non esce un altro piatto."
+
+  # A choice made some time ago is easy to forget.
+  defp nothing(nil, _),
+    do: "In questo tempo non trovo altro. Dai più tempo al pasto o scrivi cosa ti va."
+
+  defp nothing(asked, :never),
+    do: "Nessun piatto con #{asked}: è tra i cibi che hai escluso."
+
+  defp nothing(asked, {:shops, shops}),
+    do:
+      "Nessun piatto con #{asked}: si trova da #{Enum.join(shops, ", ")}, fuori dai tuoi negozi."
+
+  defp nothing(asked, _), do: "Nessun piatto con #{asked}."
 
   defp the("lunch"), do: "il pranzo"
   defp the(slot), do: "la #{String.downcase(slotname(slot))}"

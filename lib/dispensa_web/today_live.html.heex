@@ -332,6 +332,7 @@
       shown={@shown}
       starters={starters(assigns)}
       none={Offers.why_none(@body, @foods, @current.slot)}
+      barred={Offers.barred(@body, @foods, @ask.query)}
     />
 
     <.sheet :if={@sheet == "amounts" and @draft} id="quantita" title="Quantità">

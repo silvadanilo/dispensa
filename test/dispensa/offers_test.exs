@@ -5,7 +5,7 @@ defmodule Dispensa.OffersTest do
   """
   use ExUnit.Case, async: true
 
-  alias Dispensa.{Bands, Kitchen, Kitchens, Offers, Planner, Stock, Times}
+  alias Dispensa.{Bands, Dishes, Kitchen, Kitchens, Offers, Planner, Stock, Times}
 
   # A Tuesday: half an hour for dinner, a quarter of an hour for lunch.
   @today ~D[2026-12-22]
@@ -175,9 +175,32 @@ defmodule Dispensa.OffersTest do
     end
 
     for o <- find(c, kitchen, %{query: "tèmpeh"}).home, do: assert(uses?(o, "tempeh"))
+    # One carrot, one mushroom.
+    for {query, id} <- [{"carota", "carote"}, {"fungo", "funghi"}] do
+      assert [_ | _] = home = find(c, kitchen, %{query: query}).home
+      assert Enum.any?(home, &uses?(&1, id))
+    end
+
     assert find(c, kitchen, %{query: "pizza"}) == %{home: [], longer: [], shop: [], book: []}
     assert Offers.words("Pasta con le Zucchine e il tofu") == ~w(pasta zucchine tofu)
     assert Offers.words(" a e il ") == []
+  end
+
+  test "the dish of now is found when it is looked for, and not proposed as another", c do
+    items = Map.take(@pantry, ["tempeh", "funghi"]) |> Map.put("riso", 80)
+
+    kitchen =
+      body(@pantry, fn body ->
+        body =
+          put_in(body, ["weeks", "2026-12-21"], %{"meals" => %{}, "modes" => %{}, "seed" => 1})
+
+        Dishes.put(body, @today, "dinner", items, c.foods, c.recipes)
+      end)
+
+    now = kitchen["recipes"][Kitchens.meal(kitchen, @today, "dinner")["id"]]["name"]
+    assert now =~ "empeh"
+    refute now in names(find(c, kitchen).home)
+    assert now in names(find(c, kitchen, %{query: now}).home)
   end
 
   test "with some shopping the dish says what is missing, never alone", c do
@@ -258,5 +281,24 @@ defmodule Dispensa.OffersTest do
     assert why.(%{"tofu-affumicato" => 180}) == :side
     assert why.(%{"tofu-affumicato" => 180, "riso" => 500}) == :other
     assert why.(%{@soup => 500}) == :other
+  end
+
+  test "a search that finds nothing remembers what the person refused", c do
+    why = fn change, query -> Offers.barred(body(%{}, change), c.foods, query) end
+    assert why.(& &1, "sedanini con tofu") == nil
+    assert why.(& &1, "inesistente") == nil
+
+    strict = &Map.put(&1, "stores", %{"preferred" => ["Tigros"], "strict" => true})
+    assert {:shops, shops} = why.(strict, "sedanini di lenticchie")
+    assert "Lidl" in shops and "Tigros" not in shops
+    # What is at home can be cooked, wherever it was bought.
+    assert why.(&put_in(strict.(&1), ["stock", "sedanini"], 250), "sedanini") == nil
+
+    tempeh = for {id, food} <- c.foods, Bands.info(food).family == "tempeh", do: id
+    never = &Map.put(&1, "ratings", Map.new(tempeh, fn id -> {id, 1} end))
+    offers = find(c, body(%{}, never), %{home: false, query: "tempeh"})
+    assert offers.shop == [] and offers.home == []
+    assert why.(never, "tempeh e riso") == :never
+    assert why.(&put_in(&1, ["plan", "avoid"], ["tempeh"]), "tempeh") == :never
   end
 end

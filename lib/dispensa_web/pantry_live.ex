@@ -130,6 +130,8 @@ defmodule DispensaWeb.PantryLive do
     |> Enum.take(8)
   end
 
-  # A dish can start from it: the pieces of a plate, not the spices.
-  defp cookable?(info), do: info.band in ~w(P V B U)
+  # A dish can start from it: the pieces of a plate, not the spices, and nothing
+  # that the person never wants to be offered.
+  defp cookable?(a, id),
+    do: a.body["ratings"][id] != 1 and Bands.info(a.foods[id]).band in ~w(P V B U)
 end

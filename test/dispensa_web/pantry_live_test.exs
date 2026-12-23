@@ -148,6 +148,13 @@ defmodule DispensaWeb.PantryLiveTest do
     view = follow(sheet, conn, "[role=dialog] a", "Cosa ci faccio?")
     assert has_element?(view, "#idee button[phx-value-id=funghi][aria-pressed=true]")
     refute has_element?(open(conn, "/casa?prodotto=olio"), "[role=dialog] a", "Cosa ci faccio?")
+
+    # Nothing to look for with a product that is never offered.
+    doc = Kitchen.load(:home)
+    {:ok, _} = Kitchen.save(doc, put_in(doc.body, ["ratings", "tempeh"], 1))
+    view = open(conn)
+    assert has_element?(view, soon <> " .row", "Tempeh")
+    refute has_element?(view, soon <> " a", "Cosa ci faccio?")
   end
 
   test "a pantry that makes no dish says what is missing", %{conn: conn} do

@@ -36,7 +36,7 @@
         <small>{stock_text(row.quantity, row.food)}, {row.soon}</small>
       </span>
       <.link
-        :if={cookable?(row.info)}
+        :if={cookable?(assigns, row.id)}
         navigate={TodayLive.cook_path(assigns, row.id)}
         class="chip"
       >
@@ -115,7 +115,7 @@
     >
       <:actions>
         <.link
-          :if={cookable?(Bands.info(@foods[@product])) and (@body["stock"][@product] || 0) > 0}
+          :if={cookable?(assigns, @product) and (@body["stock"][@product] || 0) > 0}
           navigate={TodayLive.cook_path(assigns, @product)}
           class="secondary wide"
         >
