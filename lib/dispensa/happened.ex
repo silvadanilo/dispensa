@@ -112,18 +112,22 @@ defmodule Dispensa.Happened do
     %{items: items, date: date, slot: place(items, slot, date, ctx)}
   end
 
-  # «Un chilo e mezzo» is one number, not two things. «2x500» is two numbers.
+  # «Un chilo e mezzo di patate» is one number, «33 cl e mezza pizza» are two
+  # things. «2x500» are two numbers.
   defp tidy(line) do
     line
     |> String.replace("’", "'")
     |> String.replace(~r/(?<!\p{L})[x×*]\s*(?=\d)|(?<=\d)\s*[x×*](?!\p{L})/u, " x ")
-    |> then(
-      &Regex.replace(
-        ~r/(?<![\p{L}\d.,])(\d+|#{@said})([\s']*(?:#{@units}|or[ae]))\s+e\s+mezz[oa]\b/u,
-        &1,
-        fn _, n, unit -> show(number(n) + 0.5) <> String.replace(unit, "'", " ") end
-      )
+    |> halves(~r/(?<![\p{L}\d.,\/])(\d+|#{@said})([\s']+or[ae])\s+e\s+mezz[oa]\b/u)
+    |> halves(
+      ~r/(?<![\p{L}\d.,\/])(\d+|#{@said})(\s*\p{L}+)\s+e\s+mezz[oa](?=\s+d[i']|\s*(?:$|[,.;+]))/u
     )
+  end
+
+  defp halves(line, pattern) do
+    Regex.replace(pattern, line, fn _, n, unit ->
+      show(number(n) + 0.5) <> String.replace(unit, "'", " ")
+    end)
   end
 
   # «A pranzo fuori, una pizza»: the pizza is known, the slot needs no guess.

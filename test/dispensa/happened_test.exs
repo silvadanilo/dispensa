@@ -57,6 +57,13 @@ defmodule Dispensa.HappenedTest do
     assert_in_delta kcal.("3 fette di pane da 40 g"), kcal.("120 g di pane"), 1
     assert_in_delta kcal.("2 fette di pane 80 g"), kcal.("80 g di pane"), 1
     assert [%{amount: "2 × 33 cl"}] = read("due birre da 33 cl", ctx)
+    # Half a pizza is not half a centilitre more.
+    assert [%{amount: "2 × 33 cl"}, %{name: "Pizza" <> _, factor: 0.5}] =
+             read("due birre da 33 cl e mezza pizza", ctx)
+
+    assert [_, %{name: "Pizza" <> _}] = read("un litro di birra e mezza pizza", ctx)
+    assert [%{name: "Pizza" <> _, factor: 1.5}] = read("una pizza e mezza", ctx)
+    assert [_, _] = read("comprato un chilo di patate e mezzo chilo di riso", ctx)
   end
 
   test "the time for a meal can be said in words", %{ctx: ctx} do
