@@ -21,6 +21,7 @@ defmodule DispensaWeb.Board do
     Kitchen,
     Pieces,
     Planner,
+    Plates,
     Product,
     Swaps,
     Times,
@@ -62,13 +63,14 @@ defmodule DispensaWeb.Board do
   def refresh(socket, doc) do
     a = socket.assigns
     body = doc.body
+    foods = Discovery.for_kitchen(a.base_foods, body)
 
     socket =
       assign(socket,
         doc: doc,
         body: body,
-        foods: Discovery.for_kitchen(a.base_foods, body),
-        recipes: Map.merge(a.base_recipes, body["recipes"] || %{})
+        foods: foods,
+        recipes: Map.merge(a.base_recipes, Plates.reword(body["recipes"] || %{}, foods))
       )
 
     socket.view.load(socket)

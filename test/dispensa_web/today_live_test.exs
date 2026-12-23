@@ -2,7 +2,7 @@ defmodule DispensaWeb.TodayLiveTest do
   use ExUnit.Case, async: false
   import Phoenix.ConnTest
   import Phoenix.LiveViewTest
-  alias Dispensa.{Extras, Kitchen, Kitchens, Repo}
+  alias Dispensa.{Dishes, Extras, Kitchen, Kitchens, Repo}
   alias DispensaWeb.{Display, TodayLive}
   alias Ecto.Adapters.SQL.Sandbox
   @endpoint DispensaWeb.Endpoint
@@ -39,6 +39,24 @@ defmodule DispensaWeb.TodayLiveTest do
     assert has_element?(view, ".figures", "kcal")
     assert has_element?(view, ".why button")
     assert has_element?(view, "button", "Mangiato")
+  end
+
+  test "a dish saved with the words of another food reads right", %{conn: conn, today: today} do
+    items = %{"edamame" => 130, "carote" => 150, "riso" => 60}
+
+    ready(fn body ->
+      recipes = Kitchen.catalog("recipes")
+      foods = Kitchen.catalog("catalog")
+      body = Dishes.put(body, today, "lunch", items, foods, recipes)
+      steps = ["recipes", Kitchens.meal(body, today, "lunch")["id"], "steps"]
+      put_in(body, steps, ["Dividi i broccoli già cotti in cimette e scaldali con poca acqua."])
+    end)
+
+    view = open(conn, "lunch")
+    view |> element(".why button") |> render_click()
+    assert has_element?(view, "#ricetta", "Edamame con carote e basmati")
+    assert has_element?(view, "#ricetta .steps li", "carote")
+    refute has_element?(view, "#ricetta .steps li", "broccoli")
   end
 
   test "logging moves the stock once, goes on to the next meal and can be undone", %{
