@@ -170,6 +170,15 @@ defmodule Dispensa.Plates do
   # Whole grams, rounded down: three thirds never ask for a second pack.
   defp tidy(q), do: floor(q)
 
+  @doc """
+  Whether a ready dish takes a base beside it. Bread goes with a soup, nothing
+  goes with a pizza or with a ready meal that already has its own.
+  """
+  def base_fits?(nil, _), do: true
+  def base_fits?(_, nil), do: true
+  def base_fits?(%{role: role}, _) when role in [:marinara, :ready_meal], do: false
+  def base_fits?(_, base), do: base.family in ~w(pane friselle focaccia)
+
   @doc "Estimated minutes from the fridge to the table for one piece."
   def minutes(role), do: Components.fetch!(known(role)).total
   def effort(role), do: Components.fetch!(known(role)).effort

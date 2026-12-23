@@ -13,7 +13,27 @@ defmodule Dispensa.Discovery do
 
   def subscribe, do: Phoenix.PubSub.subscribe(Dispensa.PubSub, @topic)
 
-  def notify, do: Phoenix.PubSub.broadcast(Dispensa.PubSub, @topic, :catalog_changed)
+  def notify do
+    :persistent_term.erase(__MODULE__)
+    Phoenix.PubSub.broadcast(Dispensa.PubSub, @topic, :catalog_changed)
+  end
+
+  @fresh 600
+  @doc """
+  The last snapshot, kept in memory: every screen opens with it. It is read
+  again when something changes and in any case after ten minutes, because an
+  overlapping release can write to the same database.
+  """
+  def current do
+    now = System.monotonic_time(:second)
+
+    with true <- Application.get_env(:dispensa, __MODULE__, [])[:cache] != false,
+         {data, stamp} when now - stamp < @fresh <- :persistent_term.get(__MODULE__, nil) do
+      data
+    else
+      _ -> tap(snapshot(), &:persistent_term.put(__MODULE__, {&1, now}))
+    end
+  end
 
   defp states do
     keys = Enum.map(@sources, &(@prefix <> &1))

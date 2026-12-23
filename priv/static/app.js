@@ -4,9 +4,9 @@ const focusables = root => [...root.querySelectorAll(
   'button:not(:disabled),a[href],input:not(:disabled):not([type=hidden]),select:not(:disabled),textarea:not(:disabled),summary,[tabindex]:not([tabindex="-1"])'
 )].filter(el => !el.closest('[hidden]') && !(el.closest('details:not([open])') && !el.closest('summary')))
 
-const Kitchen = {
+// One hook for the shell of every screen: sheets, the Back button, notices.
+const Shell = {
   mounted() {
-    this.tab = this.el.dataset.tab
     // Back closes an open sheet instead of leaving the page. The extra entry has
     // the same URL, so LiveView ignores it.
     this.onPop = () => {
@@ -16,15 +16,9 @@ const Kitchen = {
       this.releasingBack = null
       if (!this.panel) return
       if (released) return this.holdBack()
-      if (this.panel.querySelector('.back-modal')) {
-        this.holdBack()
-        this.pushEvent('back-modal', {})
-      } else {
-        this.pushEvent('close', {})
-      }
+      this.pushEvent('close', {})
     }
     window.addEventListener('popstate', this.onPop)
-    this.updatePanel()
     this.onKey = event => {
       if (!this.panel || event.key !== 'Tab') return
       const focus = focusables(this.panel)
@@ -41,31 +35,20 @@ const Kitchen = {
         first.focus()
       }
     }
-    this.onClick = event => {
-      if (event.target.closest('button[phx-click="nav"]')) window.scrollTo(0, 0)
-    }
     document.addEventListener('keydown', this.onKey)
-    this.el.addEventListener('click', this.onClick)
-  },
-  updated() {
-    if (this.el.dataset.tab && this.el.dataset.tab !== this.tab) {
-      this.tab = this.el.dataset.tab
-      window.scrollTo(0, 0)
-    }
     this.updatePanel()
   },
+  updated() { this.updatePanel() },
   destroyed() {
     window.removeEventListener('popstate', this.onPop)
-    clearTimeout(this.releaseTimer)
     document.removeEventListener('keydown', this.onKey)
-    this.el.removeEventListener('click', this.onClick)
-    this.setInert(false)
+    clearTimeout(this.releaseTimer)
     clearTimeout(this.timer)
+    document.body.style.overflow = ''
   },
   setInert(active) {
-    this.el.querySelectorAll(':scope > header, :scope > main').forEach(el => {
-      el.inert = active
-    })
+    this.el.querySelectorAll(':scope > main, :scope > nav').forEach(el => { el.inert = active })
+    document.body.style.overflow = active ? 'hidden' : ''
   },
   holdBack() {
     if (!history.state?.sheet) history.pushState({...history.state, sheet: true}, '', location.href)
@@ -82,39 +65,73 @@ const Kitchen = {
     }, 0)
   },
   updatePanel() {
-    const next = this.el.querySelector('[role=dialog]')
+    const next = this.el.querySelector('.sheet > [role=dialog]')
     if (next !== this.panel) {
       if (next && !this.panel) this.holdBack()
       if (!next) this.releaseBack()
       this.setInert(!!next)
       if (next) {
         if (!this.panel) this.before = document.activeElement
-        const target = next.querySelector('.close') || focusables(next)[0]
-        target?.focus({preventScroll: true})
+        next.querySelector('.close')?.focus({preventScroll: true})
       } else {
         if (this.before?.isConnected) this.before.focus({preventScroll: true})
         this.before = null
       }
       this.panel = next
     }
-    clearTimeout(this.timer)
-    const notice = this.el.querySelector('.notice.info')
-    if (notice) this.timer = setTimeout(() => this.pushEvent("dismiss", {}), notice.querySelector('.flash-undo') ? 12000 : 4000)
+    const notice = this.el.querySelector('[data-toast=info]')
+    const text = notice?.textContent
+    if (text !== this.notice) {
+      this.notice = text
+      clearTimeout(this.timer)
+      const undo = !!notice?.querySelector('[phx-click=undo]')
+      if (notice) this.timer = setTimeout(() => this.pushEvent('dismiss', {}), undo ? 9000 : 5000)
+    }
   }
 }
 
-const Profile = {
-  mounted() { this.stage = this.el.dataset.stage },
-  updated() {
-    if (this.stage !== this.el.dataset.stage) {
-      this.stage = this.el.dataset.stage
-      window.scrollTo(0, 0)
+const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+
+// One band of the plate. Sliding it, or its arrows, brings in another product.
+const Track = {
+  mounted() {
+    this.place(false)
+    this.el.addEventListener('scroll', () => {
+      clearTimeout(this.timer)
+      this.timer = setTimeout(() => this.settle(), 110)
+    }, {passive: true})
+    this.resize = new ResizeObserver(() => this.place(false))
+    this.resize.observe(this.el)
+  },
+  updated() { this.place(!still()) },
+  destroyed() {
+    clearTimeout(this.timer)
+    this.resize.disconnect()
+  },
+  index() { return Number(this.el.dataset.index) },
+  place(smooth) {
+    const left = this.index() * this.el.clientWidth
+    if (Math.abs(this.el.scrollLeft - left) > 2) this.el.scrollTo({left, behavior: smooth ? 'smooth' : 'instant'})
+  },
+  settle() {
+    const at = Math.round(this.el.scrollLeft / this.el.clientWidth)
+    const stop = this.el.children[at]
+    if (at !== this.index() && stop) {
+      this.pushEvent('piece', {from: this.el.dataset.from, to: stop.dataset.id})
     }
-    const log = this.el.querySelector('#conversation')
-    if (log && log.lastElementChild !== this.lastMessage) {
-      this.lastMessage = log.lastElementChild
-      log.scrollTop = log.scrollHeight
-    }
+  }
+}
+
+// The conversation always shows its last message, just above the field.
+const Chat = {
+  mounted() { this.last() },
+  updated() { this.last() },
+  last() {
+    const item = this.el.lastElementChild
+    if (item === this.item) return
+    const first = !this.item
+    this.item = item
+    item?.scrollIntoView({block: first ? 'end' : 'start', behavior: still() || first ? 'instant' : 'smooth'})
   }
 }
 
@@ -292,101 +309,9 @@ const Voice = {
   }
 }
 
-// Both views share one draft. Dated cells inherit the live routine until
-// the user makes an exception. Only the final submit runs the planner.
-const MealTimes = {
-  mounted() {
-    const form = this.el
-    const find = selector => form.querySelector(selector)
-    const buttons = [...form.querySelectorAll('[data-choice]')]
-    const labels = Object.fromEntries(buttons.map(b => [b.dataset.choice, b.dataset]))
-    const tabs = [...form.querySelectorAll('[data-scope]')]
-    const grids = [...form.querySelectorAll('[data-grid]')]
-    const submit = find('button[type=submit]')
-    const undo = find('[data-undo]')
-    const restore = find('[data-choice=inherit]')
-    const cells = grids.flatMap(grid => {
-      const group = grid.dataset.grid
-      return [...grid.querySelectorAll('[data-key]')].map(button => {
-        const key = button.dataset.key
-        const input = form.elements.namedItem(group + '[' + key + ']')
-        return {button, key, group, input, original: input.value}
-      })
-    })
-    const routine = key => form.elements.namedItem('routine[' + key + ']').value
-    const history = []
-    let scope = 'routine'
-    let choice = find('[data-choice][aria-pressed=true]').dataset.choice
-
-    const render = () => {
-      let exceptions = 0
-      const changes = {routine: 0, times: 0}
-      for (const {button, key, group, input, original} of cells) {
-        const exception = group === 'times' && input.value !== 'inherit'
-        if (exception) exceptions++
-        const mode = input.value === 'inherit' ? routine(key) : input.value
-        const changed = input.value !== original
-        if (changed) changes[group]++
-        button.dataset.mode = mode
-        button.classList.toggle('changed', changed)
-        button.classList.toggle('exception', exception)
-        button.textContent = labels[mode].short
-        button.setAttribute('aria-label', button.dataset.title + ' · ' + labels[mode].label +
-          (exception ? ' · eccezione' : '') + (changed ? ' · modificato' : ''))
-      }
-
-      grids.forEach(grid => grid.hidden = grid.dataset.grid !== scope)
-      form.querySelectorAll('[data-for]').forEach(el => el.hidden = el.dataset.for !== scope)
-      tabs.forEach(b => b.setAttribute('aria-pressed', b.dataset.scope === scope))
-      find('[data-count]').textContent = exceptions ? String(exceptions) : ''
-      restore.hidden = scope !== 'times' || !exceptions
-      if (restore.hidden && choice === 'inherit') choice = 'express'
-      find('[data-restore-hint]').hidden = choice !== 'inherit'
-      buttons.forEach(b => b.setAttribute('aria-pressed', b.dataset.choice === choice))
-      undo.disabled = !history.length
-      const n = changes.routine + changes.times
-      submit.disabled = n === 0
-      const action = changes.routine && changes.times ? 'Salva regole ed eccezioni'
-        : changes.routine ? 'Salva settimana tipo' : 'Salva solo queste date'
-      submit.textContent = n ? action + ' · ' + n + (n === 1 ? ' modifica' : ' modifiche') : 'Nessuna modifica'
-    }
-
-    form.onclick = event => {
-      const button = event.target.closest('button[type=button]')
-      if (!button || button.disabled) return
-      if (button.dataset.scope) {
-        scope = button.dataset.scope
-      } else if (button.dataset.choice) {
-        choice = button.dataset.choice
-      } else if (button === undo) {
-        const step = history.pop()
-        scope = step.scope
-        step.edits.forEach(([input, old]) => input.value = old)
-      } else {
-        const edits = []
-        const copy = button.hasAttribute('data-copy')
-        for (const cell of cells) {
-          if (cell.group !== scope) continue
-          const [day, slot] = cell.key.split('-')
-          if (!copy && cell.button !== button && !['all', day, slot].includes(button.dataset.fill)) continue
-          let mode = copy ? cell.button.dataset.previous : choice
-          if (scope === 'times' && mode === routine(cell.key)) mode = 'inherit'
-          if (mode && mode !== cell.input.value) {
-            edits.push([cell.input, cell.input.value])
-            cell.input.value = mode
-          }
-        }
-        if (edits.length) history.push({scope, edits})
-      }
-      render()
-    }
-    render()
-  }
-}
-
 const liveSocket = new LiveView.LiveSocket("/live", Phoenix.Socket, {
   params:{_csrf_token:csrf},
-  hooks:{Kitchen, MealTimes, Profile, Voice, Capture:window.DispensaCapture, PackScan:window.DispensaPackScan}
+  hooks:{Shell, Track, Chat, Voice, Capture:window.DispensaCapture, PackScan:window.DispensaPackScan}
 })
 liveSocket.connect()
 document.addEventListener('click', event => {

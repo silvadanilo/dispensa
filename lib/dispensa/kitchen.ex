@@ -9,6 +9,7 @@ defmodule Dispensa.Kitchen do
   alias Dispensa.{
     Costs,
     DynamicRecipes,
+    Extras,
     Menu,
     Pairings,
     Plan,
@@ -282,6 +283,39 @@ defmodule Dispensa.Kitchen do
     do: plan(body, week, foods, recipes, change, today)
 
   @doc """
+  Other dishes for one meal, best first, each different from the ones before.
+  Nothing is written. Asked for by the person, so a pinned dish can change too.
+  """
+  def ideas(body, week, key, foods, recipes, today, count) do
+    k = Enum.find(@keys, &(key(&1) == key))
+    meal = meals(body, week)[key]
+
+    body =
+      if meal["pin"],
+        do: put_in(body, ["weeks", week, "meals", key, "pin"], false),
+        else: body
+
+    1..count
+    |> Enum.reduce_while({[], List.wrap(meal["id"])}, fn i, {ideas, avoid} ->
+      request = put_in(body, ["weeks", week, "seed"], body["weeks"][week]["seed"] + 7 * i)
+      change = {:swap, k, nil, false}
+
+      case plan(request, week, foods, recipes, change, today, avoid: avoid) do
+        {:ok, draft} ->
+          meal = meals(draft, week)[key]
+          known = Map.merge(recipes, draft["recipes"])
+          {:cont, {[%{meal: meal, recipe: known[meal["id"]]} | ideas], [meal["id"] | avoid]}}
+
+        {:error, _} ->
+          {:halt, {ideas, avoid}}
+      end
+    end)
+    |> elem(0)
+    |> Enum.reverse()
+    |> Enum.uniq_by(& &1.recipe["name"])
+  end
+
+  @doc """
   A single-meal preview, with no writes. The caller can exclude previously
   shown recipes and must verify the same offer again before saving the draft.
   """
@@ -469,8 +503,9 @@ defmodule Dispensa.Kitchen do
       recipe_ratings: body["recipe_ratings"],
       use_whole: body["use_whole"] || %{},
       taste: Taste.build(body, recipes, foods, week),
-      stock: body["stock"],
+      stock: projected_stock(body, week, foods, recipes, today),
       stores: body["stores"],
+      extras: Extras.week(body, week),
       requested: Enum.reject(requested, &is_map_key(closed, &1)),
       closed: closed,
       locks: locks,
@@ -491,9 +526,13 @@ defmodule Dispensa.Kitchen do
       # Always preserve the saved meal in that case, including on a swap.
       retained = Map.new(locked, fn {k, meal} -> {key(k), meal} end)
 
+      cooked = if stock_only, do: %{}, else: Map.new(mirror(body, opts.requested), &swap/1)
+
       next =
         for {k, serving} <- plan, not Map.has_key?(locks, k), into: retained do
-          {key(k), planned_meal(recipes[serving.id], serving, stock_only)}
+          meal = planned_meal(recipes[serving.id], serving, stock_only)
+          from = cooked[k]
+          {key(k), if(from, do: Map.put(meal, "ready", "#{week}/#{key(from)}"), else: meal)}
         end
 
       week_plan = Map.merge(prev, %{"meals" => next, "modes" => modes, "seed" => seed})
@@ -511,6 +550,8 @@ defmodule Dispensa.Kitchen do
       {:ok, body}
     end
   end
+
+  defp swap({a, b}), do: {b, a}
 
   # Only what is at home, for one meal: the pantry generator also knows how to
   # use remainders and to adapt the directions to them.
@@ -539,12 +580,25 @@ defmodule Dispensa.Kitchen do
         pairings: Pairings.table(),
         familiar: familiar(body, week, recipes),
         use_soon: body["use_soon"] || %{},
+        mirror: mirror(body, opts.requested),
         month: Date.from_iso8601!(week).month
       })
 
     recipes = DynamicRecipes.expand(recipes, foods, body, false, opts)
     result = Menu.plan(foods, Map.values(recipes) ++ snapshots, opts)
     {result.meals, Map.merge(recipes, result.recipes)}
+  end
+
+  # The plan can ask to cook on weekday evenings for the next lunch as well.
+  defp mirror(body, requested) do
+    if body["plan"]["double_dinner"] == true do
+      for day <- 0..3,
+          {day, "dinner"} in requested and {day + 1, "lunch"} in requested,
+          into: %{},
+          do: {{day, "dinner"}, {day + 1, "lunch"}}
+    else
+      %{}
+    end
   end
 
   # What was on the table in the previous week needs no new choice at the shop.
@@ -637,7 +691,79 @@ defmodule Dispensa.Kitchen do
           Stock.reserve(current, items(m, recipes), day, hints)
       end
 
-    for {id, q} <- balance.needed, remaining = Product.round_qty(q), remaining > 0 do
+    to_buy(balance.needed, foods, choices)
+  end
+
+  @doc """
+  The packs to buy for the next `days` days, starting from what is at home. The
+  window can cross into the following week: packs are rounded once, over the
+  whole period. Also returns the products already covered by the pantry.
+  """
+  def basket(body, foods, recipes, today, days) do
+    monday = Date.beginning_of_week(today)
+    hints = Costs.planning(body, foods, week_id(today), today)
+
+    balance =
+      for {date, _, meal} <- window(body, today, days),
+          !meal["done"],
+          reduce: Stock.new(body["stock"]) do
+        acc -> Stock.reserve(acc, items(meal, recipes), Date.diff(date, monday), hints)
+      end
+
+    covered =
+      for {id, before} <- body["stock"],
+          foods[id],
+          left = balance.left[id] || 0,
+          before > left,
+          into: %{},
+          do: {id, %{used: Product.round_qty(before - left), left: left}}
+
+    %{
+      rows: to_buy(balance.needed, foods, body["stores"]["preferred"]),
+      covered: covered,
+      from: today,
+      to: Date.add(today, days - 1)
+    }
+  end
+
+  @doc "The saved meals of some consecutive days, as `{date, slot, meal}`."
+  def window(body, from, days) do
+    for i <- 0..(days - 1)//1,
+        date = Date.add(from, i),
+        meals = meals(body, week_id(date)),
+        slot <- @slots,
+        meal = meals[key({Date.day_of_week(date) - 1, slot})],
+        do: {date, slot, meal}
+  end
+
+  @doc """
+  What will be at home when a future week begins: the stock, plus the packs
+  still to buy for the days in between, minus what those days need. The new
+  week can then use up the open packs of the previous one.
+  """
+  def projected_stock(body, week, foods, recipes, today) do
+    if is_nil(today) or week <= week_id(today) do
+      body["stock"]
+    else
+      known = Map.merge(recipes, body["recipes"] || %{})
+      days = Date.diff(Date.from_iso8601!(week), today)
+
+      for({_, _, meal} <- window(body, today, days), !meal["done"], do: items(meal, known))
+      |> Enum.reduce(%{}, &add(&2, &1))
+      |> Enum.reduce(body["stock"], fn {id, need}, stock ->
+        left = (stock[id] || 0) - need
+        packs = if left < 0, do: Stock.packs(-left, foods[id]["pack"])
+
+        left =
+          if left < 0, do: if(packs, do: packs * foods[id]["pack"] + left, else: 0), else: left
+
+        Map.put(stock, id, Product.round_qty(left))
+      end)
+    end
+  end
+
+  defp to_buy(needed, foods, choices) do
+    for {id, q} <- needed, remaining = Product.round_qty(q), remaining > 0 do
       f = foods[id]
       packs = Stock.packs(remaining, f["pack"])
 
@@ -651,6 +777,77 @@ defmodule Dispensa.Kitchen do
       }
     end
     |> Enum.sort_by(&{Stores.order(&1.shop, choices), &1.shop, &1.food["name"]})
+  end
+
+  # ------------------------------------------------------- cooking twice
+
+  @doc "The meal that receives the second portion: lunch on the following day."
+  def follower(%Date{} = date), do: {Date.add(date, 1), "lunch"}
+
+  defp place({date, slot}), do: {week_id(date), key({Date.day_of_week(date) - 1, slot})}
+
+  @doc "Whether the next lunch is the second portion of this meal."
+  def doubled?(body, date, slot) do
+    {week, k} = place({date, slot})
+    {next_week, next} = place(follower(date))
+    meal = meals(body, week)[k]
+    lunch = meals(body, next_week)[next]
+
+    slot in ~w(lunch dinner) and is_map(meal) and is_map(lunch) and
+      lunch["ready"] == "#{week}/#{k}" and lunch["id"] == meal["id"]
+  end
+
+  @doc """
+  Cook twice as much, or stop doing it. The next lunch becomes the same dish,
+  already cooked. The dish it replaces is remembered and comes back.
+  """
+  def double(body, date, slot, recipes, on?) when slot in ~w(lunch dinner) do
+    {week, k} = place({date, slot})
+    {next_week, next} = place(follower(date))
+    meal = meals(body, week)[k]
+    lunch = meals(body, next_week)[next]
+
+    cond do
+      is_nil(meal) or is_nil(body["weeks"][next_week]) or lunch["done"] ->
+        {:error, "Il pranzo di domani è già registrato o non è ancora nel menù."}
+
+      on? ->
+        second = %{
+          "id" => meal["id"],
+          "items" => items(meal, recipes),
+          "pin" => true,
+          "ready" => "#{week}/#{k}",
+          "was" => Map.drop(lunch || %{}, ["was"])
+        }
+
+        {:ok, put_in(body, ["weeks", next_week, "meals", next], second)}
+
+      lunch["ready"] == nil ->
+        {:ok, body}
+
+      map_size(lunch["was"] || %{}) > 0 ->
+        {:ok, put_in(body, ["weeks", next_week, "meals", next], lunch["was"])}
+
+      true ->
+        {:ok, update_in(body, ["weeks", next_week, "meals"], &Map.delete(&1, next))}
+    end
+  end
+
+  @doc "Save a dish in a slot. The portion cooked for the next lunch follows it."
+  def put_meal(body, date, slot, meal, recipes) do
+    {week, k} = place({date, slot})
+    second? = slot in ~w(lunch dinner) and doubled?(body, date, slot)
+    body = put_in(body, ["weeks", week, "meals", k], meal)
+
+    if second? do
+      {next_week, next} = place(follower(date))
+
+      update_in(body, ["weeks", next_week, "meals", next], fn lunch ->
+        Map.merge(lunch, %{"id" => meal["id"], "items" => items(meal, recipes)})
+      end)
+    else
+      body
+    end
   end
 
   def toggle_done(body, week, k, recipes) do

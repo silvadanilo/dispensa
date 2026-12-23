@@ -6,7 +6,8 @@ defmodule Dispensa.Menu do
   reviewed recipes. Breakfasts and snacks are whole dishes. The search moves
   one piece at a time and weighs, in the same unit of measure:
 
-  * how close each day and the whole week are to the plan of the consultation;
+  * how close each day and the whole week are to the plan of the consultation,
+    with what was eaten outside the menu (`opts.extras`) already counted;
   * how many products have to be bought, and what would be left open;
   * how well the pieces go together, and what the person voted;
   * the variety between one meal and the next.
@@ -51,6 +52,8 @@ defmodule Dispensa.Menu do
     locks: %{},
     consumed_keys: [],
     closed: %{},
+    mirror: %{},
+    extras: %{},
     minutes: %{},
     shares: @shares,
     day_factor: %{},
@@ -83,8 +86,9 @@ defmodule Dispensa.Menu do
 
   @doc """
   Fill `opts.requested`. `recipes` are the whole dishes that may be used, with
-  the snapshots of the locked meals. Returns the servings by `{day, slot}` and
-  the plates composed here, by ID.
+  the snapshots of the locked meals. `opts.mirror` maps a meal to another one
+  that receives the same dish, when the person cooks twice as much. Returns the
+  servings by `{day, slot}` and the plates composed here, by ID.
   """
   def plan(foods, recipes, opts) do
     ctx = prepare(foods, recipes, opts)
@@ -173,7 +177,16 @@ defmodule Dispensa.Menu do
           whole[n] != {} or (slot in @main and complete?(pools[limits[n]])),
           do: n
 
-    cover(Map.put(ctx, :free, List.to_tuple(free)))
+    mirror =
+      for {from, to} <- opts.mirror,
+          number(from) in free,
+          not is_map_key(opts.locks, to),
+          into: %{},
+          do: {number(from), number(to)}
+
+    followers = Map.new(mirror, fn {_, to} -> {to, true} end)
+    free = Enum.reject(free, &is_map_key(followers, &1))
+    cover(Map.merge(ctx, %{free: List.to_tuple(free), mirror: mirror, followers: followers}))
   end
 
   defp number({day, slot}), do: day * 4 + @index[slot]
@@ -485,6 +498,11 @@ defmodule Dispensa.Menu do
 
     with true <- (is_map_key(pieces, "P") or is_map_key(pieces, "U")) and length(list) > 1,
          true <- length(cuisines) < 2,
+         true <-
+           Plates.base_fits?(
+             pieces["U"] && elem(pieces["U"], 0),
+             pieces["B"] && elem(pieces["B"], 0)
+           ),
          ids = options |> Enum.map(& &1.id) |> Enum.sort(),
          vote = ctx.votes[ids],
          true <- vote != 1 and not avoided_plate?(ctx, n, ids),
@@ -585,7 +603,7 @@ defmodule Dispensa.Menu do
         planned =
           for {s, share} <- shares[day],
               n = number({day, s}),
-              n in free or is_map_key(opts.locks, {day, s}),
+              n in free or is_map_key(ctx.followers, n) or is_map_key(opts.locks, {day, s}),
               do: share
 
         covered = Enum.sum(planned)
@@ -646,6 +664,8 @@ defmodule Dispensa.Menu do
          |> then(&if(key in ctx.opts.consumed_keys, do: Map.put(&1, :consumed, true), else: &1))}
       end
 
+    extras = Map.new(0..6, &{&1, extra(ctx.opts.extras[&1])})
+
     empty = %{
       meals: %{},
       uses: %{},
@@ -655,10 +675,10 @@ defmodule Dispensa.Menu do
       shops: %{},
       scost: 0.0,
       spend: 0,
-      days: Map.new(0..6, &{&1, @zero}),
+      days: extras,
       dcost: Map.new(0..6, &{&1, 0.0}),
       dsum: 0.0,
-      week: @zero,
+      week: for({d, _} <- ctx.active, reduce: @zero, do: (acc -> plus(acc, extras[d]))),
       wcost: 0.0,
       score: 0.0,
       adj: 0.0,
@@ -692,8 +712,25 @@ defmodule Dispensa.Menu do
     state
   end
 
+  # What was eaten outside the menu: a pizza, a beer.
+  defp extra(%{kcal: kcal} = e),
+    do: {kcal * 1.0, e.protein * 1.0, e.carbs * 1.0, e.fat * 1.0, 0.0, 0.0, 0.0}
+
+  defp extra(_), do: @zero
+
+  defp mirrored(%{mirror: map}, changes) when map_size(map) == 0, do: changes
+
+  # A meal cooked the day before only changes together with that dinner.
+  defp mirrored(%{mirror: map, followers: followers}, changes) do
+    for {n, meal} <- changes,
+        not is_map_key(followers, n) or is_map_key(meal, :locked),
+        n <- [n | List.wrap(map[n])],
+        do: {n, meal}
+  end
+
   # Replace some meals and update every part of the cost that depends on them.
   defp change(ctx, state, changes) do
+    changes = mirrored(ctx, changes)
     {uses, touched} = move_uses(changes, state.meals, state.uses, %{})
 
     {fcost, fsum, shops, spend, kinds} =

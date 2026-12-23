@@ -49,6 +49,8 @@ config :logger, level: :info
 if config_env() == :test do
   # Tests check the rules of a menu, not how good it is.
   config :dispensa, Dispensa.Menu, steps: 600
+  # Every test has its own database transaction.
+  config :dispensa, Dispensa.Discovery, cache: false
 end
 
 if config_env() == :prod do

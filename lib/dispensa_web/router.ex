@@ -43,7 +43,8 @@ defmodule DispensaWeb.Router do
     pipe_through [:browser, :private]
 
     live_session :menu, on_mount: [{DispensaWeb.Auth, :require_ready}] do
-      live "/", HomeLive, :index
+      live "/", TodayLive, :index
+      live "/vecchia", HomeLive, :index
       live "/correzioni", ChangesLive, :index
       live "/fuori-menu", OffMenuLive, :index
     end

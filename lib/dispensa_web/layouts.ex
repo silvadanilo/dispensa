@@ -4,7 +4,7 @@ defmodule DispensaWeb.Layouts do
   # Static files can outlive a deployment in browser and proxy caches.
   # Build the URLs from the shipped bytes, even without an asset bundler.
   for name <-
-        ~w(app.css accounts.css profile.css progress.css imports.css pages.css capture.js app.js) do
+        ~w(app.css today.css pages.css imports.css capture.js app.js) do
     path = Path.expand("../../priv/static/" <> name, __DIR__)
     @external_resource path
     digest =
@@ -30,20 +30,19 @@ defmodule DispensaWeb.Layouts do
       <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-        <meta name="theme-color" media="(prefers-color-scheme: light)" content="#164b3c" />
-        <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0f231d" />
+        <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
+        <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#131417" />
         <meta name="apple-mobile-web-app-title" content="Dispensa" />
         <meta name="csrf-token" content={Plug.CSRFProtection.get_csrf_token()} />
         <.live_title default="Dispensa" suffix=" · Dispensa">{assigns[:page_title]}</.live_title>
         <link rel="icon" type="image/svg+xml" href="/art/logo.svg" />
         <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
         <link rel="manifest" href="/manifest.webmanifest" />
+        <link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin />
         <link rel="stylesheet" href={asset("app.css")} />
-        <link rel="stylesheet" href={asset("accounts.css")} />
-        <link rel="stylesheet" href={asset("profile.css")} />
-        <link rel="stylesheet" href={asset("progress.css")} />
-        <link rel="stylesheet" href={asset("imports.css")} />
+        <link rel="stylesheet" href={asset("today.css")} />
         <link rel="stylesheet" href={asset("pages.css")} />
+        <link rel="stylesheet" href={asset("imports.css")} />
         <script defer src={asset("vendor/phoenix.min.js")}>
         </script>
         <script defer src={asset("vendor/phoenix_live_view.min.js")}>

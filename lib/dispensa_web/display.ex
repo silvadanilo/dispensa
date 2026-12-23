@@ -78,6 +78,120 @@ defmodule DispensaWeb.Display do
   def format_rome(seconds),
     do: seconds |> DateTime.from_unix!() |> to_rome() |> Calendar.strftime("%d/%m/%Y alle %H:%M")
 
+  @doc "Whole numbers the way they are written in Italian: 2.100."
+  def n(value) when is_number(value) do
+    value
+    |> round()
+    |> Integer.to_string()
+    |> String.replace(~r/(?<=\d)(?=(\d{3})+$)/, ".")
+  end
+
+  def n(_), do: "?"
+
+  @doc "One decimal at most, with a comma: 4,7."
+  def d(value, places \\ 1)
+
+  def d(value, places) when is_number(value) do
+    value |> Kernel.*(1.0) |> Float.round(places) |> fmt()
+  end
+
+  def d(_, _), do: "?"
+
+  @doc "A date as it is said: oggi, domani, giovedì 24 dicembre."
+  def said(date, today) do
+    case Date.diff(date, today) do
+      0 -> "oggi"
+      1 -> "domani"
+      -1 -> "ieri"
+      _ -> "#{String.downcase(dayname(date))} #{date.day}"
+    end
+  end
+
+  def minutes(nil), do: "?"
+  def minutes(total), do: to_string(max(round(total), 1))
+
+  @shares [
+    {1 / 6, "un sesto"},
+    {1 / 5, "un quinto"},
+    {1 / 4, "un quarto"},
+    {1 / 3, "un terzo"},
+    {1 / 2, "mezza"},
+    {2 / 3, "due terzi"},
+    {3 / 4, "tre quarti"},
+    {3 / 2, "una e mezza"}
+  ]
+  # A pack of pasta lasts for weeks: its fraction says nothing.
+  @weighed ~w(pasta small_pasta rice slow_grain dry_grain buckwheat couscous polenta mash
+              split_lentils dry_lentils oats flakes porridge_mix cereal yeast oil seeds
+              savory_seeds protein_powder peanut nut_spread nuts bread sweet_bread soy_sauce
+              tahini jam cocoa)a
+
+  @doc "How much of a product a dish needs: a share of the pack when it helps, always the weight."
+  def serving(food, info, qty) do
+    weight = "#{fmt(tidy(qty))} #{food["unit"]}"
+    size = info.piece
+
+    share =
+      if is_number(size) and size > 0 and info.role not in @weighed do
+        ratio = qty / size
+        whole = round(ratio)
+
+        cond do
+          whole >= 1 and abs(ratio - whole) < 0.03 ->
+            "#{whole} #{piece_word(food, size, whole)}"
+
+          found = Enum.find(@shares, fn {part, _} -> abs(ratio - part) < 0.02 end) ->
+            {part, words} = found
+            if part in [0.5, 1.5], do: "#{words} #{piece_word(food, size, 1)}", else: words
+
+          true ->
+            nil
+        end
+      end
+
+    cond do
+      share -> "#{share}, #{weight}"
+      info.role in ~w(pasta rice slow_grain dry_grain couscous)a -> "#{weight} a secco"
+      true -> weight
+    end
+  end
+
+  defp tidy(q) when q >= 20, do: round(q)
+  defp tidy(q), do: Float.round(q * 1.0, 1)
+
+  defp piece_word(food, size, count) do
+    {one, many} =
+      if food["pack_estimated"] == true or food["pack"] != size,
+        do: {"pezzo", "pezzi"},
+        else: {"confezione", "confezioni"}
+
+    if count == 1, do: one, else: many
+  end
+
+  @doc "Packs counted in halves for the pantry: ½, 1, 1½."
+  def halves(quantity, size) when is_number(size) and size > 0 do
+    halves = round(quantity / size * 2)
+
+    cond do
+      quantity <= 0 -> "0"
+      halves == 0 -> "¼"
+      rem(halves, 2) == 0 -> to_string(div(halves, 2))
+      halves == 1 -> "½"
+      true -> "#{div(halves, 2)}½"
+    end
+  end
+
+  def halves(_, _), do: nil
+
+  @doc "A short name for a product, without the commercial details."
+  def label(food, info) do
+    name = info.label
+
+    if is_binary(name) and String.length(name) in 3..34,
+      do: String.upcase(String.first(name)) <> String.slice(name, 1..-1//1),
+      else: Dispensa.Bands.short(food)
+  end
+
   def dayname(date), do: Enum.at(@days, Date.day_of_week(date) - 1)
   def short(date), do: String.slice(dayname(date), 0, 3)
   def datelabel(date), do: "#{date.day} #{Enum.at(@months, date.month - 1)}"

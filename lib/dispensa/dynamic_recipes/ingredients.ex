@@ -360,7 +360,7 @@ defmodule Dispensa.DynamicRecipes.Ingredients do
         not Regex.match?(@dessert, name <> " " <> ingredients) and
         not Regex.match?(~r/\b(fresc\w*|cott\w*|ripien\w*|pront\w*|sugo|istantane\w*)\b/u, name) and
         kcal >= 270 and ingredients =~ ~r/\b(farina|semola|grano duro|frumento)\b/u ->
-        [pasta: name]
+        [pasta: String.replace_prefix(name, "al bronzo, ", "")]
 
       name =~ ~r/^(passata|polpa) di pomodoro\b/u and ingredients =~ ~r/\bpomodor[oi]\b/u ->
         [sauce: "pomodoro"]
