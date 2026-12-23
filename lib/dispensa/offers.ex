@@ -83,15 +83,16 @@ defmodule Dispensa.Offers do
       )
       |> Enum.into(%{home: [], longer: [], shop: [], book: []}, fn {:ok, list} -> list end)
 
-    # A dish is offered once: as it can be made now, when that is possible, and not
-    # again with a little more of something to buy.
-    ready = names(offers.home ++ offers.longer)
-    offers = %{offers | shop: Enum.reject(offers.shop, &(&1.recipe["name"] in ready))}
+    # What can be made now is not offered again with a little more of something to
+    # buy, unless it takes less time with another product.
+    ready = Map.new(offers.home, &{&1.recipe["name"], &1.recipe["total"]})
+    again? = &(is_map_key(ready, &1["name"]) and ready[&1["name"]] <= &1["total"])
+    offers = %{offers | shop: Enum.reject(offers.shop, &again?.(&1.recipe))}
 
     if words == [] do
       offers
     else
-      known = MapSet.union(ready, names(offers.shop))
+      known = for {_, list} <- offers, idea <- list, into: MapSet.new(), do: idea.recipe["name"]
 
       book =
         for {id, recipe} <- recipes,
@@ -106,8 +107,6 @@ defmodule Dispensa.Offers do
       %{offers | book: Enum.take(book, @book)}
     end
   end
-
-  defp names(ideas), do: MapSet.new(ideas, & &1.recipe["name"])
 
   # The rules of the proposals hold for the recipes the person looks for. Their
   # own dishes are free.

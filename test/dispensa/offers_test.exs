@@ -144,8 +144,12 @@ defmodule Dispensa.OffersTest do
     for {id, qty} <- items(made), id != "olio", do: assert(qty <= stock[id])
 
     assert offers.shop != []
-    names = for list <- [:home, :longer, :shop], o <- offers[list], do: o.recipe["name"]
-    assert names == Enum.uniq(names)
+
+    # Only a quicker version, with another product, can stand beside it.
+    ready = Map.new(offers.home, &{&1.recipe["name"], &1.recipe["total"]})
+    for %{recipe: r} <- offers.shop, now = ready[r["name"]], do: assert(r["total"] < now)
+    ids = for {_, list} <- offers, o <- list, do: o.recipe["id"]
+    assert ids == Enum.uniq(ids)
   end
 
   test "what takes longer than the meal allows is apart, and says so", c do
