@@ -6,8 +6,9 @@ defmodule DispensaWeb.ImportIdentityLiveTest do
   alias Ecto.Adapters.SQL.Sandbox
   @endpoint DispensaWeb.Endpoint
   @juice "Lidl Italia S.r.l.\nARANCIATA ZERO ZUCCH 0,75\nCoupon Lidl Points -0,30\nTOTALE 0,45"
-  @sample "Lidl Italia S.r.l.\nHUMMUS GUACAMOLE 1,70\nTOTALE 1,70"
-  @ean "01581454"
+  # Must still be an index-only entry. Hummus Guacamole is now in the catalogue.
+  @sample "Lidl Italia S.r.l.\nVEGAN SALAD CREAM 1,70\nTOTALE 1,70"
+  @ean "4056489456285"
   @raw "raw-" <> @ean
 
   setup do
@@ -108,7 +109,7 @@ defmodule DispensaWeb.ImportIdentityLiveTest do
     link(v)
     assert [{ref, entry}] = Map.to_list(Imports.history(body()))
     assert entry["links"]["p1"] == @raw
-    assert Imports.aliases(body())["lidl:hummus guacamole"] == @raw
+    assert Imports.aliases(body())["lidl:vegan salad cream"] == @raw
     render_click(v, "reset")
     second = String.replace(@sample, "1,70", "1,80")
     analyze(v, second)
@@ -124,7 +125,7 @@ defmodule DispensaWeb.ImportIdentityLiveTest do
     # A subsequent public discovery supplies only the exact matching barcode.
     food = %{
       "id" => "off-" <> @ean,
-      "name" => "Hummus Guacamole",
+      "name" => "Vegan Salad Cream",
       "brand" => "Vemondo",
       "store" => "Lidl",
       "unit" => "g",
@@ -139,7 +140,7 @@ defmodule DispensaWeb.ImportIdentityLiveTest do
     Repo.insert!(%Kitchen{key: "catalog.v1.barcode", body: %{"added" => %{food["id"] => food}}})
     {:ok, next, _} = live(recycle(c), "/importa")
     render_click(next, "resume", %{"ref" => ref})
-    assert has_element?(next, "#row-p1", "Collegato a Hummus Guacamole")
+    assert has_element?(next, "#row-p1", "Collegato a Vegan Salad Cream")
     assert has_element?(next, "#inventory")
     refute has_element?(next, "#row-p1", "Scheda da completare")
     assert Imports.entry(body(), ref) == entry
@@ -151,7 +152,7 @@ defmodule DispensaWeb.ImportIdentityLiveTest do
   end
 
   test "manual search works on unknown names and rejects a stale or foreign selection", %{view: v} do
-    analyze(v, String.replace(@sample, "HUMMUS GUACAMOLE", "SIGLA XYZ"))
+    analyze(v, String.replace(@sample, "VEGAN SALAD CREAM", "SIGLA XYZ"))
     pick(v)
     v |> form("#find-p1", q: @ean) |> render_change()
     v |> element("[phx-click=choose-identity][phx-value-id='#{@raw}']") |> render_click()
@@ -168,7 +169,7 @@ defmodule DispensaWeb.ImportIdentityLiveTest do
   test "a known barcode works locally even when the receipt description does not match", %{
     view: v
   } do
-    analyze(v, String.replace(@sample, "HUMMUS GUACAMOLE", "SIGLA XYZ"))
+    analyze(v, String.replace(@sample, "VEGAN SALAD CREAM", "SIGLA XYZ"))
     pick(v)
     v |> form("#pack-code-p1", ean: @ean) |> render_submit()
     assert has_element?(v, "#identity-p1-#{@raw}")
@@ -176,7 +177,7 @@ defmodule DispensaWeb.ImportIdentityLiveTest do
     assert has_element?(
              v,
              "#row-p1 [phx-click=choose-identity][aria-pressed=true]",
-             "Hummus Guacamole"
+             "Vegan Salad Cream"
            )
 
     assert Imports.history(body()) == %{}
@@ -190,7 +191,7 @@ defmodule DispensaWeb.ImportIdentityLiveTest do
   test "raw alternatives require an explicit choice before selecting a nutritional variant", %{
     view: v
   } do
-    analyze(v, String.replace(@sample, "HUMMUS GUACAMOLE", "TOFU BIO NATURALE"))
+    analyze(v, String.replace(@sample, "VEGAN SALAD CREAM", "TOFU BIO NATURALE"))
     assert has_element?(v, "#variant-p1", "Confronta anche le schede da completare")
     refute has_element?(v, "#pack-p1")
     pick(v)

@@ -94,6 +94,10 @@ defmodule Dispensa.DynamicRecipes.Components do
       effort: 1,
       total: 15,
       taste: 2,
+      by_label: %{
+        "bastoncini di tofu e carote" =>
+          "Cuoci i bastoncini di tofu e carote in padella secondo la confezione, girandoli fino a completa cottura."
+      },
       prep:
         "Per il secondo (%) segui i tempi di cottura della confezione, in padella o in forno, girando a metà cottura."
     },
@@ -237,6 +241,8 @@ defmodule Dispensa.DynamicRecipes.Components do
       prep:
         "Distribuisci le patate ancora surgelate su una teglia e cuocile in forno secondo la confezione, girandole una volta.",
       by_label: %{
+        "patate rustiche al rosmarino" =>
+          "Cuoci le patate rustiche ancora surgelate in padella seguendo le indicazioni della confezione.",
         "patate grigliate al rosmarino" =>
           "Porta le patate grigliate al rosmarino ancora surgelate a completa cottura seguendo le indicazioni della confezione."
       }
@@ -335,7 +341,7 @@ defmodule Dispensa.DynamicRecipes.Components do
 
     # Vegetables
     green_beans: %{dose: 150, prep: "Sgocciola i fagiolini già cotti."},
-    tomato: %{dose: 120, taste: 1, prep: "Lava i pomodorini e tagliali a metà."},
+    tomato: %{dose: 120, taste: 1, prep: "Lava i pomodori e tagliali a metà."},
     leaves: %{dose: 50, prep: "Prepara un letto di foglie di %, già lavate."},
     salad: %{
       dose: 70,
@@ -403,6 +409,10 @@ defmodule Dispensa.DynamicRecipes.Components do
       effort: 1,
       total: 15,
       times: [{~r/fagiolini/u, 20}],
+      by_label: %{
+        "verdure miste grigliate" =>
+          "Cuoci il contorno ancora surgelato in padella, mescolando fino a completa cottura secondo la confezione."
+      },
       prep:
         "Versa la verdura ancora surgelata (%) in padella con poca acqua e cuocila completamente secondo la confezione."
     },
@@ -456,6 +466,13 @@ defmodule Dispensa.DynamicRecipes.Components do
       total: 4,
       taste: 2,
       prep: "Apri il piatto pronto (%). Mescolalo e, se la confezione lo prevede, scaldalo."
+    },
+    sandwich: %{
+      dose: 150,
+      total: 2,
+      taste: 2,
+      prep:
+        "Tieni i tramezzini in frigorifero fino al pasto. Apri la confezione e servili freddi."
     },
 
     # Seasonings

@@ -108,6 +108,7 @@ defmodule Dispensa.Plates do
     soup: {300, 500},
     soup_mix: {250, 500},
     ready_meal: {200, 260},
+    sandwich: {150, 150},
     marinara: {375, 375}
   }
 
@@ -151,6 +152,9 @@ defmodule Dispensa.Plates do
     pack = info.piece
 
     cond do
+      food["barcode"] == "4335619145306" ->
+        if whole, do: [160], else: [80, 160]
+
       info.role == :wrap ->
         [Portions.base(:wrap, food, 100)]
 
@@ -180,7 +184,7 @@ defmodule Dispensa.Plates do
   end
 
   # Eaten by the piece: half a wrap is not a small wrap.
-  @units ~w(wrap soy_burger marinara)a
+  @units ~w(wrap soy_burger marinara sandwich)a
 
   @doc """
   The servings among `sizes` that a quantity at home allows. What is left of a
@@ -189,6 +193,14 @@ defmodule Dispensa.Plates do
   to use whole finishes the open pack before the next one.
   """
   def at_home(sizes, food, info, home, whole \\ false) do
+    if info.role == :sandwich or food["barcode"] == "4335619145306" do
+      Enum.filter(sizes, &(&1 <= home))
+    else
+      available_sizes(sizes, food, info, home, whole)
+    end
+  end
+
+  defp available_sizes(sizes, food, info, home, whole) do
     if whole && Portions.whole_pack(food) do
       List.wrap(Portions.whole_amount(Portions.whole_pack(food), Enum.min(sizes), home))
     else
@@ -259,7 +271,7 @@ defmodule Dispensa.Plates do
   """
   def base_fits?(nil, _), do: true
   def base_fits?(_, nil), do: true
-  def base_fits?(%{role: role}, _) when role in [:marinara, :ready_meal], do: false
+  def base_fits?(%{role: role}, _) when role in [:marinara, :ready_meal, :sandwich], do: false
   def base_fits?(_, base), do: base.family in ~w(pane friselle focaccia)
 
   # How usual a base is on an Italian table, in the points of the planner:
@@ -460,7 +472,8 @@ defmodule Dispensa.Plates do
   defp word(food, info) do
     text =
       cond do
-        info.role in [:kimchi, :vegetable_stew] or info.label == "crauti" -> info.label
+        info.role in [:kimchi, :vegetable_stew, :tomato] or info.label == "crauti" -> info.label
+        info.family == "cavolini" -> "cavolini di Bruxelles"
         info.band == "V" and is_binary(info.family) -> info.family
         info.role == :dry_ragu -> "ragù di legumi"
         info.role == :mash -> "purè"

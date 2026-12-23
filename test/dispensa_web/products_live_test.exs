@@ -386,7 +386,7 @@ defmodule DispensaWeb.ProductsLiveTest do
 
     foods = Discovery.current().foods
 
-    assert Stores.counts(foods)["MD"] == 38
+    assert Stores.counts(foods)["MD"] == 40
 
     assert [%{"barcode" => "4058094300502"} = food] =
              Enum.filter(Map.values(foods), &(&1["barcode"] == "4058094300502"))

@@ -152,7 +152,7 @@ defmodule Dispensa.DynamicRecipes do
 
   # Changing the oil, the wording on rolled oats or the type of soy sauce
   # does not make another dish. Keep the highest ranked suitable product.
-  defp same_food(%{role: role}) when role in [:soy_sauce, :oil, :oats], do: role
+  defp same_food(%{role: role}) when role in [:soy_sauce, :oil, :oats, :tomato], do: role
   defp same_food(part), do: part.label
 
   defp already_shown?(_, nil), do: false

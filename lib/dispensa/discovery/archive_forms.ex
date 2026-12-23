@@ -14,6 +14,7 @@ defmodule Dispensa.Discovery.ArchiveForms do
   def mark(tags), do: Enum.find_value(tags, &@marks[&1])
 
   @oil ~r/^olio (?:extra ?vergine (?:di oliva|d'oliva)|(?:di oliva|d'oliva) extra ?vergine)(?: 100% italiano| italiano| biologico| bio| estratto a freddo)*$/u
+  @seed_oil ~r/^olio (?:di )?(?:semi (?:di )?)?(girasole|arachid[ei]|mais)(?: alto ?oleico| biologico)?$/u
   @rice ~r/^riso(?: basmati| arborio| carnaroli| parboiled| ribe| roma| originario| thai| jasmine| tondo| a grani lunghi| vialone nano| nano vialone veronese igp| superfino| nero| rosso| integrale| semi integrali| semilavorato| bianco| italiano)*$/u
   @grains ~r/^(?:farro(?: monococco| dicocco)?(?: perlato| decorticato| integrale)?|orzo (?:perlato|decorticato|mondo|in chicchi)|miglio(?: decorticato)?|grano saraceno(?: decorticato)?|quinoa(?: integrale| bianca| rossa| tricolore)?|bulgur)(?: bio)?(?: italiano)?$/u
   @split ~r/^(?:fave (?:sgusciate|decorticate|spezzate)|piselli(?: verdi)? (?:spezzati|decorticati))$/u
@@ -33,6 +34,9 @@ defmodule Dispensa.Discovery.ArchiveForms do
     cond do
       n =~ @oil and unit in ["g", "ml"] ->
         {:oil, "olio extravergine di oliva"}
+
+      n =~ @seed_oil and unit in ["g", "ml"] ->
+        {:oil, n}
 
       unit != "g" ->
         nil
@@ -67,11 +71,46 @@ defmodule Dispensa.Discovery.ArchiveForms do
       n =~ ~r/^(mandorle|nocciole|noci) (?:sgusciate|pelate)$/u ->
         {:nuts, first(n)}
 
+      n in ["pinoli", "pinoli sgusciati", "pinoli mediterranei"] ->
+        {:nuts, "pinoli"}
+
+      n in ["pistacchi sgusciati", "granella di pistacchi"] ->
+        {:pistachios, "pistacchi"}
+
       n in ["anacardi", "anacardi tostati"] ->
         {:cashews, "anacardi"}
 
-      n in ["fichi secchi", "uva sultanina", "uvetta"] ->
+      n in [
+        "fichi secchi",
+        "uva sultanina",
+        "uvetta",
+        "uva passa",
+        "albicocche secche denocciolate",
+        "prugne secche denocciolate",
+        "mango essiccato",
+        "mele essiccate",
+        "ananas essiccato"
+      ] ->
         {:dried_fruit, n}
+
+      n in ["datteri denocciolati", "datteri secchi denocciolati"] ->
+        {:dates, "datteri"}
+
+      n in [
+        "fiocchi avena",
+        "fiocchi di avena integrali e biologici",
+        "fiocchi di avena integrale",
+        "fiocchi d'avena integrale",
+        "fiocchi d'avena piccoli",
+        "fiocchi di avena piccoli"
+      ] ->
+        {:oats, "fiocchi di avena"}
+
+      n in ["grano saraceno in chicchi", "chicchi di grano saraceno"] ->
+        {:dry_grain, n}
+
+      n in ["cacao amaro in polvere", "cacao amaro"] ->
+        {:cocoa, "cacao amaro"}
 
       n =~ ~r/^semi di (?:chia|sesamo|girasole|zucca sgusciati|canapa decorticati)$/u ->
         {:seeds, n}
@@ -123,12 +162,136 @@ defmodule Dispensa.Discovery.ArchiveForms do
           {:strips, "seitan"}
 
         true ->
-          nil
+          packaged(n)
       end
     end
   end
 
   def certified(_), do: nil
+
+  # With a specific certification, recognise the form of a finished food
+  # only. Neither its flavour nor the mark establishes a list of ingredients.
+  @dry_shapes ~r/^(?:pasta|penne|mezze penne|fusilli|spaghetti|maccheroncini|mezzi rigatoni|paccheri|gancetti|tortiglioni)(?: - pasta)? (?:100% |con |di |al )?(?:farin[ae] (?:di )?)?(?:lenticchie(?: rosse)?|piselli|ceci|multi legumi|mais e riso|riso|avena|grano saraceno|grano duro cappelli|timilia|kamut|farro)(?: integral[ei])?$/u
+  defp packaged(n) do
+    cond do
+      n =~ @dry_shapes or
+          n in [
+            "penne",
+            "spaghetti",
+            "pasta senza glutine",
+            "pasta senza glutine di mais e riso",
+            "spaghetti integrali di grano duro cappelli",
+            "pasta con farina di amaranto",
+            "pasta con farina di amaranto teff e quinoa",
+            "pasta alla canapa",
+            "pasta con spirulina",
+            "fusilli tricolore con quinoa",
+            "fusilli mais bianco gusto curcuma e pepe nero"
+          ] ->
+        {:pasta, n}
+
+      n == "pasta fresca di semola di grano duro" ->
+        {:fresh_pasta, "pasta fresca"}
+
+      n in [
+        "cous cous",
+        "cous cous integrale",
+        "cous cous di farro",
+        "cous cous integrale di grano duro"
+      ] ->
+        {:couscous, "cous cous"}
+
+      n =~
+          ~r/^(?:mini )?(?:gallette|cialde)(?: bio)?(?: di)? (?:mais|riso|quinoa|con legumi|con quinoa)(?: integrale| e soia| & mais| e mais)?$/u ->
+        {:cakes, n}
+
+      n =~
+          ~r/^(?:mini )?(?:crackers?|grissini|tarallini) (?:con cereali|bio leggeri|integrali di grano duro cappelli|quinoa & chia|al pomodoro|con quinoa soffiata|di riso integrali|quinoa e curcuma|all'olio d'oliva|senza sale aggiunto|tipo torinesi con rosmarino|lenticchie rosse|limone e pepe)$/u ->
+        {:crackers, n |> String.replace_prefix("mini ", "") |> first()}
+
+      n =~ ~r/^fette biscottate (?:bio integrali a pasta madre|con grano kamut|farro)$/u ->
+        {:rusks, "fette biscottate"}
+
+      n in [
+        "novellini",
+        "novellini con gocce di cioccolato",
+        "novellini di farro",
+        "novellini senatore cappelli"
+      ] ->
+        {:cookies, "biscotti"}
+
+      n =~
+        ~r/^(?:vegan )?(?:biscotti|frollini?) (?:al(?:la|le|lo|i)? |con |di |all'|integrali |rustici |farro |limone|nocciole|grano duro|exstradark|dolci )/u and
+          not Regex.match?(
+            ~r/\b(preparato|impasto|crudi|cottura|da forno|polvere|surgelati|gelato|per|cuocere)\b/u,
+            n
+          ) ->
+        {:cookies, "biscotti"}
+
+      n in [
+        "pane a fette senza glutine",
+        "pane tramezzino",
+        "american sandwich pane integrale",
+        "pane azzimo",
+        "pane azzimo morbido integrale",
+        "american sandwich pane bianco",
+        "pane di segale e semi di girasole"
+      ] ->
+        {:bread, if(n =~ "integrale", do: "pane integrale", else: "pane")}
+
+      n in [
+        "muesli con avena",
+        "muesli al cacao",
+        "crunchy muesli con cocco e cacao",
+        "avena crunchy muesli bio con nocciole",
+        "avena crunchy",
+        "fiocchi avena peanut butter",
+        "fiocchi di mais",
+        "fiocchi di riso con mais e frutti rossi"
+      ] ->
+        {:cereal, n}
+
+      n in [
+        "crema di arachidi",
+        "crema di mandorle",
+        "crema di mandorle bianca",
+        "crema di anacardi"
+      ] ->
+        {:nut_spread, n}
+
+      n in [
+        "hummus",
+        "hummus ceci",
+        "hummus di ceci",
+        "hummus di ceci con sesamo",
+        "hummus di ceci con curcuma e sesamo",
+        "hummus bio con curcuma",
+        "hummus guacamole",
+        "hummus light",
+        "hummus al curry"
+      ] ->
+        {:hummus, n}
+
+      n in ["maionese vegana", "maionese di quinoa", "maionese di riso", "maionese vegetale"] ->
+        {:mayo, "maionese vegetale"}
+
+      n in [
+        "passata di pomodoro",
+        "polpa di pomodoro",
+        "passata verace",
+        "passata rustica",
+        "passata extrafine",
+        "passata exstrafine"
+      ] ->
+        {:sauce, "pomodoro"}
+
+      n == "tofu affumicato" ->
+        {:smoked_tofu, n}
+
+      true ->
+        nil
+    end
+  end
 
   defp first(name), do: hd(String.split(name))
 
@@ -168,6 +331,7 @@ defmodule Dispensa.Discovery.ArchiveForms do
       |> hd()
 
     k = f["kcal"]
+    trimmed = main |> String.trim() |> String.trim_trailing(".")
 
     cond do
       n =~ ~r/^(farina|semola)\b.*\bper pasta\b/u or
@@ -187,6 +351,14 @@ defmodule Dispensa.Discovery.ArchiveForms do
           not Regex.match?(~r/\b(?:girasole|semi|mais|miscela|aromatizzat\w*)\b/u, main) ->
         {:oil, "olio di oliva"}
 
+      n =~ @seed_oil and trimmed =~ @seed_oil and
+          List.last(Regex.run(@seed_oil, n)) == List.last(Regex.run(@seed_oil, trimmed)) ->
+        {:oil, n}
+
+      n in ["olio extravegine di oliva", "olio extra virgine di oliva", "olio di calabria"] and
+          trimmed =~ @oil ->
+        {:oil, "olio extravergine di oliva"}
+
       n =~ ~r/^olio\b/u ->
         :review
 
@@ -196,6 +368,10 @@ defmodule Dispensa.Discovery.ArchiveForms do
             n <> " " <> main
           ) ->
         pasta(n, main, k)
+
+      n in ["pasta fresca", "pasta fresca di semola di grano duro", "orecchiette pasta fresca"] and
+          main =~ ~r/^(?:durum wheat semolina, water|semola di grano duro(?:, acqua)?)[. ]*$/u ->
+        {:fresh_pasta, if(n =~ "orecchiette", do: "orecchiette", else: "pasta fresca")}
 
       n =~ ~r/^(?:pasta|farina)\b.*\b(fresca|ripiena|per pasta)\b/u ->
         :review
@@ -281,6 +457,444 @@ defmodule Dispensa.Discovery.ArchiveForms do
       ~r/\b(acqua|olio|sale|farina|fiocchi|soffiat\w*|tostat\w*|solubile|macinat\w*|polvere|cott[aeio]|reidratat\w*|zucchero|sciroppo|cacao)\b/u,
       main
     )
+  end
+
+  # A number of Italian packages have a foreign-language ingredient panel.
+  # Require both a pasta shape and a cereal or pulse flour. A list consisting
+  # of semolina and water alone can also be a dough or a sheet for lasagne.
+  @shapes ~r/\b(
+    spaghett(?:i|ini|one|oni|o)|bucatin[ei]|fusill[io]|fusilloni|penne|pennoni|rigatoni|tortiglion[ie]|
+    linguine|maccheroni|maccheroncini|macaroni|pacc(?:heri|arielli)|cas[ae]rec(?:ce|cie)|conchiglie|
+    farfalle|orecch?iette|orechiette|elicoidali|cellentani|pipe|strozzapreti|tagliatelles?|fettuccine|
+    sedani|sedanini|mezze\ maniche|ruote|trofie|strascinati|gnocc?hetti\ sardi|gnocchi\ sardi|gomiti|
+    mafaldine|mafalda\ corta|ditalini|pici|pizzocch(?:i)?eri|fregola|fregula|fileja|rotelle|
+    conchiglioni|lumaconi|lumachine|anelli\ siciliani|anelletti|cavatelli|cicatelli|napellini|trottole|
+    strangoloni|croxetti|rigacuore|spirelli|coquillettes|vesuviotti|taccozze|rintrocili|boccoli|
+    girandole|gramigna|farfalline|gomitini|laccetti|rison[ei]|pasta
+  )\b/ux
+  @flour ~r/^(?:100\s*%\s*|organic\ |whole\ |integral[ei]\ |bio[ -]|biologischer\ |pasta\ di\ )*(?:
+    semol[ao](?:to)?\ (?:integrale\ )?di\ (?:grano|frumento)\ duro|
+    semoule\ (?:complète\ |intégrale\ |semi-complète\ |biologique\ )?de\ blé\ (?:dur|entier)|
+    s[éê]mola\ de\ trigo[ -]duro|(?:wholegrain\ )?durum\ (?:whole\ )?wheat,?\ semolina|
+    hartweizen(?:vollkorn)?grie(?:ß|ss)|(?:farin[ae]|sfarinato)\ (?:integrale\ |complète\ )?
+    (?:di\ |de\ |de\ la\ )?(?:grano\ saraceno|grano\ duro|mais|maïs|riso|riz|sarrasin|farro|avena|
+    lenticchie|lentilles|ceci|piselli|fagioli\ verdi\ mung|petit\ pois)|(?:mais|riso)\ \d+%|segale\ 100%|mais\ e\ riso$
+  )/ux
+  @not_pasta ~r/\b(?:ripien\w*|lasagn\w*|cannelloni|sfoglia|frolla|madre|fillo|kataifi|filo|pizza|pane|brodo|preparat\w*|sugo|pront\w*|cott[aeio]|istantane\w*|surgelat\w*|olio|zucchero|cacao|konjac|burro|condiment\w*|al pomodoro|per pasta|olio|oil|huile)\b/u
+  @olive_oil ~r/^(?:olio extra ?vergine (?:di oliva|d'oliva)|huile d'olive (?:vierge extra|extra vierge)|extra virgin olive oil|natives olivenöl extra)(?: biologico| bio)?$/u
+  @plain_wheat ~r/^farina (?:integrale )?di (?:grano tenero|frumento)(?: integrale| tipo ["'“]?(?:00|[012])["'”]?| biologic[ao])*$/u
+  @rice_variety ~r/\b(?:basmati|riso|carnaroli|arborio|vialone nano|ribe|roma|venere)\b/u
+  @short_rice ~r/^(?:riso|riz|rice)(?: (?:italiano|integrale|basmati|carnaroli|arborio|roma|ribe|parboiled|per risotti|vialone nano|nero|venere|100%|biologico))*$/u
+
+  # Extend only unmatched cards; an established role or an explicit review
+  # always takes precedence. The original ingredients stay on the card.
+  def additional(f, name, text) do
+    n = normalize(name)
+
+    main =
+      text
+      |> String.replace(~r/[_*]/u, "")
+      |> String.replace("’", "'")
+      |> String.split(
+        ~r/\b(?:pu[oò] contenere|potrebbe contenere|may contain|peut contenir|kann spuren)\b/u,
+        parts: 2
+      )
+      |> hd()
+      |> String.replace(~r/[\s.,;]+$/u, "")
+      |> String.replace(~r/\s+/u, " ")
+
+    both = n <> " " <> main
+    k = f["kcal"]
+
+    cond do
+      main =~ @olive_oil and
+          not Regex.match?(
+            ~r/\b(?:aromatizzat\w*|peperoncino|limone|tartufo|condimento|semi|miscela)\b/u,
+            n
+          ) ->
+        {:oil, "olio extravergine di oliva"}
+
+      f["unit"] == "ml" ->
+        beverage(n, main)
+
+      n =~ @shapes and main =~ @flour and not Regex.match?(@not_pasta, both) and
+          not Regex.match?(~r/^(?:farina|semola|mix|preparato|sugo|salsa)\b/u, n) ->
+        [_, shape] = Regex.run(@shapes, n)
+
+        cond do
+          k < 320 and main =~ ~r/\b(acqua|water|eau|wasser)\b/u and
+              n =~ ~r/\b(trofie|pici|orecchiette|orechiette|fettuccine|fresch\w*)\b/u ->
+            {:fresh_pasta, shape}
+
+          k >= 320 and not Regex.match?(~r/\bfresc\w*/u, n) ->
+            case Regex.run(~r/\b(ceci|piselli|lenticchie|fagioli)\b/u, n) do
+              [_, pulse] -> {:pasta, "#{shape} di #{pulse}"}
+              _ -> {:pasta, shape}
+            end
+
+          true ->
+            nil
+        end
+
+      main =~ @plain_wheat and n =~ ~r/\bfarina\b/u and
+          not Regex.match?(~r/\b(?:mix|preparato|lievitante|multicereali)\b/u, n) ->
+        {:pan_bread, "pane in padella"}
+
+      n =~ @rice_variety and main =~ @short_rice and
+          not Regex.match?(
+            ~r/\b(?:farina|gallette|mix|pasta|linguine|soffiat\w*|bevanda|fiocchi|crema|amido|snack|konjac|legumi)\b/u,
+            n
+          ) ->
+        cond do
+          both =~ ~r/\b(integrale|nero|venere)\b/u -> {:slow_grain, "riso integrale"}
+          both =~ ~r/\bbasmati\b/u -> {:rice, "basmati"}
+          true -> {:rice, "riso"}
+        end
+
+      n =~ ~r/^cous? ?cous(?: integrale| di grano integrale| di mais| maïs)?$/u and
+          main =~
+            ~r/^(?:(?:farina di )?semola di grano duro(?: integrale)?(?:, acqua|, sale)?|semoule de maïs biologique|sêmola de trigo-duro|harde tarwegriesmeel|mais\. biologico)$/u ->
+        {:couscous, "cous cous"}
+
+      n in [
+        "farina per polenta gialla istantanea",
+        "farina di mais fioretto per polenta",
+        "instant polenta",
+        "polenta instantanée",
+        "la classica polenta valsugana",
+        "farina bramata gialla"
+      ] and
+          main =~ ~r/^(?:farina di mais|semoule de maïs|semola di mais)\b/u ->
+        {:polenta, "polenta"}
+
+      n in ["pane carasau", "pane carasatu integrale", "carasau d'ogliastra"] and
+          main =~ @semolina ->
+        {:flatbread, "pane carasau"}
+
+      n in [
+        "amaranto",
+        "amaranto in chicchi",
+        "quinoa in chicchi",
+        "tris di quinoa bianca, rossa e nera"
+      ] and
+        main =~ ~r/^(amaranto|quinoa)\b/u and plain?(main) ->
+        {:dry_grain, first(main)}
+
+      n =~ ~r/^tris di lenticchie\b/u and main =~ ~r/^lenticchie\b/u and plain?(main) ->
+        lentils(main)
+
+      n =~
+        ~r/^(?:tofu equilibrio|vemondo bio organic tofu classic vlabel \.com vegan|tofu bio denner)$/u and
+        main =~ ~r/\b(soia|soja|sojabonen)\b/u and main =~ ~r/\b(acqua|wasser|water)\b/u ->
+        {:tofu, "tofu"}
+
+      n == "tofu affumicato" and
+          main == "semi di soia (56%), acqua,sale marino, cloruro di magnesio, fumo naturale" ->
+        {:smoked_tofu, "tofu affumicato"}
+
+      n in [
+        "hummus ceci & erbe",
+        "hummus ceci pomodoro & basilico",
+        "hummus natur",
+        "hummus di melanzane (senza aglio)"
+      ] and
+          main =~ ~r/\b(ceci|kichererbsen)\b/u ->
+        {:hummus, "hummus"}
+
+      n == "lievito secco alimentare in fiocchi" and main == "lievito in fiocchi inattivato" ->
+        {:yeast, "lievito alimentare"}
+
+      n in [
+        "lievito alimentare",
+        "lievito alimentare in fiocchi",
+        "lievito alimentare in scaglie"
+      ] and
+          main =~
+            ~r/^lievito (?:\(saccharomyces cerevisiae\) )?alimentare(?: in (?:fiocchi|scaglie))?$/u ->
+        {:yeast, "lievito alimentare"}
+
+      true ->
+        vegetables(n, main, f) || bakery(n, main) || snacks(n, main)
+    end
+  end
+
+  @greens ~r/^(?:cavolo broccolo|broccoli|cavolfior[ei]|cavol(?:ett|in)i di bruxelles|cicoria(?: catalogna)?|bieta|bietola(?: da foglia)?|biet[ae] erbett[ae]|verza|scarola|spinaci(?: in foglie)?|foglie spinaci|carot[ae]|carotine|zucca(?: butternut)?|peperoni(?: rossi)?|zucchin[ie](?: verdi)?|fagiolini(?: verdi)?|taccole|piselli(?: mangiatutto)?|asparagi|porri|carciofi)(?: grigliat[ei]| surgelat[ei]| 100%)*$/u
+  @mix ~r/^(?:tris di (?:cimette|verdure)|contorno (?:misto di verdure|tricolore)|verdure per insalata russa|piselli e carotine|i grigliati|trivoglio - piselli patate e carotine)\b/u
+  defp vegetables(n, main, f) do
+    cond do
+      n == "verdure per minestrone" and main =~ ~r/^patate \d+%, carote \d+%, pomodori/u ->
+        {:soup_mix, "minestrone"}
+
+      n in ["carciofi a vapore", "spinaci a vapore"] and main == first(n) ->
+        {:ready_vegetable, main}
+
+      n == "spinaci in foglia" and main == "épinards 100%" ->
+        {:fresh_vegetable, "spinaci"}
+
+      n =~ "broccoli" and main in ["brocolis", "cavoli broccoli"] ->
+        {:fresh_vegetable, "broccoli"}
+
+      n =~ ~r/^peperoni .*grigliati/u and
+          main == "peperoni rossi e gialli grigliati in proporzione variabile" ->
+        {:fresh_vegetable, "peperoni"}
+
+      n =~ ~r/^pisell(?:i|ini) (?:extra fini|novelli fini|tenerezza|senza residuo)/u and
+          main == "piselli" ->
+        {:fresh_vegetable, "piselli"}
+
+      n =~ @mix and
+        length(
+          Regex.scan(
+            ~r/\b(?:broccoli|broccolo|cavolfior[ei]|carote|carotine|peperoni|spinaci|verza|scarola|piselli|zucchine|cipolla)\b/u,
+            main
+          )
+        ) >= 2 and
+          not Regex.match?(
+            ~r/\b(?:acqua|olio|aceto|salsa|amido|salamoia|farina|polvere|essiccate)\b/u,
+            main
+          ) ->
+        vegetable("verdure miste", main, f["brand"]) |> mixed()
+
+      n in [
+        "barbabietole rosse cotte al vapore",
+        "cavolfiori lessati",
+        "fagiolini lessati",
+        "fagiolini verdi cotti al vapore"
+      ] and
+        String.starts_with?(main, String.trim_trailing(first(n), "i")) and
+          main =~ ~r/^(?:barbabietole rosse|cavolfiore|fagiolini)(?:, sale)?$/u ->
+        {:ready_vegetable, first(n)}
+
+      n =~ ~r/^(?:le )?patat[ea](?: classich[ea]| di bologna dop| agata| da consumo| iodì)$/u and
+          main =~ ~r/^patat[ea](?: gialle)?$/u ->
+        {:potatoes, "patate"}
+
+      n =~ ~r/^funghi porcini congelati$/u and main =~ ~r/^funghi porcini\b/u ->
+        {:frozen_mushrooms, "funghi porcini"}
+
+      n =~ ~r/^(funghi champignon|funghi prataioli|funghi coltivati portobello)\b/u and
+          main =~
+            ~r/^(?:funghi champignon|champignon|agaricus bisporus)(?: ?\(agaricus bisporus\))?(?: 100%)?$/u ->
+        {:fresh_vegetable, "funghi"}
+
+      n =~ ~r/^(?:pomodor[oi](?:ni)? (?:piccadilly|ciliegin[oi]|datterino))$/u and
+          main =~ ~r/^pomodor[oi](?:ni)?(?: piccadilly| ciliegin[oi]| datterino)?$/u ->
+        {:tomato, n}
+
+      main =~ @greens and
+          not Regex.match?(
+            ~r/\b(?:pront\w*|cott\w*|vapore|lessat\w*|essiccat\w*|secch\w*|tritat\w* per|pur[eè]\w*|farina|polvere|olio|crema|conserva|passato|zuppa)\b/u,
+            n
+          ) ->
+        green(n, main, f["brand"])
+
+      n =~ ~r/^(?:sugo\b|salsa (?:pronta |di pomodor))/u and
+        main =~ ~r/^(?:passata di |polpa di |semi concentrato di )?pomodor\w*\b/u and
+          not Regex.match?(~r/\b(?:secc\w*|polvere|doppio|triplo|piccante)\b/u, main) ->
+        {:ready_sauce, "sugo di pomodoro"}
+
+      n =~ ~r/\b(?:pelati|passata|polpa|pomodor[oi] (?:a cubetti|in pezzi|pelato))\b/u and
+        main =~ ~r/^(?:\d+(?:,\d+)?% )?(?:pomodor\w*|tomate[ns]?|tomatoes)\b/u and f["kcal"] <= 60 ->
+        {:sauce, "pomodoro"}
+
+      true ->
+        nil
+    end
+  end
+
+  defp mixed({role, _}), do: {role, "verdure miste"}
+
+  defp green(n, main, brand) do
+    label =
+      cond do
+        main =~ ~r/^(?:cavolo broccolo|broccoli)/u -> "broccoli"
+        main =~ ~r/^biet/u -> "bieta"
+        main =~ "spinaci" -> "spinaci"
+        main =~ ~r/^carot/u -> "carote"
+        main =~ ~r/^zucchin/u -> "zucchine"
+        main =~ ~r/^cavol(?:ett|in)i/u -> "cavolini di bruxelles"
+        main =~ "mangiatutto" -> "taccole"
+        true -> first(main)
+      end
+
+    stem =
+      case label do
+        "bieta" -> "biet"
+        "taccole" -> ["taccole", "mangiatutto"]
+        "cavolini di bruxelles" -> "bruxelles"
+        _ -> String.replace(label, ~r/[aei]$/u, "")
+      end
+
+    if String.contains?(n, stem) do
+      case vegetable(label, main <> " " <> n, brand) do
+        :review -> nil
+        {role, _} -> {role, label}
+      end
+    end
+  end
+
+  @bakery_grain ~r/\b(?:farin[ae]|semola|semoule|grano|frumento|wheat|flour|weizenmehl|segale|mais|avena|riso|kamut|farro|cereali)\b/u
+  defp bakery(n, main) do
+    ready =
+      not Regex.match?(
+        ~r/\b(?:cuocere|cottura|precott\w*|preparato|crostat\w*|impasto|crudo|surgelat\w*|polvere|grattugiat\w*|ripien\w*)\b/u,
+        n <> " " <> main
+      )
+
+    cond do
+      not ready or not Regex.match?(@bakery_grain, main) ->
+        nil
+
+      n =~
+        ~r/^(?:american sandwich )?pane (?:arabo|bianco|morbido|soffice|integrale|integral[ei] affettato|integrale a fette|integrale bio a fette|integrale agli 8 cereali|a fette bianco|al grano duro a fette|bauletto integrale|biologico (?:di farro|integrale)|cotto a legna|di segale integrale|per bruschette|morbido integrale senza crosta|soffice di grano tenero|bianco maxi fette)$/u or
+          (n in ["tramezzino", "tramezzino essenza", "tramezzini"] and
+             main =~ ~r/^(?:farina|weizenmehl)\b/u and
+             not Regex.match?(~r/\b(salsa|crema|tofu|pomodor\w*|verdure)\b/u, main)) ->
+        {:bread, if(n =~ "integrale", do: "pane integrale", else: "pane")}
+
+      n =~ ~r/^(?:mini )?(?:gallette|gallete|cialde|risette)\b/u and
+        main =~ ~r/\b(?:mais|riso|saraceno|sorgo|quinoa|khorasan)\b/u and
+          not Regex.match?(~r/\b(?:cioccolat\w*|zucchero|cacao|dolc\w*|lino)\b/u, main) ->
+        {:cakes, "gallette"}
+
+      n =~
+        ~r/^(?:mini |crispy )?(?:cracker[s]?|grissini|crostini|crostino|taralli|tarallini|fette croccanti)\b/u and
+          not Regex.match?(~r/\b(?:cacao|cioccolat\w*|dolc\w*|zucchero|sucre|sugar)\b/u, main) ->
+        {:crackers, if(n =~ "crostin", do: "crostini", else: n)}
+
+      n =~ ~r/^(?:22 protein )?fette biscottate\b/u ->
+        {:rusks, "fette biscottate"}
+
+      n =~ ~r/^(?:bio )?(?:biscotti|frollini)\b/u ->
+        {:cookies, "biscotti"}
+
+      n =~ ~r/\bfiocchi\b/u and n =~ ~r/\bavena\b/u and
+          main =~
+            ~r/^(?:100% )?(?:fiocchi (?:di |d'))?avena(?: integrale| integrali| biologic[ai]| 100%)*$/u ->
+        {:oats, "fiocchi di avena"}
+
+      n =~ ~r/^(?:muesli|granola|corn flakes)\b/u and
+          not Regex.match?(
+            ~r/\b(?:barrett\w*|biscott\w*|solubile|preparato|porridge|polvere|crusca|lino)\b/u,
+            n <> " " <> main
+          ) ->
+        {:cereal, if(n =~ "corn flakes", do: "corn flakes", else: first(n))}
+
+      true ->
+        nil
+    end
+  end
+
+  defp snacks(n, main) do
+    cond do
+      n =~ ~r/^banane(?: varietà cavendish| bio origine perù)?$/u and
+          main in ["banana", "banana . origine: ecuador"] ->
+        {:fresh_fruit, "banana"}
+
+      n == "ceci tostati salati" and main == "ceci, sale" ->
+        {:roasted_chickpeas, "ceci tostati"}
+
+      n =~ ~r/^noci sgusciate(?: biologiche)?$/u and
+          main in ["noci", "noci sgusciate", "noci da agricoltura biologica"] ->
+        {:nuts, "noci"}
+
+      n =~ ~r/\bpinoli\b/u and
+          main =~ ~r/^(?:100% )?pinoli(?: mediterranei| sgusciati| 100%| biologici)*$/u ->
+        {:nuts, "pinoli"}
+
+      n =~ ~r/^(?:mandorl[ae]|nocciol[ae]|anacardi|arachidi)\b/u and
+        main =~
+          ~r/^(?:100% )?(?:mandorl[ae]|nocciol[ae]|anacardi|arachidi)(?: tostat[ei]| sgusciat[aei]| pelat[aei]| italiane| biologic[hei]+| 100%| e)*$/u and
+        String.contains?(main, String.replace(first(n), ~r/[ae]$/u, "")) and
+          (n <> " " <> main =~ ~r/\b(?:pelat[aei]|sgusciat[aei])\b/u or first(n) == "anacardi") ->
+        {if(first(n) == "anacardi", do: :cashews, else: :nuts), first(n)}
+
+      n =~ ~r/\b(?:burro di arachidi|crema (?:100% |di )?arachidi|peanut butter)\b/u and
+        main =~ ~r/^(?:100% )?(?:arachidi|peanuts?|erdnüsse)\b/u and
+          not String.contains?(n, "cups") ->
+        {:peanut, "crema di arachidi"}
+
+      n =~ ~r/^crema\b.*\bmandorle\b/u and main =~ ~r/^(?:100% )?mandorle\b/u ->
+        {:nut_spread, "crema di mandorle"}
+
+      n =~ ~r/^uva (?:secca )?sultanina(?: essiccata)?$/u and
+          main =~
+            ~r/^uva(?: sultanina| secca)?(?: \(?99(?:,5)?%\)?)?(?:[,.] (?:olio (?:di semi di (?:girasole|cotone)|di girasole|vegetale \(semi di cotone\))))?(?:\. senza glutine)?$/u ->
+        {:dried_fruit, "uva sultanina"}
+
+      n =~ ~r/^(ananas|mango|mele|banane|albicocche)\b.*essiccat/u and
+        String.contains?(main, first(n)) and
+        not Regex.match?(~r/\b(?:zucchero|sciroppo|olio|nocciolo)\b/u, main) and
+          (first(n) != "albicocche" or n =~ "denocciolate") ->
+        {:dried_fruit, n}
+
+      n =~ ~r/^(?:mousse|polpa|purea|frutta frullata|frullà|melinda mousse|valfrutta polpa)\b/u and
+        main =~ ~r/^(?:mela|pera|mele|pere|purea di mela)\b/u and
+          not Regex.match?(
+            ~r/\b(?:acqua|zucchero|sciroppo|gelificante|cacao|addensante|bere|omogenizzato)\b/u,
+            n <> " " <> main
+          ) ->
+        {:puree, "purea di frutta"}
+
+      n =~ ~r/^(?:mela|mele|fragole|uva bianca)\b/u and
+        main =~
+          ~r/^(?:mele|mela|fragole|uva bianca)(?: 100%| golden delicious| red delicious| senza semi| biologiche)*$/u and
+        String.starts_with?(main, first(n)) and
+          not Regex.match?(~r/\b(?:secc\w*|surgelat\w*|essiccat\w*|frullat\w*|succo|purea)\b/u, n) ->
+        {:fresh_fruit, if(first(n) == "mele", do: "mela", else: first(n))}
+
+      n =~ ~r/\bfondente\b/u and n =~ ~r/\b(?:[7-9]\d|100)\s*%/u and
+          main =~ ~r/^(?:pasta di cacao|massa di cacao|cacao|kakaomasse)\b/u ->
+        {:chocolate, "cioccolato fondente"}
+
+      true ->
+        nil
+    end
+  end
+
+  @juices [
+    {"arancia", ~r/\b(?:aranc[ie]a?|orange)\b/u},
+    {"mela", ~r/\b(?:mel[ae]|pomme|apple)\b/u},
+    {"ananas", ~r/\b(?:ananas|pineapple)\b/u},
+    {"pompelmo", ~r/\b(?:pompelmo|pamplemousse|grapefruit)\b/u},
+    {"melagrana", ~r/\b(?:melagrana|melograno)\b/u},
+    {"mandarino", ~r/\bmandarin[oi]\b/u},
+    {"clementina", ~r/\b(?:clementin[ae]|clémentine)\b/u}
+  ]
+  defp beverage(n, main) do
+    cond do
+      main =~ ~r/^(?:100\s*% )?(?:succo|spremuta|jus|orange juice)\b/u and
+          not Regex.match?(
+            ~r/\b(?:zucchero|sucre|sugar|sciroppo|nettare|diluire|acqua|eau|water|vino|alcool|aroma|polpa di)\b/u,
+            main
+          ) ->
+        case Enum.filter(@juices, fn {_, re} -> main =~ re end) do
+          [{fruit, re}] ->
+            if n =~ re, do: {:fruit_juice, if(n =~ " con ", do: n, else: "succo di " <> fruit)}
+
+          _ ->
+            nil
+        end
+
+      n =~ ~r/\b(?:bevanda|drink)\b/u and main =~ ~r/^(?:acqua|eau|water|wasser)\b/u and
+          not Regex.match?(
+            ~r/\b(?:cacao|cocoa|vaniglia|chocolate|cioccolato|alcol|caffè|luppolo)\b/u,
+            n <> " " <> main
+          ) ->
+        Enum.find_value(
+          [
+            {"avena", ~r/\b(?:avena|oat|avoine|hafer)\b/u},
+            {"riso", ~r/\b(?:riso|rice|riz|reis)\b/u},
+            {"mandorla", ~r/\b(?:mandorl[ae]|almonds?|amandes?)\b/u}
+          ],
+          fn {label, re} ->
+            if n =~ re and main =~ re, do: {:drink, label}
+          end
+        )
+
+      true ->
+        nil
+    end
   end
 
   defp pasta(n, main, k) do
@@ -385,6 +999,9 @@ defmodule Dispensa.Discovery.ArchiveForms do
   end
 
   @fruit [
+    {"pompelmo", ~r/\bpompelmo\b/u, ~r/\b(pompelmo|pamplemousse|grapefruit)\b/u},
+    {"mirtillo", ~r/\bmirtill[oi]\b/u, ~r/\bmirtill[oi]\b/u},
+    {"clementina", ~r/\bclementin[ae]\b/u, ~r/\b(?:clementin[ae]|clémentine)\b/u},
     {"arancia", ~r/\baranc(?:ia|e)\b/u, ~r/\b(arancia|arance|orange)\b/u},
     {"ananas", ~r/\bananas\b/u, ~r/\bananas\b/u},
     {"mela", ~r/\bmel[ae]\b/u, ~r/\b(mela|mele|pomme)\b/u},
@@ -392,10 +1009,12 @@ defmodule Dispensa.Discovery.ArchiveForms do
     {"mandarino", ~r/\bmandarin[oi]\b/u, ~r/\bmandarin[io]\b/u}
   ]
   defp juice(n, main) do
-    with true <- main =~ ~r/^(?:100% )?(?:succo|spremuta|jus)\b/u,
-         [{fruit, name, _}] <-
+    with false <- n =~ ~r/\bconcentrato\b/u and not String.contains?(n, "da concentrato"),
+         true <- main =~ ~r/^(?:100% )?(?:succo|spremuta|jus)\b/u,
+         [{fruit, _, _} | _] = found <-
            Enum.filter(@fruit, fn {_, _, ingredient} -> main =~ ingredient end),
-         true <- n =~ name do
+         true <- Enum.all?(found, fn {_, name, _} -> n =~ name end),
+         true <- length(found) == 1 or n =~ " e " do
       {:fruit_juice, if(n =~ " e ", do: n, else: "succo di " <> fruit)}
     else
       _ -> :review

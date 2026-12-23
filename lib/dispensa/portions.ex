@@ -40,7 +40,7 @@ defmodule Dispensa.Portions do
 
   # Store the products that must scale together. A smaller garnish
   # should not shrink the entire plate, e.g. tomatoes on pesto pasta.
-  @whole [:marinara, :soy_burger, :wrap, :patty, :bar]
+  @whole [:marinara, :soy_burger, :wrap, :patty, :bar, :sandwich]
 
   # Three wraps to the 360 g pack. The weight is specific to this
   # barcode. Other wraps cannot inherit it from the pack size alone.

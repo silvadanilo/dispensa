@@ -265,7 +265,7 @@ defmodule Dispensa.DynamicRecipes.Composer do
       id: "pronto",
       efforts: [0, 1],
       cores: [
-        {[:ready_meal],
+        {[:ready_meal, :sandwich],
          [
            nil,
            :legume,

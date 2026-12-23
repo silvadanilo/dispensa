@@ -821,6 +821,14 @@ defmodule Dispensa.Menu do
     end
   end
 
+  # A filled sandwich already has bread and dressing. Serve it with a
+  # vegetable or pulses, never just a spoonful of oil or a pasta sauce.
+  defp side_fits?(%{"U" => {%{role: :sandwich}, _}} = pieces) do
+    not is_map_key(pieces, "L") and not is_map_key(pieces, "T") and
+      (not is_map_key(pieces, "P") or
+         elem(pieces["P"], 0).role in [:edamame, :legume, :lupini, :pulse, :tofu])
+  end
+
   # The side goes beside a main protein and a vegetable, never instead of them.
   defp side_fits?(%{"L" => {side, _}, "P" => {main, _}, "V" => _} = pieces),
     do: not is_map_key(pieces, "U") and Plates.side_of?(side, main)
@@ -1671,7 +1679,14 @@ defmodule Dispensa.Menu do
         end
       end)
 
-    {plate(ctx, n, pieces), rng}
+    case pieces do
+      %{"U" => {%{role: :sandwich}, _} = sandwich} ->
+        {side, rng} = option(pool["V"], rng)
+        {if(side, do: plate(ctx, n, %{"U" => sandwich, "V" => side})), rng}
+
+      _ ->
+        {plate(ctx, n, pieces), rng}
+    end
   end
 
   defp option(pool, rng) do
@@ -2107,9 +2122,11 @@ defmodule Dispensa.Menu do
     end
 
     {lead, side} =
-      if is_map_key(pieces, "U"),
-        do: {"U", for(band <- ~w(P V), band in fixed, do: band)},
-        else: {"P", ["V"]}
+      case pieces do
+        %{"U" => {%{role: :sandwich}, _}} -> {"U", ["V", "P"]}
+        %{"U" => _} -> {"U", for(band <- ~w(P V), band in fixed, do: band)}
+        _ -> {"P", ["V"]}
+      end
 
     bands = side ++ ["B", "T", lead] ++ side ++ ["L", "B", "T"]
     pieces = Enum.reduce(bands, pieces, fn band, pieces -> elem(best.(pieces, band), 2) end)
