@@ -802,7 +802,7 @@ defmodule DispensaWeb.TodayLive do
   end
 
   defp add_label("P"), do: "Una proteina"
-  defp add_label("L"), do: "Un legume di contorno"
+  defp add_label("L"), do: "Un'altra proteina"
   defp add_label("V"), do: "Una verdura"
   defp add_label("B"), do: "Una base"
   defp add_label("T"), do: "Un tocco"

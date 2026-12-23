@@ -134,12 +134,6 @@ defmodule Dispensa.Plates do
       not (main.role == :falafel and side.family == "ceci")
   end
 
-  @doc "Whether a plate with these pieces has room for legumes beside its protein."
-  def takes_side?(infos) do
-    Enum.any?(infos, &(&1.role in @with_side)) and
-      not Enum.any?(infos, &side_role?(&1.role))
-  end
-
   @doc "Roles that can be a piece of a lunch or dinner, by band."
   def roles, do: Map.keys(@doses)
   def role?(role), do: is_map_key(@doses, role)
@@ -147,7 +141,7 @@ defmodule Dispensa.Plates do
   @doc """
   The servings to choose from, smallest first. `scale` follows the energy of
   the person's meals: bases move the most, vegetables do not move. An `info`
-  with `side: true` asks for the smaller servings of legumes beside a protein.
+  with `side: true` asks for the smaller servings of a second protein.
   """
   def sizes(food, info, scale \\ 1.0, whole \\ false) do
     {low, high} = range(food, info, scale)
@@ -200,12 +194,21 @@ defmodule Dispensa.Plates do
     end
   end
 
+  # A second protein takes about half the room. What is eaten by the piece stays
+  # whole.
+  defp side_dose(role) do
+    Map.get_lazy(@side_doses, role, fn ->
+      {low, high} = Map.get(@doses, role, {50, 150})
+      if role in @units, do: {low, high}, else: {low / 2, high / 2}
+    end)
+  end
+
   # Carrots by the plateful, or a pack of salad per person, are arithmetic and
   # not a dish.
   defp range(food, %{band: band} = info, scale) do
     {low, high} =
       cond do
-        info[:side] -> Map.fetch!(@side_doses, info.role)
+        info[:side] -> side_dose(info.role)
         info.label == "carote" -> @doses.carrot
         true -> Map.get(@doses, info.role, {50, 150})
       end

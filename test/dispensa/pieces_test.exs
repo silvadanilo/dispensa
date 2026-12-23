@@ -48,17 +48,25 @@ defmodule Dispensa.PiecesTest do
     end
   end
 
-  test "legumes join a protein in the serving of a side", %{kitchen: kitchen} do
+  test "a second protein comes in a smaller serving", %{kitchen: kitchen} do
     items = %{"tofu-affumicato" => 180, "broccoli" => 200, "riso" => 80}
     assert "L" in Pieces.open_bands(items, kitchen.foods)
 
-    sides = Pieces.additions(kitchen, items, "L")
-    assert "edamame" in Enum.map(sides, & &1.info.family)
+    seconds = Pieces.additions(kitchen, items, "L")
+    assert "edamame" in Enum.map(seconds, & &1.info.family)
+    assert Enum.all?(seconds, &(&1.info.band == "P" and &1.info.family != "tofu affumicato"))
 
     both = Pieces.add(kitchen, items, "edamame")
     alone = Pieces.add(kitchen, %{"broccoli" => 200}, "edamame")
     assert both["edamame"] < alone["edamame"]
     refute "L" in Pieces.open_bands(both, kitchen.foods)
+
+    # Beside legumes a main protein keeps its serving, beside another main not.
+    legumes = %{"edamame" => 130, "broccoli" => 200}
+    assert "L" in Pieces.open_bands(legumes, kitchen.foods)
+    led = Pieces.add(kitchen, legumes, "tempeh")["tempeh"]
+    assert led == Pieces.add(kitchen, %{"broccoli" => 200}, "tempeh")["tempeh"]
+    assert Pieces.add(kitchen, items, "tempeh")["tempeh"] < led
   end
 
   test "looking through the same piece never moves the list", %{kitchen: kitchen} do
