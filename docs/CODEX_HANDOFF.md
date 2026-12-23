@@ -4,7 +4,7 @@ Ultima verifica del 23 dicembre 2026. Questa pagina integra il [README](../READM
 
 ## Cotolette impanate Vemondo, 23 dicembre 2026
 
-Ramo `feat/cotolette-vemondo`, in pull request. Non ancora su `master`. Scheda nuova in [catalog.json](../priv/catalog.json) dai dati dell’etichetta: codice 4056489892106, 273 kcal e 10 g di proteine per 100 g. È un prodotto diverso da `off-4056489469087`, che resta solo a mano. Va cotta (`requires_cooking`, `cooked_in_recipe`) ma è pronta in fretta: `minutes: 5`, così entra nei menu automatici e nei pasti da 5 minuti.
+Ramo `feat/cotolette-vemondo`, unito in `master` con la [PR 17](https://github.com/silvadanilo/dispensa/pull/17) dopo il via libera; l’esito del deploy è nelle run di GitHub Actions. Scheda nuova in [catalog.json](../priv/catalog.json) dai dati dell’etichetta: codice 4056489892106, 273 kcal e 10 g di proteine per 100 g. È un prodotto diverso da `off-4056489469087`, che resta solo a mano. Va cotta (`requires_cooking`, `cooked_in_recipe`) ma è pronta in fretta: `minutes: 5`, così entra nei menu automatici e nei pasti da 5 minuti.
 
 ## Seconda proteina a mano, 23 dicembre 2026
 
