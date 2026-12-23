@@ -278,7 +278,8 @@ defmodule Dispensa.Imports.Review do
 
   # Till descriptions of canned pulses may use a crop and a variety
   # instead of the packaging. Require the exact head word, check the
-  # ingredients for the crop, and leave the format to the shopper.
+  # ingredients for the crop, and leave the format, such as 2 × 130 g, to the
+  # shopper.
   @can_words ~w(lattina scatola barattolo sgocciolati sgocciolate sgocciolato sgocciolata)
   defp canned_suggestions(p, index, ids, store, tokens, size) do
     matches =
@@ -290,7 +291,7 @@ defmodule Dispensa.Imports.Review do
           is_nil(size) or size == {card.food["unit"], card.food["pack"]},
           not incompatible?(p, "", card),
           Enum.any?(card.words, &(&1 in @can_words)),
-          (card.words -- @can_words) -- tokens == [],
+          Enum.reject(card.words -- @can_words, &(&1 =~ ~r/\A(?:\d+|g|x)\z/)) -- tokens == [],
           [crop] <- [(tokens -- card.words) -- ~w(bio biologico biologica)],
           crop in ~w(soia fagioli legumi) and crop in words(card.food["ingredients"]),
           do: id

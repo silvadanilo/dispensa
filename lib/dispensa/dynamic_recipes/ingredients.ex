@@ -296,7 +296,7 @@ defmodule Dispensa.DynamicRecipes.Ingredients do
       name == "i pronti, ceci con olio evo" and ingredients =~ ~r/\bceci\b/u and kcal < 230 ->
         [pulse: "ceci", legume: "ceci"]
 
-      name in ["edamame al vapore", "edamame in lattina, sgocciolati"] and
+      name in ["edamame al vapore", "edamame in lattina, 2 × 130 g sgocciolati"] and
           ingredients =~ ~r/\b(soia|edamame)\b/u ->
         [edamame: "edamame"]
 

@@ -16,6 +16,12 @@ defmodule Dispensa.PacksTest do
     refute Packs.piece(%{"name" => "Pasta 2 × 100 g", "pack" => 500})
   end
 
+  test "a dish can use one of the two cans of edamame" do
+    food = Dispensa.Kitchen.catalog("catalog")["edamame"]
+    assert Packs.units(food) == [{"pack", 260}, {"piece", 130}, {"base", 1}]
+    assert %{role: :edamame, eligible: true, piece: 130} = Dispensa.Bands.info(food)
+  end
+
   test "a quantity is shown in packs only without odd fractions" do
     assert Packs.natural(1440, @cans) == "pack"
     assert Packs.natural(480, @cans) == "piece"
