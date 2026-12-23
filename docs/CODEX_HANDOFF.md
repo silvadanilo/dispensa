@@ -2,6 +2,14 @@
 
 Ultima verifica del 23 dicembre 2026. Questa pagina integra il [README](../README.md). Verificare sempre i riferimenti Git prima di riprendere il lavoro. Le sezioni numerate riportano lo storico.
 
+## Rotazione dei prodotti preferiti, 23 dicembre 2026
+
+Ramo locale `feat/rotazione-prodotti-preferiti`, commit `83df604` su `4880ad0` (PR 21). Nessun push o deploy. [Regole e confronto prima/dopo](MENU.md#rotazione-dei-prodotti-preferiti). Il voto 5 al prodotto da solo può portarlo nel menù anche a dispensa vuota. Per le Vemondo vale `cotolette-vemondo` (EAN `4056489892106`); l’altra scheda resta manuale. I quattro negozi della prova sono i valori iniziali di `Stores.defaults(:home)`. Il piano accettato e le impostazioni possono cambiarli.
+
+Nel test con un’unica proteina acquistabile solo fuori dai negozi consentiti, due cotolette in casa bastavano al motore per proporre tre pasti. Ora [Menu](../lib/dispensa/menu.ex) riserva le scorte per i pasti conservati e controlla ogni proposta dopo aver contato anche le porzioni di «Cucino doppio». I preferiti possono comunque mancare se la combinazione è sfavorevole; nella prova con cinque impanati i nuggets Coop restano fuori per tutte le 12 settimane consecutive.
+
+Verifiche locali: 74 test mirati, 749 nell’intera suite (seme 766627), zero errori con PostgreSQL isolato, Elixir 1.19.4, OTP 27.3.4 e avvisi come errori. Controllati anche dipendenze bloccate, compilazione, formato su 1.18.4 in Docker e 1.19.4, diff e [48 settimane di riferimento](MENU.md#misure), tutte con 28 pasti. Nessuna modifica a cataloghi, associazioni dei negozi, Amazon o dati reali.
+
 ## Marca nei risultati di «Quantità», 23 dicembre 2026
 
 Ramo `feat/marca-nei-risultati`, unito in `master` con la [PR 21](https://github.com/silvadanilo/dispensa/pull/21) dopo il via libera; l’esito del deploy è nelle run di GitHub Actions. Nella ricerca di **Quantità → Aggiungi un prodotto** comparivano pulsanti con lo stesso nome per prodotti diversi. Ora ogni risultato ha sotto il nome la marca, o il negozio se manca, e il formato quando nome e marca coincidono. La scheda scelta, nell’elenco sopra, mostra ancora solo il nome.

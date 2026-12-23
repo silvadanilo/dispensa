@@ -56,11 +56,32 @@ Tutto è nella stessa unità. Un prodotto in più da comprare vale 10 punti.
 | Verdura e frutta | Solo sotto i 400 g al giorno indicati dall’OMS. |
 | Confezioni | Prodotti diversi, confezioni, prezzo se il piano ha un budget, deperibili che restano aperti, scadenze vicine. |
 | Gusto | Abbinamenti, voti ai prodotti e ai piatti, gusti detti nella consulenza. Ogni gusto trovato nei negozi arriva in tavola almeno una volta. Una delle 83 combinazioni note vale 6 punti in più dei suoi abbinamenti. |
+| Prodotti preferiti | Oltre al voto normale, la prima presenza di un prodotto con voto 5 vale fino a 48 punti. Altri due preferiti possono valere 16 punti ciascuno. Le ripetizioni mantengono il peso ordinario. |
 | Piatti preferiti | La settimana che dimentica un piatto votato «Preferito» paga 60 punti, circa quanto due prodotti comprati fuori dai negozi preferiti. Con più preferiti il seme ne sceglie tre: il primo vale 60 punti, gli altri 16. Un piatto «Spesso» ne vale 9. Il condimento può cambiare. |
 | Varietà | Stessa proteina, verdura o base in due pasti vicini, stesso piatto due volte, quante volte torna una famiglia. Il piano sceglie tra bassa, media e alta. |
 | Stagione | I prodotti freschi fuori stagione restano possibili, ma vengono dopo. |
 
 La ricerca è una ricottura simulata con un numero fisso di passi e un seme, seguita da una rifinitura sistematica. Per ogni piatto a pezzi il motore prova anche a usare una porzione di un deperibile in casa. Se il piatto si ripete, cerca una variante con le proteine, le verdure e le basi già previste nella settimana. La stessa richiesta dà sempre lo stesso menù. Il risultato dipende dal tempo di ricerca e dai prodotti disponibili.
+
+### Rotazione dei prodotti preferiti
+
+Quando restano almeno tre giorni con pasti da comporre, [Menu](../lib/dispensa/menu.ex) considera i prodotti votati 5 acquistabili secondo il filtro sui negozi e candidati in almeno un pasto libero. Contano sia i pezzi sia gli ingredienti delle ricette intere. Se il prodotto è già presente in un pasto conservato, anche mangiato, ha già avuto il suo turno. Fra gli altri vengono prima quelli assenti dal menù della settimana precedente; a parità decide il seme. Il peso aggiuntivo è proporzionale ai giorni ancora da comporre su sette. Durante la rifinitura si provano anche sostituzioni in un solo piatto per far posto a un preferito ancora assente.
+
+Il primo utilizzo può giustificare una tappa in più: comprare un prodotto costa di solito 10 punti, uscire dai negozi preferiti ne costa altri 22 e aggiungere un negozio 18. Le sostituzioni di un singolo pasto e la ricerca manuale mantengono i pesi precedenti.
+
+Con **Solo questi negozi** un prodotto di un altro negozio già in casa mantiene la precedenza delle scorte, senza il nuovo incentivo all’acquisto. Per ogni proposta il motore conta tutte le porzioni della settimana, comprese le cene doppie, e verifica che le scorte bastino fino al giorno di utilizzo. Prima riserva le quantità dei pasti già previsti, escludendo quelli passati o registrati. La ricerca **Solo quello che ho in casa** continua a mostrare che cosa si può cucinare adesso.
+
+Prova locale del 23 dicembre 2026 con la ricerca dell’app, prima e dopo la modifica. Sedici simulazioni indipendenti della settimana dell’11 gennaio 2027, semi iniziali da 1 a 16, [profilo di prova](../test/support/kitchens.ex) da 2.450 kcal, casa vuota, nessun voto ai piatti. Con i quattro negozi [predefiniti per la cucina del proprietario](../lib/dispensa/stores.ex) (Esselunga, KoRo, Lidl e Tigros), le cotolette Vemondo `4056489892106` compaiono in queste settimane:
+
+| Voto al prodotto | Prima | Dopo |
+|---|---:|---:|
+| Nessun voto | 0/16 | 0/16 |
+| 4 · Spesso | 10/16 | 10/16 |
+| 5 · Preferito | 12/16 | 16/16 |
+
+Con voto 5, i pasti con quel prodotto passano da 32 a 46 su 224 pranzi e cene. La media dei piatti principali diversi passa da 13,0 a 13,1 su 14. Lo scarto medio sulle calorie settimanali passa dallo 0,38% allo 0,41%; nel giorno più basso le proteine passano in media dall’89% all’86% dell’obiettivo.
+
+In una seconda prova, per 12 settimane consecutive dall’11 gennaio 2027, ogni lunedì `Kitchen.compose/5` ha trovato i menù precedenti e la dispensa vuota. Con sette preferiti (cotolette Vemondo, farro, seitan, patate grigliate, avena, ratatouille e tempeh) i prodotti usati almeno una volta passano da quattro a sette. Con cinque preferiti tutti fra gli impanati passano da tre a quattro: i nuggets Coop restano fuori. Quando il solo voto 5 è quello delle Vemondo, le cotolette compaiono in tutte e 12 le settimane sia prima sia dopo. Il voto dà una priorità, senza garantire una frequenza.
 
 ## Scegli un altro piatto
 
