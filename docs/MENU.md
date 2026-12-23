@@ -51,7 +51,7 @@ La ricerca è una ricottura simulata con un numero fisso di passi e un seme, seg
 
 - **Hai già tutto in casa**, fino a 150 piatti, così il numero mostrato è quello vero;
 - **Hai già tutto, con più tempo**, quando il pasto ha un limite;
-- **Con qualcosa da comprare**, al massimo 18, ognuno con i prodotti che mancano;
+- **Con qualcosa da comprare**, al massimo 18, ognuno con i prodotti che mancano. Un piatto già possibile con le scorte non si ripete qui con una dose più grande;
 - **Dal ricettario**, solo per una ricerca: ricette fisse e piatti della persona con quelle parole.
 
 Chi chiede un prodotto o scrive qualche parola vede anche i piatti che superano il tempo del pasto, con i minuti, e quello che il pasto ha già, segnato «già in programma». Ogni parola deve trovarsi nel nome del piatto o in un suo prodotto. Una parola che nessuno ha scritto così perde l’ultima lettera: «carota» trova le carote. Se non esce niente per una scelta fatta in passato, come un voto «Mai» o **Solo questi negozi**, la schermata lo dice.

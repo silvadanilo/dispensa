@@ -134,6 +134,20 @@ defmodule Dispensa.OffersTest do
     refute Enum.any?(later.home ++ later.longer, &uses?(&1, "tempeh"))
   end
 
+  test "a dish is offered once, as it can be made now when that is possible", c do
+    # Enough for a serving, a bit less than the one with something to buy.
+    stock = %{"ld-farina-ceci" => 84, "fr-cime-di-rapa" => 165, "patate" => 260}
+    ask = %{home: false, with: ["ld-farina-ceci", "fr-cime-di-rapa"]}
+    offers = find(c, body(stock), ask)
+    name = "Frittata di ceci con cime di rapa e patate"
+    assert [made] = for(o <- offers.home, o.recipe["name"] == name, do: o)
+    for {id, qty} <- items(made), id != "olio", do: assert(qty <= stock[id])
+
+    assert offers.shop != []
+    names = for list <- [:home, :longer, :shop], o <- offers[list], do: o.recipe["name"]
+    assert names == Enum.uniq(names)
+  end
+
   test "what takes longer than the meal allows is apart, and says so", c do
     offers = find(c, body(@pantry), %{slot: "lunch"})
     assert Times.limit("15") == 15
