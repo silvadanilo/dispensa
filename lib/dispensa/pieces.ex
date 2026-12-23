@@ -8,8 +8,24 @@ defmodule Dispensa.Pieces do
   or already on the shopping list, and their quantity keeps the energy of the
   meal. The rules of the automatic proposals still apply: vegan screen, votes of
   "Mai", foods avoided in the plan, strict shops, clashing pairs.
+
+  With `home: true` in the kitchen only what is at home is a choice, in the
+  quantities that are there.
   """
-  alias Dispensa.{Bands, Menu, Pairings, Plan, Planner, Plates, Portions, Product, Season, Stores}
+  alias Dispensa.{
+    Bands,
+    Menu,
+    Pairings,
+    Plan,
+    Planner,
+    Plates,
+    Portions,
+    Product,
+    Season,
+    Stock,
+    Stores
+  }
+
   alias Dispensa.DynamicRecipes.Components
 
   @limit 12
@@ -189,9 +205,23 @@ defmodule Dispensa.Pieces do
 
     Planner.suggestible_food?(id, food) and Bands.info(food).eligible and
       body["ratings"][id] != 1 and id not in context.avoid and
+      (not home?(context) or enough?(context, food)) and
       (not (context.stores["strict"] == true) or
          not Stores.outside?(food, context.stores["preferred"]) or
          (body["stock"][id] || 0) > 0)
+  end
+
+  defp home?(kitchen), do: kitchen[:home] == true
+  defp at_home(body, food), do: Stock.with_staples(body["stock"])[food["id"]] || 0
+
+  # At home, and enough for a serving.
+  defp enough?(%{body: body}, food) do
+    info = Bands.info(food)
+    stock = at_home(body, food)
+
+    if Plates.role?(info.role),
+      do: stock > 0 and servings(body, food, info, true) != [],
+      else: stock >= 0.5 * usual(info.role)
   end
 
   defp fits_time?(%{minutes: limit}, info) when is_integer(limit) do
@@ -234,18 +264,30 @@ defmodule Dispensa.Pieces do
   # A plate uses halves, thirds or whole packs. The size closest to the energy
   # of the piece it replaces wins, for a vegetable the one closest in weight.
   defp quantity(kitchen, food, info, old) do
-    whole = is_map_key(kitchen.body["use_whole"] || %{}, food["id"])
-
     if Plates.role?(info.role) and (old == nil or main?(old)) do
-      sizes = Plates.sizes(food, info, scale(kitchen.body), whole)
+      sizes =
+        case servings(kitchen.body, food, info, home?(kitchen)) do
+          [] -> servings(kitchen.body, food, info, false)
+          sizes -> sizes
+        end
 
       case old do
         nil -> Enum.at(sizes, div(length(sizes), 2))
         {before, qty} -> Enum.min_by(sizes, &distance(&1, food, info, before, qty))
       end
     else
-      dose(food, info, old, whole)
+      dose = dose(food, info, old, whole?(kitchen.body, food))
+      stock = at_home(kitchen.body, food)
+      if home?(kitchen) and stock > 0, do: min(dose, Product.round_qty(stock)), else: dose
     end
+  end
+
+  defp whole?(body, food), do: is_map_key(body["use_whole"] || %{}, food["id"])
+
+  defp servings(body, food, info, home?) do
+    whole = whole?(body, food)
+    sizes = Plates.sizes(food, info, scale(body), whole)
+    if home?, do: Plates.at_home(sizes, food, info, at_home(body, food), whole), else: sizes
   end
 
   defp main?({food, _}), do: Plates.role?(Bands.info(food).role)

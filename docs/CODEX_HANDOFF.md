@@ -2,9 +2,23 @@
 
 Ultima verifica del 23 dicembre 2026. Questa pagina integra il [README](../README.md). Verificare sempre i riferimenti Git prima di riprendere il lavoro. Le sezioni numerate riportano lo storico.
 
+## Correzioni dopo la prima prova, 23 dicembre 2026
+
+Ramo `claude/project-thread-171brj` da `221c414`, da rivedere in pull request. Cinque problemi trovati usando l’app pubblicata. Nessuna migrazione o dipendenza, nessuna chiamata esterna nuova.
+
+- **Istruzioni di un altro piatto.** Un piatto con le carote parlava di broccoli. [Plates](../lib/dispensa/plates.ex) sceglie le frasi dal prodotto, `reword/2` corregge alla lettura i piatti già salvati e una prova controlla tutti i prodotti del catalogo.
+- **Barre e numeri.** In alto restano i valori del pasto e una frase sulla giornata. Le barre stanno in **La giornata** e hanno la stessa lunghezza dei loro numeri.
+- **Togliere un pezzo.** Ogni fascia ha una ×, con **Annulla**. L’ultimo pezzo resta.
+- **Un piatto preferito che non tornava mai.** I piatti votati «Preferito» o «Spesso» contano nella ricerca della settimana. Una combinazione nota vale 6 punti invece di 4. [Come si pesa](MENU.md#che-cosa-si-pesa).
+- **Solo quello che ho in casa.** [Offers](../lib/dispensa/offers.ex) e [DishSheet](../lib/dispensa_web/dish_sheet.ex) sostituiscono la finestra di **In casa** e i cinque **altri piatti**. Il campo `home_only` della cucina conserva l’interruttore. [Come si compone l’elenco](MENU.md#scegli-un-altro-piatto).
+
+`Kitchen.stock_meal/6` non è più usata da nessuna schermata. Resta perché le prove delle tecniche di dispensa passano di lì: si può togliere quando quelle prove useranno `Kitchen.ideas/7`.
+
+**Verifiche.** Elixir 1.18.4, OTP 27, PostgreSQL locale isolato, quattro partizioni con database separati: 664 test superati, formattazione e `git diff --check` puliti. Le prove nuove, eseguite sul codice pubblicato, falliscono dove devono. Chromium con dati sintetici: 412 e 360 px, tema scuro e chiaro, 1280 px, dispensa vuota, colazione e merenda, negozi esclusivi, arrivo da **In casa**, pezzo tolto e rimesso, piatto cercato, scelto e votato. Nessun errore in console. Con le nove scorte dei piatti che hanno dato origine alla segnalazione ognuno esce per primo. In 24 settimane sintetiche il piatto votato «Preferito» torna in tutte, senza voto in 4. L’elenco arriva in 0,1–0,7 secondi. Le misure del menù sono in [MENU.md](MENU.md#misure). Nessuna chiamata a pagamento, nessun dispositivo fisico, nessun dato reale.
+
 ## Nuova Dispensa, 23 dicembre 2026
 
-Ramo `claude/project-thread-171brj` da `47a606b`, da rivedere in pull request. Cambia il punto di partenza dell’app: prima la consulenza, poi il piano, e sul piano i menù. [Uso](../README.md), [motore](MENU.md). Nessuna dipendenza nuova.
+Pubblicata con la [PR 9](https://github.com/silvadanilo/dispensa/pull/9) (`8974362`) e la [PR 10](https://github.com/silvadanilo/dispensa/pull/10) (`221c414`): dopo una cautela del consulente il piano a mano non propone più una stima. Cambia il punto di partenza dell’app: prima la consulenza, poi il piano, e sul piano i menù. [Uso](../README.md), [motore](MENU.md). Nessuna dipendenza nuova.
 
 ### Che cosa cambia
 

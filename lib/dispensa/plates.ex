@@ -117,8 +117,7 @@ defmodule Dispensa.Plates do
   the person's meals: bases move the most, vegetables do not move.
   """
   def sizes(food, info, scale \\ 1.0, whole \\ false) do
-    {low, high} = range(info.role, info.label, info.band, scale)
-    {low, high} = if info.band == "B", do: dry(food, info, {low, high}), else: {low, high}
+    {low, high} = range(food, info, scale)
     pack = info.piece
 
     cond do
@@ -145,11 +144,34 @@ defmodule Dispensa.Plates do
     end
   end
 
+  # Eaten by the piece: half a wrap is not a small wrap.
+  @units ~w(wrap soy_burger marinara)a
+
+  @doc """
+  The servings among `sizes` that a quantity at home allows. What is left of a
+  pack is a serving as well, when it is about enough for someone: half a pack of
+  potatoes is a side dish even for those who usually eat more of them. A product
+  to use whole finishes the open pack before the next one.
+  """
+  def at_home(sizes, food, info, home, whole \\ false) do
+    if whole && Portions.whole_pack(food) do
+      List.wrap(Portions.whole_amount(Portions.whole_pack(food), Enum.min(sizes), home))
+    else
+      rest = floor(home)
+      fitting = Enum.filter(sizes, &(&1 <= home))
+      {low, _} = range(food, info, 1.0)
+
+      if info.role in @units or rest < 0.8 * low or rest > Enum.max(sizes),
+        do: fitting,
+        else: Enum.uniq(fitting ++ [rest])
+    end
+  end
+
   # Carrots by the plateful, or a pack of salad per person, are arithmetic and
   # not a dish.
-  defp range(role, label, band, scale) do
+  defp range(food, %{band: band} = info, scale) do
     {low, high} =
-      if label == "carote", do: @doses.carrot, else: Map.get(@doses, role, {50, 150})
+      if info.label == "carote", do: @doses.carrot, else: Map.get(@doses, info.role, {50, 150})
 
     factor =
       case band do
@@ -159,7 +181,8 @@ defmodule Dispensa.Plates do
         _ -> 1.0
       end
 
-    if low == high, do: {low, high}, else: {low * min(factor, 1.15), high * factor}
+    range = if low == high, do: {low, high}, else: {low * min(factor, 1.15), high * factor}
+    if band == "B", do: dry(food, info, range), else: range
   end
 
   # Breads come soft or dry. Half a pack of carasau has the energy of two
@@ -218,10 +241,9 @@ defmodule Dispensa.Plates do
   def taste(role), do: Components.fetch!(known(role)).taste
   def cuisine(role), do: Components.fetch!(known(role)).cuisine
 
-  # Three catalogue roles have no component of their own.
+  # Some catalogue roles have no component of their own.
   @alias %{
     pulse: :legume,
-    dry_ragu: :textured_protein,
     dry_chunks: :textured_protein,
     ready_tofu: :herb_tofu,
     buckwheat: :dry_grain,
@@ -256,6 +278,26 @@ defmodule Dispensa.Plates do
       "items" => Map.new(pieces, fn {food, _, q} -> {food["id"], q} end),
       "steps" => steps_for(known)
     }
+  end
+
+  @doc """
+  The saved plates with the words of today. A kitchen keeps the plates it uses:
+  their name and steps follow the products and not the day they were composed.
+  """
+  def reword(recipes, foods) do
+    Map.new(recipes, fn
+      {id, %{"template" => "piatto", "items" => items} = recipe} ->
+        if Enum.all?(items, fn {food, _} -> is_map_key(foods, food) end) do
+          pieces = for {food, q} <- items, f = foods[food], do: {f, Bands.info(f), q}
+          words = pieces |> recipe() |> Map.take(~w(name steps minutes total mode))
+          {id, Map.merge(recipe, words)}
+        else
+          {id, recipe}
+        end
+
+      other ->
+        other
+    end)
   end
 
   def id(ids) do
@@ -338,6 +380,7 @@ defmodule Dispensa.Plates do
         info.band == "V" and is_binary(info.family) -> info.family
         info.role == :dry_ragu -> "ragù di legumi"
         info.role == :mash -> "purè"
+        info.role == :chickpea_flour -> "frittata di ceci"
         true -> info.label || Bands.short(food)
       end
 
@@ -360,11 +403,13 @@ defmodule Dispensa.Plates do
     labels = Map.new(ordered, fn {_, info, _} -> {known(info.role), info.label} end)
     roles = ordered |> Enum.map(fn {_, info, _} -> known(info.role) end) |> Enum.uniq()
 
+    # A pizza and a ready salad are served like any plate, a soup in its bowl.
     structure =
-      if Enum.any?(pieces, &match?({_, %{band: "U"}, _}, &1)) and
-           not Enum.any?(pieces, &match?({_, %{role: :marinara}, _}, &1)),
-         do: "zuppa",
-         else: "piatto"
+      cond do
+        Enum.any?(roles, &(&1 in [:ready_soup, :soup, :soup_mix])) -> "zuppa"
+        :chickpea_flour in roles -> "frittata-ceci"
+        true -> "piatto"
+      end
 
     {_, steps} =
       Composer.directions(%{structure: structure, roles: Enum.map(roles, &{&1, 0})}, labels)

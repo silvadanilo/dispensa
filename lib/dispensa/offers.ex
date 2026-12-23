@@ -1,0 +1,246 @@
+defmodule Dispensa.Offers do
+  @moduledoc """
+  The dishes a person can choose for one meal, in four lists:
+
+  * `home`: everything is at home now, in the quantity that the dish needs;
+  * `longer`: the same, but it takes more than the time of the meal;
+  * `shop`: something has to be bought;
+  * `book`: other dishes with the words that were written, from the reviewed
+    recipes and from those of the person.
+
+  Who wants only what is at home sees nothing to buy, in any list. Some products
+  can be asked for, by touching them or by writing a few words. Then time is not
+  a limit any more: the dish says how long it takes and the person decides. The
+  lists follow the stock of the moment, and nothing is saved.
+  """
+  alias Dispensa.{
+    Bands,
+    Breakfasts,
+    Costs,
+    Finder,
+    Kitchen,
+    Plan,
+    Planner,
+    Plates,
+    Stock,
+    Stores,
+    Times
+  }
+
+  @main ~w(lunch dinner)
+  # More than anyone reads, so that the length of a list is the real number.
+  @all 150
+  @shop 18
+  @book 12
+  # Words that join the names of two foods.
+  @joining ~w(con alla alle allo agli del della delle dei degli per senza una uno sul sulla)
+
+  @doc """
+  `ask` holds `:home` (only what is at home), `:with` (products) and `:query`
+  (words). Each dish is `%{meal: _, recipe: _}`, as in `Kitchen.ideas/7`.
+  """
+  def find(body, date, slot, foods, recipes, today, ask) do
+    week = Kitchen.week_id(date)
+    day = Date.day_of_week(date) - 1
+    limit = Times.limit(Kitchen.meal_mode(body, week, {day, slot}))
+    stock = at_home(body, foods, date, today)
+    says = if words(ask.query) == [], do: %{}, else: said(foods)
+    words = words(ask.query, Map.values(says) ++ for({_, r} <- recipes, do: plain(r["name"])))
+    free? = ask.with != [] or words != []
+    asked? = &asked?(&1, ask.with, words, says)
+
+    # A dish has at least one product for each word.
+    groups =
+      Enum.map(ask.with, &MapSet.new([&1])) ++
+        for word <- words do
+          for {id, text} <- says, String.contains?(text, word), into: MapSet.new(), do: id
+        end
+
+    searches = [
+      home: [home: true, count: @all],
+      longer:
+        if(is_integer(limit) and not free?,
+          do: [home: true, count: @all, minutes: :any, only: &(&1.minutes > limit)]
+        ),
+      shop:
+        if(not ask.home,
+          do: [count: @shop, only: &(asked?.(&1) and not stocked?(&1.parts, stock))]
+        )
+    ]
+
+    offers =
+      searches
+      |> Enum.filter(&elem(&1, 1))
+      |> Task.async_stream(
+        fn {list, options} ->
+          common = [with: groups, minutes: if(free?, do: :any), only: asked?, same: free?]
+          options = Keyword.merge(common, options)
+
+          key = Kitchen.key({day, slot})
+          {list, Kitchen.ideas(body, week, key, foods, recipes, today, options)}
+        end,
+        timeout: :infinity
+      )
+      |> Enum.into(%{home: [], longer: [], shop: [], book: []}, fn {:ok, list} -> list end)
+
+    # What can be made now is not offered again with a little more of something to
+    # buy, unless it takes less time with another product.
+    ready = Map.new(offers.home, &{&1.recipe["name"], &1.recipe["total"]})
+    again? = &(is_map_key(ready, &1["name"]) and ready[&1["name"]] <= &1["total"])
+    offers = %{offers | shop: Enum.reject(offers.shop, &again?.(&1.recipe))}
+
+    if words == [] do
+      offers
+    else
+      known = for {_, list} <- offers, idea <- list, into: MapSet.new(), do: idea.recipe["name"]
+
+      book =
+        for {id, recipe} <- recipes,
+            recipe["name"] not in known,
+            servable?(recipe, %{body | "stock" => stock}, slot, foods),
+            asked?.(%{name: recipe["name"], parts: Map.to_list(recipe["items"])}),
+            not ask.home or stocked?(recipe["items"], stock),
+            do: %{meal: %{"id" => id}, recipe: recipe}
+
+      votes = body["recipe_ratings"] || %{}
+      book = Enum.sort_by(book, &{-(votes[&1.recipe["id"]] || 0), &1.recipe["name"]})
+      %{offers | book: Enum.take(book, @book)}
+    end
+  end
+
+  # The rules of the proposals hold for the recipes the person looks for. Their
+  # own dishes are free.
+  defp servable?(%{"items" => items} = recipe, body, slot, foods) when map_size(items) > 0 do
+    Enum.all?(items, fn {food, _} -> is_map_key(foods, food) end) and
+      (recipe["mode"] == "manual" or
+         (slot in (recipe["slots"] || []) and Planner.suggestible?(recipe, foods))) and
+      Kitchen.available?(body, recipe, foods)
+  end
+
+  defp servable?(_, _, _, _), do: false
+
+  @doc "Lowercase words without accents, except those that only join two names."
+  def words(query) do
+    for word <- Finder.words(query), String.length(word) > 2, word not in @joining, do: word
+  end
+
+  # One carrot is found among the carrots: a word that nobody wrote like that
+  # loses its last letter.
+  defp words(query, texts) do
+    for word <- words(query) do
+      if String.length(word) < 5 or Enum.any?(texts, &String.contains?(&1, word)),
+        do: word,
+        else: String.slice(word, 0..-2//1)
+    end
+  end
+
+  defp said(foods), do: Map.new(foods, fn {id, food} -> {id, text(food)} end)
+  defp plain(text), do: Finder.plain(text || "")
+
+  # What a product can be called: name, brand, kind.
+  defp text(food) do
+    info = Bands.info(food)
+    plain("#{food["name"]} #{food["brand"]} #{info.label} #{info.family}")
+  end
+
+  defp asked?(dish, ids, words, says) do
+    name = if words == [], do: "", else: plain(dish.name)
+
+    Enum.all?(ids, &List.keymember?(dish.parts, &1, 0)) and
+      Enum.all?(words, fn word ->
+        String.contains?(name, word) or
+          Enum.any?(dish.parts, fn {id, _} -> String.contains?(says[id] || "", word) end)
+      end)
+  end
+
+  @doc "The stock counted by the person for a meal of that date, without what expires before."
+  def counted(body, foods, date, today) do
+    hints = Costs.planning(body, foods, Kitchen.week_id(date), today)
+    Stock.on_day(body["stock"], Date.day_of_week(date) - 1, hints)
+  end
+
+  @doc "What is at home for a meal of that date: the stock of `counted/4` and the staples."
+  def at_home(body, foods, date, today),
+    do: Stock.with_staples(counted(body, foods, date, today))
+
+  @doc "Whether all of it is at home."
+  def stocked?(items, stock), do: lacking(items, stock) == []
+
+  @doc "The products of a dish that are not at home, or not enough."
+  def lacking(items, stock),
+    do: for({id, qty} <- items, Stock.quantity(stock[id] || 0) < Stock.quantity(qty), do: id)
+
+  @doc """
+  The products at home that can start a dish of this meal: the ones to finish
+  first, then the others in the order of the plate.
+  """
+  def starters(body, foods, slot, soon \\ %{}) do
+    for {id, qty} <- body["stock"] || %{},
+        qty > 0,
+        food = foods[id],
+        body["ratings"][id] != 1,
+        info = Bands.info(food),
+        starter?(info, slot) do
+      {{not is_map_key(soon, id), Bands.order(info.band), Bands.name(food, info)}, id}
+    end
+    |> Enum.sort()
+    |> Enum.map(&elem(&1, 1))
+  end
+
+  defp starter?(info, slot) when slot in @main,
+    do: info.band in ~w(P V B U) and Plates.role?(info.role)
+
+  defp starter?(info, _), do: info.role in Breakfasts.roles()
+
+  @doc """
+  Why the pantry makes no dish for this meal: `:empty`, `:protein` or `:side` when
+  a piece is missing, `:other` when they do not go together or take longer.
+  """
+  def why_none(body, foods, slot) do
+    bands = for id <- starters(body, foods, slot), uniq: true, do: Bands.info(foods[id]).band
+
+    cond do
+      not Enum.any?(body["stock"] || %{}, fn {_, qty} -> qty > 0 end) -> :empty
+      slot not in @main or "U" in bands -> :other
+      "P" not in bands -> :protein
+      "V" not in bands and "B" not in bands -> :side
+      true -> :other
+    end
+  end
+
+  @doc """
+  The choice of the person that keeps the words of a search out of every dish:
+  `:never` for a food they refused, `{:shops, names}` for one sold only outside
+  the shops they allow. Nil when there is no such reason.
+  """
+  def barred(body, foods, query) do
+    if words(query) != [], do: barring(body, foods, query, said(foods))
+  end
+
+  defp barring(body, foods, query, says) do
+    avoided = Plan.containing(foods, body["plan"]["avoid"])
+    shops = if body["stores"]["strict"] == true, do: body["stores"]["preferred"], else: []
+
+    Enum.find_value(words(query, Map.values(says)), fn word ->
+      found =
+        for {id, text} <- says, String.contains?(text, word) do
+          food = foods[id]
+
+          cond do
+            body["ratings"][id] == 1 or id in avoided -> :never
+            (body["stock"][id] || 0) > 0 -> :free
+            Stores.outside?(food, shops) -> {:shops, Stores.outlets(food)}
+            true -> :free
+          end
+        end
+
+      sold = for {:shops, names} <- found, name <- names, uniq: true, do: name
+
+      cond do
+        found == [] or :free in found -> nil
+        sold == [] -> :never
+        true -> {:shops, Enum.sort(sold)}
+      end
+    end)
+  end
+end

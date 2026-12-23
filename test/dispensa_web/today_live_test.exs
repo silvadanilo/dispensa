@@ -2,7 +2,7 @@ defmodule DispensaWeb.TodayLiveTest do
   use ExUnit.Case, async: false
   import Phoenix.ConnTest
   import Phoenix.LiveViewTest
-  alias Dispensa.{Extras, Kitchen, Kitchens, Repo}
+  alias Dispensa.{Dishes, Extras, Kitchen, Kitchens, Repo}
   alias DispensaWeb.{Display, TodayLive}
   alias Ecto.Adapters.SQL.Sandbox
   @endpoint DispensaWeb.Endpoint
@@ -39,6 +39,24 @@ defmodule DispensaWeb.TodayLiveTest do
     assert has_element?(view, ".figures", "kcal")
     assert has_element?(view, ".why button")
     assert has_element?(view, "button", "Mangiato")
+  end
+
+  test "a dish saved with the words of another food reads right", %{conn: conn, today: today} do
+    items = %{"edamame" => 130, "carote" => 150, "riso" => 60}
+
+    ready(fn body ->
+      recipes = Kitchen.catalog("recipes")
+      foods = Kitchen.catalog("catalog")
+      body = Dishes.put(body, today, "lunch", items, foods, recipes)
+      steps = ["recipes", Kitchens.meal(body, today, "lunch")["id"], "steps"]
+      put_in(body, steps, ["Dividi i broccoli già cotti in cimette e scaldali con poca acqua."])
+    end)
+
+    view = open(conn, "lunch")
+    view |> element(".why button") |> render_click()
+    assert has_element?(view, "#ricetta", "Edamame con carote e basmati")
+    assert has_element?(view, "#ricetta .steps li", "carote")
+    refute has_element?(view, "#ricetta .steps li", "broccoli")
   end
 
   test "logging moves the stock once, goes on to the next meal and can be undone", %{
@@ -303,35 +321,339 @@ defmodule DispensaWeb.TodayLiveTest do
     assert has_element?(view, ".band")
   end
 
+  # Enough for several dishes, among them the two of the plan.
+  @stock %{
+    "tofu-affumicato" => 360,
+    "tg-bonduelle-ratatouille" => 750,
+    "tempeh" => 150,
+    "funghi" => 400,
+    "sedanini" => 250,
+    "riso" => 500,
+    "lievito" => 100
+  }
+
+  defp dishes(view, list), do: view |> render() |> ids("#piatti-#{list} .idea")
+
+  defp search(view, words) do
+    view |> form("#cerca-piatto", query: words) |> render_change()
+    render_async(view, 20_000)
+  end
+
   test "other dishes are proposed, searched and chosen", %{conn: conn, today: today} do
-    ready()
+    ready(&Map.put(&1, "stock", @stock))
     view = open(conn, "lunch")
     previous = meal(today, "lunch")["id"]
-    view |> element("button[phx-value-name=ideas]") |> render_click()
-    assert has_element?(view, "#idee", "Cerco")
-    html = render_async(view, 20_000)
-    ids = ids(html, "#idee .idea")
-    assert length(ids) in 2..5
-    refute previous in ids
-    assert ids == Enum.uniq(ids)
-    [choice | _] = ids
+    view |> element("button", "Scegli un altro piatto") |> render_click()
+    assert has_element?(view, "#idee", "Guardo cosa si può fare")
+    render_async(view, 20_000)
+
+    # First what can be done now, then what needs some shopping, which says what.
+    assert [_, _ | _] = home = dishes(view, "home")
+    assert [_ | _] = shop = dishes(view, "shop")
+    assert home ++ shop == Enum.uniq(home ++ shop)
+    refute previous in home
+    refute has_element?(view, "#piatti-home .buy")
+    for id <- shop, do: assert(has_element?(view, "#piatti-shop [phx-value-id='#{id}'] .buy"))
+
+    # More of them, when asked.
+    view |> element("#piatti-shop button[phx-click=more]") |> render_click()
+    assert length(dishes(view, "shop")) > length(shop)
+
+    [choice | _] = shop
     view |> element("#idee [phx-value-id='#{choice}']") |> render_click()
     assert %{"id" => ^choice, "pin" => true} = meal(today, "lunch")
     assert body()["recipes"][choice] || Kitchen.catalog("recipes")[choice]
+    assert has_element?(view, "[data-toast]", "Nella spesa")
     refute has_element?(view, "#idee")
 
+    # Any dish can be found by its words, and nothing is forced in.
     view |> element("button[phx-value-name=ideas]") |> render_click()
-    view |> form("#cerca-piatto", query: "inesistente") |> render_change()
-    assert has_element?(view, "#idee", "Nessun piatto con questo nome")
-    html = view |> form("#cerca-piatto", query: " CECI ") |> render_change()
-    assert [_ | _] = found = ids(html, "#idee .idea")
-    render_click(view, "choose", %{"id" => hd(found)})
-    assert meal(today, "lunch")["id"] == hd(found)
+    render_async(view, 20_000)
+    search(view, "inesistente")
+    assert has_element?(view, "#idee", "Nessun piatto con «inesistente»")
+    search(view, " CECI ")
+    assert [found | _] = view |> render() |> ids("#idee .idea")
+    render_click(view, "choose", %{"id" => found})
+    assert meal(today, "lunch")["id"] == found
 
-    # A dish of another meal, or one that left the catalogue, cannot be forced in.
     saved = Kitchen.load(:home)
     render_click(view, "choose", %{"id" => "non-esiste"})
     assert Kitchen.load(:home) == saved
+  end
+
+  test "a search finds the dish of now, and says when a choice of the person hides one", %{
+    conn: conn
+  } do
+    shops = %{"preferred" => ["Tigros"], "strict" => true}
+    stock = Map.delete(@stock, "sedanini")
+    ready(&Map.merge(&1, %{"stock" => stock, "stores" => shops}))
+    view = open(conn, "dinner")
+    [now] = texts(view, ".why button")
+    view |> element("button[phx-value-name=ideas]") |> render_click()
+    render_async(view, 20_000)
+    refute has_element?(view, "#idee .idea", "già in programma")
+    search(view, "tempeh funghi")
+    assert has_element?(view, "#piatti-home .idea", ~r/#{now}\s+già in programma/)
+
+    search(view, "sedanini di lenticchie")
+    assert has_element?(view, "#idee", "Nessun piatto con «sedanini di lenticchie»: si trova da")
+    assert has_element?(view, "#idee a[href='/impostazioni']", "Cambia i tuoi negozi")
+    search(view, "seitan inesistente")
+    assert has_element?(view, "#idee", "Nessun piatto con «seitan inesistente».")
+    refute has_element?(view, "#idee a[href='/impostazioni']")
+  end
+
+  test "with only what is at home, the dish says what is missing and the list has the rest", %{
+    conn: conn,
+    today: today
+  } do
+    stock = Map.drop(@stock, ["tofu-affumicato", "tg-bonduelle-ratatouille"])
+    ready(&Map.put(&1, "stock", stock))
+    view = open(conn, "lunch")
+    assert has_element?(view, ".why", "Ti mancano: tofu affumicato e ratatouille.")
+
+    view |> element(".home-only [role=switch][aria-checked=false]") |> render_click()
+    assert body()["home_only"]
+    assert meal(today, "lunch")["items"] == Kitchens.plate("lunch")
+    missing = "Per questo piatto ti mancano tofu affumicato e ratatouille."
+    assert has_element?(view, ".home-only", missing)
+    refute has_element?(view, ".why", "manca")
+
+    # Sliding a band stays in the pantry too.
+    for band <- ~w(P V B), id <- alternatives(view, band), do: assert(stock[id])
+    assert "tempeh" in alternatives(view, "P")
+
+    view |> element(".home-only button", "Cosa posso fare con quello che ho") |> render_click()
+    render_async(view, 20_000)
+    assert has_element?(view, "#idee [role=switch][aria-checked=true]")
+    refute has_element?(view, "#piatti-shop")
+    [first | _] = dishes(view, "home") ++ dishes(view, "longer")
+    view |> element("#idee [phx-value-id='#{first}']") |> render_click()
+    items = meal(today, "lunch")["items"]
+    for {id, qty} <- items, id != "olio", do: assert(qty <= stock[id])
+    refute has_element?(view, ".home-only", "manca")
+    assert has_element?(view, ".why", "Hai già tutto in casa.")
+
+    # It is a setting of the person, for every meal, until it is switched off.
+    view = open(conn, "dinner")
+    view |> element(".home-only [role=switch][aria-checked=true]") |> render_click()
+    refute body()["home_only"]
+    assert has_element?(view, ".home-only [role=switch][aria-checked=false]")
+  end
+
+  test "what expires before a meal is not at home for it, wherever the page says so", %{
+    conn: conn,
+    today: today
+  } do
+    change = %{"after" => 300, "unit" => "g", "expiry" => Date.to_iso8601(today)}
+    dated = %{"sample" => %{"changes" => %{"tempeh" => change}}}
+    stock = Map.put(@stock, "tempeh", 300)
+    ready(&Map.merge(&1, %{"stock" => stock, "imports" => dated, "home_only" => true}))
+
+    view = open(conn, "dinner")
+    assert has_element?(view, ".band[data-band=P] .stop:not([aria-hidden]) em", "in casa")
+    assert has_element?(view, ".why", "Tempeh: scade oggi.")
+    refute has_element?(view, ".home-only", "manca")
+    assert "tempeh" in alternatives(open(conn, "lunch"), "P")
+
+    # Tomorrow the same dish needs another pack, and nothing else offers this one.
+    day = "/?giorno=#{Date.add(today, 1)}"
+    {:ok, view, _} = live(conn, day <> "&pasto=cena")
+    assert has_element?(view, ".band[data-band=P] .stop:not([aria-hidden]) em", "non in casa")
+    assert has_element?(view, ".home-only", "Per questo piatto ti manca tempeh.")
+    refute has_element?(view, ".why", "scade")
+    {:ok, lunch, _} = live(conn, day <> "&pasto=pranzo")
+    refute "tempeh" in alternatives(lunch, "P")
+    assert "tofu-affumicato" in alternatives(view, "P")
+
+    view |> element(".home-only button", "Cosa posso fare") |> render_click()
+    render_async(view, 20_000)
+    refute has_element?(view, "#idee button[phx-click=with][phx-value-id=tempeh]")
+    refute has_element?(view, "#piatti-home .idea", ~r/tempeh/i)
+  end
+
+  test "the open list follows the kitchen and what is asked", %{conn: conn} do
+    ready(&(&1 |> Map.put("stock", @stock) |> Map.put("home_only", true)))
+    view = open(conn, "dinner")
+    view |> element("button[phx-value-name=ideas]") |> render_click()
+    render_async(view, 20_000)
+    names = fn -> texts(view, "#idee .idea b") end
+    all = names.()
+
+    # One product at a time, by touching it.
+    view |> element("#idee button[phx-click=with][phx-value-id=tempeh]") |> render_click()
+    render_async(view, 20_000)
+    assert [_ | _] = with_tempeh = names.()
+    assert Enum.all?(with_tempeh, &(&1 =~ ~r/tempeh/i))
+    assert has_element?(view, "#piatti-home", "con tempeh")
+    view |> element("#idee button[phx-click=with][aria-pressed=true]") |> render_click()
+    render_async(view, 20_000)
+    assert names.() == all
+
+    search(view, "pizza")
+
+    assert has_element?(
+             view,
+             "#idee",
+             "Con quello che hai in casa non esce un piatto con «pizza»."
+           )
+
+    view |> element("#idee button", "Guarda anche con qualcosa da comprare") |> render_click()
+    render_async(view, 20_000)
+    assert has_element?(view, "#piatti-shop .idea", "Da comprare")
+    assert Enum.all?(names.(), &(&1 =~ ~r/pizz|piadipizza/i))
+
+    # What another device finished is not offered any more.
+    search(view, "tofu affumicato")
+    [id | _] = dishes(view, "home")
+    doc = Kitchen.load(:home)
+    {:ok, other} = Kitchen.save(doc, put_in(doc.body, ["stock", "tofu-affumicato"], 0))
+    render_click(view, "choose", %{"id" => id})
+    assert has_element?(view, "[data-toast=error]", "altro dispositivo")
+    assert Kitchen.load(:home) == other
+    view |> element("button[phx-value-name=ideas]") |> render_click()
+    render_async(view, 20_000)
+    refute has_element?(view, "#idee button[phx-value-id=tofu-affumicato]")
+    refute has_element?(view, "#piatti-home .idea", "ofu affumicato")
+  end
+
+  test "an empty pantry says so instead of an empty list", %{conn: conn} do
+    ready(&(&1 |> Map.put("stock", %{}) |> Map.put("home_only", true)))
+    view = open(conn, "dinner")
+    view |> element(".home-only button", "Cosa posso fare") |> render_click()
+    render_async(view, 20_000)
+    assert has_element?(view, "#idee", "In casa non risulta ancora niente.")
+    assert has_element?(view, "#idee a[href='/casa']")
+  end
+
+  test "the pantry leads to the dishes for a meal, for this visit alone", %{
+    conn: conn,
+    today: today
+  } do
+    ready(&Map.put(&1, "stock", @stock))
+    address = "/?giorno=#{today}&pasto=cena&piatti=casa"
+    {:ok, view, _} = live(conn, address <> "&con=tempeh")
+    render_async(view, 20_000)
+    assert has_element?(view, "#idee [role=switch][aria-checked=true]")
+    assert has_element?(view, "#idee button[phx-value-id=tempeh][aria-pressed=true]")
+    # What the person came with opens the row, where it can be taken away.
+    assert ["tempeh" | _] = view |> render() |> ids("#idee button[phx-click=with]")
+    assert [_ | _] = texts(view, "#piatti-home .idea b")
+    refute body()["home_only"]
+    view |> element(".rest .meal-row a", "Colazione") |> render_click()
+    assert has_element?(view, ".home-only [role=switch][aria-checked=false]")
+    refute has_element?(view, "#idee")
+
+    # Something that is not at home cannot be asked for, and a meal already
+    # eaten has nothing to choose.
+    {:ok, view, _} = live(conn, address <> "&con=broccoli")
+    render_async(view, 20_000)
+    assert has_element?(view, "#piatti-home")
+    refute has_element?(view, "#idee button[aria-pressed=true]")
+    view |> element(".act button", "Mangiato") |> render_click()
+    {:ok, view, _} = live(conn, address)
+    refute has_element?(view, "#idee")
+  end
+
+  test "«cosa posso cucinare» is about the next lunch or dinner still to eat", %{today: today} do
+    doc = ready()
+    at = fn body -> TodayLive.cook_path(%{today: today, body: body}) end
+    assert at.(doc.body) =~ ~r"giorno=#{today}&pasto=(pranzo|cena)&piatti=casa$"
+    assert TodayLive.cook_path(%{today: today, body: doc.body}, "tempeh") =~ "&con=tempeh"
+
+    recipes = Map.merge(Kitchen.catalog("recipes"), doc.body["recipes"])
+    week = Kitchen.week_id(today)
+
+    eaten =
+      for slot <- ~w(lunch dinner), reduce: doc.body do
+        body -> Kitchen.toggle_done(body, week, key(today, slot), recipes)
+      end
+
+    assert at.(eaten) =~ "giorno=#{Date.add(today, 1)}&pasto=pranzo"
+  end
+
+  test "a touch, or any other piece, can be taken off the plate and put back", %{
+    conn: conn,
+    today: today
+  } do
+    ready()
+    view = open(conn, "lunch")
+    items = fn -> meal(today, "lunch")["items"] end
+    before = items.()
+    view |> element("button[phx-click=add-band][phx-value-band=T]") |> render_click()
+    assert has_element?(view, "[data-toast]", "Aggiunto: ")
+    more = items.()
+    assert [touch] = Map.keys(more) -- Map.keys(before)
+
+    view |> element(".band[data-band=T] button[aria-label^=Togli]") |> render_click()
+    assert items.() == before
+    assert has_element?(view, "[data-toast]", "Tolto: ")
+    refute has_element?(view, ".band[data-band=T]")
+    view |> element("button[phx-click=undo]") |> render_click()
+    assert items.() == more
+
+    # Down to one piece, which stays: a dish with nothing in it is not a dish.
+    for id <- [touch | tl(Map.keys(before))],
+        do: view |> element(".band button.remove[phx-value-id='#{id}']") |> render_click()
+
+    assert [last] = Map.keys(items.())
+    refute has_element?(view, "button[phx-click=piece-remove]")
+    render_click(view, "piece-remove", %{"id" => last})
+    render_click(view, "piece-remove", %{"id" => "non-esiste"})
+    assert Map.keys(items.()) == [last]
+  end
+
+  test "the numbers of the meal and those of the day are apart, and bars match them", %{
+    conn: conn,
+    today: today
+  } do
+    foods = Dispensa.Discovery.current().foods
+
+    ready(fn body ->
+      recipes = Map.merge(Kitchen.catalog("recipes"), body["recipes"])
+      Kitchen.toggle_done(body, Kitchen.week_id(today), key(today, "breakfast"), recipes)
+    end)
+
+    view = open(conn, "lunch")
+    recipes = Map.merge(Kitchen.catalog("recipes"), body()["recipes"])
+
+    totals =
+      Map.new(Kitchen.slots(), fn slot ->
+        {slot, Dispensa.Planner.totals(foods, Kitchen.items(meal(today, slot), recipes))}
+      end)
+
+    # Above, the meal; a sentence and the bars, the whole day.
+    assert has_element?(view, ".hero .figures", Display.n(totals["lunch"].kcal))
+    refute has_element?(view, ".hero .meter")
+
+    for {row, unit, key} <- [{1, "kcal", :kcal}, {2, "g", :protein}] do
+      total = Enum.sum(for {_, t} <- totals, do: t[key])
+      goal = body()["targets"][Atom.to_string(key)]
+      bar = ".rest .meter:nth-of-type(#{row})"
+      assert has_element?(view, bar, "#{Display.n(total)} su #{Display.n(goal)} #{unit}")
+      [eaten, planned, line] = for part <- ~w(eaten planned goal), do: share(view, bar, part)
+      assert_in_delta (eaten + planned) / line, total / goal, 0.01
+      assert_in_delta eaten / line, totals["breakfast"][key] / goal, 0.01
+      assert eaten + planned <= 100
+    end
+
+    day = Enum.sum(for {_, t} <- totals, do: t.kcal)
+    assert has_element?(view, ".hero", "Tutta la giornata: #{Display.n(day)} kcal")
+  end
+
+  defp share(view, bar, part) do
+    [style] = view |> render() |> ids("#{bar} .#{part}", "style")
+    [_, value] = Regex.run(~r/(?:width|left):([\d.]+)%/, style)
+    {value, _} = Float.parse(value)
+    value
+  end
+
+  defp texts(view, selector) do
+    view
+    |> render()
+    |> LazyHTML.from_document()
+    |> LazyHTML.query(selector)
+    |> Enum.map(&String.trim(LazyHTML.text(&1)))
   end
 
   defp ids(html, selector, name \\ "phx-value-id") do
@@ -431,6 +753,28 @@ defmodule DispensaWeb.TodayLiveTest do
     refute Enum.any?(Kitchen.meals(body(), week), fn {key, m} ->
              m["id"] == id and String.to_integer(String.first(key)) >= Date.day_of_week(today) - 1
            end)
+  end
+
+  test "after a vote of Preferito the page says what happens to the menus", %{
+    conn: conn,
+    today: today
+  } do
+    ready()
+    view = open(conn, "lunch")
+
+    vote = fn ->
+      view |> element(".why button") |> render_click()
+      view |> element("#ricetta button[phx-click=rate][phx-value-vote='5']") |> render_click()
+      assert body()["recipe_ratings"][meal(today, "lunch")["id"]] == 5
+      view |> element("[data-toast]") |> render()
+    end
+
+    # The menu of the next week has this dish already, but not the one with a touch more.
+    already = vote.()
+    assert already =~ "Tornerà nei prossimi menù."
+    refute already =~ "settimana prossima"
+    view |> element("button[phx-click=add-band][phx-value-band=T]") |> render_click()
+    assert vote.() =~ "Quello della settimana prossima c’è già"
   end
 
   test "cooking twice as much leaves tomorrow's lunch ready", %{conn: conn, today: today} do

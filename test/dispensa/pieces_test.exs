@@ -57,4 +57,39 @@ defmodule Dispensa.PiecesTest do
       assert Pieces.choices(kitchen, items, new, list) == list
     end
   end
+
+  test "with only what is at home, choices and quantities are those of the pantry", c do
+    stock = %{
+      "tofu-affumicato" => 110,
+      "tempeh" => 150,
+      "ceci" => 0,
+      "riso" => 60,
+      "sedanini" => 250,
+      "pane" => 15,
+      "carote" => 500,
+      "tahina" => 100
+    }
+
+    body = Map.put(c.kitchen.body, "stock", stock)
+    kitchen = Map.merge(c.kitchen, %{body: body, home: true})
+    items = %{"tofu-rosso" => 160, "fagiolini" => 200, "quinoa" => 80}
+    choices = fn kitchen, id -> kitchen |> Pieces.choices(items, id) |> Enum.sort() end
+
+    # Neither what is finished nor a crumb of bread is a choice.
+    assert choices.(kitchen, "quinoa") == ~w(quinoa riso sedanini)
+    assert choices.(kitchen, "tofu-rosso") == ~w(tempeh tofu-affumicato tofu-rosso)
+    assert choices.(kitchen, "fagiolini") == ~w(carote fagiolini)
+    anywhere = %{kitchen | home: false}
+    assert length(choices.(anywhere, "quinoa")) > 5
+
+    # The person usually has more tofu and more rice than this.
+    tofu = "tofu-affumicato"
+    assert Pieces.replace(kitchen, items, "tofu-rosso", tofu)[tofu] <= 110
+    assert Pieces.replace(anywhere, items, "tofu-rosso", tofu)[tofu] > 110
+    assert Pieces.replace(kitchen, items, "quinoa", "riso")["riso"] <= 60
+
+    touches = for %{id: id, qty: qty} <- Pieces.additions(kitchen, items, "T"), do: {id, qty}
+    assert Enum.sort(Enum.map(touches, &elem(&1, 0))) == ~w(olio tahina)
+    for {id, qty} <- touches, home = stock[id], do: assert(qty <= home)
+  end
 end

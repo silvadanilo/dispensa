@@ -10,6 +10,8 @@ defmodule Dispensa.DynamicRecipes.Components do
   * `taste`: 0 plain, 1 helps, 2 enough to season a dish on its own.
   * `main`: the name of the dish when the food changes form in it.
   * `cuisine`: strong aromatic profiles that are not mixed with another one.
+  * `prep`: how to prepare it, `%` is the actual food. A sentence that names one
+    food belongs to a role with that food only, or goes in `by_label`.
   """
 
   @components %{
@@ -26,7 +28,7 @@ defmodule Dispensa.DynamicRecipes.Components do
       effort: 1,
       total: 15,
       prep:
-        "Tampona il tofu, taglialo a cubetti e doralo in padella antiaderente su tutti i lati, seguendo la confezione."
+        "Tampona il %, taglialo a cubetti e doralo in padella antiaderente su tutti i lati, seguendo la confezione."
     },
     smoked_tofu: %{
       dose: 150,
@@ -111,7 +113,14 @@ defmodule Dispensa.DynamicRecipes.Components do
       effort: 2,
       total: 25,
       prep:
-        "Reidrata le proteine vegetali in abbondante acqua calda per il tempo della confezione. Strizzale bene e rosolale in padella."
+        "Reidrata le proteine vegetali (%) in abbondante acqua calda per il tempo della confezione. Strizzale bene e rosolale in padella."
+    },
+    dry_ragu: %{
+      dose: 40,
+      effort: 2,
+      total: 25,
+      prep:
+        "Cuoci il % in padella con l’acqua indicata sulla confezione, 15–20 minuti a fuoco dolce, mescolando ogni tanto."
     },
     split_lentils: %{
       dose: 75,
@@ -273,16 +282,21 @@ defmodule Dispensa.DynamicRecipes.Components do
     # Vegetables
     green_beans: %{dose: 150, prep: "Sgocciola i fagiolini già cotti."},
     tomato: %{dose: 120, taste: 1, prep: "Lava i pomodorini e tagliali a metà."},
-    leaves: %{dose: 50, prep: "Prepara un letto di insalata già lavata."},
+    leaves: %{dose: 50, prep: "Prepara un letto di foglie di %, già lavate."},
     salad: %{
       dose: 70,
-      prep: "Lava le foglie di insalata, se la confezione lo richiede, e asciugale."
+      prep: "Lava le foglie di %, se la confezione lo richiede, e asciugale."
     },
     carrot: %{dose: 90, prep: "Lava e spunta le carote, poi tagliale a nastri o a bastoncini."},
     vegetable: %{
       dose: 150,
       total: 5,
-      prep: "Dividi i broccoli già cotti in cimette e scaldali con poca acqua."
+      prep: "Scalda la verdura (%) in padella con poca acqua, seguendo la confezione.",
+      by_label: %{
+        "broccoli" => "Dividi i broccoli già cotti in cimette e scaldali con poca acqua.",
+        "carote" =>
+          "Lava e spunta le carote, tagliale a nastri con un pelapatate e saltale in padella con poca acqua per qualche minuto: devono restare croccanti."
+      }
     },
     fresh_vegetable: %{
       dose: 180,
@@ -405,7 +419,8 @@ defmodule Dispensa.DynamicRecipes.Components do
     savory_spread: %{
       dose: 25,
       taste: 2,
-      prep: "Ammorbidisci la % con poca acqua e usala come condimento."
+      prep: "Ammorbidisci la % con poca acqua e usala come condimento.",
+      by_label: %{"guacamole" => "Aggiungi il guacamole a cucchiaiate."}
     },
     tahini: %{
       dose: 18,
@@ -441,7 +456,7 @@ defmodule Dispensa.DynamicRecipes.Components do
       cuisine: :mediterranean,
       prep: "Sciogli il concentrato di pomodoro in poca acqua calda e scaldalo qualche minuto."
     },
-    soy_sauce: %{dose: 10, taste: 2, cuisine: :asian, prep: "Condisci con la salsa (%)."},
+    soy_sauce: %{dose: 10, taste: 2, cuisine: :asian, prep: "Condisci con un filo di %."},
     lemon: %{dose: 10, taste: 1, prep: "Completa con il succo di limone."},
     oil: %{dose: 8, taste: 1, prep: "Condisci con l’olio."},
     yeast: %{dose: 8, taste: 1, prep: "Cospargi con il lievito alimentare in scaglie."},
@@ -568,7 +583,10 @@ defmodule Dispensa.DynamicRecipes.Components do
   def roles, do: Map.keys(@components)
 
   @doc "The preparation sentence, naming the actual food."
-  def prep(role, label), do: String.replace(fetch!(role).prep, "%", label)
+  def prep(role, label) do
+    component = fetch!(role)
+    String.replace(component[:by_label][label] || component.prep, "%", label)
+  end
 
   @doc "How the food appears in a title."
   def title(role, label), do: fetch!(role).prefix <> label

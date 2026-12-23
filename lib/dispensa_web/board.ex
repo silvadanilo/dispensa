@@ -21,6 +21,7 @@ defmodule DispensaWeb.Board do
     Kitchen,
     Pieces,
     Planner,
+    Plates,
     Product,
     Swaps,
     Times,
@@ -62,13 +63,14 @@ defmodule DispensaWeb.Board do
   def refresh(socket, doc) do
     a = socket.assigns
     body = doc.body
+    foods = Discovery.for_kitchen(a.base_foods, body)
 
     socket =
       assign(socket,
         doc: doc,
         body: body,
-        foods: Discovery.for_kitchen(a.base_foods, body),
-        recipes: Map.merge(a.base_recipes, body["recipes"] || %{})
+        foods: foods,
+        recipes: Map.merge(a.base_recipes, Plates.reword(body["recipes"] || %{}, foods))
       )
 
     socket.view.load(socket)
@@ -452,6 +454,23 @@ defmodule DispensaWeb.Board do
   def basket(a, days \\ 7), do: Kitchen.basket(a.body, a.foods, a.recipes, a.today, days)
 
   def hints(a, week), do: Costs.planning(a.body, a.foods, week, a.today)
+
+  @doc "The products to finish first: marked by the person, or close to their date."
+  def soon(a) do
+    week = Kitchen.week_id(a.today)
+    day = Date.day_of_week(a.today) - 1
+
+    dated =
+      for {id, until} <- hints(a, week)[:expiries] || %{}, until - day <= 4, into: %{} do
+        {id,
+         if(until < day,
+           do: "scaduto",
+           else: "scade #{said(Date.add(a.today, until - day), a.today)}"
+         )}
+      end
+
+    Map.merge(Map.new(a.body["use_soon"] || %{}, fn {id, _} -> {id, "da finire"} end), dated)
+  end
 
   @doc "The dishes of the next days that use a product, ready to be listed."
   def uses(a, id, days \\ 7) do
