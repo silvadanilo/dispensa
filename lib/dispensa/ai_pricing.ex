@@ -5,12 +5,14 @@ defmodule Dispensa.AiPricing do
   https://developers.openai.com/api/docs/models/gpt-5.4-mini
   https://developers.openai.com/api/docs/models/gpt-transcribe
   https://developers.openai.com/api/docs/models/gpt-6.3-astra (2026-12-22)
+  https://developers.openai.com/api/docs/models/gpt-6.2-sol (2026-12-23)
   https://developers.openai.com/api/docs/guides/prompt-caching
   """
   @mini %{input: 750, cached: 75, output: 4_500, limit: 400_000}
-  # Count every interview before generating. Remain below the 272k long-context
+  # Count every conversation before generating. Remain below the 272k long-context
   # threshold. Explicit caching without breakpoints disables cache writes.
   @astra %{input: 8_000, cached: 400, output: 40_000, limit: 32_768}
+  @sol %{input: 2_000, cached: 100, output: 10_000, limit: 32_768}
   @second 75_000
   @unsupported {:error,
                 "Tariffa OpenAI non configurata per questo modello. Puoi continuare a mano."}
@@ -19,6 +21,7 @@ defmodule Dispensa.AiPricing do
     do: {:ok, @mini}
 
   def rates(:interview, "gpt-6.3-astra"), do: {:ok, @astra}
+  def rates(:dish, "gpt-6.2-sol"), do: {:ok, @sol}
   def rates(_, _), do: @unsupported
 
   def text(rates, max_output) do

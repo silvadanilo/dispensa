@@ -15,21 +15,11 @@ defmodule Dispensa.Consultation do
   that need a professional stop the conversation, and any reply that suggests
   animal products is replaced.
   """
-  use Ecto.Schema
-  import Ecto.Changeset
-  alias Dispensa.{AiClient, Balance, Kitchen, Plan, Progress, Repo, Stores, Times}
-
-  @primary_key {:kitchen, :string, autogenerate: false}
-  schema "consultations" do
-    field :body, :map
-    field :version, :integer, default: 1
-    timestamps(type: :utc_datetime)
-  end
+  import Dispensa.Talk, only: [valid_text?: 2]
+  alias Dispensa.{AiClient, Balance, Kitchen, Plan, Progress, Stores, Talk, Times}
 
   @history 40
-  @max_text 2000
   @max_output 8192
-  @patience 150
   @metrics ~w(age height weight sex activity goal)
   @unexpected "Non ho ricevuto una risposta completa. Riprova tra poco: la conversazione è salva."
   @professional "Per la tua situazione il piano va deciso con un medico o un professionista della nutrizione. Quando avrai i valori concordati puoi inserirli a mano: Dispensa costruirà i menù su quelli."
@@ -55,9 +45,7 @@ defmodule Dispensa.Consultation do
   def key(:home), do: "home"
   def key({:user, id}) when is_integer(id) and id > 0, do: "user:#{id}"
 
-  def load(scope) do
-    Repo.get(__MODULE__, key(scope)) || %__MODULE__{kitchen: key(scope), body: empty()}
-  end
+  def load(scope), do: Talk.load(key(scope), empty())
 
   @doc "Whether the conversation came to a situation that needs a professional."
   def caution?(scope), do: load(scope).body["caution"] == true
@@ -71,71 +59,17 @@ defmodule Dispensa.Consultation do
     }
   end
 
-  @doc "Save with an optimistic lock. A second tab gets `:stale` and reloads."
-  def save(%__MODULE__{} = doc, body) do
-    if Ecto.get_meta(doc, :state) == :built do
-      doc |> change(body: body) |> Repo.insert(on_conflict: :nothing) |> inserted(doc)
-    else
-      doc |> change(body: body) |> optimistic_lock(:version) |> Repo.update()
-    end
-  rescue
-    Ecto.StaleEntryError -> :stale
-  end
+  defdelegate save(doc, body), to: Talk
+  def delete(scope), do: Talk.delete(key(scope))
 
-  # A row created meanwhile by another tab is not overwritten.
-  defp inserted({:ok, saved}, doc) do
-    case Repo.get(__MODULE__, doc.kitchen) do
-      %{body: body} = found when body == saved.body -> {:ok, found}
-      _ -> :stale
-    end
-  end
-
-  defp inserted(error, _), do: error
-
-  def delete(scope) do
-    if doc = Repo.get(__MODULE__, key(scope)), do: Repo.delete(doc)
-    :ok
-  end
-
-  # A long answer must not be lost when the phone goes back in the pocket: the
-  # task that asks also saves, and every open page is told.
-
-  def subscribe(scope), do: Phoenix.PubSub.subscribe(Dispensa.PubSub, topic(scope))
-  defp topic(scope), do: "consultation:" <> key(scope)
+  def subscribe(scope), do: Talk.subscribe(key(scope))
 
   @doc "Ask for the next reply, save it and tell the open pages."
-  def answer(scope, %__MODULE__{} = doc, kitchen, foods, today) do
-    with {:ok, body} <- reply(scope, doc.body, kitchen, foods, today),
-         {:ok, saved} <- settle(scope, doc, body) do
-      {:ok, saved}
-    else
-      :stale ->
-        {:error, "La conversazione è cambiata in un’altra scheda."}
+  def answer(scope, %Talk{} = doc, kitchen, foods, today),
+    do: Talk.answer(doc, :consultation, fn -> reply(scope, doc.body, kitchen, foods, today) end)
 
-      # Nothing is on its way any more: a page opened now can say so at once.
-      {:error, message} when is_binary(message) ->
-        settle(scope, doc, doc.body)
-        {:error, message}
-
-      _ ->
-        {:error, @unexpected}
-    end
-  end
-
-  defp settle(scope, doc, body) do
-    with {:ok, saved} <- save(doc, Map.delete(body, "asked_at")) do
-      Phoenix.PubSub.broadcast(Dispensa.PubSub, topic(scope), {:consultation, saved.version})
-      {:ok, saved}
-    end
-  end
-
-  @doc "Whether an answer was asked a moment ago and may still arrive."
-  def pending?(body, now) do
-    asked = body["asked_at"]
-    is_integer(asked) and (now - asked) in 0..@patience
-  end
-
-  def waiting?(body), do: match?(%{"role" => "user"}, List.last(body["messages"]))
+  defdelegate pending?(body, now), to: Talk
+  defdelegate waiting?(body), to: Talk
 
   # ------------------------------------------------------------ conversation
 
@@ -154,19 +88,8 @@ defmodule Dispensa.Consultation do
     if weight, do: Map.put(fields, "weight", weight), else: fields
   end
 
-  def add_user(body, text) do
-    if valid_text?(text, @max_text) do
-      message = %{"role" => "user", "text" => String.trim(text)}
-      asked = System.system_time(:second)
-      {:ok, body |> append(message) |> Map.put("asked_at", asked)}
-    else
-      {:error, "Scrivi un messaggio di massimo 2.000 caratteri."}
-    end
-  end
-
-  defp append(body, message) do
-    Map.update!(body, "messages", &Enum.take(&1 ++ [message], -2 * @history))
-  end
+  defdelegate add_user(body, text), to: Talk
+  defp append(body, message), do: Talk.append(body, message)
 
   @doc """
   Ask the model for the next step. `kitchen` is the document body, used to
@@ -529,11 +452,6 @@ defmodule Dispensa.Consultation do
   defp field?("weight", n), do: is_number(n) and n >= 30 and n <= 300
   defp field?(key, value) when is_map_key(@choices, key), do: value in @choices[key]
   defp field?(_, _), do: false
-
-  defp valid_text?(s, limit) do
-    is_binary(s) and byte_size(s) <= 4 * limit and String.valid?(s) and String.trim(s) != "" and
-      String.length(s) <= limit
-  end
 
   defp digits?(text), do: Regex.match?(~r/\d/u, text)
 

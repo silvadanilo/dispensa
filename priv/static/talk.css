@@ -80,3 +80,15 @@ summary::-webkit-details-marker{display:none}
 }
 .app.bare>main:has(.composer){display:flex;flex-direction:column;min-height:100dvh}
 .app.bare>main>.talk{flex:1;align-content:start}
+
+/* Inventa un piatto */
+.dish{width:calc(100% + 40px);margin:4px -20px 0;padding:18px 20px 20px;display:grid;gap:14px;grid-template-columns:minmax(0,1fr);background:var(--stone);font-size:16px;line-height:1.4}
+.dish header{display:flex;align-items:center;gap:14px}
+.dish header .plate{flex:none}
+.dish header small{color:var(--muted)}
+.dish h2{font-size:24px;line-height:1.1;text-wrap:balance}
+.dish .ingredients em{margin-left:8px;font-style:normal;font-size:14px;font-weight:600;white-space:nowrap}
+.dish .ingredients li{display:flex;align-items:baseline}
+.dish .ingredients b{text-align:right}
+.dish details ol,.dish details p{padding-top:8px}
+@media(min-width:900px){.dish{width:100%;margin-inline:0;border-radius:20px}}

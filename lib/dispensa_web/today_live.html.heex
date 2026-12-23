@@ -147,6 +147,13 @@
           do: "Cosa posso fare con quello che ho",
           else: "Scegli un altro piatto"}
       </button>
+      <.link
+        :if={invent?(assigns)}
+        navigate={path(@date, @current.slot, @today, "/inventa")}
+        class="secondary wide"
+      >
+        <.icon name="star" size={20} />Inventa un piatto
+      </.link>
       <div class="chips line">
         <button type="button" class="chip" phx-click="sheet" phx-value-name="time">
           <.icon name="clock" size={18} />{time_text(@current.time)}

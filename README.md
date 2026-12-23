@@ -157,17 +157,31 @@ Un dato assente su un'etichetta resta sconosciuto. Il conteggio esclude il sale 
 
 ## Intelligenza artificiale
 
-L'AI serve per la consulenza, i vocali, la rilettura delle foto, le stime di un cibo sconosciuto richieste con un tocco e, di notte, per collocare i prodotti nuovi. Menù, spesa e scorte non la usano. Senza chiave l'app funziona per intero con il piano compilato a mano.
+L'AI serve per la consulenza, per **Inventa un piatto**, i vocali, la rilettura delle foto, le stime di un cibo sconosciuto richieste con un tocco e, di notte, per collocare i prodotti nuovi. Menù, spesa e scorte non la usano. Senza chiave l'app funziona per intero con il piano compilato a mano.
 
 | Che cosa | Modello predefinito | Che cosa parte |
 |---|---|---|
 | Consulenza | `gpt-6.3-astra` | La conversazione, età, altezza, peso, attività, il piano in uso, l’andamento del peso, le medie dei pasti segnati e i voti ai prodotti. Serve il consenso, chiesto prima del primo messaggio. |
+| Inventa un piatto | `gpt-6.2-sol` | I messaggi, gli obiettivi del piano, i pasti dei giorni vicini, le scorte e i gusti. Serve un consenso a parte, chiesto prima del primo messaggio. |
 | Vocali | `gpt-transcribe` | L’audio, poi scartato. Si può correggere il testo prima di inviarlo. |
 | Foto di scontrini e ripiani | `gpt-5.4-mini` | Il ritaglio, solo su richiesta. |
 | Stima di un cibo fuori menù | `gpt-5.4-mini` | Il testo del cibo, solo su richiesta. |
 | Prodotti e abbinamenti nuovi | `gpt-5.4-mini` | Solo etichette pubbliche. Parte con il consenso e il budget del proprietario, se c’è qualcosa di nuovo da giudicare. |
 
-La conversazione resta nella tabella `consultations`, una riga per cucina, finché non la elimini. Non finisce nei log. Le richieste usano `store: false`. Si applicano i [controlli di conservazione di OpenAI](https://developers.openai.com/api/docs/guides/your-data). I dati sono nel database della VPS, accessibile a chi amministra il server.
+### Inventa un piatto
+
+Da un pranzo o una cena ancora da mangiare si apre una chat breve. La prima risposta porta sempre tre piatti: uno goloso, uno da assemblare, uno cucinato. Poi si corregge a parole. **Scelgo questo** mette il piatto nel pasto, fissato, e si può annullare. Il piatto diventa una ricetta personale con i suoi passaggi: si ritrova nella ricerca, si vota, ma i menù non lo propongono da soli.
+
+- [Invention](lib/dispensa/invention.ex) decide i prodotti che il modello può usare, al massimo 240: quello che è in casa, i prodotti votati «Spesso» o «Preferito», la linea Vemondo, i prodotti pronti, pasta e riso, la verdura fresca di stagione. Valgono i negozi, i voti e i cibi da evitare. Con **Solo quello che ho in casa** restano le scorte.
+- Un prodotto inserito a mano può entrare solo se è in casa, ha gli ingredienti scritti e nessuno risulta animale.
+- Calorie, proteine e «da comprare» vengono da etichette e scorte, mai dal modello. Un piatto con un prodotto fuori elenco o una parola di origine animale viene scartato, quindi una risposta può averne meno di tre.
+- L’obiettivo è quello che resta della giornata, diviso tra i pasti ancora da fare.
+- La scheda dice che cosa resta aperto e va finito entro due giorni. Una confezione aperta e non finita negli ultimi due giorni è tra i primi suggerimenti della chat seguente. I menù già composti non cambiano per questo.
+- La conversazione vale per un pasto: aprirla per un altro ne comincia una nuova.
+
+### Dati e costi
+
+Consulenza e **Inventa un piatto** restano nella tabella `consultations`, una riga ciascuna per cucina, finché non le elimini. Non finiscono nei log. Le richieste usano `store: false`. Si applicano i [controlli di conservazione di OpenAI](https://developers.openai.com/api/docs/guides/your-data). I dati sono nel database della VPS, accessibile a chi amministra il server.
 
 Per abilitare l'AI utilizzare una chiave dedicata da [API Platform](https://platform.openai.com/api-keys). Il proprietario può inserirla in **Impostazioni → Intelligenza artificiale**, riconfermando la propria password. La chiave viene cifrata con Phoenix.Token usando il segreto del server e salvata in PostgreSQL. Non viene mostrata di nuovo. La rotazione di `SECRET_KEY_BASE` invalida sessioni e chiave cifrata. In alternativa impostare `OPENAI_API_KEY` su Dokku. Questa impostazione ha priorità e nasconde la configurazione da interfaccia. Rimuovere la chiave salvata prima di passare a una variabile d'ambiente per evitare che torni in uso alla successiva rimozione della variabile. Per revocare una chiave, intervenire anche sul progetto OpenAI.
 
@@ -180,6 +194,7 @@ Se il conteggio fallisce o la richiesta supera i limiti, la generazione non part
 Il limite vale per Dispensa e per le [tariffe standard configurate](lib/dispensa/ai_pricing.ex). Verificarle prima di cambiare modello o in caso di variazioni di listino. Modelli privi di tariffa vengono bloccati. Gli importi sono registrati in miliardesimi di dollaro e non includono imposte, sconti di contratto o chiamate esterne all’app. Controllare anche il saldo del progetto OpenAI.
 
 - `OPENAI_INTERVIEW_MODEL` predefinito `gpt-6.3-astra`, con `reasoning.effort: high`. Il server chiama [Responses](https://developers.openai.com/api/docs/guides/structured-outputs) con schema rigoroso e al massimo gli ultimi 40 messaggi. [Consultation](lib/dispensa/consultation.ex) ricontrolla ogni risposta: numeri, ambito e regola vegana non dipendono dal modello.
+- `OPENAI_DISH_MODEL` predefinito `gpt-6.2-sol`, con `reasoning.effort: medium`, scelto dopo un confronto alla cieca. Stessi limiti di token della consulenza, alle [tariffe di Sol](https://developers.openai.com/api/docs/models/gpt-6.2-sol) (2 e 10 USD per milione): al massimo 0,147456 USD a risposta. Nelle prove una risposta con tre piatti è costata circa 0,05 USD.
 - `OPENAI_MODEL` predefinito `gpt-5.4-mini`, per foto, stime e prodotti nuovi. Le tariffe ammesse sono separate per funzione.
 - `OPENAI_TRANSCRIBE_MODEL` predefinito `gpt-transcribe`. La voce richiede HTTPS, permesso microfono, MediaRecorder e OfflineAudioContext. Il browser converte la registrazione in WAV PCM mono a 16 kHz e 16 bit. Il server verifica intestazione e numero di campioni (massimo 60 secondi, 1.920.044 byte inclusa l’intestazione) prima della trascrizione tramite [Audio](https://developers.openai.com/api/docs/guides/speech-to-text).
 

@@ -38,11 +38,28 @@ defmodule Dispensa.AiClient do
     generate(scope, :interview, params, max_output)
   end
 
+  @doc "The model that invents dishes, chosen by the person after a blind comparison."
+  def invent(scope, %{instructions: instructions, input: input, text: text}, max_output) do
+    params = %{
+      model: model("OPENAI_DISH_MODEL", "gpt-6.2-sol"),
+      instructions: instructions,
+      input: input,
+      text: text,
+      reasoning: %{effort: "medium"}
+    }
+
+    generate(scope, :dish, params, max_output)
+  end
+
+  # A conversation can be long: its tokens are always counted before.
+  @conversations [:interview, :dish]
+
   defp generate(scope, kind, params, max_output) do
+    conversation? = kind in @conversations
     options = %{store: false, max_output_tokens: max_output, service_tier: "default"}
 
     options =
-      if kind == :interview,
+      if conversation?,
         do: Map.put(options, :prompt_cache_options, %{mode: "explicit"}),
         else: options
 
@@ -52,7 +69,7 @@ defmodule Dispensa.AiClient do
       range = AiPricing.text(rates, max_output)
 
       AiAccess.metered(scope, "text", range, fn held ->
-        count? = kind == :interview or held < range.last
+        count? = conversation? or held < range.last
 
         with {:ok, maximum} <- text_ceiling(count?, token, params, held, rates, max_output) do
           bill(
@@ -61,7 +78,7 @@ defmodule Dispensa.AiClient do
               "responses",
               "application/json",
               body,
-              if(kind == :interview, do: 120_000, else: 45_000)
+              if(conversation?, do: 120_000, else: 45_000)
             ),
             fn data -> AiPricing.actual(rates, data["usage"]) || maximum end,
             maximum

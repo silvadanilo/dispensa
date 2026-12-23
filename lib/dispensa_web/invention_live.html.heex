@@ -1,0 +1,159 @@
+<.shell flash={@flash} undo={@undo && "undo"} bare>
+  <header class="talk-head">
+    <.link
+      navigate={TodayLive.path(@date, @slot, @today)}
+      class="round"
+      aria-label="Torna al pasto"
+    >
+      <.icon name="back" />
+    </.link>
+    <strong>{slotname(@slot)}, {said(@date, @today)}</strong>
+    <button
+      type="button"
+      class="round"
+      phx-click="sheet"
+      phx-value-name="options"
+      aria-label="Opzioni"
+    >
+      <.icon name="more" />
+    </button>
+  </header>
+
+  <h1 class="sr-only">Inventa un piatto</h1>
+  <div :if={!open?(assigns)} class="block">
+    <p>Questo pasto è già segnato o non lo fai a casa: non c’è un piatto da scegliere.</p>
+    <.link navigate={TodayLive.path(@date, @slot, @today)} class="secondary">
+      Torna al pasto
+    </.link>
+  </div>
+
+  <div :if={!@ai} class="block">
+    <p>
+      <strong>Il servizio non è collegato.</strong>
+      {if @scope == :home,
+        do: "Serve la chiave di OpenAI, che puoi inserire nelle impostazioni.",
+        else: "Lo attiva chi gestisce Dispensa."}
+    </p>
+  </div>
+
+  <form
+    :if={@ai and open?(assigns) and is_nil(@chat["consent_on"])}
+    id="consenso"
+    phx-submit="start"
+    class="block"
+  >
+    <h2>Inventiamo un piatto</h2>
+    <p>
+      Ricevi subito tre proposte, poi le correggi a parole. Tengo conto di quello che hai in casa, di quello che hai già mangiato e degli altri pasti.
+    </p>
+    <label class="check consent">
+      <input type="checkbox" name="share" value="yes" required />
+      <span>
+        Accetto che i miei messaggi, gli obiettivi del piano, i pasti di questi giorni, le scorte e i miei gusti vengano inviati a OpenAI per proporre i piatti.
+      </span>
+    </label>
+    <button class="primary wide" phx-disable-with="Un momento…">Cominciamo</button>
+    <details class="small-print">
+      <summary>Costi e dati</summary>
+      <p>
+        Ogni risposta costa al progetto pochi centesimi, al massimo 0,15 USD, e scala dai 10 USD del tuo account. La conversazione resta nella tua cucina e la elimini con un tocco. OpenAI può conservare le richieste fino a 30 giorni per motivi di sicurezza. Evita nomi, recapiti e dettagli medici.
+      </p>
+    </details>
+  </form>
+
+  <ol
+    :if={@chat["consent_on"]}
+    id="conversazione"
+    class="talk"
+    role="log"
+    aria-live="polite"
+    phx-hook="Chat"
+  >
+    <li id="m-inizio" class="theirs">
+      <p>
+        Da cosa partiamo? Scrivi un ingrediente o una voglia, oppure tocca un suggerimento. Ti propongo subito tre piatti.
+      </p>
+    </li>
+    <li
+      :for={{m, i} <- Enum.with_index(@chat["messages"])}
+      id={"m-#{i}"}
+      class={if m["role"] == "user", do: "mine", else: "theirs"}
+    >
+      <p :for={text <- String.split(m["text"], "\n", trim: true)}>{text}</p>
+      <.dish_card
+        :for={dish <- m["dishes"] || []}
+        dish={dish}
+        foods={@foods}
+        stock={@stock}
+        current={@current}
+        day={@day}
+        open={open?(assigns)}
+        busy={@busy != nil}
+      />
+    </li>
+    <li :if={@busy} id="m-attesa" class="theirs waiting" role="status">
+      <p>
+        <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+        Sto pensando ai piatti. Ci vuole circa mezzo minuto, puoi chiudere e tornare.
+      </p>
+    </li>
+    <li :if={@failed} id="m-errore" class="theirs" role="alert">
+      <p>{@failed}</p>
+      <button :if={Talk.waiting?(@chat)} type="button" class="secondary small" phx-click="retry">
+        Riprova
+      </button>
+    </li>
+  </ol>
+
+  <div :if={(@ai and @chat["consent_on"]) && open?(assigns)} id="composer" class="composer">
+    <div :if={chips(assigns) != []} class="chips line">
+      <button
+        :for={chip <- chips(assigns)}
+        type="button"
+        class="chip"
+        phx-click="say"
+        phx-value-text={chip}
+        disabled={@busy != nil}
+      >
+        {chip}
+      </button>
+    </div>
+    <form id="message-form" phx-change="compose" phx-submit="say">
+      <textarea
+        id={"messaggio-#{@revision}"}
+        name="text"
+        rows="1"
+        maxlength="2000"
+        aria-label="Il tuo messaggio"
+        placeholder={
+          if @chat["messages"] == [], do: "Per esempio: parto dal tofu", else: "Che cosa cambio?"
+        }
+        required
+        phx-debounce="250"
+        disabled={@busy != nil}
+      >{@input}</textarea>
+      <button class="round send" aria-label="Invia" disabled={@busy != nil}>
+        <.icon name="send" />
+      </button>
+    </form>
+  </div>
+
+  <:over>
+    <.sheet :if={@sheet == "options"} id="opzioni" title="Inventa un piatto">
+      <.home_switch on={@home} />
+      <p>
+        Le calorie e le proteine vengono dalle etichette, non dal modello. Dosi e tempi sono indicativi. Se hai allergie controlla sempre gli ingredienti sulla confezione.
+      </p>
+      <p :if={@ai}>Del tuo credito restano <b>{budget(@scope)} USD</b> su 10.</p>
+      <button
+        :if={@chat["messages"] != []}
+        type="button"
+        class="secondary"
+        phx-click="delete"
+        data-confirm="Eliminare la conversazione? I piatti già scelti restano."
+      >
+        Elimina la conversazione
+      </button>
+    </.sheet>
+  </:over>
+</.shell>

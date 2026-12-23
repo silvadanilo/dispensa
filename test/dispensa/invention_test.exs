@@ -1,0 +1,256 @@
+defmodule Dispensa.InventionTest do
+  use ExUnit.Case, async: false
+  import Dispensa.FakeAi
+
+  alias Dispensa.{
+    AiAccess,
+    Consultation,
+    Invention,
+    Kitchen,
+    Kitchens,
+    Planner,
+    Repo,
+    Stock,
+    Talk
+  }
+
+  alias Ecto.Adapters.SQL.Sandbox
+
+  @today ~D[2026-12-23]
+  @url "https://api.openai.com/v1/responses"
+
+  setup do
+    owner = Sandbox.start_owner!(Repo, shared: true)
+    on_exit(fn -> Sandbox.stop_owner(owner) end)
+    :ok
+  end
+
+  defp meal(changes \\ %{}, slot \\ "lunch") do
+    body =
+      Kitchen.initial()
+      |> Kitchens.planned(%{}, @today)
+      |> Map.put("stock", %{"tofu-affumicato" => 360, "sedanini" => 500})
+      |> Map.merge(changes)
+
+    %{
+      body: body,
+      foods: Map.merge(Kitchen.catalog("catalog"), body["foods"]),
+      recipes: %{},
+      today: @today,
+      date: @today,
+      slot: slot,
+      meals: for(s <- Kitchen.slots(), do: %{slot: s, state: :empty, name: nil}),
+      eaten: %{kcal: 0, protein: 0},
+      target: %{kcal: 2000, protein: 120},
+      stock: Stock.with_staples(body["stock"]),
+      home: false,
+      minutes: 15,
+      soon: []
+    }
+  end
+
+  defp asked(text \\ "Proponimi tre piatti") do
+    {:ok, body} =
+      Invention.load(:home).body |> Invention.about(@today, "lunch") |> Talk.add_user(text)
+
+    body
+  end
+
+  defp last(body), do: List.last(body["messages"])
+
+  defp request do
+    assert_receive {:request, @url, _, _, raw}
+    Jason.decode!(raw)
+  end
+
+  test "the first answer is three dishes, with the figures of the labels" do
+    simulate(invents())
+    meal = meal()
+    assert {:ok, body} = Invention.reply(:home, asked(), meal)
+
+    assert %{"role" => "assistant", "dishes" => [first, _, _], "chips" => ["Più veloce"]} =
+             last(body)
+
+    assert %{"items" => %{"tofu-affumicato" => 180, "sedanini" => 60}, "minutes" => 12} = first
+    assert Planner.totals(meal.foods, first["items"]).kcal > 300
+
+    sent = request()
+    assert sent["model"] == "gpt-6.2-sol"
+    assert sent["store"] == false
+    dishes = sent["text"]["format"]["schema"]["properties"]["piatti"]
+    assert dishes["minItems"] == 3
+    codes = dishes["items"]["properties"]["ingredienti"]["items"]["properties"]["codice"]["enum"]
+    assert "tofu-affumicato" in codes
+
+    # 1500 tokens in and 100 out, at the rates of the model.
+    assert AiAccess.remaining(:home) == 10_000_000_000 - (1500 * 2000 + 100 * 10_000)
+
+    # A correction can be one dish, or only words.
+    {:ok, body} = Talk.add_user(body, "Il primo senza pasta")
+    simulate(invents([invented(%{"nome" => "Tofu croccante"})]))
+    assert {:ok, body} = Invention.reply(:home, body, meal)
+    assert [%{"name" => "Tofu croccante"}] = last(body)["dishes"]
+    sent = request()
+    assert sent["text"]["format"]["schema"]["properties"]["piatti"]["minItems"] == 0
+    assert Enum.at(sent["input"], 2)["content"] =~ "tofu-affumicato"
+
+    {:ok, body} = Talk.add_user(body, "È buono freddo?")
+    simulate(invents([]))
+    assert {:ok, body} = Invention.reply(:home, body, meal)
+    refute is_map_key(last(body), "dishes")
+    assert Invention.dish(body, first["id"]) == first
+    refute Invention.dish(body, "altro")
+  end
+
+  test "a dish with something wrong is dropped, and none at all is an error" do
+    wrong = [
+      %{"ingredienti" => [%{"codice" => "inventato", "quantita" => 100}]},
+      %{"ingredienti" => [%{"codice" => "sedanini", "quantita" => -5}]},
+      %{"ingredienti" => []},
+      %{"aromi" => ["miele"]},
+      %{"passi" => ["Aggiungi il parmigiano."]},
+      %{"nome" => "Pasta al tonno"},
+      %{"passi" => []},
+      %{"minuti" => 0},
+      %{"stile" => "altro"}
+    ]
+
+    for change <- wrong do
+      simulate(invents([invented(change), invented(), invented()]))
+      assert {:ok, body} = Invention.reply(:home, asked(), meal())
+      assert length(last(body)["dishes"]) == 2, inspect(change)
+    end
+
+    simulate(invents([invented(%{"aromi" => ["miele"]})]))
+    assert {:error, message} = Invention.reply(:home, asked(), meal())
+    assert message =~ "piatti adatti"
+
+    # The words around the dishes follow the same rule.
+    simulate(invents([invented(%{"perche" => "Sembra pollo"})], "Con il pollo è buono."))
+    assert {:ok, body} = Invention.reply(:home, asked(), meal())
+    refute Jason.encode!(last(body)) =~ "pollo"
+  end
+
+  test "only what the person can eat and buy is offered" do
+    mine = fn id, changes -> Kitchens.food(id, Map.merge(%{"brand" => "Mia"}, changes)) end
+
+    foods = %{
+      "my-buono" => mine.("my-buono", %{}),
+      "my-latte" => mine.("my-latte", %{"ingredients" => "Latte, sale"}),
+      "my-ignoto" => mine.("my-ignoto", %{"ingredients" => ""}),
+      "my-lontano" => mine.("my-lontano", %{})
+    }
+
+    stock = %{
+      "tofu-affumicato" => 360,
+      "tempeh" => 150,
+      "funghi" => 150,
+      "my-buono" => 250,
+      "my-latte" => 250,
+      "my-ignoto" => 250
+    }
+
+    changes = %{"foods" => foods, "stock" => stock, "ratings" => %{"tempeh" => 1}}
+    meal = meal(changes)
+    meal = put_in(meal.body["plan"]["avoid"], ["funghi"])
+    shops = %{"preferred" => ["Lidl", "Tigros"], "strict" => false}
+    meal = put_in(meal.body["stores"], shops)
+    offered = Invention.offered(meal)
+
+    for id <- ~w(tofu-affumicato my-buono olio), do: assert(is_map_key(offered, id), id)
+
+    for id <- ~w(tempeh funghi my-latte my-ignoto my-lontano),
+        do: refute(is_map_key(offered, id), id)
+
+    assert map_size(offered) in 60..240
+    vemondo = for {_, f} <- offered, String.downcase("#{f["brand"]}") =~ "vemondo", do: f
+    assert length(vemondo) > 10
+
+    assert Map.keys(Invention.offered(%{meal | home: true})) |> Enum.sort() ==
+             ~w(my-buono olio tofu-affumicato)
+
+    # Who buys only in some shops gets nothing from the others.
+    strict = put_in(meal.body["stores"], %{"preferred" => ["Tigros"], "strict" => true})
+
+    for {id, food} <- Invention.offered(strict), not is_map_key(stock, id), id != "olio" do
+      refute Dispensa.Stores.outside?(food, ["Tigros"]), id
+    end
+  end
+
+  test "an empty pantry is told before spending anything" do
+    simulate(invents())
+    meal = %{meal(%{"stock" => %{}}) | home: true}
+    assert {:error, message} = Invention.reply(:home, asked(), meal)
+    assert message =~ "In casa"
+    refute_received {:request, _, _, _, _}
+  end
+
+  test "the goal is what is left of the day, shared with the meals to come" do
+    meal = meal()
+    assert %{kcal: 620, protein: 37} = Invention.goal(meal)
+
+    eaten = fn slots ->
+      for s <- Kitchen.slots(), do: %{slot: s, state: if(s in slots, do: :done, else: :empty)}
+    end
+
+    # A rich breakfast is made up for by every other meal, not by this one alone.
+    after_breakfast = %{meal | meals: eaten.(["breakfast"]), eaten: %{kcal: 900, protein: 20}}
+    assert Invention.goal(after_breakfast).kcal == round(1100 * 31 / 76)
+    # And never down to nothing.
+    too_much = %{after_breakfast | eaten: %{kcal: 2500, protein: 20}}
+    assert Invention.goal(too_much).kcal == 310
+  end
+
+  test "what stays open is told: one can of two, one cutlet of a tray" do
+    foods = %{
+      "cans" => Map.merge(Kitchen.catalog("catalog")["edamame"], %{"id" => "cans"}),
+      "tray" =>
+        Kitchens.food("tray", %{
+          "name" => "Cotolette impanate vegetali (2 × 100 g)",
+          "pack" => 200,
+          "kcal" => 273,
+          "protein" => 10,
+          "carbs" => 25,
+          "fat" => 14,
+          "ingredients" => "Pangrattato, proteine di pisello, sale"
+        }),
+      "pasta" => Kitchen.catalog("catalog")["sedanini"]
+    }
+
+    assert Dispensa.Bands.info(foods["tray"]).role == :patty
+    left = &Invention.leftovers(&1, foods, &2)
+    assert left.(%{"cans" => 130, "pasta" => 60}, %{}) == []
+    assert left.(%{"cans" => 200}, %{"cans" => 260}) == [{"cans", 60}]
+    assert left.(%{"tray" => 100}, %{}) == [{"tray", 100}]
+    assert left.(%{"tray" => 100}, %{"tray" => 100}) == []
+
+    monday = Kitchen.week_id(@today)
+    done = %{"id" => "x", "done" => true, "used" => %{"tray" => 100}}
+
+    body = fn stock ->
+      %{"stock" => stock, "weeks" => %{monday => %{"meals" => %{"1-dinner" => done}}}}
+    end
+
+    assert Invention.opened(body.(%{"tray" => 100}), foods, @today) == ["tray"]
+    assert Invention.opened(body.(%{"tray" => 200}), foods, @today) == []
+    assert Invention.opened(body.(%{"tray" => 100}), foods, Date.add(@today, 3)) == []
+  end
+
+  test "it is saved apart from the consultation, and another meal starts again" do
+    simulate(invents())
+    body = Map.put(asked(), "consent_on", "2026-12-23")
+    {:ok, doc} = Talk.save(Invention.load(:home), body)
+    Invention.subscribe(:home)
+    assert {:ok, saved} = Invention.answer(:home, doc, meal())
+    version = saved.version
+    assert_receive {:invention, ^version}
+    assert Consultation.load(:home).body == Consultation.empty()
+    assert Invention.load({:user, 7}).body["messages"] == []
+
+    assert Invention.about(saved.body, @today, "lunch") == saved.body
+    other = Invention.about(saved.body, @today, "dinner")
+    assert %{"messages" => [], "consent_on" => "2026-12-23"} = other
+    assert Invention.delete(:home) == :ok
+    assert Invention.load(:home).body["consent_on"] == nil
+  end
+end

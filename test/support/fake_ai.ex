@@ -54,6 +54,39 @@ defmodule Dispensa.FakeAi do
      })}
   end
 
+  @doc "A dish as the model invents it, with some values changed."
+  def invented(changes \\ %{}) do
+    Map.merge(
+      %{
+        "nome" => "Sedanini con tofu dorato",
+        "stile" => "cucinato",
+        "perche" => "Il tofu croccante sta bene con la pasta.",
+        "ingredienti" => [
+          %{"codice" => "tofu-affumicato", "quantita" => 180},
+          %{"codice" => "sedanini", "quantita" => 60}
+        ],
+        "aromi" => ["limone", "pepe"],
+        "passi" => ["Cuoci la pasta.", "Dora il tofu e unisci."],
+        "minuti" => 12
+      },
+      changes
+    )
+  end
+
+  @doc "An answer with some invented dishes."
+  def invents(dishes \\ nil, text \\ "Ecco tre idee.") do
+    dishes =
+      dishes ||
+        for {style, name} <- [
+              {"goloso", "Pasta golosa"},
+              {"da assemblare", "Pasta fredda"},
+              {"cucinato", "Pasta saltata"}
+            ],
+            do: invented(%{"stile" => style, "nome" => name})
+
+    answer(%{"risposta" => text, "piatti" => dishes, "suggerimenti" => ["Più veloce"]})
+  end
+
   @doc "What the consultant says, with some values changed."
   def says(changes \\ %{}) do
     answer(

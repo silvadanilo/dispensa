@@ -50,6 +50,7 @@ defmodule DispensaWeb.Router do
       live "/prodotti", ProductsLive, :index
       live "/andamento", TrendLive, :index
       live "/registra", HappenedLive, :index
+      live "/inventa", InventionLive, :index
     end
 
     live_session :private, on_mount: [{DispensaWeb.Auth, :require_kitchen}] do
