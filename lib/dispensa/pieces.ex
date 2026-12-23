@@ -89,8 +89,8 @@ defmodule Dispensa.Pieces do
     body = kitchen.body
     foods = kitchen.foods
     table = kitchen[:pairings] || Pairings.table()
-    avoid = Plan.matching(foods, body["plan"]["avoid"])
-    likes = Plan.matching(foods, body["plan"]["favour"])
+    avoid = Plan.containing(foods, body["plan"]["avoid"])
+    likes = Plan.named(foods, body["plan"]["favour"])
     others = for {id, _} <- rest, food = foods[id], do: Bands.info(food)
 
     context =

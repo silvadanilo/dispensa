@@ -118,6 +118,7 @@ defmodule Dispensa.Plates do
   """
   def sizes(food, info, scale \\ 1.0, whole \\ false) do
     {low, high} = range(info.role, info.label, info.band, scale)
+    {low, high} = if info.band == "B", do: dry(food, info, {low, high}), else: {low, high}
     pack = info.piece
 
     cond do
@@ -161,6 +162,15 @@ defmodule Dispensa.Plates do
     if low == high, do: {low, high}, else: {low * min(factor, 1.15), high * factor}
   end
 
+  # Breads come soft or dry. Half a pack of carasau has the energy of two
+  # plates of pasta: what counts is the flour, not the weight.
+  @soft 285
+  defp dry(%{"kcal" => kcal}, %{role: role}, {low, high})
+       when role in [:bread, :flatbread, :wrap] and kcal > @soft,
+       do: {low * @soft / kcal, high * @soft / kcal}
+
+  defp dry(_, _, range), do: range
+
   defp steps(low, high, count, unit) do
     for i <- 0..(count - 1) do
       round((low + (high - low) * i / (count - 1)) / unit) * unit
@@ -180,6 +190,27 @@ defmodule Dispensa.Plates do
   def base_fits?(_, nil), do: true
   def base_fits?(%{role: role}, _) when role in [:marinara, :ready_meal], do: false
   def base_fits?(_, base), do: base.family in ~w(pane friselle focaccia)
+
+  # How usual a base is on an Italian table, in the points of the planner:
+  # pasta and rice are for every week, carasau bread is for once in a while.
+  @usual %{
+    "pasta" => -2.0,
+    "pasta di legumi" => -1.5,
+    "riso" => -1.5,
+    "pane" => -0.5,
+    "cereali" => -0.5,
+    "patate" => -0.5,
+    "cous cous" => 0.0,
+    "piadina" => 0.0,
+    "gnocchi" => 0.5,
+    "purè" => 0.5,
+    "polenta" => 0.5,
+    "pasta ripiena" => 1.0,
+    "friselle" => 1.0,
+    "focaccia" => 1.0,
+    "riso al curry" => 1.0
+  }
+  def usual(family), do: Map.get(@usual, family, 0.0)
 
   @doc "Estimated minutes from the fridge to the table for one piece."
   def minutes(role), do: Components.fetch!(known(role)).total

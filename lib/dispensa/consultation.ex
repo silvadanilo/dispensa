@@ -173,7 +173,7 @@ defmodule Dispensa.Consultation do
          },
          {:ok, data} <- AiClient.interview(scope, params, @max_output),
          {:ok, answer} <- parse(data) do
-      {:ok, absorb(body, answer)}
+      {:ok, absorb(body, answer, foods)}
     else
       {:error, message} when is_binary(message) -> {:error, message}
       _ -> {:error, @unexpected}
@@ -186,23 +186,23 @@ defmodule Dispensa.Consultation do
     end
   end
 
-  defp absorb(body, %{"caution" => true}) do
+  defp absorb(body, %{"caution" => true}, _) do
     body
     |> Map.put("caution", true)
     |> append(%{"role" => "assistant", "text" => @professional})
   end
 
-  defp absorb(body, answer) do
+  defp absorb(body, answer, foods) do
     body = put_fields(body, answer["fields"])
     fields = body["fields"]
     age = fields["age"]
 
     cond do
       is_number(age) and age not in 19..64 ->
-        absorb(body, %{"caution" => true})
+        absorb(body, %{"caution" => true}, foods)
 
       is_map(answer["plan"]) ->
-        propose(body, fields, answer)
+        propose(body, fields, answer, foods)
 
       true ->
         append(body, message(answer["reply"], answer["suggestions"]))
@@ -211,7 +211,7 @@ defmodule Dispensa.Consultation do
 
   # The card under the message shows the checked numbers, never the text of the
   # model: the two cannot contradict each other.
-  defp propose(body, fields, answer) do
+  defp propose(body, fields, answer, foods) do
     with [] <- missing(fields),
          {:ok, limits} <- Plan.limits(fields),
          {:ok, plan, notes} <- Plan.build(answer["plan"], fields, limits) do
@@ -224,7 +224,10 @@ defmodule Dispensa.Consultation do
         "Ho meno tempo per cucinare",
         "Preferisco una spesa più corta"
       ])
-      |> Map.merge(%{"plan" => Map.put(plan, "tips", tips), "notes" => notes})
+      |> Map.merge(%{
+        "plan" => Map.put(plan, "tips", tips),
+        "notes" => notes ++ Plan.ungranted(plan, foods)
+      })
       |> then(&append(body, &1))
     else
       [_ | _] = missing ->

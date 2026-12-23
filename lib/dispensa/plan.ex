@@ -37,7 +37,9 @@ defmodule Dispensa.Plan do
 
       {:ok,
        %{
-         "kcal_min" => Enum.max([estimate["min_kcal"], ceil(maintenance * 0.85), ceil(least)]),
+         # Below 1,500 kcal nobody gets a plan from an app.
+         "kcal_min" =>
+           Enum.max([1500, estimate["min_kcal"], ceil(maintenance * 0.85), ceil(least)]),
          "kcal_max" => Enum.min([estimate["max_kcal"], floor(maintenance * 1.15), floor(most)]),
          "mantenimento" => maintenance,
          "proteine_min" => ceil(0.83 * kg),
@@ -203,12 +205,33 @@ defmodule Dispensa.Plan do
         {low, high} = @range[slot]
         {slot, elem(clamp(value * 100 / total, low, high), 0)}
       end)
+      |> whole_day()
     else
       @default_shares
     end
   end
 
   defp shares(_), do: @default_shares
+
+  # Four rounded shares, each in its range, still have to make the whole day:
+  # the meal with the most room takes the difference, a point at a time.
+  defp whole_day(shares) do
+    case 100 - Enum.sum(Map.values(shares)) do
+      0 ->
+        shares
+
+      gap ->
+        step = if gap > 0, do: 1, else: -1
+
+        slot =
+          Enum.max_by(@slots, fn slot ->
+            {low, high} = @range[slot]
+            if gap > 0, do: high - shares[slot], else: shares[slot] - low
+          end)
+
+        shares |> Map.update!(slot, &(&1 + step)) |> whole_day()
+    end
+  end
 
   @default_times %{"breakfast" => "5", "lunch" => "15", "snack" => "5", "dinner" => "30"}
   defp times(map) when is_map(map) do
@@ -492,6 +515,7 @@ defmodule Dispensa.Plan do
     case body["plan"] do
       %{} = plan ->
         average = Enum.sum(plan["days"]) / 7
+        wishes = for word <- plan["favour"] || [], do: named(foods, [word])
 
         %{
           shares: Map.new(plan["shares"], fn {slot, share} -> {slot, share / 100} end),
@@ -499,8 +523,9 @@ defmodule Dispensa.Plan do
             plan["days"] |> Enum.with_index() |> Map.new(fn {k, i} -> {i, k / average} end),
           variety: plan["variety"],
           breakfast: plan["breakfast"],
-          avoid_ids: matching(foods, plan["avoid"]),
-          likes: matching(foods, plan["favour"])
+          avoid_ids: containing(foods, plan["avoid"]),
+          likes: Enum.reduce(wishes, MapSet.new(), &MapSet.union/2),
+          wishes: wishes
         }
 
       _ ->
@@ -509,25 +534,94 @@ defmodule Dispensa.Plan do
   end
 
   @doc """
-  Products described by some words, such as "funghi" or "soia". Names, kinds and
-  ingredients are read: an ingredient the person avoids excludes the product
+  Products to leave out for some words, such as "funghi" or "soia". Names, kinds
+  and ingredients are read: an ingredient the person avoids excludes the product
   even when the name does not mention it.
   """
-  def matching(_, words) when words in [nil, []], do: MapSet.new()
+  def containing(foods, words) do
+    matching(foods, words, fn food, info ->
+      "#{food["name"]} #{info.label} #{info.family} #{food["ingredients"]}"
+    end)
+  end
 
-  def matching(foods, words) do
-    patterns = Enum.map(words, &pattern/1)
+  # Words that stand for a drawer of the kitchen and not for one kind.
+  @groups %{
+    "yogurt" => ~w(yogurt coffee_yogurt)a,
+    "frutta" => ~w(banana fruit fresh_fruit)a,
+    "legumi" => ~w(legume pulse split_lentils dry_lentils edamame lupini stewed_legume)a,
+    "verdura" =>
+      ~w(vegetable fresh_vegetable raw_vegetable frozen_vegetable frozen_spinach frozen_mushrooms
+         ready_vegetable vegetable_stew green_beans artichokes salad leaves tomato carrot)a
+  }
+  @groups Map.put(@groups, "verdure", @groups["verdura"])
+
+  @doc """
+  Products a person means when saying what they like. "Riso" is the rice and not
+  a drink or a cake of rice: kinds that begin with those words come first, names
+  that contain them only when there is no such kind.
+  """
+  def named(foods, words) do
+    for word <- words || [], reduce: MapSet.new() do
+      found -> MapSet.union(found, meant(foods, word, @groups[plain(word)]))
+    end
+  end
+
+  @doc """
+  What the person likes and the menus cannot serve, in words to read before
+  accepting the plan: nothing in the catalogue has that name, or the chosen
+  shops do not sell it.
+  """
+  def ungranted(plan, foods) do
+    shops = if plan["only_stores"], do: plan["stores"], else: []
+
+    {unknown, known} =
+      for word <- plan["favour"] do
+        {word, for(id <- named(foods, [word]), Bands.info(foods[id]).eligible, do: foods[id])}
+      end
+      |> Enum.split_with(fn {_, found} -> found == [] end)
+
+    elsewhere =
+      Enum.filter(known, fn {_, found} -> Enum.all?(found, &Stores.outside?(&1, shops)) end)
+
+    Enum.filter(
+      [
+        unknown != [] &&
+          "Nel catalogo non trovo #{spoken(unknown)}: per ora non cambia i menù.",
+        elsewhere != [] &&
+          "Nei negozi che hai scelto non trovo #{spoken(elsewhere)}. Entra nei menù se ne aggiungi un altro."
+      ],
+      & &1
+    )
+  end
+
+  defp spoken(words), do: Enum.map_join(words, " o ", fn {word, _} -> "«#{word}»" end)
+
+  defp meant(foods, word, nil) do
+    kinds = matching(foods, [word], fn _, info -> to_string(info.family) end, "\\A")
+
+    if MapSet.size(kinds) > 0,
+      do: kinds,
+      else: matching(foods, [word], fn food, info -> "#{food["name"]} #{info.label}" end)
+  end
+
+  defp meant(foods, _, roles),
+    do: for({id, food} <- foods, Bands.info(food).role in roles, into: MapSet.new(), do: id)
+
+  defp matching(foods, words, text, from \\ "\\b")
+  defp matching(_, words, _, _) when words in [nil, []], do: MapSet.new()
+
+  defp matching(foods, words, text, from) do
+    patterns = Enum.map(words, &pattern(&1, from))
 
     for {id, food} <- foods,
-        info = Bands.info(food),
-        text = plain("#{food["name"]} #{info.label} #{info.family} #{food["ingredients"]}"),
+        text = plain(text.(food, Bands.info(food))),
         Enum.any?(patterns, &Regex.match?(&1, text)),
         into: MapSet.new(),
         do: id
   end
 
   # Singular and plural share the beginning of the word: fungo and funghi.
-  defp pattern(words) do
+  defp pattern(words, from) do
     source =
       words
       |> plain()
@@ -537,7 +631,7 @@ defmodule Dispensa.Plan do
         Regex.escape(stem) <> "[a-z]{0,2}"
       end)
 
-    Regex.compile!("\\b(?:" <> source <> ")\\b")
+    Regex.compile!(from <> "(?:" <> source <> ")\\b")
   end
 
   defp plain(text) do

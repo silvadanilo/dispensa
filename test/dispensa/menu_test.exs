@@ -1,0 +1,238 @@
+defmodule Dispensa.MenuTest do
+  @moduledoc """
+  Whole weeks composed with the real catalogue for a made-up person who has
+  accepted a plan. One week is shared by the checks that only read it.
+  """
+  use ExUnit.Case, async: true
+
+  alias Dispensa.{
+    Bands,
+    Discovery,
+    Extras,
+    Kitchen,
+    Kitchens,
+    Pairings,
+    Planner,
+    Plates,
+    Stores,
+    Times
+  }
+
+  # A future Monday: every day of the week is still to eat.
+  @today ~D[2027-01-11]
+  @week "2027-01-11"
+  @main ~w(lunch dinner)
+  @keys for day <- 0..6, slot <- Kitchen.slots(), do: {day, slot}
+
+  setup_all do
+    foods = Kitchen.catalog("catalog")
+    recipes = Kitchen.catalog("recipes")
+    body = Kitchens.planned(Kitchen.initial(), %{}, @today)
+
+    %{
+      foods: foods,
+      recipes: recipes,
+      body: body,
+      week: Kitchen.compose(body, @week, foods, recipes, @today)
+    }
+  end
+
+  defp compose(c, body), do: Kitchen.compose(body, @week, c.foods, c.recipes, @today)
+
+  # Every dish of the week as `{day, slot, items}`.
+  defp dishes(c, body) do
+    known = Map.merge(c.recipes, body["recipes"])
+
+    for {day, slot} = k <- @keys,
+        meal = Kitchen.meals(body, @week)[Kitchen.key(k)],
+        do: {day, slot, Kitchen.items(meal, known)}
+  end
+
+  defp products(dishes), do: for({_, _, items} <- dishes, {id, _} <- items, uniq: true, do: id)
+
+  defp per_day(c, dishes) do
+    for day <- 0..6 do
+      for {^day, _, items} <- dishes, reduce: %{kcal: 0, protein: 0} do
+        sum ->
+          totals = Planner.totals(c.foods, items)
+          %{kcal: sum.kcal + totals.kcal, protein: sum.protein + totals.protein}
+      end
+    end
+  end
+
+  test "a week follows the plan with a short shopping list", c do
+    dishes = dishes(c, c.week)
+    assert length(dishes) == 28
+    goal = c.body["targets"]["kcal"]
+
+    days = per_day(c, dishes)
+
+    for {day, i} <- Enum.with_index(days) do
+      wanted = Enum.at(c.body["plan"]["days"], i)
+      assert_in_delta day.kcal, wanted, 0.08 * wanted
+      # The tests search less than the app does: a single day can lag behind.
+      assert day.protein > 0.75 * c.body["targets"]["protein"]
+    end
+
+    assert_in_delta Enum.sum(for d <- days, do: d.kcal) / 7, goal, 0.04 * goal
+    assert Enum.sum(for d <- days, do: d.protein) / 7 > 0.9 * c.body["targets"]["protein"]
+    assert length(products(dishes)) <= 32
+  end
+
+  test "every lunch and dinner is a balanced plate, varied through the week", c do
+    mains = for {day, slot, items} <- dishes(c, c.week), slot in @main, do: {day, slot, items}
+
+    for {_, _, items} <- mains do
+      bands = for {id, _} <- items, do: Bands.info(c.foods[id]).band
+      # A soup, a ready dish or a reviewed recipe can hold everything at once.
+      assert "P" in bands or "U" in bands or Planner.totals(c.foods, items).protein >= 20
+      assert map_size(items) in 1..7
+    end
+
+    assert mains |> Enum.uniq_by(&(elem(&1, 2) |> Map.keys() |> Enum.sort())) |> length() >= 9
+
+    # The same dish never comes twice on the same day.
+    for day <- 0..6 do
+      [a, b] = for {^day, _, items} <- mains, do: Enum.sort(Map.keys(items))
+      assert a != b
+    end
+  end
+
+  test "pieces that clash never share a plate", c do
+    table = Pairings.table(%{})
+
+    for {_, slot, items} <- dishes(c, c.week), slot in @main, not reviewed?(c, items) do
+      families = for {id, _} <- items, do: Bands.info(c.foods[id]).family
+
+      for a <- families, b <- families, a && b && a < b do
+        assert Pairings.score(table, a, b) > -2, "#{a} con #{b}"
+      end
+    end
+  end
+
+  defp reviewed?(c, items), do: Enum.any?(c.recipes, fn {_, r} -> r["items"] == items end)
+
+  test "each meal fits the time the plan gives it", c do
+    known = Map.merge(c.recipes, c.week["recipes"])
+
+    for {_, slot} = k <- @keys do
+      meal = Kitchen.meals(c.week, @week)[Kitchen.key(k)]
+      limit = Times.limit(Kitchen.meal_mode(c.week, @week, k))
+      recipe = known[meal["id"]]
+      minutes = recipe["total"] || recipe["minutes"]
+      assert Planner.fits_total?(minutes, limit), "#{slot}: #{recipe["name"]}, #{minutes} minuti"
+    end
+  end
+
+  test "the same request always gives the same week, another seed a different one", c do
+    assert compose(c, c.body) == c.week
+    other = c.week |> Kitchen.restart(@today) |> then(&compose(c, &1))
+    refute Kitchen.meals(other, @week) == Kitchen.meals(c.week, @week)
+  end
+
+  test "only vegan products of the shared catalogue are proposed", c do
+    # A personal food, however good and at home, is never used.
+    body =
+      c.body
+      |> put_in(
+        ["foods", "my-1"],
+        Kitchens.food("my-1", %{"name" => "Tofu mio", "protein" => 20})
+      )
+      |> put_in(["stock", "my-1"], 1000)
+      |> put_in(["ratings", "my-1"], 5)
+
+    foods = Discovery.for_kitchen(c.foods, body)
+    week = Kitchen.compose(body, @week, foods, c.recipes, @today)
+
+    for id <- products(dishes(c, week)) do
+      assert Planner.suggestible_food?(id, foods[id])
+      refute id == "my-1"
+    end
+  end
+
+  test "votes, tastes told in the consultation and shops are respected", c do
+    [never, also | _] =
+      for id <- products(dishes(c, c.week)), Bands.info(c.foods[id]).band == "P", do: id
+
+    body =
+      Kitchen.initial()
+      |> Kitchens.planned(
+        %{
+          "avoid" => ["funghi"],
+          "favour" => ["tempeh"],
+          "stores" => ["Lidl"],
+          "only_stores" => true
+        },
+        @today
+      )
+      |> put_in(["ratings", never], 1)
+      |> put_in(["ratings", also], 1)
+
+    ids = products(dishes(c, compose(c, body)))
+    refute never in ids
+    refute also in ids
+    for id <- ids, do: refute(Stores.outside?(c.foods[id], ["Lidl"]))
+    for id <- ids, do: refute(c.foods[id]["name"] =~ ~r/fungh/i)
+    assert Enum.any?(ids, &(Bands.info(c.foods[&1]).role == :tempeh))
+  end
+
+  test "fresh food already at home is used before it goes off", c do
+    stock = %{"tofu-affumicato" => 540, "tg-bonduelle-ratatouille" => 750}
+    dishes = dishes(c, compose(c, Map.put(c.body, "stock", stock)))
+
+    for {id, home} <- stock do
+      used = Enum.sum(for {_, _, items} <- dishes, q = items[id], do: q)
+      assert used >= home * 0.6, "#{id}: #{used} g su #{home}"
+    end
+  end
+
+  test "a pizza on Wednesday makes the rest of that day lighter", c do
+    wednesday = Date.add(@today, 2)
+    pizza = %{"name" => "Pizza", "kcal" => 900, "protein" => 30, "carbs" => 120, "fat" => 28}
+    body = c.week |> Extras.add(wednesday, [pizza], "dinner") |> Kitchen.restart(@today)
+    body = compose(c, body)
+    assert Extras.free?(Kitchen.meals(body, @week)["2-dinner"])
+
+    [monday, _, wednesday | _] = per_day(c, dishes(c, body))
+    goal = c.body["targets"]["kcal"]
+    assert_in_delta wednesday.kcal + 900, goal, 0.12 * goal
+    assert_in_delta monday.kcal, goal, 0.1 * goal
+  end
+
+  test "a time nobody can respect leaves the meal open instead of breaking the rule", c do
+    foods = Map.take(c.foods, ~w(tempeh riso funghi))
+    body = put_in(c.body, ["weekly_modes", "0-dinner"], "5")
+    week = Kitchen.compose(body, @week, foods, %{}, @today)
+    assert Kitchen.meals(week, @week)["0-dinner"] == nil
+  end
+
+  test "«cucino doppio» puts the dinner in the next lunch", c do
+    body = Kitchens.planned(Kitchen.initial(), %{"double_dinner" => true}, @today)
+    meals = Kitchen.meals(compose(c, body), @week)
+
+    for day <- 0..3 do
+      dinner = meals["#{day}-dinner"]
+      lunch = meals["#{day + 1}-lunch"]
+      assert lunch["id"] == dinner["id"]
+      assert lunch["ready"] == "#{@week}/#{day}-dinner"
+    end
+  end
+
+  test "a dry bread is served by its flour and not by the weight of a soft one", c do
+    carasau = Enum.find(Map.values(c.foods), &(&1["name"] == "Pane carasau"))
+    soft = Kitchens.food("x", %{"name" => "Focaccia", "kcal" => 270, "pack" => nil})
+    info = %{Bands.info(carasau) | piece: nil}
+    assert info.role == :flatbread
+    assert Enum.max(Plates.sizes(carasau, info)) < Enum.max(Plates.sizes(soft, info))
+  end
+
+  test "every role has a dose that makes sense", c do
+    for {id, food} <- c.foods, info = Bands.info(food), Plates.role?(info.role) do
+      sizes = Plates.sizes(food, info)
+      assert sizes != [], id
+      assert Enum.all?(sizes, &(&1 > 0 and &1 <= 700)), id
+      assert sizes == Enum.sort(sizes), id
+      assert is_integer(Plates.minutes(info.role))
+    end
+  end
+end

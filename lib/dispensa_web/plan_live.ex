@@ -69,8 +69,12 @@ defmodule DispensaWeb.PlanLive do
         else: Plan.agreed(params, a.plan)
 
     case result do
-      {:ok, plan, notes} -> assign(s, draft: %{plan: plan, notes: notes, fields: fields})
-      {:error, message} -> put_flash(s, :error, message)
+      {:ok, plan, notes} ->
+        notes = notes ++ Plan.ungranted(plan, a.foods)
+        assign(s, draft: %{plan: plan, notes: notes, fields: fields})
+
+      {:error, message} ->
+        put_flash(s, :error, message)
     end
   end
 

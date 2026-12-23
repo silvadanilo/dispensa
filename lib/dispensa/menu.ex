@@ -44,6 +44,7 @@ defmodule Dispensa.Menu do
     use_whole: %{},
     use_soon: %{},
     likes: MapSet.new(),
+    wishes: [],
     taste: nil,
     pairings: nil,
     stock: %{},
@@ -167,6 +168,7 @@ defmodule Dispensa.Menu do
         pools: pools,
         whole: whole,
         by_id: Map.new(Enum.flat_map(pieces, &elem(&1, 1)), &{&1.id, &1}),
+        wished: wished(opts.wishes, pieces),
         avoided: avoided(ctx, all)
       })
 
@@ -187,6 +189,21 @@ defmodule Dispensa.Menu do
     followers = Map.new(mirror, fn {_, to} -> {to, true} end)
     free = Enum.reject(free, &is_map_key(followers, &1))
     cover(Map.merge(ctx, %{free: List.to_tuple(free), mirror: mirror, followers: followers}))
+  end
+
+  # Each thing the person said they like, as the kinds of pieces that grant it.
+  defp wished(wishes, pieces) do
+    for ids <- wishes,
+        kinds =
+          for(
+            {band, key} <- [{"P", :p}, {"U", :p}, {"V", :v}, {"B", :b}],
+            option <- pieces[band] || [],
+            option.id in ids,
+            uniq: true,
+            do: {key, option.family}
+          ),
+        kinds != [],
+        do: kinds
   end
 
   defp number({day, slot}), do: day * 4 + @index[slot]
@@ -534,6 +551,7 @@ defmodule Dispensa.Menu do
           if(is_map_key(pieces, "V") or is_map_key(pieces, "U") or classic, do: 0.0, else: 4.0) +
           if(Enum.count(options, &(&1.effort > 0)) > 2, do: 2.0, else: 0.0) +
           if(ctx.opts.gluten and Enum.any?(options, & &1.gluten), do: 0.9, else: 0.0) +
+          if(base = pieces["B"], do: Plates.usual(elem(base, 0).family), else: 0.0) +
           minutes / 25
 
       %{
@@ -983,7 +1001,7 @@ defmodule Dispensa.Menu do
     {bought, shop, price} =
       if buy > 0.01 do
         packs = if facts.pack, do: packs(buy, facts.pack), else: 1
-        {facts.buy + 0.8 * packs, facts.shop, price(facts, packs, buy)}
+        {facts.buy + 1.4 * packs, facts.shop, price(facts, packs, buy)}
       else
         {0.0, nil, 0}
       end
@@ -1011,9 +1029,10 @@ defmodule Dispensa.Menu do
   defp price(facts, packs, buy),
     do: Dispensa.Costs.total(facts.price, packs * (facts.pack || buy)) || 0
 
+  # The first time counts most: who asks for tempeh often expects to see it.
   defp liking(nil, _), do: 0.0
-  defp liking(5, times), do: -3.5 * min(times, 7)
-  defp liking(4, times), do: -2.0 * min(times, 5)
+  defp liking(5, times), do: -6.0 - 3.5 * min(times, 7)
+  defp liking(4, times), do: -5.0 - 2.0 * min(times, 5)
   defp liking(3, times), do: 2.5 * (times - 1)
   defp liking(2, times), do: 5.0 * times
   defp liking(_, _), do: 0.0
@@ -1120,7 +1139,8 @@ defmodule Dispensa.Menu do
 
     missing =
       if ctx.mains >= 6 do
-        6.0 * max(rules.p * part - map_size(fam.p), 0) +
+        12.0 * part * Enum.count(ctx.wished, &(not granted?(&1, fam))) +
+          6.0 * max(rules.p * part - map_size(fam.p), 0) +
           5.0 * max(rules.v * part - map_size(fam.v), 0) +
           4.0 * max(rules.b * part - map_size(fam.b), 0) +
           12.0 * max(rules.recipes * part - wholes, 0) +
@@ -1132,7 +1152,9 @@ defmodule Dispensa.Menu do
     crowd =
       Enum.reduce(fam.p, 0.0, fn {_, n}, acc -> acc + 2.0 * square(max(n - rules.max, 0)) end) +
         Enum.reduce(fam.v, 0.0, fn {_, n}, acc -> acc + 2.0 * square(max(n - rules.max, 0)) end) +
-        Enum.reduce(fam.b, 0.0, fn {_, n}, acc -> acc + 1.5 * square(max(n - 5, 0)) end) +
+        Enum.reduce(fam.b, 0.0, fn {f, n}, acc ->
+          acc + 2.0 * square(max(n - rules.max - if(f == "pasta", do: 2, else: 1), 0))
+        end) +
         3.0 * max(wholes - 6, 0)
 
     # The same breakfast every day is dull: from the fourth time on, a week
@@ -1149,6 +1171,9 @@ defmodule Dispensa.Menu do
 
     missing + crowd + repeated
   end
+
+  defp granted?(kinds, fam),
+    do: Enum.any?(kinds, fn {key, family} -> is_map_key(fam[key], family) end)
 
   # The same breakfast every day is fine for some people and dull for others.
   defp few(dishes, slot, least) do
