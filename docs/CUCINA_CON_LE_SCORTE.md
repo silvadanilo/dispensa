@@ -1,6 +1,6 @@
 # Cucina con le scorte
 
-Stato del 22 dicembre 2026, con il modello compositivo. [Percorso per l’utente](../README.md#cucina-con-le-scorte) · [Pianificatore settimanale](RICETTE_DINAMICHE.md) · [Fonti e limiti](FONTI_RICETTE.md).
+Stato del 23 dicembre 2026, con il modello compositivo. Vale per una porzione con le sole scorte: la settimana nasce dal [motore dei menù](MENU.md). [Percorso per l’utente](../README.md#spesa-e-in-casa) · [Pianificatore settimanale](RICETTE_DINAMICHE.md) · [Fonti e limiti](FONTI_RICETTE.md).
 
 ## Un pasto, nessun acquisto richiesto
 
@@ -14,7 +14,7 @@ Tre esempi riproducibili con prodotti del catalogo, senza obiettivi confermati.
 
 ## Dalla richiesta alla conferma
 
-1. [PantryPreview](../lib/dispensa_web/pantry_preview.ex) mantiene i filtri nella sessione LiveView. Da **In casa** cerca sul giorno selezionato, da oggi in avanti, nell’ordine pranzo, cena, colazione e merenda. Salta i pasti protetti. **Dal menù** applica settimana tipo ed eccezioni. Da **Cambia pasto** esclude il piatto attuale. Le alternative saltano anche gli insiemi di prodotti già mostrati. Cambiare i filtri o ricominciare azzera la sequenza.
+1. [PantryLive](../lib/dispensa_web/pantry_live.ex) apre **Cucina con quello che c’è** e parte dal prossimo pasto ancora da mangiare. Salta i pasti protetti. Le alternative saltano anche gli insiemi di prodotti già mostrati. Cambiare i filtri o ricominciare azzera la sequenza.
 2. [Kitchen.stock_meal/6](../lib/dispensa/kitchen.ex) controlla data, pasto, scorte e vincoli. [Stock](../lib/dispensa/stock.ex) elimina dal saldo utilizzabile i prodotti con una scadenza attendibile precedente alla data. Una scadenza sconosciuta rimane tale. Solo una corrispondenza tra movimento attivo, unità e saldo corrente permette di usare la data dell’importazione. Non ci sono lotti separati per lo stesso codice prodotto.
 3. [DynamicRecipes](../lib/dispensa/dynamic_recipes.ex) riconosce le forme utilizzabili attraverso [Ingredients](../lib/dispensa/dynamic_recipes/ingredients.ex), [PantryIngredients](../lib/dispensa/dynamic_recipes/pantry_ingredients.ex) e [PantryStaples](../lib/dispensa/dynamic_recipes/pantry_staples.ex). Il prodotto richiesto ha priorità prima di limitare le alternative e deve comparire tra gli ingredienti finali. Schede personali, manuali, segnalate come duplicate, in revisione, incomplete o incompatibili con i controlli vegani restano escluse. Lo stesso vale per un ingrediente con una stella. Un voto negativo sul piatto esclude anche una variante con gli stessi prodotti per quel pasto.
 4. [Pantry](../lib/dispensa/dynamic_recipes/pantry.ex) parte dalle 25 tecniche del menù più 44 specifiche. Riconosce ruoli obbligatori, alternative con dosi proprie e gruppi di cui devono essercene almeno due. Sceglie tra le sole alternative disponibili e compatibili. Può omettere le guarnizioni mancanti o poco gradite. Non enumera tutti i sottoinsiemi delle scorte. [PantryInstructions](../lib/dispensa/dynamic_recipes/pantry_instructions.ex) compone titolo e passaggi per gli ingredienti effettivi, distinguendo [colazioni e merende](../lib/dispensa/dynamic_recipes/pantry_instructions/breakfast_and_snacks.ex) da [pranzi e cene](../lib/dispensa/dynamic_recipes/pantry_instructions/mains.ex). Una guarnizione omessa scompare anche dal procedimento.
@@ -22,7 +22,7 @@ Tre esempi riproducibili con prodotti del catalogo, senza obiettivi confermati.
 6. [Portions](../lib/dispensa/portions.ex) e [Planner](../lib/dispensa/planner.ex) valutano le dosi effettive insieme a obiettivi, resto della giornata, voti e scadenze. Per ogni proposta si ricontrollano i quantitativi arrotondati, i filtri e il tempo. Se nessuna proposta è valida, la finestra può suggerire un cambio di modalità o la rimozione del limite solo dopo aver verificato che tale modifica sia sufficiente. Da **In casa**, con un prodotto obbligatorio, può anche suggerire un altro pasto dello stesso giorno compatibile con i filtri. Se il prodotto è privo di ruolo e di una ricetta verificata, lo segnala e indica la composizione manuale. La scelta resta esplicita.
 7. L’anteprima non scrive nella cucina. Il server rigenera la proposta alla conferma, verifica la corrispondenza con ciò che è stato mostrato e salva con controllo di versione. Il riferimento della finestra protegge dai clic relativi a una proposta precedente. Si fissa il singolo pasto con la porzione mostrata e l’eventuale eccezione di tempo. Il saldo resta invariato. Si segnala se il resto della settimana richiederebbe più scorte delle disponibili. La registrazione scarica la quantità effettiva. Lo storno restituisce il prelievo.
 
-Quando mancano sia una proposta sia un suggerimento di tempo o pasto, [PantryShortage](../lib/dispensa/pantry_shortage.ex) può spiegare una dose insufficiente. Cerca preparazioni per cui manchi parte di un solo prodotto già disponibile e valido alla data scelta. Prova al massimo tre soglie in ordine di scarto relativo crescente. Mostra una soglia soltanto se il pianificatore, con la sola quantità corretta in memoria, conferma una preparazione che richiede quella dose. Non mostra un piatto da fissare, non altera le scorte e non garantisce di individuare tutte le carenze. Le combinazioni di due residui sono escluse da questa spiegazione.
+Quando manca una proposta la schermata lo dice e lascia cambiare tempo o prodotto. La spiegazione della dose insufficiente, presente fino al 22 dicembre 2026, è stata tolta con le nuove schermate.
 
 ### Dal prodotto al piatto con pochi ingredienti
 
@@ -64,9 +64,9 @@ Le preparazioni composte compaiono con le sole scorte e non nel menù settimanal
 
 ### Dopo un fuori menù
 
-[Fuori menù](../lib/dispensa_web/off_menu_live.ex) offre la scelta **Solo con quello che ho in casa** anche se la ricerca normale lascia il menù invariato per mancanza di piatti. [Rebalance](../lib/dispensa/rebalance.ex) considera solo i pasti liberi successivi all’ultima registrazione e può riempire un posto vuoto. Le quantità registrate sono già scalate. Prima di proporre ogni modifica, il calcolo sottrae dal saldo valido alla data le quantità che occorrono agli altri pasti della giornata, compresi quelli fissati o senza sostituzione. Questa prenotazione vale solo per il calcolo. Le scorte restano intatte alla conferma.
+Un extra si segna dal **+** e conta nella giornata ([Extras](../lib/dispensa/extras.ex)). Se la giornata si allontana dal piano, **Oggi** propone di ricomporre i pasti ancora da mangiare con `Kitchen.adjust/5`. Il calcolo riguarda solo i pasti liberi di quel giorno, non tocca quelli fissati o segnati e viene proposto soltanto quando avvicina la giornata al piano di oltre 50 kcal.
 
-Il riequilibrio procede nell’ordine dei pasti e usa il risultato di ogni passaggio per il successivo. Questo limita il lavoro e impedisce di assegnare due volte la stessa quantità. Può perdere opportunità che richiedono lo scambio simultaneo di due piatti. Si propongono solo cambiamenti che nel complesso avvicinano la giornata agli obiettivi. Il confronto include solo le modifiche effettive. Una nuova ricerca, un aggiornamento del catalogo o una versione della cucina superata impediscono di confermare la vecchia proposta. [Prove del calcolo](../test/dispensa/rebalance_test.exs) e [conferma LiveView](../test/dispensa_web/off_menu_live_test.exs).
+Il menù cambia solo se la persona accetta, e **Annulla** lo riporta com’era. [Prove del motore](../test/dispensa/menu_test.exs) e [della schermata](../test/dispensa_web/today_live_test.exs).
 
 ## Dosi e casi limite
 
@@ -143,7 +143,7 @@ Tra le tecniche comuni, nel porridge si possono usare 35 g di datteri denocciola
 
 ## Misure reali e stime
 
-[CookingTrial](../lib/dispensa/cooking_trial.ex) collega una prova facoltativa alla singola porzione registrata. Ammette minuti interi positivi di lavoro, cottura e durata totale, grammi finali e consistenza. Lavoro attivo e cottura possono sovrapporsi. Nessuno dei due può superare il totale dichiarato. Il voto rimane separato. La prova non cambia i valori nutrizionali o l’ordine delle proposte. Il confronto richiede stessa variante, stesse dosi e un giorno precedente. La cancellazione della registrazione elimina anche la relativa prova.
+La scheda privata per annotare minuti, resa e consistenza è stata tolta con le nuove schermate del 23 dicembre 2026. Le prove già salvate restano nel documento della cucina e non vengono mostrate. Il gusto si esprime con il voto sul piatto.
 
 Protocollo di verifica proposto per porridge, biscotti, pasta al pesto e tofu. Provare una dose base e poi gli estremi adattivi, annotando tempo attivo, attese incluse nel totale, peso edibile finale, consistenza e gradimento. Mantenere separati prodotto e metodo di cottura. Una singola osservazione personale non convalida i tempi di tutti. Al 22 dicembre sono stati collaudati il software e la raccolta delle misure con dati sintetici. Nessuna degustazione o misurazione reale è stata effettuata durante lo sviluppo.
 
@@ -228,4 +228,4 @@ Le altre due prove impostano in memoria 2.000 g o ml per ciascuno dei 643 prodot
 
 Con `--additions` si sceglie una variante per tecnica in ordine di ID, con scorte abbondanti dei prodotti riconosciuti. Si individuano i sottoinsiemi minimi dei suoi ingredienti che danno ancora una proposta della stessa tecnica. A ciascun sottoinsieme si aggiungono, uno alla volta, 2.000 g o ml di ogni altro prodotto riconosciuto. In **102.658 aggiunte** sulle 90 tecniche è rimasta disponibile almeno una preparazione della tecnica in esame. Il test non vincola la scelta finale del pianificatore.
 
-Le verifiche mirate includono [tutti i sottoinsiemi di un esempio per tecnica](../test/dispensa/pantry_test.exs), [usi a freddo e dosi](../test/dispensa/pantry_rules_test.exs), [doppi residui](../test/dispensa/remainders_test.exs), [prove private](../test/dispensa/cooking_trial_test.exs) e [interazioni LiveView](../test/dispensa_web/pantry_live_test.exs).
+Le verifiche mirate includono [tutti i sottoinsiemi di un esempio per tecnica](../test/dispensa/pantry_test.exs), [usi a freddo e dosi](../test/dispensa/pantry_rules_test.exs), [doppi residui](../test/dispensa/remainders_test.exs) e [interazioni LiveView](../test/dispensa_web/pantry_live_test.exs).

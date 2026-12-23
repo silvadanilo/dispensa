@@ -2,9 +2,39 @@
 
 Ultima verifica del 23 dicembre 2026. Questa pagina integra il [README](../README.md). Verificare sempre i riferimenti Git prima di riprendere il lavoro. Le sezioni numerate riportano lo storico.
 
+## Nuova Dispensa, 23 dicembre 2026
+
+Ramo `claude/project-thread-171brj` da `47a606b`, da rivedere in pull request. Cambia il punto di partenza dell’app: prima la consulenza, poi il piano, e sul piano i menù. [Uso](../README.md), [motore](MENU.md). Nessuna dipendenza nuova.
+
+### Che cosa cambia
+
+- **Consulenza.** [Consultation](../lib/dispensa/consultation.ex) conversa con Astra e propone un piano strutturato. [Plan](../lib/dispensa/plan.ex) lo riporta nei limiti di [Wellness](../lib/dispensa/wellness.ex). Sostituisce `Profile`, `Interview` e le loro pagine. La conversazione ora è salvata, una riga per cucina, e si elimina dall’app.
+- **Motore.** [Menu](../lib/dispensa/menu.ex) sostituisce `Planner` per la settimana, per un singolo pasto e per **Altro piatto**. Il vecchio generatore resta per le sole scorte. [verify_menu.exs](../scripts/verify_menu.exs) sostituisce `verify_recipes.exs`.
+- **Schermate.** Una LiveView per sezione al posto di `HomeLive`: `today`, `week`, `shop`, `pantry`, `products`, `trend`, `happened`, `plan`, `consultation`, `settings`. Il comportamento comune sta in [Board](../lib/dispensa_web/board.ex). Importa, Preparazioni e Inviti hanno solo il nuovo aspetto.
+- **Catalogo.** 1.055 schede. 378 scelte dall’archivio OFF in [archivio.json](../priv/products/archivio.json) e 33 voci di frutta e verdura fresca con valori CREA in [fresco.json](../priv/products/fresco.json). Nessuna promozione automatica dall’archivio.
+- **Migrazione.** [20261223000001](../priv/repo/migrations/20261223000001_create_consultations_and_pairings.exs) aggiunge `consultations` e `pairing_scores`. Non tocca le cucine. Una cucina che esiste già conserva scorte, voti e diario e al primo accesso trova la consulenza.
+
+### Che cosa è stato tolto
+
+`HomeLive`, `ChangesLive`, `OffMenuLive`, `ProfileLive`, il pannello **Prove in cucina**, i comandi scritti di correzione (li sostituisce il **+**) e i relativi stili. I dati già salvati dalle prove in cucina non vengono cancellati. Gli indirizzi `/profilo`, `/correzioni` e `/fuori-menu` non esistono più.
+
+### Da fare o da verificare
+
+1. **Astra vero.** Tutta la consulenza è stata provata con risposte finte. Vanno verificati, con autorizzazione e dati sintetici, qualità della conversazione, tempi e costi reali. Lo stesso vale per i ruoli e gli abbinamenti chiesti di notte.
+2. **Ricette da siti vegani.** Danilo vuole un misto di ricette fisse e ricette create dall’algoritmo, anche con l’aiuto di siti di ricette vegane. Oggi il misto c’è, l’importazione da siti no. Primo passo consigliato: importare una ricetta alla volta da un indirizzo, leggendo i dati `schema.org/Recipe`.
+3. **Anakin.** [anakin.io](https://anakin.io/) ha un connettore per Esselunga (elenco per categoria e scheda prodotto) e per alcuni siti di ricette in inglese. Servono un account e una chiave di Danilo. Da verificare se le schede riportano ingredienti e codice EAN.
+4. **Casa condivisa.** Rimandata: Danilo vuole parlarne.
+5. **Spesa senza rete.** La lista richiede la connessione, come il resto dell’app.
+6. **Prova in cucina** di dosi e tempi, a partire dai piatti che tornano più spesso.
+7. **Ricerca negli scontrini.** Le 12.563 schede dell’archivio restano fuori dal collegamento automatico delle righe.
+
+### Verifiche
+
+Elixir 1.18.4, OTP 27, PostgreSQL locale isolato, quattro partizioni con database separati. 588 test superati con avvisi trattati come errori, formattazione, dipendenze bloccate e `git diff --check` verificati. Prova in Chromium con dati sintetici a 390 e 1280 px, tema chiaro e scuro: primo accesso, consulenza, accettazione del piano, settimana, tempi, altro piatto, spesa, scorte, prodotti, andamento, **+**, impostazioni, accesso. Nessuna chiamata a pagamento, nessun dispositivo fisico, nessun dato reale.
+
 ## Archivio prodotti, 23 dicembre 2026
 
-Rilascio mirato da `cc76e49` su `feature/archivio-prodotti-off`. [Uso e fonti](../README.md#archivio-off). Il [file compresso](../priv/discovery/off-20261222.json.gz) contiene le identità ricavate localmente dalla [revisione OFF del 22 dicembre](https://huggingface.co/datasets/openfoodfacts/product-database/tree/48f366d610f13e12a03eaa9652b49cd44e265749) e incrociate con SpesaVeg. Dei 12.641 candidati italiani con marchio o analisi vegan, 78 restano esclusi. Le 12.563 schede includono 84 riferimenti al seitan e 13 riesaminati per tracce, negazioni o origine incerta. Nessuna promozione automatica. L’estratto omette campi con possibili contatti, valori incoerenti e micronutrienti incerti. I 176 identificativi non validi come EAN restano consultabili.
+Rilascio mirato da `cc76e49` su `feature/archivio-prodotti-off`. [Uso e fonti](../README.md#archivio-open-food-facts). Il [file compresso](../priv/discovery/off-20261222.json.gz) contiene le identità ricavate localmente dalla [revisione OFF del 22 dicembre](https://huggingface.co/datasets/openfoodfacts/product-database/tree/48f366d610f13e12a03eaa9652b49cd44e265749) e incrociate con SpesaVeg. Dei 12.641 candidati italiani con marchio o analisi vegan, 78 restano esclusi. Le 12.563 schede includono 84 riferimenti al seitan e 13 riesaminati per tracce, negazioni o origine incerta. Nessuna promozione automatica. L’estratto omette campi con possibili contatti, valori incoerenti e micronutrienti incerti. I 176 identificativi non validi come EAN restano consultabili.
 
 La [migrazione](../priv/repo/migrations/20261222000001_create_off_products.exs) verifica SHA-256 e conteggio nella transazione di predeploy. Conservare il file per le nuove installazioni. Per aggiornamenti futuri usare una nuova migrazione. [Archive](../lib/dispensa/discovery/archive.ex) interroga solo `off_products`, fuori da `Discovery.snapshot/0`. Il rollback dell’app può lasciare la tabella inutilizzata. Il ramo separato `feature/cataloghi-supermercati` contiene modifiche alle scansioni e ai filtri di importazione escluse da questo rilascio. Resta da integrare la ricerca diretta negli scontrini.
 
@@ -28,7 +58,7 @@ Integrata in `master` con `89961a8` e pubblicata. Nessuna migrazione, dipendenza
 
 ## Nuove schermate da telefono, 22 dicembre 2026
 
-Ramo `claude/project-thread-gy2wfw` da `a414e60`, da rivedere in pull request. Cambiano Menù, Cambia pasto, Scopri e In casa. [Uso](../README.md#navigazione-da-telefono). La Spesa della settimana corrente parte da oggi tramite `Kitchen.upcoming/2`, usata anche per il budget. Gli stili sono in `priv/static/pages.css`.
+Ramo `claude/project-thread-gy2wfw` da `a414e60`, da rivedere in pull request. Cambiano Menù, Cambia pasto, Scopri e In casa. [Uso](../README.md#oggi-e-settimana). La Spesa della settimana corrente parte da oggi tramite `Kitchen.upcoming/2`, usata anche per il budget. Gli stili sono in `priv/static/pages.css`.
 
 ## Cucina con le scorte su `master`, 22 dicembre 2026
 
@@ -36,7 +66,7 @@ Integrata la revisione `d50bfba` di `feature/ricette-dinamiche` su `master` a pa
 
 Il push autorizzato avvia il [workflow di rilascio](https://github.com/silvadanilo/dispensa/actions/workflows/dokku-deploy.yml?query=branch%3Amaster+event%3Apush). Per l’esito di test, invio a Dokku e controllo HTTPS consultare la run associata al commit di merge. Il collaudo dei percorsi autenticati riportato qui è locale e usa dati sintetici.
 
-- [Uso](../README.md#cucina-con-le-scorte) e [criteri del generatore](CUCINA_CON_LE_SCORTE.md). Dopo la prima anteprima in `4d6fcee` sono arrivati i residui compatibili in `c2ae47c`, il confronto fra prova privata in cucina e stime in `72943bb`, il riequilibrio dopo un fuori menù in `e76a5da`, le ultime tre tecniche in `b5a42e0` e l’indicazione di dose insufficiente in `eb4adaa`. L’anteprima non scrive nella cucina. La conferma fissa la porzione e solo la registrazione scarica le scorte.
+- [Uso](../README.md#spesa-e-in-casa) e [criteri del generatore](CUCINA_CON_LE_SCORTE.md). Dopo la prima anteprima in `4d6fcee` sono arrivati i residui compatibili in `c2ae47c`, il confronto fra prova privata in cucina e stime in `72943bb`, il riequilibrio dopo un fuori menù in `e76a5da`, le ultime tre tecniche in `b5a42e0` e l’indicazione di dose insufficiente in `eb4adaa`. L’anteprima non scrive nella cucina. La conferma fissa la porzione e solo la registrazione scarica le scorte.
 - [Prove con dispense sintetiche](CUCINA_CON_LE_SCORTE.md#riproduzione-delle-prove). Con un ingrediente mancante le 69 tecniche trovano una proposta in 218 casi su 298 mantenendo la modalità e in 236 a tempo libero. Con otto prodotti estratti dal catalogo i due campioni danno almeno un’idea in 39 e 34 cucine su 100. In 36.090 aggiunte di un prodotto alle combinazioni minime esaminate, nessuna tecnica ha perso tutte le varianti.
 - [Menù settimanale](RICETTE_DINAMICHE.md#risultati-riproducibili). 25 tecniche, 220 varianti e 62 ricette curate. Su 48 menù lo scarto settimanale medio dei carboidrati in Zero cucina scende dal 9,71% al 7,87%. Quello energetico sale dallo 0,67% all’1,15%. Il campione di 64 menù conferma la direzione. Cinque catene su 22, ciascuna con Base, coprono tutti i pasti in tutte le modalità.
 - Verificati dipendenze bloccate con cache locale, formattazione anche degli script, compilazione e suite con avvisi trattati come errori. Su macOS con Elixir 1.19.4, OTP 27.3.4 e PostgreSQL 17.7 sono passati 225 test mirati con seme 44 e 541 della suite con seme 986531. Su Linux ARM locale con Elixir 1.18.4, OTP 27.3.4.1 e PostgreSQL 18.7 sono passati 541 test con seme 44. I due script danno gli stessi risultati salvo i tempi. Database isolati e dati sintetici, nessuna chiamata a pagamento.
@@ -61,7 +91,7 @@ Lavoro locale su `feature/ricette-dinamiche`. La base verificata è `7eefb9a`. L
 |---|---|
 | macOS, Elixir 1.19.4, OTP 27.3.4, PostgreSQL 17.7 | 153 test mirati superati (seme 44). Suite completa con avvisi trattati come errori, 400 test superati sia con seme 0 sia con seme 41. |
 | Container Linux ARM64 locali, Elixir 1.18.4, OTP 27.3.4.1, PostgreSQL 18.7 | Ultima esecuzione con seme 41, 400 test superati. Vedi la nota sull’orologio. Versioni della CI, nessuna esecuzione su GitHub Actions per questo sviluppo. |
-| [Prova riproducibile](../scripts/verify_recipes.exs) | 48 menù adattivi completi su entrambi gli ambienti. Sul Mac anche 88 prove con un solo negozio, tutte con 7 colazioni, e misure sintetiche fino a 5.111 prodotti. |
+| Prova riproducibile, script ora rimosso | 48 menù adattivi completi su entrambi gli ambienti. Sul Mac anche 88 prove con un solo negozio, tutte con 7 colazioni, e misure sintetiche fino a 5.111 prodotti. |
 | Chromium locale a 320, 360 e 390 px con dati sintetici | Accesso, errore per filtro esclusivo senza negozi, pasti mancanti e ripristino, ricerca con e senza risultati, scelta, dettaglio, istruzioni e sblocco per tutte le 15 tecniche. Controllate lista della spesa e conferma di acquisto a 390 px. Nessun errore JavaScript o scorrimento orizzontale osservato. Nessun dispositivo fisico. |
 
 Verificati `mix deps.get --check-locked` nel setup, `mix format --check-formatted` anche sullo script, collegamenti locali e `git diff --check`. Database locali distinti per sviluppo e test. Nessun dato di una cucina reale.
@@ -70,7 +100,7 @@ Verificati `mix deps.get --check-locked` nel setup, `mix format --check-formatte
 
 ## Colloquio con Astra, 22 dicembre 2026
 
-Ramo locale `feature/colloquio-astra`, worktree `dispensa-colloquio-astra` creato da `origin/master` a `b9ba164`. Nessun push o deploy. [Flusso, consenso e tariffe](../README.md#colloquio-facoltativo-con-openai). La revisione usa la stima di `Wellness` e uno schema di sola lettura. Per Astra il conteggio preventivo è obbligatorio per contenere la prenotazione e restare nella fascia di prezzo per contesti brevi. L’uso di Mini per le foto e la trascrizione restano separati.
+Ramo locale `feature/colloquio-astra`, worktree `dispensa-colloquio-astra` creato da `origin/master` a `b9ba164`. Nessun push o deploy. [Flusso, consenso e tariffe](../README.md#intelligenza-artificiale). La revisione usa la stima di `Wellness` e uno schema di sola lettura. Per Astra il conteggio preventivo è obbligatorio per contenere la prenotazione e restare nella fascia di prezzo per contesti brevi. L’uso di Mini per le foto e la trascrizione restano separati.
 
 Elixir 1.19.4, OTP 27 e PostgreSQL locale isolato: 55 test mirati superati (seed 661711), 397 complessivi superati (455723). Chromium a 320, 360 e 390 px con trasporto simulato: consenso, chat vuota, errore 429 e nuovo invio, stima, revisione e cancellazione. Nessuna chiamata a pagamento. Ancora da verificare con autorizzazione e dati sintetici: accesso effettivo del progetto API ad Astra, qualità del colloquio, tempi e consumi reali.
 
@@ -153,17 +183,20 @@ Il commit a3f7b5b8 aggiunge:
 
 In una sessione simulata rimasta aperta da domenica 20 a lunedì 21 dicembre, salvare i negozi senza rigenerare completava i vuoti della domenica passata. Il test di regressione falliva su `dae9891`. Ora `HomeLive.handle_event/3` aggiorna la data italiana prima dell'azione. Il test verifica che il cambio da Crai a Lidl, Esselunga e Tigros venga salvato senza alterare la settimana conclusa.
 
-## 3. Mappa tecnica (orientamento, non nuova architettura)
+## 3. Mappa tecnica
+
 | Area | Punto d'ingresso |
 |---|---|
-| Planner deterministico, porzioni, filtri, ricette | lib/dispensa/planner.ex, portions.ex, stores.ex, priv/recipes.json |
-| Stato cucina versionato, routine, pasti, scorte | lib/dispensa/kitchen.ex, preparations.ex, meal_changes.ex |
-| Catalogo statico/dinamico, fonti e barcode | priv/catalog.json, priv/products/, lib/dispensa/discovery/, barcode.ex |
-| Importazioni e corrispondenze scontrini | lib/dispensa/imports.ex, lib/dispensa/imports/, lib/dispensa_web/import_live.ex |
-| UI mobile e interazioni | lib/dispensa_web/home_live.ex, screens.ex, screens/*.html.heex, priv/static/app.js, app.css |
-| Account/AI/benessere | accounts.ex, ai_access.ex, ai_client.ex, ai_pricing.ex, wellness.ex, profile.ex |
+| Consulenza, piano, limiti | lib/dispensa/consultation.ex, plan.ex, wellness.ex, balance.ex |
+| Motore dei menù | lib/dispensa/menu.ex, plates.ex, bands.ex, pairings.ex, breakfasts.ex, season.ex, priv/pairings.json, priv/recipes.json |
+| Porzioni con le sole scorte | lib/dispensa/planner.ex, portions.ex, dynamic_recipes.ex, dynamic_recipes/ |
+| Stato della cucina versionato, pasti, scorte | lib/dispensa/kitchen.ex, dishes.ex, pieces.ex, swaps.ex, extras.ex, happened.ex, undo.ex, preparations.ex |
+| Catalogo statico e dinamico, fonti, codici | priv/catalog.json, priv/products/, lib/dispensa/discovery/, barcode.ex |
+| Importazioni e corrispondenze degli scontrini | lib/dispensa/imports.ex, lib/dispensa/imports/, lib/dispensa_web/import_live.ex |
+| Schermate | lib/dispensa_web/*_live.ex, board.ex, parts.ex, priv/static/app.js, app.css, today.css, week.css, lists.css, talk.css |
+| Account e AI | accounts.ex, ai_access.ex, ai_client.ex, ai_pricing.ex |
 | Configurazione e rilascio | mix.exs, mix.lock, config/, Dockerfile, app.json, .github/workflows/dokku-deploy.yml |
-| Regressioni | test/dispensa/, test/dispensa_web/ |
+| Regressioni | test/dispensa/, test/dispensa_web/, scripts/verify_menu.exs, scripts/verify_pantry.exs |
 
 ## 4. Ambiente di sviluppo verificato
 
@@ -230,7 +263,7 @@ Nel task di ricerca confrontare copertura, veganismo effettivo, tempi, unità/in
 
 ## 7. Primo sviluppo delle ricette dinamiche in `910662a` (storico)
 
-[Dettagli, misure e fonti](RICETTE_DINAMICHE.md) · [Guida utente](../README.md#piatti-composti-dal-catalogo)
+[Dettagli, misure e fonti](RICETTE_DINAMICHE.md) · [Guida utente](../README.md#come-nasce-la-settimana)
 
 - Il generatore locale affianca due famiglie alle ricette curate. I nuovi prodotti del catalogo comune diventano candidabili in base alle loro caratteristiche. Nessuna modifica a `priv/recipes.json`, schema DB, dipendenze o budget OpenAI.
 - Verificato con una scheda sintetica di yogurt di soia ai mirtilli inserita nello stato condiviso di test. La notifica rende disponibile un'idea senza scrivere nella cucina. Cambiare filtro invalida la vecchia scelta e ripristinarlo permette di fissarla. Verificati anche dati mancanti, unità errate, prodotti manuali o esclusi, soli ingredienti disponibili, eccezioni, quantità adattate e conservazione di pasti fissati e registrati.

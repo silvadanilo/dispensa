@@ -1,6 +1,8 @@
 # Generazione dinamica delle ricette
 
-Stato locale del 22 dicembre 2026. Vedi anche [guida utente](../README.md#piatti-composti-dal-catalogo), [decisioni e prossime tappe](PIANO_RICETTE.md), [ricette pubblicate e condizioni d’uso](FONTI_RICETTE.md), [pasto dalle sole scorte](CUCINA_CON_LE_SCORTE.md) e [verifiche di integrazione](CODEX_HANDOFF.md).
+> **Dal 23 dicembre 2026 pranzi e cene della settimana nascono dal [nuovo motore dei menù](MENU.md).** Le tecniche descritte qui servono ancora per alcune ricette di colazioni e spuntini e per **Cucina con quello che c’è**. Le misure settimanali riportate sotto sono storiche: lo script `verify_recipes.exs` è stato sostituito da `verify_menu.exs`.
+
+Stato locale del 22 dicembre 2026. Vedi anche [guida utente](../README.md#come-nasce-la-settimana), [decisioni e prossime tappe](PIANO_RICETTE.md), [ricette pubblicate e condizioni d’uso](FONTI_RICETTE.md), [pasto dalle sole scorte](CUCINA_CON_LE_SCORTE.md) e [verifiche di integrazione](CODEX_HANDOFF.md).
 
 ## Come nasce un piatto
 
@@ -94,11 +96,10 @@ Il riempimento di una settimana parziale conserva ciò che è già presente, com
 Dalla radice del progetto, dopo la preparazione dell’ambiente di test isolato, eseguire le due prove. Sono locali, senza accesso al database o a servizi esterni.
 
 ```sh
-MIX_ENV=test mix run --no-start scripts/verify_recipes.exs --stores --scale --validation
 MIX_ENV=test mix run --no-start scripts/verify_pantry.exs --scale --diagnose --products --additions
 ```
 
-[Lo script settimanale](../scripts/verify_recipes.exs) usa 631 prodotti e 62 ricette curate. Confronto con `7ad0907` rieseguito con lo stesso metodo, usando per ogni revisione il suo codice e i relativi dati. Cambiano anche le schede e i negozi, quindi il confronto misura l’effetto dell’insieme delle modifiche. I profili sono sintetici e servono unicamente a testare il software.
+Lo script settimanale, ora rimosso, usa 631 prodotti e 62 ricette curate. Confronto con `7ad0907` rieseguito con lo stesso metodo, usando per ogni revisione il suo codice e i relativi dati. Cambiano anche le schede e i negozi, quindi il confronto misura l’effetto dell’insieme delle modifiche. I profili sono sintetici e servono unicamente a testare il software.
 
 | Menù con `Kitchen.initial()` | Tecniche | Varianti | Prodotti distinti | Di cui assenti nel ricettario curato |
 |---|---:|---:|---:|---:|

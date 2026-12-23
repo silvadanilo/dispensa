@@ -391,6 +391,7 @@ defmodule Dispensa.Kitchen do
         do: put_in(body, ["weeks", week, "meals", key, "pin"], false),
         else: body
 
+    now = body["recipes"][meal["id"]] || recipes[meal["id"]] || %{}
     request = request(body, week, foods, recipes, {:swap, k, nil, false}, today, [])
     {opts, recipes} = proposals(body, week, foods, recipes, request)
 
@@ -401,6 +402,7 @@ defmodule Dispensa.Kitchen do
       %{meal: planned_meal(recipe, serving, false), recipe: recipe}
     end)
     # Two products of the same kind make two dishes with the same name.
+    |> Enum.reject(&(&1.recipe["name"] == now["name"]))
     |> Enum.uniq_by(& &1.recipe["name"])
     |> Enum.take(count)
   end
