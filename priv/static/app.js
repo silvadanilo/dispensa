@@ -339,4 +339,16 @@ document.addEventListener('submit', event => {
     event.stopImmediatePropagation()
   }
 }, true)
+// The list goes to whoever shops today: the share menu, or the clipboard.
+document.addEventListener('click', async event => {
+  const button = event.target.closest('[data-share]')
+  if (!button) return
+  const text = button.dataset.share, label = button.textContent
+  try {
+    if (navigator.share && matchMedia('(pointer: coarse)').matches) return await navigator.share({text})
+    await navigator.clipboard.writeText(text)
+    button.textContent = 'Copiata'
+    setTimeout(() => { button.textContent = label }, 2000)
+  } catch { /* closed without sharing */ }
+})
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(()=>{})

@@ -9,7 +9,20 @@ defmodule DispensaWeb.TodayLive do
   import DispensaWeb.Display, except: [icon: 1]
   import DispensaWeb.Parts
   import DispensaWeb.MealParts
-  alias Dispensa.{Bands, DynamicRecipes, Extras, Kitchen, Pieces, Planner, Plates, Product, Times}
+
+  alias Dispensa.{
+    Bands,
+    Dishes,
+    DynamicRecipes,
+    Extras,
+    Kitchen,
+    Pieces,
+    Planner,
+    Plates,
+    Product,
+    Times
+  }
+
   alias DispensaWeb.{Board, Reasons}
 
   @slots ~w(breakfast lunch snack dinner)
@@ -375,63 +388,10 @@ defmodule DispensaWeb.TodayLive do
   defp forget(body, date),
     do: update_in(body, ["weeks", Kitchen.week_id(date)], &(&1 && Map.delete(&1, "tried")))
 
-  # The same dish with other quantities keeps its name; other products make
-  # another dish, with its own name, time and votes.
   defp save_items(s, m, items, assigns \\ []) do
     a = s.assigns
-
-    if Map.keys(items) == Map.keys(m.items) do
-      meal = Map.merge(m.meal, %{"items" => items, "pin" => true})
-      put(s, a, a.body, m, meal, a.recipes, assigns)
-    else
-      recipe = compose(a, m, items)
-      body = DynamicRecipes.remember(a.body, recipe)
-
-      body =
-        if recipe["mode"] == "manual",
-          do: put_in(body, ["recipes", recipe["id"]], recipe),
-          else: body
-
-      meal = %{"id" => recipe["id"], "items" => items, "pin" => true}
-      put(s, a, body, m, meal, Map.put(a.recipes, recipe["id"], recipe), assigns)
-    end
-  end
-
-  defp put(s, a, body, m, meal, recipes, assigns) do
-    body = Kitchen.put_meal(body, a.date, m.slot, meal, recipes)
-    Board.save(s, Kitchen.prune_dynamic_recipes(body), undo: true, assign: assigns)
-  end
-
-  defp compose(a, m, items) do
-    pieces = for {id, qty} <- items, food = a.foods[id], do: {food, Bands.info(food), qty}
-
-    if m.slot in ~w(lunch dinner) and
-         Enum.all?(pieces, fn {_, info, _} -> Plates.role?(info.role) end) and
-         Enum.all?(pieces, fn {food, _, _} -> Planner.suggestible_food?(food["id"], food) end) do
-      Plates.recipe(pieces)
-    else
-      # Something personal, or a breakfast put together by hand.
-      base = m.recipe || %{}
-
-      %{
-        "id" => Product.uid(),
-        "name" => named(a, pieces),
-        "items" => items,
-        "mode" => "manual",
-        "slots" => [],
-        "pizza" => false,
-        "total" => base["total"],
-        "steps" => []
-      }
-    end
-  end
-
-  defp named(_, pieces) do
-    pieces
-    |> Enum.sort_by(fn {food, _, qty} -> -(food["kcal"] || 0) * qty end)
-    |> Enum.take(3)
-    |> Enum.map_join(", ", fn {food, info, _} -> String.downcase(label(food, info)) end)
-    |> then(&(String.upcase(String.first(&1)) <> String.slice(&1, 1..88//1)))
+    body = Dishes.put(a.body, a.date, m.slot, items, a.foods, a.recipes)
+    Board.save(s, body, undo: true, assign: assigns)
   end
 
   defp choose(s, a, recipe, meal) do

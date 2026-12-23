@@ -127,7 +127,7 @@ defmodule Dispensa.Pieces do
     end
     |> Enum.sort_by(&{-&1.score, &1.id})
     |> distinct()
-    |> Enum.take(@limit)
+    |> Enum.take(kitchen[:limit] || @limit)
   end
 
   # In a plate every product of the band competes, as in the menu. Elsewhere

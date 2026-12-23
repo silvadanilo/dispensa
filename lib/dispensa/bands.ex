@@ -333,6 +333,15 @@ defmodule Dispensa.Bands do
   defp role_word(:edamame), do: "edamame"
   defp role_word(role), do: role
 
+  @doc "A name a person would use: the kind of product, or its short commercial name."
+  def name(food, info) do
+    label = info.label
+
+    if is_binary(label) and String.length(label) in 3..34,
+      do: String.upcase(String.first(label)) <> String.slice(label, 1..-1//1),
+      else: short(food)
+  end
+
   @doc "The product name without the pack details that follow a comma or a bracket."
   def short(food, limit \\ 34) do
     name = food["name"] |> to_string() |> String.split([",", " ("], parts: 2) |> hd()

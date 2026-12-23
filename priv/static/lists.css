@@ -1,1 +1,33 @@
 /* Spesa, In casa, Andamento, Prodotti */
+.shop-head{padding:max(14px,env(safe-area-inset-top,0px)) 20px 16px;background:var(--stone);display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+.shop-title{display:flex;align-items:center;justify-content:space-between}
+.shelf{display:flex;flex-wrap:wrap;gap:2px 0;border-bottom:4px solid var(--ink)}
+.shelf .pack{width:38px;height:38px}
+.shelf .ticked{opacity:.25}
+.shop-total{display:flex;align-items:center;gap:12px}
+.shop-total .big{font-size:52px}
+.shop-total p{font-size:17px;line-height:1.3;max-width:24ch}
+.swap h2{font-size:24px}
+.swap .primary{background:#fff;color:#16171a}
+.chips.line.shops{margin:0;padding:12px 20px}
+.section-title.plain{background:var(--pebble);color:var(--ink)}
+.shop-row{padding:0 8px 0 0;gap:0}
+.shop-tick{flex:1;min-width:0;min-height:64px;padding:8px 0 8px 18px;display:flex;align-items:center;gap:12px;text-align:left}
+.shop-tick .qty{flex:none;font-size:17px;font-weight:700;font-stretch:84%;font-variant-numeric:tabular-nums;max-width:92px;text-align:right}
+.shop-row.ticked .text,.shop-row.ticked .qty,.shop-row.ticked .pack{opacity:.45}
+.shop-row.ticked .text b{text-decoration:line-through}
+.add-row{display:flex;align-items:center;gap:4px;padding:10px 8px 10px 20px}
+.add-row input{flex:1}
+.found{padding-bottom:14px}
+.covered summary,.money summary{min-height:56px;border-top:1px solid var(--line)}
+.covered .row{border-bottom:0;border-top:1px solid var(--line)}
+.budget{display:flex;align-items:flex-end;gap:8px}
+.budget label{flex:1}
+.shop-end{border-top:1px solid var(--line);justify-items:start}
+.stepper{display:flex;align-items:center;gap:4px;padding:6px 0;border-block:1px solid var(--line)}
+.stepper span{flex:1;font-weight:600}
+.stepper b{min-width:92px;text-align:center;font-size:18px;font-stretch:84%}
+.row.option{padding-inline:0}
+.stored{padding-block:48px}
+.stored h1{font-size:46px}
+.stored .secondary{justify-self:stretch}

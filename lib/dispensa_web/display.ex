@@ -184,13 +184,7 @@ defmodule DispensaWeb.Display do
   def halves(_, _), do: nil
 
   @doc "A short name for a product, without the commercial details."
-  def label(food, info) do
-    name = info.label
-
-    if is_binary(name) and String.length(name) in 3..34,
-      do: String.upcase(String.first(name)) <> String.slice(name, 1..-1//1),
-      else: Dispensa.Bands.short(food)
-  end
+  defdelegate label(food, info), to: Dispensa.Bands, as: :name
 
   def dayname(date), do: Enum.at(@days, Date.day_of_week(date) - 1)
   def short(date), do: String.slice(dayname(date), 0, 3)
