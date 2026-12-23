@@ -157,7 +157,7 @@ defmodule DispensaWeb.HappenedLiveTest do
     render_async(view, 5_000)
     assert_received {:request, _, _, _, payload}
     text = inspect(payload, limit: :infinity, printable_limit: :infinity)
-    refute text =~ "Danilo"
+    refute text =~ "Esselunga"
     refute text =~ "79"
     assert has_element?(view, "[id^=capito]", "420") or has_element?(view, "[data-toast=error]")
   end

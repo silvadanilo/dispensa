@@ -21,16 +21,16 @@ Ramo `claude/project-thread-171brj` da `47a606b`, da rivedere in pull request. C
 ### Da fare o da verificare
 
 1. **Astra vero.** Tutta la consulenza è stata provata con risposte finte. Vanno verificati, con autorizzazione e dati sintetici, qualità della conversazione, tempi e costi reali. Lo stesso vale per i ruoli e gli abbinamenti chiesti di notte.
-2. **Ricette da siti vegani.** Danilo vuole un misto di ricette fisse e ricette create dall’algoritmo, anche con l’aiuto di siti di ricette vegane. Oggi il misto c’è, l’importazione da siti no. Primo passo consigliato: importare una ricetta alla volta da un indirizzo, leggendo i dati `schema.org/Recipe`.
-3. **Anakin.** [anakin.io](https://anakin.io/) ha un connettore per Esselunga (elenco per categoria e scheda prodotto) e per alcuni siti di ricette in inglese. Servono un account e una chiave di Danilo. Da verificare se le schede riportano ingredienti e codice EAN.
-4. **Casa condivisa.** Rimandata: Danilo vuole parlarne.
+2. **Ricette da siti vegani.** La richiesta è un misto di ricette fisse e ricette create dall’algoritmo, anche con l’aiuto di siti di ricette vegane. Oggi il misto c’è, l’importazione da siti no. Primo passo consigliato: importare una ricetta alla volta da un indirizzo, leggendo i dati `schema.org/Recipe`.
+3. **Anakin.** [anakin.io](https://anakin.io/) ha un connettore per Esselunga (elenco per categoria e scheda prodotto) e per alcuni siti di ricette in inglese. Servono un account e una chiave. Da verificare se le schede riportano ingredienti e codice EAN.
+4. **Casa condivisa.** Rimandata, da discutere prima di progettarla.
 5. **Spesa senza rete.** La lista richiede la connessione, come il resto dell’app.
 6. **Prova in cucina** di dosi e tempi, a partire dai piatti che tornano più spesso.
 7. **Ricerca negli scontrini.** Le 12.563 schede dell’archivio restano fuori dal collegamento automatico delle righe.
 
 ### Verifiche
 
-Elixir 1.18.4, OTP 27, PostgreSQL locale isolato, quattro partizioni con database separati. 588 test superati con avvisi trattati come errori, formattazione, dipendenze bloccate e `git diff --check` verificati. Prova in Chromium con dati sintetici a 390 e 1280 px, tema chiaro e scuro: primo accesso, consulenza, accettazione del piano, settimana, tempi, altro piatto, spesa, scorte, prodotti, andamento, **+**, impostazioni, accesso. Nessuna chiamata a pagamento, nessun dispositivo fisico, nessun dato reale.
+Elixir 1.18.4, OTP 27, PostgreSQL locale isolato, quattro partizioni con database separati. 590 test superati con avvisi trattati come errori, formattazione, dipendenze bloccate e `git diff --check` verificati. Prova in Chromium con dati sintetici a 390 e 1280 px, tema chiaro e scuro: primo accesso, consulenza, accettazione del piano, settimana, tempi, altro piatto, spesa, scorte, prodotti, andamento, **+**, impostazioni, accesso. Nessuna chiamata a pagamento, nessun dispositivo fisico, nessun dato reale.
 
 Prova di aggiornamento: una cucina sintetica scritta con `47a606b` (due settimane, tempi con i vecchi nomi, 21 pasti segnati, scorte, voti, un prodotto personale, due pesate) è stata migrata e aperta con questa versione. Tutte le pagine rispondono, diario, scorte e voti sono rimasti, i pasti futuri sono stati ricomposti dopo la conferma dei valori.
 
