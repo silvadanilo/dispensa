@@ -108,23 +108,23 @@ Tra le tecniche comuni, nel porridge si possono usare 35 g di datteri denocciola
 | `pane-legumi` | Zero cucina | Pane 120, legumi cotti 160 e almeno uno tra pomodorini, olive, limone, olio, pesto vegano 25 o crema salata 30. | 5 / 5 |
 | `pane-pomodoro` | Zero cucina | Pane consistente 120 e pomodorini 170. Il succo dei pomodorini si mescola a olio 10 o pesto vegano 32. Facoltative olive e insalata. | 5 / 10 |
 | `piadina` | Zero cucina | Una piadina con legumi o tofu rosso pronto e un condimento o una verdura. Anche il solo hummus può fungere da ripieno. | 5 / 7 |
-| `gnocchi` | Veloce | Gnocchi freschi di patate 250 e una salsa fra pomodoro 170, pomodorini 180, sugo pronto 130 e pesto vegano 38. | 5 / 20 |
+| `gnocchi` | Veloce | Gnocchi freschi di patate 250 e una salsa fra pomodoro 170, pomodorini 180, sugo pronto 130 e pesto vegano 38. | 5 / 15 |
 | `legumi-sugo` | Veloce | Legumi cotti 235 con sugo pronto 130 oppure passata 175 e soffritto 35. Pane 70 facoltativo. Con la passata servono 25 minuti totali. | 5 / 15–25 |
 | `marinara` | Veloce | Marinara intera 375 al forno con insalata già lavata 50. | 5 / 25 |
-| `pasta-carciofi` | Veloce | Pasta secca 100 e carciofi grigliati conditi 150. | 5 / 20 |
-| `pasta-pomodoro` | Veloce | Pasta secca 100 con pomodoro 170, pomodorini freschi 180 o sugo pronto 130. | 5 / 25 |
-| `piadina-falafel` | Veloce | Una piadina, falafel 100 da cuocere e almeno uno tra hummus, tahina, limone e pomodorini. | 5 / 25 |
+| `pasta-carciofi` | Veloce | Pasta secca 100 e carciofi grigliati conditi 150. | 5 / 15–20 |
+| `pasta-pomodoro` | Veloce | Pasta secca 100 con pomodoro 170, pomodorini freschi 180 o sugo pronto 130. | 5 / 15–20 |
+| `piadina-falafel` | Veloce | Una piadina, falafel 100 da cuocere e almeno uno tra hummus, tahina, limone e pomodorini. | 5 / 15 |
 | `piadipizza` | Veloce | Piadina intera, pomodoro 95 e almeno una farcitura tra tofu, carciofi e olive. | 5 / 18 |
-| `secondo-hummus` | Veloce | Falafel o burger di soia 110, hummus 65 e un contorno tra insalata, pomodorini ed edamame. | 5 / 25 |
-| `tempeh-contorno` | Veloce | Tempeh o tofu 145–170 e almeno due gruppi tra base precotta, verdura cotta e condimento. | 5 / 20 |
+| `secondo-hummus` | Veloce | Falafel o burger di soia 110, hummus 65 e un contorno tra insalata, pomodorini ed edamame. | 5 / 15 |
+| `tempeh-contorno` | Veloce | Tempeh o tofu 145–170 e almeno due gruppi tra base precotta, verdura cotta e condimento. | 5 / 15 |
 | `zuppa` | Veloce | Zuppa pronta 330 con pane 90, legumi cotti 115, ceci o fave tostati, granella tostata 22 o pesto vegano 20. | 5 / 15 |
-| `couscous` | Con calma | Cous cous secco 85, legumi cotti 150 e verdura o condimento. | 8 / 25 |
+| `couscous` | Con calma | Cous cous secco 85, legumi cotti 150 e verdura o condimento. | 8 / 15 |
 | `curry-basmati` | Con calma | Basmati secco 85 e ceci al curry 215. Eventuali bocconcini di piselli da reidratare e cuocere. | 10 / 30 |
 | `marinara-orto` | Con calma | Marinara intera 375 e funghi 150 cotti a parte con olio. | 10 / 30 |
 | `padellata` | Con calma | Spinaci 180 o funghi 160 surgelati. Almeno due tra base di riso, pasta o patate, tofu o tempeh e olio. Per i funghi serve l’olio. | 12 / 35 |
-| `pasta-limone` | Con calma | Pasta secca 95, succo di limone 12 ml e olio 10 o tahina 22. Facoltativi broccoli cotti e lievito alimentare. | 8 / 25 |
+| `pasta-limone` | Con calma | Pasta secca 95, succo di limone 12 ml e olio 10 o tahina 22. Facoltativi broccoli cotti e lievito alimentare. | 8 / 20–25 |
 | `pasta-ragu-secco` | Con calma | Pasta secca 95, preparato 30 e pomodoro 300. Conservare il rapporto tra preparato e pomodoro. | 10 / 30 |
-| `pasta-tofu` | Con calma | Pasta 95 con tofu 120 o vellutato 135. Il tofu neutro richiede olive 25, pesto vegano 25 o lievito alimentare 10. Il tofu affumicato o alle erbe può insaporire da solo la crema. | 8 / 25 |
+| `pasta-tofu` | Con calma | Pasta 95 con tofu 120 o vellutato 135. Il tofu neutro richiede olive 25, pesto vegano 25 o lievito alimentare 10. Il tofu affumicato o alle erbe può insaporire da solo la crema. | 8 / 20–25 |
 | `patate-tofu` | Con calma | Patate fresche 340 al forno, tofu o tempeh e olio o limone. | 12 / 40 |
 
 ### Merenda

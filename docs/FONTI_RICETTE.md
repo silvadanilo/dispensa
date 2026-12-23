@@ -91,6 +91,17 @@ Nel catalogo la marca, il nome, l’unità e la forma di preparazione restringon
 - Gli gnocchi freschi [Esselunga](https://spesaonline.esselunga.it/commerce/nav/supermercato/store/prodotto/729080/esselunga-gli-sfarinati-gnocchi-freschi-di-patate-500-g) e [De Cecco](https://shop.dececco.com/it-sm/prodotto/gnocchi-gnocchi-di-patate-fresche-de-cecco) si lessano in acqua. Si prendono dal catalogo i valori del prodotto prima della cottura. Le istruzioni rimandano alla confezione per i tempi. Gli gnocchi sardi di semola restano fuori da questa tecnica.
 - Aggiunti dieci riferimenti Bennet su prodotti già presenti in [catalogo](../priv/catalog.json), [Tigros](../priv/products/tigros.json) ed [Esselunga](../priv/products/esselunga.json). Per ogni collegamento `also_at` è confrontata la scheda del negozio con marca, tipo, formato, ingredienti e valori disponibili. Per [ceci](https://www.bennet.com/Categories/DISPENSA/CEREALI-LEGUMI-E-FUNGHI/LEGUMI-IN-SCATOLA/BONDUELLE-CECI-VAPORE/p/P_1256148) ed [edamame](https://www.bennet.com/Categories/DISPENSA/CEREALI-LEGUMI-E-FUNGHI/MAIS-IN-SCATOLA/BOND-IL-TUO-TOCCO-EDAM/p/P_2286508) i dati del produttore confermano i pesi netti e sgocciolati, rispettivamente [310 e 265 g](https://www.bonduelle.it/prodotti/p/ceci-al-vapore/03083681003949) e [160 e 130 g](https://www.bonduelle.it/prodotti/p/il-tuo-tocco-di-soia-edamame/03083681079647). La lista usa il peso sgocciolato. Per le corrispondenze senza GTIN c’è più incertezza. I link non garantiscono la disponibilità a scaffale.
 
+### Tempi di cottura
+
+Consultate il 23 dicembre 2026 per correggere i [minuti dei piatti](MENU.md#i-minuti-di-un-piatto). I produttori contano dal bollore o dalla padella calda, Dispensa dal frigo alla tavola.
+
+- **Pasta di legumi.** Fusilli KoRo di [lenticchie rosse](https://koro.com/ie/organic-red-lentil-fusilli-2kg) 4–5 minuti e di [ceci](https://www.koro-shop.ch/en/organic-chickpea-fusilli-2kg) 5–6, [sedanini di lenticchie Felicia](https://www.drmax.it/felicia-bio-sedanini-lentic-ro) da 6, [legumotti Barilla](https://openfarma.it/barilla-legumotti-lent-ro-ceci) 9.
+- **Cereali e polenta.** [Quinoa KoRo](https://www.korodrogerie.de/en/organic-white-quinoa-2kg) 15 minuti, [polenta istantanea De Cecco](https://www.dececco.com/dk_en/product/polenta-istantanea/) 8.
+- **Burger vegetali.** [Sensational Burger](https://www.gardengourmet.it/prodotto/sensational-burger) Garden Gourmet: 2 minuti per scaldare la padella e 8 di cottura.
+- **Acqua.** Un litro bolle in 6–8 minuti sul gas e in circa 4 con l’induzione, secondo [Tasting Table](https://www.tastingtable.com/2251771/induction-vs-gas-stove-how-fast-water-boils/).
+
+Il farro precotto in circa 10 minuti non è stato verificato su un’etichetta. Tempi di padella, taglio delle verdure e pasta di grano sono stime comuni.
+
 ### Prodotti a marchio
 
 [marchi.json](../priv/products/marchi.json) contiene 12 prodotti di Conad, Coop, Carrefour, Despar, Eurospin, Pam e Selex, quest’ultimo associato a Famila. I dati vengono dalle singole schede di [Open Food Facts](https://it.openfoodfacts.org), collegate nel campo `source`. La banca dati è pubblicata con licenza [ODbL](https://opendatacommons.org/licenses/odbl/1-0/) e richiede attribuzione e condivisione allo stesso modo del database derivato. Nessuna immagine è stata copiata.

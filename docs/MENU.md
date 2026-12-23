@@ -17,6 +17,25 @@ Descrive il motore dei menù introdotto il 23 dicembre 2026. [Uso](../README.md#
 | [Pieces](../lib/dispensa/pieces.ex) | Che cosa può prendere il posto di un pezzo, e in che quantità. |
 | [Kitchen](../lib/dispensa/kitchen.ex) | Che cosa si può cambiare e che cosa resta fermo. Salva il risultato. |
 
+## I minuti di un piatto
+
+Sono minuti dal frigo alla tavola, per una porzione, arrotondati ai cinque per quello che si cuoce. Li dà [Components](../lib/dispensa/dynamic_recipes/components.ex), uno per ruolo (`total`), con le eccezioni di singoli cibi (`times`):
+
+| Cibo | Minuti | Da dove vengono |
+|---|---:|---|
+| Pasta di legumi | 15 | Acqua a bollore in 7, cottura 4–6, scolare |
+| Pasta di grano o grano saraceno | 20 | Acqua 7, cottura 9–12 |
+| Quinoa, bulgur, farro precotto · riso · farro, orzo, miglio | 20 · 25 · 30 | Acqua più il tempo della confezione |
+| Polenta istantanea · tradizionale | 15 · 50 | |
+| Lenticchie decorticate | 20 | 10 minuti dal bollore |
+| Tofu, tempeh, burger, polpette, falafel, impanati | 15 | Padella calda, 6–10 minuti |
+| Verdure surgelate · fagiolini | 15 · 20 | 8–10 minuti · 13–18 |
+| Verdure fresche | 10, 15 o 20 | Spinaci e germogli · zucchine, funghi, broccoli, asparagi, bieta, porri · le altre |
+
+I fuochi lavorano insieme, quindi in un piatto conta il cibo più lento (`Components.together/1`). Le mani no: con due cibi da affettare, come tempeh e funghi freschi, il secondo arriva cinque minuti dopo. Nel procedimento va per primo quello che richiede più tempo e, a pari minuti, la base, perché l’acqua deve scaldarsi mentre si taglia il resto. I minuti dei piatti già in programma si ricalcolano alla lettura. Le frecce non allungano un piatto oltre il tempo del pasto.
+
+Le [fonti dei tempi](FONTI_RICETTE.md#tempi-di-cottura) sono le confezioni di alcuni prodotti. Il resto è una stima.
+
 ## Regole che non si scambiano con altro
 
 - Regola vegana, voto «Mai» su prodotti e piatti, alimenti evitati nel piano.
@@ -77,11 +96,11 @@ MIX_ENV=test mix run --no-start scripts/verify_menu.exs --seeds 16
 
 | Persona di prova | Prodotti | Confezioni | Piatti diversi su 14 | Settimana | Giorno più lontano | Proteine del giorno più basso |
 |---|---:|---:|---:|---:|---:|---:|
-| 2.450 kcal, Esselunga e Tigros | 24,0 | 45,6 | 12,7 | 0,5% | 3,7% | 86% |
-| 2.100 kcal, Esselunga e Tigros | 25,2 | 45,1 | 13,3 | 0,5% | 2,6% | 88% |
-| 2.450 kcal, solo Lidl | 24,3 | 45,3 | 12,6 | 0,7% | 3,1% | 83% |
+| 2.450 kcal, Esselunga e Tigros | 24,4 | 46,8 | 13,4 | 0,4% | 2,5% | 88% |
+| 2.100 kcal, Esselunga e Tigros | 24,4 | 44,5 | 13,0 | 0,4% | 2,5% | 88% |
+| 2.450 kcal, solo Lidl | 24,6 | 44,1 | 12,4 | 0,5% | 2,6% | 86% |
 
-Le confezioni sono tante perché molti prodotti si vendono in buste o vasetti da una porzione. Dalla seconda settimana la lista si accorcia con quello che è rimasto in casa. Sul container di sviluppo una settimana richiede da 1,5 a 2,5 secondi, l’elenco dei piatti con le sole scorte circa 0,2 e quello completo tra 0,4 e 0,7. I test usano una ricerca più breve (`config :dispensa, Dispensa.Menu, steps: 600`) e controllano le regole, non la qualità.
+Le confezioni sono tante perché molti prodotti si vendono in buste o vasetti da una porzione. Dalla seconda settimana la lista si accorcia con quello che è rimasto in casa. Sul container di sviluppo una settimana richiede da 1,5 a 2,5 secondi, l’elenco dei piatti con le sole scorte circa 0,2 e quello completo tra 0,4 e 0,7. I test usano una ricerca più breve (`config :dispensa, Dispensa.Menu, steps: 600`) e controllano le regole. Le prove sulla qualità di una settimana stanno in [menu_search_test.exs](../test/dispensa/menu_search_test.exs) e usano la ricerca dell’app.
 
 ## Prodotti e abbinamenti nuovi
 

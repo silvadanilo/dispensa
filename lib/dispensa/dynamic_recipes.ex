@@ -168,7 +168,7 @@ defmodule Dispensa.DynamicRecipes do
   # `:skip` names the techniques that something else composes for this request.
   defp relevant?(template, requested, opts) do
     template.id not in (opts[:skip] || []) and
-      Planner.fits_total?(template.total, opts[:max_total]) and
+      Planner.fits_total?(Templates.least(template), opts[:max_total]) and
       Enum.any?(requested, fn {_, slot} = key ->
         slot in template.slots and Planner.fits_mode?(template, opts.modes[key])
       end)
@@ -403,6 +403,7 @@ defmodule Dispensa.DynamicRecipes do
       second: f[:second],
       role: role,
       label: label,
+      name: f["name"],
       flavour: Templates.flavour(role, f),
       amount: amount,
       vote: vote,
