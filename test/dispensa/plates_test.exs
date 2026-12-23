@@ -107,6 +107,15 @@ defmodule Dispensa.PlatesTest do
     assert name.(~w(tofu-affumicato fr-zucchine riso)) == "Tofu affumicato con zucchine e basmati"
   end
 
+  test "with two proteins the legumes are named with the sides", %{foods: foods} do
+    items = [{"edamame", 86}, {"tofu-affumicato", 180}, {"broccoli", 200}]
+    name = plate(foods, items)["name"]
+
+    assert String.starts_with?(name, "Tofu affumicato")
+    assert name =~ "broccoli"
+    assert name =~ "edamame"
+  end
+
   test "the minutes are those of the food, not of its kind", %{foods: foods} do
     total = fn ids -> plate(foods, Map.new(ids, &{&1, 100}))["total"] end
 

@@ -1,6 +1,8 @@
 defmodule Dispensa.Plates do
   @moduledoc """
   A plate in pieces: a protein, a vegetable, a base and a finishing touch.
+  A second protein can sit beside the first: a small serving of legumes, such
+  as edamame next to a cutlet, in the place a side dish would take.
 
   This module knows how much of each piece makes a serving and how to turn the
   chosen pieces into a readable dish with a name, a time and its steps. Which
@@ -106,7 +108,37 @@ defmodule Dispensa.Plates do
     marinara: {375, 375}
   }
 
+  # Legumes as a side are served in about half the quantity of a main protein.
+  @side_doses %{
+    edamame: {60, 130},
+    legume: {60, 140},
+    pulse: {60, 140},
+    lupini: {40, 90}
+  }
+
+  # The proteins that leave room for legumes beside them.
+  @with_side ~w(tofu smoked_tofu herb_tofu ready_tofu tempeh strips patty soy_burger
+                microwave_burger falafel slices textured_protein dry_chunks)a
+
   @fractions [{2, 1}, {1, 1}, {2, 3}, {1, 2}, {1, 3}, {1, 4}, {1, 5}, {1, 6}]
+
+  @doc "Whether this role can be the legumes beside another protein."
+  def side_role?(role), do: is_map_key(@side_doses, role)
+
+  @doc """
+  Whether `side` can sit beside the protein `main`, both given by their
+  `Bands.info/1`. Chickpeas beside falafel would be the same food twice.
+  """
+  def side_of?(side, main) do
+    side_role?(side.role) and main.role in @with_side and
+      not (main.role == :falafel and side.family == "ceci")
+  end
+
+  @doc "Whether a plate with these pieces has room for legumes beside its protein."
+  def takes_side?(infos) do
+    Enum.any?(infos, &(&1.role in @with_side)) and
+      not Enum.any?(infos, &side_role?(&1.role))
+  end
 
   @doc "Roles that can be a piece of a lunch or dinner, by band."
   def roles, do: Map.keys(@doses)
@@ -114,7 +146,8 @@ defmodule Dispensa.Plates do
 
   @doc """
   The servings to choose from, smallest first. `scale` follows the energy of
-  the person's meals: bases move the most, vegetables do not move.
+  the person's meals: bases move the most, vegetables do not move. An `info`
+  with `side: true` asks for the smaller servings of legumes beside a protein.
   """
   def sizes(food, info, scale \\ 1.0, whole \\ false) do
     {low, high} = range(food, info, scale)
@@ -171,7 +204,11 @@ defmodule Dispensa.Plates do
   # not a dish.
   defp range(food, %{band: band} = info, scale) do
     {low, high} =
-      if info.label == "carote", do: @doses.carrot, else: Map.get(@doses, info.role, {50, 150})
+      cond do
+        info[:side] -> Map.fetch!(@side_doses, info.role)
+        info.label == "carote" -> @doses.carrot
+        true -> Map.get(@doses, info.role, {50, 150})
+      end
 
     factor =
       case band do
@@ -323,38 +360,55 @@ defmodule Dispensa.Plates do
   """
   def title(pieces) do
     by = Map.new(pieces, fn {food, info, _} -> {info.band, {info.family, word(food, info)}} end)
-    protein = by["P"] || by["C"]
+    # With two proteins one gives the dish its name and the other goes with the
+    # vegetable: legumes are the side when there is something else.
+    proteins = for {food, %{band: "P"} = info, _} <- pieces, do: {food, info}
+
+    first =
+      Enum.find(proteins, List.first(proteins), fn {_, info} -> not side_role?(info.role) end)
+
+    others = for {food, info} <- List.delete(proteins, first), do: word(food, info)
+
+    protein =
+      case first do
+        {food, info} -> {info.family, word(food, info)}
+        nil -> by["C"]
+      end
+
     greens = by["V"]
     touch = by["T"]
 
     names =
       case by["B"] do
         _ when is_map_key(by, "U") ->
-          with_side(name(by["U"]), [name(protein), name(greens), name(by["B"]), name(touch)])
+          with_side(
+            name(by["U"]),
+            [name(protein), name(greens)] ++ others ++ [name(by["B"]), name(touch)]
+          )
 
         {family, base}
         when family in ["pasta", "pasta di legumi", "gnocchi", "polenta", "pasta ripiena"] ->
-          dressed(base, protein, greens, touch)
+          dressed(base, protein, [name(greens) | others], touch)
 
         {family, base} when family in ["piadina", "focaccia", "friselle"] ->
-          with_side(base, [name(protein), name(greens)])
+          with_side(base, [name(protein), name(greens)] ++ others)
 
         {"pane", bread} ->
           if match?({family, _} when family in ["burger", "affettato", "impanati"], protein),
-            do: with_side("panino", [name(protein), name(greens)]),
-            else: with_side(join([name(protein), name(greens)]), [bread])
+            do: with_side("panino", [name(protein), name(greens)] ++ others),
+            else: with_side(join([name(protein), name(greens)] ++ others), [bread])
 
         base ->
           # A plate can be left without its protein: the vegetable leads then.
           main = name(protein) || name(greens)
-          sides = Enum.reject([name(greens), name(base)], &(&1 in [nil, main]))
+          sides = Enum.reject([name(greens)] ++ others ++ [name(base)], &(&1 in [nil, main]))
           with_side(main, if(sides == [], do: [name(touch)], else: sides))
       end
 
     capitalize(names || "Pasto")
   end
 
-  defp dressed(base, protein, greens, touch) do
+  defp dressed(base, protein, sides, touch) do
     {sauce, rest} =
       case {protein, touch} do
         {{"ragù", _}, _} -> {" al ragù di legumi", nil}
@@ -362,7 +416,7 @@ defmodule Dispensa.Plates do
         _ -> {"", protein}
       end
 
-    with_side(base <> sauce, [name(rest), name(greens)])
+    with_side(base <> sauce, [name(rest) | sides])
   end
 
   defp with_side(nil, names), do: join(names)
