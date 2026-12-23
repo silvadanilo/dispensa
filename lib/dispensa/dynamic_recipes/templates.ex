@@ -3,7 +3,7 @@ defmodule Dispensa.DynamicRecipes.Templates do
   A technique fixes the roles, base serving, active time and compatible
   products. The order of the roles is part of the persisted variant ID.
   """
-  alias Dispensa.DynamicRecipes.PantryInstructions
+  alias Dispensa.DynamicRecipes.{Components, PantryInstructions}
 
   @main ~w(lunch dinner)
   @templates [
@@ -328,10 +328,37 @@ defmodule Dispensa.DynamicRecipes.Templates do
   def version(template, [%{flavour: :reheat} | _]), do: Map.get(template, :version, 1) + 1
   def version(template, _), do: Map.get(template, :version, 1)
 
+  # In these dishes one waits for the pasta, so one that boils in less time is
+  # worth as much on the total. A ragù takes longer than any pasta.
+  @pasta_waits ~w(pasta-carciofi pasta-hummus pasta-legumi pasta-limone pasta-pesto
+    pasta-pomodoro pasta-tofu)
+
+  @doc "Minutes of the dish made with these foods."
   def total(%{id: "legumi-sugo"}, [_, %{role: :sauce} | _]), do: 25
-  def total(%{structure: _} = template, _), do: template.total
+
+  def total(%{id: id} = template, [%{role: :pasta} = pasta | _]) when id in @pasta_waits,
+    do: template.total + timing(pasta).minutes - Components.fetch!(:pasta).total
+
+  def total(%{structure: _} = template, parts),
+    do: parts |> Enum.map(&timing/1) |> Components.together() |> max(template.minutes)
+
   def total(template, [%{flavour: :reheat} | _]), do: template.total + 2
   def total(template, _), do: template.total
+
+  # The label can be more generic than the product: "verdure miste" for green
+  # beans. The name decides how long it cooks.
+  defp timing(%{role: role, label: label, name: name}) do
+    %{
+      minutes: Components.minutes(role, "#{name} #{label}"),
+      cut: Components.fetch!(role).cut
+    }
+  end
+
+  @doc "The least a dish of this kind can take, before its foods are chosen."
+  def least(%{id: id} = template) when id in @pasta_waits,
+    do: template.total + Components.least(:pasta) - Components.fetch!(:pasta).total
+
+  def least(template), do: template.total
 
   def build(template, id, parts) do
     {name, steps} =

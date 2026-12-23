@@ -6,7 +6,15 @@ defmodule Dispensa.DynamicRecipes.Components do
 
   * `dose`: grams or millilitres for one person, before adapting the portion.
   * `effort`: 0 assemble or heat, 1 one simple cooking, 2 hands-on cooking.
-  * `total`: estimated minutes. The pack instructions always prevail.
+  * `total`: estimated minutes from the fridge to the table, weighing and
+    heating the pan included, rounded up to five for whatever is cooked. A
+    litre of water takes about seven to boil. The pack instructions always
+    prevail.
+  * `times`: the foods of the role that need less, or more, than the others.
+    Red lentil pasta boils in five minutes, durum wheat pasta in eleven. The
+    first expression found in the name of the food wins, so the slow foods
+    come first: rice with quinoa takes the time of the rice.
+  * `cut`: sliced before it goes in the pan, so it keeps both hands busy.
   * `taste`: 0 plain, 1 helps, 2 enough to season a dish on its own.
   * `main`: the name of the dish when the food changes form in it.
   * `cuisine`: strong aromatic profiles that are not mixed with another one.
@@ -27,6 +35,7 @@ defmodule Dispensa.DynamicRecipes.Components do
       dose: 150,
       effort: 1,
       total: 15,
+      cut: true,
       prep:
         "Tampona il %, taglialo a cubetti e doralo in padella antiaderente su tutti i lati, seguendo la confezione."
     },
@@ -34,6 +43,7 @@ defmodule Dispensa.DynamicRecipes.Components do
       dose: 150,
       effort: 1,
       total: 15,
+      cut: true,
       taste: 2,
       prep:
         "Tampona il tofu affumicato, taglialo a cubetti e doralo in padella antiaderente, seguendo la confezione."
@@ -43,6 +53,7 @@ defmodule Dispensa.DynamicRecipes.Components do
       cuisine: :mediterranean,
       effort: 1,
       total: 15,
+      cut: true,
       taste: 2,
       prep:
         "Taglia a fette il tofu già insaporito (%) e scaldalo in padella antiaderente, seguendo la confezione."
@@ -51,6 +62,7 @@ defmodule Dispensa.DynamicRecipes.Components do
       dose: 130,
       effort: 1,
       total: 15,
+      cut: true,
       taste: 1,
       prep:
         "Taglia il tempeh a fettine e doralo in padella antiaderente sui due lati, seguendo la confezione."
@@ -59,7 +71,7 @@ defmodule Dispensa.DynamicRecipes.Components do
       dose: 110,
       cuisine: :middle_eastern,
       effort: 1,
-      total: 20,
+      total: 15,
       taste: 2,
       prep: "Cuoci i falafel in forno o in padella secondo i tempi della confezione."
     },
@@ -80,7 +92,7 @@ defmodule Dispensa.DynamicRecipes.Components do
     patty: %{
       dose: 100,
       effort: 1,
-      total: 20,
+      total: 15,
       taste: 2,
       prep:
         "Per il secondo (%) segui i tempi di cottura della confezione, in padella o in forno, girando a metà cottura."
@@ -125,7 +137,7 @@ defmodule Dispensa.DynamicRecipes.Components do
     split_lentils: %{
       dose: 75,
       effort: 2,
-      total: 30,
+      total: 20,
       prep:
         "Sciacqua le lenticchie decorticate e lessale in acqua, senza ammollo, finché diventano cremose. Segui i tempi della confezione."
     },
@@ -157,6 +169,7 @@ defmodule Dispensa.DynamicRecipes.Components do
     flatbread: %{
       dose: 120,
       total: 12,
+      times: [{~r/carasau/u, 3}],
       cuisine: :mediterranean,
       prep: "Scalda la base (%) in forno secondo la confezione."
     },
@@ -210,6 +223,7 @@ defmodule Dispensa.DynamicRecipes.Components do
       dose: 300,
       effort: 2,
       total: 40,
+      cut: true,
       prep:
         "Lava le patate, tagliale a pezzi regolari e lessale o cuocile in forno finché sono tenere."
     },
@@ -223,6 +237,12 @@ defmodule Dispensa.DynamicRecipes.Components do
       dose: 75,
       effort: 1,
       total: 30,
+      times: [
+        {~r/precott/u, 20},
+        {~r/farro|orzo|miglio|avena|segale/u, 30},
+        {~r/\briso\b/u, 25},
+        {~r/quinoa|bulgur/u, 20}
+      ],
       prep:
         "Pesa il cereale a secco (%), sciacqualo e lessalo in acqua secondo i tempi della confezione. Scolalo e sgranalo."
     },
@@ -244,6 +264,10 @@ defmodule Dispensa.DynamicRecipes.Components do
       dose: 90,
       effort: 1,
       total: 20,
+      times: [
+        {~r/semola|\b(grano|farro|mais|riso)\b/u, 20},
+        {~r/\b(ceci|lenticchi\w*|pisell\w*|fagiol\w*|fave|legum\w*)\b/u, 15}
+      ],
       prep:
         "Pesa la pasta a secco e lessala secondo la confezione. Tieni da parte un po’ di acqua di cottura."
     },
@@ -274,6 +298,7 @@ defmodule Dispensa.DynamicRecipes.Components do
       dose: 75,
       effort: 2,
       total: 50,
+      times: [{~r/istantane|rapid|precott|pochi minuti/u, 15}],
       cuisine: :mediterranean,
       prep:
         "Porta a bollore l’acqua indicata sulla confezione, versa la farina per polenta a pioggia e cuoci mescolando per il tempo indicato."
@@ -302,6 +327,12 @@ defmodule Dispensa.DynamicRecipes.Components do
       dose: 180,
       effort: 1,
       total: 20,
+      cut: true,
+      times: [
+        {~r/melanzan|peperon|carot|cavol|fagiolini|\b(zucca|verza|cime|finocchi\w*)\b/u, 20},
+        {~r/\b(zucchin\w*|funghi|champignon|asparagi|biet\w*|porri|broccoli)\b/u, 15},
+        {~r/spinaci|germogli/u, 10}
+      ],
       prep:
         "Lava e pulisci la verdura (%), tagliala se serve e cuocila in padella con poca acqua finché è tenera."
     },
@@ -341,7 +372,8 @@ defmodule Dispensa.DynamicRecipes.Components do
     frozen_vegetable: %{
       dose: 180,
       effort: 1,
-      total: 20,
+      total: 15,
+      times: [{~r/fagiolini/u, 20}],
       prep:
         "Versa la verdura ancora surgelata (%) in padella con poca acqua e cuocila completamente secondo la confezione."
     },
@@ -355,7 +387,7 @@ defmodule Dispensa.DynamicRecipes.Components do
     frozen_mushrooms: %{
       dose: 160,
       effort: 1,
-      total: 20,
+      total: 15,
       prep:
         "Versa i funghi ancora surgelati in padella e cuocili completamente secondo la confezione, finché l’acqua è evaporata."
     },
@@ -577,10 +609,40 @@ defmodule Dispensa.DynamicRecipes.Components do
     crackers: %{dose: 35, prep: "Disponi la base croccante (%) su un piatto."},
     chips: %{dose: 30, prep: "Pesa le sfogliatine di legumi."}
   }
-  @defaults %{effort: 0, total: 3, taste: 0, cuisine: nil, saucy: false, prefix: ""}
+  @defaults %{effort: 0, total: 3, taste: 0, cuisine: nil, saucy: false, cut: false, prefix: ""}
 
   def fetch!(role), do: Map.merge(@defaults, Map.fetch!(@components, role))
   def roles, do: Map.keys(@components)
+
+  @doc "Estimated minutes for one food of the role, from its name."
+  def minutes(role, name) do
+    component = fetch!(role)
+
+    Enum.find_value(component[:times] || [], component.total, fn {words, minutes} ->
+      if String.downcase(name) =~ words, do: minutes
+    end)
+  end
+
+  @doc """
+  The minutes of a whole plate, from the `minutes` and `cut` of its pieces. The
+  pans work together, so the slowest piece decides. The knife works on one
+  piece at a time: with two to slice, such as tempeh and fresh mushrooms, the
+  second is ready five minutes later.
+  """
+  def together(pieces) do
+    longest = pieces |> Enum.map(& &1.minutes) |> Enum.max(fn -> 5 end)
+
+    case Enum.sort(for %{cut: true, minutes: minutes} <- pieces, do: -minutes) do
+      [_, second | _] -> max(longest, 5 - second)
+      _ -> longest
+    end
+  end
+
+  @doc "The minutes of the quickest food of the role."
+  def least(role) do
+    component = fetch!(role)
+    Enum.min([component.total | for({_, minutes} <- component[:times] || [], do: minutes)])
+  end
 
   @doc "The preparation sentence, naming the actual food."
   def prep(role, label) do

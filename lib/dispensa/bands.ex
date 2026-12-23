@@ -263,7 +263,7 @@ defmodule Dispensa.Bands do
   end
 
   def family(:seasoned_vegetable, label) do
-    if label =~ "carciof", do: "carciofi", else: "funghi"
+    Enum.find(~w(carciofi zucchine melanzane peperoni), "funghi", &(label =~ &1))
   end
 
   def family(:savory_spread, label) do

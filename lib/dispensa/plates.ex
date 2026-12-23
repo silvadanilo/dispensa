@@ -235,8 +235,20 @@ defmodule Dispensa.Plates do
   }
   def usual(family), do: Map.get(@usual, family, 0.0)
 
-  @doc "Estimated minutes from the fridge to the table for one piece."
-  def minutes(role), do: Components.fetch!(known(role)).total
+  @doc """
+  Estimated minutes from the fridge to the table for one piece. The food counts
+  and not only its role: red lentil pasta is ready before durum wheat pasta.
+  """
+  def minutes(food, info),
+    do: Components.minutes(known(info.role), "#{food["name"]} #{info.label}")
+
+  @doc "The minutes of a whole plate, from the `timing/2` of its pieces."
+  defdelegate together(pieces), to: Components
+
+  @doc "What `together/1` needs to know of a piece."
+  def timing(food, info), do: %{minutes: minutes(food, info), cut: cut?(info.role)}
+
+  def cut?(role), do: Components.fetch!(known(role)).cut
   def effort(role), do: Components.fetch!(known(role)).effort
   def taste(role), do: Components.fetch!(known(role)).taste
   def cuisine(role), do: Components.fetch!(known(role)).cuisine
@@ -262,7 +274,7 @@ defmodule Dispensa.Plates do
     ids = for {food, _, _} <- pieces, do: food["id"]
     known = Enum.filter(pieces, fn {_, info, _} -> role?(info.role) end)
     efforts = for {_, info, _} <- known, do: effort(info.role)
-    total = known |> Enum.map(fn {_, i, _} -> minutes(i.role) end) |> Enum.max(fn -> 5 end)
+    total = together(for {food, info, _} <- known, do: timing(food, info))
 
     effort =
       if Enum.count(efforts, &(&1 == 1)) > 2, do: 2, else: Enum.max(efforts, fn -> 0 end)
@@ -333,9 +345,10 @@ defmodule Dispensa.Plates do
             else: with_side(join([name(protein), name(greens)]), [bread])
 
         base ->
-          sides = [name(greens), name(base)]
-          sides = if Enum.any?(sides), do: sides, else: [name(touch)]
-          with_side(name(protein) || name(greens), sides)
+          # A plate can be left without its protein: the vegetable leads then.
+          main = name(protein) || name(greens)
+          sides = Enum.reject([name(greens), name(base)], &(&1 in [nil, main]))
+          with_side(main, if(sides == [], do: [name(touch)], else: sides))
       end
 
     capitalize(names || "Pasto")
@@ -373,10 +386,13 @@ defmodule Dispensa.Plates do
   defp name({_, word}), do: word
 
   @noise ~r/\s*\b(bio|biologic[oaie]|vegan[oaie]?|100%|senza glutine|al naturale|surgelat[oaie]|n\. ?\d+)\b/iu
-  # The family says it better than a commercial name: "funghi", "ratatouille".
+  # The family says it better than a commercial name: "funghi", "insalata". It
+  # does not when it groups different foods that go with the same things: kimchi
+  # is judged as pickles, a caponata as a ratatouille.
   defp word(food, info) do
     text =
       cond do
+        info.role in [:kimchi, :vegetable_stew] or info.label == "crauti" -> info.label
         info.band == "V" and is_binary(info.family) -> info.family
         info.role == :dry_ragu -> "ragù di legumi"
         info.role == :mash -> "purè"
@@ -394,10 +410,12 @@ defmodule Dispensa.Plates do
   defp steps_for([]), do: ["Prepara gli ingredienti seguendo le confezioni e componi il piatto."]
 
   defp steps_for(pieces) do
-    # Whatever takes longest goes first, so that everything is ready together.
+    # Whatever takes longest goes first, so that everything is ready together. In
+    # a tie the base does: its water has to boil while the rest is sliced.
     ordered =
-      Enum.sort_by(pieces, fn {_, info, _} ->
-        {info.band == "T" and minutes(info.role) < 6, -minutes(info.role)}
+      Enum.sort_by(pieces, fn {food, info, _} ->
+        minutes = minutes(food, info)
+        {info.band == "T" and minutes < 6, -minutes, info.band != "B"}
       end)
 
     labels = Map.new(ordered, fn {_, info, _} -> {known(info.role), info.label} end)

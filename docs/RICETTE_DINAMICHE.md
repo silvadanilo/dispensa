@@ -14,7 +14,7 @@ Stato locale del 22 dicembre 2026. Vedi anche [guida utente](../README.md#come-n
 
 ## Tecniche e quantità
 
-Dosi iniziali per una persona. Quantità in grammi salvo indicazione in ml. I tempi **attivi / totali** in minuti sono stime di sviluppo per una porzione. Rispettare le istruzioni del prodotto. Le 25 tecniche del menù richiedono tutti gli ingredienti indicati, salvo quelli esplicitamente facoltativi. In [dispensa](CUCINA_CON_LE_SCORTE.md) si possono omettere o sostituire alcune parti e si aggiungono 44 tecniche. Le varianti sono quelle prodotte con `Kitchen.initial()` e il catalogo incluso, prima di applicare le preferenze di una cucina specifica.
+Dosi iniziali per una persona. Quantità in grammi salvo indicazione in ml. I tempi **attivi / totali** in minuti sono stime di sviluppo per una porzione. Rispettare le istruzioni del prodotto. Dove il totale ha due valori, il primo vale con la pasta di legumi. Le 25 tecniche del menù richiedono tutti gli ingredienti indicati, salvo quelli esplicitamente facoltativi. In [dispensa](CUCINA_CON_LE_SCORTE.md) si possono omettere o sostituire alcune parti e si aggiungono 44 tecniche. Le varianti sono quelle prodotte con `Kitchen.initial()` e il catalogo incluso, prima di applicare le preferenze di una cucina specifica.
 
 | Famiglia e varianti | Pasto e modalità | Quantità di partenza e tecnica | Minuti |
 |---|---|---|---:|
@@ -29,8 +29,8 @@ Dosi iniziali per una persona. Quantità in grammi salvo indicazione in ml. I te
 | `bowl` · 12 | Pranzo o cena, Zero cucina | Quinoa o basmati cotti 160, ceci o lenticchie sgocciolati 140, pomodorini 100, hummus 50. Edamame pronti 100 facoltativi. | 5 / 5–7 |
 | `insalata-farro` · 4 | Pranzo o cena, Zero cucina | Farro già cotto 250, legumi sgocciolati 150, fagiolini cotti 100, olive denocciolate 25, succo di limone 12 ml, olio 7. | 5 / 5 |
 | `panino-edamame` · 4 | Pranzo o cena, Zero cucina | Pane 130, edamame già cotti 130, insalata già lavata 30, pomodorini 100, limone 12 ml, olio 10. Gli edamame si schiacciano e si condiscono a freddo. | 5 / 5 |
-| `pasta-pesto` · 12 | Pranzo o cena, Veloce | Pasta secca 100, pesto vegano 40, pomodorini 125. Condimento fuori dal fuoco. | 5 / 20 |
-| `pasta-legumi` · 12 | Pranzo o cena, Con calma | Pasta secca 90, legumi sgocciolati 140, pomodoro 150, soffritto surgelato 40, olio 8. Si evita la crema dello stesso legume presente nella pasta. | 10 / 25 |
+| `pasta-pesto` · 12 | Pranzo o cena, Veloce | Pasta secca 100, pesto vegano 40, pomodorini 125. Condimento fuori dal fuoco. | 5 / 15–20 |
+| `pasta-legumi` · 12 | Pranzo o cena, Con calma | Pasta secca 90, legumi sgocciolati 140, pomodoro 150, soffritto surgelato 40, olio 8. Si evita la crema dello stesso legume presente nella pasta. | 10 / 20–25 |
 | `pasta-ragu` · 12 | Pranzo o cena, Con calma | Pasta secca 90, tofu 130, pomodoro 160, soffritto surgelato 45, olio 8. Tofu sbriciolato e rosolato prima di aggiungere il pomodoro. | 12 / 30 |
 | `riso-tofu` · 4 | Pranzo o cena, Con calma | Basmati secco 85, tofu 150, carote o broccoli cotti 160, crema di arachidi 20, tamari o salsa di soia 10 ml e limone 10 ml. | 12 / 30 |
 | `gallette` · 6 | Spuntino, Zero cucina | Gallette di riso 40, crema di arachidi 22 e confettura 25. Preparare subito prima di servire. | 3 / 3 |
@@ -39,7 +39,7 @@ Dosi iniziali per una persona. Quantità in grammi salvo indicazione in ml. I te
 | `riso-mais` · 12 | Pranzo o cena, Zero cucina | Riso da riscaldare 200, legumi sgocciolati 150, mais 100, tahina 20 e limone 12 ml. | 5 / 7 |
 | `panino-hummus` · 12 | Pranzo o cena, Zero cucina | Pane 125, hummus 100, pomodorini 90, carote 75 e insalata già lavata 25. | 5 / 5 |
 | `panino-burger` · 12 | Pranzo o cena, Veloce | Pane 110, burger di soia 110 da cuocere, hummus 50, pomodorini 90 e insalata 35. | 5 / 15 |
-| `pasta-hummus` · 12 | Pranzo o cena, Veloce | Pasta secca 95, hummus 75, pomodorini 90 e limone 8 ml. Stemperare con acqua di cottura. | 5 / 20 |
+| `pasta-hummus` · 12 | Pranzo o cena, Veloce | Pasta secca 95, hummus 75, pomodorini 90 e limone 8 ml. Stemperare con acqua di cottura. | 5 / 15–20 |
 | `patate-legumi` · 4 | Pranzo o cena, Con calma | Patate 300, legumi 160, pomodoro 150, soffritto 35 e olio 8. Patate a dadini in umido. | 12 / 40 |
 | `riso-legumi` · 8 | Pranzo o cena, Con calma | Riso 85, legumi cotti 150, verdure 140, pomodoro 120, soffritto 35 e olio 8. | 10 / 30 |
 | `insalata-patate` · 8 | Pranzo o cena, Zero cucina | Patate cotte al rosmarino 250 da riscaldare, legumi sgocciolati 150, fagiolini cotti 130 e limone 12 ml. | 5 / 10 |
