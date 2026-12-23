@@ -310,7 +310,12 @@ defmodule DispensaWeb.ProductParts do
 
       <h2>Per 100 {@food["unit"]}</h2>
       <.values food={@food} />
-      <p :if={@food["estimated"]} class="muted">
+      <p :if={@food["unit_inferred"]} class="muted">
+        Unità dedotta dal tipo di alimento e dai valori nutrizionali. Verifica sulla confezione che la tabella sia per 100 {@food[
+          "unit"
+        ]}.
+      </p>
+      <p :if={@food["estimated"] && !@food["unit_inferred"]} class="muted">
         Valori stimati o da verificare sulla confezione.
       </p>
       <.label_details food={@food} personal={@personal} />
@@ -396,7 +401,7 @@ defmodule DispensaWeb.ProductParts do
       <summary>Ingredienti e fonti</summary>
       <div class="stack">
         <p :if={@food["evidence"] == "label"}>
-          Open Food Facts riporta il marchio vegan ma non elenca gli ingredienti. Controlla sulla confezione allergeni e ingredienti che vuoi evitare.
+          Open Food Facts riporta il marchio {@food["vegan_mark"] || "vegan"} ma non elenca gli ingredienti. Controlla sulla confezione allergeni e ingredienti che vuoi evitare.
         </p>
         <p :if={@food["evidence"] == "single"}>
           Open Food Facts indica il prodotto come vegano. Dal nome risulta un solo ingrediente, ma manca la lista. Verifica l’etichetta e gli allergeni.

@@ -34,6 +34,8 @@ reviews =
 {foods, counts} = ArchiveCatalog.build(items, links, reviews, catalog)
 IO.inspect(counts, label: "Esito delle 12.563 schede")
 IO.inspect(Enum.frequencies_by(foods, & &1["evidence"]), label: "Evidenza")
+IO.inspect(Enum.count(foods, & &1["unit_inferred"]), label: "Unità dedotta")
+IO.inspect(Enum.count(foods, &(&1["brand"] == "")), label: "Marca assente")
 IO.inspect(Enum.count(foods, &is_nil(&1["pack"])), label: "Formato sconosciuto")
 IO.inspect(Enum.count(foods, &is_number(&1["drained_g"])), label: "Peso sgocciolato")
 IO.inspect(Enum.frequencies(Enum.flat_map(foods, &Dispensa.Stores.outlets/1)), label: "Negozi")

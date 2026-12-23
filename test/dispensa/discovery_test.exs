@@ -52,7 +52,7 @@ defmodule Dispensa.DiscoveryTest do
     for f <- rows do
       # Loose fruit and vegetables have no label: their source is a table.
       assert f["source"] =~ if(f["brand"] == "Generico", do: "tabelle CREA", else: "https://")
-      assert String.trim(f["ingredients"]) != "" or Screen.single?(f)
+      assert String.trim(f["ingredients"]) != "" or Screen.unlisted?(f)
       assert f["unit"] in ~w(g ml)
       assert f["store"] in Dispensa.Stores.labels()
       assert f["pack"] == nil or (is_number(f["pack"]) and f["pack"] > 0)

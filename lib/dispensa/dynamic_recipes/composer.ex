@@ -21,7 +21,15 @@ defmodule Dispensa.DynamicRecipes.Composer do
   @main ~w(lunch dinner)
   @layouts 16
 
-  @pulses [:legume, :edamame, :lupini, :stewed_legume, :split_lentils, :dry_lentils]
+  @pulses [
+    :legume,
+    :edamame,
+    :lupini,
+    :stewed_legume,
+    :split_lentils,
+    :dry_lentils,
+    :dry_split_pulses
+  ]
   @tofu [:tofu, :smoked_tofu, :herb_tofu, :tempeh]
   @seconds [:patty, :soy_burger, :microwave_burger, :falafel, :strips]
   @grains [
@@ -37,11 +45,21 @@ defmodule Dispensa.DynamicRecipes.Composer do
   @potatoes [:warm_potatoes, :oven_potatoes, :potatoes]
   @soups [:ready_soup, :soup_mix, :soup]
   @proteins @pulses ++ @tofu ++ @seconds ++ [:curry, :textured_protein, :slices]
-  @pasta [:pasta, :small_pasta, :filled_pasta, :gnocchi, :polenta]
+  @pasta [:pasta, :fresh_pasta, :small_pasta, :filled_pasta, :gnocchi, :polenta]
   @starches @grains ++
               @potatoes ++
               @pasta ++
-              [:mash, :bread, :flatbread, :frisella, :wrap, :crackers, :curry_rice, :quinoa_mix]
+              [
+                :mash,
+                :bread,
+                :pan_bread,
+                :flatbread,
+                :frisella,
+                :wrap,
+                :crackers,
+                :curry_rice,
+                :quinoa_mix
+              ]
   @vegetables [
     :green_beans,
     :vegetable,
@@ -101,7 +119,7 @@ defmodule Dispensa.DynamicRecipes.Composer do
     :seeds,
     :savory_seeds
   ]
-  @breads [:bread, :flatbread, :frisella, :wrap]
+  @breads [:bread, :pan_bread, :flatbread, :frisella, :wrap]
   @with_soy_sauce @grains ++ @tofu ++ [:edamame, :strips, :textured_protein]
   @nuts [:nuts, :cashews, :pistachios]
   @fruit [:fruit, :fresh_fruit]
@@ -117,14 +135,14 @@ defmodule Dispensa.DynamicRecipes.Composer do
         {@grains, @pulses ++ @tofu ++ @seconds ++ [:curry, :textured_protein]},
         {[:curry_rice], [:legume, :edamame, :tofu, :tempeh, :strips]},
         {[:quinoa_mix], @tofu ++ @seconds},
-        {[:bread], @pulses ++ @tofu ++ @seconds ++ [:slices, :curry]},
+        {[:bread, :pan_bread], @pulses ++ @tofu ++ @seconds ++ [:slices, :curry]},
         {[:flatbread], [:legume, :slices, :strips, :herb_tofu, :smoked_tofu, :stewed_legume]},
         {[:frisella], [:legume, :edamame, :lupini, :stewed_legume, :smoked_tofu, :herb_tofu]},
         {[:wrap], [:legume, :edamame, :stewed_legume, :slices] ++ @tofu ++ @seconds},
         {@potatoes, @tofu ++ @seconds ++ [:legume, :stewed_legume]},
         {[:polenta],
          [:legume, :stewed_legume, :tempeh, :strips, :textured_protein, :dry_lentils]},
-        {[:pasta],
+        {[:pasta, :fresh_pasta],
          @tofu ++
            [:legume, :edamame, :split_lentils, :dry_lentils, :textured_protein, :strips]},
         {[:mash], @tofu ++ @seconds ++ [:legume, :stewed_legume]},
@@ -137,7 +155,8 @@ defmodule Dispensa.DynamicRecipes.Composer do
     %{
       id: "primo",
       cores: [
-        {@grains ++ [:pasta, :gnocchi, :filled_pasta, :polenta, :curry_rice, :quinoa_mix],
+        {@grains ++
+           [:pasta, :fresh_pasta, :gnocchi, :filled_pasta, :polenta, :curry_rice, :quinoa_mix],
          [
            :green_beans,
            :vegetable,
@@ -151,7 +170,8 @@ defmodule Dispensa.DynamicRecipes.Composer do
            :tomato
          ]},
         {[:filled_pasta], [:ready_sauce, :sauce, :pesto, :rich_sauce, :cooking_cream, :oil]},
-        {[:pasta], [:rich_sauce, :savory_spread, :sundried_tomato, :dried_mushrooms]},
+        {[:pasta, :fresh_pasta],
+         [:rich_sauce, :savory_spread, :sundried_tomato, :dried_mushrooms]},
         {[:gnocchi], [:rich_sauce, :savory_spread, :dried_mushrooms]},
         {[:rice, :dry_grain, :slow_grain, :polenta],
          [:ready_sauce, :rich_sauce, :dried_mushrooms, :pesto]},
@@ -377,7 +397,7 @@ defmodule Dispensa.DynamicRecipes.Composer do
         {[:coffee_yogurt], [:cookies, :biscuit, :chocolate, :crispies, :puffed] ++ @nuts},
         {@fruit, [:seeds, :choc_cakes, :bar, :sweet_spread, :nut_spread, :peanut] ++ @nuts},
         {[:puree], [:seeds, :trail_mix, :cookies, :biscuit, :puffed, :cereal] ++ @nuts},
-        {@nuts, [:dried_fruit, :dates, :crunchy_fruit, :chocolate]},
+        {@nuts, [:dried_fruit, :dates, :crunchy_fruit, :chocolate, :chestnuts, :fruit_juice]},
         {[:cakes, :rusks], [:jam, :compote, :sweet_spread, :nut_spread, :peanut]},
         {[:sweet_bread], [:jam, :compote, :sweet_spread, :nut_spread, :peanut, :chocolate]},
         {[:cookies, :biscuit, :bar], [:drink, :choc_drink, :orange_juice]},
@@ -613,7 +633,7 @@ defmodule Dispensa.DynamicRecipes.Composer do
     cocoa = Enum.any?(parts, &cocoa?/1)
 
     not (flavours[:yogurt] == :fruit and cocoa) and
-      not (cocoa and labels[:orange_juice] != nil) and
+      not (cocoa and (labels[:orange_juice] != nil or labels[:fruit_juice] != nil)) and
       not (Enum.count(parts, &cocoa?/1) > 1) and
       labels[:legume] not in List.wrap(flavours[:pasta]) and
       not (Enum.any?(parts, &(&1.role in @soups and &1.label =~ @soup_with_starch)) and
@@ -621,7 +641,10 @@ defmodule Dispensa.DynamicRecipes.Composer do
       not (is_map_key(labels, :savory_spread) and
              (is_map_key(labels, :curry_rice) or is_map_key(labels, :curry))) and
       not (labels[:savory_spread] == "crema al mango e curry" and
-             Enum.any?(parts, &(&1.role in [:pasta, :gnocchi, :polenta, :filled_pasta, :tomato]))) and
+             Enum.any?(
+               parts,
+               &(&1.role in [:pasta, :fresh_pasta, :gnocchi, :polenta, :filled_pasta, :tomato])
+             )) and
       Enum.uniq_by(parts, & &1.label) == parts
   end
 
@@ -670,10 +693,10 @@ defmodule Dispensa.DynamicRecipes.Composer do
       structure in ["tazza", "pane-dolce", "merenda-dolce", "merenda-salata"] ->
         ["Componi al momento di servire, così ogni ingrediente mantiene la sua consistenza."]
 
-      Enum.any?(roles, &(&1 in [:pasta, :gnocchi, :filled_pasta])) ->
+      Enum.any?(roles, &(&1 in [:pasta, :fresh_pasta, :gnocchi, :filled_pasta])) ->
         ["Riunisci tutto in padella o in una ciotola, mescola e servi subito."]
 
-      Enum.any?(roles, &(&1 in [:bread, :flatbread, :frisella])) ->
+      Enum.any?(roles, &(&1 in [:bread, :pan_bread, :flatbread, :frisella])) ->
         ["Disponi tutto nel piatto con la base di pane accanto, oppure farciscila e servi."]
 
       true ->

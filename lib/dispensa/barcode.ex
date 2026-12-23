@@ -164,6 +164,11 @@ defmodule Dispensa.Barcode do
     end
   end
 
+  @doc "An absent serving unit is fine; conflicting serving dimensions are not."
+  def serving_matches?(p, unit) do
+    dimensions(p["serving_size"], p["serving_quantity_unit"]) in [[], [unit]]
+  end
+
   defp single_unit([unit]) when unit in ["g", "ml"], do: unit
   defp single_unit(_), do: nil
 

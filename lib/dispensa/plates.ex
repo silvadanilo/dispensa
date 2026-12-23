@@ -38,6 +38,7 @@ defmodule Dispensa.Plates do
     curry: {200, 240},
     split_lentils: {60, 85},
     dry_lentils: {60, 85},
+    dry_split_pulses: {60, 80},
     chickpea_flour: {70, 90},
     vegetable: {150, 300},
     fresh_vegetable: {150, 300},
@@ -59,6 +60,7 @@ defmodule Dispensa.Plates do
     pickled: {60, 120},
     kimchi: {40, 90},
     pasta: {50, 100},
+    fresh_pasta: {80, 125},
     rice: {50, 90},
     slow_grain: {50, 90},
     dry_grain: {50, 85},
@@ -78,6 +80,7 @@ defmodule Dispensa.Plates do
     warm_potatoes: {125, 250},
     oven_potatoes: {150, 250},
     bread: {50, 110},
+    pan_bread: {55, 85},
     wrap: {100, 120},
     flatbread: {75, 125},
     frisella: {45, 90},
@@ -133,7 +136,7 @@ defmodule Dispensa.Plates do
 
       is_number(pack) and (info.perishable or info.band in ["U", "V"]) ->
         case for {a, b} <- @fractions, q = pack * a / b, q >= low and q <= high, do: tidy(q) do
-          [] -> steps(low, high, 3, 10)
+          [] -> steps(low, high, 3, if(info.role == :fresh_pasta, do: 5, else: 10))
           found -> found |> Enum.uniq() |> Enum.sort()
         end
 

@@ -22,6 +22,9 @@ defmodule Dispensa.Breakfasts do
     crispies: {~w(crispies)a, 1},
     oats: {~w(oats)a, 1},
     drink: {~w(drink choc_drink)a, 2},
+    juice: {~w(fruit_juice)a, 1},
+    chestnuts: {~w(chestnuts)a, 1},
+    cocoa: {~w(cocoa)a, 1},
     fruit: {~w(fruit fresh_fruit)a, 4},
     nuts: {~w(nuts cashews pistachios)a, 2},
     cream: {~w(peanut nut_spread)a, 2},
@@ -50,6 +53,7 @@ defmodule Dispensa.Breakfasts do
     {"breakfast", "ciotola-proteica", 3, yogurt: 200, crispies: 25, cereal: 30, fruit: 120},
     {"breakfast", "ciotola-avena", 6, yogurt: 200, oats: 45, fruit: 120, nuts: 12},
     {"breakfast", "porridge", 10, oats: 50, drink: 230, fruit: 120, nuts: 12},
+    {"breakfast", "porridge-cacao", 10, oats: 50, drink: 230, fruit: 120, cocoa: 5},
     {"breakfast", "porridge-crema", 10, oats: 50, drink: 230, fruit: 110, cream: 15},
     {"breakfast", "porridge-proteico", 10, oats: 45, drink: 250, powder: 20, fruit: 120},
     {"breakfast", "tazza", 2, drink: 230, cereal: 60, fruit: 130},
@@ -70,6 +74,8 @@ defmodule Dispensa.Breakfasts do
     {"snack", "barretta-frutta", 1, bar: 50, fruit: 130},
     {"snack", "tostati-frutta", 1, crunchy: 30, fruit: 130},
     {"snack", "energia", 1, nuts: 18, dried: 25},
+    {"snack", "castagne", 2, chestnuts: 60, nuts: 12},
+    {"snack", "succo", 2, juice: 150, nuts: 18},
     {"snack", "pane-salato", 4, bread: 45, spread: 30, tomato: 80},
     {"snack", "biscotti", 1, cookies: 25, drink: 200},
     {"snack", "dessert", 1, dessert: 125, fruit: 110}
@@ -448,6 +454,16 @@ defmodule Dispensa.Breakfasts do
      ]}
   end
 
+  defp write("porridge-cacao", p) do
+    {"porridge al cacao con #{p.fruit}",
+     [
+       "Sciogli il cacao nella #{p.drink} e aggiungi i fiocchi di avena.",
+       "Cuoci a fuoco basso per circa 5 minuti, mescolando finché il porridge si addensa.",
+       PantryInstructions.fruit(p.fruit),
+       "Versa in una ciotola e aggiungi la frutta."
+     ]}
+  end
+
   defp write("porridge-proteico", p) do
     {"porridge proteico con #{p.fruit}",
      [
@@ -526,6 +542,14 @@ defmodule Dispensa.Breakfasts do
        "Spalma #{the(p[:hummus] || p.spread)} e disponi sopra i pomodorini."
      ]}
   end
+
+  defp write("castagne", p),
+    do: {"#{p.chestnuts} e #{p.nuts}", ["Servi le castagne già cotte con #{p.nuts}."]}
+
+  defp write("succo", p),
+    do:
+      {"#{p.juice} e #{p.nuts}",
+       ["Versa il #{p.juice} in un bicchiere e accompagna con #{p.nuts}."]}
 
   defp write("frutta-secca", p),
     do: {"#{p.fruit} e #{p.nuts}", [PantryInstructions.fruit(p.fruit), "Servi con #{p.nuts}."]}

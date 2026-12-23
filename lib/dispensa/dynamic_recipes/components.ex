@@ -127,6 +127,13 @@ defmodule Dispensa.DynamicRecipes.Components do
       prep:
         "Sciacqua le lenticchie secche e lessale in acqua finché sono tenere. Controlla sulla confezione tempi ed eventuale ammollo."
     },
+    dry_split_pulses: %{
+      dose: 70,
+      effort: 2,
+      total: 60,
+      prep:
+        "Pesa i legumi (%) a secco. Controlla in anticipo se la confezione richiede ammollo e segui le istruzioni. Sciacquali e lessali in acqua nuova per tutto il tempo indicato, fino a completa cottura."
+    },
     chickpea_flour: %{
       dose: 75,
       main: "frittata di ceci",
@@ -139,6 +146,13 @@ defmodule Dispensa.DynamicRecipes.Components do
 
     # Starches
     bread: %{dose: 100, prep: "Affetta il pane e, se vuoi, tostalo."},
+    pan_bread: %{
+      dose: 70,
+      effort: 2,
+      total: 35,
+      prep:
+        "Pesa la farina e impastala con acqua, circa 60 ml ogni 100 g di farina. Fai riposare 15 minuti, stendi dischi sottili e cuocili in padella antiaderente calda su entrambi i lati finché sono cotti anche al centro."
+    },
     frisella: %{
       dose: 90,
       total: 5,
@@ -215,14 +229,14 @@ defmodule Dispensa.DynamicRecipes.Components do
       effort: 1,
       total: 30,
       prep:
-        "Pesa il cereale a secco (%), sciacqualo e lessalo in acqua secondo i tempi della confezione. Scolalo e sgranalo."
+        "Pesa il cereale a secco (%). Verifica l’eventuale ammollo, sciacqualo e lessalo in acqua secondo i tempi della confezione. Scolalo e sgranalo."
     },
     slow_grain: %{
       dose: 75,
       effort: 1,
       total: 50,
       prep:
-        "Pesa il riso integrale a secco, sciacqualo e lessalo secondo i tempi della confezione. Richiede più tempo del riso bianco."
+        "Pesa il cereale a secco (%). Controlla in anticipo se serve ammollo, sciacqualo e lessalo per il tempo indicato sulla confezione."
     },
     couscous: %{
       dose: 75,
@@ -237,6 +251,13 @@ defmodule Dispensa.DynamicRecipes.Components do
       total: 20,
       prep:
         "Pesa la pasta a secco e lessala secondo la confezione. Tieni da parte un po’ di acqua di cottura."
+    },
+    fresh_pasta: %{
+      dose: 110,
+      effort: 1,
+      total: 15,
+      prep:
+        "Pesa la pasta (%) come si presenta nella confezione. Lessala in acqua bollente per il tempo indicato e scolala."
     },
     small_pasta: %{
       dose: 50,
@@ -289,7 +310,7 @@ defmodule Dispensa.DynamicRecipes.Components do
       effort: 1,
       total: 20,
       prep:
-        "Lava e pulisci la verdura (%), tagliala se serve e cuocila in padella con poca acqua finché è tenera."
+        "Se la verdura (%) è fresca, lavala e puliscila. Se è surgelata, segui la confezione. Cuocila completamente secondo le indicazioni, in padella con poca acqua se adatto."
     },
     raw_vegetable: %{
       dose: 130,
@@ -299,7 +320,7 @@ defmodule Dispensa.DynamicRecipes.Components do
     ready_vegetable: %{
       dose: 150,
       total: 6,
-      prep: "Sgocciola la verdura già cotta (%) e scaldala in padella."
+      prep: "Se serve, sgocciola la verdura già cotta (%). Scaldala secondo la confezione."
     },
     seasoned_vegetable: %{
       dose: 100,
@@ -488,6 +509,8 @@ defmodule Dispensa.DynamicRecipes.Components do
     },
     choc_drink: %{dose: 200, prep: "Prepara un bicchiere di %, fredda o tiepida."},
     orange_juice: %{dose: 180, prep: "Versa la bevanda (%) in un bicchiere."},
+    fruit_juice: %{dose: 150, prep: "Versa il % in un bicchiere."},
+    chestnuts: %{dose: 60, prep: "Prepara le castagne seguendo le indicazioni sulla confezione."},
     sweet_bread: %{dose: 75, prep: "Affetta il pane e, se vuoi, tostalo."},
     rusks: %{dose: 40, prep: "Disponi le fette biscottate su un piatto."},
     cakes: %{dose: 35, prep: "Disponi le gallette su un piatto senza sovrapporle."},
@@ -571,6 +594,10 @@ defmodule Dispensa.DynamicRecipes.Components do
   def prep(:strips, "seitan"),
     do:
       "Taglia il seitan a strisce e rosolalo in padella seguendo le istruzioni della confezione."
+
+  def prep(:oven_potatoes, "patate grigliate al rosmarino"),
+    do:
+      "Porta le patate grigliate al rosmarino ancora surgelate a completa cottura seguendo le indicazioni della confezione."
 
   def prep(role, label), do: String.replace(fetch!(role).prep, "%", label)
 

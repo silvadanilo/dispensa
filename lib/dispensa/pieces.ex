@@ -20,6 +20,8 @@ defmodule Dispensa.Pieces do
     ~w(sweet_bread bread rusks)a,
     ~w(yogurt coffee_yogurt plant_dessert silken)a,
     ~w(drink choc_drink orange_juice)a,
+    ~w(fruit_juice orange_juice)a,
+    ~w(chestnuts)a,
     ~w(banana fruit fresh_fruit puree)a,
     ~w(peanut nut_spread nuts cashews pistachios seeds)a,
     ~w(jam compote sweet_spread maple dates dried_fruit crunchy_fruit chocolate cocoa)a,

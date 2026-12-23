@@ -582,17 +582,25 @@ defmodule Dispensa.Plan do
   and ingredients are read: an ingredient the person avoids excludes the product
   even when the name does not mention it.
   """
+  def containing(_, words) when words in [nil, []], do: MapSet.new()
+
   def containing(foods, words) do
-    matching(foods, words, fn food, info ->
-      "#{food["name"]} #{info.label} #{info.family} #{food["ingredients"]}"
-    end)
+    excluded =
+      matching(foods, words, fn food, info ->
+        "#{food["name"]} #{info.label} #{info.family} #{food["ingredients"]} #{food["allergens"]} #{if food["gluten"], do: "glutine"}"
+      end)
+
+    # A vegan mark does not tell us whether a mixed recipe contains an
+    # ingredient the person explicitly avoids.
+    for {id, %{"evidence" => "label", "ingredients" => ""}} <- foods, into: excluded, do: id
   end
 
   # Words that stand for a drawer of the kitchen and not for one kind.
   @groups %{
     "yogurt" => ~w(yogurt coffee_yogurt)a,
     "frutta" => ~w(banana fruit fresh_fruit)a,
-    "legumi" => ~w(legume pulse split_lentils dry_lentils edamame lupini stewed_legume)a,
+    "legumi" =>
+      ~w(legume pulse split_lentils dry_lentils dry_split_pulses edamame lupini stewed_legume)a,
     "verdura" =>
       ~w(vegetable fresh_vegetable raw_vegetable frozen_vegetable frozen_spinach frozen_mushrooms
          ready_vegetable vegetable_stew green_beans artichokes salad leaves tomato carrot)a

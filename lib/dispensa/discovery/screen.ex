@@ -4,6 +4,7 @@ defmodule Dispensa.Discovery.Screen do
   the catalogue. An index entry alone is never sufficient.
   """
   alias Dispensa.Barcode
+  alias Dispensa.Discovery.ArchiveForms
   @animals ~w(en:milk en:eggs en:crustaceans en:molluscs en:fish)
   @conflicts ~w(en:non-vegan en:maybe-vegan en:vegan-status-unknown en:non-vegetarian en:maybe-vegetarian en:vegetarian-status-unknown)
   @missing ~r/\b(inserire|unknown|none|null|ingredients|incomplet\w*|non disponibile|da compilare|non indicat\w*)\b/iu
@@ -163,15 +164,16 @@ defmodule Dispensa.Discovery.Screen do
 
   # A precise plant name plus an explicit OFF label. Do not copy the name
   # into the ingredients field: there is no transcribed list to display.
-  @single ~r/\A(?:mandorle sgusciate|noci sgusciate|nocciole sgusciate|semi di (?:chia|sesamo|girasole)|farina di ceci|farro perlato|orzo perlato|grano saraceno|riso basmati|fiocchi di avena)(?: bio| biologic[oaie])?\z/iu
-  def single?(%{"evidence" => "single", "ingredients" => "", "name" => name, "unit" => "g"})
-      when is_binary(name) do
-    Regex.match?(@single, name)
-  end
+  def single?(%{"archive" => true, "evidence" => "single"} = food),
+    do: ArchiveForms.single(food) != nil
 
   def single?(_), do: false
 
-  def admit(f), do: admit(f, if(single?(f), do: "single", else: "ingredients"))
+  def unlisted?(food) do
+    single?(food) or (food["evidence"] == "label" and ArchiveForms.certified(food) != nil)
+  end
+
+  def admit(f), do: admit(f, if(unlisted?(f), do: f["evidence"], else: "ingredients"))
 
   defp admit(f, evidence) do
     ingredients = f["ingredients"]

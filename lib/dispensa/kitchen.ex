@@ -663,16 +663,23 @@ defmodule Dispensa.Kitchen do
   # Only what is at home, for one meal: the pantry generator also knows how to
   # use remainders and to adapt the directions to them.
   defp from_pantry(body, foods, recipes, %{opts: opts, snapshots: snapshots}, filters) do
+    # Apply the plan before selecting recipes and combining leftovers.
+    # The original stock stays intact, including for previously locked meals.
+    stocked = Map.take(foods, Map.keys(body["stock"]))
+    excluded = stocked |> Plan.containing(body["plan"]["avoid"]) |> MapSet.to_list()
+    pantry = Map.drop(body["stock"], excluded)
+
     opts =
       Map.merge(opts, %{
         stock_only: true,
+        stock: Map.drop(opts.stock, excluded),
         use_food: filters[:use_food],
         max_total: filters[:max_total],
         seen: filters[:seen],
         modes: Map.new(opts.requested, &{&1, filters[:effort] || "any"})
       })
 
-    recipes = DynamicRecipes.expand(recipes, foods, body, true, opts)
+    recipes = DynamicRecipes.expand(recipes, foods, %{body | "stock" => pantry}, true, opts)
     {Planner.portion_plan(foods, Map.values(recipes) ++ snapshots, opts), recipes}
   end
 

@@ -75,7 +75,7 @@ defmodule DispensaWeb.Display do
   ]
   # A pack of pasta lasts for weeks: its fraction says nothing.
   @weighed ~w(pasta small_pasta rice slow_grain dry_grain buckwheat couscous polenta mash
-              split_lentils dry_lentils oats flakes porridge_mix cereal yeast oil seeds
+              split_lentils dry_lentils dry_split_pulses pan_bread oats flakes porridge_mix cereal yeast oil seeds
               savory_seeds protein_powder peanut nut_spread nuts bread sweet_bread soy_sauce
               tahini jam cocoa)a
 
@@ -103,9 +103,14 @@ defmodule DispensaWeb.Display do
       end
 
     cond do
-      share -> "#{share}, #{weight}"
-      info.role in ~w(pasta rice slow_grain dry_grain couscous)a -> "#{weight} a secco"
-      true -> weight
+      share ->
+        "#{share}, #{weight}"
+
+      info.role in ~w(pasta rice slow_grain dry_grain couscous dry_split_pulses dry_lentils split_lentils)a ->
+        "#{weight} a secco"
+
+      true ->
+        weight
     end
   end
 

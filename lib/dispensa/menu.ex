@@ -1093,7 +1093,10 @@ defmodule Dispensa.Menu do
 
   # Days an opened pack keeps, and the weight of 100 g left over.
   defp keeping(%{band: "T"}), do: {6, 3.0}
-  defp keeping(%{role: role}) when role in ~w(drink choc_drink orange_juice)a, do: {5, 1.0}
+
+  defp keeping(%{role: role}) when role in ~w(drink choc_drink orange_juice fruit_juice)a,
+    do: {5, 1.0}
+
   defp keeping(%{role: role}) when role in ~w(yogurt coffee_yogurt plant_dessert)a, do: {5, 4.0}
   defp keeping(%{role: role}) when role in ~w(bread sweet_bread wrap flatbread)a, do: {5, 4.0}
   defp keeping(%{role: role}) when role in ~w(tomato carrot potatoes fruit banana)a, do: {7, 1.5}
@@ -1626,7 +1629,22 @@ defmodule Dispensa.Menu do
           o <- Tuple.to_list(ctx.pools[ctx.limits[n]][band]),
           do: Map.put(pieces, band, {o, 0})
 
-    Enum.reject(Enum.map(sizes ++ fewer ++ more, &plate(ctx, n, &1)), &is_nil/1)
+    # A large catalogue makes it easy for the random search to miss the
+    # open pack at home. Try it in a single meal too: it may be too small
+    # to replace every occurrence of the product in better_products/2.
+    at_home =
+      for {id, quantity} <- ctx.opts.stock,
+          quantity > 0,
+          o = ctx.by_id[id],
+          ctx.info[id].perishable and o.minutes <= ctx.limits[n],
+          is_nil(ctx.opts.expiries[id]) or ctx.opts.expiries[id] >= div(n, 4),
+          {current, _} <- [pieces[o.band]],
+          current.id != id,
+          i <- 0..(tuple_size(o.sizes) - 1),
+          elem(elem(o.sizes, i), 0) <= quantity,
+          do: Map.put(pieces, o.band, {o, i})
+
+    Enum.reject(Enum.map(sizes ++ fewer ++ more ++ at_home, &plate(ctx, n, &1)), &is_nil/1)
   end
 
   # ---------------------------------------------------------- other dishes

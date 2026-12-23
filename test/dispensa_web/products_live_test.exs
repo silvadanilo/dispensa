@@ -369,7 +369,7 @@ defmodule DispensaWeb.ProductsLiveTest do
 
     foods = Discovery.current().foods
 
-    assert Stores.counts(foods)["MD"] == 19
+    assert Stores.counts(foods)["MD"] == 38
 
     assert [%{"barcode" => "4058094300502"} = food] =
              Enum.filter(Map.values(foods), &(&1["barcode"] == "4058094300502"))
@@ -422,6 +422,7 @@ defmodule DispensaWeb.ProductsLiveTest do
 
     for {code, text} <- [
           {"8001440132087", "manca la lista"},
+          {"17752275", "V-Label Vegan"},
           {"8017596122452", "Contiene o può contenere glutine"},
           {"8019730009865", "Peso netto 400 g, sgocciolato 240 g"}
         ] do
@@ -429,6 +430,12 @@ defmodule DispensaWeb.ProductsLiveTest do
       view |> element("button[phx-click=archive-open]") |> render_click()
       assert has_element?(view, "#prodotto details.label", text)
     end
+
+    view = open(conn, "?vista=archivio&cerca=8007153006042")
+    view |> element("button[phx-click=archive-open]") |> render_click()
+    assert has_element?(view, "#prodotto", "Unità dedotta")
+    assert has_element?(view, "#prodotto", "per 100 ml")
+    assert has_element?(view, "#prodotto details.label", "manca la lista")
 
     view = open(conn, "?vista=archivio&cerca=8019730036366")
     view |> element("button[phx-click=archive-open]") |> render_click()
