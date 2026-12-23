@@ -38,6 +38,16 @@ defmodule Dispensa.PlatesTest do
         do: {recipe["name"], word, step}
   end
 
+  test "a product can state its own time, checked on its label", %{foods: foods} do
+    food = foods["cotolette-vemondo"]
+    info = Bands.info(food)
+
+    assert info.eligible
+    assert {info.band, info.role} == {"P", :patty}
+    assert Plates.minutes(food, info) == 5
+    assert Plates.minutes(Map.delete(food, "minutes"), info) == 15
+  end
+
   test "no step names a food that is not in the dish, whatever the product", %{foods: foods} do
     # Alone and beside each kind of base, because the closing sentence depends on it.
     beside = [nil, "ld-minestrone", "ld-filone", "ld-piadina", "ld-pinsa", "sedanini", "riso"]

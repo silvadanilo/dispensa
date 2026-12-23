@@ -2,6 +2,10 @@
 
 Ultima verifica del 23 dicembre 2026. Questa pagina integra il [README](../README.md). Verificare sempre i riferimenti Git prima di riprendere il lavoro. Le sezioni numerate riportano lo storico.
 
+## Cotolette impanate Vemondo, 23 dicembre 2026
+
+Ramo `feat/cotolette-vemondo`, in pull request. Non ancora su `master`. Scheda nuova in [catalog.json](../priv/catalog.json) dai dati dell’etichetta: codice 4056489892106, 273 kcal e 10 g di proteine per 100 g. È un prodotto diverso da `off-4056489469087`, che resta solo a mano. Va cotta (`requires_cooking`, `cooked_in_recipe`) ma è pronta in fretta: `minutes: 5`, così entra nei menu automatici e nei pasti da 5 minuti.
+
 ## Seconda proteina a mano, 23 dicembre 2026
 
 Ramo `feat/seconda-proteina`, unito in `master` con la [PR 16](https://github.com/silvadanilo/dispensa/pull/16) dopo il via libera; l’esito del deploy è nelle run di GitHub Actions. Danilo mangia anche due proteine diverse nello stesso pasto: a mano il pulsante è ora «Un’altra proteina», con qualsiasi proteina accanto a quella che c’è, anche se è un legume. La seconda ha circa mezza porzione; una proteina principale aggiunta accanto a soli legumi tiene la sua. I menu automatici non cambiano: affiancano solo i legumi ([Pieces](../lib/dispensa/pieces.ex)).
