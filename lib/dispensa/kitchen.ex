@@ -1113,10 +1113,14 @@ defmodule Dispensa.Kitchen do
   # accepting a click from a potentially stale browser panel.
   def available?(body, recipe, foods) do
     prefs = body["stores"]
+    items = recipe["items"]
 
-    (not prefs["strict"] or Stores.outside_items(recipe["items"], foods, prefs["preferred"]) == []) and
+    (not prefs["strict"] or Stores.outside_items(items, foods, prefs["preferred"]) == []) and
       body["recipe_ratings"][recipe["id"]] != 1 and
-      not Enum.any?(recipe["items"], fn {id, _} -> body["ratings"][id] == 1 end)
+      not Enum.any?(items, fn {id, _} -> body["ratings"][id] == 1 end) and
+      (recipe["mode"] == "manual" or
+         MapSet.size(Plan.containing(Map.take(foods, Map.keys(items)), body["plan"]["avoid"])) ==
+           0)
   end
 
   @doc "Always use up a whole pack of this product in new proposals. Saved meals do not change."

@@ -135,8 +135,8 @@
       Nessuna scheda trovata. Prova a cambiare negozio o ricerca.
     </p>
     <p :if={@archive.total > 0} class="pad archive-note">
-      Schede scritte dalle persone, non controllate da Dispensa. Aprine una per completarla e tenerla
-      tra i tuoi prodotti.
+      Controlla i dati sulla confezione. Puoi completare le schede mancanti e salvarle tra i tuoi
+      prodotti.
     </p>
     <button
       :for={
@@ -153,6 +153,7 @@
         <small :if={item["brand_shops"]}>
           {Enum.join(item["brand_shops"], ", ")}: solo marchio, negozio da verificare
         </small>
+        <small>{archive_status(item, @foods, @body["foods"])}</small>
       </span>
       <.icon name="next" size={20} />
     </button>

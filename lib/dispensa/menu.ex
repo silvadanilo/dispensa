@@ -1789,7 +1789,7 @@ defmodule Dispensa.Menu do
     if rem(n, 2) == 1, do: same, else: same ++ without(state, ctx, n, nil)
   end
 
-  defp variants(ctx, _, n, %{pieces: pieces}) do
+  defp variants(ctx, state, n, %{pieces: pieces, kind: kind}) do
     sizes =
       for {band, {o, i}} <- pieces, j <- 0..(tuple_size(o.sizes) - 1), j != i do
         Map.put(pieces, band, {o, j})
@@ -1803,22 +1803,31 @@ defmodule Dispensa.Menu do
           o <- Tuple.to_list(ctx.pools[ctx.limits[n]][band]),
           do: Map.put(pieces, band, {o, 0})
 
-    # A large catalogue makes it easy for the random search to miss the
-    # open pack at home. Try it in a single meal too: it may be too small
-    # to replace every occurrence of the product in better_products/2.
-    at_home =
-      for {id, quantity} <- ctx.opts.stock,
-          quantity > 0,
-          o = ctx.by_id[id],
-          ctx.info[id].perishable and o.minutes <= ctx.limits[n],
-          is_nil(ctx.opts.expiries[id]) or ctx.opts.expiries[id] >= div(n, 4),
+    # A single portion can finish a pack that would not cover every meal
+    # in better_products/2. For a repeated plate, also try other ingredients
+    # already on the week's list, without shopping for another variety.
+    repeated = state.dishes[{:main, kind}] > 1
+
+    swaps =
+      for {id, o} <- ctx.by_id,
+          o.minutes <= ctx.limits[n],
           {current, _} <- [pieces[o.band]],
           current.id != id,
+          amount = swap_amount(ctx, state, o, repeated),
+          is_nil(ctx.opts.expiries[id]) or ctx.opts.expiries[id] >= div(n, 4),
           i <- 0..(tuple_size(o.sizes) - 1),
-          elem(elem(o.sizes, i), 0) <= quantity,
+          amount == :any or elem(elem(o.sizes, i), 0) <= amount,
           do: Map.put(pieces, o.band, {o, i})
 
-    Enum.reject(Enum.map(sizes ++ fewer ++ more ++ at_home, &plate(ctx, n, &1)), &is_nil/1)
+    Enum.reject(Enum.map(sizes ++ fewer ++ more ++ swaps, &plate(ctx, n, &1)), &is_nil/1)
+  end
+
+  defp swap_amount(ctx, state, o, repeated) do
+    cond do
+      repeated and o.band != "T" and match?([_ | _], state.uses[o.id]) -> :any
+      ctx.info[o.id].perishable -> ctx.opts.stock[o.id]
+      true -> nil
+    end
   end
 
   # ---------------------------------------------------------- other dishes

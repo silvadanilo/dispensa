@@ -367,7 +367,7 @@ defmodule DispensaWeb.ProductParts do
       </div>
     </dl>
     <p :if={is_nil(@food["salt"]) or is_nil(@food["fiber"])} class="muted">
-      Il trattino vuol dire che l’etichetta non lo dichiara.
+      Il trattino indica un dato mancante nella scheda.
     </p>
     """
   end

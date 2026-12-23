@@ -179,6 +179,29 @@ defmodule Dispensa.OffersTest do
     refute Enum.any?(offers.home ++ offers.longer, &uses?(&1, "tempeh"))
   end
 
+  test "a vegan mark without ingredients cannot override a plan exclusion in any list", c do
+    tofu = "off-17752275"
+    kitchen = body(%{tofu => 300, "riso" => 150, "carote" => 250})
+    assert tofu in Offers.starters(kitchen, c.foods, "dinner")
+    assert [offer | _] = find(c, kitchen, %{with: [tofu]}).home
+    assert uses?(offer, tofu)
+
+    saved = Map.put(offer.recipe, "name", "Cena speciale")
+    c = %{c | recipes: Map.put(c.recipes, saved["id"], saved)}
+    assert [_] = find(c, kitchen, %{query: "cena speciale"}).book
+
+    excluded = put_in(kitchen, ["plan", "avoid"], ["sesamo"])
+    refute tofu in Offers.starters(excluded, c.foods, "dinner")
+    assert find(c, excluded, %{query: "cena speciale", home: false}).book == []
+
+    assert find(c, excluded, %{with: [tofu], home: false}) == %{
+             home: [],
+             longer: [],
+             shop: [],
+             book: []
+           }
+  end
+
   test "a dish is found by its name or by its products, however they are written", c do
     kitchen = body(@pantry)
     wanted = Enum.sort(["sedanini", "tofu-affumicato", @stew])
@@ -309,6 +332,8 @@ defmodule Dispensa.OffersTest do
     strict = &Map.put(&1, "stores", %{"preferred" => ["Tigros"], "strict" => true})
     assert {:shops, shops} = why.(strict, "sedanini di lenticchie")
     assert "Lidl" in shops and "Tigros" not in shops
+    assert {:shops, ["Carrefour", "Eurospin"]} = why.(strict, "seitan")
+    assert why.(strict, "seitan inesistente") == nil
     # What is at home can be cooked, wherever it was bought.
     assert why.(&put_in(strict.(&1), ["stock", "sedanini"], 250), "sedanini") == nil
 

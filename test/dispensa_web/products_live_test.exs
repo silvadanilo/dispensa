@@ -121,6 +121,23 @@ defmodule DispensaWeb.ProductsLiveTest do
     assert has_element?(view, "#prodotto", "circa 160 g")
   end
 
+  test "foods avoided in the plan remain searchable but never recommended", %{conn: conn} do
+    ready(
+      &(&1
+        |> Map.put("stores", %{"preferred" => ["MD"], "strict" => true})
+        |> put_in(["plan", "avoid"], ["legumi", "lenticchie", "borlotti", "fave"]))
+    )
+
+    view = open(conn)
+    shown = ids(view, "section[aria-label^='Mai provati'] .row")
+    excluded = Dispensa.Plan.containing(Discovery.current().foods, body()["plan"]["avoid"])
+    assert shown != []
+    assert Enum.all?(shown, &(&1 not in excluded))
+    id = "off-8019730056692"
+    assert id in excluded
+    assert id in ids(search(view, "8019730056692"), "section[aria-label=Risultati] .row")
+  end
+
   test "browsing by kind and paging never change the kitchen", %{conn: conn} do
     ready()
     before = Kitchen.load(:home)
@@ -391,10 +408,12 @@ defmodule DispensaWeb.ProductsLiveTest do
     assert has_element?(view, "section[aria-label=Archivio]", "Nessuna scheda")
     search(view, "8019730069524")
     assert has_element?(view, "#negozio-archivio option[value=MD][selected]")
+    assert has_element?(view, "button[phx-click=archive-open]", "In catalogo")
     view |> element("button[phx-click=archive-open]") |> render_click()
     assert has_element?(view, "#prodotto", "MD")
     refute has_element?(view, "#nuovo")
     view = open(conn, "?vista=archivio&negozio=MD&cerca=8019730113685")
+    assert has_element?(view, "button[phx-click=archive-open]", "Da completare")
     view |> element("button[phx-click=archive-open]") |> render_click()
     assert has_element?(view, "#nuovo select[name=store] option[value=MD][selected]")
     assert Kitchen.load(:home) == before
@@ -492,6 +511,7 @@ defmodule DispensaWeb.ProductsLiveTest do
              Map.values(saved.body["foods"])
 
     assert Map.delete(before.body, "foods") == Map.delete(saved.body, "foods")
+    assert has_element?(view, "button[phx-click=archive-open]", "Tra i tuoi prodotti")
     assert conn |> card(code) |> has_element?("#prodotto", "Zuppa di prova")
     # A card that is already in the catalogue opens the product, not a form.
     assert conn |> card("4260718291510") |> has_element?("#prodotto", "Cornetti di lenticchie")

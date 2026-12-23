@@ -12,7 +12,19 @@ defmodule DispensaWeb.ProductsLive do
   import DispensaWeb.Parts
   import DispensaWeb.ProductParts, only: [product_sheet: 1, place: 1]
 
-  alias Dispensa.{Bands, Barcode, Discovery, Finder, Kitchen, Nutrients, Planner, Plates, Product}
+  alias Dispensa.{
+    Bands,
+    Barcode,
+    Discovery,
+    Finder,
+    Kitchen,
+    Nutrients,
+    Plan,
+    Planner,
+    Plates,
+    Product
+  }
+
   alias Dispensa.Discovery.{Archive, Ranking}
   alias Dispensa.Stores
   alias DispensaWeb.{Board, ProductParts}
@@ -130,10 +142,12 @@ defmodule DispensaWeb.ProductsLive do
   # Never tried, sold where the person shops and usable in a plate.
   defp best(a) do
     preferred = a.body["stores"]["preferred"]
+    avoided = Plan.containing(a.foods, a.body["plan"]["avoid"])
 
     pairs =
       for {id, food} <- a.foods,
           food["store"] != "Base",
+          id not in avoided,
           is_nil(a.body["ratings"][id]),
           (a.body["stock"][id] || 0) <= 0,
           not is_map_key(a.body["foods"] || %{}, id),
@@ -307,6 +321,16 @@ defmodule DispensaWeb.ProductsLive do
       reference = draft["code"] && !food["barcode"] && item["source"] == draft["source"]
       if !item["duplicate_of"] && (code || reference), do: id
     end)
+  end
+
+  defp archive_status(item, foods, personal) do
+    draft = Archive.draft(item, "", [])
+
+    case existing(foods, draft, draft) do
+      nil -> "Da completare"
+      id when is_map_key(personal, id) -> "Tra i tuoi prodotti"
+      _ -> "In catalogo"
+    end
   end
 
   @impl true
