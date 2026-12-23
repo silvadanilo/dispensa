@@ -157,4 +157,49 @@ defmodule DispensaWeb.InventionLiveTest do
     {:ok, view, _} = live(conn, "/?giorno=#{day}&pasto=colazione")
     refute has_element?(view, "a", "Inventa un piatto")
   end
+
+  test "an old proposal follows the choices of now", %{conn: conn, tomorrow: day} do
+    simulate(invents())
+    ready()
+    view = conn |> open(day) |> start()
+    say(view, "Tre idee")
+    dish = id("Pasta golosa")
+    before = Kitchens.meal(body(), day, "dinner")
+    button = ".dish button[phx-click=choose]"
+    assert has_element?(view, button)
+
+    change = fn change ->
+      doc = Kitchen.load(:home)
+      {:ok, _} = Kitchen.save(doc, change.(doc.body))
+      view = open(conn, day)
+      refute has_element?(view, button)
+      render_click(view, "choose", %{"id" => dish})
+      assert Kitchens.meal(body(), day, "dinner") == before
+      view
+    end
+
+    # The dish needs more pasta than there is.
+    view = change.(&Map.put(&1, "home_only", true))
+    assert has_element?(view, ".dish .caution", "manca qualcosa in casa")
+    refused = &Map.merge(&1, %{"home_only" => false, "ratings" => %{"sedanini" => 1}})
+    assert has_element?(change.(refused), ".dish .caution", "hai escluso")
+    avoided = &put_in(Map.put(&1, "ratings", %{}), ["plan", "avoid"], ["tofu"])
+    assert has_element?(change.(avoided), ".dish .caution", "hai escluso")
+  end
+
+  test "after midnight the meal of yesterday does not change", %{conn: conn, tomorrow: day} do
+    simulate(invents())
+    ready()
+    view = conn |> open(day) |> start()
+    say(view, "Tre idee")
+    yesterday = Date.add(day, -2)
+    before = body()
+
+    :sys.replace_state(view.pid, fn state ->
+      update_in(state.socket, &Phoenix.Component.assign(&1, date: yesterday))
+    end)
+
+    render_click(view, "choose", %{"id" => id("Pasta golosa")})
+    assert body() == before
+  end
 end

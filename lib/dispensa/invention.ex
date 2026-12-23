@@ -20,6 +20,7 @@ defmodule Dispensa.Invention do
     Barcode,
     Consultation,
     Kitchen,
+    Offers,
     Packs,
     Plan,
     Planner,
@@ -298,23 +299,50 @@ defmodule Dispensa.Invention do
   # --------------------------------------------------------------- products
 
   @doc """
+  Why a dish proposed some time ago cannot be chosen now, or nil: a vote, a shop
+  or the pantry may have changed since. `:gone` when a product left the
+  catalogue, `:refused` when the person excluded it, `:shopping` when they want
+  only what is at home and something is missing.
+  """
+  def obstacle(dish, %{body: body, foods: foods, stock: stock, home: home}) do
+    known = Map.take(foods, Map.keys(dish["items"]))
+    allowed = allowed(body, known)
+    at_home? = &((stock[&1] || 0) > 0)
+
+    cond do
+      map_size(known) < map_size(dish["items"]) -> :gone
+      not Enum.all?(known, fn {id, food} -> allowed.(id, food, at_home?.(id)) end) -> :refused
+      home and Offers.lacking(dish["items"], stock) != [] -> :shopping
+      true -> nil
+    end
+  end
+
+  # The choices of the person, for the list of the model and for the final yes.
+  defp allowed(body, foods) do
+    avoid = Plan.containing(foods, body["plan"]["avoid"])
+    shops = body["stores"]["preferred"] || []
+    strict? = body["stores"]["strict"] == true
+
+    fn id, food, home? ->
+      body["ratings"][id] != 1 and id not in avoid and usable?(id, food, home?) and
+        (home? or not (strict? and Stores.outside?(food, shops)))
+    end
+  end
+
+  @doc """
   The products the model can use, by id. First all that is at home, then what
   the person loves, the Vemondo line, ready products, plain pasta and rice, fresh
   vegetables of the month, from the shops of the person.
   """
   def offered(%{body: body, foods: foods, stock: stock, home: home} = meal) do
-    avoid = Plan.containing(foods, body["plan"]["avoid"])
-    prefs = body["stores"]
-    shops = prefs["preferred"] || []
-    strict = prefs["strict"] == true
+    allowed = allowed(body, foods)
+    shops = body["stores"]["preferred"] || []
 
     candidates =
       for {id, food} <- foods,
           {:home, home?} <- [home: (stock[id] || 0) > 0],
           home? or (not home and is_nil(food["duplicate_of"])),
-          body["ratings"][id] != 1 and id not in avoid,
-          usable?(id, food, home?),
-          home? or not (strict and Stores.outside?(food, shops)),
+          allowed.(id, food, home?),
           info = Bands.info(food),
           rank = if(home?, do: 0, else: rank(food, info, body["ratings"][id], shops, meal.date)),
           do: {rank, info.role, id, food}

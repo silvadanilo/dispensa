@@ -125,8 +125,8 @@ defmodule DispensaWeb.InventionLive do
       not open?(a) ->
         put_flash(s, :error, "Questo pasto è già segnato.")
 
-      Enum.any?(dish["items"], fn {food, _} -> not is_map_key(a.foods, food) end) ->
-        put_flash(s, :error, "Un prodotto di questo piatto non è più nel catalogo.")
+      reason = obstacle(a, dish) ->
+        put_flash(s, :error, reason)
 
       true ->
         choose(s, a, Invention.recipe(dish, a.slot))
@@ -169,7 +169,18 @@ defmodule DispensaWeb.InventionLive do
 
   defp act(_, _, s, _), do: s
 
-  defp open?(%{current: %{state: state}}), do: state in [:planned, :empty]
+  # The page can stay open across midnight: a meal of yesterday does not change.
+  defp open?(%{current: %{state: state}} = a),
+    do: state in [:planned, :empty] and Date.compare(a.date, a.today) != :lt
+
+  defp obstacle(a, dish) do
+    case Invention.obstacle(dish, a) do
+      nil -> nil
+      :gone -> "Un prodotto di questo piatto non è più nel catalogo."
+      :refused -> "Questo piatto usa un prodotto che hai escluso."
+      :shopping -> "Per questo piatto manca qualcosa in casa."
+    end
+  end
 
   defp choose(s, a, recipe) do
     meal = %{"id" => recipe["id"], "items" => recipe["items"], "pin" => true}
@@ -277,6 +288,7 @@ defmodule DispensaWeb.InventionLive do
   attr :current, :map, required: true
   attr :day, :map, required: true
   attr :open, :boolean, required: true
+  attr :obstacle, :string, default: nil, doc: "why it cannot be chosen now"
   attr :busy, :boolean, required: true
 
   defp dish_card(%{dish: dish, foods: foods, stock: stock} = assigns) do
@@ -337,8 +349,9 @@ defmodule DispensaWeb.InventionLive do
       <p class="muted">
         Con questo piatto la giornata arriva a {n(@day_kcal)} kcal su {n(@day.target.kcal)}.
       </p>
+      <p :if={@open && @obstacle} class="caution">{@obstacle}</p>
       <button
-        :if={@open}
+        :if={@open and is_nil(@obstacle)}
         type="button"
         class="primary wide"
         phx-click="choose"
