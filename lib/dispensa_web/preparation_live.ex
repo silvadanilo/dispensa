@@ -3,16 +3,8 @@ defmodule DispensaWeb.PreparationLive do
 
   alias Dispensa.{Discovery, Kitchen, Planner, Preparations}
 
-  import DispensaWeb.Display,
-    only: [
-      fmt: 1,
-      icon: 1,
-      nutrition: 1,
-      matches_text?: 2,
-      flash_banner: 1,
-      app_header: 1,
-      leave_message: 0
-    ]
+  import DispensaWeb.Display, only: [fmt: 1, n: 1, matches_text?: 2, leave_message: 0]
+  import DispensaWeb.Parts, only: [icon: 1, shell: 1]
 
   @empty %{"qty" => %{}, "name" => "", "yield" => "", "search" => ""}
 
@@ -171,5 +163,27 @@ defmodule DispensaWeb.PreparationLive do
       _ ->
         put_flash(s, :error, "Salvataggio non riuscito. Riprova.")
     end
+  end
+
+  # ------------------------------------------------------------------ view
+
+  attr :t, :map, required: true
+
+  defp values(assigns) do
+    ~H"""
+    <dl class="macros four">
+      <div :for={
+        {key, name, unit} <- [
+          {:kcal, "Energia", "kcal"},
+          {:protein, "Proteine", "g"},
+          {:carbs, "Carboidrati", "g"},
+          {:fat, "Grassi", "g"}
+        ]
+      }>
+        <dt>{name}</dt>
+        <dd>{n(@t[key])} {unit}</dd>
+      </div>
+    </dl>
+    """
   end
 end

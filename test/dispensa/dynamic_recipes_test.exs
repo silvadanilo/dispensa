@@ -47,10 +47,14 @@ defmodule Dispensa.DynamicRecipesTest do
     assert_in_delta totals.kcal, 464.5, 0.001
     assert_in_delta totals.protein, 14.8, 0.001
 
+    # In the weekly menu the same three products make a breakfast by pieces.
     {:ok, planned} = Kitchen.generate(b, @week, foods, %{})
-    assert Kitchen.meals(planned, @week)["0-breakfast"]["id"] == dish["id"]
-    assert planned["recipes"] == %{dish["id"] => dish}
-    assert DynamicRecipes.candidates(foods, planned) == planned["recipes"]
+    meal = Kitchen.meals(planned, @week)["0-breakfast"]
+    assert Enum.sort(Map.keys(meal["items"])) == ~w(fresh new oats)
+    recipe = planned["recipes"][meal["id"]]
+    assert recipe["slots"] == ["breakfast"] and recipe["total"] <= 5
+    served = for {_, m} <- Kitchen.meals(planned, @week), uniq: true, do: m["id"]
+    assert Enum.sort(Map.keys(planned["recipes"])) == Enum.sort(served)
     assert Kitchen.fill_missing(planned, @week, foods, %{}, ~D[2026-12-21]) == planned
     assert {:ok, ^planned} = Kitchen.generate(b, @week, foods, %{})
   end
@@ -112,36 +116,22 @@ defmodule Dispensa.DynamicRecipesTest do
     assert preferred.(put_in(target, ["stock", "oats"], 65))["oats"]
   end
 
-  test "store, time and vote exclusions explain gaps without bypassing them", %{
-    foods: foods,
-    b: b
-  } do
-    [id] = Map.keys(DynamicRecipes.candidates(foods, b))
+  test "shops and votes are never bypassed to fill a meal", %{foods: foods, b: b} do
+    {:ok, planned} = Kitchen.generate(b, @week, foods, %{})
+    %{"id" => id} = Kitchen.meals(planned, @week)["0-breakfast"]
 
-    for {body, mode, reason} <- [
-          {put_in(b, ["stores"], %{"strict" => true, "preferred" => ["Tigros"]}), "any", :stores},
-          {put_in(b, ["ratings", "fresh"], 1), "instant", :ratings},
-          {put_in(b, ["recipe_ratings", id], 1), "express", :ratings},
-          {b, "cook", :time}
-        ] do
-      {:ok, planned} = Kitchen.generate(body, @week, foods, %{}, {:week, mode})
-      assert Kitchen.meals(planned, @week) == %{}
-      assert planned["recipes"] == %{}
+    elsewhere = put_in(b, ["stores"], %{"strict" => true, "preferred" => ["Tigros"]})
+    {:ok, empty} = Kitchen.generate(elsewhere, @week, foods, %{})
+    assert Kitchen.meals(empty, @week) == %{}
+    assert empty["recipes"] == %{}
 
-      opts = %{
-        stores: body["stores"],
-        ratings: body["ratings"],
-        recipe_ratings: body["recipe_ratings"]
-      }
+    {:ok, without} = Kitchen.generate(put_in(b, ["ratings", "fresh"], 1), @week, foods, %{})
+    assert Kitchen.meals(without, @week) != %{}
+    refute Kitchen.sum(Kitchen.meals(without, @week), without["recipes"])["fresh"]
 
-      assert Planner.missing_reason(
-               foods,
-               Map.values(DynamicRecipes.candidates(foods, body)),
-               "breakfast",
-               mode,
-               opts
-             ) == reason
-    end
+    vetoed = put_in(planned, ["recipe_ratings", id], 1)
+    {:ok, other} = Kitchen.generate(vetoed, @week, foods, %{})
+    refute Enum.any?(Kitchen.meals(other, @week), fn {_, m} -> m["id"] == id end)
   end
 
   test "stock-only swaps check every amount and never debit until logged", %{foods: foods, b: b} do
@@ -184,21 +174,23 @@ defmodule Dispensa.DynamicRecipesTest do
       planned
       |> put_in(["weeks", @week, "meals", "0-breakfast", "pin"], true)
       |> Kitchen.toggle_done(@week, "1-breakfast", planned["recipes"])
-      |> put_in(["weekly_modes"], %{"2-breakfast" => "instant"})
-      |> put_in(["weeks", @week, "modes", "2-breakfast"], "cook")
+      |> put_in(["weekly_modes"], %{"2-breakfast" => "5"})
+      |> put_in(["weeks", @week, "modes", "2-breakfast"], "skip")
 
+    kept = Map.take(Kitchen.meals(locked, @week), ~w(0-breakfast 1-breakfast))
     revised = put_in(foods, ["new", "requires_cooking"], true)
     {:ok, next} = Kitchen.generate(locked, @week, revised, locked["recipes"])
+    assert Kitchen.meals(next, @week) == kept
 
-    assert Kitchen.meals(next, @week) ==
-             Map.take(Kitchen.meals(locked, @week), ~w(0-breakfast 1-breakfast))
+    for {_, %{"id" => id}} <- kept do
+      assert next["recipes"][id] == locked["recipes"][id]
+    end
 
-    assert next["recipes"] == locked["recipes"]
     assert next["stock"] == locked["stock"]
     filled = Kitchen.fill_missing(next, @week, foods, %{}, ~D[2026-12-21])
     refute Kitchen.meals(filled, @week)["2-breakfast"]
     assert Kitchen.meals(filled, @week)["3-breakfast"]
-    assert Kitchen.exceptions(filled, @week) == %{{2, "breakfast"} => "cook"}
+    assert Kitchen.exceptions(filled, @week) == %{{2, "breakfast"} => "skip"}
   end
 
   test "the two original v1 families keep their pre-extension recipe IDs and saved votes", %{b: b} do
@@ -216,7 +208,7 @@ defmodule Dispensa.DynamicRecipesTest do
       assert [^id] = Map.keys(DynamicRecipes.candidates(available, b))
       rejected = put_in(b, ["recipe_ratings", id], 1)
       {:ok, planned} = Kitchen.generate(rejected, @week, available, %{})
-      assert Kitchen.meals(planned, @week) == %{}
+      refute Enum.any?(Kitchen.meals(planned, @week), fn {_, m} -> m["id"] == id end)
     end
   end
 
@@ -259,34 +251,16 @@ defmodule Dispensa.DynamicRecipesTest do
       assert slot in planned["recipes"][m["id"]]["slots"]
     end
 
-    for slot <- ~w(breakfast lunch dinner) do
+    for {slot, least} <- [{"breakfast", 2}, {"lunch", 5}, {"dinner", 5}] do
       ids = for i <- 0..6, do: Kitchen.meals(planned, @week)["#{i}-#{slot}"]["id"]
-      assert length(Enum.uniq(ids)) >= 3
+      assert length(Enum.uniq(ids)) >= least
     end
   end
 
-  test "a stocked bowl can omit the topping, and an instant week combines curated and new dishes",
-       %{b: b} do
+  test "a stocked bowl can omit the topping", %{b: b} do
     foods = Kitchen.catalog("catalog")
     recipes = Kitchen.catalog("recipes")
     b = put_in(b, ["stores"], %{"strict" => true, "preferred" => ~w(Lidl Tigros Esselunga)})
-    {:ok, planned} = Kitchen.generate(b, @week, foods, recipes, {:week, "instant"})
-    assert map_size(Kitchen.meals(planned, @week)) == 28
-
-    families = MapSet.new(Map.values(planned["recipes"]), & &1["template"])
-    assert Enum.any?(~w(yogurt pane-frutta), &MapSet.member?(families, &1))
-    assert Enum.any?(~w(bowl insalata-farro panino-edamame), &MapSet.member?(families, &1))
-
-    assert MapSet.subset?(
-             families,
-             MapSet.new(
-               ~w(yogurt bowl pane-frutta tartine insalata-farro insalata-cereali panino-edamame crema-legumi gallette riso-mais)
-             )
-           )
-
-    assert Enum.any?(Kitchen.meals(planned, @week), fn {_, m} ->
-             Map.has_key?(recipes, m["id"])
-           end)
 
     stock = %{"quinoa" => 160, "ceci" => 140, "pomodorini" => 100, "hummus" => 50}
     swap = {:swap, {0, "lunch"}, "instant", true}
@@ -345,7 +319,7 @@ defmodule Dispensa.DynamicRecipesTest do
     today = ~D[2026-12-27]
     next = Kitchen.fill_missing(b, @week, catalogue, %{}, today)
     assert %{"6-breakfast" => meal} = Kitchen.meals(next, @week)
-    assert Kitchen.items(meal, next["recipes"]) == %{"new" => 200, "oats" => 65, "fresh" => 100}
+    assert Enum.sort(Map.keys(Kitchen.items(meal, next["recipes"]))) == ~w(fresh new oats)
     assert Kitchen.fill_missing(next, @week, catalogue, %{}, today) == next
   end
 
@@ -389,7 +363,7 @@ defmodule Dispensa.DynamicRecipesTest do
              Kitchen.generate(b, @week, foods, %{}, put_elem(tuesday, 3, false), ~D[2026-12-21])
   end
 
-  test "same-name products compete on confirmed whole-pack cost, then stock and expiry before truncation",
+  test "between products of the same kind the one at home, expiring or known to cost less comes first",
        %{foods: foods, b: b} do
     alternatives =
       for i <- 1..8, into: foods do
@@ -435,7 +409,8 @@ defmodule Dispensa.DynamicRecipesTest do
       Kitchen.meals(next, @week)["1-breakfast"]["items"]
     end
 
-    assert pick.(b)["alternate-8"]
+    # One of ten equal boxes: every week another one, never two.
+    assert Enum.count(pick.(b), fn {id, _} -> id not in ~w(new fresh) end) == 1
     assert pick.(budget)["oats"]
     assert pick.(put_in(budget, ["ratings", "oats"], 1))["alternate-8"]
     assert pick.(put_in(budget, ["stock", "alternate-3"], 65))["alternate-3"]
@@ -444,11 +419,10 @@ defmodule Dispensa.DynamicRecipesTest do
     change = %{"after" => 1000, "unit" => "g", "expiry" => "2026-12-22"}
     urgent = put_in(stocked, ["imports", "sample", "changes"], %{"alternate-1" => change})
     assert pick.(urgent)["alternate-1"]
-    assert pick.(put_in(urgent, ["stock", "alternate-1"], 999))["alternate-8"]
 
-    assert pick.(put_in(urgent, ["imports", "sample", "changes", "alternate-1", "expiry"], @week))[
-             "alternate-8"
-           ]
+    # Once expired it is no longer counted at home.
+    past = put_in(urgent, ["imports", "sample", "changes", "alternate-1", "expiry"], @week)
+    refute pick.(past)["alternate-1"]
   end
 
   test "a second pack with the same label is kept for swaps and variant votes", %{
@@ -463,11 +437,16 @@ defmodule Dispensa.DynamicRecipesTest do
     assert alternate["items"]["other"]
     assert alternate["name"] == original["name"]
     refute alternate["id"] == original["id"]
-    {:ok, planned} = Kitchen.generate(b, @week, foods, %{})
-    assert Kitchen.meals(planned, @week)["0-breakfast"]["id"] == original["id"]
-    swap = {:swap, {0, "breakfast"}, "instant", false}
-    {:ok, next} = Kitchen.generate(planned, @week, foods, %{}, swap)
-    assert Kitchen.meals(next, @week)["0-breakfast"]["id"] == alternate["id"]
+    # With both packs at home, a swap offers the one not on the plate.
+    b = Map.put(b, "stock", Map.new(foods, fn {id, _} -> {id, 500} end))
+    swap = {:swap, {0, "breakfast"}, "5", true}
+    monday = ~D[2026-12-21]
+    {:ok, first} = Kitchen.generate(b, @week, foods, %{}, swap, monday)
+    {:ok, next} = Kitchen.generate(first, @week, foods, %{}, swap, monday)
+    shown = &Kitchen.meals(&1, @week)["0-breakfast"]["id"]
+
+    assert Enum.sort([shown.(first), shown.(next)]) ==
+             Enum.sort([original["id"], alternate["id"]])
   end
 
   test "excluded flavours cannot crowd an eligible second pack out of a breakfast", %{
@@ -485,9 +464,11 @@ defmodule Dispensa.DynamicRecipesTest do
         {Map.put(catalog, id, f), put_in(b, ["ratings", id], 1)}
       end)
 
+    assert Enum.any?(DynamicRecipes.candidates(catalog, b), fn {_, r} -> r["items"]["other"] end)
     {:ok, planned} = Kitchen.generate(b, @week, catalog, %{})
-    assert map_size(Kitchen.meals(planned, @week)) == 7
-    assert Kitchen.sum(Kitchen.meals(planned, @week), %{})["other"] == 7 * 65
+    used = Kitchen.sum(Kitchen.meals(planned, @week), planned["recipes"])
+    assert used["other"] || used["oats"]
+    refute Enum.any?(used, fn {id, _} -> String.starts_with?(id, "unwanted") end)
   end
 
   test "a rounded-down portion can use a smaller stock even if identical packs are outside the shortlist",

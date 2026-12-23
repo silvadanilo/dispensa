@@ -46,6 +46,13 @@ config :phoenix, :filter_parameters, [
 
 config :logger, level: :info
 
+if config_env() == :test do
+  # Tests check the rules of a menu, not how good it is.
+  config :dispensa, Dispensa.Menu, steps: 600
+  # Every test has its own database transaction.
+  config :dispensa, Dispensa.Discovery, cache: false
+end
+
 if config_env() == :prod do
   # The VPS runs all discovery. Keep barcode lookups on a separate queue.
   config :dispensa, Oban,
@@ -58,6 +65,7 @@ if config_env() == :prod do
          {"@reboot", Dispensa.Discovery.Worker, args: %{task: "start"}},
          {"13 3 * * *", Dispensa.Discovery.Worker, args: %{task: "index"}},
          {"43 3,11,19 * * *", Dispensa.Discovery.Worker, args: %{task: "koro"}},
+         {"23 4 * * *", Dispensa.Pairings.Refresh},
          {"* * * * *", Dispensa.Discovery.Worker, args: %{task: "barcode"}}
        ]}
     ]

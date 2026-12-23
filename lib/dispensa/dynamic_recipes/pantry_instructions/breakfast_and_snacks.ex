@@ -1,6 +1,7 @@
 defmodule Dispensa.DynamicRecipes.PantryInstructions.BreakfastAndSnacks do
   @moduledoc "Preparation steps for flexible breakfasts and snacks."
-  import Dispensa.DynamicRecipes.PantryInstructions, only: [dish: 2, season: 1]
+  alias Dispensa.DynamicRecipes.PantryInstructions
+  import PantryInstructions, only: [dish: 2, fruit: 1, season: 1]
 
   def build("biscotti", _) do
     dish(["Biscotti morbidi di banana e avena"], [
@@ -410,25 +411,11 @@ defmodule Dispensa.DynamicRecipes.PantryInstructions.BreakfastAndSnacks do
     ])
   end
 
-  defp fruit_base(%{fruit: "mela"}),
-    do:
-      "Lava la mela e togli il torsolo. Grattugiane metà raccogliendo il succo nella ciotola, poi taglia il resto a dadini."
-
-  defp fruit_base(%{fruit: "banana"}),
-    do: "Sbuccia la banana. Schiacciane metà sul fondo della ciotola e affetta il resto."
-
-  defp fruit_base(%{fruit: "lamponi freschi"}),
-    do:
-      "Sciacqua i lamponi e asciugali delicatamente. Schiacciane metà nella ciotola per ottenere una salsa."
+  defp fruit_base(%{fruit: fruit}), do: PantryInstructions.fruit_base(fruit)
 
   defp fruit_base(%{puree: puree}),
     do: "Mescola la #{puree} e distribuiscila sul fondo di una ciotola."
 
   defp juice("spremuta di arancia"), do: "la spremuta di arancia"
   defp juice(label), do: "il " <> label
-
-  defp fruit("mela"), do: "Lava la mela, elimina il torsolo e tagliala a dadini."
-  defp fruit("banana"), do: "Sbuccia la banana e tagliala a rondelle."
-  defp fruit("lamponi freschi"), do: "Sciacqua i lamponi e asciugali delicatamente."
-  defp fruit(nil), do: nil
 end

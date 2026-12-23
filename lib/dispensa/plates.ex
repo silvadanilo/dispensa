@@ -1,0 +1,376 @@
+defmodule Dispensa.Plates do
+  @moduledoc """
+  A plate in pieces: a protein, a vegetable, a base and a finishing touch.
+
+  This module knows how much of each piece makes a serving and how to turn the
+  chosen pieces into a readable dish with a name, a time and its steps. Which
+  pieces go together, and on which day, is decided by `Dispensa.Menu`.
+
+  Fresh food is served in halves, thirds or whole packs, because that is how it
+  is bought and finished. Dry food is weighed.
+  """
+  alias Dispensa.{Bands, Portions}
+  alias Dispensa.DynamicRecipes.{Components, Composer}
+
+  @main ~w(lunch dinner)
+
+  # Grams or millilitres that make sense for one adult eating about 2,100 kcal.
+  @doses %{
+    tofu: {120, 200},
+    smoked_tofu: {90, 200},
+    herb_tofu: {90, 200},
+    ready_tofu: {90, 200},
+    tempeh: {87, 200},
+    patty: {75, 200},
+    falafel: {90, 200},
+    strips: {80, 175},
+    slices: {45, 100},
+    soy_burger: {110, 110},
+    microwave_burger: {100, 200},
+    textured_protein: {40, 60},
+    dry_ragu: {45, 90},
+    dry_chunks: {45, 60},
+    legume: {115, 270},
+    pulse: {115, 270},
+    edamame: {100, 200},
+    lupini: {70, 140},
+    stewed_legume: {200, 350},
+    curry: {200, 240},
+    split_lentils: {60, 85},
+    dry_lentils: {60, 85},
+    chickpea_flour: {70, 90},
+    vegetable: {150, 300},
+    fresh_vegetable: {150, 300},
+    raw_vegetable: {100, 200},
+    carrot: {80, 150},
+    frozen_vegetable: {150, 300},
+    frozen_spinach: {150, 300},
+    frozen_mushrooms: {150, 300},
+    seasoned_mushrooms: {150, 300},
+    ready_vegetable: {130, 300},
+    seasoned_vegetable: {90, 200},
+    vegetable_stew: {180, 375},
+    green_beans: {110, 250},
+    artichokes: {100, 200},
+    salad: {50, 100},
+    leaves: {50, 100},
+    tomato: {100, 250},
+    corn: {80, 140},
+    pickled: {60, 120},
+    kimchi: {40, 90},
+    pasta: {50, 100},
+    rice: {50, 90},
+    slow_grain: {50, 90},
+    dry_grain: {50, 85},
+    buckwheat: {50, 85},
+    couscous: {50, 85},
+    polenta: {50, 80},
+    mash: {40, 80},
+    gnocchi: {165, 250},
+    filled_pasta: {125, 125},
+    grain: {105, 250},
+    farro: {105, 250},
+    warm_rice: {100, 250},
+    warm_grain: {105, 250},
+    curry_rice: {125, 250},
+    quinoa_mix: {110, 220},
+    potatoes: {200, 350},
+    warm_potatoes: {125, 250},
+    oven_potatoes: {150, 250},
+    bread: {50, 110},
+    wrap: {100, 120},
+    flatbread: {75, 125},
+    frisella: {45, 90},
+    yeast: {5, 10},
+    oil: {5, 10},
+    lemon: {10, 15},
+    pesto: {20, 30},
+    hummus: {40, 70},
+    tahini: {12, 20},
+    soy_sauce: {10, 10},
+    olives: {25, 40},
+    sundried_tomato: {20, 30},
+    ready_sauce: {90, 150},
+    rich_sauce: {40, 60},
+    sauce: {100, 150},
+    mayo: {12, 20},
+    savory_spread: {20, 30},
+    salsa: {40, 65},
+    seeds: {10, 15},
+    savory_seeds: {10, 15},
+    savory_nuts: {15, 25},
+    ready_soup: {300, 500},
+    soup: {300, 500},
+    soup_mix: {250, 500},
+    ready_meal: {200, 260},
+    marinara: {375, 375}
+  }
+
+  @fractions [{2, 1}, {1, 1}, {2, 3}, {1, 2}, {1, 3}, {1, 4}, {1, 5}, {1, 6}]
+
+  @doc "Roles that can be a piece of a lunch or dinner, by band."
+  def roles, do: Map.keys(@doses)
+  def role?(role), do: is_map_key(@doses, role)
+
+  @doc """
+  The servings to choose from, smallest first. `scale` follows the energy of
+  the person's meals: bases move the most, vegetables do not move.
+  """
+  def sizes(food, info, scale \\ 1.0, whole \\ false) do
+    {low, high} = range(info.role, info.label, info.band, scale)
+    {low, high} = if info.band == "B", do: dry(food, info, {low, high}), else: {low, high}
+    pack = info.piece
+
+    cond do
+      info.role == :wrap ->
+        [Portions.base(:wrap, food, 100)]
+
+      low == high ->
+        [low]
+
+      whole && Portions.whole_pack(food) ->
+        [Portions.whole_pack(food)]
+
+      is_number(pack) and (info.perishable or info.band in ["U", "V"]) ->
+        case for {a, b} <- @fractions, q = pack * a / b, q >= low and q <= high, do: tidy(q) do
+          [] -> steps(low, high, 3, 10)
+          found -> found |> Enum.uniq() |> Enum.sort()
+        end
+
+      info.band in ["B", "P"] ->
+        steps(low, high, 5, 5)
+
+      true ->
+        steps(low, high, 2, if(high <= 30, do: 1, else: 5))
+    end
+  end
+
+  # Carrots by the plateful, or a pack of salad per person, are arithmetic and
+  # not a dish.
+  defp range(role, label, band, scale) do
+    {low, high} =
+      if label == "carote", do: @doses.carrot, else: Map.get(@doses, role, {50, 150})
+
+    factor =
+      case band do
+        "B" -> scale |> :math.pow(1.3) |> min(1.7) |> max(0.7)
+        "P" -> scale |> :math.pow(0.6) |> min(1.4) |> max(0.85)
+        "U" -> scale |> min(1.3) |> max(0.8)
+        _ -> 1.0
+      end
+
+    if low == high, do: {low, high}, else: {low * min(factor, 1.15), high * factor}
+  end
+
+  # Breads come soft or dry. Half a pack of carasau has the energy of two
+  # plates of pasta: what counts is the flour, not the weight.
+  @soft 285
+  defp dry(%{"kcal" => kcal}, %{role: role}, {low, high})
+       when role in [:bread, :flatbread, :wrap] and kcal > @soft,
+       do: {low * @soft / kcal, high * @soft / kcal}
+
+  defp dry(_, _, range), do: range
+
+  defp steps(low, high, count, unit) do
+    for i <- 0..(count - 1) do
+      round((low + (high - low) * i / (count - 1)) / unit) * unit
+    end
+    |> Enum.map(&max(&1, unit))
+    |> Enum.uniq()
+  end
+
+  # Whole grams, rounded down: three thirds never ask for a second pack.
+  defp tidy(q), do: floor(q)
+
+  @doc """
+  Whether a ready dish takes a base beside it. Bread goes with a soup, nothing
+  goes with a pizza or with a ready meal that already has its own.
+  """
+  def base_fits?(nil, _), do: true
+  def base_fits?(_, nil), do: true
+  def base_fits?(%{role: role}, _) when role in [:marinara, :ready_meal], do: false
+  def base_fits?(_, base), do: base.family in ~w(pane friselle focaccia)
+
+  # How usual a base is on an Italian table, in the points of the planner:
+  # pasta and rice are for every week, carasau bread is for once in a while.
+  @usual %{
+    "pasta" => -2.0,
+    "pasta di legumi" => -1.5,
+    "riso" => -1.5,
+    "pane" => -0.5,
+    "cereali" => -0.5,
+    "patate" => -0.5,
+    "cous cous" => 0.0,
+    "piadina" => 0.0,
+    "gnocchi" => 0.5,
+    "purè" => 0.5,
+    "polenta" => 0.5,
+    "pasta ripiena" => 1.0,
+    "friselle" => 1.0,
+    "focaccia" => 1.0,
+    "riso al curry" => 1.0
+  }
+  def usual(family), do: Map.get(@usual, family, 0.0)
+
+  @doc "Estimated minutes from the fridge to the table for one piece."
+  def minutes(role), do: Components.fetch!(known(role)).total
+  def effort(role), do: Components.fetch!(known(role)).effort
+  def taste(role), do: Components.fetch!(known(role)).taste
+  def cuisine(role), do: Components.fetch!(known(role)).cuisine
+
+  # Three catalogue roles have no component of their own.
+  @alias %{
+    pulse: :legume,
+    dry_ragu: :textured_protein,
+    dry_chunks: :textured_protein,
+    ready_tofu: :herb_tofu,
+    buckwheat: :dry_grain,
+    kimchi: :pickled,
+    marinara: :flatbread
+  }
+  defp known(role), do: Map.get(@alias, role, role)
+
+  @doc """
+  A complete recipe from the chosen pieces, `[{food, info, quantity}]`. The ID
+  depends on the products only: the same dish in a larger serving keeps its
+  votes and its history.
+  """
+  def recipe(pieces) do
+    pieces = Enum.sort_by(pieces, fn {food, info, _} -> {Bands.order(info.band), food["id"]} end)
+    ids = for {food, _, _} <- pieces, do: food["id"]
+    known = Enum.filter(pieces, fn {_, info, _} -> role?(info.role) end)
+    efforts = for {_, info, _} <- known, do: effort(info.role)
+    total = known |> Enum.map(fn {_, i, _} -> minutes(i.role) end) |> Enum.max(fn -> 5 end)
+
+    effort =
+      if Enum.count(efforts, &(&1 == 1)) > 2, do: 2, else: Enum.max(efforts, fn -> 0 end)
+
+    %{
+      "id" => id(ids),
+      "template" => "piatto",
+      "name" => title(pieces),
+      "slots" => @main,
+      "mode" => Enum.at(~w(instant express cook), effort),
+      "minutes" => min(total, Enum.at([5, 5, 12], effort)),
+      "total" => total,
+      "items" => Map.new(pieces, fn {food, _, q} -> {food["id"], q} end),
+      "steps" => steps_for(known)
+    }
+  end
+
+  def id(ids) do
+    digest = :crypto.hash(:sha256, Enum.join(Enum.sort(ids), "|"))
+    "piatto-" <> (digest |> binary_part(0, 12) |> Base.url_encode64(padding: false))
+  end
+
+  @doc """
+  The name a person would give the plate: "Tortiglioni al ragù di legumi con
+  funghi", "Tempeh con broccoli e riso", "Piadina con falafel e insalata".
+  """
+  def title(pieces) do
+    by = Map.new(pieces, fn {food, info, _} -> {info.band, {info.family, word(food, info)}} end)
+    protein = by["P"] || by["C"]
+    greens = by["V"]
+    touch = by["T"]
+
+    names =
+      case by["B"] do
+        _ when is_map_key(by, "U") ->
+          with_side(name(by["U"]), [name(protein), name(greens), name(by["B"]), name(touch)])
+
+        {family, base}
+        when family in ["pasta", "pasta di legumi", "gnocchi", "polenta", "pasta ripiena"] ->
+          dressed(base, protein, greens, touch)
+
+        {family, base} when family in ["piadina", "focaccia", "friselle"] ->
+          with_side(base, [name(protein), name(greens)])
+
+        {"pane", bread} ->
+          if match?({family, _} when family in ["burger", "affettato", "impanati"], protein),
+            do: with_side("panino", [name(protein), name(greens)]),
+            else: with_side(join([name(protein), name(greens)]), [bread])
+
+        base ->
+          sides = [name(greens), name(base)]
+          sides = if Enum.any?(sides), do: sides, else: [name(touch)]
+          with_side(name(protein) || name(greens), sides)
+      end
+
+    capitalize(names || "Pasto")
+  end
+
+  defp dressed(base, protein, greens, touch) do
+    {sauce, rest} =
+      case {protein, touch} do
+        {{"ragù", _}, _} -> {" al ragù di legumi", nil}
+        {_, {"pesto" <> _, _}} -> {" al pesto", protein}
+        _ -> {"", protein}
+      end
+
+    with_side(base <> sauce, [name(rest), name(greens)])
+  end
+
+  defp with_side(nil, names), do: join(names)
+
+  defp with_side(main, names) do
+    case join(names) do
+      nil -> main
+      sides -> main <> " con " <> sides
+    end
+  end
+
+  defp join(names) do
+    case names |> Enum.reject(&is_nil/1) |> Enum.uniq() do
+      [] -> nil
+      [one] -> one
+      many -> Enum.join(Enum.drop(many, -1), ", ") <> " e " <> List.last(many)
+    end
+  end
+
+  defp name(nil), do: nil
+  defp name({_, word}), do: word
+
+  @noise ~r/\s*\b(bio|biologic[oaie]|vegan[oaie]?|100%|senza glutine|al naturale|surgelat[oaie]|n\. ?\d+)\b/iu
+  # The family says it better than a commercial name: "funghi", "ratatouille".
+  defp word(food, info) do
+    text =
+      cond do
+        info.band == "V" and is_binary(info.family) -> info.family
+        info.role == :dry_ragu -> "ragù di legumi"
+        info.role == :mash -> "purè"
+        true -> info.label || Bands.short(food)
+      end
+
+    clean =
+      text |> String.split(",") |> List.last() |> String.replace(@noise, "") |> String.trim()
+
+    clean = if String.length(clean) < 3, do: text, else: clean
+    String.downcase(String.first(clean)) <> String.slice(clean, 1..-1//1)
+  end
+
+  defp steps_for([]), do: ["Prepara gli ingredienti seguendo le confezioni e componi il piatto."]
+
+  defp steps_for(pieces) do
+    # Whatever takes longest goes first, so that everything is ready together.
+    ordered =
+      Enum.sort_by(pieces, fn {_, info, _} ->
+        {info.band == "T" and minutes(info.role) < 6, -minutes(info.role)}
+      end)
+
+    labels = Map.new(ordered, fn {_, info, _} -> {known(info.role), info.label} end)
+    roles = ordered |> Enum.map(fn {_, info, _} -> known(info.role) end) |> Enum.uniq()
+
+    structure =
+      if Enum.any?(pieces, &match?({_, %{band: "U"}, _}, &1)) and
+           not Enum.any?(pieces, &match?({_, %{role: :marinara}, _}, &1)),
+         do: "zuppa",
+         else: "piatto"
+
+    {_, steps} =
+      Composer.directions(%{structure: structure, roles: Enum.map(roles, &{&1, 0})}, labels)
+
+    steps
+  end
+
+  defp capitalize(<<first::utf8, rest::binary>>), do: String.upcase(<<first::utf8>>) <> rest
+end

@@ -1,12 +1,12 @@
 {
   "id": "/",
-  "name": "Dispensa · Menù vegetali",
+  "name": "Dispensa",
   "short_name": "Dispensa",
   "lang": "it",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#f8f7f1",
-  "theme_color": "#164b3c",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
   "icons": [
     {"src": "/art/icon-192.png", "type": "image/png", "sizes": "192x192", "purpose": "any"},
     {"src": "/art/icon-512.png", "type": "image/png", "sizes": "512x512", "purpose": "any"},

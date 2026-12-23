@@ -3,6 +3,8 @@ defmodule Dispensa.DynamicRecipes.Templates do
   A technique fixes the roles, base serving, active time and compatible
   products. The order of the roles is part of the persisted variant ID.
   """
+  alias Dispensa.DynamicRecipes.PantryInstructions
+
   @main ~w(lunch dinner)
   @templates [
     # The weekly planner uses these complete. Only a pantry request
@@ -273,19 +275,22 @@ defmodule Dispensa.DynamicRecipes.Templates do
   # Apply constraints on a single role before shortlisting products.
   def accepts?("c-" <> _, :vegetable, label), do: label == "broccoli"
   def accepts?("c-" <> _, :tofu, label), do: label == "tofu"
-  def accepts?("crema-cacao", :fruit, fruit), do: fruit in ["banana", "lamponi freschi"]
+
+  def accepts?("crema-cacao", :fruit, fruit),
+    do: fruit in ["banana", "lamponi freschi", "fragole", "mirtilli"]
+
   def accepts?("legumi-sugo", :ready_sauce, label), do: label != "ragù alla bolognese vegan"
   def accepts?("insalata-pesto", :legume, label), do: label not in ["fagioli neri", "piselli"]
   def accepts?("bowl-kimchi", :grain, grain), do: grain in ["basmati", "quinoa"]
   def accepts?("zuppa", :nuts, nuts), do: nuts in ["mandorle", "nocciole", "noci"]
   def accepts?("pasta-tofu", :tofu, label), do: label == "tofu"
   def accepts?("pane-pomodoro", :bread, bread), do: not String.contains?(bread, "morbido")
-  def accepts?("porridge", :fruit, fruit), do: fruit in ["banana", "mela"]
+  def accepts?("porridge", :fruit, fruit), do: fruit not in ["uva", "ananas", "kiwi"]
   def accepts?("mele-calde", :fruit, fruit), do: fruit == "mela"
-  def accepts?("pane-caldo", :fruit, fruit), do: fruit in ["mela", "banana"]
+  def accepts?("pane-caldo", :fruit, fruit), do: fruit in ["mela", "banana", "pere"]
 
   def accepts?(id, :fruit, fruit) when id in ["frullato", "frullato-avena"],
-    do: fruit in ["mela", "lamponi freschi"]
+    do: fruit != "banana"
 
   def accepts?(id, :vegetable, label)
       when id in ["tempeh-contorno", "burger-contorno", "pasta-limone", "cereali-verdure"],
@@ -332,7 +337,7 @@ defmodule Dispensa.DynamicRecipes.Templates do
     {name, steps} =
       if template[:flexible] do
         labels = Map.new(parts, &{&1.role, &1.label})
-        Dispensa.DynamicRecipes.PantryInstructions.build(template, labels)
+        PantryInstructions.build(template, labels)
       else
         instructions(template.id, Enum.map(parts, & &1.label))
       end
@@ -391,16 +396,9 @@ defmodule Dispensa.DynamicRecipes.Templates do
   end
 
   defp instructions("yogurt", [base, cereal, fruit]) do
-    prep =
-      case fruit do
-        "banana" -> "Sbuccia la banana e tagliala a rondelle."
-        "mela" -> "Lava la mela, elimina il torsolo e tagliala a dadini."
-        _ -> "Sciacqua delicatamente i lamponi e asciugali."
-      end
-
     {"#{String.capitalize(base)}, #{cereal} e #{fruit}",
      [
-       prep,
+       PantryInstructions.fruit(fruit),
        "Versa la base di soia in una ciotola, distribuisci la frutta e aggiungi i cereali solo al momento di servire."
      ]}
   end
@@ -421,6 +419,7 @@ defmodule Dispensa.DynamicRecipes.Templates do
         "banana" -> "Sbuccia la banana e ricava delle fette sottili in diagonale."
         "mela" -> "Lava la mela, togli il torsolo e affettala finemente con la buccia."
         "lamponi freschi" -> "Sciacqua i lamponi e asciugali senza schiacciarli."
+        _ -> PantryInstructions.fruit(fruit)
       end
 
     {"#{String.capitalize(bread)} con crema di arachidi, #{fruit} e bevanda di #{drink}",
@@ -447,11 +446,11 @@ defmodule Dispensa.DynamicRecipes.Templates do
      ]}
   end
 
-  defp instructions("panino-edamame", [bread, _, _, _, _, _]) do
-    {"Panino con edamame al limone e pomodorini (#{bread})",
+  defp instructions("panino-edamame", [bread, _, leaves, _, _, _]) do
+    {"Panino con edamame al limone, pomodorini e #{leaves} (#{bread})",
      [
        "Sgocciola gli edamame già cotti e sgusciati. Schiacciali grossolanamente con una forchetta, poi condiscili con olio e succo di limone.",
-       "Lava i pomodorini, tagliali a fettine e scolali. Fodera il pane con le foglie di insalata già lavata per trattenere i succhi.",
+       "Lava i pomodorini, tagliali a fettine e scolali. Fodera il pane con #{leaves} già pronta da mangiare, che trattiene i succhi.",
        "Distribuisci il composto di edamame sul pane, premilo leggermente e aggiungi i pomodorini. Chiudi il panino e taglialo in due."
      ]}
   end
@@ -466,20 +465,11 @@ defmodule Dispensa.DynamicRecipes.Templates do
   end
 
   defp instructions("porridge", [_, drink, fruit, _]) do
-    prep =
-      case fruit do
-        "banana" ->
-          "Taglia la banana sbucciata a rondelle. Falle dorare su entrambi i lati in una padella antiaderente calda."
-
-        "mela" ->
-          "Taglia la mela senza torsolo a dadini. Falli ammorbidire in padella con poca acqua, poi alza la fiamma per dorarli."
-      end
-
     {"Porridge con bevanda di #{drink}, #{fruit} e crema di arachidi",
      [
-       prep,
+       PantryInstructions.warm_fruit(fruit),
        "Tosta brevemente i fiocchi in un pentolino. Versa la bevanda di #{drink} e cuoci a fuoco dolce per il tempo indicato sulla confezione. Mescola finché i fiocchi sono morbidi e aggiungi acqua se serve.",
-       "Stempera la crema di arachidi con un cucchiaio di porridge caldo. Distribuiscila in superficie e completa con la frutta dorata."
+       "Stempera la crema di arachidi con un cucchiaio di porridge caldo. Distribuiscila in superficie e completa con la frutta."
      ]}
   end
 

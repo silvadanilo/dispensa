@@ -3,7 +3,7 @@ defmodule DispensaWeb.Auth do
   import Bitwise
   import Phoenix.Component, only: [assign: 2]
   import Phoenix.LiveView, only: [attach_hook: 4, redirect: 2]
-  alias Dispensa.{Accounts, Kitchen, Profile}
+  alias Dispensa.{Accounts, Kitchen, Plan}
   alias DispensaWeb.Endpoint
 
   defmodule Session do
@@ -79,11 +79,10 @@ defmodule DispensaWeb.Auth do
       {:cont, socket} ->
         doc = Kitchen.load(socket.assigns.scope)
 
-        if Profile.onboarding?(socket.assigns.scope, doc.body) do
-          {:halt, redirect(socket, to: "/profilo")}
-        else
-          {:cont, assign(socket, doc: doc)}
-        end
+        # Everything starts from the consultation: without a plan there is no menu.
+        if Plan.ready?(doc.body),
+          do: {:cont, assign(socket, doc: doc)},
+          else: {:halt, redirect(socket, to: "/consulenza")}
 
       halt ->
         halt

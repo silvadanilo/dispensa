@@ -95,7 +95,7 @@ defmodule DispensaWeb.ImportRecoveryLiveTest do
     assert has_element?(v, "#personal input[name=pack][value='500']")
     assert has_element?(v, "#personal", @code)
     v |> form("#personal", confirmed: "yes", remember: "yes") |> render_submit()
-    assert has_element?(v, ".imp-status.info", "Scheda privata collegata")
+    assert has_element?(v, "[data-toast=info]", "Scheda privata collegata")
     body = Kitchen.load(:home).body
     assert %{"lidl:limonata zero" => id} = Imports.aliases(body)
     assert body["foods"][id]["barcode"] == @code

@@ -1,1022 +1,1049 @@
-<a class="sr-only" href="#imports">Vai al contenuto</a>
-<div class="lost" role="status">
-  Connessione interrotta. Controlla l’importazione prima di riprovare.
-</div>
-<.app_header
-  back_href="/?tab=pantry"
-  back_label="← In casa"
-  active="pantry"
-  confirm={if @file || @text != "", do: leave_message()}
-/>
-<main id="imports">
-  <div :if={@file} class="imp-bar">
-    <button
-      phx-click="reset"
-      class="secondary"
-      data-confirm="Tornare all’inizio? Le scelte non salvate andranno perse."
-    >
-      Nuova lettura
-    </button>
-  </div>
-  <.flash_banner flash={@flash} class="imp-status" id="import-flash" />
-  <p class="eyebrow">{if @file, do: "Controllo dei prodotti", else: "Scorte e acquisti"}</p>
-  <h1>{if @file, do: "Rivedi l’importazione", else: "Cosa hai in casa?"}</h1>
-  <div :if={!@file} class="imp-start">
-    <section
-      :if={@latest && @mode == :receipt && @text == ""}
-      class="imp-resume"
-      id="latest-receipt"
-    >
-      <% {ref, entry} = @latest %>
-      <div>
-        <strong>Spesa di {money(entry["receipt"]["total_cents"])}</strong>
-        <small>{purchase_label(entry)} · Registrata senza caricare le scorte</small>
-      </div>
-      <button class="primary" phx-click="resume" phx-value-ref={ref} disabled={@busy != nil}>
-        Completa le scorte <.icon name="next" />
-      </button>
-    </section>
-    <p>
-      Leggi uno scontrino o fotografa un ripiano. Decidi tu cosa registrare e quanto aggiungere alle scorte.
-    </p>
-    <div class="imp-selector">
+<.shell active="casa" flash={@flash} confirm={if @file || @text != "", do: leave_message()}>
+  <div id="imports">
+    <header class="head">
+      <.link
+        navigate="/casa"
+        class="back"
+        data-confirm={if @file || @text != "", do: leave_message()}
+      >
+        <.icon name="back" size={20} />In casa
+      </.link>
       <button
-        :for={{kind, label} <- [receipt: "Scontrino", shelf: "Frigo e dispensa"]}
-        class={if kind == @mode, do: "primary", else: "secondary"}
-        phx-click="mode"
-        phx-value-type={kind}
-        aria-pressed={to_string(kind == @mode)}
-        disabled={@busy != nil}
+        :if={@file}
+        phx-click="reset"
+        class="text-btn"
+        data-confirm="Tornare all’inizio? Le scelte non salvate andranno perse."
       >
-        {label}
+        Nuova lettura
       </button>
-    </div>
-    <section class="imp-box">
-      <div id={"capture-#{@mode}"} phx-hook="Capture" phx-update="ignore">
-        <label class="imp-camera">
-          <.icon name="plus" />Scatta o scegli una foto
-          <input type="file" accept="image/*" data-camera />
-        </label>
-        <div hidden data-editor>
-          <p>
-            Inquadra solo {if @mode == :receipt,
-              do: "articoli, sconti, totale e data di acquisto",
-              else: "i prodotti e le etichette"}. Togli dati personali, carte e pagamenti prima dell’invio.
-          </p>
-          <canvas role="img" aria-label="Anteprima del ritaglio"></canvas>
-          <div class="fields">
-            <label :for={
-              {key, name} <- [
-                {"top", "Sopra"},
-                {"bottom", "Sotto"},
-                {"left", "Sinistra"},
-                {"right", "Destra"}
-              ]
-            }>
-              {name}<input type="range" min="0" max="90" value="0" data-edge={key} />
-            </label>
-          </div>
-          <div class="imp-bar">
-            <button type="button" class="secondary" data-rotate>Ruota</button>
-            <button type="button" class="primary" data-send>Leggi ritaglio</button>
-          </div>
-          <button type="button" class="text-btn" data-clear>Rimuovi foto</button>
+    </header>
+    <h1 class="pad">{if @file, do: "Controlla la spesa", else: "Cosa hai comprato?"}</h1>
+    <div :if={!@file} class="imp-start">
+      <section
+        :if={@latest && @mode == :receipt && @text == ""}
+        class="imp-resume"
+        id="latest-receipt"
+      >
+        <% {ref, entry} = @latest %>
+        <div>
+          <strong>Spesa di {money(entry["receipt"]["total_cents"])}</strong>
+          <small>{purchase_label(entry)} · Registrata senza caricare le scorte</small>
         </div>
-        <small data-local role="status"></small>
-      </div>
-      <form phx-change="upload" phx-submit="upload" id="photo-upload" hidden>
-        <.live_file_input upload={@uploads.photo} />
-      </form>
-      <small>
-        La prima lettura avviene sul server di Dispensa. Le foto non vengono salvate nello storico.
-      </small>
-      <p :if={@busy} role="status">Lettura in corso…</p>
-      <div
-        :if={@check && !@busy}
-        id="receipt-check"
-        class={if @check.valid?, do: "imp-check", else: "imp-alert"}
-        role="status"
-      >
-        <strong>
-          {if @check.valid?, do: "Il totale coincide", else: "Lettura da controllare"}
-        </strong>
-        <span :if={@check[:store] || @photo_store} id="detected-store">
-          Supermercato riconosciuto · {@check[:store] || @photo_store}
-        </span>
-        <span :if={@check[:date]} id="detected-date">
-          Data di acquisto · {Calendar.strftime(Date.from_iso8601!(@check.date), "%d/%m/%Y")}
-        </span>
-        <span>{@check.message}</span>
-        <small :if={!@check.valid? && @photo_read}>
-          Verifica che descrizioni e prezzi siano visibili per intero. Puoi cambiare il ritaglio o correggere il testo qui sotto.
-        </small>
-      </div>
-      <details :if={@photo_read && @vision} id="vision-control">
-        <summary>Foto difficile da leggere? Prova con OpenAI</summary>
-        <p>
-          Invia solo il ritaglio mostrato. Il tentativo usa il credito personale di 10 USD condiviso con chat e voce e sostituisce le righe dell’ultima foto.
-        </p>
-        <label class="check">
-          <input type="checkbox" id="consent-photo" />Ho rimosso i dati personali e autorizzo l’invio a OpenAI.
-        </label>
-        <button id="send-vision" class="secondary" type="button" disabled={@busy != nil}>
-          Rileggi con OpenAI
+        <button class="primary" phx-click="resume" phx-value-ref={ref} disabled={@busy != nil}>
+          Completa le scorte <.icon name="next" />
         </button>
-      </details>
-      <.online_control
-        :if={@mode == :receipt}
-        enabled={@doc.body["receipt_search"] == true}
-        busy={@busy}
-      />
-      <form id="transcription" phx-submit="analyze" phx-change="text">
-        <label>
-          Righe lette o scritte a mano <textarea
-            name="text"
-            rows="6"
-            maxlength="32000"
-            required
-            phx-debounce="250"
-            placeholder={
-              if @mode == :receipt,
-                do: "2x Riso basmati 3,50\nSCONTO -0,20\nTOTALE 3,30",
-                else: "2x Ceci al vapore | Marca\nPasta integrale"
-            }
-          >{@text}</textarea>
-        </label>
-        <small :if={@mode == :receipt}>
-          Prezzo complessivo per riga. Indica i pezzi con 2x e scrivi ogni sconto sotto l’articolo. Scrivi TOTALE e l’importo. Puoi controllare la data nel riepilogo.
-        </small>
-        <small :if={@mode == :shelf}>
-          Aggiungi più angolazioni dello stesso ripiano. Usa una riga per prodotto con quantità, nome, marca e codice separati da |. Puoi anche inserire solo il codice. Verifica gli articoli ripetuti.
-        </small>
-        <button class="primary" disabled={@busy != nil}>
-          Controlla le righe <.icon name="next" />
-        </button>
-      </form>
-    </section>
-    <form class="imp-box" id="json-upload" phx-change="upload" phx-submit="upload">
-      <details>
-        <summary>Hai un file JSON di Dispensa?</summary>
-        <label>
-          Apri il file<.live_file_input upload={@uploads.review} disabled={@busy != nil} />
-        </label>
-        <small>dispensa.review.v1 · massimo 512 KiB. L’anteprima non salva nulla.</small>
-      </details>
-    </form>
-  </div>
-  <div :if={@file} id="preview">
-    <p class="imp-lead">
-      {length(@rows)} prodotti · {map_size(@known)} collegati · {Enum.count(
-        @rows,
-        &(&1.match == :excluded && !@others[&1.key])
-      ) + Enum.count(@file["receipt"]["lines"] || [], &is_nil(&1["key"]))} solo spesa<span :if={
-        @others != %{}
-      }> · {map_size(@others)} per altri</span>
-    </p>
-    <div class="imp-jump">
-      <a :if={@quick != [] || @variants != []} href="#quick-stock">Vai alle quantità</a>
-      <a :if={@total.valid? || @source != :scan} href="#links">Schede e corrispondenze</a>
-      <a :if={@inventory != []} href="#inventory">
-        {if @receipt_scan,
-          do: "Modifica quantità a mano",
-          else: "Scorte da confermare · #{length(@inventory)}"}
-      </a>
-      <a :if={@history != []} href="#history">Storico</a>
-    </div>
-    <div :if={@receipt_scan && map_size(@leads) > 0} id="recovery-summary" class="imp-recovery">
-      <% pending = Enum.count(@leads, fn {_, l} -> l.state == :queued end) %>
-      <% found = Enum.count(@leads, fn {_, l} -> l.drafts != [] end) %>
-      <button class="imp-reveal" type="button" phx-click="show-missing">
-        <span>
-          {plural(map_size(@leads), "prodotto da identificare", "prodotti da identificare")}
-        </span>
-        <span>Rivedi <.icon name="next" /></span>
-      </button>
-      <small :if={found > 0}>
-        {plural(found, "riga con proposte da controllare", "righe con proposte da controllare")}
-      </small>
-      <small :if={@looking && pending > 0} role="status">
-        Ricerca in corso per {plural(pending, "riga", "righe")}. Puoi continuare.
-      </small>
-      <small :if={@failed} role="status">Open Food Facts è in pausa. Riprova più tardi.</small>
-      <.online_control enabled={@doc.body["receipt_search"] == true} busy={@busy} />
-    </div>
-    <p :if={@similar != []} class="imp-alert">
-      Possibile doppione. Nello storico ci sono prodotti o importi simili. Controlla prima di confermare.
-    </p>
-    <button :if={@source == :scan && !@item["receipt"]} class="secondary" phx-click="correct">
-      Correggi le righe
-    </button>
-    <section :if={@file["receipt"]} class="imp-box" id="receipt">
-      <h2>{if @item["receipt"], do: "Spesa già registrata", else: "Riepilogo della spesa"}</h2>
-      <small :if={@item["receipt"]}>{purchase_label(@item)}</small>
-      <form
-        :if={@total.valid? && !@item["receipt"]}
-        id="receipt-details"
-        phx-change="receipt"
-        phx-submit="receipt"
-      >
-        <div class="fields">
-          <label>
-            Supermercato <.store_select store={@store} />
-          </label>
-          <label>Data di acquisto<input type="date" name="date" value={@date} /></label>
-        </div>
-        <small :if={
-          @source == :scan && @store != "" &&
-            @store == (@file["receipt"]["store_hint"] || @photo_store)
-        }>
-          Ho riconosciuto {@store} dallo scontrino. Puoi cambiare il supermercato qui.
-        </small>
-        <small :if={@source != :scan && @file["receipt"]["store_hint"] && @store == ""}>
-          Da confermare · {@file["receipt"]["store_hint"]}
-        </small>
-        <small :if={@date == "" && @source == :scan && !@file["receipt"]["date"]}>
-          Data non riconosciuta. Puoi inserirla qui o lasciare il campo vuoto.
-        </small>
-      </form>
-      <form
-        :if={@receipt_scan && @item["receipt"] && @store == ""}
-        id="save-store"
-        phx-submit="set-store"
-      >
-        <input type="hidden" name="ref" value={@ref} />
-        <label>
-          Supermercato
-          <.store_select store={@file["receipt"]["store_hint"] || @photo_store || ""} required />
-        </label>
-        <button class="secondary" phx-disable-with="Salvo…">Salva supermercato</button>
-      </form>
-      <.set_date_form
-        :if={@receipt_scan && @item["receipt"] && @item["receipt"]["date"] in [nil, ""]}
-        ref={@ref}
-      />
-      <div :if={@receipt_scan && @item["changes"]} id="stock-result" class="imp-resume">
-        <% loaded = Enum.count(@item["changes"], fn {_, c} -> !c["undone"] end) %>
-        <strong>
-          {if loaded == 0,
-            do: "Movimento annullato",
-            else: plural(loaded, "prodotto caricato", "prodotti caricati")}
-        </strong>
-        <a href="/?tab=pantry">Vedi in casa <.icon name="next" /></a>
-      </div>
-      <div :if={@total.valid?} class="imp-totals">
-        <div><small>Lordo</small>{money(@total.gross)}</div>
-        <div><small>Sconti</small>−{money(@total.discount)}</div>
-        <div><small>Pagato</small><strong>{money(@total.paid)}</strong></div>
-      </div>
-      <p :if={!@total.valid?} class="imp-alert">
-        {receipt_check(@file).message} Correggi le righe prima di registrare la spesa.
+      </section>
+      <p>
+        Leggi uno scontrino o fotografa un ripiano. Decidi tu cosa registrare e quanto aggiungere alle scorte.
       </p>
-      <details>
-        <summary>Vedi le {length(@file["receipt"]["lines"])} righe originali</summary>
-        <.lines receipt={@file["receipt"]} />
-      </details>
-      <div
-        :for={line <- @file["receipt"]["lines"]}
-        :if={@receipt_scan && is_nil(line["key"])}
-        class="imp-line imp-expense"
-      >
-        <span>{line["raw"]}<small>Solo spesa · Escluso dalle scorte</small></span>
-        <b>{money(line["paid_cents"])}</b>
+      <div class="chips imp-selector">
+        <button
+          :for={{kind, label} <- [receipt: "Scontrino", shelf: "Frigo e dispensa"]}
+          class="chip"
+          phx-click="mode"
+          phx-value-type={kind}
+          aria-pressed={to_string(kind == @mode)}
+          disabled={@busy != nil}
+        >
+          {label}
+        </button>
       </div>
-      <details
-        :if={@receipt_scan && @rows != []}
-        id="ownership"
-        open={!@item["changes"]}
-        phx-mounted={Phoenix.LiveView.JS.ignore_attributes("open")}
-      >
-        <% personal = Costs.personal_cents(@file["receipt"], @others) %>
-        <summary>
-          Prodotti per me · {length(@rows) - map_size(@others)} su {length(@rows)}
-          <small :if={@others != %{}}>La mia parte · {money(personal)}</small>
-          <small :if={@item["changes"]}>Modifica gli articoli ancora da caricare</small>
-        </summary>
-        <p>
-          Togli la spunta agli acquisti per altri. Restano sullo scontrino, fuori dalle tue scorte e dal tuo budget.
-        </p>
-        <small :if={@item["receipt"]}>Le modifiche si salvano subito per questa spesa.</small>
-        <div class="imp-share-list">
-          <div :for={r <- @rows} class="imp-share-row">
-            <button
-              id={"mine-#{r.key}"}
-              type="button"
-              class="imp-share"
-              role="checkbox"
-              aria-checked={if @others[r.key], do: "false", else: "true"}
-              phx-click="ownership"
-              phx-value-ref={@ref}
-              phx-value-key={r.key}
-              phx-value-mine={if @others[r.key], do: "yes", else: "no"}
-              disabled={!!@item["changes"][@item["links"][r.key]]}
-            >
-              <span class="imp-mark" aria-hidden="true">{if !@others[r.key], do: "✓"}</span>
-              <span>
-                <span class="imp-name">{r.product["name"]}</span>
-                <small :if={length(r.lines) > 1 || (r.packages || 0) > 1}>
-                  {if r.packages,
-                    do: "#{r.packages} pezzi",
-                    else: "#{length(r.lines)} righe raggruppate"}
-                </small>
-                <small :if={@others[r.key]}>Per altri</small>
-                <small :if={@item["changes"][@known[r.key]]["undone"]}>Movimento annullato</small>
-                <small :if={
-                  @item["changes"][@known[r.key]] && !@item["changes"][@known[r.key]]["undone"]
-                }>
-                  Movimento già registrato
-                </small>
-              </span>
-              <span>{money(r.paid)}</span>
-            </button>
-            <button
-              :if={r.match != :excluded && !@item["changes"][@known[r.key]]}
-              id={"show-link-#{r.key}"}
-              type="button"
-              class="text-btn imp-link"
-              phx-click="show-link"
-              phx-value-key={r.key}
-            >
-              {if @known[r.key], do: "Cambia scheda", else: "Cerca e collega"}
-              <.icon name="next" />
-            </button>
-          </div>
-        </div>
-        <div class="imp-totals" id="my-total" aria-live="polite">
-          <div><small>La mia parte</small><strong>{money(personal)}</strong></div>
-          <div><small>Per altri</small>{money(@total.paid - personal)}</div>
-        </div>
-      </details>
-      <form
-        :if={!@item["receipt"] || @quick != [] || @variants != []}
-        phx-change="receipt"
-        phx-submit="record"
-        id="record"
-      >
-        <input :if={!@item["receipt"]} type="hidden" name="store" value={@store} />
-        <input :if={!@item["receipt"]} type="hidden" name="date" value={@date} />
-        <% selected_count = Enum.count(@quick, &(&1.key not in @skipped)) %>
-        <input :if={@receipt_scan} type="hidden" name="batch_token" value={@batch_token} />
-        <div :if={@quick != [] || @variants != []} id="quick-stock">
-          <h3>Da aggiungere in dispensa</h3>
-          <div
-            :for={v <- @variants}
-            class="imp-variants"
-            id={"variant-#{v.key}"}
-            role="group"
-            aria-labelledby={"variant-label-#{v.key}"}
-          >
-            <strong id={"variant-label-#{v.key}"}>{v.name}</strong>
-            <p>
-              {if length(v.ids) > 1, do: "Quale hai comprato?", else: "È questo il prodotto?"}
-            </p>
-            <button
-              :if={Enum.any?(@rows, &(&1.key == v.key && &1.identities != []))}
-              type="button"
-              class="text-btn"
-              phx-click="show-link"
-              phx-value-key={v.key}
-            >
-              Confronta anche le schede da completare <.icon name="next" />
-            </button>
-            <button
-              :for={id <- v.ids}
-              type="button"
-              class="imp-variant"
-              phx-click="variant"
-              phx-value-id={id}
-              phx-value-key={v.key}
-              phx-value-token={@batch_token}
-              aria-pressed={if @choices[v.key] == id, do: "true", else: "false"}
-            >
-              <% food = @foods[id] %>
-              <span class="imp-radio" aria-hidden="true"></span>
-              <span>
-                <strong>{food["name"]}</strong>
-                <small>
-                  {food["brand"]} · {v.count} × {pack_label(food)}<span :if={v.count > 1}> = {fmt(v.count * food["pack"])} {food["unit"]}</span>
-                  <span :if={food["barcode"]}>
-                    · EAN …{String.slice(food["barcode"], -4, 4)}
-                  </span>
-                </small>
-                <small :if={food["receipt_confirmation"] && food["nutrition_note"]}>
-                  {food["nutrition_note"]}
-                </small>
-              </span>
-            </button>
-            <label
-              :if={
-                @store != "" && @choices[v.key] &&
-                  Enum.any?(@quick, &(v.key in &1.keys and &1.key not in @skipped))
-              }
-              class="check"
-            >
-              <input
-                type="checkbox"
-                id={"remember-#{v.key}-#{@choices[v.key]}"}
-                name={"remember[#{v.key}]"}
-                value={@choices[v.key]}
-                checked={@remember[v.key] == @choices[v.key]}
-              /> Ricorda questa scelta per i prossimi scontrini {@store}.
-            </label>
-            <small :if={!@choices[v.key]}>
-              Se salti la scelta, questo prodotto resta fuori dalle scorte.
-            </small>
-            <small :if={@choices[v.key]}>
-              Tocca di nuovo la variante per annullare la scelta.
-            </small>
-          </div>
-          <p :if={@quick != []}>
-            Controlla le proposte. Ho contato una confezione per riga, salvo quantità esplicite. Togli la spunta a ciò che hai già caricato o consumato.
-          </p>
-          <label :for={q <- @quick} class="imp-pack" id={"pack-#{q.key}"}>
-            <input type="checkbox" name="keys[]" value={q.key} checked={q.key not in @skipped} />
+      <section class="imp-box">
+        <div id={"capture-#{@mode}"} phx-hook="Capture" phx-update="ignore">
+          <label class="imp-camera">
+            <%!-- Plain markup: a component inside an ignored container is not sent twice. --%>
+            <svg width="36" height="36" viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M4 8h3.500L9 5.500h6L16.500 8H20v11H4zM12 10.500a3 3 0 1 0 0 6a3 3 0 0 0 0-6"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.2"
+                stroke-linejoin="round"
+              />
+            </svg>
             <span>
-              <strong>{@foods[q.id]["brand"]} {@foods[q.id]["name"]}</strong>
-              <small class="imp-raw">
-                <span :if={@known[q.key] == q.id}>Già collegato · </span>{q.descriptions}
-              </small>
-              <small :if={q.net_g}>
-                Per confezione · {fmt(q.net_g)} g netti, {fmt(q.pack)} g sgocciolati
-              </small>
-              <small :if={@foods[q.id]["pack_estimated"]}>
-                Peso indicativo per pezzo. Puoi correggerlo in dispensa.
-              </small>
+              <b>Scatta o scegli una foto</b>
               <small>
-                {q.count} × {fmt(q.pack)} {q.unit} · Aggiungi {fmt(q.after - q.before)} {q.unit}
-              </small>
-              <small>In casa {fmt(q.before)} → {fmt(q.after)} {q.unit}</small>
-              <small :if={Discovery.Screen.requires_cooking?(@foods[q.id])} class="imp-cook">
-                {@foods[q.id]["label_instructions"] || "Da cuocere prima del consumo."}
+                {if @mode == :receipt,
+                  do: "Lo scontrino dritto, tutto dentro",
+                  else: "Un ripiano per volta, con le etichette visibili"}
               </small>
             </span>
+            <input type="file" accept="image/*" data-camera />
           </label>
-          <small>
-            Le righe senza spunta e quelle da identificare restano fuori dalle scorte.
-            <a href="#links">Rivedi i prodotti</a>
-          </small>
-        </div>
-        <p
-          :if={
-            @receipt_scan && @quick == [] && @variants == [] && map_size(@others) < length(@rows)
-          }
-          class="imp-alert"
-        >
-          Nessuna quantità pronta. <a href="#links">Controlla prodotti e formati</a>
-          prima di caricare le scorte.
-        </p>
-        <label :if={@similar != []} class="check">
-          <input type="checkbox" name="distinct" value="yes" required />Ho controllato che sia un altro acquisto.
-        </label>
-        <button
-          :if={@quick != []}
-          name="action"
-          value="batch"
-          class="primary"
-          disabled={selected_count == 0}
-          phx-disable-with="Aggiunta in corso…"
-        >
-          {if @item["receipt"], do: "Aggiungi", else: "Registra e aggiungi"} {plural(
-            selected_count,
-            "prodotto",
-            "prodotti"
-          )} in dispensa
-        </button>
-        <button
-          :if={!@item["receipt"]}
-          name="action"
-          value="history"
-          class={if @quick == [] && @variants == [], do: "primary", else: "secondary"}
-          disabled={!@total.valid?}
-        >
-          Registra solo la spesa
-        </button>
-        <small :if={!@item["receipt"]}>
-          «Registra solo la spesa» salva lo storico e lascia invariate le scorte.
-        </small>
-        <small :if={@item["receipt"]}>Lo scontrino non verrà registrato di nuovo.</small>
-      </form>
-    </section>
-    <section :if={@total.valid? || @source != :scan} class="imp-box" id="links">
-      <h2>{if @receipt_scan, do: "Rivedi i prodotti", else: "Collega al catalogo"}</h2>
-      <p :if={@receipt_scan}>
-        Tocca un prodotto per cambiare scheda. Scegli «Solo spesa» se vuoi contarlo nel tuo budget senza aggiungerlo alle scorte.
-      </p>
-      <p :if={!@receipt_scan}>
-        Verifica la variante prima di collegarla. Le quantità acquistate e quelle visibili possono riferirsi alle stesse confezioni.
-      </p>
-      <div class="imp-tabs" role="group" aria-label="Filtra i prodotti">
-        <button
-          :for={
-            {id, name} <- [
-              {"all", "Tutti"},
-              {"review", "Casi dubbi"},
-              {"missing", "Da identificare"},
-              {"unresolved", "Da collegare"},
-              {"matched", "Collegati"},
-              {"excluded", "Solo spesa"}
-            ]
-          }
-          type="button"
-          phx-click="filter"
-          phx-value-filter={id}
-          aria-pressed={if to_string(@filter) == id, do: "true", else: "false"}
-          class={if to_string(@filter) == id, do: "primary", else: "secondary"}
-        >
-          {name}
-        </button>
-      </div>
-      <% visible_rows = Enum.filter(@rows, &(!@others[&1.key] && visible?(&1, @filter, @known))) %>
-      <p :if={visible_rows == []} role="status">Nessun prodotto per questo filtro.</p>
-      <article :for={r <- visible_rows} id={"row-#{r.key}"} class="imp-row">
-        <button
-          class="imp-summary"
-          phx-click="pick"
-          phx-value-key={r.key}
-          disabled={r.match == :excluded}
-          aria-expanded={to_string(@picked == r.key)}
-        >
-          <div>
-            <small :if={r.product["brand"]}>{r.product["brand"]}</small>
-            <strong>{r.product["name"]}</strong>
-            <small :if={r.paid}>
-              {purchase(r)}
-            </small>
-            <small
-              :if={
-                @receipt_scan && r.paid && !@known[r.key] && !@choices[r.key] &&
-                  length(r.candidates) == 1
-              }
-              class="imp-suggestion"
-            >
-              <% food = @foods[hd(r.candidates)] %> Proposta · {food["brand"]} {food["name"]}
-            </small>
-            <small
-              :if={
-                @receipt_scan && r.paid && !@known[r.key] && !@choices[r.key] &&
-                  length(r.candidates) > 1
-              }
-              class="imp-suggestion"
-            >
-              {length(r.candidates)} schede da confrontare
-            </small>
-            <small :if={r.identities != [] && !@known[r.key]} class="imp-suggestion">
-              <%= if length(r.identities) == 1 || r.match == :identity do %>
-                <% identity = @identities[hd(r.identities)] %>
-                {identity["name"]} · {option_label(identity, @store)} · {identity_status(identity)}
-              <% else %>
-                {length(r.identities)} prodotti {@store} da confrontare · Schede da completare
-              <% end %>
-            </small>
-            <small
-              :if={r.identities == [] && @leads[r.key] && @leads[r.key].drafts != []}
-              class="imp-suggestion"
-            >
-              {plural(
-                length(@leads[r.key].drafts),
-                "bozza da controllare",
-                "bozze da controllare"
-              )}
-            </small>
-            <small :if={r.visible}>
-              In foto · {r.visible} contenitori, residuo da verificare
-            </small>
-            <small :if={@foods[@known[r.key]]}>Collegato a {@foods[@known[r.key]]["name"]}</small>
-            <small :if={@identities[@known[r.key]]}>
-              Collegato a {@identities[@known[r.key]]["name"]} · {@store} · {identity_status(
-                @identities[@known[r.key]]
-              )}
-            </small>
-            <small :if={@known[r.key] && !@foods[@known[r.key]] && !@identities[@known[r.key]]}>
-              Prodotto non più disponibile. Controlla il collegamento.
-            </small>
-            <small :if={@choices[r.key]} class="imp-suggestion">
-              Scelta · {@foods[@choices[r.key]]["name"]}
-            </small>
-            <small :if={r.product["barcode"]}>EAN {r.product["barcode"]}</small>
-          </div>
-          <span class={[
-            "pill",
-            r.match in [:none, :uncertain, :suggestion] && !@known[r.key] && "check-me"
-          ]}>
-            {cond do
-              @item["changes"][@known[r.key]]["undone"] ->
-                "Annullato"
-
-              @item["changes"][@known[r.key]] ->
-                "Caricato"
-
-              @choices[r.key] ->
-                "Scelto"
-
-              @known[r.key] && !@foods[@known[r.key]] && !@identities[@known[r.key]] ->
-                "Da rivedere"
-
-              @known[r.key] ->
-                "Collegato"
-
-              r.match == :none && r.identities != [] ->
-                "Da confermare"
-
-              true ->
-                label(r.match)
-            end}
-          </span>
-        </button>
-        <button
-          :if={
-            @receipt_scan && !@item["changes"][@known[r.key]] && !r.product["expense_only"] &&
-              (!@known[r.key] || @item["receipt"])
-          }
-          class="text-btn imp-expense"
-          phx-click="expense"
-          phx-value-key={r.key}
-          aria-pressed={if @expenses[r.key], do: "true", else: "false"}
-          data-confirm={
-            if @known[r.key],
-              do: "Rimuovere il collegamento per questo scontrino? La spesa resta nello storico."
-          }
-        >
-          {if @expenses[r.key], do: "Rimetti tra i prodotti", else: "Solo spesa"}
-        </button>
-        <div :if={@picked == r.key} class="imp-view">
-          <details :if={@receipt_scan && length(r.lines) > 1}>
-            <summary>Controlla le {length(r.lines)} righe raggruppate</summary>
-            <.lines receipt={%{"lines" => r.lines}} />
-          </details>
-          <small :if={r.product["barcode_candidate"]}>
-            EAN proposto · {r.product["barcode_candidate"]}
-          </small>
-          <small :if={r.product["nutrition_basis"]}>
-            Base dei valori · {r.product["nutrition_basis"]}
-          </small>
-          <p :if={r.product["review"]}>{r.product["review"]}</p>
-          <small :for={obs <- r.observations} :if={obs["note"]}>{obs["note"]}</small>
-          <small :for={w <- r.warnings} :if={!@identities[@known[r.key]]}>{w}</small>
-          <form id={"find-#{r.key}"} phx-change="find" phx-submit="find">
-            <label>
-              {if @store != "" && r.lines != [] && !@all_stores,
-                do: "Cerca tra i prodotti " <> @store,
-                else: "Cerca nel catalogo"}
-              <input
-                type="search"
-                name="q"
-                value={@query}
-                maxlength="200"
-                placeholder="Nome, ingrediente, marca o codice"
-                phx-debounce="160"
-              />
-            </label>
-            <label :if={@store != "" && r.lines != []} class="check">
-              <input type="checkbox" name="all_stores" value="yes" checked={@all_stores} />
-              Cerca anche negli altri supermercati
-            </label>
-          </form>
-          <% results = matches(r, assigns) %>
-          <% pending_items = identity_matches(r, assigns) %>
-          <small
-            :if={results == [] && pending_items == [] && String.trim(@query) != ""}
-            role="status"
-          >
-            Nessuna scheda trovata. Prova con una sola parola o con il codice a barre.
-          </small>
-          <button
-            :for={f <- results}
-            type="button"
-            class={["imp-option", @selected == f["id"] && "active"]}
-            phx-click="choose"
-            phx-value-id={f["id"]}
-          >
-            {f["name"]} <small>{option_label(f, @store)}</small>
-          </button>
-          <div :if={pending_items != [] && !@draft} class="imp-leads">
-            <strong>{@store} · Prodotti dello scontrino</strong>
-            <small>
-              Puoi collegare il prodotto alla spesa. Resta fuori dalle scorte e dai menu automatici.
-            </small>
-            <button
-              :for={f <- pending_items}
-              class={["imp-option", @selected == f["id"] && "active"]}
-              type="button"
-              phx-click="choose-identity"
-              phx-value-key={r.key}
-              phx-value-id={f["id"]}
-              aria-pressed={if @selected == f["id"], do: "true", else: "false"}
-            >
-              {f["name"]}
-              <small>{option_label(f, @store)} · {source_label(f["source"])}</small>
-              <small :if={f["barcode"]}>EAN {f["barcode"]}</small>
-              <small :if={f["reason"]}>
-                {if f["receipt_only"], do: identity_status(f), else: f["reason"]}
-              </small>
-            </button>
-            <DispensaWeb.Display.receipt_details
-              :if={@identities[@selected]["receipt_only"]}
-              item={@identities[@selected]}
-            />
-            <form
-              :if={@identities[@selected] && @known[r.key] != @selected}
-              id={"identity-#{r.key}-#{@selected}"}
-              phx-submit="link-identity"
-            >
-              <input type="hidden" name="key" value={r.key} />
-              <input type="hidden" name="identity" value={@selected} />
-              <input type="hidden" name="token" value={@batch_token} />
-              <label :if={r.match != :identity} class="check">
-                <input type="checkbox" name="remember" value="yes" />Ricorda questa scelta per i prossimi scontrini {@store}
-              </label>
-              <label :if={!@item["receipt"] && @similar != []} class="check">
-                <input type="checkbox" name="distinct" value="yes" required />Ho controllato che sia un altro acquisto.
-              </label>
-              <button class="primary">
-                {if @item["receipt"],
-                  do: "Collega allo scontrino",
-                  else: "Registra la spesa e collega"}
-              </button>
-            </form>
-            <button
-              :if={@identities[@selected] && !@identities[@selected]["receipt_only"]}
-              type="button"
-              class="text-btn"
-              phx-click="draft"
-              phx-value-key={r.key}
-              phx-value-identity={@selected}
-            >
-              Completa la scheda con l’etichetta
-            </button>
-          </div>
-          <p
-            :if={pending_items == [] && @catalog.candidates[r.product["barcode"]]}
-            class="imp-alert"
-          >
-            Il codice risulta in verifica su SpesaVeg. Controlla ingredienti e valori sulla confezione.
-          </p>
-          <% manual = Recovery.manual(@query) %>
-          <button
-            :if={
-              @receipt_scan && !@known[r.key] && @store in Stores.retailers() && !@draft &&
-                @doc.body["receipt_search"] && manual != [] && !@failed
-            }
-            type="button"
-            class="secondary"
-            disabled={@looking != nil}
-            phx-click="search-name"
-            phx-value-key={r.key}
-            phx-value-words={Enum.join(manual, " ")}
-          >
-            Cerca «{Enum.join(manual, " ")}» su Open Food Facts per {@store}
-          </button>
-          <.recovery
-            :if={@receipt_scan && !@known[r.key] && !@draft}
-            row={r}
-            lead={extra_leads(@leads[r.key], r.identities)}
-            store={@store}
-            busy={@busy}
-          />
-          <details>
-            <summary>Confronta etichetta e scheda</summary>
-            <.compare product={r.product} food={@foods[@selected] || @identities[@selected]} />
-          </details>
-          <form
-            :if={@foods[@selected] && !@draft}
-            id={"link-#{r.key}-#{@selected}"}
-            phx-submit="link"
-          >
-            <input type="hidden" name="key" value={r.key} />
-            <label :if={@store != "" && r.lines != []} class="check">
-              <input type="checkbox" name="remember" value="yes" />Ricorda l’abbreviazione solo per {@store}.
-            </label>
-            <label
-              :if={
-                r.lines != [] && @foods[@selected]["pack"] && !@foods[@selected]["drained_g"] &&
-                  !@foods[@selected]["net_g"]
-              }
-              class="check"
-            >
-              <% single = @receipt_scan and Imports.uncounted?(r) %>
-              <input
-                type="checkbox"
-                name="pack_confirmed"
-                value={if single, do: "one", else: "yes"}
-              />
-              <span :if={single}>
-                Confermo una confezione da {pack_label(@foods[@selected])} per riga ({length(
-                  r.lines
-                )} in tutto) per stimare quantità e costi.
-              </span>
-              <span :if={!single}>
-                Confermo il formato {pack_label(@foods[@selected])} per stimare i costi.
-              </span>
-            </label>
-            <button class="primary">Collega al catalogo</button>
-          </form>
-          <div :if={!@draft && !@known[r.key]}>
-            <button
-              :if={r.product["barcode"]}
-              class="secondary"
-              phx-click="lookup"
-              phx-value-key={r.key}
-              disabled={@busy != nil}
-            >
-              Cerca codice su Open Food Facts
-            </button>
-            <button class="text-btn" phx-click="manual" phx-value-key={r.key}>
-              Compila una scheda personale
-            </button>
-          </div>
-          <.personal :if={@draft} draft={@draft} row={r} store={@store} />
-        </div>
-      </article>
-      <a :if={@quick != [] || @variants != []} class="imp-back" href="#quick-stock">
-        Torna alle quantità da confermare ↑
-      </a>
-    </section>
-    <section
-      :if={(@total.valid? || @source != :scan) && (!@receipt_scan || @inventory != [])}
-      id="inventory"
-      class="imp-box"
-    >
-      <h2>{if @receipt_scan, do: "Quantità manuali", else: "Aggiorna le scorte"}</h2>
-      <p :if={@inventory == []}>
-        Collega un prodotto per confermarne la quantità. Le scorte già confermate sono nello storico.
-      </p>
-      <form
-        :if={@inventory != [] && !@pending}
-        phx-change="stage-draft"
-        phx-submit="stage"
-        id="stage"
-      >
-        <small>
-          Lascia in bianco le quantità incerte. Indica zero solo se hai verificato che il prodotto è finito. Per un pacco aperto inserisci il residuo effettivo.
-        </small>
-        <section :for={line <- @inventory} class="imp-row">
-          <% prefix = "stock[#{line.id}]" %>
-          <% draft_line = @stage_draft[line.id] || %{} %>
-          <% purchase = @receipt_scan && line.receipt_only %>
-          <% suggested =
-            if purchase && line.confirmed_pack && line.bought &&
-                 !Enum.any?(@quick, &(&1.id == line.id)),
-               do: line.bought * line.pack %>
-          <h3>{line.food["name"]} · {fmt(line.current)} {line.food["unit"]} in casa</h3>
-          <small :if={@receipt_scan && Enum.any?(@quick, &(&1.id == line.id))}>
-            La quantità è già pronta. <a href="#quick-stock">Vai alla conferma</a>
-            oppure inserisci qui una quantità diversa.
-          </small>
-          <small :if={line.count}>
-            Da verificare · {line.count} confezioni{if line.visible,
-              do: " visibili",
-              else: " acquistate"}
-          </small>
-          <small :if={!line.pack}>
-            Verifica il peso utile. Non convertiamo il numero dei contenitori.
-          </small>
-          <label :if={purchase}>
-            Operazione
-            <select name={prefix<>"[mode]"}>
-              <option value="add" selected={draft_line["mode"] != "count"}>
-                Aggiungi il nuovo acquisto
-              </option>
-              <option value="count" selected={draft_line["mode"] == "count"}>
-                Conferma il totale attuale
-              </option>
-            </select>
-          </label>
-          <input
-            :if={!purchase}
-            type="hidden"
-            name={prefix<>"[mode]"}
-            value="count"
-          />
-          <div class="fields">
-            <label>
-              Quantità<input
-                type="text"
-                name={prefix<>"[quantity]"}
-                value={Map.get(draft_line, "quantity", if(suggested, do: fmt(suggested)))}
-                placeholder="Da confermare"
-                inputmode="decimal"
-                phx-debounce="250"
-              />
-            </label>
-            <label>
-              Unità<select name={prefix<>"[unit]"}>
-              <option
-                  value={line.food["unit"]}
-                  selected={draft_line["unit"] != "pack"}
-                >{line.food["unit"]}</option>
-              <option
-                  :if={line.pack}
-                  value="pack"
-                  selected={draft_line["unit"] == "pack"}
-                >Intere da {fmt(line.pack)} {line.food["unit"]}</option>
-            </select>
-            </label>
-          </div>
-          <details>
-            <summary>Ripiano, lotto e scadenza</summary>
+          <div hidden data-editor>
+            <p>
+              Inquadra solo {if @mode == :receipt,
+                do: "articoli, sconti, totale e data di acquisto",
+                else: "i prodotti e le etichette"}. Togli dati personali, carte e pagamenti prima dell’invio.
+            </p>
+            <canvas role="img" aria-label="Anteprima del ritaglio"></canvas>
             <div class="fields">
-              <label>
-                Ripiano<input
-                  name={prefix<>"[shelf]"}
-                  value={draft_line["shelf"]}
-                  maxlength="50"
-                  phx-debounce="250"
-                />
-              </label>
-              <label>
-                Lotto<input
-                  name={prefix<>"[lot]"}
-                  value={draft_line["lot"]}
-                  maxlength="50"
-                  phx-debounce="250"
-                />
-              </label>
-              <label>
-                Scadenza<input type="date" name={prefix<>"[expiry]"} value={draft_line["expiry"]} />
-              </label>
-              <label>
-                Stato<select name={prefix<>"[opened]"}><option
-                    value=""
-                    selected={draft_line["opened"] in [nil, ""]}
-                  >Non noto</option><option value="no" selected={draft_line["opened"] == "no"}>Integro</option><option
-                    value="yes"
-                    selected={draft_line["opened"] == "yes"}
-                  >Aperto</option></select>
+              <label :for={
+                {key, name} <- [
+                  {"top", "Sopra"},
+                  {"bottom", "Sotto"},
+                  {"left", "Sinistra"},
+                  {"right", "Destra"}
+                ]
+              }>
+                {name}<input type="range" min="0" max="90" value="0" data-edge={key} />
               </label>
             </div>
-          </details>
-        </section>
-        <button class="primary">Controlla le variazioni</button>
-      </form>
-      <form :if={@pending} id="apply" phx-submit="apply">
-        <div :for={{id, c} <- @pending} class="imp-row">
-          <strong>{@foods[id]["name"]}</strong>
-          <p>
-            Prima {fmt(c["before"])} · variazione {if c["delta"] > 0, do: "+"}{fmt(c["delta"])} · dopo {fmt(
-              c["after"]
-            )} {c["unit"]}
-          </p>
+            <div class="imp-bar">
+              <button type="button" class="secondary" data-rotate>Ruota</button>
+              <button type="button" class="primary" data-send>Leggi ritaglio</button>
+            </div>
+            <button type="button" class="text-btn" data-clear>Rimuovi foto</button>
+          </div>
+          <small data-local role="status"></small>
         </div>
-        <label :if={@similar != []} class="check">
-          <input type="checkbox" name="distinct" value="yes" required />Ho controllato le possibili sovrapposizioni.
-        </label>
-        <label class="check">
-          <input type="checkbox" name="confirm" value="yes" required />Confermo le quantità finali.
-        </label>
-        <button class="primary">Aggiorna le scorte</button>
-        <button type="button" class="secondary" phx-click="back">Rivedi</button>
-      </form>
-    </section>
-  </div>
-  <section :if={@history != []} class="imp-box" id="history">
-    <h2>Il tuo storico</h2>
-    <details :for={{ref, entry} <- @history}>
-      <summary>
-        {if entry["receipt"],
-          do: purchase_label(entry) <> " · " <> money(entry["receipt"]["total_cents"]),
-          else: "Scorte"}
-      </summary>
-      <p :if={entry["receipt"] && map_size(entry["for_others"] || %{}) > 0} class="imp-split">
-        <% mine = Costs.personal_cents(entry["receipt"], entry["for_others"]) %> La mia parte
-        <strong>{money(mine)}</strong>
-        · Per altri {money(entry["receipt"]["total_cents"] - mine)}
-      </p>
-      <button
-        :if={ref in @recoverable && @ref != ref}
-        class="primary"
-        phx-click="resume"
-        phx-value-ref={ref}
-      >
-        Completa le scorte
-      </button>
-      <.lines :if={entry["receipt"]} receipt={entry["receipt"]} others={entry["for_others"]} />
-      <div :for={{id, c} <- entry["changes"] || %{}} class="imp-row">
-        <b>{@foods[id]["name"] || id}</b>
-        · {fmt(c["before"])} → {fmt(c["after"])} {c["unit"]} {if c["undone"], do: "· annullato"}
+        <form phx-change="upload" phx-submit="upload" id="photo-upload" hidden>
+          <.live_file_input upload={@uploads.photo} />
+        </form>
         <small>
-          {Enum.join(
-            Enum.reject(
-              [
-                c["shelf"],
-                c["lot"] && "Lotto " <> c["lot"],
-                c["expiry"] && "Scade il " <> c["expiry"],
-                if(c["opened"] == "yes", do: "Aperto")
-              ],
-              &is_nil/1
-            ),
-            " · "
-          )}
+          La prima lettura avviene sul server di Dispensa. Le foto non vengono salvate nello storico.
         </small>
+        <p :if={@busy} role="status">Lettura in corso…</p>
+        <div
+          :if={@check && !@busy}
+          id="receipt-check"
+          class={if @check.valid?, do: "imp-check", else: "imp-alert"}
+          role="status"
+        >
+          <strong>
+            {if @check.valid?, do: "Il totale coincide", else: "Lettura da controllare"}
+          </strong>
+          <span :if={@check[:store] || @photo_store} id="detected-store">
+            Supermercato riconosciuto · {@check[:store] || @photo_store}
+          </span>
+          <span :if={@check[:date]} id="detected-date">
+            Data di acquisto · {Calendar.strftime(Date.from_iso8601!(@check.date), "%d/%m/%Y")}
+          </span>
+          <span>{@check.message}</span>
+          <small :if={!@check.valid? && @photo_read}>
+            Verifica che descrizioni e prezzi siano visibili per intero. Puoi cambiare il ritaglio o correggere il testo qui sotto.
+          </small>
+        </div>
+        <details :if={@photo_read && @vision} id="vision-control">
+          <summary>Foto difficile da leggere? Prova con OpenAI</summary>
+          <p>
+            Invia solo il ritaglio mostrato. Il tentativo usa il credito personale di 10 USD condiviso con chat e voce e sostituisce le righe dell’ultima foto.
+          </p>
+          <label class="check">
+            <input type="checkbox" id="consent-photo" />Ho rimosso i dati personali e autorizzo l’invio a OpenAI.
+          </label>
+          <button id="send-vision" class="secondary" type="button" disabled={@busy != nil}>
+            Rileggi con OpenAI
+          </button>
+        </details>
+        <.online_control
+          :if={@mode == :receipt}
+          enabled={@doc.body["receipt_search"] == true}
+          busy={@busy}
+        />
+        <form id="transcription" phx-submit="analyze" phx-change="text">
+          <label>
+            Righe lette o scritte a mano <textarea
+              name="text"
+              rows="6"
+              maxlength="32000"
+              required
+              phx-debounce="250"
+              placeholder={
+                if @mode == :receipt,
+                  do: "2x Riso basmati 3,50\nSCONTO -0,20\nTOTALE 3,30",
+                  else: "2x Ceci al vapore | Marca\nPasta integrale"
+              }
+            >{@text}</textarea>
+          </label>
+          <small :if={@mode == :receipt}>
+            Prezzo complessivo per riga. Indica i pezzi con 2x e scrivi ogni sconto sotto l’articolo. Scrivi TOTALE e l’importo. Puoi controllare la data nel riepilogo.
+          </small>
+          <small :if={@mode == :shelf}>
+            Aggiungi più angolazioni dello stesso ripiano. Usa una riga per prodotto con quantità, nome, marca e codice separati da |. Puoi anche inserire solo il codice. Verifica gli articoli ripetuti.
+          </small>
+          <button class="primary" disabled={@busy != nil}>
+            Controlla le righe <.icon name="next" />
+          </button>
+        </form>
+      </section>
+      <form class="imp-box" id="json-upload" phx-change="upload" phx-submit="upload">
+        <details>
+          <summary>Hai un file JSON di Dispensa?</summary>
+          <label>
+            Apri il file<.live_file_input upload={@uploads.review} disabled={@busy != nil} />
+          </label>
+          <small>dispensa.review.v1 · massimo 512 KiB. L’anteprima non salva nulla.</small>
+        </details>
+      </form>
+    </div>
+    <div :if={@file} id="preview">
+      <p class="imp-lead">
+        {length(@rows)} prodotti · {map_size(@known)} collegati · {Enum.count(
+          @rows,
+          &(&1.match == :excluded && !@others[&1.key])
+        ) + Enum.count(@file["receipt"]["lines"] || [], &is_nil(&1["key"]))} solo spesa<span :if={
+          @others != %{}
+        }> · {map_size(@others)} per altri</span>
+      </p>
+      <div class="imp-jump">
+        <a :if={@quick != [] || @variants != []} href="#quick-stock">Vai alle quantità</a>
+        <a :if={@total.valid? || @source != :scan} href="#links">Schede e corrispondenze</a>
+        <a :if={@inventory != []} href="#inventory">
+          {if @receipt_scan,
+            do: "Modifica quantità a mano",
+            else: "Scorte da confermare · #{length(@inventory)}"}
+        </a>
+        <a :if={@history != []} href="#history">Storico</a>
       </div>
-      <button
-        :if={Enum.any?(entry["changes"] || %{}, fn {_, c} -> !c["undone"] end)}
-        class="secondary"
-        phx-click="undo"
-        phx-value-ref={ref}
-        data-confirm="Invertire le variazioni di questa importazione?"
-      >
-        Annulla movimento
+      <div :if={@receipt_scan && map_size(@leads) > 0} id="recovery-summary" class="imp-recovery">
+        <% pending = Enum.count(@leads, fn {_, l} -> l.state == :queued end) %>
+        <% found = Enum.count(@leads, fn {_, l} -> l.drafts != [] end) %>
+        <button class="imp-reveal" type="button" phx-click="show-missing">
+          <span>
+            {plural(map_size(@leads), "prodotto da identificare", "prodotti da identificare")}
+          </span>
+          <span>Rivedi <.icon name="next" /></span>
+        </button>
+        <small :if={found > 0}>
+          {plural(found, "riga con proposte da controllare", "righe con proposte da controllare")}
+        </small>
+        <small :if={@looking && pending > 0} role="status">
+          Ricerca in corso per {plural(pending, "riga", "righe")}. Puoi continuare.
+        </small>
+        <small :if={@failed} role="status">Open Food Facts è in pausa. Riprova più tardi.</small>
+        <.online_control enabled={@doc.body["receipt_search"] == true} busy={@busy} />
+      </div>
+      <p :if={@similar != []} class="imp-alert">
+        Possibile doppione. Nello storico ci sono prodotti o importi simili. Controlla prima di confermare.
+      </p>
+      <button :if={@source == :scan && !@item["receipt"]} class="secondary" phx-click="correct">
+        Correggi le righe
       </button>
-    </details>
-  </section>
-  <.saved_aliases aliases={Imports.aliases(@doc.body)} foods={@foods} identities={@identities} />
-</main>
+      <section :if={@file["receipt"]} class="imp-box" id="receipt">
+        <h2>{if @item["receipt"], do: "Spesa già registrata", else: "Riepilogo della spesa"}</h2>
+        <small :if={@item["receipt"]}>{purchase_label(@item)}</small>
+        <form
+          :if={@total.valid? && !@item["receipt"]}
+          id="receipt-details"
+          phx-change="receipt"
+          phx-submit="receipt"
+        >
+          <div class="fields">
+            <label>
+              Supermercato <.store_select store={@store} />
+            </label>
+            <label>Data di acquisto<input type="date" name="date" value={@date} /></label>
+          </div>
+          <small :if={
+            @source == :scan && @store != "" &&
+              @store == (@file["receipt"]["store_hint"] || @photo_store)
+          }>
+            Ho riconosciuto {@store} dallo scontrino. Puoi cambiare il supermercato qui.
+          </small>
+          <small :if={@source != :scan && @file["receipt"]["store_hint"] && @store == ""}>
+            Da confermare · {@file["receipt"]["store_hint"]}
+          </small>
+          <small :if={@date == "" && @source == :scan && !@file["receipt"]["date"]}>
+            Data non riconosciuta. Puoi inserirla qui o lasciare il campo vuoto.
+          </small>
+        </form>
+        <form
+          :if={@receipt_scan && @item["receipt"] && @store == ""}
+          id="save-store"
+          phx-submit="set-store"
+        >
+          <input type="hidden" name="ref" value={@ref} />
+          <label>
+            Supermercato
+            <.store_select store={@file["receipt"]["store_hint"] || @photo_store || ""} required />
+          </label>
+          <button class="secondary" phx-disable-with="Salvo…">Salva supermercato</button>
+        </form>
+        <.set_date_form
+          :if={@receipt_scan && @item["receipt"] && @item["receipt"]["date"] in [nil, ""]}
+          ref={@ref}
+        />
+        <div :if={@receipt_scan && @item["changes"]} id="stock-result" class="imp-resume">
+          <% loaded = Enum.count(@item["changes"], fn {_, c} -> !c["undone"] end) %>
+          <strong>
+            {if loaded == 0,
+              do: "Movimento annullato",
+              else: plural(loaded, "prodotto caricato", "prodotti caricati")}
+          </strong>
+          <a href="/casa">Vedi in casa <.icon name="next" /></a>
+        </div>
+        <div :if={@total.valid?} class="imp-totals">
+          <div><small>Lordo</small>{money(@total.gross)}</div>
+          <div><small>Sconti</small>−{money(@total.discount)}</div>
+          <div><small>Pagato</small><strong>{money(@total.paid)}</strong></div>
+        </div>
+        <p :if={!@total.valid?} class="imp-alert">
+          {receipt_check(@file).message} Correggi le righe prima di registrare la spesa.
+        </p>
+        <details>
+          <summary>Vedi le {length(@file["receipt"]["lines"])} righe originali</summary>
+          <.lines receipt={@file["receipt"]} />
+        </details>
+        <div
+          :for={line <- @file["receipt"]["lines"]}
+          :if={@receipt_scan && is_nil(line["key"])}
+          class="imp-line imp-expense"
+        >
+          <span>{line["raw"]}<small>Solo spesa · Escluso dalle scorte</small></span>
+          <b>{money(line["paid_cents"])}</b>
+        </div>
+        <details
+          :if={@receipt_scan && @rows != []}
+          id="ownership"
+          open={!@item["changes"]}
+          phx-mounted={Phoenix.LiveView.JS.ignore_attributes("open")}
+        >
+          <% personal = Costs.personal_cents(@file["receipt"], @others) %>
+          <summary>
+            Prodotti per me · {length(@rows) - map_size(@others)} su {length(@rows)}
+            <small :if={@others != %{}}>La mia parte · {money(personal)}</small>
+            <small :if={@item["changes"]}>Modifica gli articoli ancora da caricare</small>
+          </summary>
+          <p>
+            Togli la spunta agli acquisti per altri. Restano sullo scontrino, fuori dalle tue scorte e dal tuo budget.
+          </p>
+          <small :if={@item["receipt"]}>Le modifiche si salvano subito per questa spesa.</small>
+          <div class="imp-share-list">
+            <div :for={r <- @rows} class="imp-share-row">
+              <button
+                id={"mine-#{r.key}"}
+                type="button"
+                class="imp-share"
+                role="checkbox"
+                aria-checked={if @others[r.key], do: "false", else: "true"}
+                phx-click="ownership"
+                phx-value-ref={@ref}
+                phx-value-key={r.key}
+                phx-value-mine={if @others[r.key], do: "yes", else: "no"}
+                disabled={!!@item["changes"][@item["links"][r.key]]}
+              >
+                <span class="imp-mark" aria-hidden="true">{if !@others[r.key], do: "✓"}</span>
+                <span>
+                  <span class="imp-name">{r.product["name"]}</span>
+                  <small :if={length(r.lines) > 1 || (r.packages || 0) > 1}>
+                    {if r.packages,
+                      do: "#{r.packages} pezzi",
+                      else: "#{length(r.lines)} righe raggruppate"}
+                  </small>
+                  <small :if={@others[r.key]}>Per altri</small>
+                  <small :if={@item["changes"][@known[r.key]]["undone"]}>
+                    Movimento annullato
+                  </small>
+                  <small :if={
+                    @item["changes"][@known[r.key]] && !@item["changes"][@known[r.key]]["undone"]
+                  }>
+                    Movimento già registrato
+                  </small>
+                </span>
+                <span>{money(r.paid)}</span>
+              </button>
+              <button
+                :if={r.match != :excluded && !@item["changes"][@known[r.key]]}
+                id={"show-link-#{r.key}"}
+                type="button"
+                class="text-btn imp-link"
+                phx-click="show-link"
+                phx-value-key={r.key}
+              >
+                {if @known[r.key], do: "Cambia scheda", else: "Cerca e collega"}
+                <.icon name="next" />
+              </button>
+            </div>
+          </div>
+          <div class="imp-totals" id="my-total" aria-live="polite">
+            <div><small>La mia parte</small><strong>{money(personal)}</strong></div>
+            <div><small>Per altri</small>{money(@total.paid - personal)}</div>
+          </div>
+        </details>
+        <form
+          :if={!@item["receipt"] || @quick != [] || @variants != []}
+          phx-change="receipt"
+          phx-submit="record"
+          id="record"
+        >
+          <input :if={!@item["receipt"]} type="hidden" name="store" value={@store} />
+          <input :if={!@item["receipt"]} type="hidden" name="date" value={@date} />
+          <% selected_count = Enum.count(@quick, &(&1.key not in @skipped)) %>
+          <input :if={@receipt_scan} type="hidden" name="batch_token" value={@batch_token} />
+          <div :if={@quick != [] || @variants != []} id="quick-stock">
+            <h3>Da aggiungere in dispensa</h3>
+            <div
+              :for={v <- @variants}
+              class="imp-variants"
+              id={"variant-#{v.key}"}
+              role="group"
+              aria-labelledby={"variant-label-#{v.key}"}
+            >
+              <strong id={"variant-label-#{v.key}"}>{v.name}</strong>
+              <p>
+                {if length(v.ids) > 1, do: "Quale hai comprato?", else: "È questo il prodotto?"}
+              </p>
+              <button
+                :if={Enum.any?(@rows, &(&1.key == v.key && &1.identities != []))}
+                type="button"
+                class="text-btn"
+                phx-click="show-link"
+                phx-value-key={v.key}
+              >
+                Confronta anche le schede da completare <.icon name="next" />
+              </button>
+              <button
+                :for={id <- v.ids}
+                type="button"
+                class="imp-variant"
+                phx-click="variant"
+                phx-value-id={id}
+                phx-value-key={v.key}
+                phx-value-token={@batch_token}
+                aria-pressed={if @choices[v.key] == id, do: "true", else: "false"}
+              >
+                <% food = @foods[id] %>
+                <span class="imp-radio" aria-hidden="true"></span>
+                <span>
+                  <strong>{food["name"]}</strong>
+                  <small>
+                    {food["brand"]} · {v.count} × {pack_label(food)}<span :if={v.count > 1}> = {fmt(v.count * food["pack"])} {food["unit"]}</span>
+                    <span :if={food["barcode"]}>
+                      · EAN …{String.slice(food["barcode"], -4, 4)}
+                    </span>
+                  </small>
+                  <small :if={food["receipt_confirmation"] && food["nutrition_note"]}>
+                    {food["nutrition_note"]}
+                  </small>
+                </span>
+              </button>
+              <label
+                :if={
+                  @store != "" && @choices[v.key] &&
+                    Enum.any?(@quick, &(v.key in &1.keys and &1.key not in @skipped))
+                }
+                class="check"
+              >
+                <input
+                  type="checkbox"
+                  id={"remember-#{v.key}-#{@choices[v.key]}"}
+                  name={"remember[#{v.key}]"}
+                  value={@choices[v.key]}
+                  checked={@remember[v.key] == @choices[v.key]}
+                /> Ricorda questa scelta per i prossimi scontrini {@store}.
+              </label>
+              <small :if={!@choices[v.key]}>
+                Se salti la scelta, questo prodotto resta fuori dalle scorte.
+              </small>
+              <small :if={@choices[v.key]}>
+                Tocca di nuovo la variante per annullare la scelta.
+              </small>
+            </div>
+            <p :if={@quick != []}>
+              Controlla le proposte. Ho contato una confezione per riga, salvo quantità esplicite. Togli la spunta a ciò che hai già caricato o consumato.
+            </p>
+            <label :for={q <- @quick} class="imp-pack" id={"pack-#{q.key}"}>
+              <input type="checkbox" name="keys[]" value={q.key} checked={q.key not in @skipped} />
+              <span>
+                <strong>{@foods[q.id]["brand"]} {@foods[q.id]["name"]}</strong>
+                <small class="imp-raw">
+                  <span :if={@known[q.key] == q.id}>Già collegato · </span>{q.descriptions}
+                </small>
+                <small :if={q.net_g}>
+                  Per confezione · {fmt(q.net_g)} g netti, {fmt(q.pack)} g sgocciolati
+                </small>
+                <small :if={@foods[q.id]["pack_estimated"]}>
+                  Peso indicativo per pezzo. Puoi correggerlo in dispensa.
+                </small>
+                <small>
+                  {q.count} × {fmt(q.pack)} {q.unit} · Aggiungi {fmt(q.after - q.before)} {q.unit}
+                </small>
+                <small>In casa {fmt(q.before)} → {fmt(q.after)} {q.unit}</small>
+                <small :if={Discovery.Screen.requires_cooking?(@foods[q.id])} class="imp-cook">
+                  {@foods[q.id]["label_instructions"] || "Da cuocere prima del consumo."}
+                </small>
+              </span>
+            </label>
+            <small>
+              Le righe senza spunta e quelle da identificare restano fuori dalle scorte.
+              <a href="#links">Rivedi i prodotti</a>
+            </small>
+          </div>
+          <p
+            :if={
+              @receipt_scan && @quick == [] && @variants == [] &&
+                map_size(@others) < length(@rows)
+            }
+            class="imp-alert"
+          >
+            Nessuna quantità pronta. <a href="#links">Controlla prodotti e formati</a>
+            prima di caricare le scorte.
+          </p>
+          <label :if={@similar != []} class="check">
+            <input type="checkbox" name="distinct" value="yes" required />Ho controllato che sia un altro acquisto.
+          </label>
+          <button
+            :if={@quick != []}
+            name="action"
+            value="batch"
+            class="primary"
+            disabled={selected_count == 0}
+            phx-disable-with="Aggiunta in corso…"
+          >
+            {if @item["receipt"], do: "Aggiungi", else: "Registra e aggiungi"} {plural(
+              selected_count,
+              "prodotto",
+              "prodotti"
+            )} in dispensa
+          </button>
+          <button
+            :if={!@item["receipt"]}
+            name="action"
+            value="history"
+            class={if @quick == [] && @variants == [], do: "primary", else: "secondary"}
+            disabled={!@total.valid?}
+          >
+            Registra solo la spesa
+          </button>
+          <small :if={!@item["receipt"]}>
+            «Registra solo la spesa» salva lo storico e lascia invariate le scorte.
+          </small>
+          <small :if={@item["receipt"]}>Lo scontrino non verrà registrato di nuovo.</small>
+        </form>
+      </section>
+      <section :if={@total.valid? || @source != :scan} class="imp-box" id="links">
+        <h2>{if @receipt_scan, do: "Rivedi i prodotti", else: "Collega al catalogo"}</h2>
+        <p :if={@receipt_scan}>
+          Tocca un prodotto per cambiare scheda. Scegli «Solo spesa» se vuoi contarlo nel tuo budget senza aggiungerlo alle scorte.
+        </p>
+        <p :if={!@receipt_scan}>
+          Verifica la variante prima di collegarla. Le quantità acquistate e quelle visibili possono riferirsi alle stesse confezioni.
+        </p>
+        <div class="chips line imp-tabs" role="group" aria-label="Filtra i prodotti">
+          <button
+            :for={
+              {id, name} <- [
+                {"all", "Tutti"},
+                {"review", "Casi dubbi"},
+                {"missing", "Da identificare"},
+                {"unresolved", "Da collegare"},
+                {"matched", "Collegati"},
+                {"excluded", "Solo spesa"}
+              ]
+            }
+            type="button"
+            phx-click="filter"
+            phx-value-filter={id}
+            aria-pressed={if to_string(@filter) == id, do: "true", else: "false"}
+            class="chip"
+          >
+            {name}
+          </button>
+        </div>
+        <% visible_rows = Enum.filter(@rows, &(!@others[&1.key] && visible?(&1, @filter, @known))) %>
+        <p :if={visible_rows == []} role="status">Nessun prodotto per questo filtro.</p>
+        <article :for={r <- visible_rows} id={"row-#{r.key}"} class="imp-row">
+          <button
+            class="imp-summary"
+            phx-click="pick"
+            phx-value-key={r.key}
+            disabled={r.match == :excluded}
+            aria-expanded={to_string(@picked == r.key)}
+          >
+            <div>
+              <small :if={r.product["brand"]}>{r.product["brand"]}</small>
+              <strong>{r.product["name"]}</strong>
+              <small :if={r.paid}>
+                {purchase(r)}
+              </small>
+              <small
+                :if={
+                  @receipt_scan && r.paid && !@known[r.key] && !@choices[r.key] &&
+                    length(r.candidates) == 1
+                }
+                class="imp-suggestion"
+              >
+                <% food = @foods[hd(r.candidates)] %> Proposta · {food["brand"]} {food["name"]}
+              </small>
+              <small
+                :if={
+                  @receipt_scan && r.paid && !@known[r.key] && !@choices[r.key] &&
+                    length(r.candidates) > 1
+                }
+                class="imp-suggestion"
+              >
+                {length(r.candidates)} schede da confrontare
+              </small>
+              <small :if={r.identities != [] && !@known[r.key]} class="imp-suggestion">
+                <%= if length(r.identities) == 1 || r.match == :identity do %>
+                  <% identity = @identities[hd(r.identities)] %>
+                  {identity["name"]} · {option_label(identity, @store)} · {identity_status(
+                    identity
+                  )}
+                <% else %>
+                  {length(r.identities)} prodotti {@store} da confrontare · Schede da completare
+                <% end %>
+              </small>
+              <small
+                :if={r.identities == [] && @leads[r.key] && @leads[r.key].drafts != []}
+                class="imp-suggestion"
+              >
+                {plural(
+                  length(@leads[r.key].drafts),
+                  "bozza da controllare",
+                  "bozze da controllare"
+                )}
+              </small>
+              <small :if={r.visible}>
+                In foto · {r.visible} contenitori, residuo da verificare
+              </small>
+              <small :if={@foods[@known[r.key]]}>
+                Collegato a {@foods[@known[r.key]]["name"]}
+              </small>
+              <small :if={@identities[@known[r.key]]}>
+                Collegato a {@identities[@known[r.key]]["name"]} · {@store} · {identity_status(
+                  @identities[@known[r.key]]
+                )}
+              </small>
+              <small :if={@known[r.key] && !@foods[@known[r.key]] && !@identities[@known[r.key]]}>
+                Prodotto non più disponibile. Controlla il collegamento.
+              </small>
+              <small :if={@choices[r.key]} class="imp-suggestion">
+                Scelta · {@foods[@choices[r.key]]["name"]}
+              </small>
+              <small :if={r.product["barcode"]}>EAN {r.product["barcode"]}</small>
+            </div>
+            <span class={[
+              "tag",
+              r.match in [:none, :uncertain, :suggestion] && !@known[r.key] && "check-me"
+            ]}>
+              {cond do
+                @item["changes"][@known[r.key]]["undone"] ->
+                  "Annullato"
+
+                @item["changes"][@known[r.key]] ->
+                  "Caricato"
+
+                @choices[r.key] ->
+                  "Scelto"
+
+                @known[r.key] && !@foods[@known[r.key]] && !@identities[@known[r.key]] ->
+                  "Da rivedere"
+
+                @known[r.key] ->
+                  "Collegato"
+
+                r.match == :none && r.identities != [] ->
+                  "Da confermare"
+
+                true ->
+                  label(r.match)
+              end}
+            </span>
+          </button>
+          <button
+            :if={
+              @receipt_scan && !@item["changes"][@known[r.key]] && !r.product["expense_only"] &&
+                (!@known[r.key] || @item["receipt"])
+            }
+            class="text-btn imp-expense"
+            phx-click="expense"
+            phx-value-key={r.key}
+            aria-pressed={if @expenses[r.key], do: "true", else: "false"}
+            data-confirm={
+              if @known[r.key],
+                do:
+                  "Rimuovere il collegamento per questo scontrino? La spesa resta nello storico."
+            }
+          >
+            {if @expenses[r.key], do: "Rimetti tra i prodotti", else: "Solo spesa"}
+          </button>
+          <div :if={@picked == r.key} class="imp-view">
+            <details :if={@receipt_scan && length(r.lines) > 1}>
+              <summary>Controlla le {length(r.lines)} righe raggruppate</summary>
+              <.lines receipt={%{"lines" => r.lines}} />
+            </details>
+            <small :if={r.product["barcode_candidate"]}>
+              EAN proposto · {r.product["barcode_candidate"]}
+            </small>
+            <small :if={r.product["nutrition_basis"]}>
+              Base dei valori · {r.product["nutrition_basis"]}
+            </small>
+            <p :if={r.product["review"]}>{r.product["review"]}</p>
+            <small :for={obs <- r.observations} :if={obs["note"]}>{obs["note"]}</small>
+            <small :for={w <- r.warnings} :if={!@identities[@known[r.key]]}>{w}</small>
+            <form id={"find-#{r.key}"} phx-change="find" phx-submit="find">
+              <label>
+                {if @store != "" && r.lines != [] && !@all_stores,
+                  do: "Cerca tra i prodotti " <> @store,
+                  else: "Cerca nel catalogo"}
+                <input
+                  type="search"
+                  name="q"
+                  value={@query}
+                  maxlength="200"
+                  placeholder="Nome, ingrediente, marca o codice"
+                  phx-debounce="160"
+                />
+              </label>
+              <label :if={@store != "" && r.lines != []} class="check">
+                <input type="checkbox" name="all_stores" value="yes" checked={@all_stores} />
+                Cerca anche negli altri supermercati
+              </label>
+            </form>
+            <% results = matches(r, assigns) %>
+            <% pending_items = identity_matches(r, assigns) %>
+            <small
+              :if={results == [] && pending_items == [] && String.trim(@query) != ""}
+              role="status"
+            >
+              Nessuna scheda trovata. Prova con una sola parola o con il codice a barre.
+            </small>
+            <button
+              :for={f <- results}
+              type="button"
+              class={["imp-option", @selected == f["id"] && "active"]}
+              phx-click="choose"
+              phx-value-id={f["id"]}
+            >
+              {f["name"]} <small>{option_label(f, @store)}</small>
+            </button>
+            <div :if={pending_items != [] && !@draft} class="imp-leads">
+              <strong>{@store} · Prodotti dello scontrino</strong>
+              <small>
+                Puoi collegare il prodotto alla spesa. Resta fuori dalle scorte e dai menu automatici.
+              </small>
+              <button
+                :for={f <- pending_items}
+                class={["imp-option", @selected == f["id"] && "active"]}
+                type="button"
+                phx-click="choose-identity"
+                phx-value-key={r.key}
+                phx-value-id={f["id"]}
+                aria-pressed={if @selected == f["id"], do: "true", else: "false"}
+              >
+                {f["name"]}
+                <small>{option_label(f, @store)} · {source_label(f["source"])}</small>
+                <small :if={f["barcode"]}>EAN {f["barcode"]}</small>
+                <small :if={f["reason"]}>
+                  {if f["receipt_only"], do: identity_status(f), else: f["reason"]}
+                </small>
+              </button>
+              <DispensaWeb.Display.receipt_details
+                :if={@identities[@selected]["receipt_only"]}
+                item={@identities[@selected]}
+              />
+              <form
+                :if={@identities[@selected] && @known[r.key] != @selected}
+                id={"identity-#{r.key}-#{@selected}"}
+                phx-submit="link-identity"
+              >
+                <input type="hidden" name="key" value={r.key} />
+                <input type="hidden" name="identity" value={@selected} />
+                <input type="hidden" name="token" value={@batch_token} />
+                <label :if={r.match != :identity} class="check">
+                  <input type="checkbox" name="remember" value="yes" />Ricorda questa scelta per i prossimi scontrini {@store}
+                </label>
+                <label :if={!@item["receipt"] && @similar != []} class="check">
+                  <input type="checkbox" name="distinct" value="yes" required />Ho controllato che sia un altro acquisto.
+                </label>
+                <button class="primary">
+                  {if @item["receipt"],
+                    do: "Collega allo scontrino",
+                    else: "Registra la spesa e collega"}
+                </button>
+              </form>
+              <button
+                :if={@identities[@selected] && !@identities[@selected]["receipt_only"]}
+                type="button"
+                class="text-btn"
+                phx-click="draft"
+                phx-value-key={r.key}
+                phx-value-identity={@selected}
+              >
+                Completa la scheda con l’etichetta
+              </button>
+            </div>
+            <p
+              :if={pending_items == [] && @catalog.candidates[r.product["barcode"]]}
+              class="imp-alert"
+            >
+              Il codice risulta in verifica su SpesaVeg. Controlla ingredienti e valori sulla confezione.
+            </p>
+            <% manual = Recovery.manual(@query) %>
+            <button
+              :if={
+                @receipt_scan && !@known[r.key] && @store in Stores.retailers() && !@draft &&
+                  @doc.body["receipt_search"] && manual != [] && !@failed
+              }
+              type="button"
+              class="secondary"
+              disabled={@looking != nil}
+              phx-click="search-name"
+              phx-value-key={r.key}
+              phx-value-words={Enum.join(manual, " ")}
+            >
+              Cerca «{Enum.join(manual, " ")}» su Open Food Facts per {@store}
+            </button>
+            <.recovery
+              :if={@receipt_scan && !@known[r.key] && !@draft}
+              row={r}
+              lead={extra_leads(@leads[r.key], r.identities)}
+              store={@store}
+              busy={@busy}
+            />
+            <details>
+              <summary>Confronta etichetta e scheda</summary>
+              <.compare product={r.product} food={@foods[@selected] || @identities[@selected]} />
+            </details>
+            <form
+              :if={@foods[@selected] && !@draft}
+              id={"link-#{r.key}-#{@selected}"}
+              phx-submit="link"
+            >
+              <input type="hidden" name="key" value={r.key} />
+              <label :if={@store != "" && r.lines != []} class="check">
+                <input type="checkbox" name="remember" value="yes" />Ricorda l’abbreviazione solo per {@store}.
+              </label>
+              <label
+                :if={
+                  r.lines != [] && @foods[@selected]["pack"] && !@foods[@selected]["drained_g"] &&
+                    !@foods[@selected]["net_g"]
+                }
+                class="check"
+              >
+                <% single = @receipt_scan and Imports.uncounted?(r) %>
+                <input
+                  type="checkbox"
+                  name="pack_confirmed"
+                  value={if single, do: "one", else: "yes"}
+                />
+                <span :if={single}>
+                  Confermo una confezione da {pack_label(@foods[@selected])} per riga ({length(
+                    r.lines
+                  )} in tutto) per stimare quantità e costi.
+                </span>
+                <span :if={!single}>
+                  Confermo il formato {pack_label(@foods[@selected])} per stimare i costi.
+                </span>
+              </label>
+              <button class="primary">Collega al catalogo</button>
+            </form>
+            <div :if={!@draft && !@known[r.key]}>
+              <button
+                :if={r.product["barcode"]}
+                class="secondary"
+                phx-click="lookup"
+                phx-value-key={r.key}
+                disabled={@busy != nil}
+              >
+                Cerca codice su Open Food Facts
+              </button>
+              <button class="text-btn" phx-click="manual" phx-value-key={r.key}>
+                Compila una scheda personale
+              </button>
+            </div>
+            <.personal :if={@draft} draft={@draft} row={r} store={@store} />
+          </div>
+        </article>
+        <a :if={@quick != [] || @variants != []} class="imp-back" href="#quick-stock">
+          Torna alle quantità da confermare ↑
+        </a>
+      </section>
+      <section
+        :if={(@total.valid? || @source != :scan) && (!@receipt_scan || @inventory != [])}
+        id="inventory"
+        class="imp-box"
+      >
+        <h2>{if @receipt_scan, do: "Quantità manuali", else: "Aggiorna le scorte"}</h2>
+        <p :if={@inventory == []}>
+          Collega un prodotto per confermarne la quantità. Le scorte già confermate sono nello storico.
+        </p>
+        <form
+          :if={@inventory != [] && !@pending}
+          phx-change="stage-draft"
+          phx-submit="stage"
+          id="stage"
+        >
+          <small>
+            Lascia in bianco le quantità incerte. Indica zero solo se hai verificato che il prodotto è finito. Per un pacco aperto inserisci il residuo effettivo.
+          </small>
+          <section :for={line <- @inventory} class="imp-row">
+            <% prefix = "stock[#{line.id}]" %>
+            <% draft_line = @stage_draft[line.id] || %{} %>
+            <% purchase = @receipt_scan && line.receipt_only %>
+            <% suggested =
+              if purchase && line.confirmed_pack && line.bought &&
+                   !Enum.any?(@quick, &(&1.id == line.id)),
+                 do: line.bought * line.pack %>
+            <h3>{line.food["name"]} · {fmt(line.current)} {line.food["unit"]} in casa</h3>
+            <small :if={@receipt_scan && Enum.any?(@quick, &(&1.id == line.id))}>
+              La quantità è già pronta. <a href="#quick-stock">Vai alla conferma</a>
+              oppure inserisci qui una quantità diversa.
+            </small>
+            <small :if={line.count}>
+              Da verificare · {line.count} confezioni{if line.visible,
+                do: " visibili",
+                else: " acquistate"}
+            </small>
+            <small :if={!line.pack}>
+              Verifica il peso utile. Non convertiamo il numero dei contenitori.
+            </small>
+            <label :if={purchase}>
+              Operazione
+              <select name={prefix<>"[mode]"}>
+                <option value="add" selected={draft_line["mode"] != "count"}>
+                  Aggiungi il nuovo acquisto
+                </option>
+                <option value="count" selected={draft_line["mode"] == "count"}>
+                  Conferma il totale attuale
+                </option>
+              </select>
+            </label>
+            <input
+              :if={!purchase}
+              type="hidden"
+              name={prefix<>"[mode]"}
+              value="count"
+            />
+            <div class="fields">
+              <label>
+                Quantità<input
+                  type="text"
+                  name={prefix<>"[quantity]"}
+                  value={Map.get(draft_line, "quantity", if(suggested, do: fmt(suggested)))}
+                  placeholder="Da confermare"
+                  inputmode="decimal"
+                  phx-debounce="250"
+                />
+              </label>
+              <label>
+                Unità<select name={prefix<>"[unit]"}>
+              <option
+                    value={line.food["unit"]}
+                    selected={draft_line["unit"] != "pack"}
+                  >{line.food["unit"]}</option>
+              <option
+                    :if={line.pack}
+                    value="pack"
+                    selected={draft_line["unit"] == "pack"}
+                  >Intere da {fmt(line.pack)} {line.food["unit"]}</option>
+            </select>
+              </label>
+            </div>
+            <details>
+              <summary>Ripiano, lotto e scadenza</summary>
+              <div class="fields">
+                <label>
+                  Ripiano<input
+                    name={prefix<>"[shelf]"}
+                    value={draft_line["shelf"]}
+                    maxlength="50"
+                    phx-debounce="250"
+                  />
+                </label>
+                <label>
+                  Lotto<input
+                    name={prefix<>"[lot]"}
+                    value={draft_line["lot"]}
+                    maxlength="50"
+                    phx-debounce="250"
+                  />
+                </label>
+                <label>
+                  Scadenza<input
+                    type="date"
+                    name={prefix<>"[expiry]"}
+                    value={draft_line["expiry"]}
+                  />
+                </label>
+                <label>
+                  Stato<select name={prefix<>"[opened]"}><option
+                      value=""
+                      selected={draft_line["opened"] in [nil, ""]}
+                    >Non noto</option><option value="no" selected={draft_line["opened"] == "no"}>Integro</option><option
+                      value="yes"
+                      selected={draft_line["opened"] == "yes"}
+                    >Aperto</option></select>
+                </label>
+              </div>
+            </details>
+          </section>
+          <button class="primary">Controlla le variazioni</button>
+        </form>
+        <form :if={@pending} id="apply" phx-submit="apply">
+          <div :for={{id, c} <- @pending} class="imp-row">
+            <strong>{@foods[id]["name"]}</strong>
+            <p>
+              Prima {fmt(c["before"])} · variazione {if c["delta"] > 0, do: "+"}{fmt(c["delta"])} · dopo {fmt(
+                c["after"]
+              )} {c["unit"]}
+            </p>
+          </div>
+          <label :if={@similar != []} class="check">
+            <input type="checkbox" name="distinct" value="yes" required />Ho controllato le possibili sovrapposizioni.
+          </label>
+          <label class="check">
+            <input type="checkbox" name="confirm" value="yes" required />Confermo le quantità finali.
+          </label>
+          <button class="primary">Aggiorna le scorte</button>
+          <button type="button" class="secondary" phx-click="back">Rivedi</button>
+        </form>
+      </section>
+    </div>
+    <section :if={@history != []} class="imp-box" id="history">
+      <h2>Il tuo storico</h2>
+      <details :for={{ref, entry} <- @history}>
+        <summary>
+          {if entry["receipt"],
+            do: purchase_label(entry) <> " · " <> money(entry["receipt"]["total_cents"]),
+            else: "Scorte"}
+        </summary>
+        <p :if={entry["receipt"] && map_size(entry["for_others"] || %{}) > 0} class="imp-split">
+          <% mine = Costs.personal_cents(entry["receipt"], entry["for_others"]) %> La mia parte
+          <strong>{money(mine)}</strong>
+          · Per altri {money(entry["receipt"]["total_cents"] - mine)}
+        </p>
+        <button
+          :if={ref in @recoverable && @ref != ref}
+          class="primary"
+          phx-click="resume"
+          phx-value-ref={ref}
+        >
+          Completa le scorte
+        </button>
+        <.lines :if={entry["receipt"]} receipt={entry["receipt"]} others={entry["for_others"]} />
+        <div :for={{id, c} <- entry["changes"] || %{}} class="imp-row">
+          <b>{@foods[id]["name"] || id}</b>
+          · {fmt(c["before"])} → {fmt(c["after"])} {c["unit"]} {if c["undone"], do: "· annullato"}
+          <small>
+            {Enum.join(
+              Enum.reject(
+                [
+                  c["shelf"],
+                  c["lot"] && "Lotto " <> c["lot"],
+                  c["expiry"] && "Scade il " <> c["expiry"],
+                  if(c["opened"] == "yes", do: "Aperto")
+                ],
+                &is_nil/1
+              ),
+              " · "
+            )}
+          </small>
+        </div>
+        <button
+          :if={Enum.any?(entry["changes"] || %{}, fn {_, c} -> !c["undone"] end)}
+          class="secondary"
+          phx-click="undo"
+          phx-value-ref={ref}
+          data-confirm="Invertire le variazioni di questa importazione?"
+        >
+          Annulla movimento
+        </button>
+      </details>
+    </section>
+    <.saved_aliases aliases={Imports.aliases(@doc.body)} foods={@foods} identities={@identities} />
+  </div>
+</.shell>

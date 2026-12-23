@@ -1,0 +1,456 @@
+<.shell active="oggi" flash={@flash} undo={@undo && "undo"}>
+  <nav class="strip" aria-label="Giorni">
+    <.link
+      :for={d <- @strip}
+      patch={path(d.date, nil, @today)}
+      aria-current={d.date == @date && "date"}
+      aria-label={"#{dayname(d.date)} #{datelabel(d.date)}#{if d.done == 4, do: ", completo"}"}
+      class={[d.date == @today && "today", d.done == 4 && "full"]}
+    >
+      <small>{String.first(dayname(d.date))}</small><b>{d.date.day}</b>
+    </.link>
+    <.link navigate={"/settimana?giorno=#{@date}"} class="round" aria-label="Tutta la settimana">
+      <.icon name="week" size={26} />
+    </.link>
+  </nav>
+
+  <%= if @current do %>
+    <div class="hero">
+      <div class="hero-plate"><.plate pieces={@current.pieces} /></div>
+      <div class="hero-text">
+        <div class="hero-title">
+          <h1>{slotname(@current.slot)}</h1>
+          <span>{said(@date, @today)}</span>
+        </div>
+        <div :if={@current.pieces != []} class="figures">
+          <div><span class="big">{n(@current.totals.kcal)}</span><small>kcal</small></div>
+          <div>
+            <span class="big">{n(@current.totals.protein)} g</span><small>proteine</small>
+          </div>
+          <div><span class="big">{minutes(@current.minutes)}</span><small>minuti</small></div>
+        </div>
+        <.day_meters day={@day} current={@current} />
+      </div>
+    </div>
+
+    <section :if={@shift} class="block colour shift" data-band="T" role="status">
+      <p>{shift_text(@shift, @day)}</p>
+      <div class="chips">
+        <button type="button" class="secondary small" phx-click="adjust" disabled={@adjusting}>
+          {if @adjusting, do: "Un momento…", else: shift_action(@shift)}
+        </button>
+        <button type="button" class="secondary small" phx-click="settle">Va bene così</button>
+      </div>
+    </section>
+
+    <div :if={@current.state == :planned} class="bands" id={"piatto-#{@date}-#{@current.slot}"}>
+      <section
+        :for={piece <- bands(assigns)}
+        class="band on-band"
+        data-band={piece.info.band}
+        aria-label={Bands.one(piece.info)}
+      >
+        <div
+          class="track"
+          id={"fascia-#{piece.name}"}
+          phx-hook="Track"
+          data-index={piece.index}
+          data-from={piece.id}
+        >
+          <div
+            :for={o <- piece.options}
+            class="stop"
+            data-id={o.id}
+            aria-hidden={!o.current && "true"}
+          >
+            <.pack info={o.info} />
+            <div>
+              <small>{Bands.one(piece.info)}<em :if={o.note}>{o.note}</em></small>
+              <strong>{label(o.food, o.info)}</strong>
+              <span>{serving(o.food, o.info, o.qty)}</span>
+            </div>
+          </div>
+        </div>
+        <div :if={length(piece.options) > 1} class="arrows">
+          <button
+            type="button"
+            class="round"
+            phx-click="piece"
+            phx-value-from={piece.id}
+            phx-value-to={around(piece, -1)}
+            aria-label={"#{Bands.one(piece.info)} precedente"}
+          >
+            <.icon name="back" />
+          </button>
+          <button
+            type="button"
+            class="round next"
+            phx-click="piece"
+            phx-value-from={piece.id}
+            phx-value-to={around(piece, 1)}
+            aria-label={"#{Bands.one(piece.info)} successiva"}
+          >
+            <.icon name="next" />
+          </button>
+        </div>
+      </section>
+      <div :if={open_bands(assigns) != []} class="add-bands">
+        <button
+          :for={band <- open_bands(assigns)}
+          type="button"
+          class="chip quiet"
+          phx-click="add-band"
+          phx-value-band={band}
+        >
+          <.icon name="plus" size={18} />{add_label(band)}
+        </button>
+      </div>
+    </div>
+
+    <div class="block">
+      <div class="chips line">
+        <button type="button" class="chip" phx-click="sheet" phx-value-name="time">
+          <.icon name="clock" size={18} />{time_text(@current.time)}
+        </button>
+        <button
+          :if={
+            @current.state == :planned and @current.slot in ~w(lunch dinner) and !@current.ready
+          }
+          type="button"
+          class="chip"
+          phx-click="double"
+          aria-pressed={to_string(@doubled)}
+        >
+          Cucino doppio
+        </button>
+        <button
+          :if={@current.state in [:planned, :empty]}
+          type="button"
+          class="chip"
+          phx-click="sheet"
+          phx-value-name="ideas"
+        >
+          Altro piatto
+        </button>
+        <button
+          :if={@current.state == :planned}
+          type="button"
+          class="chip"
+          phx-click="sheet"
+          phx-value-name="amounts"
+        >
+          Quantità
+        </button>
+        <button
+          :if={@current.recipe}
+          type="button"
+          class="chip"
+          phx-click="sheet"
+          phx-value-name="recipe"
+        >
+          Come si fa
+        </button>
+      </div>
+
+      <p :if={@current.state == :planned} class="why">
+        <button type="button" phx-click="sheet" phx-value-name="recipe">{@current.name}</button>. {Enum.join(
+          reasons(assigns),
+          " "
+        )}
+      </p>
+
+      <%= case @current.state do %>
+        <% :empty -> %>
+          <p :if={@waiting} role="status">Sto preparando la settimana. Ci vuole un momento.</p>
+          <div :if={!@waiting} class="stack">
+            <p>
+              Con questo tempo e questi negozi non ho trovato un piatto adatto. Puoi dare più tempo al pasto o sceglierne uno tu.
+            </p>
+            <button type="button" class="primary" phx-click="sheet" phx-value-name="ideas">
+              Scegli un piatto
+            </button>
+          </div>
+        <% state when state in [:out, :skip] -> %>
+          <p>
+            {if state == :out,
+              do:
+                "Mangi fuori: ti lascio circa #{n(Pieces.target(@body, @current.slot))} kcal. Quando sai cosa hai mangiato, scrivilo con il più.",
+              else: "Questo pasto non lo fai: la sua parte va agli altri."}
+          </p>
+        <% :done -> %>
+          <p>Segnato come mangiato.</p>
+          <button
+            type="button"
+            class="secondary"
+            phx-click="done"
+            phx-value-slot={@current.slot}
+          >
+            Annulla la registrazione
+          </button>
+        <% :free -> %>
+          <p>Hai mangiato altro: {@current.name}. Circa {n(@current.totals.kcal)} kcal.</p>
+          <button
+            type="button"
+            class="secondary"
+            phx-click="done"
+            phx-value-slot={@current.slot}
+          >
+            Rimetti il piatto previsto
+          </button>
+        <% _ -> %>
+      <% end %>
+    </div>
+
+    <div
+      :if={@current.state == :planned and Date.compare(@date, @today) != :gt}
+      class="act"
+    >
+      <button
+        type="button"
+        class="primary wide"
+        phx-click="done"
+        phx-value-slot={@current.slot}
+        phx-disable-with="Un momento…"
+      >
+        Mangiato
+      </button>
+    </div>
+  <% else %>
+    <div class="closed" data-band="V">
+      <h1>{if @day.closed, do: "Giornata chiusa", else: dayname(@date)}</h1>
+      <p>
+        {n(@day.eaten.kcal)} kcal e {n(@day.eaten.protein)} g di proteine su {n(@day.target.kcal)} kcal e {@day.target.protein} g previsti.
+      </p>
+      <.link
+        :if={@date == @today}
+        patch={path(Date.add(@today, 1), nil, @today)}
+        class="secondary"
+      >
+        Guarda domani
+      </.link>
+    </div>
+  <% end %>
+
+  <section class="rest">
+    <h2 class="pad">{if @date == @today, do: "La giornata", else: "Tutto il giorno"}</h2>
+    <div
+      :for={m <- @day.meals}
+      class={["row meal-row", @current && @current.slot == m.slot && "selected"]}
+    >
+      <.link patch={path(@date, m.slot, @today)} class="meal-link">
+        <.plate pieces={m.pieces} size={44} rim={false} />
+        <span class="text">
+          <b>{slotname(m.slot)}</b>
+          <small>{meal_text(m)}</small>
+        </span>
+        <span :if={m.totals.kcal > 0} class="kcal">{n(m.totals.kcal)}</span>
+      </.link>
+      <button
+        :if={m.meal && Date.compare(@date, @today) != :gt}
+        type="button"
+        class="round"
+        phx-click="done"
+        phx-value-slot={m.slot}
+        aria-pressed={to_string(m.state in [:done, :free])}
+        aria-label={"#{slotname(m.slot)}: #{if m.state in [:done, :free], do: "segnato, annulla", else: "segna come mangiato"}"}
+      >
+        <span class="tick"><.icon name="done" size={18} /></span>
+      </button>
+    </div>
+    <div :for={e <- @day.extras} class="row">
+      <span class="dot" aria-hidden="true"></span>
+      <span class="text">
+        <b>{e["name"]}</b>
+        <small>
+          {[e["amount"], "extra"] |> Enum.reject(&(&1 in [nil, ""])) |> Enum.join(", ")}
+        </small>
+      </span>
+      <span class="kcal">{n(e["kcal"])}</span>
+      <button
+        type="button"
+        class="round"
+        phx-click="extra-remove"
+        phx-value-id={e["id"]}
+        aria-label={"Togli #{e["name"]}"}
+      >
+        <.icon name="close" size={20} />
+      </button>
+    </div>
+    <div class="pad">
+      <.link navigate={"/registra?giorno=#{@date}"} class="text-btn">
+        <.icon name="plus" size={18} />Ho mangiato altro
+      </.link>
+    </div>
+  </section>
+
+  <:over>
+    <.time_sheet
+      :if={@sheet == "time"}
+      date={@date}
+      today={@today}
+      scope={@scope_time}
+      value={@current.time}
+    />
+
+    <.sheet :if={@sheet == "ideas"} id="idee" title="Altri piatti">
+      <p :if={is_nil(@ideas)} class="wait" role="status">
+        Cerco tra le cose che hai e la tua spesa…
+      </p>
+      <button
+        :for={idea <- @ideas || []}
+        :if={@query == ""}
+        type="button"
+        class="row idea"
+        phx-click="choose"
+        phx-value-id={idea.recipe["id"]}
+      >
+        <.idea
+          a={assigns}
+          recipe={idea.recipe}
+          items={idea.meal["items"] || idea.recipe["items"]}
+        />
+      </button>
+      <p :if={@ideas == [] and @query == ""}>
+        Non trovo altro con questo tempo. Cercane uno tu o dai più tempo al pasto.
+      </p>
+      <form id="cerca-piatto" phx-change="find" phx-submit="find">
+        <label>
+          Oppure cercalo
+          <input
+            type="search"
+            name="query"
+            value={@query}
+            placeholder="Nome o ingrediente"
+            autocomplete="off"
+            phx-debounce="200"
+          />
+        </label>
+      </form>
+      <button
+        :for={recipe <- matches(assigns)}
+        type="button"
+        class="row idea"
+        phx-click="choose"
+        phx-value-id={recipe["id"]}
+      >
+        <.idea a={assigns} recipe={recipe} items={recipe["items"]} />
+      </button>
+      <p :if={byte_size(@query) >= 2 and matches(assigns) == []}>
+        Nessun piatto con questo nome.
+      </p>
+    </.sheet>
+
+    <.sheet :if={@sheet == "amounts" and @draft} id="quantita" title="Quantità">
+      <form id="quantita-form" phx-change="draft" phx-submit="draft-save" class="stack">
+        <div :for={piece <- draft_pieces(assigns)} class="amount" id={"q-#{piece.id}"}>
+          <.pack info={piece.info} />
+          <span class="text">
+            <b>{label(piece.food, piece.info)}</b>
+            <small>{piece.food["brand"]}</small>
+          </span>
+          <button
+            type="button"
+            class="round"
+            phx-click="draft-step"
+            phx-value-id={piece.id}
+            phx-value-dir="down"
+            aria-label={"Meno #{label(piece.food, piece.info)}"}
+          >
+            <.icon name="minus" />
+          </button>
+          <input
+            type="text"
+            inputmode="decimal"
+            name={"qty[#{piece.id}]"}
+            value={fmt(piece.qty)}
+            aria-label={"Quantità di #{label(piece.food, piece.info)} in #{piece.food["unit"]}"}
+            phx-debounce="400"
+          />
+          <button
+            type="button"
+            class="round"
+            phx-click="draft-step"
+            phx-value-id={piece.id}
+            phx-value-dir="up"
+            aria-label={"Più #{label(piece.food, piece.info)}"}
+          >
+            <.icon name="plus" />
+          </button>
+          <button
+            type="button"
+            class="round"
+            phx-click="draft-remove"
+            phx-value-id={piece.id}
+            aria-label={"Togli #{label(piece.food, piece.info)}"}
+          >
+            <.icon name="close" size={20} />
+          </button>
+        </div>
+        <label>
+          Aggiungi un prodotto
+          <input
+            type="search"
+            name="query"
+            value={@query}
+            placeholder="Per esempio olio, pane, noci"
+            autocomplete="off"
+            phx-debounce="200"
+          />
+        </label>
+        <div :if={products(assigns) != []} class="chips">
+          <button
+            :for={food <- products(assigns)}
+            type="button"
+            class="chip quiet"
+            phx-click="draft-add"
+            phx-value-id={food["id"]}
+          >
+            {Bands.short(food, 40)}
+          </button>
+        </div>
+        <% t = draft_totals(assigns) %>
+        <p class="num">
+          <strong>{n(t.kcal)} kcal</strong>, {n(t.protein)} g di proteine, {n(t.carbs)} g di carboidrati, {n(
+            t.fat
+          )} g di grassi
+        </p>
+        <button class="primary wide">Va bene così</button>
+      </form>
+    </.sheet>
+
+    <.sheet :if={@sheet == "recipe" and @current.recipe} id="ricetta" title={@current.name}>
+      <ol :if={@current.recipe["steps"] not in [nil, []]} class="steps">
+        <li :for={step <- @current.recipe["steps"]}>{step}</li>
+      </ol>
+      <p :if={@current.recipe["steps"] in [nil, []]}>Un tuo piatto: non ha passaggi scritti.</p>
+      <ul class="ingredients">
+        <li :for={piece <- @current.pieces}>
+          <span>{piece.food["name"]}</span><b>{fmt(piece.qty)} {piece.food["unit"]}</b>
+        </li>
+      </ul>
+      <p class="num">
+        {n(@current.totals.kcal)} kcal, {n(@current.totals.protein)} g di proteine, {n(
+          @current.totals.carbs
+        )} g di carboidrati, {n(@current.totals.fat)} g di grassi
+      </p>
+      <h2>Quanto spesso lo vuoi?</h2>
+      <.votes
+        field="recipe_ratings"
+        id={@current.recipe["id"]}
+        value={@body["recipe_ratings"][@current.recipe["id"]]}
+      />
+      <button
+        :if={@current.state == :planned}
+        type="button"
+        class="secondary"
+        phx-click="pin"
+        aria-pressed={to_string(@current.pin)}
+      >
+        <.icon name="pin" size={20} />{if @current.pin,
+          do: "Fissato in questo giorno",
+          else: "Fissa in questo giorno"}
+      </button>
+      <p class="muted">Dosi e tempi sono indicativi. Per la cottura vale sempre la confezione.</p>
+    </.sheet>
+  </:over>
+</.shell>

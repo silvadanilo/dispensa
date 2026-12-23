@@ -284,6 +284,18 @@ defmodule Dispensa.DynamicRecipes.Components do
       total: 5,
       prep: "Dividi i broccoli già cotti in cimette e scaldali con poca acqua."
     },
+    fresh_vegetable: %{
+      dose: 180,
+      effort: 1,
+      total: 20,
+      prep:
+        "Lava e pulisci la verdura (%), tagliala se serve e cuocila in padella con poca acqua finché è tenera."
+    },
+    raw_vegetable: %{
+      dose: 130,
+      total: 6,
+      prep: "Lava e affetta sottile la verdura (%), poi condiscila poco prima di servire."
+    },
     ready_vegetable: %{
       dose: 150,
       total: 6,

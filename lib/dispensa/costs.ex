@@ -163,6 +163,19 @@ defmodule Dispensa.Costs do
   def total(nil, _), do: nil
   def total(price, quantity), do: round(price.paid * quantity / price.quantity)
 
+  @doc """
+  Compare similar products when there is a budget: the known price of a pack in
+  cents, `:unknown` after every price. Without a budget they are all equal.
+  """
+  def rank(food, %{remaining: cents, prices: prices}) when is_number(cents) do
+    case prices[food["id"]] do
+      nil -> :unknown
+      price -> total(price, food["pack"] || price.quantity)
+    end
+  end
+
+  def rank(_, _), do: 0
+
   # A receipt is not a stock movement. Undated purchases can inform estimates
   # but must never count as money spent in a particular calendar week.
   defp prices(receipts, foods) do

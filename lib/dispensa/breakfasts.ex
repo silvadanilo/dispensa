@@ -1,0 +1,602 @@
+defmodule Dispensa.Breakfasts do
+  @moduledoc """
+  Breakfasts and snacks made of pieces, like lunches and dinners are in
+  `Dispensa.Plates`: yogurt, cereals and fruit; bread, a cream and a jam; a
+  fruit and a handful of nuts.
+
+  A few products for each piece are enough for a week. They are chosen from
+  what is at home, voted and in season, then rotated with the seed, and every
+  pattern draws from the same few: the pear of the morning bowl is also the
+  pear of the afternoon. `Dispensa.Menu` decides which dish goes on which day.
+
+  Flavours that nobody mixes, such as cocoa and kiwi, are never combined;
+  classic pairs, such as pears and walnuts, are proposed first.
+  """
+  alias Dispensa.{Bands, Costs, Menu, Planner, Season, Stock}
+  alias Dispensa.DynamicRecipes.PantryInstructions
+
+  # A piece: the roles that can fill it and how many products share a week.
+  @pieces %{
+    yogurt: {~w(yogurt coffee_yogurt)a, 2},
+    cereal: {~w(cereal puffed)a, 2},
+    crispies: {~w(crispies)a, 1},
+    oats: {~w(oats)a, 1},
+    drink: {~w(drink choc_drink)a, 2},
+    fruit: {~w(fruit fresh_fruit)a, 4},
+    nuts: {~w(nuts cashews pistachios)a, 2},
+    cream: {~w(peanut nut_spread)a, 2},
+    jam: {~w(jam compote)a, 1},
+    toast: {~w(sweet_bread rusks)a, 2},
+    bread: {~w(bread)a, 1},
+    cakes: {~w(cakes)a, 1},
+    crackers: {~w(crackers cakes)a, 2},
+    hummus: {~w(hummus)a, 1},
+    spread: {~w(hummus savory_spread)a, 2},
+    tomato: {~w(tomato)a, 1},
+    crudites: {~w(carrot tomato)a, 2},
+    beans: {~w(edamame lupini)a, 2},
+    crunchy: {~w(roasted_chickpeas roasted_broad_beans roasted_soy)a, 2},
+    dried: {~w(dates dried_fruit)a, 2},
+    chocolate: {~w(chocolate)a, 1},
+    powder: {~w(protein_powder)a, 1},
+    bar: {~w(bar)a, 2},
+    cookies: {~w(cookies biscuit)a, 1},
+    dessert: {~w(plant_dessert)a, 2}
+  }
+
+  # Grams or millilitres for an adult who eats about 2,400 kcal a day.
+  @patterns [
+    {"breakfast", "ciotola", 3, yogurt: 200, cereal: 45, fruit: 130},
+    {"breakfast", "ciotola-proteica", 3, yogurt: 200, crispies: 25, cereal: 30, fruit: 120},
+    {"breakfast", "ciotola-avena", 6, yogurt: 200, oats: 45, fruit: 120, nuts: 12},
+    {"breakfast", "porridge", 10, oats: 50, drink: 230, fruit: 120, nuts: 12},
+    {"breakfast", "porridge-crema", 10, oats: 50, drink: 230, fruit: 110, cream: 15},
+    {"breakfast", "porridge-proteico", 10, oats: 45, drink: 250, powder: 20, fruit: 120},
+    {"breakfast", "tazza", 2, drink: 230, cereal: 60, fruit: 130},
+    {"breakfast", "pane-confettura", 4, toast: 75, cream: 20, jam: 25, drink: 200},
+    {"breakfast", "pane-frutta", 5, toast: 80, cream: 22, fruit: 120},
+    {"breakfast", "frullato", 5, drink: 250, oats: 40, fruit: 130, cream: 15},
+    {"breakfast", "frullato-proteico", 5, drink: 280, oats: 35, fruit: 130, powder: 25},
+    {"breakfast", "gallette", 4, cakes: 30, cream: 20, jam: 20, yogurt: 125},
+    {"breakfast", "pane-salato", 5, bread: 80, hummus: 60, tomato: 120},
+    {"snack", "frutta-secca", 1, fruit: 150, nuts: 20},
+    {"snack", "yogurt-frutta", 3, yogurt: 150, fruit: 130},
+    {"snack", "yogurt-croccante", 2, yogurt: 170, cereal: 25},
+    {"snack", "intinto", 4, crackers: 25, spread: 55, crudites: 90},
+    {"snack", "gallette-frutta", 4, cakes: 20, cream: 18, fruit: 110},
+    {"snack", "legumi-cracker", 3, beans: 110, crackers: 20},
+    {"snack", "fondente-frutta", 2, chocolate: 15, fruit: 140},
+    {"snack", "frullato", 4, drink: 220, fruit: 120, powder: 25},
+    {"snack", "barretta-frutta", 1, bar: 50, fruit: 130},
+    {"snack", "tostati-frutta", 1, crunchy: 30, fruit: 130},
+    {"snack", "energia", 1, nuts: 18, dried: 25},
+    {"snack", "pane-salato", 4, bread: 45, spread: 30, tomato: 80},
+    {"snack", "biscotti", 1, cookies: 25, drink: 200},
+    {"snack", "dessert", 1, dessert: 125, fruit: 110}
+  ]
+  @per_pattern 10
+  @proteins ~w(yogurt drink cereal toast bread dessert bar)a
+
+  @doc "Roles that can be a piece of a breakfast or a snack."
+  def roles, do: for({_, {roles, _}} <- @pieces, role <- roles, uniq: true, do: role)
+
+  @doc "Techniques of the older generator with the same products as these."
+  def replaces, do: ~w(yogurt porridge pane-frutta tartine gallette crema-legumi frutta-crema)
+
+  @defaults %{
+    ratings: %{},
+    stock: %{},
+    likes: MapSet.new(),
+    avoid_ids: MapSet.new(),
+    familiar: MapSet.new(),
+    stores: %{},
+    use_soon: %{},
+    expiries: %{},
+    first_day: 0,
+    prices: %{},
+    remaining: nil,
+    month: nil,
+    seed: 0
+  }
+
+  @doc "The dishes to choose from for the request of `Dispensa.Menu.plan/3`, by ID."
+  def candidates(foods, opts) do
+    opts = Map.merge(@defaults, Map.reject(Map.new(opts), fn {_, v} -> is_nil(v) end))
+    requested = opts[:requested] || [{0, "breakfast"}, {0, "snack"}]
+    slots = for {_, slot} <- requested, slot in ~w(breakfast snack), uniq: true, do: slot
+    if slots == [], do: %{}, else: for_slots(slots, foods, requested, opts)
+  end
+
+  defp for_slots(slots, foods, requested, opts) do
+    first = requested |> Enum.map(&elem(&1, 0)) |> Enum.min(fn -> 0 end) |> max(opts.first_day)
+
+    # What will have expired by then is not at home any more.
+    opts = %{
+      opts
+      | month: opts.month || Date.utc_today().month,
+        first_day: first,
+        stock: Stock.on_day(opts.stock, first, opts)
+    }
+
+    pools = pools(foods, opts)
+
+    for {slot, id, total, parts} <- @patterns,
+        slot in slots,
+        recipe <- dishes(slot, id, total, parts, pools, opts.seed),
+        into: %{},
+        do: {recipe["id"], recipe}
+  end
+
+  # --------------------------------------------------------------- products
+
+  defp pools(foods, opts) do
+    shops = Menu.shops(foods, opts.stores)
+    index = Bands.index(foods)
+
+    by_role =
+      for {id, food} <- foods,
+          info = index[id],
+          info.eligible,
+          usable?(id, food, shops[id], opts),
+          {role, label} <- info.roles,
+          reduce: %{} do
+        acc ->
+          option = %{
+            food: food,
+            role: role,
+            word: word(role, label),
+            tags: tags(role, "#{label} #{food["name"]}"),
+            rank: rank(id, food, info, shops[id], opts)
+          }
+
+          Map.update(acc, role, [option], &[option | &1])
+      end
+
+    Map.new(@pieces, fn {piece, {roles, count}} ->
+      {piece, roles |> Enum.flat_map(&(by_role[&1] || [])) |> few(piece, count)}
+    end)
+  end
+
+  defp usable?(id, food, shop, opts) do
+    Planner.suggestible_food?(id, food) and opts.ratings[id] != 1 and id not in opts.avoid_ids and
+      (opts.stores["strict"] != true or not match?({:out, _}, shop) or
+         (opts.stock[id] || 0) > 0)
+  end
+
+  # At home first, above all what will not wait. Then votes, shops, season
+  # and what is known to cost less, when there is a budget. The rest in turns.
+  defp rank(id, food, info, shop, opts) do
+    vote = opts.ratings[id] || if(id in opts.likes, do: 4, else: 3)
+    home = (opts.stock[id] || 0) > 0
+    day = opts.expiries[id]
+    soon = is_map_key(opts.use_soon, id) or (is_integer(day) and (day - opts.first_day) in 0..6)
+
+    {not home, not (home and soon), -vote, match?({:out, _}, shop),
+     not Season.in_season?(food, info, opts.month), Costs.rank(food, opts),
+     id not in opts.familiar, :erlang.phash2({opts.seed, id})}
+  end
+
+  # One product for each word: two brands of oat flakes are the same breakfast.
+  # A cocoa muesli and a plain one are not: only the second goes with a mango.
+  defp few(options, piece, count) do
+    distinct =
+      options |> Enum.sort_by(& &1.rank) |> Enum.uniq_by(&{kind(piece, &1.word), &1.tags})
+
+    kept = Enum.take(distinct, count)
+
+    also =
+      cond do
+        # Bananas go with almost everything and are always in season.
+        piece == :fruit -> Enum.filter(distinct, &(&1.word == "banana"))
+        # The plain one goes with any flavour.
+        true -> Enum.take(Enum.filter(distinct, &(&1.tags == [])), 1)
+      end
+
+    # Some plans ask for a lot of protein: one of the choices always helps.
+    strong = if piece in @proteins, do: options |> Enum.sort_by(&protein/1) |> Enum.take(1)
+    Enum.uniq(kept ++ also ++ (strong || []))
+  end
+
+  defp kind(:nuts, word), do: word |> String.split() |> hd()
+  defp kind(_, word), do: word
+
+  defp protein(%{food: f, rank: rank}) do
+    {elem(rank, 3), -(f["protein"] || 0) / max(f["kcal"] || 1, 1), rank}
+  end
+
+  # ----------------------------------------------------------------- dishes
+
+  defp dishes(slot, id, total, parts, pools, seed) do
+    parts
+    |> Enum.reduce([[]], fn {piece, grams}, combos ->
+      for chosen <- combos,
+          option <- pools[piece],
+          Enum.all?(chosen, fn {_, other, _} ->
+            other.food["id"] != option.food["id"] and match(other, option) > -2
+          end),
+          do: chosen ++ [{piece, option, grams}]
+    end)
+    |> Enum.map(fn chosen -> {fit(chosen), chosen} end)
+    |> Enum.sort_by(fn {fit, chosen} ->
+      ids = for {_, o, _} <- chosen, do: o.food["id"]
+      {-fit - length(for({_, %{rank: r}, _} <- chosen, not elem(r, 0), do: r)), order(seed, ids)}
+    end)
+    |> Enum.take(@per_pattern)
+    |> Enum.map(fn {fit, chosen} -> recipe(slot, id, total, chosen, fit) end)
+  end
+
+  defp order(seed, ids), do: :erlang.phash2({seed, ids})
+
+  defp recipe(slot, pattern, total, chosen, fit) do
+    p = Map.new(chosen, fn {piece, option, _} -> {piece, option.word} end)
+    ids = for {_, o, _} <- chosen, do: o.food["id"]
+    digest = :crypto.hash(:sha256, Enum.join([slot, pattern | Enum.sort(ids)], "|"))
+    {name, steps} = write(pattern, p)
+
+    %{
+      "id" => "pezzi-" <> (digest |> binary_part(0, 12) |> Base.url_encode64(padding: false)),
+      "template" => "#{if slot == "snack", do: "spuntino", else: "colazione"}-#{pattern}",
+      "name" => capitalize(name),
+      "slots" => [slot],
+      "mode" => if(total > 5, do: "express", else: "instant"),
+      "minutes" => min(total, 5),
+      "total" => total,
+      "items" => Map.new(chosen, &serving/1),
+      "steps" => Enum.reject(steps, &is_nil/1),
+      "fit" => fit
+    }
+    |> whole(chosen)
+  end
+
+  # Bars are eaten as they are sold.
+  defp serving({:bar, %{food: %{"pack" => pack} = food}, _}) when is_number(pack) and pack <= 80,
+    do: {food["id"], trunc(pack)}
+
+  defp serving({_, %{food: food}, grams}), do: {food["id"], grams}
+
+  defp whole(recipe, chosen) do
+    case for {:bar, o, _} <- chosen, do: o.food["id"] do
+      [] -> recipe
+      ids -> Map.put(recipe, "whole", ids)
+    end
+  end
+
+  # ----------------------------------------------------------------- flavour
+
+  @flavours [
+    cacao: ~r/cacao|cioccolat|fondente|brownie/iu,
+    caffe: ~r/caff[eè]/iu,
+    limone: ~r/limone/iu,
+    agrumi: ~r/aranc|mandarin|clementin|pompelm/iu,
+    bosco: ~r/mirtill|lampon|fragol|\bmor[ae]\b|bosco|ribes|ciliegi|frutti rossi/iu,
+    banana: ~r/banana/iu,
+    mela: ~r/\bmel[ae]\b/iu,
+    pera: ~r/\bper[ae]\b/iu,
+    uva: ~r/\buva\b|uvetta/iu,
+    pesca: ~r/\bpesc[ah]|albicocc/iu,
+    prugna: ~r/prugn/iu,
+    kiwi: ~r/kiwi/iu,
+    ananas: ~r/ananas/iu,
+    mango: ~r/mango/iu,
+    melone: ~r/melone/iu,
+    cachi: ~r/\b(cachi|kaki)\b/iu,
+    datteri: ~r/datter/iu,
+    cocco: ~r/cocco/iu,
+    vaniglia: ~r/vaniglia/iu,
+    caramello: ~r/caramello/iu,
+    arachidi: ~r/arachid/iu,
+    noci: ~r/\bnoci\b/iu,
+    mandorle: ~r/mandorl/iu,
+    nocciole: ~r/nocciol/iu,
+    pistacchi: ~r/pistacch/iu
+  ]
+
+  @together %{
+    {:arachidi, :banana} => 3,
+    {:arachidi, :bosco} => 2,
+    {:arachidi, :mela} => 2,
+    {:arachidi, :uva} => 1,
+    {:arachidi, :cacao} => 2,
+    {:banana, :cacao} => 2,
+    {:bosco, :cacao} => 2,
+    {:cacao, :pera} => 3,
+    {:cacao, :nocciole} => 3,
+    {:agrumi, :cacao} => 2,
+    {:cacao, :mandorle} => 1,
+    {:cacao, :cocco} => 2,
+    {:cacao, :caffe} => 2,
+    {:caffe, :nocciole} => 2,
+    {:banana, :caffe} => 1,
+    {:mela, :noci} => 3,
+    {:noci, :pera} => 3,
+    {:noci, :uva} => 2,
+    {:banana, :noci} => 1,
+    {:cachi, :noci} => 2,
+    {:datteri, :noci} => 3,
+    {:datteri, :mandorle} => 2,
+    {:noci, :prugna} => 2,
+    {:bosco, :mandorle} => 2,
+    {:mandorle, :mela} => 2,
+    {:mandorle, :pera} => 1,
+    {:mandorle, :pesca} => 3,
+    {:agrumi, :mandorle} => 2,
+    {:nocciole, :pera} => 3,
+    {:mela, :nocciole} => 1,
+    {:banana, :nocciole} => 2,
+    {:bosco, :pistacchi} => 2,
+    {:agrumi, :pistacchi} => 1,
+    {:ananas, :cocco} => 3,
+    {:cocco, :mango} => 3,
+    {:banana, :cocco} => 2,
+    {:bosco, :vaniglia} => 2,
+    {:pesca, :vaniglia} => 2,
+    {:mela, :vaniglia} => 1,
+    {:bosco, :limone} => 3,
+    {:limone, :mela} => 1,
+    {:banana, :bosco} => 1,
+    {:banana, :mango} => 1,
+    {:banana, :kiwi} => 1,
+    {:cachi, :vaniglia} => 1
+  }
+
+  # Never in the same dish.
+  @apart %{
+    cacao: ~w(limone uva kiwi ananas mango pesca melone cachi)a,
+    caffe: ~w(limone agrumi bosco mela uva pesca kiwi ananas mango melone cachi prugna)a,
+    arachidi: ~w(limone agrumi pesca kiwi ananas mango melone cachi prugna)a,
+    nocciole: ~w(limone kiwi ananas mango melone cachi)a,
+    noci: ~w(limone kiwi ananas mango melone)a,
+    limone: ~w(cachi caramello cocco banana)a,
+    melone: ~w(cocco caramello vaniglia pistacchi)a,
+    caramello: ~w(agrumi kiwi ananas uva)a,
+    pesca: ~w(bosco agrumi kiwi)a
+  }
+
+  # Oat and soy drinks have no flavour of their own; a cocoa one does.
+  defp tags(:drink, text), do: if(text =~ ~r/cocco/iu, do: [:cocco], else: [])
+  defp tags(role, _) when role in ~w(oats bread cakes crackers hummus)a, do: []
+  defp tags(_, text), do: for({tag, words} <- @flavours, Regex.match?(words, text), do: tag)
+
+  defp match(a, b) do
+    pairs = for x <- a.tags, y <- b.tags, x != y, do: if(x < y, do: {x, y}, else: {y, x})
+
+    if Enum.any?(pairs, fn {x, y} -> y in (@apart[x] || []) or x in (@apart[y] || []) end),
+      do: -3,
+      else: pairs |> Enum.map(&Map.get(@together, &1, 0)) |> Enum.max(fn -> 0 end)
+  end
+
+  defp fit(chosen) do
+    options = for {_, o, _} <- chosen, do: o
+
+    sum =
+      for {a, i} <- Enum.with_index(options), b <- Enum.drop(options, i + 1), reduce: 0 do
+        sum -> sum + match(a, b)
+      end
+
+    # Two flavours make a dish, three or four make a confusion.
+    min(sum, 4) - max(Enum.count(options, &(&1.tags != [])) - 2, 0)
+  end
+
+  # ------------------------------------------------------------------- words
+
+  # The label of a product as a person would say it.
+  defp word(role, label) when role in ~w(yogurt coffee_yogurt)a do
+    label
+    |> String.replace("soia fermentata bianca", "yogurt bianco")
+    |> String.replace(~r/^(soia fermentata|yogurt di soia)/u, "yogurt")
+  end
+
+  defp word(:drink, label), do: "bevanda di #{label}"
+  defp word(:cereal, "corn flakes"), do: "corn flakes"
+
+  defp word(:cereal, label) do
+    kind = label |> String.split() |> hd()
+    if label =~ ~r/cacao|cioccolat/iu, do: "#{kind} al cacao", else: kind
+  end
+
+  defp word(:cakes, label), do: label |> String.split() |> Enum.take(3) |> Enum.join(" ")
+  defp word(:hummus, "hummus piccante"), do: "hummus piccante"
+
+  defp word(:hummus, label),
+    do: if(label =~ "barbabietola", do: "hummus di barbabietola", else: "hummus")
+
+  defp word(:nut_spread, "crema di mandorle e mango"), do: "crema di mandorle al mango"
+  defp word(:nut_spread, label), do: String.replace(label, ~r/ (bianca|scura|salata)$/u, "")
+
+  defp word(role, label) when role in ~w(roasted_broad_beans roasted_soy)a,
+    do: label |> String.split(~r/ (al|e) /u) |> hd()
+
+  defp word(role, label) when role in ~w(jam compote)a,
+    do: String.replace(label, ~r/ (extra|spalmabile)\b/u, "")
+
+  defp word(role, label) when role in ~w(bread sweet_bread)a do
+    cond do
+      label =~ "ai semi" or label =~ "di semi" -> "pane ai semi"
+      label =~ "integrale" -> "pane integrale"
+      label =~ "proteico" -> "pane proteico"
+      true -> "pane"
+    end
+  end
+
+  defp word(:fruit, label), do: String.replace_suffix(label, " freschi", "")
+  defp word(_, label), do: label
+
+  defp write("ciotola", p) do
+    {"#{p.yogurt} con #{p.cereal} e #{p.fruit}",
+     [
+       PantryInstructions.fruit(p.fruit),
+       "Versa lo yogurt in una ciotola e unisci la frutta.",
+       "Aggiungi i cereali all’ultimo momento, così restano croccanti."
+     ]}
+  end
+
+  defp write("ciotola-proteica", p) do
+    {"#{p.yogurt} con #{p.cereal}, soia croccante e #{p.fruit}",
+     [
+       PantryInstructions.fruit(p.fruit),
+       "Versa lo yogurt in una ciotola e unisci la frutta.",
+       "Aggiungi i cereali e i crispies di soia all’ultimo momento, così restano croccanti."
+     ]}
+  end
+
+  defp write("ciotola-avena", p) do
+    {"#{p.yogurt} con avena, #{p.fruit} e #{p.nuts}",
+     [
+       "Mescola lo yogurt con i fiocchi di avena e lascia riposare 5 minuti: si ammorbidiscono da soli.",
+       PantryInstructions.fruit(p.fruit),
+       "Completa con la frutta e con la frutta secca spezzettata (#{p.nuts})."
+     ]}
+  end
+
+  defp write("porridge-proteico", p) do
+    {"porridge proteico con #{p.fruit}",
+     [
+       "Scalda i fiocchi con la #{p.drink} in un pentolino, mescolando, per circa 5 minuti finché la crema si addensa.",
+       "Togli dal fuoco, aspetta un minuto e incorpora le #{p.powder} poco alla volta.",
+       PantryInstructions.fruit(p.fruit),
+       "Versa nella ciotola e completa con la frutta."
+     ]}
+  end
+
+  defp write("porridge" <> _, p) do
+    touch = p[:nuts] || p[:cream]
+
+    {"porridge con #{p.fruit} e #{touch}",
+     [
+       "Scalda i fiocchi con la #{p.drink} in un pentolino, mescolando, per circa 5 minuti finché la crema si addensa.",
+       PantryInstructions.fruit(p.fruit),
+       if(p[:nuts],
+         do: "Versa nella ciotola e completa con la frutta e con #{touch} a pezzetti.",
+         else: "Versa nella ciotola e completa con la frutta e un cucchiaio di #{touch}."
+       )
+     ]}
+  end
+
+  defp write("tazza", p) do
+    {"#{p.cereal} con #{p.drink} e #{p.fruit}",
+     [
+       PantryInstructions.fruit(p.fruit),
+       "Versa la #{p.drink} in una tazza, fredda o tiepida.",
+       "Unisci i cereali e la frutta e mangia subito, prima che si ammorbidiscano."
+     ]}
+  end
+
+  defp write("pane-confettura", p) do
+    {"#{p.toast} con #{p.cream} e #{p.jam}",
+     [
+       toast(p.toast),
+       "Spalma la #{p.cream} e completa con la #{p.jam}.",
+       "Accompagna con un bicchiere di #{p.drink}."
+     ]}
+  end
+
+  defp write("pane-frutta", p) do
+    {"#{p.toast} con #{p.cream} e #{p.fruit}",
+     [
+       toast(p.toast),
+       PantryInstructions.fruit(p.fruit),
+       "Spalma la #{p.cream} e disponi sopra la frutta."
+     ]}
+  end
+
+  defp write("frullato" <> _, p) do
+    rest = [p[:oats] && "avena", p[:cream], p[:powder]] |> Enum.reject(&is_nil/1)
+
+    {"frullato di #{p.fruit} con #{Enum.join(rest, " e ")}",
+     [
+       PantryInstructions.fruit(p.fruit),
+       "Metti nel frullatore la #{p.drink} fredda, la frutta e il resto (#{Enum.join(rest, ", ")}).",
+       "Frulla per un minuto fino a ottenere una crema liscia. Aggiungi un po’ d’acqua se è troppo densa."
+     ]}
+  end
+
+  defp write("gallette", p) do
+    {"#{p.cakes} con #{p.cream} e #{p.jam}",
+     [
+       "Spalma la #{p.cream} sulle gallette e completa con la #{p.jam}.",
+       "Servi con lo #{p.yogurt} accanto."
+     ]}
+  end
+
+  defp write("pane-salato", p) do
+    {"#{p.bread} con #{p[:hummus] || p.spread} e pomodorini",
+     [
+       "Tosta il pane, se vuoi.",
+       "Lava i pomodorini e tagliali a metà.",
+       "Spalma #{the(p[:hummus] || p.spread)} e disponi sopra i pomodorini."
+     ]}
+  end
+
+  defp write("frutta-secca", p),
+    do: {"#{p.fruit} e #{p.nuts}", [PantryInstructions.fruit(p.fruit), "Servi con #{p.nuts}."]}
+
+  defp write("yogurt-frutta", p) do
+    {"#{p.yogurt} con #{p.fruit}",
+     [PantryInstructions.fruit(p.fruit), "Versa lo yogurt in una coppetta e unisci la frutta."]}
+  end
+
+  defp write("yogurt-croccante", p) do
+    {"#{p.yogurt} con #{p.cereal}",
+     ["Versa lo yogurt in una coppetta e aggiungi i cereali all’ultimo momento."]}
+  end
+
+  defp write("intinto", p) do
+    {"#{p.crackers} con #{p.spread} e #{p.crudites}",
+     [
+       if(p.crudites == "carote",
+         do: "Lava e spunta le carote, poi tagliale a bastoncini.",
+         else: "Lava i pomodorini."
+       ),
+       "Servi #{the(p.spread)} in una ciotolina, da prendere con #{p.crackers} e #{p.crudites}."
+     ]}
+  end
+
+  defp write("gallette-frutta", p) do
+    {"#{p.cakes} con #{p.cream} e #{p.fruit}",
+     [
+       PantryInstructions.fruit(p.fruit),
+       "Spalma la #{p.cream} sulle gallette e disponi sopra la frutta."
+     ]}
+  end
+
+  defp write("legumi-cracker", p) do
+    {"#{p.beans} e #{p.crackers}",
+     ["Sgocciola #{the(p.beans)} e sciacquali.", "Servili con #{p.crackers}."]}
+  end
+
+  defp write("fondente-frutta", p) do
+    {"#{p.fruit} e #{p.chocolate}",
+     [PantryInstructions.fruit(p.fruit), "Servi con il #{p.chocolate} a pezzetti."]}
+  end
+
+  defp write("barretta-frutta", p),
+    do: {"#{p.bar} e #{p.fruit}", [PantryInstructions.fruit(p.fruit), "Servi con la barretta."]}
+
+  defp write("tostati-frutta", p),
+    do:
+      {"#{p.crunchy} e #{p.fruit}",
+       [PantryInstructions.fruit(p.fruit), "Servi con #{p.crunchy}."]}
+
+  defp write("energia", p),
+    do: {"#{p.nuts} e #{p.dried}", ["Mescola #{p.nuts} e #{p.dried} in una ciotolina."]}
+
+  defp write("biscotti", p),
+    do: {"#{p.cookies} e #{p.drink}", ["Servi i biscotti con un bicchiere di #{p.drink}."]}
+
+  defp write("dessert", p) do
+    {"#{p.dessert} con #{p.fruit}",
+     [PantryInstructions.fruit(p.fruit), "Servi il dessert con la frutta."]}
+  end
+
+  defp toast("fette biscottate"), do: nil
+  defp toast(_), do: "Tosta il pane, se vuoi."
+
+  defp the("hummus" <> _ = word), do: "l’" <> word
+  defp the("edamame"), do: "gli edamame"
+  defp the("lupini"), do: "i lupini"
+  defp the("crema" <> _ = word), do: "la " <> word
+  defp the("guacamole"), do: "il guacamole"
+  defp the(word), do: word
+
+  defp capitalize(<<first::utf8, rest::binary>>), do: String.upcase(<<first::utf8>>) <> rest
+end

@@ -1,0 +1,214 @@
+<.shell active="andamento" flash={@flash} undo={@undo && "undo"}>
+  <header class="trend-head">
+    <div class="title-line">
+      <h1>{headline(@trend, @goal, @weights)}</h1>
+      <.link navigate="/impostazioni" class="round" aria-label="Impostazioni">
+        <.icon name="settings" />
+      </.link>
+    </div>
+    <p :if={@trend}>
+      Peso di fondo <b>{d(@trend.now)} kg</b>, {pace(@trend)}.
+    </p>
+    <p :if={!@trend and @weights != []}>
+      Con sei misure in due settimane ti dico la tendenza. Una misura sola oscilla anche di un chilo.
+    </p>
+    <p :if={@weights == []}>
+      Segna il peso quando ti va, sempre al mattino. Senza peso il piano funziona lo stesso.
+    </p>
+  </header>
+
+  <figure
+    :if={@chart}
+    id="peso"
+    class="chart"
+    phx-hook="Chart"
+    tabindex="0"
+    role="img"
+    aria-label={"Peso dal #{@chart.from} a oggi. La linea di fondo va da #{hd(@chart.points).level} a #{List.last(@chart.points).level}."}
+    data-points={Jason.encode!(Enum.map(@chart.points, &[&1.x, &1.ly, &1.day, &1.kg, &1.level]))}
+  >
+    <svg viewBox="0 0 350 190" aria-hidden="true">
+      <g :for={{y, text} <- @chart.ticks}>
+        <path class="grid" d={"M34 #{y}H350"} />
+        <text x="0" y={y + 4.5}>{text}</text>
+      </g>
+      <circle :for={p <- @chart.points} class="reading" cx={p.x} cy={p.y} r="3.2" />
+      <path class="trend-line" d={path(@chart.points)} />
+      <circle
+        class="last"
+        cx={List.last(@chart.points).x}
+        cy={List.last(@chart.points).ly}
+        r="6"
+      />
+      <path class="cross" d="" />
+      <text x="34" y="184">{@chart.from}</text>
+      <text x="350" y="184" text-anchor="end">oggi</text>
+    </svg>
+    <div class="tip" hidden></div>
+    <figcaption>I punti sono le misure, la linea è il peso di fondo.</figcaption>
+  </figure>
+
+  <form id="peso-form" class="weigh" phx-submit="weigh">
+    <label>
+      Peso di oggi, in kg
+      <input
+        name="weight"
+        inputmode="decimal"
+        maxlength="6"
+        autocomplete="off"
+        placeholder={if @trend, do: d(@trend.now), else: "kg"}
+        value={fmt(@entry["weight"])}
+      />
+    </label>
+    <button class="primary small">Segna</button>
+    <fieldset :if={@open} class="feelings">
+      <div :for={{key, title} <- [{"hunger", "Fame"}, {"energy", "Energia"}]}>
+        <b>{title}</b>
+        <div class="toggle full">
+          <label :for={{value, name} <- levels()}>
+            <input type="radio" name={key} value={value} checked={@entry[key] == value} />{name}
+          </label>
+        </div>
+      </div>
+    </fieldset>
+    <button :if={!@open} type="button" class="text-btn" phx-click="feelings">
+      Aggiungi fame ed energia
+    </button>
+  </form>
+
+  <%= case @proposal do %>
+    <% {:change, change} -> %>
+      <section class="block colour" data-band="B" aria-label="Una proposta">
+        <h2>{proposal_title(change)}</h2>
+        <p>{proposal_text(change, @goal)}</p>
+        <div class="pair">
+          <button
+            type="button"
+            class="primary small on-yellow"
+            phx-click="proposal"
+            phx-value-answer="yes"
+            phx-disable-with="Un momento…"
+          >
+            Va bene
+          </button>
+          <button
+            type="button"
+            class="secondary small"
+            phx-click="proposal"
+            phx-value-answer="no"
+          >
+            Resto a {n(change.from)}
+          </button>
+        </div>
+      </section>
+    <% {:steady, %{used: used}} -> %>
+      <section class="block tinted">
+        <h2>Il piano sta funzionando</h2>
+        <p>
+          Il tuo consumo risulta intorno a {n(used)} kcal al giorno, vicino a quello previsto. Non cambio niente.
+        </p>
+      </section>
+    <% {:odd, _} -> %>
+      <section class="block tinted">
+        <h2>I conti non tornano</h2>
+        <p>
+          Il peso e i pasti segnati raccontano due storie diverse. Forse manca qualche extra: segnalo con il pulsante + e tra due settimane riprovo.
+        </p>
+      </section>
+    <% {:review, message} -> %>
+      <section class="block tinted">
+        <h2>Meglio parlarne con qualcuno</h2>
+        <p>{message}</p>
+      </section>
+    <% {:wait, reason} -> %>
+      <section :if={waiting(reason)} class="block tinted">
+        <h2>{waiting_title(reason)}</h2>
+        <p>{waiting(reason)}</p>
+      </section>
+    <% _ -> %>
+  <% end %>
+
+  <section class="block" aria-label="Medie">
+    <% {title, stats, note} = averages(assigns) %>
+    <h2>{title}</h2>
+    <div>
+      <div :for={{value, text} <- stats} class="stat"><b>{value}</b><span>{text}</span></div>
+    </div>
+    <p class="muted">{note}</p>
+  </section>
+
+  <section :if={@dishes != []} aria-label="I tuoi piatti">
+    <h2 class="pad list-title">I piatti che tornano</h2>
+    <button
+      :for={dish <- @dishes}
+      type="button"
+      class="row"
+      phx-click="dish"
+      phx-value-id={dish.id}
+    >
+      <.plate
+        pieces={Pieces.list(Kitchen.items(%{"id" => dish.id}, @recipes), @foods)}
+        size={44}
+        rim={false}
+      />
+      <span class="text">
+        <b>{dish.name}</b>
+        <small :if={vote = vote_name(@body["recipe_ratings"][dish.id])}>{vote}</small>
+      </span>
+      <span class="times">{dish.count} {if dish.count == 1, do: "volta", else: "volte"}</span>
+    </button>
+  </section>
+
+  <section class="block plan-now" aria-label="Il tuo piano">
+    <h2>Il tuo piano</h2>
+    <div class="figures">
+      <div><span class="big">{n(@target["kcal"])}</span><small>kcal al giorno</small></div>
+      <div><span class="big">{n(@target["protein"])} g</span><small>proteine</small></div>
+    </div>
+    <p>{origin(@goal, @plan)}</p>
+    <div class="pair">
+      <.link navigate="/consulenza" class="primary small">Parliamone</.link>
+      <.link navigate="/piano" class="secondary small">Vedi il piano</.link>
+    </div>
+    <p class="note">
+      Con un’alimentazione vegana la vitamina B12 va presa con un integratore: i cibi non bastano. Per la dose chiedi a chi ti segue.
+    </p>
+  </section>
+
+  <details :if={@weights != []} class="covered">
+    <summary class="pad">Tutte le misure</summary>
+    <div :for={{date, kg} <- Enum.reverse(@weights) |> Enum.take(60)} class="row">
+      <span class="text"><b>{d(kg)} kg</b><small>{dayname(date)} {datelabel(date)}</small></span>
+      <button
+        type="button"
+        class="round"
+        phx-click="forget"
+        phx-value-day={Date.to_iso8601(date)}
+        aria-label={"Togli la misura del #{datelabel(date)}"}
+      >
+        <.icon name="close" size={20} />
+      </button>
+    </div>
+  </details>
+
+  <:over>
+    <.sheet
+      :if={@sheet == "dish" and is_map_key(@recipes, @dish || "")}
+      id="piatto"
+      title={@recipes[@dish]["name"]}
+    >
+      <% pieces = Pieces.list(Kitchen.items(%{"id" => @dish}, @recipes), @foods) %>
+      <div class="offer">
+        <.plate pieces={pieces} size={132} />
+        <ul class="ingredients">
+          <li :for={piece <- pieces}>
+            <span>{label(piece.food, piece.info)}</span>
+            <b>{fmt(Product.round_qty(piece.qty))} {piece.food["unit"]}</b>
+          </li>
+        </ul>
+      </div>
+      <h2>Quanto spesso lo vuoi</h2>
+      <.votes field="recipe_ratings" id={@dish} value={@body["recipe_ratings"][@dish]} />
+    </.sheet>
+  </:over>
+</.shell>

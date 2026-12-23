@@ -1,7 +1,7 @@
 defmodule Dispensa.CookingTest do
   use ExUnit.Case, async: true
 
-  alias Dispensa.{DynamicRecipes, Kitchen, Planner, Portions, Stores}
+  alias Dispensa.{DynamicRecipes, Kitchen, Planner, Portions, Stores, Times}
   alias Dispensa.DynamicRecipes.Ingredients
 
   @week "2026-12-21"
@@ -96,30 +96,24 @@ defmodule Dispensa.CookingTest do
     assert Portions.base(:pasta, %{"pack" => 95}, 100) == 100
   end
 
-  test "the bundled products cover every slot and mode even without static recipes", %{
+  test "the bundled products cover every slot at every pace even without static recipes", %{
     foods: foods
   } do
     shops = ~w(Esselunga Lidl Tigros)
     b = put_in(Kitchen.initial(), ["stores"], %{"strict" => true, "preferred" => shops})
 
-    for mode <- ~w(instant express cook any) do
+    for mode <- ~w(5 15 30 free) do
       {:ok, planned} = Kitchen.generate(b, @week, foods, %{}, {:week, mode}, @monday)
       meals = Kitchen.meals(planned, @week)
       assert map_size(meals) == 28
-
-      if mode == "instant" do
-        families = MapSet.new(Map.values(planned["recipes"]), & &1["template"])
-        assert MapSet.subset?(families, MapSet.new(@instant))
-        assert MapSet.size(families) >= 7
-      end
 
       for {key, m} <- meals do
         [_, slot] = String.split(key, "-", parts: 2)
         r = planned["recipes"][m["id"]]
         assert slot in r["slots"]
-        assert Planner.fits_mode?(%{mode: r["mode"]}, mode)
+        assert r["total"] <= (Times.limit(mode) || 999)
         assert Planner.suggestible?(r, foods)
-        assert m["items"] == r["items"]
+        assert Enum.sort(Map.keys(m["items"])) == Enum.sort(Map.keys(r["items"]))
         assert Stores.outside_items(m["items"], foods, shops) == []
       end
     end
@@ -130,8 +124,7 @@ defmodule Dispensa.CookingTest do
   } do
     recipes = Kitchen.catalog("recipes")
 
-    for retailer <- ~w(Bennet Esselunga KoRo Lidl Tigros),
-        mode <- ~w(instant express cook any) do
+    for retailer <- ~w(Bennet Esselunga KoRo Lidl Tigros), mode <- ~w(5 15 30 free) do
       prefs = %{"strict" => true, "preferred" => [retailer]}
       b = Map.put(Kitchen.initial(), "stores", prefs)
       {:ok, planned} = Kitchen.generate(b, @week, foods, recipes, {:week, mode}, @monday)
@@ -144,31 +137,27 @@ defmodule Dispensa.CookingTest do
         [_, slot] = String.split(key, "-", parts: 2)
         r = all[m["id"]]
         assert slot in r["slots"]
-        assert Planner.fits_mode?(%{mode: r["mode"]}, mode)
+        assert r["total"] <= (Times.limit(mode) || 999)
         assert Planner.suggestible?(r, foods)
       end
     end
   end
 
-  test "a narrow shop selection can alternate cooked bases without relaxing its filter", %{
+  test "a narrow shop selection does not serve the same dish twice in a day", %{
     foods: foods
   } do
     recipes = Kitchen.catalog("recipes")
     prefs = %{"strict" => true, "preferred" => ["Bennet"]}
     b = Map.put(Kitchen.initial(), "stores", prefs)
-    {:ok, planned} = Kitchen.generate(b, @week, foods, recipes, {:week, "cook"}, @monday)
+    {:ok, planned} = Kitchen.generate(b, @week, foods, recipes, {:week, "free"}, @monday)
     meals = Kitchen.meals(planned, @week)
-    all = Map.merge(recipes, planned["recipes"])
 
     for day <- 0..6 do
-      techniques =
-        for slot <- ~w(lunch dinner) do
-          meal = Map.fetch!(meals, Kitchen.key({day, slot}))
-          all[meal["id"]]["template"] || meal["id"]
-        end
-
-      assert length(Enum.uniq(techniques)) == 2
+      [lunch, dinner] = for slot <- ~w(lunch dinner), do: meals[Kitchen.key({day, slot})]["id"]
+      assert lunch != dinner
     end
+
+    assert Stores.outside_items(Kitchen.sum(meals, planned["recipes"]), foods, ["Bennet"]) == []
   end
 
   test "a verified burger remains whole even if the product ID changes", %{foods: foods} do
@@ -251,21 +240,21 @@ defmodule Dispensa.CookingTest do
       })
 
     menu = Map.put(base, drink["id"], drink)
-    {:ok, planned} = Kitchen.generate(b, @week, menu, %{}, {:week, "cook"}, @monday)
+    {:ok, planned} = Kitchen.generate(b, @week, menu, %{}, {:week, "free"}, @monday)
     meals = Kitchen.meals(planned, @week)
-    assert map_size(meals) == 7
-    assert map_size(planned["recipes"]) == 2
+    breakfasts = Map.filter(meals, fn {key, _} -> String.ends_with?(key, "-breakfast") end)
+    assert map_size(breakfasts) == 7
+    # Without a plan nobody chose a savoury lunch out of oats and bananas.
+    refute Enum.any?(meals, fn {key, _} -> key =~ ~r/lunch|dinner/ end)
 
-    for {key, m} <- meals do
-      assert String.ends_with?(key, "-breakfast")
-      assert m["items"]["sample-drink"] == 240
-      assert planned["recipes"][m["id"]]["template"] == "porridge"
+    for {_, m} <- breakfasts do
+      assert m["items"]["sample-drink"] in 150..320
+      assert planned["recipes"][m["id"]]["template"] =~ "colazione-"
       assert Stores.outside_items(m["items"], menu, ["KoRo"]) == []
     end
 
-    assert Kitchen.sum(meals, %{})["sample-drink"] == 7 * 240
     assert planned["stock"] == %{}
-    assert {:ok, ^planned} = Kitchen.generate(b, @week, menu, %{}, {:week, "cook"}, @monday)
+    assert {:ok, ^planned} = Kitchen.generate(b, @week, menu, %{}, {:week, "free"}, @monday)
 
     for patch <- [
           %{"store" => "Lidl"},
@@ -282,12 +271,15 @@ defmodule Dispensa.CookingTest do
           %{"protein" => nil}
         ] do
       revised = Map.put(base, drink["id"], Map.merge(drink, patch))
-      {:ok, empty} = Kitchen.generate(b, @week, revised, %{}, {:week, "cook"})
-      assert Kitchen.meals(empty, @week) == %{}, inspect(patch)
+      {:ok, without} = Kitchen.generate(b, @week, revised, %{}, {:week, "free"})
+      used = Kitchen.sum(Kitchen.meals(without, @week), without["recipes"])
+      refute used["sample-drink"], inspect(patch)
     end
 
-    assert {:ok, quick} = Kitchen.generate(b, @week, menu, %{}, {:week, "express"})
-    assert Kitchen.meals(quick, @week) == %{}
+    # Porridge takes ten minutes, a smoothie five.
+    assert {:ok, quick} = Kitchen.generate(b, @week, menu, %{}, {:week, "5"})
+    assert map_size(quick["recipes"]) > 0
+    assert Enum.all?(quick["recipes"], fn {_, r} -> r["total"] <= 5 end)
   end
 
   test "cooked rice, dry rice and other ambiguous forms never exchange roles", %{foods: foods} do
@@ -366,10 +358,11 @@ defmodule Dispensa.CookingTest do
        %{foods: foods} do
     stock = %{"sedanini" => 100, "ld-pesto-basilico" => 40, "pomodorini" => 125}
     b = Map.put(Kitchen.initial(), "stock", stock)
-    swap = {:swap, {1, "lunch"}, "express", true}
+    # The sauce takes five minutes, the pasta needs its boiling water.
+    swap = {:swap, {1, "lunch"}, "30", true}
 
     assert {:error, _} =
-             Kitchen.generate(b, @week, foods, %{}, put_elem(swap, 2, "instant"), @monday)
+             Kitchen.generate(b, @week, foods, %{}, put_elem(swap, 2, "15"), @monday)
 
     assert {:ok, adjusted} =
              Kitchen.generate(

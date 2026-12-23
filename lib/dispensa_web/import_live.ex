@@ -1,9 +1,8 @@
 defmodule DispensaWeb.ImportLive do
   use Phoenix.LiveView
 
-  import DispensaWeb.Display,
-    only: [icon: 1, fmt: 1, flash_banner: 1, app_header: 1, leave_message: 0]
-
+  import DispensaWeb.Display, only: [fmt: 1, leave_message: 0]
+  import DispensaWeb.Parts, only: [icon: 1, shell: 1]
   import DispensaWeb.ImportComponents
   alias Dispensa.{AiAccess, Barcode, Costs, Discovery, Imports, Kitchen, Product, Stores}
   alias Dispensa.Imports.{Batch, Identities, Resume, Review, Scan, Vision}

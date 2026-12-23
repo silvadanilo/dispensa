@@ -5,7 +5,7 @@ defmodule Dispensa.Discovery do
   errors, redeploys and incomplete feeds. Changes never regenerate a menu.
   """
   alias Dispensa.{Kitchen, Repo}
-  alias Dispensa.Discovery.{Client, Enrichment, Index, Koro, Off, Screen}
+  alias Dispensa.Discovery.{Client, Enrichment, Index, Koro, Off, Roles, Screen}
   import Ecto.Query
   @sources ~w(index barcode koro)
   @prefix "catalog.v1."
@@ -13,10 +13,30 @@ defmodule Dispensa.Discovery do
 
   def subscribe, do: Phoenix.PubSub.subscribe(Dispensa.PubSub, @topic)
 
-  def notify, do: Phoenix.PubSub.broadcast(Dispensa.PubSub, @topic, :catalog_changed)
+  def notify do
+    :persistent_term.erase(__MODULE__)
+    Phoenix.PubSub.broadcast(Dispensa.PubSub, @topic, :catalog_changed)
+  end
+
+  @fresh 600
+  @doc """
+  The last snapshot, kept in memory: every screen opens with it. It is read
+  again when something changes and in any case after ten minutes, because an
+  overlapping release can write to the same database.
+  """
+  def current do
+    now = System.monotonic_time(:second)
+
+    with true <- Application.get_env(:dispensa, __MODULE__, [])[:cache] != false,
+         {data, stamp} when now - stamp < @fresh <- :persistent_term.get(__MODULE__, nil) do
+      data
+    else
+      _ -> tap(snapshot(), &:persistent_term.put(__MODULE__, {&1, now}))
+    end
+  end
 
   defp states do
-    keys = Enum.map(@sources, &(@prefix <> &1))
+    keys = Enum.map(["roles" | @sources], &(@prefix <> &1))
 
     Repo.all(from d in Kitchen, where: d.key in ^keys)
     |> Map.new(&{String.replace_prefix(&1.key, @prefix, ""), &1.body})
@@ -31,6 +51,7 @@ defmodule Dispensa.Discovery do
       |> add_discovered(get_in(state, ["barcode", "added"]) || %{})
       |> add_discovered(get_in(state, ["koro", "added"]) || %{})
       |> Enrichment.merge(enrichment)
+      |> Roles.merge(state["roles"]["roles"] || %{})
 
     seen = Screen.known(foods)
     checks = get_in(state, ["barcode", "checks"]) || %{}

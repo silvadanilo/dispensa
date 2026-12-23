@@ -54,6 +54,62 @@ defmodule Dispensa.DynamicRecipes.PantryInstructions do
     end
   end
 
+  @berries ["fragole", "mirtilli", "lamponi"]
+
+  @doc "How to get one fruit ready to eat, fresh or from the freezer."
+  def fruit(nil), do: nil
+  def fruit("mela"), do: "Lava la mela, elimina il torsolo e tagliala a dadini."
+  def fruit("banana"), do: "Sbuccia la banana e tagliala a rondelle."
+  def fruit("lamponi freschi"), do: "Sciacqua i lamponi e asciugali delicatamente."
+  def fruit("per" <> _), do: "Lava la pera, elimina il torsolo e tagliala a dadini."
+  def fruit("kiwi"), do: "Sbuccia il kiwi e taglialo a rondelle."
+  def fruit("uva"), do: "Lava l’uva e taglia a metà gli acini più grandi."
+  def fruit("ananas"), do: "Sgocciola l’ananas e taglialo a pezzetti."
+
+  def fruit(label) when label in @berries,
+    do:
+      "Pesa #{article(label)}. Se la frutta è surgelata, lasciala ammorbidire qualche minuto o scaldala brevemente in un pentolino."
+
+  def fruit(label), do: "Prepara la frutta (#{label}): lavala o sbucciala e tagliala a pezzi."
+
+  @doc "The same fruit softened in a pan, for a porridge or a warm toast."
+  def warm_fruit("banana"),
+    do:
+      "Taglia la banana sbucciata a rondelle. Falle dorare su entrambi i lati in una padella antiaderente calda."
+
+  def warm_fruit(label) when label in ["mela", "pera", "pere"] do
+    one = if label == "mela", do: "la mela", else: "la pera"
+
+    "Taglia #{one} senza torsolo a dadini. Falli ammorbidire in padella con poca acqua, poi alza la fiamma per dorarli."
+  end
+
+  def warm_fruit(label),
+    do:
+      "Scalda #{article(label)} in un pentolino per un paio di minuti, finché esce un po’ di succo."
+
+  @doc "Half of the fruit becomes the base of a bowl, the rest goes on top."
+  def fruit_base("mela"),
+    do:
+      "Lava la mela e togli il torsolo. Grattugiane metà raccogliendo il succo nella ciotola, poi taglia il resto a dadini."
+
+  def fruit_base("banana"),
+    do: "Sbuccia la banana. Schiacciane metà sul fondo della ciotola e affetta il resto."
+
+  def fruit_base("lamponi freschi"),
+    do:
+      "Sciacqua i lamponi e asciugali delicatamente. Schiacciane metà nella ciotola per ottenere una salsa."
+
+  def fruit_base(label),
+    do: fruit(label) <> " Schiaccia una parte della frutta sul fondo della ciotola."
+
+  defp article("mirtilli"), do: "i mirtilli"
+  defp article("lamponi" <> _ = label), do: "i " <> label
+  defp article("fragole"), do: "le fragole"
+  defp article("pesche"), do: "le pesche"
+  defp article(label) when label in ["uva", "ananas"], do: "l’" <> label
+  defp article("kiwi"), do: "il kiwi"
+  defp article(_), do: "la frutta"
+
   def tomatoes(%{tomato: _}),
     do: "Lava i pomodorini, affettali e lasciali scolare prima di disporli sul pane."
 

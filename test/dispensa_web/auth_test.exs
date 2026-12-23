@@ -13,9 +13,11 @@ defmodule DispensaWeb.AuthTest do
   end
 
   test "anonymous requests cannot access a kitchen, profile or invitation management" do
-    assert redirected_to(get(build_conn(), "/profilo")) == "/login"
+    for path <- ~w(/ /consulenza /piano /settimana /spesa /registra /casa /prodotti /andamento
+          /impostazioni /importa /preparazioni),
+        do: assert(redirected_to(get(build_conn(), path)) == "/login")
+
     assert redirected_to(post(build_conn(), "/inviti")) == "/login"
-    assert redirected_to(get(build_conn(), "/")) == "/login"
     assert text_response(get(build_conn(), "/health"), 200) == "ok"
 
     conn = get(build_conn(), "/login")
@@ -83,7 +85,7 @@ defmodule DispensaWeb.AuthTest do
 
     assert Auth.kitchen(get_session(owner)) == {:ok, :home}
     assert redirected_to(get(build_conn(), "/inviti")) == "/login"
-    assert html_response(get(owner, "/inviti"), 200) =~ "Nessun invito"
+    assert html_response(get(owner, "/inviti"), 200) =~ "Nessuno."
     invite_html = html_response(post(owner, "/inviti"), 200)
     [_, code] = Regex.run(~r/<code>([A-Z2-7-]+)<\/code>/, invite_html)
     refute html_response(get(owner, "/inviti"), 200) =~ code
@@ -103,6 +105,8 @@ defmodule DispensaWeb.AuthTest do
 
     member = post(build_conn(), "/registrati", data)
     assert redirected_to(member) == "/"
+    # Whoever arrives starts from the consultation, on an empty kitchen.
+    assert redirected_to(get(member, "/")) == "/consulenza"
     session = get_session(member)
     assert {:ok, {:user, id} = scope} = Auth.kitchen(session)
     assert is_integer(id)
@@ -229,8 +233,9 @@ defmodule DispensaWeb.AuthTest do
     {:ok, auth} = Auth.verify_session(get_session(owner))
     refute inspect(auth) =~ get_session(owner)["access"]
 
-    {:ok, view, _} = live(recycle(owner), "/profilo")
+    Dispensa.Kitchens.ready()
+    {:ok, view, _} = live(recycle(owner), "/impostazioni")
     Dispensa.Accounts.revoke_session(get_session(owner)["live_socket_id"])
-    assert {:error, {:redirect, %{to: "/login"}}} = render_click(view, "edit")
+    assert {:error, {:redirect, %{to: "/login"}}} = render_click(view, "only-shops")
   end
 end

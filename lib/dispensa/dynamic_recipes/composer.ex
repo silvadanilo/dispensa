@@ -45,6 +45,8 @@ defmodule Dispensa.DynamicRecipes.Composer do
   @vegetables [
     :green_beans,
     :vegetable,
+    :fresh_vegetable,
+    :raw_vegetable,
     :ready_vegetable,
     :seasoned_vegetable,
     :vegetable_stew,
@@ -90,6 +92,7 @@ defmodule Dispensa.DynamicRecipes.Composer do
     :pickled,
     :leaves,
     :salad,
+    :raw_vegetable,
     :carrot,
     :mayo,
     :soy_sauce,

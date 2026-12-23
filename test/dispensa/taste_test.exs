@@ -69,16 +69,6 @@ defmodule Dispensa.TasteTest do
     assert Taste.recent(build.(%{"2026-12-28" => week.(0, true)}), "a", nil, 6) == 0
   end
 
-  test "the reasons repeat only what the person did" do
-    recipe = dish("c", "bowl", %{"riso" => 60, "tofu" => 120})
-    reasons = &Taste.reasons(&1, %{}, @foods, @week, recipe, 1)
-    assert reasons.(body(%{})) == []
-    assert [text] = reasons.(body(%{"recipe_ratings" => %{"a" => 5}}))
-    assert text =~ "stessi prodotti principali"
-    assert reasons.(body(%{"recipe_ratings" => %{"a" => 1}})) == []
-    assert ["Gli hai dato 5 stelle."] = reasons.(body(%{"recipe_ratings" => %{"c" => 5}}))
-  end
-
   test "between equal dishes the planner follows the learned preference, then its reversal" do
     foods =
       for id <- ~w(riso tofu ceci farro), into: %{} do

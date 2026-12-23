@@ -7,7 +7,7 @@ defmodule DispensaWeb.AssetsTest do
     html = get(build_conn(), "/login") |> html_response(200)
 
     for name <-
-          ~w(capture.js app.js imports.css pages.css app.css progress.css accounts.css profile.css) do
+          ~w(capture.js app.js app.css today.css talk.css week.css lists.css pages.css imports.css) do
       data = File.read!(Application.app_dir(:dispensa, "priv/static/" <> name))
       version = :crypto.hash(:sha256, data) |> Base.encode16(case: :lower) |> binary_part(0, 16)
       path = "/#{name}?v=#{version}"
@@ -33,6 +33,14 @@ defmodule DispensaWeb.AssetsTest do
     assert html =~ ">Accedi · Dispensa</title>"
     assert html =~ ~s(rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png")
     assert html =~ ~s[media="(prefers-color-scheme: dark)"]
+  end
+
+  # LiveView puts the element's own value, which is "" for a button, over phx-value-value:
+  # the tests would pass and the browser would send nothing.
+  test "no button sends a parameter called value" do
+    for path <- Path.wildcard("lib/dispensa_web/**/*.{ex,heex}") do
+      refute File.read!(path) =~ "phx-value-value", path
+    end
   end
 
   test "PWA manifest and raster icons are served" do

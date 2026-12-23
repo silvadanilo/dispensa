@@ -1,0 +1,288 @@
+<.shell active="andamento" flash={@flash} undo={@undo && "undo"} bare={!@ready}>
+  <header class="head">
+    <.link navigate={if @ready, do: "/andamento", else: "/consulenza"} class="back">
+      <.icon name="back" size={20} />{if @ready, do: "Andamento", else: "Consulenza"}
+    </.link>
+  </header>
+  <h1 class="pad">Impostazioni</h1>
+
+  <nav class="menu" aria-label="Piano e consulenza">
+    <.link navigate="/piano" class="row">
+      <span class="text">
+        <b>Il piano</b>
+        <small>{plan_line(@body)}</small>
+      </span>
+      <.icon name="next" size={20} />
+    </.link>
+    <.link navigate="/consulenza" class="row">
+      <span class="text">
+        <b>Consulenza</b>
+        <small>Riparlane quando cambia qualcosa</small>
+      </span>
+      <.icon name="next" size={20} />
+    </.link>
+    <.link :if={@ready} navigate="/prodotti" class="row">
+      <span class="text">
+        <b>Prodotti</b>
+        <small>Cerca, vota, escludi o aggiungi i tuoi</small>
+      </span>
+      <.icon name="next" size={20} />
+    </.link>
+  </nav>
+
+  <section class="block" aria-labelledby="negozi">
+    <h2 id="negozi">Dove fai la spesa</h2>
+    <p class="muted">
+      I menù partono dai prodotti di questi negozi. Il numero dice quanti ne conosco.
+    </p>
+    <div class="chips">
+      <button
+        :for={name <- @known ++ if(@all_shops, do: @other, else: [])}
+        type="button"
+        class="chip"
+        phx-click="shop"
+        phx-value-name={name}
+        aria-pressed={to_string(name in @prefs["preferred"])}
+      >
+        {name}
+        <span :if={@counts[name]} class="light">{@counts[name]}</span>
+      </button>
+      <button
+        :if={!@all_shops and @other != []}
+        type="button"
+        class="chip quiet"
+        phx-click="all-shops"
+      >
+        Altri {length(@other)}
+      </button>
+    </div>
+    <button
+      type="button"
+      class="switch"
+      role="switch"
+      phx-click="only-shops"
+      aria-checked={to_string(@prefs["strict"])}
+      disabled={@prefs["preferred"] == []}
+    >
+      <span>
+        <b>Solo questi negozi</b><small>Se manca qualcosa, un pasto può restare vuoto</small>
+      </span>
+      <i aria-hidden="true"></i>
+    </button>
+  </section>
+
+  <section class="block" aria-labelledby="abitudini">
+    <h2 id="abitudini">Abitudini</h2>
+    <button
+      type="button"
+      class="switch"
+      role="switch"
+      phx-click="habit"
+      phx-value-name="pizza"
+      aria-checked={to_string(habit?(@body, "pizza"))}
+    >
+      <span>
+        <b>Mercoledì sera, pizza</b><small>Le calorie della giornata ne tengono conto</small>
+      </span>
+      <i aria-hidden="true"></i>
+    </button>
+    <button
+      type="button"
+      class="switch"
+      role="switch"
+      phx-click="habit"
+      phx-value-name="gluten"
+      aria-checked={to_string(habit?(@body, "gluten"))}
+    >
+      <span>
+        <b>Meno glutine</b>
+        <small>È una preferenza, non basta per celiachia o allergie</small>
+      </span>
+      <i aria-hidden="true"></i>
+    </button>
+  </section>
+
+  <div :if={@changed} class="block colour" data-band="B" role="status">
+    <p><b>I menù già pronti non sono cambiati.</b> Vuoi rifarli con queste scelte?</p>
+    <button type="button" class="primary" phx-click="compose" phx-disable-with="Un momento…">
+      Rifai i prossimi pasti
+    </button>
+  </div>
+
+  <nav class="menu spaced" aria-label="Altro">
+    <button
+      :if={@judged != []}
+      type="button"
+      class="row"
+      phx-click="sheet"
+      phx-value-name="dishes"
+    >
+      <span class="text">
+        <b>Piatti votati</b>
+        <small>{count(length(@judged), "voto", "voti")}, puoi cambiarli o toglierli</small>
+      </span>
+      <.icon name="next" size={20} />
+    </button>
+    <.link navigate="/importa" class="row">
+      <span class="text">
+        <b>Scontrini, foto e codici a barre</b>
+        <small>Metti in casa la spesa con i prezzi</small>
+      </span>
+      <.icon name="next" size={20} />
+    </.link>
+    <.link navigate="/preparazioni" class="row">
+      <span class="text">
+        <b>Preparazioni e avanzi</b>
+        <small>Un ragù per quattro volte, con i suoi valori</small>
+      </span>
+      <.icon name="next" size={20} />
+    </.link>
+    <a :if={@scope == :home} href="/inviti" class="row">
+      <span class="text">
+        <b>Inviti</b>
+        <small>Un codice per ogni persona, con la sua cucina separata</small>
+      </span>
+      <.icon name="next" size={20} />
+    </a>
+    <button type="button" class="row" phx-click="sheet" phx-value-name="key">
+      <span class="text">
+        <b>Intelligenza artificiale</b>
+        <small>
+          {if @ai,
+            do: "Restano #{budget(@scope)} USD su 10",
+            else: "Non collegata, l’app funziona lo stesso"}
+        </small>
+      </span>
+      <.icon name="next" size={20} />
+    </button>
+    <button type="button" class="row" phx-click="sheet" phx-value-name="how">
+      <span class="text">
+        <b>Come funziona e che dati usa</b>
+        <small>Regole dei menù, stime e privacy</small>
+      </span>
+      <.icon name="next" size={20} />
+    </button>
+  </nav>
+
+  <form method="post" action="/logout" class="block">
+    <input type="hidden" name="_csrf_token" value={Plug.CSRFProtection.get_csrf_token()} />
+    <button class="secondary">Esci da Dispensa</button>
+  </form>
+
+  <:over>
+    <.sheet :if={@sheet == "dishes"} id="piatti" title="Piatti votati">
+      <div class="bleed">
+        <button
+          :for={dish <- @judged}
+          type="button"
+          class="row"
+          phx-click="dish"
+          phx-value-id={dish.id}
+        >
+          <span class="text"><b>{dish.name}</b></span>
+          <span class="tag">{vote_name(dish.vote)}</span>
+        </button>
+      </div>
+    </.sheet>
+
+    <.sheet
+      :if={@sheet == "dish" and @recipes[@dish] != nil}
+      id="piatto"
+      title={@recipes[@dish]["name"]}
+    >
+      <p>Quanto spesso lo vuoi nei menù? Tocca di nuovo il voto per toglierlo.</p>
+      <.votes field="recipe_ratings" id={@dish} value={@body["recipe_ratings"][@dish]} />
+      <button type="button" class="secondary" phx-click="sheet" phx-value-name="dishes">
+        Tutti i piatti votati
+      </button>
+    </.sheet>
+
+    <.sheet :if={@sheet == "key"} id="ai" title="Intelligenza artificiale">
+      <p>
+        Serve per la consulenza, i vocali, le foto e le stime che chiedi tu. Menù, spesa e scorte non la usano.
+      </p>
+      <p>
+        Ogni account ha 10 USD in tutto, senza rinnovo. A te restano <b>{budget(@scope)} USD</b>. In un giorno puoi fare 24 richieste e 6 vocali.
+      </p>
+      <p :if={@scope != :home and !@ai}>La collega chi gestisce Dispensa.</p>
+      <%= if @scope == :home do %>
+        <p :if={@env_key}>La chiave è configurata sul server.</p>
+        <form
+          :if={!@env_key}
+          method="post"
+          action="/configura-ai"
+          autocomplete="off"
+          class="stack"
+        >
+          <input type="hidden" name="_csrf_token" value={Plug.CSRFProtection.get_csrf_token()} />
+          <p>
+            La chiave di un
+            <a
+              href="https://platform.openai.com/api-keys"
+              rel="noopener noreferrer"
+              target="_blank"
+            >
+              progetto OpenAI
+            </a>
+            viene cifrata sul server e vale per tutti gli invitati. Le richieste consumano i crediti di quel progetto.
+          </p>
+          <label>
+            Chiave di progetto
+            <input
+              name="secret"
+              type="password"
+              placeholder="sk-…"
+              autocomplete="off"
+              maxlength="512"
+              spellcheck="false"
+            />
+          </label>
+          <label>
+            La tua password di Dispensa
+            <input name="password" type="password" autocomplete="current-password" required />
+          </label>
+          <button name="mode" value="save" class="primary">
+            {if @ai, do: "Sostituisci la chiave", else: "Collega OpenAI"}
+          </button>
+          <button :if={@ai} name="mode" value="remove" class="secondary">Togli la chiave</button>
+        </form>
+
+        <h3>Prodotti nuovi</h3>
+        <p>
+          Dispensa sa che cosa sta bene con che cosa per {length(Pairings.families())} tipi di prodotto. Quando nel catalogo ne arriva uno nuovo, di notte un modello capisce che posto ha nel piatto e con cosa si abbina. Costa pochi centesimi del tuo budget e invia solo dati di etichette pubbliche, niente di tuo.
+        </p>
+        <p :if={@waiting == []}>Ora non c’è niente da studiare.</p>
+        <div :if={@waiting != []} class="stack">
+          <p>
+            Da studiare: {Enum.join(@waiting, ", ")}. Fino ad allora sono neutri o restano fuori dai piatti.
+          </p>
+          <button :if={@ai} type="button" class="secondary" phx-click="judge" disabled={@judging}>
+            {if @judging, do: "Ci sto pensando…", else: "Studiali adesso"}
+          </button>
+        </div>
+      <% end %>
+    </.sheet>
+
+    <.sheet :if={@sheet == "how"} id="come" title="Come funziona">
+      <h3>I menù</h3>
+      <p>
+        Partono dal tuo piano. Dispensa sceglie poche confezioni che stanno bene tra loro e le combina in piatti diversi, con quello che hai in casa, i tuoi voti e i tuoi tempi. Propone solo piatti vegani e senza seitan.
+      </p>
+      <p>
+        Puoi aggiungere a mano quello che vuoi: resta nella tua cucina e non entra nei menù degli altri.
+      </p>
+      <h3>I numeri</h3>
+      <p>
+        Sono indicativi. Vengono dalle etichette o da Open Food Facts, e quando un valore è una stima lo trovi scritto. Prima di comprare controlla l’etichetta, le ricette cambiano.
+      </p>
+      <p>
+        Il piano vale per persone adulte in salute. Non sostituisce un medico e il filtro sul glutine non basta per la celiachia.
+      </p>
+      <h3>I tuoi dati</h3>
+      <p>
+        Scorte, voti, diario, peso, prezzi e conversazione stanno solo nella tua cucina. A OpenAI arriva qualcosa solo se avvii la consulenza, detti un vocale, mandi una foto o chiedi una stima. Le foto e i vocali non vengono conservati.
+      </p>
+      <.link navigate="/piano" class="secondary">Elimina i dati personali</.link>
+    </.sheet>
+  </:over>
+</.shell>

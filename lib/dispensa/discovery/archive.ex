@@ -38,9 +38,20 @@ defmodule Dispensa.Discovery.Archive do
     total = Repo.aggregate(query, :count, :code)
     page = page |> max(0) |> min(div(max(total - 1, 0), @size))
 
+    # A known shop first, then the products whose name begins with the search.
+    first = List.first(words) || ""
+
     items =
       Repo.all(
-        from p in query, order_by: p.code, offset: ^(page * @size), limit: @size, select: p.body
+        from p in query,
+          order_by: [
+            fragment("? = ARRAY['Altro']::varchar[]", p.shops),
+            fragment("strpos(?, ?)", p.search, ^first),
+            p.code
+          ],
+          offset: ^(page * @size),
+          limit: @size,
+          select: p.body
       )
 
     %{items: items, total: total, page: page, more: (page + 1) * @size < total}

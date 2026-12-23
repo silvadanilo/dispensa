@@ -1,7 +1,7 @@
 [
   {
     "id": "limone-cruesli",
-    "name": "Yogurt al limone e Cruesli al cioccolato",
+    "name": "Yogurt al limone e cereali al cioccolato",
     "slots": [
       "breakfast"
     ],
@@ -111,7 +111,7 @@
   },
   {
     "id": "yogurt-croccante",
-    "name": "Limone e doppio cioccolato",
+    "name": "Yogurt al limone con cereali al cacao",
     "slots": [
       "breakfast"
     ],
@@ -230,7 +230,7 @@
   },
   {
     "id": "frutta-croccante",
-    "name": "Mela, mirtilli e cereali al limone",
+    "name": "Yogurt al limone con mela e cereali",
     "slots": [
       "breakfast"
     ],
@@ -1221,7 +1221,7 @@
   },
   {
     "id": "snack-brownie",
-    "name": "Brownie da portare e banana",
+    "name": "Barretta al brownie e banana",
     "slots": [
       "snack"
     ],

@@ -1,0 +1,385 @@
+<.shell active="spesa" flash={@flash} undo={@undo && "undo"}>
+  <%= if @stored do %>
+    <section class="closed stored" data-band="V">
+      <h1>
+        {if @rows == [], do: "Sei a posto fino a #{said(@until, @today)}", else: "Tutto in casa"}
+      </h1>
+      <p>
+        {if @stored.count == 1,
+          do: "Un prodotto è già",
+          else: "#{@stored.count} prodotti sono già"} nella dispensa.
+        <span :if={@stored.dishes > 1}>
+          Con quello che c’è ora puoi comporre {@stored.dishes} piatti diversi.
+        </span>
+      </p>
+      <p :if={@rows != []}>
+        In lista {if length(@rows) == 1,
+          do: "resta un prodotto",
+          else: "restano #{length(@rows)} prodotti"}.
+      </p>
+      <.link navigate="/" class="secondary">Vai al prossimo pasto</.link>
+      <button :if={@rows != []} type="button" class="secondary" phx-click="continue">
+        Torna alla lista
+      </button>
+    </section>
+    <div class="block">
+      <p>Con lo scontrino aggiungi anche i prezzi, e la prossima lista ti dice quanto spendi.</p>
+      <.link navigate="/importa" class="secondary">Leggi lo scontrino</.link>
+    </div>
+  <% else %>
+    <header class="shop-head">
+      <div class="shop-title">
+        <h1>Spesa</h1>
+        <button
+          :if={@rows != [] or @list != []}
+          type="button"
+          class="text-btn"
+          data-share={text(assigns)}
+        >
+          Condividi
+        </button>
+      </div>
+      <nav class="chips line" aria-label="Per quanti giorni">
+        <.link
+          :for={{days, text} <- periods(assigns)}
+          patch={if days == 7, do: "/spesa", else: "/spesa?giorni=#{days}"}
+          class="chip"
+          aria-current={days == @days && "page"}
+        >
+          {text}
+        </.link>
+      </nav>
+      <div :if={@rows != []} class="shelf" aria-hidden="true">
+        <span :for={row <- shelf(@rows)} class={row.ticked && "ticked"}>
+          <.pack info={row.info} />
+        </span>
+      </div>
+      <div :if={@rows != []} class="shop-total">
+        <span class="big">{@packs}</span>
+        <p>
+          confezioni fino a {said(@until, @today)}<span :if={@cost.needed.cents}>, circa {Costs.euro(@cost.needed.cents)}{if @cost.needed.missing > 0, do: " per quelle con un prezzo"}</span>
+        </p>
+      </div>
+    </header>
+
+    <div :if={@waiting} class="block" role="status">
+      <p>Sto componendo i menù che mancano. La lista si completa tra un momento.</p>
+    </div>
+
+    <section :if={@swap && row(assigns, @swap.old)} class="block colour swap" data-band="T">
+      <p><b>Lo scambio della settimana</b></p>
+      <h2>{swap_title(assigns)}</h2>
+      <p>{reason(@swap)}</p>
+      <div class="pair">
+        <button
+          type="button"
+          class="primary small"
+          phx-click="swap"
+          phx-value-answer="yes"
+          phx-disable-with="Cambio…"
+        >
+          Provo
+        </button>
+        <button type="button" class="secondary small" phx-click="swap" phx-value-answer="no">
+          No, tieni la lista
+        </button>
+      </div>
+    </section>
+
+    <nav :if={length(@shops) > 1} class="chips line shops" aria-label="Negozio">
+      <button
+        :for={{shop, count} <- @shops}
+        type="button"
+        class="chip quiet"
+        phx-click="shop"
+        phx-value-name={shop}
+        aria-pressed={to_string(@shop == shop)}
+      >
+        {shop_name(shop)} {count}
+      </button>
+    </nav>
+
+    <section :if={@rows == [] and !@waiting} class="empty">
+      <h2>Non ti serve niente</h2>
+      <p>
+        Fino a {said(@until, @today)} hai già tutto in casa. Se qualcosa è finito, segnalo qui sotto.
+      </p>
+      <.link patch="/spesa?giorni=14" class="secondary small">Guarda due settimane</.link>
+    </section>
+
+    <section :for={{band, rows} <- @groups} aria-label={Bands.many(band)}>
+      <h2 class="section-title" data-band={band}>{Bands.many(band)}</h2>
+      <div
+        :for={row <- rows}
+        class={["row shop-row", row.ticked && "ticked"]}
+        id={"riga-#{row.id}"}
+      >
+        <button
+          type="button"
+          class="shop-tick"
+          phx-click="tick"
+          phx-value-id={row.id}
+          aria-pressed={to_string(row.ticked)}
+        >
+          <span class="tick"><.icon name="done" size={18} /></span>
+          <.pack info={row.info} />
+          <span class="text">
+            <b>{label(row.food, row.info)}</b>
+            <small>{details(assigns, row)}</small>
+          </span>
+          <span class="qty">{amount(row)}</span>
+        </button>
+        <button
+          type="button"
+          class="round"
+          phx-click="product"
+          phx-value-id={row.id}
+          aria-label={"Opzioni per #{label(row.food, row.info)}"}
+        >
+          <.icon name="more" />
+        </button>
+      </div>
+    </section>
+
+    <section aria-label="Altro">
+      <h2 class="section-title plain">Altro</h2>
+      <div :for={item <- @list} class={["row shop-row", item["done"] && "ticked"]}>
+        <button
+          type="button"
+          class="shop-tick"
+          phx-click="list-tick"
+          phx-value-id={item["id"]}
+          aria-pressed={to_string(item["done"] == true)}
+        >
+          <span class="tick"><.icon name="done" size={18} /></span>
+          <span class="text"><b>{item["name"]}</b></span>
+        </button>
+        <button
+          type="button"
+          class="round"
+          phx-click="list-remove"
+          phx-value-id={item["id"]}
+          aria-label={"Togli #{item["name"]}"}
+        >
+          <.icon name="close" size={20} />
+        </button>
+      </div>
+      <form id="altro-form" class="add-row" phx-change="find" phx-submit="list-add">
+        <input
+          type="text"
+          name="name"
+          value={@query}
+          maxlength="60"
+          autocomplete="off"
+          enterkeyhint="done"
+          placeholder="Aggiungi: caffè, carta forno…"
+          aria-label="Aggiungi alla lista"
+          phx-debounce="200"
+        />
+        <button class="round" aria-label="Aggiungi"><.icon name="plus" /></button>
+      </form>
+      <div :if={found(assigns) != []} class="chips pad found">
+        <button
+          :for={{id, food} <- found(assigns)}
+          type="button"
+          class="chip quiet"
+          phx-click="list-add"
+          phx-value-id={id}
+        >
+          {Bands.short(food, 40)}
+        </button>
+      </div>
+    </section>
+
+    <details :if={@covered != []} class="covered">
+      <summary class="pad">
+        Conto su {length(@covered)} {if length(@covered) == 1, do: "cosa", else: "cose"} che hai in casa
+      </summary>
+      <p class="pad muted">Se qualcosa è finito, toccalo ora e lo aggiungo alla lista.</p>
+      <div :for={c <- @covered} class="row">
+        <.pack info={c.info} />
+        <span class="text">
+          <b>{label(c.food, c.info)}</b>
+          <small>{stock_text(c.quantity, c.food)}</small>
+        </span>
+        <button type="button" class="chip" phx-click="gone" phx-value-id={c.id}>È finito</button>
+      </div>
+    </details>
+
+    <details class="money">
+      <summary class="pad">Prezzi e budget</summary>
+      <div class="block">
+        <div class="stat">
+          <b>{Costs.euro(@cost.spent)}</b>
+          <span>
+            spesi questa settimana, dagli scontrini<span :if={@cost.undated > 0}>. {@cost.undated} senza data non contano</span>
+          </span>
+        </div>
+        <div class="stat">
+          <b>{Costs.euro(@cost.needed.cents)}</b>
+          <span>
+            per questa lista<span :if={@cost.needed.missing > 0}>, senza {@cost.needed.missing} {if @cost.needed.missing == 1, do: "prodotto", else: "prodotti"} di cui non conosco il prezzo</span>
+          </span>
+        </div>
+        <div :if={@cost.budget} class="stat">
+          <b>{Costs.euro(abs(@cost.budget - @cost.spent - (@cost.needed.cents || 0)))}</b>
+          <span>
+            {if @cost.budget - @cost.spent - (@cost.needed.cents || 0) < 0,
+              do: "oltre il budget",
+              else: "ancora nel budget"} di {Costs.euro(@cost.budget)}
+          </span>
+        </div>
+        <form id="budget-form" class="budget" phx-submit="budget">
+          <label>
+            Budget in euro a settimana
+            <input
+              name="amount"
+              inputmode="decimal"
+              maxlength="8"
+              placeholder="Facoltativo"
+              value={Costs.amount(@cost.budget)}
+            />
+          </label>
+          <button class="secondary">Salva</button>
+        </form>
+        <p class="muted">
+          I prezzi vengono dai tuoi scontrini, dopo gli sconti. Il budget guida i nuovi menù, resta indicativo.
+        </p>
+        <details :if={@cost.prices != %{}}>
+          <summary>Quanto costano le proteine</summary>
+          <div
+            :for={
+              {id, price} <-
+                @cost.prices
+                |> Enum.filter(fn {id, p} -> p.protein && @foods[id] end)
+                |> Enum.sort_by(fn {id, p} -> {p.protein, id} end)
+                |> Enum.take(12)
+            }
+            class="stat"
+          >
+            <b>{Costs.euro(price.protein)}</b>
+            <span>
+              per 30 g di proteine da {String.downcase(name(assigns, id))}, {Costs.euro(
+                price.per_unit
+              )} al {price.unit}
+            </span>
+          </div>
+        </details>
+      </div>
+    </details>
+
+    <div class="block shop-end">
+      <button
+        :if={@ticked == 0 and @rows != []}
+        type="button"
+        class="secondary wide"
+        phx-click="sheet"
+        phx-value-name="all"
+      >
+        Ho già comprato tutto
+      </button>
+      <.link navigate="/importa" class="text-btn">Hai lo scontrino? Leggilo</.link>
+    </div>
+
+    <div :if={@ticked > 0} class="act">
+      <button
+        type="button"
+        class="primary wide"
+        phx-click="finish"
+        phx-disable-with="Un momento…"
+      >
+        {if @ticked == @count,
+          do: "Spesa fatta, metti tutto in casa",
+          else: "Metti in casa #{@ticked} di #{@count}"}
+      </button>
+    </div>
+  <% end %>
+
+  <:over>
+    <.sheet
+      :if={@sheet == "product" and @product}
+      id="prodotto"
+      title={label(@product.food, @product.info)}
+    >
+      <p class="muted">
+        {@product.food["name"]}{if @product.food["brand"] not in [nil, "", "Generico"],
+          do: ", " <> @product.food["brand"]}
+      </p>
+      <div class="stepper">
+        <span>Quante ne prendi</span>
+        <button
+          type="button"
+          class="round"
+          phx-click="take"
+          phx-value-dir="down"
+          aria-label="Meno"
+        >
+          <.icon name="minus" />
+        </button>
+        <b>{amount(@product)}</b>
+        <button type="button" class="round" phx-click="take" phx-value-dir="up" aria-label="Più">
+          <.icon name="plus" />
+        </button>
+      </div>
+      <ul :if={Board.uses(assigns, @product.id, @days) != []} class="ingredients">
+        <li :for={use <- Board.uses(assigns, @product.id, @days)}>
+          <span><b>{use.when}</b> <br />{use.name}</span><b>{use.qty}</b>
+        </li>
+      </ul>
+      <button type="button" class="secondary wide" phx-click="have">Ce l’ho già in casa</button>
+      <h2>Non lo trovi? Al suo posto</h2>
+      <p :if={is_nil(@options)} role="status" class="muted">
+        Cerco che cosa va bene negli stessi piatti…
+      </p>
+      <p :if={@options == []}>
+        Non trovo un sostituto adatto. Puoi cambiare i piatti dalla settimana.
+      </p>
+      <button
+        :for={o <- @options || []}
+        type="button"
+        class="row option"
+        phx-click="replace"
+        phx-value-id={o.id}
+        phx-disable-with="Cambio…"
+      >
+        <.pack info={o.info} />
+        <span class="text">
+          <b>{label(o.food, o.info)}</b>
+          <small>
+            {[
+              o.food["brand"],
+              if(o.home,
+                do: "in casa",
+                else:
+                  if(o.basket,
+                    do: "già in lista",
+                    else: shop_name(Dispensa.Stores.shop(o.food, @body["stores"]["preferred"]))
+                  )
+              )
+            ]
+            |> Enum.reject(&(&1 in [nil, "", "Generico"]))
+            |> Enum.uniq()
+            |> Enum.join(", ")}
+          </small>
+        </span>
+        <.icon name="swap" size={20} />
+      </button>
+    </.sheet>
+
+    <.sheet :if={@sheet == "all"} id="tutto" title="Hai comprato tutto?">
+      <p>
+        Metto in casa {length(@rows)} prodotti nelle quantità della lista. Se manca qualcosa, spunta solo quello che hai preso.
+      </p>
+      <button
+        type="button"
+        class="primary wide"
+        phx-click="finish"
+        phx-value-all="yes"
+        phx-disable-with="Un momento…"
+      >
+        Sì, metti tutto in casa
+      </button>
+      <button type="button" class="secondary wide" phx-click="close">Torno alla lista</button>
+    </.sheet>
+  </:over>
+</.shell>

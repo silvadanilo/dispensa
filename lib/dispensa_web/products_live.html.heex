@@ -1,0 +1,350 @@
+<.shell active="casa" flash={@flash} undo={@undo && "undo"}>
+  <header class="shop-head">
+    <div class="shop-title">
+      <h1>Prodotti</h1>
+      <button type="button" class="text-btn" phx-click="new">Aggiungi un tuo prodotto</button>
+    </div>
+    <form id="cerca-prodotti" phx-change="find" phx-submit="find" role="search">
+      <input
+        type="search"
+        name="query"
+        value={@query}
+        maxlength="60"
+        autocomplete="off"
+        enterkeyhint="search"
+        placeholder="Nome, marca o codice a barre"
+        aria-label="Cerca un prodotto"
+        phx-debounce="250"
+      />
+    </form>
+    <nav class="chips line" aria-label="Elenchi">
+      <.link
+        :for={{key, name} <- views()}
+        patch={path(assigns, view: key, band: nil)}
+        class="chip"
+        aria-current={@view == key && is_nil(@band) && "page"}
+      >
+        {name}
+      </.link>
+    </nav>
+  </header>
+
+  <section :if={@best != []} aria-label="Mai provati, adatti al tuo piano">
+    <h2 class="section-title plain">Mai provati, adatti al tuo piano</h2>
+    <button
+      :for={pick <- @best}
+      type="button"
+      class="row"
+      phx-click="product"
+      phx-value-id={pick.food["id"]}
+    >
+      <.pack info={pick.info} />
+      <span class="text">
+        <b>{label(pick.food, pick.info)}</b>
+        <small>{place(pick.food)}</small>
+        <small>{(pick.reasons ++ pick.cautions) |> Enum.join(", ") |> String.capitalize()}</small>
+      </span>
+      <.icon name="next" size={20} />
+    </button>
+  </section>
+
+  <nav :if={@counts != %{}} class="band-links" aria-label="Sfoglia per tipo">
+    <.link
+      :for={{band, _, name} <- Bands.all()}
+      :if={@counts[band]}
+      patch={path(assigns, band: band)}
+      data-band={band}
+    >
+      <b>{name}</b><span>{@counts[band]}</span>
+    </.link>
+  </nav>
+
+  <section :if={@found != []} aria-label="Risultati">
+    <h2 class={["section-title", !@band && "plain"]} data-band={@band}>
+      {if @band, do: Bands.many(@band), else: "Nel catalogo"}
+      <span class="how-many">{length(@found)}</span>
+    </h2>
+    <button
+      :for={food <- Enum.take(@found, @limit)}
+      type="button"
+      class="row"
+      phx-click="product"
+      phx-value-id={food["id"]}
+    >
+      <.pack info={Bands.info(food)} />
+      <span class="text">
+        <b>{ProductParts.name(food)}</b>
+        <small>{row_note(assigns, food)}</small>
+      </span>
+      <span class="kcal-100">{n(food["protein"])} g<small>proteine</small></span>
+    </button>
+    <div :if={length(@found) > @limit} class="block">
+      <button type="button" class="secondary wide" phx-click="more">Mostra altri</button>
+    </div>
+  </section>
+
+  <div :if={@found == [] and @counts == %{} and @view != "archivio"} class="block">
+    <p>{empty_text(@view)}</p>
+    <button :if={@view == "miei"} type="button" class="secondary" phx-click="new">
+      Aggiungi un prodotto
+    </button>
+  </div>
+
+  <section :if={@pending != []} aria-label="Da controllare">
+    <h2 class="section-title plain">Etichetta da controllare</h2>
+    <button
+      :for={row <- @pending}
+      type="button"
+      class="row"
+      phx-click="candidate"
+      phx-value-code={row["code"]}
+    >
+      <span class="text">
+        <b>{row["name"]}</b>
+        <small>{origin(row["brand"], [row["store"]])}</small>
+      </span>
+      <.icon name="search" size={20} />
+    </button>
+  </section>
+
+  <section :if={@archive && (@archive.total > 0 or @view == "archivio")} aria-label="Archivio">
+    <h2 class="section-title plain">
+      Archivio Open Food Facts <span class="how-many">{n(@archive.total)}</span>
+    </h2>
+    <p class="pad archive-note">
+      Schede scritte dalle persone, non controllate da Dispensa. Aprine una per completarla e tenerla
+      tra i tuoi prodotti.
+    </p>
+    <button
+      :for={
+        item <- if(@view == "archivio", do: @archive.items, else: Enum.take(@archive.items, 5))
+      }
+      type="button"
+      class="row"
+      phx-click="archive-open"
+      phx-value-code={item["code"]}
+    >
+      <span class="text">
+        <b>{if item["name"] in [nil, ""], do: "Senza nome", else: item["name"]}</b>
+        <small>{origin(item["brand"], item["shops"] || [])}</small>
+      </span>
+      <.icon name="next" size={20} />
+    </button>
+    <div class="block">
+      <.link
+        :if={@view != "archivio" and @archive.total > 5}
+        patch={path(assigns, view: "archivio", band: nil)}
+        class="secondary"
+      >
+        Guarda tutte le {n(@archive.total)} schede
+      </.link>
+      <div :if={@view == "archivio" and (@archive.page > 0 or @archive.more)} class="pair">
+        <button
+          type="button"
+          class="secondary small"
+          phx-click="page"
+          phx-value-dir="prev"
+          disabled={@archive.page == 0}
+        >
+          Indietro
+        </button>
+        <button
+          type="button"
+          class="secondary small"
+          phx-click="page"
+          phx-value-dir="next"
+          disabled={!@archive.more}
+        >
+          Avanti
+        </button>
+      </div>
+      <small>
+        Dati <a href="https://it.openfoodfacts.org" target="_blank" rel="noopener noreferrer">Open Food Facts</a>,
+        licenza <a
+          href="https://opendatacommons.org/licenses/odbl/1-0/"
+          target="_blank"
+          rel="noopener noreferrer"
+        >ODbL</a>.
+      </small>
+    </div>
+  </section>
+
+  <:over>
+    <.product_sheet
+      :if={@sheet == "product" and is_map_key(@foods, @product || "")}
+      id={@product}
+      body={@body}
+      foods={@foods}
+      uses={Board.uses(assigns, @product)}
+    >
+      <:actions>
+        <div class="pair">
+          <button
+            type="button"
+            class="primary small"
+            phx-click="to-list"
+            phx-value-id={@product}
+            phx-disable-with="Un momento…"
+          >
+            Metti in lista
+          </button>
+          <button
+            type="button"
+            class="secondary small"
+            phx-click="at-home"
+            phx-value-id={@product}
+            phx-disable-with="Un momento…"
+          >
+            Ce l’ho in casa
+          </button>
+        </div>
+        <button
+          :if={is_map_key(@body["foods"] || %{}, @product)}
+          type="button"
+          class="text-btn"
+          phx-click="edit"
+          phx-value-id={@product}
+        >
+          Correggi la scheda
+        </button>
+      </:actions>
+    </.product_sheet>
+
+    <.sheet
+      :if={@sheet == "new" and @draft}
+      id="nuovo"
+      title={if @draft["id"], do: "Correggi la scheda", else: @draft["name"] || "Un tuo prodotto"}
+    >
+      <form
+        :if={is_nil(@draft["code"]) and is_nil(@draft["id"])}
+        id="codice-form"
+        class="exact code"
+        phx-submit="lookup"
+      >
+        <label>
+          Codice a barre, se c’è
+          <input
+            id={"codice-#{@draft_rev}"}
+            name="code"
+            value={@draft["barcode"]}
+            readonly={@draft["candidate"] == true}
+            inputmode="numeric"
+            maxlength="24"
+            autocomplete="off"
+          />
+        </label>
+        <button class="secondary small" disabled={!is_nil(@lookup)}>
+          {if @lookup, do: "Cerco…", else: "Cerca"}
+        </button>
+      </form>
+      <p :if={@lookup} role="status" class="muted">
+        Chiedo la scheda a Open Food Facts. Invio solo il codice.
+      </p>
+      <p :if={@draft["reason"]} class="note">{@draft["reason"]}</p>
+      <p :if={@draft["code"]} class="note">
+        Scheda dell’archivio: controlla sulla confezione ingredienti, allergeni e valori prima di salvare.
+      </p>
+      <p :if={@draft["code"] && !@draft["barcode"]} class="note">
+        Il codice della scheda non è valido: il prodotto resta senza codice a barre.
+      </p>
+      <p :if={@draft["allergens"]}>Allergeni secondo Open Food Facts: {@draft["allergens"]}</p>
+      <p :if={@draft["traces"]}>Possibili tracce: {@draft["traces"]}</p>
+      <p class="muted">
+        Resta tra i tuoi prodotti: lo usi nei piatti che componi tu e nel diario, non nelle proposte automatiche.
+      </p>
+      <form id={"prodotto-#{@draft_rev}"} class="stack" phx-submit="save-product">
+        <label>
+          Nome <input name="name" required minlength="2" maxlength="90" value={@draft["name"]} />
+        </label>
+        <div class="fields">
+          <label>Marca <input name="brand" maxlength="80" value={@draft["brand"]} /></label>
+          <label>
+            Negozio
+            <select name="store" required>
+              <option value="" disabled selected={!@draft["store"]}>Scegli</option>
+              <option
+                :for={store <- Enum.uniq(@body["stores"]["preferred"] ++ Product.stores())}
+                value={store}
+                selected={store == @draft["store"]}
+              >
+                {shop_name(store)}
+              </option>
+            </select>
+          </label>
+          <label>
+            Confezione
+            <input name="pack" inputmode="decimal" maxlength="8" value={fmt(@draft["pack"])} />
+          </label>
+          <label>
+            Unità
+            <select name="unit" required>
+              <option :if={@draft["code"] && !@draft["unit"]} value="" disabled selected>
+                Scegli
+              </option>
+              <option
+                :for={{unit, name} <- [{"g", "grammi"}, {"ml", "millilitri"}]}
+                value={unit}
+                selected={@draft["unit"] == unit}
+              >
+                {name}
+              </option>
+            </select>
+          </label>
+        </div>
+        <h2>Per 100 g o 100 ml</h2>
+        <div class="fields">
+          <label :for={
+            {key, name} <- [
+              {"kcal", "Energia, kcal"},
+              {"protein", "Proteine, g"},
+              {"carbs", "Carboidrati, g"},
+              {"fat", "Grassi, g"}
+            ]
+          }>
+            {name}
+            <input
+              name={key}
+              inputmode="decimal"
+              required
+              maxlength="8"
+              value={fmt(@draft[key])}
+            />
+          </label>
+          <label :for={{key, name, unit} <- Enum.take(Nutrients.fields(), 2)}>
+            {name}, {unit}
+            <input
+              name={key}
+              inputmode="decimal"
+              maxlength="8"
+              placeholder="Se c’è"
+              value={fmt(@draft[key])}
+            />
+          </label>
+        </div>
+        <details>
+          <summary>Altri valori</summary>
+          <div class="fields">
+            <label :for={{key, name, unit} <- Enum.drop(Nutrients.fields(), 2)}>
+              {name}, {unit}
+              <input name={key} inputmode="decimal" maxlength="10" value={fmt(@draft[key])} />
+            </label>
+          </div>
+        </details>
+        <label>
+          Ingredienti <textarea name="ingredients" maxlength="3000" rows="3">{@draft["ingredients"]}</textarea>
+        </label>
+        <label class="check">
+          <input type="checkbox" name="gluten" value="yes" checked={@draft["gluten"]} />
+          <span>Contiene glutine</span>
+        </label>
+        <button
+          class="primary wide"
+          disabled={!is_nil(@lookup)}
+          phx-disable-with="Salvo…"
+        >
+          Salva
+        </button>
+      </form>
+    </.sheet>
+  </:over>
+</.shell>

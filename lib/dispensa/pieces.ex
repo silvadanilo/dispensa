@@ -1,0 +1,307 @@
+defmodule Dispensa.Pieces do
+  @moduledoc """
+  A dish seen as pieces, each of which can be changed on its own.
+
+  `Dispensa.Menu` fills whole weeks. Here the person replaces one piece of one
+  meal, because they feel like something else or a product was not at the shop.
+  The alternatives take the same place on the plate, start from what is at home
+  or already on the shopping list, and their quantity keeps the energy of the
+  meal. The rules of the automatic proposals still apply: vegan screen, votes of
+  "Mai", foods avoided in the plan, strict shops, clashing pairs.
+  """
+  alias Dispensa.{Bands, Menu, Pairings, Plan, Planner, Plates, Portions, Product, Season, Stores}
+  alias Dispensa.DynamicRecipes.Components
+
+  @limit 12
+
+  # What replaces what in breakfasts and snacks, where the band is too broad.
+  @groups [
+    ~w(oats flakes porridge_mix cereal puffed rusks)a,
+    ~w(sweet_bread bread rusks)a,
+    ~w(yogurt coffee_yogurt plant_dessert silken)a,
+    ~w(drink choc_drink orange_juice)a,
+    ~w(banana fruit fresh_fruit puree)a,
+    ~w(peanut nut_spread nuts cashews pistachios seeds)a,
+    ~w(jam compote sweet_spread maple dates dried_fruit crunchy_fruit chocolate cocoa)a,
+    ~w(protein_powder crispies)a,
+    ~w(bar biscuit cookies cakes choc_cakes chocolate)a,
+    ~w(crackers chips trail_mix savory_nuts roasted_chickpeas roasted_broad_beans roasted_soy)a
+  ]
+
+  @doc "The pieces of a dish in the order they appear on the plate."
+  def list(items, foods) do
+    for {id, qty} <- items, food = foods[id] do
+      %{id: id, food: food, info: Bands.info(food), qty: qty}
+    end
+    # A soup or a pizza is the dish: it comes before what goes beside it.
+    |> Enum.sort_by(
+      &{&1.info.band != "U", Bands.order(&1.info.band), -energy(&1.food, &1.qty), &1.id}
+    )
+  end
+
+  @doc """
+  The products that can take the place of `id`, best first. `kitchen` holds
+  `:body`, `:foods`, `:basket` (products already needed this week), `:minutes`
+  (the limit of the meal, or nil) and `:month`.
+  """
+  def alternatives(kitchen, items, id) do
+    case kitchen.foods[id] do
+      nil -> []
+      food -> ranked(kitchen, Map.delete(items, id), Bands.info(food), {food, items[id]})
+    end
+  end
+
+  @doc """
+  The products to slide through in the place of `id`, itself included. `known`
+  is the list the person is already looking at: its order stays, what clashes
+  with another piece changed meanwhile leaves, and what is possible now follows.
+  """
+  def choices(kitchen, items, id, known \\ nil) do
+    rest = Map.delete(items, id)
+    context = context(kitchen, rest)
+
+    kept =
+      for new <- known || [id],
+          food = kitchen.foods[new],
+          new == id or
+            (not is_map_key(rest, new) and suits?(context, new, food, Bands.info(food))),
+          do: new
+
+    # Another brand of something already in the list is no news.
+    kinds = if known, do: Enum.map(kept, &Bands.info(kitchen.foods[&1]).family), else: []
+
+    more =
+      for option <- alternatives(context, items, id),
+          option.id not in kept,
+          option.home or option.basket or option.info.family not in kinds,
+          do: option.id
+
+    kept ++ Enum.take(more, max(@limit + 1 - length(kept), 0))
+  end
+
+  @doc "What all the choices of a kitchen share: read once, it serves many pieces."
+  def prepare(%{body: body, foods: foods} = kitchen) do
+    Map.merge(kitchen, %{
+      table: kitchen[:pairings] || Pairings.table(),
+      avoid: Plan.containing(foods, body["plan"]["avoid"]),
+      likes: Plan.named(foods, body["plan"]["favour"]),
+      basket: kitchen[:basket] || MapSet.new(),
+      stores: body["stores"]
+    })
+  end
+
+  @doc "Products to add in a band the dish does not have yet, for a lunch or a dinner."
+  def additions(kitchen, items, band) when band in ~w(P V B T),
+    do: ranked(kitchen, items, %{band: band, role: nil}, nil)
+
+  def additions(_, _, _), do: []
+
+  @doc "The bands a plate could still receive. A soup or a ready meal is complete."
+  def open_bands(items, foods) do
+    bands = for piece <- list(items, foods), do: piece.info.band
+    if "U" in bands or "C" in bands, do: [], else: ~w(P V B T) -- bands
+  end
+
+  @doc "The dish with `id` replaced by another product, in the quantity that fits."
+  def replace(kitchen, items, id, new) do
+    with %{} = food <- kitchen.foods[new],
+         %{} = old <- kitchen.foods[id],
+         false <- is_map_key(items, new) do
+      info = Bands.info(food)
+      qty = quantity(kitchen, food, info, {old, items[id]})
+      items |> Map.delete(id) |> Map.put(new, qty)
+    else
+      _ -> items
+    end
+  end
+
+  def add(kitchen, items, new) do
+    case kitchen.foods[new] do
+      nil -> items
+      food -> Map.put_new(items, new, quantity(kitchen, food, Bands.info(food), nil))
+    end
+  end
+
+  # --------------------------------------------------------------- choice
+
+  defp ranked(kitchen, rest, wanted, old) do
+    context = context(kitchen, rest)
+
+    for {id, food} <- kitchen.foods,
+        not is_map_key(rest, id),
+        old == nil or id != elem(old, 0)["id"],
+        info = Bands.info(food),
+        same_place?(info, wanted),
+        suits?(context, id, food, info) do
+      home = (kitchen.body["stock"][id] || 0) > 0
+
+      %{
+        id: id,
+        food: food,
+        info: info,
+        qty: quantity(kitchen, food, info, old),
+        home: home,
+        basket: id in context.basket,
+        score: score(context, id, food, info)
+      }
+    end
+    |> Enum.sort_by(&{-&1.score, &1.id})
+    |> distinct()
+    |> Enum.take(kitchen[:limit] || @limit)
+  end
+
+  # What a choice depends on: the kitchen and the other pieces of the dish.
+  defp context(kitchen, rest) do
+    kitchen = if is_map_key(kitchen, :likes), do: kitchen, else: prepare(kitchen)
+    others = for {id, _} <- rest, food = kitchen.foods[id], do: Bands.info(food)
+
+    Map.merge(kitchen, %{
+      others: Enum.map(others, & &1.family),
+      ready: Enum.find(others, &(&1.band == "U"))
+    })
+  end
+
+  defp suits?(context, id, food, info) do
+    (info.band != "B" or Plates.base_fits?(context.ready, info)) and
+      allowed?(context, id, food) and fits_time?(context, info) and
+      not Enum.any?(pairs(context, info), &(&1 <= -2))
+  end
+
+  defp pairs(context, info),
+    do: for(other <- context.others, other, do: Pairings.score(context.table, info.family, other))
+
+  # In a plate every product of the band competes, as in the menu. Elsewhere
+  # only what plays the same part, such as a yogurt for a yogurt.
+  defp same_place?(info, %{role: nil, band: band}),
+    do: info.band == band and Plates.role?(info.role)
+
+  defp same_place?(info, wanted) do
+    if Plates.role?(wanted.role) and wanted.role not in [:bread] do
+      info.band == wanted.band and Plates.role?(info.role)
+    else
+      info.role != nil and
+        Enum.any?(@groups, &(wanted.role in &1 and info.role in &1))
+    end
+  end
+
+  defp allowed?(context, id, food) do
+    body = context.body
+
+    Planner.suggestible_food?(id, food) and Bands.info(food).eligible and
+      body["ratings"][id] != 1 and id not in context.avoid and
+      (not (context.stores["strict"] == true) or
+         not Stores.outside?(food, context.stores["preferred"]) or
+         (body["stock"][id] || 0) > 0)
+  end
+
+  defp fits_time?(%{minutes: limit}, info) when is_integer(limit) do
+    not Plates.role?(info.role) or Plates.minutes(info.role) <= limit
+  end
+
+  defp fits_time?(_, _), do: true
+
+  # The same unit of the menu: one more product to buy is worth about ten.
+  defp score(context, id, food, info) do
+    body = context.body
+    vote = body["ratings"][id] || if(id in context.likes, do: 4)
+    stock = body["stock"][id] || 0
+
+    3 * Enum.sum(pairs(context, info)) +
+      if(stock > 0, do: 11, else: 0) +
+      if(id in context.basket, do: 8, else: 0) +
+      Enum.at([0, 0, -6, 0, 5, 9], vote || 0) +
+      if(Stores.outside?(food, context.stores["preferred"]) and stock <= 0, do: -10, else: 0) +
+      if(food["estimated"] == true, do: -1.5, else: 0) +
+      if(Season.in_season?(food, info, context[:month]), do: 0, else: -5)
+  end
+
+  # Two brands of the same thing are one choice, unless both are at hand.
+  defp distinct(options) do
+    {kept, _} =
+      Enum.reduce(options, {[], %{}}, fn option, {kept, seen} ->
+        count = Map.get(seen, option.info.family, 0)
+
+        if count == 0 or option.home or option.basket,
+          do: {[option | kept], Map.put(seen, option.info.family, count + 1)},
+          else: {kept, seen}
+      end)
+
+    Enum.reverse(kept)
+  end
+
+  # ------------------------------------------------------------- quantity
+
+  # A plate uses halves, thirds or whole packs. The size closest to the energy
+  # of the piece it replaces wins, for a vegetable the one closest in weight.
+  defp quantity(kitchen, food, info, old) do
+    whole = is_map_key(kitchen.body["use_whole"] || %{}, food["id"])
+
+    if Plates.role?(info.role) and (old == nil or main?(old)) do
+      sizes = Plates.sizes(food, info, scale(kitchen.body), whole)
+
+      case old do
+        nil -> Enum.at(sizes, div(length(sizes), 2))
+        {before, qty} -> Enum.min_by(sizes, &distance(&1, food, info, before, qty))
+      end
+    else
+      dose(food, info, old, whole)
+    end
+  end
+
+  defp main?({food, _}), do: Plates.role?(Bands.info(food).role)
+
+  defp distance(size, _, %{band: "V"}, _, qty), do: abs(size - qty)
+
+  defp distance(size, food, %{band: "P"}, before, qty) do
+    protein = abs(value(food, "protein", size) - value(before, "protein", qty))
+    abs(energy(food, size) - energy(before, qty)) + 6 * protein
+  end
+
+  defp distance(size, food, _, before, qty), do: abs(energy(food, size) - energy(before, qty))
+
+  # Breakfasts and snacks: the usual dose, moved towards the same energy.
+  defp dose(food, info, old, whole) do
+    usual = usual(info.role)
+    pack = info.piece
+
+    target =
+      case old do
+        {before, qty} when is_number(qty) ->
+          per_gram = energy(food, 1)
+          if per_gram > 0, do: energy(before, qty) / per_gram, else: usual
+
+        _ ->
+          usual
+      end
+
+    wanted = target |> max(usual * 0.6) |> min(usual * 1.5)
+
+    cond do
+      whole && Portions.whole_pack(food) -> Portions.whole_pack(food)
+      is_number(pack) and pack <= usual * 1.6 and pack >= usual * 0.5 -> Product.round_qty(pack)
+      wanted < 20 -> max(round(wanted), 1)
+      true -> round(wanted / 5) * 5
+    end
+  end
+
+  @known MapSet.new(Components.roles())
+  defp usual(role), do: if(role in @known, do: Components.fetch!(role).dose, else: 60)
+
+  defp scale(body), do: (body["targets"]["kcal"] || 2100) / 2100
+
+  defp energy(food, qty), do: value(food, "kcal", qty)
+
+  defp value(food, key, qty) do
+    case food[key] do
+      n when is_number(n) -> n * qty / 100
+      _ -> 0.0
+    end
+  end
+
+  @doc "The energy share a meal should have, from the plan. Used to describe a dish."
+  def target(body, slot) do
+    shares = body["plan"]["shares"]
+    share = if shares, do: shares[slot] / 100, else: Menu.shares()[slot]
+    round((body["targets"]["kcal"] || 0) * share)
+  end
+end

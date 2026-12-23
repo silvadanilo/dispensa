@@ -16,7 +16,7 @@ defmodule DispensaWeb.AiController do
           do: "Chiave rimossa.",
           else: "Chiave salvata. Verrà verificata al primo utilizzo."
 
-      conn |> put_flash(:info, text) |> redirect(to: "/profilo")
+      conn |> put_flash(:info, text) |> redirect(to: "/impostazioni")
     else
       {:ok, {:user, _}} ->
         send_resp(conn, 403, "Accesso riservato.")
@@ -24,15 +24,15 @@ defmodule DispensaWeb.AiController do
       {:limit, false} ->
         conn
         |> put_flash(:error, "Troppi tentativi. Riprova tra un minuto.")
-        |> redirect(to: "/profilo")
+        |> redirect(to: "/impostazioni")
 
       {:error, reason} when is_binary(reason) ->
-        conn |> put_flash(:error, reason) |> redirect(to: "/profilo")
+        conn |> put_flash(:error, reason) |> redirect(to: "/impostazioni")
 
       _ ->
         conn
         |> put_flash(:error, "Controlla la password del proprietario.")
-        |> redirect(to: "/profilo")
+        |> redirect(to: "/impostazioni")
     end
   end
 end

@@ -65,7 +65,7 @@ defmodule DispensaWeb.ImportComponents do
   def store_select(assigns) do
     ~H"""
     <select name="store" required={@required}>
-      <option value="">Scegli supermercato</option>
+      <option value="">Quale?</option>
       <option :for={store <- Stores.retailers()} value={store} selected={@store == store}>
         {store}
       </option>

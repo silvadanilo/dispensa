@@ -252,7 +252,8 @@ defmodule Dispensa.PantryTest do
             groups[role]
             |> Enum.filter(fn {_, label} -> Templates.accepts?(t.id, role, label) end)
             |> Enum.min_by(fn {f, _} ->
-              {f["id"] not in ~w(ceci pasta pane tg-alpro-soia-fermentata-bianca), f["id"]}
+              {f["id"] not in ~w(ceci pasta pane pomodorini limone olio soffritto tg-alpro-soia-fermentata-bianca),
+               f["id"]}
             end)
 
           {food["id"], Portions.base(role, food, q)}

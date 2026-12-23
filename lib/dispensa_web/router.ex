@@ -43,15 +43,22 @@ defmodule DispensaWeb.Router do
     pipe_through [:browser, :private]
 
     live_session :menu, on_mount: [{DispensaWeb.Auth, :require_ready}] do
-      live "/", HomeLive, :index
-      live "/correzioni", ChangesLive, :index
-      live "/fuori-menu", OffMenuLive, :index
+      live "/", TodayLive, :index
+      live "/settimana", WeekLive, :index
+      live "/spesa", ShopLive
+      live "/casa", PantryLive, :index
+      live "/prodotti", ProductsLive, :index
+      live "/andamento", TrendLive, :index
+      live "/registra", HappenedLive, :index
     end
 
     live_session :private, on_mount: [{DispensaWeb.Auth, :require_kitchen}] do
+      live "/consulenza", ConsultationLive, :index
+      live "/piano", PlanLive, :index
+      # The key of the consultant is typed in here, so it comes before the plan.
+      live "/impostazioni", SettingsLive, :index
       live "/importa", ImportLive, :index
       live "/preparazioni", PreparationLive, :index
-      live "/profilo", ProfileLive, :index
     end
 
     post "/configura-ai", AiController, :save

@@ -14,14 +14,15 @@ defmodule Dispensa.AiClient do
   def available?, do: is_binary(key())
 
   def price_range(max_output) do
-    with {:ok, rates} <- AiPricing.rates(:photo, photo_model()),
+    with {:ok, rates} <- AiPricing.rates(:photo, small_model()),
          do: {:ok, AiPricing.text(rates, max_output)}
   end
 
-  defp photo_model, do: model("OPENAI_MODEL", "gpt-5.4-mini")
+  @doc "The model for photos, labels and small judgements."
+  def small_model, do: model("OPENAI_MODEL", "gpt-5.4-mini")
 
   def responses(scope, %{instructions: instructions, input: input, text: text}, max_output) do
-    params = %{model: photo_model(), instructions: instructions, input: input, text: text}
+    params = %{model: small_model(), instructions: instructions, input: input, text: text}
     generate(scope, :photo, params, max_output)
   end
 
@@ -105,6 +106,22 @@ defmodule Dispensa.AiClient do
     end
   end
 
+  @doc "The JSON object a finished generation was asked for, or :error."
+  def json(%{"status" => "completed", "output" => items}) when is_list(items) do
+    texts =
+      for %{"type" => "message", "content" => content} when is_list(content) <- items,
+          %{"type" => "output_text", "text" => text} when is_binary(text) <- content,
+          do: text
+
+    with [json] <- texts, {:ok, %{} = data} <- Jason.decode(json) do
+      {:ok, data}
+    else
+      _ -> :error
+    end
+  end
+
+  def json(_), do: :error
+
   # Accept only canonical mono 16 kHz, 16-bit PCM. Validate against actual
   # sample bytes, not browser timers, compressed file sizes or claimed duration.
   def transcribe(
@@ -172,7 +189,7 @@ defmodule Dispensa.AiClient do
   defp bill({:error, _} = error, _, maximum), do: {error, maximum}
 
   defp option(name, default),
-    do: Application.get_env(:dispensa, Dispensa.Interview, [])[name] || default
+    do: Application.get_env(:dispensa, __MODULE__, [])[name] || default
 
   defp key do
     value = option(:api_key, nil) || Dispensa.AiAccess.api_key()

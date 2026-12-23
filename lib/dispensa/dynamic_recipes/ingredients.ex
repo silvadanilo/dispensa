@@ -3,9 +3,9 @@ defmodule Dispensa.DynamicRecipes.Ingredients do
   Culinary roles for the shared catalogue. A role implies a usable form and
   unit, not just an ingredient mentioned somewhere in a product description.
   """
+  alias Dispensa.{Bands, Planner}
   alias Dispensa.Discovery.Screen
   alias Dispensa.DynamicRecipes.{Forms, PantryIngredients}
-  alias Dispensa.Planner
 
   @unsuitable ~r/\b(
     seitan | da\s+cuocere | previa\s+cottura | cottura\s+obbligatoria | terminare\s+la\s+cottura |
@@ -50,6 +50,12 @@ defmodule Dispensa.DynamicRecipes.Ingredients do
     value |> String.downcase() |> String.replace("’", "'") |> String.trim()
   end
 
+  # The words on some packages are not enough to recognise the product. When
+  # one has been reviewed by hand, the catalogue says what it is.
+  defp roles(_, _, %{"roles" => [_ | _] = roles}, _) do
+    for [name, label] <- roles, role = Bands.role(name), do: {role, label}
+  end
+
   defp roles(name, ingredients, food, pantry) do
     regular =
       classify(name, ingredients, food["unit"], food["kcal"]) ++
@@ -62,7 +68,11 @@ defmodule Dispensa.DynamicRecipes.Ingredients do
         true -> Keyword.take(pantry_roles([], name, ingredients, food), @weekly_pantry)
       end
 
-    if known == [], do: Forms.classify(name, ingredients, food, not pantry), else: known
+    known =
+      if known == [], do: Forms.classify(name, ingredients, food, not pantry), else: known
+
+    # In the usual menus any fresh fruit can take the place of another one.
+    if not pantry and known[:fresh_fruit], do: [fruit: known[:fresh_fruit]], else: known
   end
 
   defp pantry_roles(regular, name, ingredients, food) do
@@ -360,7 +370,7 @@ defmodule Dispensa.DynamicRecipes.Ingredients do
         not Regex.match?(@dessert, name <> " " <> ingredients) and
         not Regex.match?(~r/\b(fresc\w*|cott\w*|ripien\w*|pront\w*|sugo|istantane\w*)\b/u, name) and
         kcal >= 270 and ingredients =~ ~r/\b(farina|semola|grano duro|frumento)\b/u ->
-        [pasta: name]
+        [pasta: String.replace_prefix(name, "al bronzo, ", "")]
 
       name =~ ~r/^(passata|polpa) di pomodoro\b/u and ingredients =~ ~r/\bpomodor[oi]\b/u ->
         [sauce: "pomodoro"]
