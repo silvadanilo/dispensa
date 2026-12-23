@@ -43,6 +43,7 @@ defmodule Dispensa.Happened do
     "otto" => 8,
     "nove" => 9,
     "dieci" => 10,
+    "mezz" => 0.5,
     "mezzo" => 0.5,
     "mezza" => 0.5,
     "meta" => 0.5
@@ -53,12 +54,21 @@ defmodule Dispensa.Happened do
     "grammi" => 1,
     "etto" => 100,
     "etti" => 100,
+    "kg" => 1000,
+    "chilo" => 1000,
+    "chili" => 1000,
+    "kilo" => 1000,
+    "kili" => 1000,
     "ml" => 1,
     "cl" => 10,
     "l" => 1000,
     "litro" => 1000,
     "litri" => 1000
   }
+  # «500 g», «due etti», «mezzo chilo», «1/2 kg».
+  @said @numbers |> Map.keys() |> Enum.sort(:desc) |> Enum.join("|")
+  @units @measures |> Map.keys() |> Enum.sort(:desc) |> Enum.join("|")
+  @measure ~r/(?<![\p{L}\d.,\/])(\d+(?:[.,\/]\d+)?|(?:#{@said})(?=[\s']))[\s']*(#{@units})\b/u
   # Words that say when. The first pattern found in the line counts for all of it.
   @slots [
     {~r/\bcolazione\b/, "breakfast"},
@@ -76,16 +86,15 @@ defmodule Dispensa.Happened do
     tutti tutte finito finita finiti finite buttato buttata comprato comprata comprati comprate
     confezione confezioni pacco pacchi pacchetto pacchetti barattolo barattoli vasetto vasetti busta
     buste lattina lattine bicchiere bicchieri porzione porzioni piatto fetta fette pezzo pezzi e ed
-    mi ci si sera casa grammi gr g kg ml cl l manca mancano serve servono comprare aggiungi lista
-    spesa devo ho)
+    mi ci si sera casa x manca mancano serve servono comprare aggiungi lista spesa devo ho)
 
-  @noise @noise ++ Map.keys(@numbers)
+  @noise @noise ++ Map.keys(@numbers) ++ Map.keys(@measures)
 
   def common, do: @common
 
   @doc "What a line means, in the order it was written. An empty line means nothing."
   def read(line, ctx) when is_binary(line) do
-    line = line |> String.slice(0, @longest) |> String.downcase() |> String.replace("’", "'")
+    line = line |> String.slice(0, @longest) |> String.downcase() |> tidy()
     text = Finder.plain(line)
     {date, slot} = {date(text, ctx.today), slot(text)}
 
@@ -101,6 +110,20 @@ defmodule Dispensa.Happened do
       |> Enum.with_index(fn item, i -> Map.put(item, :n, i) end)
 
     %{items: items, date: date, slot: place(items, slot, date, ctx)}
+  end
+
+  # «Un chilo e mezzo» is one number, not two things. «2x500» is two numbers.
+  defp tidy(line) do
+    line
+    |> String.replace("’", "'")
+    |> String.replace(~r/(?<!\p{L})[x×*]\s*(?=\d)|(?<=\d)\s*[x×*](?!\p{L})/u, " x ")
+    |> then(
+      &Regex.replace(
+        ~r/(?<![\p{L}\d.,])(\d+|#{@said})([\s']*(?:#{@units}|or[ae]))\s+e\s+mezz[oa]\b/u,
+        &1,
+        fn _, n, unit -> show(number(n) + 0.5) <> String.replace(unit, "'", " ") end
+      )
+    )
   end
 
   # «A pranzo fuori, una pizza»: the pizza is known, the slot needs no guess.
@@ -212,7 +235,10 @@ defmodule Dispensa.Happened do
 
   defp weight(clause) do
     with [_, kg] <-
-           Regex.run(~r/\bpes\w*\D*(\d{2,3}(?:[.,]\d{1,2})?)\b(?!\s*(?:g|gr|grammi)\b)/, clause) ||
+           Regex.run(
+             ~r/\bpes(?:o|a|at[oa])\b\D*(\d{2,3}(?:[.,]\d{1,2})?)\b(?!\s*(?:g|gr|grammi)\b)/,
+             clause
+           ) ||
              Regex.run(~r/^\s*(\d{2,3}(?:[.,]\d{1,2})?)\s*(?:kg|chili)\s*$/, clause),
          kg when is_number(kg) and kg >= 30 and kg <= 300 <- Product.number(kg, 1, 500) do
       kg
@@ -221,10 +247,25 @@ defmodule Dispensa.Happened do
     end
   end
 
+  # «20 minuti», «mezz'ora», «un quarto d'ora», «due ore».
   defp minutes(clause) do
-    case Regex.run(~r/\b(\d{1,3})\s*(?:minuti|min)\b/, clause) do
-      [_, n] -> String.to_integer(n)
-      _ -> nil
+    hours = ~r/(?<![\p{L}\d.,])(\d(?:[.,]5)?|#{@said})[\s']+(?:or[ae]|oretta)\b/u
+
+    cond do
+      n = Regex.run(~r/\b(\d{1,3})\s*(?:minuti|min)\b/, clause) ->
+        String.to_integer(Enum.at(n, 1))
+
+      clause =~ ~r/\btre quarti d'? ?ora\b/ ->
+        45
+
+      clause =~ ~r/\bquarto d'? ?ora\b/ ->
+        15
+
+      n = Regex.run(hours, clause) ->
+        round(number(Enum.at(n, 1)) * 60)
+
+      true ->
+        nil
     end
   end
 
@@ -268,7 +309,7 @@ defmodule Dispensa.Happened do
 
   defp thing(clause, :bought, ctx) do
     if food = product(clause, ctx, :list) do
-      {count, grams, _} = quantity(clause)
+      {count, grams, _} = quantity(clause, food["pack"] != nil)
       pack = food["pack"] || 100
 
       %{
@@ -312,40 +353,44 @@ defmodule Dispensa.Happened do
 
   # -------------------------------------------------------------- quantities
 
-  @doc "The number of pieces, the grams or millilitres and how they are written."
-  def quantity(clause) do
-    measured =
-      Regex.run(~r/(\d+(?:[.,]\d+)?)\s*(grammi|gr|g|ml|cl|litri|litro|l|etti|etto)\b/, clause) ||
-        Regex.run(~r/\b(mezzo|un)\s+(litro|etto)\b/, clause)
-
-    case measured do
+  @doc """
+  The number of pieces, the grams or millilitres and how they are written. A
+  size beside more than one thing `packed` is the size of each.
+  """
+  def quantity(clause, packed \\ false) do
+    case Regex.run(@measure, clause) do
       [written, number, unit] ->
-        {nil, Product.round_qty(number(number) * @measures[unit]), written}
+        rest = String.replace(clause, written, " # ", global: false)
+        times = if each?(rest, unit, packed), do: Enum.product(counts(rest)), else: 1
+        grams = Product.round_qty(times * number(number) * @measures[unit])
+        {nil, grams, if(times == 1, do: written, else: "#{show(times)} × #{written}")}
 
       nil ->
-        count =
-          case Regex.run(~r/(?<![\d.,])(\d{1,2})\/(\d{1,2})\b/, clause) do
-            [_, a, b] when b != "0" -> String.to_integer(a) / String.to_integer(b)
-            _ -> count(clause)
-          end
-
-        {count, nil, nil}
+        {clause |> counts() |> List.first(), nil, nil}
     end
   end
 
-  defp count(clause) do
-    clause
-    |> String.split(~r/[^\p{L}\d.,]+/u, trim: true)
-    |> Enum.find_value(fn word ->
-      cond do
-        is_map_key(@numbers, word) -> @numbers[word]
-        word =~ ~r/^\d{1,2}([.,]\d)?$/ -> number(word)
-        true -> nil
-      end
-    end)
+  # «2 confezioni da 500 g», «2 x 500 g» and «due birre 33 cl» say the size of
+  # one, «tre mele 450 g» what they weigh together.
+  defp each?(rest, unit, packed) do
+    rest =~ ~r/\b(da|x)\s+#|#\s+x\b/ or unit in ~w(ml cl l litro litri) or
+      ((packed or rest =~ @containers) and Enum.product(counts(rest)) > 1)
   end
 
-  defp number(word), do: @numbers[word] || Product.number(word, 0, 10_000) || 1
+  # «Cioccolato 85%» is one bar, not eighty-five.
+  defp counts(clause) do
+    for word <- String.split(clause, ~r/[^\p{L}\d.,\/%]+/u, trim: true),
+        is_map_key(@numbers, word) or word =~ ~r/^\d{1,2}([.,]\d|\/[1-9]\d?)?$/,
+        do: number(word)
+  end
+
+  defp number(word) do
+    case @numbers[word] || String.split(word, "/") do
+      [a, b] -> number(a) / number(b)
+      [_] -> Product.number(word, 0, 10_000) || 1
+      number -> number
+    end
+  end
 
   # ------------------------------------------------------------------ foods
 
@@ -471,7 +516,14 @@ defmodule Dispensa.Happened do
         :list -> [listed, home, all]
       end
 
-    if words != [], do: Enum.find_value(places, &pick(&1.(), words))
+    # What everybody calls soy milk is sold as a soy drink.
+    drink = for word <- words, do: if(word == "latt", do: "bevand", else: word)
+
+    if words != [] do
+      Enum.find_value(Enum.uniq([words, drink]), fn words ->
+        Enum.find_value(places, &pick(&1.(), words))
+      end)
+    end
   end
 
   # Singular and plural: funghi and fungo, tempeh stays whole.

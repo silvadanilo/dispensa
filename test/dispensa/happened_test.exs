@@ -1,0 +1,79 @@
+defmodule Dispensa.HappenedTest do
+  use ExUnit.Case, async: true
+  alias Dispensa.{Happened, Kitchen}
+
+  @today ~D[2027-01-11]
+
+  setup_all do
+    ctx = %{
+      foods: Kitchen.catalog("catalog"),
+      body: Kitchen.initial(),
+      today: @today,
+      hour: 18,
+      listed: []
+    }
+
+    %{ctx: ctx}
+  end
+
+  defp read(text, ctx), do: Happened.read(text, ctx).items
+
+  test "a purchase adds every pack at the size that is written", %{ctx: ctx} do
+    for {text, name, qty} <- [
+          {"comprato 2 confezioni di riso da 500 g", "Riso", 1000},
+          {"comprato due pacchi di riso da mezzo chilo", "Riso", 1000},
+          {"comprato 2 x 500 g di riso", "Riso", 1000},
+          {"comprato riso 500g x2", "Riso", 1000},
+          {"comprato 2 tofu 180 g", "Tofu", 360},
+          {"comprato mezza confezione di riso da 500 g", "Riso", 250},
+          # What is weighed together is not multiplied.
+          {"comprato 3 zucchine 500 g", "Zucchine", 500},
+          {"comprato 500 g di riso", "Riso", 500},
+          {"comprato un chilo e mezzo di patate", "Patate", 1500},
+          {"comprato 1/2 kg di riso", "Riso", 500},
+          {"comprato due etti di hummus", "Hummus", 200}
+        ] do
+      assert [%{type: :bought, qty: ^qty} = item] = read(text, ctx), text
+      assert item.name =~ name, text
+    end
+  end
+
+  test "a percentage is not a number of packs", %{ctx: ctx} do
+    assert [%{type: :bought, food: id, qty: qty}] = read("comprato cioccolato 85%", ctx)
+    assert qty == ctx.foods[id]["pack"]
+  end
+
+  test "plant milk is a drink of the catalogue", %{ctx: ctx} do
+    assert [%{type: :bought, food: id, qty: 2000}] =
+             read("comprato due litri di latte di soia", ctx)
+
+    assert ctx.foods[id]["name"] =~ "evanda"
+  end
+
+  test "more servings with their size count all together", %{ctx: ctx} do
+    kcal = fn text -> read(text, ctx) |> hd() |> Happened.values() |> Map.fetch!("kcal") end
+    assert_in_delta kcal.("due birre da 33 cl"), 2 * kcal.("una birra da 33 cl"), 1
+    assert_in_delta kcal.("due birre 33 cl"), kcal.("una birra da 66 cl"), 1
+    assert_in_delta kcal.("3 fette di pane da 40 g"), kcal.("120 g di pane"), 1
+    assert_in_delta kcal.("2 fette di pane 80 g"), kcal.("80 g di pane"), 1
+    assert [%{amount: "2 × 33 cl"}] = read("due birre da 33 cl", ctx)
+  end
+
+  test "the time for a meal can be said in words", %{ctx: ctx} do
+    for {text, slot, minutes} <- [
+          {"stasera ho 20 minuti", "dinner", 20},
+          {"stasera ho mezz'ora", "dinner", 30},
+          {"a pranzo un quarto d’ora", "lunch", 15},
+          {"stasera ho un'ora e mezza", "dinner", 90}
+        ] do
+      assert [%{type: :time, slot: ^slot, minutes: ^minutes}] = read(text, ctx), text
+    end
+  end
+
+  test "peaches are not a body weight", %{ctx: ctx} do
+    assert [%{type: :weight, kg: 78.1}] = read("peso 78,1", ctx)
+    assert [%{type: :weight, kg: 78.1}] = read("mi sono pesato: 78,1", ctx)
+    assert [%{type: type}] = read("comprato pesche 35 pezzi", ctx)
+    assert type != :weight
+  end
+end
