@@ -4,7 +4,7 @@ Ultima verifica del 23 dicembre 2026. Questa pagina integra il [README](../READM
 
 ## Marca nei risultati di «Quantità», 23 dicembre 2026
 
-Ramo `feat/marca-nei-risultati`, in pull request. Non ancora su `master`. Nella ricerca di **Quantità → Aggiungi un prodotto** comparivano pulsanti con lo stesso nome per prodotti diversi. Ora ogni risultato ha sotto il nome la marca, o il negozio se manca, e il formato quando nome e marca coincidono. La scheda scelta, nell’elenco sopra, mostra ancora solo il nome.
+Ramo `feat/marca-nei-risultati`, unito in `master` con la [PR 21](https://github.com/silvadanilo/dispensa/pull/21) dopo il via libera; l’esito del deploy è nelle run di GitHub Actions. Nella ricerca di **Quantità → Aggiungi un prodotto** comparivano pulsanti con lo stesso nome per prodotti diversi. Ora ogni risultato ha sotto il nome la marca, o il negozio se manca, e il formato quando nome e marca coincidono. La scheda scelta, nell’elenco sopra, mostra ancora solo il nome.
 
 Restano due schede Vemondo per le cotolette: `off-4056489469087` («Cotolette vegetali», `manual_only`, mai proposta dalle frecce) e `cotolette-vemondo`. Se le scorte sono sulla vecchia, vanno spostate a mano sulla nuova.
 
