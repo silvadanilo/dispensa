@@ -182,7 +182,7 @@ defmodule DispensaWeb.ProductsLive do
 
     for {code, row} <- Discovery.current().candidates,
         text = Finder.plain("#{row["name"]} #{row["brand"]} #{code}"),
-        words != [] and Enum.all?(words, &String.contains?(text, &1)) do
+        words != [] and Enum.all?(words, &Finder.has?(text, &1)) do
       Map.put(row, "code", code)
     end
     |> Enum.sort_by(&{String.length(&1["name"]), &1["code"]})
@@ -211,7 +211,7 @@ defmodule DispensaWeb.ProductsLive do
           a.shop == "" or Amazon.store(row) == a.shop,
           view != nil or not is_map_key(saved, asin),
           text = Finder.plain("#{asin} #{row["name"]} #{row["brand"]} #{row["ingredients"]}"),
-          Enum.all?(words, &String.contains?(text, &1)),
+          Enum.all?(words, &Finder.has?(text, &1)),
           into: %{},
           do: {asin, row}
 

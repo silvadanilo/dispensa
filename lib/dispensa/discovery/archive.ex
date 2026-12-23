@@ -4,7 +4,7 @@ defmodule Dispensa.Discovery.Archive do
   turn one into a food. Keep them out of Discovery.snapshot and Oban.
   """
   import Ecto.Query
-  alias Dispensa.{Barcode, Repo}
+  alias Dispensa.{Barcode, Finder, Repo}
 
   @size 24
 
@@ -38,23 +38,27 @@ defmodule Dispensa.Discovery.Archive do
       |> String.replace(~r/\p{M}/u, "")
       |> String.split()
 
-    query =
-      Enum.reduce(words, query, fn word, q ->
-        where(q, [p], fragment("strpos(?, ?) > 0", p.search, ^word))
-      end)
+    query = Enum.reduce(words, query, &matching(&2, &1))
 
     total = Repo.aggregate(query, :count, :code)
     page = page |> max(0) |> min(div(max(total - 1, 0), @size))
 
     # A known shop first, then the products whose name begins with the search.
     first = List.first(words) || ""
+    root = Finder.stem(first) || first
 
     items =
       Repo.all(
         from p in query,
           order_by: [
             fragment("? = ARRAY['Altro']::varchar[]", p.shops),
-            fragment("strpos(?, ?)", p.search, ^first),
+            fragment(
+              "coalesce(nullif(strpos(?, ?), 0), strpos(?, ?))",
+              p.search,
+              ^first,
+              p.search,
+              ^root
+            ),
             p.code
           ],
           offset: ^(page * @size),
@@ -63,6 +67,23 @@ defmodule Dispensa.Discovery.Archive do
       )
 
     %{items: items, total: total, page: page, more: (page + 1) * @size < total}
+  end
+
+  # The word as typed or, as a whole word, its singular or plural.
+  defp matching(query, word) do
+    case Finder.stem(word) do
+      nil ->
+        where(query, [p], fragment("strpos(?, ?) > 0", p.search, ^word))
+
+      stem ->
+        pattern = "\\m#{stem}(h?[aeio]+)?\\M"
+
+        where(
+          query,
+          [p],
+          fragment("(strpos(?, ?) > 0 or ? ~ ?)", p.search, ^word, p.search, ^pattern)
+        )
+    end
   end
 
   def draft(item, store, preferred) do
