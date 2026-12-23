@@ -288,6 +288,21 @@ defmodule Dispensa.MenuTest do
     refute Enum.any?(ideas.(voted, "0-lunch"), &is_map_key(items.(&1), never))
   end
 
+  test "a lunch can have legumes beside its protein, in the serving of a side", c do
+    cutlet = "tg-kioene-cotolette-vegetali"
+    greens = "tg-bonduelle-ratatouille"
+    must = for id <- [cutlet, "edamame", greens], do: MapSet.new([id])
+    opts = %{requested: [{0, "lunch"}], must: must, month: 1}
+
+    assert [%{meals: meals, recipes: recipes}] = Dispensa.Menu.choices(c.foods, [], opts, 1)
+    items = meals[{0, "lunch"}].items
+
+    assert Enum.all?([cutlet, "edamame", greens], &is_map_key(items, &1))
+    assert items["edamame"] <= 140
+    assert [%{"name" => name}] = Map.values(recipes)
+    assert name =~ "edamame"
+  end
+
   test "a time nobody can respect leaves the meal open instead of breaking the rule", c do
     foods = Map.take(c.foods, ~w(tempeh riso funghi))
     body = put_in(c.body, ["weekly_modes", "0-dinner"], "5")

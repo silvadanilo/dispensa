@@ -107,15 +107,21 @@ defmodule Dispensa.Pieces do
   end
 
   @doc "Products to add in a band the dish does not have yet, for a lunch or a dinner."
-  def additions(kitchen, items, band) when band in ~w(P V B T),
+  def additions(kitchen, items, band) when band in ~w(P L V B T),
     do: ranked(kitchen, items, %{band: band, role: nil}, nil)
 
   def additions(_, _, _), do: []
 
-  @doc "The bands a plate could still receive. A soup or a ready meal is complete."
+  @doc """
+  The bands a plate could still receive. A soup or a ready meal is complete.
+  "L" stands for legumes beside the protein.
+  """
   def open_bands(items, foods) do
-    bands = for piece <- list(items, foods), do: piece.info.band
-    if "U" in bands or "C" in bands, do: [], else: ~w(P V B T) -- bands
+    infos = for piece <- list(items, foods), do: piece.info
+    bands = for info <- infos, do: info.band
+    side = if Plates.takes_side?(infos), do: ["L"], else: []
+
+    if "U" in bands or "C" in bands, do: [], else: (~w(P V B T) -- bands) ++ side
   end
 
   @doc "The dish with `id` replaced by another product, in the quantity that fits."
@@ -123,9 +129,10 @@ defmodule Dispensa.Pieces do
     with %{} = food <- kitchen.foods[new],
          %{} = old <- kitchen.foods[id],
          false <- is_map_key(items, new) do
-      info = Bands.info(food)
+      rest = Map.delete(items, id)
+      info = portion_info(kitchen, rest, Bands.info(food))
       qty = quantity(kitchen, food, info, {old, items[id]})
-      items |> Map.delete(id) |> Map.put(new, qty)
+      Map.put(rest, new, qty)
     else
       _ -> items
     end
@@ -133,9 +140,22 @@ defmodule Dispensa.Pieces do
 
   def add(kitchen, items, new) do
     case kitchen.foods[new] do
-      nil -> items
-      food -> Map.put_new(items, new, quantity(kitchen, food, Bands.info(food), nil))
+      nil ->
+        items
+
+      food ->
+        info = portion_info(kitchen, items, Bands.info(food))
+        Map.put_new(items, new, quantity(kitchen, food, info, nil))
     end
+  end
+
+  # Legumes that join a main protein come in the serving of a side.
+  defp portion_info(kitchen, others, info) do
+    infos = for {id, _} <- others, food = kitchen.foods[id], do: Bands.info(food)
+
+    if Plates.side_role?(info.role) and Plates.takes_side?(infos),
+      do: Map.put(info, :side, true),
+      else: info
   end
 
   # --------------------------------------------------------------- choice
@@ -155,7 +175,7 @@ defmodule Dispensa.Pieces do
         id: id,
         food: food,
         info: info,
-        qty: quantity(kitchen, food, info, old),
+        qty: quantity(kitchen, food, portion_info(kitchen, rest, info), old),
         home: home,
         basket: id in context.basket,
         score: score(context, id, food, info)
@@ -189,6 +209,8 @@ defmodule Dispensa.Pieces do
 
   # In a plate every product of the band competes, as in the menu. Elsewhere
   # only what plays the same part, such as a yogurt for a yogurt.
+  defp same_place?(info, %{role: nil, band: "L"}), do: Plates.side_role?(info.role)
+
   defp same_place?(info, %{role: nil, band: band}),
     do: info.band == band and Plates.role?(info.role)
 
@@ -275,7 +297,7 @@ defmodule Dispensa.Pieces do
         end
 
       case old do
-        nil -> Enum.at(sizes, div(length(sizes), 2))
+        nil -> Enum.at(sizes, middle(sizes, info))
         {before, qty} -> Enum.min_by(sizes, &distance(&1, food, info, before, qty))
       end
     else
@@ -284,6 +306,10 @@ defmodule Dispensa.Pieces do
       if home?(kitchen) and stock > 0, do: min(dose, Product.round_qty(stock)), else: dose
     end
   end
+
+  # A side starts from the smaller of the two middle servings.
+  defp middle(sizes, %{side: true}), do: div(length(sizes) - 1, 2)
+  defp middle(sizes, _), do: div(length(sizes), 2)
 
   defp whole?(body, food), do: is_map_key(body["use_whole"] || %{}, food["id"])
 
