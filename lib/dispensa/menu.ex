@@ -278,6 +278,7 @@ defmodule Dispensa.Menu do
   defp favourites(ctx, free) do
     main = Enum.filter(free, &(rem(&1, 2) == 1))
     whole = for n <- main, dish <- Tuple.to_list(ctx.whole[n]), into: %{}, do: {dish.id, dish}
+
     for {id, vote} <- ctx.opts.recipe_ratings, vote in [4, 5], r = ctx.recipes[id] do
       options = Enum.map(Map.keys(r["items"]), &ctx.by_id[&1])
       pieces = if Enum.all?(options), do: on_plate(options, ctx.sides)
@@ -1116,6 +1117,7 @@ defmodule Dispensa.Menu do
       v: count(fam.v, meal.v, by),
       b: count(fam.b, meal.b, by)
     }
+
     # A locked meal does not say how many recipes the new ones should be.
     wholes = if meal.whole and not Map.get(meal, :locked, false), do: wholes + by, else: wholes
     {fam, count(dishes, {:main, if(meal.pieces, do: meal.kind, else: meal.dish)}, by), wholes}
@@ -1632,6 +1634,7 @@ defmodule Dispensa.Menu do
   defp new_piece(ctx, state, n, meal, rng) do
     pool = ctx.pools[ctx.limits[n]]
     lead = if is_map_key(meal.pieces, "U"), do: "U", else: "P"
+
     bands =
       if lead == "P" and pool["L"] != {},
         do: {lead, "V", "B", "T", "L"},

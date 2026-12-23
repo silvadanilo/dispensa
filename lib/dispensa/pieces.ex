@@ -140,7 +140,9 @@ defmodule Dispensa.Pieces do
 
   def add(kitchen, items, new) do
     case kitchen.foods[new] do
-      nil -> items
+      nil ->
+        items
+
       food ->
         info = portion_info(kitchen, items, Bands.info(food))
         Map.put_new(items, new, quantity(kitchen, food, info, nil))
