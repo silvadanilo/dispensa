@@ -10,16 +10,16 @@
     phx-hook={@voice && "Voice"}
     data-busy={if @busy, do: "yes", else: "no"}
   >
-    <form id="frase" class="say" phx-change="read" phx-submit="add">
+    <form id="frase" class="say" phx-change="read" phx-submit="submit">
       <textarea
         id={"testo-#{@revision}"}
         name="text"
         rows="2"
-        maxlength="300"
+        maxlength={Happened.max_length()}
         aria-label="Scrivi cosa è successo"
         placeholder="Scrivilo come viene"
         autocomplete="off"
-        phx-debounce="250"
+        phx-debounce={if is_nil(@estimate) and is_nil(@busy), do: "250"}
         phx-mounted={Phoenix.LiveView.JS.focus()}
       >{@text}</textarea>
       <button
@@ -48,6 +48,44 @@
     <small :if={@voice} id="recording-status" role="status" phx-update="ignore"></small>
     <p :if={match?({:audio, _}, @busy)} role="status" class="muted">Trascrivo il vocale…</p>
 
+    <div
+      :if={@ai and is_nil(@estimate) and is_nil(@form) and meal?(@items)}
+      class="meal-estimate"
+    >
+      <button
+        type="submit"
+        form="frase"
+        name="ask"
+        value="meal"
+        class="secondary small wide"
+        aria-describedby="estimate-info"
+        disabled={@busy != nil}
+      >
+        {if match?({:meal, _}, @busy), do: "Stimo le porzioni…", else: "Chiedi una stima all’AI"}
+      </button>
+      <small id="estimate-info" class="muted">
+        Invia a OpenAI l’intera frase per stimare cibi e porzioni.
+      </small>
+    </div>
+    <div :if={@estimate} class="meal-estimate">
+      <div class="chips" role="group" aria-label="Scegli cosa aggiungere">
+        <button
+          :for={{mode, label} <- [local: "Dispensa", ai: "Stima AI"]}
+          type="button"
+          class="chip"
+          phx-click="preview"
+          phx-value-mode={mode}
+          aria-pressed={to_string(@preview == mode)}
+          disabled={@busy != nil}
+        >
+          {label}
+        </button>
+      </div>
+      <small :if={foods?(@items)} role="status">
+        <b>{n(kcal(@items))} kcal</b> · {placement(@slot)} · {said(@date, @today)}
+      </small>
+    </div>
+
     <div :if={String.trim(@text) == ""} class="chips">
       <button
         :for={text <- examples()}
@@ -73,7 +111,7 @@
           type="button"
           class="round"
           phx-click="more"
-          phx-value-name={item.name}
+          phx-value-row={item.n}
           phx-value-dir="down"
           aria-label={"Meno #{item.name}"}
         >
@@ -83,7 +121,7 @@
           type="button"
           class="round"
           phx-click="more"
-          phx-value-name={item.name}
+          phx-value-row={item.n}
           phx-value-dir="up"
           aria-label={"Più #{item.name}"}
         >
@@ -96,6 +134,7 @@
           class="chip"
           phx-click="by-hand"
           phx-value-text={item.text}
+          disabled={@busy != nil}
         >
           Scrivo io le calorie
         </button>
@@ -107,7 +146,14 @@
           phx-value-text={item.text}
           disabled={@busy != nil}
         >
-          {if match?({{:estimate, _}, _}, @busy), do: "Ci penso…", else: "Chiedi una stima all’AI"}
+          <%= cond do %>
+            <% match?({{:estimate, _}, _}, @busy) -> %>
+              Ci penso…
+            <% meal?(@items) -> %>
+              Stima solo questa voce
+            <% true -> %>
+              Chiedi una stima all’AI
+          <% end %>
         </button>
         <small :if={@ai} class="muted">Invio a OpenAI solo queste parole.</small>
       </div>
@@ -180,9 +226,7 @@
         phx-value-slot={slot}
         aria-pressed={to_string(@slot == slot)}
       >
-        Al posto {if slot in ~w(breakfast snack dinner), do: "della", else: "del"} {String.downcase(
-          slotname(slot)
-        )}
+        {placement(slot)}
       </button>
     </div>
     <p :if={name = replaced(assigns)} class="muted">
@@ -195,6 +239,7 @@
       type="button"
       class="primary wide"
       phx-click="add"
+      disabled={@busy != nil}
       phx-disable-with="Un momento…"
     >
       Aggiungi

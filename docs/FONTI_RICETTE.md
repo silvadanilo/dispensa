@@ -1,6 +1,6 @@
 # Ricette vegane pubblicate e possibilità di riuso
 
-Ricognizione del **22 dicembre 2026**. Il [piano](PIANO_RICETTE.md) parte dalle cinque fonti indicate nella [consegna](CODEX_HANDOFF.md). Le date sotto riguardano la pubblicazione, l’aggiornamento o la revisione indicata dalla fonte. «s.d.» indica una data non accertata. Le condizioni possono cambiare. Sono state consultate pagine pubbliche, documentazione e tre risposte di prova di TheMealDB, senza account, piani a pagamento o importazione di raccolte.
+Ricognizione del **22 dicembre 2026**. Il [piano](PIANO_RICETTE.md) parte dalle cinque fonti esaminate qui. Le date sotto riguardano la pubblicazione, l’aggiornamento o la revisione indicata dalla fonte. «s.d.» indica una data non accertata. Le condizioni possono cambiare. Sono state consultate pagine pubbliche, documentazione e tre risposte di prova di TheMealDB, senza account, piani a pagamento o importazione di raccolte.
 
 ## Decisione per Dispensa
 

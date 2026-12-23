@@ -38,6 +38,8 @@ defmodule DispensaWeb.HappenedLive do
        items: [],
        factors: %{},
        known: %{},
+       estimate: nil,
+       preview: :local,
        form: nil,
        busy: nil,
        ai: ai,
@@ -71,7 +73,8 @@ defmodule DispensaWeb.HappenedLive do
 
     {:noreply,
      socket
-     |> assign(day: day, chosen: slot, text: String.slice(params["testo"] || "", 0, 300))
+     |> assign(day: day, chosen: slot)
+     |> edit(params["testo"] || "")
      |> Board.prepare([day || today])
      |> Board.reload()}
   end
@@ -83,37 +86,38 @@ defmodule DispensaWeb.HappenedLive do
     a = socket.assigns
     listed = for row <- Board.basket(a).rows, do: row.id
     ctx = %{foods: a.foods, body: a.body, today: a.today, hour: hour(), listed: listed}
-    read = Happened.read(a.text, ctx)
-
-    # What the person or the model explained takes the place of the unknown.
-    items =
-      for item <- read.items do
-        item = if item.type == :unknown, do: a.known[item.text] || item, else: item
-        item |> Map.put(:n, item[:n]) |> scale(a.factors)
-      end
-
-    items = Enum.with_index(items, fn item, n -> Map.put(item, :n, n) end)
+    estimate = if a.preview == :ai, do: a.estimate
+    read = Happened.read(a.text, ctx, known: a.known, estimate: estimate)
+    items = Enum.map(read.items, &scale(&1, a))
     date = if read.date == a.today, do: a.day || a.today, else: read.date
     open = Happened.open_slots(a.body, date, a.recipes)
 
-    slot =
-      case a.chosen do
-        nil -> if read.slot in open, do: read.slot
-        "extra" -> nil
-        slot -> slot
-      end
+    choice = a.chosen || read.slot
+    slot = if choice in open, do: choice
 
     assign(socket, items: items, date: date, slot: slot, open: open)
   end
 
-  defp scale(%{type: :food} = item, factors) do
-    case factors[item.name] do
-      nil -> item
-      factor -> %{item | factor: item.factor * factor}
-    end
+  # Editing a serving in one preview leaves the other preview as it was.
+  defp scale(%{type: :food} = item, a) do
+    factor = Map.get(a.factors, {a.preview, item.n, item.name}, 1)
+    %{item | factor: item.factor * factor, amount: scaled_amount(item.amount, factor)}
   end
 
   defp scale(item, _), do: item
+
+  defp scaled_amount(amount, factor) when factor == 1, do: amount
+  defp scaled_amount(amount, factor) when amount in ["", nil], do: "#{fmt(factor)} porzioni"
+
+  defp scaled_amount(amount, factor) do
+    case Float.parse(String.replace(amount, ",", ".")) do
+      {qty, unit} when unit in [" g", " ml"] and qty > 0 and qty <= 100_000 ->
+        "#{fmt(qty * factor)}#{unit}"
+
+      _ ->
+        "#{fmt(factor)} × #{amount}"
+    end
+  end
 
   defp hour, do: to_rome(DateTime.utc_now()).hour
 
@@ -123,11 +127,30 @@ defmodule DispensaWeb.HappenedLive do
   def handle_event(event, params, socket),
     do: {:noreply, act(event, params, socket, socket.assigns)}
 
-  defp act("read", %{"text" => text}, s, _),
-    do: s |> assign(text: String.slice(text, 0, 300)) |> Board.reload()
+  # A late reply for an old sentence must never replace a new one. The
+  # independent AiAccess task can still finish settling the original request.
+  defp edit(s, text) do
+    a = s.assigns
+    text = String.slice(text, 0, Happened.max_length())
+
+    if text == a.text do
+      s
+    else
+      assign(s,
+        text: text,
+        estimate: nil,
+        preview: :local,
+        factors: %{},
+        form: nil,
+        busy: if(match?({:audio, _}, a.busy), do: a.busy)
+      )
+    end
+  end
+
+  defp act("read", %{"text" => text}, s, _), do: s |> edit(text) |> Board.reload()
 
   defp act("example", %{"text" => text}, s, a),
-    do: s |> assign(text: text, revision: a.revision + 1) |> Board.reload()
+    do: s |> edit(text) |> assign(revision: a.revision + 1) |> Board.reload()
 
   defp act("when", params, s, a) do
     chosen = if params["slot"] in ["extra" | Kitchen.slots()], do: params["slot"], else: a.chosen
@@ -136,20 +159,21 @@ defmodule DispensaWeb.HappenedLive do
     s |> assign(chosen: chosen, day: day) |> Board.reload()
   end
 
-  # Half servings at a time, never to zero: the cross removes the line instead.
-  defp act("more", %{"name" => name, "dir" => dir}, s, a) do
-    item = Enum.find(a.items, &(&1.type == :food and &1.name == name))
+  # Half servings at a time, never to zero.
+  defp act("more", %{"row" => row, "dir" => dir}, s, a) do
+    item = Enum.find(a.items, &(&1.type == :food and to_string(&1.n) == row))
 
     if item do
-      now = a.factors[name] || 1
+      key = {a.preview, item.n, item.name}
+      now = a.factors[key] || 1
       next = if dir == "up", do: now + 0.5, else: max(now - 0.5, 0.5)
-      s |> assign(factors: Map.put(a.factors, name, next)) |> Board.reload()
+      s |> assign(factors: Map.put(a.factors, key, next)) |> Board.reload()
     else
       s
     end
   end
 
-  defp act("by-hand", %{"text" => text}, s, _), do: assign(s, form: text)
+  defp act("by-hand", %{"text" => text}, s, %{busy: nil}), do: assign(s, form: text)
 
   defp act("explain", params, s, %{form: text} = a) when is_binary(text) do
     case Happened.by_hand(params["name"] || text, params) do
@@ -170,7 +194,37 @@ defmodule DispensaWeb.HappenedLive do
     end
   end
 
-  defp act("add", _, s, a) do
+  # The Voice hook submits on Enter on a desktop. It confirms the visible
+  # preview, never an AI request or a sentence that has not been read yet.
+  defp act("submit", %{"text" => text} = params, s, a)
+       when is_binary(text) and not is_map_key(params, "ask") do
+    if text == a.text, do: act("add", %{}, s, a), else: act("read", params, s, a)
+  end
+
+  # Only the named button asks for an estimate. Use the actual field, even
+  # when the last keystrokes have not arrived in the debounced change event.
+  defp act(
+         "submit",
+         %{"text" => text, "ask" => "meal"},
+         s,
+         %{busy: nil, ai: true, estimate: nil, form: nil} = a
+       )
+       when is_binary(text) do
+    s = if text == a.text, do: s, else: s |> edit(text) |> Board.reload()
+
+    if meal?(s.assigns.items) do
+      scope = a.scope
+      work(s, :meal, fn -> Happened.estimate_meal(scope, text) end)
+    else
+      s
+    end
+  end
+
+  defp act("preview", %{"mode" => mode}, s, %{estimate: items, busy: nil}) when is_list(items) do
+    s |> assign(preview: if(mode == "ai", do: :ai, else: :local), form: nil) |> Board.reload()
+  end
+
+  defp act("add", _, s, %{busy: nil} = a) do
     ctx = %{date: a.date, slot: a.slot, today: a.today, foods: a.foods, recipes: a.recipes}
     ready = Enum.reject(a.items, &(&1.type == :unknown))
 
@@ -251,8 +305,13 @@ defmodule DispensaWeb.HappenedLive do
     s =
       case {kind, outcome} do
         {:audio, {:ok, {:ok, text}}} ->
-          text = String.slice(String.trim("#{a.text} #{text}"), 0, 300)
-          s |> assign(text: text, revision: a.revision + 1) |> Board.reload()
+          s
+          |> edit(String.trim("#{a.text} #{text}"))
+          |> assign(revision: a.revision + 1)
+          |> Board.reload()
+
+        {:meal, {:ok, {:ok, items}}} ->
+          s |> assign(estimate: items, preview: :ai) |> Board.reload()
 
         {{:estimate, text}, {:ok, {:ok, item}}} ->
           s |> assign(known: Map.put(a.known, text, item)) |> Board.reload()
@@ -273,6 +332,23 @@ defmodule DispensaWeb.HappenedLive do
 
   defp foods?(items), do: Enum.any?(items, &(&1.type == :food))
   defp ready?(items), do: Enum.any?(items, &(&1.type != :unknown))
+
+  # Never include a weight, a shopping list or stock changes in a meal request.
+  # A single unknown already has its own, narrower request.
+  defp meal?(items) do
+    Enum.all?(items, &(&1.type in [:food, :unknown, :out])) and
+      (foods?(items) or length(items) > 1)
+  end
+
+  defp kcal(items) do
+    for item <- items, item.type == :food, reduce: 0 do
+      sum -> sum + Happened.values(item)["kcal"]
+    end
+  end
+
+  defp placement(nil), do: "In più"
+  defp placement("lunch"), do: "Al posto del pranzo"
+  defp placement(slot), do: "Al posto della #{String.downcase(slotname(slot))}"
 
   defp title(%{type: :food} = item, _), do: join(item.name, item.amount)
   defp title(%{type: :weight, kg: kg}, _), do: "Peso: #{fmt(kg)} kg"
@@ -296,13 +372,15 @@ defmodule DispensaWeb.HappenedLive do
     v = Happened.values(item)
 
     [
-      "#{n(v["kcal"])} kcal",
+      if(item.source == "stima AI" and a.preview == :local, do: "Stima AI"),
+      if(v["low"] && v["low"] < v["high"],
+        do: "#{n(v["kcal"])} kcal (#{n(v["low"])}–#{n(v["high"])})",
+        else: "#{n(v["kcal"])} kcal"
+      ),
       if(v["protein"] >= 1, do: "#{n(v["protein"])} g di proteine"),
-      cond do
-        item.source == "scheda" and (a.body["stock"][item.food] || 0) > 0 -> "lo tolgo da casa"
-        v["low"] && v["low"] < v["high"] -> "di solito tra #{n(v["low"])} e #{n(v["high"])}"
-        true -> nil
-      end
+      if(item.source == "scheda" and (a.body["stock"][item.food] || 0) > 0,
+        do: "lo tolgo da casa"
+      )
     ]
     |> Enum.filter(& &1)
     |> Enum.join(", ")

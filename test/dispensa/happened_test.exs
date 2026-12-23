@@ -18,6 +18,61 @@ defmodule Dispensa.HappenedTest do
 
   defp read(text, ctx), do: Happened.read(text, ctx).items
 
+  test "an aperitivo described as dinner takes the place of dinner, even with small foods", %{
+    ctx: ctx
+  } do
+    for line <- [
+          "A cena fuori, tipo aperitivo con qualche oliva e un tè",
+          "A cena, per aperitivo 2 olive e hummus",
+          "Ieri cena fuori, un aperitivo con due olive",
+          "ho cenato fuori, aperitivo, 3 olive e hummus",
+          "Cena: per aperitivo 2 olive e una mela",
+          "Per cena un aperitivo con una mela"
+        ] do
+      assert %{slot: "dinner", items: [_ | _] = items} = Happened.read(line, %{ctx | hour: 10}),
+             line
+
+      assert Enum.all?(items, &(&1.type == :food)), line
+    end
+
+    for line <- ["stasera aperitivo con pizza", "aperitivo prima di cena, una pizza"] do
+      assert %{slot: nil} = Happened.read(line, ctx), line
+    end
+
+    assert [%{type: :out, slot: "dinner"}] = read("stasera mangio fuori", ctx)
+    assert [%{type: :eaten, slot: "dinner"}] = read("ho mangiato la cena", ctx)
+
+    assert [%{type: :eaten, slot: "dinner"}, %{type: :food}] =
+             read("ho mangiato la cena, poi un gelato", ctx)
+  end
+
+  test "the meal is placed after a manual explanation, without a second change for eating out", %{
+    ctx: ctx
+  } do
+    {:ok, item} = Happened.by_hand("Prova", %{"kcal" => "130"})
+
+    assert %{slot: "dinner", date: date, items: [%{type: :food, name: "Prova"}]} =
+             Happened.read("ieri a cena fuori, zurkaburka", ctx, known: %{"zurkaburka" => item})
+
+    assert date == Date.add(@today, -1)
+  end
+
+  test "a meal out cannot consume the same food at home, whether named inline or after a heading",
+       %{ctx: ctx} do
+    ctx = put_in(ctx.body["stock"], %{"hummus" => 100, "tempeh" => 150})
+
+    for text <- [
+          "A cena fuori, hummus",
+          "A cena fuori: tempeh",
+          "A cena ho mangiato fuori una pizza"
+        ] do
+      assert %{slot: "dinner", items: [%{type: :food, qty: nil}]} = Happened.read(text, ctx), text
+    end
+
+    assert [%{type: :food, food: "hummus", qty: 30}] = read("30 g di hummus", ctx)
+    assert [%{type: :out, slot: "dinner"}] = read("domani a cena mangio fuori", ctx)
+  end
+
   test "a purchase adds every pack at the size that is written", %{ctx: ctx} do
     for {text, name, qty} <- [
           {"comprato 2 confezioni di riso da 500 g", "Riso", 1000},

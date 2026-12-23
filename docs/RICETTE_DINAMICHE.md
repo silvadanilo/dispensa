@@ -2,7 +2,7 @@
 
 > **Dal 23 dicembre 2026 pranzi e cene della settimana nascono dal [nuovo motore dei menù](MENU.md).** Le tecniche descritte qui servono ancora per alcune ricette di colazioni e spuntini e per i piatti fatti solo con le scorte. Le misure settimanali riportate sotto sono storiche: lo script `verify_recipes.exs` è stato sostituito da `verify_menu.exs`.
 
-Stato locale del 22 dicembre 2026. Vedi anche [guida utente](../README.md#come-nasce-la-settimana), [decisioni e prossime tappe](PIANO_RICETTE.md), [ricette pubblicate e condizioni d’uso](FONTI_RICETTE.md), [pasto dalle sole scorte](CUCINA_CON_LE_SCORTE.md) e [verifiche di integrazione](CODEX_HANDOFF.md).
+Stato locale del 22 dicembre 2026. Vedi anche [guida utente](../README.md#come-nasce-la-settimana), [decisioni e prossime tappe](PIANO_RICETTE.md), [ricette pubblicate e condizioni d’uso](FONTI_RICETTE.md) e [pasto dalle sole scorte](CUCINA_CON_LE_SCORTE.md).
 
 ## Come nasce un piatto
 

@@ -32,6 +32,27 @@ defmodule DispensaWeb.HappenedLiveTest do
     view |> element("button[phx-click=add]") |> render_click() |> follow_redirect(conn)
   end
 
+  @ask "button[name=ask][value=meal]"
+  @dinner "button[phx-value-slot=dinner][aria-pressed=true]"
+  @extra "button[phx-value-slot=extra][aria-pressed=true]"
+  @snack %{
+    "name" => "Crostini",
+    "serving" => "20 g",
+    "kcal" => 80,
+    "protein" => 2,
+    "carbs" => 13,
+    "fat" => 2,
+    "low" => 60,
+    "high" => 95
+  }
+
+  defp ask(view, text) do
+    view |> form("#frase", text: text) |> put_submitter(@ask) |> render_submit()
+  end
+
+  defp preview(view, mode),
+    do: view |> element("button[phx-value-mode=#{mode}]") |> render_click()
+
   test "nothing is saved while the sentence is being written", %{conn: conn} do
     ready()
     before = Kitchen.load(:home)
@@ -42,6 +63,7 @@ defmodule DispensaWeb.HappenedLiveTest do
     assert has_element?(view, "#capito-0", "Pizza")
     assert has_element?(view, "#capito-1", "Birra")
     assert has_element?(view, "#capito-0", "kcal")
+    refute has_element?(view, @ask)
     say(view, "")
     refute has_element?(view, "[id^=capito]")
     assert Kitchen.load(:home) == before
@@ -136,30 +158,289 @@ defmodule DispensaWeb.HappenedLiveTest do
              Extras.on(body(), today)
   end
 
-  test "an estimate is asked only with a tap and sends only the words", %{conn: conn} do
+  test "the single-food button still sends only the selected words", %{conn: conn} do
     ready()
-
-    answer =
-      FakeAi.answer(%{
-        "name" => "Zurkaburka",
-        "amount" => "una porzione",
-        "grams" => 300,
-        "kcal" => 420,
-        "protein" => 14,
-        "carbs" => 60,
-        "fat" => 12
-      })
-
-    FakeAi.simulate(answer)
-    view = conn |> open() |> say("zurkaburka di mia zia Teresa")
+    FakeAi.simulate(FakeAi.answer(@snack))
+    view = conn |> open() |> say("zurkaburka")
+    refute has_element?(view, @ask)
+    assert has_element?(view, "button[phx-click=estimate]", "Chiedi una stima all’AI")
+    say(view, "a cena una pizza e zurkaburka")
+    assert has_element?(view, @ask)
+    assert has_element?(view, "button[phx-click=estimate]", "Stima solo questa voce")
     refute_received {:request, _, _, _, _}
     view |> element("button[phx-click=estimate]") |> render_click()
     render_async(view, 5_000)
     assert_received {:request, _, _, _, payload}
-    text = inspect(payload, limit: :infinity, printable_limit: :infinity)
-    refute text =~ "Esselunga"
-    refute text =~ "79"
-    assert has_element?(view, "[id^=capito]", "420") or has_element?(view, "[data-toast=error]")
+    assert [%{"content" => [%{"text" => "zurkaburka"}]}] = Jason.decode!(payload)["input"]
+    assert has_element?(view, "#capito-0", "Pizza")
+    assert has_element?(view, "#capito-1", "80 kcal")
+    assert has_element?(view, @dinner)
+  end
+
+  test "the whole sentence replaces the local preview only on request, with no double counting",
+       %{
+         conn: conn,
+         today: today
+       } do
+    ready(&put_in(&1, ["stock"], %{"riso" => 200, "tempeh" => 150, "hummus" => 100}))
+    before = Kitchen.load(:home)
+
+    spread = %{
+      @snack
+      | "name" => "Crema di ceci",
+        "serving" => "8 g",
+        "kcal" => 20,
+        "protein" => 1,
+        "carbs" => 2,
+        "fat" => 1,
+        "low" => 12,
+        "high" => 28
+    }
+
+    FakeAi.simulate(FakeAi.answer(%{"foods" => [@snack, spread]}))
+    view = open(conn)
+    refute has_element?(view, @ask)
+
+    text =
+      "A cena fuori, un aperitivo con del pane tostato (due crostini molto piccoli) e un assaggio di hummus alle erbe (solo la punta di un cucchiaino)."
+
+    say(view, text)
+    assert has_element?(view, @dinner)
+    assert has_element?(view, @ask, "Chiedi una stima all’AI")
+    assert has_element?(view, "#estimate-info", "OpenAI l’intera frase")
+    assert has_element?(view, "#capito-0", "Pane")
+    refute has_element?(view, "button[phx-click=estimate]")
+    refute_received {:request, _, _, _, _}
+    ask(view, text)
+    render_async(view, 5_000)
+    assert_received {:request, _, _, _, payload}
+    request = Jason.decode!(payload)
+    assert request["store"] == false
+    assert request["max_output_tokens"] == 400
+    assert request["text"]["format"]["strict"]
+
+    assert request["input"] == [
+             %{"role" => "user", "content" => [%{"type" => "input_text", "text" => text}]}
+           ]
+
+    assert has_element?(view, @dinner)
+    assert has_element?(view, "#capito-0", "Crostini, 20 g")
+    assert has_element?(view, "#capito-1", "Crema di ceci, 8 g")
+    refute has_element?(view, "#capito-2")
+    assert has_element?(view, ".meal-estimate", "100 kcal")
+    assert has_element?(view, ".meal-estimate", "Al posto della cena")
+    view |> element("#capito-0 button[phx-value-dir=down]") |> render_click()
+    assert has_element?(view, ".meal-estimate", "60 kcal")
+    preview(view, "local")
+    assert has_element?(view, "#capito-0", "Pane")
+    preview(view, "ai")
+    assert has_element?(view, "#capito-0", "40 kcal")
+    assert has_element?(view, "#capito-0", "Crostini, 10 g")
+    assert Kitchen.load(:home) == before
+    refute_received {:request, _, _, _, _}
+    {:ok, result, _} = add(view, conn)
+    assert has_element?(result, "details summary", "Porzioni stimate dall’AI")
+    assert has_element?(result, "details li", "Crostini, 10 g")
+    refute Jason.encode!(body()) =~ text
+
+    assert [
+             %{"kcal" => 40, "low" => 30, "slot" => "dinner", "source" => "stima AI"},
+             %{"kcal" => 20, "slot" => "dinner", "source" => "stima AI"}
+           ] = Extras.on(body(), today)
+
+    assert body()["stock"] == before.body["stock"]
+    assert Extras.free?(Kitchens.meal(body(), today, "dinner"))
+    refute Kitchens.meal(body(), today, "snack")["done"]
+    result |> element("button[phx-click=undo]") |> render_click()
+    assert body() == before.body
+  end
+
+  test "Enter confirms only the visible preview and never requests AI", %{
+    conn: conn,
+    today: today
+  } do
+    ready()
+    FakeAi.simulate(FakeAi.answer(%{"foods" => [@snack]}))
+    view = conn |> open() |> say("una pizza")
+    form(view, "#frase", text: "una mela") |> render_submit()
+    assert has_element?(view, "#capito-0", "Mela")
+    assert Extras.on(body(), today) == []
+
+    {:ok, _, _} =
+      form(view, "#frase", text: "una mela") |> render_submit() |> follow_redirect(conn)
+
+    assert [%{"name" => "Mela", "source" => "stima"}] = Extras.on(body(), today)
+    refute_received {:request, _, _, _, _}
+  end
+
+  test "no meal request for empty text, shopping, weight, mixed commands or without a key", %{
+    conn: conn
+  } do
+    ready()
+    view = conn |> open() |> say("una mela")
+    FakeAi.simulate(FakeAi.answer(%{"foods" => [@snack]}))
+    render_submit(view, "submit", %{"text" => "una mela", "ask" => "meal"})
+    refute_received {:request, _, _, _, _}
+    view = open(conn)
+
+    for text <- [
+          "",
+          "peso 73",
+          "comprato riso",
+          "manca il pane",
+          "una mela e finito il tofu",
+          "una pizza, peso 80",
+          "domani a cena mangio fuori"
+        ] do
+      say(view, text)
+      refute has_element?(view, @ask), text
+      render_submit(view, "submit", %{"text" => text, "ask" => "meal"})
+    end
+
+    refute_received {:request, _, _, _, _}
+  end
+
+  test "submitting includes recent edits, manual day and extra win, local and AI stay separate",
+       %{
+         conn: conn,
+         today: today
+       } do
+    ready()
+    FakeAi.simulate(FakeAi.answer(%{"foods" => [@snack]}))
+    view = conn |> open() |> say("a cena una pizza")
+    view |> element("button[phx-value-day=yesterday]") |> render_click()
+    view |> element("button[phx-value-slot=extra]") |> render_click()
+    text = "a cena una pizza e zurkaburka"
+    ask(view, text)
+    render_async(view, 5_000)
+    assert_received {:request, _, _, _, payload}
+    assert [%{"content" => [%{"text" => ^text}]}] = Jason.decode!(payload)["input"]
+    assert has_element?(view, @extra)
+    assert has_element?(view, "button[phx-value-day=yesterday][aria-pressed=true]")
+    assert has_element?(view, "#capito-0", "Crostini")
+    refute has_element?(view, "#capito-1")
+
+    preview(view, "local")
+    assert has_element?(view, "#capito-0", "Pizza")
+    assert has_element?(view, "#capito-1", "Non la conosco")
+    assert has_element?(view, @extra)
+    {:ok, _, _} = add(view, conn)
+    assert [%{"source" => "stima", "slot" => nil}] = Extras.on(body(), Date.add(today, -1))
+    assert Extras.on(body(), today) == []
+    refute_received {:request, _, _, _, _}
+  end
+
+  test "late estimates cannot change a different sentence, and a double tap is not billed twice",
+       %{conn: conn} do
+    ready()
+    before = Kitchen.load(:home)
+    test = self()
+
+    FakeAi.simulate(fn _ ->
+      send(test, {:working, self()})
+
+      receive do
+        :release -> FakeAi.answer(%{"foods" => [@snack]})
+      after
+        5000 -> :timeout
+      end
+    end)
+
+    text = "un panino"
+    view = conn |> open() |> say(text)
+    ask(view, text)
+    assert_receive {:working, worker}, 3000
+    assert has_element?(view, @ask <> "[disabled]")
+    assert has_element?(view, "button[phx-click=add][disabled]")
+    render_submit(view, "submit", %{"text" => text, "ask" => "meal"})
+    render_click(view, "add")
+    say(view, "una mela")
+    send(worker, :release)
+    render_async(view, 5_000)
+    assert_received {:request, _, _, _, _}
+    refute_received {:request, _, _, _, _}
+    assert has_element?(view, "#capito-0", "Mela")
+    refute has_element?(view, "button[phx-value-mode=ai]")
+    assert Kitchen.load(:home) == before
+  end
+
+  test "a completed estimate belongs only to the exact sentence, up to the last character", %{
+    conn: conn
+  } do
+    ready()
+    FakeAi.simulate(FakeAi.answer(%{"foods" => [@snack]}))
+    line = String.pad_trailing("Una fetta di pane", 296) <> "e tè"
+    view = conn |> open() |> say(line)
+    ask(view, line)
+    render_async(view, 5_000)
+    assert_received {:request, _, _, _, payload}
+    assert [%{"content" => [%{"text" => ^line}]}] = Jason.decode!(payload)["input"]
+    assert has_element?(view, "button[phx-value-mode=ai][aria-pressed=true]")
+    render_submit(view, "submit", %{"text" => line, "ask" => "meal"})
+    refute_received {:request, _, _, _, _}
+    say(view, "una mela")
+    assert has_element?(view, @ask)
+    assert has_element?(view, "#capito-0", "Mela")
+    refute has_element?(view, "button[phx-value-mode=ai]")
+  end
+
+  test "a refused, empty or partly invalid estimate keeps all the local rows usable", %{
+    conn: conn
+  } do
+    ready()
+    before = Kitchen.load(:home)
+    text = "una pizza e una birra"
+
+    for reply <- [
+          {:ok, 429, ""},
+          FakeAi.answer(%{"foods" => []}),
+          FakeAi.answer(%{"foods" => List.duplicate(@snack, 7)}),
+          FakeAi.answer(%{"foods" => [@snack, %{@snack | "serving" => nil}]}),
+          FakeAi.answer(%{"foods" => [%{@snack | "low" => 120}]}),
+          FakeAi.answer(%{"foods" => [%{@snack | "protein" => 200}]})
+        ] do
+      FakeAi.simulate(reply)
+      view = conn |> open() |> say(text)
+      ask(view, text)
+      render_async(view, 5_000)
+      assert has_element?(view, "[data-toast=error]")
+      assert has_element?(view, "#capito-0", "Pizza")
+      assert has_element?(view, "#capito-1", "Birra")
+      assert has_element?(view, "button[phx-click=add]:not([disabled])")
+      assert has_element?(view, @ask <> ":not([disabled])")
+    end
+
+    assert Kitchen.load(:home) == before
+  end
+
+  test "a stale save cannot replace a dinner already logged on another device", %{
+    conn: conn,
+    today: today
+  } do
+    ready()
+    FakeAi.simulate(FakeAi.answer(%{"foods" => [@snack]}))
+    text = "a cena una piadina"
+    view = conn |> open() |> say(text)
+    view |> element("button[phx-value-slot=dinner]") |> render_click()
+    ask(view, text)
+    render_async(view, 5_000)
+    assert has_element?(view, @dinner)
+    doc = Kitchen.load(:home)
+    week = Kitchen.week_id(today)
+    dinner = Kitchen.key({Date.day_of_week(today) - 1, "dinner"})
+    other_body = put_in(doc.body, ["weeks", week, "meals", dinner, "done"], true)
+    {:ok, other} = Kitchen.save(doc, other_body)
+    view |> element("button[phx-click=add]") |> render_click()
+    assert render(view) =~ "altro dispositivo"
+    refute has_element?(view, "button[phx-value-slot=dinner]")
+    assert has_element?(view, @extra)
+    assert Kitchen.load(:home) == other
+    {:ok, result, _} = add(view, conn)
+    assert has_element?(result, ".row small", "Stima AI")
+    assert [%{"slot" => nil, "source" => "stima AI"}] = Extras.on(body(), today)
+    assert Kitchens.meal(body(), today, "dinner") == Kitchens.meal(other_body, today, "dinner")
+    assert_received {:request, _, _, _, _}
+    refute_received {:request, _, _, _, _}
   end
 
   test "a sentence is not saved over a change made elsewhere", %{conn: conn, today: today} do

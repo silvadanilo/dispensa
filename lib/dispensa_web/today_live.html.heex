@@ -224,6 +224,13 @@
           </button>
         <% :free -> %>
           <p>Hai mangiato altro: {@current.name}. Circa {n(@current.totals.kcal)} kcal.</p>
+          <% estimates = Enum.filter(@current.extras, &(&1["source"] == "stima AI")) %>
+          <details :if={estimates != []}>
+            <summary class="text-btn">Porzioni stimate dall’AI</summary>
+            <ul>
+              <li :for={e <- estimates}>{e["name"]}, {e["amount"]} · {n(e["kcal"])} kcal</li>
+            </ul>
+          </details>
           <button
             type="button"
             class="secondary"
@@ -298,6 +305,7 @@
       <span class="text">
         <b>{e["name"]}</b>
         <small>
+          <span :if={e["source"] == "stima AI"}>Stima AI · </span>
           {[e["amount"], "extra"] |> Enum.reject(&(&1 in [nil, ""])) |> Enum.join(", ")}
         </small>
       </span>
