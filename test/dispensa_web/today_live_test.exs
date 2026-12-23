@@ -305,6 +305,34 @@ defmodule DispensaWeb.TodayLiveTest do
     refute meal(tomorrow, "lunch")["ready"]
   end
 
+  test "the lunch replaced by cooking twice comes back with its dish", %{conn: conn, today: today} do
+    tomorrow = Date.add(today, 1)
+    foods = Dispensa.Discovery.current().foods
+    items = %{"tofu-affumicato" => 125, "zucchine" => 200, "pane-integrale" => 70}
+
+    # Nobody else in the calendar has this dish.
+    ready(fn body ->
+      recipes = Map.merge(Kitchen.catalog("recipes"), body["recipes"])
+      Dispensa.Dishes.put(body, tomorrow, "lunch", items, foods, recipes, pin: false)
+    end)
+
+    %{"id" => id} = lunch = meal(tomorrow, "lunch")
+    dish = body()["recipes"][id]
+    assert dish["name"]
+
+    view = open(conn, "dinner")
+    view |> element("button[phx-click=double]") |> render_click()
+    assert meal(tomorrow, "lunch")["was"]["id"] == id
+
+    # Any later change of the menu tidies up the dishes nobody uses.
+    doc = Kitchen.load(:home)
+    {:ok, _} = Kitchen.save(doc, Kitchen.prune_dynamic_recipes(doc.body))
+    view = open(conn, "dinner")
+    view |> element("button[phx-click=double]") |> render_click()
+    assert meal(tomorrow, "lunch") == lunch
+    assert body()["recipes"][id] == dish
+  end
+
   test "what was eaten outside the menu counts, and the rest of the day can make up for it", %{
     conn: conn,
     today: today

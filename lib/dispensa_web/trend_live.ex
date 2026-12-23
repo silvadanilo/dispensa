@@ -263,6 +263,10 @@ defmodule DispensaWeb.TrendLive do
     do:
       "Per capire quanto consumi davvero mi servono due settimane di pasti segnati. Basta un tocco su ogni piatto."
 
+  defp waiting({:corrected, date}),
+    do:
+      "L’ho appena corretto. Lo riguardo dal #{datelabel(date)}, quando ci saranno altri pesi e altri pasti segnati."
+
   defp waiting(_), do: nil
 
   defp levels, do: [{"low", "Bassa"}, {"medium", "Media"}, {"high", "Alta"}]

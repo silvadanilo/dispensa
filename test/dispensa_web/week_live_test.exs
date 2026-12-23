@@ -53,6 +53,34 @@ defmodule DispensaWeb.WeekLiveTest do
     assert open(conn, Date.add(today, 60)) |> has_element?("h1", "Questa settimana")
   end
 
+  test "a week nobody could fill is tried again when a new product arrives", %{
+    conn: conn,
+    monday: monday
+  } do
+    foods = Dispensa.Discovery.current().foods
+    none = Map.new(foods, fn {id, _} -> {id, 1} end)
+    Kitchens.ready(:home, &Map.put(&1, "ratings", none))
+    week = Date.to_iso8601(monday)
+
+    visit = fn ->
+      view = open(conn, monday)
+      render_async(view, 30_000)
+      body()["weeks"][week]
+    end
+
+    first = visit.()
+    assert first["meals"] == %{}
+    assert visit.() == first
+
+    # The same product with another code, as a shop could sell from tomorrow.
+    new = foods["tempeh"] |> Map.drop(["barcode"]) |> Map.put("id", "nuovo-tempeh")
+    added = %{"nuovo-tempeh" => new}
+    Repo.insert!(%Kitchen{key: "catalog.v1.barcode", body: %{"added" => added}})
+    second = visit.()
+    assert second["tried"] != first["tried"]
+    assert visit.() == second
+  end
+
   test "a time changes one day, a column every day, and dishes quick enough stay", %{
     conn: conn,
     monday: monday

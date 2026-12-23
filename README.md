@@ -44,7 +44,7 @@ Dopo un extra o un pasto lasciato a metà, l’app può proporre di alleggerire 
 
 Si scrive come viene, più cose insieme. [Happened](lib/dispensa/happened.ex) riconosce cibi fuori menù, prodotti finiti o comprati, peso, pasti saltati o mangiati fuori e cose da comprare. Legge con regole e con una [tabella di porzioni comuni](priv/common_foods.json), senza AI. I valori della tabella sono stime e sono sempre indicati così. Prima di salvare mostra che cosa ha capito. Per un cibo che non conosce si possono scrivere le calorie oppure, a richiesta, chiedere una stima al modello piccolo.
 
-**Annulla** riporta la cucina a prima dell’ultima modifica e vale per cinque minuti, anche cambiando pagina.
+Dopo ogni modifica un avviso offre per qualche secondo **Annulla**, che riporta la cucina a com’era. Dopo il **+** l’avviso passa anche alla pagina che si apre.
 
 ## Spesa e In casa
 
@@ -75,7 +75,7 @@ In **Impostazioni → Dove fai la spesa** si scelgono i negozi preferiti. **Solo
 
 ## Andamento
 
-Il peso di un giorno può spostarsi di uno o due chili per acqua e sale. [Balance](lib/dispensa/balance.ex) disegna una linea sulle ultime quattro settimane e, con i giorni segnati per intero, stima quanta energia usi davvero. Se il piano non porta dove volevi propone una correzione, una sola e piccola. Decidi tu se accettarla. È una stima per persone adulte in salute.
+Il peso di un giorno può spostarsi di uno o due chili per acqua e sale. [Balance](lib/dispensa/balance.ex) disegna una linea sulle ultime quattro settimane e, con i giorni segnati per intero, stima quanta energia usi davvero. Se il piano non porta dove volevi propone una correzione, una sola e piccola. Decidi tu se accettarla: cambia le calorie, non i tempi né i negozi, e prima della successiva passano due settimane. È una stima per persone adulte in salute.
 
 Più in basso ci sono le medie degli ultimi sette giorni e i piatti che tornano più spesso, da votare.
 

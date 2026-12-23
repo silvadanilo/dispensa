@@ -748,7 +748,7 @@ defmodule Dispensa.Kitchen do
     used =
       for {_, w} <- body["weeks"] || %{},
           {_, m} <- w["meals"] || %{},
-          id = m["id"],
+          id <- dishes(m),
           into: MapSet.new(Map.keys(body["recipe_ratings"] || %{})),
           do: id
 
@@ -758,6 +758,11 @@ defmodule Dispensa.Kitchen do
       end)
     end)
   end
+
+  # A dish set aside, as by «Cucino doppio» or by a meal out, can still come back.
+  defp dishes(%{"was" => %{} = meal} = m), do: dishes(Map.delete(m, "was")) ++ dishes(meal)
+  defp dishes(%{"id" => id}) when is_binary(id), do: [id]
+  defp dishes(_), do: []
 
   defp check_plan({:swap, k, _, _}, plan, opts, _old) do
     if !plan[k] || opts.locks[k] do

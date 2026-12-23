@@ -274,7 +274,12 @@ defmodule Dispensa.Consultation do
     %{"role" => "assistant", "text" => text, "chips" => chips}
   end
 
-  @doc "The last message with a plan. Only this one can be accepted."
+  @doc """
+  The last message with a plan. Only this one can be accepted, and none once
+  the conversation has come to a situation that needs a professional.
+  """
+  def proposal(%{"caution" => true}), do: nil
+
   def proposal(body) do
     body["messages"]
     |> Enum.reverse()

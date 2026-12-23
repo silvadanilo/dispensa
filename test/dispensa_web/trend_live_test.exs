@@ -126,9 +126,46 @@ defmodule DispensaWeb.TrendLiveTest do
       # This week is already bought: its dishes stay.
       week = Kitchen.week_id(today)
       assert Kitchen.meals(after_, week) == Kitchen.meals(before, week)
+
+      # The same weeks do not ask for a second step.
+      for view <- [view, open(conn)] do
+        refute has_element?(view, "section[aria-label='Una proposta']")
+        assert render(view) =~ "L’ho appena corretto"
+        render_click(view, "proposal", %{"answer" => "yes"})
+        assert body()["plan"] == after_["plan"]
+      end
     else
       flunk("expected a correction, eaten #{round(eaten(before, today))} kcal a day")
     end
+  end
+
+  test "the same four weeks lead to one energy, not to a step after another", %{today: today} do
+    # Losing more than agreed: the plan has to go up, and to stop there.
+    ready(&(&1 |> diary(today) |> weigh(today, -0.55)))
+    start = body()
+    foods = Dispensa.Discovery.current().foods
+    recipes = Map.merge(Kitchen.catalog("recipes"), start["recipes"])
+    earlier = Date.to_iso8601(Date.add(today, -14))
+    gap = &(&1["plan"]["maintenance"] - &1["plan"]["kcal"])
+
+    {last, steps} =
+      Enum.reduce_while(1..10, {start, 0}, fn _, {kitchen, steps} ->
+        kitchen = put_in(kitchen, ["plan", "decided_on"], earlier)
+
+        case Dispensa.Balance.proposal(kitchen, foods, recipes, today) do
+          {:change, %{delta: delta, kcal: kcal}} ->
+            assert delta > 0
+            {:ok, next} = Dispensa.Plan.adjust(kitchen, kcal, today)
+            {:cont, {next, steps + 1}}
+
+          {:steady, %{used: used}} ->
+            assert_in_delta kitchen["plan"]["kcal"], used - gap.(start), 55
+            {:halt, {kitchen, steps}}
+        end
+      end)
+
+    assert steps in 1..3
+    assert gap.(last) == gap.(start)
   end
 
   test "dishes that come back are listed and can be voted", %{conn: conn, today: today} do

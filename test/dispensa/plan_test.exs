@@ -134,6 +134,29 @@ defmodule Dispensa.PlanTest do
         do: assert(next["plan"][key] == body["plan"][key])
   end
 
+  test "a correction keeps the times, the shops and the budget chosen since then" do
+    body = Kitchens.planned(Kitchen.initial(), %{"budget" => 70}, @today)
+    stores = %{"preferred" => ["Lidl"], "strict" => true}
+    {:ok, body} = Dispensa.Costs.set_budget(body, "95")
+    body = body |> put_in(["weekly_modes", "0-lunch"], "5") |> Map.put("stores", stores)
+
+    {:ok, next} = Plan.adjust(body, 2400, Date.add(@today, 21))
+    assert next["weekly_modes"] == body["weekly_modes"]
+    assert next["stores"] == stores
+    assert Dispensa.Costs.budget(next) == 9500
+  end
+
+  test "a correction keeps the distance from the energy used that was agreed" do
+    body = Kitchens.planned(Kitchen.initial(), %{}, @today)
+    gap = &(&1["plan"]["kcal"] - &1["plan"]["maintenance"])
+    {:ok, once} = Plan.adjust(body, 2550, @today)
+    {:ok, twice} = Plan.adjust(once, 2600, @today)
+    assert once["plan"]["kcal"] == 2550
+    assert twice["plan"]["kcal"] == 2600
+    assert gap.(once) == gap.(body)
+    assert gap.(twice) == gap.(body)
+  end
+
   describe "the words of the consultation" do
     defp kinds(foods, ids), do: for(id <- ids, uniq: true, do: Bands.info(foods[id]).family)
 

@@ -133,17 +133,18 @@ defmodule DispensaWeb.Board do
       assign(socket, planning: MapSet.union(a.planning, MapSet.new(waiting)))
     else
       %{body: body, foods: foods, recipes: recipes, today: today} = a
+      tried = tried(a)
 
       socket
       |> assign(planning: MapSet.union(a.planning, MapSet.new(weeks)))
       |> start_async({:menu, weeks}, fn ->
-        Enum.reduce(weeks, body, &Kitchen.compose(&2, &1, foods, recipes, today))
+        {Enum.reduce(weeks, body, &Kitchen.compose(&2, &1, foods, recipes, today)), tried}
       end)
     end
   end
 
   # A meal nobody could fill stays empty: it is tried again only when the
-  # person changes something that could help.
+  # person or the shops change something that could help.
   defp incomplete?(a, week) do
     case a.body["weeks"][week] do
       nil ->
@@ -152,7 +153,7 @@ defmodule DispensaWeb.Board do
       %{"meals" => meals} = plan ->
         first = Date.diff(a.today, Date.from_iso8601!(week))
 
-        plan["tried"] != tried(a.body) and
+        empty? =
           Enum.any?(0..6, fn day ->
             day >= first and
               Enum.any?(Kitchen.slots(), fn slot ->
@@ -160,22 +161,24 @@ defmodule DispensaWeb.Board do
                   not Times.closed?(Kitchen.meal_mode(a.body, week, {day, slot}))
               end)
           end)
+
+        empty? and plan["tried"] != tried(a)
     end
   end
 
-  defp tried(body),
-    do:
-      :erlang.phash2(
-        Map.take(body, ~w(targets stores ratings recipe_ratings weekly_modes plan foods))
-      )
+  # What a menu depends on: the choices of the person and the shared products.
+  defp tried(a), do: :erlang.phash2({choices(a.body), a.base_foods})
 
-  defp async({:menu, weeks}, {:ok, planned}, socket) do
+  defp choices(body),
+    do: Map.take(body, ~w(targets stores ratings recipe_ratings weekly_modes plan foods))
+
+  defp async({:menu, weeks}, {:ok, {planned, tried}}, socket) do
     a = socket.assigns
     socket = assign(socket, planning: MapSet.difference(a.planning, MapSet.new(weeks)))
 
     # A vote, a shop or a time changed in the meantime asks for another menu.
     if asked(planned, weeks) == asked(a.body, weeks) do
-      body = Enum.reduce(weeks, a.body, &fill(&2, &1, planned))
+      body = Enum.reduce(weeks, a.body, &fill(&2, &1, planned, tried))
       body = Map.update!(body, "recipes", &Map.merge(planned["recipes"] || %{}, &1))
 
       if body == a.body,
@@ -198,15 +201,15 @@ defmodule DispensaWeb.Board do
   defp async(_, _, socket), do: {:cont, socket}
 
   defp asked(body, weeks),
-    do: {tried(body), Enum.map(weeks, &(body["weeks"][&1]["modes"] || %{}))}
+    do: {choices(body), Enum.map(weeks, &(body["weeks"][&1]["modes"] || %{}))}
 
   # Something may have been logged while the menu was being composed: only the
   # slots still empty are filled.
-  defp fill(body, week, planned) do
+  defp fill(body, week, planned, tried) do
     fresh = planned["weeks"][week] || %{}
     current = body["weeks"][week] || fresh
     meals = Map.merge(fresh["meals"] || %{}, current["meals"] || %{})
-    put_in(body, ["weeks", week], Map.merge(current, %{"meals" => meals, "tried" => tried(body)}))
+    put_in(body, ["weeks", week], Map.merge(current, %{"meals" => meals, "tried" => tried}))
   end
 
   # ----------------------------------------------------------------- events

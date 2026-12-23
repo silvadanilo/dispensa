@@ -426,10 +426,22 @@ defmodule Dispensa.Plan do
   # ------------------------------------------------------------------ apply
 
   @doc """
-  Make the plan effective. Meals already saved do not change here: the caller
-  decides whether to generate the week again.
+  Make the plan effective, with its times, its shops and its budget. Meals
+  already saved do not change here: the caller decides whether to generate the
+  week again.
   """
   def accept(body, plan, fields, today, source) do
+    body
+    |> decide(plan, fields, today, source)
+    |> Map.merge(%{
+      "weekly_modes" => weekly_modes(plan),
+      "stores" => %{"preferred" => plan["stores"], "strict" => plan["only_stores"]}
+    })
+    |> budget_to_body(plan["budget"])
+  end
+
+  # The daily values and what they come from.
+  defp decide(body, plan, fields, today, source) do
     # The two habits of the settings are choices of the person, not of the plan.
     habit = &(body["targets"]["set"] == true and body["targets"][&1] == true)
 
@@ -458,16 +470,12 @@ defmodule Dispensa.Plan do
         "estimate" => %{"kcal" => plan["kcal"], "maintenance" => plan["maintenance"]}
       })
 
-    body
-    |> Map.merge(%{
+    Map.merge(body, %{
       "plan" => plan,
       "plans" => history,
       "targets" => targets,
-      "profile" => profile,
-      "weekly_modes" => weekly_modes(plan),
-      "stores" => %{"preferred" => plan["stores"], "strict" => plan["only_stores"]}
+      "profile" => profile
     })
-    |> budget_to_body(plan["budget"])
   end
 
   defp budget_to_body(body, nil), do: body
@@ -486,7 +494,12 @@ defmodule Dispensa.Plan do
     end
   end
 
-  @doc "Correct the energy of the current plan by a small step, keeping its proteins."
+  @doc """
+  Correct the energy of the current plan by a small step, keeping its proteins.
+  The times, the shops and the budget chosen since then are not touched, and the
+  energy that keeps the weight moves by the same step: the distance between the
+  two is what was agreed, so the same weeks never ask for the same step twice.
+  """
   def adjust(body, kcal, today) do
     with %{} = plan <- body["plan"],
          %{} = fields <- body["profile"],
@@ -497,8 +510,15 @@ defmodule Dispensa.Plan do
         |> Map.put("days", Enum.map(plan["days"], &(&1 + kcal - plan["kcal"])))
 
       {:ok, next, _} = build(draft, fields, limits)
-      next = Map.put(next, "why", plan["why"])
-      {:ok, accept(body, next, fields, today, "andamento")}
+      maintenance = plan["maintenance"] || limits["mantenimento"]
+
+      next =
+        Map.merge(next, %{
+          "why" => plan["why"],
+          "maintenance" => maintenance + next["kcal"] - plan["kcal"]
+        })
+
+      {:ok, decide(body, next, fields, today, "andamento")}
     else
       {:error, _} = error -> error
       _ -> {:error, "Prima serve un piano."}

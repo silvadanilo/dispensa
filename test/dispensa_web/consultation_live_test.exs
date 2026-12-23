@@ -183,6 +183,34 @@ defmodule DispensaWeb.ConsultationLiveTest do
     assert Enum.count(talk()["messages"], &(&1["role"] == "user")) == 1
   end
 
+  test "a caution also takes back the plan proposed before it", %{conn: conn} do
+    simulate(says(%{"fields" => @rest, "reply" => "Ecco.", "plan" => Kitchens.draft()}))
+    view = conn |> open() |> start()
+    say(view, "Vorrei un piano")
+    assert has_element?(view, "[id^=piano-] button[phx-click=accept]")
+
+    simulate(says(%{"caution" => true, "reply" => "Meglio parlarne con un professionista."}))
+    say(view, "Aspetto un bambino")
+    refute has_element?(view, "button[phx-click=accept]")
+    render_click(view, "accept")
+    refute conn |> open() |> has_element?("button[phx-click=accept]")
+    assert body()["plan"] == nil
+  end
+
+  test "a page left behind cannot accept what it still shows", %{conn: conn} do
+    simulate(says(%{"fields" => @rest, "reply" => "Ecco.", "plan" => Kitchens.draft()}))
+    view = conn |> open() |> start()
+    say(view, "Vorrei un piano")
+
+    # The answer of another tab, before this page hears about it.
+    saved = Consultation.load(:home)
+    {:ok, _} = Consultation.save(saved, Map.put(saved.body, "caution", true))
+    view |> element("[id^=piano-] button[phx-click=accept]") |> render_click()
+    assert has_element?(view, "[data-toast=error]", "un’altra scheda")
+    refute has_element?(view, "button[phx-click=accept]")
+    assert body()["plan"] == nil
+  end
+
   test "deleting forgets the words and the consent, the plan stays", %{conn: conn} do
     Kitchens.ready()
     simulate(says())

@@ -12,6 +12,8 @@ defmodule DispensaWeb.ConsultationLive do
   alias Dispensa.{AiAccess, Consultation, Kitchen, Plan}
   alias DispensaWeb.{Auth, Board}
 
+  @elsewhere "La conversazione è cambiata in un’altra scheda. Riprova."
+
   @impl true
   def mount(_params, _session, socket) do
     scope = socket.assigns.scope
@@ -125,26 +127,30 @@ defmodule DispensaWeb.ConsultationLive do
     end
   end
 
+  # Only what is on this page can be accepted: the conversation may have gone on
+  # in another tab, up to a situation that needs a professional.
   defp act("accept", _, s, a) do
-    case Consultation.proposal(a.talk.body) do
-      %{"plan" => plan} ->
-        body =
-          a.body
-          |> Plan.accept(plan, a.talk.body["fields"], a.today, "consulenza")
-          |> Kitchen.restart(a.today)
+    talk = Consultation.load(a.scope)
 
-        s = Board.save(s, body)
+    with true <- talk.version == a.talk.version,
+         %{"plan" => plan} <- Consultation.proposal(talk.body) do
+      body =
+        a.body
+        |> Plan.accept(plan, talk.body["fields"], a.today, "consulenza")
+        |> Kitchen.restart(a.today)
 
-        if Board.saved?(s) do
-          s
-          |> keep(Consultation.accepted(a.talk.body, a.today))
-          |> push_navigate(to: "/settimana?piano=nuovo")
-        else
-          s
-        end
+      s = Board.save(s, body)
 
-      _ ->
+      if Board.saved?(s) do
         s
+        |> keep(Consultation.accepted(talk.body, a.today))
+        |> push_navigate(to: "/settimana?piano=nuovo")
+      else
+        s
+      end
+    else
+      false -> s |> assign(talk: talk) |> put_flash(:error, @elsewhere)
+      nil -> s
     end
   end
 
@@ -172,7 +178,7 @@ defmodule DispensaWeb.ConsultationLive do
       _ ->
         s
         |> assign(talk: Consultation.load(s.assigns.scope))
-        |> put_flash(:error, "La conversazione è cambiata in un’altra scheda. Riprova.")
+        |> put_flash(:error, @elsewhere)
     end
   end
 
