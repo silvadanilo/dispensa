@@ -29,6 +29,14 @@ defmodule DispensaWeb.Board do
 
   @callback load(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
 
+  @doc """
+  What a page drew from the kitchen and keeps aside, such as the dishes of an
+  open sheet, is of no use once another device has changed it. The page drops
+  it here, after loading the new kitchen.
+  """
+  @callback start_over(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
+  @optional_callbacks start_over: 1
+
   @stale "Dati aggiornati su un altro dispositivo. Ripeti la modifica."
 
   def open(socket, extra \\ []) do
@@ -103,12 +111,16 @@ defmodule DispensaWeb.Board do
         socket
         |> assign(undo: nil)
         |> refresh(Kitchen.load(socket.assigns.scope))
+        |> start_over()
         |> put_flash(:error, @stale)
 
       _ ->
         put_flash(socket, :error, "Salvataggio non riuscito. Riprova.")
     end
   end
+
+  defp start_over(%{view: view} = socket),
+    do: if(function_exported?(view, :start_over, 1), do: view.start_over(socket), else: socket)
 
   def saved?(socket), do: is_nil(Phoenix.Flash.get(socket.assigns.flash, :error))
 

@@ -116,6 +116,11 @@ defmodule DispensaWeb.TodayLive do
     |> tracks()
   end
 
+  # The meal of the open sheet may have been eaten meanwhile, and another one
+  # taken its place on the page.
+  @impl true
+  def start_over(socket), do: assign(socket, sheet: nil, draft: nil, ideas: nil)
+
   # After a pizza at lunch, dinner can make up for it. Only a day that moved away
   # from the plan by something outside the menu is worth a question.
   defp shift(%{date: today, today: today} = a, day) do
@@ -322,7 +327,7 @@ defmodule DispensaWeb.TodayLive do
   defp act("time-scope", %{"scope" => scope}, s, _) when scope in ~w(once weekday always),
     do: assign(s, scope_time: scope)
 
-  defp act("time", %{"time" => value}, s, a) do
+  defp act("time", %{"time" => value}, s, %{sheet: "time"} = a) do
     if Times.valid?(value),
       do: Board.change_time(s, a.date, a.current.slot, value, a.scope_time, tracks: %{}),
       else: s
@@ -330,7 +335,7 @@ defmodule DispensaWeb.TodayLive do
 
   defp act("find", %{"query" => query}, s, _), do: assign(s, query: String.slice(query, 0, 60))
 
-  defp act("choose", %{"id" => id}, s, a) do
+  defp act("choose", %{"id" => id}, s, %{sheet: "ideas"} = a) do
     m = a.current
     idea = Enum.find(a.ideas || [], &(&1.recipe["id"] == id))
 
@@ -341,6 +346,8 @@ defmodule DispensaWeb.TodayLive do
       true -> put_flash(s, :error, "Piatto non più disponibile. Riapri l’elenco.")
     end
   end
+
+  defp act("draft" <> _, _, s, %{draft: nil}), do: s
 
   defp act("draft", %{"_target" => ["qty", id]} = params, s, a) when is_map_key(a.draft, id) do
     case Product.number(params["qty"][id], 0.01, 5000) do

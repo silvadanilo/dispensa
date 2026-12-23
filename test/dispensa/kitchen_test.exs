@@ -1,7 +1,7 @@
 defmodule Dispensa.KitchenTest do
   use ExUnit.Case, async: true
 
-  alias Dispensa.{Kitchen, Repo}
+  alias Dispensa.{Dishes, Kitchen, Repo}
   alias Ecto.Adapters.SQL.Sandbox
 
   @week "2026-12-14"
@@ -236,6 +236,28 @@ defmodule Dispensa.KitchenTest do
 
     assert {:error, _} =
              Kitchen.generate(next, @week, @foods, @recipes, {:swap, {2, "lunch"}, "free", false})
+  end
+
+  test "a logged meal and a second portion already eaten are never rewritten" do
+    monday = ~D[2026-12-14]
+    wednesday = Date.add(monday, 2)
+    other = Map.put(@meal, "items", %{"beans" => 90, "rice" => 200})
+    eaten = Map.merge(@meal, %{"done" => true, "used" => %{"beans" => 100}})
+    body = with_meals(%{"0-dinner" => @meal, "1-lunch" => @meal, "2-lunch" => eaten})
+
+    assert Kitchen.put_meal(body, wednesday, "lunch", other, @recipes) == body
+
+    for items <- [other["items"], %{"rice" => 100}],
+        do: assert(Dishes.put(body, wednesday, "lunch", items, @foods, @recipes) == body)
+
+    {:ok, doubled} = Kitchen.double(body, monday, "dinner", @recipes, true)
+    both = Kitchen.put_meal(doubled, monday, "dinner", other, @recipes)
+    assert Kitchen.meals(both, @week)["1-lunch"]["items"] == other["items"]
+
+    logged = Kitchen.toggle_done(doubled, @week, "1-lunch", @recipes)
+    changed = Kitchen.put_meal(logged, monday, "dinner", other, @recipes)
+    assert Kitchen.meals(changed, @week)["0-dinner"] == other
+    assert Kitchen.meals(changed, @week)["1-lunch"] == Kitchen.meals(logged, @week)["1-lunch"]
   end
 
   test "undo restores only the amounts deducted, retaining later purchases" do

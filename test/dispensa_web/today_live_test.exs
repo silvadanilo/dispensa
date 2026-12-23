@@ -222,6 +222,7 @@ defmodule DispensaWeb.TodayLiveTest do
     dinner = key(today, "dinner")
     ready(&update_in(&1, ["weeks", week, "meals"], fn meals -> Map.delete(meals, dinner) end))
     view = open(conn, "dinner")
+    render_click(view, "sheet", %{"name" => "time"})
     render_click(view, "time", %{"time" => "out"})
     render_async(view, 30_000)
     refute meal(today, "dinner")
@@ -292,6 +293,54 @@ defmodule DispensaWeb.TodayLiveTest do
     render_submit(view, "draft-save", %{})
     assert render(view) =~ "Il piatto è vuoto"
     assert meal(today, "lunch")["items"] == items
+  end
+
+  test "quantities corrected here do not touch a meal logged elsewhere", %{
+    conn: conn,
+    today: today
+  } do
+    week = Kitchen.week_id(today)
+    stock = Map.new(Kitchens.plate("lunch"), fn {id, _} -> {id, 1000} end)
+
+    # On the lunch itself, and on the page that shows the next meal.
+    for {path, slot} <- [{"/?pasto=pranzo", "lunch"}, {"/", "breakfast"}] do
+      ready(&Map.put(&1, "stock", stock))
+      {:ok, view, _} = live(conn, path)
+      view |> element("button[phx-value-name=amounts]") |> render_click()
+      [id | _] = Map.keys(Kitchen.items(meal(today, slot), Kitchen.catalog("recipes")) || %{})
+      render_click(view, "draft-step", %{"id" => id, "dir" => "up"})
+
+      doc = Kitchen.load(:home)
+      recipes = Map.merge(Kitchen.catalog("recipes"), doc.body["recipes"])
+      eaten = Kitchen.toggle_done(doc.body, week, key(today, slot), recipes)
+      {:ok, other} = Kitchen.save(doc, eaten)
+
+      render_submit(view, "draft-save", %{})
+      assert has_element?(view, "[data-toast=error]", "altro dispositivo")
+      refute has_element?(view, "#quantita")
+      render_click(view, "draft-remove", %{"id" => id})
+      render_submit(view, "draft-save", %{})
+      assert Kitchen.load(:home) == other
+    end
+  end
+
+  test "a dish proposed for a meal does not go to the next one", %{conn: conn, today: today} do
+    ready()
+    {:ok, view, _} = live(conn, "/")
+    assert has_element?(view, "h1", "Colazione")
+    view |> element("button[phx-value-name=ideas]") |> render_click()
+    [choice | _] = ids(render_async(view, 20_000), "#idee .idea")
+
+    doc = Kitchen.load(:home)
+    recipes = Map.merge(Kitchen.catalog("recipes"), doc.body["recipes"])
+    week = Kitchen.week_id(today)
+    eaten = Kitchen.toggle_done(doc.body, week, key(today, "breakfast"), recipes)
+    {:ok, other} = Kitchen.save(doc, eaten)
+
+    for _ <- 1..2, do: render_click(view, "choose", %{"id" => choice})
+    assert has_element?(view, "h1", "Pranzo")
+    refute has_element?(view, "#idee")
+    assert Kitchen.load(:home) == other
   end
 
   test "a vote of Mai removes the dish and keeps it away", %{conn: conn, today: today} do

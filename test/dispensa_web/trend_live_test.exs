@@ -155,12 +155,19 @@ defmodule DispensaWeb.TrendLiveTest do
 
   test "no correction when the consultation found a caution", %{conn: conn, today: today} do
     ready(&(&1 |> diary(today) |> weigh(today, 0)))
-    assert conn |> open() |> has_element?("section[aria-label='Una proposta']")
+    before = body()
+    earlier = open(conn)
+    assert has_element?(earlier, "section[aria-label='Una proposta']")
     talk = Dispensa.Consultation.load(:home)
     {:ok, _} = Dispensa.Consultation.save(talk, Map.put(talk.body, "caution", true))
     view = open(conn)
     refute has_element?(view, "section[aria-label='Una proposta']")
     assert render(view) =~ "con un medico o un professionista"
+
+    # The same holds for a page that was already open with its proposal.
+    earlier |> element("button[phx-click=proposal][phx-value-answer=yes]") |> render_click()
+    refute has_element?(earlier, "section[aria-label='Una proposta']")
+    assert body() == before
   end
 
   test "the same four weeks lead to one energy, not to a step after another", %{today: today} do

@@ -163,15 +163,7 @@ defmodule DispensaWeb.ShopLiveTest do
     view = open(conn)
     view |> element("#riga-tofu-affumicato button[phx-click=product]") |> render_click()
     assert has_element?(view, "#prodotto", "Non lo trovi?")
-    html = render_async(view, 15_000)
-
-    options =
-      html
-      |> LazyHTML.from_document()
-      |> LazyHTML.query("#prodotto .option")
-      |> LazyHTML.attribute("phx-value-id")
-
-    assert [new | _] = options
+    assert [new | _] = options = offered(render_async(view, 15_000))
     foods = Discovery.current().foods
     for id <- options, do: refute(Stores.outside?(foods[id], ["Esselunga"]))
 
@@ -186,6 +178,54 @@ defmodule DispensaWeb.ShopLiveTest do
     assert new in ids
     # Days gone by keep what was eaten.
     assert Kitchens.meal(body(), Date.add(today, -7), "lunch")["items"]["tofu-affumicato"]
+  end
+
+  test "a substitute refused on another device is not offered again", %{conn: conn} do
+    ready(&quiet/1)
+    view = open(conn)
+    view |> element("#riga-tofu-affumicato button[phx-click=product]") |> render_click()
+    [new | _] = offered(render_async(view, 15_000))
+    doc = Kitchen.load(:home)
+    {:ok, other} = Kitchen.save(doc, put_in(doc.body, [Access.key("ratings", %{}), new], 1))
+
+    render_click(view, "replace", %{"id" => new})
+    assert has_element?(view, "[data-toast=error]", "altro dispositivo")
+    render_click(view, "replace", %{"id" => new})
+    assert Kitchen.load(:home) == other
+
+    view |> element("#riga-tofu-affumicato button[phx-click=product]") |> render_click()
+    options = offered(render_async(view, 15_000))
+    assert options != []
+    refute new in options
+  end
+
+  test "the change of the week is looked for again when another device refuses it", %{
+    conn: conn,
+    today: today
+  } do
+    ready()
+    view = open(conn)
+    render_async(view, 20_000)
+    new = :sys.get_state(view.pid).socket.assigns.swap.new
+    doc = Kitchen.load(:home)
+    {:ok, _} = Kitchen.save(doc, put_in(doc.body, [Access.key("ratings", %{}), new], 1))
+
+    view |> element(".swap button[phx-value-answer=yes]") |> render_click()
+    render_click(view, "swap", %{"answer" => "yes"})
+    refute body()["swaps"][Kitchen.week_id(today)]
+    refute new in Enum.map(basket(7).rows, & &1.id)
+
+    render_async(view, 20_000)
+    view |> element(".swap button[phx-value-answer=yes]") |> render_click()
+    assert body()["swaps"][Kitchen.week_id(today)] == "yes"
+    refute new in Enum.map(basket(7).rows, & &1.id)
+  end
+
+  defp offered(html) do
+    html
+    |> LazyHTML.from_document()
+    |> LazyHTML.query("#prodotto .option")
+    |> LazyHTML.attribute("phx-value-id")
   end
 
   test "things that are not food have their place on the same list", %{conn: conn} do

@@ -115,6 +115,15 @@ defmodule DispensaWeb.ShopLive do
     )
   end
 
+  # What was offered followed the votes and the shops of before.
+  @impl true
+  def start_over(socket) do
+    socket
+    |> cancel_async(:suggestion)
+    |> assign(sheet: nil, product: nil, options: nil, swap: nil)
+    |> suggest()
+  end
+
   defp groups(rows) do
     rows
     |> Enum.group_by(& &1.info.band)

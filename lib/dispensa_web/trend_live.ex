@@ -17,10 +17,11 @@ defmodule DispensaWeb.TrendLive do
 
   @impl true
   def mount(_params, _session, socket) do
-    caution = Consultation.load(socket.assigns.scope).body["caution"] == true
-
+    caution = caution?(socket.assigns.scope)
     {:ok, Board.open(socket, page_title: "Andamento", dish: nil, open: false, caution: caution)}
   end
+
+  defp caution?(scope), do: Consultation.load(scope).body["caution"] == true
 
   @impl true
   def handle_params(_, _uri, socket),
@@ -162,19 +163,10 @@ defmodule DispensaWeb.TrendLive do
   end
 
   defp act("proposal", %{"answer" => "yes"}, s, %{proposal: {:change, change}} = a) do
-    with {:ok, body} <- Plan.adjust(a.body, change.kcal, a.today) do
-      # The week on the table stays: the next ones follow the new energy.
-      this = Kitchen.week_id(a.today)
-      later = for {week, _} <- body["weeks"], week > this, do: week
-      body = Enum.reduce(later, body, &Kitchen.restart(&2, a.today, &1))
-
-      Board.save(s, body,
-        message: "Fatto: #{n(change.kcal)} kcal al giorno dai prossimi menù.",
-        undo: true
-      )
-    else
-      {:error, message} -> put_flash(s, :error, message)
-    end
+    # The consultation may have found a caution after this page was opened.
+    if caution?(a.scope),
+      do: s |> assign(caution: true) |> Board.reload(),
+      else: correct(s, a, change.kcal)
   end
 
   defp act("proposal", %{"answer" => "no"}, s, a) do
@@ -195,6 +187,24 @@ defmodule DispensaWeb.TrendLive do
   end
 
   defp act(_, _, s, _), do: s
+
+  defp correct(s, a, kcal) do
+    case Plan.adjust(a.body, kcal, a.today) do
+      {:ok, body} ->
+        # The week on the table stays: the next ones follow the new energy.
+        this = Kitchen.week_id(a.today)
+        later = for {week, _} <- body["weeks"], week > this, do: week
+        body = Enum.reduce(later, body, &Kitchen.restart(&2, a.today, &1))
+
+        Board.save(s, body,
+          message: "Fatto: #{n(kcal)} kcal al giorno dai prossimi menù.",
+          undo: true
+        )
+
+      {:error, message} ->
+        put_flash(s, :error, message)
+    end
+  end
 
   # ------------------------------------------------------------------ view
 

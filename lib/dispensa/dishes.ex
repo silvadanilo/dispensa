@@ -6,7 +6,10 @@ defmodule Dispensa.Dishes do
   """
   alias Dispensa.{Bands, DynamicRecipes, Kitchen, Pairings, Planner, Plates, Product}
 
-  @doc "Save `items` as the dish of a slot. It stays there unless `pin: false`."
+  @doc """
+  Save `items` as the dish of a slot. It stays there unless `pin: false`. A
+  logged meal belongs to the diary and does not change.
+  """
   def put(body, date, slot, items, foods, recipes, opts \\ []) do
     week = Kitchen.week_id(date)
     key = Kitchen.key({Date.day_of_week(date) - 1, slot})
@@ -14,17 +17,22 @@ defmodule Dispensa.Dishes do
     before = Kitchen.items(meal, recipes)
     pin = Keyword.get(opts, :pin, true)
 
-    if Map.keys(items) == Map.keys(before) do
-      meal = Map.merge(meal, %{"items" => items, "pin" => pin})
-      Kitchen.put_meal(body, date, slot, meal, recipes)
-    else
-      recipe = compose(items, slot, foods, recipes[meal["id"]] || %{})
-      body = keep(body, recipe)
-      meal = %{"id" => recipe["id"], "items" => items, "pin" => pin}
+    cond do
+      meal["done"] ->
+        body
 
-      body
-      |> Kitchen.put_meal(date, slot, meal, Map.put(recipes, recipe["id"], recipe))
-      |> Kitchen.prune_dynamic_recipes()
+      Map.keys(items) == Map.keys(before) ->
+        meal = Map.merge(meal, %{"items" => items, "pin" => pin})
+        Kitchen.put_meal(body, date, slot, meal, recipes)
+
+      true ->
+        recipe = compose(items, slot, foods, recipes[meal["id"]] || %{})
+        body = keep(body, recipe)
+        meal = %{"id" => recipe["id"], "items" => items, "pin" => pin}
+
+        body
+        |> Kitchen.put_meal(date, slot, meal, Map.put(recipes, recipe["id"], recipe))
+        |> Kitchen.prune_dynamic_recipes()
     end
   end
 

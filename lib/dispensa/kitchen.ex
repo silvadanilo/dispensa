@@ -992,20 +992,28 @@ defmodule Dispensa.Kitchen do
     end
   end
 
-  @doc "Save a dish in a slot. The portion cooked for the next lunch follows it."
+  @doc """
+  Save a dish in a slot. The portion cooked for the next lunch follows it.
+  What was already eaten, there or at that lunch, stays as it was logged.
+  """
   def put_meal(body, date, slot, meal, recipes) do
     {week, k} = place({date, slot})
+    {next_week, next} = place(follower(date))
     second? = slot in ~w(lunch dinner) and doubled?(body, date, slot)
-    body = put_in(body, ["weeks", week, "meals", k], meal)
 
-    if second? do
-      {next_week, next} = place(follower(date))
+    cond do
+      meals(body, week)[k]["done"] ->
+        body
 
-      update_in(body, ["weeks", next_week, "meals", next], fn lunch ->
-        Map.merge(lunch, %{"id" => meal["id"], "items" => items(meal, recipes)})
-      end)
-    else
-      body
+      second? and meals(body, next_week)[next]["done"] != true ->
+        body
+        |> put_in(["weeks", week, "meals", k], meal)
+        |> update_in(["weeks", next_week, "meals", next], fn lunch ->
+          Map.merge(lunch, %{"id" => meal["id"], "items" => items(meal, recipes)})
+        end)
+
+      true ->
+        put_in(body, ["weeks", week, "meals", k], meal)
     end
   end
 
