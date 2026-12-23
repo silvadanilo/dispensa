@@ -1,7 +1,8 @@
 defmodule Dispensa.Finder do
   @moduledoc """
-  Find products the way a person writes them: any order, no accents, by name,
-  brand, kind or barcode. The simplest and nearest product comes first.
+  Find products the way a person writes them: any order, no accents, singular or
+  plural, by name, brand, kind or barcode. The simplest and nearest product
+  comes first.
   """
   alias Dispensa.{Bands, Stores}
 
@@ -23,10 +24,38 @@ defmodule Dispensa.Finder do
   @doc "Whether every word of the query is in the name, brand, kind or code of a product."
   def fits?(food, words) when is_list(words) do
     text = text(food)
-    Enum.all?(words, &String.contains?(text, &1))
+    Enum.all?(words, &has?(text, &1))
   end
 
   def fits?(food, query), do: fits?(food, words(query))
+
+  @doc """
+  Whether a word of a query is in a text: as typed, or as a whole word with the
+  same root, so that «cotoletta» also finds «Cotolette».
+  """
+  def has?(text, word), do: String.contains?(text, word) or same_root?(text, stem(word))
+
+  @doc """
+  A word without its singular or plural ending. Nil when the word is too short,
+  or not made of letters only, to be worth trying.
+  """
+  def stem(word) do
+    with true <- String.length(word) > 3 and word =~ ~r/\A\p{L}+\z/u,
+         stem when stem != "" <- root(word) do
+      stem
+    else
+      _ -> nil
+    end
+  end
+
+  defp root(word), do: String.replace(word, ~r/h?[aeio]+$/u, "")
+
+  defp same_root?(_, nil), do: false
+
+  defp same_root?(text, stem) do
+    String.contains?(text, stem) and
+      text |> String.split(~r/[^\p{L}]+/u, trim: true) |> Enum.any?(&(root(&1) == stem))
+  end
 
   defp text(food) do
     info = Bands.info(food)
@@ -70,8 +99,14 @@ defmodule Dispensa.Finder do
     name = plain(food["name"])
     first = List.first(words)
 
-    {not home, not Enum.all?(words, &String.contains?(label, &1)),
-     not (String.starts_with?(label, first) or String.starts_with?(name, first)),
-     Stores.outside?(food, preferred), String.length(name)}
+    {not home, not Enum.all?(words, &has?(label, &1)),
+     not (starts?(label, first) or starts?(name, first)), Stores.outside?(food, preferred),
+     String.length(name)}
+  end
+
+  # As typed, or with the first word in the singular or plural.
+  defp starts?(text, word) do
+    String.starts_with?(text, word) or
+      same_root?(text |> String.split() |> List.first(""), stem(word))
   end
 end

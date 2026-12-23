@@ -1,10 +1,10 @@
 # Dispensa — istruzioni per gli agenti
 
 ## Fonti e continuità
-- Leggi [README.md](README.md) prima di intervenire: è la fonte per comportamento del prodotto, dati, avvio e rilascio. Consulta [docs/CODEX_HANDOFF.md](docs/CODEX_HANDOFF.md) per orientamento, stato iniziale e prossimi passi; aggiorna lo stato quando cambia.
+- Prima di intervenire leggi il [README](README.md), la fonte per il comportamento del prodotto, i dati, l’avvio e il rilascio.
 - Parti da `git status --short --branch`, verifica ref/commit, modifiche locali e branch remoti. Non sovrascrivere lavoro preesistente. Se il compito riprende una feature, confronta il branch con master prima di reimplementare.
 - La richiesta esplicita più recente dell'utente prevale. Distingui decisioni approvate, comportamento verificato e ipotesi; non considerare una proposta in chat come approvata. Non dipendere dalla cronologia ChatGPT per i requisiti.
-- Aggiorna il README nella sezione pertinente quando cambia il comportamento; aggiorna il passaggio di consegne per lavoro rimanente, motivazioni durevoli e stato (commit, test, deploy). Non duplicare il README, non archiviare conversazioni integrali. Documenta con fonti, date e incertezze. Mantieni i dati personali e i piani privati in Notion solo se autorizzato; se Notion non è disponibile, segnala il limite.
+- Quando cambia il comportamento, aggiorna la sezione pertinente del README. Evita duplicazioni e non archiviare conversazioni integrali. Documenta con fonti, date e incertezze. Mantieni i dati personali e i piani privati in Notion solo se autorizzato; se Notion non è disponibile, segnala il limite.
 
 ## Prodotto e invarianti
 - App privata multiutente su invito, UI italiana, mobile-first/PWA. Conserva flussi e stile esistenti, privilegia interazioni rapide.
