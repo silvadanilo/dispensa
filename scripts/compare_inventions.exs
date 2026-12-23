@@ -1,6 +1,6 @@
 # mix run --no-start scripts/compare_inventions.exs STEP DIR
 #
-# Four models invent dishes from the same kitchen and the same day. The numbers
+# Some models invent dishes from the same kitchen and the same day. The numbers
 # come from the labels, never from the models. No Repo, no user session.
 #
 #   prepare  read DIR/home.json, write one request for each situation and model
@@ -14,7 +14,8 @@
 # home.json: {"plan": {"kcal", "protein", "carbs", "fat", "shares"},
 #             "stock": {"product id": grams}, "foods": {"id": product},
 #             "likes": [], "avoid": [], "use_whole": ["id"], "habits": "",
-#             "never": ["id"], "situations": [{"id", "title", "slot", "minutes",
+#             "never": ["id"], "also": ["id"], "models": ["name"],
+#             "loved": ["a dish"], "situations": [{"id", "title", "slot", "minutes",
 #             "eaten": [{"slot", "items": {"id": grams}} or {"slot", "estimate": {}}]}]}
 defmodule CompareInventions do
   alias Dispensa.{Bands, Kitchen, Packs, Plan, Planner}
@@ -36,26 +37,35 @@ defmodule CompareInventions do
     "dinner" => "cena"
   }
 
-  @instructions """
-  Sei un cuoco di casa che conosce bene la nutrizione. Inventi piatti con quello che una persona ha in cucina.
+  @styles ["goloso", "da assemblare", "cucinato"]
 
-  Ricevi i prodotti con i valori per 100 g o 100 ml, gli obiettivi della giornata, quello che la persona ha già mangiato e i pasti che mancano. Proponi due piatti diversi tra loro per il pasto richiesto.
+  @instructions """
+  Sei un cuoco di casa bravo e concreto, e conosci bene la nutrizione. Inventi piatti che una persona ha davvero voglia di mangiare, con quello che ha in cucina e poco altro.
+
+  Ricevi i prodotti con i valori per 100 g o 100 ml, gli obiettivi della giornata, quello che la persona ha già mangiato e i pasti che mancano. Per il pasto richiesto proponi tre piatti molto diversi tra loro, uno per stile:
+  - "goloso": quello che si aspetta con piacere. Croccante, cremoso, saporito. Parti da un prodotto che è goloso già da solo, come cotolette, burger, polpette, falafel, straccetti, pinsa o pizza, e costruisci intorno un piatto completo. Comprarlo va benissimo, e può essere meno equilibrato degli altri.
+  - "da assemblare": pronto in 5 minuti, senza cucinare. Parti da un piatto già pronto del supermercato, come una zuppa, un'insalata di cereali o un cous cous, e aggiungi una o due cose che lo completano. Comprarlo va benissimo. Al massimo si scalda.
+  - "cucinato": un piatto vero in padella o in pentola, con pochi gesti.
+
+  Il gusto viene prima dei numeri:
+  - Pensa a piatti che esistono o che una trattoria metterebbe in carta. Se un abbinamento serve solo a far tornare i conti, scartalo.
+  - Ogni piatto ha un sapore principale chiaro, un contrasto di consistenza e qualcosa che lo lega, come una salsa, una crema o un condimento. Un ingrediente secco ha sempre la sua parte umida.
+  - Usa la varietà: guarda tutti i prodotti in casa e non ripetere i piatti recenti né la loro coppia di ingredienti principali.
+  - I piatti amati mostrano i gusti della persona: prendine lo spirito, non copiarli.
 
   La giornata:
-  - Parti da quello che resta: obiettivi meno pasti già mangiati.
-  - Se dopo questo pasto ne mancano altri, lascia la loro parte. Dividi quello che resta tra i pasti ancora da fare, in proporzione alle quote indicate.
-  - Se questo è l'ultimo pasto, usa tutto quello che resta.
-  - Le proteine contano quanto le calorie. Poi bilancia carboidrati, grassi, verdura e fibre.
+  - Parti da quello che resta: obiettivi meno pasti già mangiati. Se dopo questo pasto ne mancano altri, lascia la loro parte, in proporzione alle quote indicate. Se è l'ultimo, usa quello che resta.
+  - Uno scarto del 15% sulle calorie va bene, se il piatto è migliore. Cura le proteine e metti verdura quando ci sta.
 
-  Il piatto:
-  - Deve essere buono, con sapori e consistenze che stanno bene insieme, e pratico: pochi ingredienti, gesti semplici.
-  - Usa solo prodotti dell'elenco, con il loro codice. Olio, sale, pepe, aceto, limone, aglio, erbe e spezie sono sempre in casa: l'olio va contato negli ingredienti con il codice "olio", gli altri vanno in "aromi".
-  - Preferisci quello che è in casa. Non superare la quantità disponibile. I prodotti con in_casa 0 vanno comprati: usali quando migliorano davvero il piatto.
-  - Finisci la confezione dei prodotti freschi o che una volta aperti durano poco. Per pasta, riso e altri secchi pesa la porzione. I prodotti con usa_per_intero vanno sempre usati a confezioni intere.
+  Le quantità:
+  - Usa solo prodotti dell'elenco, con il loro codice. Sale, pepe, aceto, limone, aglio, erbe e spezie sono sempre in casa e vanno in "aromi". L'olio va contato con il codice "olio": non aggiungerlo se un prodotto è già condito.
+  - Non superare la quantità in casa. I prodotti con in_casa 0 vanno comprati: al massimo due per piatto. Nel piatto "cucinato" preferisci quello che è in casa.
+  - Usa confezioni o pezzi interi dei prodotti freschi, delle lattine e delle bustine. Un burger o una cotoletta si contano a pezzi interi.
+  - La pasta secca sta tra 60 e 90 g. Se serve altra energia aggiungi altro, non altra pasta.
   - Rispetta i minuti, dal frigorifero alla tavola.
   - Solo cibi vegani.
 
-  Le quantità sono in grammi o millilitri del prodotto come viene venduto. In kcal e proteine scrivi il totale del piatto secondo i tuoi calcoli. Scrivi in italiano semplice.
+  Le quantità sono in grammi o millilitri del prodotto come viene venduto. Nei passi scrivi istruzioni complete, con le quantità. In kcal e proteine scrivi il totale del piatto. Scrivi in italiano semplice, con un nome invitante e onesto.
   """
 
   def run([step, dir]) when step in ~w(prepare ask check) do
@@ -66,9 +76,11 @@ defmodule CompareInventions do
     if unknown != [], do: raise("Prodotti sconosciuti: #{Enum.join(unknown, ", ")}")
 
     situations = Enum.map(home["situations"], &situation/1)
+    models = Map.take(@models, home["models"] || Map.keys(@models))
 
     context = %{
       situations: situations,
+      models: models,
       dir: dir,
       home: home,
       foods: foods,
@@ -106,7 +118,8 @@ defmodule CompareInventions do
   # suggest it.
   defp offered(home, foods) do
     for {id, food} <- foods,
-        (home["stock"][id] || 0) > 0 or brand?(food) or id == "olio",
+        (home["stock"][id] || 0) > 0 or brand?(food) or id == "olio" or
+          id in (home["also"] || []),
         id not in (home["never"] || []),
         vegan?(id, food, home),
         do: id
@@ -137,17 +150,17 @@ defmodule CompareInventions do
       goal = goal(s, c)
       IO.puts("#{s.id}: obiettivo #{round(goal.kcal)} kcal, #{round(goal.protein)} g proteine")
 
-      for {model, _} <- @models do
-        File.write!(path(c, "requests", s, model), Jason.encode!(request(model, s, c)))
+      for {model, _} <- c.models do
+        File.write!(path(c, "requests", s, model), Jason.encode!(request(model, s, c, [])))
       end
     end
   end
 
-  defp request(model, situation, c) do
+  defp request(model, situation, c, recent) do
     %{
       model: model,
       instructions: @instructions,
-      input: [%{role: "user", content: Jason.encode!(facts(situation, c))}],
+      input: [%{role: "user", content: Jason.encode!(facts(situation, c, recent))}],
       text: %{format: %{type: "json_schema", name: "piatti", strict: true, schema: schema(c)}},
       reasoning: %{effort: "medium"},
       max_output_tokens: 12_000,
@@ -155,7 +168,7 @@ defmodule CompareInventions do
     }
   end
 
-  defp facts(s, c) do
+  defp facts(s, c, recent) do
     plan = c.home["plan"]
 
     %{
@@ -175,6 +188,8 @@ defmodule CompareInventions do
       gusti: c.home["likes"] || [],
       da_evitare: c.home["avoid"] || [],
       abitudini: c.home["habits"] || "",
+      piatti_amati: c.home["loved"] || [],
+      piatti_recenti: recent,
       prodotti: Enum.map(Enum.sort(c.offered), &line(&1, c))
     }
   end
@@ -184,7 +199,7 @@ defmodule CompareInventions do
 
     %{
       codice: id,
-      nome: food["name"],
+      nome: short(food["name"]),
       marca: food["brand"],
       unita: food["unit"],
       confezione: food["pack"],
@@ -208,6 +223,7 @@ defmodule CompareInventions do
     dish =
       Plan.object(%{
         "nome" => text,
+        "stile" => %{type: "string", enum: @styles},
         "perche" => %{type: "string", description: "una frase: perché è buono e adatto a oggi"},
         "ingredienti" => %{type: "array", items: ingredient},
         "aromi" => %{type: "array", items: text},
@@ -217,7 +233,7 @@ defmodule CompareInventions do
         "proteine" => %{type: "integer"}
       })
 
-    Plan.object(%{"piatti" => %{type: "array", items: dish, minItems: 2, maxItems: 2}})
+    Plan.object(%{"piatti" => %{type: "array", items: dish, minItems: 3, maxItems: 3}})
   end
 
   # -------------------------------------------------------------------- ask
@@ -227,14 +243,33 @@ defmodule CompareInventions do
     # Without a key the network can add it to the request.
     key = System.get_env("OPENAI_API_KEY") || "placeholder"
 
-    for(s <- c.situations, {model, _} <- @models, do: {s, model})
-    |> Enum.filter(fn {_, model} -> String.starts_with?(model, "gpt-") end)
-    |> Enum.reject(fn {s, model} -> File.exists?(path(c, "answers", s, model)) end)
-    |> Task.async_stream(fn {s, model} -> send_one(c, s, model, key) end,
-      max_concurrency: 4,
-      timeout: :infinity
-    )
+    c.models
+    |> Map.keys()
+    |> Enum.filter(&String.starts_with?(&1, "gpt-"))
+    |> Task.async_stream(&ask_in_order(&1, c, key), timeout: :infinity)
     |> Stream.run()
+  end
+
+  # Each request knows the dishes of the ones before, as a person's week would.
+  defp ask_in_order(model, c, key) do
+    for s <- c.situations, reduce: [] do
+      recent ->
+        file = path(c, "answers", s, model)
+
+        if not File.exists?(file) do
+          body = Jason.encode!(request(model, s, c, recent))
+          File.write!(path(c, "requests", s, model), body)
+          send_one(c, s, model, key)
+        end
+
+        data = if File.exists?(file), do: file |> File.read!() |> Jason.decode!()
+
+        recent ++
+          for(
+            d <- dishes(data, s, c),
+            do: "#{d.name}: #{Enum.map_join(d.items, ", ", & &1.name)}"
+          )
+    end
   end
 
   # One attempt: a request that was charged is never sent twice by itself.
@@ -258,7 +293,7 @@ defmodule CompareInventions do
 
   def check(c) do
     answers =
-      for s <- c.situations, {model, rates} <- @models do
+      for s <- c.situations, {model, rates} <- c.models do
         file = path(c, "answers", s, model)
         data = if File.exists?(file), do: file |> File.read!() |> Jason.decode!()
 
@@ -331,17 +366,18 @@ defmodule CompareInventions do
         :crypto.hash(:sha256, s.id <> Jason.encode!(d)) |> Base.encode16() |> String.slice(0, 8),
       name: d["nome"],
       why: d["perche"],
+      style: d["stile"],
       items:
         for {id, q} <- known do
           food = c.foods[id]
           at_home = c.home["stock"][id] || 0
 
           %{
-            name: food["name"],
+            name: short(food["name"]),
             brand: food["brand"],
             quantity: q,
             unit: food["unit"],
-            pack: food["pack"],
+            packs: packs(q, food),
             buy: id != "olio" and at_home < q
           }
         end,
@@ -374,6 +410,14 @@ defmodule CompareInventions do
           left >= size / 4 and rem(round(q), round(size)) != 0,
           do: "confezione aperta: #{id}"
 
+    # A sachet for one or two portions is used whole.
+    sachet =
+      for {id, q} <- known,
+          pack = c.foods[id]["pack"],
+          not Bands.info(c.foods[id]).perishable,
+          pack <= 100 and rem(round(q), round(pack)) != 0,
+          do: "bustina aperta: #{id}"
+
     whole =
       for {id, q} <- known,
           id in (c.home["use_whole"] || []),
@@ -390,7 +434,40 @@ defmodule CompareInventions do
       abs(d["kcal"] - totals.kcal) > totals.kcal * 0.1 && "calorie calcolate male dal modello"
     ]
     |> Enum.filter(&is_binary/1)
-    |> Kernel.++(unknown ++ too_much ++ open ++ whole)
+    |> Kernel.++(unknown ++ too_much ++ open ++ sachet ++ whole)
+  end
+
+  # The name of a multipack describes the whole pack, not what goes in the pan.
+  defp short(name) do
+    name
+    |> String.replace(~r/,? *(due|tre|quattro) lattine\b.*/iu, "")
+    |> String.replace(~r/,? *\(?\d+ *[×x] *\d+ *g\b.*/u, "")
+    |> String.replace(~r/,? *(sgocciolat[ie]|\d+ g netti.*)$/u, "")
+  end
+
+  # How many packs or pieces a quantity is, when it is a whole number.
+  defp packs(q, food) do
+    piece = Packs.piece(food)
+    pack = food["pack"]
+
+    cond do
+      piece && rem(round(q), round(piece)) == 0 -> pieces(q / piece, food, piece)
+      pack && rem(round(q), round(pack)) == 0 -> count(q / pack, "confezione", "confezioni", pack)
+      true -> nil
+    end
+  end
+
+  defp pieces(n, food, size) do
+    if food["name"] =~ ~r/lattin|sgocciolat/u,
+      do: count(n, "lattina", "lattine", size),
+      else: count(n, "pezzo", "pezzi", size)
+  end
+
+  defp count(n, one, many, size) do
+    case round(n) do
+      1 -> "1 #{one}"
+      n -> "#{n} #{many} da #{round(size)}"
+    end
   end
 
   defp report(model, rows) do
