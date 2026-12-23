@@ -13,7 +13,9 @@
 #
 # home.json: {"plan": {"kcal", "protein", "carbs", "fat", "shares"},
 #             "stock": {"product id": grams}, "foods": {"id": product},
-#             "likes": [], "avoid": [], "use_whole": ["id"], "habits": ""}
+#             "likes": [], "avoid": [], "use_whole": ["id"], "habits": "",
+#             "never": ["id"], "situations": [{"id", "title", "slot", "minutes",
+#             "eaten": [{"slot", "items": {"id": grams}} or {"slot", "estimate": {}}]}]}
 defmodule CompareInventions do
   alias Dispensa.{Bands, Kitchen, Packs, Plan, Planner}
 
@@ -33,44 +35,6 @@ defmodule CompareInventions do
     "snack" => "merenda",
     "dinner" => "cena"
   }
-
-  @usual %{"avena" => 60, "ld-soia" => 200, "banana" => 120, "burro" => 15}
-  @abundant %{"avena" => 90, "ld-soia" => 300, "banana" => 150, "burro" => 45, "pane" => 80}
-  @plate %{"sedanini" => 60, "tofu-affumicato" => 180, "tg-bonduelle-ratatouille" => 375}
-  @yogurt %{"sojasun" => 250, "mandorle" => 15}
-  # A meal out has no label: these are estimates.
-  @pizza %{kcal: 900, protein: 26, carbs: 136, fat: 28}
-
-  @situations [
-    %{
-      id: "pranzo-normale",
-      title: "Pranzo, dopo una colazione normale",
-      slot: "lunch",
-      minutes: 15,
-      eaten: [{"breakfast", @usual}]
-    },
-    %{
-      id: "pranzo-colazione-abbondante",
-      title: "Pranzo, dopo una colazione abbondante",
-      slot: "lunch",
-      minutes: 15,
-      eaten: [{"breakfast", @abundant}]
-    },
-    %{
-      id: "cena-normale",
-      title: "Cena, dopo una giornata regolare",
-      slot: "dinner",
-      minutes: 30,
-      eaten: [{"breakfast", @usual}, {"lunch", @plate}, {"snack", @yogurt}]
-    },
-    %{
-      id: "cena-dopo-pizza",
-      title: "Cena, dopo una pizza a pranzo",
-      slot: "dinner",
-      minutes: 15,
-      eaten: [{"breakfast", @usual}, {"lunch", @pizza}, {"snack", @yogurt}]
-    }
-  ]
 
   @instructions """
   Sei un cuoco di casa che conosce bene la nutrizione. Inventi piatti con quello che una persona ha in cucina.
@@ -101,11 +65,42 @@ defmodule CompareInventions do
     unknown = Map.keys(home["stock"]) -- Map.keys(foods)
     if unknown != [], do: raise("Prodotti sconosciuti: #{Enum.join(unknown, ", ")}")
 
-    context = %{dir: dir, home: home, foods: foods, offered: offered(home, foods)}
+    situations = Enum.map(home["situations"], &situation/1)
+
+    context = %{
+      situations: situations,
+      dir: dir,
+      home: home,
+      foods: foods,
+      offered: offered(home, foods)
+    }
+
     apply(__MODULE__, String.to_existing_atom(step), [context])
   end
 
   def run(_), do: raise("Uso: scripts/compare_inventions.exs prepare|ask|check DIR")
+
+  # A meal is made of products, or of an estimate when it was eaten out.
+  defp situation(map) do
+    eaten =
+      for %{"slot" => slot} = meal <- map["eaten"] do
+        case meal do
+          %{"items" => items} ->
+            {slot, items}
+
+          %{"estimate" => e} ->
+            {slot, %{kcal: e["kcal"], protein: e["protein"], carbs: e["carbs"], fat: e["fat"]}}
+        end
+      end
+
+    %{
+      id: map["id"],
+      title: map["title"],
+      slot: map["slot"],
+      minutes: map["minutes"],
+      eaten: eaten
+    }
+  end
 
   # What is at home, and every product of the brand, as long as the app could
   # suggest it.
@@ -138,7 +133,7 @@ defmodule CompareInventions do
     left_out = for {id, q} <- c.home["stock"], q > 0, id not in c.offered, do: c.foods[id]["name"]
     if left_out != [], do: IO.puts("Esclusi dai suggerimenti: #{Enum.join(left_out, ", ")}")
 
-    for s <- @situations do
+    for s <- c.situations do
       goal = goal(s, c)
       IO.puts("#{s.id}: obiettivo #{round(goal.kcal)} kcal, #{round(goal.protein)} g proteine")
 
@@ -232,7 +227,7 @@ defmodule CompareInventions do
     # Without a key the network can add it to the request.
     key = System.get_env("OPENAI_API_KEY") || "placeholder"
 
-    for(s <- @situations, {model, _} <- @models, do: {s, model})
+    for(s <- c.situations, {model, _} <- @models, do: {s, model})
     |> Enum.filter(fn {_, model} -> String.starts_with?(model, "gpt-") end)
     |> Enum.reject(fn {s, model} -> File.exists?(path(c, "answers", s, model)) end)
     |> Task.async_stream(fn {s, model} -> send_one(c, s, model, key) end,
@@ -263,7 +258,7 @@ defmodule CompareInventions do
 
   def check(c) do
     answers =
-      for s <- @situations, {model, rates} <- @models do
+      for s <- c.situations, {model, rates} <- @models do
         file = path(c, "answers", s, model)
         data = if File.exists?(file), do: file |> File.read!() |> Jason.decode!()
 
@@ -283,14 +278,14 @@ defmodule CompareInventions do
     # Nothing in this file says who wrote a dish. The code of a dish comes from
     # its content, so that it stays the same, and it decides the order.
     situations =
-      for s <- @situations do
+      for s <- c.situations do
         dishes =
           for(d <- all, d.at == s.id, do: Map.drop(d, [:model, :at, :claimed, :problems]))
           |> Enum.sort_by(& &1.id)
 
         eaten =
           for {slot, meal} <- s.eaten do
-            text = if is_map_key(meal, :kcal), do: ["Pizza fuori casa"], else: names(meal, c)
+            text = if is_map_key(meal, :kcal), do: ["pasto fuori casa"], else: names(meal, c)
             %{meal: @names[slot], text: Enum.join(text, ", "), kcal: round(totals(meal, c).kcal)}
           end
 
