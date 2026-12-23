@@ -16,6 +16,7 @@ defmodule DispensaWeb.TodayLive do
     Dishes,
     DynamicRecipes,
     Extras,
+    Finder,
     Invention,
     Kitchen,
     Offers,
@@ -692,7 +693,7 @@ defmodule DispensaWeb.TodayLive do
         is_nil(food["duplicate_of"]),
         not is_map_key(a.draft, id),
         text = String.downcase("#{food["name"]} #{food["brand"]}"),
-        Enum.all?(words, &(String.contains?(text, &1) or same_root?(text, &1))) do
+        Enum.all?(words, &Finder.has?(text, &1)) do
       food
     end
     |> Enum.sort_by(&{(a.body["stock"][&1["id"]] || 0) <= 0, String.length(&1["name"]), &1["id"]})
@@ -723,15 +724,6 @@ defmodule DispensaWeb.TodayLive do
       do: DispensaWeb.ProductParts.place(food),
       else: food["brand"]
   end
-
-  # Anche «cotoletta» deve trovare «Cotolette»: oltre alle lettere scritte vale
-  # una parola intera con la stessa radice, al singolare o al plurale.
-  defp same_root?(text, word) do
-    String.length(word) > 3 and
-      text |> String.split(~r/[^\p{L}]+/u, trim: true) |> Enum.any?(&(root(&1) == root(word)))
-  end
-
-  defp root(word), do: String.replace(word, ~r/h?[aeio]+$/u, "")
 
   def draft_pieces(a), do: Pieces.list(a.draft, a.foods)
   def draft_totals(a), do: Planner.totals(a.foods, a.draft)

@@ -367,6 +367,11 @@ defmodule DispensaWeb.ProductsLiveTest do
     assert %{total: 0} = Archive.search("%_", "", [])
   end
 
+  test "the archive finds a plural from its singular" do
+    # No card says «polpetta»: the ones that match say «polpette».
+    assert Archive.search("polpetta", "", []).total > 0
+  end
+
   test "shop evidence is distinct from brand hints, including when a card has multiple shops" do
     items = for page <- 0..3, item <- Archive.search("", "MD", [], page).items, do: item
     assert length(Enum.uniq_by(items, & &1["code"])) == 85
