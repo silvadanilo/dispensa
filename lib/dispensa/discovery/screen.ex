@@ -165,7 +165,9 @@ defmodule Dispensa.Discovery.Screen do
   # into the ingredients field: there is no transcribed list to display.
   @single ~r/\A(?:mandorle sgusciate|noci sgusciate|nocciole sgusciate|semi di (?:chia|sesamo|girasole)|farina di ceci|farro perlato|orzo perlato|grano saraceno|riso basmati|fiocchi di avena)(?: bio| biologic[oaie])?\z/iu
   def single?(%{"evidence" => "single", "ingredients" => "", "name" => name, "unit" => "g"})
-      when is_binary(name), do: Regex.match?(@single, name)
+      when is_binary(name) do
+    Regex.match?(@single, name)
+  end
 
   def single?(_), do: false
 

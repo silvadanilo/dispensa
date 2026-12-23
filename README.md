@@ -93,7 +93,11 @@ In **Prodotti → Archivio** ci sono 12.563 schede vendute in Italia, da cercare
 
 Con **Negozio** puoi limitare la ricerca a una catena senza cambiare i preferiti. Per esempio, scegliendo **MD** trovi 79 schede che indicano il negozio e 6 con la dicitura **solo marchio, negozio da verificare**. In queste ultime il marchio è un indizio: la bozza lascia «Altro negozio» finché non scegli tu. Il numero in **Impostazioni → Dove fai la spesa** conta i prodotti già in catalogo, escludendo le schede disponibili soltanto nell’archivio.
 
-Dall’archivio 378 prodotti sono stati scelti uno per uno, controllati negli ingredienti e nei valori, e aggiunti al catalogo dei menù in [archivio.json](priv/products/archivio.json). Gli altri restano solo consultabili.
+Il catalogo dei menù comprende **1.113 codici dell’archivio**: 457 erano già presenti, inclusi i [378 scelti uno per uno](priv/products/archivio.json), e [656 sono stati selezionati automaticamente](priv/products/off_auto.json). Per MD i prodotti in catalogo sono 19, compreso l’hummus NOA disponibile anche da Coop. Le 11.450 schede rimanenti restano consultabili e completabili come prodotti personali.
+
+La selezione automatica confronta codice, marca, nome, ingredienti, unità e valori con la fonte. Richiede indicazioni vegane concordi, una preparazione riconosciuta e una dose utilizzabile. Per 11 alimenti semplici, come la farina di ceci, il nome identifica un solo ingrediente e Open Food Facts riporta sia l’etichetta vegan sia un’analisi compatibile. **Ingredienti e fonti** segnala che manca la lista. Sono inclusi anche cinque prodotti a base di seitan, con l’avviso sul glutine. Per escluderne uno dai tuoi menù scegli **1 · Mai**.
+
+Le lenticchie secche si pesano prima della cottura. Per i legumi in scatola selezionati si usa il peso sgocciolato dichiarato: una lattina da 400 g di borlotti Gustato vale 240 g per le scorte e i pasti. Quando manca un formato attendibile, la spesa indica la quantità da comprare in grammi o millilitri.
 
 Fonti del 22 dicembre 2026: [contributori Open Food Facts](https://world.openfoodfacts.org/data) e [SpesaVeg](https://spesaveg.com/), [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Le indicazioni dei negozi possono essere datate. L’estratto distribuito con Dispensa è una copia statica.
 
@@ -256,7 +260,9 @@ curl -sS -D - -o /dev/null "https://$PHX_HOST/"
 
 ## Catalogo e codici a barre
 
-[Prodotti originari](priv/catalog.json), [schede per negozio](priv/products/) e [ricette](priv/recipes.json) sono inclusi nella release. Il catalogo ha 1.055 schede, di cui circa 1.000 hanno un posto nel piatto. Trentatré sono voci generiche di frutta e verdura fresca, con valori [CREA](https://www.alimentinutrizione.it/). È parziale, contiene anche stime e non rileva la disponibilità nei punti vendita. Confronta ingredienti e valori per 100 g o 100 ml con la confezione. Il controllo automatico degli ingredienti non certifica l'idoneità vegana né esclude allergeni.
+[Prodotti originari](priv/catalog.json), [schede per negozio](priv/products/) e [ricette](priv/recipes.json) sono inclusi nella release. Il catalogo ha 1.711 schede, di cui 1.665 hanno un ruolo culinario idoneo. Trentatré sono voci generiche di frutta e verdura fresca, con valori [CREA](https://www.alimentinutrizione.it/). È parziale, contiene anche stime e non rileva la disponibilità nei punti vendita. Confronta ingredienti e valori per 100 g o 100 ml con la confezione. Il controllo automatico degli ingredienti non certifica l'idoneità vegana né esclude allergeni.
+
+Per ripetere la selezione dell’[archivio](#archivio-open-food-facts), esegui localmente `mix run --no-start scripts/promote_off.exs /percorso/examples.jsonl`. Serve l’estratto originale del 22 dicembre con `barcode` e `raw` per ogni codice. Senza opzioni stampa i conteggi. `--check` confronta il risultato con il catalogo generato e `--write` lo sostituisce. La procedura usa solo file locali, senza accesso alle cucine. Sul server basta il catalogo incluso nella release.
 
 La ricerca di un codice sconosciuto in **Prodotti** invia il codice a [Open Food Facts](https://world.openfoodfacts.org/) e presenta una bozza personale da confermare. Per i candidati pubblici la ricerca salva automaticamente le schede idonee. `OFF_CONTACT` compare nello `User-Agent` delle richieste. Se il servizio è irraggiungibile, resta disponibile l'inserimento manuale.
 
