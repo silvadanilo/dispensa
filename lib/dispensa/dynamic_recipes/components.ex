@@ -53,6 +53,7 @@ defmodule Dispensa.DynamicRecipes.Components do
       cuisine: :mediterranean,
       effort: 1,
       total: 15,
+      cut: true,
       taste: 2,
       prep:
         "Taglia a fette il tofu già insaporito (%) e scaldalo in padella antiaderente, seguendo la confezione."
@@ -222,6 +223,7 @@ defmodule Dispensa.DynamicRecipes.Components do
       dose: 300,
       effort: 2,
       total: 40,
+      cut: true,
       prep:
         "Lava le patate, tagliale a pezzi regolari e lessale o cuocile in forno finché sono tenere."
     },

@@ -137,6 +137,13 @@ defmodule Dispensa.ComposerTest do
       assert role in known, inspect(role)
     end
 
+    # What is sliced and then cooked keeps the hands busy: the times count it.
+    for role <- known,
+        %{cut: cut, prep: prep, total: total} = Components.fetch!(role),
+        total >= 10 do
+      assert cut == (prep =~ ~r/taglia|affetta/iu), "#{role}: #{prep}"
+    end
+
     for form <- Forms.all() do
       assert form.words != []
       assert form.roles != []
