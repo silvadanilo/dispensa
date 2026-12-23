@@ -358,11 +358,17 @@ defmodule Dispensa.CookingTest do
        %{foods: foods} do
     stock = %{"sedanini" => 100, "ld-pesto-basilico" => 40, "pomodorini" => 125}
     b = Map.put(Kitchen.initial(), "stock", stock)
-    # The sauce takes five minutes, the pasta needs its boiling water.
-    swap = {:swap, {1, "lunch"}, "30", true}
+    # The sauce takes five minutes, the pasta needs its boiling water. A quarter
+    # of an hour is enough for lentils, not for durum wheat.
+    swap = {:swap, {1, "lunch"}, "15", true}
+    wheat = Map.put(b, "stock", stock |> Map.delete("sedanini") |> Map.put("pasta", 100))
+    assert {:error, _} = Kitchen.generate(wheat, @week, foods, %{}, swap, @monday)
 
-    assert {:error, _} =
-             Kitchen.generate(b, @week, foods, %{}, put_elem(swap, 2, "15"), @monday)
+    {:ok, wheat} =
+      Kitchen.generate(wheat, @week, foods, %{}, put_elem(swap, 2, "30"), @monday)
+
+    dish = wheat["recipes"][Kitchen.meals(wheat, @week)["1-lunch"]["id"]]
+    assert dish["template"] == "pasta-pesto" and dish["total"] == 20
 
     assert {:ok, adjusted} =
              Kitchen.generate(
@@ -392,7 +398,7 @@ defmodule Dispensa.CookingTest do
     assert meal["id"] == Kitchen.meals(adjusted, @week)["1-lunch"]["id"]
     dish = next["recipes"][meal["id"]]
     assert dish["template"] == "pasta-pesto"
-    assert dish["minutes"] == 5 and dish["total"] == 20
+    assert dish["minutes"] == 5 and dish["total"] == 15
     assert hd(dish["steps"]) =~ "a secco"
     assert next["stock"] == stock
     assert Kitchen.shopping(%{"1-lunch" => meal}, %{}, foods, stock) == []

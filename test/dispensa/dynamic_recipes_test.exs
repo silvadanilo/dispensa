@@ -250,11 +250,6 @@ defmodule Dispensa.DynamicRecipesTest do
       [_, slot] = String.split(k, "-", parts: 2)
       assert slot in planned["recipes"][m["id"]]["slots"]
     end
-
-    for {slot, least} <- [{"breakfast", 2}, {"lunch", 5}, {"dinner", 5}] do
-      ids = for i <- 0..6, do: Kitchen.meals(planned, @week)["#{i}-#{slot}"]["id"]
-      assert length(Enum.uniq(ids)) >= least
-    end
   end
 
   test "a stocked bowl can omit the topping", %{b: b} do

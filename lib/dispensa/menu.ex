@@ -463,7 +463,8 @@ defmodule Dispensa.Menu do
       band: i.band,
       role: i.role,
       family: i.family,
-      minutes: Plates.minutes(i.role),
+      minutes: Plates.minutes(f, i),
+      cut: Plates.cut?(i.role),
       effort: Plates.effort(i.role),
       taste: Plates.taste(i.role),
       cuisine: Plates.cuisine(i.role),
@@ -673,6 +674,8 @@ defmodule Dispensa.Menu do
              pieces["U"] && elem(pieces["U"], 0),
              pieces["B"] && elem(pieces["B"], 0)
            ),
+         minutes = Plates.together(options),
+         true <- minutes <= ctx.limits[n],
          ids = options |> Enum.map(& &1.id) |> Enum.sort(),
          vote = ctx.votes[ids],
          true <- vote != 1 and not avoided_plate?(ctx, n, ids),
@@ -681,7 +684,6 @@ defmodule Dispensa.Menu do
       all = Enum.map(options, & &1.family)
       classic = Pairings.dish?(all) or Pairings.dish?(families)
       taste = options |> Enum.map(& &1.taste) |> Enum.sum()
-      minutes = options |> Enum.map(& &1.minutes) |> Enum.max()
 
       score =
         pairs + if(classic, do: -@classic, else: 0.0) + reward(vote) +
@@ -1461,11 +1463,8 @@ defmodule Dispensa.Menu do
   end
 
   defp favourite_plates(ctx, n, %{pieces: pieces}) do
-    limit = ctx.limits[n]
-
     # Every piece smaller, usual or larger; the search adjusts them one by one.
     for part <- [0, 1, 2],
-        Enum.all?(pieces, fn {_, {o, _}} -> o.minutes <= limit end),
         sized = Map.new(pieces, fn {band, {o, _}} -> {band, {o, size(o, part)}} end),
         meal = plate(ctx, n, sized),
         uniq: true,
@@ -1559,12 +1558,8 @@ defmodule Dispensa.Menu do
   defp allowed?(ctx, n, %{pieces: nil} = meal),
     do: Enum.any?(Tuple.to_list(ctx.whole[n]), &(&1.id == meal.id))
 
-  defp allowed?(ctx, n, meal) do
-    limit = ctx.limits[n]
-
-    Enum.all?(meal.pieces, fn {_, {o, _}} -> o.minutes <= limit end) and
-      not avoided_plate?(ctx, n, meal.dish)
-  end
+  defp allowed?(ctx, n, meal),
+    do: meal.minutes <= ctx.limits[n] and not avoided_plate?(ctx, n, meal.dish)
 
   # Two meals change place.
   defp trade(ctx, state, n, meal, rng) do

@@ -166,6 +166,21 @@ defmodule Dispensa.OffersTest do
     for o <- asked.home, do: assert(uses?(o, "funghi"))
   end
 
+  test "legume pasta with smoked tofu and ratatouille is made in a quarter of an hour", c do
+    offers = find(c, body(@lentils), %{slot: "lunch"})
+    name = "Sedanini di lenticchie rosse con tofu affumicato e ratatouille"
+
+    assert [%{recipe: %{"total" => 15}} | _] =
+             for(o <- offers.home, o.recipe["name"] == name, do: o)
+
+    # Durum wheat pasta boils longer: it waits for a meal with more time.
+    wheat = @lentils |> Map.delete("sedanini") |> Map.put("pasta", 500)
+    offers = find(c, body(wheat), %{slot: "lunch"})
+    refute Enum.any?(offers.home, &uses?(&1, "pasta"))
+    assert [_ | _] = longer = Enum.filter(offers.longer, &uses?(&1, "pasta"))
+    assert Enum.all?(longer, &(&1.recipe["total"] >= 20))
+  end
+
   test "votes and foods to avoid hold here too, and a favourite comes first", c do
     dish = Enum.at(find(c, body(@pantry)).home, 5).recipe
     remember = &Dispensa.DynamicRecipes.remember(&1, dish)

@@ -1,6 +1,7 @@
 defmodule Dispensa.PlatesTest do
   use ExUnit.Case, async: true
   alias Dispensa.{Bands, Kitchen, Plates}
+  alias Dispensa.DynamicRecipes.Components
 
   setup_all do
     %{foods: Kitchen.catalog("catalog")}
@@ -70,9 +71,98 @@ defmodule Dispensa.PlatesTest do
     refute text.(broccoli) =~ "carote"
   end
 
+  test "a vegetable has its own name on the plate, not that of its family", %{foods: foods} do
+    vegetables = for {id, f} <- foods, i = Bands.info(f), i.band == "V", do: {id, f, i}
+    assert length(vegetables) > 100
+    named = @named ++ ~w(melanzane peperoni bieta kimchi crauti asparagi cetrioli)
+
+    wrong =
+      for {id, food, info} <- vegetables, Plates.role?(info.role) do
+        name = plate(foods, %{"tofu-affumicato" => 180, id => 200})["name"]
+        # Rocket or lettuce is a salad, and champignons are mushrooms.
+        said = ~w(tofu insalata) ++ words("#{food["name"]} #{food["ingredients"]}")
+        said = if "champignon" in said, do: ["funghi" | said], else: said
+
+        for word <- words(name),
+            word in named,
+            not Enum.any?(said, &same?(word, &1)),
+            do: {food["name"], name}
+      end
+
+    assert List.flatten(wrong) == []
+
+    name = &plate(foods, %{"tofu-affumicato" => 180, &1 => 200})["name"]
+    assert name.("kimchi") == "Tofu affumicato con kimchi"
+    assert name.("tg-bonduelle-ratatouille") == "Tofu affumicato con ratatouille"
+  end
+
+  test "a plate left without some pieces names each of the others once", %{foods: foods} do
+    name = fn ids -> plate(foods, Map.new(ids, &{&1, 100}))["name"] end
+
+    assert name.(~w(fr-zucchine)) == "Zucchine"
+    assert name.(~w(fr-zucchine tahina)) == "Zucchine con tahina"
+    assert name.(~w(fr-zucchine riso)) == "Zucchine con basmati"
+    assert name.(~w(fr-zucchine sedanini)) == "Sedanini di lenticchie rosse con zucchine"
+    assert name.(~w(tofu-affumicato tahina)) == "Tofu affumicato con tahina"
+    assert name.(~w(tofu-affumicato fr-zucchine riso)) == "Tofu affumicato con zucchine e basmati"
+  end
+
+  test "the minutes are those of the food, not of its kind", %{foods: foods} do
+    total = fn ids -> plate(foods, Map.new(ids, &{&1, 100}))["total"] end
+
+    for {id, minutes} <- [
+          # The water boils in seven, then five for lentils and eleven for wheat.
+          {"sedanini", 15},
+          {"pasta", 20},
+          {"off-8002330008833", 15},
+          {"kr-polenta-bio-2-kg", 50},
+          {"kr-quinoa-bianca-bio-2-kg", 20},
+          {"off-8001120120137", 25},
+          {"kr-lenticchie-rosse-bio-2-kg", 20},
+          {"tg-garden-gourmet-sensational-burger-di-soia", 15},
+          {"off-8012666008568", 15},
+          {"off-3560070122134", 20},
+          {"fr-spinaci", 10},
+          {"fr-zucchine", 15},
+          {"fr-zucca", 20},
+          {"off-8056772711127", 3}
+        ] do
+      assert Plates.role?(Bands.info(foods[id]).role), id
+      assert total.([id]) == minutes, "#{foods[id]["name"]}: #{total.([id])}"
+    end
+
+    # With two foods in the name the slowest one decides.
+    for {role, name, minutes} <- [
+          {:dry_grain, "Quinoa e riso integrale", 25},
+          {:dry_grain, "Farro e bulgur", 30},
+          {:dry_grain, "Riso e farro precotti", 20},
+          {:pasta, "Fusilli di semola e lenticchie", 20},
+          {:fresh_vegetable, "Zucchine e melanzane", 20},
+          {:fresh_vegetable, "Spinaci e bietole", 15},
+          {:polenta, "Polenta RAPIDA", 15}
+        ],
+        do: assert(Components.minutes(role, name) == minutes, name)
+
+    # The pans work together: the slowest piece decides.
+    assert total.(~w(sedanini tofu-affumicato tg-bonduelle-ratatouille lievito)) == 15
+    assert total.(~w(pasta tofu-affumicato tg-bonduelle-ratatouille)) == 20
+    # Slicing does not: the second piece to cut takes five minutes more.
+    assert total.(~w(sedanini tempeh fr-funghi)) == 20
+    assert total.(~w(sedanini tempeh funghi)) == 15
+    assert total.(~w(tempeh fr-spinaci)) == 15
+    assert total.(~w(tempeh fr-zucca)) == 20
+    # The slowest pan has the time to wait for the knife.
+    assert total.(~w(off-8001120120137 tempeh fr-funghi)) == 25
+
+    # The water for the pasta goes on before the tofu is sliced.
+    [first | _] = plate(foods, %{"tofu-affumicato" => 180, "sedanini" => 60})["steps"]
+    assert first =~ "Pesa la pasta"
+  end
+
   test "a saved plate takes the words of today and keeps the rest", %{foods: foods} do
     plate = plate(foods, %{"edamame" => 130, "carote" => 150, "riso" => 60})
-    old = Map.merge(plate, %{"steps" => ["Dividi i broccoli in cimette."], "extra" => "resta"})
+    old = %{"steps" => ["Dividi i broccoli in cimette."], "extra" => "resta", "total" => 99}
+    old = Map.merge(plate, old)
     gone = put_in(old, ["items", "prodotto-tolto"], 10)
     mine = %{"mode" => "manual", "items" => %{"riso" => 60}, "steps" => ["Come vuoi."]}
 

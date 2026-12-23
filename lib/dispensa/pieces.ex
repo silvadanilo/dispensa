@@ -169,17 +169,20 @@ defmodule Dispensa.Pieces do
   # What a choice depends on: the kitchen and the other pieces of the dish.
   defp context(kitchen, rest) do
     kitchen = if is_map_key(kitchen, :likes), do: kitchen, else: prepare(kitchen)
-    others = for {id, _} <- rest, food = kitchen.foods[id], do: Bands.info(food)
+    others = for {id, _} <- rest, food = kitchen.foods[id], do: {food, Bands.info(food)}
 
     Map.merge(kitchen, %{
-      others: Enum.map(others, & &1.family),
-      ready: Enum.find(others, &(&1.band == "U"))
+      others: for({_, info} <- others, do: info.family),
+      ready: Enum.find_value(others, fn {_, info} -> info.band == "U" && info end),
+      timing: for({food, info} <- others, Plates.role?(info.role), do: timing(food, info))
     })
   end
 
+  defp timing(food, info), do: %{minutes: Plates.minutes(food, info), cut: Plates.cut?(info.role)}
+
   defp suits?(context, id, food, info) do
     (info.band != "B" or Plates.base_fits?(context.ready, info)) and
-      allowed?(context, id, food) and fits_time?(context, info) and
+      allowed?(context, id, food) and fits_time?(context, food, info) and
       not Enum.any?(pairs(context, info), &(&1 <= -2))
   end
 
@@ -224,11 +227,13 @@ defmodule Dispensa.Pieces do
       else: stock >= 0.5 * usual(info.role)
   end
 
-  defp fits_time?(%{minutes: limit}, info) when is_integer(limit) do
-    not Plates.role?(info.role) or Plates.minutes(info.role) <= limit
+  # A plate already longer than the time of the meal must not get any longer.
+  defp fits_time?(%{minutes: limit, timing: others}, food, info) when is_integer(limit) do
+    not Plates.role?(info.role) or
+      Plates.together([timing(food, info) | others]) <= max(limit, Plates.together(others))
   end
 
-  defp fits_time?(_, _), do: true
+  defp fits_time?(_, _, _), do: true
 
   # The same unit of the menu: one more product to buy is worth about ten.
   defp score(context, id, food, info) do
