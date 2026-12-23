@@ -4,7 +4,7 @@ Ultima verifica del 23 dicembre 2026. Questa pagina integra il [README](../READM
 
 ## Limite di tempo di un test lento, 23 dicembre 2026
 
-Ramo `fix/timeout-cooking-test`, in pull request. Non ancora su `master`. Anche la run su `5792e5a` (51389678970) è fallita per lo stesso timeout, quindi la ricerca al singolare è in `master` ma non in produzione. Il test «a single well-stocked retailer…» ha ora 180 secondi invece di 60: le verifiche non cambiano. Resta aperto capire quanto tempo richiede la generazione di una settimana con il catalogo ampliato.
+Ramo `fix/timeout-cooking-test`, unito in `master` con la [PR 20](https://github.com/silvadanilo/dispensa/pull/20) dopo il via libera; l’esito del deploy è nelle run di GitHub Actions. Anche la run su `5792e5a` (51389678970) è fallita per lo stesso timeout, quindi la ricerca al singolare è in `master` ma non in produzione. Il test «a single well-stocked retailer…» ha ora 180 secondi invece di 60: le verifiche non cambiano. Resta aperto capire quanto tempo richiede la generazione di una settimana con il catalogo ampliato.
 
 ## Ricerca al singolare, 23 dicembre 2026
 
