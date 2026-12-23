@@ -256,7 +256,7 @@ defmodule Dispensa.InventionTest do
 
   test "little time brings prepared vegetables, more time fresh ones first" do
     role = fn {_, food} -> Dispensa.Bands.info(food).role end
-    fresh = ~w(fr-cavolo-nero fr-broccoli patate)
+    fresh = ~w(fr-cavolo-nero fr-broccoli fr-radicchio fr-lattuga patate)
     prepared = ~w(insalata tg-bonduelle-ratatouille)
     offered = fn minutes, changes -> Invention.offered(%{meal(changes) | minutes: minutes}) end
 

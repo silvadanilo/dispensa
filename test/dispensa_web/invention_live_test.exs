@@ -301,6 +301,17 @@ defmodule DispensaWeb.InventionLiveTest do
     assert %{"id" => ^dish} = Kitchens.meal(body(), day, "dinner")
     assert is_map_key(saved(), dish)
 
+    # A dish refused later is still there to be taken away, not to be chosen.
+    doc = Kitchen.load(:home)
+    {:ok, _} = Kitchen.save(doc, Map.put(doc.body, "recipe_ratings", %{dish => 1}))
+    view = open(conn, Date.add(day, 2))
+    before = body()
+    view |> element(".saved-link") |> render_click()
+    assert has_element?(view, "#salvati .caution", "Hai votato «Mai»")
+    refute has_element?(view, "#salvati button[phx-click=choose]")
+    render_click(view, "choose", %{"id" => dish})
+    assert body() == before
+
     view = open(conn, day)
     view |> element(".saved-link") |> render_click()
     view |> element("#salvati button[phx-click=unsave]") |> render_click()

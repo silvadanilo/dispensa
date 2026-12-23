@@ -95,7 +95,6 @@ defmodule Dispensa.Offers do
 
     saved =
       for dish <- if(slot in @main, do: Invention.saved_dishes(body), else: []),
-          body["recipe_ratings"][dish["id"]] != 1,
           asked?.(parts.(dish)),
           is_nil(Invention.obstacle(dish, kitchen)),
           do: %{meal: %{"id" => dish["id"]}, recipe: body["recipes"][dish["id"]]}

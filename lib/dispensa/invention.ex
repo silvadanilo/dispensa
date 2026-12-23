@@ -58,7 +58,8 @@ defmodule Dispensa.Invention do
             flatbread wrap ready_soup soup ready_meal marinara hummus pesto)a
   # To wash, peel and cut, unless the name says that somebody did it.
   @fresh ~w(fresh_vegetable raw_vegetable vegetable tomato carrot potatoes)a
-  @prepared ~w(salad leaves vegetable_stew seasoned_vegetable seasoned_mushrooms ready_vegetable
+  @salad ~w(salad leaves)a
+  @prepared ~w(vegetable_stew seasoned_vegetable seasoned_mushrooms ready_vegetable
                green_beans artichokes corn pickled kimchi frozen_vegetable frozen_spinach
                frozen_mushrooms)a
   @staples ~w(pasta rice couscous)a
@@ -377,7 +378,7 @@ defmodule Dispensa.Invention do
   @doc """
   Why a dish proposed some time ago cannot be chosen now, or nil: a vote, a shop
   or the pantry may have changed since. `:gone` when a product left the
-  catalogue, `:refused` when the person excluded it, `:shopping` when they want
+  catalogue, `:never` for a dish voted «Mai», `:refused` when the person excluded it, `:shopping` when they want
   only what is at home and something is missing.
   """
   def obstacle(dish, %{body: body, foods: foods, stock: stock, home: home}) do
@@ -386,6 +387,7 @@ defmodule Dispensa.Invention do
     at_home? = &((stock[&1] || 0) > 0)
 
     cond do
+      body["recipe_ratings"][dish["id"]] == 1 -> :never
       map_size(known) < map_size(dish["items"]) -> :gone
       not Enum.all?(known, fn {id, food} -> allowed.(id, food, at_home?.(id)) end) -> :refused
       home and Offers.lacking(dish["items"], stock) != [] -> :shopping
@@ -483,11 +485,16 @@ defmodule Dispensa.Invention do
   defp greens(food, info) do
     cond do
       info.role in @prepared -> :prepared
-      info.role not in @fresh -> nil
+      info.role not in (@fresh ++ @salad) -> nil
       Season.kept?(food) -> :prepared
+      info.role in @salad and bagged?(food) -> :prepared
       true -> :fresh
     end
   end
+
+  # Leaves in a bag are washed and cut, a head of lettuce is not.
+  defp bagged?(%{"name" => name, "pack" => pack}),
+    do: name =~ ~r/lavat/i or (is_number(pack) and not (name =~ ~r/lattuga/i))
 
   # ----------------------------------------------------------------- facts
 

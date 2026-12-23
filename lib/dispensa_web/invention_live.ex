@@ -202,6 +202,7 @@ defmodule DispensaWeb.InventionLive do
   defp obstacle(a, dish) do
     case Invention.obstacle(dish, a) do
       nil -> nil
+      :never -> "Hai votato «Mai» per questo piatto."
       :gone -> "Un prodotto di questo piatto non è più nel catalogo."
       :refused -> "Questo piatto usa un prodotto che hai escluso."
       :shopping -> "Per questo piatto manca qualcosa in casa."
