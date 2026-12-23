@@ -82,6 +82,18 @@ Se fibre o sale mancano, quel criterio vale zero. Le schede stimate ricevono l�
 
 In **Impostazioni → Dove fai la spesa** si scelgono i negozi preferiti. **Solo questi negozi** ammette soltanto i loro prodotti e gli alimenti di base, come frutta e verdura sfuse, e può lasciare qualche pasto vuoto. Un cambio di negozi o di abitudini non tocca i menù già pronti finché non scegli **Rifai i prossimi pasti**.
 
+### Scoperte su Amazon
+
+In **Prodotti → Amazon** puoi scegliere **Amazon.it** o **Amazon Fresh** e cercare fra le schede già raccolte per nome, marca, ingredienti o ASIN. Se incolli un link Amazon.it con `/dp/`, Dispensa usa l’ASIN per la ricerca locale. Puoi scegliere i due negozi separatamente anche in **Impostazioni → Dove fai la spesa → Altri**. Per Fresh serve un’indicazione esplicita del venditore nella scheda. La consegna dipende dall’indirizzo: controlla su [Amazon Fresh](https://www.amazon.it/fmc/storefront?almBrandId=QW1hem9uIEZyZXNo). Dispensa non invia il CAP.
+
+**Da provare per il tuo piano** mostra fino a tre idee con ingredienti vegetali riconosciuti, una per tipo di alimento. Applica [i criteri di ordinamento locali](#prodotti-e-voti), le esclusioni del piano e l’eventuale vincolo sui negozi. A parità di tipo, dà precedenza al negozio preferito e poi alla scheda più recente. Le stime si basano su un alimento simile, con un collegamento alla fonte e la quota indicativa dell’obiettivo giornaliero di proteine. Se hai già votato o hai in casa il prodotto di confronto, l’inserzione resta consultabile fra le altre schede. Puoi nascondere una scoperta con **1 · Mai** e ripristinarla in **Esclusi**.
+
+Le [cinque schede iniziali](priv/discovery/amazon.json) provengono da Amazon.it. Per le [bistecche di soia](https://www.amazon.it/dp/B0CH37DV16) la [guida di Tibiona](https://tibiona.it/blog/bistecche-di-soia) permette di stimare circa 15 g di proteine in 30 g di prodotto secco. Se indichi «soia» tra gli ingredienti da evitare, dai consigli spariscono le bistecche e il [granulare](https://www.amazon.it/dp/B0F4DYTV3S). Restano possibili i [semi di chia](https://www.amazon.it/dp/B01N36XUC7) e i [semi di canapa decorticati](https://www.amazon.it/dp/B0HFX8XCWD).
+
+Per il [lievito Energy Feelings da 1 kg](https://www.amazon.it/dp/B09NMLP5J2) la descrizione Amazon indica 46,4 g di proteine per 100 g e il [produttore](https://energyfeelings.com/levadura-nutricional-copos/) ne indica 47. La variante resta da verificare.
+
+**Completa scheda** apre una bozza privata. Inserisci i valori dell’etichetta; formato e codice a barre sono facoltativi. Le stime e l’ASIN non compilano i campi nutrizionali né il codice a barre. Il salvataggio aggiunge il prodotto ai tuoi, senza cambiare pasti, diario o scorte. Le scoperte Amazon restano fuori dai menù automatici e dal conteggio dei prodotti di catalogo.
+
 ## Andamento
 
 Il peso di un giorno può spostarsi di uno o due chili per acqua e sale. [Balance](lib/dispensa/balance.ex) disegna una linea sulle ultime quattro settimane e, con i giorni segnati per intero, stima quanta energia usi davvero. Se il piano non porta dove volevi propone una correzione, una sola e piccola. Decidi tu se accettarla: cambia le calorie, non i tempi né i negozi, e prima della successiva passano due settimane. È una stima per persone adulte in salute.
@@ -294,6 +306,9 @@ In produzione Oban esegue la ricerca nella coda dedicata `discovery` con concorr
 | Ogni minuto | Verifica fino a otto codici su Open Food Facts. Le richieste sono sequenziali e distanziate di almeno sei secondi. Quando mancano sale o fibre su una scheda con codice già noto, riserva una richiesta al recupero dei valori e usa anche gli eventuali posti liberi. La scheda deve coincidere per codice, unità, calorie e macro. Una limitazione del servizio interrompe il gruppo e sospende le richieste automatiche per cinque minuti. Una scheda incompleta torna idonea dopo 30 giorni. |
 | Alle 03:43, 11:43 e 19:43 | Legge la mappa del sito KoRo Italia e fino a otto pagine alla volta a rotazione. |
 | Ogni giorno alle 04:23 | Dà un ruolo ai prodotti nuovi con un nome insolito e giudica gli abbinamenti dei tipi mai visti. Senza consenso o budget del proprietario non parte. |
+| Lunedì alle 04:53, solo se abilitata | [Ricerca Amazon](lib/dispensa/discovery/amazon.ex): una ricerca pubblica a rotazione e fino a quattro schede tramite [Anakin Zero Touch](https://anakin.io/docs/integrations/ai-agents/zero-touch). |
+
+La scansione Amazon è disattivata per impostazione predefinita. Con `DISPENSA_AMAZON_SCAN=1` il limite è di cinque richieste per installazione a settimana, anche dopo un riavvio. Si alternano sette ricerche Amazon.it e due Fresh. Il servizio senza chiave può essere indisponibile o non restituire offerte. I controlli conclusi prima di un’interruzione vengono conservati. Le ricerche usano termini prestabiliti; obiettivi, voti e scorte restano in Dispensa.
 
 Le schede incomplete compaiono nella ricerca in **Prodotti**, sotto **Etichetta da controllare**. Aprirne una anticipa il controllo tramite Open Food Facts. Se manca un dato si può completare una copia personale. Le bozze non partecipano ai calcoli.
 
