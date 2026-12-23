@@ -44,7 +44,7 @@
         phx-value-name={name}
         aria-pressed={to_string(name in @prefs["preferred"])}
       >
-        {name}
+        {DispensaWeb.Display.shop_name(name)}
         <span :if={@counts[name]} class="light">{@counts[name]}</span>
       </button>
       <button
@@ -56,6 +56,10 @@
         Altri {length(@other)}
       </button>
     </div>
+    <small :if={@all_shops or "Amazon" in @known or "Amazon Fresh" in @known} class="muted">
+      Le scoperte Amazon.it e Amazon Fresh sono in <.link navigate="/prodotti?vista=amazon">Prodotti</.link>.
+      Non entrano nei menù automatici.
+    </small>
     <button
       type="button"
       class="switch"

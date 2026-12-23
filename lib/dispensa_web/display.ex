@@ -154,6 +154,7 @@ defmodule DispensaWeb.Display do
   end
 
   @doc "The name of a shop as it is written in a list."
+  def shop_name("Amazon"), do: "Amazon.it"
   def shop_name("Base"), do: "Ovunque"
   def shop_name("Altro"), do: "Altro negozio"
   def shop_name(name), do: name

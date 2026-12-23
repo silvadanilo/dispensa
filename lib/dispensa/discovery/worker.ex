@@ -25,6 +25,10 @@ defmodule Dispensa.Discovery.Worker do
     end
   end
 
+  def perform(%Oban.Job{args: %{"task" => "amazon"}}) do
+    if System.get_env("DISPENSA_AMAZON_SCAN") == "1", do: Discovery.run("amazon"), else: :ok
+  end
+
   def perform(%Oban.Job{args: %{"task" => task}}) when task in ~w(index koro),
     do: Discovery.run(task)
 

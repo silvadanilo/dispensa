@@ -9,10 +9,14 @@
         type="search"
         name="query"
         value={@query}
-        maxlength="60"
+        maxlength="2048"
         autocomplete="off"
         enterkeyhint="search"
-        placeholder="Nome, marca o codice a barre"
+        placeholder={
+          if @view == "amazon",
+            do: "Nome, ASIN o link Amazon.it",
+            else: "Nome, marca o codice a barre"
+        }
         aria-label="Cerca un prodotto"
         phx-debounce="250"
       />
@@ -83,7 +87,10 @@
     </div>
   </section>
 
-  <div :if={@found == [] and @counts == %{} and @view != "archivio"} class="block">
+  <div
+    :if={@found == [] and @counts == %{} and @view != "archivio" and is_nil(@amazon)}
+    class="block"
+  >
     <p>{empty_text(@view)}</p>
     <button :if={@view == "miei"} type="button" class="secondary" phx-click="new">
       Aggiungi un prodotto
@@ -107,27 +114,156 @@
     </button>
   </section>
 
-  <section :if={@archive && (@archive.total > 0 or @view == "archivio")} aria-label="Archivio">
-    <form
-      :if={@view == "archivio"}
-      class="pad stack"
-      id="negozio-archivio"
-      phx-change="filter-shop"
+  <form
+    :if={@view in ["archivio", "amazon"]}
+    class="pad stack"
+    id={"negozio-#{@view}"}
+    phx-change="filter-shop"
+  >
+    <label>
+      Negozio
+      <select name="shop">
+        <option value="" selected={@shop == ""}>Tutti i negozi</option>
+        <option :for={shop <- shops(@view)} value={shop} selected={@shop == shop}>
+          {shop_name(shop)}
+        </option>
+      </select>
+    </label>
+  </form>
+
+  <section :if={@amazon} aria-label="Scoperte Amazon" id="amazon-discoveries">
+    <h2 class="section-title plain">
+      {if @view == "esclusi", do: "Esclusi su Amazon", else: "Scoperte Amazon"}
+      <span class="how-many">{map_size(@amazon.rows)}</span>
+    </h2>
+    <p :if={@amazon.error} class="pad archive-note" role="status">
+      Ultima ricerca interrotta. Vedi le schede già raccolte.
+    </p>
+    <p
+      :if={@view == "amazon" and map_size(@amazon.rows) == 0}
+      class="pad archive-note"
+      role="status"
     >
-      <label>
-        Negozio
-        <select name="shop">
-          <option value="" selected={@shop == ""}>Tutti i negozi</option>
-          <option
-            :for={shop <- Stores.retailers()}
-            value={shop}
-            selected={@shop == shop}
-          >
-            {shop}
-          </option>
-        </select>
-      </label>
-    </form>
+      Nessuna scheda trovata. Prova a cambiare negozio o ricerca.
+    </p>
+    <p :if={@shop == "Amazon Fresh"} class="pad archive-note">
+      La disponibilità dipende dall’indirizzo. Verifica la consegna su <a
+        href="https://www.amazon.it/fmc/storefront?almBrandId=QW1hem9uIEZyZXNo"
+        target="_blank"
+        rel="noopener noreferrer"
+      >Amazon Fresh</a>.
+    </p>
+    <h3 :if={@amazon.picks != []} class="pad">Da provare per il tuo piano</h3>
+    <article
+      :for={pick <- @amazon.picks}
+      class="block stack amazon-pick"
+      id={"pick-#{pick.food["asin"]}"}
+    >
+      <% f = pick.food %>
+      <% protein = f["protein"] * f["grams"] / 100 %>
+      <b>{f["name"]}</b>
+      <small>
+        {place(f)} · {f["asin"]} · {Calendar.strftime(Date.from_iso8601!(f["date"]), "%d/%m/%Y")}
+      </small>
+      <p>
+        Per {f["grams"]} g{if f["type"] != "tofu", do: " di prodotto secco"}:
+        circa {d(protein)} g di proteine e {round(f["kcal"] * f["grams"] / 100)} kcal.
+        <span :if={@body["targets"]["set"] && @body["targets"]["protein"] > 0}>
+          Circa il {round(protein * 100 / @body["targets"]["protein"])}% del tuo obiettivo di {fmt(
+            @body["targets"]["protein"]
+          )} g di proteine al giorno.
+        </span>
+      </p>
+      <small>
+        Valori stimati da un prodotto simile: <a
+          href={f["reference"]}
+          target="_blank"
+          rel="noopener noreferrer"
+        >{f["reference_name"]}</a>.
+        Controlla l’etichetta prima di acquistare.
+      </small>
+      <small>
+        Sul prodotto di confronto: {Enum.join(
+          pick.reasons ++ (pick.cautions -- ["Valori stimati"]),
+          " · "
+        )}.
+      </small>
+      <small>Ingredienti riportati: {f["ingredients"]}</small>
+      <small :if={f["type"] in ["bistecche", "granulare"]}>
+        Segui le indicazioni sulla confezione per reidratazione e cottura.
+      </small>
+      <a href={f["source"]} target="_blank" rel="noopener noreferrer">
+        Vedi su {shop_name(f["store"])}
+      </a>
+      <div class="pair">
+        <button
+          type="button"
+          class="secondary small"
+          phx-click="amazon-draft"
+          phx-value-asin={f["asin"]}
+        >
+          Completa scheda
+        </button>
+        <button
+          type="button"
+          class="text-btn"
+          phx-click="amazon-rate"
+          phx-value-vote="1"
+          phx-value-asin={f["asin"]}
+        >
+          1 · Mai
+        </button>
+      </div>
+    </article>
+    <h3 :if={@amazon.others != [] and @view != "esclusi"} class="pad">Altre schede</h3>
+    <div :for={{asin, row} <- Enum.take(@amazon.others, @limit)} class="block stack">
+      <b>{row["name"]}</b>
+      <small>
+        {origin(row["brand"], [shop_name(Amazon.store(row))])} · {asin} · {Calendar.strftime(
+          Date.from_iso8601!(row["date"]),
+          "%d/%m/%Y"
+        )}
+      </small>
+      <small :if={row["reason"]}>{row["reason"]}</small>
+      <a href={Amazon.url(asin)} target="_blank" rel="noopener noreferrer">
+        Vedi su {shop_name(Amazon.store(row))}
+      </a>
+      <div :if={@view != "esclusi"} class="pair">
+        <button
+          type="button"
+          class="secondary small"
+          phx-click="amazon-draft"
+          phx-value-asin={asin}
+        >
+          {if @amazon.saved[asin], do: "Apri la tua scheda", else: "Completa scheda"}
+        </button>
+        <button
+          type="button"
+          class="text-btn"
+          phx-click="amazon-rate"
+          phx-value-vote="1"
+          phx-value-asin={asin}
+        >
+          1 · Mai
+        </button>
+      </div>
+      <button
+        :if={@view == "esclusi"}
+        type="button"
+        class="secondary small"
+        phx-click="amazon-rate"
+        phx-value-vote="0"
+        phx-value-asin={asin}
+      >
+        Rimuovi il voto 1 · Mai
+      </button>
+    </div>
+    <div :if={length(@amazon.others) > @limit} class="block">
+      <button type="button" class="secondary wide" phx-click="more">Mostra altri</button>
+    </div>
+  </section>
+
+  <section :if={@archive && (@archive.total > 0 or @view == "archivio")} aria-label="Archivio">
     <h2 class="section-title plain">
       Archivio Open Food Facts <span class="how-many">{n(@archive.total)}</span>
     </h2>
@@ -245,7 +381,7 @@
       title={if @draft["id"], do: "Correggi la scheda", else: @draft["name"] || "Un tuo prodotto"}
     >
       <form
-        :if={is_nil(@draft["code"]) and is_nil(@draft["id"])}
+        :if={is_nil(@draft["code"]) and is_nil(@draft["id"]) and is_nil(@draft["asin"])}
         id="codice-form"
         class="exact code"
         phx-submit="lookup"
@@ -270,6 +406,20 @@
         Chiedo la scheda a Open Food Facts. Invio solo il codice.
       </p>
       <p :if={@draft["reason"]} class="note">{@draft["reason"]}</p>
+      <p :if={@draft["asin"]} class="note">
+        <a href={@draft["source"]} target="_blank" rel="noopener noreferrer">
+          Amazon.it · {@draft["asin"]}
+        </a>
+        <a
+          :if={@draft["manufacturer_source"]}
+          href={@draft["manufacturer_source"]}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Scheda del produttore
+        </a>
+        <br />Inserisci i dati della confezione. L’ASIN identifica l’inserzione.
+      </p>
       <p :if={@draft["code"]} class="note">
         Scheda dell’archivio: controlla sulla confezione ingredienti, allergeni e valori prima di salvare.
       </p>
@@ -285,6 +435,10 @@
         Resta tra i tuoi prodotti: lo usi nei piatti che componi tu e nel diario, non nelle proposte automatiche.
       </p>
       <form id={"prodotto-#{@draft_rev}"} class="stack" phx-submit="save-product">
+        <label :if={@draft["asin"]}>
+          Codice a barre della confezione, se c’è
+          <input name="barcode" inputmode="numeric" maxlength="14" value={@draft["barcode"]} />
+        </label>
         <label>
           Nome <input name="name" required minlength="2" maxlength="90" value={@draft["name"]} />
         </label>

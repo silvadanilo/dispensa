@@ -1,13 +1,13 @@
 defmodule Dispensa.Discovery do
   @moduledoc """
-  Public, append-only discoveries live outside every personal kitchen. One
+  Public discoveries live outside every personal kitchen. One
   queue serializes the small batches. The last successful data survives network
   errors, redeploys and incomplete feeds. Changes never regenerate a menu.
   """
   alias Dispensa.{Kitchen, Repo}
-  alias Dispensa.Discovery.{Client, Enrichment, Index, Koro, Off, Roles, Screen}
+  alias Dispensa.Discovery.{Amazon, Client, Enrichment, Index, Koro, Off, Roles, Screen}
   import Ecto.Query
-  @sources ~w(index barcode koro)
+  @sources ~w(index barcode koro amazon)
   @prefix "catalog.v1."
   @topic "discovery:changed"
 
@@ -69,7 +69,13 @@ defmodule Dispensa.Discovery do
         {name, Map.take(state[name] || %{}, ~w(success attempt error count paused_until))}
       end)
 
-    %{foods: foods, candidates: candidates, status: status, enrichment: enrichment}
+    %{
+      foods: foods,
+      candidates: candidates,
+      status: status,
+      enrichment: enrichment,
+      amazon: Amazon.items(state["amazon"] || %{})
+    }
   end
 
   # A release can bring an EAN already discovered in production. Keep archived
@@ -107,8 +113,51 @@ defmodule Dispensa.Discovery do
 
   # No I/O while holding a SQL lock. Store new results only if the previous
   # cursor/version is still current, including when two releases briefly overlap.
-  def run(source, get \\ &Client.get/1)
+  def run("amazon"), do: run("amazon", &Client.amazon/1)
+  def run(source), do: run(source, &Client.get/1)
   def run("barcode", get), do: Off.batch(get)
+
+  # Reserve the week before any request. A retry or a second node cannot
+  # spend the allowance twice. No network calls under a database lock.
+  def run("amazon", get) do
+    key = @prefix <> "amazon"
+    Repo.insert!(%Kitchen{key: key, body: %{}}, on_conflict: :nothing)
+    doc = Repo.get!(Kitchen, key)
+    stamp = System.system_time(:second)
+    week = Date.utc_today() |> Date.beginning_of_week() |> Date.to_iso8601()
+    cursor = doc.body["cursor"] || 0
+
+    reserved =
+      Map.merge(doc.body, %{
+        "week" => week,
+        "attempt" => stamp,
+        "cursor" => cursor + 1,
+        "error" => true
+      })
+
+    with false <- doc.body["week"] == week,
+         {:ok, claim} <- Kitchen.save(doc, reserved) do
+      case Amazon.scan(doc.body, cursor, get) do
+        {:ok, items, checked} ->
+          next =
+            reserved
+            |> amazon_results(items, checked)
+            |> Map.merge(%{"success" => stamp, "error" => false})
+
+          save(claim, next, stamp, :ok)
+
+        {:partial, reason, items, checked} ->
+          save(claim, amazon_results(reserved, items, checked), stamp, {:error, reason})
+
+        {:error, reason} ->
+          save(claim, reserved, stamp, {:error, reason})
+      end
+    else
+      true -> :ok
+      :stale -> :ok
+      _ -> {:error, :database}
+    end
+  end
 
   def run(source, get) when source in ~w(index koro) do
     key = @prefix <> source
@@ -128,6 +177,10 @@ defmodule Dispensa.Discovery do
       {:error, reason} ->
         save(doc, Map.put(doc.body, "error", true), stamp, {:error, reason})
     end
+  end
+
+  defp amazon_results(state, items, checked) do
+    Map.merge(state, %{"items" => items, "checked" => checked, "count" => map_size(items)})
   end
 
   defp save(doc, body, stamp, result) do

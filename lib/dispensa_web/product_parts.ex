@@ -456,6 +456,7 @@ defmodule DispensaWeb.ProductParts do
       {"SpesaVeg, ODbL", food["index_source"]},
       {"Open Food Facts, ODbL (altri valori)", off},
       {"Fonte dei valori nutrizionali", food["nutrition_source"]},
+      {"Scheda del produttore", food["manufacturer_source"]},
       {"Foto degli ingredienti", food["ingredients_source"]},
       {"Formato indicato da #{food["store"]}", food["pack_source"]}
       | for({store, url} <- food["also_at"] || %{}, do: {"Scheda su #{store}", url})
@@ -469,6 +470,7 @@ defmodule DispensaWeb.ProductParts do
       String.contains?(url, "openfoodfacts.org/") -> "Open Food Facts, ODbL"
       String.contains?(url, "altroconsumo.it/") -> "Altroconsumo"
       String.contains?(url, "spesaveg.com/") -> "SpesaVeg, ODbL"
+      String.starts_with?(url, "https://www.amazon.it/dp/") -> "Inserzione Amazon.it"
       true -> "Scheda su #{food["store"]}"
     end
   end
