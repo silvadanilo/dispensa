@@ -108,6 +108,8 @@ defmodule Dispensa.Offers do
 
       book =
         for {id, recipe} <- recipes,
+            # A saved dish has its own list, with stricter rules.
+            is_nil(recipe["saved"]),
             recipe["name"] not in known,
             servable?(recipe, %{body | "stock" => stock}, slot, foods),
             asked?.(parts.(recipe)),

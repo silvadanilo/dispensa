@@ -317,7 +317,15 @@ defmodule Dispensa.InventionTest do
     assert length(find.(body, "lunch", %{home: true})) == 2
     refused = Map.put(body, "ratings", %{"sedanini" => 1})
     assert find.(refused, "lunch", %{}) == []
-    assert find.(put_in(body["plan"]["avoid"], ["tofu"]), "lunch", %{}) == []
+    avoiding = put_in(body["plan"]["avoid"], ["tofu"])
+    assert find.(avoiding, "lunch", %{}) == []
+    # Nor among the recipes found by their name.
+    ask = %{home: false, with: [], query: "golosa"}
+
+    found =
+      Dispensa.Offers.find(avoiding, @today, "lunch", meal.foods, body["recipes"], @today, ask)
+
+    assert found.book == []
     hated = Map.put(body, "recipe_ratings", %{dish["id"] => 1})
     assert find.(hated, "lunch", %{}) == [other["name"]]
 
