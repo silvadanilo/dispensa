@@ -173,6 +173,32 @@ defmodule DispensaWeb.TodayLiveTest do
     assert meal(today, "lunch") == changed
   end
 
+  test "a band keeps its place on the page and shares it with no other", %{
+    conn: conn,
+    today: today
+  } do
+    ready()
+    view = open(conn, "lunch")
+    names = fn -> view |> render() |> ids(".track", "id") end
+    before = names.()
+    [protein] = view |> render() |> ids(".track[data-from=tofu-affumicato]", "id")
+    [new | _] = alternatives(view, "P")
+    render_click(view, "piece", %{"from" => "tofu-affumicato", "to" => new})
+    assert Enum.sort(names.()) == Enum.sort(before)
+    assert has_element?(view, "##{protein}[data-from='#{new}']")
+
+    # The first product comes back from another device, beside the new one.
+    doc = Kitchen.load(:home)
+    path = ["weeks", Kitchen.week_id(today), "meals", key(today, "lunch"), "items"]
+    {:ok, _} = Kitchen.save(doc, put_in(doc.body, path ++ ["tofu-affumicato"], 90))
+    [base | _] = alternatives(view, "B")
+    render_click(view, "piece", %{"from" => "sedanini", "to" => base})
+    assert has_element?(view, "[data-toast=error]", "altro dispositivo")
+    assert [_, _, _, _] = after_all = names.()
+    assert after_all == Enum.uniq(after_all)
+    assert has_element?(view, "##{protein}[data-from='#{new}']")
+  end
+
   test "the alternatives respect votes and shops", %{conn: conn} do
     ready()
     [first, second | _] = alternatives(open(conn, "lunch"), "P")
@@ -308,11 +334,11 @@ defmodule DispensaWeb.TodayLiveTest do
     assert Kitchen.load(:home) == saved
   end
 
-  defp ids(html, selector) do
+  defp ids(html, selector, name \\ "phx-value-id") do
     html
     |> LazyHTML.from_document()
     |> LazyHTML.query(selector)
-    |> LazyHTML.attribute("phx-value-id")
+    |> LazyHTML.attribute(name)
   end
 
   test "quantities can be corrected and a product added or removed", %{conn: conn, today: today} do

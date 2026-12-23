@@ -141,6 +141,7 @@ const Chart = {
 // One band of the plate. Sliding it, or its arrows, brings in another product.
 const Track = {
   mounted() {
+    this.from = this.el.dataset.from
     this.place(false)
     this.el.addEventListener('scroll', () => {
       clearTimeout(this.timer)
@@ -149,7 +150,12 @@ const Track = {
     this.resize = new ResizeObserver(() => this.place(false))
     this.resize.observe(this.el)
   },
-  updated() { this.place(!still()) },
+  updated() {
+    // Same product, other neighbours: the band must not look as if it moved.
+    const same = this.from === this.el.dataset.from
+    this.from = this.el.dataset.from
+    this.place(!same && !still())
+  },
   destroyed() {
     clearTimeout(this.timer)
     this.resize.disconnect()

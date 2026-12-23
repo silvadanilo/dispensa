@@ -145,9 +145,9 @@ defmodule DispensaWeb.TodayLive do
     %{date: date, done: done}
   end
 
-  # Every piece can be changed by sliding its band. The order of the
-  # alternatives stays the same while the person looks through them. They start
-  # again when a vote, a shop or the time changes, here or on another device.
+  # Every piece can be changed by sliding its band. A band keeps its name on the
+  # page and the order of its products while the person looks through them. All
+  # start again when a vote, a shop or the time changes, here or elsewhere.
   defp tracks(%{assigns: %{current: %{state: state} = current}} = socket)
        when state in [:planned] do
     a = socket.assigns
@@ -159,15 +159,16 @@ defmodule DispensaWeb.TodayLive do
       socket
     else
       kitchen = kitchen(a, current)
-      last = if a.tracks[:for] == same, do: a.tracks[:lists] || %{}, else: %{}
+      turn = if a.tracks[:for] == same, do: a.tracks.turn + 1, else: 0
+      last = if turn > 0, do: a.tracks.lists, else: %{}
 
       lists =
-        for piece <- current.pieces, into: %{} do
-          known = Enum.find_value(last, fn {_, list} -> piece.id in list && list end)
-          {piece.id, Pieces.choices(kitchen, current.items, piece.id, known)}
+        for id <- ids, into: %{} do
+          {name, known} = last[id] || {"#{id}-#{turn}", nil}
+          {id, {name, Pieces.choices(kitchen, current.items, id, known)}}
         end
 
-      assign(socket, tracks: %{for: same, ids: ids, lists: lists})
+      assign(socket, tracks: %{for: same, ids: ids, lists: lists, turn: turn})
     end
   end
 
@@ -189,8 +190,10 @@ defmodule DispensaWeb.TodayLive do
   @doc "The bands of the current dish, each with the products that can be slid in."
   def bands(a) do
     for piece <- a.current.pieces do
+      {name, ids} = a.tracks.lists[piece.id]
+
       options =
-        for id <- (a.tracks[:lists] || %{})[piece.id] || [piece.id], food = a.foods[id] do
+        for id <- ids, food = a.foods[id] do
           info = Bands.info(food)
           same = id == piece.id
 
@@ -209,7 +212,8 @@ defmodule DispensaWeb.TodayLive do
           }
         end
 
-      Map.merge(piece, %{options: options, index: Enum.find_index(options, & &1.current) || 0})
+      index = Enum.find_index(options, & &1.current) || 0
+      Map.merge(piece, %{name: name, options: options, index: index})
     end
   end
 
@@ -239,11 +243,11 @@ defmodule DispensaWeb.TodayLive do
   defp act(event, _, s, %{current: nil}) when event in ~w(sheet time choose draft-save), do: s
 
   defp act("piece", %{"from" => from, "to" => to}, s, %{current: %{state: :planned} = m} = a) do
-    allowed = (a.tracks[:lists] || %{})[from] || []
+    {_, allowed} = track = a.tracks[:lists][from] || {nil, []}
 
     if to != from and to in allowed and is_map_key(m.items, from) do
       items = Pieces.replace(simple(a), m.items, from, to)
-      lists = a.tracks.lists |> Map.delete(from) |> Map.put(to, allowed)
+      lists = a.tracks.lists |> Map.delete(from) |> Map.put(to, track)
 
       s
       |> assign(tracks: %{a.tracks | lists: lists, ids: nil})
