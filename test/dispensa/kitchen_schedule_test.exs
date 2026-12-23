@@ -191,6 +191,8 @@ defmodule Dispensa.KitchenScheduleTest do
     assert {:ok, week} = Kitchen.generate(day, @week, @foods, @recipes, {:week, "15"})
     assert Kitchen.exceptions(week, @week) == %{}
     assert {:ok, changed} = schedule(week, %{@friday => "free"}, %{})
-    assert Kitchen.meals(changed, @week)["4-lunch"]["id"] == "free"
+    assert Kitchen.meal_mode(changed, @week, @friday) == "free"
+    # More time does not throw away a dish that is already chosen.
+    assert Kitchen.meals(changed, @week) == Kitchen.meals(week, @week)
   end
 end

@@ -48,6 +48,7 @@ defmodule Dispensa.Bands do
          roasted_broad_beans roasted_soy)a
   }
   @by_role for {band, roles} <- @roles, role <- roles, into: %{}, do: {role, band}
+  @spelled Map.new(@by_role, fn {role, _} -> {Atom.to_string(role), role} end)
   # When a product has several roles the most specific one decides the band.
   @priority @roles
             |> Enum.sort_by(fn {band, _} -> @order[band] end)
@@ -87,6 +88,9 @@ defmodule Dispensa.Bands do
   def order(band), do: Map.get(@order, band, 9)
   def many(band), do: List.keyfind(@bands, band, 0, {nil, nil, "Altro"}) |> elem(2)
 
+  @doc "A role as written in the product files, nil when there is no such role."
+  def role(name), do: @spelled[name]
+
   @doc "The word shown above a piece. Fruit is a vegetable only in the kitchen's drawers."
   def one(%{role: role}) when role in @fruit, do: "Frutta"
   def one(%{band: band}), do: List.keyfind(@bands, band, 0) |> elem(1)
@@ -100,6 +104,7 @@ defmodule Dispensa.Bands do
   * `band`, `role`, `label`: the piece it can be, `role` is nil when unknown;
   * `roles`: every culinary role, with its label;
   * `family`: the word used to look up pairings, such as "tofu affumicato";
+  * `eligible`: the label is complete enough to use it in a proposal;
   * `perishable`: once opened it has to be used within a few days;
   * `piece`: grams or millilitres of the smallest sealed part of the pack.
   """
@@ -138,6 +143,7 @@ defmodule Dispensa.Bands do
           label: nil,
           roles: [],
           family: nil,
+          eligible: false,
           perishable: false,
           piece: piece(food)
         }
@@ -151,6 +157,7 @@ defmodule Dispensa.Bands do
           label: label,
           roles: roles,
           family: family(role, label),
+          eligible: Ingredients.eligible?(food),
           perishable: role in @perishable and not frozen,
           piece: piece(food)
         }

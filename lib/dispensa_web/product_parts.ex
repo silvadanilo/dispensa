@@ -6,7 +6,7 @@ defmodule DispensaWeb.ProductParts do
   """
   use Phoenix.Component
 
-  import DispensaWeb.Display, except: [icon: 1]
+  import DispensaWeb.Display
   import DispensaWeb.Parts
 
   import Phoenix.LiveView, only: [put_flash: 3]

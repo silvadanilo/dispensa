@@ -51,9 +51,6 @@ defmodule DispensaWeb.Router do
       live "/andamento", TrendLive, :index
       live "/registra", HappenedLive, :index
       live "/impostazioni", SettingsLive, :index
-      live "/vecchia", HomeLive, :index
-      live "/correzioni", ChangesLive, :index
-      live "/fuori-menu", OffMenuLive, :index
     end
 
     live_session :private, on_mount: [{DispensaWeb.Auth, :require_kitchen}] do
@@ -61,7 +58,6 @@ defmodule DispensaWeb.Router do
       live "/piano", PlanLive, :index
       live "/importa", ImportLive, :index
       live "/preparazioni", PreparationLive, :index
-      live "/profilo", ProfileLive, :index
     end
 
     post "/configura-ai", AiController, :save

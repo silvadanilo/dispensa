@@ -94,8 +94,6 @@ defmodule Dispensa.Consultation do
     :ok
   end
 
-  def started?(%{body: body}), do: Enum.any?(body["messages"], &(&1["role"] == "user"))
-
   # A long answer must not be lost when the phone goes back in the pocket: the
   # task that asks also saves, and every open page is told.
 
@@ -512,6 +510,5 @@ defmodule Dispensa.Consultation do
   def label("gain"), do: "Aumentare"
   def label(time), do: Times.label(time)
 
-  def disclaimer, do: @professional
   def estimate(fields), do: Wellness.estimate(fields)
 end

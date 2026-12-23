@@ -21,6 +21,4 @@ defmodule Dispensa.MealKind do
   @floor %{"breakfast" => 200, "lunch" => 250, "dinner" => 250, "snack" => 90}
 
   def enough?(slot, %{kcal: kcal}), do: kcal >= @floor[slot]
-
-  def thresholds, do: %{kcal: @kcal, protein: @protein}
 end

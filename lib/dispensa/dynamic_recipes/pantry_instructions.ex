@@ -85,7 +85,7 @@ defmodule Dispensa.DynamicRecipes.PantryInstructions do
 
   def warm_fruit(label),
     do:
-      "Scalda #{article(label)} in un pentolino per un paio di minuti, finché rilascia il succo."
+      "Scalda #{article(label)} in un pentolino per un paio di minuti, finché esce un po’ di succo."
 
   @doc "Half of the fruit becomes the base of a bowl, the rest goes on top."
   def fruit_base("mela"),

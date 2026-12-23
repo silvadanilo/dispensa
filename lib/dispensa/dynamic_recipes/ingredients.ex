@@ -3,9 +3,9 @@ defmodule Dispensa.DynamicRecipes.Ingredients do
   Culinary roles for the shared catalogue. A role implies a usable form and
   unit, not just an ingredient mentioned somewhere in a product description.
   """
+  alias Dispensa.{Bands, Planner}
   alias Dispensa.Discovery.Screen
   alias Dispensa.DynamicRecipes.{Forms, PantryIngredients}
-  alias Dispensa.Planner
 
   @unsuitable ~r/\b(
     seitan | da\s+cuocere | previa\s+cottura | cottura\s+obbligatoria | terminare\s+la\s+cottura |
@@ -53,7 +53,7 @@ defmodule Dispensa.DynamicRecipes.Ingredients do
   # The words on some packages are not enough to recognise the product. When
   # one has been reviewed by hand, the catalogue says what it is.
   defp roles(_, _, %{"roles" => [_ | _] = roles}, _) do
-    for [role, label] <- roles, do: {String.to_existing_atom(role), label}
+    for [name, label] <- roles, role = Bands.role(name), do: {role, label}
   end
 
   defp roles(name, ingredients, food, pantry) do

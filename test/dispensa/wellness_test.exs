@@ -94,48 +94,4 @@ defmodule Dispensa.WellnessTest do
       assert reason =~ "professionista"
     end
   end
-
-  test "all admissible proposals match their energy and pass server-side validation" do
-    for activity <- ~w(sedentary light moderate high),
-        sex <- ~w(male female),
-        age <- [19, 42, 64],
-        {height, weight} <- [{131, 60}, {147, 40}, {157, 54.1}, {175, 80}, {188, 95}],
-        goal <- ~w(lose gain maintain),
-        {:ok, proposal} <- [
-          estimate(%{
-            "activity" => activity,
-            "sex" => sex,
-            "age" => age,
-            "goal" => goal,
-            "height" => height,
-            "weight" => weight
-          })
-        ] do
-      macros = Map.take(proposal, ~w(kcal protein carbs fat))
-      assert {:ok, ^macros} = Wellness.validate_targets(macros, proposal)
-
-      assert abs(4 * (macros["protein"] + macros["carbs"]) + 9 * macros["fat"] - macros["kcal"]) <=
-               2
-    end
-  end
-
-  test "rejects inconsistent edits and keeps fixed references server-side" do
-    assert {:ok, m} = estimate(%{})
-
-    for {field, value} <- [
-          {"kcal", "1234"},
-          {"protein", "240"},
-          {"carbs", "0"},
-          {"fat", "9,8"},
-          {"fat", nil}
-        ] do
-      assert {:error, _} = Wellness.validate_targets(Map.put(m, field, value), m)
-    end
-
-    assert {:ok, edited} = Wellness.validate_targets(%{m | "protein" => "96,5", "salt" => 100}, m)
-    assert edited["protein"] == 96.5
-    refute Map.has_key?(edited, "salt")
-    assert {:ok, lean} = estimate(%{"weight" => 66})
-    assert {:error, _} = Wellness.validate_targets(%{lean | "kcal" => lean["kcal"] - 30}, lean)
-  end
 end

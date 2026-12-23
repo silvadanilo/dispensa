@@ -1,6 +1,5 @@
 defmodule Dispensa.ProgressTest do
   use ExUnit.Case, async: true
-  import Phoenix.LiveViewTest
   alias Dispensa.Progress
 
   @body %{
@@ -49,16 +48,6 @@ defmodule Dispensa.ProgressTest do
     assert {:error, _} = Progress.record(%{}, today, %{"weight" => "80"})
   end
 
-  test "the latest profile or check-in date controls the fortnightly reminder" do
-    refute Progress.due?(%{}, ~D[2027-01-03])
-    refute Progress.due?(@body, ~D[2027-01-01])
-    assert Progress.due?(@body, ~D[2027-01-02])
-    {:ok, updated} = Progress.record(@body, ~D[2027-01-02], %{"hunger" => "high"})
-    refute Progress.due?(updated, ~D[2027-01-15])
-    assert Progress.due?(updated, ~D[2027-01-16])
-    refute Progress.due?(put_in(updated, ["profile", "saved_on"], "2027-01-10"), ~D[2027-01-16])
-  end
-
   test "check-in prompts reflect recurring hunger or energy reports in the last fortnight only" do
     day = ~D[2027-01-05]
 
@@ -91,9 +80,5 @@ defmodule Dispensa.ProgressTest do
     assert_in_delta result.recent.mean, 79.6, 0.001
     assert_in_delta result.previous.mean, 80.2, 0.001
     assert Progress.trend(history, Date.add(day, -7)).delta == nil
-    html = render_component(&DispensaWeb.Progress.panel/1, body: history, today: day)
-    assert html =~ "-0,6 kg"
-    assert html =~ "record-progress"
-    assert html =~ "review-progress"
   end
 end

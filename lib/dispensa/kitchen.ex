@@ -129,15 +129,6 @@ defmodule Dispensa.Kitchen do
 
   def meal_modes(body, week), do: Map.new(@keys, &{&1, meal_mode(body, week, &1)})
 
-  def day_modes(body, week) do
-    for day <- 0..6, into: %{} do
-      case Enum.uniq(Enum.map(@slots, &meal_mode(body, week, {day, &1}))) do
-        [mode] -> {day, mode}
-        _ -> {day, "mixed"}
-      end
-    end
-  end
-
   @doc """
   Edit the recurring timetable and the exceptions for one week together.
   Keys are {weekday, slot}. Only an explicit "inherit" removes an exception.

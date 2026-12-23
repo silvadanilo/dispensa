@@ -8,7 +8,7 @@ defmodule DispensaWeb.ProductsLive do
   use Phoenix.LiveView
   @behaviour DispensaWeb.Board
 
-  import DispensaWeb.Display, except: [icon: 1]
+  import DispensaWeb.Display
   import DispensaWeb.Parts
   import DispensaWeb.ProductParts, only: [product_sheet: 1, place: 1]
 
@@ -127,13 +127,13 @@ defmodule DispensaWeb.ProductsLive do
     pairs =
       for {id, food} <- a.foods,
           food["store"] != "Base",
-          is_nil(food["duplicate_of"]),
           is_nil(a.body["ratings"][id]),
           (a.body["stock"][id] || 0) <= 0,
           not is_map_key(a.body["foods"] || %{}, id),
           not Dispensa.Stores.outside?(food, preferred),
           Planner.suggestible_food?(id, food),
-          Plates.role?(Bands.info(food).role),
+          info = Bands.info(food),
+          info.eligible and Plates.role?(info.role),
           do: {food, nil}
 
     pairs

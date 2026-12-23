@@ -1,7 +1,7 @@
 defmodule Dispensa.Imports.VisionTest do
   use ExUnit.Case, async: false
 
-  alias Dispensa.{AiAccess, Interview, Kitchen, Repo}
+  alias Dispensa.{AiAccess, AiClient, Kitchen, Repo}
   alias Dispensa.Imports.{Jpeg, Review, Scan, Vision}
   alias Ecto.Adapters.SQL.Sandbox
 
@@ -21,14 +21,14 @@ defmodule Dispensa.Imports.VisionTest do
 
   setup do
     owner = Sandbox.start_owner!(Repo, shared: true)
-    previous = Application.fetch_env(:dispensa, Interview)
+    previous = Application.fetch_env(:dispensa, AiClient)
 
     on_exit(fn ->
       Sandbox.stop_owner(owner)
 
       case previous do
-        {:ok, config} -> Application.put_env(:dispensa, Interview, config)
-        :error -> Application.delete_env(:dispensa, Interview)
+        {:ok, config} -> Application.put_env(:dispensa, AiClient, config)
+        :error -> Application.delete_env(:dispensa, AiClient)
       end
     end)
 
@@ -49,7 +49,7 @@ defmodule Dispensa.Imports.VisionTest do
   end
 
   defp mock(reply, key \\ "test") do
-    Application.put_env(:dispensa, Interview,
+    Application.put_env(:dispensa, AiClient,
       api_key: key,
       transport: fn url, _, _, raw ->
         send(self(), {:api, url, Jason.decode!(raw)})
@@ -163,8 +163,8 @@ defmodule Dispensa.Imports.VisionTest do
       assert_receive {:api, _, _}
     end
 
-    assert {:error, "Limite giornaliero" <> _} =
-             Interview.chat(:home, [%{"role" => "user", "content" => "Ciao"}], %{}, nil)
+    params = %{instructions: "Conversa.", input: "Ciao", text: %{format: %{type: "text"}}}
+    assert {:error, "Limite giornaliero" <> _} = AiClient.interview(:home, params, 8192)
 
     assert {:error, "Limite giornaliero" <> _} = Vision.read(:home, @jpeg, :shelf)
     refute_received {:api, _, _}

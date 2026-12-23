@@ -7,7 +7,7 @@ defmodule DispensaWeb.PantryLive do
   use Phoenix.LiveView
   @behaviour DispensaWeb.Board
 
-  import DispensaWeb.Display, except: [icon: 1]
+  import DispensaWeb.Display
   import DispensaWeb.Parts
   import DispensaWeb.ProductParts, only: [product_sheet: 1, stepper: 1]
   alias Dispensa.{Bands, Dishes, Finder, Kitchen, Packs, Pieces, Planner, Times}

@@ -147,7 +147,7 @@ defmodule Dispensa.Pieces do
   defp allowed?(context, id, food, avoid) do
     body = context.body
 
-    Planner.suggestible_food?(id, food) and is_nil(food["duplicate_of"]) and
+    Planner.suggestible_food?(id, food) and Bands.info(food).eligible and
       body["ratings"][id] != 1 and id not in avoid and
       (not (context.stores["strict"] == true) or
          not Stores.outside?(food, context.stores["preferred"]) or

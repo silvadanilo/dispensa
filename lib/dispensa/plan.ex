@@ -23,18 +23,22 @@ defmodule Dispensa.Plan do
 
   @doc """
   The ranges a plan for this person must respect, or a message when the plan
-  belongs to a professional. The energy range is wider than the starting
-  estimate: the consultation chooses inside it.
+  belongs to a professional. A first decision stays within 10% of the starting
+  estimate and 15% of the energy that keeps the weight. A correction based on
+  the weight actually measured (`measured: true`) follows the second rule only,
+  because the estimate itself can be wrong for one person.
   """
-  def limits(fields) do
+  def limits(fields, opts \\ []) do
     with {:ok, estimate} <- Wellness.estimate(fields) do
       maintenance = estimate["maintenance"]
+      start = estimate["kcal"]
       kg = estimate["weight_kg"]
+      {least, most} = if opts[:measured], do: {0, 9999}, else: {start * 0.9, start * 1.1}
 
       {:ok,
        %{
-         "kcal_min" => max(estimate["min_kcal"], ceil(maintenance * 0.85)),
-         "kcal_max" => min(estimate["max_kcal"], floor(maintenance * 1.15)),
+         "kcal_min" => Enum.max([estimate["min_kcal"], ceil(maintenance * 0.85), ceil(least)]),
+         "kcal_max" => Enum.min([estimate["max_kcal"], floor(maintenance * 1.15), floor(most)]),
          "mantenimento" => maintenance,
          "proteine_min" => ceil(0.83 * kg),
          "proteine_max" => floor(2 * kg),
@@ -459,7 +463,7 @@ defmodule Dispensa.Plan do
   def adjust(body, kcal, today) do
     with %{} = plan <- body["plan"],
          %{} = fields <- body["profile"],
-         {:ok, limits} <- limits(fields) do
+         {:ok, limits} <- limits(fields, measured: true) do
       draft =
         plan
         |> Map.put("kcal", kcal)

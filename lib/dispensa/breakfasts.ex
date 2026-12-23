@@ -12,7 +12,7 @@ defmodule Dispensa.Breakfasts do
   Flavours that nobody mixes, such as cocoa and kiwi, are never combined;
   classic pairs, such as pears and walnuts, are proposed first.
   """
-  alias Dispensa.{Bands, Menu, Planner, Season}
+  alias Dispensa.{Bands, Costs, Menu, Planner, Season, Stock}
   alias Dispensa.DynamicRecipes.PantryInstructions
 
   # A piece: the roles that can fill it and how many products share a week.
@@ -87,6 +87,11 @@ defmodule Dispensa.Breakfasts do
     avoid_ids: MapSet.new(),
     familiar: MapSet.new(),
     stores: %{},
+    use_soon: %{},
+    expiries: %{},
+    first_day: 0,
+    prices: %{},
+    remaining: nil,
     month: nil,
     seed: 0
   }
@@ -94,8 +99,18 @@ defmodule Dispensa.Breakfasts do
   @doc "The dishes to choose from for the request of `Dispensa.Menu.plan/3`, by ID."
   def candidates(foods, opts) do
     opts = Map.merge(@defaults, Map.reject(Map.new(opts), fn {_, v} -> is_nil(v) end))
-    opts = %{opts | month: opts.month || Date.utc_today().month}
-    slots = for {_, slot} <- opts[:requested] || [{0, "breakfast"}, {0, "snack"}], do: slot
+    requested = opts[:requested] || [{0, "breakfast"}, {0, "snack"}]
+    slots = for {_, slot} <- requested, do: slot
+    first = requested |> Enum.map(&elem(&1, 0)) |> Enum.min(fn -> 0 end) |> max(opts.first_day)
+
+    # What will have expired by then is not at home any more.
+    opts = %{
+      opts
+      | month: opts.month || Date.utc_today().month,
+        first_day: first,
+        stock: Stock.on_day(opts.stock, first, opts)
+    }
+
     pools = pools(foods, opts)
 
     for {slot, id, total, parts} <- @patterns,
@@ -114,7 +129,7 @@ defmodule Dispensa.Breakfasts do
     by_role =
       for {id, food} <- foods,
           info = index[id],
-          info.roles != [],
+          info.eligible,
           usable?(id, food, shops[id], opts),
           {role, label} <- info.roles,
           reduce: %{} do
@@ -141,27 +156,33 @@ defmodule Dispensa.Breakfasts do
          (opts.stock[id] || 0) > 0)
   end
 
-  # At home first, then votes, known products and the season; the rest in turns.
+  # At home first, above all what will not wait. Then votes, shops, season
+  # and what is known to cost less, when there is a budget. The rest in turns.
   defp rank(id, food, info, shop, opts) do
     vote = opts.ratings[id] || if(id in opts.likes, do: 4, else: 3)
+    home = (opts.stock[id] || 0) > 0
+    day = opts.expiries[id]
+    soon = is_map_key(opts.use_soon, id) or (is_integer(day) and (day - opts.first_day) in 0..6)
 
-    {(opts.stock[id] || 0) <= 0, -vote, match?({:out, _}, shop),
-     not Season.in_season?(food, info, opts.month), id not in opts.familiar,
-     :erlang.phash2({opts.seed, id})}
+    {not home, not (home and soon), -vote, match?({:out, _}, shop),
+     not Season.in_season?(food, info, opts.month), Costs.rank(food, opts),
+     id not in opts.familiar, :erlang.phash2({opts.seed, id})}
   end
 
   # One product for each word: two brands of oat flakes are the same breakfast.
+  # A cocoa muesli and a plain one are not: only the second goes with a mango.
   defp few(options, piece, count) do
-    distinct = options |> Enum.sort_by(& &1.rank) |> Enum.uniq_by(&kind(piece, &1.word))
+    distinct =
+      options |> Enum.sort_by(& &1.rank) |> Enum.uniq_by(&{kind(piece, &1.word), &1.tags})
+
     kept = Enum.take(distinct, count)
 
     also =
       cond do
         # Bananas go with almost everything and are always in season.
         piece == :fruit -> Enum.filter(distinct, &(&1.word == "banana"))
-        # The plain one takes any fruit.
-        piece == :yogurt -> Enum.take(Enum.filter(distinct, &(&1.tags == [])), 1)
-        true -> []
+        # The plain one goes with any flavour.
+        true -> Enum.take(Enum.filter(distinct, &(&1.tags == [])), 1)
       end
 
     # Some plans ask for a lot of protein: one of the choices always helps.
@@ -173,7 +194,7 @@ defmodule Dispensa.Breakfasts do
   defp kind(_, word), do: word
 
   defp protein(%{food: f, rank: rank}) do
-    {elem(rank, 2), -(f["protein"] || 0) / max(f["kcal"] || 1, 1), rank}
+    {elem(rank, 3), -(f["protein"] || 0) / max(f["kcal"] || 1, 1), rank}
   end
 
   # ----------------------------------------------------------------- dishes
@@ -360,7 +381,12 @@ defmodule Dispensa.Breakfasts do
 
   defp word(:drink, label), do: "bevanda di #{label}"
   defp word(:cereal, "corn flakes"), do: "corn flakes"
-  defp word(:cereal, label), do: label |> String.split() |> hd()
+
+  defp word(:cereal, label) do
+    kind = label |> String.split() |> hd()
+    if label =~ ~r/cacao|cioccolat/iu, do: "#{kind} al cacao", else: kind
+  end
+
   defp word(:cakes, label), do: label |> String.split() |> Enum.take(3) |> Enum.join(" ")
   defp word(:hummus, "hummus piccante"), do: "hummus piccante"
 

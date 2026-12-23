@@ -21,7 +21,7 @@ defmodule Dispensa.Menu do
   Hard rules are never traded: locked meals, votes of "Mai", the vegan screen,
   the time available, strict shops, clashing pairs.
   """
-  alias Dispensa.{Bands, MealKind, Pairings, Planner, Plates, Portions, Season, Taste}
+  alias Dispensa.{Bands, Costs, MealKind, Pairings, Planner, Plates, Portions, Season, Taste}
 
   @slots ~w(breakfast lunch snack dinner)
   @main ~w(lunch dinner)
@@ -275,7 +275,7 @@ defmodule Dispensa.Menu do
     for {id, f} <- ctx.foods,
         i = ctx.info[id],
         i.band in ~w(P V B T U),
-        i.role != nil and Plates.role?(i.role),
+        i.eligible and Plates.role?(i.role),
         Planner.suggestible_food?(id, f),
         opts.ratings[id] != 1,
         id not in opts.avoid_ids,
@@ -320,7 +320,7 @@ defmodule Dispensa.Menu do
       keep: home or vote in [4, 5],
       rank:
         {not home, -(vote || 3), id not in ctx.opts.familiar, match?({:out, _}, ctx.shop[id]),
-         f["estimated"] == true, :erlang.phash2({ctx.opts.seed, id})}
+         Costs.rank(f, ctx.opts), f["estimated"] == true, :erlang.phash2({ctx.opts.seed, id})}
     }
   end
 

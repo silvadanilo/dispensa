@@ -121,7 +121,8 @@ defmodule Dispensa.KitchenTest do
     assert Kitchen.meals(next, @week) ==
              Map.merge(old, %{
                "0-lunch" => %{"id" => "quick"},
-               "0-dinner" => %{"id" => "slow"},
+               # With more time the dish already chosen is still good.
+               "0-dinner" => @meal,
                "5-lunch" => %{"id" => "quick"}
              })
 
@@ -138,7 +139,7 @@ defmodule Dispensa.KitchenTest do
     assert {:ok, regenerated} = Kitchen.generate(next, @week, @foods, recipes)
     assert Kitchen.meal_modes(regenerated, @week) == Kitchen.meal_modes(next, @week)
     assert Kitchen.meals(regenerated, @week)["0-lunch"] == %{"id" => "quick"}
-    assert Kitchen.meals(regenerated, @week)["0-dinner"] == %{"id" => "slow"}
+    assert Kitchen.meals(regenerated, @week)["0-dinner"]["id"] in ~w(bowl slow)
   end
 
   test "a single unavailable replacement prevents a partial batch of time changes" do
@@ -165,7 +166,6 @@ defmodule Dispensa.KitchenTest do
     previous = %{"0-lunch" => portion, "3-lunch" => pinned, "3-dinner" => logged}
     body = with_meals(previous) |> put_in(["targets", "mode"], "free")
     body = put_in(body, ["weeks", @week, "modes", "1-snack"], "5")
-    assert %{0 => "free", 1 => "mixed"} = Kitchen.day_modes(body, @week)
 
     assert {:ok, next} =
              Kitchen.generate(
@@ -178,8 +178,10 @@ defmodule Dispensa.KitchenTest do
 
     assert Kitchen.meals(next, @week) == Map.put(previous, "2-lunch", @meal)
 
-    assert %{0 => "free", 1 => "mixed", 2 => "15", 3 => "5", 4 => "free"} =
-             Kitchen.day_modes(next, @week)
+    for {day, time} <- %{0 => "free", 2 => "15", 3 => "5", 4 => "free"},
+        slot <- Kitchen.slots() do
+      assert Kitchen.meal_mode(next, @week, {day, slot}) == time
+    end
 
     assert Kitchen.meal_mode(next, @week, {1, "snack"}) == "5"
     assert next["targets"] == body["targets"]

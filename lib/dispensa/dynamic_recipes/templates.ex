@@ -446,11 +446,11 @@ defmodule Dispensa.DynamicRecipes.Templates do
      ]}
   end
 
-  defp instructions("panino-edamame", [bread, _, _, _, _, _]) do
-    {"Panino con edamame al limone e pomodorini (#{bread})",
+  defp instructions("panino-edamame", [bread, _, leaves, _, _, _]) do
+    {"Panino con edamame al limone, pomodorini e #{leaves} (#{bread})",
      [
        "Sgocciola gli edamame già cotti e sgusciati. Schiacciali grossolanamente con una forchetta, poi condiscili con olio e succo di limone.",
-       "Lava i pomodorini, tagliali a fettine e scolali. Fodera il pane con le foglie di insalata già lavata per trattenere i succhi.",
+       "Lava i pomodorini, tagliali a fettine e scolali. Fodera il pane con #{leaves} già pronta da mangiare, che trattiene i succhi.",
        "Distribuisci il composto di edamame sul pane, premilo leggermente e aggiungi i pomodorini. Chiudi il panino e taglialo in due."
      ]}
   end

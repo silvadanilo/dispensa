@@ -1,6 +1,6 @@
 defmodule Dispensa.StoresTest do
   use ExUnit.Case, async: true
-  alias Dispensa.{Kitchen, Planner, Repo, Stores}
+  alias Dispensa.{Kitchen, Planner, Repo, Stores, Times}
   alias Ecto.Adapters.SQL.Sandbox
 
   test "legacy household keeps its state, new scopes share no preferences or stock" do
@@ -65,14 +65,14 @@ defmodule Dispensa.StoresTest do
     refute plan.(options, ["Coop"], true, %{"KoRo" => 249})
   end
 
-  test "strict Lidl, Esselunga and Tigros fill all 28 meals in every cooking mode without KoRo" do
+  test "strict Lidl, Esselunga and Tigros fill all 28 meals at every pace without KoRo" do
     foods = Kitchen.catalog("catalog")
     recipes = Kitchen.catalog("recipes")
     shops = ~w(Lidl Esselunga Tigros)
     body = Map.put(Kitchen.initial(), "stores", %{"preferred" => shops, "strict" => true})
     week = "2026-12-14"
 
-    for mode <- ~w(any instant express cook) do
+    for mode <- ~w(5 15 30 free) do
       {:ok, planned} = Kitchen.generate(body, week, foods, recipes, {:week, mode})
       recipes = Map.merge(recipes, planned["recipes"])
       meals = Kitchen.meals(planned, week)
@@ -82,9 +82,7 @@ defmodule Dispensa.StoresTest do
         breakfast = Map.fetch!(meals, Kitchen.key({day, "breakfast"}))
         recipe = Map.fetch!(recipes, breakfast["id"])
         assert "breakfast" in recipe["slots"]
-
-        assert mode in ["any", recipe["mode"]] or
-                 (mode == "express" and recipe["mode"] == "instant")
+        assert recipe["total"] <= (Times.limit(mode) || 999)
       end
 
       assert Stores.outside_items(Kitchen.sum(meals, recipes), foods, shops) == []

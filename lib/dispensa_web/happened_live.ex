@@ -6,7 +6,7 @@ defmodule DispensaWeb.HappenedLive do
   use Phoenix.LiveView
   @behaviour DispensaWeb.Board
 
-  import DispensaWeb.Display, except: [icon: 1]
+  import DispensaWeb.Display
   import DispensaWeb.Parts
   alias Dispensa.{AiAccess, Bands, Consultation, Extras, Happened, Kitchen}
   alias DispensaWeb.{Auth, Board, TodayLive}

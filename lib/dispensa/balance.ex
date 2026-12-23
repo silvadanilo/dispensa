@@ -153,7 +153,7 @@ defmodule Dispensa.Balance do
          {:intake, %{days: days} = intake} when days >= 14 <-
            {:intake, intake(body, foods, recipes, today)},
          fields = Map.put(profile, "weight", Float.round(trend.now, 1)),
-         {:ok, limits} <- Plan.limits(fields) do
+         {:ok, limits} <- Plan.limits(fields, measured: true) do
       used = intake.kcal - trend.weekly / 7 * @kcal_per_kg
       correct(plan, limits, used)
     else

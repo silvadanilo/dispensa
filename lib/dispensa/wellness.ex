@@ -24,7 +24,6 @@ defmodule Dispensa.Wellness do
   @review "Per questo profilo serve una valutazione con un professionista della nutrizione. Dispensa non propone obiettivi automatici."
   @incomplete "Controlla età, statura in centimetri, peso in chili, sesso per la formula, attività e obiettivo."
   @flags ~w(caution clinical pregnant pregnancy breastfeeding eating_disorder)
-  @macros ~w(kcal protein fat carbs)
 
   @doc "Estimate daily values from six explicit inputs. The basal key holds predicted REE."
   @spec estimate(map()) :: {:ok, map()} | {:error, String.t()}
@@ -114,47 +113,6 @@ defmodule Dispensa.Wellness do
       {:error, @review}
     end
   end
-
-  @doc """
-  Validate edits against the server-side result of estimate/1. Returns only
-  the four editable targets. Salt and fibre retain their separate meanings.
-  """
-  @spec validate_targets(map(), map()) :: {:ok, map()} | {:error, String.t()}
-  def validate_targets(
-        t,
-        %{"kcal" => initial, "maintenance" => maintenance, "weight_kg" => kg} = estimate
-      )
-      when is_map(t) and is_integer(initial) and is_integer(maintenance) and is_number(kg) do
-    parsed = Map.new(@macros, fn k -> {k, number(t[k])} end)
-    %{"kcal" => energy, "protein" => p, "fat" => f, "carbs" => c} = parsed
-
-    cond do
-      Enum.any?(Map.values(parsed), &(is_nil(&1) or &1 <= 0)) ->
-        {:error, "Inserisci calorie, proteine, grassi e carboidrati con valori positivi."}
-
-      energy < Map.get(estimate, "min_kcal", 1500) or energy > Map.get(estimate, "max_kcal", 4500) or
-        abs(energy - initial) > initial * 0.1 or
-          abs(energy - maintenance) > maintenance * 0.15 ->
-        {:error,
-         "La modifica delle calorie è fuori dall’intervallo della stima. Rivedi il profilo."}
-
-      p < 0.83 * kg or p > 2 * kg ->
-        {:error, "Controlla le proteine. La proposta consente da 0,83 a 2 g per kg di peso."}
-
-      abs(4 * (p + c) + 9 * f - energy) > energy * 0.03 ->
-        {:error,
-         "Le calorie non corrispondono ai macro. Conta 4 kcal/g per proteine e carboidrati e 9 kcal/g per grassi."}
-
-      9 * f < 0.20 * energy or 9 * f > 0.35 * energy or
-        4 * c < 0.45 * energy or 4 * c > 0.60 * energy ->
-        {:error, "Verifica le quote di energia da grassi (20–35%) e carboidrati (45–60%)."}
-
-      true ->
-        {:ok, parsed}
-    end
-  end
-
-  def validate_targets(_, _), do: {:error, @incomplete}
 
   defp decimal(v), do: v |> Float.to_string() |> String.replace(".", ",")
 

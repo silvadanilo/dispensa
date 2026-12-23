@@ -128,7 +128,8 @@ defmodule Dispensa.NutrientsTest do
     foods = Map.values(Kitchen.catalog("catalog"))
 
     for key <- ~w(salt fiber) do
-      rows = Enum.filter(foods, &is_number(&1[key]))
+      # Loose fruit and vegetables have no label: their values are averages.
+      rows = Enum.filter(foods, &(is_number(&1[key]) and &1["estimated"] != true))
       assert length(rows) >= 370
       assert length(rows) < length(foods)
 

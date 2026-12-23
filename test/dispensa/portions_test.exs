@@ -1,7 +1,7 @@
 defmodule Dispensa.PortionsTest do
   use ExUnit.Case, async: true
 
-  alias Dispensa.{Intake, Kitchen, Planner, Portions}
+  alias Dispensa.{Intake, Kitchen, Planner, Portions, Times}
 
   @week "2026-12-14"
   @label %{"store" => "Base", "kcal" => 240, "protein" => 13, "fat" => 8, "carbs" => 29}
@@ -30,18 +30,19 @@ defmodule Dispensa.PortionsTest do
     assert Kitchen.initial()["targets"]["gluten"]
   end
 
-  test "confirmed targets adapt the week's actual ingredients and respect the cooking mode" do
+  test "confirmed targets adapt the week's actual ingredients and respect the time available" do
     foods = Kitchen.catalog("catalog")
     recipes = Kitchen.catalog("recipes")
 
-    for {energy, protein, fat, mode} <- [{1600, 88, 48, "instant"}, {3500, 180, 100, "cook"}] do
+    for {energy, protein, fat, mode} <- [{1600, 88, 48, "5"}, {3500, 180, 100, "free"}] do
       body = profile(energy, protein, fat, mode)
       assert {:ok, next} = Kitchen.generate(body, @week, foods, recipes)
       assert {:ok, ^next} = Kitchen.generate(body, @week, foods, recipes)
       recipes = Map.merge(recipes, next["recipes"])
       plan = Kitchen.meals(next, @week)
       assert map_size(plan) == 28
-      assert Enum.all?(plan, fn {_, m} -> recipes[m["id"]]["mode"] == mode end)
+      limit = Times.limit(mode) || 999
+      assert Enum.all?(plan, fn {_, m} -> recipes[m["id"]]["total"] <= limit end)
       assert Enum.any?(plan, fn {_, m} -> m["items"] != nil end)
       total = Planner.totals(foods, Kitchen.sum(plan, recipes))
       assert_in_delta total.kcal / 7, energy, energy * 0.04
@@ -52,7 +53,7 @@ defmodule Dispensa.PortionsTest do
   test "regenerating with changed targets preserves all locked portions and stock deductions" do
     foods = Kitchen.catalog("catalog")
     recipes = Kitchen.catalog("recipes")
-    initial = profile(1600, 88, 48, "any")
+    initial = profile(1600, 88, 48, "free")
     {:ok, first} = Kitchen.generate(initial, @week, foods, recipes)
     [eaten, pinned | _] = for {k, m} <- Kitchen.meals(first, @week), m["items"], do: k
     items = Kitchen.meals(first, @week)[eaten]["items"]
@@ -62,7 +63,7 @@ defmodule Dispensa.PortionsTest do
       |> put_in(["weeks", @week, "meals", pinned, "pin"], true)
       |> Map.put("stock", items)
       |> Kitchen.toggle_done(@week, eaten, recipes)
-      |> Map.put("targets", profile(3000, 165, 90, "any")["targets"])
+      |> Map.put("targets", profile(3000, 165, 90, "free")["targets"])
 
     assert Enum.all?(locked["stock"], fn {_, q} -> q == 0 end)
     assert {:ok, revised} = Kitchen.generate(locked, @week, foods, recipes)

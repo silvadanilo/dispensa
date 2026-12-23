@@ -3,7 +3,7 @@ defmodule DispensaWeb.ImportVisionLiveTest do
   import Phoenix.ConnTest
   import Phoenix.LiveViewTest
 
-  alias Dispensa.{AiAccess, Interview, Kitchen, Repo}
+  alias Dispensa.{AiAccess, AiClient, Kitchen, Repo}
   alias Ecto.Adapters.SQL.Sandbox
 
   @endpoint DispensaWeb.Endpoint
@@ -15,14 +15,14 @@ defmodule DispensaWeb.ImportVisionLiveTest do
 
   setup do
     owner = Sandbox.start_owner!(Repo, shared: true)
-    previous = Application.fetch_env(:dispensa, Interview)
+    previous = Application.fetch_env(:dispensa, AiClient)
 
     on_exit(fn ->
       Sandbox.stop_owner(owner)
 
       case previous do
-        {:ok, config} -> Application.put_env(:dispensa, Interview, config)
-        :error -> Application.delete_env(:dispensa, Interview)
+        {:ok, config} -> Application.put_env(:dispensa, AiClient, config)
+        :error -> Application.delete_env(:dispensa, AiClient)
       end
     end)
 
@@ -46,7 +46,7 @@ defmodule DispensaWeb.ImportVisionLiveTest do
        })}
     end
 
-    Application.put_env(:dispensa, Interview, api_key: "test", transport: transport)
+    Application.put_env(:dispensa, AiClient, api_key: "test", transport: transport)
 
     conn =
       post(build_conn(), "/login", %{"password" => Application.fetch_env!(:dispensa, :password)})

@@ -6,7 +6,7 @@ defmodule DispensaWeb.TodayLive do
   use Phoenix.LiveView
   @behaviour DispensaWeb.Board
 
-  import DispensaWeb.Display, except: [icon: 1]
+  import DispensaWeb.Display
   import DispensaWeb.Parts
   import DispensaWeb.MealParts
 

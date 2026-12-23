@@ -7,7 +7,7 @@ defmodule DispensaWeb.TrendLive do
   use Phoenix.LiveView
   @behaviour DispensaWeb.Board
 
-  import DispensaWeb.Display, except: [icon: 1]
+  import DispensaWeb.Display
   import DispensaWeb.Parts
   alias Dispensa.{Balance, Kitchen, Pieces, Plan, Product, Progress, Swaps}
   alias DispensaWeb.Board

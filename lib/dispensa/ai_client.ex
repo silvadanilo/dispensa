@@ -173,7 +173,7 @@ defmodule Dispensa.AiClient do
   defp bill({:error, _} = error, _, maximum), do: {error, maximum}
 
   defp option(name, default),
-    do: Application.get_env(:dispensa, Dispensa.Interview, [])[name] || default
+    do: Application.get_env(:dispensa, __MODULE__, [])[name] || default
 
   defp key do
     value = option(:api_key, nil) || Dispensa.AiAccess.api_key()

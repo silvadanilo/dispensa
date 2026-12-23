@@ -104,28 +104,4 @@ defmodule Dispensa.Taste do
   defp weight(true, _), do: @again
   defp weight(_, true), do: @again_technique
   defp weight(_, _), do: 0.0
-
-  @doc "The signals behind a proposal, in the words shown to the person."
-  def reasons(body, recipes, foods, week, recipe, day) do
-    taste = build(body, recipes, foods, week)
-    vote = body["recipe_ratings"][recipe["id"]]
-    pair = Map.get(taste.pairs, pair_key(taste, recipe, foods), 0.0)
-    technique = Map.get(taste.techniques, recipe["template"], 0.0)
-
-    [
-      vote in [4, 5] && "Gli hai dato #{vote} stelle.",
-      is_nil(vote) && pair > 0 && "Hai apprezzato un piatto con gli stessi prodotti principali.",
-      is_nil(vote) && pair <= 0 && technique > 0 &&
-        "Hai apprezzato altri piatti preparati in modo simile.",
-      (recent(taste, recipe["original_id"] || recipe["id"], nil, day) == 0 and
-         repeated?(body, recipe["id"])) && "Non lo mangi da più di due settimane."
-    ]
-    |> Enum.filter(&is_binary/1)
-  end
-
-  defp repeated?(body, id) do
-    Enum.any?(body["weeks"] || %{}, fn {_, week} ->
-      Enum.any?(week["meals"] || %{}, fn {_, meal} -> meal["done"] && meal["id"] == id end)
-    end)
-  end
 end

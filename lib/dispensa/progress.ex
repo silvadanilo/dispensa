@@ -52,16 +52,6 @@ defmodule Dispensa.Progress do
 
   defp read_weight(_), do: :invalid
 
-  def due?(body, %Date{} = today) do
-    with date when is_binary(date) <- get_in(body, ["profile", "saved_on"]),
-         last <- Enum.max([date | Map.keys(body["progress"] || %{})]),
-         {:ok, check} <- Date.from_iso8601(last) do
-      Date.diff(today, check) >= 14
-    else
-      _ -> false
-    end
-  end
-
   @doc "Only use measurements at least as recent as the saved profile for a new proposal."
   def latest(body) do
     saved_on = get_in(body, ["profile", "saved_on"]) || ""
