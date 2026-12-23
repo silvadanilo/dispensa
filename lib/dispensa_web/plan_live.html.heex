@@ -32,6 +32,9 @@
         <p :if={@edit == :mano}>
           Dai tuoi dati ricavo un punto di partenza prudente. È una stima per persone adulte in salute, tra 19 e 64 anni.
         </p>
+        <p :if={@caution} class="caution" role="status">
+          Nella conversazione è emersa una situazione da valutare con un medico o un professionista. Per questo non parto da una stima.
+        </p>
         <p :if={@edit == :concordati}>
           Qui i numeri li decidi con chi ti segue. Dispensa costruisce i menù su questi, senza correggerli.
         </p>
@@ -43,7 +46,11 @@
         >
           Ho già i valori, concordati con un professionista
         </.link>
-        <.link :if={@edit == :concordati} patch="/piano?modifica=mano" class="text-btn">
+        <.link
+          :if={@edit == :concordati and !@caution}
+          patch="/piano?modifica=mano"
+          class="text-btn"
+        >
           Preferisco partire da una stima
         </.link>
         <p class="muted">
@@ -60,7 +67,9 @@
         <.link :if={@ai} navigate="/consulenza" class="primary wide">
           Parlane con il consulente
         </.link>
-        <.link patch="/piano?modifica=mano" class="secondary wide">Modifica a mano</.link>
+        <.link :if={!@caution} patch="/piano?modifica=mano" class="secondary wide">
+          Modifica a mano
+        </.link>
         <.link patch="/piano?modifica=concordati" class="text-btn">
           Inserisci valori concordati con un professionista
         </.link>

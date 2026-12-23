@@ -59,6 +59,9 @@ defmodule Dispensa.Consultation do
     Repo.get(__MODULE__, key(scope)) || %__MODULE__{kitchen: key(scope), body: empty()}
   end
 
+  @doc "Whether the conversation came to a situation that needs a professional."
+  def caution?(scope), do: load(scope).body["caution"] == true
+
   def empty do
     %{
       "messages" => [%{"role" => "assistant", "text" => @opening, "chips" => @starters}],

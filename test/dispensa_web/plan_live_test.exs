@@ -68,6 +68,45 @@ defmodule DispensaWeb.PlanLiveTest do
     end
   end
 
+  defp caution do
+    talk = Consultation.load(:home)
+    {:ok, _} = Consultation.save(talk, Map.put(talk.body, "caution", true))
+  end
+
+  test "after a caution only the values agreed with a professional are left", %{conn: conn} do
+    caution()
+
+    for query <- ["", "?modifica=mano", "?modifica=concordati"] do
+      view = open(conn, query)
+      assert has_element?(view, "h1", "Valori concordati")
+      assert has_element?(view, ".caution", "medico o un professionista")
+      refute has_element?(view, "a[href='/piano?modifica=mano']")
+      render_click(view, "draft-plan", fields())
+      refute has_element?(view, "h1", "Ecco il piano")
+    end
+
+    view = open(conn)
+    view |> form("#piano-form", @agreed) |> render_submit()
+    view |> element("button[phx-click=accept]") |> render_click()
+    assert body()["plan"]["source"] == "concordato"
+
+    view = open(conn)
+    assert has_element?(view, "h1", "Il piano")
+    refute has_element?(view, "a[href='/piano?modifica=mano']")
+  end
+
+  test "an estimate on the screen is worth nothing after a caution", %{conn: conn} do
+    view = open(conn)
+    view |> form("#piano-form", fields()) |> render_submit()
+    assert has_element?(view, "h1", "Ecco il piano")
+    caution()
+    view |> element("button[phx-click=accept]") |> render_click()
+    assert body()["plan"] == nil
+    assert has_element?(view, "h1", "Valori concordati")
+    render_click(view, "accept")
+    assert body()["plan"] == nil
+  end
+
   test "values agreed elsewhere are used as they are, when they add up", %{conn: conn} do
     view = open(conn, "?modifica=concordati")
 

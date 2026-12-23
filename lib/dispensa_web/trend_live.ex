@@ -17,11 +17,9 @@ defmodule DispensaWeb.TrendLive do
 
   @impl true
   def mount(_params, _session, socket) do
-    caution = caution?(socket.assigns.scope)
+    caution = Consultation.caution?(socket.assigns.scope)
     {:ok, Board.open(socket, page_title: "Andamento", dish: nil, open: false, caution: caution)}
   end
-
-  defp caution?(scope), do: Consultation.load(scope).body["caution"] == true
 
   @impl true
   def handle_params(_, _uri, socket),
@@ -164,7 +162,7 @@ defmodule DispensaWeb.TrendLive do
 
   defp act("proposal", %{"answer" => "yes"}, s, %{proposal: {:change, change}} = a) do
     # The consultation may have found a caution after this page was opened.
-    if caution?(a.scope),
+    if Consultation.caution?(a.scope),
       do: s |> assign(caution: true) |> Board.reload(),
       else: correct(s, a, change.kcal)
   end
