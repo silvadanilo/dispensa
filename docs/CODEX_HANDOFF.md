@@ -2,6 +2,10 @@
 
 Ultima verifica del 23 dicembre 2026. Questa pagina integra il [README](../README.md). Verificare sempre i riferimenti Git prima di riprendere il lavoro. Le sezioni numerate riportano lo storico.
 
+## Ricerca al singolare, 23 dicembre 2026
+
+Ramo `fix/ricerca-singolare`, unito in `master` con la [PR 19](https://github.com/silvadanilo/dispensa/pull/19) dopo il via libera; l’esito del deploy è nelle run di GitHub Actions. In **Quantità → Aggiungi un prodotto** «cotoletta» non trovava nulla, perché la ricerca confrontava solo le lettere scritte: ora vale anche una parola intera con la stessa radice. Restano solo i primi otto risultati, ordinati per presenza in casa e lunghezza del nome: con una marca («vemondo») un nome lungo resta escluso.
+
 ## Integrazione catalogo OFF, negozi e Amazon, 23 dicembre 2026
 
 Per `master` dopo il via libera: `feature/scoperte-amazon-prodotti` `f106aa6` integrato con `4ca8d93` in `e93e73b`, poi con `2f94778` (PR 18). Conservati la seconda proteina, i tempi per prodotto e le cotolette Vemondo intere. La preparazione delle verdure fresche comprende il taglio. Totale: 2.347 schede, 2.301 con ruolo idoneo. La [migrazione dei negozi](../priv/repo/migrations/20261223000002_restore_off_shops.exs) è l’unica nuova; la scansione Amazon rimane disattivata per impostazione predefinita. Per il rilascio verificare [GitHub Actions](https://github.com/silvadanilo/dispensa/actions/workflows/dokku-deploy.yml).

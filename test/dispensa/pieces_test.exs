@@ -74,6 +74,19 @@ defmodule Dispensa.PiecesTest do
     assert items["cotolette-vemondo"] == 100
   end
 
+  test "the search by hand finds singular and plural", %{kitchen: kitchen} do
+    found = fn query ->
+      %{query: query, foods: kitchen.foods, draft: %{}, body: kitchen.body}
+      |> DispensaWeb.TodayLive.products()
+      |> Enum.map(& &1["id"])
+    end
+
+    assert "cotolette-vemondo" in found.("cotoletta")
+    assert "cotolette-vemondo" in found.("cotoletta vemondo")
+    assert "cotolette-vemondo" in found.("Cotolette impanate")
+    assert found.("cotolettina") == []
+  end
+
   test "looking through the same piece never moves the list", %{kitchen: kitchen} do
     items = %{"tofu-affumicato" => 180, "broccoli" => 200, "riso" => 80}
     list = Pieces.choices(kitchen, items, "riso")
