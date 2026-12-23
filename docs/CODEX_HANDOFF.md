@@ -11,7 +11,7 @@ Ramo `claude/project-thread-171brj` da `6ec8834`, da rivedere in pull request. I
 - **Tecniche già scritte.** Pasta, gnocchi, cous cous, falafel, tempeh con contorno e secondo con hummus avevano da 5 a 10 minuti in più degli stessi piatti composti a pezzi.
 - **Nomi.** Zucchine e melanzane grigliate si chiamavano funghi, il kimchi sottaceti. Un piatto rimasto senza proteina ripeteva la verdura: «Zucchine con zucchine».
 
-**Verifiche.** Elixir 1.18.4, OTP 27, PostgreSQL locale isolato, quattro partizioni: 672 test superati. Le prove nuove, eseguite sul codice pubblicato, falliscono dove devono. Con una dispensa finta di sedici prodotti i piatti possibili in 15 minuti passano da 12 a 44. Le [misure del menù](MENU.md#misure) restano uguali o migliorano di poco. Chromium a 412 px con dati sintetici: i sedanini sono il primo piatto dell’elenco, 15 minuti, nessun errore in console. Nessun piatto è stato cucinato per prova.
+**Verifiche.** Elixir 1.18.4, OTP 27, PostgreSQL locale isolato, quattro partizioni: 672 test superati. Le prove nuove, eseguite sul codice pubblicato, falliscono dove devono. Con una dispensa finta di sedici prodotti i piatti possibili in 15 minuti passano da 12 a 44. Nelle [misure del menù](MENU.md#misure) prodotti, confezioni e varietà cambiano di poco, il giorno più lontano dall’obiettivo passa da 3,7% a 2,5% per la persona di riferimento. Chromium a 412 px con dati sintetici: i sedanini sono il primo piatto dell’elenco, 15 minuti, nessun errore in console. Nessun piatto è stato cucinato per prova.
 
 ## Correzioni dopo la prima prova, 23 dicembre 2026
 

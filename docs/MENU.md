@@ -96,9 +96,9 @@ MIX_ENV=test mix run --no-start scripts/verify_menu.exs --seeds 16
 
 | Persona di prova | Prodotti | Confezioni | Piatti diversi su 14 | Settimana | Giorno più lontano | Proteine del giorno più basso |
 |---|---:|---:|---:|---:|---:|---:|
-| 2.450 kcal, Esselunga e Tigros | 23,9 | 45,6 | 12,9 | 0,4% | 2,7% | 88% |
-| 2.100 kcal, Esselunga e Tigros | 24,0 | 46,0 | 13,2 | 0,5% | 2,5% | 89% |
-| 2.450 kcal, solo Lidl | 24,1 | 44,5 | 12,8 | 0,7% | 2,7% | 86% |
+| 2.450 kcal, Esselunga e Tigros | 24,4 | 46,8 | 13,4 | 0,4% | 2,5% | 88% |
+| 2.100 kcal, Esselunga e Tigros | 24,4 | 44,5 | 13,0 | 0,4% | 2,5% | 88% |
+| 2.450 kcal, solo Lidl | 24,6 | 44,1 | 12,4 | 0,5% | 2,6% | 86% |
 
 Le confezioni sono tante perché molti prodotti si vendono in buste o vasetti da una porzione. Dalla seconda settimana la lista si accorcia con quello che è rimasto in casa. Sul container di sviluppo una settimana richiede da 1,5 a 2,5 secondi, l’elenco dei piatti con le sole scorte circa 0,2 e quello completo tra 0,4 e 0,7. I test usano una ricerca più breve (`config :dispensa, Dispensa.Menu, steps: 600`) e controllano le regole. Le prove sulla qualità di una settimana stanno in [menu_search_test.exs](../test/dispensa/menu_search_test.exs) e usano la ricerca dell’app.
 
