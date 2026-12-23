@@ -174,7 +174,7 @@ input[type=date]{appearance:none}
   height:60px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
   color:var(--muted);font-size:13px;line-height:1.2;font-weight:600;font-stretch:90%;text-decoration:none;
 }
-.tabs a[aria-current=page]{color:var(--ink)}
+.tabs a[aria-current=page]:not(.plus){color:var(--ink)}
 .tabs svg{width:26px;height:26px}
 .tabs .plus{justify-self:center;width:60px;border-radius:30px;background:var(--red);color:#fff}
 .tabs .plus svg{width:30px;height:30px}

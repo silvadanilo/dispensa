@@ -391,26 +391,18 @@ defmodule Dispensa.Kitchen do
         do: put_in(body, ["weeks", week, "meals", key, "pin"], false),
         else: body
 
-    # Two products of the same kind make two dishes with the same name: only
-    # one is shown, and the search goes on for a few more turns.
-    1..(2 * count)
-    |> Enum.reduce_while({[], List.wrap(meal["id"])}, fn i, {ideas, avoid} ->
-      request = put_in(body, ["weeks", week, "seed"], body["weeks"][week]["seed"] + 7 * i)
-      change = {:swap, k, nil, false}
+    request = request(body, week, foods, recipes, {:swap, k, nil, false}, today, [])
+    {opts, recipes} = proposals(body, week, foods, recipes, request)
 
-      with true <- length(ideas) < count,
-           {:ok, draft} <- plan(request, week, foods, recipes, change, today, avoid: avoid) do
-        meal = meals(draft, week)[key]
-        recipe = recipes[meal["id"]] || draft["recipes"][meal["id"]]
-        known = Enum.any?(ideas, &(&1.recipe["name"] == recipe["name"]))
-        ideas = if known, do: ideas, else: [%{meal: meal, recipe: recipe} | ideas]
-        {:cont, {ideas, [meal["id"] | avoid]}}
-      else
-        _ -> {:halt, {ideas, avoid}}
-      end
+    foods
+    |> Menu.choices(Map.values(recipes) ++ request.snapshots, opts, 2 * count)
+    |> Enum.map(fn %{meals: %{^k => serving}, recipes: composed} ->
+      recipe = composed[serving.id] || recipes[serving.id]
+      %{meal: planned_meal(recipe, serving, false), recipe: recipe}
     end)
-    |> elem(0)
-    |> Enum.reverse()
+    # Two products of the same kind make two dishes with the same name.
+    |> Enum.uniq_by(& &1.recipe["name"])
+    |> Enum.take(count)
   end
 
   @doc """
@@ -505,7 +497,9 @@ defmodule Dispensa.Kitchen do
     for {id, q} <- amounts, Stock.quantity(left.left[id] || 0) < q, do: id
   end
 
-  defp plan(body, week, foods, recipes, change, today, filters \\ []) do
+  # What the engine has to know for a change: which meals to fill, with how
+  # much time, around which dishes that must stay.
+  defp request(body, week, foods, recipes, change, today, filters) do
     prev = body["weeks"][week] || empty_week(week)
 
     seed = prev["seed"] + 1
@@ -612,14 +606,27 @@ defmodule Dispensa.Kitchen do
       consumed_keys: for({k, m} <- locked, m["done"], do: k)
     }
 
-    opts = Map.merge(opts, hints)
+    %{
+      opts: Map.merge(opts, hints),
+      prev: prev,
+      modes: modes,
+      times: times,
+      locked: locked,
+      snapshots: snapshots,
+      stock_only: stock_only
+    }
+  end
+
+  defp plan(body, week, foods, recipes, change, today, filters \\ []) do
+    request = request(body, week, foods, recipes, change, today, filters)
+    %{opts: opts, prev: prev, modes: modes, locked: locked, stock_only: stock_only} = request
 
     {plan, recipes} =
       if stock_only,
-        do: from_pantry(body, foods, recipes, snapshots, opts, filters),
-        else: from_menu(body, week, foods, recipes, snapshots, times, opts)
+        do: from_pantry(body, foods, recipes, request, filters),
+        else: from_menu(body, week, foods, recipes, request)
 
-    with :ok <- check_plan(change, plan, opts, old) do
+    with :ok <- check_plan(change, plan, opts, prev["meals"]) do
       # A missing historical product can keep a lock out of the optimiser.
       # Always preserve the saved meal in that case, including on a swap.
       retained = Map.new(locked, fn {k, meal} -> {key(k), meal} end)
@@ -627,13 +634,13 @@ defmodule Dispensa.Kitchen do
       cooked = if stock_only, do: %{}, else: Map.new(mirror(body, opts.requested), &swap/1)
 
       next =
-        for {k, serving} <- plan, not Map.has_key?(locks, k), into: retained do
+        for {k, serving} <- plan, not Map.has_key?(opts.locks, k), into: retained do
           meal = planned_meal(recipes[serving.id], serving, stock_only)
           from = cooked[k]
           {key(k), if(from, do: Map.put(meal, "ready", "#{week}/#{key(from)}"), else: meal)}
         end
 
-      week_plan = Map.merge(prev, %{"meals" => next, "modes" => modes, "seed" => seed})
+      week_plan = Map.merge(prev, %{"meals" => next, "modes" => modes, "seed" => opts.seed})
 
       body =
         Enum.reduce(next, body, fn {_, meal}, acc ->
@@ -653,7 +660,7 @@ defmodule Dispensa.Kitchen do
 
   # Only what is at home, for one meal: the pantry generator also knows how to
   # use remainders and to adapt the directions to them.
-  defp from_pantry(body, foods, recipes, snapshots, opts, filters) do
+  defp from_pantry(body, foods, recipes, %{opts: opts, snapshots: snapshots}, filters) do
     opts =
       Map.merge(opts, %{
         stock_only: true,
@@ -668,7 +675,14 @@ defmodule Dispensa.Kitchen do
   end
 
   # The usual proposal: few packs that combine, following the plan.
-  defp from_menu(body, week, foods, recipes, snapshots, times, opts) do
+  defp from_menu(body, week, foods, recipes, request) do
+    {opts, recipes} = proposals(body, week, foods, recipes, request)
+    result = Menu.plan(foods, Map.values(recipes) ++ request.snapshots, opts)
+    {result.meals, Map.merge(recipes, result.recipes)}
+  end
+
+  # The wishes of the plan, and the whole dishes that can be cooked.
+  defp proposals(body, week, foods, recipes, %{opts: opts, times: times}) do
     opts =
       opts
       |> Map.merge(Plan.options(body, foods))
@@ -687,8 +701,7 @@ defmodule Dispensa.Kitchen do
       |> DynamicRecipes.expand(foods, body, false, Map.put(opts, :skip, Breakfasts.replaces()))
       |> Map.merge(Breakfasts.candidates(foods, opts))
 
-    result = Menu.plan(foods, Map.values(recipes) ++ snapshots, opts)
-    {result.meals, Map.merge(recipes, result.recipes)}
+    {opts, recipes}
   end
 
   # The plan can ask to cook on weekday evenings for the next lunch as well.

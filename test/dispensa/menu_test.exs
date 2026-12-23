@@ -199,6 +199,46 @@ defmodule Dispensa.MenuTest do
     assert_in_delta monday.kcal, goal, 0.1 * goal
   end
 
+  test "other dishes for a meal are real alternatives, within its time and the votes", c do
+    ideas = fn body, key -> Kitchen.ideas(body, @week, key, c.foods, c.recipes, @today, 5) end
+    now = Kitchen.meals(c.week, @week)["0-lunch"]["id"]
+    known = Map.merge(c.recipes, c.week["recipes"])
+
+    for key <- ~w(0-breakfast 0-lunch 3-snack 2-dinner) do
+      found = ideas.(c.week, key)
+      names = for idea <- found, do: idea.recipe["name"]
+      assert length(found) == 5 and names == Enum.uniq(names)
+      refute known[Kitchen.meals(c.week, @week)[key]["id"]]["name"] in names
+
+      for idea <- found do
+        assert idea.recipe["total"] <= 60
+        assert Enum.all?(Map.keys(idea.meal["items"]), &c.foods[&1])
+      end
+    end
+
+    lunches = ideas.(c.week, "0-lunch")
+    assert Enum.all?(lunches, &(&1.recipe["total"] <= 15 and &1.recipe["id"] != now))
+
+    # Five dishes and at least four different things to build them around.
+    leads =
+      for idea <- lunches do
+        idea.meal["items"]
+        |> Enum.map(fn {id, q} -> {Bands.info(c.foods[id]), q} end)
+        |> Enum.filter(fn {info, _} -> info.band in ~w(P U) end)
+        |> Enum.max_by(&elem(&1, 1), fn -> {%{family: nil}, 0} end)
+        |> elem(0)
+        |> Map.fetch!(:family)
+      end
+
+    assert leads |> Enum.uniq() |> length() >= 4
+
+    # A product voted «Mai» does not come back through this door either.
+    [first | _] = lunches
+    {never, _} = Enum.max_by(first.meal["items"], &elem(&1, 1))
+    voted = put_in(c.week, ["ratings", never], 1)
+    refute Enum.any?(ideas.(voted, "0-lunch"), &is_map_key(&1.meal["items"], never))
+  end
+
   test "a time nobody can respect leaves the meal open instead of breaking the rule", c do
     foods = Map.take(c.foods, ~w(tempeh riso funghi))
     body = put_in(c.body, ["weekly_modes", "0-dinner"], "5")

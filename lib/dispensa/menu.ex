@@ -106,6 +106,28 @@ defmodule Dispensa.Menu do
     output(ctx, state)
   end
 
+  @doc """
+  Other dishes for the only meal of `opts.requested`, best first: the best plate
+  around each protein and the best serving of each whole dish, chosen so that
+  they do not resemble each other. Same shape as `plan/3`, one for each dish.
+  """
+  def choices(foods, recipes, opts, count) do
+    ctx = prepare(foods, recipes, opts)
+
+    case ctx.free do
+      {n} ->
+        state = locked(ctx)
+        cost = fn meal -> change(ctx, state, [{n, meal}]).total end
+
+        (best_plates(ctx, n, cost) ++ best_servings(ctx, n, cost))
+        |> different(count)
+        |> Enum.map(&output(ctx, %{meals: %{n => &1}}))
+
+      _ ->
+        []
+    end
+  end
+
   @doc "The cost of a finished plan and its parts, for tests and measurements."
   def explain(foods, recipes, opts) do
     ctx = prepare(foods, recipes, opts)
@@ -669,7 +691,8 @@ defmodule Dispensa.Menu do
     })
   end
 
-  defp start(ctx) do
+  # The week with nothing but the meals that cannot change.
+  defp locked(ctx) do
     fixed =
       for {key, id} <- ctx.opts.locks, r = ctx.recipes[id], into: %{} do
         parts = for {food, q} <- r["items"], is_map_key(ctx.foods, food), do: {food, q}
@@ -717,14 +740,17 @@ defmodule Dispensa.Menu do
       total: 0.0
     }
 
-    state = change(ctx, empty, Map.to_list(fixed))
+    change(ctx, empty, Map.to_list(fixed))
+  end
+
+  # A sensible first menu: the best of a few random dishes for each meal.
+  defp start(ctx) do
     rng = :rand.seed_s(:exsss, {ctx.opts.seed + 1, 15_485_863, 32_452_843})
 
-    # A sensible first menu: the best of a few random dishes for each meal.
     {state, _} =
       ctx.free
       |> Tuple.to_list()
-      |> Enum.reduce({state, rng}, fn n, {state, rng} ->
+      |> Enum.reduce({locked(ctx), rng}, fn n, {state, rng} ->
         {options, rng} =
           Enum.map_reduce(1..12, rng, fn _, rng -> random_meal(ctx, n, rng) end)
 
@@ -1601,6 +1627,110 @@ defmodule Dispensa.Menu do
           do: Map.put(pieces, band, {o, 0})
 
     Enum.reject(Enum.map(sizes ++ fewer ++ more, &plate(ctx, n, &1)), &is_nil/1)
+  end
+
+  # ---------------------------------------------------------- other dishes
+
+  # The proteins worth a try, a dozen kinds, each with the product that suits
+  # this week best.
+  defp best_plates(ctx, n, cost) when rem(n, 2) == 1 do
+    pool = ctx.pools[ctx.limits[n]]
+
+    leads =
+      for band <- ~w(P U), o <- Tuple.to_list(pool[band]), i <- sizes(o) do
+        {q, sum} = elem(o.sizes, i)
+        alone = %{id: nil, dish: [o.id], kind: [o.id], parts: [{o.id, q}], sum: sum, score: 0.0}
+        alone = Map.merge(alone, %{pieces: nil, whole: true, p: o.family, v: nil, b: nil})
+        {cost.(alone), o.family, %{band => {o, i}}}
+      end
+
+    leads
+    |> Enum.sort_by(fn {cost, family, _} -> {cost, family} end)
+    |> Enum.uniq_by(&elem(&1, 1))
+    |> Enum.take(12)
+    |> Enum.flat_map(fn {_, _, pieces} -> plates_around(ctx, n, pool, cost, pieces) end)
+  end
+
+  defp best_plates(_, _, _), do: []
+
+  # The other pieces are chosen one at a time, twice. Around the best plate come
+  # those with another vegetable or another base.
+  defp plates_around(ctx, n, pool, cost, pieces) do
+    best = fn pieces, band ->
+      pieces |> with_piece(pool, band) |> ranked(ctx, n, cost) |> List.first({nil, nil, pieces})
+    end
+
+    {lead, side} = if is_map_key(pieces, "U"), do: {"U", []}, else: {"P", ["V"]}
+    bands = side ++ ["B", "T", lead] ++ side ++ ["B", "T"]
+    pieces = Enum.reduce(bands, pieces, fn band, pieces -> elem(best.(pieces, band), 2) end)
+
+    several = fn band ->
+      pieces
+      |> with_piece(pool, band)
+      |> ranked(ctx, n, cost)
+      |> Enum.uniq_by(fn {_, _, pieces} -> family(pieces[band]) end)
+      |> Enum.take(3)
+      |> Enum.map(fn {_, _, pieces} -> pieces[band] end)
+    end
+
+    vegetables = if side == [], do: [nil], else: several.("V")
+
+    for v <- vegetables, b <- several.("B") do
+      for {band, piece} <- [{"V", v}, {"B", b}], reduce: pieces do
+        pieces -> if piece, do: Map.put(pieces, band, piece), else: Map.delete(pieces, band)
+      end
+    end
+    |> ranked(ctx, n, cost)
+    |> Enum.map(fn {cost, meal, _} -> {cost, meal} end)
+  end
+
+  # The same pieces with every option of a band. The protein only changes serving.
+  defp with_piece(pieces, pool, band) do
+    options = if band in @optional, do: Tuple.to_list(pool[band]), else: [elem(pieces[band], 0)]
+    others = for o <- options, i <- sizes(o), do: Map.put(pieces, band, {o, i})
+    if band in @optional, do: [Map.delete(pieces, band) | others], else: others
+  end
+
+  defp ranked(options, ctx, n, cost) do
+    for(pieces <- options, meal = plate(ctx, n, pieces), do: {cost.(meal), meal, pieces})
+    |> Enum.sort_by(fn {cost, meal, _} -> {cost, meal.dish} end)
+  end
+
+  defp sizes(o), do: 0..(tuple_size(o.sizes) - 1)
+
+  defp best_servings(ctx, n, cost) do
+    for dish <- Tuple.to_list(ctx.whole[n]) do
+      dish.servings
+      |> Tuple.to_list()
+      |> Enum.map(&{cost.(&1), &1})
+      |> Enum.min_by(&elem(&1, 0))
+    end
+  end
+
+  # Something else for real: after each choice, what resembles it waits.
+  defp different(options, count) do
+    {chosen, _} =
+      Enum.reduce(1..count, {[], options}, fn
+        _, {chosen, []} ->
+          {chosen, []}
+
+        _, {chosen, left} ->
+          {_, meal} =
+            best =
+            Enum.min_by(left, fn {cost, meal} ->
+              {Enum.reduce(chosen, cost, &(&2 + alike(&1, meal))), meal.dish}
+            end)
+
+          {[meal | chosen], List.delete(left, best)}
+      end)
+
+    Enum.reverse(chosen)
+  end
+
+  defp alike(a, b) do
+    for {key, weight} <- [p: 14.0, kind: 9.0, v: 10.0, b: 6.0], reduce: 0.0 do
+      sum -> if a[key] && a[key] == b[key], do: sum + weight, else: sum
+    end
   end
 
   # ----------------------------------------------------------------- output

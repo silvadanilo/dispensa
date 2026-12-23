@@ -103,7 +103,11 @@ defmodule Dispensa.Breakfasts do
   def candidates(foods, opts) do
     opts = Map.merge(@defaults, Map.reject(Map.new(opts), fn {_, v} -> is_nil(v) end))
     requested = opts[:requested] || [{0, "breakfast"}, {0, "snack"}]
-    slots = for {_, slot} <- requested, do: slot
+    slots = for {_, slot} <- requested, slot in ~w(breakfast snack), uniq: true, do: slot
+    if slots == [], do: %{}, else: for_slots(slots, foods, requested, opts)
+  end
+
+  defp for_slots(slots, foods, requested, opts) do
     first = requested |> Enum.map(&elem(&1, 0)) |> Enum.min(fn -> 0 end) |> max(opts.first_day)
 
     # What will have expired by then is not at home any more.
