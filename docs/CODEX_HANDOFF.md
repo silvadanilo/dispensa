@@ -4,7 +4,7 @@ Ultima verifica del 23 dicembre 2026. Questa pagina integra il [README](../READM
 
 ## Cotolette a pezzi, 23 dicembre 2026
 
-Ramo `feat/cotolette-a-pezzi`, in pull request. Non ancora su `master`. La confezione ha due cotolette da 100 g: la scheda lo dice nel nome e ha `whole_pieces`, quindi le porzioni sono 100 o 200 g e a mano se ne aggiunge una. Vale solo per i prodotti con quel campo.
+Ramo `feat/cotolette-a-pezzi`, unito in `master` con la [PR 18](https://github.com/silvadanilo/dispensa/pull/18) dopo il via libera; l’esito del deploy è nelle run di GitHub Actions. La confezione ha due cotolette da 100 g: la scheda lo dice nel nome e ha `whole_pieces`, quindi le porzioni sono 100 o 200 g e a mano se ne aggiunge una. Vale solo per i prodotti con quel campo.
 
 ## Cotolette impanate Vemondo, 23 dicembre 2026
 
