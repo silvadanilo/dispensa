@@ -11,7 +11,7 @@ defmodule Dispensa.Plates do
   Fresh food is served in halves, thirds or whole packs, because that is how it
   is bought and finished. Dry food is weighed.
   """
-  alias Dispensa.{Bands, Portions}
+  alias Dispensa.{Bands, Packs, Portions}
   alias Dispensa.DynamicRecipes.{Components, Composer}
 
   @main ~w(lunch dinner)
@@ -156,6 +156,11 @@ defmodule Dispensa.Plates do
 
       whole && Portions.whole_pack(food) ->
         [Portions.whole_pack(food)]
+
+      # Counted whole, such as a cutlet: one, or two when there is room for them.
+      food["whole_pieces"] && Packs.piece(food) ->
+        one = Packs.piece(food)
+        [one | for(two <- [2 * one], two <= high, do: two)]
 
       is_number(pack) and (info.perishable or info.band in ["U", "V"]) ->
         case for {a, b} <- @fractions, q = pack * a / b, q >= low and q <= high, do: tidy(q) do

@@ -69,6 +69,11 @@ defmodule Dispensa.PiecesTest do
     assert Pieces.add(kitchen, items, "tempeh")["tempeh"] < led
   end
 
+  test "a cutlet added by hand is one, not two", %{kitchen: kitchen} do
+    items = Pieces.add(kitchen, %{"broccoli" => 200}, "cotolette-vemondo")
+    assert items["cotolette-vemondo"] == 100
+  end
+
   test "looking through the same piece never moves the list", %{kitchen: kitchen} do
     items = %{"tofu-affumicato" => 180, "broccoli" => 200, "riso" => 80}
     list = Pieces.choices(kitchen, items, "riso")
