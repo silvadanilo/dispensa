@@ -328,7 +328,10 @@ defmodule Dispensa.Plates do
     roles = ordered |> Enum.map(fn {_, info, _} -> known(info.role) end) |> Enum.uniq()
 
     structure =
-      if Enum.any?(pieces, &match?({_, %{band: "U"}, _}, &1)), do: "zuppa", else: "piatto"
+      if Enum.any?(pieces, &match?({_, %{band: "U"}, _}, &1)) and
+           not Enum.any?(pieces, &match?({_, %{role: :marinara}, _}, &1)),
+         do: "zuppa",
+         else: "piatto"
 
     {_, steps} =
       Composer.directions(%{structure: structure, roles: Enum.map(roles, &{&1, 0})}, labels)

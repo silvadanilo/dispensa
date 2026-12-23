@@ -1,0 +1,65 @@
+/* La settimana */
+.week-head{display:flex;align-items:center;justify-content:space-between;padding:max(10px,env(safe-area-inset-top,0px)) 8px 4px;text-align:center}
+.week-head h1{font-size:30px}
+.week-head p{color:var(--muted);font-size:15px}
+.fresh{margin-top:8px;padding:18px 20px;background:var(--band);color:var(--on-band);display:grid;gap:6px}
+.week-bar{padding:12px 20px 14px;display:grid;gap:14px}
+.week-bar .figures{justify-content:space-between;gap:12px}
+.week-bar .big{font-size:32px}
+.week-bar small{font-size:13px;line-height:1.2;max-width:14ch}
+.week-packs{display:grid;gap:2px;text-decoration:none;align-content:start}
+.week-packs small{text-decoration:underline;text-underline-offset:3px}
+.week-tools{display:flex;justify-content:space-between;gap:8px}
+.moving{position:sticky;z-index:6;top:0;padding:12px 20px;background:var(--fill);color:var(--on-fill);font-weight:600}
+.day{border-top:1px solid var(--line)}
+.day-head{width:100%;display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:14px 20px 6px;text-align:left}
+.day-head h2{font-size:24px;font-stretch:78%;font-weight:800}
+.day-head h2 span{font-weight:600;color:var(--muted)}
+.day-head small{color:var(--muted);font-variant-numeric:tabular-nums}
+.day-head small.due{color:var(--red);font-weight:700}
+.folded .day-head{padding-block:12px}
+.folded .day-head h2{font-size:18px}
+.is-today>.day-head h2{color:var(--red)}
+.week-meal{display:flex;align-items:center;gap:2px;padding:0 8px 0 18px;min-height:70px}
+.week-meal+.week-meal{border-top:1px solid var(--line)}
+.week-meal.selected{background:var(--yellow);color:#16171a}
+.week-meal .meal-link{min-height:70px;padding-block:9px;text-align:left}
+.week-meal .text{flex:1;min-width:0;display:grid;gap:1px}
+.week-meal .text b{font-size:16px;line-height:1.2;font-weight:600;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.week-meal .text b.quiet{font-weight:400;color:var(--muted)}
+.week-meal .text small{display:flex;align-items:center;gap:4px;font-size:13px;line-height:1.25;color:var(--muted)}
+.week-meal.selected small{color:inherit}
+.week-meal.eaten .plate,.week-meal.eaten .text{opacity:.62}
+.time-chip{flex:none;display:inline-flex;align-items:center;gap:5px;min-width:62px;min-height:44px;justify-content:center;padding:0 9px;border-radius:12px;background:var(--pebble);font-size:14px;font-weight:600;font-stretch:88%}
+.week-end{padding-top:20px}
+
+.times-view{display:grid;gap:14px;padding-bottom:6px}
+.times-grid{width:calc(100% - 24px);margin:0 12px;border-collapse:separate;border-spacing:4px;table-layout:fixed}
+.times-grid thead td{width:44px}
+.times-grid thead button{width:100%;min-height:40px;font-size:13px;font-weight:600;font-stretch:80%;text-decoration:underline;text-underline-offset:3px}
+.times-grid tbody th{text-align:left;font-size:14px;line-height:1.1;font-weight:600}
+.times-grid tbody th span{display:block;font-weight:400;color:var(--muted)}
+.times-grid .is-today th{color:var(--red)}
+.times-grid td button{position:relative;width:100%;min-height:52px;border-radius:10px;background:var(--pebble);font-size:17px;line-height:1.1;font-weight:700;font-stretch:84%}
+.times-grid [data-time="15"]{background:color-mix(in srgb,var(--yellow) 38%,var(--page))}
+.times-grid [data-time="30"]{background:color-mix(in srgb,var(--yellow) 72%,var(--page));color:#16171a}
+.times-grid [data-time=free]{background:var(--yellow);color:#16171a;font-size:14px}
+.times-grid [data-time=out],.times-grid [data-time=skip]{background:none;border:1.5px dashed var(--dim);color:var(--muted);font-size:14px}
+.times-grid .only-here::after{content:"";position:absolute;top:6px;right:6px;width:7px;height:7px;border-radius:4px;background:var(--red)}
+
+@media(max-width:1099px){.folded .day-meals{display:none}}
+@media(min-width:1100px){
+  .week-bar{grid-template-columns:1fr auto;align-items:end}
+  .week-bar .figures{justify-content:flex-start;gap:40px}
+  .days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:1px;margin:0 20px;border:1px solid var(--line);border-radius:18px;overflow:hidden;background:var(--line)}
+  .day{border:0;background:var(--page)}
+  .day-head{flex-direction:column;gap:2px;padding:14px 12px 10px;min-height:76px}
+  .day-head h2,.folded .day-head h2{font-size:22px}
+  .week-meal{flex-direction:column;align-items:stretch;gap:8px;padding:12px;min-height:236px;border-top:1px solid var(--line)}
+  .week-meal .meal-link{flex-direction:column;align-items:flex-start;gap:8px;min-height:0;padding:0}
+  .week-meal .meal-link .plate{width:64px;height:64px}
+  .week-meal .text b{-webkit-line-clamp:4;font-size:15px}
+  .time-chip{align-self:start}
+  .times-grid{max-width:760px}
+  .week-end{max-width:460px}
+}

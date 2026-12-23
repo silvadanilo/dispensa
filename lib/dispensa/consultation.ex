@@ -29,6 +29,7 @@ defmodule Dispensa.Consultation do
   @history 40
   @max_text 2000
   @max_output 8192
+  @patience 150
   @metrics ~w(age height weight sex activity goal)
   @unexpected "Non ho ricevuto una risposta completa. Riprova tra poco: la conversazione è salva."
   @professional "Per la tua situazione il piano va deciso con un medico o un professionista della nutrizione. Quando avrai i valori concordati puoi inserirli a mano: Dispensa costruirà i menù su quelli."
@@ -95,6 +96,33 @@ defmodule Dispensa.Consultation do
 
   def started?(%{body: body}), do: Enum.any?(body["messages"], &(&1["role"] == "user"))
 
+  # A long answer must not be lost when the phone goes back in the pocket: the
+  # task that asks also saves, and every open page is told.
+
+  def subscribe(scope), do: Phoenix.PubSub.subscribe(Dispensa.PubSub, topic(scope))
+  defp topic(scope), do: "consultation:" <> key(scope)
+
+  @doc "Ask for the next reply, save it and tell the open pages."
+  def answer(scope, %__MODULE__{} = doc, kitchen, foods, today) do
+    with {:ok, body} <- reply(scope, doc.body, kitchen, foods, today),
+         {:ok, saved} <- save(doc, Map.delete(body, "asked_at")) do
+      Phoenix.PubSub.broadcast(Dispensa.PubSub, topic(scope), {:consultation, saved.version})
+      {:ok, saved}
+    else
+      :stale -> {:error, "La conversazione è cambiata in un’altra scheda."}
+      {:error, message} when is_binary(message) -> {:error, message}
+      _ -> {:error, @unexpected}
+    end
+  end
+
+  @doc "Whether an answer was asked a moment ago and may still arrive."
+  def pending?(body, now) do
+    asked = body["asked_at"]
+    is_integer(asked) and (now - asked) in 0..@patience
+  end
+
+  def waiting?(body), do: match?(%{"role" => "user"}, List.last(body["messages"]))
+
   # ------------------------------------------------------------ conversation
 
   @doc "Merge what the person typed in the four boxes before the conversation."
@@ -108,7 +136,8 @@ defmodule Dispensa.Consultation do
   def add_user(body, text) do
     if valid_text?(text, @max_text) do
       message = %{"role" => "user", "text" => String.trim(text)}
-      {:ok, append(body, message)}
+      asked = System.system_time(:second)
+      {:ok, body |> append(message) |> Map.put("asked_at", asked)}
     else
       {:error, "Scrivi un messaggio di massimo 2.000 caratteri."}
     end
@@ -179,7 +208,11 @@ defmodule Dispensa.Consultation do
       tips = Enum.reject(plan["tips"], &animal?/1)
 
       answer["reply"]
-      |> message(["Va bene così", "Cambia qualcosa"])
+      |> message([
+        "Vorrei mangiare un po’ di più",
+        "Ho meno tempo per cucinare",
+        "Preferisco una spesa più corta"
+      ])
       |> Map.merge(%{"plan" => Map.put(plan, "tips", tips), "notes" => notes})
       |> then(&append(body, &1))
     else
@@ -220,11 +253,30 @@ defmodule Dispensa.Consultation do
     %{"role" => "assistant", "text" => text, "chips" => chips}
   end
 
-  @doc "The last plan proposed in the conversation, if nothing was said after it."
+  @doc "The last message with a plan. Only this one can be accepted."
   def proposal(body) do
     body["messages"]
     |> Enum.reverse()
-    |> Enum.find_value(&(&1["plan"] && &1))
+    |> Enum.find(&is_map(&1["plan"]))
+  end
+
+  @doc "Remember in the conversation that its last plan is now in use."
+  def accepted(body, today) do
+    current = proposal(body)
+
+    messages =
+      for m <- body["messages"] do
+        if m == current, do: Map.put(m, "accepted_on", Date.to_iso8601(today)), else: m
+      end
+
+    body
+    |> Map.put("messages", messages)
+    |> append(%{
+      "role" => "assistant",
+      "text" =>
+        "Il piano è in uso e i menù partono da qui. Quando vuoi cambiarlo, o raccontarmi come sta andando, scrivimi.",
+      "chips" => ["Come sta andando il piano?", "Ho sempre fame", "Mi annoio a mangiare così"]
+    })
   end
 
   # ---------------------------------------------------------------- context

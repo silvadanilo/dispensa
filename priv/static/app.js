@@ -168,8 +168,16 @@ async function voiceWav(chunks) {
   return new File([bytes], 'vocale.wav', {type:'audio/wav'})
 }
 
+// The field of the conversation: written, or recorded and then transcribed.
 const Voice = {
   mounted() {
+    this.el.addEventListener('keydown', event => {
+      if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return
+      if (event.target.matches('textarea') && matchMedia('(pointer: fine)').matches) {
+        event.preventDefault()
+        event.target.form.requestSubmit()
+      }
+    })
     this.button = this.el.querySelector('[data-record]')
     this.status = this.el.querySelector('#recording-status')
     this.uploading = false
@@ -193,14 +201,15 @@ const Voice = {
       this.uploading = false
       this.sawUploadEntry = false
     } else if (this.uploading) {
-      const hasError = !!document.querySelector('.status-banner.error')
+      const hasError = this.failed()
       if ((this.sawUploadEntry && !hasEntry) || hasError) {
         this.uploading = false
         this.sawUploadEntry = false
       }
     }
-    if (this.wasBusy && !busy && !document.querySelector('.status-banner.error')) {
-      this.status.textContent = 'Controlla la trascrizione prima di procedere.'
+    if (this.recorded && this.wasBusy && !busy) {
+      this.recorded = false
+      this.status.textContent = this.failed() ? '' : 'Rileggi la trascrizione prima di inviarla.'
     }
     this.wasBusy = busy
     if (this.recorder) {
@@ -210,6 +219,7 @@ const Voice = {
       this.state(false)
     }
   },
+  failed() { return !!document.querySelector('[data-toast=error]') },
   destroyed() {
     this.unmounted = true
     document.removeEventListener('visibilitychange', this.onHide)
@@ -228,10 +238,10 @@ const Voice = {
   state(active) {
     const busy = this.el.dataset.busy === 'yes' || this.uploading
     const disabled = busy || (!!this.recorder && !active)
-    this.button.textContent = active ? 'Termina e trascrivi' : 'Registra vocale'
+    this.button.setAttribute('aria-label', active ? 'Termina e trascrivi' : 'Registra un vocale')
     this.button.classList.toggle('recording', active)
     this.button.disabled = this.unsupported || disabled
-    const submit = this.el.querySelector('#message-form .primary')
+    const submit = this.el.querySelector('#message-form .send')
     if (submit) submit.disabled = active || disabled
   },
   stop(discard) {
@@ -280,6 +290,7 @@ const Voice = {
           const file = await voiceWav(chunks)
           if (this.unmounted || this.discard || document.hidden || this.el.dataset.busy === 'yes') return
           this.uploading = true
+          this.recorded = true
           this.sawUploadEntry = false
           this.status.textContent = 'Caricamento e trascrizione…'
           this.upload('voice', [file])
@@ -295,7 +306,7 @@ const Voice = {
         }
       }
       this.recorder.start()
-      this.status.textContent = 'Registrazione in corso. Si fermerà dopo 60 secondi.'
+      this.status.textContent = 'Ti ascolto. Tocca di nuovo per finire, al massimo un minuto.'
       this.state(true)
       this.timer = setTimeout(() => this.stop(false), 60000)
     } catch {

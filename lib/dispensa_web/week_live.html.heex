@@ -1,0 +1,244 @@
+<.shell active="oggi" flash={@flash} undo={@undo && "undo"} wide>
+  <header class="week-head">
+    <.link
+      patch={week_path(assigns, Date.add(@monday, -7), @view)}
+      class="round"
+      aria-label="Settimana precedente"
+    >
+      <.icon name="back" />
+    </.link>
+    <div>
+      <h1>{title(assigns)}</h1>
+      <p>{range(@monday)}</p>
+    </div>
+    <.link
+      :if={next?(assigns)}
+      patch={week_path(assigns, Date.add(@monday, 7), @view)}
+      class="round"
+      aria-label="Settimana successiva"
+    >
+      <.icon name="next" />
+    </.link>
+    <span :if={!next?(assigns)} class="round" aria-hidden="true"></span>
+  </header>
+
+  <section :if={@fresh} class="fresh" data-band="V" role="status">
+    <h2>{if @waiting, do: "Compongo la tua settimana", else: "La tua settimana è pronta"}</h2>
+    <p>
+      {if @waiting,
+        do: "Cerco poche confezioni che si combinano in tanti piatti, sui numeri del piano.",
+        else:
+          "Tocca un pasto per cambiarne un pezzo, o l’orologio se quel giorno hai più o meno tempo. Poi passa alla spesa."}
+    </p>
+  </section>
+
+  <div class="week-bar">
+    <div class="figures">
+      <div>
+        <span class="big">{n(@average.kcal)}</span><small>kcal al giorno su {n(@target.kcal)}</small>
+      </div>
+      <div>
+        <span class="big">{n(@average.protein)} g</span>
+        <small>proteine su {n(@target.protein)}</small>
+      </div>
+      <.link
+        :if={@packs.days in 1..14}
+        navigate={"/spesa?giorni=#{@packs.days}"}
+        class="week-packs"
+      >
+        <span class="big">{@packs.count}</span><small>confezioni da comprare</small>
+      </.link>
+    </div>
+    <div class="week-tools">
+      <div class="toggle" role="group" aria-label="Che cosa mostrare">
+        <.link
+          patch={week_path(assigns, @monday, "piatti")}
+          aria-current={@view == "piatti" && "page"}
+        >
+          Piatti
+        </.link>
+        <.link
+          patch={week_path(assigns, @monday, "tempi")}
+          aria-current={@view == "tempi" && "page"}
+        >
+          Tempi
+        </.link>
+      </div>
+      <button
+        :if={@view == "piatti"}
+        type="button"
+        class="chip"
+        phx-click="move"
+        aria-pressed={to_string(@moving != nil)}
+      >
+        <.icon name="swap" size={18} />Sposta
+      </button>
+    </div>
+  </div>
+
+  <p :if={@moving} class="moving" role="status">
+    {if @moving == :first,
+      do: "Tocca il pasto da spostare.",
+      else: "Ora tocca il pasto con cui scambiarlo."}
+  </p>
+
+  <div :if={@view == "piatti"} class="days">
+    <section
+      :for={day <- @days}
+      class={[
+        "day",
+        day.date == @today && "is-today",
+        past?(day, @today) && Date.to_iso8601(day.date) not in @open && "folded"
+      ]}
+      aria-label={"#{dayname(day.date)} #{datelabel(day.date)}"}
+    >
+      <%= if past?(day, @today) do %>
+        <button
+          type="button"
+          class="day-head"
+          phx-click="fold"
+          phx-value-date={day.date}
+          aria-expanded={to_string(Date.to_iso8601(day.date) in @open)}
+        >
+          <h2>{dayname(day.date)} <span>{day.date.day}</span></h2>
+          <small class={unlogged(day) > 0 && "due"}>{fold_text(day)}</small>
+        </button>
+      <% else %>
+        <div class="day-head">
+          <h2>
+            {if day.date == @today, do: "Oggi", else: dayname(day.date)}
+            <span>{day.date.day}</span>
+          </h2>
+          <small>{n(day.planned.kcal)} kcal, {n(day.planned.protein)} g</small>
+        </div>
+      <% end %>
+      <div class="day-meals">
+        <div
+          :for={m <- day.meals}
+          class={[
+            "week-meal",
+            m.state in [:done, :free] && "eaten",
+            @moving == {m.date, m.slot} && "selected"
+          ]}
+        >
+          <%= if @moving do %>
+            <button
+              type="button"
+              class="meal-link"
+              phx-click="pick"
+              phx-value-date={m.date}
+              phx-value-slot={m.slot}
+            >
+              <.week_meal meal={m} waiting={@waiting} />
+            </button>
+          <% else %>
+            <.link navigate={TodayLive.path(m.date, m.slot, @today)} class="meal-link">
+              <.week_meal meal={m} waiting={@waiting} />
+            </.link>
+          <% end %>
+          <button
+            :if={!@moving and !past?(day, @today) and m.state not in [:done, :free]}
+            type="button"
+            class="time-chip"
+            phx-click="timing"
+            phx-value-date={m.date}
+            phx-value-slot={m.slot}
+            aria-label={"#{slotname(m.slot)}: #{time_text(m.time)}. Cambia"}
+          >
+            <.icon name="clock" size={16} />{short_time(m.time)}
+          </button>
+          <button
+            :if={(!@moving and m.meal) && Date.compare(day.date, @today) != :gt}
+            type="button"
+            class="round"
+            phx-click="done"
+            phx-value-date={m.date}
+            phx-value-slot={m.slot}
+            aria-pressed={to_string(m.state in [:done, :free])}
+            aria-label={"#{slotname(m.slot)}: #{if m.state in [:done, :free], do: "segnato, annulla", else: "segna come mangiato"}"}
+          >
+            <span class="tick"><.icon name="done" size={18} /></span>
+          </button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div :if={@view == "tempi"} class="times-view">
+    <p class="pad">
+      Tocca una casella per un giorno, o il nome del pasto per tutta la colonna. I piatti che ci stanno rimangono.
+    </p>
+    <table class="times-grid">
+      <thead>
+        <tr>
+          <td></td>
+          <th :for={slot <- Kitchen.slots()} scope="col">
+            <button type="button" phx-click="timing-column" phx-value-slot={slot}>
+              {slotname(slot)}
+            </button>
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr :for={day <- @days} class={day.date == @today && "is-today"}>
+          <th scope="row">{short(day.date)} <span>{day.date.day}</span></th>
+          <td :for={slot <- Kitchen.slots()}>
+            <button
+              type="button"
+              phx-click="timing"
+              phx-value-date={day.date}
+              phx-value-slot={slot}
+              data-time={cell(assigns, day.date, slot)}
+              class={exception?(assigns, day.date, slot) && "only-here"}
+              disabled={locked?(assigns, day.date, slot)}
+              aria-label={"#{slotname(slot)} di #{dayname(day.date)}: #{time_text(cell(assigns, day.date, slot))}"}
+            >
+              {short_time(cell(assigns, day.date, slot))}
+            </button>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+    <p class="pad muted">
+      I numeri sono minuti, dal frigo alla tavola. Il punto segna un tempo cambiato solo per quel giorno.
+    </p>
+  </div>
+
+  <div :if={Date.compare(Date.add(@monday, 6), @today) != :lt} class="block week-end">
+    <.link
+      :if={@packs.days in 1..14 and @packs.count > 0}
+      navigate={"/spesa?giorni=#{@packs.days}"}
+      class="primary wide"
+    >
+      Vai alla spesa
+    </.link>
+    <button type="button" class="secondary wide" phx-click="sheet" phx-value-name="restart">
+      Rifai la settimana
+    </button>
+  </div>
+
+  <:over>
+    <.time_sheet
+      :if={@sheet == "time"}
+      date={elem(@timing, 0)}
+      today={@today}
+      scope={@scope_time}
+      title={title_time(@timing)}
+      value={if date = elem(@timing, 0), do: cell(assigns, date, elem(@timing, 1))}
+    />
+    <.sheet :if={@sheet == "restart"} id="rifai" title="Rifaccio la settimana?">
+      <p>
+        Cambio i piatti ancora da mangiare. Restano quelli già segnati, quelli fissati e le porzioni già cotte.
+      </p>
+      <button
+        type="button"
+        class="primary wide"
+        phx-click="restart"
+        phx-disable-with="Un momento…"
+      >
+        Sì, nuovi piatti
+      </button>
+      <button type="button" class="secondary wide" phx-click="close">Lascia com’è</button>
+    </.sheet>
+  </:over>
+</.shell>

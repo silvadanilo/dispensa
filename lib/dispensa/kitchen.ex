@@ -140,6 +140,7 @@ defmodule Dispensa.Kitchen do
   @doc """
   Edit the recurring timetable and the exceptions for one week together.
   Keys are {weekday, slot}. Only an explicit "inherit" removes an exception.
+  A dish that is already quick enough for the new time stays where it is.
   A subsequent save persists the entire result under one optimistic lock.
   """
   def schedule(body, week, foods, recipes, weekly_changes, exception_changes, today) do
@@ -179,6 +180,7 @@ defmodule Dispensa.Kitchen do
             day >= first_day or (id == week and saved[key(k)] != dated[key(k)]),
             editable?(old[key(k)]),
             meal_mode(body, id, k) != meal_mode(acc, id, k),
+            not quick_enough?(old[key(k)], meal_mode(acc, id, k), recipes),
             do: k
 
       cond do
@@ -194,6 +196,20 @@ defmodule Dispensa.Kitchen do
   end
 
   defp editable?(meal), do: !meal["done"] and !meal["pin"]
+
+  defp quick_enough?(nil, _, _), do: false
+
+  defp quick_enough?(meal, mode, recipes) do
+    limit = Times.limit(mode)
+    total = recipe(meal, recipes)["total"]
+
+    cond do
+      Times.closed?(mode) -> false
+      is_nil(limit) -> true
+      is_binary(meal["ready"]) -> true
+      true -> is_number(total) and total <= limit
+    end
+  end
 
   defp change_modes(saved, changes, meals) do
     Enum.reduce(@keys, saved, fn k, modes ->
@@ -227,6 +243,46 @@ defmodule Dispensa.Kitchen do
     }
   end
 
+  @doc """
+  Forget the dishes still to be eaten, so that the weeks are composed again,
+  for instance on a new plan. What was eaten or pinned stays, and so does a
+  portion already cooked. With a week, only that one is touched.
+  """
+  def restart(body, today, only \\ nil) do
+    weeks =
+      for {id, plan} <- body["weeks"],
+          plan =
+            if(id >= week_id(today) and only in [nil, id],
+              do: reset(plan, id, body, today),
+              else: plan
+            ),
+          into: %{},
+          do: {id, plan}
+
+    Map.put(body, "weeks", weeks)
+  end
+
+  defp reset(plan, id, body, today) do
+    first_day = Date.diff(today, Date.from_iso8601!(id))
+
+    kept =
+      Map.filter(plan["meals"], fn {key, meal} ->
+        String.to_integer(String.first(key)) < first_day or not editable?(meal) or
+          cooked?(body, meal["ready"])
+      end)
+
+    plan
+    |> Map.merge(%{"meals" => kept, "seed" => (plan["seed"] || 0) + 1})
+    |> Map.delete("tried")
+  end
+
+  defp cooked?(body, source) when is_binary(source) do
+    [week, key] = String.split(source, "/", parts: 2)
+    meals(body, week)[key]["done"] == true
+  end
+
+  defp cooked?(_, _), do: false
+
   @doc "Retry empty slots in a saved week, keeping every existing meal and all previous days."
   def fill_missing(body, week, foods, recipes, today) do
     old = meals(body, week)
@@ -247,6 +303,16 @@ defmodule Dispensa.Kitchen do
       # A failed retry must not advance the seed or trigger a database write.
       if meals(next, week) == old, do: body, else: next
     end
+  end
+
+  @doc """
+  Compose a week the kitchen has not seen yet, or complete it. Days already
+  gone stay empty: nobody ate those dishes.
+  """
+  def compose(body, week, foods, recipes, today) do
+    body
+    |> Map.update!("weeks", &Map.put_new(&1, week, empty_week(week)))
+    |> fill_missing(week, foods, recipes, today)
   end
 
   def generate(body, week, foods, recipes, change \\ :all, today \\ nil)
@@ -295,24 +361,26 @@ defmodule Dispensa.Kitchen do
         do: put_in(body, ["weeks", week, "meals", key, "pin"], false),
         else: body
 
-    1..count
+    # Two products of the same kind make two dishes with the same name: only
+    # one is shown, and the search goes on for a few more turns.
+    1..(2 * count)
     |> Enum.reduce_while({[], List.wrap(meal["id"])}, fn i, {ideas, avoid} ->
       request = put_in(body, ["weeks", week, "seed"], body["weeks"][week]["seed"] + 7 * i)
       change = {:swap, k, nil, false}
 
-      case plan(request, week, foods, recipes, change, today, avoid: avoid) do
-        {:ok, draft} ->
-          meal = meals(draft, week)[key]
-          known = Map.merge(recipes, draft["recipes"])
-          {:cont, {[%{meal: meal, recipe: known[meal["id"]]} | ideas], [meal["id"] | avoid]}}
-
-        {:error, _} ->
-          {:halt, {ideas, avoid}}
+      with true <- length(ideas) < count,
+           {:ok, draft} <- plan(request, week, foods, recipes, change, today, avoid: avoid) do
+        meal = meals(draft, week)[key]
+        recipe = recipes[meal["id"]] || draft["recipes"][meal["id"]]
+        known = Enum.any?(ideas, &(&1.recipe["name"] == recipe["name"]))
+        ideas = if known, do: ideas, else: [%{meal: meal, recipe: recipe} | ideas]
+        {:cont, {ideas, [meal["id"] | avoid]}}
+      else
+        _ -> {:halt, {ideas, avoid}}
       end
     end)
     |> elem(0)
     |> Enum.reverse()
-    |> Enum.uniq_by(& &1.recipe["name"])
   end
 
   @doc """
@@ -830,6 +898,44 @@ defmodule Dispensa.Kitchen do
 
       true ->
         {:ok, update_in(body, ["weeks", next_week, "meals"], &Map.delete(&1, next))}
+    end
+  end
+
+  # -------------------------------------------------------- moving meals
+
+  @doc "Whether a planned dish can go to another day: not eaten, not already cooked."
+  def movable?(body, date, slot) do
+    {week, k} = place({date, slot})
+    meal = meals(body, week)[k]
+
+    is_map(meal) and meal["done"] != true and is_nil(meal["ready"]) and
+      not doubled?(body, date, slot)
+  end
+
+  @doc """
+  Exchange two planned dishes. Lunch and dinner can swap with each other,
+  breakfast and snack only with their own kind. Both stay where they are put.
+  """
+  def exchange(body, {date, slot} = from, {other_date, other} = to) do
+    {week, k} = place(from)
+    {other_week, l} = place(to)
+    main = ~w(lunch dinner)
+
+    cond do
+      slot != other and not (slot in main and other in main) ->
+        {:error, "Si scambiano pranzi e cene tra loro, oppure due colazioni o due merende."}
+
+      not (movable?(body, date, slot) and movable?(body, other_date, other)) ->
+        {:error, "Uno dei due pasti è già mangiato, già cotto o cucinato doppio."}
+
+      true ->
+        a = Map.put(meals(body, week)[k], "pin", true)
+        b = Map.put(meals(body, other_week)[l], "pin", true)
+
+        {:ok,
+         body
+         |> put_in(["weeks", week, "meals", k], b)
+         |> put_in(["weeks", other_week, "meals", l], a)}
     end
   end
 

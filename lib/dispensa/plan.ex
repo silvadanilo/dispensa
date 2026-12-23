@@ -134,7 +134,7 @@ defmodule Dispensa.Plan do
     notes =
       [
         moved &&
-          "Ho portato le calorie dentro l’intervallo prudente per te, da #{limits["kcal_min"]} a #{limits["kcal_max"]} al giorno.",
+          "Ho portato le calorie dentro l’intervallo prudente per te, da #{thousands(limits["kcal_min"])} a #{thousands(limits["kcal_max"])} al giorno.",
         adjusted &&
           "Ho portato le proteine tra #{limits["proteine_min"]} e #{most} g al giorno#{if is_number(kg), do: ", in base al tuo peso"}."
       ]
@@ -144,6 +144,9 @@ defmodule Dispensa.Plan do
   end
 
   def build(_, _, _), do: {:error, "Il piano proposto è incompleto. Riprova."}
+
+  defp thousands(n),
+    do: n |> Integer.to_string() |> String.replace(~r/(?<=\d)(?=(\d{3})+$)/, ".")
 
   defp clamp(nil, low, _), do: {low, true}
 
@@ -246,37 +249,133 @@ defmodule Dispensa.Plan do
 
   # ------------------------------------------------------------- by hand
 
+  @main %{
+    "pranzo" => %{"breakfast" => 24, "lunch" => 37, "snack" => 13, "dinner" => 26},
+    "cena" => %{"breakfast" => 22, "lunch" => 27, "snack" => 14, "dinner" => 37},
+    "uguali" => @default_shares
+  }
+
   @doc """
   The starting point without a model: the estimate of `Dispensa.Wellness` and
-  the choices of the form. The same validation applies.
+  the choices of the form. The same validation applies. Editing keeps what the
+  form does not show, such as the days with more energy.
   """
-  def from_form(params, fields) do
+  def from_form(params, fields, previous \\ nil) do
     with {:ok, limits} <- limits(fields) do
       start = limits["punto_di_partenza"]
+      kcal = Product.number(params["kcal"], 1, 10_000) || start["kcal"]
 
-      draft = %{
-        "kcal" => Product.number(params["kcal"], 1, 10_000) || start["kcal"],
-        "protein" => Product.number(params["protein"], 1, 500) || start["protein"],
-        "shares" => nil,
-        "days" => nil,
-        "weekday_times" => params["weekday_times"],
-        "weekend_times" => params["weekend_times"] || params["weekday_times"],
-        "breakfast" => params["breakfast"],
-        "variety" => params["variety"],
-        "double_dinner" => params["double_dinner"] in ["true", "yes", "on"],
-        "avoid" => split_words(params["avoid"]),
-        "favour" => split_words(params["favour"]),
-        "stores" => List.wrap(params["stores"]),
-        "only_stores" => params["only_stores"] in ["true", "yes", "on"],
-        "budget" => Product.number(params["budget"], 0, 100_000),
-        "review_days" => 14,
-        "why" => why(fields),
-        "tips" => []
-      }
+      draft =
+        params
+        |> choices()
+        |> Map.merge(%{
+          "kcal" => kcal,
+          "protein" => Product.number(params["protein"], 1, 500) || start["protein"],
+          "shares" => @main[params["main"]] || previous["shares"],
+          "days" => previous && Enum.map(previous["days"], &(&1 + kcal - previous["kcal"])),
+          "why" => why(fields),
+          "tips" => []
+        })
 
       build(draft, fields, limits)
     end
   end
+
+  @doc """
+  Values agreed with a professional, or already in use. They are not compared
+  with the estimate, which may not apply to this person.
+  """
+  def agreed(params, previous \\ nil) do
+    values =
+      for {key, low, high} <- [
+            {"kcal", 800, 6000},
+            {"protein", 20, 400},
+            {"carbs", 20, 1000},
+            {"fat", 10, 400}
+          ],
+          into: %{},
+          do: {key, Product.number(params[key], low, high)}
+
+    energy = &(4 * (&1["protein"] + &1["carbs"]) + 9 * &1["fat"])
+
+    cond do
+      params["agreed"] != "yes" ->
+        {:error, "Conferma che sono valori concordati o che usi già."}
+
+      Enum.any?(values, fn {_, value} -> is_nil(value) end) ->
+        {:error, "Controlla i quattro valori: ne manca uno o è fuori scala."}
+
+      abs(energy.(values) - values["kcal"]) > values["kcal"] * 0.08 ->
+        {:error,
+         "Calorie e grammi non tornano: proteine e carboidrati valgono 4 kcal al grammo, i grassi 9."}
+
+      true ->
+        values = Map.new(values, fn {key, value} -> {key, round(value)} end)
+        choices = choices(params)
+
+        {:ok,
+         Map.merge(values, %{
+           "weekly_kcal" => values["kcal"] * 7,
+           "days" => List.duplicate(values["kcal"], 7),
+           "fiber" => 25,
+           "salt" => 5,
+           "maintenance" => nil,
+           "shares" => shares(@main[params["main"]] || previous["shares"]),
+           "weekday_times" => times(choices["weekday_times"]),
+           "weekend_times" => times(choices["weekend_times"]),
+           "breakfast" => choice(choices["breakfast"], @breakfasts, "dolce"),
+           "variety" => choice(choices["variety"], @variety, "media"),
+           "double_dinner" => choices["double_dinner"],
+           "avoid" => words(choices["avoid"]),
+           "favour" => words(choices["favour"]),
+           "stores" => Enum.filter(Stores.retailers(), &(&1 in choices["stores"])),
+           "only_stores" => choices["only_stores"] and choices["stores"] != [],
+           "budget" => budget(choices["budget"]),
+           "review_days" => 28,
+           "why" => "",
+           "tips" => []
+         }), []}
+    end
+  end
+
+  defp choices(params) do
+    %{
+      "weekday_times" => params["weekday_times"],
+      "weekend_times" => params["weekend_times"] || params["weekday_times"],
+      "breakfast" => params["breakfast"],
+      "variety" => params["variety"],
+      "double_dinner" => params["double_dinner"] in ["true", "yes", "on"],
+      "avoid" => split_words(params["avoid"]),
+      "favour" => split_words(params["favour"]),
+      "stores" => List.wrap(params["stores"]),
+      "only_stores" => params["only_stores"] in ["true", "yes", "on"],
+      "budget" => Product.number(params["budget"], 0, 100_000),
+      "review_days" => 14
+    }
+  end
+
+  @doc "The choices as typed, to show the form again after an error."
+  def typed(params) do
+    params
+    |> choices()
+    |> Map.merge(Map.take(params, ~w(kcal protein carbs fat)))
+  end
+
+  @doc "The four body measures and the two choices typed in a form, when valid."
+  def fields(params) do
+    %{
+      "age" => params["age"] |> Product.number(1, 120) |> whole(),
+      "height" => Product.number(params["height"], 100, 250),
+      "weight" => Product.number(params["weight"], 30, 300),
+      "sex" => params["sex"],
+      "activity" => params["activity"],
+      "goal" => params["goal"]
+    }
+    |> Map.reject(fn {_, value} -> value in [nil, ""] end)
+  end
+
+  defp whole(n) when is_number(n), do: round(n)
+  defp whole(_), do: nil
 
   defp split_words(text) when is_binary(text),
     do: String.split(text, [",", ";", "\n"], trim: true)

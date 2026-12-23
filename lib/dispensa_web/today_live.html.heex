@@ -274,34 +274,13 @@
   </section>
 
   <:over>
-    <.sheet :if={@sheet == "time"} id="tempo" title="Quanto tempo hai?">
-      <div class="toggle full" role="group" aria-label="Per quali giorni">
-        <button
-          :for={{scope, text} <- scopes(@date, @today)}
-          type="button"
-          phx-click="time-scope"
-          phx-value-scope={scope}
-          aria-pressed={to_string(@scope_time == scope)}
-        >
-          {text}
-        </button>
-      </div>
-      <div class="options">
-        <button
-          :for={{value, text, detail} <- Times.options()}
-          type="button"
-          phx-click="time"
-          phx-value-value={value}
-          aria-pressed={to_string(@current.time == value)}
-          phx-disable-with="Cerco un piatto…"
-        >
-          <b>{text}</b><small>{detail}</small>
-        </button>
-      </div>
-      <p class="muted">
-        Se il piatto di adesso ci sta, rimane. Altrimenti ne trovo un altro.
-      </p>
-    </.sheet>
+    <.time_sheet
+      :if={@sheet == "time"}
+      date={@date}
+      today={@today}
+      scope={@scope_time}
+      value={@current.time}
+    />
 
     <.sheet :if={@sheet == "ideas"} id="idee" title="Altri piatti">
       <p :if={is_nil(@ideas)} class="wait" role="status">

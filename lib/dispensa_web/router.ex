@@ -44,12 +44,15 @@ defmodule DispensaWeb.Router do
 
     live_session :menu, on_mount: [{DispensaWeb.Auth, :require_ready}] do
       live "/", TodayLive, :index
+      live "/settimana", WeekLive, :index
       live "/vecchia", HomeLive, :index
       live "/correzioni", ChangesLive, :index
       live "/fuori-menu", OffMenuLive, :index
     end
 
     live_session :private, on_mount: [{DispensaWeb.Auth, :require_kitchen}] do
+      live "/consulenza", ConsultationLive, :index
+      live "/piano", PlanLive, :index
       live "/importa", ImportLive, :index
       live "/preparazioni", PreparationLive, :index
       live "/profilo", ProfileLive, :index

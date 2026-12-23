@@ -18,7 +18,7 @@ defmodule DispensaWeb.Endpoint do
     at: "/",
     from: :dispensa,
     only:
-      ~w(art fonts vendor app.css today.css pages.css imports.css capture.js app.js sw.js manifest.webmanifest apple-touch-icon.png)
+      ~w(art fonts vendor app.css today.css talk.css week.css lists.css pages.css imports.css capture.js app.js sw.js manifest.webmanifest apple-touch-icon.png)
 
   plug Plug.RequestId
   plug Plug.Telemetry, event_prefix: [:phoenix, :endpoint]

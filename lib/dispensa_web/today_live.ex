@@ -8,6 +8,7 @@ defmodule DispensaWeb.TodayLive do
 
   import DispensaWeb.Display, except: [icon: 1]
   import DispensaWeb.Parts
+  import DispensaWeb.MealParts
   alias Dispensa.{Bands, DynamicRecipes, Extras, Kitchen, Pieces, Planner, Plates, Product, Times}
   alias DispensaWeb.{Board, Reasons}
 
@@ -55,7 +56,8 @@ defmodule DispensaWeb.TodayLive do
     {:noreply, socket |> Board.prepare([date]) |> Board.reload()}
   end
 
-  defp parse(raw, today) when is_binary(raw) do
+  @doc "A date from the address, never further than a year."
+  def parse(raw, today) when is_binary(raw) do
     with {:ok, date} <- Date.from_iso8601(raw),
          true <- abs(Date.diff(date, today)) <= 366 do
       date
@@ -64,7 +66,7 @@ defmodule DispensaWeb.TodayLive do
     end
   end
 
-  defp parse(_, today), do: today
+  def parse(_, today), do: today
 
   def path(date, slot, today) do
     query =
@@ -231,30 +233,19 @@ defmodule DispensaWeb.TodayLive do
     meal = Enum.find(a.day.meals, &(&1.slot == slot))
 
     cond do
-      is_nil(meal) or is_nil(meal.meal) ->
+      is_nil(meal) ->
         s
 
-      meal.state == :free ->
-        body = Extras.reopen(a.body, a.date, slot)
-        body = Enum.reduce(meal.extras, body, &Extras.remove(&2, a.date, &1["id"]))
-        Board.save(s, body, message: "Torna il piatto previsto.", undo: true)
+      # After «Mangiato» the page moves on to the next meal by itself.
+      meal.state == :planned and Date.compare(a.date, a.today) != :gt ->
+        s = Board.toggle_done(s, meal, slot: nil, tracks: %{})
 
-      meal.state == :done ->
-        body = Kitchen.toggle_done(a.body, meal.week, meal.key, a.recipes)
-        Board.save(s, body, message: "#{slotname(slot)} di nuovo da mangiare.", undo: true)
-
-      Date.compare(a.date, a.today) == :gt ->
-        put_flash(s, :error, "Questo pasto è nei prossimi giorni. Lo segni quando lo mangi.")
+        if Board.saved?(s),
+          do: push_patch(s, to: path(a.date, nil, a.today)),
+          else: s
 
       true ->
-        body = Kitchen.toggle_done(a.body, meal.week, meal.key, a.recipes)
-
-        Board.save(s, body,
-          message: eaten(a, meal, body),
-          undo: true,
-          assign: [slot: nil, tracks: %{}]
-        )
-        |> back_to_day()
+        Board.toggle_done(s, meal)
     end
   end
 
@@ -296,7 +287,9 @@ defmodule DispensaWeb.TodayLive do
     do: assign(s, scope_time: scope)
 
   defp act("time", %{"value" => value}, s, a) do
-    if Times.valid?(value), do: change_time(s, a, value), else: s
+    if Times.valid?(value),
+      do: Board.change_time(s, a.date, a.current.slot, value, a.scope_time, tracks: %{}),
+      else: s
   end
 
   defp act("find", %{"query" => query}, s, _), do: assign(s, query: String.slice(query, 0, 60))
@@ -382,27 +375,6 @@ defmodule DispensaWeb.TodayLive do
   defp forget(body, date),
     do: update_in(body, ["weeks", Kitchen.week_id(date)], &(&1 && Map.delete(&1, "tried")))
 
-  # After «Mangiato» the page moves on to the next meal by itself.
-  defp back_to_day(socket) do
-    a = socket.assigns
-    if Board.saved?(socket), do: push_patch(socket, to: path(a.date, nil, a.today)), else: socket
-  end
-
-  defp eaten(a, meal, body) do
-    finished =
-      for {id, qty} <- a.body["stock"],
-          qty > 0,
-          is_map_key(meal.items, id),
-          (body["stock"][id] || 0) <= 0,
-          food = a.foods[id],
-          do: String.downcase(label(food, Bands.info(food)))
-
-    case finished do
-      [] -> "#{slotname(meal.slot)}: segnato."
-      names -> "Segnato. In casa hai finito: #{Enum.join(names, ", ")}."
-    end
-  end
-
   # The same dish with other quantities keeps its name; other products make
   # another dish, with its own name, time and votes.
   defp save_items(s, m, items, assigns \\ []) do
@@ -481,47 +453,6 @@ defmodule DispensaWeb.TodayLive do
       undo: true,
       assign: [sheet: nil, tracks: %{}]
     )
-  end
-
-  defp change_time(s, a, value) do
-    m = a.current
-    day = Date.day_of_week(a.date) - 1
-    key = {day, m.slot}
-
-    {weekly, dated} =
-      case a.scope_time do
-        "once" -> {%{}, %{key => value}}
-        "weekday" -> {%{key => value}, %{key => "inherit"}}
-        "always" -> {Map.new(0..6, &{{&1, m.slot}, value}), %{key => "inherit"}}
-      end
-
-    case Kitchen.schedule(a.body, m.week, a.foods, a.recipes, weekly, dated, a.today) do
-      {:ok, body} ->
-        Board.save(s, body,
-          message: time_message(a, m, value),
-          undo: true,
-          assign: [sheet: nil, tracks: %{}]
-        )
-        |> Board.prepare([a.date])
-
-      {:error, {:unavailable, _, _}} ->
-        put_flash(s, :error, "In questo tempo non trovo un piatto adatto. Il menù resta com’era.")
-    end
-  end
-
-  defp time_message(a, m, value) do
-    label = String.downcase(Times.label(value))
-
-    case a.scope_time do
-      "once" ->
-        "Solo per #{said(a.date, a.today)}: #{label}."
-
-      "weekday" ->
-        "Ogni #{String.downcase(dayname(a.date))} a #{String.downcase(slotname(m.slot))}: #{label}."
-
-      "always" ->
-        "Ogni giorno a #{String.downcase(slotname(m.slot))}: #{label}."
-    end
   end
 
   defp step(food, qty, dir) do
@@ -621,25 +552,6 @@ defmodule DispensaWeb.TodayLive do
   defp add_label("V"), do: "Una verdura"
   defp add_label("B"), do: "Una base"
   defp add_label("T"), do: "Un tocco"
-
-  defp time_text("free"), do: "Ho tempo"
-  defp time_text("out"), do: "Mangio fuori"
-  defp time_text("skip"), do: "Lo salto"
-  defp time_text(minutes), do: "Ho #{minutes} minuti"
-
-  defp scopes(date, today) do
-    [
-      {"once", String.capitalize(String.replace(said(date, today), "oggi", "solo oggi"))},
-      {"weekday", "Ogni #{String.downcase(short(date))}"},
-      {"always", "Sempre"}
-    ]
-  end
-
-  defp meal_text(%{state: :out}), do: "Mangi fuori"
-  defp meal_text(%{state: :skip}), do: "Non lo fai"
-  defp meal_text(%{state: :empty}), do: "Da scegliere"
-  defp meal_text(%{state: :free, name: name}), do: "Al suo posto: #{name || "altro"}"
-  defp meal_text(%{name: name}), do: name
 
   attr :day, :map, required: true
   attr :current, :map, required: true

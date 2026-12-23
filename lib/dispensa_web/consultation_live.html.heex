@@ -1,0 +1,208 @@
+<.shell flash={@flash} undo={@undo && "undo"} bare>
+  <header class="talk-head">
+    <.link :if={@ready} navigate="/piano" class="round" aria-label="Torna al piano">
+      <.icon name="back" />
+    </.link>
+    <span :if={!@ready} class="brand">Dispensa</span>
+    <button
+      type="button"
+      class="round"
+      phx-click="sheet"
+      phx-value-name="options"
+      aria-label="Opzioni della consulenza"
+    >
+      <.icon name="more" />
+    </button>
+  </header>
+
+  <%= if stage(assigns) == :welcome do %>
+    <section class="welcome">
+      <h1>{if @ready, do: "Riparliamo del tuo piano", else: "Prima parliamo di te"}</h1>
+      <p>
+        Racconti come mangi e che cosa vuoi ottenere. Il consulente decide con te calorie, proteine, tempi e gusti. I menù e la spesa nascono da lì.
+      </p>
+    </section>
+
+    <form :if={@ai} id="consenso" phx-submit="start" class="block welcome-form">
+      <h2>Quattro numeri per cominciare</h2>
+      <.body_fields fields={@talk.body["fields"]} />
+      <label class="check consent">
+        <input type="checkbox" name="share" value="yes" required />
+        <span>
+          Accetto che la conversazione, questi dati, il piano, l’andamento del peso e i voti ai prodotti vengano inviati a OpenAI per rispondermi. Il consulente è un programma, non un medico.
+        </span>
+      </label>
+      <button class="primary wide" phx-disable-with="Un momento…">Inizia la consulenza</button>
+      <.link navigate="/piano?modifica=mano" class="text-btn">
+        Preferisco fare da me, senza AI
+      </.link>
+      <details class="small-print">
+        <summary>Che fine fanno i miei dati</summary>
+        <p>
+          La conversazione resta salvata nella tua cucina, così la riprendi quando vuoi, e la elimini con un tocco. Non finisce nei registri dell’app. I vocali vengono trascritti e poi scartati. OpenAI può conservare le richieste fino a 30 giorni per motivi di sicurezza.
+        </p>
+        <p>
+          Evita nomi, recapiti e dettagli medici. Ogni risposta costa al progetto al massimo 0,59 USD. Ogni account ha 10 USD in tutto, condivisi con foto e vocali.
+        </p>
+        <p>
+          <a
+            href="https://developers.openai.com/api/docs/guides/your-data"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Come OpenAI tratta i dati
+          </a>
+        </p>
+      </details>
+    </form>
+
+    <div :if={!@ai} class="block">
+      <p>
+        <strong>Il consulente non è ancora collegato.</strong>
+        {if @scope == :home,
+          do: "Serve la chiave di OpenAI, che puoi inserire nelle impostazioni.",
+          else: "Lo attiva chi gestisce Dispensa."} Nel frattempo puoi compilare il piano da te, con gli stessi controlli.
+      </p>
+      <.link navigate="/piano?modifica=mano" class="primary wide">Compila il piano</.link>
+      <.link :if={@scope == :home} navigate="/impostazioni" class="secondary">Impostazioni</.link>
+    </div>
+  <% else %>
+    <h1 class="sr-only">Consulenza</h1>
+    <ol id="conversazione" class="talk" role="log" aria-live="polite" phx-hook="Chat">
+      <li
+        :for={{m, i} <- Enum.with_index(@talk.body["messages"])}
+        id={"m-#{i}"}
+        class={if m["role"] == "user", do: "mine", else: "theirs"}
+      >
+        <p :for={text <- String.split(m["text"], "\n", trim: true)}>{text}</p>
+        <.plan_card :if={m["plan"]} id={"piano-#{i}"} plan={m["plan"]} notes={m["notes"] || []}>
+          <button
+            :if={latest?(assigns, m)}
+            type="button"
+            class="primary wide"
+            phx-click="accept"
+            disabled={@busy != nil}
+            phx-disable-with="Un momento…"
+          >
+            Va bene, crea i menù
+          </button>
+          <p :if={m["accepted_on"]} class="muted">
+            In uso dal {datelabel(Date.from_iso8601!(m["accepted_on"]))}
+          </p>
+        </.plan_card>
+      </li>
+      <li :if={@busy} id="m-attesa" class="theirs waiting" role="status">
+        <p>
+          <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+          {if match?({:audio, _}, @busy),
+            do: "Trascrivo il vocale…",
+            else: "Ci sto ragionando. Può volerci anche un minuto, puoi chiudere e tornare."}
+        </p>
+      </li>
+      <li :if={@failed} id="m-errore" class="theirs" role="alert">
+        <p>{@failed}</p>
+        <button type="button" class="secondary small" phx-click="retry">Riprova</button>
+      </li>
+    </ol>
+
+    <div :if={@talk.body["caution"]} class="block composer">
+      <.link navigate="/piano?modifica=concordati" class="primary wide">
+        Inserisci i valori concordati
+      </.link>
+      <button type="button" class="text-btn" phx-click="delete">
+        Elimina la conversazione e ricomincia
+      </button>
+    </div>
+    <div
+      :if={!@talk.body["caution"]}
+      id="composer"
+      class="composer"
+      phx-hook="Voice"
+      data-busy={if @busy, do: "yes", else: "no"}
+    >
+      <div :if={chips(assigns) != []} class="chips line">
+        <button
+          :if={latest?(assigns, List.last(@talk.body["messages"]))}
+          type="button"
+          class="chip"
+          aria-pressed="true"
+          phx-click="accept"
+        >
+          Va bene, crea i menù
+        </button>
+        <button
+          :for={chip <- chips(assigns)}
+          type="button"
+          class="chip"
+          phx-click="say"
+          phx-value-text={chip}
+        >
+          {chip}
+        </button>
+      </div>
+      <form id="message-form" phx-change="compose" phx-submit="say">
+        <textarea
+          id={"messaggio-#{@revision}"}
+          name="text"
+          rows="1"
+          maxlength="2000"
+          aria-label="Il tuo messaggio"
+          placeholder="Scrivi qui"
+          required
+          phx-debounce="250"
+          disabled={@busy != nil}
+        >{@input}</textarea>
+        <button
+          type="button"
+          class="round mic"
+          data-record
+          aria-label="Registra un vocale"
+          disabled={@busy != nil}
+        >
+          <.icon name="mic" />
+        </button>
+        <button class="round send" aria-label="Invia" disabled={@busy != nil}>
+          <.icon name="send" />
+        </button>
+      </form>
+      <form
+        id="audio-upload"
+        phx-change="voice-change"
+        phx-submit="voice-change"
+        hidden={@uploads.voice.entries == []}
+      >
+        <.live_file_input upload={@uploads.voice} hidden tabindex="-1" />
+        <span :for={entry <- @uploads.voice.entries} data-upload-entry>
+          Caricamento {entry.progress}%
+        </span>
+      </form>
+      <small id="recording-status" role="status" phx-update="ignore"></small>
+    </div>
+  <% end %>
+
+  <:over>
+    <.sheet :if={@sheet == "options"} id="opzioni" title="Consulenza">
+      <p :if={@ai}>
+        Il tuo credito per il consulente, le foto e i vocali: restano <b>{budget(@scope)}</b>
+        su 10.
+      </p>
+      <p>
+        La conversazione è salvata solo nella tua cucina. Se la elimini, il piano in uso resta.
+      </p>
+      <.link navigate="/piano?modifica=mano" class="secondary">Compila il piano a mano</.link>
+      <button
+        :if={@talk.body["consent_on"]}
+        type="button"
+        class="secondary"
+        phx-click="delete"
+        data-confirm="Eliminare la conversazione? Il piano in uso resta."
+      >
+        Elimina la conversazione
+      </button>
+      <form :if={!@ready} method="post" action="/logout">
+        <input type="hidden" name="_csrf_token" value={Plug.CSRFProtection.get_csrf_token()} />
+        <button class="text-btn">Esci da Dispensa</button>
+      </form>
+    </.sheet>
+  </:over>
+</.shell>

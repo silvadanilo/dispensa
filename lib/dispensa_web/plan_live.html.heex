@@ -1,0 +1,102 @@
+<.shell active="andamento" flash={@flash} undo={@undo && "undo"} bare={!@ready}>
+  <header class="head">
+    <%= if @edit && @ready do %>
+      <.link patch="/piano" class="back"><.icon name="back" size={20} />Il piano</.link>
+    <% else %>
+      <.link navigate={if @ready, do: "/andamento", else: "/consulenza"} class="back">
+        <.icon name="back" size={20} />{if @ready, do: "Andamento", else: "Consulenza"}
+      </.link>
+    <% end %>
+  </header>
+
+  <%= cond do %>
+    <% @draft -> %>
+      <div class="pad stack">
+        <h1>Ecco il piano</h1>
+        <p>Controllalo. Se lo confermi, ricompongo i pasti ancora da mangiare.</p>
+      </div>
+      <.plan_card plan={@draft.plan} notes={@draft.notes}>
+        <button
+          type="button"
+          class="primary wide"
+          phx-click="accept"
+          phx-disable-with="Un momento…"
+        >
+          Va bene, crea i menù
+        </button>
+        <button type="button" class="secondary wide" phx-click="back-to-form">Correggi</button>
+      </.plan_card>
+    <% @edit -> %>
+      <div class="pad stack">
+        <h1>{if @edit == :mano, do: "Il tuo piano, a mano", else: "Valori concordati"}</h1>
+        <p :if={@edit == :mano}>
+          Dai tuoi dati ricavo un punto di partenza prudente. È una stima per persone adulte in salute, tra 19 e 64 anni.
+        </p>
+        <p :if={@edit == :concordati}>
+          Qui i numeri li decidi con chi ti segue. Dispensa costruisce i menù su questi, senza correggerli.
+        </p>
+        <.plan_form fields={@fields} plan={@form} agreed={@edit == :concordati} />
+        <.link
+          :if={@edit == :mano}
+          patch="/piano?modifica=concordati"
+          class="text-btn"
+        >
+          Ho già i valori, concordati con un professionista
+        </.link>
+        <.link :if={@edit == :concordati} patch="/piano?modifica=mano" class="text-btn">
+          Preferisco partire da una stima
+        </.link>
+        <p class="muted">
+          In gravidanza o allattamento, con patologie, disturbi alimentari o terapie, il piano va deciso con un medico o un professionista.
+        </p>
+      </div>
+    <% true -> %>
+      <div class="pad stack">
+        <h1>Il piano</h1>
+        <p :if={@plan}>
+          {source(@plan)}, in uso dal {day(@plan["decided_on"])}.
+        </p>
+      </div>
+      <.plan_card :if={@plan} plan={@plan} />
+      <div :if={!@plan} class="block">
+        <p>
+          Oggi i menù seguono {n(@body["targets"]["kcal"])} kcal e {n(@body["targets"]["protein"])} g di proteine al giorno. Con una consulenza tengono conto anche di tempi, gusti e abitudini.
+        </p>
+      </div>
+      <div class="block">
+        <.link :if={@ai} navigate="/consulenza" class="primary wide">
+          Parlane con il consulente
+        </.link>
+        <.link patch="/piano?modifica=mano" class="secondary wide">Modifica a mano</.link>
+        <.link patch="/piano?modifica=concordati" class="text-btn">
+          Inserisci valori concordati con un professionista
+        </.link>
+      </div>
+      <section :if={(@body["plans"] || []) != []} class="block">
+        <h2>Piani precedenti</h2>
+        <ul>
+          <li :for={old <- @body["plans"]} class="stat">
+            <b>{n(old["kcal"])}</b>
+            <span>
+              kcal e {n(old["protein"])} g di proteine, dal {day(old["decided_on"])}
+            </span>
+          </li>
+        </ul>
+      </section>
+      <div class="block">
+        <button type="button" class="text-btn" phx-click="sheet" phx-value-name="erase">
+          Elimina i miei dati personali
+        </button>
+      </div>
+  <% end %>
+
+  <:over>
+    <.sheet :if={@sheet == "erase"} id="elimina" title="Eliminare i dati personali?">
+      <p>
+        Vengono eliminati età, altezza, peso, tutte le misure e la conversazione con il consulente. Restano le calorie del piano, i menù, il diario e la dispensa.
+      </p>
+      <button type="button" class="primary red wide" phx-click="erase">Elimina</button>
+      <button type="button" class="secondary wide" phx-click="close">Lascia tutto com’è</button>
+    </.sheet>
+  </:over>
+</.shell>

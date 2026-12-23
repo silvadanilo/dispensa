@@ -9,9 +9,11 @@ defmodule DispensaWeb.Board do
   """
   import Phoenix.Component, only: [assign: 2]
   import Phoenix.LiveView
-  import DispensaWeb.Display, only: [today_in_rome: 0]
 
-  alias Dispensa.{Costs, Discovery, Extras, Kitchen, Pieces, Planner, Times}
+  import DispensaWeb.Display,
+    only: [today_in_rome: 0, slotname: 1, dayname: 1, said: 2, label: 2]
+
+  alias Dispensa.{Bands, Costs, Discovery, Extras, Kitchen, Pieces, Planner, Times}
 
   @callback load(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
 
@@ -57,13 +59,20 @@ defmodule DispensaWeb.Board do
   @doc """
   Save the kitchen. `:message` is shown, `:undo` lets the person take the
   change back until the next one, `:assign` applies only when it succeeds.
+  With `:follows` the change completes the previous one, for instance the menu
+  composed after a new plan, and undoing takes back both.
   """
   def save(socket, body, opts \\ []) do
     before = socket.assigns.body
 
     case Kitchen.save(socket.assigns.doc, body) do
       {:ok, doc} ->
-        undo = if opts[:undo], do: %{body: before, version: doc.version}
+        undo =
+          cond do
+            opts[:undo] -> %{body: before, version: doc.version}
+            opts[:follows] && socket.assigns.undo -> %{socket.assigns.undo | version: doc.version}
+            true -> nil
+          end
 
         socket =
           socket
@@ -99,7 +108,7 @@ defmodule DispensaWeb.Board do
       dates
       |> Enum.map(&Kitchen.week_id/1)
       |> Enum.uniq()
-      |> Enum.reject(&(&1 in a.planning))
+      |> Enum.reject(&(&1 in a.planning or &1 < Kitchen.week_id(a.today)))
       |> Enum.filter(&incomplete?(a, &1))
 
     if weeks == [] or not connected?(socket) do
@@ -111,14 +120,7 @@ defmodule DispensaWeb.Board do
       socket
       |> assign(planning: MapSet.union(a.planning, MapSet.new(weeks)))
       |> start_async({:menu, weeks}, fn ->
-        Enum.reduce(weeks, body, fn week, body ->
-          if body["weeks"][week] do
-            Kitchen.fill_missing(body, week, foods, recipes, today)
-          else
-            {:ok, next} = Kitchen.generate(body, week, foods, recipes, :all, today)
-            next
-          end
-        end)
+        Enum.reduce(weeks, body, &Kitchen.compose(&2, &1, foods, recipes, today))
       end)
     end
   end
@@ -169,7 +171,9 @@ defmodule DispensaWeb.Board do
       end)
       |> Map.update!("recipes", &Map.merge(planned["recipes"] || %{}, &1))
 
-    {:halt, if(body == a.body, do: socket.view.load(socket), else: save(socket, body))}
+    if body == a.body,
+      do: {:halt, socket.view.load(socket)},
+      else: {:halt, save(socket, body, follows: true)}
   end
 
   defp async({:menu, weeks}, {:exit, _}, socket) do
@@ -215,6 +219,107 @@ defmodule DispensaWeb.Board do
   end
 
   defp info(_, socket), do: {:cont, socket}
+
+  # ---------------------------------------------------------------- changes
+
+  @doc """
+  Change the time for a meal: on that date, on every such weekday, or always.
+  Dishes that are quick enough stay, the others are replaced.
+  """
+  def change_time(socket, date, slot, value, scope, assigns \\ []) do
+    a = socket.assigns
+    key = {Date.day_of_week(date) - 1, slot}
+    column = fn value -> Map.new(0..6, &{{&1, slot}, value}) end
+
+    {weekly, dated} =
+      case scope do
+        "once" -> {%{}, %{key => value}}
+        "weekday" -> {%{key => value}, %{key => "inherit"}}
+        "always" -> {column.(value), column.("inherit")}
+      end
+
+    case Kitchen.schedule(
+           a.body,
+           Kitchen.week_id(date),
+           a.foods,
+           a.recipes,
+           weekly,
+           dated,
+           a.today
+         ) do
+      {:ok, body} ->
+        socket
+        |> save(body,
+          message: time_message(a, date, slot, value, scope),
+          undo: true,
+          assign: [sheet: nil] ++ assigns
+        )
+        |> prepare([date])
+
+      {:error, {:unavailable, _, _}} ->
+        put_flash(
+          socket,
+          :error,
+          "In questo tempo non trovo un piatto adatto. Il menù resta com’era."
+        )
+    end
+  end
+
+  defp time_message(a, date, slot, value, scope) do
+    label = String.downcase(Times.label(value))
+    meal = String.downcase(slotname(slot))
+
+    case scope do
+      "once" -> "#{slotname(slot)}, solo #{said(date, a.today)}: #{label}."
+      "weekday" -> "Ogni #{String.downcase(dayname(date))} a #{meal}: #{label}."
+      "always" -> "Ogni giorno a #{meal}: #{label}."
+    end
+  end
+
+  @doc "Log a planned meal, or take it back. What was at home changes with it."
+  def toggle_done(socket, meal, assigns \\ []) do
+    a = socket.assigns
+
+    cond do
+      is_nil(meal.meal) ->
+        socket
+
+      meal.state == :free ->
+        body = Extras.reopen(a.body, meal.date, meal.slot)
+        body = Enum.reduce(meal.extras, body, &Extras.remove(&2, meal.date, &1["id"]))
+        save(socket, body, message: "Torna il piatto previsto.", undo: true)
+
+      meal.state == :done ->
+        body = Kitchen.toggle_done(a.body, meal.week, meal.key, a.recipes)
+        save(socket, body, message: "#{slotname(meal.slot)} di nuovo da mangiare.", undo: true)
+
+      Date.compare(meal.date, a.today) == :gt ->
+        put_flash(
+          socket,
+          :error,
+          "Questo pasto è nei prossimi giorni. Lo segni quando lo mangi."
+        )
+
+      true ->
+        body = Kitchen.toggle_done(a.body, meal.week, meal.key, a.recipes)
+        save(socket, body, message: eaten(a, meal, body), undo: true, assign: assigns)
+    end
+  end
+
+  defp eaten(a, meal, body) do
+    finished =
+      for {id, qty} <- a.body["stock"],
+          qty > 0,
+          is_map_key(meal.items, id),
+          (body["stock"][id] || 0) <= 0,
+          food = a.foods[id],
+          do: String.downcase(label(food, Bands.info(food)))
+
+    case finished do
+      [] -> "#{slotname(meal.slot)}: segnato."
+      names -> "Segnato. In casa hai finito: #{Enum.join(names, ", ")}."
+    end
+  end
 
   # ------------------------------------------------------------------ meals
 
