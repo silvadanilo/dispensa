@@ -77,8 +77,8 @@
       "pane": 3, "pasta": 1, "cous cous": 2, "cereali": 2, "friselle": 2, "riso": 1, "patate": 1, "purè": 0, "polenta": -1, "piadina": 0, "gnocchi": 0, "pasta di legumi": -2, "riso al curry": -2, "pasta ripiena": -2
     },
     "edamame": {
-      "carote": 3, "broccoli": 2, "insalata": 2, "spinaci": 1, "zucchine": 1, "funghi": 1, "fagiolini": 1, "sottaceti": 2, "mais": 2, "pomodorini": 0, "zucca": 1, "verdure miste": 1, "ratatouille": -2, "bieta": 0, "carciofi": -1, "piselli e carote": 0,
-      "riso": 3, "cereali": 2, "cous cous": 1, "patate": 0, "pane": 0, "piadina": 0, "pasta": -1, "pasta di legumi": -2, "riso al curry": 2, "purè": -2, "polenta": -3, "gnocchi": -3, "focaccia": -1, "friselle": -2, "pasta ripiena": -3
+      "carote": 3, "broccoli": 2, "insalata": 2, "spinaci": 1, "zucchine": 1, "funghi": 1, "fagiolini": 1, "sottaceti": 2, "mais": 2, "pomodorini": 0, "zucca": 1, "verdure miste": 1, "ratatouille": 2, "bieta": 0, "carciofi": -1, "piselli e carote": 0,
+      "riso": 3, "cereali": 2, "cous cous": 1, "patate": 0, "pane": 0, "piadina": 0, "pasta": -1, "pasta di legumi": -2, "riso al curry": 2, "purè": 0, "polenta": -3, "gnocchi": -3, "focaccia": -1, "friselle": -2, "pasta ripiena": -3
     },
     "lupini": {
       "insalata": 3, "pomodorini": 3, "carote": 1, "sottaceti": 1, "carciofi": 1, "fagiolini": 0, "mais": 1, "zucchine": 0, "spinaci": 0, "ratatouille": -1, "broccoli": -1, "funghi": -1, "zucca": -2,
