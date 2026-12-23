@@ -174,11 +174,9 @@ defmodule Dispensa.Pieces do
     Map.merge(kitchen, %{
       others: for({_, info} <- others, do: info.family),
       ready: Enum.find_value(others, fn {_, info} -> info.band == "U" && info end),
-      timing: for({food, info} <- others, Plates.role?(info.role), do: timing(food, info))
+      timing: for({food, info} <- others, Plates.role?(info.role), do: Plates.timing(food, info))
     })
   end
-
-  defp timing(food, info), do: %{minutes: Plates.minutes(food, info), cut: Plates.cut?(info.role)}
 
   defp suits?(context, id, food, info) do
     (info.band != "B" or Plates.base_fits?(context.ready, info)) and
@@ -230,7 +228,7 @@ defmodule Dispensa.Pieces do
   # A plate already longer than the time of the meal must not get any longer.
   defp fits_time?(%{minutes: limit, timing: others}, food, info) when is_integer(limit) do
     not Plates.role?(info.role) or
-      Plates.together([timing(food, info) | others]) <= max(limit, Plates.together(others))
+      Plates.together([Plates.timing(food, info) | others]) <= max(limit, Plates.together(others))
   end
 
   defp fits_time?(_, _, _), do: true

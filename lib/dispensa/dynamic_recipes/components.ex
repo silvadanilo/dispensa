@@ -621,6 +621,21 @@ defmodule Dispensa.DynamicRecipes.Components do
     end)
   end
 
+  @doc """
+  The minutes of a whole plate, from the `minutes` and `cut` of its pieces. The
+  pans work together, so the slowest piece decides. The knife works on one
+  piece at a time: with two to slice, such as tempeh and fresh mushrooms, the
+  second is ready five minutes later.
+  """
+  def together(pieces) do
+    longest = pieces |> Enum.map(& &1.minutes) |> Enum.max(fn -> 5 end)
+
+    case Enum.sort(for %{cut: true, minutes: minutes} <- pieces, do: -minutes) do
+      [_, second | _] -> max(longest, 5 - second)
+      _ -> longest
+    end
+  end
+
   @doc "The minutes of the quickest food of the role."
   def least(role) do
     component = fetch!(role)

@@ -340,10 +340,10 @@ defmodule Dispensa.DynamicRecipes.Templates do
     do: template.total + Components.minutes(:pasta, pasta.label) - Components.fetch!(:pasta).total
 
   def total(%{structure: _} = template, parts) do
-    parts
-    |> Enum.map(&Components.minutes(&1.role, &1.label))
-    |> Enum.max(fn -> template.total end)
-    |> max(template.minutes)
+    timing =
+      &%{minutes: Components.minutes(&1.role, &1.label), cut: Components.fetch!(&1.role).cut}
+
+    parts |> Enum.map(timing) |> Components.together() |> max(template.minutes)
   end
 
   def total(template, [%{flavour: :reheat} | _]), do: template.total + 2

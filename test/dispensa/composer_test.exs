@@ -1,7 +1,7 @@
 defmodule Dispensa.ComposerTest do
   use ExUnit.Case, async: true
 
-  alias Dispensa.{DynamicRecipes, Kitchen, MealKind, Planner, Portions}
+  alias Dispensa.{Bands, DynamicRecipes, Kitchen, MealKind, Planner, Plates, Portions}
   alias Dispensa.DynamicRecipes.{Components, Composer, Forms, Ingredients}
 
   @week "2026-12-21"
@@ -224,6 +224,19 @@ defmodule Dispensa.ComposerTest do
       short = Map.new(r["items"], fn {id, q} -> {id, ceil(q * 0.7) - 1} end)
       assert Portions.options(r, foods, nil, short) == []
     end
+  end
+
+  test "a composition takes as long as the same foods on a plate", %{foods: foods} do
+    pieces = fn items -> for {id, q} <- items, do: {foods[id], Bands.info(foods[id]), q} end
+    total = &Plates.recipe(pieces.(&1["items"]))["total"]
+
+    # Tempeh and fresh zucchini are both sliced: one after the other.
+    sliced = composed(foods, %{"tempeh" => 300, "fr-zucchine" => 400, "olio" => 50})
+    assert [_ | _] = sliced = Enum.filter(sliced, &is_map_key(&1["items"], "fr-zucchine"))
+    for r <- sliced, do: assert(r["total"] == 20 and total.(r) == 20, r["name"])
+
+    for r <- composed(foods, Map.new(foods, fn {id, _} -> {id, 2000} end)),
+        do: assert(r["total"] >= total.(r), "#{r["name"]}: #{r["total"]}")
   end
 
   test "the same pantry always gives the same proposal", %{foods: foods} do

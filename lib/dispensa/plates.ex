@@ -242,20 +242,11 @@ defmodule Dispensa.Plates do
   def minutes(food, info),
     do: Components.minutes(known(info.role), "#{food["name"]} #{info.label}")
 
-  @doc """
-  The minutes of a whole plate, from the `minutes` and `cut` of its pieces. The
-  pans work together, so the slowest piece decides. The knife works on one
-  piece at a time: with two to slice, such as tempeh and fresh mushrooms, the
-  second is ready five minutes later.
-  """
-  def together(pieces) do
-    longest = pieces |> Enum.map(& &1.minutes) |> Enum.max(fn -> 5 end)
+  @doc "The minutes of a whole plate, from the `timing/2` of its pieces."
+  defdelegate together(pieces), to: Components
 
-    case Enum.sort(for %{cut: true, minutes: minutes} <- pieces, do: -minutes) do
-      [_, second | _] -> max(longest, 5 - second)
-      _ -> longest
-    end
-  end
+  @doc "What `together/1` needs to know of a piece."
+  def timing(food, info), do: %{minutes: minutes(food, info), cut: cut?(info.role)}
 
   def cut?(role), do: Components.fetch!(known(role)).cut
   def effort(role), do: Components.fetch!(known(role)).effort
@@ -283,7 +274,7 @@ defmodule Dispensa.Plates do
     ids = for {food, _, _} <- pieces, do: food["id"]
     known = Enum.filter(pieces, fn {_, info, _} -> role?(info.role) end)
     efforts = for {_, info, _} <- known, do: effort(info.role)
-    total = together(for {f, i, _} <- known, do: %{minutes: minutes(f, i), cut: cut?(i.role)})
+    total = together(for {food, info, _} <- known, do: timing(food, info))
 
     effort =
       if Enum.count(efforts, &(&1 == 1)) > 2, do: 2, else: Enum.max(efforts, fn -> 0 end)

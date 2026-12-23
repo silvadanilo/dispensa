@@ -7,11 +7,11 @@ Ultima verifica del 23 dicembre 2026. Questa pagina integra il [README](../READM
 Ramo `claude/project-thread-171brj` da `6ec8834`, da rivedere in pull request. I sedanini di lenticchie con tofu e ratatouille risultavano da 20 minuti invece di 15. Le cotture erano già contate in parallelo, ma ogni pasta valeva 20 minuti. Nessuna migrazione, dipendenza o chiamata esterna nuova.
 
 - **Un tempo per cibo.** `Components.minutes/2` guarda il nome e non solo il ruolo. Lo stesso scarto c’era per burger, polpette e falafel, verdure surgelate, quinoa, lenticchie decorticate e polenta istantanea, contata 50 minuti. [Tabella](MENU.md#i-minuti-di-un-piatto), [fonti](FONTI_RICETTE.md#tempi-di-cottura).
-- **Un tempo per piatto.** `Plates.together/1` prende il cibo più lento e aggiunge cinque minuti quando ce ne sono due da affettare. Menù, elenco e frecce usano la stessa regola.
+- **Un tempo per piatto.** `Components.together/1` prende il cibo più lento e aggiunge cinque minuti quando ce ne sono due da affettare. Menù, elenco e frecce usano la stessa regola.
 - **Tecniche già scritte.** Pasta, gnocchi, cous cous, falafel, tempeh con contorno e secondo con hummus avevano da 5 a 10 minuti in più degli stessi piatti composti a pezzi.
 - **Nomi.** Zucchine e melanzane grigliate si chiamavano funghi, il kimchi sottaceti. Un piatto rimasto senza proteina ripeteva la verdura: «Zucchine con zucchine».
 
-**Verifiche.** Elixir 1.18.4, OTP 27, PostgreSQL locale isolato, quattro partizioni: 671 test superati. Le prove nuove, eseguite sul codice pubblicato, falliscono dove devono. Con una dispensa finta di sedici prodotti i piatti possibili in 15 minuti passano da 12 a 44. Le [misure del menù](MENU.md#misure) restano uguali o migliorano di poco. Chromium a 412 px con dati sintetici: i sedanini sono il primo piatto dell’elenco, 15 minuti, nessun errore in console. Nessun piatto è stato cucinato per prova.
+**Verifiche.** Elixir 1.18.4, OTP 27, PostgreSQL locale isolato, quattro partizioni: 672 test superati. Le prove nuove, eseguite sul codice pubblicato, falliscono dove devono. Con una dispensa finta di sedici prodotti i piatti possibili in 15 minuti passano da 12 a 44. Le [misure del menù](MENU.md#misure) restano uguali o migliorano di poco. Chromium a 412 px con dati sintetici: i sedanini sono il primo piatto dell’elenco, 15 minuti, nessun errore in console. Nessun piatto è stato cucinato per prova.
 
 ## Correzioni dopo la prima prova, 23 dicembre 2026
 
