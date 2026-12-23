@@ -401,13 +401,14 @@
         </label>
         <div :if={products(assigns) != []} class="chips">
           <button
-            :for={food <- products(assigns)}
+            :for={{food, name, detail} <- found(assigns)}
             type="button"
-            class="chip quiet"
+            class="chip quiet named"
             phx-click="draft-add"
             phx-value-id={food["id"]}
           >
-            {Bands.short(food, 40)}
+            {name}
+            <small :if={detail != ""}>{detail}</small>
           </button>
         </div>
         <% t = draft_totals(assigns) %>

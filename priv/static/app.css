@@ -117,6 +117,8 @@ a.sr-only:focus{position:fixed;inset:8px auto auto 8px;z-index:50;width:auto;hei
 .chip input{position:absolute;opacity:0;pointer-events:none}
 .chip:has(input:focus-visible){outline:3px solid var(--focus);outline-offset:2px}
 .chip.quiet{border-color:transparent;background:var(--pebble);font-weight:500}
+.chip.named{flex-direction:column;align-items:flex-start;justify-content:center;gap:1px;padding-top:6px;padding-bottom:6px}
+.chip.named small{font-size:13px;font-weight:400;color:var(--muted)}
 .chip.quiet[aria-pressed=true],.chip.quiet:has(input:checked){background:var(--fill)}
 .round{flex:none;width:46px;height:46px;border-radius:23px;display:grid;place-items:center}
 .round svg{width:24px;height:24px}

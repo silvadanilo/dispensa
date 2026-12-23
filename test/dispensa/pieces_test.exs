@@ -87,6 +87,34 @@ defmodule Dispensa.PiecesTest do
     assert found.("cotolettina") == []
   end
 
+  test "results with the same name say whose they are", %{kitchen: kitchen} do
+    puffed = %{"name" => "Amaranto soffiato", "unit" => "g", "pack" => 100}
+
+    foods =
+      for {id, more} <- [
+            {"a", %{"brand" => "Germinal"}},
+            {"b", %{"brand" => "NaturaSì"}},
+            {"c", %{"store" => "Lidl"}},
+            {"d", %{"brand" => "Germinal", "pack" => 250}}
+          ],
+          into: %{},
+          do: {id, puffed |> Map.merge(more) |> Map.put("id", id)}
+
+    asked = %{query: "amaranto", foods: foods, draft: %{}, body: kitchen.body}
+
+    said =
+      for {food, _, detail} <- DispensaWeb.TodayLive.found(asked),
+          into: %{},
+          do: {food["id"], detail}
+
+    assert said == %{
+             "a" => "Germinal, 100 g",
+             "b" => "NaturaSì",
+             "c" => "Lidl",
+             "d" => "Germinal, 250 g"
+           }
+  end
+
   test "looking through the same piece never moves the list", %{kitchen: kitchen} do
     items = %{"tofu-affumicato" => 180, "broccoli" => 200, "riso" => 80}
     list = Pieces.choices(kitchen, items, "riso")
