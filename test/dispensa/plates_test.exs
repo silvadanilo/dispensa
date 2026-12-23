@@ -82,4 +82,30 @@ defmodule Dispensa.PlatesTest do
     assert saved["b"] == gone
     assert saved["c"] == mine
   end
+
+  test "at home a serving stops at what is there, and what is left can be one", %{foods: foods} do
+    at_home = fn id, home, whole ->
+      info = Bands.info(foods[id])
+      Plates.at_home(Plates.sizes(foods[id], info, 1.0, whole), foods[id], info, home, whole)
+    end
+
+    for {home, servings} <- [
+          {1000, [120, 180]},
+          {150, [120, 150]},
+          {110, [110]},
+          {60, []},
+          {0, []}
+        ] do
+      assert at_home.("tofu-affumicato", home, false) == servings
+    end
+
+    # Half a wrap is not a small wrap.
+    assert at_home.("piadina", 200, false) == [100]
+    assert at_home.("piadina", 60, false) == []
+
+    # A product to use whole finishes the open pack, then takes one at a time.
+    for {home, servings} <- [{540, [180]}, {300, [300]}, {180, [180]}, {40, []}] do
+      assert at_home.("tofu-affumicato", home, true) == servings
+    end
+  end
 end

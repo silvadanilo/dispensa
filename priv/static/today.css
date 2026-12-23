@@ -14,7 +14,7 @@
 .hero-text{position:relative;width:min(230px,62vw);display:grid;gap:12px}
 .hero-title{display:flex;align-items:baseline;gap:8px;white-space:nowrap}
 .hero-title span{font-size:16px}
-.whole-day{font-size:14px;line-height:1.35;text-wrap:pretty}
+.whole-day{max-width:min(100%,calc(100vw - 172px));font-size:14px;line-height:1.35;text-wrap:pretty}
 .home-only{padding:0 20px;border-top:1px solid var(--line)}
 .home-only .switch{min-height:52px}
 .home-only .stack{gap:10px;padding:2px 0 16px;justify-items:start}

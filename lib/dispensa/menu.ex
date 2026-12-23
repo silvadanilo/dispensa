@@ -117,8 +117,9 @@ defmodule Dispensa.Menu do
   around each protein and the best serving of each whole dish, chosen so that
   they do not resemble each other. Same shape as `plan/3`, one for each dish.
 
-  Whoever looks for another dish wants one that works: here a combination known
-  as a whole counts twice. The person can ask for something, in `opts`:
+  Whoever looks for another dish wants one that works: here their favourites come
+  first and a combination known as a whole counts twice. The person can ask for
+  something, in `opts`:
 
   * `home: true`: only what is in `stock`, in quantities that are there. What
     the other meals need is not in the way, but a product that no meal in
@@ -134,8 +135,7 @@ defmodule Dispensa.Menu do
         state = locked(ctx)
 
         cost = fn meal ->
-          change(ctx, state, [{n, meal}]).total + promised(ctx.opts, meal) -
-            if(meal[:classic], do: @classic, else: 0.0)
+          change(ctx, state, [{n, meal}]).total + promised(ctx.opts, meal) - sure(ctx, meal)
         end
 
         only = ctx.opts.only || fn _ -> true end
@@ -148,6 +148,13 @@ defmodule Dispensa.Menu do
       _ ->
         []
     end
+  end
+
+  # More than any difference between two dishes.
+  @first 100.0
+  defp sure(ctx, meal) do
+    vote = if meal.pieces, do: ctx.votes[meal.dish], else: ctx.opts.recipe_ratings[meal.id]
+    if(vote == 5, do: @first, else: 0.0) + if(meal[:classic], do: @classic, else: 0.0)
   end
 
   # Tofu with yeast is a snack, whatever the numbers say.

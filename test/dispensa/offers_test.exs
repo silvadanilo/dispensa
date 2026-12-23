@@ -1,0 +1,262 @@
+defmodule Dispensa.OffersTest do
+  @moduledoc """
+  The dishes a person can choose for one meal, first of all with nothing but what
+  is at home. Made-up kitchens and the real catalogue.
+  """
+  use ExUnit.Case, async: true
+
+  alias Dispensa.{Bands, Kitchen, Kitchens, Offers, Planner, Stock, Times}
+
+  # A Tuesday: half an hour for dinner, a quarter of an hour for lunch.
+  @today ~D[2026-12-22]
+  @stew "tg-bonduelle-ratatouille"
+  @soup "tg-valfrutta-zuppa-ceci"
+  @balls "tg-garden-gourmet-polpette-vegetali-con-verdure"
+  @lentils %{"sedanini" => 250, "tofu-affumicato" => 360, @stew => 375, "lievito" => 100}
+
+  @pantry %{
+    "tofu-affumicato" => 360,
+    "tempeh" => 150,
+    "ceci" => 240,
+    @stew => 375,
+    "funghi" => 400,
+    "carote" => 500,
+    "sedanini" => 250,
+    "riso" => 500,
+    "pane" => 200,
+    "tahina" => 100,
+    "lievito" => 100
+  }
+
+  setup_all do
+    %{foods: Kitchen.catalog("catalog"), recipes: Kitchen.catalog("recipes")}
+  end
+
+  defp body(stock, change \\ & &1) do
+    Kitchen.initial()
+    |> Kitchens.planned(%{"stores" => []}, @today)
+    |> Map.put("stock", stock)
+    |> change.()
+  end
+
+  defp find(c, body, ask \\ %{}) do
+    {slot, ask} = Map.pop(ask, :slot, "dinner")
+    {date, ask} = Map.pop(ask, :date, @today)
+    ask = Map.merge(%{home: true, with: [], query: ""}, ask)
+    Offers.find(body, date, slot, c.foods, c.recipes, @today, ask)
+  end
+
+  defp items(%{meal: meal, recipe: recipe}), do: meal["items"] || recipe["items"]
+  defp ids(offer), do: offer |> items() |> Map.keys() |> Enum.sort()
+  # A spoon of oil can finish any of them.
+  defp main(offer), do: ids(offer) -- ["olio"]
+  defp names(offers), do: for(o <- offers, do: o.recipe["name"])
+  defp uses?(offer, id), do: is_map_key(items(offer), id)
+
+  # What a person really cooks, each time from exactly these supplies.
+  for {name, stock} <- [
+        {"pasta, smoked tofu and ratatouille",
+         %{"pasta" => 60, "tofu-affumicato" => 180, @stew => 375}},
+        {"tempeh, seasoned mushrooms and potatoes",
+         %{"tempeh" => 150, "tg-primia-misto-funghi-trifolati" => 190, "patate-pronte" => 125}},
+        {"pea pasta, smoked tofu and ratatouille",
+         %{"ld-fusilli-piselli" => 60, "tofu-affumicato" => 180, @stew => 375}},
+        {"burger and green beans", %{"burger-melanzane" => 200, "fagiolini" => 200}},
+        {"lentil pasta, smoked tofu, ratatouille and yeast",
+         %{"sedanini" => 60, "tofu-affumicato" => 180, @stew => 375, "lievito" => 10}},
+        {"lentil pasta with pulse ragù",
+         %{"sedanini" => 60, "beamy" => 30, "passata" => 300, "lievito" => 10}},
+        {"lentil pasta with pulse ragù and mushrooms",
+         %{
+           "sedanini" => 71,
+           "beamy" => 30,
+           "passata" => 300,
+           "funghi" => 150,
+           "lievito" => 10
+         }},
+        {"tempeh and purée", %{"tempeh" => 150, "beamy-pure-legumi" => 80}},
+        {"chickpea soup with yeast", %{@soup => 500, "lievito" => 10}},
+        {"vegetable balls and green beans", %{@balls => 200, "fagiolini" => 200}}
+      ] do
+    @stock stock
+    test "#{name} comes first when it is what there is at home", c do
+      assert %{home: [first | _]} = find(c, body(@stock))
+      assert main(first) == Enum.sort(Map.keys(@stock))
+      assert Planner.stocked?(items(first), Stock.with_staples(@stock))
+    end
+  end
+
+  test "every dish is made with what is at home, in the quantity that is there", c do
+    body = body(@pantry)
+
+    for {date, slot} <- [{@today, "dinner"}, {@today, "lunch"}, {Date.add(@today, 4), "lunch"}] do
+      offers = find(c, body, %{slot: slot, date: date})
+      assert length(offers.home) >= 8
+      assert offers.shop == [] and offers.book == []
+
+      for offer <- offers.home ++ offers.longer do
+        assert Planner.stocked?(items(offer), Stock.with_staples(@pantry)),
+               "#{offer.recipe["name"]}: #{inspect(items(offer))}"
+      end
+
+      all = names(offers.home) ++ names(offers.longer)
+      assert all == Enum.uniq(all)
+    end
+  end
+
+  test "the list follows what is bought, eaten and finished", c do
+    tofu = "tofu-affumicato"
+    offers = fn stock -> find(c, body(stock)).home end
+    before = offers.(@pantry)
+    assert Enum.any?(before, &uses?(&1, tofu))
+
+    finished = offers.(%{@pantry | tofu => 0})
+    assert finished != []
+    refute Enum.any?(finished, &uses?(&1, tofu))
+    assert length(finished) < length(before)
+
+    # What is left of the pack is a smaller serving, not a dish to give up.
+    left = offers.(%{@pantry | tofu => 110})
+    assert Enum.any?(left, &uses?(&1, tofu))
+    for offer <- left, uses?(offer, tofu), do: assert(items(offer)[tofu] <= 110)
+
+    # A handful of rice is not a serving for anyone.
+    refute Enum.any?(offers.(%{@pantry | "riso" => 15}), &uses?(&1, "riso"))
+  end
+
+  test "food that expires before the meal is not at home for it", c do
+    change = %{"after" => 150, "unit" => "g", "expiry" => "2026-12-23"}
+    dated = &Map.put(&1, "imports", %{"sample" => %{"changes" => %{"tempeh" => change}}})
+    body = body(@pantry, dated)
+    assert Enum.any?(find(c, body).home, &uses?(&1, "tempeh"))
+    later = find(c, body, %{date: Date.add(@today, 2)})
+    assert later.home != []
+    refute Enum.any?(later.home ++ later.longer, &uses?(&1, "tempeh"))
+  end
+
+  test "what takes longer than the meal allows is apart, and says so", c do
+    offers = find(c, body(@pantry), %{slot: "lunch"})
+    assert Times.limit("15") == 15
+    assert offers.longer != []
+    for o <- offers.home, do: assert(o.recipe["total"] <= 15)
+    for o <- offers.longer, do: assert(o.recipe["total"] > 15)
+
+    # Who asks for something in particular sees all of it together.
+    asked = find(c, body(@pantry), %{slot: "lunch", with: ["funghi"]})
+    assert asked.longer == []
+    assert Enum.any?(asked.home, &(&1.recipe["total"] > 15))
+    for o <- asked.home, do: assert(uses?(o, "funghi"))
+  end
+
+  test "votes and foods to avoid hold here too, and a favourite comes first", c do
+    dish = Enum.at(find(c, body(@pantry)).home, 5).recipe
+    remember = &Dispensa.DynamicRecipes.remember(&1, dish)
+    vote = fn n -> &put_in(remember.(&1), [Access.key("recipe_ratings", %{}), dish["id"]], n) end
+
+    assert hd(find(c, body(@pantry, vote.(5))).home).recipe["name"] == dish["name"]
+    refute dish["name"] in names(find(c, body(@pantry, vote.(1))).home)
+
+    refused = &put_in(&1, [Access.key("ratings", %{}), "tempeh"], 1)
+    offers = find(c, body(@pantry, refused))
+    refute Enum.any?(offers.home ++ offers.longer, &uses?(&1, "tempeh"))
+  end
+
+  test "a dish is found by its name or by its products, however they are written", c do
+    kitchen = body(@pantry)
+    wanted = Enum.sort(["sedanini", "tofu-affumicato", @stew])
+
+    for query <- [
+          "sedanini di lenticchie con tofu affumicato e la ratatouille",
+          "SEDANINI ratatouille tofu",
+          "Sedanini, tofu affumicato, ratatouille"
+        ] do
+      assert [first | _] = find(c, kitchen, %{query: query}).home
+      assert wanted -- ids(first) == []
+    end
+
+    for o <- find(c, kitchen, %{query: "tèmpeh"}).home, do: assert(uses?(o, "tempeh"))
+    assert find(c, kitchen, %{query: "pizza"}) == %{home: [], longer: [], shop: [], book: []}
+    assert Offers.words("Pasta con le Zucchine e il tofu") == ~w(pasta zucchine tofu)
+    assert Offers.words(" a e il ") == []
+  end
+
+  test "with some shopping the dish says what is missing, never alone", c do
+    kitchen = body(Map.drop(@lentils, [@stew]))
+    stock = Offers.at_home(kitchen, c.foods, @today, @today)
+    offers = find(c, kitchen, %{home: false, query: "sedanini tofu affumicato ratatouille"})
+    assert [first | _] = offers.shop
+    assert Enum.any?(Offers.lacking(items(first), stock), &(&1 =~ "ratatouille"))
+
+    all = find(c, kitchen, %{home: false})
+    assert all.home != [] and all.shop != []
+    for o <- all.shop, do: assert(Offers.lacking(items(o), stock) != [])
+    for o <- all.home ++ all.longer, do: assert(Offers.stocked?(items(o), stock))
+
+    # Twice as much as there is: nothing at home is enough for it.
+    assert Offers.lacking(%{"sedanini" => 251, "lievito" => 100}, stock) == ["sedanini"]
+  end
+
+  test "the dishes of the person are found with their words", c do
+    mine = %{
+      "id" => "mia-1",
+      "name" => "Insalatona della nonna",
+      "mode" => "manual",
+      "slots" => ["dinner"],
+      "items" => %{"carote" => 200, "pane" => 60}
+    }
+
+    recipes = Map.put(c.recipes, "mia-1", mine)
+    query = %{query: "insalatona nonna"}
+
+    assert ["Insalatona della nonna"] =
+             names(find(%{c | recipes: recipes}, body(@pantry), query).book)
+
+    short = body(%{@pantry | "carote" => 50})
+    assert find(%{c | recipes: recipes}, short, query).book == []
+    assert [_] = find(%{c | recipes: recipes}, short, Map.put(query, :home, false)).book
+  end
+
+  test "oil is in every kitchen until the person counts it", c do
+    assert Offers.stocked?(%{"olio" => 10}, Offers.at_home(body(%{}), c.foods, @today, @today))
+    counted = Offers.at_home(body(%{"olio" => 0}), c.foods, @today, @today)
+    assert Offers.lacking(%{"olio" => 10}, counted) == ["olio"]
+    assert find(c, body(%{})) == %{home: [], longer: [], shop: [], book: []}
+  end
+
+  test "breakfast and snack have their own dishes from the pantry", c do
+    stock = %{"avena" => 500, "latte-avena" => 1000, "banana" => 360, "arachidi" => 300}
+
+    for slot <- ~w(breakfast snack) do
+      offers = find(c, body(stock), %{slot: slot})
+      assert offers.home != []
+
+      for o <- offers.home ++ offers.longer do
+        assert slot in o.recipe["slots"]
+        assert Planner.stocked?(items(o), Stock.with_staples(stock))
+      end
+    end
+  end
+
+  test "what starts a dish: first the things to finish, never what is refused", c do
+    kitchen = body(@pantry)
+    starters = Offers.starters(kitchen, c.foods, "dinner")
+    assert Enum.sort(starters) == Enum.sort(Map.keys(@pantry) -- ["tahina", "lievito"])
+    bands = Enum.map(starters, &Bands.order(Bands.info(c.foods[&1]).band))
+    assert bands == Enum.sort(bands)
+    assert ["funghi" | _] = Offers.starters(kitchen, c.foods, "dinner", %{"funghi" => "domani"})
+    refused = put_in(kitchen, [Access.key("ratings", %{}), "tempeh"], 1)
+    refute "tempeh" in Offers.starters(refused, c.foods, "dinner")
+    finished = put_in(kitchen, ["stock", "tempeh"], 0)
+    refute "tempeh" in Offers.starters(finished, c.foods, "dinner")
+  end
+
+  test "an empty list has a reason", c do
+    why = fn stock -> Offers.why_none(body(stock), c.foods, "dinner") end
+    assert why.(%{}) == :empty
+    assert why.(%{"riso" => 0}) == :empty
+    assert why.(%{"riso" => 500, "carote" => 500}) == :protein
+    assert why.(%{"tofu-affumicato" => 180}) == :side
+    assert why.(%{"tofu-affumicato" => 180, "riso" => 500}) == :other
+    assert why.(%{@soup => 500}) == :other
+  end
+end

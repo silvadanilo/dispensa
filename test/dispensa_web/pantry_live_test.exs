@@ -41,7 +41,7 @@ defmodule DispensaWeb.PantryLiveTest do
     ready(&Map.put(&1, "stock", %{}))
     view = open(conn)
     assert render(view) =~ "Qui trovi quello che hai"
-    refute has_element?(view, "button[phx-click=cook]")
+    refute has_element?(view, "a", "Cosa posso cucinare adesso")
     assert has_element?(view, "a", "Scontrino, foto o codice a barre")
   end
 
@@ -51,7 +51,6 @@ defmodule DispensaWeb.PantryLiveTest do
     assert has_element?(view, "#casa-tofu-affumicato .count", "2")
     assert has_element?(view, "#casa-tofu-affumicato", "in 7 piatti")
     assert has_element?(view, "h1", "In casa")
-    assert render(view) =~ "piatti diversi"
 
     # Half a pack at a time, and back.
     view |> element("#casa-tofu-affumicato button[phx-value-dir=down]") |> render_click()
@@ -86,48 +85,49 @@ defmodule DispensaWeb.PantryLiveTest do
     assert has_element?(view, "a[href='/prodotti?cerca=zzzz']")
   end
 
+  # The page of the day, where a link of the pantry leads.
+  defp follow(view, conn, selector, text) do
+    {:error, {:live_redirect, %{to: path}}} =
+      view |> element(selector, text) |> render_click()
+
+    {:ok, view, _} = live(conn, path)
+    render_async(view, 20_000)
+    view
+  end
+
+  defp offered(view) do
+    view
+    |> render()
+    |> LazyHTML.from_document()
+    |> LazyHTML.query("#piatti-home .idea")
+    |> LazyHTML.attribute("phx-value-id")
+  end
+
   test "the pantry alone makes a dish, which is saved only when chosen", %{
     conn: conn,
     today: today
   } do
     ready()
-    view = open(conn)
     saved = Kitchen.load(:home)
-    view |> element("header button[phx-click=cook]") |> render_click()
-    assert has_element?(view, "#cucina", "Guardo cosa c’è")
-    render_async(view, 20_000)
-    assert has_element?(view, "#cucina .offer h2")
+    view = follow(open(conn), conn, "header a", "Cosa posso cucinare adesso")
+    assert has_element?(view, "#idee h1, #idee h2", "Scegli")
+    assert [_, second | _] = offered(view)
     assert Kitchen.load(:home) == saved
 
-    title = fn ->
-      view
-      |> render()
-      |> LazyHTML.from_document()
-      |> LazyHTML.query("#cucina .offer h2")
-      |> LazyHTML.text()
-    end
+    view |> element("#idee [phx-value-id='#{second}']") |> render_click()
+    refute has_element?(view, "#idee")
 
-    first = title.()
-    view |> element("#cucina button[phx-click=cook-next]") |> render_click()
-    render_async(view, 20_000)
-    assert title.() != first
-    name = title.()
+    # The next open meal took the dish, and only the pantry is used.
+    assert [items] =
+             for(
+               i <- 0..2,
+               slot <- ~w(lunch dinner),
+               meal = Kitchens.meal(body(), Date.add(today, i), slot),
+               meal["id"] == second,
+               do: meal["items"]
+             )
 
-    view |> element("#cucina button[phx-click=cook-put]") |> render_click()
-    refute has_element?(view, "#cucina")
-
-    # The nearest open meal took the dish, and only the pantry is used.
-    [{date, slot} | _] =
-      for i <- 0..2,
-          date = Date.add(today, i),
-          slot <- ~w(lunch dinner),
-          meal = Kitchens.meal(body(), date, slot),
-          recipe = Kitchen.recipe(meal, Map.merge(Kitchen.catalog("recipes"), body()["recipes"])),
-          recipe["name"] == name,
-          do: {date, slot}
-
-    for {id, qty} <- Kitchens.meal(body(), date, slot)["items"],
-        do: assert(qty <= @stock[id])
+    for {id, qty} <- items, do: assert(qty <= @stock[id])
 
     # Nothing is eaten yet.
     assert body()["stock"] == @stock
@@ -135,36 +135,29 @@ defmodule DispensaWeb.PantryLiveTest do
     assert body()["weeks"] == saved.body["weeks"]
   end
 
-  test "an offer is not saved over a pantry that changed", %{conn: conn} do
-    ready()
-    view = open(conn)
-    view |> element("header button[phx-click=cook]") |> render_click()
-    render_async(view, 20_000)
-    doc = Kitchen.load(:home)
-    {:ok, other} = Kitchen.save(doc, put_in(doc.body, ["stock", "tempeh"], 0))
-    render_click(view, "cook-put", %{})
-    render_async(view, 20_000)
-    assert Kitchen.load(:home) == other
-    assert render(view) =~ "altro dispositivo" or render(view) =~ "Le scorte sono cambiate"
-  end
-
   test "what should be finished comes first and can be cooked", %{conn: conn} do
     ready(&Map.put(&1, "use_soon", %{"tempeh" => true}))
-    view = open(conn)
-    assert has_element?(view, "section[aria-label='Da finire presto'] .row", "Tempeh")
-    view |> element("button[phx-value-food=tempeh]", "Cosa ci faccio?") |> render_click()
-    render_async(view, 20_000)
-    assert has_element?(view, "#cucina .ingredients li", "Tempeh")
-    assert has_element?(view, "#cucina option[value=tempeh][selected]")
+    soon = "section[aria-label='Da finire presto']"
+    assert has_element?(open(conn), soon <> " .row", "Tempeh")
+    view = follow(open(conn), conn, soon <> " a", "Cosa ci faccio?")
+    assert has_element?(view, "#idee button[phx-value-id=tempeh][aria-pressed=true]")
+    assert [_ | _] = offered(view)
+
+    # The same from the sheet of any product that can start a dish.
+    sheet = open(conn, "/casa?prodotto=funghi")
+    view = follow(sheet, conn, "[role=dialog] a", "Cosa ci faccio?")
+    assert has_element?(view, "#idee button[phx-value-id=funghi][aria-pressed=true]")
+    refute has_element?(open(conn, "/casa?prodotto=olio"), "[role=dialog] a", "Cosa ci faccio?")
   end
 
-  test "time limits and an impossible request are explained", %{conn: conn} do
+  test "a pantry that makes no dish says what is missing", %{conn: conn} do
     ready(&Map.put(&1, "stock", %{"riso" => 500}))
-    view = open(conn)
-    view |> element("header button[phx-click=cook]") |> render_click()
+    view = follow(open(conn), conn, "header a", "Cosa posso cucinare adesso")
+    assert offered(view) == []
+    assert has_element?(view, "#idee", "In casa manca una proteina")
+    view |> element("#idee button", "Guarda anche con qualcosa da comprare") |> render_click()
     render_async(view, 20_000)
-    assert has_element?(view, "#cucina .note", "non esce")
-    refute has_element?(view, "#cucina button[phx-click=cook-put]")
+    assert has_element?(view, "#piatti-shop .idea", "Da comprare")
   end
 
   test "a product has its own sheet, votes included, and a veto changes the dishes", %{
