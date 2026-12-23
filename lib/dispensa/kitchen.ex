@@ -7,6 +7,7 @@ defmodule Dispensa.Kitchen do
   import Ecto.Changeset
 
   alias Dispensa.{
+    Breakfasts,
     Costs,
     DynamicRecipes,
     Extras,
@@ -652,7 +653,11 @@ defmodule Dispensa.Kitchen do
         month: Date.from_iso8601!(week).month
       })
 
-    recipes = DynamicRecipes.expand(recipes, foods, body, false, opts)
+    recipes =
+      recipes
+      |> DynamicRecipes.expand(foods, body, false, Map.put(opts, :skip, Breakfasts.replaces()))
+      |> Map.merge(Breakfasts.candidates(foods, opts))
+
     result = Menu.plan(foods, Map.values(recipes) ++ snapshots, opts)
     {result.meals, Map.merge(recipes, result.recipes)}
   end

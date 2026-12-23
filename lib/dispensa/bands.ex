@@ -28,7 +28,8 @@ defmodule Dispensa.Bands do
          falafel slices dry_ragu textured_protein dry_chunks legume pulse edamame lupini
          stewed_legume curry split_lentils dry_lentils chickpea_flour silken protein_powder
          crispies)a,
-    "V" => ~w(vegetable frozen_vegetable frozen_spinach frozen_mushrooms seasoned_mushrooms
+    "V" =>
+      ~w(vegetable fresh_vegetable raw_vegetable frozen_vegetable frozen_spinach frozen_mushrooms seasoned_mushrooms
          ready_vegetable seasoned_vegetable vegetable_stew green_beans artichokes salad leaves
          tomato carrot corn pickled kimchi banana fruit fresh_fruit puree)a,
     "B" =>
@@ -59,7 +60,8 @@ defmodule Dispensa.Bands do
   @perishable ~w(tofu smoked_tofu herb_tofu ready_tofu silken tempeh strips patty soy_burger
                  microwave_burger falafel slices legume pulse edamame lupini stewed_legume curry
                  corn green_beans vegetable_stew seasoned_vegetable seasoned_mushrooms
-                 ready_vegetable vegetable salad leaves tomato carrot artichokes grain farro
+                 ready_vegetable vegetable fresh_vegetable raw_vegetable salad leaves tomato carrot
+                 artichokes grain farro
                  warm_grain warm_rice curry_rice quinoa_mix warm_potatoes potatoes gnocchi
                  filled_pasta bread sweet_bread wrap flatbread ready_soup soup ready_meal
                  ready_sauce sauce pesto hummus savory_spread cooking_cream salsa banana fruit
@@ -237,9 +239,17 @@ defmodule Dispensa.Bands do
     end
   end
 
-  def family(role, label) when role in [:frozen_vegetable, :ready_vegetable, :vegetable] do
+  def family(role, label)
+      when role in [
+             :frozen_vegetable,
+             :ready_vegetable,
+             :vegetable,
+             :fresh_vegetable,
+             :raw_vegetable
+           ] do
     cond do
       label =~ "purea" -> "zucca"
+      label in ["cavolo nero", "cime di rapa", "cavolo cappuccio"] -> label
       label =~ ~r/^(verdure miste|piselli e carote)/u -> label
       true -> label |> String.split() |> hd()
     end
@@ -354,7 +364,7 @@ defmodule Dispensa.Bands do
     vaschetta:
       ~w(strips patty soy_burger microwave_burger falafel slices salad leaves seasoned_vegetable
          warm_potatoes gnocchi filled_pasta ready_meal hummus frozen_spinach green_beans
-         vegetable olives lupini artichokes)a,
+         vegetable fresh_vegetable olives lupini artichokes)a,
     lattina: ~w(legume pulse edamame stewed_legume curry corn vegetable_stew ready_vegetable sauce
          ready_soup soup)a,
     busta: ~w(frozen_vegetable frozen_mushrooms seasoned_mushrooms oven_potatoes grain farro
@@ -371,7 +381,7 @@ defmodule Dispensa.Bands do
     bottiglia: ~w(oil lemon soy_sauce drink choc_drink orange_juice maple cooking_cream)a,
     vasetto: ~w(yogurt coffee_yogurt plant_dessert)a,
     pane: ~w(bread sweet_bread flatbread frisella marinara)a,
-    frutto: ~w(banana fruit fresh_fruit tomato carrot potatoes puree)a,
+    frutto: ~w(banana fruit fresh_fruit raw_vegetable tomato carrot potatoes puree)a,
     barretta: ~w(bar chocolate)a
   }
   @shape for {shape, roles} <- @shapes, role <- roles, into: %{}, do: {role, shape}

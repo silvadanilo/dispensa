@@ -74,9 +74,9 @@ defmodule Dispensa.Menu do
   # How often a product may come back in the main meals of a week, how many
   # different proteins, vegetables and bases are expected.
   @variety %{
-    "bassa" => %{max: 4, p: 4, v: 4, b: 3, breakfast: 1, recipes: 1},
-    "media" => %{max: 3, p: 5, v: 5, b: 4, breakfast: 2, recipes: 2},
-    "alta" => %{max: 2, p: 7, v: 7, b: 5, breakfast: 3, recipes: 3}
+    "bassa" => %{max: 4, p: 4, v: 4, b: 3, breakfast: 1, snack: 1, recipes: 1},
+    "media" => %{max: 3, p: 5, v: 5, b: 4, breakfast: 3, snack: 2, recipes: 2},
+    "alta" => %{max: 2, p: 7, v: 7, b: 5, breakfast: 4, snack: 3, recipes: 3}
   }
 
   def shares, do: @shares
@@ -206,8 +206,12 @@ defmodule Dispensa.Menu do
   defp n(x) when is_number(x), do: x / 100
   defp n(_), do: 0.0
 
-  # The shop where a product would be bought. The first preferred shop wins.
-  defp shops(foods, stores) do
+  @doc """
+  The shop where each product would be bought: `{:in, shop}`, `{:out, shop}` when
+  it is not one of the preferred ones, nil when it is sold everywhere. The first
+  preferred shop wins.
+  """
+  def shops(foods, stores) do
     preferred = stores["preferred"] || []
 
     Map.new(foods, fn {id, f} ->
@@ -431,9 +435,15 @@ defmodule Dispensa.Menu do
     learned = if vote, do: 0.0, else: Taste.affinity(ctx.taste, r, ctx.foods)
     gluten = Enum.any?(r["items"], fn {id, _} -> ctx.foods[id]["gluten"] == true end)
 
-    base + reward(vote) - 2 * learned + if(gluten and ctx.opts.gluten, do: 0.9, else: 0.0) +
-      min(r["total"] || 20, 60) / 25
+    base - 0.8 * (r["fit"] || 0) + reward(vote) - 2 * learned +
+      if(gluten and ctx.opts.gluten, do: 0.9, else: 0.0) +
+      min(r["total"] || 20, 60) / 25 - if(not main and in_turn?(ctx, r), do: 3.5, else: 0.0)
   end
+
+  # Without a reason to choose, breakfast would be bread and peanut butter all
+  # year long. Every week a third of the techniques goes first.
+  defp in_turn?(ctx, r),
+    do: :erlang.phash2({ctx.opts.seed, r["template"] || r["id"]}, 3) == 0
 
   defp reward(5), do: -8.0
   defp reward(4), do: -4.5
@@ -934,12 +944,21 @@ defmodule Dispensa.Menu do
         if(is_map_key(opts.use_soon, id), do: -12.0, else: 0.0) -
           if(home > 0, do: urgency(opts.expiries[id], opts), else: 0.0),
       vote: vote,
+      # Times in a week after which anything is dull: the same banana morning
+      # and afternoon, or hummus at every meal. Oil and drinks are not noticed.
+      dull:
+        cond do
+          vote == 5 or opts.variety == "bassa" -> 9
+          i.role in ~w(oil drink yeast lemon soy_sauce)a -> 14
+          i.role in ~w(banana fruit fresh_fruit)a -> ctx.rules.max + 1
+          true -> ctx.rules.max + 3
+        end,
       # A favourite can return every day, the others leave room for variety.
       most:
         cond do
-          i.band not in ~w(P V) -> nil
+          i.band not in ~w(P V T) -> nil
           vote == 5 -> 7
-          vote == 4 -> ctx.rules.max + 2
+          vote == 4 or i.band == "T" -> ctx.rules.max + 2
           true -> ctx.rules.max
         end
     }
@@ -954,6 +973,7 @@ defmodule Dispensa.Menu do
 
   defp food_cost(facts, uses) do
     {need, times, mains, last} = used(uses, 0, 0, 0)
+    dull = if times > facts.dull, do: 1.5 * square(times - facts.dull), else: 0.0
 
     home =
       if is_integer(facts.expiry) and facts.expiry < div(last, 4), do: 0, else: facts.home
@@ -972,7 +992,7 @@ defmodule Dispensa.Menu do
     stock = if home > 0, do: -facts.reward * min(need / home, 1.0), else: 0.0
     often = if facts.most, do: 4.0 * square(max(mains - facts.most, 0)), else: 0.0
 
-    {bought + waste + stock + facts.soon + liking(facts.vote, times) + often, shop, price}
+    {bought + waste + stock + facts.soon + liking(facts.vote, times) + often + dull, shop, price}
   end
 
   defp used([{n, q}], need, times, mains), do: {need + q, times + 1, mains + rem(n, 2), n}
@@ -1104,7 +1124,7 @@ defmodule Dispensa.Menu do
           5.0 * max(rules.v * part - map_size(fam.v), 0) +
           4.0 * max(rules.b * part - map_size(fam.b), 0) +
           12.0 * max(rules.recipes * part - wholes, 0) +
-          few(dishes, 0, rules.breakfast * part) + few(dishes, 2, rules.breakfast * part)
+          few(dishes, 0, rules.breakfast * part) + few(dishes, 2, rules.snack * part)
       else
         0.0
       end
@@ -1115,10 +1135,15 @@ defmodule Dispensa.Menu do
         Enum.reduce(fam.b, 0.0, fn {_, n}, acc -> acc + 1.5 * square(max(n - 5, 0)) end) +
         3.0 * max(wholes - 6, 0)
 
+    # The same breakfast every day is dull: from the fourth time on, a week
+    # without variety on purpose excepted, another one is worth a product.
+    often = if ctx.opts.variety == "bassa", do: 6, else: rules.breakfast
+
     repeated =
       Enum.reduce(dishes, 0.0, fn
         {{:main, _}, n}, acc when n > 1 -> acc + 6.0 * (n - 1) * (n - 1)
-        {_, n}, acc when n > 4 -> acc + 1.5 * (n - 4)
+        {{:main, _}, _}, acc -> acc
+        {_, n}, acc when n > often -> acc + 2.0 * (n - often) * (n - often)
         _, acc -> acc
       end)
 

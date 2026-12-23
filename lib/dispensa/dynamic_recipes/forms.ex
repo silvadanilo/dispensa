@@ -743,6 +743,7 @@ defmodule Dispensa.DynamicRecipes.Forms do
         ~r/^(kiwi|aranc[ea]|per[ae]|pesche|fragole|uva|mirtilli|mandarini|clementine|ananas)\b(?!.*\b(secc\w*|liofilizzat\w*|essiccat\w*|soffiat\w*|sciroppat\w*|polvere|purea)\b)/u,
       without: ~r/\b(zucchero|acqua|olio|sciropp\w*|polvere)\b/u,
       kcal: {25, 80},
+      weekly: true,
       roles: [:fresh_fruit],
       label: :first_word
     },

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "written": "2026-12-22",
+  "written": "2026-12-23",
   "author": "Claude Opus 5.6",
   "scale": "-3 stona, -2 da evitare, -1 poco adatto, 0 neutro (non scritto), 1 sta bene, 2 molto bene, 3 classico",
   "pairs": {
@@ -196,6 +196,81 @@
     },
     "zuppa": {
       "pane": 3, "friselle": 2, "focaccia": 1, "cereali": 1, "riso": 1, "pasta": 1, "ceci": 1, "fagioli": 1, "lenticchie": 1, "edamame": 0, "tofu": 0, "tofu affumicato": 1, "spinaci": 0, "insalata": -3, "piadina": -1, "patate": 0, "cous cous": 0, "purè": -3, "polenta": -2, "gnocchi": -3
+    },
+    "cavolini": {
+      "tofu": 1, "tofu affumicato": 2, "tempeh": 2, "burger": 1, "polpette": 1, "straccetti": 1, "affettato": -2, "ragù": -1, "bocconcini": 1, "ceci": 1, "fagioli": 1, "lenticchie": 2, "piselli": -1, "fave": -1, "edamame": 1, "lupini": -2, "legumi al pomodoro": -1, "ceci al curry": 1,
+      "pasta": 1, "pasta ripiena": -2, "riso": 1, "riso al curry": 1, "cereali": 2, "patate": 2, "purè": 2, "piadina": -2, "focaccia": -2, "friselle": -3, "polenta": 1,
+      "lievito": 1, "olio": 1, "limone": 2, "pesto verde": -1, "hummus": 1, "tahina": 2, "salsa di soia": 2, "olive": -1, "sugo": -2, "crema al curry": 1, "semi": 2, "frutta secca": 3, "salsa messicana": -2, "zuppa": -1
+    },
+    "cicoria": {
+      "tofu affumicato": 1, "burger": 2, "impanati": 1, "polpette": 2, "ceci": 2, "fagioli": 3, "fagioli neri": 1, "lenticchie": 1, "piselli": -1, "fave": 3, "edamame": -1, "legumi al pomodoro": 2, "farina di ceci": 2,
+      "pasta": 1, "pasta ripiena": -2, "riso al curry": -1, "cereali": 1, "patate": 2, "purè": 2, "pane": 2, "piadina": 3, "focaccia": 2, "friselle": 1, "polenta": 2,
+      "olio": 3, "limone": 1, "pesto verde": -2, "hummus": 1, "olive": 2, "pomodori secchi": 2, "maionese": -1, "crema salata": 1, "crema al curry": -1, "semi": 1, "frutta secca": 1, "salsa messicana": -2
+    },
+    "friarielli": {
+      "tofu affumicato": 2, "tempeh": 1, "burger": 2, "impanati": 1, "polpette": 2, "straccetti": 1, "affettato": 1, "ragù": 1, "bocconcini": 1, "ceci": 2, "fagioli": 2, "lenticchie": 1, "piselli": -1, "fave": 1, "edamame": -1, "legumi al pomodoro": 1, "ceci al curry": -1, "farina di ceci": 2,
+      "pasta": 3, "pasta di legumi": 2, "pasta ripiena": -1, "gnocchi": 1, "riso al curry": -1, "cous cous": -1, "patate": 3, "purè": 2, "pane": 2, "piadina": 3, "focaccia": 3, "friselle": 1, "polenta": 2,
+      "lievito": 1, "olio": 2, "limone": 1, "pesto verde": -2, "pesto rosso": 1, "hummus": 1, "olive": 2, "pomodori secchi": 2, "crema salata": 1, "crema al curry": -2, "frutta secca": 1, "salsa messicana": -2, "zuppa": -1
+    },
+    "germogli": {
+      "tofu": 3, "tofu affumicato": 2, "tofu alle erbe": -1, "tempeh": 3, "falafel": -1, "polpette": -1, "straccetti": 2, "affettato": -1, "ragù": -2, "bocconcini": 2, "fagioli": -1, "fave": -1, "edamame": 3, "lupini": -1, "legumi al pomodoro": -2, "ceci al curry": 1,
+      "pasta": -2, "pasta di legumi": -1, "pasta ripiena": -2, "gnocchi": -3, "riso": 3, "riso al curry": 2, "cereali": 1, "patate": -2, "purè": -3, "pane": -1, "focaccia": -2, "friselle": -2, "polenta": -3,
+      "lievito": -1, "limone": 1, "pesto verde": -3, "pesto rosso": -3, "tahina": 1, "salsa di soia": 3, "olive": -2, "pomodori secchi": -2, "sugo": -3, "crema salata": -1, "crema al curry": 1, "semi": 2, "frutta secca": 2, "salsa messicana": -2, "zuppa": -1
+    },
+    "peperoni": {
+      "tofu": 2, "tofu affumicato": 2, "tofu alle erbe": 1, "tempeh": 1, "falafel": 1, "burger": 1, "polpette": 1, "straccetti": 3, "ragù": 1, "bocconcini": 2, "ceci": 2, "fagioli": 1, "fagioli neri": 3, "lenticchie": 1, "piselli": -1, "fave": -1, "edamame": 1, "legumi al pomodoro": 1, "ceci al curry": 2, "farina di ceci": 2,
+      "pasta": 2, "pasta di legumi": 1, "pasta ripiena": -1, "riso": 2, "riso al curry": 2, "cereali": 2, "cous cous": 3, "patate": 2, "purè": 1, "pane": 2, "piadina": 3, "focaccia": 2, "friselle": 1, "polenta": 1,
+      "olio": 2, "limone": 1, "pesto verde": -1, "pesto rosso": 1, "hummus": 3, "tahina": 1, "salsa di soia": 2, "olive": 3, "pomodori secchi": 1, "sugo": 1, "crema al curry": 2, "semi": 1, "frutta secca": 1, "salsa messicana": 3, "zuppa": -1
+    },
+    "melanzane": {
+      "tofu": 1, "tofu affumicato": 1, "tofu alle erbe": 2, "falafel": 2, "burger": 1, "impanati": -1, "polpette": 2, "straccetti": 1, "affettato": -1, "ragù": 3, "bocconcini": 1, "ceci": 3, "fagioli": 1, "lenticchie": 2, "piselli": -1, "fave": -1, "edamame": -1, "legumi al pomodoro": 2, "ceci al curry": 2, "farina di ceci": 1,
+      "pasta": 3, "pasta di legumi": 1, "pasta ripiena": -1, "gnocchi": 1, "riso": 1, "riso al curry": 1, "cereali": 2, "cous cous": 3, "patate": 1, "purè": -1, "pane": 2, "piadina": 2, "focaccia": 2, "friselle": 1, "polenta": 1,
+      "lievito": 1, "olio": 2, "limone": 1, "pesto verde": 1, "pesto rosso": 2, "hummus": 2, "tahina": 3, "salsa di soia": 1, "olive": 3, "pomodori secchi": 2, "sugo": 3, "semi": 1, "frutta secca": 1, "zuppa": -1
+    },
+    "cavolfiore": {
+      "tofu": 1, "tofu affumicato": 2, "tempeh": 1, "burger": 1, "impanati": 1, "polpette": 1, "straccetti": 1, "affettato": -2, "bocconcini": 1, "ceci": 2, "fagioli": 1, "lenticchie": 2, "piselli": 1, "fave": -1, "legumi al pomodoro": 1, "ceci al curry": 3, "farina di ceci": 1,
+      "pasta": 3, "pasta di legumi": 1, "pasta ripiena": -2, "gnocchi": 1, "riso": 2, "riso al curry": 3, "cereali": 2, "cous cous": 2, "patate": 2, "purè": 1, "piadina": -2, "focaccia": -2, "friselle": -3, "polenta": 1,
+      "lievito": 2, "olio": 2, "limone": 2, "pesto verde": -1, "hummus": 1, "tahina": 3, "salsa di soia": 1, "olive": 3, "pomodori secchi": 2, "crema al curry": 3, "semi": 2, "frutta secca": 2, "salsa messicana": -2, "zuppa": -1
+    },
+    "verza": {
+      "tofu": 1, "tofu affumicato": 3, "tempeh": 2, "burger": 1, "impanati": 1, "polpette": 2, "straccetti": 1, "affettato": -2, "ragù": 1, "bocconcini": 1, "ceci": 2, "fagioli": 3, "lenticchie": 2, "fave": -1, "edamame": 1, "legumi al pomodoro": 2, "ceci al curry": 1, "farina di ceci": 1,
+      "pasta": 1, "pasta ripiena": -2, "gnocchi": 1, "riso": 3, "riso al curry": 1, "cereali": 2, "cous cous": -1, "patate": 3, "purè": 2, "pane": 1, "piadina": -1, "focaccia": -2, "friselle": -2, "polenta": 3,
+      "lievito": 1, "olio": 2, "limone": 1, "pesto verde": -2, "tahina": 1, "salsa di soia": 2, "olive": -1, "pomodori secchi": 1, "crema al curry": 1, "semi": 2, "frutta secca": 1, "salsa messicana": -2, "zuppa": -1
+    },
+    "cavolo nero": {
+      "tofu": 1, "tofu affumicato": 2, "tempeh": 1, "burger": 1, "polpette": 1, "straccetti": 1, "affettato": -2, "bocconcini": 1, "ceci": 3, "fagioli": 3, "lenticchie": 2, "fave": 1, "legumi al pomodoro": 2, "farina di ceci": 2,
+      "pasta": 2, "pasta di legumi": 1, "pasta ripiena": -1, "gnocchi": 2, "riso": 1, "riso al curry": -1, "cereali": 3, "cous cous": -1, "patate": 2, "purè": 2, "pane": 3, "piadina": 1, "focaccia": -1, "friselle": 1, "polenta": 3,
+      "lievito": 1, "olio": 3, "limone": 2, "pesto verde": -1, "hummus": 1, "tahina": 1, "olive": 1, "pomodori secchi": 2, "crema al curry": -1, "semi": 1, "frutta secca": 2, "salsa messicana": -2
+    },
+    "cime di rapa": {
+      "tofu affumicato": 2, "tempeh": 1, "burger": 2, "impanati": 1, "polpette": 2, "straccetti": 1, "affettato": 1, "ragù": 1, "bocconcini": 1, "ceci": 2, "fagioli": 2, "lenticchie": 1, "piselli": -1, "fave": 2, "edamame": -1, "legumi al pomodoro": 1, "ceci al curry": -1, "farina di ceci": 2,
+      "pasta": 3, "pasta di legumi": 2, "pasta ripiena": -1, "gnocchi": 1, "riso al curry": -1, "cereali": 1, "cous cous": -1, "patate": 2, "purè": 2, "pane": 2, "piadina": 2, "focaccia": 2, "friselle": 1, "polenta": 2,
+      "lievito": 1, "olio": 3, "limone": 1, "pesto verde": -2, "pesto rosso": 1, "hummus": 1, "olive": 2, "pomodori secchi": 2, "crema salata": 1, "crema al curry": -2, "frutta secca": 1, "salsa messicana": -2, "zuppa": -1
+    },
+    "asparagi": {
+      "tofu": 2, "tofu affumicato": 2, "tofu alle erbe": 1, "tempeh": 1, "burger": 1, "impanati": 1, "polpette": 1, "straccetti": 1, "bocconcini": 1, "ceci": 1, "fagioli": 1, "fagioli neri": -2, "piselli": 3, "fave": 2, "edamame": 2, "legumi al pomodoro": -1, "farina di ceci": 3,
+      "pasta": 2, "pasta di legumi": 1, "gnocchi": 2, "riso": 3, "riso al curry": 1, "cereali": 2, "cous cous": 1, "patate": 2, "purè": 1, "pane": 1, "focaccia": -1, "friselle": -1, "polenta": 1,
+      "lievito": 2, "olio": 2, "limone": 3, "pesto verde": 1, "hummus": 1, "tahina": 1, "salsa di soia": 1, "olive": -1, "sugo": -2, "maionese": 2, "semi": 2, "frutta secca": 2, "salsa messicana": -3, "zuppa": -1
+    },
+    "porri": {
+      "tofu": 1, "tofu affumicato": 2, "tempeh": 1, "burger": 1, "impanati": 1, "polpette": 1, "straccetti": 1, "affettato": -1, "bocconcini": 1, "ceci": 2, "fagioli": 2, "lenticchie": 3, "piselli": 2, "legumi al pomodoro": 1, "ceci al curry": 1, "farina di ceci": 3,
+      "pasta": 2, "pasta di legumi": 1, "gnocchi": 2, "riso": 3, "riso al curry": 1, "cereali": 2, "patate": 3, "purè": 1, "pane": 1, "piadina": 1, "focaccia": 1, "friselle": -1, "polenta": 2,
+      "lievito": 2, "olio": 1, "limone": 1, "pesto verde": -1, "tahina": 1, "salsa di soia": 1, "olive": 1, "sugo": -1, "semi": 1, "frutta secca": 2, "salsa messicana": -2
+    },
+    "finocchi": {
+      "tofu": 1, "tofu affumicato": 2, "tofu alle erbe": 1, "falafel": 2, "burger": 1, "impanati": 2, "polpette": 1, "affettato": 1, "ragù": -2, "bocconcini": -1, "ceci": 2, "fagioli": 2, "fagioli neri": -1, "lenticchie": 2, "piselli": 1, "fave": 1, "edamame": 1, "lupini": 2, "legumi al pomodoro": -1, "ceci al curry": -1, "farina di ceci": 2,
+      "pasta": -3, "pasta di legumi": -3, "pasta ripiena": -3, "gnocchi": -3, "cereali": 3, "cous cous": 2, "patate": 1, "purè": -1, "pane": 1, "piadina": 1, "friselle": 1, "polenta": -2,
+      "lievito": -1, "olio": 3, "limone": 3, "pesto verde": -1, "hummus": 2, "tahina": 1, "salsa di soia": -1, "olive": 3, "pomodori secchi": 1, "sugo": -3, "semi": 2, "frutta secca": 3, "salsa messicana": -2, "zuppa": -3
+    },
+    "cetrioli": {
+      "tofu": 2, "tofu affumicato": 2, "tofu alle erbe": 1, "tempeh": 1, "falafel": 3, "burger": 2, "impanati": 1, "straccetti": 1, "affettato": 2, "ragù": -3, "bocconcini": -2, "ceci": 2, "fagioli": 1, "fagioli neri": 1, "lenticchie": 1, "edamame": 3, "lupini": 1, "legumi al pomodoro": -2, "ceci al curry": 1, "farina di ceci": 1,
+      "pasta": -3, "pasta di legumi": -3, "pasta ripiena": -3, "gnocchi": -3, "riso": 2, "riso al curry": 1, "cereali": 3, "cous cous": 3, "patate": 1, "purè": -2, "pane": 2, "piadina": 3, "focaccia": 1, "friselle": 2, "polenta": -3,
+      "lievito": -1, "olio": 2, "limone": 3, "pesto verde": -1, "hummus": 3, "tahina": 3, "salsa di soia": 2, "olive": 3, "sugo": -3, "maionese": 1, "crema salata": 1, "semi": 2, "frutta secca": 1, "zuppa": -3
+    },
+    "cavolo cappuccio": {
+      "tofu": 2, "tofu affumicato": 2, "tempeh": 2, "falafel": 2, "burger": 2, "impanati": 2, "polpette": 1, "straccetti": 2, "affettato": 1, "ragù": -2, "ceci": 1, "fagioli": 1, "fagioli neri": 2, "lenticchie": 1, "fave": -1, "edamame": 3, "lupini": 1, "legumi al pomodoro": -1, "ceci al curry": 1, "farina di ceci": 1,
+      "pasta": -3, "pasta di legumi": -3, "pasta ripiena": -3, "gnocchi": -3, "riso": 2, "riso al curry": 1, "cereali": 2, "cous cous": 1, "patate": 2, "purè": 1, "pane": 2, "piadina": 3, "friselle": -1, "polenta": -1,
+      "olio": 2, "limone": 2, "pesto verde": -2, "hummus": 2, "tahina": 3, "salsa di soia": 3, "sugo": -3, "maionese": 3, "crema al curry": 1, "semi": 3, "frutta secca": 2, "salsa messicana": 2, "zuppa": -3
     }
   },
   "dishes": [
@@ -254,6 +329,33 @@
     ["affettato", "insalata", "piadina"],
     ["affettato", "carciofi", "focaccia"],
     ["legumi al pomodoro", "bieta", "pane"],
-    ["legumi al pomodoro", "spinaci", "polenta"]
+    ["legumi al pomodoro", "spinaci", "polenta"],
+    ["fave", "cicoria", "pane", "olio"],
+    ["fagioli", "cicoria", "pane", "olio"],
+    ["polpette", "friarielli", "patate"],
+    ["ceci", "friarielli", "pasta"],
+    ["tofu", "germogli", "riso", "salsa di soia"],
+    ["tempeh", "germogli", "riso", "salsa di soia"],
+    ["tofu affumicato", "cavolini", "patate"],
+    ["tempeh", "cavolini", "cereali"],
+    ["straccetti", "peperoni", "riso"],
+    ["fagioli neri", "peperoni", "piadina"],
+    ["ragù", "melanzane", "pasta"],
+    ["ceci", "melanzane", "cous cous"],
+    ["ceci al curry", "cavolfiore", "riso"],
+    ["tofu affumicato", "verza", "patate"],
+    ["fagioli", "verza", "riso"],
+    ["fagioli", "cavolo nero", "pane", "olio"],
+    ["ceci", "cavolo nero", "polenta"],
+    ["fagioli", "cime di rapa", "pasta"],
+    ["piselli", "asparagi", "riso"],
+    ["farina di ceci", "asparagi"],
+    ["farina di ceci", "porri"],
+    ["lenticchie", "porri", "cereali"],
+    ["lenticchie", "finocchi", "cereali"],
+    ["edamame", "cetrioli", "riso", "salsa di soia"],
+    ["ceci", "cetrioli", "cous cous"],
+    ["impanati", "cavolo cappuccio", "patate"],
+    ["tempeh", "cavolo cappuccio", "riso", "salsa di soia"]
   ]
 }

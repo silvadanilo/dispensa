@@ -40,6 +40,8 @@ defmodule Dispensa.Plates do
     dry_lentils: {60, 85},
     chickpea_flour: {70, 90},
     vegetable: {150, 300},
+    fresh_vegetable: {150, 300},
+    raw_vegetable: {100, 200},
     carrot: {80, 150},
     frozen_vegetable: {150, 300},
     frozen_spinach: {150, 300},

@@ -50,6 +50,12 @@ defmodule Dispensa.DynamicRecipes.Ingredients do
     value |> String.downcase() |> String.replace("’", "'") |> String.trim()
   end
 
+  # The words on some packages are not enough to recognise the product. When
+  # one has been reviewed by hand, the catalogue says what it is.
+  defp roles(_, _, %{"roles" => [_ | _] = roles}, _) do
+    for [role, label] <- roles, do: {String.to_existing_atom(role), label}
+  end
+
   defp roles(name, ingredients, food, pantry) do
     regular =
       classify(name, ingredients, food["unit"], food["kcal"]) ++
@@ -62,7 +68,11 @@ defmodule Dispensa.DynamicRecipes.Ingredients do
         true -> Keyword.take(pantry_roles([], name, ingredients, food), @weekly_pantry)
       end
 
-    if known == [], do: Forms.classify(name, ingredients, food, not pantry), else: known
+    known =
+      if known == [], do: Forms.classify(name, ingredients, food, not pantry), else: known
+
+    # In the usual menus any fresh fruit can take the place of another one.
+    if not pantry and known[:fresh_fruit], do: [fruit: known[:fresh_fruit]], else: known
   end
 
   defp pantry_roles(regular, name, ingredients, food) do

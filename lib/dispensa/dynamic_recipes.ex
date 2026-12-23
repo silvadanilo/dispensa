@@ -77,7 +77,7 @@ defmodule Dispensa.DynamicRecipes do
 
   def remember(body, recipe) do
     if recipe["template"] do
-      update_in(body["recipes"], &Map.put_new(&1, recipe["id"], recipe))
+      update_in(body["recipes"], &Map.put_new(&1, recipe["id"], Map.delete(recipe, "fit")))
     else
       body
     end
@@ -165,8 +165,10 @@ defmodule Dispensa.DynamicRecipes do
   # cannot fit any requested meal, especially for single-meal swaps.
   defp relevant?(_, _, opts) when not is_map_key(opts, :requested), do: true
 
+  # `:skip` names the techniques that something else composes for this request.
   defp relevant?(template, requested, opts) do
-    Planner.fits_total?(template.total, opts[:max_total]) and
+    template.id not in (opts[:skip] || []) and
+      Planner.fits_total?(template.total, opts[:max_total]) and
       Enum.any?(requested, fn {_, slot} = key ->
         slot in template.slots and Planner.fits_mode?(template, opts.modes[key])
       end)
@@ -182,6 +184,7 @@ defmodule Dispensa.DynamicRecipes do
       use_food: if(stock_only, do: opts[:use_food]),
       max_total: opts[:max_total],
       seen: opts[:seen],
+      seed: opts[:seed],
       day: day,
       prices: opts[:prices] || %{},
       remaining: opts[:remaining],
@@ -393,7 +396,7 @@ defmodule Dispensa.DynamicRecipes do
 
     rank =
       {id != context.use_food, unavailable, vote == 1, vote == 2, not urgent, stock < amount,
-       stock == 0, outside, -(vote || 0), cost, gap, -(f["added_at"] || 0), id}
+       stock == 0, outside, -(vote || 0), cost, gap, turn(f, context), id}
 
     %{
       id: id,
@@ -407,6 +410,13 @@ defmodule Dispensa.DynamicRecipes do
       rank: rank
     }
   end
+
+  # Many brands are worth the same. The weekly menu takes them in turns, so
+  # that one week does not always look like the previous one.
+  defp turn(f, %{seed: seed, stock_only: false}) when is_integer(seed),
+    do: :erlang.phash2({seed, f["id"]})
+
+  defp turn(f, _), do: -(f["added_at"] || 0)
 
   defp pack_cost(_, need, _) when need <= 0, do: 0
   defp pack_cost(_, _, %{remaining: nil}), do: 0
