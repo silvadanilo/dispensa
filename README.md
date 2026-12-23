@@ -51,7 +51,13 @@ Dopo un extra o un pasto lasciato a metà, l’app può proporre di alleggerire 
 
 ## Il pulsante +
 
-Si scrive come viene, più cose insieme. [Happened](lib/dispensa/happened.ex) riconosce cibi fuori menù, prodotti finiti o comprati, peso, pasti saltati o mangiati fuori e cose da comprare. Legge con regole e con una [tabella di porzioni comuni](priv/common_foods.json), senza AI. I valori della tabella sono stime e sono sempre indicati così. Prima di salvare mostra che cosa ha capito. Per un cibo che non conosce si possono scrivere le calorie oppure, a richiesta, chiedere una stima al modello piccolo.
+In **+ → Cosa è successo?** puoi scrivere o dettare anche più cose insieme. [Happened](lib/dispensa/happened.ex) riconosce cibi fuori menù, prodotti finiti o comprati, peso, pasti saltati o mangiati fuori e cose da comprare. Mentre scrivi mostra un’anteprima basata sul catalogo e su una [tabella di porzioni comuni](priv/common_foods.json). Il riconoscimento del testo è locale. Le porzioni comuni sono stime.
+
+Se le quantità proposte ti sembrano poco adatte, puoi toccare **Chiedi una stima all’AI** sotto il testo anche quando Dispensa ha riconosciuto tutti i cibi. Con quel tocco invii a OpenAI l’intera frase, fino a 300 caratteri. Scrivi solo quello che hai mangiato e bevuto. Se la frase comprende anche operazioni come una pesata o un acquisto, inseriscile separatamente. Per un alimento sconosciuto puoi sempre scrivere tu le calorie oppure chiedere una stima delle sole parole mostrate accanto alla voce.
+
+Passa da **Dispensa** a **Stima AI** per confrontare le porzioni senza altre richieste. L’AI può riunire più alimenti in una voce se sono più di sei. Controlla alimenti e quantità e usa **−** e **+** per correggerle. Se cambi la frase, torni al riconoscimento locale. Se la stima fallisce, l’anteprima locale resta disponibile.
+
+Con «A cena fuori, un aperitivo con due olive e un crostino», in **Quando** trovi già selezionato **Al posto della cena** se la cena è ancora da registrare. Puoi scegliere **In più** o un altro pasto disponibile. **Aggiungi** registra solo le voci riconosciute dell’anteprima selezionata. Un pasto dichiarato fuori casa e le stime AI lasciano intatte le scorte. In **Oggi** puoi riaprire **Porzioni stimate dall’AI** per il pasto sostituito.
 
 Dopo ogni modifica un avviso offre per qualche secondo **Annulla**, che riporta la cucina a com’era. Dopo il **+** l’avviso passa anche alla pagina che si apre.
 
@@ -181,7 +187,7 @@ Un dato assente su un'etichetta resta sconosciuto. Il conteggio esclude il sale 
 
 ## Intelligenza artificiale
 
-L'AI serve per la consulenza, per **Inventa un piatto**, i vocali, la rilettura delle foto, le stime di un cibo sconosciuto richieste con un tocco e, di notte, per collocare i prodotti nuovi. Menù, spesa e scorte non la usano. Senza chiave l'app funziona per intero con il piano compilato a mano.
+L'AI serve per la consulenza, per **Inventa un piatto**, i vocali, la rilettura delle foto, le stime dei cibi richieste con un tocco e, di notte, per collocare i prodotti nuovi. Menù, spesa e scorte non la usano. Senza chiave l'app funziona per intero con il piano compilato a mano.
 
 | Che cosa | Modello predefinito | Che cosa parte |
 |---|---|---|
@@ -189,7 +195,7 @@ L'AI serve per la consulenza, per **Inventa un piatto**, i vocali, la rilettura 
 | Inventa un piatto | `gpt-6.2-sol` | I messaggi, gli obiettivi del piano, i pasti dei giorni vicini, le scorte e i gusti. Serve un consenso a parte, chiesto prima del primo messaggio. |
 | Vocali | `gpt-transcribe` | L’audio, poi scartato. Si può correggere il testo prima di inviarlo. |
 | Foto di scontrini e ripiani | `gpt-5.4-mini` | Il ritaglio, solo su richiesta. |
-| Stima di un cibo fuori menù | `gpt-5.4-mini` | Il testo del cibo, solo su richiesta. |
+| Stima fuori menù | `gpt-5.4-mini` | Solo su richiesta. Dal pulsante sotto il testo parte l’intera frase, da quello accanto a un cibo sconosciuto solo le parole di quella voce. |
 | Prodotti e abbinamenti nuovi | `gpt-5.4-mini` | Solo etichette pubbliche. Parte con il consenso e il budget del proprietario, se c’è qualcosa di nuovo da giudicare. |
 
 ### Inventa un piatto
