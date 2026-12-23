@@ -16,6 +16,7 @@ defmodule DispensaWeb.TodayLive do
     Dishes,
     DynamicRecipes,
     Extras,
+    Invention,
     Kitchen,
     Offers,
     Pieces,
@@ -153,13 +154,16 @@ defmodule DispensaWeb.TodayLive do
 
   def parse(_, today), do: today
 
-  def path(date, slot, today) do
+  def path(date, slot, today, page \\ "/") do
     query =
       if(date != today, do: [{"giorno", Date.to_iso8601(date)}], else: []) ++
         if(slot, do: [{"pasto", @paths[slot]}], else: [])
 
-    if query == [], do: "/", else: "/?" <> URI.encode_query(query)
+    if query == [], do: page, else: page <> "?" <> URI.encode_query(query)
   end
+
+  @doc "The slot of an address, such as `cena`."
+  def slot(name), do: @names[name]
 
   # ------------------------------------------------------------------ load
 
@@ -747,6 +751,12 @@ defmodule DispensaWeb.TodayLive do
        s |> assign(adjusting: false) |> put_flash(:error, "Non ci sono riuscito. Riprova.")}
 
   # --------------------------------------------------------------- template
+
+  # A conversation with a model: only for the main meals still to come.
+  defp invent?(%{current: current} = a) do
+    current.slot in Invention.slots() and current.state in [:planned, :empty] and
+      not a.waiting and Date.compare(a.date, a.today) != :lt and Invention.available?()
+  end
 
   defp shift_text(%{gap: gap}, day) when gap > 0,
     do:

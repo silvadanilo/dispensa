@@ -2,6 +2,15 @@
 
 Ultima verifica del 23 dicembre 2026. Questa pagina integra il [README](../README.md). Verificare sempre i riferimenti Git prima di riprendere il lavoro. Le sezioni numerate riportano lo storico.
 
+## Inventa un piatto, 23 dicembre 2026
+
+Ramo `claude/project-thread-16ryzh`, da rivedere nella [PR 13](https://github.com/silvadanilo/dispensa/pull/13). Danilo ha votato alla cieca i piatti di quattro modelli, poi un secondo giro con Sol: 7 «Subito» e 5 «Sì» su 12. Ha chiesto una chat breve che dia tre proposte già alla prima risposta. [Come funziona](../README.md#inventa-un-piatto).
+
+- **Codice.** [Invention](../lib/dispensa/invention.ex) (prodotti ammessi, richiesta, controlli), [InventionLive](../lib/dispensa_web/invention_live.ex) su `/inventa`. [Talk](../lib/dispensa/talk.ex) è il salvataggio delle conversazioni, prima dentro `Consultation`. Nessuna migrazione: la riga ha chiave `piatto:` più la cucina.
+- **Edamame Lidl.** Due lattine da 130 g, come dice l’etichetta: un piatto può usarne una.
+- **Confronto.** [compare_inventions.exs](../scripts/compare_inventions.exs) prova i modelli fuori dall’app. I dati personali restano fuori dal repository.
+- **Fuori da questa versione.** Colazione e merenda, messaggi vocali, un menù che si ricompone da solo per finire una confezione aperta.
+
 ## Minuti dei piatti, 23 dicembre 2026
 
 Ramo `claude/project-thread-171brj` da `6ec8834`, da rivedere in pull request. I sedanini di lenticchie con tofu e ratatouille risultavano da 20 minuti invece di 15. Le cotture erano già contate in parallelo, ma ogni pasta valeva 20 minuti. Nessuna migrazione, dipendenza o chiamata esterna nuova.
@@ -214,6 +223,7 @@ In una sessione simulata rimasta aperta da domenica 20 a lunedì 21 dicembre, sa
 
 | Area | Punto d'ingresso |
 |---|---|
+| Inventa un piatto, conversazioni salvate | lib/dispensa/invention.ex, talk.ex, lib/dispensa_web/invention_live.ex |
 | Consulenza, piano, limiti | lib/dispensa/consultation.ex, plan.ex, wellness.ex, balance.ex |
 | Motore dei menù | lib/dispensa/menu.ex, plates.ex, bands.ex, pairings.ex, breakfasts.ex, season.ex, priv/pairings.json, priv/recipes.json |
 | Porzioni con le sole scorte | lib/dispensa/planner.ex, portions.ex, dynamic_recipes.ex, dynamic_recipes/ |
