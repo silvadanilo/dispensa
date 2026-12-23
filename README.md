@@ -22,14 +22,14 @@ La conversazione è salvata nella tua cucina, così la riprendi quando cambia qu
 
 Il motore [Menu](lib/dispensa/menu.ex) non sceglie 28 piatti separati: cerca poche confezioni che si combinano in tanti piatti diversi.
 
-- **Pranzi e cene** sono piatti a pezzi oppure una delle ricette fisse del [ricettario](priv/recipes.json). Colazioni e spuntini nascono da [27 combinazioni](lib/dispensa/breakfasts.ex) e dalle ricette fisse.
+- **Pranzi e cene** sono piatti a pezzi oppure una delle ricette fisse del [ricettario](priv/recipes.json). Colazioni e spuntini nascono da [30 combinazioni](lib/dispensa/breakfasts.ex) e dalle ricette fisse. Tra le novità ci sono il porridge al cacao e gli spuntini con frutta secca e succo o castagne cotte.
 - **I pezzi** vengono dal catalogo: ogni prodotto idoneo ha un ruolo, una dose sensata e un nome di tutti i giorni ([Bands](lib/dispensa/bands.ex), [Plates](lib/dispensa/plates.ex)).
 - **Gli abbinamenti** sono oltre 2.000 giudizi tra tipi di prodotto, da −3 a 3, scritti da un modello linguistico e distribuiti con l’app in [pairings.json](priv/pairings.json). Quando nel catalogo arriva un tipo di prodotto nuovo, l’app chiede di notte solo i giudizi che mancano. Fino ad allora il prodotto è neutro.
 - **I piatti che ti piacciono tornano.** Un pranzo o una cena con voto «Preferito» c’è ogni settimana, se il tempo e i negozi lo permettono. Quando i preferiti sono tanti fanno a turno. «Spesso» conta un po’ meno. Il menù della settimana prossima, se è già composto, non cambia da solo: dopo il voto la pagina lo dice.
 - **Si pesano insieme** le calorie di ogni giorno e della settimana, le proteine, quante confezioni comprare, che cosa resterebbe aperto, i voti, la stagione della frutta e della verdura, la varietà tra un pasto e l’altro e quello che hai mangiato fuori menù.
 - **Non si scambiano mai con altro** i pasti fissati o già mangiati, i giorni passati, i voti «Mai», la regola vegana, il tempo del pasto e il filtro sui negozi.
 
-Con una persona di prova da 2.450 kcal, senza niente in casa e con Esselunga e Tigros, una settimana chiede in media 24 prodotti e 46 confezioni, con 13 piatti diversi su 14 pranzi e cene. L’energia della settimana resta entro l’1% dal piano, il giorno più lontano intorno al 3,7%. Nel giorno più basso le proteine arrivano in media all’86% dell’obiettivo. [Regole, misure e limiti](docs/MENU.md).
+In 16 settimane simulate con un piano da 2.450 kcal, senza niente in casa e con Esselunga e Tigros, la spesa media è di 24 prodotti e 47 confezioni, con 13 piatti diversi su 14 pranzi e cene. Lo scarto medio dal piano è dello 0,5% sulle calorie della settimana e del 2,6% nel giorno più lontano dall’obiettivo. Nel giorno più basso le proteine arrivano in media all’88% dell’obiettivo. [Regole, misure e limiti](docs/MENU.md#misure).
 
 ## Oggi e Settimana
 
@@ -67,7 +67,7 @@ Nella scheda di un prodotto ci sono i valori, il voto e **Usa per intero**. Con 
 
 In **Prodotti** si cerca per nome, marca o codice a barre nel catalogo, tra i propri e nell’archivio di Open Food Facts. I voti sono cinque: **Mai**, **Solo se serve**, **Ogni tanto**, **Spesso**, **Preferito**. «Mai» toglie il prodotto dai pasti ancora da mangiare e dalle proposte future. Anche i piatti si votano, dalla loro scheda.
 
-**Mai provati, adatti al tuo piano** ordina i prodotti vegani senza voto e senza scorte. Il calcolo è locale:
+**Mai provati, adatti al tuo piano** ordina i prodotti vegani senza voto e senza scorte, rispettando le esclusioni del piano. I prodotti esclusi restano consultabili con la ricerca. Il calcolo è locale:
 
 | Criterio | Peso | Come si calcola |
 | --- | ---: | --- |
@@ -98,15 +98,21 @@ I valori derivano dai prodotti e dalle quantità selezionate. I tempi sono indic
 
 ## Archivio Open Food Facts
 
-In **Prodotti → Archivio** ci sono 12.563 schede vendute in Italia, da cercare per nome, marca, ingrediente o codice. Sono riferimenti da verificare: possono avere dati incompleti o discordanti, anche sull’origine vegetale. Se il codice esiste già si apre la scheda disponibile. Altrimenti si completa la bozza e la si salva tra i propri prodotti: occorrono l’unità (100 g o 100 ml) e i quattro valori di base, mentre il formato della confezione è facoltativo.
+In **Prodotti → Archivio** ci sono 12.563 schede di prodotti venduti in Italia, da cercare per nome, marca, ingrediente o codice. Sono riferimenti da verificare: possono avere dati incompleti o discordanti, anche sull’origine vegetale. Ogni risultato indica se il prodotto è **In catalogo**, **Tra i tuoi prodotti** o **Da completare**. Nei primi due casi si apre la scheda disponibile. Per completare una bozza e salvarla tra i propri prodotti occorrono l’unità (100 g o 100 ml) e i quattro valori di base, mentre il formato della confezione è facoltativo.
 
 Con **Negozio** puoi limitare la ricerca a una catena senza cambiare i preferiti. Per esempio, scegliendo **MD** trovi 79 schede che indicano il negozio e 6 con la dicitura **solo marchio, negozio da verificare**. In queste ultime il marchio è un indizio: la bozza lascia «Altro negozio» finché non scegli tu. Il numero in **Impostazioni → Dove fai la spesa** conta i prodotti già in catalogo, escludendo le schede disponibili soltanto nell’archivio.
 
-Il catalogo dei menù comprende **1.113 codici dell’archivio**: 457 erano già presenti, inclusi i [378 scelti uno per uno](priv/products/archivio.json), e [656 sono stati selezionati automaticamente](priv/products/off_auto.json). Per MD i prodotti in catalogo sono 19, compreso l’hummus NOA disponibile anche da Coop. Le 11.450 schede rimanenti restano consultabili e completabili come prodotti personali.
+Il catalogo dei menù comprende **1.748 codici dell’archivio**: 457 erano già presenti, inclusi i [378 scelti uno per uno](priv/products/archivio.json), e [1.291 sono stati selezionati automaticamente](priv/products/off_auto.json). Per MD i prodotti in catalogo sono 38, compreso l’hummus NOA disponibile anche da Coop. Le 10.815 schede rimanenti restano consultabili e completabili come prodotti personali.
 
-La selezione automatica confronta codice, marca, nome, ingredienti, unità e valori con la fonte. Richiede indicazioni vegane concordi, una preparazione riconosciuta e una dose utilizzabile. Per 11 alimenti semplici, come la farina di ceci, il nome identifica un solo ingrediente e Open Food Facts riporta sia l’etichetta vegan sia un’analisi compatibile. **Ingredienti e fonti** segnala che manca la lista. Sono inclusi anche cinque prodotti a base di seitan, con l’avviso sul glutine. Per escluderne uno dai tuoi menù scegli **1 · Mai**.
+La selezione automatica confronta ogni scheda con la fonte per codice a barre. Richiede indicazioni vegane concordi, valori nutrizionali coerenti, una preparazione riconosciuta e una dose utilizzabile. I sei prodotti a base di seitan riportano l’avviso sul glutine. Per escluderne uno dai tuoi menù scegli **1 · Mai**.
 
-Le lenticchie secche si pesano prima della cottura. Per i legumi in scatola selezionati si usa il peso sgocciolato dichiarato: una lattina da 400 g di borlotti Gustato vale 240 g per le scorte e i pasti. Quando manca un formato attendibile, la spesa indica la quantità da comprare in grammi o millilitri.
+**Quando mancano dati sulla scheda:**
+
+- **Ingredienti.** 1.208 schede hanno la lista. In altre 53 il nome identifica un solo ingrediente, come olio extravergine d’oliva o farro perlato, e OFF riporta sia l’etichetta vegan sia un’analisi compatibile. Per altri 30 prodotti riconoscibili, come il tofu al naturale, OFF riporta anche un marchio specifico (VEGANOK, V-Label Vegan o The Vegan Society). Se hai indicato ingredienti da evitare nel piano, questi 30 prodotti restano fuori dalle proposte. **Ingredienti e fonti** segnala le liste mancanti. Verifica sempre l’etichetta per gli allergeni.
+- **Unità.** In 175 schede prive di indicazioni sul formato e sulla porzione, l’app segnala **Unità dedotta**. Per i solidi riconosciuti usa 100 g; per l’olio distingue 100 g da 100 ml in base a grassi e calorie. Le schede con unità discordanti restano da verificare.
+- **Confezione e marca.** Per 252 schede senza formato la spesa indica i grammi o i millilitri da comprare. Le 12 senza marca hanno codice valido, ingredienti e almeno un formato o un negozio esplicito.
+
+**Come si pesa e si prepara.** La pasta fresca si pesa come si presenta nella confezione. Per farro, orzo in chicchi e legumi secchi le dosi sono a secco: controlla l’eventuale ammollo. Per i legumi in scatola serve il peso sgocciolato dichiarato: una lattina da 400 g di borlotti Gustato vale 240 g per scorte e pasti. Le patate già cotte si scaldano; per le [patate grigliate al rosmarino MD](https://world.openfoodfacts.org/product/8019730014906/patate-grigliate-al-rosmarino-surgelate-pronti-al-vol) la fonte indica che sono surgelate. Segui le istruzioni della confezione per portarle a completa cottura.
 
 Fonti del 22 dicembre 2026: [contributori Open Food Facts](https://world.openfoodfacts.org/data) e [SpesaVeg](https://spesaveg.com/), [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Le indicazioni dei negozi possono essere datate. L’estratto distribuito con Dispensa è una copia statica.
 
@@ -269,7 +275,7 @@ curl -sS -D - -o /dev/null "https://$PHX_HOST/"
 
 ## Catalogo e codici a barre
 
-[Prodotti originari](priv/catalog.json), [schede per negozio](priv/products/) e [ricette](priv/recipes.json) sono inclusi nella release. Il catalogo ha 1.711 schede, di cui 1.665 hanno un ruolo culinario idoneo. Trentatré sono voci generiche di frutta e verdura fresca, con valori [CREA](https://www.alimentinutrizione.it/). È parziale, contiene anche stime e non rileva la disponibilità nei punti vendita. Confronta ingredienti e valori per 100 g o 100 ml con la confezione. Il controllo automatico degli ingredienti non certifica l'idoneità vegana né esclude allergeni.
+[Prodotti originari](priv/catalog.json), [schede per negozio](priv/products/) e [ricette](priv/recipes.json) sono inclusi nella release. Il catalogo ha 2.346 schede, di cui 2.300 hanno un ruolo culinario idoneo. Trentatré sono voci generiche di frutta e verdura fresca, con valori [CREA](https://www.alimentinutrizione.it/). È parziale, contiene anche stime e non rileva la disponibilità nei punti vendita. Confronta ingredienti e valori per 100 g o 100 ml con la confezione. Il controllo automatico degli ingredienti non certifica l'idoneità vegana né esclude allergeni.
 
 Per ripetere la selezione dell’[archivio](#archivio-open-food-facts), esegui localmente `mix run --no-start scripts/promote_off.exs /percorso/examples.jsonl`. Serve l’estratto originale del 22 dicembre con `barcode` e `raw` per ogni codice. Senza opzioni stampa i conteggi. `--check` confronta il risultato con il catalogo generato e `--write` lo sostituisce. La procedura usa solo file locali, senza accesso alle cucine. Sul server basta il catalogo incluso nella release.
 
