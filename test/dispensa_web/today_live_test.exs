@@ -143,6 +143,36 @@ defmodule DispensaWeb.TodayLiveTest do
     assert meal(today, "lunch") == before
   end
 
+  test "what clashes with the new protein is no longer offered beside it", %{
+    conn: conn,
+    today: today
+  } do
+    ready()
+    view = open(conn, "lunch")
+    foods = Dispensa.Discovery.current().foods
+    table = Dispensa.Pairings.table()
+    family = &Dispensa.Bands.info(foods[&1]).family
+
+    {protein, base} =
+      Enum.find_value(alternatives(view, "P"), fn protein ->
+        base =
+          Enum.find(alternatives(view, "B"), fn base ->
+            Dispensa.Pairings.score(table, family.(protein), family.(base)) <= -2
+          end)
+
+        base && {protein, base}
+      end)
+
+    render_click(view, "piece", %{"from" => "tofu-affumicato", "to" => protein})
+    changed = meal(today, "lunch")
+    assert changed["items"][protein]
+    bases = alternatives(view, "B")
+    assert bases != []
+    refute base in bases
+    render_click(view, "piece", %{"from" => "sedanini", "to" => base})
+    assert meal(today, "lunch") == changed
+  end
+
   test "the alternatives respect votes and shops", %{conn: conn} do
     ready()
     [first, second | _] = alternatives(open(conn, "lunch"), "P")

@@ -169,6 +169,17 @@ defmodule DispensaWeb.WeekLiveTest do
     assert meal(monday, "lunch") == first
   end
 
+  test "days before the first plan are not days without food", %{conn: conn, today: today} do
+    Kitchens.ready()
+    view = open(conn, Date.add(today, -7))
+
+    folded =
+      view |> render() |> LazyHTML.from_document() |> LazyHTML.query(".folded .day-head small")
+
+    assert Enum.count(folded) == 7
+    for day <- folded, do: assert(LazyHTML.text(day) =~ "Nessun pasto")
+  end
+
   test "the meals of the days gone by are logged from here and never move", %{
     conn: conn,
     today: today

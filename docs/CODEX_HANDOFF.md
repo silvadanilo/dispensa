@@ -30,7 +30,7 @@ Ramo `claude/project-thread-171brj` da `47a606b`, da rivedere in pull request. C
 
 ### Verifiche
 
-Elixir 1.18.4, OTP 27, PostgreSQL locale isolato, quattro partizioni con database separati. 609 test superati con avvisi trattati come errori, formattazione, dipendenze bloccate e `git diff --check` verificati. Prova in Chromium con dati sintetici a 390 e 1280 px, tema chiaro e scuro: primo accesso, consulenza, accettazione del piano, settimana, tempi, altro piatto, spesa, scorte, prodotti, andamento, **+**, impostazioni, accesso. Nessuna chiamata a pagamento, nessun dispositivo fisico, nessun dato reale.
+Elixir 1.18.4, OTP 27, PostgreSQL locale isolato, quattro partizioni con database separati. 613 test superati con avvisi trattati come errori, formattazione, dipendenze bloccate e `git diff --check` verificati. Prova in Chromium con dati sintetici a 390 e 1280 px, tema chiaro e scuro: primo accesso, consulenza, accettazione del piano, settimana, tempi, altro piatto, spesa, scorte, prodotti, andamento, **+**, impostazioni, accesso. Nessuna chiamata a pagamento, nessun dispositivo fisico, nessun dato reale.
 
 Prova di aggiornamento: una cucina sintetica scritta con `47a606b` (due settimane, tempi con i vecchi nomi, 21 pasti segnati, scorte, voti, un prodotto personale, due pesate) è stata migrata e aperta con questa versione. Tutte le pagine rispondono, diario, scorte e voti sono rimasti, i pasti futuri sono stati ricomposti dopo la conferma dei valori.
 

@@ -227,7 +227,9 @@ defmodule DispensaWeb.WeekLive do
 
   defp fold_text(day) do
     case unlogged(day) do
-      0 -> "#{n(day.planned.kcal)} kcal"
+      0 when day.planned.kcal > 0 -> "#{n(day.planned.kcal)} kcal"
+      # Before the first plan, or a day spent without the app.
+      0 -> "Nessun pasto"
       1 -> "1 pasto da segnare"
       count -> "#{count} pasti da segnare"
     end

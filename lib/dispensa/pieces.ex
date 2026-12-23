@@ -51,6 +51,45 @@ defmodule Dispensa.Pieces do
     end
   end
 
+  @doc """
+  The products to slide through in the place of `id`, itself included. `known`
+  is the list the person is already looking at: its order stays, what clashes
+  with another piece changed meanwhile leaves, and what is possible now follows.
+  """
+  def choices(kitchen, items, id, known \\ nil) do
+    rest = Map.delete(items, id)
+    context = context(kitchen, rest)
+
+    kept =
+      for new <- known || [id],
+          food = kitchen.foods[new],
+          new == id or
+            (not is_map_key(rest, new) and suits?(context, new, food, Bands.info(food))),
+          do: new
+
+    # Another brand of something already in the list is no news.
+    kinds = if known, do: Enum.map(kept, &Bands.info(kitchen.foods[&1]).family), else: []
+
+    more =
+      for option <- alternatives(context, items, id),
+          option.id not in kept,
+          option.home or option.basket or option.info.family not in kinds,
+          do: option.id
+
+    kept ++ Enum.take(more, max(@limit + 1 - length(kept), 0))
+  end
+
+  @doc "What all the choices of a kitchen share: read once, it serves many pieces."
+  def prepare(%{body: body, foods: foods} = kitchen) do
+    Map.merge(kitchen, %{
+      table: kitchen[:pairings] || Pairings.table(),
+      avoid: Plan.containing(foods, body["plan"]["avoid"]),
+      likes: Plan.named(foods, body["plan"]["favour"]),
+      basket: kitchen[:basket] || MapSet.new(),
+      stores: body["stores"]
+    })
+  end
+
   @doc "Products to add in a band the dish does not have yet, for a lunch or a dinner."
   def additions(kitchen, items, band) when band in ~w(P V B T),
     do: ranked(kitchen, items, %{band: band, role: nil}, nil)
@@ -86,34 +125,15 @@ defmodule Dispensa.Pieces do
   # --------------------------------------------------------------- choice
 
   defp ranked(kitchen, rest, wanted, old) do
-    body = kitchen.body
-    foods = kitchen.foods
-    table = kitchen[:pairings] || Pairings.table()
-    avoid = Plan.containing(foods, body["plan"]["avoid"])
-    likes = Plan.named(foods, body["plan"]["favour"])
-    others = for {id, _} <- rest, food = foods[id], do: Bands.info(food)
+    context = context(kitchen, rest)
 
-    context =
-      Map.merge(kitchen, %{
-        table: table,
-        likes: likes,
-        others: Enum.map(others, & &1.family),
-        ready: Enum.find(others, &(&1.band == "U")),
-        basket: kitchen[:basket] || MapSet.new(),
-        stores: body["stores"]
-      })
-
-    for {id, food} <- foods,
+    for {id, food} <- kitchen.foods,
         not is_map_key(rest, id),
         old == nil or id != elem(old, 0)["id"],
         info = Bands.info(food),
         same_place?(info, wanted),
-        info.band != "B" or Plates.base_fits?(context.ready, info),
-        allowed?(context, id, food, avoid),
-        fits_time?(context, info),
-        score = score(context, id, food, info),
-        score != :clash do
-      home = (body["stock"][id] || 0) > 0
+        suits?(context, id, food, info) do
+      home = (kitchen.body["stock"][id] || 0) > 0
 
       %{
         id: id,
@@ -122,13 +142,33 @@ defmodule Dispensa.Pieces do
         qty: quantity(kitchen, food, info, old),
         home: home,
         basket: id in context.basket,
-        score: score
+        score: score(context, id, food, info)
       }
     end
     |> Enum.sort_by(&{-&1.score, &1.id})
     |> distinct()
     |> Enum.take(kitchen[:limit] || @limit)
   end
+
+  # What a choice depends on: the kitchen and the other pieces of the dish.
+  defp context(kitchen, rest) do
+    kitchen = if is_map_key(kitchen, :likes), do: kitchen, else: prepare(kitchen)
+    others = for {id, _} <- rest, food = kitchen.foods[id], do: Bands.info(food)
+
+    Map.merge(kitchen, %{
+      others: Enum.map(others, & &1.family),
+      ready: Enum.find(others, &(&1.band == "U"))
+    })
+  end
+
+  defp suits?(context, id, food, info) do
+    (info.band != "B" or Plates.base_fits?(context.ready, info)) and
+      allowed?(context, id, food) and fits_time?(context, info) and
+      not Enum.any?(pairs(context, info), &(&1 <= -2))
+  end
+
+  defp pairs(context, info),
+    do: for(other <- context.others, other, do: Pairings.score(context.table, info.family, other))
 
   # In a plate every product of the band competes, as in the menu. Elsewhere
   # only what plays the same part, such as a yogurt for a yogurt.
@@ -144,11 +184,11 @@ defmodule Dispensa.Pieces do
     end
   end
 
-  defp allowed?(context, id, food, avoid) do
+  defp allowed?(context, id, food) do
     body = context.body
 
     Planner.suggestible_food?(id, food) and Bands.info(food).eligible and
-      body["ratings"][id] != 1 and id not in avoid and
+      body["ratings"][id] != 1 and id not in context.avoid and
       (not (context.stores["strict"] == true) or
          not Stores.outside?(food, context.stores["preferred"]) or
          (body["stock"][id] || 0) > 0)
@@ -162,24 +202,17 @@ defmodule Dispensa.Pieces do
 
   # The same unit of the menu: one more product to buy is worth about ten.
   defp score(context, id, food, info) do
-    pairs =
-      for other <- context.others, other, do: Pairings.score(context.table, info.family, other)
+    body = context.body
+    vote = body["ratings"][id] || if(id in context.likes, do: 4)
+    stock = body["stock"][id] || 0
 
-    if Enum.any?(pairs, &(&1 <= -2)) do
-      :clash
-    else
-      body = context.body
-      vote = body["ratings"][id] || if(id in context.likes, do: 4)
-      stock = body["stock"][id] || 0
-
-      3 * Enum.sum(pairs) +
-        if(stock > 0, do: 11, else: 0) +
-        if(id in context.basket, do: 8, else: 0) +
-        Enum.at([0, 0, -6, 0, 5, 9], vote || 0) +
-        if(Stores.outside?(food, context.stores["preferred"]) and stock <= 0, do: -10, else: 0) +
-        if(food["estimated"] == true, do: -1.5, else: 0) +
-        if(Season.in_season?(food, info, context[:month]), do: 0, else: -5)
-    end
+    3 * Enum.sum(pairs(context, info)) +
+      if(stock > 0, do: 11, else: 0) +
+      if(id in context.basket, do: 8, else: 0) +
+      Enum.at([0, 0, -6, 0, 5, 9], vote || 0) +
+      if(Stores.outside?(food, context.stores["preferred"]) and stock <= 0, do: -10, else: 0) +
+      if(food["estimated"] == true, do: -1.5, else: 0) +
+      if(Season.in_season?(food, info, context[:month]), do: 0, else: -5)
   end
 
   # Two brands of the same thing are one choice, unless both are at hand.

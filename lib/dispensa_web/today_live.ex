@@ -146,8 +146,8 @@ defmodule DispensaWeb.TodayLive do
   end
 
   # Every piece can be changed by sliding its band. The order of the
-  # alternatives stays the same while the person looks through them, unless a
-  # vote, a shop or the time changes, here or on another device.
+  # alternatives stays the same while the person looks through them. They start
+  # again when a vote, a shop or the time changes, here or on another device.
   defp tracks(%{assigns: %{current: %{state: state} = current}} = socket)
        when state in [:planned] do
     a = socket.assigns
@@ -163,16 +163,8 @@ defmodule DispensaWeb.TodayLive do
 
       lists =
         for piece <- current.pieces, into: %{} do
-          kept = Enum.find_value(last, fn {_, list} -> piece.id in list && list end)
-
-          others =
-            kept ||
-              [
-                piece.id
-                | kitchen |> Pieces.alternatives(current.items, piece.id) |> Enum.map(& &1.id)
-              ]
-
-          {piece.id, Enum.filter(others, &(&1 == piece.id or not is_map_key(current.items, &1)))}
+          known = Enum.find_value(last, fn {_, list} -> piece.id in list && list end)
+          {piece.id, Pieces.choices(kitchen, current.items, piece.id, known)}
         end
 
       assign(socket, tracks: %{for: same, ids: ids, lists: lists})
@@ -185,13 +177,13 @@ defmodule DispensaWeb.TodayLive do
     needed =
       a |> Board.basket() |> Map.fetch!(:rows) |> Enum.map(& &1.id) |> MapSet.new()
 
-    %{
+    Pieces.prepare(%{
       body: a.body,
       foods: a.foods,
       basket: needed,
       minutes: Times.limit(meal.time),
       month: a.date.month
-    }
+    })
   end
 
   @doc "The bands of the current dish, each with the products that can be slid in."

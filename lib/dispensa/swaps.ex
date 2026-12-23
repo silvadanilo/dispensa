@@ -19,6 +19,8 @@ defmodule Dispensa.Swaps do
   clashes with one of them is left out.
   """
   def options(kitchen, recipes, today, days, id, limit \\ 6) do
+    kitchen = if is_map_key(kitchen, :likes), do: kitchen, else: Pieces.prepare(kitchen)
+
     lists =
       for {date, slot, meal} <- uses(kitchen.body, recipes, today, days, id) do
         kitchen
@@ -85,6 +87,7 @@ defmodule Dispensa.Swaps do
   something never tried that goes well with the rest.
   """
   def suggestion(kitchen, recipes, today, days, ids) do
+    kitchen = Pieces.prepare(kitchen)
     averages = averages(kitchen, recipes, today, days)
 
     candidates =
