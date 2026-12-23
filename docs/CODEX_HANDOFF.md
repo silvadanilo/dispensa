@@ -4,7 +4,7 @@ Ultima verifica del 23 dicembre 2026. Questa pagina integra il [README](../READM
 
 ## Singolare e plurale in tutte le ricerche di prodotti, 23 dicembre 2026
 
-Ramo `feat/plurali-ovunque`, in pull request. Non ancora su `master`. La regola di «Quantità» sta ora in `Finder` (`has?`, `stem`) e vale anche in **In casa**, **Spesa** e **Prodotti** (catalogo, schede da completare, Amazon, archivio OFF). Parole di almeno 4 lettere, confronto per parola intera. La ricerca dei piatti («Scegli un altro piatto») non cambia.
+Ramo `feat/plurali-ovunque`, unito in `master` con la [PR 22](https://github.com/silvadanilo/dispensa/pull/22) dopo il via libera; l’esito del deploy è nelle run di GitHub Actions. La regola di «Quantità» sta ora in `Finder` (`has?`, `stem`) e vale anche in **In casa**, **Spesa** e **Prodotti** (catalogo, schede da completare, Amazon, archivio OFF). Parole di almeno 4 lettere, confronto per parola intera. La ricerca dei piatti («Scegli un altro piatto») non cambia.
 
 ## Marca nei risultati di «Quantità», 23 dicembre 2026
 
