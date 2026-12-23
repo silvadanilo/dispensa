@@ -10,7 +10,7 @@ Ramo `claude/project-thread-171brj` da `47a606b`, da rivedere in pull request. C
 
 - **Consulenza.** [Consultation](../lib/dispensa/consultation.ex) conversa con Astra e propone un piano strutturato. [Plan](../lib/dispensa/plan.ex) lo riporta nei limiti di [Wellness](../lib/dispensa/wellness.ex). Sostituisce `Profile`, `Interview` e le loro pagine. La conversazione ora è salvata, una riga per cucina, e si elimina dall’app.
 - **Motore.** [Menu](../lib/dispensa/menu.ex) sostituisce `Planner` per la settimana, per un singolo pasto e per **Altro piatto**. Il vecchio generatore resta per le sole scorte. [verify_menu.exs](../scripts/verify_menu.exs) sostituisce `verify_recipes.exs`.
-- **Schermate.** Una LiveView per sezione al posto di `HomeLive`: `today`, `week`, `shop`, `pantry`, `products`, `trend`, `happened`, `plan`, `consultation`, `settings`. Il comportamento comune sta in [Board](../lib/dispensa_web/board.ex). Importa, Preparazioni e Inviti hanno solo il nuovo aspetto.
+- **Schermate.** Una LiveView per sezione al posto di `HomeLive`: `today`, `week`, `shop`, `pantry`, `products`, `trend`, `happened`, `plan`, `consultation`, `settings`. Il comportamento comune sta in [Board](../lib/dispensa_web/board.ex): se un altro dispositivo ha salvato prima, la pagina ricarica la cucina e con `start_over/1` lascia cadere quello che aveva preparato con i dati vecchi. Importa, Preparazioni e Inviti hanno solo il nuovo aspetto.
 - **Catalogo.** 1.055 schede. 378 scelte dall’archivio OFF in [archivio.json](../priv/products/archivio.json) e 33 voci di frutta e verdura fresca con valori CREA in [fresco.json](../priv/products/fresco.json). Nessuna promozione automatica dall’archivio.
 - **Migrazione.** [20261223000001](../priv/repo/migrations/20261223000001_create_consultations_and_pairings.exs) aggiunge `consultations` e `pairing_scores`. Non tocca le cucine. Una cucina che esiste già conserva scorte, voti e diario. Al primo accesso trova la consulenza, oppure tiene i suoi valori con **Tengo questi valori**.
 
@@ -30,7 +30,7 @@ Ramo `claude/project-thread-171brj` da `47a606b`, da rivedere in pull request. C
 
 ### Verifiche
 
-Elixir 1.18.4, OTP 27, PostgreSQL locale isolato, quattro partizioni con database separati. 590 test superati con avvisi trattati come errori, formattazione, dipendenze bloccate e `git diff --check` verificati. Prova in Chromium con dati sintetici a 390 e 1280 px, tema chiaro e scuro: primo accesso, consulenza, accettazione del piano, settimana, tempi, altro piatto, spesa, scorte, prodotti, andamento, **+**, impostazioni, accesso. Nessuna chiamata a pagamento, nessun dispositivo fisico, nessun dato reale.
+Elixir 1.18.4, OTP 27, PostgreSQL locale isolato, quattro partizioni con database separati. 609 test superati con avvisi trattati come errori, formattazione, dipendenze bloccate e `git diff --check` verificati. Prova in Chromium con dati sintetici a 390 e 1280 px, tema chiaro e scuro: primo accesso, consulenza, accettazione del piano, settimana, tempi, altro piatto, spesa, scorte, prodotti, andamento, **+**, impostazioni, accesso. Nessuna chiamata a pagamento, nessun dispositivo fisico, nessun dato reale.
 
 Prova di aggiornamento: una cucina sintetica scritta con `47a606b` (due settimane, tempi con i vecchi nomi, 21 pasti segnati, scorte, voti, un prodotto personale, due pesate) è stata migrata e aperta con questa versione. Tutte le pagine rispondono, diario, scorte e voti sono rimasti, i pasti futuri sono stati ricomposti dopo la conferma dei valori.
 

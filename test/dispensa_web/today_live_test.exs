@@ -229,6 +229,24 @@ defmodule DispensaWeb.TodayLiveTest do
     assert Kitchen.meal_mode(body(), week, {Date.day_of_week(today) - 1, "dinner"}) == "out"
   end
 
+  test "a menu composed while another device saves is completed, without an error", %{
+    conn: conn,
+    today: today
+  } do
+    week = Kitchen.week_id(today)
+    dinner = key(today, "dinner")
+    ready(&update_in(&1, ["weeks", week, "meals"], fn meals -> Map.delete(meals, dinner) end))
+    view = open(conn, "dinner")
+    doc = Kitchen.load(:home)
+    {:ok, _} = Kitchen.save(doc, put_in(doc.body, ["stock", "riso"], 500))
+
+    for _ <- 1..2, do: render_async(view, 30_000)
+    refute has_element?(view, "[data-toast=error]")
+    assert meal(today, "dinner")["id"]
+    assert body()["stock"]["riso"] == 500
+    assert has_element?(view, ".band")
+  end
+
   test "other dishes are proposed, searched and chosen", %{conn: conn, today: today} do
     ready()
     view = open(conn, "lunch")

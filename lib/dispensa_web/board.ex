@@ -80,8 +80,9 @@ defmodule DispensaWeb.Board do
   Save the kitchen. `:message` is shown, `:undo` lets the person take the
   change back until the next one, `:assign` applies only when it succeeds, `:to`
   moves to another page, which keeps the message and the way back.
-  With `:follows` the change completes the previous one, for instance the menu
-  composed after a new plan, and undoing takes back both.
+  With `:follows` the change is a menu composed beside the page for those weeks:
+  undoing takes back the choice that asked for it as well, and when another
+  device saved first there is nothing to repeat by hand.
   """
   def save(socket, body, opts \\ []) do
     before = socket.assigns.body
@@ -108,11 +109,15 @@ defmodule DispensaWeb.Board do
         end
 
       :stale ->
-        socket
-        |> assign(undo: nil)
-        |> refresh(Kitchen.load(socket.assigns.scope))
-        |> start_over()
-        |> put_flash(:error, @stale)
+        socket =
+          socket
+          |> assign(undo: nil)
+          |> refresh(Kitchen.load(socket.assigns.scope))
+          |> start_over()
+
+        if weeks = opts[:follows],
+          do: prepare_again(socket, weeks),
+          else: put_flash(socket, :error, @stale)
 
       _ ->
         put_flash(socket, :error, "Salvataggio non riuscito. Riprova.")
@@ -155,6 +160,10 @@ defmodule DispensaWeb.Board do
     end
   end
 
+  # What is still missing, if anything, from the kitchen as it is now.
+  defp prepare_again(socket, weeks),
+    do: socket |> prepare(Enum.map(weeks, &Date.from_iso8601!/1)) |> reload()
+
   # A meal nobody could fill stays empty: it is tried again only when the
   # person or the shops change something that could help.
   defp incomplete?(a, week) do
@@ -195,10 +204,9 @@ defmodule DispensaWeb.Board do
 
       if body == a.body,
         do: {:halt, socket.view.load(socket)},
-        else: {:halt, save(socket, body, follows: true)}
+        else: {:halt, save(socket, body, follows: weeks)}
     else
-      socket = prepare(socket, Enum.map(weeks, &Date.from_iso8601!/1))
-      {:halt, socket.view.load(socket)}
+      {:halt, prepare_again(socket, weeks)}
     end
   end
 
