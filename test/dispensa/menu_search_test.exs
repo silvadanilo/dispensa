@@ -6,7 +6,7 @@ defmodule Dispensa.MenuSearchTest do
   """
   use ExUnit.Case, async: false
 
-  alias Dispensa.{Kitchen, Kitchens, Menu}
+  alias Dispensa.{Kitchen, Kitchens, Menu, Stores}
 
   # A future Monday: every day of the week is still to eat.
   @today ~D[2027-01-11]
@@ -34,6 +34,28 @@ defmodule Dispensa.MenuSearchTest do
     for {id, home} <- stock do
       used = Enum.sum(for {_, items} <- meals, q = items[id], do: q)
       assert used >= home * 0.6, "#{id}: #{used} g su #{home}"
+    end
+  end
+
+  test "a favourite product gets a turn without stock or a vote on a particular recipe", c do
+    id = "cotolette-vemondo"
+
+    # Lidl is a preferred shop in the first case, an extra stop in the second.
+    for shops <- [Stores.defaults(:home)["preferred"], ~w(Esselunga Tigros)] do
+      body =
+        Kitchen.initial()
+        |> Kitchens.planned(%{"stores" => shops}, @today)
+        |> Kitchen.rating("ratings", id, 5, c.recipes, @today)
+        |> put_in(["weeks", @week], %{"meals" => %{}, "modes" => %{}, "seed" => 1})
+
+      assert body["stock"] == %{} and body["recipe_ratings"] == %{}
+      week = Kitchen.compose(body, @week, c.foods, c.recipes, @today)
+      known = Map.merge(c.recipes, week["recipes"])
+      meals = Kitchen.meals(week, @week)
+      assert map_size(meals) == 28
+      portions = for {_, meal} <- meals, q = Kitchen.items(meal, known)[id], do: q
+      assert portions != []
+      assert Enum.all?(portions, &(&1 in [100, 200]))
     end
   end
 
