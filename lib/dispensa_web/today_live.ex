@@ -499,8 +499,7 @@ defmodule DispensaWeb.TodayLive do
         |> DynamicRecipes.remember(recipe)
         |> Kitchen.rating("recipe_ratings", id, String.to_integer(vote), a.recipes, a.today)
 
-      message = if vote == "1", do: "Non te lo propongo più.", else: "Voto salvato."
-      s = Board.save(s, body, message: message, undo: true, assign: [sheet: nil])
+      s = Board.save(s, body, message: voted(vote, id, a), undo: true, assign: [sheet: nil])
       if vote == "1", do: Board.prepare(s, [a.date]), else: s
     else
       s
@@ -531,6 +530,23 @@ defmodule DispensaWeb.TodayLive do
     do: s |> assign(body: forget(a.body, a.date)) |> Board.prepare([a.date]) |> Board.reload()
 
   defp act(_, _, s, _), do: s
+
+  defp voted("1", _, _), do: "Non te lo propongo più."
+
+  # A menu that is already there does not change by itself.
+  defp voted("5", id, %{current: %{slot: slot}} = a) when slot in ~w(lunch dinner) do
+    next = Kitchen.meals(a.body, Kitchen.week_id(Date.add(a.today, 7)))
+    there? = next == %{} or Enum.any?(next, fn {_, meal} -> meal["id"] == id end)
+
+    "Voto salvato. Tornerà nei prossimi menù." <>
+      if(there?,
+        do: "",
+        else:
+          " Quello della settimana prossima c’è già: per averlo anche lì usa «Rifai la settimana»."
+      )
+  end
+
+  defp voted(_, _, _), do: "Voto salvato."
 
   defp forget(body, date),
     do: update_in(body, ["weeks", Kitchen.week_id(date)], &(&1 && Map.delete(&1, "tried")))

@@ -25,7 +25,7 @@ Il motore [Menu](lib/dispensa/menu.ex) non sceglie 28 piatti separati: cerca poc
 - **Pranzi e cene** sono piatti a pezzi oppure una delle ricette fisse del [ricettario](priv/recipes.json). Colazioni e spuntini nascono da [27 combinazioni](lib/dispensa/breakfasts.ex) e dalle ricette fisse.
 - **I pezzi** vengono dal catalogo: ogni prodotto idoneo ha un ruolo, una dose sensata e un nome di tutti i giorni ([Bands](lib/dispensa/bands.ex), [Plates](lib/dispensa/plates.ex)).
 - **Gli abbinamenti** sono oltre 2.000 giudizi tra tipi di prodotto, da −3 a 3, scritti da un modello linguistico e distribuiti con l’app in [pairings.json](priv/pairings.json). Quando nel catalogo arriva un tipo di prodotto nuovo, l’app chiede di notte solo i giudizi che mancano. Fino ad allora il prodotto è neutro.
-- **I piatti che ti piacciono tornano.** Un pranzo o una cena con voto «Preferito» c’è ogni settimana, se il tempo e i negozi lo permettono. Quando i preferiti sono tanti fanno a turno. «Spesso» conta un po’ meno.
+- **I piatti che ti piacciono tornano.** Un pranzo o una cena con voto «Preferito» c’è ogni settimana, se il tempo e i negozi lo permettono. Quando i preferiti sono tanti fanno a turno. «Spesso» conta un po’ meno. Il menù della settimana prossima, se è già composto, non cambia da solo: dopo il voto la pagina lo dice.
 - **Si pesano insieme** le calorie di ogni giorno e della settimana, le proteine, quante confezioni comprare, che cosa resterebbe aperto, i voti, la stagione della frutta e della verdura, la varietà tra un pasto e l’altro e quello che hai mangiato fuori menù.
 - **Non si scambiano mai con altro** i pasti fissati o già mangiati, i giorni passati, i voti «Mai», la regola vegana, il tempo del pasto e il filtro sui negozi.
 

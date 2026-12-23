@@ -755,6 +755,28 @@ defmodule DispensaWeb.TodayLiveTest do
            end)
   end
 
+  test "after a vote of Preferito the page says what happens to the menus", %{
+    conn: conn,
+    today: today
+  } do
+    ready()
+    view = open(conn, "lunch")
+
+    vote = fn ->
+      view |> element(".why button") |> render_click()
+      view |> element("#ricetta button[phx-click=rate][phx-value-vote='5']") |> render_click()
+      assert body()["recipe_ratings"][meal(today, "lunch")["id"]] == 5
+      view |> element("[data-toast]") |> render()
+    end
+
+    # The menu of the next week has this dish already, but not the one with a touch more.
+    already = vote.()
+    assert already =~ "Tornerà nei prossimi menù."
+    refute already =~ "settimana prossima"
+    view |> element("button[phx-click=add-band][phx-value-band=T]") |> render_click()
+    assert vote.() =~ "Quello della settimana prossima c’è già"
+  end
+
   test "cooking twice as much leaves tomorrow's lunch ready", %{conn: conn, today: today} do
     ready()
     tomorrow = Date.add(today, 1)
