@@ -31,7 +31,13 @@ defmodule Dispensa.Finder do
   defp text(food) do
     info = Bands.info(food)
 
-    [food["name"], food["brand"], info.label, food["barcode"] | food["article_codes"] || []]
+    [
+      food["name"],
+      food["brand"],
+      info.label,
+      food["asin"],
+      food["barcode"] | food["article_codes"] || []
+    ]
     |> Enum.reject(&is_nil/1)
     |> Enum.join(" ")
     |> plain()

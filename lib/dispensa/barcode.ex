@@ -109,7 +109,7 @@ defmodule Dispensa.Barcode do
 
         true ->
           Regex.match?(
-            ~r/\b(?:frumento|grano(?! saraceno)|farro|orzo|segale|kamut|wheat|rye|barley|glutine di)\b/u,
+            ~r/\b(?:seitan|frumento|grano(?! saraceno)|farro|orzo|segale|kamut|wheat|rye|barley|glutine di)\b/u,
             clean(ingredients)
           )
       end
@@ -162,6 +162,11 @@ defmodule Dispensa.Barcode do
       [] -> single_unit(dimensions(p["serving_size"], p["serving_quantity_unit"]))
       units -> single_unit(units)
     end
+  end
+
+  @doc "An absent serving unit is fine; conflicting serving dimensions are not."
+  def serving_matches?(p, unit) do
+    dimensions(p["serving_size"], p["serving_quantity_unit"]) in [[], [unit]]
   end
 
   defp single_unit([unit]) when unit in ["g", "ml"], do: unit
@@ -229,7 +234,7 @@ defmodule Dispensa.Barcode do
   # Only simple, recognised ingredient lists get the positive hint. A single
   # plant token in a recipe cannot vouch for the other ingredients.
   @plants ~w(
-    ceci soia riso lenticchie fagioli fagiolini piselli borlotti fave legumi lupini edamame tofu
+    ceci soia riso lenticchie fagioli fagiolini piselli borlotti fave legumi lupini edamame tofu seitan
     grano frumento avena mais orzo farro quinoa basmati semola saraceno segale tapioca patate
     mela mele limone banana arance arancia pompelmo lamponi mirtilli cocco uvetta pomodoro pomodori pomodorini
     verdure ortaggi carote sedano aglio cipolla cipolle melanzane cavolo zucchine carciofi

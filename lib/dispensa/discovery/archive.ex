@@ -18,10 +18,18 @@ defmodule Dispensa.Discovery.Archive do
 
     query = from(p in "off_products")
 
+    # A brand match can help find a card, but it never preselects a store.
     query =
-      if shops == [],
-        do: query,
-        else: where(query, [p], fragment("? && ?::varchar[]", p.shops, ^shops))
+      if shops == [] do
+        query
+      else
+        where(
+          query,
+          [p],
+          fragment("? && ?::varchar[]", p.shops, ^shops) or
+            fragment("jsonb_exists_any(?->'brand_shops', ?::text[])", p.body, ^shops)
+        )
+      end
 
     words =
       text
@@ -63,7 +71,7 @@ defmodule Dispensa.Discovery.Archive do
     selected =
       case store do
         "mine" -> Enum.find(preferred, &(&1 in shops))
-        shop when shop != "" -> shop
+        shop when shop != "" -> if shop in shops, do: shop
         _ -> nil
       end
 

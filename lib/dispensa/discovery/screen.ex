@@ -4,9 +4,10 @@ defmodule Dispensa.Discovery.Screen do
   the catalogue. An index entry alone is never sufficient.
   """
   alias Dispensa.Barcode
+  alias Dispensa.Discovery.ArchiveForms
   @animals ~w(en:milk en:eggs en:crustaceans en:molluscs en:fish)
   @conflicts ~w(en:non-vegan en:maybe-vegan en:vegan-status-unknown en:non-vegetarian en:maybe-vegetarian en:vegetarian-status-unknown)
-  @missing ~r/\b(seitan|inserire|unknown|none|null|ingredients|incomplet\w*|non disponibile|da compilare|non indicat\w*)\b/iu
+  @missing ~r/\b(inserire|unknown|none|null|ingredients|incomplet\w*|non disponibile|da compilare|non indicat\w*)\b/iu
 
   # Keep the draft and the reason for rejected/incomplete matches. The
   # public catalogue may only use an exact EAN from the trusted index.
@@ -28,7 +29,6 @@ defmodule Dispensa.Discovery.Screen do
   defp evaluate(record, p, code) do
     tags = List.wrap(p["ingredients_analysis_tags"])
     labels = List.wrap(p["labels_tags"])
-    allergens = List.wrap(p["allergens_tags"])
     draft = Barcode.draft(p, code)
     label = "en:vegan" in labels
 
@@ -47,37 +47,15 @@ defmodule Dispensa.Discovery.Screen do
     # Do not require a separate vegan badge for an unambiguous parsed
     # list (e.g. apple puree with vitamin C). Never infer this from an
     # analysis tag alone or from an unknown/ambiguous additive.
-    analysed =
-      record["verdict"] in ["ingredients", "label"] and
-        "en:vegan" in tags and p["unknown_ingredients_n"] == 0 and
-        is_integer(p["ingredients_n"]) and p["ingredients_n"] > 0 and
-        not Regex.match?(
-          ~r/\b(?:e[\s-]?\d{3,4}|aromi?|mono[-\s]+(?:e|and)[-\s]+diglicerid\w*|monoglicerid\w*|diglicerid\w*|flavour\w*|flavor\w*)\b/iu,
-          food["ingredients"]
-        )
+    analysed = record["verdict"] in ["ingredients", "label"] and analysed?(p, food["ingredients"])
 
     issue = nutrition_issue(food, p)
 
     cond do
-      draft["verdict"] == "blocked" or
-          Enum.any?(
-            [
-              food["name"],
-              food["ingredients"],
-              p["product_name"],
-              p["product_name_it"],
-              p["ingredients_text"],
-              record["name"]
-            ],
-            &(is_binary(&1) and String.contains?(String.downcase(&1), "seitan"))
-          ) ->
+      draft["verdict"] == "blocked" ->
         :blocked
 
-      Enum.any?(
-        [p["product_name"], p["product_name_it"], p["ingredients_text"], record["name"]],
-        &Barcode.blocked?/1
-      ) or
-        Enum.any?(tags ++ labels, &(&1 in @conflicts)) or Enum.any?(allergens, &(&1 in @animals)) ->
+      conflicting?(p) or Barcode.blocked?(record["name"]) ->
         review(food, "Origine vegetale incerta. Controlla ingredienti e allergeni.", issue)
 
       issue != nil ->
@@ -95,6 +73,26 @@ defmodule Dispensa.Discovery.Screen do
       true ->
         admit_off(Map.put(food, "analysed", analysed), "ingredients")
     end
+  end
+
+  def conflicting?(p) do
+    tags = List.wrap(p["ingredients_analysis_tags"]) ++ List.wrap(p["labels_tags"])
+
+    Enum.any?(
+      ~w(product_name product_name_it ingredients_text ingredients_text_it),
+      &Barcode.blocked?(p[&1])
+    ) or
+      Enum.any?(tags, &(&1 in @conflicts)) or
+      Enum.any?(List.wrap(p["allergens_tags"]), &(&1 in @animals))
+  end
+
+  def analysed?(p, ingredients) do
+    "en:vegan" in List.wrap(p["ingredients_analysis_tags"]) and p["unknown_ingredients_n"] == 0 and
+      is_integer(p["ingredients_n"]) and p["ingredients_n"] > 0 and
+      not Regex.match?(
+        ~r/\b(?:e[\s-]?\d{3,4}|aromi?|mono[-\s]+(?:e|and)[-\s]+diglicerid\w*|monoglicerid\w*|diglicerid\w*|flavour\w*|flavor\w*)\b/iu,
+        ingredients
+      )
   end
 
   defp nutrition_issue(food, p) do
@@ -164,7 +162,18 @@ defmodule Dispensa.Discovery.Screen do
     String.match?(text, @missing) or String.contains?(text, ["…", "...", "<", ">"])
   end
 
-  def admit(f), do: admit(f, "ingredients")
+  # A precise plant name plus an explicit OFF label. Do not copy the name
+  # into the ingredients field: there is no transcribed list to display.
+  def single?(%{"archive" => true, "evidence" => "single"} = food),
+    do: ArchiveForms.single(food) != nil
+
+  def single?(_), do: false
+
+  def unlisted?(food) do
+    single?(food) or (food["evidence"] == "label" and ArchiveForms.certified(food) != nil)
+  end
+
+  def admit(f), do: admit(f, if(unlisted?(f), do: f["evidence"], else: "ingredients"))
 
   defp admit(f, evidence) do
     ingredients = f["ingredients"]
@@ -179,9 +188,6 @@ defmodule Dispensa.Discovery.Screen do
 
       not is_binary(f["name"]) or not is_binary(ingredients) or not is_binary(f["brand"]) ->
         :review
-
-      String.contains?(String.downcase(f["name"] <> " " <> ingredients), "seitan") ->
-        :blocked
 
       (evidence == "ingredients" and String.length(String.trim(ingredients)) not in 2..2500) or
         String.length(f["name"]) not in 2..145 or String.length(f["brand"]) > 100 ->

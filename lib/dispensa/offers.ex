@@ -175,12 +175,15 @@ defmodule Dispensa.Offers do
   first, then the others in the order of the plate.
   """
   def starters(body, foods, slot, soon \\ %{}) do
-    for {id, qty} <- body["stock"] || %{},
+    stock = body["stock"] || %{}
+    avoided = Plan.containing(Map.take(foods, Map.keys(stock)), body["plan"]["avoid"])
+
+    for {id, qty} <- stock,
         qty > 0,
         food = foods[id],
-        body["ratings"][id] != 1,
+        body["ratings"][id] != 1 and id not in avoided,
         info = Bands.info(food),
-        starter?(info, slot) do
+        info.eligible and starter?(info, slot) do
       {{not is_map_key(soon, id), Bands.order(info.band), Bands.name(food, info)}, id}
     end
     |> Enum.sort()
@@ -221,7 +224,8 @@ defmodule Dispensa.Offers do
     avoided = Plan.containing(foods, body["plan"]["avoid"])
     shops = if body["stores"]["strict"] == true, do: body["stores"]["preferred"], else: []
 
-    Enum.find_value(words(query, Map.values(says)), fn word ->
+    # A shop cannot explain an empty search when another word is unknown.
+    Enum.reduce_while(words(query, Map.values(says)), nil, fn word, reason ->
       found =
         for {id, text} <- says, String.contains?(text, word) do
           food = foods[id]
@@ -234,12 +238,19 @@ defmodule Dispensa.Offers do
           end
         end
 
-      sold = for {:shops, names} <- found, name <- names, uniq: true, do: name
+      sold =
+        for {:shops, names} <- found,
+            name <- names,
+            name in Stores.retailers(),
+            uniq: true,
+            do: name
 
       cond do
-        found == [] or :free in found -> nil
-        sold == [] -> :never
-        true -> {:shops, Enum.sort(sold)}
+        found == [] -> {:halt, nil}
+        :free in found -> {:cont, reason}
+        Enum.all?(found, &(&1 == :never)) -> {:cont, :never}
+        sold == [] -> {:cont, reason}
+        true -> {:cont, reason || {:shops, Enum.sort(sold)}}
       end
     end)
   end

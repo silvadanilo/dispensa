@@ -78,7 +78,6 @@ defmodule Dispensa.Imports.Recovery do
         f["verdict"] != "blocked" and preview["verdict"] != "blocked",
         ingredients = preview["ingredients"] || f["ingredients"] || "",
         not Barcode.blocked?(f["name"]) and not Barcode.blocked?(ingredients),
-        "seitan" not in tokens(f["name"]) and "seitan" not in tokens(ingredients),
         into: %{} do
       # Nutritional metadata must not overwrite the actual product, chain
       # or barcode. Never infer grams from a missing measurement.
@@ -113,7 +112,7 @@ defmodule Dispensa.Imports.Recovery do
         for %{key: key, product: p, lines: [_ | _]} = row <- rows,
             row.match != :excluded and p["expense_only"] != true and
               is_nil(p["barcode_candidate"]),
-            not Barcode.blocked?(p["name"]) and "seitan" not in tokens(p["name"]),
+            not Barcode.blocked?(p["name"]),
             product = measured(p),
             do: Map.put(product, "key", key)
 
@@ -198,7 +197,7 @@ defmodule Dispensa.Imports.Recovery do
     terms = tokens(text)
 
     if Regex.match?(~r/\A[\p{L} '’.-]+\z/u, text) and not Barcode.blocked?(text) and
-         "seitan" not in terms and Enum.any?(terms, &(byte_size(&1) >= 4 and &1 not in @generic)),
+         Enum.any?(terms, &(byte_size(&1) >= 4 and &1 not in @generic)),
        do: Enum.take(terms, 4),
        else: []
   end
@@ -224,7 +223,6 @@ defmodule Dispensa.Imports.Recovery do
           name = product["name"],
           not Barcode.blocked?(name),
           terms = tokens(name),
-          "seitan" not in terms,
           into: %{} do
         words = Enum.filter(terms, &MapSet.member?(index.words, &1))
         specific = Enum.reject(words, &(&1 in @generic))
@@ -322,8 +320,7 @@ defmodule Dispensa.Imports.Recovery do
         Enum.any?(matches, &(&1 not in @generic and byte_size(&1) >= 4 and matches?(&1, name))),
         f["verdict"] != "blocked",
         not Barcode.blocked?(f["name"]),
-        not Barcode.blocked?(f["ingredients"]),
-        "seitan" not in name do
+        not Barcode.blocked?(f["ingredients"]) do
       {{-length(matches), length(name), f["name"], f["barcode"]}, Map.put(f, "store", store)}
     end
     |> Enum.sort()

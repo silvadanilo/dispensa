@@ -72,6 +72,18 @@ defmodule Dispensa.Imports.RecoveryIdentitiesTest do
     end
   end
 
+  test "a seitan candidate remains linkable before nutrition is complete" do
+    item =
+      Map.merge(@item, %{
+        "name" => "Seitan affumicato",
+        "preview" => %{"ingredients" => "Seitan, sale"}
+      })
+
+    options = identities(item)
+    assert options[@id]["ingredients"] == "Seitan, sale"
+    assert %{"p1" => [@id]} = Recovery.suggestions([row("SEITAN AFFUMICATO")], options, "Lidl")
+  end
+
   test "blocked, duplicate and mismatched codes cannot become index identities" do
     for changes <- [
           %{"check" => "blocked"},
@@ -79,7 +91,7 @@ defmodule Dispensa.Imports.RecoveryIdentitiesTest do
           %{"barcode" => "4056489068211"},
           %{"barcode" => nil},
           %{"preview" => %{"ingredients" => "Latte e miele"}},
-          %{"preview" => %{"ingredients" => "Seitan, sale"}}
+          %{"preview" => %{"ingredients" => "Seitan, uova"}}
         ] do
       refute Map.has_key?(identities(Map.merge(@item, changes)), @id)
     end

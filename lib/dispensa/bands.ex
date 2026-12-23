@@ -26,16 +26,16 @@ defmodule Dispensa.Bands do
     "P" =>
       ~w(tofu smoked_tofu herb_tofu ready_tofu tempeh strips patty soy_burger microwave_burger
          falafel slices dry_ragu textured_protein dry_chunks legume pulse edamame lupini
-         stewed_legume curry split_lentils dry_lentils chickpea_flour silken protein_powder
+         stewed_legume curry split_lentils dry_lentils dry_split_pulses chickpea_flour silken protein_powder
          crispies)a,
     "V" =>
       ~w(vegetable fresh_vegetable raw_vegetable frozen_vegetable frozen_spinach frozen_mushrooms seasoned_mushrooms
          ready_vegetable seasoned_vegetable vegetable_stew green_beans artichokes salad leaves
          tomato carrot corn pickled kimchi banana fruit fresh_fruit puree)a,
     "B" =>
-      ~w(pasta small_pasta filled_pasta gnocchi rice slow_grain warm_rice curry_rice grain farro
+      ~w(pasta fresh_pasta small_pasta filled_pasta gnocchi rice slow_grain warm_rice curry_rice grain farro
          warm_grain dry_grain buckwheat quinoa_mix couscous polenta mash potatoes warm_potatoes
-         oven_potatoes bread sweet_bread wrap flatbread frisella oats flakes porridge_mix cereal
+         oven_potatoes bread sweet_bread pan_bread wrap flatbread frisella oats flakes porridge_mix cereal
          puffed rusks)a,
     "T" => ~w(yeast oil lemon pesto hummus hummus_powder tahini soy_sauce olives sundried_tomato
          ready_sauce rich_sauce sauce tomato_paste mayo savory_spread cooking_cream
@@ -43,7 +43,8 @@ defmodule Dispensa.Bands do
          nut_spread powder sweet_spread jam compote cocoa maple dates dried_fruit crunchy_fruit
          fruit_powder)a,
     "U" => ~w(ready_soup soup soup_mix ready_meal marinara)a,
-    "C" => ~w(yogurt coffee_yogurt drink choc_drink orange_juice plant_dessert bar biscuit cookies
+    "C" =>
+      ~w(yogurt coffee_yogurt drink choc_drink orange_juice fruit_juice chestnuts plant_dessert bar biscuit cookies
          cakes choc_cakes crackers chips chocolate trail_mix savory_nuts roasted_chickpeas
          roasted_broad_beans roasted_soy)a
   }
@@ -64,9 +65,9 @@ defmodule Dispensa.Bands do
                  ready_vegetable vegetable fresh_vegetable raw_vegetable salad leaves tomato carrot
                  artichokes grain farro
                  warm_grain warm_rice curry_rice quinoa_mix warm_potatoes potatoes gnocchi
-                 filled_pasta bread sweet_bread wrap flatbread ready_soup soup ready_meal
+                 fresh_pasta filled_pasta bread sweet_bread wrap flatbread ready_soup soup ready_meal
                  ready_sauce sauce pesto hummus savory_spread cooking_cream salsa banana fruit
-                 fresh_fruit puree yogurt coffee_yogurt drink choc_drink orange_juice
+                 fresh_fruit puree yogurt coffee_yogurt drink choc_drink orange_juice fruit_juice chestnuts
                  plant_dessert)a
   @frozen ~r/\b(surgelat\w*|congelat\w*)\b/iu
   @fruit ~w(banana fruit fresh_fruit puree)a
@@ -214,7 +215,8 @@ defmodule Dispensa.Bands do
       else: "pasta"
   end
 
-  def family(role, label) when role in [:legume, :pulse, :split_lentils, :dry_lentils] do
+  def family(role, label)
+      when role in [:legume, :pulse, :split_lentils, :dry_lentils, :dry_split_pulses] do
     cond do
       label =~ "lenticchi" -> "lenticchie"
       label == "fagioli neri" -> "fagioli neri"
@@ -256,6 +258,8 @@ defmodule Dispensa.Bands do
            ] do
     cond do
       label =~ "purea" -> "zucca"
+      label == "cavolfiori" -> "cavolfiore"
+      label == "verdure miste grigliate" -> "verdure miste"
       label in ["cavolo nero", "cime di rapa", "cavolo cappuccio"] -> label
       label =~ ~r/^(verdure miste|piselli e carote)/u -> label
       true -> label |> String.split() |> hd()
@@ -296,11 +300,11 @@ defmodule Dispensa.Bands do
     corn: "mais",
     pickled: "sottaceti",
     kimchi: "sottaceti",
+    fresh_pasta: "pasta",
     small_pasta: "pasta",
     filled_pasta: "pasta ripiena",
     gnocchi: "gnocchi",
     rice: "riso",
-    slow_grain: "riso",
     warm_rice: "riso",
     curry_rice: "riso al curry",
     grain: "cereali",
@@ -316,6 +320,8 @@ defmodule Dispensa.Bands do
     warm_potatoes: "patate",
     oven_potatoes: "patate",
     bread: "pane",
+    pan_bread: "pane",
+    puffed: "cereali soffiati",
     wrap: "piadina",
     flatbread: "focaccia",
     frisella: "friselle",
@@ -345,6 +351,8 @@ defmodule Dispensa.Bands do
   def family(role, label) when role in [:tofu, :tempeh, :falafel, :edamame, :lupini],
     do: if(label =~ "affumicat", do: "tofu affumicato", else: to_string(role_word(role)))
 
+  def family(:slow_grain, label), do: if(label =~ "riso", do: "riso", else: "cereali")
+  def family(:drink, label), do: "bevanda di " <> label
   def family(role, label), do: Map.get(@families, role, label)
 
   defp role_word(:edamame), do: "edamame"
@@ -377,15 +385,17 @@ defmodule Dispensa.Bands do
     busta: ~w(frozen_vegetable frozen_mushrooms seasoned_mushrooms oven_potatoes grain farro
          warm_grain warm_rice curry_rice quinoa_mix mash dry_ragu textured_protein dry_chunks
          soup_mix crispies seeds savory_seeds nuts cashews pistachios savory_nuts chips
-         trail_mix dates dried_fruit crunchy_fruit roasted_chickpeas roasted_broad_beans
+         trail_mix dates chestnuts dried_fruit crunchy_fruit roasted_chickpeas roasted_broad_beans
          roasted_soy wrap crackers powder dried_mushrooms)a,
-    pacco: ~w(pasta small_pasta rice slow_grain dry_grain buckwheat couscous polenta split_lentils
-         dry_lentils chickpea_flour oats flakes porridge_mix cereal puffed rusks cakes
+    pacco:
+      ~w(pasta fresh_pasta small_pasta rice slow_grain dry_grain buckwheat couscous polenta split_lentils
+          dry_lentils dry_split_pulses chickpea_flour pan_bread oats flakes porridge_mix cereal puffed rusks cakes
          choc_cakes cookies biscuit cocoa)a,
     barattolo: ~w(yeast protein_powder peanut nut_spread sweet_spread jam compote pesto tahini
          savory_spread ready_sauce rich_sauce mayo sundried_tomato salsa pickled kimchi
          hummus_powder tomato_paste fruit_powder silken)a,
-    bottiglia: ~w(oil lemon soy_sauce drink choc_drink orange_juice maple cooking_cream)a,
+    bottiglia:
+      ~w(oil lemon soy_sauce drink choc_drink orange_juice fruit_juice maple cooking_cream)a,
     vasetto: ~w(yogurt coffee_yogurt plant_dessert)a,
     pane: ~w(bread sweet_bread flatbread frisella marinara)a,
     frutto: ~w(banana fruit fresh_fruit raw_vegetable tomato carrot potatoes puree)a,

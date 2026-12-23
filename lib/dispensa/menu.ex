@@ -1267,7 +1267,10 @@ defmodule Dispensa.Menu do
 
   # Days an opened pack keeps, and the weight of 100 g left over.
   defp keeping(%{band: "T"}), do: {6, 3.0}
-  defp keeping(%{role: role}) when role in ~w(drink choc_drink orange_juice)a, do: {5, 1.0}
+
+  defp keeping(%{role: role}) when role in ~w(drink choc_drink orange_juice fruit_juice)a,
+    do: {5, 1.0}
+
   defp keeping(%{role: role}) when role in ~w(yogurt coffee_yogurt plant_dessert)a, do: {5, 4.0}
   defp keeping(%{role: role}) when role in ~w(bread sweet_bread wrap flatbread)a, do: {5, 4.0}
   defp keeping(%{role: role}) when role in ~w(tomato carrot potatoes fruit banana)a, do: {7, 1.5}
@@ -1849,7 +1852,7 @@ defmodule Dispensa.Menu do
     if rem(n, 2) == 1, do: same, else: same ++ without(state, ctx, n, nil)
   end
 
-  defp variants(ctx, _, n, %{pieces: pieces}) do
+  defp variants(ctx, state, n, %{pieces: pieces, kind: kind}) do
     sizes =
       for {band, {o, i}} <- pieces, j <- 0..(tuple_size(o.sizes) - 1), j != i do
         Map.put(pieces, band, {o, j})
@@ -1863,7 +1866,31 @@ defmodule Dispensa.Menu do
           o <- Tuple.to_list(ctx.pools[ctx.limits[n]][band]),
           do: Map.put(pieces, band, {o, 0})
 
-    Enum.reject(Enum.map(sizes ++ fewer ++ more, &plate(ctx, n, &1)), &is_nil/1)
+    # A single portion can finish a pack that would not cover every meal
+    # in better_products/2. For a repeated plate, also try other ingredients
+    # already on the week's list, without shopping for another variety.
+    repeated = state.dishes[{:main, kind}] > 1
+
+    swaps =
+      for {id, o} <- ctx.by_id,
+          o.minutes <= ctx.limits[n],
+          {current, _} <- [pieces[o.band]],
+          current.id != id,
+          amount = swap_amount(ctx, state, o, repeated),
+          is_nil(ctx.opts.expiries[id]) or ctx.opts.expiries[id] >= div(n, 4),
+          i <- 0..(tuple_size(o.sizes) - 1),
+          amount == :any or elem(elem(o.sizes, i), 0) <= amount,
+          do: Map.put(pieces, o.band, {o, i})
+
+    Enum.reject(Enum.map(sizes ++ fewer ++ more ++ swaps, &plate(ctx, n, &1)), &is_nil/1)
+  end
+
+  defp swap_amount(ctx, state, o, repeated) do
+    cond do
+      repeated and o.band != "T" and match?([_ | _], state.uses[o.id]) -> :any
+      ctx.info[o.id].perishable -> ctx.opts.stock[o.id]
+      true -> nil
+    end
   end
 
   # ---------------------------------------------------------- other dishes

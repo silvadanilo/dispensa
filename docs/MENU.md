@@ -10,7 +10,7 @@ Descrive il motore dei menù introdotto il 23 dicembre 2026. [Uso](../README.md#
 | [Bands](../lib/dispensa/bands.ex) | Che pezzo è un prodotto: proteina, verdura, base, tocco, piatto già completo. Ruolo, nome di tutti i giorni, famiglia per gli abbinamenti, idoneità. |
 | [Plates](../lib/dispensa/plates.ex) | Le dosi di ogni pezzo, i minuti, il nome del piatto, il procedimento. |
 | [Pairings](../lib/dispensa/pairings.ex) | Che cosa sta bene con che cosa, da −3 a 3, e 83 piatti che funzionano come insieme. |
-| [Breakfasts](../lib/dispensa/breakfasts.ex) | 27 combinazioni di colazione e spuntino, riempite con pochi prodotti per settimana. |
+| [Breakfasts](../lib/dispensa/breakfasts.ex) | 30 combinazioni di colazione e spuntino, riempite con pochi prodotti per settimana. |
 | [Season](../lib/dispensa/season.ex) | I mesi della frutta e della verdura fresca. |
 | [Menu](../lib/dispensa/menu.ex) | La ricerca della settimana intera, di un pasto, di altri piatti. |
 | [Offers](../lib/dispensa/offers.ex) | I piatti che si possono scegliere per un pasto: con le scorte, con più tempo, con la spesa, dal ricettario. |
@@ -60,7 +60,7 @@ Tutto è nella stessa unità. Un prodotto in più da comprare vale 10 punti.
 | Varietà | Stessa proteina, verdura o base in due pasti vicini, stesso piatto due volte, quante volte torna una famiglia. Il piano sceglie tra bassa, media e alta. |
 | Stagione | I prodotti freschi fuori stagione restano possibili, ma vengono dopo. |
 
-La ricerca è una ricottura simulata con un numero fisso di passi e un seme, seguita da una rifinitura sistematica. La stessa richiesta dà sempre lo stesso menù. È un buon menù e non un ottimo dimostrato.
+La ricerca è una ricottura simulata con un numero fisso di passi e un seme, seguita da una rifinitura sistematica. Per ogni piatto a pezzi il motore prova anche a usare una porzione di un deperibile in casa. Se il piatto si ripete, cerca una variante con le proteine, le verdure e le basi già previste nella settimana. La stessa richiesta dà sempre lo stesso menù. Il risultato dipende dal tempo di ricerca e dai prodotti disponibili.
 
 ## Scegli un altro piatto
 
@@ -96,11 +96,13 @@ MIX_ENV=test mix run --no-start scripts/verify_menu.exs --seeds 16
 
 | Persona di prova | Prodotti | Confezioni | Piatti diversi su 14 | Settimana | Giorno più lontano | Proteine del giorno più basso |
 |---|---:|---:|---:|---:|---:|---:|
-| 2.450 kcal, Esselunga e Tigros | 24,4 | 46,8 | 13,4 | 0,4% | 2,5% | 88% |
-| 2.100 kcal, Esselunga e Tigros | 24,4 | 44,5 | 13,0 | 0,4% | 2,5% | 88% |
-| 2.450 kcal, solo Lidl | 24,6 | 44,1 | 12,4 | 0,5% | 2,6% | 86% |
+| 2.450 kcal, Esselunga e Tigros | 25,3 | 48,1 | 13,4 | 0,3% | 3,0% | 89% |
+| 2.100 kcal, Esselunga e Tigros | 24,6 | 45,3 | 12,9 | 0,5% | 3,3% | 89% |
+| 2.450 kcal, solo Lidl | 25,4 | 43,8 | 13,4 | 0,6% | 2,5% | 84% |
 
-Le confezioni sono tante perché molti prodotti si vendono in buste o vasetti da una porzione. Dalla seconda settimana la lista si accorcia con quello che è rimasto in casa. Sul container di sviluppo una settimana richiede da 1,5 a 2,5 secondi, l’elenco dei piatti con le sole scorte circa 0,2 e quello completo tra 0,4 e 0,7. I test usano una ricerca più breve (`config :dispensa, Dispensa.Menu, steps: 600`) e controllano le regole. Le prove sulla qualità di una settimana stanno in [menu_search_test.exs](../test/dispensa/menu_search_test.exs) e usano la ricerca dell’app.
+Nella prova del 23 dicembre 2026 con 2.347 prodotti, tutte le 48 settimane hanno coperto 28 pasti. Lo scarto calorico massimo è stato dell’1,0% sulla settimana e del 9,6% in un singolo giorno. Il minimo giornaliero di proteine è sceso al 72% dell’obiettivo (prima riga, seme 8).
+
+Lo script conta come una confezione ogni prodotto sfuso o di peso ignoto. Molti prodotti si vendono in buste o vasetti da una porzione. Dalla seconda settimana la lista tiene conto di quello che è rimasto in casa. I test usano una ricerca più breve (`config :dispensa, Dispensa.Menu, steps: 600`) e controllano le regole. Le prove sulla qualità di una settimana stanno in [menu_search_test.exs](../test/dispensa/menu_search_test.exs) e usano la ricerca dell’app.
 
 ## Prodotti e abbinamenti nuovi
 
