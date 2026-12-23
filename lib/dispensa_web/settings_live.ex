@@ -9,7 +9,7 @@ defmodule DispensaWeb.SettingsLive do
 
   import DispensaWeb.Display, only: [n: 1, budget: 1]
   import DispensaWeb.Parts
-  alias Dispensa.{AiAccess, Interview, Kitchen, Stores}
+  alias Dispensa.{AiAccess, AiClient, Kitchen, Pairings, Stores}
   alias DispensaWeb.Board
 
   @impl true
@@ -20,7 +20,9 @@ defmodule DispensaWeb.SettingsLive do
        all_shops: false,
        changed: false,
        dish: nil,
-       ai: Interview.available?(),
+       ai: AiClient.available?(),
+       unjudged: [],
+       judging: false,
        env_key: AiAccess.environment?()
      )}
   end
@@ -102,10 +104,45 @@ defmodule DispensaWeb.SettingsLive do
     end
   end
 
+  defp act("sheet", %{"name" => "key"}, s, %{scope: :home} = a),
+    do: assign(s, sheet: "key", unjudged: Pairings.Refresh.pending(a.foods))
+
+  # A new kind of product is judged at night. Whoever cannot wait asks now.
+  defp act("judge", _, s, %{scope: :home, ai: true, judging: false} = a) do
+    foods = a.foods
+
+    s
+    |> assign(judging: true)
+    |> start_async(:judge, fn -> Pairings.Refresh.run(foods) end)
+  end
+
   defp act("sheet", %{"name" => name}, s, _) when name in ~w(dishes how key),
     do: assign(s, sheet: name)
 
   defp act(_, _, s, _), do: s
+
+  @impl true
+  def handle_async(:judge, result, s) do
+    s = assign(s, judging: false, unjudged: Pairings.Refresh.pending(s.assigns.foods))
+
+    {:noreply,
+     case result do
+       {:ok, {:ok, 0}} ->
+         put_flash(s, :info, "Nessun abbinamento da aggiungere.")
+
+       {:ok, {:ok, n}} ->
+         put_flash(s, :info, "#{n} abbinamenti aggiunti. Valgono dal prossimo menù.")
+
+       {:ok, :off} ->
+         put_flash(s, :error, "Prima apri la consulenza e accetta l’uso di OpenAI.")
+
+       {:ok, {:error, message}} ->
+         put_flash(s, :error, message)
+
+       {:exit, _} ->
+         put_flash(s, :error, "Non ci sono riuscito. Riprova più tardi.")
+     end}
+  end
 
   defp shops(s, a, chosen, strict) do
     params = %{"stores" => chosen, "strict" => if(strict, do: "yes")}

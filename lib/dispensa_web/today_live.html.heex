@@ -33,6 +33,16 @@
       </div>
     </div>
 
+    <section :if={@shift} class="block colour shift" data-band="T" role="status">
+      <p>{shift_text(@shift, @day)}</p>
+      <div class="chips">
+        <button type="button" class="secondary small" phx-click="adjust" disabled={@adjusting}>
+          {if @adjusting, do: "Un momento…", else: shift_action(@shift)}
+        </button>
+        <button type="button" class="secondary small" phx-click="settle">Va bene così</button>
+      </div>
+    </section>
+
     <div :if={@current.state == :planned} class="bands" id={"piatto-#{@date}-#{@current.slot}"}>
       <section
         :for={piece <- bands(assigns)}

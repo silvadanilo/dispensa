@@ -65,6 +65,7 @@ if config_env() == :prod do
          {"@reboot", Dispensa.Discovery.Worker, args: %{task: "start"}},
          {"13 3 * * *", Dispensa.Discovery.Worker, args: %{task: "index"}},
          {"43 3,11,19 * * *", Dispensa.Discovery.Worker, args: %{task: "koro"}},
+         {"23 4 * * *", Dispensa.Pairings.Refresh},
          {"* * * * *", Dispensa.Discovery.Worker, args: %{task: "barcode"}}
        ]}
     ]

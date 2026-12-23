@@ -316,6 +316,44 @@ defmodule Dispensa.Kitchen do
     |> fill_missing(week, foods, recipes, today)
   end
 
+  @doc """
+  Compose again what is still to eat on a day, so that it closes near the plan
+  after a pizza at lunch or a meal left halfway. What was logged, pinned or eaten
+  outside the menu stays, and so do the other days. `:error` when no other dish
+  brings the day closer.
+  """
+  def adjust(body, date, foods, recipes, today) do
+    week = week_id(date)
+    day = Date.day_of_week(date) - 1
+
+    open =
+      for {^day, _} = k <- @keys,
+          meal = meals(body, week)[key(k)],
+          editable?(meal) and not Extras.free?(meal) and is_nil(meal["ready"]),
+          do: k
+
+    goal = Enum.at(body["plan"]["days"] || [], day) || body["targets"]["kcal"]
+
+    gap = fn body ->
+      known = Map.merge(recipes, body["recipes"])
+
+      planned =
+        for {^day, _} = k <- @keys, meal = meals(body, week)[key(k)], reduce: 0 do
+          sum -> sum + Planner.totals(foods, Map.take(items(meal, known), Map.keys(foods))).kcal
+        end
+
+      abs(planned + Extras.totals(body, date).kcal - goal)
+    end
+
+    with true <- open != [],
+         {:ok, next} <- plan(body, week, foods, recipes, {:meals, open}, today),
+         true <- gap.(next) < gap.(body) - 50 do
+      {:ok, next}
+    else
+      _ -> :error
+    end
+  end
+
   def generate(body, week, foods, recipes, change \\ :all, today \\ nil)
 
   # A bulk edit can cover unchanged or frozen cells. Keep inherited times

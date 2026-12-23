@@ -45,7 +45,9 @@ defmodule DispensaWeb.TodayLive do
        ideas: nil,
        query: "",
        draft: nil,
-       scope_time: "once"
+       scope_time: "once",
+       adjusting: false,
+       settled: nil
      )}
   end
 
@@ -108,10 +110,25 @@ defmodule DispensaWeb.TodayLive do
       open: current != nil and current.state in [:planned, :empty, :out, :skip],
       strip: for(i <- 0..6, do: strip(a.body, Date.add(monday, i))),
       waiting: Kitchen.week_id(a.date) in a.planning and current != nil and current.meal == nil,
-      doubled: current != nil and Kitchen.doubled?(a.body, a.date, slot || "lunch")
+      doubled: current != nil and Kitchen.doubled?(a.body, a.date, slot || "lunch"),
+      shift: shift(a, day)
     )
     |> tracks()
   end
+
+  # After a pizza at lunch, dinner can make up for it. Only a day that moved away
+  # from the plan by something outside the menu is worth a question.
+  defp shift(%{date: today, today: today} = a, day) do
+    open = for m <- day.meals, m.state == :planned, not m.pin, not m.ready, do: m.slot
+    gap = round(day.planned.kcal - day.target.kcal)
+    outside? = day.extras != [] or Enum.any?(day.meals, &(&1.state == :free))
+
+    if outside? and open != [] and abs(gap) > 0.08 * day.target.kcal and
+         a.settled != {today, gap},
+       do: %{gap: gap, slots: open}
+  end
+
+  defp shift(_, _), do: nil
 
   # The first meal still to eat. When the day is over, none is selected.
   defp next(day), do: Enum.find_value(day.meals, &(&1.state in [:planned, :empty] && &1.slot))
@@ -380,6 +397,19 @@ defmodule DispensaWeb.TodayLive do
         undo: true
       )
 
+  defp act("adjust", _, s, %{shift: %{}, adjusting: false} = a) do
+    %{doc: doc, date: date, foods: foods, recipes: recipes, today: today} = a
+
+    s
+    |> assign(adjusting: true)
+    |> start_async(:adjust, fn ->
+      {doc.version, Kitchen.adjust(doc.body, date, foods, recipes, today)}
+    end)
+  end
+
+  defp act("settle", _, s, %{shift: %{gap: gap}} = a),
+    do: assign(s, settled: {a.date, gap}, shift: nil)
+
   defp act("retry", _, s, a),
     do: s |> assign(body: forget(a.body, a.date)) |> Board.prepare([a.date]) |> Board.reload()
 
@@ -493,7 +523,67 @@ defmodule DispensaWeb.TodayLive do
     do:
       {:noreply, s |> assign(ideas: []) |> put_flash(:error, "Non riesco a proporre altro ora.")}
 
+  def handle_async(:adjust, {:ok, {version, result}}, s) do
+    a = s.assigns
+    s = assign(s, adjusting: false)
+
+    {:noreply,
+     case result do
+       {:ok, body} when version == a.doc.version ->
+         s = Board.save(s, body, undo: true, assign: [tracks: %{}])
+
+         if Board.saved?(s) do
+           kcal = s.assigns.day.planned.kcal
+
+           s
+           |> assign(settled: {a.date, round(kcal - s.assigns.day.target.kcal)}, shift: nil)
+           |> put_flash(:info, "Fatto: oggi chiudi a circa #{n(kcal)} kcal.")
+         else
+           s
+         end
+
+       {:ok, _} ->
+         put_flash(s, :error, "Nel frattempo è cambiato altro. Riprova.")
+
+       :error ->
+         s
+         |> assign(settled: {a.date, a.shift && a.shift.gap}, shift: nil)
+         |> put_flash(
+           :info,
+           "Con questi tempi non trovo di meglio. Va bene anche così: conta la settimana."
+         )
+     end}
+  end
+
+  def handle_async(:adjust, {:exit, _}, s),
+    do:
+      {:noreply,
+       s |> assign(adjusting: false) |> put_flash(:error, "Non ci sono riuscito. Riprova.")}
+
   # --------------------------------------------------------------- template
+
+  defp shift_text(%{gap: gap}, day) when gap > 0,
+    do:
+      "Con quello che hai mangiato fuori menù oggi arrivi a #{n(day.planned.kcal)} kcal, #{n(gap)} oltre il piano."
+
+  defp shift_text(%{gap: gap}, day),
+    do: "Oggi arrivi a #{n(day.planned.kcal)} kcal, #{n(-gap)} sotto il piano."
+
+  defp shift_action(%{gap: gap, slots: slots}) do
+    what =
+      case slots do
+        ["lunch"] ->
+          {"il pranzo", "a pranzo"}
+
+        [slot] ->
+          {"la #{String.downcase(slotname(slot))}", "a #{String.downcase(slotname(slot))}"}
+
+        _ ->
+          {"il resto di oggi", "nel resto di oggi"}
+      end
+
+    if gap > 0, do: "Alleggerisci #{elem(what, 0)}", else: "Più sostanza #{elem(what, 1)}"
+  end
 
   defp reasons(a), do: Reasons.about(a, a.current)
 

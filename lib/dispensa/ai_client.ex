@@ -14,14 +14,15 @@ defmodule Dispensa.AiClient do
   def available?, do: is_binary(key())
 
   def price_range(max_output) do
-    with {:ok, rates} <- AiPricing.rates(:photo, photo_model()),
+    with {:ok, rates} <- AiPricing.rates(:photo, small_model()),
          do: {:ok, AiPricing.text(rates, max_output)}
   end
 
-  defp photo_model, do: model("OPENAI_MODEL", "gpt-5.4-mini")
+  @doc "The model for photos, labels and small judgements."
+  def small_model, do: model("OPENAI_MODEL", "gpt-5.4-mini")
 
   def responses(scope, %{instructions: instructions, input: input, text: text}, max_output) do
-    params = %{model: photo_model(), instructions: instructions, input: input, text: text}
+    params = %{model: small_model(), instructions: instructions, input: input, text: text}
     generate(scope, :photo, params, max_output)
   end
 
