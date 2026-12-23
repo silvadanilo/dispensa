@@ -237,6 +237,13 @@ defmodule Dispensa.ComposerTest do
 
     for r <- composed(foods, Map.new(foods, fn {id, _} -> {id, 2000} end)),
         do: assert(r["total"] >= total.(r), "#{r["name"]}: #{r["total"]}")
+
+    # One product at a time, also those with a label more generic than their name.
+    for {id, food} <- foods,
+        Bands.info(food).role in ~w(frozen_vegetable fresh_vegetable pasta dry_grain polenta)a,
+        r <-
+          composed(foods, %{id => 1000, "ceci" => 500, "tofu-affumicato" => 360, "olio" => 50}),
+        do: assert(r["total"] >= total.(r), "#{food["name"]}, #{r["name"]}: #{r["total"]}")
   end
 
   test "the same pantry always gives the same proposal", %{foods: foods} do

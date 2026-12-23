@@ -337,17 +337,22 @@ defmodule Dispensa.DynamicRecipes.Templates do
   def total(%{id: "legumi-sugo"}, [_, %{role: :sauce} | _]), do: 25
 
   def total(%{id: id} = template, [%{role: :pasta} = pasta | _]) when id in @pasta_waits,
-    do: template.total + Components.minutes(:pasta, pasta.label) - Components.fetch!(:pasta).total
+    do: template.total + timing(pasta).minutes - Components.fetch!(:pasta).total
 
-  def total(%{structure: _} = template, parts) do
-    timing =
-      &%{minutes: Components.minutes(&1.role, &1.label), cut: Components.fetch!(&1.role).cut}
-
-    parts |> Enum.map(timing) |> Components.together() |> max(template.minutes)
-  end
+  def total(%{structure: _} = template, parts),
+    do: parts |> Enum.map(&timing/1) |> Components.together() |> max(template.minutes)
 
   def total(template, [%{flavour: :reheat} | _]), do: template.total + 2
   def total(template, _), do: template.total
+
+  # The label can be more generic than the product: "verdure miste" for green
+  # beans. The name decides how long it cooks.
+  defp timing(%{role: role, label: label, name: name}) do
+    %{
+      minutes: Components.minutes(role, "#{name} #{label}"),
+      cut: Components.fetch!(role).cut
+    }
+  end
 
   @doc "The least a dish of this kind can take, before its foods are chosen."
   def least(%{id: id} = template) when id in @pasta_waits,

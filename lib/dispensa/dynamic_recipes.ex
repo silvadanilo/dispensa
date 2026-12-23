@@ -403,6 +403,7 @@ defmodule Dispensa.DynamicRecipes do
       second: f[:second],
       role: role,
       label: label,
+      name: f["name"],
       flavour: Templates.flavour(role, f),
       amount: amount,
       vote: vote,
