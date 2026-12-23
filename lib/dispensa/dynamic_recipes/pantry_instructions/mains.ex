@@ -89,7 +89,7 @@ defmodule Dispensa.DynamicRecipes.PantryInstructions.Mains do
     base = p[:rice] || p[:warm_rice] || p[:grain]
 
     dish(["#{base} con ceci al curry", p[:dry_chunks], p[:lemon]], [
-      p[:rice] && "Pesa il basmati a secco e cuocilo secondo le istruzioni della confezione.",
+      p[:rice] && "Pesa il #{p.rice} a secco e cuocilo secondo le istruzioni della confezione.",
       p[:warm_rice] && "Scalda il riso precotto secondo le istruzioni della confezione.",
       p[:grain] &&
         "Apri la confezione del cereale già cotto e verifica le indicazioni per servirlo.",
@@ -265,7 +265,7 @@ defmodule Dispensa.DynamicRecipes.PantryInstructions.Mains do
         else: ["Padellata di #{protein} e #{vegetable}"]
 
     dish(title, [
-      p[:rice] && "Pesa il basmati a secco, cuocilo secondo la confezione e sgranalo.",
+      p[:rice] && "Pesa il #{p.rice} a secco, cuocilo secondo la confezione e sgranalo.",
       p[:pasta] &&
         "Pesa la pasta a secco. Mentre cuociono gli ortaggi lessala al dente e conserva poca acqua di cottura.",
       p[:potatoes] &&
@@ -528,8 +528,8 @@ defmodule Dispensa.DynamicRecipes.PantryInstructions.Mains do
   end
 
   def build("riso-legumi", p) do
-    dish(["Basmati", p.legume, p[:vegetable], p[:sauce]], [
-      "Pesa il basmati a secco, cuocilo secondo la confezione e sgranalo.",
+    dish([p.rice, p.legume, p[:vegetable], p[:sauce]], [
+      "Pesa il #{p.rice} a secco, cuocilo secondo la confezione e sgranalo.",
       aromatics(p),
       vegetable(p[:vegetable]),
       p[:sauce] && "Unisci il pomodoro in padella e fallo restringere a fuoco dolce.",
@@ -556,14 +556,14 @@ defmodule Dispensa.DynamicRecipes.PantryInstructions.Mains do
 
     dish(
       [
-        "Basmati con #{protein}",
+        "#{p.rice} con #{protein}",
         p[:vegetable],
         p[:peanut] || p[:tahini],
         p[:soy_sauce],
         p[:lemon]
       ],
       [
-        "Pesa il basmati a secco. Cuocilo secondo la confezione e sgranalo.",
+        "Pesa il #{p.rice} a secco. Cuocilo secondo la confezione e sgranalo.",
         "Asciuga il #{protein} e taglialo a cubetti. Doralo in padella antiaderente secondo le indicazioni della confezione e mettilo da parte.",
         vegetable(p[:vegetable]),
         "Mescola #{dressing} con poca acqua calda. Rimetti il #{protein} in padella, aggiungi il condimento e fai insaporire brevemente. Servi sul riso."

@@ -553,7 +553,7 @@ defmodule Dispensa.DynamicRecipes.Templates do
      ]}
   end
 
-  defp instructions("riso-tofu", [_, tofu, vegetable, _, sauce, _]) do
+  defp instructions("riso-tofu", [rice, tofu, vegetable, _, sauce, _]) do
     prep =
       case vegetable do
         "carote" ->
@@ -563,9 +563,9 @@ defmodule Dispensa.DynamicRecipes.Templates do
           "Dividi i broccoli già cotti in cimette e scaldali in padella con poca acqua."
       end
 
-    {"Basmati con #{tofu}, #{vegetable} e salsa di arachidi",
+    {"#{String.capitalize(rice)} con #{tofu}, #{vegetable} e salsa di arachidi",
      [
-       "Pesa il basmati a secco. Cuocilo secondo la confezione e sgranalo.",
+       "Pesa il #{rice} a secco. Cuocilo secondo la confezione e sgranalo.",
        "Asciuga il tofu, taglialo a cubetti e doralo in una padella antiaderente seguendo le indicazioni della confezione. Mettilo da parte.",
        prep,
        "Mescola crema di arachidi, #{sauce} e succo di limone, aggiungendo acqua calda a filo fino a ottenere una salsa. Riunisci verdure e tofu, servi sul riso e condisci."

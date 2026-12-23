@@ -26,7 +26,7 @@ defmodule Dispensa.Imports.RecoveryTest do
           %{missing | match: :uncertain},
           %{missing | match: :excluded},
           %{missing | lines: []},
-          row("SEITAN"),
+          row("SEITAN CON PANNA"),
           row("LATTE INTERO")
         ] do
       assert Recovery.plan([r], %{}, "Lidl", @index) == %{}
@@ -34,6 +34,15 @@ defmodule Dispensa.Imports.RecoveryTest do
 
     assert %{"x" => %{query: [], drafts: []}} =
              Recovery.plan([row("SIGLA QWXZ BIO")], %{}, "Lidl", @index)
+  end
+
+  test "seitan can be searched and matched to a receipt without sending private terms" do
+    item = Map.put(@item, "name", "Seitan al naturale")
+    index = Recovery.index(%{foods: %{}, candidates: %{@ean => item}})
+    assert Recovery.manual("Seitan") == ["seitan"]
+
+    assert %{"x" => %{query: ["seitan"], drafts: [%{"barcode" => @ean}]}} =
+             Recovery.plan([row("SEITAN")], %{}, "Lidl", index)
   end
 
   test "preview fields are available offline, only for the selected shop" do

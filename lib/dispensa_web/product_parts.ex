@@ -153,6 +153,11 @@ defmodule DispensaWeb.ProductParts do
     assigns =
       assign(assigns,
         name: name(assigns.food),
+        step:
+          if(Packs.piece(assigns.food) || assigns.food["pack"],
+            do: "mezza confezione di",
+            else: "50 #{assigns.food["unit"]} di"
+          ),
         count: halves(assigns.quantity, Packs.piece(assigns.food) || assigns.food["pack"])
       )
 
@@ -164,7 +169,7 @@ defmodule DispensaWeb.ProductParts do
         phx-click="stock"
         phx-value-id={@food["id"]}
         phx-value-dir="down"
-        aria-label={"Togli mezza confezione di #{@name}"}
+        aria-label={"Togli #{@step} #{@name}"}
         disabled={@quantity <= 0}
       >
         <.icon name="minus" />
@@ -177,7 +182,7 @@ defmodule DispensaWeb.ProductParts do
         phx-click="stock"
         phx-value-id={@food["id"]}
         phx-value-dir="up"
-        aria-label={"Aggiungi mezza confezione di #{@name}"}
+        aria-label={"Aggiungi #{@step} #{@name}"}
       >
         <.icon name="plus" />
       </button>
@@ -227,6 +232,9 @@ defmodule DispensaWeb.ProductParts do
       </p>
       <p :if={@cooking} class="note">
         {@food["label_instructions"] || "Va cotto prima di mangiarlo."}
+      </p>
+      <p :if={@food["archive"] && !@food["pack"]} class="note">
+        Formato della confezione sconosciuto. Indica la quantità in {@food["unit"]}.
       </p>
 
       <div class="at-home">
@@ -302,7 +310,12 @@ defmodule DispensaWeb.ProductParts do
 
       <h2>Per 100 {@food["unit"]}</h2>
       <.values food={@food} />
-      <p :if={@food["estimated"]} class="muted">
+      <p :if={@food["unit_inferred"]} class="muted">
+        Unità dedotta dal tipo di alimento e dai valori nutrizionali. Verifica sulla confezione che la tabella sia per 100 {@food[
+          "unit"
+        ]}.
+      </p>
+      <p :if={@food["estimated"] && !@food["unit_inferred"]} class="muted">
         Valori stimati o da verificare sulla confezione.
       </p>
       <.label_details food={@food} personal={@personal} />
@@ -354,7 +367,7 @@ defmodule DispensaWeb.ProductParts do
       </div>
     </dl>
     <p :if={is_nil(@food["salt"]) or is_nil(@food["fiber"])} class="muted">
-      Il trattino vuol dire che l’etichetta non lo dichiara.
+      Il trattino indica un dato mancante nella scheda.
     </p>
     """
   end
@@ -388,15 +401,18 @@ defmodule DispensaWeb.ProductParts do
       <summary>Ingredienti e fonti</summary>
       <div class="stack">
         <p :if={@food["evidence"] == "label"}>
-          Open Food Facts riporta il marchio vegan ma non elenca gli ingredienti. Controlla sulla confezione allergeni e ingredienti che vuoi evitare.
+          Open Food Facts riporta il marchio {@food["vegan_mark"] || "vegan"} ma non elenca gli ingredienti. Controlla sulla confezione allergeni e ingredienti che vuoi evitare.
         </p>
-        <p :if={@food["evidence"] != "label"}>
+        <p :if={@food["evidence"] == "single"}>
+          Open Food Facts indica il prodotto come vegano. Dal nome risulta un solo ingrediente, ma manca la lista. Verifica l’etichetta e gli allergeni.
+        </p>
+        <p :if={@food["evidence"] not in ["label", "single"]}>
           {if @food["ingredients"] in [nil, ""],
             do: "Ingredienti non indicati.",
             else: @food["ingredients"]}
         </p>
         <p :if={@personal && @food["reason"]} class="note">Nota della fonte: {@food["reason"]}</p>
-        <p :if={@personal && @food["allergens"]}>
+        <p :if={@food["allergens"]}>
           Allergeni secondo Open Food Facts: {@food[
             "allergens"
           ]}
@@ -440,6 +456,7 @@ defmodule DispensaWeb.ProductParts do
       {"SpesaVeg, ODbL", food["index_source"]},
       {"Open Food Facts, ODbL (altri valori)", off},
       {"Fonte dei valori nutrizionali", food["nutrition_source"]},
+      {"Scheda del produttore", food["manufacturer_source"]},
       {"Foto degli ingredienti", food["ingredients_source"]},
       {"Formato indicato da #{food["store"]}", food["pack_source"]}
       | for({store, url} <- food["also_at"] || %{}, do: {"Scheda su #{store}", url})
@@ -453,6 +470,7 @@ defmodule DispensaWeb.ProductParts do
       String.contains?(url, "openfoodfacts.org/") -> "Open Food Facts, ODbL"
       String.contains?(url, "altroconsumo.it/") -> "Altroconsumo"
       String.contains?(url, "spesaveg.com/") -> "SpesaVeg, ODbL"
+      String.starts_with?(url, "https://www.amazon.it/dp/") -> "Inserzione Amazon.it"
       true -> "Scheda su #{food["store"]}"
     end
   end

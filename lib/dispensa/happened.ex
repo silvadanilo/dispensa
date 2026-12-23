@@ -313,7 +313,10 @@ defmodule Dispensa.Happened do
 
   defp thing(clause, :bought, ctx) do
     if food = product(clause, ctx, :list) do
-      {count, grams, _} = quantity(clause, food["pack"] != nil)
+      # A packaged product can have an EAN without a known pack weight.
+      # In «2 tofu 180 g» the person supplies the missing weight per pack.
+      packed = is_number(food["pack"]) or is_binary(food["barcode"])
+      {count, grams, _} = quantity(clause, packed)
       pack = food["pack"] || 100
 
       %{

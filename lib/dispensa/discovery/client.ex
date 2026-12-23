@@ -42,17 +42,44 @@ defmodule Dispensa.Discovery.Client do
 
   @max_bytes 4_000_000
 
-  defp request(url) do
+  # Zero Touch, no credentials. Restrict both the service and its target.
+  def amazon(path) when is_binary(path) do
+    if Regex.match?(
+         ~r"\A(?:s\?k=[a-z+]{4,60}&(?:i=amazonfresh&almBrandId=QW1hem9uIEZyZXNo&)?|dp/[A-Z0-9]{10}\?(?:almBrandId=QW1hem9uIEZyZXNo&)?)language=it_IT\z",
+         path
+       ) do
+      request(
+        "https://api.anakin.io/v1/url-scraper/scrape",
+        Jason.encode!(%{url: "https://www.amazon.it/" <> path})
+      )
+    else
+      {:error, :unknown_source}
+    end
+  end
+
+  defp request(url, payload \\ nil) do
     uri = URI.parse(url)
     contact = System.get_env("OFF_CONTACT", "https://" <> System.get_env("PHX_HOST", "localhost"))
     path = (uri.path || "/") <> if(uri.query, do: "?" <> uri.query, else: "")
 
-    headers = [
-      {"user-agent", "Dispensa/0.2 (#{contact})"},
-      {"accept-encoding", "identity"}
-    ]
+    headers =
+      if payload do
+        [
+          {"user-agent", "Dispensa/0.2"},
+          {"content-type", "application/json"},
+          {"accept-encoding", "identity"}
+        ]
+      else
+        [{"user-agent", "Dispensa/0.2 (#{contact})"}, {"accept-encoding", "identity"}]
+      end
 
-    timeout = if uri.host == "world.openfoodfacts.org", do: 8_000, else: 18_000
+    timeout =
+      cond do
+        payload -> 35_000
+        uri.host == "world.openfoodfacts.org" -> 8_000
+        true -> 18_000
+      end
+
     deadline = System.monotonic_time(:millisecond) + timeout
 
     opts = [
@@ -63,12 +90,14 @@ defmodule Dispensa.Discovery.Client do
 
     with {:ok, conn} <- Mint.HTTP.connect(:https, uri.host, 443, opts) do
       try do
-        with {:ok, next, ref} <- Mint.HTTP.request(conn, "GET", path, headers, nil),
+        method = if payload, do: "POST", else: "GET"
+
+        with {:ok, next, ref} <- Mint.HTTP.request(conn, method, path, headers, payload),
              {:ok, status, body} <- receive_response(next, ref, deadline, nil, [], 0) do
           case status do
             200 -> {:ok, body}
             404 -> {:error, :missing}
-            429 -> {:error, :rate_limit}
+            status when status in [402, 429] -> {:error, :rate_limit}
             503 -> {:error, :busy}
             _ -> {:error, :unavailable}
           end

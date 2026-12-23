@@ -5,6 +5,8 @@ defmodule Dispensa.Stores do
   """
   @retailers [
     "Aldi",
+    "Amazon",
+    "Amazon Fresh",
     "Bennet",
     "Carrefour",
     "Conad",

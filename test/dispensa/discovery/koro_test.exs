@@ -76,6 +76,13 @@ defmodule Dispensa.Discovery.KoroTest do
            } = f
   end
 
+  test "seitan is scanned and retains the gluten signal" do
+    url = @site <> "/seitan-bio-1-kg"
+    html = sample(url) |> String.replace("Avena", "Seitan") |> String.replace("AVENA", "SEITAN")
+    assert {:ok, [food], 0} = scan(fn ^url -> {:ok, html} end, [url])
+    assert {:ok, %{"gluten" => true}} = Screen.admit(food)
+  end
+
   test "only an explicit product claim, never a menu link, counts as a vegan label" do
     assert {:ok, [%{"vegan_label" => true}], 0} =
              scan(fn url ->

@@ -2,7 +2,7 @@ defmodule DispensaWeb.ProductsLiveTest do
   use ExUnit.Case, async: false
   import Phoenix.LiveViewTest
   import Phoenix.ConnTest
-  alias Dispensa.{Barcode, Discovery, Kitchen, Kitchens, LookupWorker, Repo}
+  alias Dispensa.{Barcode, Discovery, Kitchen, Kitchens, LookupWorker, Repo, Stores}
   alias Dispensa.Discovery.{Archive, Off}
   alias Ecto.Adapters.SQL.Sandbox
   @endpoint DispensaWeb.Endpoint
@@ -119,6 +119,23 @@ defmodule DispensaWeb.ProductsLiveTest do
            )
 
     assert has_element?(view, "#prodotto", "circa 160 g")
+  end
+
+  test "foods avoided in the plan remain searchable but never recommended", %{conn: conn} do
+    ready(
+      &(&1
+        |> Map.put("stores", %{"preferred" => ["MD"], "strict" => true})
+        |> put_in(["plan", "avoid"], ["legumi", "lenticchie", "borlotti", "fave"]))
+    )
+
+    view = open(conn)
+    shown = ids(view, "section[aria-label^='Mai provati'] .row")
+    excluded = Dispensa.Plan.containing(Discovery.current().foods, body()["plan"]["avoid"])
+    assert shown != []
+    assert Enum.all?(shown, &(&1 not in excluded))
+    id = "off-8019730056692"
+    assert id in excluded
+    assert id in ids(search(view, "8019730056692"), "section[aria-label=Risultati] .row")
   end
 
   test "browsing by kind and paging never change the kitchen", %{conn: conn} do
@@ -328,7 +345,7 @@ defmodule DispensaWeb.ProductsLiveTest do
 
   test "the archive holds every reviewed code, keeps the blocks and pages without overlap" do
     assert %{total: 12_563} = Archive.search("", "", [])
-    assert %{total: 383} = Archive.search("", "Esselunga", [])
+    assert %{total: 386} = Archive.search("", "Esselunga", [])
     assert %{total: 135} = Archive.search("", "Tigros", [])
 
     for code <-
@@ -348,6 +365,103 @@ defmodule DispensaWeb.ProductsLiveTest do
     assert length(Enum.uniq_by(products, & &1["code"])) == 84
     assert Enum.all?(products, & &1["gluten"])
     assert %{total: 0} = Archive.search("%_", "", [])
+  end
+
+  test "shop evidence is distinct from brand hints, including when a card has multiple shops" do
+    items = for page <- 0..3, item <- Archive.search("", "MD", [], page).items, do: item
+    assert length(Enum.uniq_by(items, & &1["code"])) == 85
+    assert Enum.count(items, &("MD" in &1["shops"])) == 79
+    assert Enum.count(items, &(&1["brand_shops"] == ["MD"])) == 6
+    # Netto MD in the original data refers to another chain.
+    assert %{total: 0} = Archive.search("8000500426494", "MD", [])
+
+    assert %{items: [hummus], total: 1} =
+             Archive.search("4058094300502", "mine", ["MD", "Coop"])
+
+    assert hummus["shops"] == ["Coop", "MD"]
+    assert Archive.draft(hummus, "", [])["store"] == "Coop"
+    assert Archive.draft(hummus, "MD", [])["store"] == "MD"
+    assert %{items: [gnocchi]} = Archive.search("8009915008707", "Iperal", [])
+    assert gnocchi["shops"] == ~w(Esselunga Pam Iper Coop Crai Famila Iperal)
+
+    foods = Discovery.current().foods
+
+    assert Stores.counts(foods)["MD"] == 38
+
+    assert [%{"barcode" => "4058094300502"} = food] =
+             Enum.filter(Map.values(foods), &(&1["barcode"] == "4058094300502"))
+
+    assert Stores.shop(food, ["MD"]) == "MD"
+    assert Stores.shop(food, ["Coop"]) == "Coop"
+  end
+
+  test "archive filter survives paging and search without changing the kitchen", %{conn: conn} do
+    ready()
+    before = Kitchen.load(:home)
+    view = open(conn, "?vista=archivio")
+    view |> form("#negozio-archivio", shop: "MD") |> render_change()
+    assert_patch(view, "/prodotti?vista=archivio&negozio=MD")
+    assert has_element?(view, "section[aria-label=Archivio] .how-many", "85")
+    view |> element("button[phx-value-dir=next]") |> render_click()
+    assert has_element?(view, "section[aria-label=Archivio] .how-many", "85")
+    search(view, "8000500426494")
+    assert has_element?(view, "section[aria-label=Archivio]", "Nessuna scheda")
+    search(view, "8019730069524")
+    assert has_element?(view, "#negozio-archivio option[value=MD][selected]")
+    assert has_element?(view, "button[phx-click=archive-open]", "In catalogo")
+    view |> element("button[phx-click=archive-open]") |> render_click()
+    assert has_element?(view, "#prodotto", "MD")
+    refute has_element?(view, "#nuovo")
+    view = open(conn, "?vista=archivio&negozio=MD&cerca=8019730113685")
+    assert has_element?(view, "button[phx-click=archive-open]", "Da completare")
+    view |> element("button[phx-click=archive-open]") |> render_click()
+    assert has_element?(view, "#nuovo select[name=store] option[value=MD][selected]")
+    assert Kitchen.load(:home) == before
+  end
+
+  test "brand-only results never prefill the shop or follow the user into the catalogue", %{
+    conn: conn
+  } do
+    ready()
+    view = open(conn, "?vista=archivio&negozio=MD&cerca=8019730106243")
+    assert has_element?(view, "button[phx-click=archive-open]", "solo marchio")
+    view |> element("button[phx-click=archive-open]") |> render_click()
+    assert has_element?(view, "#nuovo", "Verifica il negozio")
+    assert has_element?(view, "#nuovo select[name=store] option[value=Altro][selected]")
+
+    view = open(conn, "?vista=archivio&negozio=MD")
+    view |> element("nav[aria-label=Elenchi] a", "Catalogo") |> render_click()
+    assert_patch(view, "/prodotti")
+    refute has_element?(view, "#negozio-archivio")
+  end
+
+  test "promoted cards disclose the evidence and usable quantities without saving", %{conn: conn} do
+    ready()
+    before = Kitchen.load(:home)
+
+    for {code, text} <- [
+          {"8001440132087", "manca la lista"},
+          {"17752275", "V-Label Vegan"},
+          {"8017596122452", "Contiene o può contenere glutine"},
+          {"8019730009865", "Peso netto 400 g, sgocciolato 240 g"}
+        ] do
+      view = open(conn, "?vista=archivio&cerca=#{code}")
+      view |> element("button[phx-click=archive-open]") |> render_click()
+      assert has_element?(view, "#prodotto details.label", text)
+    end
+
+    view = open(conn, "?vista=archivio&cerca=8007153006042")
+    view |> element("button[phx-click=archive-open]") |> render_click()
+    assert has_element?(view, "#prodotto", "Unità dedotta")
+    assert has_element?(view, "#prodotto", "per 100 ml")
+    assert has_element?(view, "#prodotto details.label", "manca la lista")
+
+    view = open(conn, "?vista=archivio&cerca=8019730036366")
+    view |> element("button[phx-click=archive-open]") |> render_click()
+    assert has_element?(view, "#prodotto", "Formato della confezione sconosciuto")
+    assert has_element?(view, "#prodotto button[phx-click=at-home]", "Aggiungi 100 g")
+    assert has_element?(view, "#prodotto button[aria-label^='Aggiungi 50 g']")
+    assert Kitchen.load(:home) == before
   end
 
   test "the archive is only read until a card is completed by hand", %{conn: conn} do
@@ -397,6 +511,7 @@ defmodule DispensaWeb.ProductsLiveTest do
              Map.values(saved.body["foods"])
 
     assert Map.delete(before.body, "foods") == Map.delete(saved.body, "foods")
+    assert has_element?(view, "button[phx-click=archive-open]", "Tra i tuoi prodotti")
     assert conn |> card(code) |> has_element?("#prodotto", "Zuppa di prova")
     # A card that is already in the catalogue opens the product, not a form.
     assert conn |> card("4260718291510") |> has_element?("#prodotto", "Cornetti di lenticchie")

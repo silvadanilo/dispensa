@@ -38,6 +38,14 @@ defmodule Dispensa.HappenedTest do
     end
   end
 
+  test "a listed barcode with no pack weight uses the size in the purchase", %{ctx: ctx} do
+    id = "off-8024985010153"
+    assert is_nil(ctx.foods[id]["pack"])
+
+    assert [%{type: :bought, food: ^id, qty: 360}] =
+             read("comprato 2 tofu 180 g", %{ctx | listed: [id]})
+  end
+
   test "a percentage is not a number of packs", %{ctx: ctx} do
     assert [%{type: :bought, food: id, qty: qty}] = read("comprato cioccolato 85%", ctx)
     assert qty == ctx.foods[id]["pack"]

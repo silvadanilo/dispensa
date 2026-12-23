@@ -247,10 +247,10 @@ defmodule Dispensa.MenuTest do
       Kitchen.ideas(body, @week, key, c.foods, c.recipes, @today, count: 5)
     end
 
-    # A reviewed recipe in its usual quantities does not repeat them in the meal.
-    items = &(&1.meal["items"] || &1.recipe["items"])
     now = Kitchen.meals(c.week, @week)["0-lunch"]["id"]
     known = Map.merge(c.recipes, c.week["recipes"])
+    # A fixed recipe at its original serving keeps quantities on the recipe.
+    items = fn idea -> Kitchen.items(idea.meal, %{idea.recipe["id"] => idea.recipe}) end
 
     for key <- ~w(0-breakfast 0-lunch 3-snack 2-dinner) do
       found = ideas.(c.week, key)
@@ -260,6 +260,7 @@ defmodule Dispensa.MenuTest do
 
       for idea <- found do
         assert idea.recipe["total"] <= 60
+        assert map_size(items.(idea)) > 0
         assert Enum.all?(Map.keys(items.(idea)), &c.foods[&1])
       end
     end

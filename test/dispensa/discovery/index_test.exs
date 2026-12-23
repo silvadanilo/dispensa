@@ -59,9 +59,16 @@ defmodule Dispensa.Discovery.IndexTest do
     end
   end
 
+  test "seitan is indexed under the same rules as other plant products" do
+    assert {:ok, index} =
+             Index.parse(@header <> "#{@ean},Seitan al naturale,Test,lidl,ingredients")
+
+    assert index[@ean]["name"] == "Seitan al naturale"
+  end
+
   test "unknown chains, unsafe names, invalid codes and unapproved verdicts are excluded" do
     rejected = [
-      "8002330032753,Seitan al naturale,Test,lidl,ingredients",
+      "8002330032753,Seitan con uova,Test,lidl,ingredients",
       "8002330011536,Burger,Test,tigros,doubtful",
       "8002330032784,Burger,Test,lidl,to_verify",
       "8002330003432,Burger,Test,esselunga,new_verdict",
@@ -103,7 +110,7 @@ defmodule Dispensa.Discovery.IndexTest do
       assert code == entry["barcode"]
       assert entry["verdict"] in ~w(label ingredients)
       assert entry["store"] in ~w(Esselunga Lidl Tigros)
-      refute String.contains?(String.downcase(entry["name"]), "seitan")
+      refute Barcode.blocked?(entry["name"])
       refute Map.has_key?(entry, "kcal")
     end
 

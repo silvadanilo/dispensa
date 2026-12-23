@@ -12,8 +12,21 @@ defmodule DispensaWeb.ProductsLive do
   import DispensaWeb.Parts
   import DispensaWeb.ProductParts, only: [product_sheet: 1, place: 1]
 
-  alias Dispensa.{Bands, Barcode, Discovery, Finder, Kitchen, Nutrients, Planner, Plates, Product}
-  alias Dispensa.Discovery.{Archive, Ranking}
+  alias Dispensa.{
+    Bands,
+    Barcode,
+    Discovery,
+    Finder,
+    Kitchen,
+    Nutrients,
+    Plan,
+    Planner,
+    Plates,
+    Product
+  }
+
+  alias Dispensa.Discovery.{Amazon, Archive, Ranking}
+  alias Dispensa.Stores
   alias DispensaWeb.{Board, ProductParts}
 
   @page 30
@@ -22,7 +35,8 @@ defmodule DispensaWeb.ProductsLive do
     {"preferiti", "Preferiti"},
     {"esclusi", "Esclusi"},
     {"miei", "Miei"},
-    {"archivio", "Archivio"}
+    {"archivio", "Archivio"},
+    {"amazon", "Amazon"}
   ]
 
   @impl true
@@ -31,6 +45,7 @@ defmodule DispensaWeb.ProductsLive do
      Board.open(socket,
        page_title: "Prodotti",
        view: nil,
+       shop: "",
        query: "",
        band: nil,
        limit: @page,
@@ -48,12 +63,18 @@ defmodule DispensaWeb.ProductsLive do
   def handle_params(params, _uri, socket) do
     view = params["vista"]
     view = if Enum.any?(@views, fn {key, _} -> key == view end), do: view
-    band = if List.keymember?(Bands.all(), params["banda"], 0), do: params["banda"]
-    query = String.slice(params["cerca"] || "", 0, 60)
+
+    band =
+      if view != "amazon" and List.keymember?(Bands.all(), params["banda"], 0),
+        do: params["banda"]
+
+    query = search_term(params["cerca"] || "")
+
+    shop = if params["negozio"] in shops(view), do: params["negozio"], else: ""
 
     {:noreply,
      socket
-     |> assign(view: view, band: band, query: query, limit: @page, found: [])
+     |> assign(view: view, band: band, query: query, shop: shop, limit: @page, found: [])
      |> Board.reload()
      |> archive(0)}
   end
@@ -71,13 +92,14 @@ defmodule DispensaWeb.ProductsLive do
       found: list,
       best: if(browsing?(a), do: best(a), else: []),
       counts: if(browsing?(a), do: counts(a.foods), else: %{}),
+      amazon: amazon(a),
       pending: pending(a)
     )
   end
 
   defp browsing?(a), do: is_nil(a.view) and is_nil(a.band) and Finder.words(a.query) == []
 
-  defp list(%{view: "archivio"}), do: []
+  defp list(%{view: view}) when view in ["archivio", "amazon"], do: []
 
   defp list(a) do
     votes = a.body["ratings"]
@@ -123,10 +145,12 @@ defmodule DispensaWeb.ProductsLive do
   # Never tried, sold where the person shops and usable in a plate.
   defp best(a) do
     preferred = a.body["stores"]["preferred"]
+    avoided = Plan.containing(a.foods, a.body["plan"]["avoid"])
 
     pairs =
       for {id, food} <- a.foods,
           food["store"] != "Base",
+          id not in avoided,
           is_nil(a.body["ratings"][id]),
           (a.body["stock"][id] || 0) <= 0,
           not is_map_key(a.body["foods"] || %{}, id),
@@ -167,11 +191,59 @@ defmodule DispensaWeb.ProductsLive do
 
   defp pending(_), do: []
 
+  defp shops("amazon"), do: ["Amazon", "Amazon Fresh"]
+  defp shops("archivio"), do: Stores.retailers() -- shops("amazon")
+  defp shops(_), do: []
+
+  defp search_term(query), do: query |> Amazon.search_term() |> String.slice(0, 60)
+
+  defp amazon(%{view: view, band: nil} = a)
+       when view in ["amazon", "esclusi"] or (is_nil(view) and byte_size(a.query) >= 3) do
+    words = Finder.words(a.query)
+    vote = if view == "esclusi", do: 1
+    saved = for {id, f} <- a.body["foods"], f["asin"], into: %{}, do: {f["asin"], id}
+    catalog = Discovery.current()
+
+    rows =
+      for {asin, row} <- catalog.amazon,
+          view != nil or words != [],
+          a.body["ratings"][Amazon.id(asin)] == vote,
+          a.shop == "" or Amazon.store(row) == a.shop,
+          view != nil or not is_map_key(saved, asin),
+          text = Finder.plain("#{asin} #{row["name"]} #{row["brand"]} #{row["ingredients"]}"),
+          Enum.all?(words, &String.contains?(text, &1)),
+          into: %{},
+          do: {asin, row}
+
+    if view == "amazon" or map_size(rows) > 0 do
+      picks =
+        rows
+        |> Map.drop(Map.keys(saved))
+        |> Amazon.rank(a.foods, a.body)
+        |> Enum.take(3)
+
+      others =
+        rows
+        |> Map.drop(Enum.map(picks, & &1.food["asin"]))
+        |> Enum.sort_by(fn {asin, row} -> {String.downcase(row["name"]), asin} end)
+
+      %{
+        rows: rows,
+        picks: picks,
+        others: others,
+        saved: saved,
+        error: catalog.status["amazon"]["error"]
+      }
+    end
+  end
+
+  defp amazon(_), do: nil
+
   defp archive(socket, page) do
     a = socket.assigns
 
     if a.view == "archivio" or (is_nil(a.view) and String.length(String.trim(a.query)) >= 3),
-      do: assign(socket, archive: Archive.search(a.query, "", [], page)),
+      do: assign(socket, archive: Archive.search(a.query, a.shop, [], page)),
       else: assign(socket, archive: nil)
   end
 
@@ -182,7 +254,11 @@ defmodule DispensaWeb.ProductsLive do
     do: {:noreply, act(event, params, socket, socket.assigns)}
 
   defp act("find", %{"query" => query}, s, a),
-    do: push_patch(s, to: path(a, query: String.slice(query, 0, 60)), replace: true)
+    do: push_patch(s, to: path(a, query: search_term(query)), replace: true)
+
+  defp act("filter-shop", %{"shop" => shop}, s, %{view: view} = a)
+       when is_binary(shop) and view in ["archivio", "amazon"],
+       do: push_patch(s, to: path(a, shop: shop))
 
   defp act("more", _, s, a), do: assign(s, limit: a.limit + @page)
 
@@ -206,13 +282,42 @@ defmodule DispensaWeb.ProductsLive do
 
   defp act("new", _, s, _), do: draft(s, %{})
 
+  defp act("amazon-draft", %{"asin" => asin}, s, %{amazon: %{rows: rows, saved: saved}} = a)
+       when is_map_key(rows, asin) and a.view != "esclusi" do
+    if id = saved[asin],
+      do: assign(s, product: id, sheet: "product"),
+      else: draft(s, Amazon.draft(asin, rows[asin]))
+  end
+
+  defp act("amazon-rate", %{"asin" => asin, "vote" => vote}, s, %{amazon: %{rows: rows}} = a)
+       when is_map_key(rows, asin) and vote in ["0", "1"] do
+    id = Amazon.id(asin)
+    ratings = a.body["ratings"]
+
+    case {vote, ratings[id]} do
+      {"1", nil} ->
+        Board.save(s, put_in(a.body, ["ratings", id], 1),
+          message: "Voto salvato. Puoi cambiarlo in Esclusi.",
+          undo: true
+        )
+
+      {"0", 1} ->
+        Board.save(s, Map.put(a.body, "ratings", Map.delete(ratings, id)),
+          message: "Voto rimosso."
+        )
+
+      _ ->
+        s
+    end
+  end
+
   defp act("edit", %{"id" => id}, s, a) do
     if food = (a.body["foods"] || %{})[id], do: draft(s, food), else: s
   end
 
   defp act("archive-open", %{"code" => code}, s, %{archive: %{items: items}} = a) do
     if item = Enum.find(items, &(&1["code"] == code)) do
-      draft = Archive.draft(item, "", a.body["stores"]["preferred"])
+      draft = Archive.draft(item, a.shop, a.body["stores"]["preferred"])
 
       if existing = existing(a.foods, draft, draft),
         do: assign(s, product: existing, sheet: "product"),
@@ -231,6 +336,8 @@ defmodule DispensaWeb.ProductsLive do
     end
   end
 
+  defp act("lookup", _, s, %{draft: %{"asin" => _}}), do: s
+
   defp act("lookup", %{"code" => raw}, s, %{lookup: nil, draft: %{}}) do
     code = String.replace(raw, ~r/[\s-]+/, "")
 
@@ -244,15 +351,22 @@ defmodule DispensaWeb.ProductsLive do
   defp act("save-product", params, s, %{draft: %{} = draft} = a) do
     params = if draft["code"], do: Map.delete(params, "barcode"), else: params
 
-    with {:ok, food} <- Product.from_form(params, draft) do
-      existing = is_nil(draft["id"]) && existing(a.foods, food, draft)
+    # Only Amazon also exposes the barcode when correcting a saved product.
+    base = if draft["asin"], do: Map.delete(draft, "barcode"), else: draft
+
+    with {:ok, food} <- Product.from_form(params, base) do
+      existing =
+        if is_nil(draft["id"]) or (draft["asin"] != nil and food["barcode"] != draft["barcode"]),
+          do: existing(a.foods, food, draft)
 
       if existing do
         s
         |> assign(product: existing, sheet: "product", draft: nil)
         |> put_flash(:info, "C’è già: ti apro la sua scheda.")
       else
-        food = Map.merge(food, Map.take(draft, ~w(allergens traces reason)))
+        food =
+          Map.merge(food, Map.take(draft, ~w(allergens traces reason asin manufacturer_source)))
+
         food = if draft["id"], do: Map.put(food, "id", draft["id"]), else: food
         foods = Map.put(a.body["foods"] || %{}, food["id"], food)
 
@@ -294,8 +408,19 @@ defmodule DispensaWeb.ProductsLive do
     Enum.find_value(foods, fn {id, item} ->
       code = food["barcode"] && item["barcode"] == food["barcode"]
       reference = draft["code"] && !food["barcode"] && item["source"] == draft["source"]
-      if !item["duplicate_of"] && (code || reference), do: id
+      asin = draft["asin"] && draft["asin"] == item["asin"]
+      if id != draft["id"] && !item["duplicate_of"] && (code || reference || asin), do: id
     end)
+  end
+
+  defp archive_status(item, foods, personal) do
+    draft = Archive.draft(item, "", [])
+
+    case existing(foods, draft, draft) do
+      nil -> "Da completare"
+      id when is_map_key(personal, id) -> "Tra i tuoi prodotti"
+      _ -> "In catalogo"
+    end
   end
 
   @impl true
@@ -356,10 +481,11 @@ defmodule DispensaWeb.ProductsLive do
   defp views, do: @views
 
   defp path(a, changes) do
-    values = Map.merge(%{view: a.view, band: a.band, query: a.query}, Map.new(changes))
+    values = Map.merge(Map.take(a, [:view, :band, :query, :shop]), Map.new(changes))
+    values = if values.view == a.view, do: values, else: Map.delete(values, :shop)
 
     query =
-      for {key, name} <- [query: "cerca", view: "vista", band: "banda"],
+      for {key, name} <- [query: "cerca", view: "vista", band: "banda", shop: "negozio"],
           value = values[key],
           value != "",
           do: {name, value}

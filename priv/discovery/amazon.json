@@ -1,0 +1,49 @@
+{
+  "B0CH37DV16": {
+    "title": "Bistecche di Soia 1Kg (Confezione da 2)",
+    "name": "Bistecche di soia 2 × 1 kg",
+    "brand": "Bongiovanni",
+    "type": "bistecche",
+    "pack": 2000,
+    "ingredients": "Farina di SOIA parzialmente degrassata e ristrutturata, acqua\nPuò contenere: glutine, lupini, senape, soia, frutta a guscio",
+    "date": "2026-12-23"
+  },
+  "B0F4DYTV3S": {
+    "title": "Granulare di Soia Bio 1kg Stella Foods",
+    "name": "Granulare di soia bio 1 kg",
+    "brand": "Stella Foods",
+    "type": "granulare",
+    "pack": 1000,
+    "ingredients": "Farina di Soia",
+    "date": "2026-12-23"
+  },
+  "B01N36XUC7": {
+    "title": "Probios Semi di chia 1kg bio",
+    "name": "Semi di chia bio 1 kg",
+    "brand": "Probios",
+    "type": "chia",
+    "pack": 1000,
+    "ingredients": "Semi di chia (Salvia hispanica). Biologico",
+    "date": "2026-12-23"
+  },
+  "B0HFX8XCWD": {
+    "title": "Alpi Nature Semi di Canapa Decorticati BIO 200g",
+    "name": "Semi di canapa decorticati bio 200 g",
+    "brand": "Alpi Nature",
+    "type": "canapa",
+    "pack": 200,
+    "ingredients": "100% Semi di canapa bio",
+    "date": "2026-12-23"
+  },
+  "B09NMLP5J2": {
+    "title": "Energy Feelings Lievito Nutrizionale in Scaglie 1 kg. Lievito Alimentare Naturale Inattivo",
+    "name": "Lievito alimentare nutrizionale in scaglie 1 kg",
+    "brand": "Energy Feelings",
+    "type": "lievito",
+    "pack": 1000,
+    "ingredients": "Lievito nutrizionale",
+    "manufacturer_source": "https://energyfeelings.com/levadura-nutricional-copos/",
+    "reason": "Per 100 g Amazon indica 46,4 g di proteine e il produttore 47 g. Il codice a barre della variante Amazon è da confermare. Controlla i valori sulla confezione.",
+    "date": "2026-12-23"
+  }
+}
