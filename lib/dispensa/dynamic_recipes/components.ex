@@ -133,7 +133,7 @@ defmodule Dispensa.DynamicRecipes.Components do
       effort: 2,
       total: 25,
       prep:
-        "Reidrata le proteine vegetali (%) in abbondante acqua calda per il tempo della confezione. Strizzale bene e rosolale in padella."
+        "Pesa le proteine vegetali a secco. Reidratale in abbondante acqua calda per il tempo indicato sulla confezione. Strizzale bene e rosolale in padella."
     },
     dry_ragu: %{
       dose: 40,

@@ -589,8 +589,9 @@ defmodule Dispensa.Plan do
       matching(foods, words, fn food, info ->
         # OFF uses underscores to emphasise allergens, e.g. _frumento_.
         ingredients = String.replace(food["ingredients"] || "", "_", " ")
+        allergens = String.replace(food["allergens"] || "", "_", " ")
 
-        "#{food["name"]} #{info.label} #{info.family} #{ingredients} #{food["allergens"]} #{if food["gluten"], do: "glutine"} #{ingredient_names(food)}"
+        "#{food["name"]} #{info.label} #{info.family} #{ingredients} #{allergens} #{if food["gluten"], do: "glutine"} #{ingredient_names(food, ingredients)}"
       end)
 
     # A vegan mark does not tell us whether a mixed recipe contains an
@@ -602,7 +603,7 @@ defmodule Dispensa.Plan do
   # never change the source text or treat a translation as vegan evidence.
   @ingredient_names [
     {"frumento grano",
-     ~w(frumento wheat ble trigo psenice weizenmehl hartweizengriess hartweizengrieß hartweizenvollkorngrieß tarwegriesmeel froment)},
+     ~w(frumento farro spelta kamut khorasan timilia wheat ble trigo psenice weizenmehl weizenvollkornmehl weizengluten hartweizengriess hartweizengrieß hartweizenvollkorngrieß tarwegriesmeel froment)},
     {"segale", ~w(seigle rye)},
     {"orzo", ~w(orge gerste barley)},
     {"avena", ~w(avoine oats oat hafer)},
@@ -643,15 +644,24 @@ defmodule Dispensa.Plan do
                     into: %{},
                     do: {token, name}
 
-  defp ingredient_names(%{"archive" => true} = food), do: aliases(food["ingredients"] || "")
-  defp ingredient_names(%{"off_checked" => true} = food), do: aliases(food["ingredients"] || "")
-  defp ingredient_names(_), do: ""
+  defp ingredient_names(%{"archive" => true, "evidence" => "single", "name" => name}, ""),
+    do: aliases(name)
+
+  defp ingredient_names(%{"archive" => true}, ingredients), do: aliases(ingredients)
+  defp ingredient_names(%{"off_checked" => true}, ingredients), do: aliases(ingredients)
+  defp ingredient_names(_, _), do: ""
 
   defp aliases(text) do
-    text = plain(text) |> String.replace(~r/\bgrano[_ ]+(?:duro|tenero)\b/u, "frumento")
+    # Split off footnote markers (grano duro¹) without turning buckwheat
+    # into wheat, even when the panel calls it blé noir or trigo sarraceno.
+    text =
+      plain(text)
+      |> String.replace(~r/[^\p{L}]+/u, " ")
+      |> String.replace(~r/\b(?:ble noir|trigo sarraceno)\b/u, "sarrasin")
+      |> String.replace(~r/\bgrano (?:duro|tenero)\b/u, "frumento")
 
     names =
-      for token <- String.split(text, ~r/[^\p{L}]+/u, trim: true),
+      for token <- String.split(text, " ", trim: true),
           name = @translations[token],
           uniq: true,
           do: name

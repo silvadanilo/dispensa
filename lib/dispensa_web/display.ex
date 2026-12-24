@@ -73,11 +73,12 @@ defmodule DispensaWeb.Display do
     {3 / 4, "tre quarti"},
     {3 / 2, "una e mezza"}
   ]
+  @dry ~w(pasta small_pasta rice slow_grain dry_grain buckwheat couscous dry_split_pulses
+          dry_beans dry_lentils split_lentils textured_protein dry_chunks dry_ragu)a
   # A pack of pasta lasts for weeks: its fraction says nothing.
-  @weighed ~w(pasta small_pasta rice slow_grain dry_grain buckwheat couscous polenta mash
-              split_lentils dry_lentils dry_split_pulses dry_beans pan_bread oats flakes porridge_mix cereal yeast oil seeds
-              savory_seeds protein_powder peanut nut_spread nuts bread sweet_bread soy_sauce
-              tahini jam cocoa)a
+  @weighed @dry ++ ~w(polenta mash pan_bread oats flakes porridge_mix cereal yeast oil seeds
+                      savory_seeds protein_powder peanut nut_spread nuts bread sweet_bread soy_sauce
+                      tahini jam cocoa)a
 
   @doc "How much of a product a dish needs: a share of the pack when it helps, always the weight."
   def serving(food, info, qty) do
@@ -106,7 +107,7 @@ defmodule DispensaWeb.Display do
       share ->
         "#{share}, #{weight}"
 
-      info.role in ~w(pasta small_pasta rice slow_grain dry_grain couscous dry_split_pulses dry_beans dry_lentils split_lentils)a ->
+      info.role in @dry ->
         "#{weight} a secco"
 
       true ->

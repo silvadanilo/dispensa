@@ -531,10 +531,21 @@ defmodule Dispensa.Discovery.ArchiveCatalogTest do
           {"off-5055534301517", ~w(mandorle)},
           {"off-8052747931842", ~w(mais riso)},
           {"off-8001200043554", ~w(frumento glutine)},
+          {"off-8018211901148", ~w(frumento soia sesamo lupino)},
+          {"off-4052917650713", ~w(frumento)},
+          {"off-8002885005653", ~w(frumento)},
+          {"off-8015282001562", ~w(frumento farro glutine)},
           {"off-8012666052608", ~w(soia)}
         ],
         word <- words do
       assert id in Plan.containing(Map.take(foods, [id]), [word]), "#{word}: #{id}"
+    end
+
+    buckwheat = foods["off-8016323026575"]
+
+    for panel <- [buckwheat["ingredients"], "Farine de blé noir", "Harina de trigo sarraceno"] do
+      item = %{buckwheat | "ingredients" => panel}
+      assert MapSet.size(Plan.containing(%{item["id"] => item}, ["frumento"])) == 0
     end
   end
 
@@ -650,6 +661,9 @@ defmodule Dispensa.Discovery.ArchiveCatalogTest do
 
     stock = %{id => 150, "pomodorini" => 150}
     home = Map.put(body, "stock", stock)
+    assert DynamicRecipes.candidates(foods, home, true, %{use_food: id, max_total: 5}) == %{}
+    never = put_in(body, ["ratings", id], 1)
+    assert Offers.find(never, day, "lunch", foods, recipes, day, ask).shop == []
 
     assert [_ | _] =
              pantry = Map.values(DynamicRecipes.candidates(foods, home, true, %{use_food: id}))
@@ -832,6 +846,7 @@ defmodule Dispensa.Discovery.ArchiveCatalogTest do
           {"8019730056753", :dry_grain, 50..85, "a secco", true},
           {"8012666053551", :warm_grain, 105..250, "Scalda", false},
           {"8019730056692", :dry_split_pulses, 60..80, "ammollo", true},
+          {"8016979521455", :textured_protein, 40..60, "a secco", true},
           {"8019730038902", :fresh_pasta, 80..125, "Lessala", false},
           {"8019730069500", :pasta, 50..100, "a secco", true},
           {"8019730018584", :pan_bread, 55..85, "cotti anche al centro", false},
