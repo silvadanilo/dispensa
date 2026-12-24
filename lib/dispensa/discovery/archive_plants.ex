@@ -54,6 +54,35 @@ defmodule Dispensa.Discovery.ArchivePlants do
 
   def named?(_), do: false
 
+  @varieties MapSet.new(
+               ~w(borlotti cannellini corona saraceno khorasan monococco dicocco cappelli timilia pomodorini datterino datterini ciliegino ciliegini edamame porcini champignon oat oats)
+             )
+  @recipe ~r/\b(?:crema|crunchy|tagliatelle|bastoncini)\b/u
+  @butter ~r/\bbutter\b/u
+  @pure ~r/\b(?:100\s*%|pur[oaie]\b)/u
+
+  @doc """
+  The name alone describes the whole food, when there is no list to read. A
+  cream can hold milk and two plants side by side can be flavours of
+  something else: "Crema di nocciole", "Mandorla mela saraceno".
+  """
+  def alone?(name) when is_binary(name) do
+    lower = String.downcase(name)
+
+    plants =
+      lower
+      |> String.split(~r/[^\p{L}]+/u, trim: true)
+      |> Enum.filter(&(&1 in @plants))
+      |> Enum.uniq()
+
+    kinds = Enum.reject(plants, &MapSet.member?(@varieties, &1))
+
+    named?(name) and length(kinds) <= 1 and
+      (lower =~ @pure or lower =~ @butter or not Regex.match?(@recipe, lower))
+  end
+
+  def alone?(_), do: false
+
   # "41% papaya" says nothing about the other 59%. "100% mela" is the whole food.
   defp whole?(name) do
     ~r/(\d+(?:[.,]\d+)?)\s*%|%\s*(\d+(?:[.,]\d+)?)/u

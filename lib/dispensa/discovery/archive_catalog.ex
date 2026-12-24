@@ -79,7 +79,7 @@ defmodule Dispensa.Discovery.ArchiveCatalog do
   defp recover(item, raw, words, {status, detail} = refused) do
     case ArchiveChoices.read(item, raw) do
       {:ok, read, rule} ->
-        with {:ok, food} <- manual(recovered(item, read)),
+        with {:ok, food} <- manual(net_of_liquid(recovered(item, read), raw)),
              do: {{:ok, food}, %{rules: [rule], before: [status, detail]}}
 
       choice ->
@@ -93,7 +93,7 @@ defmodule Dispensa.Discovery.ArchiveCatalog do
         food = recovered(item, read)
         role = if strict and is_nil(nutrition_issue(food, raw)), do: menu_role(food, raw)
 
-        case role || manual(food) do
+        case role || manual(net_of_liquid(food, raw)) do
           {:ok, food} -> {{:ok, food}, %{rules: rules, before: [status, detail]}}
           :error -> {refused, %{obstacles: ["screen"]}}
         end
@@ -119,6 +119,37 @@ defmodule Dispensa.Discovery.ArchiveCatalog do
       "added_at" => DateTime.to_unix(~U[2026-12-23 00:00:00Z])
     })
   end
+
+  # The net weight of preserved vegetables counts the brine, the vinegar or the
+  # oil. Take the drained grams from the label, or leave the pack unknown.
+  @preserved ~r/^(?:(?:bio|biologic[ihe]+|i|le|bonduelle|d'amico|tris di|mix di|insalata di) )*(?:oliv[ae]\b|oliv\b|l'oliva|capper|mais\b|cec[ie]\b|fagiol|borlott|cannellin|lenticchi|pisell|lupin|cetriol|cipollin|funghi|champignon|carciof|cuori di carciof|pomodori secchi|peperon|melanzan|friariell|zucchin|barbabietol|crauti|giardiniera|asparag|weiße bohnen|grüne oliven|edamame|legumi)/iu
+  @liquid ~r/(?<!con )\b(?:acqua|water|wasser|eau|salamoia|aceto|olio)\b/iu
+  @spare ~r/\b(?:surgelat\w*|congelat\w*|snack|snak|chips|farin\w*|hummus|crema|pasta)\b/iu
+  @drained_pair ~r/(\d+)\s*gr?\b\D*?(?:sgocciolat[oaie]\D*(\d+)\s*gr?|(\d+)\s*gr?\s*(?:sgocciolat|drained))/iu
+
+  defp net_of_liquid(%{"unit" => "g"} = food, raw) do
+    text = food["ingredients"]
+
+    if food["name"] =~ @preserved and text =~ @liquid and food["kcal"] < 400 and
+         not Regex.match?(@spare, food["name"]) and
+         not Regex.match?(~r/\b(?:surgelat|congelat|farin)\w*/iu, text) do
+      grams =
+        with [_ | found] <- Regex.run(@drained_pair, raw["quantity"] || ""),
+             [net, grams] <- found |> Enum.reject(&(&1 == "")) |> Enum.map(&String.to_integer/1),
+             true <- grams > 0 and grams < net,
+             do: {net, grams},
+             else: (_ -> nil)
+
+      case grams do
+        {net, grams} -> Map.merge(food, %{"pack" => grams, "net_g" => net, "drained_g" => grams})
+        nil -> Map.merge(food, %{"pack" => nil, "weight_basis" => "drained"})
+      end
+    else
+      food
+    end
+  end
+
+  defp net_of_liquid(food, _), do: food
 
   # The second reading has already checked the vegan evidence and the table.
   defp manual(food) do

@@ -659,7 +659,7 @@ defmodule Dispensa.Discovery.ArchiveRecovery do
         {:ok, %{"evidence" => "label", "vegan_mark" => mark}, [:vegan_mark], [no_list()]}
 
       (claimed or panels(raw) == []) and names != [""] and
-          Enum.all?(Enum.reject(names, &(&1 == "")), &ArchivePlants.named?/1) ->
+          Enum.all?(Enum.reject(names, &(&1 == "")), &ArchivePlants.alone?/1) ->
         {:ok, %{"evidence" => "label"}, [:named_plant],
          ["Alimento di un solo vegetale, riconosciuto dal nome. Lista degli ingredienti assente."]}
 

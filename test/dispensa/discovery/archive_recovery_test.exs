@@ -123,6 +123,24 @@ defmodule Dispensa.Discovery.ArchiveRecoveryTest do
     end
   end
 
+  test "a cream or two flavours need a list, whatever the vegan tag says" do
+    bare = %{
+      "ingredients_text" => nil,
+      "unknown_ingredients_n" => nil,
+      "ingredients_n" => nil,
+      "labels_tags" => ["en:vegan"]
+    }
+
+    for name <- ["Crema di nocciole", "Crema al pistacchio", "Mandorla mela saraceno"] do
+      assert :only_vegan_tag in refused(Map.put(bare, "product_name", name)), name
+    end
+
+    for name <- ["Crema 100% arachidi", "Funghi porcini"] do
+      assert {:ok, _, %{rules: rules}} = read(Map.put(bare, "product_name", name)), name
+      assert :named_plant in rules
+    end
+  end
+
   test "a certified mark covers one name, never a different variant" do
     mark = ["en:vegan", "en:european-vegetarian-union-vegan"]
     same = Map.put(unlisted("Triangolini MAIS", mark), "product_name_it", "triangolini mais")
@@ -267,6 +285,28 @@ defmodule Dispensa.Discovery.ArchiveRecoveryTest do
     milk = Map.put(bare, "ingredients_text", "Ceci, latte")
     {[], results} = ArchiveCatalog.audit([item], %{}, %{code => milk}, %{})
     assert %{second: %{obstacles: ["animal_ingredient"]}} = results[code]
+  end
+
+  test "the liquid of preserved vegetables is never counted as food" do
+    beans = %{
+      "product_name" => "Olive verdi",
+      "ingredients_text" => "Olive, acqua, sale",
+      "ingredients_n" => 3
+    }
+
+    food = fn quantity, grams ->
+      raw =
+        Map.merge(@raw, Map.merge(beans, %{"quantity" => quantity, "product_quantity" => grams}))
+
+      raw = Map.put(raw, "labels_tags", ["en:vegan"])
+      {[food], _} = ArchiveCatalog.audit([card(raw)], %{}, %{raw["code"] => raw}, %{})
+      food
+    end
+
+    assert %{"pack" => nil, "weight_basis" => "drained"} = food.("400 g", "400")
+
+    assert %{"pack" => 240, "drained_g" => 240, "net_g" => 400} =
+             food.("400 g (240 g sgocciolato)", "400")
   end
 
   test "the published catalogue keeps recovered cards out of every proposal" do
