@@ -12,10 +12,13 @@ defmodule Dispensa.Stores do
     "Conad",
     "Coop",
     "Crai",
+    "Decò",
     "Despar",
+    "Dpiù",
     "Esselunga",
     "Eurospin",
     "Famila",
+    "Il Gigante",
     "In’s",
     "Iper",
     "Iperal",
@@ -27,6 +30,8 @@ defmodule Dispensa.Stores do
     "Penny",
     "Prix",
     "Tigros",
+    "Todis",
+    "Tosano",
     "Unes"
   ]
   @owner_choices ["Esselunga", "KoRo", "Lidl", "Tigros"]

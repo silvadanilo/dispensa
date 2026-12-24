@@ -70,7 +70,7 @@ defmodule Dispensa.Discovery do
           index: index,
           candidates: candidates,
           snapshot: %{
-            foods: foods,
+            foods: Index.add_stores(foods, barcodes, index),
             candidates: candidates,
             status: status,
             enrichment: %{},
@@ -98,18 +98,20 @@ defmodule Dispensa.Discovery do
       koro_added = get_in(state, ["koro", "added"]) || %{}
       roles = state["roles"]["roles"] || %{}
 
-      {foods, _barcodes} =
+      index = get_in(state, ["index", "entries"])
+
+      {foods, barcodes} =
         {base.foods, base.barcodes}
         |> add_discovered(barcode_added)
         |> add_discovered(koro_added)
 
       foods =
         foods
+        |> Index.add_stores(barcodes, index || base.index)
         |> merge_enrichment(enrichment)
         |> merge_roles(roles)
 
       checks = get_in(state, ["barcode", "checks"]) || %{}
-      index = get_in(state, ["index", "entries"])
       added_any? = map_size(barcode_added) > 0 or map_size(koro_added) > 0
 
       candidates =
@@ -298,9 +300,10 @@ defmodule Dispensa.Discovery do
   defp fetch("index", old, get, _) do
     with {:ok, csv} <- get.(Client.index_url()),
          {:ok, entries} <- Index.parse(csv) do
-      previous = old["entries"] || Index.snapshot()
+      previous = old["entries"] || %{}
+      baseline = max(map_size(previous), map_size(Index.snapshot()))
 
-      if map_size(entries) < div(map_size(previous), 2) do
+      if map_size(entries) < div(baseline, 2) do
         {:error, :incomplete}
       else
         {:ok, Map.put(old, "entries", entries), map_size(entries)}
