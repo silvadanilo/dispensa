@@ -1,6 +1,6 @@
 # Come nasce un menù
 
-Descrive il motore dei menù introdotto il 23 dicembre 2026. [Uso](../README.md#come-nasce-la-settimana). Le tecniche del generatore precedente restano per alcune colazioni e spuntini e per i piatti fatti solo con le scorte: vedi [Cucina con le scorte](CUCINA_CON_LE_SCORTE.md) e [Generazione dinamica](RICETTE_DINAMICHE.md).
+Descrive il motore dei menù introdotto il 23 dicembre 2026. [Uso](../README.md#come-nasce-la-settimana). Il motore considera anche ricette intere, fra cui la pastina con legumi e la pasta con broccoli e crema vegetale: vedi [Cucina con le scorte](CUCINA_CON_LE_SCORTE.md) e [Generazione dinamica](RICETTE_DINAMICHE.md).
 
 ## I moduli
 
@@ -10,7 +10,7 @@ Descrive il motore dei menù introdotto il 23 dicembre 2026. [Uso](../README.md#
 | [Bands](../lib/dispensa/bands.ex) | Che pezzo è un prodotto: proteina, verdura, base, tocco, piatto già completo. Ruolo, nome di tutti i giorni, famiglia per gli abbinamenti, idoneità. |
 | [Plates](../lib/dispensa/plates.ex) | Le dosi di ogni pezzo, i minuti, il nome del piatto, il procedimento. |
 | [Pairings](../lib/dispensa/pairings.ex) | Che cosa sta bene con che cosa, da −3 a 3, e 83 piatti che funzionano come insieme. |
-| [Breakfasts](../lib/dispensa/breakfasts.ex) | 30 combinazioni di colazione e spuntino, riempite con pochi prodotti per settimana. |
+| [Breakfasts](../lib/dispensa/breakfasts.ex) | 33 combinazioni di colazione e spuntino, riempite con pochi prodotti per settimana. |
 | [Season](../lib/dispensa/season.ex) | I mesi della frutta e della verdura fresca. |
 | [Menu](../lib/dispensa/menu.ex) | La ricerca della settimana intera, di un pasto, di altri piatti. |
 | [Offers](../lib/dispensa/offers.ex) | I piatti che si possono scegliere per un pasto: con le scorte, con più tempo, con la spesa, dal ricettario. |
@@ -28,13 +28,14 @@ Sono minuti dal frigo alla tavola, per una porzione, arrotondati ai cinque per q
 | Quinoa, bulgur, farro precotto · riso · farro, orzo, miglio | 20 · 25 · 30 | Acqua più il tempo della confezione |
 | Polenta istantanea · tradizionale | 15 · 50 | |
 | Lenticchie decorticate | 20 | 10 minuti dal bollore |
+| Ceci e fagioli secchi interi | 840 | Stima con ammollo dalla sera prima, cambio dell’acqua e cottura completa |
 | Tofu, tempeh, burger, polpette, falafel, impanati | 15 | Padella calda, 6–10 minuti |
 | Verdure surgelate · fagiolini | 15 · 20 | 8–10 minuti · 13–18 |
 | Verdure fresche | 10, 15 o 20 | Spinaci e germogli · zucchine, funghi, broccoli, asparagi, bieta, porri · le altre |
 
 I fuochi lavorano insieme, quindi in un piatto conta il cibo più lento (`Components.together/1`). Le mani no: con due cibi da affettare, come tempeh e funghi freschi, il secondo arriva cinque minuti dopo. Nel procedimento va per primo quello che richiede più tempo e, a pari minuti, la base, perché l’acqua deve scaldarsi mentre si taglia il resto. I minuti dei piatti già in programma si ricalcolano alla lettura. Le frecce non allungano un piatto oltre il tempo del pasto.
 
-Le [fonti dei tempi](FONTI_RICETTE.md#tempi-di-cottura) sono le confezioni di alcuni prodotti. Il resto è una stima.
+Le [fonti dei tempi](FONTI_RICETTE.md#tempi-di-cottura) sono le confezioni di alcuni prodotti. Il resto è una stima. I tempi specifici del prodotto hanno precedenza sulla stima per il ruolo, anche nelle composizioni con le scorte. Per esempio, una confezione di tramezzini al tofu e il contorno Gias richiedono insieme 5 minuti. Con una base secca da cuocere, una cotoletta da 5 minuti può far parte di un piatto da 30 minuti.
 
 ## Regole che non si scambiano con altro
 
@@ -87,18 +88,19 @@ In una seconda prova, per 12 settimane consecutive dall’11 gennaio 2027, ogni 
 
 `Menu.choices/4` usa una ricerca diversa. Per una dozzina di proteine, per i piatti votati 4 o 5 e per le combinazioni note costruisce il piatto migliore intorno al resto della settimana. Poi ordina le proposte in modo che due vicine non si somiglino. I piatti «Preferito» vengono prima di tutti.
 
-[Offers](../lib/dispensa/offers.ex) la interroga in parallelo, fuori dalla pagina, e restituisce quattro elenchi:
+[Offers](../lib/dispensa/offers.ex) la interroga in parallelo, fuori dalla pagina, e restituisce cinque elenchi:
 
+- i piatti salvati per un altro pasto con **Inventa un piatto**, a pranzo e a cena;
 - **Hai già tutto in casa**, fino a 150 piatti, così il numero mostrato è quello vero;
 - **Hai già tutto, con più tempo**, quando il pasto ha un limite;
 - **Con qualcosa da comprare**, al massimo 18, ognuno con i prodotti che mancano. Un piatto già possibile con le scorte non si ripete qui con una dose più grande, solo se con un altro prodotto è più veloce;
 - **Dal ricettario**, solo per una ricerca: ricette fisse e piatti della persona con quelle parole.
 
-Chi chiede un prodotto o scrive qualche parola vede anche i piatti che superano il tempo del pasto, con i minuti, e quello che il pasto ha già, segnato «già in programma». Ogni parola deve trovarsi nel nome del piatto o in un suo prodotto. Una parola che nessuno ha scritto così perde l’ultima lettera: «carota» trova le carote. Se non esce niente per una scelta fatta in passato, come un voto «Mai» o **Solo questi negozi**, la schermata lo dice.
+Chi chiede un prodotto o scrive qualche parola vede anche i piatti che superano il tempo del pasto, con i minuti, e quello che il pasto ha già, segnato «già in programma». Ogni parola deve trovarsi nel nome del piatto o in un suo prodotto. [Finder](../lib/dispensa/finder.ex) riconosce anche singolare e plurale. «Pizza» da sola non seleziona il pane in padella fatto con farina per pizza. Le ricette dinamiche danno precedenza alla confezione richiesta prima di raggruppare le varianti con lo stesso nome. Restano validi i voti «Mai», le esclusioni e **Solo questi negozi**.
 
 Con le sole scorte (`home: true`):
 
-- entrano solo prodotti presenti, in porzioni che ci stanno. Un avanzo vale come porzione se arriva all’80% della dose minima. Piadine, burger di soia e marinara si contano a pezzi interi;
+- entrano solo prodotti presenti, in porzioni che ci stanno. Per i piatti a pezzi un avanzo può valere come porzione se arriva all’80% della dose minima. Piadine, burger di soia, marinara e porzioni fisse restano interi. Per le cotolette Vemondo servono multipli di 100 g, per i bastoncini 80 o 160 g, per tramezzini e ravioli al vapore una confezione da 150 g;
 - valgono anche le tecniche riservate alla dispensa. A colazione e merenda ci sono pure le [composizioni con pochi ingredienti](CUCINA_CON_LE_SCORTE.md#dal-prodotto-al-piatto-con-pochi-ingredienti), a pranzo e cena bastano i piatti a pezzi;
 - quello che scade prima del giorno del pasto non conta (`Offers.counted/4`). La stessa regola vale per le frecce, per la scritta «in casa» e per quello che la pagina dice che manca;
 - una proteina con una base è un piatto anche senza verdura, tofu e lievito da soli no;
@@ -117,13 +119,44 @@ MIX_ENV=test mix run --no-start scripts/verify_menu.exs --seeds 16
 
 | Persona di prova | Prodotti | Confezioni | Piatti diversi su 14 | Settimana | Giorno più lontano | Proteine del giorno più basso |
 |---|---:|---:|---:|---:|---:|---:|
-| 2.450 kcal, Esselunga e Tigros | 25,3 | 48,1 | 13,4 | 0,3% | 3,0% | 89% |
-| 2.100 kcal, Esselunga e Tigros | 24,6 | 45,3 | 12,9 | 0,5% | 3,3% | 89% |
-| 2.450 kcal, solo Lidl | 25,4 | 43,8 | 13,4 | 0,6% | 2,5% | 84% |
+| 2.450 kcal, Esselunga e Tigros | 24,9 | 46,6 | 13,1 | 0,3% | 4,2% | 89% |
+| 2.100 kcal, Esselunga e Tigros | 25,3 | 43,9 | 13,0 | 0,5% | 3,8% | 90% |
+| 2.450 kcal, solo Lidl | 25,5 | 46,1 | 13,0 | 0,7% | 2,9% | 86% |
 
-Nella prova del 23 dicembre 2026 con 2.347 prodotti, tutte le 48 settimane hanno coperto 28 pasti. Lo scarto calorico massimo è stato dell’1,0% sulla settimana e del 9,6% in un singolo giorno. Il minimo giornaliero di proteine è sceso al 72% dell’obiettivo (prima riga, seme 8).
+Nella prova del 24 dicembre 2026 con 3.281 prodotti, tutte le 48 settimane hanno coperto 28 pasti. Lo scarto calorico massimo è stato dell’1,2% sulla settimana e dell’11,1% in un singolo giorno. Il minimo giornaliero di proteine è sceso al 79% dell’obiettivo (terza riga, seme 16).
 
 Lo script conta come una confezione ogni prodotto sfuso o di peso ignoto. Molti prodotti si vendono in buste o vasetti da una porzione. Dalla seconda settimana la lista tiene conto di quello che è rimasto in casa. I test usano una ricerca più breve (`config :dispensa, Dispensa.Menu, steps: 600`) e controllano le regole. Le prove sulla qualità di una settimana stanno in [menu_search_test.exs](../test/dispensa/menu_search_test.exs) e usano la ricerca dell’app.
+
+### Verifica dell’archivio Open Food Facts
+
+Il 24 dicembre 2026 [ArchiveCatalog](../lib/dispensa/discovery/archive_catalog.ex) ha confrontato le 12.563 schede dell’[archivio](../README.md#archivio-open-food-facts) con l’estratto originale del 22 dicembre. Il confronto con `153ef10` conserva tutte le 1.291 schede già generate e i loro identificativi. Fra i 934 recuperi, 780 erano fermi alla forma culinaria, 151 agli ingredienti e 3 al peso sgocciolato. Per 813 c’è una lista, per 117 un marchio vegan specifico senza lista e per 4 un singolo ingrediente riconoscibile. Le [letture delle confezioni](FONTI_RICETTE.md#verifiche-del-24-dicembre-2026) sono verifiche puntuali.
+
+Il comando `--audit` dello [script di selezione](../scripts/promote_off.exs) assegna un solo esito a ogni codice. Per le 9.881 schede rimaste fuori conta il primo ostacolo. Alcune potrebbero essere vegane e utilizzabili dopo altre verifiche.
+
+| Primo ostacolo | Schede | Che cosa verificare |
+|---|---:|---|
+| Ingredienti | 3.006 | In 1.308 manca la lista, in altre 646 c’è un marchio ma la forma è incerta. In 833 OFF non interpreta tutta la lista. Restano 213 ricette dubbie e 6 analisi mancanti o discordanti. |
+| Forma o preparazione | 2.222 | In 1.942 casi manca un ruolo. Negli altri verificare cottura, dose, unità e valori attesi per quel ruolo. |
+| Avviso sulla scheda | 2.132 | Fra gli avvisi: dati nutrizionali assenti, base di misura discordante, origine incerta. Possono coesistere. |
+| Identità | 1.733 | Per 1.506 manca la marca senza altri riscontri sufficienti, per 135 il codice non è valido, per 92 controllare nome o negozio. |
+| Valori o soglie | 590 | 236 scarti di energia, 236 sopra la soglia interna di 3 g di sale per 100 g o ml, 78 somme di nutrienti eccessive e 40 anomalie dei macro. |
+| Fonte discordante | 93 | Confrontare la scheda con il dato originale per lo stesso codice. |
+| Peso sgocciolato | 78 | Servono peso netto, peso utilizzabile e base dei valori in etichetta. |
+| Possibile doppione | 27 | Verificare che siano davvero confezioni distinte prima di assegnare un altro ID. |
+
+Guardando anche oltre il primo ostacolo, 4.517 schede escluse non hanno gli ingredienti, 4.091 non hanno l’unità e 5.020 non indicano il formato. I conteggi si sovrappongono. Fra le 1.942 schede senza ruolo, 1.510 hanno tutti gli otto campi controllati dallo script. Anche una scheda completa può richiedere un’altra tecnica o una verifica della resa: per esempio, il peso di datteri o pistacchi può includere noccioli o gusci. Fra i prodotti a base di orzo ci sono anche polveri solubili e capsule per il caffè.
+
+```sh
+MIX_ENV=test mix run --no-start scripts/verify_off.exs tmp/piatti-off.jsonl
+```
+
+Lo [script](../scripts/verify_off.exs) chiede un prodotto alla volta a `Offers.find`, con dispensa vuota, spesa libera e nessun voto. Salva il primo piatto trovato con una dose positiva di quel codice. È una prova di utilizzo su richiesta: i vincoli di tempo dei pasti automatici restano attivi nella prova settimanale.
+
+Su 2.682 codici in catalogo, 2.680 hanno dato un piatto: tutti i 2.225 generati e 455 dei 457 già presenti. Nel catalogo di partenza erano 1.713. Oltre ai 934 nuovi prodotti sono diventati utilizzabili su richiesta 33 prodotti già presenti, tra cui udon secchi, pastina, creme da cucina e ravioli Mulan. Restano manuali il wrap `4056489983507` (peso unitario e ingredienti incerti) e le polpette `8445290574527` (esiste anche una versione con albume).
+
+In 80 settimane simulate senza voti (16 semi per ciascuno dei tre profili sopra, più un profilo senza preferenze e uno solo MD), tutti i 2.240 pasti sono stati coperti. Dei 934 recuperi, 399 sono entrati fra i candidati prima della ricerca e 70 sono stati scelti almeno una volta. Solo 272 hanno un negozio esplicito, di cui 87 almeno uno fra Esselunga, KoRo, Lidl e Tigros. I restanti 662 rimangono «Altro»; il marchio da solo non assegna il negozio.
+
+Con questi quattro negozi preferiti e un solo voto 5 alla volta, sia il contorno Gias sia i tramezzini al tofu sono comparsi in 16 settimane su 16; senza voto rispettivamente in 1 e 0. Le cotolette Vemondo sono comparse in 16 su 16 con voto 5, in 3 con voto 4 e in nessuna senza voto. Limitando gli acquisti a Esselunga e Tigros, con 50 g in casa le cotolette sono rimaste fuori; con 100 g è entrata esattamente una porzione per simulazione. Sono prove con dati sintetici e semi da 1 a 16, senza garanzie di frequenza per una cucina reale.
 
 ## Prodotti e abbinamenti nuovi
 
