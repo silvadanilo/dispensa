@@ -6,7 +6,7 @@ defmodule Dispensa.MenuSearchTest do
   """
   use ExUnit.Case, async: false
 
-  alias Dispensa.{Kitchen, Kitchens, Menu}
+  alias Dispensa.{Bands, Greens, Kitchen, Kitchens, Menu, Times}
 
   # A future Monday: every day of the week is still to eat.
   @today ~D[2027-01-11]
@@ -35,6 +35,28 @@ defmodule Dispensa.MenuSearchTest do
       used = Enum.sum(for {_, items} <- meals, q = items[id], do: q)
       assert used >= home * 0.6, "#{id}: #{used} g su #{home}"
     end
+  end
+
+  test "little time brings prepared vegetables, more time mostly fresh ones", c do
+    body = Kitchens.planned(Kitchen.initial(), %{}, @today)
+
+    kinds =
+      for {key, items} <- week(c, %{}),
+          [day, slot] = String.split(key, "-"),
+          slot in ~w(lunch dinner),
+          time = Kitchen.meal_mode(body, @week, {String.to_integer(day), slot}),
+          {id, _} <- items,
+          kind = Greens.kind(c.foods[id], Bands.info(c.foods[id])),
+          do: {Greens.hurry?(Times.limit(time)), kind}
+
+    count = fn hurry?, kind -> Enum.count(kinds, &(&1 == {hurry?, kind})) end
+    assert count.(true, :prepared) >= 3
+    assert count.(true, :fresh) <= 1
+    assert count.(false, :fresh) > count.(false, :prepared)
+
+    # What is at home is used also when there is little time.
+    meals = week(c, %{"fr-broccoli" => 600, "tofu-affumicato" => 360, "sedanini" => 500})
+    assert Enum.any?(meals, fn {_, items} -> is_map_key(items, "fr-broccoli") end)
   end
 
   test "lunches and dinners hardly ever repeat in a week, and never on the same day", c do

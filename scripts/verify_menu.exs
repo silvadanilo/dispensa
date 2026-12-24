@@ -3,7 +3,7 @@
 # home. No Repo, network or user session. The tests search less than the app:
 # here the search is the one of the app.
 defmodule VerifyMenu do
-  alias Dispensa.{Bands, Kitchen, Kitchens, Menu, Planner}
+  alias Dispensa.{Bands, Greens, Kitchen, Kitchens, Menu, Planner, Times}
 
   @today ~D[2027-01-11]
   @week "2027-01-11"
@@ -56,8 +56,26 @@ defmodule VerifyMenu do
     wanted = body["plan"]["days"]
     main = for {key, items} <- meals, main?(key), do: items |> Map.keys() |> Enum.sort()
 
+    # Fresh vegetables among all, in the meals with little time and in the others.
+    greens = fn hurry? ->
+      kinds =
+        for {key, items} <- meals,
+            main?(key),
+            [day, slot] = String.split(key, "-"),
+            minutes = Times.limit(Kitchen.meal_mode(body, @week, {String.to_integer(day), slot})),
+            Greens.hurry?(minutes) == hurry?,
+            {id, _} <- items,
+            info = Bands.info(foods[id]),
+            info.band == "V",
+            do: Greens.kind(foods[id], info)
+
+      100 * Enum.count(kinds, &(&1 == :fresh)) / max(length(kinds), 1)
+    end
+
     %{
       seed: seed,
+      hurry: greens.(true),
+      calm: greens.(false),
       meals: length(meals),
       products: map_size(need),
       packs: Enum.sum(for {id, q} <- need, do: packs(Bands.info(foods[id]), q)),
@@ -101,7 +119,9 @@ defmodule VerifyMenu do
       "#{label}: #{n(w.meals)} pasti, #{n(w.products)} prodotti, #{n(w.packs)} confezioni, " <>
         "#{round(w.left)} g deperibili aperti, #{n(w.dishes)} piatti diversi su 14, " <>
         "settimana #{n(w.week)}%, giorno più lontano #{n(w.day)}%, " <>
-        "proteine del giorno più basso #{round(w.protein)}%, #{round(w.ms)} ms"
+        "proteine del giorno più basso #{round(w.protein)}%, " <>
+        "verdura fresca #{round(w.hurry)}% con poco tempo e #{round(w.calm)}% con calma, " <>
+        "#{round(w.ms)} ms"
     )
   end
 

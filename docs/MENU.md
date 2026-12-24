@@ -59,6 +59,7 @@ Tutto è nella stessa unità. Un prodotto in più da comprare vale 10 punti.
 | Piatti preferiti | La settimana che dimentica un piatto votato «Preferito» paga 60 punti, circa quanto due prodotti comprati fuori dai negozi preferiti. Con più preferiti il seme ne sceglie tre: il primo vale 60 punti, gli altri 16. Un piatto «Spesso» ne vale 9. Il condimento può cambiare. |
 | Varietà | Stessa proteina, verdura o base in due pasti vicini, stesso piatto due volte, quante volte torna una famiglia. Il piano sceglie tra bassa, media e alta. |
 | Stagione | I prodotti freschi fuori stagione restano possibili, ma vengono dopo. |
+| Tempo e verdura | A pranzo e a cena, fino a 15 minuti una verdura fresca da comprare costa 12 punti: viene prima quella già pronta, come insalata in busta, ratatouille, surgelata o in barattolo. Con più tempo costa 4 punti quella già pronta, quindi vince spesso la fresca. Quello che è in casa non paga niente. Le categorie sono in [Greens](../lib/dispensa/greens.ex). |
 
 La ricerca è una ricottura simulata con un numero fisso di passi e un seme, seguita da una rifinitura sistematica. Per ogni piatto a pezzi il motore prova anche a usare una porzione di un deperibile in casa. Se il piatto si ripete, cerca una variante con le proteine, le verdure e le basi già previste nella settimana. La stessa richiesta dà sempre lo stesso menù. Il risultato dipende dal tempo di ricerca e dai prodotti disponibili.
 
@@ -94,13 +95,13 @@ MIX_ENV=test mix run --no-start scripts/verify_menu.exs --seeds 16
 
 [Lo script](../scripts/verify_menu.exs) compone settimane intere per persone inventate, con il catalogo distribuito e la casa vuota, senza database e senza rete. Medie su 16 settimane per riga:
 
-| Persona di prova | Prodotti | Confezioni | Piatti diversi su 14 | Settimana | Giorno più lontano | Proteine del giorno più basso |
-|---|---:|---:|---:|---:|---:|---:|
-| 2.450 kcal, Esselunga e Tigros | 25,3 | 48,1 | 13,4 | 0,3% | 3,0% | 89% |
-| 2.100 kcal, Esselunga e Tigros | 24,6 | 45,3 | 12,9 | 0,5% | 3,3% | 89% |
-| 2.450 kcal, solo Lidl | 25,4 | 43,8 | 13,4 | 0,6% | 2,5% | 84% |
+| Persona di prova | Prodotti | Confezioni | Piatti diversi su 14 | Settimana | Giorno più lontano | Proteine del giorno più basso | Verdura fresca, fino a 15 minuti | Verdura fresca, con più tempo |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 2.450 kcal, Esselunga e Tigros | 25,5 | 46,8 | 13,0 | 0,4% | 2,9% | 89% | 0% | 84% |
+| 2.100 kcal, Esselunga e Tigros | 24,3 | 44,6 | 13,1 | 0,3% | 3,5% | 87% | 0% | 88% |
+| 2.450 kcal, solo Lidl | 25,3 | 46,3 | 13,2 | 0,6% | 2,9% | 87% | 3% | 96% |
 
-Nella prova del 23 dicembre 2026 con 2.347 prodotti, tutte le 48 settimane hanno coperto 28 pasti. Lo scarto calorico massimo è stato dell’1,0% sulla settimana e del 9,6% in un singolo giorno. Il minimo giornaliero di proteine è sceso al 72% dell’obiettivo (prima riga, seme 8).
+Nella prova del 24 dicembre 2026 tutte le 48 settimane hanno coperto 28 pasti. Lo scarto calorico massimo è stato dell’1,0% sulla settimana e del 6,5% in un singolo giorno. Il minimo giornaliero di proteine è sceso al 77% dell’obiettivo. Prima della preferenza sulla verdura, su 36 settimane, la fresca era il 28%, 23% e 82% con poco tempo e il 41%, 44% e 74% con più tempo.
 
 Lo script conta come una confezione ogni prodotto sfuso o di peso ignoto. Molti prodotti si vendono in buste o vasetti da una porzione. Dalla seconda settimana la lista tiene conto di quello che è rimasto in casa. I test usano una ricerca più breve (`config :dispensa, Dispensa.Menu, steps: 600`) e controllano le regole. Le prove sulla qualità di una settimana stanno in [menu_search_test.exs](../test/dispensa/menu_search_test.exs) e usano la ricerca dell’app.
 

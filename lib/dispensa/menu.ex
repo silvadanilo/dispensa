@@ -23,7 +23,18 @@ defmodule Dispensa.Menu do
   Hard rules are never traded: locked meals, votes of "Mai", the vegan screen,
   the time available, strict shops, clashing pairs.
   """
-  alias Dispensa.{Bands, Costs, MealKind, Pairings, Planner, Plates, Portions, Season, Taste}
+  alias Dispensa.{
+    Bands,
+    Costs,
+    Greens,
+    MealKind,
+    Pairings,
+    Planner,
+    Plates,
+    Portions,
+    Season,
+    Taste
+  }
 
   @slots ~w(breakfast lunch snack dinner)
   @main ~w(lunch dinner)
@@ -986,10 +997,10 @@ defmodule Dispensa.Menu do
           old = state.meals[n]
           diff = if old, do: minus(meal.sum, old.sum), else: meal.sum
           week = if is_map_key(ctx.active, day), do: plus(week, diff), else: week
-          before = if old, do: old.score + recent(ctx, old, n), else: 0.0
+          before = if old, do: old.score + recent(ctx, old, n) + pace(ctx, old, n), else: 0.0
 
           {Map.put(days, day, plus(days[day], diff)), week,
-           score - before + meal.score + recent(ctx, meal, n),
+           score - before + meal.score + recent(ctx, meal, n) + pace(ctx, meal, n),
            if(day in moved, do: moved, else: [day | moved])}
       end)
 
@@ -1141,6 +1152,7 @@ defmodule Dispensa.Menu do
 
     %{
       family: i.family || i.role,
+      greens: if(home == 0, do: Greens.kind(ctx.foods[id], i)),
       home: home,
       expiry: opts.expiries[id],
       pack: i.piece,
@@ -1418,6 +1430,18 @@ defmodule Dispensa.Menu do
   end
 
   defp recent(_, _, _), do: 0.0
+
+  # With little time the vegetables to buy are already prepared, with more time
+  # the fresh ones come first. What is at home is welcome in both cases.
+  @pace %{hurry: 12.0, calm: 4.0}
+  defp pace(ctx, meal, n) when rem(n, 2) == 1 and is_map_key(ctx.limits, n) do
+    {kind, weight} =
+      if Greens.hurry?(ctx.limits[n]), do: {:fresh, @pace.hurry}, else: {:prepared, @pace.calm}
+
+    weight * Enum.count(meal.parts, fn {id, _} -> ctx.facts[id].greens == kind end)
+  end
+
+  defp pace(_, _, _), do: 0.0
 
   # ----------------------------------------------------------------- search
 
