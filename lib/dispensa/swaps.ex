@@ -4,7 +4,7 @@ defmodule Dispensa.Swaps do
   it. Asked for at the shop, when something is missing, or suggested once a
   week when it brings the averages closer to the plan.
   """
-  alias Dispensa.{Bands, Dishes, Kitchen, Pieces, Planner, Times}
+  alias Dispensa.{Bands, Dishes, Kitchen, Pieces, Planner, Stores, Times}
 
   @doc "The dishes still to eat that use a product, as `{date, slot, meal}`."
   def uses(body, recipes, today, days, id) do
@@ -39,12 +39,36 @@ defmodule Dispensa.Swaps do
       [first | rest] ->
         for option <- first,
             others = Enum.map(rest, &Enum.find(&1, fn o -> o.id == option.id end)),
-            Enum.all?(others) do
+            Enum.all?(others),
+            covered?(kitchen, recipes, today, days, id, option) do
           total = Enum.sum(Enum.map([option | others], & &1.score))
           Map.put(option, :score, total / (length(others) + 1))
         end
         |> Enum.sort_by(&{-&1.score, &1.id})
         |> Enum.take(limit)
+    end
+  end
+
+  # A portion can fit every dish separately and still be short for the
+  # whole list. Preview the same swap, including a second lunch just beyond
+  # the window, and let the basket account for existing uses and expiries.
+  defp covered?(%{body: body, foods: foods}, recipes, today, days, old, option) do
+    if Stores.stock_only?(option.food, body["stores"]) do
+      last = Date.add(today, days - 1)
+
+      doubled =
+        Enum.any?(uses(body, recipes, last, 1, old), fn {date, slot, _} ->
+          Kitchen.replaces_lunch?(body, date, slot)
+        end)
+
+      after_swap = apply(body, foods, recipes, today, days, old, option.id)
+
+      basket =
+        Kitchen.basket(after_swap, foods, recipes, today, if(doubled, do: days + 1, else: days))
+
+      not Enum.any?(basket.rows, &(&1.id == option.id))
+    else
+      true
     end
   end
 

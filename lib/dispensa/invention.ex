@@ -207,7 +207,11 @@ defmodule Dispensa.Invention do
          {:ok, %{"risposta" => text, "piatti" => list} = answer} when is_list(list) <-
            AiClient.json(data),
          true <- valid_text?(text, 1000) do
-      dishes = for d <- Enum.take(list, 3), dish = check(d, offered, meal.minutes), do: dish
+      dishes =
+        for d <- Enum.take(list, 3),
+            dish = check(d, offered, meal.minutes),
+            is_nil(obstacle(dish, meal)),
+            do: dish
 
       cond do
         dishes == [] and (first? or list != []) ->
@@ -420,32 +424,39 @@ defmodule Dispensa.Invention do
   @doc """
   Why a dish proposed some time ago cannot be chosen now, or nil: a vote, a shop
   or the pantry may have changed since. `:gone` when a product left the
-  catalogue, `:never` for a dish voted «Mai», `:refused` when the person excluded it, `:shopping` when they want
-  only what is at home and something is missing.
+  catalogue, `:never` for a dish voted «Mai», `:refused` when the person
+  excluded it, `:shopping` when a missing amount cannot be bought.
   """
   def obstacle(dish, %{body: body, foods: foods, stock: stock, home: home}) do
     known = Map.take(foods, Map.keys(dish["items"]))
     allowed = allowed(body, known)
-    at_home? = &((stock[&1] || 0) > 0)
+    missing = Offers.lacking(dish["items"], stock)
 
     cond do
-      body["recipe_ratings"][dish["id"]] == 1 -> :never
-      map_size(known) < map_size(dish["items"]) -> :gone
-      not Enum.all?(known, fn {id, food} -> allowed.(id, food, at_home?.(id)) end) -> :refused
-      home and Offers.lacking(dish["items"], stock) != [] -> :shopping
-      true -> nil
+      body["recipe_ratings"][dish["id"]] == 1 ->
+        :never
+
+      map_size(known) < map_size(dish["items"]) ->
+        :gone
+
+      not Enum.all?(known, fn {id, food} -> allowed.(id, food, (stock[id] || 0) > 0) end) ->
+        :refused
+
+      Enum.any?(missing, &(home or Stores.stock_only?(known[&1], body["stores"]))) ->
+        :shopping
+
+      true ->
+        nil
     end
   end
 
   # The choices of the person, for the list of the model and for the final yes.
   defp allowed(body, foods) do
     avoid = Plan.containing(foods, body["plan"]["avoid"])
-    shops = body["stores"]["preferred"] || []
-    strict? = body["stores"]["strict"] == true
 
     fn id, food, home? ->
       body["ratings"][id] != 1 and id not in avoid and usable?(id, food, home?) and
-        (home? or not (strict? and Stores.outside?(food, shops)))
+        (home? or not Stores.stock_only?(food, body["stores"]))
     end
   end
 

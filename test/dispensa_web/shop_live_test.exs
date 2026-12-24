@@ -279,6 +279,42 @@ defmodule DispensaWeb.ShopLiveTest do
     assert Kitchens.meal(body(), Date.add(today, -7), "lunch")["items"]["tofu-affumicato"]
   end
 
+  test "an outside substitute must cover all portions, including a double dinner", %{
+    conn: conn,
+    today: today
+  } do
+    id = "cotolette-vemondo"
+
+    ready(fn body ->
+      body
+      |> quiet()
+      |> put_in(["stores", "strict"], true)
+      |> put_in(["stock", id], 100)
+      |> put_in(["ratings", id], 5)
+    end)
+
+    choices = fn days ->
+      view = open(conn, days)
+      view |> element("#riga-tempeh button[phx-click=product]") |> render_click()
+      offered(render_async(view, 15_000))
+    end
+
+    assert id in choices.(1)
+    refute id in choices.(2)
+
+    doc = Kitchen.load(:home)
+    {:ok, doubled} = Kitchen.double(doc.body, today, "dinner", doc.body["recipes"], true)
+    {:ok, doc} = Kitchen.save(doc, doubled)
+    refute id in choices.(1)
+    {:ok, doc} = Kitchen.save(doc, put_in(doc.body, ["stock", id], 200))
+    assert id in choices.(1)
+    change = %{"after" => 200, "unit" => "g", "expiry" => Date.to_iso8601(today)}
+    dated = %{"sample" => %{"changes" => %{id => change}}}
+    {:ok, doc} = Kitchen.save(doc, Map.put(doc.body, "imports", dated))
+    refute id in choices.(1)
+    assert doc == Kitchen.load(:home)
+  end
+
   test "a substitute refused on another device is not offered again", %{conn: conn} do
     ready(&quiet/1)
     view = open(conn)

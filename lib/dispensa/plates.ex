@@ -152,6 +152,16 @@ defmodule Dispensa.Plates do
   def salt_cap(%{"barcode" => "4056289451893"}), do: 150
   def salt_cap(_), do: nil
 
+  @doc "A single serving that takes precedence over the pack size, if any."
+  def fixed_size(food, :wrap), do: Portions.base(:wrap, food, 100)
+
+  def fixed_size(_, role) do
+    case @doses[role] do
+      {size, size} -> size
+      _ -> nil
+    end
+  end
+
   @doc """
   The servings to choose from, smallest first. `scale` follows the energy of
   the person's meals: bases move the most, vegetables do not move. An `info`
@@ -174,11 +184,8 @@ defmodule Dispensa.Plates do
       food["barcode"] == "4335619145306" ->
         if whole, do: [160], else: [80, 160]
 
-      info.role == :wrap ->
-        [Portions.base(:wrap, food, 100)]
-
-      low == high ->
-        [low]
+      size = fixed_size(food, info.role) ->
+        [size]
 
       whole && Portions.whole_pack(food) ->
         [Portions.whole_pack(food)]

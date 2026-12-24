@@ -168,6 +168,24 @@ defmodule Dispensa.InventionTest do
     assert {:error, _} = Invention.reply(:home, asked(), %{meal | minutes: 5})
   end
 
+  test "a little stock from an excluded shop does not cover a whole cutlet" do
+    id = "cotolette-vemondo"
+    stores = %{"preferred" => ["Tigros"], "strict" => true}
+    meal = meal(%{"stock" => %{id => 100}, "stores" => stores})
+
+    dish = fn qty ->
+      invented(%{"ingredienti" => [%{"codice" => id, "quantita" => qty}]})
+    end
+
+    simulate(invents([dish.(100), dish.(200)]))
+    assert {:ok, body} = Invention.reply(:home, asked(), meal)
+    assert [%{"items" => %{^id => 100}} = offered] = last(body)["dishes"]
+    short = put_in(meal.stock[id], 50)
+    assert Invention.obstacle(offered, short) == :shopping
+    assert {:error, _} = Invention.reply(:home, asked(), short)
+    assert is_nil(Invention.obstacle(offered, put_in(short.body["stores"]["strict"], false)))
+  end
+
   test "only what the person can eat and buy is offered" do
     mine = fn id, changes -> Kitchens.food(id, Map.merge(%{"brand" => "Mia"}, changes)) end
 

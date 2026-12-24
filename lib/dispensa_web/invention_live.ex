@@ -19,6 +19,7 @@ defmodule DispensaWeb.InventionLive do
     Offers,
     Pieces,
     Planner,
+    Stock,
     Talk,
     Times
   }
@@ -68,11 +69,12 @@ defmodule DispensaWeb.InventionLive do
 
   def load(%{assigns: a} = socket) do
     day = Board.day(a, a.date)
+    available = Offers.for_meal(a.body, a.foods, a.recipes, a.date, a.slot, a.today)
 
     assign(socket,
       day: day,
       current: Enum.find(day.meals, &(&1.slot == a.slot)),
-      stock: Offers.at_home(a.body, a.foods, a.date, a.today),
+      stock: Stock.with_staples(available),
       home: a.body["home_only"] == true,
       saved: Invention.saved_dishes(a.body),
       chat: Invention.about(a.talk.body, a.date, a.slot)

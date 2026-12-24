@@ -247,13 +247,12 @@ defmodule Dispensa.Pieces do
 
     Planner.suggestible_food?(id, food) and Bands.info(food).eligible and
       body["ratings"][id] != 1 and id not in context.avoid and
-      (not home?(context) or enough?(context, food)) and
-      (not (context.stores["strict"] == true) or
-         not Stores.outside?(food, context.stores["preferred"]) or
-         (body["stock"][id] || 0) > 0)
+      (not stock_only?(context, food) or enough?(context, food))
   end
 
-  defp home?(kitchen), do: kitchen[:home] == true
+  defp stock_only?(kitchen, food),
+    do: kitchen[:home] == true or Stores.stock_only?(food, kitchen.body["stores"])
+
   defp at_home(body, food), do: Stock.with_staples(body["stock"])[food["id"]] || 0
 
   # At home, and enough for a serving.
@@ -310,7 +309,7 @@ defmodule Dispensa.Pieces do
   defp quantity(kitchen, food, info, old) do
     if Plates.role?(info.role) and (old == nil or main?(old)) do
       sizes =
-        case servings(kitchen.body, food, info, home?(kitchen)) do
+        case servings(kitchen.body, food, info, stock_only?(kitchen, food)) do
           [] -> servings(kitchen.body, food, info, false)
           sizes -> sizes
         end
@@ -322,7 +321,10 @@ defmodule Dispensa.Pieces do
     else
       dose = dose(food, info, old, whole?(kitchen.body, food))
       stock = at_home(kitchen.body, food)
-      if home?(kitchen) and stock > 0, do: min(dose, Product.round_qty(stock)), else: dose
+
+      if stock_only?(kitchen, food) and stock > 0,
+        do: min(dose, Product.round_qty(stock)),
+        else: dose
     end
   end
 

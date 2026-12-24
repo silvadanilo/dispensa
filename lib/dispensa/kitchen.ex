@@ -417,7 +417,7 @@ defmodule Dispensa.Kitchen do
         Map.merge(opts, %{
           home: true,
           stock: body["stock"] |> Stock.with_staples() |> Stock.on_day(day, opts),
-          reserved: reserved(body, recipes, today, {date, slot})
+          reserved: reserved(body, recipes, today, [{date, slot}])
         })
       else
         opts
@@ -448,12 +448,12 @@ defmodule Dispensa.Kitchen do
   defp has_all?(%{parts: parts}, groups),
     do: Enum.all?(groups, fn group -> Enum.any?(parts, fn {id, _} -> id in group end) end)
 
-  # What the other meals of the next two weeks count on.
-  defp reserved(body, recipes, today, selected) do
+  @doc "What the next two weeks count on, excluding the meals being replaced."
+  def reserved(body, recipes, today, selected) do
     known = Map.merge(recipes, body["recipes"])
 
     for {date, slot, meal} <- window(body, today, 14),
-        {date, slot} != selected and !meal["done"],
+        {date, slot} not in selected and !meal["done"],
         reduce: %{} do
       sum -> add(sum, items(meal, known))
     end
@@ -989,6 +989,12 @@ defmodule Dispensa.Kitchen do
       lunch["ready"] == "#{week}/#{k}" and lunch["id"] == meal["id"]
   end
 
+  @doc "Whether changing this meal will also replace tomorrow's lunch."
+  def replaces_lunch?(body, date, slot) do
+    {week, key} = place(follower(date))
+    doubled?(body, date, slot) and meals(body, week)[key]["done"] != true
+  end
+
   @doc """
   Cook twice as much, or stop doing it. The next lunch becomes the same dish,
   already cooked. The dish it replaces is remembered and comes back.
@@ -1070,13 +1076,12 @@ defmodule Dispensa.Kitchen do
   def put_meal(body, date, slot, meal, recipes) do
     {week, k} = place({date, slot})
     {next_week, next} = place(follower(date))
-    second? = slot in ~w(lunch dinner) and doubled?(body, date, slot)
 
     cond do
       meals(body, week)[k]["done"] ->
         body
 
-      second? and meals(body, next_week)[next]["done"] != true ->
+      replaces_lunch?(body, date, slot) ->
         body
         |> put_in(["weeks", week, "meals", k], meal)
         |> update_in(["weeks", next_week, "meals", next], fn lunch ->

@@ -4,7 +4,7 @@ defmodule Dispensa.Portions do
   keeps its ingredients. Portions are evaluated after rounding against
   the label, pantry and preferences. The base serving remains available.
   """
-  alias Dispensa.{Packs, Stock}
+  alias Dispensa.{Bands, Packs, Plates, Stock}
   alias Dispensa.DynamicRecipes.Remainders
 
   # These servings stay whole even for an open pack in the pantry.
@@ -121,7 +121,19 @@ defmodule Dispensa.Portions do
       when is_number(pack) and pack >= 1 and is_number(kcal) do
     piece = Packs.piece(food)
     amount = trunc(if piece && piece >= 100, do: piece, else: pack)
-    if amount <= 600 and amount * kcal / 100 <= 1000, do: amount
+
+    if amount <= 600 and amount * kcal / 100 <= 1000 do
+      # Use inferred roles too. Without one, there is no evidence that a
+      # bottle of liquid seasoning is a single serving.
+      case {Bands.info(food), food["unit"]} do
+        {%{band: "T", role: nil}, "ml"} ->
+          nil
+
+        {%{role: role}, _} ->
+          fixed = Plates.fixed_size(food, role)
+          if is_nil(fixed) or fixed == amount, do: amount
+      end
+    end
   end
 
   def whole_pack(_), do: nil

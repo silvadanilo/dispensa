@@ -176,10 +176,9 @@ defmodule DispensaWeb.TodayLive do
     # they come from «In casa».
     home = socket.assigns.home_now or socket.assigns.body["home_only"] == true
     a = Map.put(socket.assigns, :home, home)
-    # What expires before the day of the page is not at home for its meals.
-    pantry = Offers.counted(a.body, a.foods, a.date, a.today)
     day = Board.day(a, a.date)
     slot = a.slot || next(day)
+    pantry = Offers.for_meal(a.body, a.foods, a.recipes, a.date, slot, a.today)
     current = Enum.find(day.meals, &(&1.slot == slot))
     monday = Date.beginning_of_week(a.date)
 
@@ -231,13 +230,13 @@ defmodule DispensaWeb.TodayLive do
   # Every piece can be changed by sliding its band. A band keeps its name on the
   # page and the order of its products while the person looks through them. All
   # start again when a vote, a shop or the time changes, here or elsewhere, and
-  # with the stock when only what is at home is a choice.
+  # with the stock when a product cannot be bought.
   defp tracks(%{assigns: %{current: %{state: state} = current}} = socket)
        when state in [:planned] do
     a = socket.assigns
     ids = Enum.map(current.pieces, & &1.id)
-    stock = a.home and a.pantry
-    rules = {Map.take(a.body, ~w(ratings stores foods plan)), current.time, stock}
+    stock = (a.home or a.body["stores"]["strict"] == true) and a.pantry
+    rules = {Map.take(a.body, ~w(ratings stores foods plan)), current.time, a.home, stock}
     rules = :erlang.phash2(rules)
     same = {a.date, current.slot, rules}
 

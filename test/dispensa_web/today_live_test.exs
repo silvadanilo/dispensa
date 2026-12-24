@@ -238,6 +238,35 @@ defmodule DispensaWeb.TodayLiveTest do
     end
   end
 
+  test "a strict shop alternative disappears when another device uses the stock", %{
+    conn: conn,
+    today: today
+  } do
+    id = "cotolette-vemondo"
+
+    ready(fn body ->
+      body
+      |> put_in(["stores", "strict"], true)
+      |> put_in(["stock", id], 100)
+      |> put_in(["ratings", id], 5)
+    end)
+
+    view = open(conn, "dinner")
+    assert id in alternatives(view, "P")
+    render_click(view, "double", %{})
+    refute id in alternatives(view, "P")
+    render_click(view, "double", %{})
+    assert id in alternatives(view, "P")
+    doc = Kitchen.load(:home)
+    {:ok, other} = Kitchen.save(doc, put_in(doc.body, ["stock", id], 50))
+    render_click(view, "piece", %{"from" => "tempeh", "to" => id})
+    assert has_element?(view, "[data-toast=error]", "altro dispositivo")
+    refute id in alternatives(view, "P")
+    render_click(view, "piece", %{"from" => "tempeh", "to" => id})
+    assert Kitchen.load(:home) == other
+    assert meal(today, "dinner")["items"] == Kitchens.plate("dinner")
+  end
+
   test "a change made elsewhere is never overwritten", %{conn: conn, today: today} do
     ready()
     view = open(conn, "lunch")

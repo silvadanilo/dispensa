@@ -171,6 +171,23 @@ defmodule DispensaWeb.ProductsLiveTest do
     assert has_element?(open(conn, "?vista=preferiti"), ".block", "Quando voti")
   end
 
+  test "a bottle of soy sauce cannot be marked for use in one meal", %{conn: conn} do
+    ready()
+
+    for {query, id} <- [
+          {"tamari", "es-405002"},
+          {"salsa di soia", "tg-kikkoman-salsa-di-soia-con-il-43-di-sale-in-meno"}
+        ] do
+      view = open(conn, "?cerca=#{query}")
+      view |> element(".row[phx-value-id='#{id}']", "150 ml") |> render_click()
+      assert has_element?(view, "#prodotto .product-id", Discovery.current().foods[id]["name"])
+      refute has_element?(view, "#prodotto input[phx-click=whole]")
+      before = Kitchen.load(:home)
+      render_click(view, "whole", %{"id" => id})
+      assert Kitchen.load(:home) == before
+    end
+  end
+
   test "a product goes to the list or to the pantry from its sheet", %{conn: conn} do
     ready()
     view = open(conn, "?cerca=lievito alimentare")

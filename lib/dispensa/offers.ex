@@ -45,11 +45,17 @@ defmodule Dispensa.Offers do
     week = Kitchen.week_id(date)
     day = Date.day_of_week(date) - 1
     limit = Times.limit(Kitchen.meal_mode(body, week, {day, slot}))
-    stock = at_home(body, foods, date, today)
+    available = for_meal(body, foods, recipes, date, slot, today)
+    stock = Stock.with_staples(available)
     words = words(ask.query)
     says = if words == [], do: %{}, else: said(foods)
     free? = ask.with != [] or words != []
     asked? = &asked?(&1, ask.with, words, says)
+
+    shopping? = fn dish ->
+      missing = lacking(dish.parts, stock)
+      missing != [] and not Enum.any?(missing, &Stores.stock_only?(foods[&1], body["stores"]))
+    end
 
     # A dish has at least one product for each word.
     groups =
@@ -66,7 +72,7 @@ defmodule Dispensa.Offers do
         ),
       shop:
         if(not ask.home,
-          do: [count: @shop, only: &(asked?.(&1) and not stocked?(&1.parts, stock))]
+          do: [count: @shop, only: &(asked?.(&1) and shopping?.(&1))]
         )
     ]
 
@@ -79,6 +85,13 @@ defmodule Dispensa.Offers do
           options = Keyword.merge(common, options)
 
           key = Kitchen.key({day, slot})
+          # A pantry search can size the serving to what is left. A search
+          # with shopping already reserves the locked meals in Menu.
+          body =
+            if options[:home] && body["stores"]["strict"],
+              do: %{body | "stock" => available},
+              else: body
+
           {list, Kitchen.ideas(body, week, key, foods, recipes, today, options)}
         end,
         timeout: :infinity
@@ -168,6 +181,31 @@ defmodule Dispensa.Offers do
   def counted(body, foods, date, today) do
     hints = Costs.planning(body, foods, Kitchen.week_id(date), today)
     Stock.on_day(body["stock"], Date.day_of_week(date) - 1, hints)
+  end
+
+  @doc """
+  Stock available per serving for a substitution. For products that cannot
+  be bought, reserve the other meals and include a linked, unlogged lunch.
+  """
+  def for_meal(body, foods, recipes, date, slot, today) do
+    stock = counted(body, foods, date, today)
+
+    if body["stores"]["strict"] == true and slot != nil do
+      double = Kitchen.replaces_lunch?(body, date, slot)
+      selected = if double, do: [{date, slot}, Kitchen.follower(date)], else: [{date, slot}]
+      reserved = Kitchen.reserved(body, recipes, today, selected)
+      usable = if double, do: counted(body, foods, Date.add(date, 1), today), else: stock
+
+      for {id, qty} <- usable,
+          food = foods[id],
+          Stores.stock_only?(food, body["stores"]),
+          into: stock do
+        left = max(qty - (reserved[id] || 0), 0)
+        {id, if(double, do: Stock.quantity(left / 2), else: Stock.quantity(left))}
+      end
+    else
+      stock
+    end
   end
 
   @doc "What is at home for a meal of that date: the stock of `counted/4` and the staples."

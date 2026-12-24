@@ -74,6 +74,19 @@ defmodule Dispensa.PiecesTest do
     assert items["cotolette-vemondo"] == 100
   end
 
+  test "strict shops limit both the alternatives and their portions", %{kitchen: kitchen} do
+    id = "cotolette-vemondo"
+    items = %{"tempeh" => 300}
+    strict = put_in(kitchen.body["stores"]["strict"], true)
+    short = put_in(strict.body["stock"][id], 50)
+    enough = put_in(strict.body["stock"][id], 100)
+
+    refute id in Pieces.choices(short, items, "tempeh", ["tempeh", id])
+    assert id in Pieces.choices(enough, items, "tempeh")
+    assert Pieces.replace(enough, items, "tempeh", id) == %{id => 100}
+    assert Pieces.replace(kitchen, items, "tempeh", id) == %{id => 200}
+  end
+
   test "manual additions start with the serving printed on the label", %{kitchen: kitchen} do
     for {id, grams} <- [{"off-4335619023314", 75}, {"off-8003440136744", 4}] do
       assert Pieces.add(kitchen, %{}, id)[id] == grams

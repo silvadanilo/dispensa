@@ -5,7 +5,7 @@ defmodule Dispensa.OffersTest do
   """
   use ExUnit.Case, async: true
 
-  alias Dispensa.{Bands, Dishes, Kitchen, Kitchens, Offers, Planner, Stock, Times}
+  alias Dispensa.{Bands, Dishes, Invention, Kitchen, Kitchens, Offers, Planner, Stock, Times}
 
   # A Tuesday: half an hour for dinner, a quarter of an hour for lunch.
   @today ~D[2026-12-22]
@@ -84,6 +84,55 @@ defmodule Dispensa.OffersTest do
       assert main(first) == Enum.sort(Map.keys(@stock))
       assert Planner.stocked?(items(first), Stock.with_staples(@stock))
     end
+  end
+
+  test "a double dinner reserves two outside portions, even across weeks", c do
+    id = "cotolette-vemondo"
+    date = Date.end_of_week(@today)
+    tomorrow = Date.add(date, 1)
+    dinner = %{"id" => "original", "items" => Kitchens.plate("dinner")}
+
+    weeks = %{
+      Kitchen.week_id(date) => %{"meals" => %{"6-dinner" => dinner}, "seed" => 1},
+      Kitchen.week_id(tomorrow) => %{"meals" => %{}, "seed" => 1}
+    }
+
+    body =
+      body(%{id => 100, "riso" => 150, "funghi" => 300})
+      |> Map.put("weeks", weeks)
+      |> Map.put("stores", %{"strict" => true, "preferred" => ["Esselunga", "Tigros"]})
+
+    dish = %{
+      "id" => "saved-cutlet",
+      "name" => "Cotoletta con riso",
+      "items" => %{id => 100, "riso" => 70},
+      "seasoning" => [],
+      "minutes" => 15,
+      "steps" => ["Cuoci la cotoletta e il riso."]
+    }
+
+    {:ok, body} = Invention.save(body, dish, @today)
+    {:ok, double} = Kitchen.double(body, date, "dinner", c.recipes, true)
+    ask = %{date: date, home: false, with: [id]}
+    empty = %{home: [], longer: [], saved: [], shop: [], book: []}
+    assert find(c, double, ask) == empty
+
+    enough = put_in(double, ["stock", id], 200)
+    assert %{home: [_ | _], saved: [_]} = offers = find(c, enough, ask)
+    for offer <- offers.home ++ offers.shop ++ offers.saved, do: assert(items(offer)[id] == 100)
+
+    change = %{"after" => 200, "unit" => "g", "expiry" => Date.to_iso8601(date)}
+    expires = Map.put(enough, "imports", %{"sample" => %{"changes" => %{id => change}}})
+    assert find(c, expires, ask) == empty
+
+    other = %{"id" => "other", "items" => %{id => 100}, "pin" => true}
+    reserved = Kitchen.put_meal(enough, tomorrow, "dinner", other, c.recipes)
+    assert find(c, reserved, ask) == empty
+
+    logged =
+      Kitchen.put_meal(reserved, tomorrow, "dinner", Map.put(other, "done", true), c.recipes)
+
+    assert Offers.for_meal(logged, c.foods, c.recipes, date, "dinner", @today)[id] == 100
   end
 
   test "every dish is made with what is at home, in the quantity that is there", c do

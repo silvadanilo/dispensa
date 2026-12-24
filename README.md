@@ -42,6 +42,8 @@ Le frecce su ogni pezzo propongono un’alternativa che tiene conto di quello ch
 
 Con **Solo quello che ho in casa** l’elenco e le frecce usano soltanto le scorte, nelle quantità che ci sono, e cambiano insieme alle scorte. La pagina dice che cosa manca per il piatto già in programma, che resta finché non ne scegli un altro. L’interruttore resta come lo lasci. L’olio si considera in casa finché non lo conti tu.
 
+Con **Solo questi negozi**, le alternative di **Oggi** e **Inventa un piatto** usano prodotti di altri negozi solo se le scorte bastano. Tengono da parte le quantità previste per gli altri pasti dei prossimi 14 giorni e contano anche il pranzo collegato a una cena doppia. In **Spesa**, per sostituire un prodotto in più piatti, le scorte devono bastare per tutte le porzioni della lista, tenendo conto delle scadenze confermate.
+
 **Cucino doppio** mette la stessa cena nel pranzo del giorno dopo. **Mangiato** segna il pasto nel diario e scala le scorte.
 
 **Ho 15 minuti** dice quanto tempo c’è davvero: 5, 15 o 30 minuti, nessun limite, **Fuori** o **Salto**. Vale solo per quel giorno, per ogni settimana in quel giorno o sempre. Se il piatto non ci sta, ne arriva un altro. Se niente rispetta quel tempo, il pasto resta vuoto e la schermata lo spiega.
@@ -72,7 +74,7 @@ La lista parte da oggi e arriva a quattro giorni, a sette o a domenica. Un prodo
 
 **Cosa posso cucinare adesso** apre l’elenco dei piatti fatti solo con le scorte, per il prossimo pranzo o la prossima cena. In alto compaiono i prodotti da finire presto, ognuno con **Cosa ci faccio?**.
 
-Nella scheda di un prodotto ci sono i valori, il voto e **Usa per intero**. Con la spunta, quando il prodotto entra in un piatto si finisce tutta la confezione. È spenta in partenza e non compare per confezioni troppo grandi, senza peso noto o per i prodotti personali. [Regole e limiti](docs/CUCINA_CON_LE_SCORTE.md#usa-per-intero).
+Nella scheda di un prodotto ci sono i valori, il voto e **Usa per intero**. Con la spunta, quando il prodotto entra in un piatto si finisce tutta la confezione. È spenta in partenza e non compare per prodotti personali, confezioni senza peso noto, troppo grandi o incompatibili con la dose del piatto. Per esempio, il menù usa 10 ml di salsa di soia anche se la bottiglia è da 150 ml. [Regole e limiti](docs/CUCINA_CON_LE_SCORTE.md#usa-per-intero).
 
 ## Prodotti e voti
 
