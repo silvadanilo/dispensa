@@ -170,7 +170,11 @@ defmodule Dispensa.Discovery.ArchiveRecovery do
     n = raw["nutriments"] || %{}
 
     food =
-      for {key, off} <- Map.merge(@macros, @details), v = number(n[off]), into: %{}, do: {key, v}
+      for {key, off} <- Map.merge(@macros, @details),
+          exact?(n, off),
+          v = number(n[off]),
+          into: %{},
+          do: {key, v}
 
     missing = for key <- ~w(kcal protein carbs fat), is_nil(food[key]), do: key
 
@@ -195,6 +199,12 @@ defmodule Dispensa.Discovery.ArchiveRecovery do
         end
     end
   end
+
+  # "< 0.1 g" is a limit, not a measurement: leave it unknown, as
+  # `Dispensa.Nutrients.from_off/1` does. A photo table carries no modifier.
+  defp exact?(n, "salt_100g"), do: exact?(n["salt_modifier"]) and exact?(n["sodium_modifier"])
+  defp exact?(n, off), do: exact?(n[String.replace_suffix(off, "_100g", "_modifier")])
+  defp exact?(modifier), do: modifier in [nil, "", "="]
 
   defp number(v) when is_number(v) and v >= 0, do: round2(v)
 

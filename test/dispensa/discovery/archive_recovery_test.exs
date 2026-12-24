@@ -392,4 +392,17 @@ defmodule Dispensa.Discovery.ArchiveRecoveryTest do
       assert p + c + f + (food["salt"] || 0) <= 105.05, food["id"]
     end
   end
+
+  test "a figure declared as a limit is not a measurement" do
+    assert {:ok, %{"salt" => 1.1}, _} = read()
+
+    for modifier <- [%{"salt_modifier" => "<"}, %{"sodium_modifier" => "≤"}] do
+      assert {:ok, food, _} = read(%{}, modifier)
+      refute Map.has_key?(food, "salt")
+    end
+
+    assert {:ok, food, _} = read(%{}, %{"fiber_100g" => 0.5, "fiber_modifier" => "<"})
+    refute Map.has_key?(food, "fiber")
+    assert refused(%{}, %{"fat_modifier" => "~"}) == [:missing_nutrition]
+  end
 end
