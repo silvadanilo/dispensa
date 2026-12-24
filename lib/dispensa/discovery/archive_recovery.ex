@@ -74,6 +74,12 @@ defmodule Dispensa.Discovery.ArchiveRecovery do
             do: Map.put(food, "unit_inferred", true),
             else: food
         end)
+        |> then(fn food ->
+          # Values left out on purpose must not come back from OFF.
+          if :photo_table in rules or :detail_dropped in rules,
+            do: Map.put(food, "nutrition_revision", raw["last_modified_t"]),
+            else: food
+        end)
         |> Map.put("estimated", Enum.any?(rules, &(&1 in estimates())))
 
       {:ok, food, %{rules: rules, strict: Enum.all?(rules, &(&1 in plain()))}}

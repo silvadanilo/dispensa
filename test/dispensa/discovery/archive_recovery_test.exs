@@ -2,7 +2,7 @@ defmodule Dispensa.Discovery.ArchiveRecoveryTest do
   use ExUnit.Case, async: true
 
   alias Dispensa.{Bands, Discovery.ArchiveBrands, Discovery.ArchiveRefusals}
-  alias Dispensa.Discovery.{ArchiveCatalog, ArchivePhotos, ArchiveRecovery}
+  alias Dispensa.Discovery.{ArchiveCatalog, ArchivePhotos, ArchiveRecovery, Enrichment}
 
   @words MapSet.new(
            ~w(farina frumento acqua sale olio girasole ceci cipolla spezie lievito zucchero mele)
@@ -332,6 +332,31 @@ defmodule Dispensa.Discovery.ArchiveRecoveryTest do
       assert t["unit"] in ~w(g ml) and is_integer(t["revision"])
       assert abs(t["kj"] / 4.184 - v["kcal"]) <= max(3, v["kcal"] * 0.03), code
       assert ArchivePhotos.url(code, ArchivePhotos.tables()) =~ "nutrition"
+    end
+  end
+
+  test "nutrients left out of a reading never come back from Open Food Facts" do
+    foods = Dispensa.Kitchen.catalog("catalog")
+
+    closed =
+      for {_, %{"nutrition_note" => note, "barcode" => code} = f} <- foods,
+          f["archive"],
+          Map.has_key?(ArchivePhotos.tables(), code) or note =~ "omesso: nella fonte",
+          do: f
+
+    corn_oil = foods["off-8030582000190"]
+    assert corn_oil in closed
+    refute corn_oil["fiber"]
+    assert Enum.any?(closed, &(&1["nutrition_note"] =~ "omesso: nella fonte"))
+
+    for food <- closed do
+      cards = %{food["id"] => food}
+      assert Enrichment.due(%{foods: cards, enrichment: %{}}, 100) == [], food["id"]
+
+      supplement =
+        Map.merge(%{"fiber" => 5.7, "salt" => 1.0, "sugars" => 9.0, "saturated" => 9.0}, food)
+
+      assert Enrichment.merge(cards, %{food["barcode"] => supplement}) == cards, food["id"]
     end
   end
 end

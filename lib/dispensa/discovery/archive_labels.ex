@@ -115,6 +115,9 @@ defmodule Dispensa.Discovery.ArchiveLabels do
   # Older readings predate the revision field on the exported product.
   def reviewed?(%{"label_revision" => revision}) when is_integer(revision), do: true
 
+  # A table read on a photo, or a wrong OFF detail left out by the recovery.
+  def reviewed?(%{"nutrition_revision" => revision}) when is_integer(revision), do: true
+
   def reviewed?(%{"archive" => true, "barcode" => code, "nutrition_note" => _}),
     do: is_map_key(@labels, code)
 
