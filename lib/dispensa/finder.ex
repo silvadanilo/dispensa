@@ -22,12 +22,24 @@ defmodule Dispensa.Finder do
   end
 
   @doc "Whether every word of the query is in the name, brand, kind or code of a product."
-  def fits?(food, words) when is_list(words) do
-    text = text(food)
-    Enum.all?(words, &has?(text, &1))
+  def fits?(food, words) when is_list(words), do: fits?(food, words, false)
+  def fits?(food, query), do: fits?(food, words(query))
+
+  defp fits?(food, words, exact_codes) do
+    names = [food["name"], food["brand"], Bands.info(food).label, food["search_name"]]
+    codes = [food["asin"], reference(food) | food["article_codes"] || []]
+
+    if exact_codes do
+      text = join(names)
+      codes = for code <- codes, is_binary(code), do: plain(code)
+      Enum.all?(words, &(&1 in codes or has?(text, &1)))
+    else
+      text = join(names ++ codes)
+      Enum.all?(words, &has?(text, &1))
+    end
   end
 
-  def fits?(food, query), do: fits?(food, words(query))
+  defp join(fields), do: fields |> Enum.reject(&is_nil/1) |> Enum.join(" ") |> plain()
 
   @doc """
   Whether a word of a query is in a text: as typed, or as a whole word with the
@@ -62,21 +74,6 @@ defmodule Dispensa.Finder do
   def reference(%{"archive" => true, "id" => "off-" <> code}), do: code
   def reference(_), do: nil
 
-  defp text(food) do
-    info = Bands.info(food)
-
-    [
-      food["name"],
-      food["brand"],
-      info.label,
-      food["asin"],
-      reference(food) | food["article_codes"] || []
-    ]
-    |> Enum.reject(&is_nil/1)
-    |> Enum.join(" ")
-    |> plain()
-  end
-
   @doc "The products that match, best first. Without a word there is nothing to look for."
   def search(foods, query, opts \\ []) do
     case words(query) do
@@ -86,10 +83,11 @@ defmodule Dispensa.Finder do
       words ->
         preferred = opts[:preferred] || []
         stock = opts[:stock] || %{}
+        exact_codes = Keyword.get(opts, :exact_codes, false)
 
         for {id, food} <- foods,
             is_nil(food["duplicate_of"]),
-            fits?(food, words) do
+            fits?(food, words, exact_codes) do
           {rank(food, words, preferred, (stock[id] || 0) > 0), id, food}
         end
         |> Enum.sort()

@@ -179,16 +179,19 @@
         />
         <button class="round" aria-label="Aggiungi"><.icon name="plus" /></button>
       </form>
-      <div :if={found(assigns) != []} class="chips pad found">
+      <% results = found(assigns) %>
+      <div :if={results != []} class="chips pad found">
         <button
-          :for={{id, food} <- found(assigns)}
+          :for={food <- Enum.take(results, @product_limit)}
           type="button"
-          class="chip quiet"
+          class="chip quiet named"
           phx-click="list-add"
-          phx-value-id={id}
+          phx-value-id={food["id"]}
         >
           {Bands.short(food, 40)}
+          <small>{ProductParts.place(food)}</small>
         </button>
+        <ProductParts.more_products total={length(results)} limit={@product_limit} />
       </div>
     </section>
 

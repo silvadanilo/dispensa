@@ -92,7 +92,7 @@
 .wait{padding:22px 0}
 .amount{display:flex;align-items:center;gap:4px;border-bottom:1px solid var(--line);padding-bottom:8px}
 .amount .pack{width:38px;height:38px;margin-right:6px}
-.amount .text{flex:1;min-width:0;display:grid}
+.amount .text{flex:1;min-width:0;display:grid;overflow-wrap:anywhere}
 .amount .text b{font-size:16px;line-height:1.2;font-weight:600}
 .amount .text small{color:var(--muted)}
 .amount input:not([type=checkbox]){width:62px;min-height:44px;padding:4px;text-align:center;font-weight:700;border-radius:10px}
@@ -103,6 +103,9 @@
 .ingredients li{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--line);font-size:15px}
 .ingredients b{flex:none}
 
+@media(max-width:359px){
+  #quantita .amount .pack{display:none}
+}
 @media(min-width:900px){
   .band{height:108px}
   .act{bottom:0}

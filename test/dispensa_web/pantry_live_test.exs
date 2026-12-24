@@ -85,6 +85,24 @@ defmodule DispensaWeb.PantryLiveTest do
     assert has_element?(view, "a[href='/prodotti?cerca=zzzz']")
   end
 
+  test "more pantry results keep the stock unchanged and reset with the search", %{conn: conn} do
+    ready()
+    view = open(conn)
+    search = fn q -> view |> form("#cerca-casa", query: q) |> render_change() end
+    add = "button[phx-click=add][phx-value-id=alpro-cacao]"
+    more = "button[phx-click=more-products]"
+    search.("alpro")
+    refute has_element?(view, add)
+    view |> element(more) |> render_click()
+    assert has_element?(view, add, "Bevanda di soia al cacao")
+    search.("alpro plant protein chocolate")
+    assert has_element?(view, add)
+    refute has_element?(view, more)
+    search.("alpro")
+    refute has_element?(view, add)
+    assert body()["stock"] == @stock
+  end
+
   test "a product without a yield opens the weight form without changing stock", %{conn: conn} do
     ready()
     view = open(conn)
