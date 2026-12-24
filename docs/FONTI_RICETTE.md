@@ -217,3 +217,62 @@ Tre letture con la chiave di sviluppo pubblica il 22/12/2026. Si riportano solo 
 2. Ricontrollare ingredienti, alternative, condimenti e passaggi. Una categoria vegana, un link di raccolta o il nome di un prodotto possono essere fuorvianti.
 3. Definire ruoli e quantità per porzione, resa, peso secco o sgocciolato, differenza tra ml e g, tempo attivo, cottura e riposo. Rifiutare conversioni senza evidenza. Scrivere istruzioni autonome e calcolare i nutrienti sulle etichette della cucina.
 4. Provare gli estremi delle porzioni e le sostituzioni in cucina. Registrare consistenza, sapore, tempo e resa misurati. Le prove automatiche verificano i vincoli. Per queste varianti l’assaggio è ancora da fare.
+
+## Tabelle per le scelte del proprietario
+
+Consultate il 24 dicembre 2026 per i prodotti senza valori in etichetta. I numeri sono per 100 g o 100 ml di parte che si mangia, copiati nel file delle [scelte](../priv/discovery/owner-choices-20261224.json). Fonti: [CREA, Tabelle di composizione degli alimenti](https://www.alimentinutrizione.it) e [USDA FoodData Central](https://fdc.nal.usda.gov) (dati di pubblico dominio). Il pepe rosa usa la voce del pepe nero.
+
+- [CREA, pomodori maturi freschi](https://www.alimentinutrizione.it/tabelle-nutrizionali/006610): 2 schede
+- [CREA, pomodori pelati](https://www.alimentinutrizione.it/tabelle-nutrizionali/006680): 2 schede
+- [CREA, kaki freschi](https://www.alimentinutrizione.it/tabelle-nutrizionali/007090): 1 scheda
+- [CREA, melagrane fresche](https://www.alimentinutrizione.it/tabelle-nutrizionali/007100): 1 scheda
+- [CREA, mele fresche](https://www.alimentinutrizione.it/tabelle-nutrizionali/007120): 1 scheda
+- [CREA, mele disidratate](https://www.alimentinutrizione.it/tabelle-nutrizionali/007190): 2 schede
+- [CREA, pere fresche](https://www.alimentinutrizione.it/tabelle-nutrizionali/007260): 1 scheda
+- [CREA, pesche fresche con buccia](https://www.alimentinutrizione.it/tabelle-nutrizionali/007290): 2 schede
+- [CREA, prugne secche](https://www.alimentinutrizione.it/tabelle-nutrizionali/007370): 1 scheda
+- [CREA, ananas fresco](https://www.alimentinutrizione.it/tabelle-nutrizionali/007460): 1 scheda
+- [CREA, banane fresche](https://www.alimentinutrizione.it/tabelle-nutrizionali/007510): 1 scheda
+- [CREA, mango fresco](https://www.alimentinutrizione.it/tabelle-nutrizionali/007590): 1 scheda
+- [CREA, datteri secchi](https://www.alimentinutrizione.it/tabelle-nutrizionali/007630): 2 schede
+- [CREA, mirtilli freschi](https://www.alimentinutrizione.it/tabelle-nutrizionali/007760): 1 scheda
+- [CREA, succo fresco di arance rosse](https://www.alimentinutrizione.it/tabelle-nutrizionali/008012): 1 scheda
+- [CREA, limoni freschi](https://www.alimentinutrizione.it/tabelle-nutrizionali/008030): 2 schede
+- [CREA, succo di limone](https://www.alimentinutrizione.it/tabelle-nutrizionali/008040): 2 schede
+- [CREA, castagne](https://www.alimentinutrizione.it/tabelle-nutrizionali/008520): 1 scheda
+- [CREA, mandorle dolci secche](https://www.alimentinutrizione.it/tabelle-nutrizionali/008540): 1 scheda
+- [CREA, nocciole secche](https://www.alimentinutrizione.it/tabelle-nutrizionali/008550): 1 scheda
+- [CREA, pistacchi](https://www.alimentinutrizione.it/tabelle-nutrizionali/008600): 1 scheda
+- [CREA, succo di frutta](https://www.alimentinutrizione.it/tabelle-nutrizionali/008930): 4 schede
+- [CREA, marmellata](https://www.alimentinutrizione.it/tabelle-nutrizionali/204500): 6 schede
+- [CREA, vino da pasto bianco](https://www.alimentinutrizione.it/tabelle-nutrizionali/405010): 7 schede
+- [CREA, vino da pasto rosso](https://www.alimentinutrizione.it/tabelle-nutrizionali/405020): 13 schede
+- [CREA, liquori da dessert](https://www.alimentinutrizione.it/tabelle-nutrizionali/407010): 1 scheda
+- [CREA, spumante](https://www.alimentinutrizione.it/tabelle-nutrizionali/409000): 4 schede
+- [USDA, birra comune](https://fdc.nal.usda.gov/food-details/168746/nutrients): 117 schede
+- [USDA, zenzero fresco](https://fdc.nal.usda.gov/food-details/169231/nutrients): 1 scheda
+- [USDA, alloro secco](https://fdc.nal.usda.gov/food-details/170917/nutrients): 1 scheda
+- [USDA, semi di carvi](https://fdc.nal.usda.gov/food-details/170918/nutrients): 1 scheda
+- [USDA, semi di cumino](https://fdc.nal.usda.gov/food-details/170923/nutrients): 1 scheda
+- [USDA, curry in polvere](https://fdc.nal.usda.gov/food-details/170924/nutrients): 4 schede
+- [USDA, zenzero in polvere](https://fdc.nal.usda.gov/food-details/170926/nutrients): 1 scheda
+- [USDA, maggiorana secca](https://fdc.nal.usda.gov/food-details/170928/nutrients): 1 scheda
+- [USDA, pepe nero](https://fdc.nal.usda.gov/food-details/170931/nutrients): 4 schede
+- [USDA, peperoncino in polvere](https://fdc.nal.usda.gov/food-details/170932/nutrients): 2 schede
+- [USDA, zafferano](https://fdc.nal.usda.gov/food-details/170934/nutrients): 5 schede
+- [USDA, salvia secca](https://fdc.nal.usda.gov/food-details/170935/nutrients): 2 schede
+- [USDA, timo secco](https://fdc.nal.usda.gov/food-details/170938/nutrients): 1 scheda
+- [USDA, semi di anice](https://fdc.nal.usda.gov/food-details/171316/nutrients): 3 schede
+- [USDA, origano secco](https://fdc.nal.usda.gov/food-details/171328/nutrients): 1 scheda
+- [USDA, paprika](https://fdc.nal.usda.gov/food-details/171329/nutrients): 1 scheda
+- [USDA, rosmarino secco](https://fdc.nal.usda.gov/food-details/171333/nutrients): 3 schede
+- [USDA, caffè espresso pronto](https://fdc.nal.usda.gov/food-details/171891/nutrients): 167 schede
+- [USDA, caffè solubile in polvere](https://fdc.nal.usda.gov/food-details/171893/nutrients): 3 schede
+- [USDA, birra ad alta gradazione](https://fdc.nal.usda.gov/food-details/171906/nutrients): 27 schede
+- [USDA, tè verde pronto](https://fdc.nal.usda.gov/food-details/171917/nutrients): 7 schede
+- [USDA, curcuma in polvere](https://fdc.nal.usda.gov/food-details/172231/nutrients): 1 scheda
+- [USDA, tè nero pronto](https://fdc.nal.usda.gov/food-details/173227/nutrients): 5 schede
+- [USDA, tisana pronta](https://fdc.nal.usda.gov/food-details/173232/nutrients): 63 schede
+- [USDA, caffè con cicoria, pronto](https://fdc.nal.usda.gov/food-details/174134/nutrients): 4 schede
+- [USDA, surrogato di caffè ai cereali, pronto](https://fdc.nal.usda.gov/food-details/174139/nutrients): 3 schede
+- [USDA, vodka](https://fdc.nal.usda.gov/food-details/174818/nutrients): 2 schede

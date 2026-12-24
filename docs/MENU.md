@@ -198,7 +198,20 @@ I recuperi sono arrivati in tre passaggi:
 
 Le letture delle foto stanno in due file ([diciture](../priv/discovery/off-photo-claims-20261224.json), [tabelle](../priv/discovery/off-photo-tables-20261224.json)) e valgono solo per il codice e la revisione OFF letti. [ArchiveRefusals](../lib/dispensa/discovery/archive_refusals.ex) elenca con il motivo le schede respinte dopo una lettura a mano.
 
-Le 2.973 schede ancora fuori hanno uno o più ostacoli. Da soli ne fermano 1.778 questi: solo il tag vegano generico (509), valori assenti (251), energia incoerente (215), caffè, tè e infusi (202), energia pari a zero (196), respinte a mano (135), nome assente o illeggibile (105), unità sconosciuta (68), sale, massa o base impossibili (97). Le altre hanno più ostacoli insieme oppure cause più rare, come alcolici, integratori e ingredienti animali.
+La tabella si ferma a questi tre passaggi. Le 2.973 schede rimaste sono scese a 2.035 con le scelte descritte sotto.
+
+### Scelte del proprietario
+
+Il 24 dicembre 2026 il proprietario ha riletto l’elenco delle 2.973 schede e ha dato regole per tipo di prodotto: acqua, sale, caffè, tè, marmellate, frutta e frutta secca si aggiungono sempre; per spezie e frutta fresca vanno bene i valori di tabella; gli alcolici si registrano ma non si propongono mai. Ne sono entrate 938, tutte solo a mano: 364 caffè, tè e infusi, 209 fra birre, vini e liquori, 152 acque, 55 frutti, 34 spezie, 24 marmellate, 19 sali e altri 81 prodotti.
+
+[ArchiveChoices](../lib/dispensa/discovery/archive_choices.ex) legge le [scelte](../priv/discovery/owner-choices-20261224.json), una per codice e valida solo per la revisione OFF letta:
+
+- **Valori.** Quelli dell’etichetta quando ci sono e tornano. Altrimenti una voce delle [tabelle CREA e USDA](FONTI_RICETTE.md#tabelle-per-le-scelte-del-proprietario): succede per 494 schede, segnate come stima con il nome della voce. Acqua e sale puro non hanno bisogno di una tabella.
+- **Caffè, tè e tisane** sono la bevanda pronta, in millilitri e senza formato della confezione. Contare i grammi di polvere come se si mangiassero darebbe calorie false. I solubili restano in grammi di polvere.
+- **Alcolici.** Per le birre valgono le calorie dell’etichetta, se ci sono. La scheda avvisa che l’app non le propone.
+- **Regola vegana.** Un ingrediente animale nella lista esclude il prodotto anche se è stato scelto. Senza lista serve almeno la dichiarazione vegana su quel codice.
+
+Delle 2.035 schede ancora fuori, 1.239 hanno un solo ostacolo fra questi: solo il tag vegano generico (477), energia incoerente (196), valori assenti (184), respinte a mano (126), nome assente o illeggibile (105), unità sconosciuta (62), sale, massa o base impossibili (89). Le altre hanno più ostacoli insieme oppure cause più rare.
 
 `verify_off.exs` ha trovato un piatto per tutti i 151 nuovi prodotti dei menù. Il numero di piatti possibili non dice quanto spesso un prodotto compaia in una settimana.
 

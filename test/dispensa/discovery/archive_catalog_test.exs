@@ -15,7 +15,7 @@ defmodule Dispensa.Discovery.ArchiveCatalogTest do
     Stores
   }
 
-  alias Dispensa.Discovery.{ArchiveCatalog, ArchivePhotos, Enrichment, Screen}
+  alias Dispensa.Discovery.{ArchiveCatalog, ArchiveChoices, ArchivePhotos, Enrichment, Screen}
   alias DispensaWeb.Display
 
   @unit_warning "Unità mancante o discordante. Verifica se i valori sono per 100 g o 100 ml."
@@ -508,6 +508,7 @@ defmodule Dispensa.Discovery.ArchiveCatalogTest do
     for food <- Jason.decode!(File.read!("priv/products/off_auto.json")),
         "off-" <> code = food["id"],
         card = by_code[code],
+        not owner_choice?(card),
         second_reading?(food, card) do
       if table = photo_table(food) do
         for key <- ~w(kcal protein fat carbs salt sugars saturated fiber),
@@ -537,10 +538,13 @@ defmodule Dispensa.Discovery.ArchiveCatalogTest do
 
   defp photo_table(_), do: nil
 
+  # `ArchiveChoicesTest` checks these, whose values may come from a table.
+  defp owner_choice?(card), do: Map.has_key?(ArchiveChoices.choices(), card["code"])
+
   # Only the second reading can pass over a stored warning or a missing value.
   defp second_reading?(food, card) do
     not Map.has_key?(@photo_changes, card["code"]) and
-      (food["unit"] != card["unit"] or card["reason"] != nil or
+      (owner_choice?(card) or food["unit"] != card["unit"] or card["reason"] != nil or
          Enum.any?(
            ~w(kcal protein fat carbs salt sugars saturated fiber),
            &(card[&1] != food[&1])
@@ -786,8 +790,12 @@ defmodule Dispensa.Discovery.ArchiveCatalogTest do
     assert chocolate["polyols"] == 38.8
     assert chocolate["carbs"] >= chocolate["polyols"]
 
-    for code <- ~w(8006440013596 8005120226448 20634629 8056459024069 8011515953059 10558676),
+    for code <- ~w(20634629 10558676),
         do: refute(foods["off-" <> code])
+
+    # Kept by the owner on 24/12/2026, by hand and with their own warning.
+    for code <- ~w(8006440013596 8005120226448 8056459024069 8011515953059),
+        do: assert(foods["off-" <> code]["manual_only"])
   end
 
   test "requests respect the new serving sizes, cooking, exclusions, shops and votes" do

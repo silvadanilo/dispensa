@@ -408,7 +408,7 @@ defmodule DispensaWeb.ProductsLiveTest do
 
     foods = Discovery.current().foods
 
-    assert Stores.counts(foods)["MD"] == 70
+    assert Stores.counts(foods)["MD"] == 78
 
     assert [%{"barcode" => "4058094300502"} = food] =
              Enum.filter(Map.values(foods), &(&1["barcode"] == "4058094300502"))
@@ -434,7 +434,7 @@ defmodule DispensaWeb.ProductsLiveTest do
     view |> element("button[phx-click=archive-open]") |> render_click()
     assert has_element?(view, "#prodotto", "MD")
     refute has_element?(view, "#nuovo")
-    view = open(conn, "?vista=archivio&negozio=MD&cerca=8019730089683")
+    view = open(conn, "?vista=archivio&negozio=MD&cerca=8019730052564")
     assert has_element?(view, "button[phx-click=archive-open]", "Da completare")
     view |> element("button[phx-click=archive-open]") |> render_click()
     assert has_element?(view, "#nuovo select[name=store] option[value=MD][selected]")
@@ -517,7 +517,7 @@ defmodule DispensaWeb.ProductsLiveTest do
     render_click(view, "archive-open", %{"code" => "8030582509570"})
     refute has_element?(view, "#nuovo")
 
-    view = card(conn, "0070177234676")
+    view = card(conn, "8000846002048")
     # The unit is not on the card: it is asked, not guessed.
     assert has_element?(view, "#nuovo select[name=unit] option[value=''][selected]")
     assert has_element?(view, "#nuovo input[name=pack][value='']")

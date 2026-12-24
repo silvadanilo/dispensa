@@ -23,8 +23,11 @@ defmodule Dispensa.Discovery.ArchiveRecovery do
   @doc """
   Returns `{:ok, food, facts}` or `{:error, obstacles}`. `facts` lists the
   rules applied and says whether the card is `strict` enough for a role.
+
+  With `form: false` a person has already established that the product is a food
+  eaten as it is weighed. Every other proof is still required.
   """
-  def read(item, raw, words) do
+  def read(item, raw, words, opts \\ []) do
     {raw, photo_unit} = ArchivePhotos.with_table(raw, item["code"])
     label = Barcode.draft(raw, item["code"])
     texts = raw |> panels() |> Enum.reject(&garbled?(&1, raw, words))
@@ -36,7 +39,11 @@ defmodule Dispensa.Discovery.ArchiveRecovery do
     unit = photo_unit(photo_unit, label) || unit(raw, label, measured, name || "", text)
     photo = ArchivePhotos.claim(item["code"], raw["last_modified_t"])
     vegan = vegan(name || "", item["brand"] || label["brand"], texts, raw, words, photo)
-    form = form(name || "", text, raw, measured, unit)
+
+    form =
+      if Keyword.get(opts, :form, true),
+        do: form(name || "", text, raw, measured, unit),
+        else: {:ok, %{}, [:owner_food], []}
 
     obstacles =
       [
@@ -573,6 +580,9 @@ defmodule Dispensa.Discovery.ArchiveRecovery do
       name =~
         ~r/\b(?:leche|mantequilla|queso|joghurt|quark|sahne|chorizo|salami|collagen\w*|honig|melk|kaas|mjölk|egg)\b/iu
   end
+
+  @doc "First legible list of ingredients of the record, or an empty text."
+  def panel(raw), do: raw |> panels() |> List.first() || ""
 
   defp panels(raw) do
     for key <- ~w(ingredients_text_it ingredients_text),

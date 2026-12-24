@@ -5,7 +5,15 @@ defmodule Dispensa.Discovery.ArchiveCatalog do
   No connection to a kitchen, the network or an AI model.
   """
   alias Dispensa.{Bands, Barcode, Breakfasts, Plates, Stores}
-  alias Dispensa.Discovery.{Archive, ArchiveForms, ArchiveLabels, ArchiveRecovery, Screen}
+
+  alias Dispensa.Discovery.{
+    Archive,
+    ArchiveChoices,
+    ArchiveForms,
+    ArchiveLabels,
+    ArchiveRecovery,
+    Screen
+  }
 
   @fields ~w(name brand ingredients allergens traces gluten unit pack kcal protein fat carbs salt saturated sugars fiber)
 
@@ -67,8 +75,20 @@ defmodule Dispensa.Discovery.ArchiveCatalog do
 
   # The manual catalogue accepts any identified vegan food with a reliable
   # table. A role needs facts read as they are, with the ordinary limits.
+  # The products chosen by the owner come first, and only by hand.
   defp recover(item, raw, words, {status, detail} = refused) do
-    case ArchiveRecovery.read(item, raw, words) do
+    case ArchiveChoices.read(item, raw) do
+      {:ok, read, rule} ->
+        with {:ok, food} <- manual(recovered(item, read)),
+             do: {{:ok, food}, %{rules: [rule], before: [status, detail]}}
+
+      choice ->
+        reread(item, raw, words, refused, form: choice != :form)
+    end
+  end
+
+  defp reread(item, raw, words, {status, detail} = refused, opts) do
+    case ArchiveRecovery.read(item, raw, words, opts) do
       {:ok, read, %{rules: rules, strict: strict}} ->
         food = recovered(item, read)
         role = if strict and is_nil(nutrition_issue(food, raw)), do: menu_role(food, raw)
