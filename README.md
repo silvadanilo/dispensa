@@ -284,7 +284,11 @@ Produzione: [Dispensa](https://dispensa.html5.it). Dal ramo `master` basta esegu
 git push origin master
 ```
 
-Il [workflow di GitHub Actions](https://github.com/silvadanilo/dispensa/actions/workflows/dokku-deploy.yml) esegue `mix format --check-formatted` e l’intera suite di `mix test` su pull request e push verso `master`. I test sono distribuiti in quattro partizioni parallele, ciascuna con il proprio PostgreSQL. La cache conserva le dipendenze scaricate e compilate prima di compilare l’applicazione, con una chiave che comprende la piattaforma, le versioni di Erlang ed Elixir, `mix.exs`, `mix.lock` e la configurazione. Se manca la cache, le dipendenze vengono scaricate e compilate normalmente. Su push a `master`, solo dopo il successo di tutte le partizioni e del controllo di formattazione, il workflow invia lo stesso commit a Dokku e verifica che `/health` risponda `ok` via HTTPS. Anche un merge su `master` avvia il deploy. Per correggere una versione già pubblicata, crea un commit di revert e fai push normalmente.
+Il [workflow di GitHub Actions](https://github.com/silvadanilo/dispensa/actions/workflows/dokku-deploy.yml) controlla la formattazione e avvia l’intera suite di `mix test` in quattro partizioni parallele. Ogni runner avvia PostgreSQL 18 mentre prepara Elixir. Una nuova revisione della stessa pull request annulla l’esecuzione precedente.
+
+La CI conserva separatamente le dipendenze compilate e la compilazione di Dispensa. La chiave comprende piattaforma, versioni di Erlang ed Elixir, `mix.exs`, `mix.lock` e configurazione. Mix verifica il lockfile e ricompila i moduli interessati dalle modifiche. A cache vuota ricostruisce tutto.
+
+Su push o merge verso `master`, dopo il successo delle quattro partizioni, GitHub invia il commit verificato a Dokku e controlla che `/health` risponda `ok` via HTTPS. I push che modificano solo `README.md`, `AGENTS.md` o file Markdown in `docs/` saltano il workflow. Le pull request verso `master` eseguono sempre i controlli. Per correggere una versione già pubblicata, crea un commit di revert e fai push normalmente.
 
 La sessione che fa il push deve avere solo accesso in scrittura a GitHub. La chiave privata è nel secret Actions `DOKKU_SSH_PRIVATE_KEY`. Sulla VPS la riga `github-actions-dispensa` in `/home/dokku/.ssh/authorized_keys` limita la chiave al comando `git-receive-pack 'dispensa'`. La chiave pubblica del server è in [`.github/dokku_known_hosts`](.github/dokku_known_hosts).
 
