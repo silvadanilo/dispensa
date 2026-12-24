@@ -196,6 +196,26 @@ defmodule Dispensa.DynamicRecipes.Templates do
       roles: [sweet_bread: 65, banana: 60, drink: 35, nuts: 10, oil: 4]
     },
     %{
+      id: "pastina-legumi",
+      slots: @main,
+      mode: "express",
+      minutes: 5,
+      total: 20,
+      roles: [small_pasta: 60, legume: 170, oil: 8],
+      required: [:small_pasta, :legume],
+      flexible: true
+    },
+    %{
+      id: "pasta-cremosa",
+      slots: @main,
+      mode: "express",
+      minutes: 5,
+      total: 20,
+      roles: [pasta: 90, vegetable: 150, cooking_cream: 50],
+      required: [:pasta, :vegetable, :cooking_cream],
+      flexible: true
+    },
+    %{
       id: "pasta-legumi",
       slots: @main,
       mode: "cook",
@@ -293,7 +313,13 @@ defmodule Dispensa.DynamicRecipes.Templates do
     do: fruit != "banana"
 
   def accepts?(id, :vegetable, label)
-      when id in ["tempeh-contorno", "burger-contorno", "pasta-limone", "cereali-verdure"],
+      when id in [
+             "tempeh-contorno",
+             "burger-contorno",
+             "pasta-limone",
+             "pasta-cremosa",
+             "cereali-verdure"
+           ],
       do: label == "broccoli"
 
   def accepts?("crema-legumi", :legume, pulse), do: pulse in ["ceci", "cannellini"]
@@ -330,7 +356,7 @@ defmodule Dispensa.DynamicRecipes.Templates do
 
   # In these dishes one waits for the pasta, so one that boils in less time is
   # worth as much on the total. A ragù takes longer than any pasta.
-  @pasta_waits ~w(pasta-carciofi pasta-hummus pasta-legumi pasta-limone pasta-pesto
+  @pasta_waits ~w(pasta-carciofi pasta-cremosa pasta-hummus pasta-legumi pasta-limone pasta-pesto
     pasta-pomodoro pasta-tofu)
 
   @doc "Minutes of the dish made with these foods."
@@ -347,9 +373,9 @@ defmodule Dispensa.DynamicRecipes.Templates do
 
   # The label can be more generic than the product: "verdure miste" for green
   # beans. The name decides how long it cooks.
-  defp timing(%{role: role, label: label, name: name}) do
+  defp timing(%{role: role, label: label, name: name} = part) do
     %{
-      minutes: Components.minutes(role, "#{name} #{label}"),
+      minutes: part[:minutes] || Components.minutes(role, "#{name} #{label}"),
       cut: Components.fetch!(role).cut
     }
   end

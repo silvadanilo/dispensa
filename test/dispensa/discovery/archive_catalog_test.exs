@@ -1,7 +1,20 @@
 defmodule Dispensa.Discovery.ArchiveCatalogTest do
   use ExUnit.Case, async: true
 
-  alias Dispensa.{Bands, Breakfasts, Discovery, Kitchen, Kitchens, Offers, Plan, Plates, Stores}
+  alias Dispensa.{
+    Bands,
+    Breakfasts,
+    Discovery,
+    DynamicRecipes,
+    Kitchen,
+    Kitchens,
+    Offers,
+    Plan,
+    Plates,
+    Portions,
+    Stores
+  }
+
   alias Dispensa.Discovery.{ArchiveCatalog, Screen}
   alias DispensaWeb.Display
 
@@ -123,6 +136,29 @@ defmodule Dispensa.Discovery.ArchiveCatalogTest do
     assert %{family: "cereali", role: :slow_grain} = info
     assert Plates.minutes(barley, info) > 30
     assert "barley" in Plan.containing(%{"barley" => barley}, ["glutine"])
+  end
+
+  test "the plant in a seed oil must agree across both fields, including other languages" do
+    oil = %{
+      @card
+      | "name" => "Olio di semi di arachidi",
+        "unit" => "ml",
+        "protein" => 0,
+        "carbs" => 0,
+        "fat" => 92,
+        "kcal" => 828
+    }
+
+    for text <- ["Olio di semi di arachide.", "Olio di arachidi"] do
+      card = %{oil | "ingredients" => text}
+      assert {:ok, food} = ArchiveCatalog.select(card, raw(card))
+      assert Bands.info(food).role == :oil
+    end
+
+    for text <- ["Olio di mais", "Huile de graines de tournesol.", "Olio di arachide e soia"] do
+      card = %{oil | "ingredients" => text}
+      assert :form = ArchiveCatalog.select(card, raw(card))
+    end
   end
 
   test "a short name cannot explain a sweetened cereal or a salty nut mix" do
@@ -371,7 +407,8 @@ defmodule Dispensa.Discovery.ArchiveCatalogTest do
         assert Plates.sizes(food, info) != []
         assert Enum.all?(Plates.sizes(food, info), &(&1 > 0))
       else
-        assert info.role in Breakfasts.roles()
+        assert info.role in Breakfasts.roles() or
+                 Enum.any?(DynamicRecipes.Templates.all(), &((&1.roles[info.role] || 0) > 0))
       end
     end
   end
@@ -475,6 +512,241 @@ defmodule Dispensa.Discovery.ArchiveCatalogTest do
         ] do
       refute match?({:ok, _}, ArchiveCatalog.select(card, Map.merge(data, changes)))
     end
+  end
+
+  test "an Italian exclusion also matches the original foreign panel" do
+    foods = Kitchen.catalog("catalog")
+
+    for {id, words} <- [
+          {"off-8001250019653", ~w(frumento lenticchie fave piselli)},
+          {"off-4061458024068", ~w(ceci sesamo aglio colza)},
+          {"off-4305720064865", ~w(frumento orzo)},
+          {"off-4335619087378", ~w(soia)},
+          {"off-20122522", ~w(spinaci pomodori)},
+          {"off-20047238", ~w(anacardi)},
+          {"off-8016419200278", ~w(piselli)},
+          {"off-8004350730039", ~w(frumento glutine)},
+          {"off-3560070218196", ~w(frumento grano)},
+          {"off-4056489631521", ~w(frumento riso)},
+          {"off-5055534301517", ~w(mandorle)},
+          {"off-8052747931842", ~w(mais riso)},
+          {"off-8001200043554", ~w(frumento glutine)},
+          {"off-8012666052608", ~w(soia)}
+        ],
+        word <- words do
+      assert id in Plan.containing(Map.take(foods, [id]), [word]), "#{word}: #{id}"
+    end
+  end
+
+  test "a pressed juice needs its full matching panel and a liquid unit" do
+    juice = %{
+      @card
+      | "name" => "Granatapfelsaft",
+        "ingredients" => "Granatapfelsaft",
+        "unit" => "ml",
+        "protein" => 0,
+        "carbs" => 12,
+        "fat" => 0,
+        "kcal" => 48
+    }
+
+    source = fn card -> Map.put(raw(card), "unknown_ingredients_n", 1) end
+    assert {:ok, food} = ArchiveCatalog.select(juice, source.(juice))
+    assert food["roles"] == [["fruit_juice", "succo di melagrana"]]
+
+    for changed <- [
+          %{juice | "ingredients" => "Granatapfelsaft, Sirup"},
+          %{juice | "unit" => "g"},
+          %{juice | "name" => "Granatapfelsaft Konzentrat"}
+        ] do
+      refute match?({:ok, _}, ArchiveCatalog.select(changed, source.(changed)))
+    end
+  end
+
+  test "dry soup pasta and cooking cream have specific recipes even when other packs rank first" do
+    foods = Kitchen.catalog("catalog")
+    recipes = Kitchen.catalog("recipes")
+    day = ~D[2027-01-11]
+    body = Kitchens.planned(Kitchen.initial(), %{"stores" => [], "favour" => []}, day)
+
+    for {id, template, amount, step} <- [
+          {"off-8001120895721", "pastina-legumi", 60, "legumi già cotti"},
+          {"off-8008845071119", "pastina-legumi", 60, "pastina a secco"},
+          {"off-8052747931842", "pastina-legumi", 60, "pastina a secco"},
+          {"off-8003712008632", "pasta-cremosa", 50, "senza farla bollire"},
+          {"off-4056489695417", "pasta-cremosa", 50, "broccoli"}
+        ] do
+      ask = %{query: "", with: [id], home: false}
+      assert [idea | _] = Offers.find(body, day, "lunch", foods, recipes, day, ask).shop
+      assert idea.recipe["template"] == template
+      assert idea.recipe["items"][id] == amount
+      assert Enum.join(idea.recipe["steps"]) =~ step
+      assert idea.recipe["total"] in [15, 20]
+      never = put_in(body, ["ratings", id], 1)
+      assert Offers.find(never, day, "lunch", foods, recipes, day, ask).shop == []
+    end
+
+    for text <- ["Semola di grano duro, zucchero", "Farina di grano duro, lievito"] do
+      card = %{
+        @card
+        | "name" => "Stelline",
+          "ingredients" => text,
+          "carbs" => 70,
+          "protein" => 11
+      }
+
+      assert :form = ArchiveCatalog.select(card, raw(card))
+    end
+  end
+
+  test "previously pantry-only snacks keep traces separate from their ingredients" do
+    foods = Kitchen.catalog("catalog")
+
+    for id <- ~w(ld-nutella kr-cornetti-di-lenticchie-bio-con-arachidi-150-g off-4056489126737) do
+      if id != "off-4056489126737" do
+        assert foods[id]["traces"] == "latte"
+        refute foods[id]["ingredients"] =~ "latte"
+      end
+
+      opts = %{requested: [{0, "snack"}], must: [MapSet.new([id])]}
+      assert Enum.any?(Breakfasts.candidates(foods, opts), fn {_, r} -> r["items"][id] end)
+    end
+  end
+
+  test "existing archive identities distinguish dry udon from unconfirmed products" do
+    foods = Kitchen.catalog("catalog")
+    udon = foods["off-4056489631521"]
+    assert %{eligible: true, role: :pasta} = info = Bands.info(udon)
+    assert hd(Plates.recipe([{udon, info, 90}])["steps"]) =~ "a secco"
+
+    for id <- ~w(off-4056489983507 off-8445290574527), do: refute(Bands.info(foods[id]).eligible)
+
+    for id <- ~w(off-8000003042009 off-8017070101027 off-8032077011490),
+        do: assert(foods[id]["gluten"])
+  end
+
+  test "the 150 g Mulan pack is heated in a water bath, not boiled like fresh pasta" do
+    foods = Kitchen.catalog("catalog")
+    id = "off-8053369401720"
+    food = foods[id]
+    assert %{role: :steamed_dumplings, band: "U"} = info = Bands.info(food)
+    assert food["pack"] == 150
+    assert food["nutrition_note"] =~ "750 W"
+    assert Plates.sizes(food, info) == [150]
+    assert Plates.minutes(food, info) == 10
+    assert Plates.at_home([150], food, info, 149) == []
+    refute Plates.base_fits?(info, Bands.info(foods["pane"]))
+    day = ~D[2027-01-11]
+    body = Kitchens.planned(Kitchen.initial(), %{"stores" => [], "favour" => []}, day)
+    ask = %{query: "", with: [id], home: false}
+    recipes = Kitchen.catalog("recipes")
+    assert [_ | _] = dishes = Offers.find(body, day, "lunch", foods, recipes, day, ask).shop
+
+    for idea <- dishes do
+      assert idea.meal["items"][id] == 150
+      assert map_size(idea.meal["items"]) >= 2
+      assert Enum.join(idea.recipe["steps"]) =~ "bagnomaria per 3–5 minuti"
+    end
+
+    stock = %{id => 150, "pomodorini" => 150}
+    home = Map.put(body, "stock", stock)
+
+    assert [_ | _] =
+             pantry = Map.values(DynamicRecipes.candidates(foods, home, true, %{use_food: id}))
+
+    for dish <- pantry do
+      assert dish["items"][id] == 150
+      assert Enum.join(dish["steps"]) =~ "bagnomaria"
+    end
+
+    assert Offers.find(
+             put_in(body, ["plan", "avoid"], ["sesamo"]),
+             day,
+             "lunch",
+             foods,
+             recipes,
+             day,
+             ask
+           ).shop == []
+  end
+
+  test "a dry bean has its own dose, soaking time and boiling instructions even in pantry recipes" do
+    foods = Kitchen.catalog("catalog")
+    id = "off-8001120722416"
+    dry = foods[id]
+    assert %{role: :dry_beans, family: "ceci"} = info = Bands.info(dry)
+    assert Enum.all?(Plates.sizes(dry, info), &(&1 in 60..80))
+    assert Display.serving(dry, info, 70) == "70 g a secco"
+    assert Plates.minutes(dry, info) == 840
+    assert id in Plan.named(foods, ["legumi"])
+
+    stock = %{id => 500, "pane" => 110, "off-8017104008537" => 300, "ld-pesto-basilico" => 90}
+    body = Map.put(Kitchen.initial(), "stock", stock)
+    opts = %{use_food: id}
+
+    for limit <- [5, 15, 30] do
+      assert DynamicRecipes.candidates(foods, body, true, Map.put(opts, :max_total, limit)) == %{}
+    end
+
+    assert [_ | _] = dishes = Map.values(DynamicRecipes.candidates(foods, body, true, opts))
+
+    for recipe <- dishes do
+      assert recipe["items"][id] == 70
+      assert recipe["total"] == 840
+      assert hd(recipe["steps"]) =~ "ammollo"
+      assert hd(recipe["steps"]) =~ "bollire in acqua nuova"
+    end
+
+    for {code, net, drained} <- [
+          {"8001120710857", 326, 285},
+          {"11077282", 340, 150},
+          {"8001120666956", 520, 260}
+        ] do
+      assert %{"pack" => ^drained, "drained_g" => ^drained, "net_g" => ^net} =
+               foods["off-" <> code]
+    end
+  end
+
+  test "neither a partial pack nor use_whole can create a fraction of a fixed serving" do
+    foods = Kitchen.catalog("catalog")
+
+    for {id, one, pack} <- [
+          {"off-20968588", 150, 150},
+          {"off-4335619145306", 80, 160},
+          {"cotolette-vemondo", 100, 100}
+        ] do
+      food = foods[id]
+      info = Bands.info(food)
+      sizes = Plates.sizes(food, info)
+      assert Plates.at_home(sizes, food, info, one - 1) == []
+      assert Plates.at_home(sizes, food, info, one + 13) == [one]
+      recipe = Plates.recipe([{food, info, one}])
+      ratio = Portions.ratio(2100, 100)
+      marked = %{id => true}
+      assert [] = Portions.options(recipe, foods, ratio, %{id => pack - 1}, marked)
+
+      assert [%{^id => ^pack}] =
+               Portions.options(recipe, foods, ratio, %{id => pack + 13}, marked)
+
+      assert Enum.all?(Portions.options(recipe, foods, ratio), &(rem(&1[id], one) == 0))
+
+      opts = %{use_food: id, max_total: 5}
+      body = Map.put(Kitchen.initial(), "stock", %{id => one, "pane" => 150})
+      assert [_ | _] = dishes = Map.values(DynamicRecipes.candidates(foods, body, true, opts))
+      assert Enum.all?(dishes, &(&1["total"] <= 5 and &1["items"][id] == one))
+      short = put_in(body, ["stock", id], one - 1)
+      assert %{} == DynamicRecipes.candidates(foods, short, true, opts)
+    end
+  end
+
+  test "a small pack of fresh berries does not make frozen fruit or preserves interchangeable" do
+    foods = Kitchen.catalog("catalog")
+
+    for code <- ~w(2117930005628 8033971900149 8058301760057) do
+      assert %{role: :fresh_fruit} = Bands.info(foods["off-" <> code])
+    end
+
+    for code <- ~w(8007213006524 8019730065199 8003170086203), do: refute(foods["off-" <> code])
   end
 
   test "Gias and Vemondo can actually be requested, with cooking, stock, votes and exclusions respected" do

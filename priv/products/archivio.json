@@ -7830,6 +7830,8 @@
     "barcode": "8053369401720",
     "name": "Ravioli di verdure al vapore",
     "brand": "Mulan",
+    "roles": [["steamed_dumplings", "ravioli di verdure al vapore"]],
+    "nutrition_note": "Etichetta su Open Food Facts, letta il 24/12/2026 (foto 3, 4 e 5). Prodotto vegano, 150 g. Cottura a bagnomaria 3–5 minuti oppure microonde 2 minuti a 750 W.",
     "store": "Bennet",
     "also_at": {},
     "unit": "g",

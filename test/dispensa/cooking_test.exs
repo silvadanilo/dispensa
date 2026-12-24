@@ -10,7 +10,7 @@ defmodule Dispensa.CookingTest do
   @instant ~w(bowl crema-legumi frutta-crema gallette insalata-cereali insalata-farro insalata-patate pane-frutta panino-edamame panino-hummus riso-mais tartine yogurt)
   @families @cook ++
               @instant ++
-              ~w(pasta-pesto pasta-hummus panino-burger pasta-pomodoro zuppa)
+              ~w(pasta-pesto pasta-hummus panino-burger pasta-pomodoro zuppa pastina-legumi pasta-cremosa)
 
   setup_all do
     %{foods: Kitchen.catalog("catalog")}

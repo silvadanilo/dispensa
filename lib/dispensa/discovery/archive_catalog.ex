@@ -265,6 +265,13 @@ defmodule Dispensa.Discovery.ArchiveCatalog do
     "peperoni rossi e gialli grigliati in proporzione variabile. può contenere sedano.",
     "cavoli broccoli. può contenere sedano.",
     "semoule de blé dur, eau",
+    "griz tvrde pšenice (durum).",
+    "grano khorasan kamut",
+    "riso ribe.",
+    "acqua, soia biologica 6.5%.",
+    "granatapfelsaft",
+    "amandes (100%) (non épluchées).",
+    "mele golden italiane essiccate.",
     "100% farina di lenticchie rosse bio",
     "100% farina di piselli bio",
     "100% farina di fagioli verdi mung bio.",
@@ -361,6 +368,19 @@ defmodule Dispensa.Discovery.ArchiveCatalog do
       name =~ @pulses and f["kcal"] < 200 ->
         drained(f, name, text, spaced)
 
+      name in ["olive nere denocciolate in salamoia", "olive verdi senza nocciolo", "mais dolce"] and
+          spaced =~ @drained ->
+        cond do
+          name == "mais dolce" and text == "mais dolce in grani, acqua, sale." ->
+            drained_weight(f, spaced, :corn, "mais")
+
+          name =~ "olive" and text =~ ~r/\bolive\b/u and text =~ ~r/\bacqua\b/u ->
+            drained_weight(f, spaced, :olives, "olive")
+
+          true ->
+            {:form, :preparation}
+        end
+
       spaced =~ ~r/sgocciolat|drained/ or
         name =~ ~r/\b(preparato|da preparare|in salamoia|in guscio|soffritto)\b/u or
           text =~ ~r/\b(in guscio|da reidratare|da ricostituire|previo ammollo)\b/u ->
@@ -393,6 +413,9 @@ defmodule Dispensa.Discovery.ArchiveCatalog do
       name == "pesto di pistacchio" and text =~ ~r/^pistacchi[oi]\b/u ->
         role(f, :pesto, name)
 
+      label = ArchiveForms.produce(name, text) ->
+        role(f, :fresh_fruit, label)
+
       name =~ ~r/^salsa pronta di pomodoro(?: datterino| ciliegino)?$/u and
           text =~ ~r/^pomodor[oi]\b/u ->
         role(f, :ready_sauce, "sugo al pomodoro")
@@ -415,6 +438,7 @@ defmodule Dispensa.Discovery.ArchiveCatalog do
   end
 
   # A generic family name can hide a different nut or legume in the recipe.
+  defp recipe_label(:nut_spread, label, "all natural almond butter", _), do: label
   defp recipe_label(:nut_spread, _, name, _), do: String.replace_suffix(name, " bio", "")
 
   defp recipe_label(:pasta, label, _, text) do
@@ -434,12 +458,19 @@ defmodule Dispensa.Discovery.ArchiveCatalog do
   defp drained(f, name, text, quantity) do
     with [_, pulse] <- Regex.run(@pulses, name),
          true <- String.contains?(text, hd(String.split(pulse))),
-         true <- text =~ ~r/\b(acqua|reidratat[ie])\b/u or name =~ "lessat",
-         [_, net, a | rest] <- Regex.run(@drained, quantity),
+         true <- text =~ ~r/\b(acqua|reidratat[ie])\b/u or name =~ "lessat" do
+      drained_weight(f, quantity, :legume, pulse)
+    else
+      _ -> {:drained, :missing_net_drained_pair}
+    end
+  end
+
+  defp drained_weight(f, quantity, kind, label) do
+    with [_, net, a | rest] <- Regex.run(@drained, quantity),
          grams = String.to_integer(if(a == "", do: hd(rest), else: a)),
          net = String.to_integer(net),
          true <- grams > 0 and grams < net and net <= 50_000 do
-      role(Map.merge(f, %{"pack" => grams, "net_g" => net, "drained_g" => grams}), :legume, pulse)
+      role(Map.merge(f, %{"pack" => grams, "net_g" => net, "drained_g" => grams}), kind, label)
     else
       _ -> {:drained, :missing_net_drained_pair}
     end
@@ -449,9 +480,11 @@ defmodule Dispensa.Discovery.ArchiveCatalog do
   # distinguish the state in which the label was measured.
   defp role(f, role, label) do
     f =
-      if role == :pan_bread or f["name"] =~ ~r/\b(farro|orzo|kamut|seitan|bulgur)\b/iu or
-           f["ingredients"] =~
-             ~r/\b(?:durum (?:whole )?wheat|blé|trigo|hartweizen\w+|grano (?:duro|tenero)|frumento|segale|tarwegriesmeel)\b/iu,
+      if role == :pan_bread or
+           f["name"] =~
+             ~r/\b(farro|orzo|kamut|seitan|bulgur|segale|grano (?:duro|tenero)|timilia|senatore cappelli)\b/iu or
+           String.replace(f["ingredients"], "_", " ") =~
+             ~r/\b(?:durum (?:whole )?wheat|blé|trigo|pšenice|hartweizen\w+|grano (?:duro|tenero)|frumento|segale|tarwegriesmeel)\b/iu,
          do: Map.put(f, "gluten", true),
          else: f
 
@@ -468,7 +501,11 @@ defmodule Dispensa.Discovery.ArchiveCatalog do
       not simple_recipe?(role, f) ->
         {:form, "recipe:#{role}"}
 
-      not (Plates.role?(role) or role in Breakfasts.roles()) ->
+      not (Plates.role?(role) or role in Breakfasts.roles() or
+               Enum.any?(
+                 Dispensa.DynamicRecipes.Templates.all(),
+                 &Keyword.has_key?(&1.roles, role)
+               )) ->
         {:form, "portion:#{role}"}
 
       true ->
@@ -490,7 +527,7 @@ defmodule Dispensa.Discovery.ArchiveCatalog do
   defp simple_recipe?(_, _), do: true
 
   @solid ~w(pasta fresh_pasta rice dry_grain slow_grain buckwheat couscous polenta dry_lentils
-    split_lentils dry_split_pulses chickpea_flour strips tofu smoked_tofu tempeh seeds nuts
+    split_lentils dry_split_pulses dry_beans chickpea_flour strips tofu smoked_tofu tempeh seeds nuts
     savory_nuts pistachios cashews oats cereal puffed cakes crackers rusks cookies bread pan_bread cocoa
     sweet_bread dried_fruit dates frozen_vegetable frozen_spinach fresh_vegetable salad carrot
     nut_spread peanut chestnuts frozen_mushrooms potatoes textured_protein yeast frisella
@@ -519,6 +556,9 @@ defmodule Dispensa.Discovery.ArchiveCatalog do
   defp fits?(:fruit_juice, %{"unit" => "ml", "kcal" => k} = f),
     do: k >= 25 and k <= 70 and f["carbs"] >= 5 and f["fat"] <= 1 and (f["salt"] || 0) <= 0.2
 
+  defp fits?(:cooking_cream, %{"unit" => "ml", "kcal" => k} = f),
+    do: k >= 90 and k <= 300 and f["fat"] >= 5 and (f["salt"] || 0) <= 1
+
   defp fits?(_, %{"unit" => "ml"}), do: false
 
   defp fits?(role, f) do
@@ -528,6 +568,10 @@ defmodule Dispensa.Discovery.ArchiveCatalog do
     carbs = f["carbs"]
 
     case role do
+      :small_pasta ->
+        k >= 325 and k <= 385 and carbs >= 55 and fat <= 5 and
+          not Regex.match?(~r/\b(fresc\w*|pront\w*|cott[aeio]|ripien\w*)\b/iu, f["name"])
+
       :pasta ->
         k >= 320 and k <= 400 and carbs >= 30 and
           not Regex.match?(
@@ -563,12 +607,21 @@ defmodule Dispensa.Discovery.ArchiveCatalog do
       :dry_split_pulses ->
         k >= 290 and k <= 390 and p >= 18 and carbs >= 35 and fat <= 5
 
+      :dry_beans ->
+        k >= 290 and k <= 390 and p >= 17 and carbs >= 35 and fat <= 9 and (f["salt"] || 0) <= 0.3
+
       :chickpea_flour ->
         k >= 290 and k <= 410 and p >= 18 and
           (Screen.single?(f) or f["ingredients"] =~ ~r/\bceci\b/iu)
 
       :legume ->
         f["drained_g"] != nil and k >= 60 and k <= 180 and p >= 4
+
+      :corn ->
+        f["drained_g"] != nil and k >= 60 and k <= 120 and carbs >= 10
+
+      :olives ->
+        f["drained_g"] != nil and k >= 85 and k <= 250 and fat >= 8
 
       :strips ->
         f["gluten"] == true and String.downcase(f["name"]) =~ @seitan and
@@ -599,7 +652,7 @@ defmodule Dispensa.Discovery.ArchiveCatalog do
         k >= 300 and k <= 430 and carbs >= 45
 
       :flatbread ->
-        k >= 300 and k <= 450 and carbs >= 50 and f["name"] =~ ~r/\bcarasau\b/iu
+        k >= 300 and k <= 450 and carbs >= 50 and f["name"] =~ ~r/\bcarasat?u\b/iu
 
       :roasted_chickpeas ->
         k >= 300 and k <= 460 and p >= 15 and f["name"] =~ ~r/^ceci tostati/iu
@@ -618,9 +671,10 @@ defmodule Dispensa.Discovery.ArchiveCatalog do
 
       :fresh_fruit ->
         k >= 25 and k <= 95 and fat <= 1 and
-          f["name"] =~ ~r/^(?:fragole|mel[ae]|uva bianca|banane)\b/iu and
-          f["ingredients"] =~
-            ~r/^(?:fragole|mel[ae]|uva bianca|banana)(?: 100%| golden delicious| red delicious| senza semi| biologiche| \. origine: ecuador)*[. ]*$/iu
+          (ArchiveForms.produce(f["name"], f["ingredients"]) != nil or
+             (f["name"] =~ ~r/^(?:fragole|mel[ae]|uva bianca|banane)\b/iu and
+                f["ingredients"] =~
+                  ~r/^(?:fragole|mel[ae]|uva bianca|banana)(?: 100%| golden delicious| red delicious| senza semi| biologiche| \. origine: ecuador)*[. ]*$/iu))
 
       :puree ->
         k >= 35 and k <= 95 and fat <= 1 and carbs >= 8 and (f["salt"] || 0) <= 0.1 and

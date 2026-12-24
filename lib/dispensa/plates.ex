@@ -41,6 +41,7 @@ defmodule Dispensa.Plates do
     split_lentils: {60, 85},
     dry_lentils: {60, 85},
     dry_split_pulses: {60, 80},
+    dry_beans: {60, 80},
     chickpea_flour: {70, 90},
     vegetable: {150, 300},
     fresh_vegetable: {150, 300},
@@ -109,6 +110,7 @@ defmodule Dispensa.Plates do
     soup_mix: {250, 500},
     ready_meal: {200, 260},
     sandwich: {150, 150},
+    steamed_dumplings: {150, 150},
     marinara: {375, 375}
   }
 
@@ -184,7 +186,7 @@ defmodule Dispensa.Plates do
   end
 
   # Eaten by the piece: half a wrap is not a small wrap.
-  @units ~w(wrap soy_burger marinara sandwich)a
+  @units ~w(wrap soy_burger marinara sandwich steamed_dumplings)a
 
   @doc """
   The servings among `sizes` that a quantity at home allows. What is left of a
@@ -193,7 +195,7 @@ defmodule Dispensa.Plates do
   to use whole finishes the open pack before the next one.
   """
   def at_home(sizes, food, info, home, whole \\ false) do
-    if info.role == :sandwich or food["barcode"] == "4335619145306" do
+    if Portions.fixed_serving?(food) do
       Enum.filter(sizes, &(&1 <= home))
     else
       available_sizes(sizes, food, info, home, whole)
@@ -271,7 +273,10 @@ defmodule Dispensa.Plates do
   """
   def base_fits?(nil, _), do: true
   def base_fits?(_, nil), do: true
-  def base_fits?(%{role: role}, _) when role in [:marinara, :ready_meal, :sandwich], do: false
+
+  def base_fits?(%{role: role}, _)
+      when role in [:marinara, :ready_meal, :sandwich, :steamed_dumplings], do: false
+
   def base_fits?(_, base), do: base.family in ~w(pane friselle focaccia)
 
   # How usual a base is on an Italian table, in the points of the planner:

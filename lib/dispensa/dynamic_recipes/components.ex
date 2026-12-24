@@ -163,6 +163,14 @@ defmodule Dispensa.DynamicRecipes.Components do
       prep:
         "Pesa i legumi (%) a secco. Controlla in anticipo se la confezione richiede ammollo e segui le istruzioni. Sciacquali e lessali in acqua nuova per tutto il tempo indicato, fino a completa cottura."
     },
+    # Allow for soaking overnight and cooking, even for an instant side.
+    dry_beans: %{
+      dose: 70,
+      effort: 2,
+      total: 14 * 60,
+      prep:
+        "La sera prima pesa i legumi (%) a secco e lasciali in ammollo per 12 ore o quanto indicato sulla confezione. Elimina l’acqua, sciacquali e falli bollire in acqua nuova a 100 °C per almeno 30 minuti. Prosegui la cottura per il tempo indicato sulla confezione, finché sono completamente teneri. Scolali."
+    },
     chickpea_flour: %{
       dose: 75,
       main: "frittata di ceci",
@@ -192,6 +200,7 @@ defmodule Dispensa.DynamicRecipes.Components do
       dose: 120,
       total: 12,
       times: [{~r/carasau/u, 3}],
+      by_label: %{"pane carasau" => "Spezza il pane carasau e servilo croccante."},
       cuisine: :mediterranean,
       prep: "Scalda la base (%) in forno secondo la confezione."
     },
@@ -473,6 +482,16 @@ defmodule Dispensa.DynamicRecipes.Components do
       taste: 2,
       prep:
         "Tieni i tramezzini in frigorifero fino al pasto. Apri la confezione e servili freddi."
+    },
+    # Allow for heating the water before the 3–5 minutes on the Mulan pack.
+    steamed_dumplings: %{
+      dose: 150,
+      effort: 1,
+      total: 10,
+      taste: 2,
+      cuisine: :asian,
+      prep:
+        "Scalda i ravioli di verdure a bagnomaria per 3–5 minuti seguendo le istruzioni della confezione da 150 g. Servili ben caldi."
     },
 
     # Seasonings

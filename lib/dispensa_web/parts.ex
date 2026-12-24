@@ -312,7 +312,7 @@ defmodule DispensaWeb.Parts do
   end
 
   @dry ~w(pasta small_pasta rice slow_grain dry_grain buckwheat couscous polenta mash
-          split_lentils dry_lentils textured_protein dry_ragu dry_chunks oats flakes)a
+          split_lentils dry_lentils dry_split_pulses dry_beans textured_protein dry_ragu dry_chunks oats flakes)a
   defp weight(%{info: %{role: role}, qty: qty}) when role in @dry, do: qty * 2.3
   defp weight(%{qty: qty}), do: qty
 

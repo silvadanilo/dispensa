@@ -28,7 +28,8 @@ defmodule Dispensa.DynamicRecipes.Composer do
     :stewed_legume,
     :split_lentils,
     :dry_lentils,
-    :dry_split_pulses
+    :dry_split_pulses,
+    :dry_beans
   ]
   @tofu [:tofu, :smoked_tofu, :herb_tofu, :tempeh]
   @seconds [:patty, :soy_burger, :microwave_burger, :falafel, :strips]
@@ -265,7 +266,7 @@ defmodule Dispensa.DynamicRecipes.Composer do
       id: "pronto",
       efforts: [0, 1],
       cores: [
-        {[:ready_meal, :sandwich],
+        {[:ready_meal, :sandwich, :steamed_dumplings],
          [
            nil,
            :legume,
@@ -667,6 +668,8 @@ defmodule Dispensa.DynamicRecipes.Composer do
 
     {last, first} = Enum.split_with(roles, &(&1 in @last and template.structure in @served))
     prepare = &Components.prep(&1, labels[&1])
+    # Overnight soaking must come before cooking any of the accompaniments.
+    first = Enum.sort_by(first, &(&1 != :dry_beans))
     steps = Enum.map(first, prepare) ++ finish(template, roles, labels) ++ Enum.map(last, prepare)
     {capitalize(name), steps}
   end

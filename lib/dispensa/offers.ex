@@ -44,8 +44,8 @@ defmodule Dispensa.Offers do
     day = Date.day_of_week(date) - 1
     limit = Times.limit(Kitchen.meal_mode(body, week, {day, slot}))
     stock = at_home(body, foods, date, today)
-    says = if words(ask.query) == [], do: %{}, else: said(foods)
-    words = words(ask.query, Map.values(says) ++ for({_, r} <- recipes, do: plain(r["name"])))
+    words = words(ask.query)
+    says = if words == [], do: %{}, else: said(foods)
     free? = ask.with != [] or words != []
     asked? = &asked?(&1, ask.with, words, says)
 
@@ -53,7 +53,7 @@ defmodule Dispensa.Offers do
     groups =
       Enum.map(ask.with, &MapSet.new([&1])) ++
         for word <- words do
-          for {id, text} <- says, String.contains?(text, word), into: MapSet.new(), do: id
+          for {id, text} <- says, Finder.has?(text, word), into: MapSet.new(), do: id
         end
 
     searches = [
@@ -124,23 +124,20 @@ defmodule Dispensa.Offers do
     for word <- Finder.words(query), String.length(word) > 2, word not in @joining, do: word
   end
 
-  # One carrot is found among the carrots: a word that nobody wrote like that
-  # loses its last letter.
-  defp words(query, texts) do
-    for word <- words(query) do
-      if String.length(word) < 5 or Enum.any?(texts, &String.contains?(&1, word)),
-        do: word,
-        else: String.slice(word, 0..-2//1)
-    end
-  end
-
   defp said(foods), do: Map.new(foods, fn {id, food} -> {id, text(food)} end)
   defp plain(text), do: Finder.plain(text || "")
 
   # What a product can be called: name, brand, kind.
   defp text(food) do
     info = Bands.info(food)
-    plain("#{food["name"]} #{food["brand"]} #{info.label} #{info.family}")
+    # "Farina per pizza" makes pan bread here. A search for a pizza should
+    # still find the actual dish, not every plate with that flour.
+    name = plain(food["name"])
+
+    name =
+      if info.role == :pan_bread, do: String.replace(name, ~r/\bper pizz[ae]\b/u, ""), else: name
+
+    name <> " " <> plain("#{food["brand"]} #{info.label} #{info.family}")
   end
 
   defp asked?(dish, ids, words, says) do
@@ -148,8 +145,8 @@ defmodule Dispensa.Offers do
 
     Enum.all?(ids, &List.keymember?(dish.parts, &1, 0)) and
       Enum.all?(words, fn word ->
-        String.contains?(name, word) or
-          Enum.any?(dish.parts, fn {id, _} -> String.contains?(says[id] || "", word) end)
+        Finder.has?(name, word) or
+          Enum.any?(dish.parts, fn {id, _} -> Finder.has?(says[id] || "", word) end)
       end)
   end
 
@@ -190,6 +187,8 @@ defmodule Dispensa.Offers do
     |> Enum.map(&elem(&1, 1))
   end
 
+  defp starter?(%{role: :small_pasta}, slot) when slot in @main, do: true
+
   defp starter?(info, slot) when slot in @main,
     do: info.band in ~w(P V B U) and Plates.role?(info.role)
 
@@ -225,9 +224,9 @@ defmodule Dispensa.Offers do
     shops = if body["stores"]["strict"] == true, do: body["stores"]["preferred"], else: []
 
     # A shop cannot explain an empty search when another word is unknown.
-    Enum.reduce_while(words(query, Map.values(says)), nil, fn word, reason ->
+    Enum.reduce_while(words(query), nil, fn word, reason ->
       found =
-        for {id, text} <- says, String.contains?(text, word) do
+        for {id, text} <- says, Finder.has?(text, word) do
           food = foods[id]
 
           cond do

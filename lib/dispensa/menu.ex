@@ -821,9 +821,10 @@ defmodule Dispensa.Menu do
     end
   end
 
-  # A filled sandwich already has bread and dressing. Serve it with a
+  # These packs already have a filling and seasoning. Serve them with a
   # vegetable or pulses, never just a spoonful of oil or a pasta sauce.
-  defp side_fits?(%{"U" => {%{role: :sandwich}, _}} = pieces) do
+  @with_side [:sandwich, :steamed_dumplings]
+  defp side_fits?(%{"U" => {%{role: role}, _}} = pieces) when role in @with_side do
     not is_map_key(pieces, "L") and not is_map_key(pieces, "T") and
       (not is_map_key(pieces, "P") or
          elem(pieces["P"], 0).role in [:edamame, :legume, :lupini, :pulse, :tofu])
@@ -1680,9 +1681,9 @@ defmodule Dispensa.Menu do
       end)
 
     case pieces do
-      %{"U" => {%{role: :sandwich}, _} = sandwich} ->
+      %{"U" => {%{role: role}, _} = main} when role in @with_side ->
         {side, rng} = option(pool["V"], rng)
-        {if(side, do: plate(ctx, n, %{"U" => sandwich, "V" => side})), rng}
+        {if(side, do: plate(ctx, n, %{"U" => main, "V" => side})), rng}
 
       _ ->
         {plate(ctx, n, pieces), rng}
@@ -2123,7 +2124,7 @@ defmodule Dispensa.Menu do
 
     {lead, side} =
       case pieces do
-        %{"U" => {%{role: :sandwich}, _}} -> {"U", ["V", "P"]}
+        %{"U" => {%{role: role}, _}} when role in @with_side -> {"U", ["V", "P"]}
         %{"U" => _} -> {"U", for(band <- ~w(P V), band in fixed, do: band)}
         _ -> {"P", ["V"]}
       end

@@ -92,7 +92,7 @@ case opts do
             source: "https://it.openfoodfacts.org/product/" <> code
           })
 
-        [Jason.encode!(entry), "\n"]
+        [entry |> Enum.sort() |> Jason.OrderedObject.new() |> Jason.encode!(), "\n"]
       end
 
     File.write!(destination, lines)

@@ -22,7 +22,7 @@ defmodule Dispensa.Breakfasts do
     crispies: {~w(crispies)a, 1},
     oats: {~w(oats)a, 1},
     drink: {~w(drink choc_drink)a, 2},
-    juice: {~w(fruit_juice)a, 1},
+    juice: {~w(fruit_juice orange_juice)a, 1},
     chestnuts: {~w(chestnuts)a, 1},
     cocoa: {~w(cocoa)a, 1},
     fruit: {~w(fruit fresh_fruit)a, 4},
@@ -31,11 +31,12 @@ defmodule Dispensa.Breakfasts do
     salted: {[:savory_nuts], 1},
     frisella: {[:frisella], 1},
     cream: {~w(peanut nut_spread)a, 2},
+    fruit_cream: {~w(peanut nut_spread sweet_spread)a, 2},
     jam: {~w(jam compote)a, 1},
     toast: {~w(sweet_bread rusks)a, 2},
     bread: {~w(bread)a, 1},
     cakes: {~w(cakes)a, 1},
-    crackers: {~w(crackers cakes)a, 2},
+    crackers: {~w(crackers cakes chips)a, 2},
     hummus: {~w(hummus)a, 1},
     spread: {~w(hummus savory_spread)a, 2},
     tomato: {~w(tomato)a, 1},
@@ -61,7 +62,7 @@ defmodule Dispensa.Breakfasts do
     {"breakfast", "porridge-proteico", 10, oats: 45, drink: 250, powder: 20, fruit: 120},
     {"breakfast", "tazza", 2, drink: 230, cereal: 60, fruit: 130},
     {"breakfast", "pane-confettura", 4, toast: 75, cream: 20, jam: 25, drink: 200},
-    {"breakfast", "pane-frutta", 5, toast: 80, cream: 22, fruit: 120},
+    {"breakfast", "pane-frutta", 5, toast: 80, fruit_cream: 22, fruit: 120},
     {"breakfast", "frullato", 5, drink: 250, oats: 40, fruit: 130, cream: 15},
     {"breakfast", "frullato-proteico", 5, drink: 280, oats: 35, fruit: 130, powder: 25},
     {"breakfast", "gallette", 4, cakes: 30, cream: 20, jam: 20, yogurt: 125},
@@ -73,7 +74,7 @@ defmodule Dispensa.Breakfasts do
     {"snack", "yogurt-frutta", 3, yogurt: 150, fruit: 130},
     {"snack", "yogurt-croccante", 2, yogurt: 170, cereal: 25},
     {"snack", "intinto", 4, crackers: 25, spread: 55, crudites: 90},
-    {"snack", "gallette-frutta", 4, cakes: 20, cream: 18, fruit: 110},
+    {"snack", "gallette-frutta", 4, cakes: 20, fruit_cream: 18, fruit: 110},
     {"snack", "legumi-cracker", 3, beans: 110, crackers: 20},
     {"snack", "fondente-frutta", 2, chocolate: 15, fruit: 140},
     {"snack", "frullato", 4, drink: 220, fruit: 120, powder: 25},
@@ -523,11 +524,11 @@ defmodule Dispensa.Breakfasts do
   end
 
   defp write("pane-frutta", p) do
-    {"#{p.toast} con #{p.cream} e #{p.fruit}",
+    {"#{p.toast} con #{p.fruit_cream} e #{p.fruit}",
      [
        toast(p.toast),
        PantryInstructions.fruit(p.fruit),
-       "Spalma la #{p.cream} e disponi sopra la frutta."
+       "Spalma la #{p.fruit_cream} e disponi sopra la frutta."
      ]}
   end
 
@@ -578,7 +579,7 @@ defmodule Dispensa.Breakfasts do
   defp write("succo", p),
     do:
       {"#{p.juice} e #{p.nuts}",
-       ["Versa il #{p.juice} in un bicchiere e accompagna con #{p.nuts}."]}
+       ["Versa la bevanda (#{p.juice}) in un bicchiere e accompagna con #{p.nuts}."]}
 
   defp write("frutta-secca", p),
     do: {"#{p.fruit} e #{p.nuts}", [PantryInstructions.fruit(p.fruit), "Servi con #{p.nuts}."]}
@@ -602,10 +603,10 @@ defmodule Dispensa.Breakfasts do
   end
 
   defp write("gallette-frutta", p) do
-    {"#{p.cakes} con #{p.cream} e #{p.fruit}",
+    {"#{p.cakes} con #{p.fruit_cream} e #{p.fruit}",
      [
        PantryInstructions.fruit(p.fruit),
-       "Spalma la #{p.cream} sulle gallette e disponi sopra la frutta."
+       "Spalma la #{p.fruit_cream} sulle gallette e disponi sopra la frutta."
      ]}
   end
 

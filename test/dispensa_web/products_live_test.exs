@@ -445,6 +445,10 @@ defmodule DispensaWeb.ProductsLiveTest do
     before = Kitchen.load(:home)
 
     for {code, text} <- [
+          {"20968588", "11% tofu"},
+          {"8017104008537", "Contorno surgelato, 5 minuti in padella"},
+          {"4056489228561", "Peso netto 360 g, sgocciolato 230 g"},
+          {"4056489545798", "Ingredienti da verificare"},
           {"8001440132087", "manca la lista"},
           {"17752275", "V-Label Vegan"},
           {"8017596122452", "Contiene o può contenere glutine"},

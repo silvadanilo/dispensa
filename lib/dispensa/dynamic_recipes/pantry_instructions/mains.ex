@@ -371,6 +371,24 @@ defmodule Dispensa.DynamicRecipes.PantryInstructions.Mains do
     ])
   end
 
+  def build("pastina-legumi", p) do
+    dish(["#{p.small_pasta} in brodo con #{p.legume}"], [
+      "Sgocciola i legumi già cotti. Schiacciane metà in pentola, copri con acqua e porta a bollore.",
+      "Pesa la pastina a secco e cuocila nel brodo per il tempo indicato sulla confezione. Mescola e aggiungi acqua calda se serve.",
+      "Unisci i legumi interi negli ultimi minuti e servili ben caldi.",
+      p[:oil] && "Completa con un filo d’olio."
+    ])
+  end
+
+  def build("pasta-cremosa", p) do
+    dish(["#{p.pasta} con broccoli e #{p.cooking_cream}"], [
+      "Pesa la pasta a secco e lessala seguendo la confezione.",
+      vegetable(p.vegetable),
+      "Aggiungi la crema da cucina ai broccoli e scaldala a fuoco dolce senza farla bollire.",
+      "Scola la pasta e mescolala al condimento."
+    ])
+  end
+
   def build("pasta-legumi", p) do
     sauce = if p[:sauce], do: " al pomodoro", else: ""
 

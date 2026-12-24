@@ -7,17 +7,24 @@ defmodule Dispensa.Portions do
   alias Dispensa.{Packs, Stock}
   alias Dispensa.DynamicRecipes.Remainders
 
-  # Units used in the original recipes (one wrap, one bar, one burger).
-  @unit %{
-    "barretta" => 55,
-    "piadina" => 100,
-    "ld-piadina" => 120,
-    "pizza-marinara" => 375,
-    "burger" => 110,
-    "burger-melanzane" => 100,
-    "es-720154" => 50,
-    "kr-gallette-di-riso-integrale-al-cioccolato-fondente-90-g" => 18
+  # These servings stay whole even for an open pack in the pantry.
+  @fixed %{
+    "cotolette-vemondo" => 100,
+    "off-4335619145306" => 80,
+    "off-20968588" => 150,
+    "off-8053369401720" => 150
   }
+  # Units used in the original recipes (one wrap, one bar, one burger).
+  @unit Map.merge(@fixed, %{
+          "barretta" => 55,
+          "piadina" => 100,
+          "ld-piadina" => 120,
+          "pizza-marinara" => 375,
+          "burger" => 110,
+          "burger-melanzane" => 100,
+          "es-720154" => 50,
+          "kr-gallette-di-riso-integrale-al-cioccolato-fondente-90-g" => 18
+        })
 
   @links %{
     "legumi-sugo" => [[:legume, :ready_sauce, :sauce]],
@@ -40,7 +47,7 @@ defmodule Dispensa.Portions do
 
   # Store the products that must scale together. A smaller garnish
   # should not shrink the entire plate, e.g. tomatoes on pesto pasta.
-  @whole [:marinara, :soy_burger, :wrap, :patty, :bar, :sandwich]
+  @whole [:marinara, :soy_burger, :wrap, :patty, :bar, :sandwich, :steamed_dumplings]
 
   # Three wraps to the 360 g pack. The weight is specific to this
   # barcode. Other wraps cannot inherit it from the pack size alone.
@@ -113,6 +120,9 @@ defmodule Dispensa.Portions do
 
   def whole_pack(_), do: nil
 
+  def fixed_serving?(food),
+    do: food["whole_pieces"] == true or is_map_key(@fixed, food["id"])
+
   @doc """
   Servings that always use up the products the user marked, `use_whole`.
   The other ingredients keep their usual range, so the planner can still
@@ -127,8 +137,11 @@ defmodule Dispensa.Portions do
           base = if(id in split, do: 1, else: base),
           is_map_key(use_whole, id),
           pack = whole_pack(foods[id]),
-          into: %{},
-          do: {id, whole_amount(pack, base, stock && Stock.quantity(stock[id] || 0))}
+          into: %{} do
+        available = stock && Stock.quantity(stock[id] || 0)
+        amount = if fixed_serving?(foods[id]), do: pack, else: whole_amount(pack, base, available)
+        {id, amount}
+      end
 
     servings = options(recipe, foods, ratio, stock)
 
