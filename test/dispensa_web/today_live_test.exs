@@ -720,6 +720,106 @@ defmodule DispensaWeb.TodayLiveTest do
     assert meal(today, "lunch")["items"] == items
   end
 
+  test "meal search finds the displayed name and lets you revisit a portion without adding it twice",
+       %{
+         conn: conn,
+         today: today
+       } do
+    ready()
+    view = open(conn, "lunch")
+    view |> element("button[phx-value-name=amounts]") |> render_click()
+    before = body()
+    search = fn q -> view |> form("#quantita-form", query: q) |> render_change() end
+    add = "#quantita [phx-click=draft-add][phx-value-id=alpro-cacao]"
+    more = "#quantita [phx-click=more-products]"
+
+    search.("alpro")
+    assert length(ids(render(view), "#quantita [phx-click=draft-add]")) == 8
+    refute has_element?(view, add)
+    view |> element(more) |> render_click()
+    assert has_element?(view, add)
+
+    for query <- [
+          "bevanda di soia al ",
+          "BEVANDA DI SOIA AL CACAO",
+          "Alpro cacao",
+          "alpro plant protein",
+          "soia protein al cioccolato"
+        ] do
+      search.(query)
+      assert has_element?(view, add, "Soia Protein al cioccolato")
+    end
+
+    search.("alpro")
+    assert length(ids(render(view), "#quantita [phx-click=draft-add]")) == 8
+    search.("alpro cacao")
+    view |> element(add) |> render_click()
+    assert has_element?(view, "#q-alpro-cacao")
+
+    view
+    |> form("#quantita-form", qty: %{"alpro-cacao" => "237"})
+    |> render_change(%{"_target" => ["qty", "alpro-cacao"]})
+
+    search.("alpro")
+    assert has_element?(view, "#quantita .in-meal", "Già nel pasto")
+    assert has_element?(view, "#quantita .in-meal", "237 ml")
+    view |> element(more) |> render_click()
+    refute has_element?(view, add)
+    search.("alpro cacao")
+    refute has_element?(view, add)
+    refute has_element?(view, "#quantita", "Nessun prodotto")
+    render_click(view, "draft-add", %{"id" => "alpro-cacao"})
+    assert has_element?(view, "#q-alpro-cacao input[value='237']")
+    assert body() == before
+    view |> form("#quantita-form") |> render_submit()
+    assert meal(today, "lunch")["items"]["alpro-cacao"] == 237
+    assert body()["stock"] == before["stock"]
+  end
+
+  test "clearing a failed search resets results and removing a portion makes it available again",
+       %{conn: conn} do
+    ready(&put_in(&1, ["stock", "alpro-cacao"], 1000))
+    view = open(conn, "lunch")
+    view |> element("button[phx-value-name=amounts]") |> render_click()
+    search = fn q -> view |> form("#quantita-form", query: q) |> render_change() end
+    add = "#quantita [phx-click=draft-add][phx-value-id=alpro-cacao]"
+    search.("nessunacorrispondenza")
+    assert has_element?(view, "#quantita [role=status]", "Nessun prodotto")
+    search.("  ")
+    refute has_element?(view, "#quantita", "Nessun prodotto")
+    refute has_element?(view, "#quantita [phx-click=draft-add]")
+    search.("alpro")
+    assert has_element?(view, add)
+    view |> element(add) |> render_click()
+    search.("alpro cacao")
+    view |> element("#q-alpro-cacao [phx-click=draft-remove]") |> render_click()
+    assert has_element?(view, add)
+    refute has_element?(view, "#quantita .in-meal")
+    assert body()["stock"]["alpro-cacao"] == 1000
+  end
+
+  test "a full draft keeps its portions editable and explains how to add another product", %{
+    conn: conn
+  } do
+    ready(fn body ->
+      personal = Map.new(1..17, fn i -> {"sample-#{i}", Kitchens.food("sample-#{i}")} end)
+      Map.put(body, "foods", personal)
+    end)
+
+    view = open(conn, "lunch")
+    view |> element("button[phx-value-name=amounts]") |> render_click()
+    before = body()
+    for i <- 1..17, do: render_click(view, "draft-add", %{"id" => "sample-#{i}"})
+    view |> form("#quantita-form", query: "alpro cacao") |> render_change()
+    assert has_element?(view, "#quantita [role=status]", "limite di 20 prodotti")
+    refute has_element?(view, "#quantita [phx-click=draft-add]")
+    view |> form("#quantita-form", query: "sedanini") |> render_change()
+    assert has_element?(view, "#quantita .in-meal", "Già nel pasto")
+    view |> element("#q-sedanini [phx-click=draft-remove]") |> render_click()
+    assert has_element?(view, "#quantita [phx-click=draft-add][phx-value-id=sedanini]")
+    assert body() == before
+  end
+
   test "the manual search distinguishes equal packs and saves a snack without changing stock", %{
     conn: conn,
     today: today
@@ -736,6 +836,12 @@ defmodule DispensaWeb.TodayLiveTest do
     for code <- ~w(8001120722461 8001120599520) do
       assert has_element?(view, button.(code), "500 g, #{code}")
     end
+
+    view |> element(button.("8001120722461")) |> render_click()
+    search.("farro perlato Coop")
+    assert has_element?(view, "#quantita .in-meal", "500 g, 8001120722461")
+    assert has_element?(view, button.("8001120599520"), "500 g, 8001120599520")
+    view |> element("#q-off-8001120722461 [phx-click=draft-remove]") |> render_click()
 
     search.("11994211")
     assert has_element?(view, button.("11994211"), "Jordans")

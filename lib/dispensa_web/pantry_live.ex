@@ -12,9 +12,17 @@ defmodule DispensaWeb.PantryLive do
   alias Dispensa.{Bands, Finder, Kitchen, Offers, Packs}
   alias DispensaWeb.{Board, ProductParts, TodayLive}
 
+  @first_products 8
+
   @impl true
   def mount(_params, _session, socket) do
-    {:ok, Board.open(socket, page_title: "In casa", query: "", product: nil)}
+    {:ok,
+     Board.open(socket,
+       page_title: "In casa",
+       query: "",
+       product_limit: @first_products,
+       product: nil
+     )}
   end
 
   @impl true
@@ -95,7 +103,10 @@ defmodule DispensaWeb.PantryLive do
   def handle_event(event, params, socket),
     do: {:noreply, act(event, params, socket, socket.assigns)}
 
-  defp act("find", %{"query" => query}, s, _), do: assign(s, query: String.slice(query, 0, 60))
+  defp act("find", %{"query" => query}, s, _),
+    do: assign(s, query: String.slice(query, 0, 60), product_limit: @first_products)
+
+  defp act("more-products", _, s, a), do: assign(s, product_limit: a.product_limit + 30)
   defp act("clear", _, s, _), do: assign(s, query: "")
 
   defp act("add", %{"id" => id} = params, s, a) do
@@ -130,9 +141,8 @@ defmodule DispensaWeb.PantryLive do
     home = MapSet.new(a.rows, & &1.id)
 
     a.foods
-    |> Finder.search(a.query, preferred: a.body["stores"]["preferred"], limit: 40)
+    |> Finder.search(a.query, preferred: a.body["stores"]["preferred"], limit: map_size(a.foods))
     |> Enum.reject(&(&1["id"] in home))
-    |> Enum.take(8)
   end
 
   # A dish can start from it: the pieces of a plate, not the spices, and nothing

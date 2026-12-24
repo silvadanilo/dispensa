@@ -143,6 +143,17 @@ defmodule DispensaWeb.ProductParts do
   defp personal?(a, id), do: is_map_key(a.body["foods"] || %{}, id)
   def name(food), do: label(food, Bands.info(food))
 
+  attr :total, :integer, required: true
+  attr :limit, :integer, required: true
+
+  def more_products(assigns) do
+    ~H"""
+    <button :if={@total > @limit} type="button" class="text-btn" phx-click="more-products">
+      Mostra altri ({@limit} di {@total})
+    </button>
+    """
+  end
+
   # ------------------------------------------------------------------- stock
 
   attr :food, :map, required: true

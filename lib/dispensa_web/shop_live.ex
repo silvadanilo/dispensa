@@ -10,8 +10,9 @@ defmodule DispensaWeb.ShopLive do
   import DispensaWeb.Display
   import DispensaWeb.Parts
   alias Dispensa.{Bands, Costs, Finder, Kitchen, Packs, Product, Stock, Swaps}
-  alias DispensaWeb.{Board, TodayLive}
+  alias DispensaWeb.{Board, ProductParts, TodayLive}
 
+  @first_products 5
   @longest 21
 
   @impl true
@@ -25,7 +26,8 @@ defmodule DispensaWeb.ShopLive do
        options: nil,
        swap: nil,
        stored: nil,
-       query: ""
+       query: "",
+       product_limit: @first_products
      )}
   end
 
@@ -271,7 +273,10 @@ defmodule DispensaWeb.ShopLive do
     end
   end
 
-  defp act("find", %{"name" => query}, s, _), do: assign(s, query: String.slice(query, 0, 60))
+  defp act("find", %{"name" => query}, s, _),
+    do: assign(s, query: String.slice(query, 0, 60), product_limit: @first_products)
+
+  defp act("more-products", _, s, a), do: assign(s, product_limit: a.product_limit + 30)
 
   defp act("list-add", %{"id" => id}, s, a) do
     if food = a.foods[id],
@@ -486,8 +491,9 @@ defmodule DispensaWeb.ShopLive do
   defp found(%{query: query}) when byte_size(query) < 3, do: []
 
   defp found(a) do
-    for food <-
-          Finder.search(a.foods, a.query, preferred: a.body["stores"]["preferred"], limit: 5),
-        do: {food["id"], food}
+    Finder.search(a.foods, a.query,
+      preferred: a.body["stores"]["preferred"],
+      limit: map_size(a.foods)
+    )
   end
 end

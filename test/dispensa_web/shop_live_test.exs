@@ -49,6 +49,25 @@ defmodule DispensaWeb.ShopLiveTest do
     end
   end
 
+  test "expanding search results never adds a shopping item", %{conn: conn} do
+    ready(&quiet/1)
+    view = open(conn)
+    before = body()
+    search = fn q -> view |> form("#altro-form", name: q) |> render_change() end
+    add = "button[phx-click=list-add][phx-value-id=alpro-cacao]"
+    more = "button[phx-click=more-products]"
+    search.("alpro")
+    refute has_element?(view, add)
+    view |> element(more) |> render_click()
+    assert has_element?(view, add, "Soia Protein al cioccolato")
+    search.("alpro cacao")
+    refute has_element?(view, more)
+    assert has_element?(view, add)
+    search.("alpro")
+    refute has_element?(view, add)
+    assert body() == before
+  end
+
   test "the list is made of whole packs, minus what is at home", %{conn: conn} do
     ready(&quiet/1)
     view = open(conn)

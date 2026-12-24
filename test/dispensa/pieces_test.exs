@@ -142,9 +142,10 @@ defmodule Dispensa.PiecesTest do
           do: {id, puffed |> Map.merge(more) |> Map.put("id", id)}
 
     asked = %{query: "amaranto", foods: foods, draft: %{}, body: kitchen.body}
+    results = asked |> DispensaWeb.TodayLive.products() |> DispensaWeb.TodayLive.found()
 
     said =
-      for {food, _, detail} <- DispensaWeb.TodayLive.found(asked),
+      for {food, _, detail} <- results,
           into: %{},
           do: {food["id"], detail}
 
