@@ -5,7 +5,7 @@ defmodule Dispensa.Discovery.ArchiveCatalog do
   No connection to a kitchen, the network or an AI model.
   """
   alias Dispensa.{Bands, Barcode, Breakfasts, Plates, Stores}
-  alias Dispensa.Discovery.{Archive, ArchiveForms, ArchiveLabels, Screen}
+  alias Dispensa.Discovery.{Archive, ArchiveForms, ArchiveLabels, ArchiveRecovery, Screen}
 
   @fields ~w(name brand ingredients allergens traces gluten unit pack kcal protein fat carbs salt saturated sugars fiber)
 
@@ -22,6 +22,7 @@ defmodule Dispensa.Discovery.ArchiveCatalog do
       end
 
     known = Screen.known(catalog)
+    words = ArchiveRecovery.vocabulary(reviews)
 
     {rows, results} =
       Enum.reduce(items, {[], %{}}, fn item, {rows, results} ->
@@ -37,6 +38,14 @@ defmodule Dispensa.Discovery.ArchiveCatalog do
              do: {:existing, nil},
              else: evaluate(Map.put(item, "shops", shops), raw)
 
+        # A refusal is only final after a second reading of the full record.
+        {result, second} =
+          case result do
+            {:existing, _} -> {result, nil}
+            {:ok, _} -> {result, nil}
+            refused -> recover(Map.put(item, "shops", shops), raw, words, refused)
+          end
+
         {rows, status, detail} =
           case result do
             {:ok, %{"manual_only" => true} = food} ->
@@ -49,11 +58,69 @@ defmodule Dispensa.Discovery.ArchiveCatalog do
               {rows, why, detail}
           end
 
-        entry = %{status: status, detail: detail, shops: shops}
+        entry = %{status: status, detail: detail, shops: shops, second: second}
         {rows, Map.put(results, code, entry)}
       end)
 
     {Enum.sort_by(rows, & &1["id"]), results}
+  end
+
+  # The manual catalogue accepts any identified vegan food with a reliable
+  # table. A role needs facts read as they are, with the ordinary limits.
+  defp recover(item, raw, words, {status, detail} = refused) do
+    case ArchiveRecovery.read(item, raw, words) do
+      {:ok, read, %{rules: rules, strict: strict}} ->
+        food = recovered(item, read)
+        role = if strict and is_nil(nutrition_issue(food, raw)), do: menu_role(food, raw)
+
+        case role || manual(food) do
+          {:ok, food} -> {{:ok, food}, %{rules: rules, before: [status, detail]}}
+          :error -> {refused, %{obstacles: ["screen"]}}
+        end
+
+      {:error, obstacles} ->
+        {refused, %{obstacles: Enum.map(obstacles, &obstacle/1)}}
+    end
+  end
+
+  defp obstacle({reason, details}), do: "#{reason}: #{Enum.join(details, ", ")}"
+  defp obstacle(reason), do: Atom.to_string(reason)
+
+  defp recovered(item, read) do
+    draft = Archive.draft(item, "", [])
+
+    Map.merge(read, %{
+      "id" => "off-" <> item["code"],
+      "barcode" => draft["barcode"],
+      "source" => draft["source"],
+      "store" => draft["store"],
+      "also_at" => Map.new(tl(item["shops"]), &{&1, draft["source"]}),
+      "archive" => true,
+      "added_at" => DateTime.to_unix(~U[2026-12-23 00:00:00Z])
+    })
+  end
+
+  # The second reading has already checked the vegan evidence and the table.
+  defp manual(food) do
+    if String.length(food["brand"]) <= 100 and String.length(food["ingredients"]) <= 5000,
+      do: {:ok, Map.merge(food, %{"manual_only" => true, "discovered" => true})},
+      else: :error
+  end
+
+  defp menu_role(food, raw) do
+    known = Map.merge(food, %{"analysed" => true, "vegan_label" => true})
+
+    known =
+      if food["ingredients"] == "",
+        do: evidence(known, true, Map.update(raw, "labels_tags", [], &List.wrap/1)),
+        else: known
+
+    with {:ok, checked} <- Screen.admit_archive(known),
+         {:ok, _} = found <- assign_role(checked, raw["quantity"] || "") do
+      found
+    else
+      _ -> nil
+    end
   end
 
   @unit_warning "Unità mancante o discordante. Verifica se i valori sono per 100 g o 100 ml."

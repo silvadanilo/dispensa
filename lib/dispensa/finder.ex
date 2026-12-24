@@ -106,7 +106,7 @@ defmodule Dispensa.Finder do
 
     {not home, not Enum.all?(words, &has?(label, &1)),
      not (starts?(label, first) or starts?(name, first)), Stores.outside?(food, preferred),
-     String.length(name)}
+     food["manual_only"] == true, String.length(name)}
   end
 
   # As typed, or with the first word in the singular or plural.

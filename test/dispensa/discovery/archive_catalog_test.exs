@@ -499,6 +499,40 @@ defmodule Dispensa.Discovery.ArchiveCatalogTest do
     "4335619145306" => ~w(brand pack traces)
   }
 
+  test "a recovered card only fills what the compact one lacked, or says what it left out" do
+    %{"items" => cards} =
+      "priv/discovery/off-20261222.json.gz" |> File.read!() |> :zlib.gunzip() |> Jason.decode!()
+
+    by_code = Map.new(cards, &{&1["code"], &1})
+
+    for food <- Jason.decode!(File.read!("priv/products/off_auto.json")),
+        "off-" <> code = food["id"],
+        card = by_code[code],
+        second_reading?(food, card) do
+      for key <- ~w(kcal protein fat carbs),
+          do: assert(card[key] == nil or abs(food[key] - card[key]) <= 0.05, code)
+
+      for key <- ~w(salt sugars saturated fiber),
+          card[key] != nil and food[key] != nil,
+          do: assert(abs(food[key] - card[key]) <= 0.05, code)
+
+      if food["unit"] != card["unit"], do: assert(food["estimated"], code)
+      if food["estimated"], do: assert(food["unit_inferred"] || food["nutrition_note"], code)
+      if food["ingredients"] == "", do: assert(food["evidence"] != "ingredients", code)
+    end
+  end
+
+  # Only the second reading can pass over a stored warning or a missing value.
+  defp second_reading?(food, card) do
+    not Map.has_key?(@photo_changes, card["code"]) and
+      (food["unit"] != card["unit"] or card["reason"] != nil or
+         Enum.any?(
+           ~w(kcal protein fat carbs salt sugars saturated fiber),
+           &(card[&1] != food[&1])
+         ) or
+         (food["ingredients"] || "") != (card["ingredients"] || "") or card["name"] == nil)
+  end
+
   test "exported products preserve identity, values and warnings; only menu products have roles" do
     %{"items" => cards} =
       "priv/discovery/off-20261222.json.gz" |> File.read!() |> :zlib.gunzip() |> Jason.decode!()
@@ -507,7 +541,8 @@ defmodule Dispensa.Discovery.ArchiveCatalogTest do
     rows = Jason.decode!(File.read!("priv/products/off_auto.json"))
     assert rows != []
 
-    for food <- rows do
+    for food <- rows,
+        not second_reading?(food, Map.fetch!(by_code, String.trim_leading(food["id"], "off-"))) do
       "off-" <> code = food["id"]
       card = Map.fetch!(by_code, code)
       assert food["barcode"] == Dispensa.Barcode.normalize(code)
@@ -735,8 +770,10 @@ defmodule Dispensa.Discovery.ArchiveCatalogTest do
     assert chocolate["polyols"] == 38.8
     assert chocolate["carbs"] >= chocolate["polyols"]
 
-    for code <- ~w(8006440013596 8005120226448 20634629 8056459024069 8011515953059 10558676),
-        do: refute(foods["off-" <> code])
+    for code <- ~w(8006440013596 8005120226448 20634629 8056459024069 8011515953059),
+        do: refute(Bands.info(foods["off-" <> code]).eligible)
+
+    refute foods["off-10558676"]
   end
 
   test "requests respect the new serving sizes, cooking, exclusions, shops and votes" do
@@ -1111,7 +1148,8 @@ defmodule Dispensa.Discovery.ArchiveCatalogTest do
       assert %{role: :fresh_fruit} = Bands.info(foods["off-" <> code])
     end
 
-    for code <- ~w(8007213006524 8019730065199 8003170086203), do: refute(foods["off-" <> code])
+    for code <- ~w(8007213006524 8019730065199 8003170086203),
+        do: refute(Bands.info(foods["off-" <> code]).eligible)
   end
 
   test "Gias and Vemondo can actually be requested, with cooking, stock, votes and exclusions respected" do
@@ -1214,7 +1252,11 @@ defmodule Dispensa.Discovery.ArchiveCatalogTest do
       assert Enum.any?(recipe["steps"], &String.contains?(&1, step))
     end
 
-    for code <- ~w(8019730096971 8056249419846 75288754), do: refute(foods["off-" <> code])
+    refute foods["off-75288754"]
+    refute Bands.info(foods["off-8019730096971"]).eligible
+    # 900 kcal and 99.9 g of fat are the figures of 100 g, not of 100 ml.
+    assert %{"unit" => "g", "pack" => nil} = oil = foods["off-8056249419846"]
+    assert Bands.info(oil).role == :oil
     assert "off-8019730056692" in Plan.named(foods, ["legumi"])
   end
 
@@ -1338,6 +1380,9 @@ defmodule Dispensa.Discovery.ArchiveCatalogTest do
     assert Bands.info(foods["off-8002352333333"]).label =~ "anacardi"
     assert Bands.info(foods["off-8025367000670"]).label =~ "pistacchio"
     assert Bands.info(foods["off-4260456257823"]).family == "pasta di legumi"
-    for code <- ~w(80129226 8058269190323 8018848017229), do: refute(foods["off-" <> code])
+
+    for code <- ~w(80129226 8058269190323 8018848017229),
+        food = foods["off-" <> code],
+        do: refute(Bands.info(food).eligible)
   end
 end

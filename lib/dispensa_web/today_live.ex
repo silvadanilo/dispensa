@@ -682,7 +682,11 @@ defmodule DispensaWeb.TodayLive do
 
   defp query_words(query), do: query |> String.downcase() |> String.split(~r/\s+/u, trim: true)
 
-  @doc "Products to add by hand: everything can enter the diary, home first."
+  @doc """
+  Products to add by hand: everything can enter the diary, home first. Those
+  the menus can use come before the ones that are only for logging, which are
+  many and would fill the short list.
+  """
   def products(%{query: query}) when byte_size(query) < 2, do: []
 
   def products(a) do
@@ -695,7 +699,10 @@ defmodule DispensaWeb.TodayLive do
         Enum.all?(words, &(&1 == Finder.reference(food) or Finder.has?(text, &1))) do
       food
     end
-    |> Enum.sort_by(&{(a.body["stock"][&1["id"]] || 0) <= 0, String.length(&1["name"]), &1["id"]})
+    |> Enum.sort_by(
+      &{(a.body["stock"][&1["id"]] || 0) <= 0, &1["manual_only"] == true,
+       String.length(&1["name"]), &1["id"]}
+    )
     |> Enum.take(8)
   end
 
