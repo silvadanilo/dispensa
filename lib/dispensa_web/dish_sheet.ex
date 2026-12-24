@@ -9,13 +9,13 @@ defmodule DispensaWeb.DishSheet do
   import DispensaWeb.MealParts, only: [home_switch: 1]
   alias Dispensa.{Bands, Offers, Pieces, Planner, Times}
 
-  @first %{home: 6, longer: 3, shop: 6, book: 6}
+  @first %{saved: 3, home: 6, longer: 3, shop: 6, book: 6}
   @more 12
 
   @doc "How many dishes of each list are open at the beginning."
   def first, do: @first
 
-  def more(shown, list) when list in ~w(home longer shop book),
+  def more(shown, list) when list in ~w(saved home longer shop book),
     do: Map.update!(shown, String.to_existing_atom(list), &(&1 + @more))
 
   def more(shown, _), do: shown
@@ -152,6 +152,7 @@ defmodule DispensaWeb.DishSheet do
 
   defp lists(%{offers: offers}) do
     for {list, title} <- [
+          saved: "I tuoi piatti salvati",
           home: "Hai già tutto in casa",
           longer: "Hai già tutto, con più tempo",
           shop: "Con qualcosa da comprare",

@@ -91,4 +91,8 @@ summary::-webkit-details-marker{display:none}
 .dish .ingredients li{display:flex;align-items:baseline}
 .dish .ingredients b{text-align:right}
 .dish details ol,.dish details p{padding-top:8px}
+.options.four{width:100%;max-width:34em;grid-template-columns:repeat(2,minmax(0,1fr))}
+.options.four button{min-height:76px}
+.saved-link{margin:0 20px 8px;justify-self:start;align-self:flex-start}
+.sheet .dish+.dish{margin-top:14px}
 @media(min-width:900px){.dish{width:100%;margin-inline:0;border-radius:20px}}

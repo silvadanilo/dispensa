@@ -10,7 +10,9 @@ defmodule Dispensa.Invention do
   the person chooses a dish.
 
   There is one conversation for each kitchen. It is about one meal: another meal
-  starts a new one and keeps only the consent.
+  starts a new one and keeps only the consent. The first thing it holds is how
+  long the person has. A dish they like can be saved for another meal: it is a
+  recipe of their kitchen, and needs no new request.
   """
   import Dispensa.Talk, only: [valid_text?: 2]
 
@@ -28,7 +30,8 @@ defmodule Dispensa.Invention do
     Season,
     Stock,
     Stores,
-    Talk
+    Talk,
+    Times
   }
 
   @slots ~w(lunch dinner)
@@ -43,6 +46,9 @@ defmodule Dispensa.Invention do
   @max_output 8192
   # Products in a request. The kitchen comes first, then what is worth buying.
   @most 240
+  # Up to these minutes the vegetables are already prepared.
+  @hurry 15
+  @saved 60
   @unsuitable "Non ho ricevuto piatti adatti. Riprova, o scrivi da cosa vuoi partire."
 
   # Products that make a dish almost alone, or complete one with no cooking.
@@ -50,7 +56,12 @@ defmodule Dispensa.Invention do
             ready_tofu stewed_legume curry vegetable_stew seasoned_vegetable seasoned_mushrooms
             ready_vegetable grain warm_grain warm_rice curry_rice quinoa_mix warm_potatoes gnocchi
             flatbread wrap ready_soup soup ready_meal marinara hummus pesto)a
-  @fresh ~w(fresh_vegetable raw_vegetable salad leaves tomato carrot potatoes)a
+  # To wash, peel and cut, unless the name says that somebody did it.
+  @fresh ~w(fresh_vegetable raw_vegetable vegetable tomato carrot potatoes)a
+  @salad ~w(salad leaves)a
+  @prepared ~w(vegetable_stew seasoned_vegetable seasoned_mushrooms ready_vegetable
+               green_beans artichokes corn pickled kimchi frozen_vegetable frozen_spinach
+               frozen_mushrooms)a
   @staples ~w(pasta rice couscous)a
   # Pieces that share one tray: opening it opens all of them.
   @tray ~w(patty strips soy_burger microwave_burger falafel slices)a
@@ -85,7 +96,7 @@ defmodule Dispensa.Invention do
   end
 
   @doc "The dish as a recipe of this kitchen. It is never proposed by itself."
-  def recipe(dish, slot) do
+  def recipe(dish) do
     seasoning =
       if dish["seasoning"] == [],
         do: [],
@@ -96,12 +107,72 @@ defmodule Dispensa.Invention do
       "name" => dish["name"],
       "items" => dish["items"],
       "mode" => "manual",
-      "slots" => [slot],
+      "slots" => @slots,
       "pizza" => false,
       "total" => dish["minutes"],
       "steps" => seasoning ++ dish["steps"]
     }
   end
+
+  @doc "Write the dish among the recipes. One that is already there stays as it is."
+  def remember(body, dish),
+    do: update_in(body["recipes"], &Map.put_new(&1, dish["id"], recipe(dish)))
+
+  @doc "Save a dish for another meal, or say why not."
+  def save(body, dish, today) do
+    if map_size(saved(body)) < @saved do
+      about = %{
+        "saved" => Date.to_iso8601(today),
+        "style" => dish["style"],
+        "why" => dish["why"]
+      }
+
+      {:ok, body |> remember(dish) |> update_in(["recipes", dish["id"]], &Map.merge(&1, about))}
+    else
+      {:error, "Hai già #{@saved} piatti salvati. Togline uno per fare posto."}
+    end
+  end
+
+  @doc "Take a dish away from the saved ones. A meal that has it, or a vote, keeps the recipe."
+  def unsave(body, id) do
+    used? =
+      is_map_key(body["recipe_ratings"] || %{}, id) or
+        Enum.any?(body["weeks"] || %{}, fn {_, week} ->
+          Enum.any?(week["meals"] || %{}, fn {_, m} -> id in [m["id"], m["was"]["id"]] end)
+        end)
+
+    update_in(body["recipes"], fn recipes ->
+      if used? and is_map_key(recipes, id),
+        do: Map.update!(recipes, id, &Map.delete(&1, "saved")),
+        else: Map.delete(recipes, id)
+    end)
+  end
+
+  @doc "The saved recipes, by id."
+  def saved(body), do: Map.filter(body["recipes"] || %{}, fn {_, r} -> is_binary(r["saved"]) end)
+
+  @doc "The saved recipes as dishes to show, the last saved first."
+  def saved_dishes(body) do
+    for {id, r} <- saved(body) do
+      dish = %{
+        "id" => id,
+        "name" => r["name"],
+        "style" => r["style"],
+        "why" => r["why"],
+        "items" => r["items"],
+        "seasoning" => [],
+        "steps" => r["steps"],
+        "minutes" => r["total"]
+      }
+
+      {r["saved"], dish}
+    end
+    |> Enum.sort_by(fn {day, dish} -> {day, dish["name"]} end, :desc)
+    |> Enum.map(&elem(&1, 1))
+  end
+
+  @doc "The times a person can have for a dish, as in `Dispensa.Times`."
+  def times, do: Enum.reject(Times.options(), fn {value, _, _} -> Times.closed?(value) end)
 
   defp listed(names), do: Enum.join(names, ", ")
 
@@ -120,11 +191,13 @@ defmodule Dispensa.Invention do
   * `:target`: energy and proteins of the day;
   * `:stock`: what is at home for that day, with the staples;
   * `:home`: only what is at home;
-  * `:minutes`: the time of the meal, or nil;
+  * `:minutes`: how long the person has, or nil without a limit;
   * `:soon`: products to finish first.
   """
   def reply(scope, body, meal) do
-    offered = offered(meal)
+    # A dish that is being corrected keeps its products, whatever the time is now.
+    named = for m <- body["messages"], d <- m["dishes"] || [], {id, _} <- d["items"], do: id
+    offered = offered(Map.put(meal, :named, named))
     first? = not Enum.any?(body["messages"], & &1["dishes"])
 
     with true <- Talk.waiting?(body),
@@ -152,7 +225,11 @@ defmodule Dispensa.Invention do
             "chips" => chips(answer["suggerimenti"])
           }
 
-          message = if dishes == [], do: message, else: Map.put(message, "dishes", dishes)
+          message =
+            if dishes == [],
+              do: message,
+              else: Map.merge(message, %{"dishes" => dishes, "limit" => meal.minutes})
+
           {:ok, Talk.append(body, message)}
       end
     else
@@ -301,7 +378,7 @@ defmodule Dispensa.Invention do
   @doc """
   Why a dish proposed some time ago cannot be chosen now, or nil: a vote, a shop
   or the pantry may have changed since. `:gone` when a product left the
-  catalogue, `:refused` when the person excluded it, `:shopping` when they want
+  catalogue, `:never` for a dish voted «Mai», `:refused` when the person excluded it, `:shopping` when they want
   only what is at home and something is missing.
   """
   def obstacle(dish, %{body: body, foods: foods, stock: stock, home: home}) do
@@ -310,6 +387,7 @@ defmodule Dispensa.Invention do
     at_home? = &((stock[&1] || 0) > 0)
 
     cond do
+      body["recipe_ratings"][dish["id"]] == 1 -> :never
       map_size(known) < map_size(dish["items"]) -> :gone
       not Enum.all?(known, fn {id, food} -> allowed.(id, food, at_home?.(id)) end) -> :refused
       home and Offers.lacking(dish["items"], stock) != [] -> :shopping
@@ -331,12 +409,22 @@ defmodule Dispensa.Invention do
 
   @doc """
   The products the model can use, by id. First all that is at home, then what
-  the person loves, the Vemondo line, ready products, plain pasta and rice, fresh
-  vegetables of the month, from the shops of the person.
+  the person loves, the Vemondo line, ready products, plain pasta and rice,
+  vegetables, from the shops of the person. Who has time finds the fresh ones of
+  the month before the ready products, who is in a hurry only the prepared ones.
   """
   def offered(%{body: body, foods: foods, stock: stock, home: home} = meal) do
     allowed = allowed(body, foods)
     shops = body["stores"]["preferred"] || []
+    named = meal[:named] || []
+
+    rank = fn id, food, info, home? ->
+      cond do
+        home? -> 0
+        id in named -> 1
+        true -> rank(food, info, body["ratings"][id], shops, meal)
+      end
+    end
 
     candidates =
       for {id, food} <- foods,
@@ -344,7 +432,7 @@ defmodule Dispensa.Invention do
           home? or (not home and is_nil(food["duplicate_of"])),
           allowed.(id, food, home?),
           info = Bands.info(food),
-          rank = if(home?, do: 0, else: rank(food, info, body["ratings"][id], shops, meal.date)),
+          rank = rank.(id, food, info, home?),
           do: {rank, info.role, id, food}
 
     # One of each kind in turn, so that a long list of soups does not leave out
@@ -372,20 +460,41 @@ defmodule Dispensa.Invention do
 
   defp usable?(id, food, _), do: Planner.suggestible_food?(id, food)
 
-  defp rank(food, info, vote, shops, date) do
+  defp rank(food, info, vote, shops, meal) do
     near? = shops == [] or food["store"] == "Base" or Stores.preferred?(food, shops)
+    hurry? = hurry?(meal.minutes)
+    greens = greens(food, info)
 
     cond do
       not near? -> nil
       info.band == "C" -> nil
+      hurry? and greens == :fresh -> nil
       is_integer(vote) and vote >= 4 -> 1
       String.downcase("#{food["brand"]}") =~ "vemondo" -> 2
-      info.role in @ready -> 3
+      greens != nil and not Season.in_season?(food, info, meal.date.month) -> nil
+      greens == :fresh -> 3
       info.role in @staples and food["store"] == "Base" -> 3
-      info.role in @fresh and Season.in_season?(food, info, date.month) -> 3
+      greens == :prepared or info.role in @ready -> if(hurry?, do: 3, else: 4)
       true -> nil
     end
   end
+
+  defp hurry?(minutes), do: is_integer(minutes) and minutes <= @hurry
+
+  # A vegetable to clean and cook, or one that somebody else already prepared.
+  defp greens(food, info) do
+    cond do
+      info.role in @prepared -> :prepared
+      info.role not in (@fresh ++ @salad) -> nil
+      Season.kept?(food) -> :prepared
+      info.role in @salad and bagged?(food) -> :prepared
+      true -> :fresh
+    end
+  end
+
+  # Leaves in a bag are washed and cut, a head of lettuce is not.
+  defp bagged?(%{"name" => name, "pack" => pack}),
+    do: name =~ ~r/lavat/i or (is_number(pack) and not (name =~ ~r/lattuga/i))
 
   # ----------------------------------------------------------------- facts
 
@@ -422,6 +531,7 @@ defmodule Dispensa.Invention do
       pasto: @names[meal.slot],
       mese: meal.date.month,
       minuti: meal.minutes || "senza limiti",
+      tempo: if(hurry?(meal.minutes), do: "poco", else: "con calma"),
       obiettivo_del_pasto: %{kcal: goal.kcal, proteine: goal.protein},
       obiettivi_del_giorno: %{
         kcal: round(meal.target.kcal),
@@ -437,10 +547,11 @@ defmodule Dispensa.Invention do
       da_evitare: body["plan"]["avoid"] || [],
       piatti_amati: loved(body, meal.recipes),
       piatti_recenti: recent(meal),
+      piatti_salvati: for(d <- Enum.take(saved_dishes(body), 20), do: d["name"]),
       solo_cose_in_casa: meal.home,
       da_finire_prima: for(id <- Enum.uniq(first), is_map_key(offered, id), do: id),
       colonne_dei_prodotti:
-        "codice | nome | marca | unità | confezione | pezzo | in casa | dura poco aperto | da usare per intero | kcal, proteine, carboidrati, grassi, sale per 100",
+        "codice | nome | marca | unità | confezione | pezzo | in casa | dura poco aperto | da usare per intero | verdura | kcal, proteine, carboidrati, grassi, sale per 100",
       prodotti:
         for {id, food} <- Enum.sort_by(offered, fn {id, _} -> {(stock[id] || 0) <= 0, id} end) do
           line(id, food, stock[id] || 0, body)
@@ -462,6 +573,11 @@ defmodule Dispensa.Invention do
       have,
       if(info.perishable, do: "sì", else: ""),
       if(body["use_whole"][id], do: "sì", else: ""),
+      case greens(food, info) do
+        :fresh -> "fresca"
+        :prepared -> "pronta"
+        nil -> ""
+      end,
       Enum.join(values, ", ")
     ]
     |> Enum.join(" | ")
@@ -511,10 +627,15 @@ defmodule Dispensa.Invention do
     - "da assemblare": pronto in 5 minuti, senza cucinare. Parti da un piatto già pronto del supermercato, come una zuppa, un'insalata di cereali o un cous cous, e aggiungi una o due cose che lo completano. Al massimo si scalda.
     - "cucinato": un piatto vero in padella o in pentola, con pochi gesti.
 
+    Il tempo a disposizione
+    - Ogni piatto sta nei minuti indicati, dal frigorifero alla tavola: conta anche lavare, tagliare, scaldare l'acqua e il forno. Vale per tutti gli stili.
+    - Se tempo è "poco", la verdura è già pronta: insalata in busta, verdure grigliate, cotte, surgelate o in barattolo, una ratatouille. Preferisci anche cereali, legumi e proteine già cotti. Una verdura "fresca" solo se te la chiede la persona, o se non c'è altro. Con 5 minuti anche il piatto "cucinato" è un solo passaggio in padella di cose già pronte.
+    - Se tempo è "con calma", preferisci i prodotti freschi e da cucinare a quelli già pronti: di solito la verdura è "fresca" e di stagione, e il piatto "cucinato" usa davvero il tempo che c'è. I prodotti pronti restano ammessi, soprattutto nel piatto "da assemblare", dove una verdura fresca cruda ci sta bene.
+
     Il gusto viene prima dei numeri
     - Pensa a piatti che esistono o che una trattoria metterebbe in carta. Se un abbinamento serve solo a far tornare i conti, scartalo.
     - Ogni piatto ha un sapore principale chiaro, un contrasto di consistenza e qualcosa che lo lega, come una salsa, una crema o un condimento. Un ingrediente secco ha sempre la sua parte umida.
-    - Usa la varietà: guarda tutti i prodotti e non ripetere i piatti recenti, quelli previsti né la loro coppia di ingredienti principali.
+    - Usa la varietà: guarda tutti i prodotti e non ripetere i piatti recenti, quelli salvati, quelli previsti né la loro coppia di ingredienti principali.
     - I piatti amati mostrano i gusti della persona: prendine lo spirito, non copiarli.
 
     Le quantità
@@ -524,7 +645,6 @@ defmodule Dispensa.Invention do
     - Non superare la quantità in casa. I prodotti con 0 in casa vanno comprati: al massimo due per piatto, e comprarli va benissimo. Nel piatto "cucinato" preferisci quello che è in casa. Se solo_cose_in_casa è vero non c'è niente da comprare: se manca un prodotto pronto, fai tu qualcosa di goloso o di veloce.
     - Usa confezioni o pezzi interi dei prodotti che durano poco aperti, delle lattine e delle bustine. Un burger o una cotoletta si contano a pezzi interi, e gli altri della confezione possono restare per il giorno dopo. Un prodotto da usare per intero va usato per intero.
     - La pasta secca sta tra 60 e 90 g. Se serve altra energia aggiungi altro, non altra pasta.
-    - Rispetta i minuti, dal frigorifero alla tavola.
     - Le quantità sono in grammi o millilitri del prodotto come viene venduto.
 
     Come scrivere un piatto
