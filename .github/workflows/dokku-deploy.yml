@@ -15,9 +15,13 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  test:
+  test-partition:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        partition: [1, 2, 3]
     services:
       postgres:
         image: postgres:18
@@ -30,17 +34,51 @@ jobs:
           --health-interval 2s --health-timeout 5s --health-retries 10
     env:
       MIX_ENV: test
+      MIX_TEST_PARTITION: ${{ matrix.partition }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
+        id: beam
         with:
           otp-version: '27.3.4.1'
           elixir-version: '1.18.4'
+      - name: Ripristina la cache delle dipendenze
+        id: deps-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            deps
+            _build/test/lib
+          key: mix-test-v1-ubuntu24.04-${{ runner.arch }}-${{ steps.beam.outputs.otp-version }}-${{ steps.beam.outputs.elixir-version }}-${{ hashFiles('mix.exs', 'mix.lock', 'config/**/*.exs') }}
       - run: mix deps.get --check-locked
+      - run: mix deps.compile
+        if: steps.deps-cache.outputs.cache-hit != 'true'
+      # Save once per matrix, before compiling Dispensa or running any tests.
+      - name: Salva la cache delle dipendenze
+        if: matrix.partition == 1 && steps.deps-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            deps
+            _build/test/lib
+          key: ${{ steps.deps-cache.outputs.cache-primary-key }}
       - run: mix format --check-formatted
-      - run: mix test
+        if: matrix.partition == 1
+      - run: mix test --partitions ${{ strategy.job-total }}
+
+  # Keep a single required status check and gate deployment on the entire matrix.
+  test:
+    if: always()
+    needs: test-partition
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Verifica tutte le partizioni
+        env:
+          RESULT: ${{ needs.test-partition.result }}
+        run: test "$RESULT" = success
 
   deploy:
     if: github.event_name == 'push' && github.ref == 'refs/heads/master'
