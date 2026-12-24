@@ -21,6 +21,7 @@ defmodule Dispensa.Invention do
     Bands,
     Barcode,
     Consultation,
+    Greens,
     Kitchen,
     Offers,
     Packs,
@@ -48,8 +49,6 @@ defmodule Dispensa.Invention do
   @max_output 8192
   # Products in a request. The kitchen comes first, then what is worth buying.
   @most 240
-  # Up to these minutes the vegetables are already prepared.
-  @hurry 15
   @saved 60
   @unsuitable "Non ho ricevuto piatti adatti. Riprova, o scrivi da cosa vuoi partire."
 
@@ -58,12 +57,6 @@ defmodule Dispensa.Invention do
             ready_tofu stewed_legume curry vegetable_stew seasoned_vegetable seasoned_mushrooms
             ready_vegetable grain warm_grain warm_rice curry_rice quinoa_mix warm_potatoes gnocchi
             flatbread wrap ready_soup soup ready_meal marinara hummus pesto)a
-  # To wash, peel and cut, unless the name says that somebody did it.
-  @fresh ~w(fresh_vegetable raw_vegetable vegetable tomato carrot potatoes)a
-  @salad ~w(salad leaves)a
-  @prepared ~w(vegetable_stew seasoned_vegetable seasoned_mushrooms ready_vegetable
-               green_beans artichokes corn pickled kimchi frozen_vegetable frozen_spinach
-               frozen_mushrooms)a
   @staples ~w(pasta rice couscous)a
   # Pieces that share one tray: opening it opens all of them.
   @tray ~w(patty strips soy_burger microwave_burger falafel slices)a
@@ -511,8 +504,8 @@ defmodule Dispensa.Invention do
 
   defp rank(food, info, vote, shops, meal) do
     near? = shops == [] or food["store"] == "Base" or Stores.preferred?(food, shops)
-    hurry? = hurry?(meal.minutes)
-    greens = greens(food, info)
+    hurry? = Greens.hurry?(meal.minutes)
+    greens = Greens.kind(food, info)
 
     cond do
       not near? -> nil
@@ -527,23 +520,6 @@ defmodule Dispensa.Invention do
       true -> nil
     end
   end
-
-  defp hurry?(minutes), do: is_integer(minutes) and minutes <= @hurry
-
-  # A vegetable to clean and cook, or one that somebody else already prepared.
-  defp greens(food, info) do
-    cond do
-      info.role in @prepared -> :prepared
-      info.role not in (@fresh ++ @salad) -> nil
-      Season.kept?(food) -> :prepared
-      info.role in @salad and bagged?(food) -> :prepared
-      true -> :fresh
-    end
-  end
-
-  # Leaves in a bag are washed and cut, a head of lettuce is not.
-  defp bagged?(%{"name" => name, "pack" => pack}),
-    do: name =~ ~r/lavat/i or (is_number(pack) and not (name =~ ~r/lattuga/i))
 
   # ----------------------------------------------------------------- facts
 
@@ -580,7 +556,7 @@ defmodule Dispensa.Invention do
       pasto: @names[meal.slot],
       mese: meal.date.month,
       minuti: meal.minutes || "senza limiti",
-      tempo: if(hurry?(meal.minutes), do: "poco", else: "con calma"),
+      tempo: if(Greens.hurry?(meal.minutes), do: "poco", else: "con calma"),
       obiettivo_del_pasto: %{kcal: goal.kcal, proteine: goal.protein},
       obiettivi_del_giorno: %{
         kcal: round(meal.target.kcal),
@@ -630,7 +606,7 @@ defmodule Dispensa.Invention do
       have,
       if(info.perishable, do: "sì", else: ""),
       if(body["use_whole"][id], do: "sì", else: ""),
-      case greens(food, info) do
+      case Greens.kind(food, info) do
         :fresh -> "fresca"
         :prepared -> "pronta"
         nil -> ""

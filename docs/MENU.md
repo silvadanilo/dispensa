@@ -64,6 +64,7 @@ Tutto è nella stessa unità. Un prodotto in più da comprare vale 10 punti.
 | Piatti preferiti | La settimana che dimentica un piatto votato «Preferito» paga 60 punti, circa quanto due prodotti comprati fuori dai negozi preferiti. Con più preferiti il seme ne sceglie tre: il primo vale 60 punti, gli altri 16. Un piatto «Spesso» ne vale 9. Il condimento può cambiare. |
 | Varietà | Stessa proteina, verdura o base in due pasti vicini, stesso piatto due volte, quante volte torna una famiglia. Il piano sceglie tra bassa, media e alta. |
 | Stagione | I prodotti freschi fuori stagione restano possibili, ma vengono dopo. |
+| Tempo e verdura | A pranzo e a cena, fino a 15 minuti una verdura fresca da comprare costa 12 punti: viene prima quella già pronta, come insalata in busta, ratatouille, surgelata o in barattolo. Con più tempo costa 4 punti quella già pronta, quindi vince spesso la fresca. Quello che è in casa non paga niente. Le categorie sono in [Greens](../lib/dispensa/greens.ex). |
 
 La ricerca è una ricottura simulata con un numero fisso di passi e un seme, seguita da una rifinitura sistematica. Per ogni piatto a pezzi il motore prova anche a usare una porzione di un deperibile in casa. Se il piatto si ripete, cerca una variante con le proteine, le verdure e le basi già previste nella settimana. La stessa richiesta dà sempre lo stesso menù. Il risultato dipende dal tempo di ricerca e dai prodotti disponibili.
 
@@ -124,13 +125,13 @@ MIX_ENV=test mix run --no-start scripts/verify_menu.exs --seeds 16
 
 [Lo script](../scripts/verify_menu.exs) compone settimane intere per persone inventate, con il catalogo distribuito e la casa vuota, senza database e senza rete. Medie su 16 settimane per riga:
 
-| Persona di prova | Prodotti | Confezioni | Prodotti a peso | Piatti diversi su 14 | Settimana | Giorno più lontano | Proteine del giorno più basso |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| 2.450 kcal, Esselunga e Tigros | 25,0 | 38,7 | 5,8 | 13,1 | 0,5% | 2,7% | 88% |
-| 2.100 kcal, Esselunga e Tigros | 24,4 | 39,3 | 4,4 | 13,1 | 0,6% | 2,6% | 87% |
-| 2.450 kcal, solo Lidl | 25,6 | 32,3 | 10,0 | 13,4 | 0,8% | 2,4% | 84% |
+| Persona di prova | Prodotti | Confezioni | Prodotti a peso | Piatti diversi su 14 | Settimana | Giorno più lontano | Proteine del giorno più basso | Verdura fresca, fino a 15 minuti | Verdura fresca, con più tempo |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 2.450 kcal, Esselunga e Tigros | 25,4 | 37,8 | 6,2 | 13,2 | 0,5% | 3,1% | 90% | 0% | 85% |
+| 2.100 kcal, Esselunga e Tigros | 24,2 | 34,8 | 5,6 | 13,0 | 0,6% | 3,3% | 88% | 0% | 88% |
+| 2.450 kcal, solo Lidl | 25,4 | 35,8 | 8,1 | 13,7 | 0,7% | 2,6% | 85% | 1% | 98% |
 
-Nella prova del 24 dicembre 2026 con 6.091 prodotti, tutte le 48 settimane hanno coperto 28 pasti. Lo scarto calorico massimo è stato dell’1,3% sulla settimana e del 5,0% in un singolo giorno. Il minimo giornaliero di proteine è sceso al 78% dell’obiettivo (seconda riga, semi 10 e 12, valori arrotondati). La seconda prova usa un profilo sedentario e verifica che la consulenza abbia accettato davvero le 2.100 kcal.
+Nella prova del 24 dicembre 2026 con 6.091 prodotti, tutte le 48 settimane hanno coperto 28 pasti. Lo scarto calorico massimo è stato dell’1,3% sulla settimana e del 7,7% in un singolo giorno. Il minimo giornaliero di proteine è sceso all’80% dell’obiettivo (solo Lidl, semi 11 e 12, valori arrotondati). La seconda prova usa un profilo sedentario e verifica che la consulenza abbia accettato davvero le 2.100 kcal. La quota di verdura fresca considera i contorni classificati da [Greens](../lib/dispensa/greens.ex) a pranzo e a cena. Fra i pasti con più tempo sono compresi quelli senza limite di minuti.
 
 «Prodotti» conta i codici distinti. «Confezioni» conta quelle necessarie per i formati noti. «Prodotti a peso» conta i codici per cui servono grammi o millilitri, compresi i legumi in scatola senza resa nota. Dalla seconda settimana la lista tiene conto di quello che è rimasto in casa. I test usano una ricerca più breve (`config :dispensa, Dispensa.Menu, steps: 600`) e controllano le regole. Le prove sulla qualità di una settimana stanno in [menu_search_test.exs](../test/dispensa/menu_search_test.exs) e usano la ricerca dell’app.
 
@@ -164,13 +165,13 @@ Lo [script](../scripts/verify_off.exs) chiede un prodotto alla volta a `Offers.f
 
 Su 5.491 codici in catalogo, 3.084 hanno dato un piatto: tutti i 2.629 automatici generati e 455 dei 457 già presenti. In `153ef10` erano 1.713. Oltre ai 1.338 recuperi automatici sono diventati utilizzabili su richiesta 33 prodotti già presenti, tra cui udon secchi, pastina, creme da cucina e ravioli Mulan. Restano manuali il wrap `4056489983507` (peso unitario e ingredienti incerti) e le polpette `8445290574527` (esiste anche una versione con albume).
 
-In 80 settimane simulate senza voti (16 semi per ciascuno dei tre profili sopra, più un profilo senza preferenze e uno solo MD), tutti i 2.240 pasti sono stati coperti. Dei 1.338 recuperi automatici, 584 sono entrati fra i candidati prima della ricerca e 103 sono stati scelti almeno una volta. Nessuna scheda manuale era fra i candidati. Fra tutti i 3.743 recuperi, 971 hanno un negozio esplicito, di cui 282 almeno uno fra Esselunga, KoRo, Lidl e Tigros. I restanti 2.772 rimangono «Altro»; il marchio da solo non assegna il negozio.
+In 80 settimane simulate senza voti (16 semi per ciascuno dei tre profili sopra, più un profilo senza preferenze e uno solo MD), tutti i 2.240 pasti sono stati coperti. Dei 1.338 recuperi automatici, 584 sono entrati fra i candidati prima della ricerca e 98 sono stati scelti almeno una volta. Nessuna scheda manuale era fra i candidati. Fra tutti i 3.743 recuperi, 971 hanno un negozio esplicito, di cui 282 almeno uno fra Esselunga, KoRo, Lidl e Tigros. I restanti 2.772 rimangono «Altro»; il marchio da solo non assegna il negozio.
 
-Con questi quattro negozi preferiti e un solo voto 5 alla volta, i falafel Vemondo, il contorno Gias e le cotolette Vemondo sono comparsi ciascuno in 16 settimane su 16, i tramezzini al tofu in 14. Senza voto sono comparsi solo i falafel, in 7 settimane su 16 (5 su 16 con il vincolo solo Lidl). Le cotolette con voto 4 sono comparse in 3 settimane. Limitando gli acquisti a Esselunga e Tigros, con 50 g in casa le cotolette sono rimaste fuori; con 100 g è entrata esattamente una porzione per simulazione.
+Con questi quattro negozi preferiti e un solo voto 5 alla volta, i falafel Vemondo, il contorno Gias e le cotolette Vemondo sono comparsi ciascuno in 16 settimane su 16, i tramezzini al tofu in 13. Senza voto sono comparsi i falafel in 11 settimane su 16 (5 su 16 con il vincolo solo Lidl) e le cotolette in una. Le cotolette con voto 4 sono comparse in 3 settimane. Limitando gli acquisti a Esselunga e Tigros, con 50 g in casa le cotolette sono rimaste fuori; con 100 g è entrata esattamente una porzione per simulazione.
 
-In un piano da **1.800 kcal** e 95 g di proteine, Tigros ed Esselunga, il gazpacho con voto 5 è entrato in 8 settimane su 16, senza voto in nessuna. Si serve freddo con legumi, eventualmente pane, friselle o focaccia, senza un altro condimento. Le dosi da 100 e 150 g apportano 1,8 e 2,7 g di sale.
+In un piano da **1.800 kcal** e 95 g di proteine, Tigros ed Esselunga, il gazpacho con voto 5 è entrato in 12 settimane su 16, senza voto in nessuna. Si serve freddo con legumi, eventualmente pane, friselle o focaccia, senza un altro condimento. Le dosi da 100 e 150 g apportano 1,8 e 2,7 g di sale.
 
-Nei giorni con gazpacho preferito, dopo le modifiche alla selezione e al peso del sale, il sale dichiarato medio è passato da 5,34 a 4,77 g; i giorni sopra 5 g da 15 su 21 a 5 su 17. Con i falafel preferiti, da 4,88 a 4,37 g e da 32 su 58 a 4 su 50. In tutte queste giornate manca almeno un dato sul sale: **il totale è un minimo**. Le prove usano dati sintetici e semi da 1 a 16, senza garanzie di frequenza o di rispetto degli obiettivi in una cucina reale.
+Nelle 23 giornate con gazpacho preferito, il sale dichiarato è stato in media 4,60 g, con 3 giornate sopra i 5 g e un massimo di 5,43 g. Nelle 45 giornate con falafel preferiti la media è stata 4,47 g, con una giornata sopra i 5 g e un massimo di 5,05 g. In tutte queste giornate manca almeno un dato sul sale: **il totale è un minimo**. Le prove usano dati sintetici e semi da 1 a 16, senza garanzie di frequenza o di rispetto degli obiettivi in una cucina reale.
 
 ## Prodotti e abbinamenti nuovi
 

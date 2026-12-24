@@ -6,7 +6,7 @@ defmodule Dispensa.MenuSearchTest do
   """
   use ExUnit.Case, async: false
 
-  alias Dispensa.{Bands, Kitchen, Kitchens, Menu, Planner, Stores}
+  alias Dispensa.{Bands, Greens, Kitchen, Kitchens, Menu, Planner, Stores, Times}
 
   # A future Monday: every day of the week is still to eat.
   @today ~D[2027-01-11]
@@ -63,21 +63,31 @@ defmodule Dispensa.MenuSearchTest do
     end
   end
 
+  # A preference gives a product a turn, not a place in every redraw.
+  defp redraws(c, body) do
+    for seed <- 1..4 do
+      week =
+        body
+        |> put_in(["weeks", @week], %{"meals" => %{}, "modes" => %{}, "seed" => seed})
+        |> Kitchen.fill_missing(@week, c.foods, c.recipes, @today)
+
+      meals = Kitchen.meals(week, @week)
+      assert map_size(meals) == 28
+      {meals, Map.merge(c.recipes, week["recipes"])}
+    end
+  end
+
   test "the labelled falafel can be picked before a first vote at a preferred shop", c do
     id = "off-4056289451893"
     shops = Stores.defaults(:home)["preferred"]
-
-    body =
-      Kitchen.initial()
-      |> Kitchens.planned(%{"stores" => shops}, @today)
-      |> put_in(["weeks", @week], %{"meals" => %{}, "modes" => %{}, "seed" => 2})
-
-    week = Kitchen.fill_missing(body, @week, c.foods, c.recipes, @today)
-    refute week["ratings"][id]
-    known = Map.merge(c.recipes, week["recipes"])
+    body = Kitchens.planned(Kitchen.initial(), %{"stores" => shops}, @today)
+    refute body["ratings"][id]
 
     portions =
-      for {_, meal} <- Kitchen.meals(week, @week), q = Kitchen.items(meal, known)[id], do: q
+      for {meals, known} <- redraws(c, body),
+          {_, meal} <- meals,
+          q = Kitchen.items(meal, known)[id],
+          do: q
 
     assert portions != []
     assert Enum.all?(portions, &(&1 in 90..150))
@@ -92,32 +102,32 @@ defmodule Dispensa.MenuSearchTest do
       Kitchen.initial()
       |> Kitchens.planned(plan, @today, fields)
       |> Kitchen.rating("ratings", id, 5, c.recipes, @today)
-      |> put_in(["weeks", @week], %{"meals" => %{}, "modes" => %{}, "seed" => 1})
 
     assert body["targets"]["kcal"] == 1800
     assert body["plan"]["maintenance"] > 1800
-    week = Kitchen.fill_missing(body, @week, c.foods, c.recipes, @today)
-    known = Map.merge(c.recipes, week["recipes"])
-    meals = Kitchen.meals(week, @week)
-    assert map_size(meals) == 28
 
     servings =
-      for {slot, meal} <- meals, items = Kitchen.items(meal, known), items[id] do
+      for {meals, known} <- redraws(c, body),
+          {slot, meal} <- meals,
+          items = Kitchen.items(meal, known),
+          items[id] do
         assert String.ends_with?(slot, ["-lunch", "-dinner"])
         assert items[id] in [100, 150]
         assert Enum.join(known[meal["id"]]["steps"]) =~ "gazpacho freddo"
         roles = for {code, _} <- items, do: Bands.info(c.foods[code]).role
         assert Enum.any?(roles, &(&1 in [:legume, :pulse, :edamame]))
         refute :oil in roles
-        String.first(slot) |> String.to_integer()
+        day = String.to_integer(String.first(slot))
+
+        portions =
+          for {key, m} <- meals, String.starts_with?(key, "#{day}-"), do: Kitchen.items(m, known)
+
+        {day, portions}
       end
 
     assert servings != []
 
-    for day <- Enum.uniq(servings) do
-      portions =
-        for {key, m} <- meals, String.starts_with?(key, "#{day}-"), do: Kitchen.items(m, known)
-
+    for {day, portions} <- servings do
       totals = Enum.map(portions, &Planner.totals(c.foods, &1))
       kcal = Enum.at(body["plan"]["days"], day)
       assert_in_delta Enum.sum(Enum.map(totals, & &1.kcal)), kcal, kcal * 0.08
@@ -127,6 +137,28 @@ defmodule Dispensa.MenuSearchTest do
       salt = for items <- portions, {code, q} <- items, g = c.foods[code]["salt"], do: g * q / 100
       assert Float.round(Enum.sum(salt), 1) <= 5.0
     end
+  end
+
+  test "little time brings prepared vegetables, more time mostly fresh ones", c do
+    body = Kitchens.planned(Kitchen.initial(), %{}, @today)
+
+    kinds =
+      for {key, items} <- week(c, %{}),
+          [day, slot] = String.split(key, "-"),
+          slot in ~w(lunch dinner),
+          time = Kitchen.meal_mode(body, @week, {String.to_integer(day), slot}),
+          {id, _} <- items,
+          kind = Greens.kind(c.foods[id], Bands.info(c.foods[id])),
+          do: {Greens.hurry?(Times.limit(time)), kind}
+
+    count = fn hurry?, kind -> Enum.count(kinds, &(&1 == {hurry?, kind})) end
+    assert count.(true, :prepared) >= 3
+    assert count.(true, :fresh) <= 1
+    assert count.(false, :fresh) > count.(false, :prepared)
+
+    # What is at home is used also when there is little time.
+    meals = week(c, %{"fr-broccoli" => 600, "tofu-affumicato" => 360, "sedanini" => 500})
+    assert Enum.any?(meals, fn {_, items} -> is_map_key(items, "fr-broccoli") end)
   end
 
   test "lunches and dinners hardly ever repeat in a week, and never on the same day", c do
