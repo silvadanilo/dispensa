@@ -156,6 +156,29 @@ defmodule Dispensa.Discovery.ArchiveRecoveryTest do
     assert food["nutrition_note"] =~ "omesso"
   end
 
+  test "fibre counted in the carbohydrates is declared, a table over 100 g is refused" do
+    counted = %{
+      "energy-kcal_100g" => 160,
+      "carbohydrates_100g" => 25,
+      "fiber_100g" => 20,
+      "fat_100g" => 8
+    }
+
+    assert {:ok, %{"carbs" => 25.0} = food, %{rules: rules, strict: false}} = read(%{}, counted)
+    assert :fibre_in_carbs in rules
+    assert food["nutrition_note"] =~ "anche le fibre"
+
+    nuts = %{
+      "energy-kcal_100g" => 603,
+      "proteins_100g" => 26.3,
+      "carbohydrates_100g" => 23,
+      "fat_100g" => 42,
+      "fiber_100g" => 14
+    }
+
+    assert [:mass] = refused(%{}, nuts)
+  end
+
   test "figures of the cooked food are not those of the dry one" do
     change = %{"product_name" => "Spaghetti", "ingredients_text" => "Farina, acqua"}
     cooked = %{"energy-kcal_100g" => 150, "carbohydrates_100g" => 28, "fat_100g" => 0.7}

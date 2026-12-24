@@ -770,10 +770,8 @@ defmodule Dispensa.Discovery.ArchiveCatalogTest do
     assert chocolate["polyols"] == 38.8
     assert chocolate["carbs"] >= chocolate["polyols"]
 
-    for code <- ~w(8006440013596 8005120226448 20634629 8056459024069 8011515953059),
-        do: refute(Bands.info(foods["off-" <> code]).eligible)
-
-    refute foods["off-10558676"]
+    for code <- ~w(8006440013596 8005120226448 20634629 8056459024069 8011515953059 10558676),
+        do: refute(foods["off-" <> code])
   end
 
   test "requests respect the new serving sizes, cooking, exclusions, shops and votes" do

@@ -6,6 +6,11 @@ defmodule Dispensa.Discovery.ArchiveRefusals do
   """
 
   @cards %{
+    "8056459024069" => "la foto della confezione riporta altri carboidrati",
+    "8011515953059" => "anche la tabella in foto è incongruente",
+    "20634629" => "anche la tabella in foto supera 100 g",
+    "8006440013596" => "anche la tabella in foto supera 100 g",
+    "8005120226448" => "anche la tabella in foto supera 100 g",
     "8008021101319" => "ceci: proteine e carboidrati superano 100 g",
     "8716900559679" => "alimento medico per nutrizione enterale",
     "9066001504603" => "bevanda di una marca di siero di latte",

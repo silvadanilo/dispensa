@@ -242,8 +242,10 @@ defmodule Dispensa.Discovery.ArchiveRecovery do
 
       # Tables taken from American databases count the fibre in the total
       # carbohydrates. Keep the figures as printed and declare the convention.
+      # The energy has to side with this reading: when it needs both the fibre
+      # and the full carbohydrates, over 105 g in 100 g, the table is wrong.
       fibre >= 1 and fibre <= f["carbs"] and total(f) - fibre <= 105 and
-          (near?(f["kcal"], net) or (near?(f["kcal"], sum) and total(f) > 105)) ->
+        near?(f["kcal"], net) and abs(f["kcal"] - net) < abs(f["kcal"] - sum) ->
         {:ok, f,
          notes ++
            [
