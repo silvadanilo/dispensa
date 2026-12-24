@@ -151,7 +151,37 @@ defmodule Dispensa.Offers do
     for word <- Finder.words(query), String.length(word) > 2, word not in @joining, do: word
   end
 
-  defp said(foods), do: Map.new(foods, fn {id, food} -> {id, text(food)} end)
+  defp said(foods) do
+    {base_foods, base_said} = base_said()
+
+    if foods === base_foods do
+      base_said
+    else
+      Map.new(foods, fn {id, food} ->
+        case Map.fetch(base_foods, id) do
+          {:ok, ^food} -> {id, Map.fetch!(base_said, id)}
+          _ -> {id, text(food)}
+        end
+      end)
+    end
+  end
+
+  defp base_said do
+    key = {__MODULE__, :base_said}
+
+    case :persistent_term.get(key, nil) do
+      nil ->
+        foods = Kitchen.catalog("catalog")
+        said = Map.new(foods, fn {id, food} -> {id, text(food)} end)
+        pair = {foods, said}
+        :persistent_term.put(key, pair)
+        pair
+
+      pair ->
+        pair
+    end
+  end
+
   defp plain(text), do: Finder.plain(text || "")
 
   # What a product can be called: name, brand, kind.

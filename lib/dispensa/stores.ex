@@ -54,7 +54,12 @@ defmodule Dispensa.Stores do
 
   def outlets(food), do: [food["store"] | Map.keys(food["also_at"] || %{})]
   def counts(foods), do: foods |> Map.values() |> Enum.flat_map(&outlets/1) |> Enum.frequencies()
-  def preferred?(food, choices), do: Enum.any?(outlets(food), &(&1 in choices))
+
+  def preferred?(food, choices) do
+    store = food["store"]
+    also = food["also_at"]
+    Enum.any?(choices, fn shop -> shop == store or (is_map(also) and is_map_key(also, shop)) end)
+  end
 
   def outside?(food, choices),
     do: choices != [] and food["store"] != "Base" and not preferred?(food, choices)

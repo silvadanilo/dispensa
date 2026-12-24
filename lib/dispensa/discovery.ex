@@ -42,66 +42,164 @@ defmodule Dispensa.Discovery do
     |> Map.new(&{String.replace_prefix(&1.key, @prefix, ""), &1.body})
   end
 
+  @doc false
+  def base_snapshot_data, do: base_snapshot().snapshot
+
+  defp base_snapshot do
+    key = {__MODULE__, :base_snapshot}
+
+    case :persistent_term.get(key, nil) do
+      nil ->
+        foods = Kitchen.catalog("catalog")
+        barcodes = for {id, f} <- foods, f["barcode"], into: %{}, do: {f["barcode"], id}
+        seen = Screen.known(foods)
+        index = Index.snapshot()
+
+        candidates =
+          for {code, item} <- index,
+              not Screen.known?(seen, item),
+              into: %{},
+              do: {code, Off.candidate(item, nil)}
+
+        status = Map.new(@sources, &{&1, %{}})
+
+        base = %{
+          foods: foods,
+          barcodes: barcodes,
+          seen: seen,
+          index: index,
+          candidates: candidates,
+          snapshot: %{
+            foods: foods,
+            candidates: candidates,
+            status: status,
+            enrichment: %{},
+            amazon: Amazon.items(%{})
+          }
+        }
+
+        :persistent_term.put(key, base)
+        base
+
+      base ->
+        base
+    end
+  end
+
   def snapshot do
     state = states()
-    enrichment = state["barcode"]["enrichment"] || %{}
+    base = base_snapshot()
 
-    foods =
-      Kitchen.catalog("catalog")
-      |> add_discovered(get_in(state, ["barcode", "added"]) || %{})
-      |> add_discovered(get_in(state, ["koro", "added"]) || %{})
-      |> Enrichment.merge(enrichment)
-      |> Roles.merge(state["roles"]["roles"] || %{})
+    if state == %{} do
+      base.snapshot
+    else
+      enrichment = state["barcode"]["enrichment"] || %{}
+      barcode_added = get_in(state, ["barcode", "added"]) || %{}
+      koro_added = get_in(state, ["koro", "added"]) || %{}
+      roles = state["roles"]["roles"] || %{}
 
-    seen = Screen.known(foods)
-    checks = get_in(state, ["barcode", "checks"]) || %{}
-    index = get_in(state, ["index", "entries"]) || Index.snapshot()
+      {foods, _barcodes} =
+        {base.foods, base.barcodes}
+        |> add_discovered(barcode_added)
+        |> add_discovered(koro_added)
 
-    candidates =
-      for {code, item} <- index,
-          get_in(checks, [code, "result"]) not in ["blocked", "duplicate"],
-          not Screen.known?(seen, item),
-          into: %{},
-          do: {code, Off.candidate(item, checks[code])}
+      foods =
+        foods
+        |> merge_enrichment(enrichment)
+        |> merge_roles(roles)
 
-    status =
-      Map.new(@sources, fn name ->
-        {name, Map.take(state[name] || %{}, ~w(success attempt error count paused_until))}
-      end)
+      checks = get_in(state, ["barcode", "checks"]) || %{}
+      index = get_in(state, ["index", "entries"])
+      added_any? = map_size(barcode_added) > 0 or map_size(koro_added) > 0
 
-    %{
-      foods: foods,
-      candidates: candidates,
-      status: status,
-      enrichment: enrichment,
-      amazon: Amazon.items(state["amazon"] || %{})
-    }
+      candidates =
+        if is_nil(index) and map_size(checks) == 0 and not added_any? do
+          base.candidates
+        else
+          seen =
+            if added_any? do
+              extra_foods =
+                for {id, _} <- Map.merge(barcode_added, koro_added),
+                    is_map_key(foods, id),
+                    do: foods[id]
+
+              Enum.reduce(extra_foods, base.seen, fn f, acc ->
+                Enum.reduce(Screen.tokens(f), acc, &MapSet.put(&2, &1))
+              end)
+            else
+              base.seen
+            end
+
+          for {code, item} <- index || base.index,
+              get_in(checks, [code, "result"]) not in ["blocked", "duplicate"],
+              not Screen.known?(seen, item),
+              into: %{},
+              do: {code, Off.candidate(item, checks[code])}
+        end
+
+      status =
+        Map.new(@sources, fn name ->
+          {name, Map.take(state[name] || %{}, ~w(success attempt error count paused_until))}
+        end)
+
+      %{
+        foods: foods,
+        candidates: candidates,
+        status: status,
+        enrichment: enrichment,
+        amazon: Amazon.items(state["amazon"] || %{})
+      }
+    end
   end
+
+  defp merge_enrichment(foods, enrichment) when map_size(enrichment) == 0, do: foods
+  defp merge_enrichment(foods, enrichment), do: Enrichment.merge(foods, enrichment)
+
+  defp merge_roles(foods, roles) when map_size(roles) == 0, do: foods
+  defp merge_roles(foods, roles), do: Roles.merge(foods, roles)
 
   # A release can bring an EAN already discovered in production. Keep archived
   # IDs addressable for old recipes and votes, but don't offer a second card.
-  defp add_discovered(foods, added) do
-    existing = for {id, f} <- foods, f["barcode"], into: %{}, do: {f["barcode"], id}
+  defp add_discovered(pair, added) when map_size(added) == 0, do: pair
 
-    Enum.reduce(added, foods, fn {id, food}, acc ->
-      case existing[food["barcode"]] do
-        nil -> Map.put_new(acc, id, food)
-        canonical -> Map.put_new(acc, id, Map.put(food, "duplicate_of", canonical))
-      end
-    end)
+  defp add_discovered({foods, existing}, added) do
+    next_foods =
+      Enum.reduce(added, foods, fn {id, food}, acc ->
+        case existing[food["barcode"]] do
+          nil -> Map.put_new(acc, id, food)
+          canonical -> Map.put_new(acc, id, Map.put(food, "duplicate_of", canonical))
+        end
+      end)
+
+    next_barcodes =
+      Enum.reduce(added, existing, fn {id, food}, acc ->
+        case food["barcode"] do
+          nil -> acc
+          code -> Map.put_new(acc, code, id)
+        end
+      end)
+
+    {next_foods, next_barcodes}
   end
+
+  def for_kitchen(foods, %{"foods" => personal_foods}) when map_size(personal_foods) == 0,
+    do: foods
 
   def for_kitchen(foods, body) do
     personal = for {id, f} <- body["foods"], f["barcode"], into: %{}, do: {f["barcode"], id}
 
-    foods
-    |> Map.new(fn {id, food} ->
-      case personal[food["barcode"]] do
-        nil -> {id, food}
-        other -> {id, Map.put(food, "duplicate_of", other)}
-      end
-    end)
-    |> Map.merge(body["foods"])
+    if map_size(personal) == 0 do
+      Map.merge(foods, body["foods"])
+    else
+      foods
+      |> Map.new(fn {id, food} ->
+        case personal[food["barcode"]] do
+          nil -> {id, food}
+          other -> {id, Map.put(food, "duplicate_of", other)}
+        end
+      end)
+      |> Map.merge(body["foods"])
+    end
   end
 
   def current?(source, ttl) do

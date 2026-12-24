@@ -11,25 +11,65 @@ defmodule Dispensa.Imports.Identities do
   # private label supplies the food. Do not write during preview, manufacture
   # a price basis, or move stock. Ambiguous identities stay unresolved.
   def resolve(body, foods) do
-    targets =
+    has_aliases? = is_map(body["receipt_aliases"]) and map_size(body["receipt_aliases"]) > 0
+    has_imports? = is_map(body["imports"]) and map_size(body["imports"]) > 0
+
+    if not has_aliases? and not has_imports? do
+      body
+    else
+      targets = targets(foods)
+
+      resolve_links = fn links ->
+        Map.new(links, fn {key, id} -> {key, targets[id] || id} end)
+      end
+
+      body
+      |> when_present("receipt_aliases", resolve_links)
+      |> when_present("imports", fn imports ->
+        Map.new(imports, fn {ref, entry} ->
+          {ref, when_present(entry, "links", resolve_links)}
+        end)
+      end)
+    end
+  end
+
+  defp targets(foods) do
+    {base_foods, base_targets} = base_targets()
+
+    if foods === base_foods do
+      base_targets
+    else
       for {id, food} <- foods,
           !food["duplicate_of"],
           key = Recovery.identity_id(food),
           reduce: %{} do
         acc -> Map.update(acc, key, id, fn _ -> nil end)
       end
-
-    resolve_links = fn links ->
-      Map.new(links, fn {key, id} -> {key, targets[id] || id} end)
     end
+  end
 
-    body
-    |> when_present("receipt_aliases", resolve_links)
-    |> when_present("imports", fn imports ->
-      Map.new(imports, fn {ref, entry} ->
-        {ref, when_present(entry, "links", resolve_links)}
-      end)
-    end)
+  defp base_targets do
+    key = {__MODULE__, :base_targets}
+
+    case :persistent_term.get(key, nil) do
+      nil ->
+        foods = Dispensa.Kitchen.catalog("catalog")
+
+        targets =
+          for {id, food} <- foods,
+              !food["duplicate_of"],
+              k = Recovery.identity_id(food),
+              reduce: %{} do
+            acc -> Map.update(acc, k, id, fn _ -> nil end)
+          end
+
+        pair = {foods, targets}
+        :persistent_term.put(key, pair)
+        pair
+
+      pair ->
+        pair
+    end
   end
 
   defp when_present(map, key, fun) do

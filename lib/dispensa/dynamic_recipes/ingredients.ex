@@ -34,16 +34,101 @@ defmodule Dispensa.DynamicRecipes.Ingredients do
   @ready_pulse ~r/^(?:i pronti, )?(ceci|lenticchie|cannellini|piselli|fagioli (?:borlotti|cannellini|rossi|neri))(?: (?:bio|kidney|bianchi|marroni|medi|piccoli|fini|al naturale))*,? (?:al vapore|in lattina|in scatola|in vetro|lessat[ie]|cott[ie](?: al vapore)?|pront[ei] all'uso(?: in barattolo)?|sgocciolati|(?:in )?tre lattine)(?: bio)?(?:, (?:tre lattine|(?:[\d ×]+ g (?:netti e \d+ g )?)?sgocciolati))?(?: \([\d ×]+ g\))?$/u
 
   def group(foods, personal, pantry \\ false) do
-    for {id, %{"id" => id, "name" => name, "ingredients" => ingredients} = food} <- foods,
-        is_binary(name) and is_binary(ingredients),
-        not Map.has_key?(personal, id),
-        roles = roles(normalize(name), normalize(ingredients), food, pantry),
-        roles != [],
-        eligible?(food),
-        {role, label} <- roles,
-        reduce: %{} do
-      acc -> Map.update(acc, role, [{food, label}], &[{food, label} | &1])
+    base = base_cache()
+
+    cond do
+      foods === base.foods and map_size(personal) == 0 ->
+        if pantry, do: base.pantry_groups, else: base.weekly_groups
+
+      foods === base.foods ->
+        groups = if pantry, do: base.pantry_groups, else: base.weekly_groups
+
+        for {role, list} <- groups,
+            kept = Enum.reject(list, fn {f, _} -> Map.has_key?(personal, f["id"]) end),
+            kept != [],
+            into: %{},
+            do: {role, kept}
+
+      true ->
+        by_id = if pantry, do: base.pantry_by_id, else: base.weekly_by_id
+        base_foods = base.foods
+
+        for {id, food} <- foods,
+            not Map.has_key?(personal, id),
+            roles = cached_roles(id, food, pantry, base_foods, by_id),
+            roles != [],
+            {role, label} <- roles,
+            reduce: %{} do
+          acc -> Map.update(acc, role, [{food, label}], &[{food, label} | &1])
+        end
     end
+  end
+
+  defp cached_roles(id, food, pantry, base_foods, by_id) do
+    case Map.fetch(base_foods, id) do
+      {:ok, ^food} ->
+        Map.get(by_id, id, [])
+
+      _ ->
+        case food do
+          %{"id" => ^id, "name" => name, "ingredients" => ingredients}
+          when is_binary(name) and is_binary(ingredients) ->
+            found = roles(normalize(name), normalize(ingredients), food, pantry)
+            if found != [] and compute_eligible?(food), do: found, else: []
+
+          _ ->
+            []
+        end
+    end
+  end
+
+  defp base_cache do
+    key = {__MODULE__, :base_cache}
+
+    case :persistent_term.get(key, nil) do
+      nil ->
+        foods = Dispensa.Kitchen.catalog("catalog")
+        {weekly_groups, weekly_by_id, eligible} = compute_base(foods, false)
+        {pantry_groups, pantry_by_id, _} = compute_base(foods, true)
+
+        cache = %{
+          foods: foods,
+          eligible: eligible,
+          weekly_groups: weekly_groups,
+          pantry_groups: pantry_groups,
+          weekly_by_id: weekly_by_id,
+          pantry_by_id: pantry_by_id
+        }
+
+        :persistent_term.put(key, cache)
+        cache
+
+      cache ->
+        cache
+    end
+  end
+
+  defp compute_base(foods, pantry) do
+    Enum.reduce(foods, {%{}, %{}, MapSet.new()}, fn
+      {id, %{"id" => id, "name" => name, "ingredients" => ingredients} = food},
+      {groups, by_id, eligible}
+      when is_binary(name) and is_binary(ingredients) ->
+        found = roles(normalize(name), normalize(ingredients), food, pantry)
+
+        if found != [] and compute_eligible?(food) do
+          groups =
+            Enum.reduce(found, groups, fn {role, label}, acc ->
+              Map.update(acc, role, [{food, label}], &[{food, label} | &1])
+            end)
+
+          {groups, Map.put(by_id, id, found), MapSet.put(eligible, id)}
+        else
+          {groups, by_id, eligible}
+        end
+
+      _, acc ->
+        acc
+    end)
   end
 
   defp normalize(value) do
@@ -89,8 +174,22 @@ defmodule Dispensa.DynamicRecipes.Ingredients do
     end
   end
 
-  def eligible?(%{"id" => id, "name" => name, "ingredients" => ingredients} = food)
-      when is_binary(id) and is_binary(name) and is_binary(ingredients) do
+  def eligible?(%{"id" => id} = food) when is_binary(id) do
+    base = base_cache()
+
+    case Map.fetch(base.foods, id) do
+      {:ok, ^food} ->
+        if MapSet.member?(base.eligible, id), do: true, else: compute_eligible?(food)
+
+      _ ->
+        compute_eligible?(food)
+    end
+  end
+
+  def eligible?(_), do: false
+
+  defp compute_eligible?(%{"id" => id, "name" => name, "ingredients" => ingredients} = food)
+       when is_binary(id) and is_binary(name) and is_binary(ingredients) do
     !food["duplicate_of"] and food["unit"] in ["g", "ml"] and
       is_binary(food["source"]) and String.trim(food["source"]) != "" and
       String.trim(name) != "" and (String.trim(ingredients) != "" or Screen.unlisted?(food)) and
@@ -103,7 +202,7 @@ defmodule Dispensa.DynamicRecipes.Ingredients do
       Screen.valid_macros?(food) and Planner.suggestible_food?(food["id"], food)
   end
 
-  def eligible?(_), do: false
+  defp compute_eligible?(_), do: false
 
   # Distinguish the verified drained can from frozen edamame and
   # the two-burger pack from products needing a different method.

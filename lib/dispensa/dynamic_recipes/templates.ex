@@ -252,7 +252,50 @@ defmodule Dispensa.DynamicRecipes.Templates do
   def all, do: @templates
 
   # Compatibility classes are kept separate until after the candidate cap.
-  def flavour(:yogurt, f) do
+  @flavour_roles [:yogurt, :cereal, :trail_mix, :pasta, :grain]
+
+  def flavour(role, %{"id" => id} = f) when role in @flavour_roles do
+    {base_foods, base_flavours} = base_flavours()
+
+    case Map.fetch(base_foods, id) do
+      {:ok, ^f} ->
+        case Map.fetch(base_flavours, {role, id}) do
+          {:ok, val} -> val
+          :error -> compute_flavour(role, f)
+        end
+
+      _ ->
+        compute_flavour(role, f)
+    end
+  end
+
+  def flavour(role, f) when role in @flavour_roles, do: compute_flavour(role, f)
+  def flavour(_, _), do: :plain
+
+  defp base_flavours do
+    key = {__MODULE__, :base_flavours}
+
+    case :persistent_term.get(key, nil) do
+      nil ->
+        foods = Dispensa.Kitchen.catalog("catalog")
+        groups = Dispensa.DynamicRecipes.Ingredients.group(foods, %{}, true)
+
+        flavours =
+          for role <- @flavour_roles,
+              {f, _} <- Map.get(groups, role, []),
+              into: %{},
+              do: {{role, f["id"]}, compute_flavour(role, f)}
+
+        pair = {foods, flavours}
+        :persistent_term.put(key, pair)
+        pair
+
+      pair ->
+        pair
+    end
+  end
+
+  defp compute_flavour(:yogurt, f) do
     if Regex.match?(
          ~r/\b(mango|frutti di bosco|pesca|maracuja)\b/iu,
          f["name"] <> " " <> f["ingredients"]
@@ -261,7 +304,7 @@ defmodule Dispensa.DynamicRecipes.Templates do
        else: :plain
   end
 
-  def flavour(role, f) when role in [:cereal, :trail_mix] do
+  defp compute_flavour(role, f) when role in [:cereal, :trail_mix] do
     if Regex.match?(
          ~r/\b(cacao|cioccolat\w*|caff[eè]|fondente)\b/iu,
          f["name"] <> " " <> f["ingredients"]
@@ -270,7 +313,7 @@ defmodule Dispensa.DynamicRecipes.Templates do
        else: :plain
   end
 
-  def flavour(:pasta, f) do
+  defp compute_flavour(:pasta, f) do
     description = String.downcase(f["name"] <> " " <> f["ingredients"])
 
     Enum.filter(
@@ -281,7 +324,7 @@ defmodule Dispensa.DynamicRecipes.Templates do
 
   # "Pronto" alone can still mean a precooked pouch to reheat. Keep
   # it distinct from steamed grains where cold use has been checked.
-  def flavour(:grain, f) do
+  defp compute_flavour(:grain, f) do
     case String.downcase(f["name"]) do
       "bontà pronte, tre cereali" -> :reheat
       "avena pronta da gustare" -> :plain
@@ -289,8 +332,6 @@ defmodule Dispensa.DynamicRecipes.Templates do
       name -> if Regex.match?(~r/\bpront[oa]\b/u, name), do: :reheat, else: :plain
     end
   end
-
-  def flavour(_, _), do: :plain
 
   # Apply constraints on a single role before shortlisting products.
   def accepts?("c-" <> _, :vegetable, label), do: label == "broccoli"

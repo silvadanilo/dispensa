@@ -155,6 +155,7 @@ defmodule DispensaWeb.AuthTest do
     refute a == b
     u1 = Dispensa.Repo.get!(Accounts, a)
     u2 = Dispensa.Repo.get!(Accounts, b)
+    assert Accounts.default_iterations() == 600_000
     refute u1.password_hash == params["password"]
     refute u1.password_hash == u2.password_hash
   end

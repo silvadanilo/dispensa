@@ -129,6 +129,81 @@ defmodule Dispensa.Imports.Review do
   defp search_term(term), do: term
 
   defp index(foods) do
+    {base_foods, base_idx} = base_index()
+
+    cond do
+      foods === base_foods ->
+        base_idx
+
+      map_size(foods) >= map_size(base_foods) ->
+        patch_index(foods, base_foods, base_idx)
+
+      true ->
+        build_index(foods)
+    end
+  end
+
+  defp patch_index(foods, base_foods, base_idx) do
+    {added, modified?} =
+      Enum.reduce_while(foods, {[], false}, fn {id, f}, {added, _} ->
+        case Map.fetch(base_foods, id) do
+          {:ok, ^f} -> {:cont, {added, false}}
+          {:ok, _} -> {:halt, {added, true}}
+          :error -> {:cont, {[{id, f} | added], false}}
+        end
+      end)
+
+    if modified? or map_size(foods) - length(added) != map_size(base_foods) do
+      build_index(foods)
+    else
+      Enum.reduce(added, base_idx, fn {id, f}, acc ->
+        card = %{food: f, brand: normalize(f["brand"]), words: words(f["name"])}
+        cards = Map.put(acc.cards, id, card)
+
+        codes =
+          case f["barcode"] do
+            nil -> acc.codes
+            code -> Map.update(acc.codes, code, [id], &[id | &1])
+          end
+
+        names =
+          Enum.reduce(card.words, acc.names, fn token, m ->
+            Map.update(m, token, [id], &[id | &1])
+          end)
+
+        heads =
+          case card.words do
+            [head | _] ->
+              Enum.reduce(head_keys(head), acc.heads, fn key, m ->
+                Map.update(m, key, [id], &[id | &1])
+              end)
+
+            _ ->
+              acc.heads
+          end
+
+        %{cards: cards, codes: codes, names: names, heads: heads}
+      end)
+    end
+  end
+
+  defp base_index do
+    key = {__MODULE__, :base_index}
+
+    case :persistent_term.get(key, nil) do
+      nil ->
+        foods = Dispensa.Kitchen.catalog("catalog")
+        idx = build_index(foods)
+        pair = {foods, idx}
+        :persistent_term.put(key, pair)
+        pair
+
+      pair ->
+        pair
+    end
+  end
+
+  defp build_index(foods) do
     cards =
       Map.new(foods, fn {id, f} ->
         {id, %{food: f, brand: normalize(f["brand"]), words: words(f["name"])}}

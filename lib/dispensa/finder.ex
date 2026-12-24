@@ -26,17 +26,31 @@ defmodule Dispensa.Finder do
   def fits?(food, query), do: fits?(food, words(query))
 
   defp fits?(food, words, exact_codes) do
-    names = [food["name"], food["brand"], Bands.info(food).label, food["search_name"]]
-    codes = [food["asin"], reference(food) | food["article_codes"] || []]
+    word_stems = Enum.map(words, &{&1, stem(&1)})
+    fits_stemmed?(entry(food), word_stems, exact_codes)
+  end
 
-    if exact_codes do
-      text = join(names)
-      codes = for code <- codes, is_binary(code), do: plain(code)
-      Enum.all?(words, &(&1 in codes or has?(text, &1)))
-    else
-      text = join(names ++ codes)
-      Enum.all?(words, &has?(text, &1))
-    end
+  defp fits_stemmed?({names_text, _all_text, codes}, word_stems, true) do
+    Enum.all?(word_stems, fn {w, s} -> w in codes or has_stemmed?(names_text, w, s) end)
+  end
+
+  defp fits_stemmed?({_names_text, all_text, _codes}, word_stems, false) do
+    Enum.all?(word_stems, fn {w, s} -> has_stemmed?(all_text, w, s) end)
+  end
+
+  defp entry(food) do
+    names = [food["name"], food["brand"], Bands.info(food).label, food["search_name"]]
+    raw_codes = [food["asin"], reference(food) | food["article_codes"] || []]
+    names_text = join(names)
+    codes = for code <- raw_codes, is_binary(code), do: plain(code)
+
+    all_text =
+      case codes do
+        [] -> names_text
+        _ -> names_text <> " " <> Enum.join(codes, " ")
+      end
+
+    {names_text, all_text, codes}
   end
 
   defp join(fields), do: fields |> Enum.reject(&is_nil/1) |> Enum.join(" ") |> plain()
@@ -45,7 +59,10 @@ defmodule Dispensa.Finder do
   Whether a word of a query is in a text: as typed, or as a whole word with the
   same root, so that «cotoletta» also finds «Cotolette».
   """
-  def has?(text, word), do: String.contains?(text, word) or same_root?(text, stem(word))
+  def has?(text, word), do: has_stemmed?(text, word, stem(word))
+
+  defp has_stemmed?(text, word, stem),
+    do: String.contains?(text, word) or same_root?(text, stem)
 
   @doc """
   A word without its singular or plural ending. Nil when the word is too short,
@@ -84,15 +101,44 @@ defmodule Dispensa.Finder do
         preferred = opts[:preferred] || []
         stock = opts[:stock] || %{}
         exact_codes = Keyword.get(opts, :exact_codes, false)
+        word_stems = Enum.map(words, &{&1, stem(&1)})
+        {base_foods, base_entries} = base_index()
 
         for {id, food} <- foods,
             is_nil(food["duplicate_of"]),
-            fits?(food, words, exact_codes) do
+            fits_stemmed?(
+              cached_entry(id, food, base_foods, base_entries),
+              word_stems,
+              exact_codes
+            ) do
           {rank(food, words, preferred, (stock[id] || 0) > 0), id, food}
         end
         |> Enum.sort()
         |> Enum.map(&elem(&1, 2))
         |> Enum.take(opts[:limit] || 12)
+    end
+  end
+
+  defp cached_entry(id, food, base_foods, base_entries) do
+    case Map.fetch(base_foods, id) do
+      {:ok, ^food} -> Map.fetch!(base_entries, id)
+      _ -> entry(food)
+    end
+  end
+
+  defp base_index do
+    key = {__MODULE__, :base_index}
+
+    case :persistent_term.get(key, nil) do
+      nil ->
+        foods = Dispensa.Kitchen.catalog("catalog")
+        entries = Map.new(foods, fn {id, food} -> {id, entry(food)} end)
+        pair = {foods, entries}
+        :persistent_term.put(key, pair)
+        pair
+
+      pair ->
+        pair
     end
   end
 

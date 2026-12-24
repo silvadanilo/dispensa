@@ -81,25 +81,43 @@ defmodule Dispensa.Kitchen do
 
   # Never rewrite the historic recipe IDs when the product index grows.
   def catalog("catalog") do
-    paths = [
-      Application.app_dir(:dispensa, "priv/catalog.json")
-      | Path.wildcard(Application.app_dir(:dispensa, "priv/products/*.json"))
-    ]
+    cached_catalog("catalog", fn ->
+      paths = [
+        Application.app_dir(:dispensa, "priv/catalog.json")
+        | Path.wildcard(Application.app_dir(:dispensa, "priv/products/*.json"))
+      ]
 
-    for path <- paths, f <- Jason.decode!(File.read!(path)), into: %{} do
-      if Path.basename(path) == "catalog.json" do
-        {f["id"], f}
-      else
-        {f["id"], Map.put_new(f, "added_at", DateTime.to_unix(~U[2026-12-19 00:00:00Z]))}
+      for path <- paths, f <- Jason.decode!(File.read!(path)), into: %{} do
+        if Path.basename(path) == "catalog.json" do
+          {f["id"], f}
+        else
+          {f["id"], Map.put_new(f, "added_at", DateTime.to_unix(~U[2026-12-19 00:00:00Z]))}
+        end
       end
-    end
+    end)
   end
 
   def catalog("recipes" = name) do
-    Application.app_dir(:dispensa, "priv/#{name}.json")
-    |> File.read!()
-    |> Jason.decode!()
-    |> Map.new(&{&1["id"], &1})
+    cached_catalog(name, fn ->
+      Application.app_dir(:dispensa, "priv/#{name}.json")
+      |> File.read!()
+      |> Jason.decode!()
+      |> Map.new(&{&1["id"], &1})
+    end)
+  end
+
+  defp cached_catalog(name, loader) do
+    key = {__MODULE__, :catalog, name}
+
+    case :persistent_term.get(key, nil) do
+      nil ->
+        data = loader.()
+        :persistent_term.put(key, data)
+        data
+
+      data ->
+        data
+    end
   end
 
   def week_id(date), do: date |> Date.beginning_of_week() |> Date.to_iso8601()
