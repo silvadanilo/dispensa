@@ -441,6 +441,31 @@ defmodule DispensaWeb.ProductsLiveTest do
     assert Kitchen.load(:home) == before
   end
 
+  test "the Carrefour archive filter opens a dated official source without changing the kitchen",
+       %{conn: conn} do
+    ready()
+    before = Kitchen.load(:home)
+    view = open(conn, "?vista=archivio&negozio=Carrefour&cerca=3083680978170")
+
+    assert has_element?(
+             view,
+             "button[phx-click=archive-open]",
+             "Negozio verificato dal catalogo · Carrefour"
+           )
+
+    view |> element("button[phx-click=archive-open]") |> render_click()
+    assert has_element?(view, "#prodotto details", "24/12/2026")
+
+    assert has_element?(
+             view,
+             "#prodotto details a[href^='https://www.carrefour.it/p/']",
+             "Carrefour"
+           )
+
+    refute has_element?(view, "#prodotto details", "Segnalato da Open Food Facts · Carrefour")
+    assert Kitchen.load(:home) == before
+  end
+
   test "verified private labels identify a retailer while unverified hints still need confirmation",
        %{
          conn: conn

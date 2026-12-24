@@ -70,7 +70,8 @@ defmodule Dispensa.Discovery.IndexTest do
              Map.merge(food, %{
                "store" => "Coop",
                "also_at" => %{"Dpiù" => source},
-               "index_source" => source
+               "index_source" => source,
+               "index_stores" => ["Coop", "Dpiù"]
              })
 
     assert next == Index.add_stores(next, codes, index)

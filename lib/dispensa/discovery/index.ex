@@ -108,11 +108,27 @@ defmodule Dispensa.Discovery.Index do
 
           extra ->
             linked = Enum.reduce(extra, food, &Stores.associate(&2, &1, source))
-            updated = Map.put(linked, "index_source", source)
+
+            updated =
+              linked
+              |> Map.put("index_source", source)
+              |> Map.put("index_stores", reported_stores(food) ++ extra)
+
             Map.put(acc, id, updated)
         end
     end
   end
+
+  def reported_stores(%{"index_stores" => stores}), do: stores
+
+  def reported_stores(%{"index_source" => "https://spesaveg.com/" <> _} = food) do
+    [
+      food["store"]
+      | for({shop, "https://spesaveg.com/" <> _} <- food["also_at"] || %{}, do: shop)
+    ]
+  end
+
+  def reported_stores(_), do: []
 
   defp row(csv) do
     case Regex.run(@row, csv, return: :index) do

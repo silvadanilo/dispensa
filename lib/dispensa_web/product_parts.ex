@@ -11,7 +11,7 @@ defmodule DispensaWeb.ProductParts do
 
   import Phoenix.LiveView, only: [put_flash: 3]
 
-  alias Dispensa.Discovery.{Screen, StoreBrands}
+  alias Dispensa.Discovery.{Screen, StoreBrands, StoreReports}
   alias Dispensa.{Bands, Kitchen, Nutrients, Packs, Pairings, Portions, Product, Stores}
   alias DispensaWeb.Board
 
@@ -432,7 +432,8 @@ defmodule DispensaWeb.ProductParts do
   @doc "Ingredients, allergens and the sources of each value, with their licences."
   def label_details(assigns) do
     verified = unless assigns.personal, do: StoreBrands.verified(assigns.food["brand"])
-    assigns = assign(assigns, :verified, verified)
+    reports = unless assigns.personal, do: StoreReports.for_food(assigns.food, verified)
+    assigns = assign(assigns, verified: verified, reports: reports)
 
     ~H"""
     <details class="label">
@@ -463,6 +464,11 @@ defmodule DispensaWeb.ProductParts do
         </p>
         <p :if={@food["pack_estimated"]}>Un pezzo pesa circa {fmt(@food["pack"])} {@food["unit"]}.</p>
         <p :if={@food["barcode"]} class="muted">Codice a barre {@food["barcode"]}</p>
+        <p :for={{shop, evidence} <- @food["official_stores"] || %{}}>
+          Negozio verificato dal catalogo ·
+          <a href={evidence["url"]} target="_blank" rel="noopener noreferrer">{shop}</a>
+          · {observed_on(evidence["date"])}
+        </p>
         <p :if={@verified}>
           Negozio verificato dal marchio ·
           <a href={elem(@verified, 1)} target="_blank" rel="noopener noreferrer">
@@ -470,7 +476,20 @@ defmodule DispensaWeb.ProductParts do
           </a>
         </p>
         <p :if={@food["receipt_stores"]}>
-          Dai tuoi scontrini · {Enum.join(@food["receipt_stores"], ", ")}
+          Verificato dai tuoi scontrini · {Enum.join(@food["receipt_stores"], ", ")}
+        </p>
+        <p :if={@reports && @reports.index != []}>
+          Segnalato da SpesaVeg · {Enum.join(@reports.index, ", ")}
+        </p>
+        <p :if={@reports && @reports.off != []}>
+          Segnalato da Open Food Facts · {Enum.join(@reports.off, ", ")}
+        </p>
+        <p :for={{shop, date} <- if(@reports, do: @reports.prices, else: [])}>
+          Segnalato da
+          <a href="https://prices.openfoodfacts.org/" target="_blank" rel="noopener noreferrer">
+            Open Prices, ODbL
+          </a>
+          · {shop} · {observed_on(date)}
         </p>
         <p :if={@food["archive"] && !@food["barcode"]} class="muted">
           Riferimento Open Food Facts {String.replace_prefix(@food["id"], "off-", "")}. Senza codice a barre verificato.
@@ -496,6 +515,8 @@ defmodule DispensaWeb.ProductParts do
     """
   end
 
+  defp observed_on(date), do: Calendar.strftime(Date.from_iso8601!(date), "%d/%m/%Y")
+
   # The licences ask for the name of the source next to the data.
   defp sources(food) do
     off = food["off_nutrients"] && "https://it.openfoodfacts.org/product/" <> food["barcode"]
@@ -512,6 +533,9 @@ defmodule DispensaWeb.ProductParts do
       | for({store, url} <- food["also_at"] || %{}, do: {"Scheda su #{store}", url})
     ]
     |> Enum.filter(fn {_, url} -> is_binary(url) and String.starts_with?(url, "https://") end)
+    |> Enum.reject(fn {_, url} ->
+      Enum.any?(food["official_stores"] || %{}, fn {_, evidence} -> evidence["url"] == url end)
+    end)
     |> Enum.uniq_by(&elem(&1, 1))
   end
 

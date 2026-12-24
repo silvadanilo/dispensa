@@ -8,6 +8,7 @@ defmodule Dispensa.Discovery do
 
   alias Dispensa.Discovery.{
     Amazon,
+    Carrefour,
     Client,
     Enrichment,
     Index,
@@ -83,7 +84,7 @@ defmodule Dispensa.Discovery do
           index: index,
           candidates: candidates,
           snapshot: %{
-            foods: Index.add_stores(foods, barcodes, index),
+            foods: foods |> Index.add_stores(barcodes, index) |> Carrefour.apply_to(barcodes),
             candidates: candidates,
             status: status,
             enrichment: %{},
@@ -121,6 +122,7 @@ defmodule Dispensa.Discovery do
       foods =
         foods
         |> Index.add_stores(barcodes, index || base.index)
+        |> Carrefour.apply_to(barcodes)
         |> merge_enrichment(enrichment)
         |> merge_roles(roles)
 

@@ -1,6 +1,6 @@
 # Verifica dei negozi del 24 dicembre 2026
 
-Il [README](../README.md#ricerca-periodica) descrive le fonti attive. I riscontri qui sotto sono esplorativi e non cambiano il catalogo.
+Il [README](../README.md#ricerca-periodica) descrive le fonti attive. La sitemap Carrefour integra i negozi delle schede esistenti. Open Prices aggiunge segnalazioni datate. Le altre verifiche sui siti sono esplorative.
 
 ## Open Prices in Italia
 
@@ -47,6 +47,33 @@ Le 21 coppie comprendono 7 segnalazioni per Decò, 5 per Conad, 4 per Esselunga,
 
 Fonte © contributori di Open Prices, Open Food Facts e OpenStreetMap, [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). SHA-256 dell’esportazione esaminata `bb06d58352156a28c4a466b4d1847667b1b9bd2c376fed85d46dd630fb60a4a9`.
 
+## Importare la sitemap Carrefour
+
+La [sitemap dei prodotti](https://www.carrefour.it/sitemap_0-product.xml) è indicata nell’[indice](https://www.carrefour.it/sitemap_index.xml). Salvare il file XML originale. Dalla radice del progetto, in sviluppo o test, passare al comando il file e la data del riscontro in formato ISO. Esempio del 24 dicembre 2026.
+
+```sh
+mix run --no-start scripts/import_carrefour.exs /percorso/sitemap_0-product.xml 2026-12-24
+```
+
+La prima esecuzione scrive il confronto in `tmp/carrefour-review.jsonl`. Dopo averlo controllato, ripetere il comando aggiungendo `--write` per rigenerare [l’indice della release](../priv/discovery/carrefour.json). Controllare il diff. L’operazione è offline, senza cookie, database o scritture nelle cucine. L’app legge l’indice al primo uso e lo conserva in memoria fino al riavvio.
+
+| Risultato sul file del 24 dicembre | Conteggio |
+|---|---:|
+| URL di prodotti | 24.894 |
+| Codici a 13 cifre con cifra di controllo valida | 23.746 |
+| Corrispondenze esatte con il catalogo | 642 |
+| Ulteriori EAN-8 con cinque zeri a sinistra | 14 |
+| Verificati (`verified`), compresi 4 EAN-8 | 213 |
+| Identità da controllare (`identity`) | 348 |
+| Formato da controllare (`pack`) | 94 |
+| Alimento di base escluso (`skip`) | 1 |
+
+Il [lettore XML](../scripts/carrefour_sitemap.exs) considera solo le posizioni dei prodotti nel dominio italiano. File originale SHA-256 `b1b2949fec5bb59dcd14ed4d66e0cbc5fae5cfc2f059578347007cb08101cd87`. Due URL diversi o due schede per lo stesso codice normalizzato danno esito `ambiguous`. Il codice originale di Dispensa resta invariato. Se una pagina manca, il riscontro precedente conserva la sua data. Una corrispondenza diventata ambigua o discordante esce dall’indice ufficiale. Le associazioni delle altre fonti restano indipendenti.
+
+Il [controllo](../lib/dispensa/discovery/carrefour.ex) richiede nell’URL le parole della marca e del prodotto dopo la normalizzazione e una quantità finale equivalente, con la stessa unità di misura dopo conversione. Esclude formati incerti, multipli riconosciuti e pesi sgocciolati. L’URL è un indizio sull’assortimento online e può essere datato o incompleto. Questi controlli non leggono l’etichetta, non attestano le scorte di una filiale e non cambiano le regole vegane, i valori o l’uso manuale. Ad esempio, i codici `8006779000809` e `8050043993960` rimandano a un raccoglitore e a un levasmalto e sono rimasti fuori.
+
+Le due segnalazioni Carrefour di Open Prices trovano lo stesso codice nella sitemap. Il secondo identifica [La Crème Valsoia da 2 × 115 g](https://www.carrefour.it/p/valsoia-bonta-e-salute-la-creme-cioccolato-2-x-115-g/8006040257109.html). Entrambi i casi richiedono un controllo della confezione di vendita.
+
 ## Cataloghi ufficiali
 
 Una verifica per nome e formato ha rintracciato il [Lavazza Qualità Oro 2 × 250 g da Carrefour](https://www.carrefour.it/p/lavazza-qualita-oro-caffe-macinato-2-x-250-g/8000070012233.html). Nell’URL compare proprio il codice `8000070012233` di Open Prices. La [confezione singola da 250 g](https://www.carrefour.it/p/lavazza-qualita-oro-caffe-macinato-250-g/0000080007104.html) ha un codice diverso. Anche il [budino Valsoia da 2 × 115 g](https://www.carrefour.it/p/valsoia-bonta-e-salute-il-budino-cacao-2-x-115-g/8006040000477.html) pesa 230 g come il dessert segnalato, ma i codici non coincidono. Le ricerche per codice sui siti di Conad ed Esselunga non hanno dato conferme per le cinque segnalazioni del 2026.
@@ -56,7 +83,7 @@ Usare le mappe pubbliche consentite per trovare le schede. Cercare il GTIN della
 | Catena | Riscontro su un campione |
 |---|---|
 | [Carrefour](https://www.carrefour.it/p/barilla-pasta-penne-rigate-n.73-500g/8076802085738.html) | Le Penne Rigate Barilla n. 73 da 500 g hanno il codice esatto `8076802085738` nell’URL indicizzato. La richiesta automatica diretta al sito ha ricevuto HTTP 403. |
-| [Tigros](https://www.tigros.it/product/penne-rigate-n73-barilla-gr500) | La [mappa](https://www.tigros.it/sitemap.xml) distingue le confezioni da 500 g e 1 kg. Nella pagina da 500 g il codice compare nel nome della foto. Il dato strutturato riporta solo il codice interno. Serve un secondo riscontro. |
+| [Tigros](https://www.tigros.it/product/penne-rigate-n73-barilla-gr500) | Il file `products.xml` della [mappa](https://www.tigros.it/sitemap.xml) esaminato il 24 dicembre contiene 12.304 URL distinti sotto `/product/`. Nessuno contiene un codice di 13 cifre. Nella pagina da 500 g il codice compare nel nome della foto. Il dato strutturato riporta solo il codice interno. Serve un secondo riscontro. |
 | [Coop Shop](https://www.coopshop.it/product/099-arachidi-salate-g100) | [Mappa](https://www.coopshop.it/sitemap.xml) leggibile. Per le arachidi da 100 g la scheda caricata espone un codice interno senza GTIN. |
 | [Iperal](https://www.iperalspesaonline.it/sitemap_ebsn.xml) | Mappa leggibile. HTTP 403 sulla scheda campione. |
 | [Bennet](https://www.bennet.com/) e [Conad](https://spesaonline.conad.it/) | HTTP 403 e 406 nelle richieste automatiche. Servono un canale autorizzato o una verifica manuale. |

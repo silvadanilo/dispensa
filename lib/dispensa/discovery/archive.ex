@@ -5,7 +5,7 @@ defmodule Dispensa.Discovery.Archive do
   """
   import Ecto.Query
   alias Dispensa.{Barcode, Finder, Repo}
-  alias Dispensa.Discovery.StoreBrands
+  alias Dispensa.Discovery.{Carrefour, StoreBrands}
 
   @size 24
 
@@ -24,7 +24,8 @@ defmodule Dispensa.Discovery.Archive do
       if shops == [] do
         query
       else
-        verified = StoreBrands.archive_codes(shops)
+        official = if "Carrefour" in shops, do: Map.keys(Carrefour.snapshot()), else: []
+        verified = StoreBrands.archive_codes(shops) ++ official
 
         where(
           query,
@@ -70,11 +71,28 @@ defmodule Dispensa.Discovery.Archive do
       )
 
     %{
-      items: Enum.map(items, &StoreBrands.archive_item/1),
+      items: Enum.map(items, &archive_item/1),
       total: total,
       page: page,
       more: (page + 1) * @size < total
     }
+  end
+
+  defp archive_item(row) do
+    item = StoreBrands.archive_item(row)
+
+    if Carrefour.snapshot()[item["code"]] do
+      shops = Enum.uniq((item["shops"] -- ["Altro"]) ++ ["Carrefour"])
+      hints = (item["brand_shops"] || []) -- shops
+
+      Map.merge(item, %{
+        "shops" => shops,
+        "verified_catalog" => "Carrefour",
+        "brand_shops" => if(hints != [], do: hints)
+      })
+    else
+      item
+    end
   end
 
   # The word as typed or, as a whole word, its singular or plural.
