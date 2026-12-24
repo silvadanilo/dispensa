@@ -127,11 +127,11 @@ MIX_ENV=test mix run --no-start scripts/verify_menu.exs --seeds 16
 
 | Persona di prova | Prodotti | Confezioni | Prodotti a peso | Piatti diversi su 14 | Settimana | Giorno più lontano | Proteine del giorno più basso | Verdura fresca, fino a 15 minuti | Verdura fresca, con più tempo |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 2.450 kcal, Esselunga e Tigros | 25,4 | 37,8 | 6,2 | 13,2 | 0,5% | 3,1% | 90% | 0% | 85% |
-| 2.100 kcal, Esselunga e Tigros | 24,2 | 34,8 | 5,6 | 13,0 | 0,6% | 3,3% | 88% | 0% | 88% |
-| 2.450 kcal, solo Lidl | 25,4 | 35,8 | 8,1 | 13,7 | 0,7% | 2,6% | 85% | 1% | 98% |
+| 2.450 kcal, Esselunga e Tigros | 25,6 | 37,8 | 6,5 | 13,7 | 0,4% | 2,8% | 91% | 0% | 86% |
+| 2.100 kcal, Esselunga e Tigros | 24,6 | 34,9 | 5,9 | 13,1 | 0,5% | 3,7% | 87% | 0% | 83% |
+| 2.450 kcal, solo Lidl | 25,1 | 34,6 | 8,3 | 13,2 | 0,7% | 2,8% | 85% | 0% | 96% |
 
-Nella prova del 24 dicembre 2026 con 6.091 prodotti, tutte le 48 settimane hanno coperto 28 pasti. Lo scarto calorico massimo è stato dell’1,3% sulla settimana e del 7,7% in un singolo giorno. Il minimo giornaliero di proteine è sceso all’80% dell’obiettivo (solo Lidl, semi 11 e 12, valori arrotondati). La seconda prova usa un profilo sedentario e verifica che la consulenza abbia accettato davvero le 2.100 kcal. La quota di verdura fresca considera i contorni classificati da [Greens](../lib/dispensa/greens.ex) a pranzo e a cena. Fra i pasti con più tempo sono compresi quelli senza limite di minuti.
+Nella prova del 24 dicembre 2026 con 10.192 prodotti, tutte le 48 settimane hanno coperto 28 pasti. Lo scarto calorico massimo è stato dell’1,4% sulla settimana e del 7,4% in un singolo giorno. Il minimo giornaliero di proteine è sceso al 79% dell’obiettivo (2.100 kcal, seme 2). Con i 6.091 prodotti precedenti i valori erano 1,3%, 7,7% e 80%: il catalogo più grande non cambia la qualità media delle settimane. La seconda prova usa un profilo sedentario e verifica che la consulenza abbia accettato davvero le 2.100 kcal. La quota di verdura fresca considera i contorni classificati da [Greens](../lib/dispensa/greens.ex) a pranzo e a cena. Fra i pasti con più tempo sono compresi quelli senza limite di minuti.
 
 «Prodotti» conta i codici distinti. «Confezioni» conta quelle necessarie per i formati noti. «Prodotti a peso» conta i codici per cui servono grammi o millilitri, compresi i legumi in scatola senza resa nota. Dalla seconda settimana la lista tiene conto di quello che è rimasto in casa. I test usano una ricerca più breve (`config :dispensa, Dispensa.Menu, steps: 600`) e controllano le regole. Le prove sulla qualità di una settimana stanno in [menu_search_test.exs](../test/dispensa/menu_search_test.exs) e usano la ricerca dell’app.
 
@@ -139,9 +139,9 @@ Nella prova del 24 dicembre 2026 con 6.091 prodotti, tutte le 48 settimane hanno
 
 Il 24 dicembre 2026 [ArchiveCatalog](../lib/dispensa/discovery/archive_catalog.ex) ha confrontato le 12.563 schede dell’[archivio](../README.md#archivio-open-food-facts) con l’estratto originale del 22 dicembre. Rispetto a `153ef10` restano invariate le 1.291 schede generate e si aggiungono 3.743 codici: 1.338 per le proposte automatiche e 2.405 per uso manuale. Questi ultimi hanno `manual_only: true` e nessun ruolo automatico, anche con voto 5 o scorte in casa. Le [letture delle confezioni](FONTI_RICETTE.md#verifiche-del-24-dicembre-2026) sono verifiche puntuali.
 
-Il comando `--audit` dello [script di selezione](../scripts/promote_off.exs) assegna un solo esito a ogni codice. Il primo riesame (`f2bfd68`) aveva già recuperato 934 codici. La tabella mostra i **2.809 recuperi successivi** per causa di esclusione in quella versione, con un esempio per causa. L’ultima colonna conta le 7.072 schede ancora fuori per il primo ostacolo attuale. Superato un controllo, una scheda può fermarsi a un altro.
+Il comando `--audit` dello [script di selezione](../scripts/promote_off.exs) assegna un solo esito a ogni codice. Il primo riesame (`f2bfd68`) aveva già recuperato 934 codici. La tabella mostra i **2.809 recuperi successivi** per causa di esclusione in quella versione, con un esempio per causa. L’ultima colonna conta le 7.072 schede rimaste fuori dopo quel riesame, prima della [seconda lettura](#seconda-lettura-delle-schede-escluse). Superato un controllo, una scheda può fermarsi a un altro.
 
-| Primo ostacolo | Per i menù | Solo a mano | Esempio del riesame | Fuori oggi |
+| Primo ostacolo | Per i menù | Solo a mano | Esempio del riesame | Ancora fuori |
 |---|---:|---:|---|---:|
 | Forma o preparazione | 75 | 1.448 | Avocado Hass in grammi di polpa; patatine classiche da aggiungere a mano. | 1.474 |
 | Ingredienti | 144 | 756 | Per La Super il produttore conferma i «pomodori semi dry» che OFF non riconosceva. | 2.480 |
@@ -163,7 +163,7 @@ MIX_ENV=test mix run --no-start scripts/verify_off.exs tmp/piatti-off.jsonl
 
 Lo [script](../scripts/verify_off.exs) chiede un prodotto alla volta a `Offers.find`, con dispensa vuota, spesa libera e nessun voto. Salva il primo piatto trovato con una dose positiva di quel codice. È una prova di utilizzo su richiesta: i vincoli di tempo dei pasti automatici restano attivi nella prova settimanale.
 
-Su 5.491 codici in catalogo, 3.084 hanno dato un piatto: tutti i 2.629 automatici generati e 455 dei 457 già presenti. In `153ef10` erano 1.713. Oltre ai 1.338 recuperi automatici sono diventati utilizzabili su richiesta 33 prodotti già presenti, tra cui udon secchi, pastina, creme da cucina e ravioli Mulan. Restano manuali il wrap `4056489983507` (peso unitario e ingredienti incerti) e le polpette `8445290574527` (esiste anche una versione con albume).
+Prima della seconda lettura, su 5.491 codici in catalogo 3.084 hanno dato un piatto: tutti i 2.629 automatici generati e 455 dei 457 già presenti. In `153ef10` erano 1.713. Oltre ai 1.338 recuperi automatici sono diventati utilizzabili su richiesta 33 prodotti già presenti, tra cui udon secchi, pastina, creme da cucina e ravioli Mulan. Restano manuali il wrap `4056489983507` (peso unitario e ingredienti incerti) e le polpette `8445290574527` (esiste anche una versione con albume).
 
 In 80 settimane simulate senza voti (16 semi per ciascuno dei tre profili sopra, più un profilo senza preferenze e uno solo MD), tutti i 2.240 pasti sono stati coperti. Dei 1.338 recuperi automatici, 584 sono entrati fra i candidati prima della ricerca e 98 sono stati scelti almeno una volta. Nessuna scheda manuale era fra i candidati. Fra tutti i 3.743 recuperi, 971 hanno un negozio esplicito, di cui 282 almeno uno fra Esselunga, KoRo, Lidl e Tigros. I restanti 2.772 rimangono «Altro»; il marchio da solo non assegna il negozio.
 
@@ -172,6 +172,50 @@ Con questi quattro negozi preferiti e un solo voto 5 alla volta, i falafel Vemon
 In un piano da **1.800 kcal** e 95 g di proteine, Tigros ed Esselunga, il gazpacho con voto 5 è entrato in 12 settimane su 16, senza voto in nessuna. Si serve freddo con legumi, eventualmente pane, friselle o focaccia, senza un altro condimento. Le dosi da 100 e 150 g apportano 1,8 e 2,7 g di sale.
 
 Nelle 23 giornate con gazpacho preferito, il sale dichiarato è stato in media 4,60 g, con 3 giornate sopra i 5 g e un massimo di 5,43 g. Nelle 45 giornate con falafel preferiti la media è stata 4,47 g, con una giornata sopra i 5 g e un massimo di 5,05 g. In tutte queste giornate manca almeno un dato sul sale: **il totale è un minimo**. Le prove usano dati sintetici e semi da 1 a 16, senza garanzie di frequenza o di rispetto degli obiettivi in una cucina reale.
+
+### Seconda lettura delle schede escluse
+
+[ArchiveRecovery](../lib/dispensa/discovery/archive_recovery.ex) rilegge i record originali delle 7.072 schede che `ArchiveCatalog` non ammette. Ignora gli avvisi scritti quando l’archivio è stato compilato e ricontrolla nome, prova vegana, valori, unità e forma. Separa due domande che prima erano una sola: se il prodotto si può registrare per peso o volume, e se ogni dato è letto senza deduzioni. Solo nel secondo caso può avere un ruolo nei menù.
+
+Tutte le 7.072 schede sono state esaminate, nessuna di quelle già in catalogo è cambiata.
+
+| Causa iniziale | Esaminate | Nuove per i menù | Nuove solo a mano | Ancora fuori |
+|---|---:|---:|---:|---:|
+| Ingredienti | 2.480 | 36 | 1.651 | 793 |
+| Avviso sulla scheda | 2.130 | 63 | 617 | 1.450 |
+| Forma o preparazione | 1.474 | 27 | 1.141 | 306 |
+| Valori o soglie | 794 | 10 | 465 | 319 |
+| Identità | 134 | 5 | 9 | 120 |
+| Fonte discordante | 52 | 10 | 15 | 27 |
+| Peso sgocciolato | 8 | 0 | 7 | 1 |
+| **Totale** | **7.072** | **151** | **3.905** | **3.016** |
+
+I recuperi sono arrivati in tre passaggi:
+
+1. **Rilettura dei dati, 2.356 schede (108 per i menù).** L’unità è dedotta in grammi solo per i cibi solidi o con almeno 30 g di sostanza secca. L’energia si confronta anche contando le fibre dentro i carboidrati. Una [marca interamente vegana](FONTI_RICETTE.md#marche-e-foto-della-seconda-lettura) vale solo insieme alla dichiarazione vegana su quel codice.
+2. **Dicitura vegana sulla confezione, 1.108 schede, tutte a mano.** Il tag generico `en:vegan` di OFF non basta: lo hanno anche il Frico con formaggio Montasio e un gelato con siero di latte. Serve la scritta leggibile sulla foto.
+3. **Tabella nutrizionale in foto, 592 schede (43 per i menù).** La lettura vale se l’intestazione dice «per 100 g» o «per 100 ml», tutte le cifre principali sono nitide e kJ e kcal concordano entro il 3%. Sostituisce l’intera tabella di OFF e porta con sé l’unità.
+
+Un nome prova da solo un alimento vegetale unicamente se nomina una sola pianta, come «Mandorle» o «Fiocchi di avena». «Crema di nocciole» può contenere altro e resta fuori senza una lista o un’altra prova.
+
+Le letture delle foto stanno in due file ([diciture](../priv/discovery/off-photo-claims-20261224.json), [tabelle](../priv/discovery/off-photo-tables-20261224.json)) e valgono solo per il codice e la revisione OFF letti. [ArchiveRefusals](../lib/dispensa/discovery/archive_refusals.ex) elenca con il motivo le schede respinte dopo una lettura a mano.
+
+La tabella si ferma a questi tre passaggi. Le 3.016 schede rimaste sono scese a 2.078 con le scelte descritte sotto.
+
+### Scelte del proprietario
+
+Il 24 dicembre 2026 il proprietario ha riletto l’elenco delle 3.016 schede e ha dato regole per tipo di prodotto: acqua, sale, caffè, tè, marmellate, frutta e frutta secca si aggiungono sempre; per spezie e frutta fresca vanno bene i valori di tabella; gli alcolici si registrano ma non si propongono mai. Ne sono entrate 938, tutte solo a mano: 364 caffè, tè e infusi, 209 fra birre, vini e liquori, 152 acque, 55 frutti, 34 spezie, 24 marmellate, 19 sali e altri 81 prodotti.
+
+[ArchiveChoices](../lib/dispensa/discovery/archive_choices.ex) legge le [scelte](../priv/discovery/owner-choices-20261224.json), una per codice e valida solo per la revisione OFF letta:
+
+- **Valori.** Quelli dell’etichetta quando ci sono e tornano. Altrimenti una voce delle [tabelle CREA e USDA](FONTI_RICETTE.md#tabelle-per-le-scelte-del-proprietario): succede per 494 schede, segnate come stima con il nome della voce. Acqua e sale puro non hanno bisogno di una tabella.
+- **Caffè, tè e tisane** sono la bevanda pronta, in millilitri e senza formato della confezione. Contare i grammi di polvere come se si mangiassero darebbe calorie false. I solubili restano in grammi di polvere.
+- **Alcolici.** Per le birre valgono le calorie dell’etichetta, se ci sono. La scheda avvisa che l’app non le propone.
+- **Regola vegana.** Un ingrediente animale nella lista esclude il prodotto anche se è stato scelto. Senza lista serve almeno la dichiarazione vegana su quel codice.
+
+Delle 2.078 schede ancora fuori, 1.278 hanno un solo ostacolo fra questi: solo il tag vegano generico (520), energia incoerente (195), valori assenti (183), respinte a mano (125), nome assente o illeggibile (105), unità sconosciuta (62), sale, massa o base impossibili (88). Le altre hanno più ostacoli insieme oppure cause più rare.
+
+`verify_off.exs` ha trovato un piatto per tutti i 151 nuovi prodotti dei menù. Il numero di piatti possibili non dice quanto spesso un prodotto compaia in una settimana.
 
 ## Prodotti e abbinamenti nuovi
 

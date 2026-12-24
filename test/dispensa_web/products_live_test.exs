@@ -408,7 +408,7 @@ defmodule DispensaWeb.ProductsLiveTest do
 
     foods = Discovery.current().foods
 
-    assert Stores.counts(foods)["MD"] == 51
+    assert Stores.counts(foods)["MD"] == 78
 
     assert [%{"barcode" => "4058094300502"} = food] =
              Enum.filter(Map.values(foods), &(&1["barcode"] == "4058094300502"))
@@ -434,7 +434,7 @@ defmodule DispensaWeb.ProductsLiveTest do
     view |> element("button[phx-click=archive-open]") |> render_click()
     assert has_element?(view, "#prodotto", "MD")
     refute has_element?(view, "#nuovo")
-    view = open(conn, "?vista=archivio&negozio=MD&cerca=8019730113685")
+    view = open(conn, "?vista=archivio&negozio=MD&cerca=8019730052564")
     assert has_element?(view, "button[phx-click=archive-open]", "Da completare")
     view |> element("button[phx-click=archive-open]") |> render_click()
     assert has_element?(view, "#nuovo select[name=store] option[value=MD][selected]")
@@ -451,7 +451,7 @@ defmodule DispensaWeb.ProductsLiveTest do
     assert has_element?(view, "#prodotto", "Fagioli Red kidney")
     assert Discovery.current().foods["off-8019730106243"]["store"] == "Altro"
 
-    view = open(conn, "?vista=archivio&negozio=MD&cerca=8019730106465")
+    view = open(conn, "?vista=archivio&negozio=Aldi&cerca=4099200015323")
     assert has_element?(view, "button[phx-click=archive-open]", "solo marchio")
     view |> element("button[phx-click=archive-open]") |> render_click()
     assert has_element?(view, "#nuovo", "Verifica il negozio")
@@ -517,7 +517,7 @@ defmodule DispensaWeb.ProductsLiveTest do
     render_click(view, "archive-open", %{"code" => "8030582509570"})
     refute has_element?(view, "#nuovo")
 
-    view = card(conn, "8000047101236")
+    view = card(conn, "8000846002048")
     # The unit is not on the card: it is asked, not guessed.
     assert has_element?(view, "#nuovo select[name=unit] option[value=''][selected]")
     assert has_element?(view, "#nuovo input[name=pack][value='']")
@@ -535,7 +535,7 @@ defmodule DispensaWeb.ProductsLiveTest do
   test "a completed card keeps the warnings and is not added twice", %{conn: conn} do
     ready()
     before = Kitchen.load(:home)
-    code = "3046920028004"
+    code = "3270190022534"
     view = card(conn, code)
     assert has_element?(view, "#nuovo", "Origine vegetale incerta")
     assert has_element?(view, "#nuovo", "Possibili tracce: latte")
@@ -561,7 +561,7 @@ defmodule DispensaWeb.ProductsLiveTest do
 
   test "a reference without a valid barcode stays findable and says so", %{conn: conn} do
     ready()
-    code = "09636619"
+    code = "05151811"
     view = card(conn, code)
     assert has_element?(view, "#nuovo .note", "resta senza codice a barre")
 
@@ -575,7 +575,7 @@ defmodule DispensaWeb.ProductsLiveTest do
 
   test "a personal product is not saved over a change made elsewhere", %{conn: conn} do
     ready()
-    view = card(conn, "5411188115496")
+    view = card(conn, "3270190022510")
     doc = Kitchen.load(:home)
     {:ok, saved} = Kitchen.save(doc, put_in(doc.body, ["stock", "riso"], 100))
     view |> form("#nuovo form.stack") |> render_submit()

@@ -694,7 +694,10 @@ defmodule DispensaWeb.TodayLive do
 
   defp searching?(query), do: String.length(String.trim(query)) >= 2
 
-  @doc "Products to add by hand: everything can enter the diary, home first."
+  @doc """
+  Products to add by hand: everything can enter the diary, home first. Those
+  the menus can use come before the ones that are only for logging.
+  """
   def products(a) do
     if searching?(a.query) do
       Finder.search(a.foods, a.query,

@@ -5,7 +5,15 @@ defmodule Dispensa.Discovery.ArchiveCatalog do
   No connection to a kitchen, the network or an AI model.
   """
   alias Dispensa.{Bands, Barcode, Breakfasts, Plates, Stores}
-  alias Dispensa.Discovery.{Archive, ArchiveForms, ArchiveLabels, Screen}
+
+  alias Dispensa.Discovery.{
+    Archive,
+    ArchiveChoices,
+    ArchiveForms,
+    ArchiveLabels,
+    ArchiveRecovery,
+    Screen
+  }
 
   @fields ~w(name brand ingredients allergens traces gluten unit pack kcal protein fat carbs salt saturated sugars fiber)
 
@@ -22,6 +30,7 @@ defmodule Dispensa.Discovery.ArchiveCatalog do
       end
 
     known = Screen.known(catalog)
+    words = ArchiveRecovery.vocabulary(reviews)
 
     {rows, results} =
       Enum.reduce(items, {[], %{}}, fn item, {rows, results} ->
@@ -37,6 +46,14 @@ defmodule Dispensa.Discovery.ArchiveCatalog do
              do: {:existing, nil},
              else: evaluate(Map.put(item, "shops", shops), raw)
 
+        # A refusal is only final after a second reading of the full record.
+        {result, second} =
+          case result do
+            {:existing, _} -> {result, nil}
+            {:ok, _} -> {result, nil}
+            refused -> recover(Map.put(item, "shops", shops), raw, words, refused)
+          end
+
         {rows, status, detail} =
           case result do
             {:ok, %{"manual_only" => true} = food} ->
@@ -49,11 +66,112 @@ defmodule Dispensa.Discovery.ArchiveCatalog do
               {rows, why, detail}
           end
 
-        entry = %{status: status, detail: detail, shops: shops}
+        entry = %{status: status, detail: detail, shops: shops, second: second}
         {rows, Map.put(results, code, entry)}
       end)
 
     {Enum.sort_by(rows, & &1["id"]), results}
+  end
+
+  # The manual catalogue accepts any identified vegan food with a reliable
+  # table. A role needs facts read as they are, with the ordinary limits.
+  # The products chosen by the owner come first, and only by hand.
+  defp recover(item, raw, words, {status, detail} = refused) do
+    case ArchiveChoices.read(item, raw) do
+      {:ok, read, rule} ->
+        with {:ok, food} <- manual(net_of_liquid(recovered(item, read), raw)),
+             do: {{:ok, food}, %{rules: [rule], before: [status, detail]}}
+
+      choice ->
+        reread(item, raw, words, refused, form: choice != :form)
+    end
+  end
+
+  defp reread(item, raw, words, {status, detail} = refused, opts) do
+    case ArchiveRecovery.read(item, raw, words, opts) do
+      {:ok, read, %{rules: rules, strict: strict}} ->
+        food = recovered(item, read)
+        role = if strict and is_nil(nutrition_issue(food, raw)), do: menu_role(food, raw)
+
+        case role || manual(net_of_liquid(food, raw)) do
+          {:ok, food} -> {{:ok, food}, %{rules: rules, before: [status, detail]}}
+          :error -> {refused, %{obstacles: ["screen"]}}
+        end
+
+      {:error, obstacles} ->
+        {refused, %{obstacles: Enum.map(obstacles, &obstacle/1)}}
+    end
+  end
+
+  defp obstacle({reason, details}), do: "#{reason}: #{Enum.join(details, ", ")}"
+  defp obstacle(reason), do: Atom.to_string(reason)
+
+  defp recovered(item, read) do
+    draft = Archive.draft(item, "", [])
+
+    Map.merge(read, %{
+      "id" => "off-" <> item["code"],
+      "barcode" => draft["barcode"],
+      "source" => draft["source"],
+      "store" => draft["store"],
+      "also_at" => Map.new(tl(item["shops"]), &{&1, draft["source"]}),
+      "archive" => true,
+      "added_at" => DateTime.to_unix(~U[2026-12-23 00:00:00Z])
+    })
+  end
+
+  # The net weight of preserved vegetables counts the brine, the vinegar or the
+  # oil. Take the drained grams from the label, or leave the pack unknown.
+  @preserved ~r/^(?:(?:bio|biologic[ihe]+|i|le|bonduelle|d'amico|tris di|mix di|insalata di) )*(?:oliv[ae]\b|oliv\b|l'oliva|capper|mais\b|cec[ie]\b|fagiol|borlott|cannellin|lenticchi|pisell|lupin|cetriol|cipollin|funghi|champignon|carciof|cuori di carciof|pomodori secchi|peperon|melanzan|friariell|zucchin|barbabietol|crauti|giardiniera|asparag|weiße bohnen|grüne oliven|edamame|legumi)/iu
+  @liquid ~r/(?<!con )\b(?:acqua|water|wasser|eau|salamoia|aceto|olio)\b/iu
+  @spare ~r/\b(?:surgelat\w*|congelat\w*|snack|snak|chips|farin\w*|hummus|crema|pasta)\b/iu
+  @drained_pair ~r/(\d+)\s*gr?\b\D*?(?:sgocciolat[oaie]\D*(\d+)\s*gr?|(\d+)\s*gr?\s*(?:sgocciolat|drained))/iu
+
+  defp net_of_liquid(%{"unit" => "g"} = food, raw) do
+    text = food["ingredients"]
+
+    if food["name"] =~ @preserved and text =~ @liquid and food["kcal"] < 400 and
+         not Regex.match?(@spare, food["name"]) and
+         not Regex.match?(~r/\b(?:surgelat|congelat|farin)\w*/iu, text) do
+      grams =
+        with [_ | found] <- Regex.run(@drained_pair, raw["quantity"] || ""),
+             [net, grams] <- found |> Enum.reject(&(&1 == "")) |> Enum.map(&String.to_integer/1),
+             true <- grams > 0 and grams < net,
+             do: {net, grams},
+             else: (_ -> nil)
+
+      case grams do
+        {net, grams} -> Map.merge(food, %{"pack" => grams, "net_g" => net, "drained_g" => grams})
+        nil -> Map.merge(food, %{"pack" => nil, "weight_basis" => "drained"})
+      end
+    else
+      food
+    end
+  end
+
+  defp net_of_liquid(food, _), do: food
+
+  # The second reading has already checked the vegan evidence and the table.
+  defp manual(food) do
+    if String.length(food["brand"]) <= 100 and String.length(food["ingredients"]) <= 5000,
+      do: {:ok, Map.merge(food, %{"manual_only" => true, "discovered" => true})},
+      else: :error
+  end
+
+  defp menu_role(food, raw) do
+    known = Map.merge(food, %{"analysed" => true, "vegan_label" => true})
+
+    known =
+      if food["ingredients"] == "",
+        do: evidence(known, true, Map.update(raw, "labels_tags", [], &List.wrap/1)),
+        else: known
+
+    with {:ok, checked} <- Screen.admit_archive(known),
+         {:ok, _} = found <- assign_role(checked, raw["quantity"] || "") do
+      found
+    else
+      _ -> nil
+    end
   end
 
   @unit_warning "Unità mancante o discordante. Verifica se i valori sono per 100 g o 100 ml."

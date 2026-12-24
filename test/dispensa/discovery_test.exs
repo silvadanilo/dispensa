@@ -1,7 +1,7 @@
 defmodule Dispensa.DiscoveryTest do
   use ExUnit.Case, async: false
   alias Dispensa.{Barcode, Discovery, Kitchen, Repo}
-  alias Dispensa.Discovery.{Client, Screen, Worker}
+  alias Dispensa.Discovery.{ArchiveRecovery, Client, Screen, Worker}
   alias Ecto.Adapters.SQL.Sandbox
 
   setup do
@@ -45,7 +45,16 @@ defmodule Dispensa.DiscoveryTest do
     assert codes == Enum.uniq(codes)
     assert Enum.all?(codes, &(Barcode.normalize(&1) == &1))
 
-    for {id, food} <- foods, key <- ~w(name ingredients) do
+    # A recovered card can be a vegan ham or a nut butter, or carry a list with
+    # traces in other languages: its list is read by the archive's own rules.
+    {recovered, others} =
+      Map.split_with(foods, fn {_, f} -> f["archive"] == true and f["manual_only"] == true end)
+
+    for {id, food} <- recovered do
+      refute ArchiveRecovery.animal?(food["ingredients"]), "Animal ingredient in #{id}"
+    end
+
+    for {id, food} <- others, key <- ~w(name ingredients) do
       refute Barcode.blocked?(food[key]), "Conflicting vegan evidence for #{id} in #{key}"
     end
 
@@ -56,12 +65,14 @@ defmodule Dispensa.DiscoveryTest do
       if f["manual_only"] && f["ingredients"] == "" do
         assert %{"archive" => true, "evidence" => "label"} = f
 
-        assert f["vegan_mark"] in [
-                 "V-Label Vegan",
-                 "The Vegan Society",
-                 "ICEA Bio Vegan",
-                 "VEGANOK"
-               ]
+        # Without a certified mark the card says that the list is missing.
+        assert (f["nutrition_note"] || "") =~ "ingredienti assente" or
+                 f["vegan_mark"] in [
+                   "V-Label Vegan",
+                   "The Vegan Society",
+                   "ICEA Bio Vegan",
+                   "VEGANOK"
+                 ]
 
         refute Dispensa.Planner.suggestible_food?(f["id"], f)
         assert Dispensa.Bands.info(f).roles == []

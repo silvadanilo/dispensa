@@ -276,7 +276,7 @@ defmodule Dispensa.Barcode do
     )
     |> String.replace(~r/\bburro di cacao\b/u, "cacao")
     |> String.replace(
-      ~r/\b(?:latte|burro|panna|yogh?urt|formaggio|carne) (?:vegetale|vegan[ao]?|di (cocco|arachidi|soia|riso|avena|mandorl[ae]|anacard[io]|karit[eé]|nocciol[ae]|pisell[io]))\b/u,
+      ~r/\b(?:latte|burro|panna|yogh?urt|formaggio|carne) (?:vegetale|vegan[ao]?|(?:di |d['’])(cocco|arachidi|soia|riso|avena|mandorl[ae]|anacard[io]|karit[eé]|nocciol[ae]|pisell[io]))\b/u,
       " \\1 "
     )
     |> String.replace(

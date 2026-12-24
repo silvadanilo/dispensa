@@ -1,0 +1,459 @@
+defmodule Dispensa.Discovery.ArchiveRecoveryTest do
+  use ExUnit.Case, async: true
+
+  alias Dispensa.{Bands, Discovery.ArchiveBrands, Discovery.ArchiveRefusals}
+  alias Dispensa.Discovery.{ArchiveCatalog, ArchivePhotos, ArchiveRecovery, Enrichment}
+
+  @words MapSet.new(
+           ~w(farina frumento acqua sale olio girasole ceci cipolla spezie lievito zucchero mele)
+         )
+
+  @raw %{
+    "code" => "4006381333931",
+    "product_name" => "Burger di ceci",
+    "brands" => "Marca di prova",
+    "ingredients_text" => "Ceci, acqua, cipolla, olio di girasole, sale",
+    "ingredients_analysis_tags" => ["en:vegan"],
+    "labels_tags" => [],
+    "unknown_ingredients_n" => 0,
+    "ingredients_n" => 5,
+    "quantity" => "200 g",
+    "product_quantity" => "200",
+    "product_quantity_unit" => "g",
+    "nutriments" => %{
+      "energy-kcal_100g" => 190,
+      "proteins_100g" => 8,
+      "carbohydrates_100g" => 20,
+      "fat_100g" => 8,
+      "salt_100g" => 1.1
+    }
+  }
+
+  defp card(raw),
+    do: %{
+      "code" => raw["code"],
+      "name" => raw["product_name"],
+      "brand" => raw["brands"],
+      "shops" => ["Altro"]
+    }
+
+  defp read(change \\ %{}, values \\ %{}) do
+    raw = Map.merge(@raw, change)
+    raw = Map.update!(raw, "nutriments", &Map.merge(&1, values))
+    ArchiveRecovery.read(card(raw), raw, @words)
+  end
+
+  defp refused(change, values \\ %{}) do
+    assert {:error, obstacles} = read(change, values)
+    Enum.map(obstacles, &if(is_tuple(&1), do: elem(&1, 0), else: &1))
+  end
+
+  defp unlisted(name, labels),
+    do: %{
+      "product_name" => name,
+      "ingredients_text" => nil,
+      "ingredients_analysis_tags" => [],
+      "ingredients_n" => nil,
+      "unknown_ingredients_n" => nil,
+      "labels_tags" => labels
+    }
+
+  test "a readable card is accepted with the values of the source" do
+    assert {:ok, food, %{rules: [:additives], strict: true}} = read()
+
+    assert %{
+             "kcal" => 190.0,
+             "protein" => 8.0,
+             "unit" => "g",
+             "pack" => 200.0,
+             "estimated" => false
+           } =
+             food
+  end
+
+  test "animal ingredients refuse the card in any language, traces and homonyms do not" do
+    for text <- [
+          "Ceci, latte",
+          "Ceci, burro",
+          "Kichererbsen, Vollmilchpulver",
+          "Pois chiches, miel",
+          "Cizrna, mléko",
+          "Ceci, E120"
+        ] do
+      assert :animal_ingredient in refused(%{
+               "ingredients_text" => text,
+               "labels_tags" => ["en:vegan"]
+             })
+    end
+
+    for text <- [
+          "Ceci, acqua. Può contenere tracce di latte e uova.",
+          "Ceci, latte di cocco, sale",
+          "Ceci, burro di cacao, zucchero",
+          "Pois chiches, beurre de cacao",
+          "Ceci. Puede contener trazas de huevo."
+        ] do
+      assert {:ok, _, _} = read(%{"ingredients_text" => text, "labels_tags" => ["en:vegan"]})
+    end
+  end
+
+  test "the generic vegan tag alone never proves an unlisted recipe" do
+    assert :only_vegan_tag in refused(unlisted("Frico con formaggio", ["en:vegan"])) or
+             :animal_name in refused(unlisted("Frico con formaggio", ["en:vegan"]))
+
+    assert [:only_vegan_tag] = refused(unlisted("Burger della casa", ["en:vegan"]))
+    assert [:no_ingredients] = refused(unlisted("Burger vegano", []))
+
+    assert {:ok, food, %{rules: [:vegan_name], strict: false}} =
+             read(unlisted("Burger vegano", ["en:vegan"]))
+
+    assert food["ingredients"] == ""
+    assert food["evidence"] == "label"
+    assert food["nutrition_note"] =~ "Lista degli ingredienti assente"
+  end
+
+  test "a partial percentage in the name never proves a single plant" do
+    bare = %{"ingredients_text" => nil, "unknown_ingredients_n" => nil, "ingredients_n" => nil}
+
+    assert {:ok, _, %{rules: rules}} = read(Map.put(bare, "product_name", "100% papaya"))
+    assert :named_plant in rules
+
+    for name <- ["41% papaya", "Papaya 41 %", "Gallette di lenticchie 99,5%", "Mango % 60"] do
+      assert :no_ingredients in refused(Map.put(bare, "product_name", name)), name
+    end
+  end
+
+  test "a cream or two flavours need a list, whatever the vegan tag says" do
+    bare = %{
+      "ingredients_text" => nil,
+      "unknown_ingredients_n" => nil,
+      "ingredients_n" => nil,
+      "labels_tags" => ["en:vegan"]
+    }
+
+    for name <- ["Crema di nocciole", "Crema al pistacchio", "Mandorla mela saraceno"] do
+      assert :only_vegan_tag in refused(Map.put(bare, "product_name", name)), name
+    end
+
+    for name <- ["Crema 100% arachidi", "Funghi porcini"] do
+      assert {:ok, _, %{rules: rules}} = read(Map.put(bare, "product_name", name)), name
+      assert :named_plant in rules
+    end
+  end
+
+  test "a certified mark covers one name, never a different variant" do
+    mark = ["en:vegan", "en:european-vegetarian-union-vegan"]
+    same = Map.put(unlisted("Triangolini MAIS", mark), "product_name_it", "triangolini mais")
+    assert {:ok, %{"ingredients" => ""}, %{rules: [:vegan_mark]}} = read(same)
+    assert [:name_variant] = refused(Map.put(same, "product_name_it", "Triangolini riso"))
+  end
+
+  test "a brand needs its own source and the claim on that very product" do
+    kioene = Map.put(unlisted("Burger agli spinaci", ["en:vegan"]), "brands", "Kioene")
+    assert {:ok, _, %{rules: [:vegan_brand], strict: false}} = read(kioene)
+    assert [:no_ingredients] = refused(Map.put(kioene, "labels_tags", []))
+    assert [:only_vegan_tag] = refused(Map.put(kioene, "brands", "Vemondo"))
+    refute ArchiveBrands.source("Kioene", "I'meat green burger")
+    assert "https://" <> _ = ArchiveBrands.source("Lidl, Violife")
+  end
+
+  test "a name and a panel of different foods refuse the card" do
+    change = %{"product_name" => "Fagioli cannellini", "ingredients_text" => "Mele, zucchero"}
+    assert [:other_recipe] = refused(change)
+  end
+
+  test "an additive of unknown origin needs a vegan claim" do
+    change = %{"ingredients_text" => "Ceci, acqua, aromi, E471, sale"}
+    assert [:uncertain_additive] = refused(change)
+    assert {:ok, _, _} = read(Map.put(change, "labels_tags", ["en:vegan"]))
+    assert {:ok, _, _} = read(%{"ingredients_text" => "Ceci, vitamina C"})
+  end
+
+  test "salt never blocks the catalogue, an impossible figure does" do
+    snack = %{"product_name" => "Patatine fritte", "ingredients_text" => "Mele, olio, sale"}
+    values = %{"energy-kcal_100g" => 540, "carbohydrates_100g" => 50, "fat_100g" => 35}
+    assert {:ok, _, _} = read(snack, Map.put(values, "salt_100g", 4.5))
+    assert [:salt_implausible] = refused(snack, Map.put(values, "salt_100g", 6.8))
+  end
+
+  test "missing values are never filled and incoherent tables stay out" do
+    assert [:missing_nutrition] = refused(%{}, %{"proteins_100g" => nil})
+    assert [:energy] = refused(%{}, %{"energy-kcal_100g" => 90})
+
+    assert {:ok, food, _} = read(%{}, %{"sugars_100g" => 40})
+    refute Map.has_key?(food, "sugars")
+    assert food["nutrition_note"] =~ "omesso"
+  end
+
+  test "fibre counted in the carbohydrates is declared, a table over 100 g is refused" do
+    counted = %{
+      "energy-kcal_100g" => 160,
+      "carbohydrates_100g" => 25,
+      "fiber_100g" => 20,
+      "fat_100g" => 8
+    }
+
+    assert {:ok, %{"carbs" => 25.0} = food, %{rules: rules, strict: false}} = read(%{}, counted)
+    assert :fibre_in_carbs in rules
+    assert food["nutrition_note"] =~ "anche le fibre"
+
+    nuts = %{
+      "energy-kcal_100g" => 603,
+      "proteins_100g" => 26.3,
+      "carbohydrates_100g" => 23,
+      "fat_100g" => 42,
+      "fiber_100g" => 14
+    }
+
+    assert [:mass] = refused(%{}, nuts)
+  end
+
+  test "figures of the cooked food are not those of the dry one" do
+    change = %{"product_name" => "Spaghetti", "ingredients_text" => "Farina, acqua"}
+    cooked = %{"energy-kcal_100g" => 150, "carbohydrates_100g" => 28, "fat_100g" => 0.7}
+    assert [:base_implausible] = refused(change, cooked)
+  end
+
+  test "the unit is read, or declared as a deduction, never converted" do
+    bare = %{"quantity" => nil, "product_quantity" => nil, "product_quantity_unit" => nil}
+    assert {:ok, food, %{rules: rules, strict: false}} = read(bare)
+    assert :unit_deduced in rules
+    assert %{"unit" => "g", "unit_inferred" => true, "estimated" => true, "pack" => nil} = food
+
+    sauce = Map.merge(bare, %{"product_name" => "Salsa", "ingredients_text" => "Mele, sale"})
+    thin = %{"energy-kcal_100g" => 45, "carbohydrates_100g" => 9, "fat_100g" => 0}
+    assert [:unit] = refused(sauce, Map.put(thin, "proteins_100g", 2))
+  end
+
+  test "the energy and the fat of an oil prove the basis of its table" do
+    oil = %{
+      "product_name" => "Olio extravergine di oliva",
+      "ingredients_text" => "Olio di oliva",
+      "quantity" => "1 l",
+      "product_quantity" => "1000",
+      "product_quantity_unit" => "ml",
+      "serving_size" => "10 g"
+    }
+
+    none = %{"proteins_100g" => 0, "carbohydrates_100g" => 0, "salt_100g" => 0}
+    by_weight = Map.merge(none, %{"energy-kcal_100g" => 900, "fat_100g" => 100})
+    by_volume = Map.merge(none, %{"energy-kcal_100g" => 824, "fat_100g" => 91.6})
+    between = Map.merge(none, %{"energy-kcal_100g" => 860, "fat_100g" => 95.5})
+
+    assert {:ok, %{"unit" => "g", "pack" => nil}, _} = read(oil, by_weight)
+    assert {:ok, %{"unit" => "ml"}, _} = read(oil, by_volume)
+    assert [:oil_basis] = refused(oil, between)
+  end
+
+  test "coffee, alcohol and supplements are not foods to weigh" do
+    assert :infusion in refused(%{"product_name" => "Caffè macinato"})
+    assert :alcohol in refused(%{"product_name" => "Birra chiara"})
+    assert :supplement in refused(%{"product_name" => "Magnesio in compresse"})
+  end
+
+  test "a card refused by hand stays out whatever its content becomes" do
+    for code <- ArchiveRefusals.codes(),
+        do: assert(:read_and_refused in refused(%{"code" => code}))
+  end
+
+  test "the audit records both readings and a deduction can never reach the menus" do
+    bare =
+      Map.merge(@raw, %{
+        "quantity" => nil,
+        "product_quantity" => nil,
+        "product_quantity_unit" => nil
+      })
+
+    item =
+      Map.merge(card(bare), %{
+        "unit" => nil,
+        "ingredients" => bare["ingredients_text"],
+        "reason" => "Avviso storico.",
+        "kcal" => 190,
+        "protein" => 8,
+        "carbs" => 20,
+        "fat" => 8
+      })
+
+    code = bare["code"]
+    {[food], results} = ArchiveCatalog.audit([item], %{}, %{code => bare}, %{})
+    assert %{"manual_only" => true, "id" => "off-" <> ^code} = food
+    assert %{status: :catalog, second: %{rules: [_ | _], before: [_, _]}} = results[code]
+    refute Bands.info(food).eligible
+    refute Bands.info(Map.put(food, "manual_only", true)).eligible
+
+    milk = Map.put(bare, "ingredients_text", "Ceci, latte")
+    {[], results} = ArchiveCatalog.audit([item], %{}, %{code => milk}, %{})
+    assert %{second: %{obstacles: ["animal_ingredient"]}} = results[code]
+  end
+
+  test "the liquid of preserved vegetables is never counted as food" do
+    beans = %{
+      "product_name" => "Olive verdi",
+      "ingredients_text" => "Olive, acqua, sale",
+      "ingredients_n" => 3
+    }
+
+    food = fn quantity, grams ->
+      raw =
+        Map.merge(@raw, Map.merge(beans, %{"quantity" => quantity, "product_quantity" => grams}))
+
+      raw = Map.put(raw, "labels_tags", ["en:vegan"])
+      {[food], _} = ArchiveCatalog.audit([card(raw)], %{}, %{raw["code"] => raw}, %{})
+      food
+    end
+
+    assert %{"pack" => nil, "weight_basis" => "drained"} = food.("400 g", "400")
+
+    assert %{"pack" => 240, "drained_g" => 240, "net_g" => 400} =
+             food.("400 g (240 g sgocciolato)", "400")
+  end
+
+  test "the published catalogue keeps recovered cards out of every proposal" do
+    foods = "priv/products/off_auto.json" |> File.read!() |> Jason.decode!()
+    manual = Enum.filter(foods, & &1["manual_only"])
+    assert length(manual) > 2_000
+
+    for food <- manual do
+      refute Bands.info(food).eligible
+    end
+
+    refused = MapSet.new(ArchiveRefusals.codes(), &("off-" <> &1))
+    assert Enum.filter(foods, &(&1["id"] in refused)) == []
+  end
+
+  test "a vegan claim read on the package counts for that revision and only by hand" do
+    # Sheet of 24/12/2026: "Prodotto vegano" on the front of the pack.
+    {code, %{"revision" => revision}} =
+      Enum.find(ArchivePhotos.claims(), fn {_, c} -> c["kind"] == "vegan" end)
+
+    change = %{
+      "code" => code,
+      "last_modified_t" => revision,
+      "product_name" => "Mattonella del giorno",
+      "product_name_it" => nil,
+      "labels_tags" => ["en:vegan"],
+      "ingredients_text" => nil,
+      "ingredients_text_it" => nil
+    }
+
+    assert {:ok, food, %{strict: false, rules: rules}} = read(change)
+    assert :vegan_photo in rules
+    assert food["evidence"] == "label"
+    assert food["nutrition_note"] =~ "Lista degli ingredienti assente"
+
+    # Another revision, a missing tag and an animal ingredient undo the proof.
+    assert [:only_vegan_tag] = refused(%{change | "last_modified_t" => revision + 1})
+    assert [_ | _] = refused(%{change | "labels_tags" => []})
+    assert :animal_ingredient in refused(%{change | "ingredients_text" => "Farina, latte"})
+    assert :animal_name in refused(%{change | "product_name" => "Frico con formaggio Montasio"})
+
+    for {code, claim} <- ArchivePhotos.claims() do
+      assert is_integer(claim["revision"]) and claim["claim"] =~ ~r/v[eé]g|вега|100% plant/iu
+      assert ArchivePhotos.url(code) =~ ~r{^https://images\.openfoodfacts\.org/.+/\S+\.400\.jpg$}
+    end
+  end
+
+  test "a table read on the photo replaces the whole OFF table and its unit" do
+    {code, reading} =
+      Enum.find(ArchivePhotos.tables(), fn {_, t} ->
+        t["unit"] == "g" and t["values"]["kcal"] > 300 and is_nil(t["values"]["fiber"])
+      end)
+
+    raw = %{
+      "code" => code,
+      "last_modified_t" => reading["revision"],
+      "nutriments" => %{"energy-kcal_100g" => 9.0, "fiber_100g" => 44.0}
+    }
+
+    {read, unit} = ArchivePhotos.with_table(raw, code)
+    assert unit == "g"
+    assert read["nutriments"]["energy-kcal_100g"] == reading["values"]["kcal"]
+    # A figure missing from the photo stays unknown, it is not taken from OFF.
+    refute Map.has_key?(read["nutriments"], "fiber_100g")
+    # Another revision could show another package.
+    stale = %{raw | "last_modified_t" => reading["revision"] + 1}
+    assert ArchivePhotos.with_table(stale, code) == {stale, nil}
+  end
+
+  test "every published table read on a photo is legible, complete and confirmed by its kJ" do
+    for {code, t} <- ArchivePhotos.tables() do
+      v = t["values"]
+      assert Enum.all?(~w(kcal protein carbs fat), &is_number(v[&1])), code
+      assert t["unit"] in ~w(g ml) and is_integer(t["revision"])
+      assert abs(t["kj"] / 4.184 - v["kcal"]) <= max(3, v["kcal"] * 0.03), code
+      assert ArchivePhotos.url(code, ArchivePhotos.tables()) =~ "nutrition"
+    end
+  end
+
+  test "nutrients left out of a reading never come back from Open Food Facts" do
+    foods = Dispensa.Kitchen.catalog("catalog")
+
+    closed =
+      for {_, %{"nutrition_note" => note, "barcode" => code} = f} <- foods,
+          f["archive"],
+          Map.has_key?(ArchivePhotos.tables(), code) or note =~ "omesso: nella fonte",
+          do: f
+
+    corn_oil = foods["off-8030582000190"]
+    assert corn_oil in closed
+    refute corn_oil["fiber"]
+    assert Enum.any?(closed, &(&1["nutrition_note"] =~ "omesso: nella fonte"))
+
+    for food <- closed do
+      cards = %{food["id"] => food}
+      assert Enrichment.due(%{foods: cards, enrichment: %{}}, 100) == [], food["id"]
+
+      supplement =
+        Map.merge(%{"fiber" => 5.7, "salt" => 1.0, "sugars" => 9.0, "saturated" => 9.0}, food)
+
+      assert Enrichment.merge(cards, %{food["barcode"] => supplement}) == cards, food["id"]
+    end
+  end
+
+  test "two panels of one product do not vouch for a word, two products do" do
+    product = %{
+      "ingredients_analysis_tags" => ["en:vegan"],
+      "unknown_ingredients_n" => 0,
+      "ingredients_text_it" => "Ceci, ingredienteignoto",
+      "ingredients_text" => "Chickpeas, ingredienteignoto"
+    }
+
+    refute "ingredienteignoto" in ArchiveRecovery.vocabulary(%{"1" => product})
+    assert "ingredienteignoto" in ArchiveRecovery.vocabulary(%{"1" => product, "2" => product})
+  end
+
+  test "a missing fibre figure never excuses more nutrients than the food weighs" do
+    heavy = %{
+      "energy-kcal_100g" => 460,
+      "proteins_100g" => 15,
+      "carbohydrates_100g" => 86,
+      "fat_100g" => 4.5,
+      "salt_100g" => 0.4
+    }
+
+    assert refused(%{}, heavy) == [:mass]
+    # The same gap in the energy is accepted when the weight is possible.
+    assert {:ok, _, _} =
+             read(%{}, %{heavy | "energy-kcal_100g" => 420, "carbohydrates_100g" => 76})
+
+    for {_, %{"archive" => true, "protein" => p, "carbs" => c, "fat" => f} = food} <-
+          Dispensa.Kitchen.catalog("catalog"),
+        is_nil(food["fiber"]) do
+      assert p + c + f + (food["salt"] || 0) <= 105.05, food["id"]
+    end
+  end
+
+  test "a figure declared as a limit is not a measurement" do
+    assert {:ok, %{"salt" => 1.1}, _} = read()
+
+    for modifier <- [%{"salt_modifier" => "<"}, %{"sodium_modifier" => "≤"}] do
+      assert {:ok, food, _} = read(%{}, modifier)
+      refute Map.has_key?(food, "salt")
+    end
+
+    assert {:ok, food, _} = read(%{}, %{"fiber_100g" => 0.5, "fiber_modifier" => "<"})
+    refute Map.has_key?(food, "fiber")
+    assert refused(%{}, %{"fat_modifier" => "~"}) == [:missing_nutrition]
+  end
+end
