@@ -66,7 +66,7 @@ Passa da **Dispensa** a **Stima AI** per confrontare le porzioni senza altre ric
 
 Con «A cena fuori, un aperitivo con due olive e un crostino», in **Quando** trovi già selezionato **Al posto della cena** se la cena è ancora da registrare. Puoi scegliere **In più** o un altro pasto disponibile. **Aggiungi** registra solo le voci riconosciute dell’anteprima selezionata. Un pasto dichiarato fuori casa e le stime AI lasciano intatte le scorte. In **Oggi** puoi riaprire **Porzioni stimate dall’AI** per il pasto sostituito.
 
-Dopo ogni modifica un avviso offre per qualche secondo **Annulla**, che riporta la cucina a com’era. Dopo il **+** l’avviso passa anche alla pagina che si apre.
+Dopo ogni modifica un avviso offre per qualche secondo **Annulla**, che riporta la cucina a com’era. Dopo il **+** l’avviso passa anche alla pagina che si apre. Puoi chiudere subito qualsiasi avviso trascinandolo via di lato o verso il basso.
 
 ## Spesa e In casa
 

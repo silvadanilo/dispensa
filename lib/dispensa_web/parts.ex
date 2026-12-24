@@ -150,7 +150,13 @@ defmodule DispensaWeb.Parts do
       <div :if={text = Phoenix.Flash.get(@flash, :info)} class="toast" role="status" data-toast="info">
         <span>{text}</span>
         <button :if={@undo} type="button" phx-click={@undo}>Annulla</button>
-        <button :if={!@undo} type="button" phx-click="dismiss" aria-label="Chiudi avviso">
+        <button
+          :if={!@undo}
+          type="button"
+          phx-click="dismiss"
+          phx-value-kind="info"
+          aria-label="Chiudi avviso"
+        >
           <.icon name="close" size={20} />
         </button>
       </div>
@@ -163,7 +169,7 @@ defmodule DispensaWeb.Parts do
         data-toast="error"
       >
         <span>{text}</span>
-        <button type="button" phx-click="dismiss" aria-label="Chiudi avviso">
+        <button type="button" phx-click="dismiss" phx-value-kind="error" aria-label="Chiudi avviso">
           <.icon name="close" size={20} />
         </button>
       </div>

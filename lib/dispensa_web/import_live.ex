@@ -267,6 +267,9 @@ defmodule DispensaWeb.ImportLive do
     end
   end
 
+  def handle_event("dismiss", %{"kind" => "info"}, s), do: {:noreply, clear_flash(s, :info)}
+  def handle_event("dismiss", %{"kind" => "error"}, s), do: {:noreply, clear_flash(s, :error)}
+
   def handle_event(event, params, s) do
     {:noreply, act(event, params, clear_flash(s), s.assigns)}
   end

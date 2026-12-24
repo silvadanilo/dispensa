@@ -50,6 +50,12 @@ defmodule DispensaWeb.PreparationLive do
   end
 
   @impl true
+  def handle_event("dismiss", %{"kind" => "info"}, socket),
+    do: {:noreply, clear_flash(socket, :info)}
+
+  def handle_event("dismiss", %{"kind" => "error"}, socket),
+    do: {:noreply, clear_flash(socket, :error)}
+
   def handle_event(event, params, socket) do
     {:noreply, act(event, params, clear_flash(socket), socket.assigns)}
   end

@@ -236,6 +236,12 @@ defmodule DispensaWeb.Board do
 
   # ----------------------------------------------------------------- events
 
+  defp event("dismiss", %{"kind" => "info"}, socket),
+    do: {:halt, socket |> clear_flash(:info) |> assign(undo: nil)}
+
+  defp event("dismiss", %{"kind" => "error"}, socket),
+    do: {:halt, clear_flash(socket, :error)}
+
   defp event("dismiss", _, socket), do: {:halt, socket |> clear_flash() |> assign(undo: nil)}
   defp event("close", _, socket), do: {:halt, assign(socket, sheet: nil)}
 
