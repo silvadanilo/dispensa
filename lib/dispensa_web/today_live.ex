@@ -28,8 +28,10 @@ defmodule DispensaWeb.TodayLive do
     Times
   }
 
-  alias DispensaWeb.{Board, DishSheet, Reasons}
+  alias DispensaWeb.{Board, DishSheet, ProductParts, Reasons}
 
+  @first_products 8
+  @max_products 20
   @slots ~w(breakfast lunch snack dinner)
   @paths %{
     "breakfast" => "colazione",
@@ -57,6 +59,7 @@ defmodule DispensaWeb.TodayLive do
        looking: false,
        shown: DishSheet.first(),
        query: "",
+       product_limit: @first_products,
        draft: nil,
        scope_time: "once",
        adjusting: false,
@@ -417,7 +420,13 @@ defmodule DispensaWeb.TodayLive do
   defp act("sheet", %{"name" => "ideas"}, s, _), do: choose_among(s)
 
   defp act("sheet", %{"name" => "amounts"}, s, a),
-    do: assign(s, sheet: "amounts", draft: a.current.items, query: "")
+    do:
+      assign(s,
+        sheet: "amounts",
+        draft: a.current.items,
+        query: "",
+        product_limit: @first_products
+      )
 
   defp act("sheet", %{"name" => name}, s, _) when name in ~w(recipe), do: assign(s, sheet: name)
 
@@ -464,7 +473,10 @@ defmodule DispensaWeb.TodayLive do
     end
   end
 
-  defp act("draft", %{"query" => query}, s, _), do: assign(s, query: String.slice(query, 0, 60))
+  defp act("draft", %{"query" => query}, s, _),
+    do: assign(s, query: String.slice(query, 0, 60), product_limit: @first_products)
+
+  defp act("more-products", _, s, a), do: assign(s, product_limit: a.product_limit + 30)
 
   defp act("draft-step", %{"id" => id, "dir" => dir}, s, a) when is_map_key(a.draft, id) do
     assign(s, draft: Map.put(a.draft, id, step(a.foods[id], a.draft[id], dir)))
@@ -473,7 +485,7 @@ defmodule DispensaWeb.TodayLive do
   defp act("draft-remove", %{"id" => id}, s, a), do: assign(s, draft: Map.delete(a.draft, id))
 
   defp act("draft-add", %{"id" => id}, s, a) do
-    if a.foods[id] && map_size(a.draft) < 20,
+    if a.foods[id] && not is_map_key(a.draft, id) && map_size(a.draft) < @max_products,
       do: assign(s, draft: Pieces.add(simple(a), a.draft, id), query: ""),
       else: s
   end
@@ -680,38 +692,40 @@ defmodule DispensaWeb.TodayLive do
 
   # ----------------------------------------------------------------- lists
 
-  defp query_words(query), do: query |> String.downcase() |> String.split(~r/\s+/u, trim: true)
+  defp searching?(query), do: String.length(String.trim(query)) >= 2
 
   @doc """
   Products to add by hand: everything can enter the diary, home first. Those
-  the menus can use come before the ones that are only for logging, which are
-  many and would fill the short list.
+  the menus can use come before the ones that are only for logging.
   """
-  def products(%{query: query}) when byte_size(query) < 2, do: []
-
   def products(a) do
-    words = query_words(a.query)
-
-    for {id, food} <- a.foods,
-        is_nil(food["duplicate_of"]),
-        not is_map_key(a.draft, id),
-        text = String.downcase("#{food["name"]} #{food["brand"]}"),
-        Enum.all?(words, &(&1 == Finder.reference(food) or Finder.has?(text, &1))) do
-      food
+    if searching?(a.query) do
+      Finder.search(a.foods, a.query,
+        stock: a.body["stock"],
+        preferred: a.body["stores"]["preferred"],
+        exact_codes: true,
+        limit: map_size(a.foods)
+      )
+    else
+      []
     end
-    |> Enum.sort_by(
-      &{(a.body["stock"][&1["id"]] || 0) <= 0, &1["manual_only"] == true,
-       String.length(&1["name"]), &1["id"]}
-    )
-    |> Enum.take(8)
+  end
+
+  # A pack that is already in the meal still needs to be distinguished from
+  # another pack of the same brand among the products available to add.
+  defp product_results(a) do
+    {present, available} = Enum.split_with(products(a), &is_map_key(a.draft, &1["id"]))
+    full = map_size(a.draft) >= @max_products
+    page = if full, do: [], else: Enum.take(available, a.product_limit)
+    {present, page} = found(present ++ page) |> Enum.split(length(present))
+    %{present: present, page: page, total: length(available), full: full}
   end
 
   @doc """
   The results, each with what tells two of the same name apart: the brand or
   else the shop, then the pack and finally the code if both match.
   """
-  def found(a) do
-    foods = products(a)
+  def found(foods) do
     twins = Enum.frequencies_by(foods, &twin_key/1)
     same_size = Enum.frequencies_by(foods, &size_key/1)
 
@@ -731,7 +745,7 @@ defmodule DispensaWeb.TodayLive do
 
   defp whose(food) do
     if food["brand"] in [nil, "", "Generico"],
-      do: DispensaWeb.ProductParts.place(food),
+      do: ProductParts.place(food),
       else: food["brand"]
   end
 

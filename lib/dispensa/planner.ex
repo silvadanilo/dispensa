@@ -110,11 +110,44 @@ defmodule Dispensa.Planner do
 
   # `cooked_in_recipe` marks a reviewed catalogue product whose only role
   # includes its mandatory cooking, such as a dry purée mix.
-  def suggestible_food?(id, item) do
+  def suggestible_food?(id, item) when is_map(item) do
+    {base_foods, suggestible} = base_suggestible()
+
+    case Map.fetch(base_foods, id) do
+      {:ok, ^item} -> MapSet.member?(suggestible, id)
+      _ -> compute_suggestible_food?(id, item)
+    end
+  end
+
+  def suggestible_food?(_, _), do: false
+
+  defp compute_suggestible_food?(id, item) do
     is_map(item) and not personal?(id) and item["manual_only"] != true and
       (not Dispensa.Discovery.Screen.requires_cooking?(item) or item["cooked_in_recipe"] == true) and
       item["vegan"] != false and item["verdict"] not in ["blocked", "review"] and
       not Barcode.blocked?(item["name"]) and not Barcode.blocked?(item["ingredients"])
+  end
+
+  defp base_suggestible do
+    key = {__MODULE__, :base_suggestible}
+
+    case :persistent_term.get(key, nil) do
+      nil ->
+        foods = Dispensa.Kitchen.catalog("catalog")
+
+        suggestible =
+          for {id, item} <- foods,
+              compute_suggestible_food?(id, item),
+              into: MapSet.new(),
+              do: id
+
+        pair = {foods, suggestible}
+        :persistent_term.put(key, pair)
+        pair
+
+      pair ->
+        pair
+    end
   end
 
   defp personal?("my-" <> _), do: true

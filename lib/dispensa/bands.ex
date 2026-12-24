@@ -97,7 +97,20 @@ defmodule Dispensa.Bands do
   def one(%{band: band}), do: List.keyfind(@bands, band, 0) |> elem(1)
 
   @doc "Bands, roles and packs of many products at once. Unchanged products are read from memory."
-  def index(foods), do: Map.new(foods, fn {id, food} -> {id, info(food)} end)
+  def index(foods) do
+    {base_foods, base_idx} = base_index()
+
+    if foods === base_foods do
+      base_idx
+    else
+      Map.new(foods, fn {id, food} ->
+        case Map.fetch(base_foods, id) do
+          {:ok, ^food} -> {id, Map.fetch!(base_idx, id)}
+          _ -> {id, cached_info(food)}
+        end
+      end)
+    end
+  end
 
   @doc """
   What the kitchen knows about one product:
@@ -109,12 +122,39 @@ defmodule Dispensa.Bands do
   * `perishable`: once opened it has to be used within a few days;
   * `piece`: grams or millilitres of the smallest sealed part of the pack.
   """
-  def info(food) do
+  def info(%{"id" => id} = food) do
+    {base_foods, base_idx} = base_index()
+
+    case Map.fetch(base_foods, id) do
+      {:ok, ^food} -> Map.fetch!(base_idx, id)
+      _ -> cached_info(food)
+    end
+  end
+
+  def info(food), do: cached_info(food)
+
+  defp cached_info(food) do
     key = {:erlang.phash2(food), food["id"]}
 
     case lookup(key) do
       nil -> tap(build(food), &store(key, &1))
       info -> info
+    end
+  end
+
+  defp base_index do
+    key = {__MODULE__, :base_index}
+
+    case :persistent_term.get(key, nil) do
+      nil ->
+        foods = Dispensa.Kitchen.catalog("catalog")
+        idx = Map.new(foods, fn {id, food} -> {id, build(food)} end)
+        pair = {foods, idx}
+        :persistent_term.put(key, pair)
+        pair
+
+      pair ->
+        pair
     end
   end
 

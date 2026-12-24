@@ -148,30 +148,74 @@ defmodule Dispensa.Breakfasts do
         do: {recipe["id"], recipe}
   end
 
+  @role_set MapSet.new(for {_, {roles, _}} <- @pieces, role <- roles, do: role)
+
   # --------------------------------------------------------------- products
 
   defp pools(foods, opts) do
-    shops = Menu.shops(foods, opts.stores)
-    index = Bands.index(foods)
+    preferred = opts.stores["preferred"] || []
+    strict = opts.stores["strict"] == true
+    {base_foods, base_entries, base_by_id} = base_pool()
 
     by_role =
-      for {id, food} <- foods,
-          info = index[id],
-          info.eligible,
-          usable?(id, food, shops[id], opts),
-          {role, label} <- info.roles,
-          reduce: %{} do
-        acc ->
-          option = %{
-            food: food,
-            role: role,
-            word: word(role, label),
-            tags: tags(role, "#{label} #{food["name"]}"),
-            asked: Enum.any?(opts.must, &(id in &1)),
-            rank: rank(id, food, info, shops[id], opts)
-          }
+      if foods === base_foods do
+        Enum.reduce(base_entries, %{}, fn {id, food, info, role, word, tags}, acc ->
+          if allowed?(id, food, preferred, strict, opts) do
+            shop = Menu.shop(food, preferred)
+            put_option(acc, role, id, food, info, word, tags, shop, opts)
+          else
+            acc
+          end
+        end)
+      else
+        Enum.reduce(foods, %{}, fn {id, food}, acc ->
+          case Map.fetch(base_foods, id) do
+            {:ok, ^food} ->
+              case Map.get(base_by_id, id) do
+                nil ->
+                  acc
 
-          Map.update(acc, role, [option], &[option | &1])
+                entries ->
+                  if allowed?(id, food, preferred, strict, opts) do
+                    shop = Menu.shop(food, preferred)
+
+                    Enum.reduce(entries, acc, fn {info, role, word, tags}, acc ->
+                      put_option(acc, role, id, food, info, word, tags, shop, opts)
+                    end)
+                  else
+                    acc
+                  end
+              end
+
+            _ ->
+              info = Bands.info(food)
+
+              if info.eligible and Planner.suggestible_food?(id, food) and
+                   allowed?(id, food, preferred, strict, opts) do
+                shop = Menu.shop(food, preferred)
+
+                Enum.reduce(info.roles, acc, fn {role, label}, acc ->
+                  if MapSet.member?(@role_set, role) do
+                    put_option(
+                      acc,
+                      role,
+                      id,
+                      food,
+                      info,
+                      word(role, label),
+                      tags(role, "#{label} #{food["name"]}"),
+                      shop,
+                      opts
+                    )
+                  else
+                    acc
+                  end
+                end)
+              else
+                acc
+              end
+          end
+        end)
       end
 
     Map.new(@pieces, fn {piece, {roles, count}} ->
@@ -179,10 +223,63 @@ defmodule Dispensa.Breakfasts do
     end)
   end
 
-  defp usable?(id, food, shop, opts) do
-    Planner.suggestible_food?(id, food) and opts.ratings[id] != 1 and id not in opts.avoid_ids and
-      (opts.stores["strict"] != true or not match?({:out, _}, shop) or
-         (opts.stock[id] || 0) > 0)
+  defp put_option(acc, role, id, food, info, word, tags, shop, opts) do
+    option = %{
+      food: food,
+      role: role,
+      word: word,
+      tags: tags,
+      asked: Enum.any?(opts.must, &(id in &1)),
+      rank: rank(id, food, info, shop, opts)
+    }
+
+    Map.update(acc, role, [option], &[option | &1])
+  end
+
+  defp allowed?(id, food, preferred, strict, opts) do
+    opts.ratings[id] != 1 and id not in opts.avoid_ids and
+      (not strict or (opts.stock[id] || 0) > 0 or
+         not match?({:out, _}, Menu.shop(food, preferred)))
+  end
+
+  defp base_pool do
+    key = {__MODULE__, :base_pool}
+
+    case :persistent_term.get(key, nil) do
+      nil ->
+        foods = Dispensa.Kitchen.catalog("catalog")
+        index = Bands.index(foods)
+
+        {entries, by_id} =
+          Enum.reduce(foods, {[], %{}}, fn {id, food}, {entries, by_id} ->
+            info = Map.fetch!(index, id)
+
+            if info.eligible and Planner.suggestible_food?(id, food) do
+              role_entries =
+                for {role, label} <- info.roles, MapSet.member?(@role_set, role) do
+                  {info, role, word(role, label), tags(role, "#{label} #{food["name"]}")}
+                end
+
+              if role_entries == [] do
+                {entries, by_id}
+              else
+                flat =
+                  Enum.map(role_entries, fn {i, r, w, t} -> {id, food, i, r, w, t} end) ++ entries
+
+                {flat, Map.put(by_id, id, role_entries)}
+              end
+            else
+              {entries, by_id}
+            end
+          end)
+
+        tuple = {foods, entries, by_id}
+        :persistent_term.put(key, tuple)
+        tuple
+
+      tuple ->
+        tuple
+    end
   end
 
   # At home first, above all what will not wait. Then votes, shops, season

@@ -20,6 +20,8 @@ defmodule Dispensa.Accounts do
   end
 
   def session_ttl, do: @session_ttl
+  def default_iterations, do: @iterations
+  defp iterations, do: Application.get_env(:dispensa, :pbkdf2_iterations, @iterations)
 
   def invite(:home) do
     code =
@@ -82,12 +84,13 @@ defmodule Dispensa.Accounts do
 
       true ->
         salt = :crypto.strong_rand_bytes(16)
+        iters = iterations()
 
         attrs = %{
           username: username,
           password_salt: salt,
-          iterations: @iterations,
-          password_hash: derive(password, salt, @iterations)
+          iterations: iters,
+          password_hash: derive(password, salt, iters)
         }
 
         # Consume and create in a single transaction. Losing a race cannot
@@ -135,7 +138,7 @@ defmodule Dispensa.Accounts do
     case username && Repo.get_by(__MODULE__, username: username) do
       nil ->
         # Keep the expensive step independent of whether the nickname exists.
-        derive(password, <<0::128>>, @iterations)
+        derive(password, <<0::128>>, iterations())
         :error
 
       user ->

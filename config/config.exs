@@ -51,6 +51,8 @@ if config_env() == :test do
   config :dispensa, Dispensa.Menu, steps: 600
   # Every test has its own database transaction.
   config :dispensa, Dispensa.Discovery, cache: false
+  # Keep PBKDF2 fast in tests while preserving 600,000 iterations in dev/prod.
+  config :dispensa, pbkdf2_iterations: 1_000
 end
 
 if config_env() == :prod do

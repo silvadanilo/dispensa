@@ -62,10 +62,11 @@
     </div>
   </section>
 
-  <section :if={to_add(assigns) != []} aria-label="Da aggiungere">
+  <% results = to_add(assigns) %>
+  <section :if={results != []} aria-label="Da aggiungere">
     <h2 class="section-title plain">Non in casa</h2>
     <button
-      :for={food <- to_add(assigns)}
+      :for={food <- Enum.take(results, @product_limit)}
       type="button"
       class="row"
       phx-click="add"
@@ -83,10 +84,13 @@
       </span>
       <.icon name="plus" />
     </button>
+    <div :if={length(results) > @product_limit} class="pad">
+      <ProductParts.more_products total={length(results)} limit={@product_limit} />
+    </div>
   </section>
 
   <div :if={@query != ""} class="block">
-    <p :if={filtered(@rows, @query) == [] and to_add(assigns) == []}>
+    <p :if={filtered(@rows, @query) == [] and results == []}>
       Nessun prodotto con questo nome.
     </p>
     <.link navigate={"/prodotti?" <> URI.encode_query(%{"cerca" => @query})} class="secondary">

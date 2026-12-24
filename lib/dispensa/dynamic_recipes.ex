@@ -129,9 +129,35 @@ defmodule Dispensa.DynamicRecipes do
         true -> [base]
       end
 
-    for layout <- layouts,
-        uses_role?(layout, context.use_roles),
-        Enum.all?(layout.roles, fn {role, _} -> Map.has_key?(groups, role) end),
+    eligible_layouts =
+      for layout <- layouts,
+          uses_role?(layout, context.use_roles),
+          Enum.all?(layout.roles, fn {role, _} -> Map.has_key?(groups, role) end),
+          do: layout
+
+    context =
+      case eligible_layouts do
+        [_, _ | _] ->
+          keys =
+            for(
+              layout <- eligible_layouts,
+              {role, amount} <- layout.roles,
+              do: {layout, role, amount}
+            )
+            |> Enum.uniq_by(fn {layout, role, amount} -> {layout.id, role, amount} end)
+
+          cache =
+            Map.new(keys, fn {layout, role, amount} ->
+              {{layout.id, role, amount}, compute_ranked(layout, groups, role, amount, context)}
+            end)
+
+          Map.put(context, :ranked_cache, cache)
+
+        _ ->
+          context
+      end
+
+    for layout <- eligible_layouts,
         {template, parts} <- realize(layout, groups, context),
         Planner.fits_total?(Templates.total(template, parts), context.max_total),
         not already_shown?(parts, context.seen),
@@ -269,7 +295,17 @@ defmodule Dispensa.DynamicRecipes do
         do: parts
   end
 
-  defp ranked(template, groups, role, amount, context) do
+  defp ranked(template, groups, role, amount, %{ranked_cache: cache} = context) do
+    case Map.fetch(cache, {template.id, role, amount}) do
+      {:ok, list} -> list
+      :error -> compute_ranked(template, groups, role, amount, context)
+    end
+  end
+
+  defp ranked(template, groups, role, amount, context),
+    do: compute_ranked(template, groups, role, amount, context)
+
+  defp compute_ranked(template, groups, role, amount, context) do
     Pantry.options(template, groups, role, amount, context)
     |> Enum.map(fn {food, label} -> option(role, food, label, amount, context) end)
     |> Enum.reject(&(context.stock_only and &1.unavailable))
@@ -369,23 +405,28 @@ defmodule Dispensa.DynamicRecipes do
   # Rank rather than discard blocked choices here so the UI can explain a
   # gap. Planner checks eligibility again on the final rounded quantities.
   defp option(role, f, label, amount, context) do
-    id = f["id"]
+    id = Map.fetch!(f, "id")
+    second = Map.get(f, :second)
     amount = Portions.base(role, f, amount)
     prefs = context.stores
-    outside = Stores.outside?(f, prefs["preferred"])
+    outside = Stores.outside?(f, Map.get(prefs, "preferred", []))
 
     stock =
       Stock.quantity(Map.get(context.stock, id, 0)) +
-        Stock.quantity(context.stock[f[:second]] || 0)
+        if(second, do: Stock.quantity(Map.get(context.stock, second, 0)), else: 0)
 
     vote = Remainders.vote(f, context)
 
     unavailable =
       if context.stock_only,
         do: stock < Portions.minimum(role, id, amount),
-        else: prefs["strict"] and outside
+        else: Map.get(prefs, "strict") and outside
 
-    expiry = min(context.expiries[id], context.expiries[f[:second]])
+    expiry =
+      if second,
+        do: min(Map.get(context.expiries, id), Map.get(context.expiries, second)),
+        else: Map.get(context.expiries, id)
+
     urgent = stock > 0 and is_integer(expiry) and expiry in context.day..(context.day + 2)
     cost = pack_cost(f, amount - stock, context)
 
@@ -393,7 +434,7 @@ defmodule Dispensa.DynamicRecipes do
     # that close the protein gap. Leave the final meal score to the planner.
     gap =
       case context.ratio do
-        {_, target} -> max(0.0, target - f["protein"] / f["kcal"])
+        {_, target} -> max(0.0, target - Map.fetch!(f, "protein") / Map.fetch!(f, "kcal"))
         nil -> 0.0
       end
 
@@ -403,11 +444,11 @@ defmodule Dispensa.DynamicRecipes do
 
     %{
       id: id,
-      second: f[:second],
+      second: second,
       role: role,
       label: label,
-      name: f["name"],
-      minutes: f["minutes"],
+      name: Map.fetch!(f, "name"),
+      minutes: Map.get(f, "minutes"),
       flavour: Templates.flavour(role, f),
       amount: amount,
       vote: vote,

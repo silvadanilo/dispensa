@@ -17,14 +17,26 @@ defmodule Dispensa.Discovery.Index do
   @row Regex.compile!("\\A" <> Enum.join(List.duplicate(@field, 5), ",") <> "(?:\\r?\\n|\\z)")
 
   def snapshot do
-    %{"rows" => rows} =
-      Application.app_dir(:dispensa, "priv/discovery/index.json")
-      |> File.read!()
-      |> Jason.decode!()
+    key = {__MODULE__, :snapshot}
 
-    Map.new(rows, fn [code, name, brand, stores, verdict] ->
-      {code, record(code, name, brand, stores, verdict)}
-    end)
+    case :persistent_term.get(key, nil) do
+      nil ->
+        %{"rows" => rows} =
+          Application.app_dir(:dispensa, "priv/discovery/index.json")
+          |> File.read!()
+          |> Jason.decode!()
+
+        data =
+          Map.new(rows, fn [code, name, brand, stores, verdict] ->
+            {code, record(code, name, brand, stores, verdict)}
+          end)
+
+        :persistent_term.put(key, data)
+        data
+
+      data ->
+        data
+    end
   end
 
   @doc false

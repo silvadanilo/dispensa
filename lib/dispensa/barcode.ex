@@ -229,6 +229,7 @@ defmodule Dispensa.Barcode do
 
   # Used for additional names/ingredients that must not contradict a positive
   # vegan claim. No match alone is insufficient to admit a new product.
+  def blocked?(value) when value in [nil, ""], do: false
   def blocked?(value), do: Regex.match?(@animal, clean(value))
 
   # Only simple, recognised ingredient lists get the positive hint. A single

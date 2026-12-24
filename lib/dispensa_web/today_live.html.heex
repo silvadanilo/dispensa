@@ -374,6 +374,7 @@
           <input
             type="text"
             inputmode="decimal"
+            id={"qty-#{piece.id}"}
             name={"qty[#{piece.id}]"}
             value={fmt(piece.qty)}
             aria-label={"Quantità di #{label(piece.food, piece.info)} in #{stock_unit("base", nil, piece.food)}"}
@@ -404,16 +405,43 @@
           <input
             type="search"
             name="query"
+            maxlength="60"
             value={@query}
             placeholder="Nome, marca o codice"
             autocomplete="off"
             phx-debounce="200"
           />
         </label>
-        <% results = found(assigns) %>
-        <div :if={results != []} class="chips">
+        <% results = product_results(assigns) %>
+        <div :if={results.present != []} class="chips in-meal">
           <button
-            :for={{food, name, detail} <- results}
+            :for={{food, name, detail} <- results.present}
+            type="button"
+            class="chip named"
+            phx-click={Phoenix.LiveView.JS.focus(to: "#qty-#{food["id"]}")}
+          >
+            {name}
+            <small :if={detail != ""}>{detail}</small>
+            <small>
+              Già nel pasto · {stock_weight(@draft[food["id"]], food)} · Modifica quantità
+            </small>
+          </button>
+        </div>
+        <p :if={results.full} class="muted" role="status">
+          Hai raggiunto il limite di 20 prodotti. Togli un prodotto per aggiungerne un altro.
+        </p>
+        <p
+          :if={
+            !results.full and results.present == [] and results.page == [] and searching?(@query)
+          }
+          class="muted"
+          role="status"
+        >
+          Nessun prodotto trovato. Prova con la marca o il nome sulla confezione.
+        </p>
+        <div :if={results.page != []} class="chips">
+          <button
+            :for={{food, name, detail} <- results.page}
             type="button"
             class="chip quiet named"
             phx-click="draft-add"
@@ -422,6 +450,7 @@
             {name}
             <small :if={detail != ""}>{detail}</small>
           </button>
+          <ProductParts.more_products total={results.total} limit={@product_limit} />
         </div>
         <% t = draft_totals(assigns) %>
         <p class="num">

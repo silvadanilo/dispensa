@@ -585,18 +585,70 @@ defmodule Dispensa.Plan do
   def containing(_, words) when words in [nil, []], do: MapSet.new()
 
   def containing(foods, words) do
-    excluded =
-      matching(foods, words, fn food, info ->
-        # OFF uses underscores to emphasise allergens, e.g. _frumento_.
-        ingredients = String.replace(food["ingredients"] || "", "_", " ")
-        allergens = String.replace(food["allergens"] || "", "_", " ")
+    patterns = Enum.map(words, &pattern(&1, "\\b"))
+    {base_foods, base_texts, base_label_only} = base_containing()
 
-        "#{food["name"]} #{info.label} #{info.family} #{ingredients} #{allergens} #{if food["gluten"], do: "glutine"} #{ingredient_names(food, ingredients)}"
-      end)
+    if foods === base_foods do
+      for {id, text} <- base_texts,
+          Enum.any?(patterns, &Regex.match?(&1, text)),
+          into: base_label_only,
+          do: id
+    else
+      excluded =
+        for {id, food} <- foods,
+            text = cached_containing_text(id, food, base_foods, base_texts),
+            Enum.any?(patterns, &Regex.match?(&1, text)),
+            into: MapSet.new(),
+            do: id
 
-    # A vegan mark does not tell us whether a mixed recipe contains an
-    # ingredient the person explicitly avoids.
-    for {id, %{"evidence" => "label", "ingredients" => ""}} <- foods, into: excluded, do: id
+      # A vegan mark does not tell us whether a mixed recipe contains an
+      # ingredient the person explicitly avoids.
+      for {id, %{"evidence" => "label", "ingredients" => ""}} <- foods, into: excluded, do: id
+    end
+  end
+
+  defp cached_containing_text(id, food, base_foods, base_texts) do
+    case Map.fetch(base_foods, id) do
+      {:ok, ^food} -> Map.fetch!(base_texts, id)
+      _ -> containing_text(food, Bands.info(food))
+    end
+  end
+
+  defp containing_text(food, info) do
+    # OFF uses underscores to emphasise allergens, e.g. _frumento_.
+    ingredients = String.replace(food["ingredients"] || "", "_", " ")
+    allergens = String.replace(food["allergens"] || "", "_", " ")
+
+    plain(
+      "#{food["name"]} #{info.label} #{info.family} #{ingredients} #{allergens} #{if food["gluten"], do: "glutine"} #{ingredient_names(food, ingredients)}"
+    )
+  end
+
+  defp base_containing do
+    key = {__MODULE__, :base_containing}
+
+    case :persistent_term.get(key, nil) do
+      nil ->
+        foods = Dispensa.Kitchen.catalog("catalog")
+        index = Bands.index(foods)
+
+        texts =
+          Map.new(foods, fn {id, food} ->
+            {id, containing_text(food, Map.fetch!(index, id))}
+          end)
+
+        label_only =
+          for {id, %{"evidence" => "label", "ingredients" => ""}} <- foods,
+              into: MapSet.new(),
+              do: id
+
+        tuple = {foods, texts, label_only}
+        :persistent_term.put(key, tuple)
+        tuple
+
+      tuple ->
+        tuple
+    end
   end
 
   # Alternative spellings on the OFF panels. Use them only for exclusions:
