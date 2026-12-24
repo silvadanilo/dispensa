@@ -62,7 +62,11 @@ defmodule Dispensa.Discovery.ArchiveChoices do
 
   defp food(choice, item, raw) do
     label = Barcode.draft(raw, item["code"])
-    text = choice["ingredients"] || ArchiveRecovery.panel(raw)
+    # A list read on the package replaces those of OFF, otherwise all of them count.
+    texts =
+      if choice["ingredients"], do: [choice["ingredients"]], else: ArchiveRecovery.panels(raw)
+
+    text = List.first(texts, "")
     name = choice["name"] || ArchiveRecovery.tidy(item["name"] || label["name"])
     {values, notes} = values(choice, raw)
     unit = unit(choice, label)
@@ -70,7 +74,7 @@ defmodule Dispensa.Discovery.ArchiveChoices do
     evidence = evidence(text, raw)
 
     if name != "" and evidence != nil and Enum.all?(@macros, &is_number(values[&1])) and
-         not ArchiveRecovery.animal?(text) do
+         not Enum.any?(texts, &ArchiveRecovery.animal?/1) do
       food =
         values
         |> Map.merge(%{
@@ -102,6 +106,9 @@ defmodule Dispensa.Discovery.ArchiveChoices do
   # The grams of a box of tea are not the millilitres of the cups.
   defp pack(%{"kind" => "brew"}, _, _), do: nil
   defp pack(%{"pack" => false}, _, _), do: nil
+  # The pack weighs shells, peel and stones too, and their share is unknown.
+  defp pack(%{"shell" => true}, _, _), do: nil
+  defp pack(%{"edible" => true}, _, _), do: nil
   defp pack(_, label, unit), do: if(label["unit"] == unit, do: label["pack"])
 
   defp put_if(food, _, nil), do: food

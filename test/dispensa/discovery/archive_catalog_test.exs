@@ -602,6 +602,7 @@ defmodule Dispensa.Discovery.ArchiveCatalogTest do
 
       cond do
         food["weight_basis"] in ["drained", "pulp"] -> assert is_nil(food["pack"])
+        (food["nutrition_note"] || "") =~ "Pesa solo la parte" -> assert is_nil(food["pack"])
         "pack" not in changed -> assert food["pack"] == (food["drained_g"] || card["pack"])
         true -> assert is_number(food["pack"])
       end

@@ -83,6 +83,10 @@ defmodule Dispensa.Discovery.ArchiveChoicesTest do
     animal = record(code, %{"ingredients_text" => "Acqua, latte scremato in polvere"})
     assert ArchiveChoices.read(item(animal), animal) == nil
 
+    # The other language of the card counts too.
+    split = record(code, %{"ingredients_text_it" => "Acqua", "ingredients_text" => "Water, milk"})
+    assert ArchiveChoices.read(item(split), split) == nil
+
     unproven = record(code, %{"ingredients_text" => nil})
     assert ArchiveChoices.read(item(unproven), unproven) == nil
 
@@ -100,6 +104,15 @@ defmodule Dispensa.Discovery.ArchiveChoicesTest do
     assert {:error, obstacles} = ArchiveRecovery.read(item(raw), raw, MapSet.new(), form: false)
     assert :no_ingredients in obstacles
     refute :infusion in obstacles
+  end
+
+  test "shells and stones are never counted as food in the pantry", %{foods: foods} do
+    noted =
+      for {code, food} <- foods, (food["nutrition_note"] || "") =~ "Pesa solo la parte", do: code
+
+    assert length(noted) > 40
+    assert "8005120226448" in noted
+    for code <- noted, do: assert(foods[code]["pack"] == nil, code)
   end
 
   test "water, salt and brewed drinks count what the person consumes", %{foods: foods} do

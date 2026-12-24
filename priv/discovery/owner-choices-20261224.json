@@ -961,7 +961,7 @@
 "80897392": {"revision": 1774894213, "kind": "nut", "name": "Nocciole sgusciate"},
 "8176332091411": {"revision": 1774906040, "kind": "food"},
 "8388766374903": {"revision": 1774924644, "kind": "beer", "reference": "usda:168746"},
-"8425697101298": {"revision": 1690667357, "kind": "fruit", "unit": "g", "reference": "crea:007760", "edible": true},
+"8425697101298": {"revision": 1690667357, "kind": "fruit", "unit": "g", "reference": "crea:007760"},
 "8431876013689": {"revision": 1788562090, "kind": "beer"},
 "8431876059236": {"revision": 1773696569, "kind": "zero_drink", "note": "L’origine degli aromi non è dichiarata."},
 "8445290351623": {"revision": 1797563571, "kind": "brew", "reference": "usda:171891"},

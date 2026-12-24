@@ -581,10 +581,8 @@ defmodule Dispensa.Discovery.ArchiveRecovery do
         ~r/\b(?:leche|mantequilla|queso|joghurt|quark|sahne|chorizo|salami|collagen\w*|honig|melk|kaas|mjölk|egg)\b/iu
   end
 
-  @doc "First legible list of ingredients of the record, or an empty text."
-  def panel(raw), do: raw |> panels() |> List.first() || ""
-
-  defp panels(raw) do
+  @doc "The legible lists of the record, the Italian one first."
+  def panels(raw) do
     for key <- ~w(ingredients_text_it ingredients_text),
         text = tidy(raw[key]),
         text != "",
@@ -846,7 +844,9 @@ defmodule Dispensa.Discovery.ArchiveRecovery do
         {:error, :no_energy}
 
       f != %{} and all =~ ~r/\b(?:in guscio|con guscio|con nocciolo|in baccello)\b/iu ->
-        {:ok, %{}, [:edible_part], ["Pesa solo la parte che mangi, senza guscio o nocciolo."]}
+        # The weight of the pack counts what is thrown away: its yield is unknown.
+        {:ok, %{"pack" => nil}, [:edible_part],
+         ["Pesa solo la parte che mangi, senza guscio o nocciolo."]}
 
       all =~ @cook or
           name =~ ~r/\b(?:crud[oaie]|preparat[oi]|mix|impasto|pasta sfoglia|base per)\b/iu ->
