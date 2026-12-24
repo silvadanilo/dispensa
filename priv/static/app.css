@@ -208,13 +208,17 @@ input[type=search]::-webkit-search-cancel-button{cursor:pointer}
   display:grid;gap:14px;align-content:start;grid-template-columns:minmax(0,1fr);grid-auto-rows:max-content;
   animation:up .26s cubic-bezier(.2,.8,.2,1);
 }
-.sheet>[role=dialog]::before{
-  content:"";display:block;width:38px;height:4px;border-radius:2px;background:var(--dim);opacity:.45;
-  margin:-10px auto 0;
-}
 .sheet>[role=dialog].dragging{will-change:transform}
-.sheet header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;touch-action:none;user-select:none;cursor:grab}
-.sheet>[role=dialog].dragging header{cursor:grabbing}
+.sheet>[role=dialog]>header{
+  position:relative;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;
+  padding:26px 20px 6px;margin:-22px -20px -6px;
+  touch-action:none;user-select:none;cursor:grab;
+}
+.sheet>[role=dialog]>header::before{
+  content:"";position:absolute;top:10px;left:50%;transform:translateX(-50%);
+  width:38px;height:4px;border-radius:2px;background:var(--dim);opacity:.45;
+}
+.sheet>[role=dialog].dragging>header{cursor:grabbing}
 .sheet header .round{margin:-6px -8px 0 0}
 @keyframes up{from{transform:translateY(40%);opacity:.4}}
 @keyframes fade{from{opacity:0}}
@@ -290,8 +294,8 @@ h1+.menu{margin-top:18px}
   .toast{inset:auto auto 24px 136px;margin:0;min-width:380px}
   .sheet{justify-content:center}
   .sheet>[role=dialog]{border-radius:26px;max-height:calc(100dvh - 80px)}
-  .sheet>[role=dialog]::before{display:none}
-  .sheet header{cursor:default}
+  .sheet>[role=dialog]>header{padding-top:22px;cursor:default}
+  .sheet>[role=dialog]>header::before{display:none}
 }
 @media(prefers-reduced-motion:reduce){
   *,::before,::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}

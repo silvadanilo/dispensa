@@ -79,10 +79,15 @@ const Shell = {
     window.removeEventListener('pointermove', this.onToastMove)
     window.removeEventListener('pointerup', this.onToastUp)
     window.removeEventListener('pointercancel', this.onToastCancel)
-    this.el.removeEventListener('pointerdown', this.onSheetDown)
-    window.removeEventListener('pointermove', this.onSheetMove)
-    window.removeEventListener('pointerup', this.onSheetUp)
-    window.removeEventListener('pointercancel', this.onSheetCancel)
+    this.el.removeEventListener('touchstart', this.onSheetTouchStart)
+    this.el.removeEventListener('pointerdown', this.onSheetMouseDown)
+    this.el.removeEventListener('click', this.onSheetClick, true)
+    window.removeEventListener('touchmove', this.onSheetTouchMove)
+    window.removeEventListener('touchend', this.onSheetTouchEnd)
+    window.removeEventListener('touchcancel', this.onSheetTouchCancel)
+    window.removeEventListener('pointermove', this.onSheetMouseMove)
+    window.removeEventListener('pointerup', this.onSheetMouseUp)
+    window.removeEventListener('pointercancel', this.onSheetMouseCancel)
     this.stopRepeat()
     this.el.removeEventListener('pointerdown', this.onRepeatDown)
     this.el.removeEventListener('click', this.onRepeatClick, true)
@@ -95,6 +100,7 @@ const Shell = {
     clearTimeout(this.timer)
     clearTimeout(this.swipeTimer)
     clearTimeout(this.sheetTimer)
+    clearTimeout(this.sheetClickTimer)
     document.body.style.overflow = ''
   },
   initToastSwipe() {
@@ -235,6 +241,30 @@ const Shell = {
   },
   initSheetSwipe() {
     this.sheetDrag = null
+    this.suppressSheetClick = false
+    const blocked = target => !!target.closest('input, textarea, select, [contenteditable], button[data-repeat]')
+    const isScrolled = (node, root) => {
+      if (root.scrollTop > 1) return true
+      for (let el = node; el && el !== root; el = el.parentElement) {
+        if (el.scrollTop > 1) {
+          const oy = getComputedStyle(el).overflowY
+          if (oy === 'auto' || oy === 'scroll') return true
+        }
+      }
+      return false
+    }
+    const unbind = () => {
+      window.removeEventListener('touchmove', this.onSheetTouchMove)
+      window.removeEventListener('touchend', this.onSheetTouchEnd)
+      window.removeEventListener('touchcancel', this.onSheetTouchCancel)
+      window.removeEventListener('pointermove', this.onSheetMouseMove)
+      window.removeEventListener('pointerup', this.onSheetMouseUp)
+      window.removeEventListener('pointercancel', this.onSheetMouseCancel)
+    }
+    const stopTrack = () => {
+      this.sheetDrag = null
+      unbind()
+    }
     const reset = (dialog, veil, animate) => {
       if (!dialog?.isConnected) return
       dialog.classList.remove('dragging')
@@ -258,15 +288,16 @@ const Shell = {
     const finish = (cancelled) => {
       const s = this.sheetDrag
       if (!s) return
-      this.sheetDrag = null
-      window.removeEventListener('pointermove', this.onSheetMove)
-      window.removeEventListener('pointerup', this.onSheetUp)
-      window.removeEventListener('pointercancel', this.onSheetCancel)
-      const {dialog, veil, dy, dragged, startedAt, height} = s
-      if (!dialog.isConnected) return
-      if (!dragged) return
-      const elapsed = Math.max(Date.now() - startedAt, 1)
-      const shouldClose = !cancelled && (dy > Math.min(height * 0.25, 110) || (dy > 32 && dy / elapsed > 0.45))
+      stopTrack()
+      const {dialog, veil, dy, dragged, vy, lastT, height} = s
+      if (!dialog.isConnected || !dragged) return
+      this.suppressSheetClick = true
+      clearTimeout(this.sheetClickTimer)
+      this.sheetClickTimer = setTimeout(() => { this.suppressSheetClick = false }, 80)
+      const recentVy = performance.now() - lastT < 120 ? vy : 0
+      const shouldClose = !cancelled && recentVy >= -0.15 && (
+        dy > Math.min(height * 0.22, 100) || (dy > 28 && recentVy > 0.35)
+      )
       if (shouldClose) {
         const closeEvent = dialog.getAttribute('phx-window-keydown') || 'close'
         dialog.dataset.closing = 'yes'
@@ -288,63 +319,131 @@ const Shell = {
         reset(dialog, veil, true)
       }
     }
-    this.onSheetMove = event => {
-      const s = this.sheetDrag
-      if (!s || event.pointerId !== s.pointerId) return
-      const dx = event.clientX - s.startX
-      const dy = event.clientY - s.startY
+    const begin = (mode, id, target, x, y) => {
+      const dialog = target.closest('.sheet > [role=dialog]')
+      if (!dialog || dialog.dataset.closing || blocked(target)) return null
+      const rect = dialog.getBoundingClientRect()
+      const inHandle = !!target.closest('.sheet > [role=dialog] > header') || (y - rect.top <= 56)
+      if (mode === 'mouse' && window.innerWidth >= 900 && !inHandle) return null
+      if (!inHandle && isScrolled(target, dialog)) return null
+      const veil = dialog.closest('.sheet')?.querySelector('.veil')
+      this.sheetDrag = {
+        mode,
+        id,
+        dialog,
+        veil,
+        inHandle,
+        startX: x,
+        startY: y,
+        originY: y,
+        lastY: y,
+        lastT: performance.now(),
+        vy: 0,
+        dy: 0,
+        dragged: false,
+        height: rect.height || 400
+      }
+      return this.sheetDrag
+    }
+    const step = (s, x, y, event) => {
+      const dx = x - s.startX
+      const dy = y - s.startY
       if (!s.dragged) {
-        if (Math.hypot(dx, dy) < 10) return
-        if (dy <= 0 || dy < Math.abs(dx) * 1.2 || (!s.inHeader && s.dialog.scrollTop > 0)) {
-          this.sheetDrag = null
-          window.removeEventListener('pointermove', this.onSheetMove)
-          window.removeEventListener('pointerup', this.onSheetUp)
-          window.removeEventListener('pointercancel', this.onSheetCancel)
+        if (dy <= -4 || Math.abs(dx) > Math.max(12, dy * 1.35)) {
+          stopTrack()
+          return
+        }
+        if (event.cancelable && dy >= 2 && dy >= Math.abs(dx) * 0.9 && (s.inHandle || s.dialog.scrollTop <= 1)) {
+          event.preventDefault()
+        }
+        if (dy < 5 || dy < Math.abs(dx) * 0.9) return
+        if (!s.inHandle && s.dialog.scrollTop > 1) {
+          stopTrack()
           return
         }
         s.dragged = true
-        s.startedAt = Date.now()
+        s.originY = y
+        s.lastY = y
+        s.lastT = performance.now()
+        s.vy = 0
         s.dialog.classList.add('dragging')
         s.dialog.style.transition = 'none'
         if (s.veil) s.veil.style.transition = 'none'
-        try { s.dialog.setPointerCapture(event.pointerId) } catch {}
       }
-      const y = Math.max(0, dy)
-      s.dy = y
-      s.dialog.style.transform = `translateY(${y}px)`
-      if (s.veil) s.veil.style.opacity = String(Math.max(0.15, 1 - y / 300))
-    }
-    this.onSheetUp = event => {
-      if (this.sheetDrag && event.pointerId === this.sheetDrag.pointerId) finish(false)
-    }
-    this.onSheetCancel = event => {
-      if (this.sheetDrag && event.pointerId === this.sheetDrag.pointerId) finish(true)
-    }
-    this.onSheetDown = event => {
-      if (event.button && event.button !== 0) return
-      const dialog = event.target.closest('.sheet > [role=dialog]')
-      if (!dialog || dialog.dataset.closing) return
-      const inHeader = !!event.target.closest('.sheet > [role=dialog] > header')
-      if (event.target.closest('button, a, input, textarea, select')) return
-      if (!inHeader && dialog.scrollTop > 0) return
-      const veil = dialog.closest('.sheet')?.querySelector('.veil')
-      this.sheetDrag = {
-        dialog,
-        veil,
-        inHeader,
-        pointerId: event.pointerId,
-        startX: event.clientX,
-        startY: event.clientY,
-        dy: 0,
-        dragged: false,
-        startedAt: Date.now(),
-        height: dialog.getBoundingClientRect().height || 400
+      if (event.cancelable) event.preventDefault()
+      const now = performance.now()
+      const dt = now - s.lastT
+      if (dt > 0) {
+        const v = (y - s.lastY) / dt
+        s.vy = s.vy * 0.4 + v * 0.6
+        s.lastY = y
+        s.lastT = now
       }
-      window.addEventListener('pointermove', this.onSheetMove)
-      window.addEventListener('pointerup', this.onSheetUp)
-      window.addEventListener('pointercancel', this.onSheetCancel)
+      const offset = Math.max(0, y - s.originY)
+      s.dy = offset
+      s.dialog.style.transform = `translateY(${offset}px)`
+      if (s.veil) s.veil.style.opacity = String(Math.max(0.15, 1 - offset / Math.min(s.height * 0.85, 320)))
     }
-    this.el.addEventListener('pointerdown', this.onSheetDown)
+    this.onSheetClick = event => {
+      if (!this.suppressSheetClick || !event.target.closest('.sheet > [role=dialog]')) return
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      this.suppressSheetClick = false
+    }
+    this.onSheetTouchStart = event => {
+      this.suppressSheetClick = false
+      if (!event.touches || event.touches.length !== 1) {
+        if (this.sheetDrag?.mode === 'touch') finish(true)
+        return
+      }
+      const t = event.touches[0]
+      if (!begin('touch', t.identifier, event.target, t.clientX, t.clientY)) return
+      window.addEventListener('touchmove', this.onSheetTouchMove, {passive: false})
+      window.addEventListener('touchend', this.onSheetTouchEnd)
+      window.addEventListener('touchcancel', this.onSheetTouchCancel)
+    }
+    this.onSheetTouchMove = event => {
+      const s = this.sheetDrag
+      if (!s || s.mode !== 'touch' || !event.touches) return
+      const t = [...event.touches].find(p => p.identifier === s.id)
+      if (!t) return
+      step(s, t.clientX, t.clientY, event)
+    }
+    this.onSheetTouchEnd = event => {
+      const s = this.sheetDrag
+      if (!s || s.mode !== 'touch' || !event.changedTouches) return
+      if ([...event.changedTouches].some(p => p.identifier === s.id)) finish(false)
+    }
+    this.onSheetTouchCancel = event => {
+      const s = this.sheetDrag
+      if (!s || s.mode !== 'touch' || !event.changedTouches) return
+      if ([...event.changedTouches].some(p => p.identifier === s.id)) finish(true)
+    }
+    this.onSheetMouseDown = event => {
+      this.suppressSheetClick = false
+      if (event.pointerType !== 'mouse' || (event.button && event.button !== 0)) return
+      if (event.target.closest('button, a')) return
+      if (!begin('mouse', event.pointerId, event.target, event.clientX, event.clientY)) return
+      window.addEventListener('pointermove', this.onSheetMouseMove)
+      window.addEventListener('pointerup', this.onSheetMouseUp)
+      window.addEventListener('pointercancel', this.onSheetMouseCancel)
+    }
+    this.onSheetMouseMove = event => {
+      const s = this.sheetDrag
+      if (!s || s.mode !== 'mouse' || event.pointerId !== s.id) return
+      step(s, event.clientX, event.clientY, event)
+    }
+    this.onSheetMouseUp = event => {
+      const s = this.sheetDrag
+      if (s && s.mode === 'mouse' && event.pointerId === s.id) finish(false)
+    }
+    this.onSheetMouseCancel = event => {
+      const s = this.sheetDrag
+      if (s && s.mode === 'mouse' && event.pointerId === s.id) finish(true)
+    }
+    this.el.addEventListener('touchstart', this.onSheetTouchStart, {passive: true})
+    this.el.addEventListener('pointerdown', this.onSheetMouseDown)
+    this.el.addEventListener('click', this.onSheetClick, true)
   },
   initRepeat() {
     this.repeat = null
