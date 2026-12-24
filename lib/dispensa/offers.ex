@@ -1,7 +1,8 @@
 defmodule Dispensa.Offers do
   @moduledoc """
-  The dishes a person can choose for one meal, in four lists:
+  The dishes a person can choose for one meal, in five lists:
 
+  * `saved`: the invented dishes that they saved for another meal;
   * `home`: everything is at home now, in the quantity that the dish needs;
   * `longer`: the same, but it takes more than the time of the meal;
   * `shop`: something has to be bought;
@@ -18,6 +19,7 @@ defmodule Dispensa.Offers do
     Breakfasts,
     Costs,
     Finder,
+    Invention,
     Kitchen,
     Plan,
     Planner,
@@ -88,6 +90,16 @@ defmodule Dispensa.Offers do
     ready = Map.new(offers.home, &{&1.recipe["name"], &1.recipe["total"]})
     again? = &(is_map_key(ready, &1["name"]) and ready[&1["name"]] <= &1["total"])
     offers = %{offers | shop: Enum.reject(offers.shop, &again?.(&1.recipe))}
+    kitchen = %{body: body, foods: foods, stock: stock, home: ask.home}
+    parts = &%{name: &1["name"], parts: Map.to_list(&1["items"])}
+
+    saved =
+      for dish <- if(slot in @main, do: Invention.saved_dishes(body), else: []),
+          asked?.(parts.(dish)),
+          is_nil(Invention.obstacle(dish, kitchen)),
+          do: %{meal: %{"id" => dish["id"]}, recipe: body["recipes"][dish["id"]]}
+
+    offers = Map.put(offers, :saved, saved)
 
     if words == [] do
       offers
@@ -96,9 +108,11 @@ defmodule Dispensa.Offers do
 
       book =
         for {id, recipe} <- recipes,
+            # A saved dish has its own list, with stricter rules.
+            is_nil(recipe["saved"]),
             recipe["name"] not in known,
             servable?(recipe, %{body | "stock" => stock}, slot, foods),
-            asked?.(%{name: recipe["name"], parts: Map.to_list(recipe["items"])}),
+            asked?.(parts.(recipe)),
             not ask.home or stocked?(recipe["items"], stock),
             do: %{meal: %{"id" => id}, recipe: recipe}
 

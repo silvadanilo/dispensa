@@ -24,10 +24,16 @@ defmodule DispensaWeb.InventionLiveTest do
     view
   end
 
-  defp start(view) do
+  defp start(view, time \\ "15") do
     view |> form("#consenso", %{"share" => "yes"}) |> render_submit()
+    # The time comes first: without it there is nothing to write to.
+    refute has_element?(view, "#composer")
+    view |> element("#m-tempo button[phx-value-time='#{time}']") |> render_click()
     view
   end
+
+  defp saved, do: Invention.saved(body())
+  defp card(name), do: "#conversazione .dish button[phx-value-id='#{id(name)}']"
 
   defp say(view, text) do
     view |> form("#message-form", text: text) |> render_submit()
@@ -66,7 +72,7 @@ defmodule DispensaWeb.InventionLiveTest do
     assert has_element?(view, ".dish h2", "Tofu croccante")
 
     view
-    |> element(".dish:has(h2) button[phx-value-id='#{id("Tofu croccante")}']")
+    |> element(".dish:has(h2) button[phx-click=choose][phx-value-id='#{id("Tofu croccante")}']")
     |> render_click()
 
     {path, _} = assert_redirect(view)
@@ -201,5 +207,118 @@ defmodule DispensaWeb.InventionLiveTest do
 
     render_click(view, "choose", %{"id" => id("Pasta golosa")})
     assert body() == before
+  end
+
+  test "the time is asked first, and can change for the next proposals", %{
+    conn: conn,
+    tomorrow: day
+  } do
+    simulate(invents())
+    ready()
+    view = open(conn, day)
+    view |> form("#consenso", %{"share" => "yes"}) |> render_submit()
+    assert has_element?(view, "#m-tempo", "Quanto tempo hai per la cena?")
+    refute has_element?(view, "#m-tempo", "Fuori")
+    # Nothing is asked without a time, or with one that is not a time to cook.
+    render_submit(view, "say", %{"text" => "Ciao"})
+    render_click(view, "time", %{"time" => "skip"})
+    refute has_element?(view, "#composer")
+    refute_received {:request, _, _, _, _}
+
+    view |> element("#m-tempo button", "Assemblo o scaldo") |> render_click()
+    assert has_element?(view, "#composer .chip", "Ho 5 minuti")
+    say(view, "Tre idee")
+    assert %{"minuti" => 5, "tempo" => "poco"} = facts()
+    refute has_element?(view, "#composer .chip", "Tre idee per il tempo che ho")
+
+    view |> element("#composer .chip", "Ho 5 minuti") |> render_click()
+    view |> element("#tempo button", "Ho tempo") |> render_click()
+    refute has_element?(view, "#tempo")
+    simulate(invents())
+    view |> element("#composer .chip", "Tre idee per il tempo che ho") |> render_click()
+    render_async(view, 5_000)
+    assert %{"minuti" => "senza limiti", "tempo" => "con calma"} = facts()
+
+    # The answer holds for this meal and does not touch the usual week.
+    assert has_element?(open(conn, day), "#composer .chip", "Ho tempo")
+    refute has_element?(open(conn, day, "pranzo"), "#composer")
+    assert body()["weeks"][Kitchen.week_id(day)]["modes"] in [nil, %{}]
+  end
+
+  test "a conversation begun before the question goes on", %{conn: conn, tomorrow: day} do
+    simulate(invents())
+    ready()
+    view = conn |> open(day) |> start()
+    say(view, "Tre idee")
+    doc = Invention.load(:home)
+    {:ok, _} = Talk.save(doc, Map.delete(doc.body, "time"))
+    view = open(conn, day)
+    assert has_element?(view, "#message-form")
+    refute has_element?(view, "#m-tempo button")
+  end
+
+  # The last generation that was asked, without the count of its tokens.
+  defp facts do
+    assert_receive {:request, "https://api.openai.com/v1/responses", _, _, raw}
+    Jason.decode!(hd(Jason.decode!(raw)["input"])["content"])
+  end
+
+  test "a dish is saved, found for another meal without a request, and taken away", %{
+    conn: conn,
+    tomorrow: day
+  } do
+    simulate(invents())
+    ready(%{"tofu-affumicato" => 180, "sedanini" => 500})
+    view = conn |> open(day) |> start()
+    before = Kitchens.meal(body(), day, "dinner")
+    say(view, "Tre idee")
+    dish = id("Pasta golosa")
+    refute has_element?(view, ".saved-link")
+    view |> element(card("Pasta golosa") <> "[phx-click=save]") |> render_click()
+    assert %{^dish => %{"name" => "Pasta golosa", "mode" => "manual"}} = saved()
+    assert Kitchens.meal(body(), day, "dinner") == before
+    assert has_element?(view, card("Pasta golosa") <> "[phx-click=unsave]")
+
+    # It stays when the conversation is over.
+    assert_received {:request, _, _, _, _}
+    assert_received {:request, _, _, _, _}
+    :ok = Invention.delete(:home)
+    simulate({:error, :none})
+    lunch = Date.add(day, 1)
+    {:ok, today, _} = live(conn, "/?giorno=#{lunch}&pasto=pranzo")
+    today |> element("button[phx-value-name=ideas]") |> render_click()
+    render_async(today, 20_000)
+    assert has_element?(today, "#piatti-saved .idea", "Pasta golosa")
+    today |> element("#piatti-saved .idea", "Pasta golosa") |> render_click()
+    assert %{"id" => ^dish} = Kitchens.meal(body(), lunch, "lunch")
+
+    # And it can be chosen from the page of the invented dishes, without consent.
+    view = open(conn, day)
+    assert has_element?(view, "#consenso")
+    view |> element(".saved-link", "Piatti salvati (1)") |> render_click()
+    view |> element("#salvati button[phx-click=choose]") |> render_click()
+    assert_redirect(view)
+    assert %{"id" => ^dish} = Kitchens.meal(body(), day, "dinner")
+    assert is_map_key(saved(), dish)
+
+    # A dish refused later is still there to be taken away, not to be chosen.
+    doc = Kitchen.load(:home)
+    {:ok, _} = Kitchen.save(doc, Map.put(doc.body, "recipe_ratings", %{dish => 1}))
+    view = open(conn, Date.add(day, 2))
+    before = body()
+    view |> element(".saved-link") |> render_click()
+    assert has_element?(view, "#salvati .caution", "Hai votato «Mai»")
+    refute has_element?(view, "#salvati button[phx-click=choose]")
+    render_click(view, "choose", %{"id" => dish})
+    assert body() == before
+
+    view = open(conn, day)
+    view |> element(".saved-link") |> render_click()
+    view |> element("#salvati button[phx-click=unsave]") |> render_click()
+    assert has_element?(view, "#salvati", "nessun piatto salvato")
+    assert saved() == %{}
+    # The meals that have it keep their recipe.
+    assert body()["recipes"][dish]["steps"] != []
+    refute_received {:request, _, _, _, _}
   end
 end

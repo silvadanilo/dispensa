@@ -28,9 +28,12 @@ defmodule Dispensa.Season do
     {~r/asparag/iu, 4..6}
   ]
 
+  @doc "Whether the name says that it is frozen, dried, tinned or already cooked."
+  def kept?(food), do: Regex.match?(@kept, to_string(food["name"]))
+
   @doc "False only for a fresh product that is clearly out of season in `month`."
   def in_season?(food, info, month) do
-    info.role not in @fresh or Regex.match?(@kept, to_string(food["name"])) or
+    info.role not in @fresh or kept?(food) or
       case Enum.find(@months, fn {words, _} -> Regex.match?(words, food["name"]) end) do
         nil -> true
         {_, months} -> month in months

@@ -36,6 +36,16 @@
     </p>
   </div>
 
+  <button
+    :if={@saved != []}
+    type="button"
+    class="text-btn saved-link"
+    phx-click="sheet"
+    phx-value-name="saved"
+  >
+    <.icon name="star" size={18} />Piatti salvati ({length(@saved)})
+  </button>
+
   <form
     :if={@ai and open?(assigns) and is_nil(@chat["consent_on"])}
     id="consenso"
@@ -44,7 +54,7 @@
   >
     <h2>Inventiamo un piatto</h2>
     <p>
-      Ricevi subito tre proposte, poi le correggi a parole. Tengo conto di quello che hai in casa, di quello che hai già mangiato e degli altri pasti.
+      Mi dici quanto tempo hai e ricevi subito tre proposte, poi le correggi a parole. Tengo conto di quello che hai in casa, di quello che hai già mangiato e degli altri pasti.
     </p>
     <label class="check consent">
       <input type="checkbox" name="share" value="yes" required />
@@ -69,7 +79,11 @@
     aria-live="polite"
     phx-hook="Chat"
   >
-    <li id="m-inizio" class="theirs">
+    <li :if={open?(assigns) or time(assigns)} id="m-tempo" class="theirs">
+      <p>Quanto tempo hai per {if @slot == "lunch", do: "il pranzo", else: "la cena"}?</p>
+      <.time_options :if={is_nil(time(assigns))} />
+    </li>
+    <li :if={time(assigns)} id="m-inizio" class="theirs">
       <p>
         Da cosa partiamo? Scrivi un ingrediente o una voglia, oppure tocca un suggerimento. Ti propongo subito tre piatti.
       </p>
@@ -90,6 +104,7 @@
         open={open?(assigns)}
         obstacle={obstacle(assigns, dish)}
         busy={@busy != nil}
+        saved={saved?(@saved, dish)}
       />
     </li>
     <li :if={@busy} id="m-attesa" class="theirs waiting" role="status">
@@ -106,8 +121,21 @@
     </li>
   </ol>
 
-  <div :if={(@ai and @chat["consent_on"]) && open?(assigns)} id="composer" class="composer">
-    <div :if={chips(assigns) != []} class="chips line">
+  <div
+    :if={(@ai and @chat["consent_on"]) && time(assigns) && open?(assigns)}
+    id="composer"
+    class="composer"
+  >
+    <div class="chips line">
+      <button
+        type="button"
+        class="chip quiet"
+        phx-click="sheet"
+        phx-value-name="time"
+        disabled={@busy != nil}
+      >
+        <.icon name="clock" size={18} />{time_text(time(assigns))}
+      </button>
       <button
         :for={chip <- chips(assigns)}
         type="button"
@@ -140,6 +168,28 @@
   </div>
 
   <:over>
+    <.sheet :if={@sheet == "time"} id="tempo" title="Quanto tempo hai?">
+      <.time_options value={time(assigns)} />
+      <p class="muted">Vale per le prossime proposte. I piatti già scritti restano.</p>
+    </.sheet>
+
+    <.sheet :if={@sheet == "saved"} id="salvati" title="Piatti salvati">
+      <p :if={@saved == []}>Non c’è più nessun piatto salvato.</p>
+      <.dish_card
+        :for={dish <- @saved}
+        id="salvato"
+        dish={dish}
+        foods={@foods}
+        stock={@stock}
+        current={@current}
+        day={@day}
+        open={open?(assigns)}
+        obstacle={obstacle(assigns, dish)}
+        busy={@busy != nil}
+        saved
+      />
+    </.sheet>
+
     <.sheet :if={@sheet == "options"} id="opzioni" title="Inventa un piatto">
       <.home_switch on={@home} />
       <p>
