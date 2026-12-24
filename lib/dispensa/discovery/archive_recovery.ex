@@ -246,7 +246,8 @@ defmodule Dispensa.Discovery.ArchiveRecovery do
       near?(f["kcal"], sum) and total(f) <= 105 ->
         {:ok, f, notes}
 
-      is_nil(f["fiber"]) and f["kcal"] > sum and f["kcal"] - sum <= min(40, sum * 0.25) ->
+      is_nil(f["fiber"]) and f["kcal"] > sum and f["kcal"] - sum <= min(40, sum * 0.25) and
+          total(f) <= 105 ->
         {:ok, f, notes}
 
       # Tables taken from American databases count the fibre in the total
@@ -755,9 +756,13 @@ defmodule Dispensa.Discovery.ArchiveRecovery do
       for {_, raw} <- reviews,
           "en:vegan" in List.wrap(raw["ingredients_analysis_tags"]),
           raw["unknown_ingredients_n"] == 0,
-          text <- panels(raw),
-          not animal?(text),
-          word <- text |> words() |> Enum.uniq(),
+          # Two panels of one product are still a single witness.
+          word <-
+            raw
+            |> panels()
+            |> Enum.reject(&animal?/1)
+            |> Enum.flat_map(&words/1)
+            |> Enum.uniq(),
           reduce: %{} do
         acc -> Map.update(acc, word, 1, &(&1 + 1))
       end

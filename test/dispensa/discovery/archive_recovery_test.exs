@@ -359,4 +359,37 @@ defmodule Dispensa.Discovery.ArchiveRecoveryTest do
       assert Enrichment.merge(cards, %{food["barcode"] => supplement}) == cards, food["id"]
     end
   end
+
+  test "two panels of one product do not vouch for a word, two products do" do
+    product = %{
+      "ingredients_analysis_tags" => ["en:vegan"],
+      "unknown_ingredients_n" => 0,
+      "ingredients_text_it" => "Ceci, ingredienteignoto",
+      "ingredients_text" => "Chickpeas, ingredienteignoto"
+    }
+
+    refute "ingredienteignoto" in ArchiveRecovery.vocabulary(%{"1" => product})
+    assert "ingredienteignoto" in ArchiveRecovery.vocabulary(%{"1" => product, "2" => product})
+  end
+
+  test "a missing fibre figure never excuses more nutrients than the food weighs" do
+    heavy = %{
+      "energy-kcal_100g" => 460,
+      "proteins_100g" => 15,
+      "carbohydrates_100g" => 86,
+      "fat_100g" => 4.5,
+      "salt_100g" => 0.4
+    }
+
+    assert refused(%{}, heavy) == [:mass]
+    # The same gap in the energy is accepted when the weight is possible.
+    assert {:ok, _, _} =
+             read(%{}, %{heavy | "energy-kcal_100g" => 420, "carbohydrates_100g" => 76})
+
+    for {_, %{"archive" => true, "protein" => p, "carbs" => c, "fat" => f} = food} <-
+          Dispensa.Kitchen.catalog("catalog"),
+        is_nil(food["fiber"]) do
+      assert p + c + f + (food["salt"] || 0) <= 105.05, food["id"]
+    end
+  end
 end

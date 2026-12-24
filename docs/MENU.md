@@ -181,26 +181,26 @@ Tutte le 7.072 schede sono state esaminate, nessuna di quelle già in catalogo �
 
 | Causa iniziale | Esaminate | Nuove per i menù | Nuove solo a mano | Ancora fuori |
 |---|---:|---:|---:|---:|
-| Ingredienti | 2.480 | 37 | 1.687 | 756 |
-| Avviso sulla scheda | 2.130 | 63 | 622 | 1.445 |
+| Ingredienti | 2.480 | 36 | 1.688 | 756 |
+| Avviso sulla scheda | 2.130 | 63 | 620 | 1.447 |
 | Forma o preparazione | 1.474 | 27 | 1.141 | 306 |
 | Valori o soglie | 794 | 10 | 468 | 316 |
 | Identità | 134 | 5 | 9 | 120 |
 | Fonte discordante | 52 | 10 | 15 | 27 |
 | Peso sgocciolato | 8 | 0 | 7 | 1 |
-| **Totale** | **7.072** | **152** | **3.949** | **2.971** |
+| **Totale** | **7.072** | **151** | **3.948** | **2.973** |
 
 I recuperi sono arrivati in tre passaggi:
 
-1. **Rilettura dei dati, 2.396 schede (109 per i menù).** L’unità è dedotta in grammi solo per i cibi solidi o con almeno 30 g di sostanza secca. L’energia si confronta anche contando le fibre dentro i carboidrati. Una [marca interamente vegana](FONTI_RICETTE.md#marche-e-foto-della-seconda-lettura) vale solo insieme alla dichiarazione vegana su quel codice.
+1. **Rilettura dei dati, 2.394 schede (108 per i menù).** L’unità è dedotta in grammi solo per i cibi solidi o con almeno 30 g di sostanza secca. L’energia si confronta anche contando le fibre dentro i carboidrati. Una [marca interamente vegana](FONTI_RICETTE.md#marche-e-foto-della-seconda-lettura) vale solo insieme alla dichiarazione vegana su quel codice.
 2. **Dicitura vegana sulla confezione, 1.108 schede, tutte a mano.** Il tag generico `en:vegan` di OFF non basta: lo hanno anche il Frico con formaggio Montasio e un gelato con siero di latte. Serve la scritta leggibile sulla foto.
 3. **Tabella nutrizionale in foto, 597 schede (43 per i menù).** La lettura vale se l’intestazione dice «per 100 g» o «per 100 ml», tutte le cifre principali sono nitide e kJ e kcal concordano entro il 3%. Sostituisce l’intera tabella di OFF e porta con sé l’unità.
 
 Le letture delle foto stanno in due file ([diciture](../priv/discovery/off-photo-claims-20261224.json), [tabelle](../priv/discovery/off-photo-tables-20261224.json)) e valgono solo per il codice e la revisione OFF letti. [ArchiveRefusals](../lib/dispensa/discovery/archive_refusals.ex) elenca con il motivo le schede respinte dopo una lettura a mano.
 
-Le 2.971 schede ancora fuori hanno uno o più ostacoli. Da soli ne fermano 1.776 questi: solo il tag vegano generico (509), valori assenti (251), energia incoerente (215), caffè, tè e infusi (202), energia pari a zero (196), respinte a mano (135), nome assente o illeggibile (105), unità sconosciuta (68), sale, massa o base impossibili (95). Le altre hanno più ostacoli insieme oppure cause più rare, come alcolici, integratori e ingredienti animali.
+Le 2.973 schede ancora fuori hanno uno o più ostacoli. Da soli ne fermano 1.778 questi: solo il tag vegano generico (509), valori assenti (251), energia incoerente (215), caffè, tè e infusi (202), energia pari a zero (196), respinte a mano (135), nome assente o illeggibile (105), unità sconosciuta (68), sale, massa o base impossibili (97). Le altre hanno più ostacoli insieme oppure cause più rare, come alcolici, integratori e ingredienti animali.
 
-`verify_off.exs` ha trovato un piatto per tutti i 152 nuovi prodotti dei menù. Il numero di piatti possibili non dice quanto spesso un prodotto compaia in una settimana.
+`verify_off.exs` ha trovato un piatto per tutti i 151 nuovi prodotti dei menù. Il numero di piatti possibili non dice quanto spesso un prodotto compaia in una settimana.
 
 ## Prodotti e abbinamenti nuovi
 
