@@ -25,14 +25,15 @@ defmodule Dispensa.Discovery.ArchiveRecovery do
   rules applied and says whether the card is `strict` enough for a role.
   """
   def read(item, raw, words) do
+    {raw, photo_unit} = ArchivePhotos.with_table(raw, item["code"])
     label = Barcode.draft(raw, item["code"])
     texts = raw |> panels() |> Enum.reject(&garbled?(&1, raw, words))
     text = List.first(texts) || ""
 
-    name = name(item, raw, text)
+    name = ArchivePhotos.name(item["code"], raw["last_modified_t"]) || name(item, raw, text)
     nutrition = nutrition(raw, name || "", text)
     measured = if match?({:ok, _, _}, nutrition), do: elem(nutrition, 1), else: %{}
-    unit = unit(raw, label, measured, name || "", text)
+    unit = photo_unit(photo_unit, label) || unit(raw, label, measured, name || "", text)
     photo = ArchivePhotos.claim(item["code"], raw["last_modified_t"])
     vegan = vegan(name || "", item["brand"] || label["brand"], texts, raw, words, photo)
     form = form(name || "", text, raw, measured, unit)
@@ -84,7 +85,7 @@ defmodule Dispensa.Discovery.ArchiveRecovery do
   # These rules read or tidy the source. Every other rule keeps the card out
   # of the menus, because part of it is a deduction or an unlisted recipe.
   defp plain do
-    ~w(panel_words vegan_label additives trace_only named_plant oil_basis name_from_panel)a
+    ~w(panel_words vegan_label additives trace_only named_plant oil_basis name_from_panel photo_table)a
   end
 
   defp estimates,
@@ -455,6 +456,15 @@ defmodule Dispensa.Discovery.ArchiveRecovery do
       true ->
         {:error, :unit}
     end
+  end
+
+  # The heading of the table settles the unit. Keep the pack only if it uses
+  # the same one: grams and millilitres are never converted.
+  defp photo_unit(nil, _), do: nil
+
+  defp photo_unit(unit, label) do
+    pack = if label["unit"] == unit, do: label["pack"]
+    {:ok, unit, pack, [:photo_table], ["Valori letti sulla foto dell’etichetta."]}
   end
 
   defp oil_basis(unit, unit, pack), do: {:ok, unit, pack, [], []}

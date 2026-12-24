@@ -302,4 +302,36 @@ defmodule Dispensa.Discovery.ArchiveRecoveryTest do
       assert ArchivePhotos.url(code) =~ ~r{^https://images\.openfoodfacts\.org/.+/\S+\.400\.jpg$}
     end
   end
+
+  test "a table read on the photo replaces the whole OFF table and its unit" do
+    {code, reading} =
+      Enum.find(ArchivePhotos.tables(), fn {_, t} ->
+        t["unit"] == "g" and t["values"]["kcal"] > 300 and is_nil(t["values"]["fiber"])
+      end)
+
+    raw = %{
+      "code" => code,
+      "last_modified_t" => reading["revision"],
+      "nutriments" => %{"energy-kcal_100g" => 9.0, "fiber_100g" => 44.0}
+    }
+
+    {read, unit} = ArchivePhotos.with_table(raw, code)
+    assert unit == "g"
+    assert read["nutriments"]["energy-kcal_100g"] == reading["values"]["kcal"]
+    # A figure missing from the photo stays unknown, it is not taken from OFF.
+    refute Map.has_key?(read["nutriments"], "fiber_100g")
+    # Another revision could show another package.
+    stale = %{raw | "last_modified_t" => reading["revision"] + 1}
+    assert ArchivePhotos.with_table(stale, code) == {stale, nil}
+  end
+
+  test "every published table read on a photo is legible, complete and confirmed by its kJ" do
+    for {code, t} <- ArchivePhotos.tables() do
+      v = t["values"]
+      assert Enum.all?(~w(kcal protein carbs fat), &is_number(v[&1])), code
+      assert t["unit"] in ~w(g ml) and is_integer(t["revision"])
+      assert abs(t["kj"] / 4.184 - v["kcal"]) <= max(3, v["kcal"] * 0.03), code
+      assert ArchivePhotos.url(code, ArchivePhotos.tables()) =~ "nutrition"
+    end
+  end
 end

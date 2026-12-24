@@ -15,7 +15,7 @@ defmodule Dispensa.Discovery.ArchiveCatalogTest do
     Stores
   }
 
-  alias Dispensa.Discovery.{ArchiveCatalog, Enrichment, Screen}
+  alias Dispensa.Discovery.{ArchiveCatalog, ArchivePhotos, Enrichment, Screen}
   alias DispensaWeb.Display
 
   @unit_warning "Unità mancante o discordante. Verifica se i valori sono per 100 g o 100 ml."
@@ -509,18 +509,33 @@ defmodule Dispensa.Discovery.ArchiveCatalogTest do
         "off-" <> code = food["id"],
         card = by_code[code],
         second_reading?(food, card) do
-      for key <- ~w(kcal protein fat carbs),
-          do: assert(card[key] == nil or abs(food[key] - card[key]) <= 0.05, code)
+      if table = photo_table(food) do
+        for key <- ~w(kcal protein fat carbs salt sugars saturated fiber),
+            do: assert(food[key] == nil or abs(food[key] - table["values"][key]) <= 0.01, code)
 
-      for key <- ~w(salt sugars saturated fiber),
-          card[key] != nil and food[key] != nil,
-          do: assert(abs(food[key] - card[key]) <= 0.05, code)
+        assert food["unit"] == table["unit"]
+        assert food["nutrition_note"] =~ "letti sulla foto"
+      else
+        for key <- ~w(kcal protein fat carbs),
+            do: assert(card[key] == nil or abs(food[key] - card[key]) <= 0.05, code)
 
-      if food["unit"] != card["unit"], do: assert(food["estimated"], code)
+        for key <- ~w(salt sugars saturated fiber),
+            card[key] != nil and food[key] != nil,
+            do: assert(abs(food[key] - card[key]) <= 0.05, code)
+
+        if food["unit"] != card["unit"], do: assert(food["estimated"], code)
+      end
+
       if food["estimated"], do: assert(food["unit_inferred"] || food["nutrition_note"], code)
       if food["ingredients"] == "", do: assert(food["evidence"] != "ingredients", code)
     end
   end
+
+  defp photo_table(%{"id" => "off-" <> code, "nutrition_note" => note}) do
+    if note =~ "letti sulla foto", do: ArchivePhotos.tables()[code]
+  end
+
+  defp photo_table(_), do: nil
 
   # Only the second reading can pass over a stored warning or a missing value.
   defp second_reading?(food, card) do
@@ -530,7 +545,8 @@ defmodule Dispensa.Discovery.ArchiveCatalogTest do
            ~w(kcal protein fat carbs salt sugars saturated fiber),
            &(card[&1] != food[&1])
          ) or
-         (food["ingredients"] || "") != (card["ingredients"] || "") or card["name"] == nil)
+         (food["ingredients"] || "") != (card["ingredients"] || "") or card["name"] == nil or
+         food["name"] == ArchivePhotos.claims()[card["code"]]["name"])
   end
 
   test "exported products preserve identity, values and warnings; only menu products have roles" do
@@ -1348,8 +1364,9 @@ defmodule Dispensa.Discovery.ArchiveCatalogTest do
     assert Bands.info(foods["off-8019730069548"]).family == "pasta di legumi"
     assert foods["off-8019730009865"]["drained_g"] == 240
     assert foods["off-8019730036366"]["pack"] == nil
-    refute foods["off-8019730113685"]
-    refute foods["off-8019730007540"]
+    # The unit missing from the archive is read on the photo of the label.
+    assert %{"unit" => "ml", "kcal" => 31.0} = foods["off-8019730113685"]
+    assert %{"unit" => "g", "kcal" => 266.0} = foods["off-8019730007540"]
 
     used = fn body ->
       result = Kitchen.compose(body, week, foods, recipes, today)
@@ -1379,7 +1396,9 @@ defmodule Dispensa.Discovery.ArchiveCatalogTest do
     assert Bands.info(foods["off-8025367000670"]).label =~ "pistacchio"
     assert Bands.info(foods["off-4260456257823"]).family == "pasta di legumi"
 
-    for code <- ~w(80129226 8058269190323 8018848017229),
+    assert Bands.info(foods["off-8018848017229"]).label == "semi di canapa"
+
+    for code <- ~w(80129226 8058269190323),
         food = foods["off-" <> code],
         do: refute(Bands.info(food).eligible)
   end

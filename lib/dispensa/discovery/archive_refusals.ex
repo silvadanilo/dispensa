@@ -6,6 +6,45 @@ defmodule Dispensa.Discovery.ArchiveRefusals do
   """
 
   @cards %{
+    "10558676" => "la foto porta il codice 4056489496298, già in catalogo",
+    # Fourth batch: claim and table read on the photos.
+    "04215158" => "integratore liquido",
+    "4004148024184" => "succo di pianta venduto come integratore",
+    "4004148024474" => "succo di pianta venduto come integratore",
+    "4004148326530" => "succo venduto come integratore",
+    "8005671000269" => "il nome non identifica l'alimento",
+    "5060578325993" => "il nome non identifica l'alimento",
+    "5390499508169" => "il nome non identifica l'alimento",
+    "7427029593215" => "il nome non identifica l'alimento",
+    "8007910001686" => "il nome non identifica l'alimento",
+    "4260654783681" => "pasta di curry rossa nel nome, gialla sulla foto",
+    "8032754340905" => "il nome non identifica l'alimento",
+    "8032680341038" => "il nome non identifica l'alimento",
+    "8032680349249" => "il nome non identifica l'alimento",
+
+    # Third batch: table read on the photo, card still not usable.
+    "07371875" => "nome = sola marca «Fiorentini», nessuna lista",
+    "08309044" => "nome = sola marca «Petti», nessuna lista",
+    "13488815" => "«Natu’» non identifica l'alimento, nessuna lista",
+    "17172305" => "nome = sola marca «Vemondo» (tabella per 100 ml), nessuna lista",
+    "4335619029453" => "«Vegù» non identifica l'alimento, nessuna lista",
+    "5999104000021" =>
+      "«Rice» a 9 kcal (forse konjac): alimento non identificabile, valori impossibili per riso",
+    "7649989655233" => "«Statement» (marchio) non identifica l'alimento, nessuna lista",
+    "8017977041747" => "«Bioice» non identifica l'alimento, nessuna lista",
+    "8028206031231" => "«Emozionebio» non identifica l'alimento, nessuna lista",
+    "8050539300333" => "«Detox» non identifica l'alimento, nessuna lista",
+    "8050539300395" => "«Vitality» non identifica l'alimento, nessuna lista",
+    "8054633764077" => "«Bambita» non identifica l'alimento, nessuna lista",
+    "8059300360033" => "«e.go'» non identifica l'alimento, nessuna lista",
+    "57254234" => "archivio «Sciroppo di acero», foto «Sciroppo di agave»",
+    "8051886820147" =>
+      "«Succo di pesche» ma la tabella è di un preparato di frutta (119 kcal, frutta 85 g per 100 g)",
+    "8008645016556" => "foto con carne di bovino e acciughe nella lista",
+    "8050999480439" => "in archivio 52 kcal, sulla foto 218 kcal",
+    "8055765875211" =>
+      "pesto a 68 kcal (G 5.8): fuori scala per un pesto, anche se coincide con la foto",
+
     # Second batch: vegan claim read on the package, card still not usable.
     "0111111004488" =>
       "cotoletta di seitan 345 kcal P36 C39: valori da prodotto quasi secco, non da cotoletta fresca",
@@ -28,7 +67,6 @@ defmodule Dispensa.Discovery.ArchiveRefusals do
     "8003144151395" => "dado vegetale con sale 4,9 g",
     "8006755960035" => "dado al curry con sale 0",
     "4250424130548" => "pastiglie ai fiori di Bach",
-    "4260137743447" => "archivio «tapioca», foto sciroppo di tapioca",
     "4260282010005" => "«MXT Energy» non riconoscibile (polvere di carboidrati)",
     "5034795001824" => "«German style affumicato» non dice che è un formaggio vegetale",
     "5060751080046" => "pera liofilizzata con C100 più fibre 21: somma impossibile",
@@ -50,8 +88,6 @@ defmodule Dispensa.Discovery.ArchiveRefusals do
     "8016323040410" => "«Veggirelline» non dice che alimento sia",
     "8018072002305" => "«Grano saraceno e cannella» non dice che sono biscotti",
     "8018072003494" => "«5 Cereali» non dice che alimento sia",
-    "8018699017485" =>
-      "nome in archivio è una categoria «Biscuits petit déjeuner», foto croissant all'albicocca",
     "8021228902688" => "pasta secca di lenticchie 259 kcal",
     "8031771001400" =>
       "in archivio «Olive taggiashe», in foto focaccina alle olive (485 kcal, C60)",
@@ -69,8 +105,6 @@ defmodule Dispensa.Discovery.ArchiveRefusals do
     "8057741680376" => "ventaglietti di sfoglia con C10.6 e G65: impossibile",
     "8057741684497" => "crackers a 220 kcal, impossibile",
     "8057741687382" => "crackers a 224 kcal con C8.7, impossibile",
-    "8058774020153" =>
-      "in archivio ragione sociale «Eurochef Italia S.P.A.», in foto tortino nocciola caffè",
     "8058983460696" => "«Soiaveg» non fa capire che alimento sia",
     "9416892219122" =>
       "preparato in busta (128 g) con valori del prodotto ricostituito (113 kcal)",
