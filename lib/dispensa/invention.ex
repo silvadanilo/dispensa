@@ -27,6 +27,8 @@ defmodule Dispensa.Invention do
     Packs,
     Plan,
     Planner,
+    Plates,
+    Portions,
     Product,
     Season,
     Stock,
@@ -205,7 +207,11 @@ defmodule Dispensa.Invention do
          {:ok, %{"risposta" => text, "piatti" => list} = answer} when is_list(list) <-
            AiClient.json(data),
          true <- valid_text?(text, 1000) do
-      dishes = for d <- Enum.take(list, 3), dish = check(d, offered), do: dish
+      dishes =
+        for d <- Enum.take(list, 3),
+            dish = check(d, offered, meal.minutes),
+            is_nil(obstacle(dish, meal)),
+            do: dish
 
       cond do
         dishes == [] and (first? or list != []) ->
@@ -291,13 +297,15 @@ defmodule Dispensa.Invention do
            "passi" => [_ | _] = steps,
            "minuti" => minutes
          },
-         offered
+         offered,
+         limit
        )
        when style in @styles and is_list(seasoning) and minutes in 1..240 do
     items = Enum.reduce_while(ingredients, %{}, &ingredient(&1, &2, offered))
     words = [name | seasoning ++ steps]
 
     if is_map(items) and map_size(items) <= 12 and valid_text?(name, 100) and
+         Enum.all?(items, fn {id, qty} -> fits?(offered[id], qty, style, minutes, limit) end) and
          length(steps) <= 12 and Enum.all?(words, &valid_text?(&1, 500)) and
          not Enum.any?(words, &Barcode.blocked?/1) do
       %{
@@ -313,7 +321,7 @@ defmodule Dispensa.Invention do
     end
   end
 
-  defp check(_, _), do: nil
+  defp check(_, _, _), do: nil
 
   defp ingredient(%{"codice" => id, "quantita" => q}, items, offered)
        when is_map_key(offered, id) and is_number(q) and q > 0 and q <= 1500,
@@ -321,8 +329,52 @@ defmodule Dispensa.Invention do
 
   defp ingredient(_, _, _), do: {:halt, nil}
 
+  # Check the combined quantity, even if the answer names the product twice.
+  # These limits apply to proposed dishes; a diary entry is always editable.
+  defp fits?(food, qty, style, minutes, limit) do
+    portion_ok =
+      case portion(food) do
+        %{massimo: max} -> qty <= max
+        %{dosi: sizes} -> qty in sizes
+        nil -> true
+      end
+
+    portion_ok and qty > 0 and
+      (not Dispensa.Discovery.Screen.requires_cooking?(food) or
+         (style != "da assemblare" and minutes >= cooking_time(food) and
+            (is_nil(limit) or minutes <= limit)))
+  end
+
+  defp portion(food) do
+    info = Bands.info(food)
+
+    cond do
+      cap = Plates.salt_cap(food) ->
+        %{massimo: cap}
+
+      info.role == :mini_cake ->
+        %{dosi: [food["serving_g"]]}
+
+      info.role in [:gazpacho, :grated] or Portions.fixed_serving?(food) ->
+        %{dosi: Plates.sizes(food, info)}
+
+      true ->
+        nil
+    end
+  end
+
+  defp cooking_time(food) do
+    info = Bands.info(food)
+
+    cond do
+      info.role == :mini_cake -> 10
+      Plates.role?(info.role) -> Plates.minutes(food, info)
+      true -> 0
+    end
+  end
+
   @doc """
-  What stays open after the dish and has to be eaten within two days, as
+  What stays open after the dish and has to be finished soon, as
   `{id, grams}`. Two cans sold together are opened one at a time, two cutlets in
   one tray are not.
   """
@@ -358,6 +410,7 @@ defmodule Dispensa.Invention do
         food = foods[id],
         info = Bands.info(food),
         info.perishable,
+        info.role != :mini_cake or back <= 1,
         size = sealed(food, info),
         is_number(size) and size > 0,
         packs = body["stock"][id] / size,
@@ -371,32 +424,39 @@ defmodule Dispensa.Invention do
   @doc """
   Why a dish proposed some time ago cannot be chosen now, or nil: a vote, a shop
   or the pantry may have changed since. `:gone` when a product left the
-  catalogue, `:never` for a dish voted «Mai», `:refused` when the person excluded it, `:shopping` when they want
-  only what is at home and something is missing.
+  catalogue, `:never` for a dish voted «Mai», `:refused` when the person
+  excluded it, `:shopping` when a missing amount cannot be bought.
   """
   def obstacle(dish, %{body: body, foods: foods, stock: stock, home: home}) do
     known = Map.take(foods, Map.keys(dish["items"]))
     allowed = allowed(body, known)
-    at_home? = &((stock[&1] || 0) > 0)
+    missing = Offers.lacking(dish["items"], stock)
 
     cond do
-      body["recipe_ratings"][dish["id"]] == 1 -> :never
-      map_size(known) < map_size(dish["items"]) -> :gone
-      not Enum.all?(known, fn {id, food} -> allowed.(id, food, at_home?.(id)) end) -> :refused
-      home and Offers.lacking(dish["items"], stock) != [] -> :shopping
-      true -> nil
+      body["recipe_ratings"][dish["id"]] == 1 ->
+        :never
+
+      map_size(known) < map_size(dish["items"]) ->
+        :gone
+
+      not Enum.all?(known, fn {id, food} -> allowed.(id, food, (stock[id] || 0) > 0) end) ->
+        :refused
+
+      Enum.any?(missing, &(home or Stores.stock_only?(known[&1], body["stores"]))) ->
+        :shopping
+
+      true ->
+        nil
     end
   end
 
   # The choices of the person, for the list of the model and for the final yes.
   defp allowed(body, foods) do
     avoid = Plan.containing(foods, body["plan"]["avoid"])
-    shops = body["stores"]["preferred"] || []
-    strict? = body["stores"]["strict"] == true
 
     fn id, food, home? ->
       body["ratings"][id] != 1 and id not in avoid and usable?(id, food, home?) and
-        (home? or not (strict? and Stores.outside?(food, shops)))
+        (home? or not Stores.stock_only?(food, body["stores"]))
     end
   end
 
@@ -526,6 +586,14 @@ defmodule Dispensa.Invention do
       piatti_salvati: for(d <- Enum.take(saved_dishes(body), 20), do: d["name"]),
       solo_cose_in_casa: meal.home,
       da_finire_prima: for(id <- Enum.uniq(first), is_map_key(offered, id), do: id),
+      porzioni_in_grammi:
+        for({id, food} <- offered, rule = portion(food), into: %{}, do: {id, rule}),
+      cottura_obbligatoria:
+        for(
+          {id, %{"cooked_in_recipe" => true, "label_instructions" => text} = food} <- offered,
+          into: %{},
+          do: {id, "#{text} Prevedi almeno #{cooking_time(food)} minuti in tutto."}
+        ),
       colonne_dei_prodotti:
         "codice | nome | marca | unità | confezione | pezzo | in casa | dura poco aperto | da usare per intero | verdura | kcal, proteine, carboidrati, grassi, sale per 100",
       prodotti:
@@ -543,7 +611,7 @@ defmodule Dispensa.Invention do
       id,
       food["name"],
       food["brand"] || "",
-      food["unit"],
+      Packs.weight_unit(food),
       food["pack"] || "?",
       Packs.piece(food) || "",
       have,
@@ -619,9 +687,11 @@ defmodule Dispensa.Invention do
     - Usa solo prodotti dell'elenco, con il loro codice. Sale, pepe, aceto, limone, aglio, erbe e spezie sono sempre in casa e vanno in "aromi". L'olio va contato con il codice "olio", se c'è: non aggiungerlo se un prodotto è già condito.
     - Se possibile dai la precedenza a da_finire_prima, almeno in un piatto.
     - Non superare la quantità in casa. I prodotti con 0 in casa vanno comprati: al massimo due per piatto, e comprarli va benissimo. Nel piatto "cucinato" preferisci quello che è in casa. Se solo_cose_in_casa è vero non c'è niente da comprare: se manca un prodotto pronto, fai tu qualcosa di goloso o di veloce.
-    - Usa confezioni o pezzi interi dei prodotti che durano poco aperti, delle lattine e delle bustine. Un burger o una cotoletta si contano a pezzi interi, e gli altri della confezione possono restare per il giorno dopo. Un prodotto da usare per intero va usato per intero.
+    - Rispetta porzioni_in_grammi: scegli una delle dosi o resta entro il massimo, anche se avanza del prodotto. Servi il gazpacho freddo con legumi, senza altro condimento.
+    - Negli altri casi usa confezioni o pezzi interi dei prodotti che durano poco aperti, delle lattine e delle bustine. Un burger o una cotoletta si contano a pezzi interi, e gli altri della confezione possono restare per il giorno dopo. Un prodotto da usare per intero va usato per intero.
     - La pasta secca sta tra 60 e 90 g. Se serve altra energia aggiungi altro, non altra pasta.
-    - Le quantità sono in grammi o millilitri del prodotto come viene venduto.
+    - Usa l'unità indicata per ogni prodotto. Per i legumi in scatola conta il peso sgocciolato, per l'avocado solo la polpa. Non dedurre il numero di confezioni da un peso sconosciuto.
+    - Per i prodotti in cottura_obbligatoria rispetta la preparazione e i tempi dell'etichetta nei passi. Escludili dai piatti da assemblare.
 
     Come scrivere un piatto
     - Un nome invitante e onesto, in italiano semplice.

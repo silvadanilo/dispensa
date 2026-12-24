@@ -9,7 +9,7 @@ defmodule DispensaWeb.InventionLive do
 
   import DispensaWeb.Display
   import DispensaWeb.Parts
-  import DispensaWeb.MealParts, only: [home_switch: 1, time_text: 1]
+  import DispensaWeb.MealParts, only: [home_switch: 1, time_text: 1, cooking_notes: 1]
 
   alias Dispensa.{
     AiAccess,
@@ -19,6 +19,7 @@ defmodule DispensaWeb.InventionLive do
     Offers,
     Pieces,
     Planner,
+    Stock,
     Talk,
     Times
   }
@@ -68,11 +69,12 @@ defmodule DispensaWeb.InventionLive do
 
   def load(%{assigns: a} = socket) do
     day = Board.day(a, a.date)
+    available = Offers.for_meal(a.body, a.foods, a.recipes, a.date, a.slot, a.today)
 
     assign(socket,
       day: day,
       current: Enum.find(day.meals, &(&1.slot == a.slot)),
-      stock: Offers.at_home(a.body, a.foods, a.date, a.today),
+      stock: Stock.with_staples(available),
       home: a.body["home_only"] == true,
       saved: Invention.saved_dishes(a.body),
       chat: Invention.about(a.talk.body, a.date, a.slot)
@@ -360,6 +362,7 @@ defmodule DispensaWeb.InventionLive do
     items = Map.take(dish["items"], Map.keys(foods))
     totals = Planner.totals(foods, items)
     name = fn id -> foods[id] |> label(Bands.info(foods[id])) |> String.downcase() end
+    leftovers = Invention.leftovers(items, foods, stock)
 
     assigns =
       assign(assigns,
@@ -367,9 +370,11 @@ defmodule DispensaWeb.InventionLive do
         totals: totals,
         day_kcal: assigns.day.planned.kcal - assigns.current.totals.kcal + totals.kcal,
         buy: Offers.lacking(items, stock),
+        within_day:
+          Enum.any?(leftovers, fn {id, _} -> Bands.info(foods[id]).role == :mini_cake end),
         left:
-          for {id, qty} <- Invention.leftovers(items, foods, stock) do
-            "#{fmt(qty)} #{foods[id]["unit"]} di #{name.(id)}"
+          for {id, qty} <- leftovers do
+            "#{stock_weight(qty, foods[id])} di #{name.(id)}"
           end
       )
 
@@ -400,8 +405,11 @@ defmodule DispensaWeb.InventionLive do
         Ti {if match?([_], @left), do: "resta aperto", else: "restano aperti"}: {Enum.join(
           @left,
           ", "
-        )}. Da finire entro due giorni.
+        )}. {if @within_day,
+          do: "Consuma i Mini Cake entro 24 ore dall’apertura.",
+          else: "Da finire entro due giorni."}
       </p>
+      <.cooking_notes pieces={@pieces} />
       <details>
         <summary>Come si fa</summary>
         <p :if={@dish["seasoning"] != []}>

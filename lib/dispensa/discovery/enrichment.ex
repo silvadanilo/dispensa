@@ -5,6 +5,7 @@ defmodule Dispensa.Discovery.Enrichment do
   same EAN, unit, energy and macros. A later catalogue value always wins.
   """
   alias Dispensa.{Barcode, Nutrients}
+  alias Dispensa.Discovery.ArchiveLabels
   @basis ~w(barcode unit kcal protein fat carbs)
 
   def due(snapshot, now) do
@@ -13,7 +14,8 @@ defmodule Dispensa.Discovery.Enrichment do
       code = f["barcode"]
       due = snapshot.enrichment[code]["due"] || 0
 
-      if is_nil(f["duplicate_of"]) and (is_nil(f["salt"]) or is_nil(f["fiber"])) and
+      if is_nil(f["duplicate_of"]) and not ArchiveLabels.reviewed?(f) and
+           (is_nil(f["salt"]) or is_nil(f["fiber"])) and
            due <= now and not is_nil(Barcode.normalize(code)) do
         [{code, {:existing, due}}]
       else
@@ -74,7 +76,8 @@ defmodule Dispensa.Discovery.Enrichment do
   defp supplement(f, entry) do
     extra = Map.take(entry, Nutrients.keys()) |> Map.drop(Map.keys(f))
 
-    if map_size(extra) > 0 and matches?(f, entry) do
+    # A reviewed photo may deliberately leave an OFF value unknown.
+    if map_size(extra) > 0 and not ArchiveLabels.reviewed?(f) and matches?(f, entry) do
       f |> Map.merge(extra) |> Map.put("off_nutrients", Map.keys(extra))
     else
       f

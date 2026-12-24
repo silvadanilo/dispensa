@@ -340,21 +340,44 @@ defmodule Dispensa.Happened do
   end
 
   defp thing(clause, :bought, ctx) do
-    if food = product(clause, ctx, :list) do
+    if food = purchase(clause, ctx) do
       # A packaged product can have an EAN without a known pack weight.
       # In «2 tofu 180 g» the person supplies the missing weight per pack.
-      packed = is_number(food["pack"]) or is_binary(food["barcode"])
+      packed =
+        is_number(food["pack"]) or (is_binary(food["barcode"]) and food["weight_basis"] != "pulp")
+
       {count, grams, _} = quantity(clause, packed)
-      pack = food["pack"] || 100
+      qty = grams || (food["pack"] && (count || 1) * food["pack"])
 
       %{
         type: :bought,
         food: food["id"],
         name: name(food),
-        qty: Product.round_qty(grams || (count || 1) * pack)
+        qty: Product.round_qty(qty)
       }
     else
       unknown(clause)
+    end
+  end
+
+  # A dry pulse on the shopping list cannot stand for drained beans.
+  @drained ~r/\bsgocciolat[ioae]\b/u
+  defp purchase(clause, ctx) do
+    cond do
+      clause =~ @drained ->
+        foods =
+          Map.filter(ctx.foods, fn {_, food} ->
+            food["weight_basis"] == "drained" or is_number(food["drained_g"]) or
+              String.downcase(food["name"]) =~ @drained
+          end)
+
+        product(String.replace(clause, @drained, ""), %{ctx | foods: foods}, :list)
+
+      clause =~ ~r/\bavocado\b/u ->
+        product(String.replace(clause, ~r/\bpolpa\b/u, ""), ctx, :list)
+
+      true ->
+        product(clause, ctx, :list)
     end
   end
 
@@ -525,6 +548,8 @@ defmodule Dispensa.Happened do
   end
 
   # What one piece means: a small pack, or a usual serving of it.
+  defp portion(%{"serving_g" => grams}), do: grams
+
   defp portion(food) do
     piece = Packs.piece(food) || food["pack"]
     sizes = Plates.sizes(food, Bands.info(food))
@@ -552,21 +577,21 @@ defmodule Dispensa.Happened do
         :list -> [listed, home, all]
       end
 
-    # What everybody calls soy milk is sold as a soy drink.
+    # Look for both names in the same place before changing shops or stock.
     drink = for word <- words, do: if(word == "latt", do: "bevand", else: word)
+    alternatives = if words == ~w(latt soia), do: [drink, words], else: Enum.uniq([words, drink])
 
     if words != [] do
-      Enum.find_value(Enum.uniq([words, drink]), fn words ->
-        Enum.find_value(places, &pick(&1.(), words))
+      Enum.find_value(places, fn place ->
+        foods = place.()
+        Enum.find_value(alternatives, &pick(foods, &1))
       end)
     end
   end
 
   # Singular and plural: funghi and fungo, tempeh stays whole.
   defp root(word) do
-    if String.length(word) > 4,
-      do: word |> String.replace(~r/[aeio]$/, "") |> String.slice(0, 7),
-      else: word
+    if String.length(word) > 4, do: Finder.stem(word) || word, else: word
   end
 
   # Every word written must be in the product, and one of them must be what the
@@ -594,9 +619,8 @@ defmodule Dispensa.Happened do
       Enum.any?(heads, fn head -> Enum.any?(words, &same?(head, &1)) end)
   end
 
-  # Two or three letters must be the whole word, a longer one its beginning.
-  defp same?(word, said) when byte_size(said) <= 3, do: word == said
-  defp same?(word, said), do: String.starts_with?(word, said)
+  # A prefix alone can debit the wrong stock: patate and patatine share "patat".
+  defp same?(word, said), do: String.starts_with?(word, said) and root(word) == said
 
   defp words(clause), do: Enum.reject(Finder.words(clause), &(&1 in @noise or &1 =~ ~r/^\d+$/))
   defp name(food), do: Bands.name(food, Bands.info(food))
@@ -699,6 +723,9 @@ defmodule Dispensa.Happened do
 
     {:ok, body, "#{item.name}: finito."}
   end
+
+  defp change(_, %{type: :bought, qty: nil} = item, _),
+    do: {:error, "#{item.name}: indica la quantità acquistata."}
 
   defp change(body, %{type: :bought} = item, _),
     do:

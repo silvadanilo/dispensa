@@ -3,7 +3,7 @@
     <h1>In casa</h1>
     <%= if @rows == [] do %>
       <p>
-        Qui trovi quello che hai, contato in confezioni. Si aggiorna da sola quando segni un pasto o
+        Qui trovi quello che hai, in confezioni o a peso. Si aggiorna da sola quando segni un pasto o
         finisci la spesa.
       </p>
     <% else %>
@@ -76,7 +76,9 @@
       <span class="text">
         <b>{ProductParts.name(food)}</b>
         <small>
-          {ProductParts.place(food)}{food["pack"] && ", #{fmt(food["pack"])} #{food["unit"]}"}
+          {ProductParts.place(food)}, {if food["pack"],
+            do: stock_weight(food["pack"], food),
+            else: "indica i #{stock_unit("base", nil, food)}"}
         </small>
       </span>
       <.icon name="plus" />

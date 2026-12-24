@@ -31,7 +31,8 @@ reviews =
   end
 
 12_563 = map_size(reviews)
-{foods, counts} = ArchiveCatalog.build(items, links, reviews, catalog)
+{foods, results} = ArchiveCatalog.audit(items, links, reviews, catalog)
+counts = Enum.frequencies_by(Map.values(results), & &1.status)
 IO.inspect(counts, label: "Esito delle 12.563 schede")
 IO.inspect(Enum.frequencies_by(foods, & &1["evidence"]), label: "Evidenza")
 IO.inspect(Enum.count(foods, & &1["unit_inferred"]), label: "Unità dedotta")
@@ -44,11 +45,60 @@ output = "[\n" <> Enum.map_join(foods, ",\n", &Jason.encode!/1) <> "\n]\n"
 
 case opts do
   ["--write"] ->
+    # A newly recognised duplicate must never silently displace an ID that
+    # can already be in someone's stock, diary or votes.
+    if File.exists?(path) do
+      kept = MapSet.new(foods, & &1["id"])
+      missing = for f <- Jason.decode!(File.read!(path)), f["id"] not in kept, do: f["id"]
+
+      if missing != [],
+        do: raise("Verifica i codici rimossi prima di rigenerare: #{inspect(missing)}")
+    end
+
     File.write!(path <> ".tmp", output)
     File.rename!(path <> ".tmp", path)
 
   ["--check"] ->
     if Jason.decode!(File.read!(path)) != foods, do: raise("Catalogo da rigenerare")
+
+  ["--audit", destination] ->
+    by_code = Map.new(Map.values(catalog), &{&1["barcode"], &1})
+
+    by_code =
+      Enum.reduce(foods, by_code, &Map.put(&2, String.replace_prefix(&1["id"], "off-", ""), &1))
+
+    lines =
+      for item <- Enum.sort_by(items, & &1["code"]) do
+        code = item["code"]
+        raw = Map.fetch!(reviews, code)
+        food = by_code[code]
+        # These are observations on the source, not additional vetoes.
+        missing =
+          for key <- ~w(brand unit pack ingredients kcal protein fat carbs),
+              item[key] in [nil, ""],
+              do: key
+
+        entry =
+          Map.merge(Map.fetch!(results, code), %{
+            code: code,
+            name: item["name"],
+            brand: item["brand"],
+            missing: missing,
+            warning: item["reason"],
+            unknown: raw["unknown_ingredients_n"],
+            mark: Dispensa.Discovery.ArchiveForms.mark(raw["labels_tags"] || []),
+            conflict: Dispensa.Discovery.Screen.conflicting?(raw),
+            quality: raw["data_quality_errors_tags"] || [],
+            role: food && Dispensa.Bands.info(food).role,
+            inferred: food["unit_inferred"] == true,
+            reading: food["nutrition_note"],
+            source: "https://it.openfoodfacts.org/product/" <> code
+          })
+
+        [entry |> Enum.sort() |> Jason.OrderedObject.new() |> Jason.encode!(), "\n"]
+      end
+
+    File.write!(destination, lines)
 
   [] ->
     IO.puts("Solo verifica. Aggiungi --write per aggiornare #{path}.")

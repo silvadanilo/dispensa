@@ -176,10 +176,9 @@ defmodule DispensaWeb.TodayLive do
     # they come from «In casa».
     home = socket.assigns.home_now or socket.assigns.body["home_only"] == true
     a = Map.put(socket.assigns, :home, home)
-    # What expires before the day of the page is not at home for its meals.
-    pantry = Offers.counted(a.body, a.foods, a.date, a.today)
     day = Board.day(a, a.date)
     slot = a.slot || next(day)
+    pantry = Offers.for_meal(a.body, a.foods, a.recipes, a.date, slot, a.today)
     current = Enum.find(day.meals, &(&1.slot == slot))
     monday = Date.beginning_of_week(a.date)
 
@@ -231,13 +230,13 @@ defmodule DispensaWeb.TodayLive do
   # Every piece can be changed by sliding its band. A band keeps its name on the
   # page and the order of its products while the person looks through them. All
   # start again when a vote, a shop or the time changes, here or elsewhere, and
-  # with the stock when only what is at home is a choice.
+  # with the stock when a product cannot be bought.
   defp tracks(%{assigns: %{current: %{state: state} = current}} = socket)
        when state in [:planned] do
     a = socket.assigns
     ids = Enum.map(current.pieces, & &1.id)
-    stock = a.home and a.pantry
-    rules = {Map.take(a.body, ~w(ratings stores foods plan)), current.time, stock}
+    stock = (a.home or a.body["stores"]["strict"] == true) and a.pantry
+    rules = {Map.take(a.body, ~w(ratings stores foods plan)), current.time, a.home, stock}
     rules = :erlang.phash2(rules)
     same = {a.date, current.slot, rules}
 
@@ -693,7 +692,7 @@ defmodule DispensaWeb.TodayLive do
         is_nil(food["duplicate_of"]),
         not is_map_key(a.draft, id),
         text = String.downcase("#{food["name"]} #{food["brand"]}"),
-        Enum.all?(words, &Finder.has?(text, &1)) do
+        Enum.all?(words, &(&1 == Finder.reference(food) or Finder.has?(text, &1))) do
       food
     end
     |> Enum.sort_by(&{(a.body["stock"][&1["id"]] || 0) <= 0, String.length(&1["name"]), &1["id"]})
@@ -702,19 +701,23 @@ defmodule DispensaWeb.TodayLive do
 
   @doc """
   The results, each with what tells two of the same name apart: the brand or
-  else the shop, and the pack when that is not enough.
+  else the shop, then the pack and finally the code if both match.
   """
   def found(a) do
     foods = products(a)
     twins = Enum.frequencies_by(foods, &twin_key/1)
+    same_size = Enum.frequencies_by(foods, &size_key/1)
 
     for food <- foods do
       pack = food["pack"]
-      size = if twins[twin_key(food)] > 1 and is_number(pack), do: "#{fmt(pack)} #{food["unit"]}"
-      detail = [whose(food), size] |> Enum.reject(&(&1 in [nil, ""])) |> Enum.join(", ")
+      size = if twins[twin_key(food)] > 1 and is_number(pack), do: stock_weight(pack, food)
+      code = if same_size[size_key(food)] > 1, do: Finder.reference(food)
+      detail = [whose(food), size, code] |> Enum.reject(&(&1 in [nil, ""])) |> Enum.join(", ")
       {food, Bands.short(food, 40), detail}
     end
   end
+
+  defp size_key(food), do: {twin_key(food), fmt(food["pack"]), food["unit"]}
 
   defp twin_key(food),
     do: {String.downcase(Bands.short(food, 40)), String.downcase(whose(food))}

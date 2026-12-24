@@ -28,7 +28,8 @@ defmodule Dispensa.DynamicRecipes.Composer do
     :stewed_legume,
     :split_lentils,
     :dry_lentils,
-    :dry_split_pulses
+    :dry_split_pulses,
+    :dry_beans
   ]
   @tofu [:tofu, :smoked_tofu, :herb_tofu, :tempeh]
   @seconds [:patty, :soy_burger, :microwave_burger, :falafel, :strips]
@@ -122,7 +123,18 @@ defmodule Dispensa.DynamicRecipes.Composer do
   @breads [:bread, :pan_bread, :flatbread, :frisella, :wrap]
   # What goes on a dish already served, in the structures that have such a moment.
   @served ~w(piatto completo primo secondo pronto zuppa zuppa-sola)
-  @last [:oil, :lemon, :yeast, :soy_sauce, :seeds, :savory_seeds, :savory_nuts, :mayo, :salsa]
+  @last [
+    :oil,
+    :lemon,
+    :yeast,
+    :grated,
+    :soy_sauce,
+    :seeds,
+    :savory_seeds,
+    :savory_nuts,
+    :mayo,
+    :salsa
+  ]
   @with_soy_sauce @grains ++ @tofu ++ [:edamame, :strips, :textured_protein]
   @nuts [:nuts, :cashews, :pistachios]
   @fruit [:fruit, :fresh_fruit]
@@ -265,7 +277,7 @@ defmodule Dispensa.DynamicRecipes.Composer do
       id: "pronto",
       efforts: [0, 1],
       cores: [
-        {[:ready_meal],
+        {[:ready_meal, :sandwich, :steamed_dumplings],
          [
            nil,
            :legume,
@@ -667,6 +679,8 @@ defmodule Dispensa.DynamicRecipes.Composer do
 
     {last, first} = Enum.split_with(roles, &(&1 in @last and template.structure in @served))
     prepare = &Components.prep(&1, labels[&1])
+    # Overnight soaking must come before cooking any of the accompaniments.
+    first = Enum.sort_by(first, &(&1 != :dry_beans))
     steps = Enum.map(first, prepare) ++ finish(template, roles, labels) ++ Enum.map(last, prepare)
     {capitalize(name), steps}
   end
@@ -676,6 +690,12 @@ defmodule Dispensa.DynamicRecipes.Composer do
     cond do
       match?([_], roles) and structure != "zuppa-sola" ->
         ["Servi subito."]
+
+      :gazpacho in roles ->
+        ["Servi il gazpacho freddo con il resto a parte."]
+
+      :avocado in roles and :wrap not in roles ->
+        ["Aggiungi i cubetti di avocado solo al momento di servire."]
 
       :wrap in roles ->
         ["Farcisci la piadina con gli ingredienti preparati, arrotolala e servi subito."]

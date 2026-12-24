@@ -131,6 +131,61 @@ defmodule Dispensa.InventionTest do
     refute Jason.encode!(last(body)) =~ "pollo"
   end
 
+  test "the portions sent to the cook also apply to the sum of repeated ingredients" do
+    gazpacho = "off-8055118488006"
+    grated = "off-4335619280786"
+    falafel = "off-4056289451893"
+    cake = "off-4335619023314"
+    cutlets = "cotolette-vemondo"
+    stock = Map.new([gazpacho, grated, falafel, cake, cutlets], &{&1, 300})
+    meal = meal(%{"stock" => stock})
+
+    dish = fn id, doses, minutes ->
+      ingredients = for q <- doses, do: %{"codice" => id, "quantita" => q}
+      invented(%{"ingredienti" => ingredients, "minuti" => minutes})
+    end
+
+    for {id, good, bad} <- [
+          {gazpacho, 150, [150, 150]},
+          {grated, 5, [20]},
+          {falafel, 100, [100, 60]},
+          {cutlets, 100, [125]},
+          {cake, 75, [150]}
+        ] do
+      simulate(invents([dish.(id, bad, 15), dish.(id, [good], 15)]))
+      assert {:ok, body} = Invention.reply(:home, asked(), meal)
+      assert [%{"items" => %{^id => ^good}}] = last(body)["dishes"]
+    end
+
+    facts = Jason.decode!(hd(request()["input"])["content"])
+    assert facts["porzioni_in_grammi"][gazpacho] == %{"dosi" => [100, 150]}
+    assert facts["porzioni_in_grammi"][falafel] == %{"massimo" => 150}
+    assert facts["porzioni_in_grammi"][cutlets] == %{"dosi" => [100, 200]}
+
+    simulate(invents([dish.(falafel, [100], 5), dish.(cake, [75], 5)]))
+    assert {:error, _} = Invention.reply(:home, asked(), meal)
+    simulate(invents([dish.(falafel, [100], 15)]))
+    assert {:error, _} = Invention.reply(:home, asked(), %{meal | minutes: 5})
+  end
+
+  test "a little stock from an excluded shop does not cover a whole cutlet" do
+    id = "cotolette-vemondo"
+    stores = %{"preferred" => ["Tigros"], "strict" => true}
+    meal = meal(%{"stock" => %{id => 100}, "stores" => stores})
+
+    dish = fn qty ->
+      invented(%{"ingredienti" => [%{"codice" => id, "quantita" => qty}]})
+    end
+
+    simulate(invents([dish.(100), dish.(200)]))
+    assert {:ok, body} = Invention.reply(:home, asked(), meal)
+    assert [%{"items" => %{^id => 100}} = offered] = last(body)["dishes"]
+    short = put_in(meal.stock[id], 50)
+    assert Invention.obstacle(offered, short) == :shopping
+    assert {:error, _} = Invention.reply(:home, asked(), short)
+    assert is_nil(Invention.obstacle(offered, put_in(short.body["stores"]["strict"], false)))
+  end
+
   test "only what the person can eat and buy is offered" do
     mine = fn id, changes -> Kitchens.food(id, Map.merge(%{"brand" => "Mia"}, changes)) end
 
@@ -234,6 +289,15 @@ defmodule Dispensa.InventionTest do
     assert Invention.opened(body.(%{"tray" => 100}), foods, @today) == ["tray"]
     assert Invention.opened(body.(%{"tray" => 200}), foods, @today) == []
     assert Invention.opened(body.(%{"tray" => 100}), foods, Date.add(@today, 3)) == []
+
+    cake = "off-4335619023314"
+
+    opened =
+      body.(%{cake => 75})
+      |> put_in(["weeks", monday, "meals", "1-dinner", "used"], %{cake => 75})
+
+    assert Invention.opened(opened, Kitchen.catalog("catalog"), @today) == [cake]
+    assert Invention.opened(opened, Kitchen.catalog("catalog"), Date.add(@today, 1)) == []
   end
 
   test "it is saved apart from the consultation, and another meal starts again" do

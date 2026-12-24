@@ -4,7 +4,7 @@ defmodule Dispensa.EverydayMealsTest do
   """
   use ExUnit.Case, async: true
 
-  alias Dispensa.{Kitchen, MealKind, Planner, Portions}
+  alias Dispensa.{Bands, Kitchen, MealKind, Planner, Plates, Portions}
 
   @week "2026-12-21"
   @today ~D[2026-12-22]
@@ -161,6 +161,27 @@ defmodule Dispensa.EverydayMealsTest do
     assert Portions.whole_pack(can) == 140
     assert Portions.whole_pack(%{can | "pack" => 480, "name" => "Ceci, 2 × 240 g"}) == 240
     assert Portions.whole_pack(%{can | "pack" => 180, "name" => "Tofu, 2 × 90 g"}) == 180
+  end
+
+  test "a whole pack must be a possible serving for the plate", c do
+    for {id, food} <- c.foods,
+        info = Bands.info(food),
+        Plates.role?(info.role),
+        amount = Portions.whole_pack(food) do
+      assert Plates.sizes(food, info, 1.0, true) == [amount], id
+    end
+  end
+
+  test "a previous whole-bottle preference cannot turn a seasoning into a main", c do
+    id = "es-405002"
+    sauce = c.foods[id]
+    assert sauce["pack"] == 150
+    refute Portions.whole_pack(sauce)
+    info = Bands.info(sauce)
+    assert Plates.sizes(sauce, info, 1.0, true) == [10]
+    assert Plates.at_home([10], sauce, info, 150, true) == [10]
+    recipe = %{"items" => %{id => 10}}
+    assert Portions.options(recipe, c.foods, nil, nil, %{id => true}) == [%{id => 10}]
   end
 
   test "mandatory cooking blocks a product unless its reviewed role cooks it", c do

@@ -26,6 +26,22 @@ defmodule Dispensa.Packs do
 
   def piece(_), do: nil
 
+  @doc "Unit of the edible quantity, including the basis when the pack contains waste or liquid."
+  def weight_unit(food, format \\ :short)
+
+  def weight_unit(%{"unit" => "ml"}, format),
+    do: if(format == :short, do: "ml", else: "millilitri")
+
+  def weight_unit(food, format) do
+    grams = if format == :short, do: "g", else: "grammi"
+
+    cond do
+      is_number(food["drained_g"]) or food["weight_basis"] == "drained" -> "#{grams} sgocciolati"
+      food["weight_basis"] == "pulp" -> "#{grams} di polpa"
+      true -> grams
+    end
+  end
+
   @doc "The units a stock can be entered in, as `{key, size}`, the handiest first."
   def units(food) do
     pack = food["pack"]

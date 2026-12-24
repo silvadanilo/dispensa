@@ -101,6 +101,28 @@ defmodule Dispensa.HappenedTest do
              read("comprato 2 tofu 180 g", %{ctx | listed: [id]})
   end
 
+  test "a count without a yield cannot change the pantry", %{ctx: ctx} do
+    for {id, text, weighed, grams} <- [
+          {"off-8019730009469", "comprato due lattine di ceci",
+           "comprato 235 g di ceci sgocciolati", 235},
+          {"off-2017360001682", "comprato due avocado", "comprato due avocado 155 g di polpa",
+           155}
+        ] do
+      ctx = %{ctx | listed: [id]}
+      assert [%{type: :bought, food: ^id, qty: nil} = item] = read(text, ctx)
+      assert {:error, _} = Happened.apply(ctx.body, [item], %{date: @today, slot: nil})
+      assert [%{type: :bought, food: ^id, qty: ^grams}] = read(weighed, ctx)
+    end
+
+    dry = %{"id" => "dry", "name" => "Ceci secchi", "brand" => "", "pack" => 500}
+    ctx = %{ctx | listed: ["dry"], foods: Map.put(ctx.foods, "dry", dry)}
+
+    assert [%{type: :bought, food: id, qty: 145}] =
+             read("comprato 145 g di ceci sgocciolati", ctx)
+
+    refute id == "dry"
+  end
+
   test "a percentage is not a number of packs", %{ctx: ctx} do
     assert [%{type: :bought, food: id, qty: qty}] = read("comprato cioccolato 85%", ctx)
     assert qty == ctx.foods[id]["pack"]
@@ -111,6 +133,22 @@ defmodule Dispensa.HappenedTest do
              read("comprato due litri di latte di soia", ctx)
 
     assert ctx.foods[id]["name"] =~ "evanda"
+
+    assert [%{food: "off-8003180000138", qty: 500}] =
+             read("comprato latte di soia OraSì", ctx)
+
+    assert [%{food: "off-8003180000138"}] =
+             read("comprato latte di soia", %{ctx | listed: ["off-8003180000138"]})
+  end
+
+  test "potatoes and crisps stay distinct even with crisps in stock and on the list", %{ctx: ctx} do
+    chips = "off-4056489634447"
+    ctx = %{ctx | listed: [chips], body: put_in(ctx.body, ["stock", chips], 150)}
+    assert [%{food: ^chips, qty: 150}] = read("comprato patatine", ctx)
+    assert [%{food: id, qty: 1500}] = read("comprato un chilo e mezzo di patate", ctx)
+    assert Dispensa.Bands.info(ctx.foods[id]).role == :potatoes
+    assert [%{food: other, type: :gone}] = read("finite le patate", ctx)
+    assert other == id
   end
 
   test "more servings with their size count all together", %{ctx: ctx} do

@@ -16,6 +16,22 @@ defmodule DispensaWeb.MealParts do
   def time_text("skip"), do: "Lo salto"
   def time_text(minutes), do: "Ho #{minutes} minuti"
 
+  attr :pieces, :list, required: true
+
+  @doc "Cooking required by the label, even when a personal recipe has no directions."
+  def cooking_notes(assigns) do
+    ~H"""
+    <p
+      :for={piece <- @pieces}
+      :if={Dispensa.Discovery.Screen.requires_cooking?(piece.food)}
+      class="note"
+    >
+      <b>{piece.food["name"]}:</b> {piece.food["label_instructions"] ||
+        "Da cuocere prima del consumo."}
+    </p>
+    """
+  end
+
   attr :on, :boolean, required: true
 
   @doc "On the page of the day and above the dishes to choose: the same setting."

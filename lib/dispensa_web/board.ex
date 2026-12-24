@@ -11,7 +11,7 @@ defmodule DispensaWeb.Board do
   import Phoenix.LiveView
 
   import DispensaWeb.Display,
-    only: [today_in_rome: 0, slotname: 1, dayname: 1, said: 2, label: 2, fmt: 1]
+    only: [today_in_rome: 0, slotname: 1, dayname: 1, said: 2, label: 2, stock_weight: 2]
 
   alias Dispensa.{
     Bands,
@@ -453,6 +453,22 @@ defmodule DispensaWeb.Board do
   @doc "The products already needed in the next days, to prefer them in a swap."
   def basket(a, days \\ 7), do: Kitchen.basket(a.body, a.foods, a.recipes, a.today, days)
 
+  @doc "Count extra packs and products to weigh separately, including a new need for the same loose product."
+  def purchases(rows, before \\ []) do
+    previous = Map.new(before, &{&1.id, &1})
+
+    for row <- rows, reduce: %{count: 0, loose: 0} do
+      totals ->
+        prior = previous[row.id]
+
+        cond do
+          row.packs -> %{totals | count: totals.count + row.packs - ((prior && prior.packs) || 0)}
+          is_nil(prior) or row.buy > prior.buy -> %{totals | loose: totals.loose + 1}
+          true -> totals
+        end
+    end
+  end
+
   def hints(a, week), do: Costs.planning(a.body, a.foods, week, a.today)
 
   @doc "The products to finish first: marked by the person, or close to their date."
@@ -478,8 +494,7 @@ defmodule DispensaWeb.Board do
       %{
         when: "#{String.capitalize(said(date, a.today))} a #{String.downcase(slotname(slot))}",
         name: Kitchen.recipe(meal, a.recipes)["name"],
-        qty:
-          "#{fmt(Product.round_qty(Kitchen.items(meal, a.recipes)[id]))} #{a.foods[id]["unit"]}"
+        qty: stock_weight(Product.round_qty(Kitchen.items(meal, a.recipes)[id]), a.foods[id])
       }
     end
   end

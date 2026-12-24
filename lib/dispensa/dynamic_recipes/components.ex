@@ -94,6 +94,10 @@ defmodule Dispensa.DynamicRecipes.Components do
       effort: 1,
       total: 15,
       taste: 2,
+      by_label: %{
+        "bastoncini di tofu e carote" =>
+          "Cuoci i bastoncini di tofu e carote in padella secondo la confezione, girandoli fino a completa cottura."
+      },
       prep:
         "Per il secondo (%) segui i tempi di cottura della confezione, in padella o in forno, girando a metà cottura."
     },
@@ -129,7 +133,7 @@ defmodule Dispensa.DynamicRecipes.Components do
       effort: 2,
       total: 25,
       prep:
-        "Reidrata le proteine vegetali (%) in abbondante acqua calda per il tempo della confezione. Strizzale bene e rosolale in padella."
+        "Pesa le proteine vegetali a secco. Reidratale in abbondante acqua calda per il tempo indicato sulla confezione. Strizzale bene e rosolale in padella."
     },
     dry_ragu: %{
       dose: 40,
@@ -158,6 +162,14 @@ defmodule Dispensa.DynamicRecipes.Components do
       total: 60,
       prep:
         "Pesa i legumi (%) a secco. Controlla in anticipo se la confezione richiede ammollo e segui le istruzioni. Sciacquali e lessali in acqua nuova per tutto il tempo indicato, fino a completa cottura."
+    },
+    # Allow for soaking overnight and cooking, even for an instant side.
+    dry_beans: %{
+      dose: 70,
+      effort: 2,
+      total: 14 * 60,
+      prep:
+        "La sera prima pesa i legumi (%) a secco e lasciali in ammollo per 12 ore o quanto indicato sulla confezione. Elimina l’acqua, sciacquali e falli bollire in acqua nuova a 100 °C per almeno 30 minuti. Prosegui la cottura per il tempo indicato sulla confezione, finché sono completamente teneri. Scolali."
     },
     chickpea_flour: %{
       dose: 75,
@@ -188,6 +200,7 @@ defmodule Dispensa.DynamicRecipes.Components do
       dose: 120,
       total: 12,
       times: [{~r/carasau/u, 3}],
+      by_label: %{"pane carasau" => "Spezza il pane carasau e servilo croccante."},
       cuisine: :mediterranean,
       prep: "Scalda la base (%) in forno secondo la confezione."
     },
@@ -237,6 +250,8 @@ defmodule Dispensa.DynamicRecipes.Components do
       prep:
         "Distribuisci le patate ancora surgelate su una teglia e cuocile in forno secondo la confezione, girandole una volta.",
       by_label: %{
+        "patate rustiche al rosmarino" =>
+          "Cuoci le patate rustiche ancora surgelate in padella seguendo le indicazioni della confezione.",
         "patate grigliate al rosmarino" =>
           "Porta le patate grigliate al rosmarino ancora surgelate a completa cottura seguendo le indicazioni della confezione."
       }
@@ -335,7 +350,7 @@ defmodule Dispensa.DynamicRecipes.Components do
 
     # Vegetables
     green_beans: %{dose: 150, prep: "Sgocciola i fagiolini già cotti."},
-    tomato: %{dose: 120, taste: 1, prep: "Lava i pomodorini e tagliali a metà."},
+    tomato: %{dose: 120, taste: 1, prep: "Lava i pomodori e tagliali a metà."},
     leaves: %{dose: 50, prep: "Prepara un letto di foglie di %, già lavate."},
     salad: %{
       dose: 70,
@@ -403,6 +418,10 @@ defmodule Dispensa.DynamicRecipes.Components do
       effort: 1,
       total: 15,
       times: [{~r/fagiolini/u, 20}],
+      by_label: %{
+        "verdure miste grigliate" =>
+          "Cuoci il contorno ancora surgelato in padella, mescolando fino a completa cottura secondo la confezione."
+      },
       prep:
         "Versa la verdura ancora surgelata (%) in padella con poca acqua e cuocila completamente secondo la confezione."
     },
@@ -431,10 +450,20 @@ defmodule Dispensa.DynamicRecipes.Components do
     },
 
     # Soups and ready meals
+    gazpacho: %{
+      dose: 150,
+      total: 2,
+      taste: 2,
+      prep: "Tieni il gazpacho in frigorifero. Mescolalo e versalo freddo in una ciotola."
+    },
     ready_soup: %{
       dose: 330,
       total: 10,
       taste: 2,
+      by_label: %{
+        "minestrone senza patate" =>
+          "Versa il minestrone senza patate in pentola, portalo a ebollizione e fallo bollire per almeno 3 minuti, mescolando."
+      },
       prep: "Scalda la zuppa pronta (%) secondo la confezione, mescolando."
     },
     soup: %{
@@ -457,8 +486,36 @@ defmodule Dispensa.DynamicRecipes.Components do
       taste: 2,
       prep: "Apri il piatto pronto (%). Mescolalo e, se la confezione lo prevede, scaldalo."
     },
+    sandwich: %{
+      dose: 150,
+      total: 2,
+      taste: 2,
+      prep:
+        "Tieni i tramezzini in frigorifero fino al pasto. Apri la confezione e servili freddi."
+    },
+    # Allow for heating the water before the 3–5 minutes on the Mulan pack.
+    steamed_dumplings: %{
+      dose: 150,
+      effort: 1,
+      total: 10,
+      taste: 2,
+      cuisine: :asian,
+      prep:
+        "Scalda i ravioli di verdure a bagnomaria per 3–5 minuti seguendo le istruzioni della confezione da 150 g. Servili ben caldi."
+    },
 
     # Seasonings
+    avocado: %{
+      dose: 60,
+      cut: true,
+      taste: 1,
+      prep: "Lava l’avocado, aprilo e togli il nocciolo. Pesa la polpa e tagliala a cubetti."
+    },
+    grated: %{
+      dose: 8,
+      taste: 2,
+      prep: "Distribuisci il grattugiato vegetale sul piatto al momento di servire."
+    },
     hummus: %{
       dose: 55,
       taste: 2,

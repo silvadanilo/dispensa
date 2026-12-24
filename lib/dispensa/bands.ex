@@ -26,7 +26,7 @@ defmodule Dispensa.Bands do
     "P" =>
       ~w(tofu smoked_tofu herb_tofu ready_tofu tempeh strips patty soy_burger microwave_burger
          falafel slices dry_ragu textured_protein dry_chunks legume pulse edamame lupini
-         stewed_legume curry split_lentils dry_lentils dry_split_pulses chickpea_flour silken protein_powder
+         stewed_legume curry split_lentils dry_lentils dry_split_pulses dry_beans chickpea_flour silken protein_powder
          crispies)a,
     "V" =>
       ~w(vegetable fresh_vegetable raw_vegetable frozen_vegetable frozen_spinach frozen_mushrooms seasoned_mushrooms
@@ -41,11 +41,11 @@ defmodule Dispensa.Bands do
          ready_sauce rich_sauce sauce tomato_paste mayo savory_spread cooking_cream
          dried_mushrooms salsa soffritto seeds savory_seeds nuts cashews pistachios peanut
          nut_spread powder sweet_spread jam compote cocoa maple dates dried_fruit crunchy_fruit
-         fruit_powder)a,
-    "U" => ~w(ready_soup soup soup_mix ready_meal marinara)a,
+          fruit_powder avocado grated)a,
+    "U" => ~w(ready_soup soup soup_mix gazpacho ready_meal sandwich steamed_dumplings marinara)a,
     "C" =>
       ~w(yogurt coffee_yogurt drink choc_drink orange_juice fruit_juice chestnuts plant_dessert bar biscuit cookies
-         cakes choc_cakes crackers chips chocolate trail_mix savory_nuts roasted_chickpeas
+          cakes choc_cakes crackers chips chocolate trail_mix savory_nuts roasted_chickpeas mini_cake
          roasted_broad_beans roasted_soy)a
   }
   @by_role for {band, roles} <- @roles, role <- roles, into: %{}, do: {role, band}
@@ -65,10 +65,10 @@ defmodule Dispensa.Bands do
                  ready_vegetable vegetable fresh_vegetable raw_vegetable salad leaves tomato carrot
                  artichokes grain farro
                  warm_grain warm_rice curry_rice quinoa_mix warm_potatoes potatoes gnocchi
-                 fresh_pasta filled_pasta bread sweet_bread wrap flatbread ready_soup soup ready_meal
+                 fresh_pasta filled_pasta bread sweet_bread wrap flatbread ready_soup soup ready_meal sandwich steamed_dumplings
                  ready_sauce sauce pesto hummus savory_spread cooking_cream salsa banana fruit
                  fresh_fruit puree yogurt coffee_yogurt drink choc_drink orange_juice fruit_juice chestnuts
-                 plant_dessert)a
+                  plant_dessert avocado gazpacho grated mini_cake)a
   @frozen ~r/\b(surgelat\w*|congelat\w*)\b/iu
   @fruit ~w(banana fruit fresh_fruit puree)a
 
@@ -166,6 +166,8 @@ defmodule Dispensa.Bands do
   end
 
   # A personal food is classified like the others to know where to show it.
+  defp roles(%{"archive" => true, "manual_only" => true}), do: []
+
   defp roles(%{"name" => name} = food) when is_binary(name) do
     plain =
       food
@@ -216,7 +218,7 @@ defmodule Dispensa.Bands do
   end
 
   def family(role, label)
-      when role in [:legume, :pulse, :split_lentils, :dry_lentils, :dry_split_pulses] do
+      when role in [:legume, :pulse, :split_lentils, :dry_lentils, :dry_split_pulses, :dry_beans] do
     cond do
       label =~ "lenticchi" -> "lenticchie"
       label == "fagioli neri" -> "fagioli neri"
@@ -257,12 +259,23 @@ defmodule Dispensa.Bands do
              :raw_vegetable
            ] do
     cond do
-      label =~ "purea" -> "zucca"
-      label == "cavolfiori" -> "cavolfiore"
-      label == "verdure miste grigliate" -> "verdure miste"
-      label in ["cavolo nero", "cime di rapa", "cavolo cappuccio"] -> label
-      label =~ ~r/^(verdure miste|piselli e carote)/u -> label
-      true -> label |> String.split() |> hd()
+      label =~ "purea" ->
+        "zucca"
+
+      label == "cavolfiori" ->
+        "cavolfiore"
+
+      label in ["verdure miste grigliate", "verdure grigliate con patate"] ->
+        "verdure miste"
+
+      label in ["cavolo nero", "cime di rapa", "cavolo cappuccio"] ->
+        label
+
+      label =~ ~r/^(verdure miste|piselli e carote)/u ->
+        label
+
+      true ->
+        label |> String.split() |> hd()
     end
   end
 
@@ -275,6 +288,7 @@ defmodule Dispensa.Bands do
   end
 
   @families %{
+    sandwich: "tramezzini",
     smoked_tofu: "tofu affumicato",
     herb_tofu: "tofu alle erbe",
     ready_tofu: "tofu alle erbe",
@@ -378,7 +392,7 @@ defmodule Dispensa.Bands do
     panetto: ~w(tofu smoked_tofu herb_tofu ready_tofu tempeh)a,
     vaschetta:
       ~w(strips patty soy_burger microwave_burger falafel slices salad leaves seasoned_vegetable
-         warm_potatoes gnocchi filled_pasta ready_meal hummus frozen_spinach green_beans
+          warm_potatoes gnocchi filled_pasta ready_meal sandwich steamed_dumplings hummus frozen_spinach green_beans
          vegetable fresh_vegetable olives lupini artichokes)a,
     lattina: ~w(legume pulse edamame stewed_legume curry corn vegetable_stew ready_vegetable sauce
          ready_soup soup)a,
@@ -389,7 +403,7 @@ defmodule Dispensa.Bands do
          roasted_soy wrap crackers powder dried_mushrooms)a,
     pacco:
       ~w(pasta fresh_pasta small_pasta rice slow_grain dry_grain buckwheat couscous polenta split_lentils
-          dry_lentils dry_split_pulses chickpea_flour pan_bread oats flakes porridge_mix cereal puffed rusks cakes
+          dry_lentils dry_split_pulses dry_beans chickpea_flour pan_bread oats flakes porridge_mix cereal puffed rusks cakes
          choc_cakes cookies biscuit cocoa)a,
     barattolo: ~w(yeast protein_powder peanut nut_spread sweet_spread jam compote pesto tahini
          savory_spread ready_sauce rich_sauce mayo sundried_tomato salsa pickled kimchi

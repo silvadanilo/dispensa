@@ -105,6 +105,19 @@ defmodule DispensaWeb.HappenedLiveTest do
     assert Extras.on(body(), today) == []
   end
 
+  test "an avocado purchase needs the weight of the pulp", %{conn: conn} do
+    ready()
+    view = conn |> open() |> say("comprato due avocado Hass Esselunga")
+    assert has_element?(view, "#capito-0", "grammi di polpa")
+    refute has_element?(view, "button[phx-click=add]")
+    render_click(view, "add")
+    assert body()["stock"] == %{}
+    say(view, "comprato 175 g di polpa di avocado Hass Esselunga")
+    assert has_element?(view, "#capito-0", "175 g di polpa")
+    {:ok, _, _} = add(view, conn)
+    assert body()["stock"] == %{"off-2017360001682" => 175}
+  end
+
   test "stock, list and weight go each to its place", %{conn: conn, today: today} do
     pack = Discovery.current().foods["tempeh"]["pack"]
 

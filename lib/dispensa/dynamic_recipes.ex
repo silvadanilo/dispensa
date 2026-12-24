@@ -150,9 +150,9 @@ defmodule Dispensa.DynamicRecipes do
     |> Enum.take(@per_family)
   end
 
-  # Changing the oil, the wording on rolled oats or the type of soy sauce
-  # does not make another dish. Keep the highest ranked suitable product.
-  defp same_food(%{role: role}) when role in [:soy_sauce, :oil, :oats], do: role
+  # Templates name these ingredients by role. Keep the highest ranked
+  # suitable product when the only difference would be the package.
+  defp same_food(%{role: role}) when role in [:soy_sauce, :oil, :oats, :tomato, :olives], do: role
   defp same_food(part), do: part.label
 
   defp already_shown?(_, nil), do: false
@@ -182,7 +182,9 @@ defmodule Dispensa.DynamicRecipes do
     %{
       stock: Stock.on_day(body["stock"], day, opts),
       stock_only: stock_only,
-      use_food: if(stock_only, do: opts[:use_food]),
+      # For shopping requests too, shortlist the exact pack before grouping
+      # identical labels. The planner still checks votes, shops and exclusions.
+      use_food: opts[:use_food],
       max_total: opts[:max_total],
       seen: opts[:seen],
       seed: opts[:seed],
@@ -405,6 +407,7 @@ defmodule Dispensa.DynamicRecipes do
       role: role,
       label: label,
       name: f["name"],
+      minutes: f["minutes"],
       flavour: Templates.flavour(role, f),
       amount: amount,
       vote: vote,

@@ -22,17 +22,23 @@ defmodule Dispensa.Breakfasts do
     crispies: {~w(crispies)a, 1},
     oats: {~w(oats)a, 1},
     drink: {~w(drink choc_drink)a, 2},
-    juice: {~w(fruit_juice)a, 1},
+    juice: {~w(fruit_juice orange_juice)a, 1},
     chestnuts: {~w(chestnuts)a, 1},
     cocoa: {~w(cocoa)a, 1},
     fruit: {~w(fruit fresh_fruit)a, 4},
+    puree: {[:puree], 1},
     nuts: {~w(nuts cashews pistachios)a, 2},
+    salted: {[:savory_nuts], 1},
+    frisella: {[:frisella], 1},
     cream: {~w(peanut nut_spread)a, 2},
+    fruit_cream: {~w(peanut nut_spread sweet_spread)a, 2},
     jam: {~w(jam compote)a, 1},
     toast: {~w(sweet_bread rusks)a, 2},
     bread: {~w(bread)a, 1},
+    avocado: {[:avocado], 1},
+    mini_cake: {[:mini_cake], 1},
     cakes: {~w(cakes)a, 1},
-    crackers: {~w(crackers cakes)a, 2},
+    crackers: {~w(crackers cakes chips)a, 2},
     hummus: {~w(hummus)a, 1},
     spread: {~w(hummus savory_spread)a, 2},
     tomato: {~w(tomato)a, 1},
@@ -58,16 +64,21 @@ defmodule Dispensa.Breakfasts do
     {"breakfast", "porridge-proteico", 10, oats: 45, drink: 250, powder: 20, fruit: 120},
     {"breakfast", "tazza", 2, drink: 230, cereal: 60, fruit: 130},
     {"breakfast", "pane-confettura", 4, toast: 75, cream: 20, jam: 25, drink: 200},
-    {"breakfast", "pane-frutta", 5, toast: 80, cream: 22, fruit: 120},
+    {"breakfast", "pane-frutta", 5, toast: 80, fruit_cream: 22, fruit: 120},
     {"breakfast", "frullato", 5, drink: 250, oats: 40, fruit: 130, cream: 15},
     {"breakfast", "frullato-proteico", 5, drink: 280, oats: 35, fruit: 130, powder: 25},
     {"breakfast", "gallette", 4, cakes: 30, cream: 20, jam: 20, yogurt: 125},
     {"breakfast", "pane-salato", 5, bread: 80, hummus: 60, tomato: 120},
+    {"breakfast", "pane-avocado", 5, bread: 80, avocado: 65, tomato: 100},
+    {"breakfast", "mini-cake", 12, mini_cake: 75, drink: 200},
     {"snack", "frutta-secca", 1, fruit: 150, nuts: 20},
+    {"snack", "purea", 1, puree: 100, nuts: 20},
+    {"snack", "friselle", 5, frisella: 40, tomato: 100, hummus: 30},
+    {"snack", "verdure-frutta-secca", 3, crudites: 120, salted: 20},
     {"snack", "yogurt-frutta", 3, yogurt: 150, fruit: 130},
     {"snack", "yogurt-croccante", 2, yogurt: 170, cereal: 25},
     {"snack", "intinto", 4, crackers: 25, spread: 55, crudites: 90},
-    {"snack", "gallette-frutta", 4, cakes: 20, cream: 18, fruit: 110},
+    {"snack", "gallette-frutta", 4, cakes: 20, fruit_cream: 18, fruit: 110},
     {"snack", "legumi-cracker", 3, beans: 110, crackers: 20},
     {"snack", "fondente-frutta", 2, chocolate: 15, fruit: 140},
     {"snack", "frullato", 4, drink: 220, fruit: 120, powder: 25},
@@ -270,7 +281,7 @@ defmodule Dispensa.Breakfasts do
   defp serving({_, %{food: food}, grams}), do: {food["id"], grams}
 
   defp whole(recipe, chosen) do
-    case for {:bar, o, _} <- chosen, do: o.food["id"] do
+    case for {piece, o, _} <- chosen, piece in [:bar, :mini_cake], do: o.food["id"] do
       [] -> recipe
       ids -> Map.put(recipe, "whole", ids)
     end
@@ -403,6 +414,7 @@ defmodule Dispensa.Breakfasts do
 
   defp word(:drink, label), do: "bevanda di #{label}"
   defp word(:cereal, "corn flakes"), do: "corn flakes"
+  defp word(:cereal, "fiocchi " <> _ = label), do: label
 
   defp word(:cereal, label) do
     kind = label |> String.split() |> hd()
@@ -516,11 +528,11 @@ defmodule Dispensa.Breakfasts do
   end
 
   defp write("pane-frutta", p) do
-    {"#{p.toast} con #{p.cream} e #{p.fruit}",
+    {"#{p.toast} con #{p.fruit_cream} e #{p.fruit}",
      [
        toast(p.toast),
        PantryInstructions.fruit(p.fruit),
-       "Spalma la #{p.cream} e disponi sopra la frutta."
+       "Spalma la #{p.fruit_cream} e disponi sopra la frutta."
      ]}
   end
 
@@ -543,14 +555,44 @@ defmodule Dispensa.Breakfasts do
      ]}
   end
 
-  defp write("pane-salato", p) do
-    {"#{p.bread} con #{p[:hummus] || p.spread} e pomodorini",
+  defp write("pane-avocado", p) do
+    {"#{p.bread} con avocado e #{p.tomato}",
      [
-       "Tosta il pane, se vuoi.",
-       "Lava i pomodorini e tagliali a metà.",
-       "Spalma #{the(p[:hummus] || p.spread)} e disponi sopra i pomodorini."
+       "Tosta il pane. Lava l’avocado e i pomodori.",
+       "Apri l’avocado, togli il nocciolo e pesa la polpa. Schiacciala con una forchetta.",
+       "Spalma la polpa sul pane e aggiungi i pomodori a fettine."
      ]}
   end
+
+  defp write("mini-cake", p),
+    do:
+      {"Mini cake con #{p.drink}",
+       [
+         "Togli i mini cake dalla confezione. Cuocili in padella a fuoco lento per 10 minuti, girandoli spesso come indicato sulla confezione.",
+         "Servili con la #{p.drink}."
+       ]}
+
+  defp write("pane-salato", p) do
+    {"#{p.bread} con #{p[:hummus] || p.spread} e #{p.tomato}",
+     [
+       "Tosta il pane, se vuoi.",
+       "Lava e taglia i pomodori.",
+       "Spalma #{the(p[:hummus] || p.spread)} e disponi sopra i pomodori."
+     ]}
+  end
+
+  defp write("friselle", p) do
+    {"friselle con #{p.hummus} e #{p.tomato}",
+     [
+       "Bagna brevemente le friselle e lasciale ammorbidire.",
+       "Lava i pomodori e tagliali a dadini.",
+       "Distribuisci #{the(p.hummus)} sulle friselle e completa con i pomodori."
+     ]}
+  end
+
+  defp write("verdure-frutta-secca", p),
+    do:
+      {"#{p.crudites} e #{p.salted}", [prepare_raw(p.crudites), "Servi con #{p.salted} a parte."]}
 
   defp write("castagne", p),
     do: {"#{p.chestnuts} e #{p.nuts}", ["Servi le castagne già cotte con #{p.nuts}."]}
@@ -558,7 +600,7 @@ defmodule Dispensa.Breakfasts do
   defp write("succo", p),
     do:
       {"#{p.juice} e #{p.nuts}",
-       ["Versa il #{p.juice} in un bicchiere e accompagna con #{p.nuts}."]}
+       ["Versa la bevanda (#{p.juice}) in un bicchiere e accompagna con #{p.nuts}."]}
 
   defp write("frutta-secca", p),
     do: {"#{p.fruit} e #{p.nuts}", [PantryInstructions.fruit(p.fruit), "Servi con #{p.nuts}."]}
@@ -576,19 +618,16 @@ defmodule Dispensa.Breakfasts do
   defp write("intinto", p) do
     {"#{p.crackers} con #{p.spread} e #{p.crudites}",
      [
-       if(p.crudites == "carote",
-         do: "Lava e spunta le carote, poi tagliale a bastoncini.",
-         else: "Lava i pomodorini."
-       ),
+       prepare_raw(p.crudites),
        "Servi #{the(p.spread)} in una ciotolina, da prendere con #{p.crackers} e #{p.crudites}."
      ]}
   end
 
   defp write("gallette-frutta", p) do
-    {"#{p.cakes} con #{p.cream} e #{p.fruit}",
+    {"#{p.cakes} con #{p.fruit_cream} e #{p.fruit}",
      [
        PantryInstructions.fruit(p.fruit),
-       "Spalma la #{p.cream} sulle gallette e disponi sopra la frutta."
+       "Spalma la #{p.fruit_cream} sulle gallette e disponi sopra la frutta."
      ]}
   end
 
@@ -613,6 +652,9 @@ defmodule Dispensa.Breakfasts do
   defp write("energia", p),
     do: {"#{p.nuts} e #{p.dried}", ["Mescola #{p.nuts} e #{p.dried} in una ciotolina."]}
 
+  defp write("purea", p),
+    do: {"#{p.puree} con #{p.nuts}", ["Servi la purea di frutta con #{p.nuts} a parte."]}
+
   defp write("biscotti", p),
     do: {"#{p.cookies} e #{p.drink}", ["Servi i biscotti con un bicchiere di #{p.drink}."]}
 
@@ -620,6 +662,9 @@ defmodule Dispensa.Breakfasts do
     {"#{p.dessert} con #{p.fruit}",
      [PantryInstructions.fruit(p.fruit), "Servi il dessert con la frutta."]}
   end
+
+  defp prepare_raw("carote"), do: "Lava e spunta le carote, poi tagliale a bastoncini."
+  defp prepare_raw(_), do: "Lava i pomodori e tagliali a metà."
 
   defp toast("fette biscottate"), do: nil
   defp toast(_), do: "Tosta il pane, se vuoi."

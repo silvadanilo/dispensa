@@ -85,6 +85,19 @@ defmodule DispensaWeb.PantryLiveTest do
     assert has_element?(view, "a[href='/prodotti?cerca=zzzz']")
   end
 
+  test "a product without a yield opens the weight form without changing stock", %{conn: conn} do
+    ready()
+    view = open(conn)
+    id = "off-8019730009469"
+    view |> form("#cerca-casa", query: "8019730009469") |> render_change()
+    view |> element("button[phx-click=add][phx-value-id=#{id}]") |> render_click()
+    assert has_element?(view, "details[open] #scorta-form", "grammi sgocciolati")
+    assert body()["stock"] == @stock
+    view |> form("#scorta-form", qty: "182,5", unit: "base") |> render_submit()
+    assert body()["stock"] == Map.put(@stock, id, 182.5)
+    assert has_element?(view, "#casa-#{id}", "182,5 g sgocciolati")
+  end
+
   # The page of the day, where a link of the pantry leads.
   defp follow(view, conn, selector, text) do
     {:error, {:live_redirect, %{to: path}}} =

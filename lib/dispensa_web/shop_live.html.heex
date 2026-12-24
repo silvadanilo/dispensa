@@ -2,23 +2,21 @@
   <%= if @stored do %>
     <section class="closed stored" data-band="V">
       <h1>
-        {if @rows == [], do: "Sei a posto fino a #{said(@until, @today)}", else: "Tutto in casa"}
+        {if @count == 0, do: "Sei a posto fino a #{said(@until, @today)}", else: "Tutto in casa"}
       </h1>
-      <p>
-        {if @stored == 1,
+      <p :if={@stored.count > 0}>
+        {if @stored.count == 1,
           do: "Un prodotto è già",
-          else: "#{@stored} prodotti sono già"} nella dispensa.
+          else: "#{@stored.count} prodotti sono già"} nella dispensa.
       </p>
-      <p :if={@rows != []}>
-        In lista {if length(@rows) == 1,
-          do: "resta un prodotto",
-          else: "restano #{length(@rows)} prodotti"}.
+      <p :if={@count > 0}>
+        In lista {if @count == 1, do: "resta una voce", else: "restano #{@count} voci"}.
       </p>
       <.link navigate="/" class="secondary">Vai al prossimo pasto</.link>
       <.link navigate={TodayLive.cook_path(assigns)} class="secondary">
         Cosa posso cucinare adesso
       </.link>
-      <button :if={@rows != []} type="button" class="secondary" phx-click="continue">
+      <button :if={@count > 0} type="button" class="secondary" phx-click="continue">
         Torna alla lista
       </button>
     </section>
@@ -55,9 +53,12 @@
         </span>
       </div>
       <div :if={@rows != []} class="shop-total">
-        <span class="big">{@packs}</span>
+        <span class="big">{@packs.count}</span>
         <p>
-          confezioni fino a {said(@until, @today)}<span :if={@cost.needed.cents}>, circa {Costs.euro(@cost.needed.cents)}{if @cost.needed.missing > 0, do: " per quelle con un prezzo"}</span>
+          confezioni{if @packs.loose > 0, do: " + #{@packs.loose} a peso"} fino a {said(
+            @until,
+            @today
+          )}<span :if={@cost.needed.cents}>, circa {Costs.euro(@cost.needed.cents)}{if @cost.needed.missing > 0, do: " per i prodotti con un prezzo"}</span>
         </p>
       </div>
     </header>
@@ -99,7 +100,7 @@
       </button>
     </nav>
 
-    <section :if={@rows == [] and !@waiting} class="empty">
+    <section :if={@count == 0 and !@waiting} class="empty">
       <h2>Non ti serve niente</h2>
       <p>
         Fino a {said(@until, @today)} hai già tutto in casa. Se qualcosa è finito, segnalo qui sotto.
@@ -270,7 +271,7 @@
 
     <div class="block shop-end">
       <button
-        :if={@ticked == 0 and @rows != []}
+        :if={@ticked == 0 and @count > 0}
         type="button"
         class="secondary wide"
         phx-click="sheet"
@@ -304,6 +305,9 @@
       <p class="muted">
         {@product.food["name"]}{if @product.food["brand"] not in [nil, "", "Generico"],
           do: ", " <> @product.food["brand"]}
+      </p>
+      <p :if={@product.food["weight_basis"] || @product.food["drained_g"]} class="note">
+        Quantità in {stock_unit("base", nil, @product.food)}.
       </p>
       <div class="stepper">
         <span>Quante ne prendi</span>
@@ -368,7 +372,7 @@
 
     <.sheet :if={@sheet == "all"} id="tutto" title="Hai comprato tutto?">
       <p>
-        Metto in casa {length(@rows)} prodotti nelle quantità della lista. Se manca qualcosa, spunta solo quello che hai preso.
+        Metto in casa le quantità della lista, comprese le voci di «Altro». Se manca qualcosa, spunta solo quello che hai preso.
       </p>
       <button
         type="button"
@@ -379,6 +383,25 @@
       >
         Sì, metti tutto in casa
       </button>
+      <button type="button" class="secondary wide" phx-click="close">Torno alla lista</button>
+    </.sheet>
+    <.sheet :if={@sheet == "weigh"} id="pesi" title="Quanto hai comprato?">
+      <p>Indica la quantità totale per ogni prodotto di «Altro» senza formato noto.</p>
+      <form class="fields" id="pesi-form" phx-submit="finish">
+        <input :if={@all} type="hidden" name="all" value="yes" />
+        <label :for={{id, food} <- @weigh}>
+          {food["name"]}, {stock_unit("base", nil, food)}
+          <input
+            name={"qty[#{id}]"}
+            inputmode="decimal"
+            maxlength="8"
+            autocomplete="off"
+            required
+          />
+        </label>
+        <p :if={@invalid} role="alert">Scrivi quantità positive fino a 100.000.</p>
+        <button class="primary wide" phx-disable-with="Un momento…">Metti in casa</button>
+      </form>
       <button type="button" class="secondary wide" phx-click="close">Torno alla lista</button>
     </.sheet>
   </:over>

@@ -233,7 +233,16 @@ defmodule DispensaWeb.ProductParts do
       <p :if={@cooking} class="note">
         {@food["label_instructions"] || "Va cotto prima di mangiarlo."}
       </p>
-      <p :if={@food["archive"] && !@food["pack"]} class="note">
+      <p :if={@food["archive"] && @food["manual_only"]} class="note">
+        Puoi aggiungerlo a mano a un pasto. Per ora non ci sono ricette automatiche adatte.
+      </p>
+      <p :if={@food["weight_basis"] == "drained"} class="note">
+        Per le dosi e le scorte pesa il prodotto sgocciolato. Verifica sull’etichetta i valori per 100 g sgocciolati.
+      </p>
+      <p :if={@food["weight_basis"] == "pulp"} class="note">
+        Per le dosi e le scorte pesa la polpa, senza buccia e nocciolo.
+      </p>
+      <p :if={@food["archive"] && !@food["pack"] && !@food["weight_basis"]} class="note">
         Formato della confezione sconosciuto. Indica la quantità in {@food["unit"]}.
       </p>
 
@@ -246,7 +255,7 @@ defmodule DispensaWeb.ProductParts do
         </div>
         <.stepper food={@food} quantity={@quantity} />
       </div>
-      <details>
+      <details open={is_nil(@food["pack"]) and @quantity == 0}>
         <summary>Scrivi la quantità precisa</summary>
         <form id="scorta-form" class="exact" phx-submit="stock-exact">
           <label>
@@ -282,7 +291,10 @@ defmodule DispensaWeb.ProductParts do
           phx-value-id={@id}
           checked={is_map_key(@body["use_soon"] || %{}, @id)}
         />
-        <span>Da finire presto. Le prossime proposte lo usano per primo.</span>
+        <span>
+          Da finire presto.{unless @food["manual_only"],
+            do: " Le prossime proposte lo usano per primo."}
+        </span>
       </label>
       <label :if={@whole && !@personal} class="check">
         <input
@@ -425,6 +437,9 @@ defmodule DispensaWeb.ProductParts do
         </p>
         <p :if={@food["pack_estimated"]}>Un pezzo pesa circa {fmt(@food["pack"])} {@food["unit"]}.</p>
         <p :if={@food["barcode"]} class="muted">Codice a barre {@food["barcode"]}</p>
+        <p :if={@food["archive"] && !@food["barcode"]} class="muted">
+          Riferimento Open Food Facts {String.replace_prefix(@food["id"], "off-", "")}. Senza codice a barre verificato.
+        </p>
         <p :if={@food["article_codes"]} class="muted">
           Codice articolo {@food["store"]} {Enum.join(@food["article_codes"], " o ")}
         </p>

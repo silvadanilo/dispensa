@@ -59,6 +59,10 @@ defmodule Dispensa.Stores do
   def outside?(food, choices),
     do: choices != [] and food["store"] != "Base" and not preferred?(food, choices)
 
+  @doc "An excluded shop can supply only what is already in the pantry."
+  def stock_only?(food, %{"strict" => true, "preferred" => shops}), do: outside?(food, shops)
+  def stock_only?(_, _), do: false
+
   def shop(food, choices) do
     Enum.find(outlets(food), food["store"], &(&1 in choices))
   end

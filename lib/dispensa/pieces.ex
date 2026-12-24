@@ -209,13 +209,15 @@ defmodule Dispensa.Pieces do
 
     Map.merge(kitchen, %{
       others: for({_, info} <- others, do: info.family),
-      ready: Enum.find_value(others, fn {_, info} -> info.band == "U" && info end),
+      pieces: Map.new(others, fn {_, info} -> {info.band, {info, nil}} end),
       timing: for({food, info} <- others, Plates.role?(info.role), do: Plates.timing(food, info))
     })
   end
 
   defp suits?(context, id, food, info) do
-    (info.band != "B" or Plates.base_fits?(context.ready, info)) and
+    pieces = Map.put(context.pieces, info.band, {info, nil})
+
+    Plates.accompaniments_fit?(pieces) and
       allowed?(context, id, food) and fits_time?(context, food, info) and
       not Enum.any?(pairs(context, info), &(&1 <= -2))
   end
@@ -245,13 +247,12 @@ defmodule Dispensa.Pieces do
 
     Planner.suggestible_food?(id, food) and Bands.info(food).eligible and
       body["ratings"][id] != 1 and id not in context.avoid and
-      (not home?(context) or enough?(context, food)) and
-      (not (context.stores["strict"] == true) or
-         not Stores.outside?(food, context.stores["preferred"]) or
-         (body["stock"][id] || 0) > 0)
+      (not stock_only?(context, food) or enough?(context, food))
   end
 
-  defp home?(kitchen), do: kitchen[:home] == true
+  defp stock_only?(kitchen, food),
+    do: kitchen[:home] == true or Stores.stock_only?(food, kitchen.body["stores"])
+
   defp at_home(body, food), do: Stock.with_staples(body["stock"])[food["id"]] || 0
 
   # At home, and enough for a serving.
@@ -308,7 +309,7 @@ defmodule Dispensa.Pieces do
   defp quantity(kitchen, food, info, old) do
     if Plates.role?(info.role) and (old == nil or main?(old)) do
       sizes =
-        case servings(kitchen.body, food, info, home?(kitchen)) do
+        case servings(kitchen.body, food, info, stock_only?(kitchen, food)) do
           [] -> servings(kitchen.body, food, info, false)
           sizes -> sizes
         end
@@ -320,7 +321,10 @@ defmodule Dispensa.Pieces do
     else
       dose = dose(food, info, old, whole?(kitchen.body, food))
       stock = at_home(kitchen.body, food)
-      if home?(kitchen) and stock > 0, do: min(dose, Product.round_qty(stock)), else: dose
+
+      if stock_only?(kitchen, food) and stock > 0,
+        do: min(dose, Product.round_qty(stock)),
+        else: dose
     end
   end
 
@@ -352,6 +356,8 @@ defmodule Dispensa.Pieces do
   defp distance(size, food, _, before, qty), do: abs(energy(food, size) - energy(before, qty))
 
   # Breakfasts and snacks: the usual dose, moved towards the same energy.
+  defp dose(%{"serving_g" => grams}, _, nil, _), do: grams
+
   defp dose(food, info, old, whole) do
     usual = usual(info.role)
     pack = info.piece

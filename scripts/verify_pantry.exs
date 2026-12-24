@@ -1,7 +1,7 @@
 # MIX_ENV=test mix run --no-start scripts/verify_pantry.exs [--misses] [--scale] [--sparse] [--products] [--diagnose] [--additions] [--typical] [--validation] [--samples-only]
 # Synthetic pantries derived from the bundled data. No connection or writes.
 defmodule VerifyPantry do
-  alias Dispensa.{DynamicRecipes, Kitchen, MealKind, Planner}
+  alias Dispensa.{DynamicRecipes, Kitchen, MealKind, Planner, Times}
   alias Dispensa.DynamicRecipes.{Composer, Ingredients, Pantry, Templates}
 
   @today ~D[2026-12-22]
@@ -403,7 +403,9 @@ defmodule VerifyPantry do
     meal = Map.fetch!(meals, Kitchen.key({1, slot}))
     r = Map.fetch!(all, meal["id"])
     true = slot in r["slots"]
-    true = Planner.fits_mode?(%{mode: r["mode"]}, mode)
+    # Kitchen.generate/6 turns the old modes into a deadline. An instant
+    # dish also fits an unrestricted "cook" slot.
+    true = Planner.fits_total?(r["total"], Times.limit(mode))
     true = Planner.suggestible?(r, foods)
     true = Planner.stocked?(Kitchen.items(meal, all), stock)
     [] = Kitchen.shopping(meals, all, foods, stock)

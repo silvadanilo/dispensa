@@ -64,7 +64,7 @@ defmodule DispensaWeb.ShopLiveTest do
     assert has_element?(
              view,
              ".shop-total .big",
-             "#{rows |> Map.values() |> Enum.map(&(&1.packs || 1)) |> Enum.sum()}"
+             "#{rows |> Map.values() |> Enum.map(&(&1.packs || 0)) |> Enum.sum()}"
            )
 
     doc = Kitchen.load(:home)
@@ -79,6 +79,103 @@ defmodule DispensaWeb.ShopLiveTest do
     view |> element(".covered button[phx-value-id=tofu-affumicato]") |> render_click()
     assert body()["stock"]["tofu-affumicato"] == 0
     assert has_element?(view, "#riga-tofu-affumicato")
+  end
+
+  test "the list shows just the missing usable grams without rounding to a pack", %{
+    conn: conn,
+    today: today
+  } do
+    avocado = "off-2017360001682"
+    chickpeas = "off-8019730009469"
+
+    ready(fn body ->
+      items = %{avocado => 50, chickpeas => 155, "pane" => 60}
+      known = Map.merge(Kitchen.catalog("recipes"), body["recipes"])
+
+      body
+      |> quiet()
+      |> Map.put("stock", %{chickpeas => 32})
+      |> Dispensa.Dishes.put(today, "dinner", items, Discovery.current().foods, known, pin: false)
+    end)
+
+    view = open(conn, 1)
+    rows = basket(1).rows
+    assert has_element?(view, ".shop-total", "+ #{Enum.count(rows, &is_nil(&1.packs))} a peso")
+
+    [shared] =
+      render(view)
+      |> LazyHTML.from_document()
+      |> LazyHTML.query("button[data-share]")
+      |> LazyHTML.attribute("data-share")
+
+    assert shared =~ "123 g sgocciolati"
+    assert shared =~ "50 g di polpa"
+    refute shared =~ "()"
+
+    for {id, weight, text} <- [
+          {chickpeas, 123, "peso sgocciolato"},
+          {avocado, 50, "peso della polpa"}
+        ] do
+      assert %{packs: nil, buy: ^weight} = Enum.find(rows, &(&1.id == id))
+      assert has_element?(view, "#riga-#{id} small", text)
+      assert has_element?(view, "#riga-#{id} .qty", "#{weight} g")
+      view |> element("#riga-#{id} .shop-tick") |> render_click()
+    end
+
+    assert body()["stock"] == %{chickpeas => 32}
+    view |> element("button[phx-click=finish]") |> render_click()
+    assert body()["stock"] == %{chickpeas => 155, avocado => 50}
+  end
+
+  test "handwritten extras without a known pack need a quantity before the trolley is saved", %{
+    conn: conn
+  } do
+    ready(&quiet/1)
+    view = open(conn)
+    id = "off-8019730009469"
+    render_click(view, "list-add", %{"id" => id})
+    [%{"id" => key}] = body()["list"]
+    render_click(view, "list-tick", %{"id" => key})
+    view |> element("#riga-riso .shop-tick") |> render_click()
+    before = body()
+    view |> element("button[phx-click=finish]") |> render_click()
+    assert has_element?(view, "#pesi-form", "grammi sgocciolati")
+    assert body() == before
+    view |> form("#pesi-form", qty: %{id => "0"}) |> render_submit()
+    assert has_element?(view, "#pesi-form [role=alert]")
+    assert body() == before
+    view |> form("#pesi-form", qty: %{id => "215,5"}) |> render_submit()
+    assert body()["stock"] == %{id => 215.5, "riso" => before["cart"]["riso"]}
+    assert body()["list"] == []
+    view |> element("button[phx-click=undo]") |> render_click()
+    assert body()["stock"] == %{}
+    assert body()["list"] == before["list"]
+    refute has_element?(view, ".stored")
+    assert has_element?(view, "#riga-riso .shop-tick[aria-pressed=true]")
+
+    view |> element("button[phx-click=finish]") |> render_click()
+    view |> form("#pesi-form", qty: %{id => "215,5"}) |> render_submit()
+    render_click(view, "finish", %{"qty" => %{id => "215,5"}})
+    assert body()["stock"][id] == 215.5
+  end
+
+  test "a remaining loose extra is still on the list after buying the menu", %{conn: conn} do
+    ready(&quiet/1)
+    view = open(conn, 1)
+    id = "off-2017360001682"
+    render_click(view, "list-add", %{"id" => id})
+
+    for row <- basket(1).rows, do: render_click(view, "tick", %{"id" => row.id})
+    view |> element("button[phx-click=finish]") |> render_click()
+    assert has_element?(view, ".stored", "resta una voce")
+    view |> element("button[phx-click=continue]") |> render_click()
+    refute has_element?(view, ".empty", "Non ti serve niente")
+    view |> element("button", "Ho già comprato tutto") |> render_click()
+    view |> element("#tutto button[phx-value-all=yes]") |> render_click()
+    assert has_element?(view, "#pesi-form", "grammi di polpa")
+    view |> form("#pesi-form", qty: %{id => "135"}) |> render_submit()
+    assert body()["stock"][id] == 135
+    assert body()["list"] == []
   end
 
   test "the period comes from the address and other values are ignored", %{conn: conn} do
@@ -135,6 +232,8 @@ defmodule DispensaWeb.ShopLiveTest do
     assert has_element?(view, "h1", "Sei a posto fino a")
     view |> element("button[phx-click=undo]") |> render_click()
     assert body()["stock"] == %{}
+    refute has_element?(view, ".stored")
+    assert has_element?(view, "#riga-riso")
   end
 
   test "quantities can differ from the list and a product can already be at home", %{conn: conn} do
@@ -178,6 +277,42 @@ defmodule DispensaWeb.ShopLiveTest do
     assert new in ids
     # Days gone by keep what was eaten.
     assert Kitchens.meal(body(), Date.add(today, -7), "lunch")["items"]["tofu-affumicato"]
+  end
+
+  test "an outside substitute must cover all portions, including a double dinner", %{
+    conn: conn,
+    today: today
+  } do
+    id = "cotolette-vemondo"
+
+    ready(fn body ->
+      body
+      |> quiet()
+      |> put_in(["stores", "strict"], true)
+      |> put_in(["stock", id], 100)
+      |> put_in(["ratings", id], 5)
+    end)
+
+    choices = fn days ->
+      view = open(conn, days)
+      view |> element("#riga-tempeh button[phx-click=product]") |> render_click()
+      offered(render_async(view, 15_000))
+    end
+
+    assert id in choices.(1)
+    refute id in choices.(2)
+
+    doc = Kitchen.load(:home)
+    {:ok, doubled} = Kitchen.double(doc.body, today, "dinner", doc.body["recipes"], true)
+    {:ok, doc} = Kitchen.save(doc, doubled)
+    refute id in choices.(1)
+    {:ok, doc} = Kitchen.save(doc, put_in(doc.body, ["stock", id], 200))
+    assert id in choices.(1)
+    change = %{"after" => 200, "unit" => "g", "expiry" => Date.to_iso8601(today)}
+    dated = %{"sample" => %{"changes" => %{id => change}}}
+    {:ok, doc} = Kitchen.save(doc, Map.put(doc.body, "imports", dated))
+    refute id in choices.(1)
+    assert doc == Kitchen.load(:home)
   end
 
   test "a substitute refused on another device is not offered again", %{conn: conn} do

@@ -3,7 +3,7 @@
 # home. No Repo, network or user session. The tests search less than the app:
 # here the search is the one of the app.
 defmodule VerifyMenu do
-  alias Dispensa.{Bands, Greens, Kitchen, Kitchens, Menu, Planner, Times}
+  alias Dispensa.{Bands, Greens, Kitchen, Kitchens, Menu, Planner, Stock, Times}
 
   @today ~D[2027-01-11]
   @week "2027-01-11"
@@ -36,10 +36,16 @@ defmodule VerifyMenu do
   end
 
   defp week(seed, change, foods, recipes) do
+    # The standard profile's lower bound is above 2,100 kcal.
+    fields = Kitchens.fields()
+    fields = if change["kcal"] == 2100, do: %{fields | "activity" => "sedentary"}, else: fields
+
     body =
       Kitchen.initial()
-      |> Kitchens.planned(change, @today)
+      |> Kitchens.planned(change, @today, fields)
       |> put_in(["weeks", @week], %{"meals" => %{}, "modes" => %{}, "seed" => seed})
+
+    true = body["targets"]["kcal"] == (change["kcal"] || 2450)
 
     {time, body} =
       :timer.tc(fn -> Kitchen.fill_missing(body, @week, foods, recipes, @today) end)
@@ -62,12 +68,13 @@ defmodule VerifyMenu do
         for {key, items} <- meals,
             main?(key),
             [day, slot] = String.split(key, "-"),
-            minutes = Times.limit(Kitchen.meal_mode(body, @week, {String.to_integer(day), slot})),
-            Greens.hurry?(minutes) == hurry?,
+            time = Kitchen.meal_mode(body, @week, {String.to_integer(day), slot}),
+            Greens.hurry?(Times.limit(time)) == hurry?,
             {id, _} <- items,
             info = Bands.info(foods[id]),
             info.band == "V",
-            do: Greens.kind(foods[id], info)
+            kind = Greens.kind(foods[id], info),
+            do: kind
 
       100 * Enum.count(kinds, &(&1 == :fresh)) / max(length(kinds), 1)
     end
@@ -78,7 +85,8 @@ defmodule VerifyMenu do
       calm: greens.(false),
       meals: length(meals),
       products: map_size(need),
-      packs: Enum.sum(for {id, q} <- need, do: packs(Bands.info(foods[id]), q)),
+      packs: Enum.sum(for {id, q} <- need, n = Stock.packs(q, foods[id]["pack"]), do: n),
+      loose: Enum.count(need, fn {id, _} -> is_nil(foods[id]["pack"]) end),
       left: Enum.sum(for {id, q} <- need, do: left(Bands.info(foods[id]), q)),
       dishes: main |> Enum.uniq() |> length(),
       week: 100 * abs(Enum.sum(for d <- days, do: d.kcal) / Enum.sum(wanted) - 1),
@@ -98,13 +106,9 @@ defmodule VerifyMenu do
 
   defp main?(key), do: String.ends_with?(key, ["lunch", "dinner"])
 
-  # Loose products, and those whose weight is unknown, count as one.
-  defp packs(%{piece: nil}, _), do: 1
-  defp packs(%{piece: piece}, q), do: ceil(Float.round(q / piece, 3))
-
   # What stays open at the end of the week and does not keep.
-  defp left(%{perishable: true, piece: piece} = info, q) when is_number(piece),
-    do: packs(info, q) * piece - q
+  defp left(%{perishable: true, piece: piece}, q) when is_number(piece),
+    do: Stock.packs(q, piece) * piece - q
 
   defp left(_, _), do: 0
 
@@ -116,7 +120,7 @@ defmodule VerifyMenu do
 
   defp report(label, w) do
     IO.puts(
-      "#{label}: #{n(w.meals)} pasti, #{n(w.products)} prodotti, #{n(w.packs)} confezioni, " <>
+      "#{label}: #{n(w.meals)} pasti, #{n(w.products)} prodotti, #{n(w.packs)} confezioni, #{n(w.loose)} a peso, " <>
         "#{round(w.left)} g deperibili aperti, #{n(w.dishes)} piatti diversi su 14, " <>
         "settimana #{n(w.week)}%, giorno più lontano #{n(w.day)}%, " <>
         "proteine del giorno più basso #{round(w.protein)}%, " <>

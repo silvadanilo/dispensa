@@ -203,6 +203,7 @@ defmodule Dispensa.DynamicRecipes.Forms do
       with: ~r/\b(semola|grano duro)\b/u,
       kcal: {325, 385},
       roles: [:small_pasta],
+      weekly: true,
       label: "pastina"
     },
     %{
@@ -630,6 +631,7 @@ defmodule Dispensa.DynamicRecipes.Forms do
       with: ~r/\b(soia|avena|riso)\b/u,
       kcal: {90, 300},
       roles: [:cooking_cream],
+      weekly: true,
       label: "crema da cucina vegetale"
     },
     %{

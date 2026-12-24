@@ -587,7 +587,11 @@ defmodule Dispensa.Plan do
   def containing(foods, words) do
     excluded =
       matching(foods, words, fn food, info ->
-        "#{food["name"]} #{info.label} #{info.family} #{food["ingredients"]} #{food["allergens"]} #{if food["gluten"], do: "glutine"}"
+        # OFF uses underscores to emphasise allergens, e.g. _frumento_.
+        ingredients = String.replace(food["ingredients"] || "", "_", " ")
+        allergens = String.replace(food["allergens"] || "", "_", " ")
+
+        "#{food["name"]} #{info.label} #{info.family} #{ingredients} #{allergens} #{if food["gluten"], do: "glutine"} #{ingredient_names(food, ingredients)}"
       end)
 
     # A vegan mark does not tell us whether a mixed recipe contains an
@@ -595,12 +599,94 @@ defmodule Dispensa.Plan do
     for {id, %{"evidence" => "label", "ingredients" => ""}} <- foods, into: excluded, do: id
   end
 
+  # Alternative spellings on the OFF panels. Use them only for exclusions:
+  # never change the source text or treat a translation as vegan evidence.
+  @ingredient_names [
+    {"frumento grano",
+     ~w(frumento farro spelta kamut khorasan timilia wheat ble trigo psenice weizenmehl weizenvollkornmehl weizenvollkornflocken weizengluten hartweizengriess hartweizengrieß hartweizenvollkorngrieß tarwegriesmeel froment)},
+    {"segale", ~w(seigle rye)},
+    {"orzo", ~w(orge gerste gerstenvollkornflocken barley)},
+    {"avena", ~w(avoine oats oat hafer haferflocken hafervoll овес)},
+    {"riso", ~w(riz rice reis rismel reisextrudat vollkornreismehl)},
+    {"mais", ~w(maismel)},
+    {"grano saraceno", ~w(sarrasin buckwheat)},
+    {"soia", ~w(soy soya soja soybeans sojabonen sojamehl sojabohnen соя)},
+    {"ceci", ~w(chickpea chickpeas kichererbsen cizrna)},
+    {"fagioli", ~w(beans haricots borlotti cannellini)},
+    {"lenticchie", ~w(lentilles lentils lentejas)},
+    {"piselli", ~w(pois pea peas)},
+    {"fave", ~w(feves)},
+    {"sesamo", ~w(sesam sesame)},
+    {"senape", ~w(mustard moutarde)},
+    {"sedano", ~w(celery celeri)},
+    {"arachidi", ~w(peanuts peanut arachides erdnusse)},
+    {"anacardi", ~w(acagiu cashews)},
+    {"mandorle", ~w(almonds almond amandes)},
+    {"nocciole", ~w(hazelnuts noisettes)},
+    {"pinoli", ~w(pinienkerne pinones)},
+    {"canapa", ~w(chanvre)},
+    {"girasole", ~w(sunflower tournesol girasol sonnenblumenlecithin)},
+    {"olio di girasole", ~w(sonnenblumenol)},
+    {"basilico", ~w(albahaca basilikum)},
+    {"patate", ~w(patatas)},
+    {"limone", ~w(limon)},
+    {"olio di colza", ~w(rapsol рапично)},
+    {"olio di palma", ~w(palmol)},
+    {"olio di oliva", ~w(olivenol olijfolie neitsytoliivioljy)},
+    {"olio", ~w(oil huile huiles aceite)},
+    {"pomodori", ~w(tomato tomatoes tomates tomaten tomatenmark)},
+    {"peperoni", ~w(paprikaschoten)},
+    {"peperoncino", ~w(chilischoten)},
+    {"prezzemolo", ~w(petersilie)},
+    {"spinaci", ~w(spinach epinards)},
+    {"aglio", ~w(knoblauch garlic)},
+    {"lievito", ~w(hefe bierhefe levure yeast)},
+    {"zucchero", ~w(zucker sucre sugar rohrohrzucker)},
+    {"cacao", ~w(cocoa kakao kakaobutter kakaopulver kakaomasse)},
+    {"datteri", ~w(dattelsaftkonzentrat)},
+    {"cioccolato", ~w(schokolade schokoladenstucke)},
+    {"cocco", ~w(kokosras)},
+    {"vaniglia", ~w(vanilla vanillepulver)},
+    {"sale", ~w(salt sel salz speisesalz steinsalz meersalz сол)},
+    {"amido", ~w(starch starke)},
+    {"aceto", ~w(branntweinessig vinegar)}
+  ]
+  @translations for {name, tokens} <- @ingredient_names,
+                    token <- tokens,
+                    into: %{},
+                    do: {token, name}
+
+  defp ingredient_names(%{"archive" => true, "evidence" => "single", "name" => name}, ""),
+    do: aliases(name)
+
+  defp ingredient_names(%{"archive" => true}, ingredients), do: aliases(ingredients)
+  defp ingredient_names(%{"off_checked" => true}, ingredients), do: aliases(ingredients)
+  defp ingredient_names(_, _), do: ""
+
+  defp aliases(text) do
+    # Split off footnote markers (grano duro¹) without turning buckwheat
+    # into wheat, even when the panel calls it blé noir or trigo sarraceno.
+    text =
+      plain(text)
+      |> String.replace(~r/[^\p{L}]+/u, " ")
+      |> String.replace(~r/\b(?:ble noir|trigo sarraceno)\b/u, "sarrasin")
+      |> String.replace(~r/\bgrano\b(?! saraceno\b)/u, "frumento")
+
+    names =
+      for token <- String.split(text, " ", trim: true),
+          name = @translations[token],
+          uniq: true,
+          do: name
+
+    Enum.join(names, " ")
+  end
+
   # Words that stand for a drawer of the kitchen and not for one kind.
   @groups %{
     "yogurt" => ~w(yogurt coffee_yogurt)a,
     "frutta" => ~w(banana fruit fresh_fruit)a,
     "legumi" =>
-      ~w(legume pulse split_lentils dry_lentils dry_split_pulses edamame lupini stewed_legume)a,
+      ~w(legume pulse split_lentils dry_lentils dry_split_pulses dry_beans edamame lupini stewed_legume)a,
     "verdura" =>
       ~w(vegetable fresh_vegetable raw_vegetable frozen_vegetable frozen_spinach frozen_mushrooms
          ready_vegetable vegetable_stew green_beans artichokes salad leaves tomato carrot)a

@@ -4,20 +4,28 @@ defmodule Dispensa.Portions do
   keeps its ingredients. Portions are evaluated after rounding against
   the label, pantry and preferences. The base serving remains available.
   """
-  alias Dispensa.{Packs, Stock}
+  alias Dispensa.{Bands, Packs, Plates, Stock}
   alias Dispensa.DynamicRecipes.Remainders
 
-  # Units used in the original recipes (one wrap, one bar, one burger).
-  @unit %{
-    "barretta" => 55,
-    "piadina" => 100,
-    "ld-piadina" => 120,
-    "pizza-marinara" => 375,
-    "burger" => 110,
-    "burger-melanzane" => 100,
-    "es-720154" => 50,
-    "kr-gallette-di-riso-integrale-al-cioccolato-fondente-90-g" => 18
+  # These servings stay whole even for an open pack in the pantry.
+  @fixed %{
+    "cotolette-vemondo" => 100,
+    "off-4335619145306" => 80,
+    "off-4335619023314" => 75,
+    "off-20968588" => 150,
+    "off-8053369401720" => 150
   }
+  # Units used in the original recipes (one wrap, one bar, one burger).
+  @unit Map.merge(@fixed, %{
+          "barretta" => 55,
+          "piadina" => 100,
+          "ld-piadina" => 120,
+          "pizza-marinara" => 375,
+          "burger" => 110,
+          "burger-melanzane" => 100,
+          "es-720154" => 50,
+          "kr-gallette-di-riso-integrale-al-cioccolato-fondente-90-g" => 18
+        })
 
   @links %{
     "legumi-sugo" => [[:legume, :ready_sauce, :sauce]],
@@ -40,7 +48,7 @@ defmodule Dispensa.Portions do
 
   # Store the products that must scale together. A smaller garnish
   # should not shrink the entire plate, e.g. tomatoes on pesto pasta.
-  @whole [:marinara, :soy_burger, :wrap, :patty, :bar]
+  @whole [:marinara, :soy_burger, :wrap, :patty, :bar, :sandwich, :steamed_dumplings]
 
   # Three wraps to the 360 g pack. The weight is specific to this
   # barcode. Other wraps cannot inherit it from the pack size alone.
@@ -104,14 +112,34 @@ defmodule Dispensa.Portions do
   multipack of cans or blocks it is one of them, since the others stay sealed.
   Smaller pieces, such as two 90 g slices of tofu, count as a single pack.
   """
+  def whole_pack(%{"manual_only" => true, "archive" => true}), do: nil
+
+  def whole_pack(%{"roles" => [[role, _]]}) when role in ["grated", "gazpacho", "mini_cake"],
+    do: nil
+
   def whole_pack(%{"pack" => pack, "kcal" => kcal} = food)
       when is_number(pack) and pack >= 1 and is_number(kcal) do
     piece = Packs.piece(food)
     amount = trunc(if piece && piece >= 100, do: piece, else: pack)
-    if amount <= 600 and amount * kcal / 100 <= 1000, do: amount
+
+    if amount <= 600 and amount * kcal / 100 <= 1000 do
+      # Use inferred roles too. Without one, there is no evidence that a
+      # bottle of liquid seasoning is a single serving.
+      case {Bands.info(food), food["unit"]} do
+        {%{band: "T", role: nil}, "ml"} ->
+          nil
+
+        {%{role: role}, _} ->
+          fixed = Plates.fixed_size(food, role)
+          if is_nil(fixed) or fixed == amount, do: amount
+      end
+    end
   end
 
   def whole_pack(_), do: nil
+
+  def fixed_serving?(food),
+    do: food["whole_pieces"] == true or is_map_key(@fixed, food["id"])
 
   @doc """
   Servings that always use up the products the user marked, `use_whole`.
@@ -127,8 +155,11 @@ defmodule Dispensa.Portions do
           base = if(id in split, do: 1, else: base),
           is_map_key(use_whole, id),
           pack = whole_pack(foods[id]),
-          into: %{},
-          do: {id, whole_amount(pack, base, stock && Stock.quantity(stock[id] || 0))}
+          into: %{} do
+        available = stock && Stock.quantity(stock[id] || 0)
+        amount = if fixed_serving?(foods[id]), do: pack, else: whole_amount(pack, base, available)
+        {id, amount}
+      end
 
     servings = options(recipe, foods, ratio, stock)
 

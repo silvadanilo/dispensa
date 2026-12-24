@@ -1,50 +1,52 @@
 # Generazione dinamica delle ricette
 
-> **Dal 23 dicembre 2026 pranzi e cene della settimana nascono dal [nuovo motore dei menù](MENU.md).** Le tecniche descritte qui servono ancora per alcune ricette di colazioni e spuntini e per i piatti fatti solo con le scorte. Le misure settimanali riportate sotto sono storiche: lo script `verify_recipes.exs` è stato sostituito da `verify_menu.exs`.
+> **Dal 23 dicembre 2026 la settimana nasce dal [nuovo motore dei menù](MENU.md).** Le tecniche descritte qui forniscono ricette intere per i quattro pasti e varianti per le sole scorte. Il motore genera a parte i piatti a pezzi e le combinazioni di [Breakfasts](../lib/dispensa/breakfasts.ex), saltando le tecniche che queste ultime sostituiscono. Le misure del vecchio motore settimanale sono storiche: lo script `verify_recipes.exs` è stato sostituito da `verify_menu.exs`.
 
-Stato locale del 22 dicembre 2026. Vedi anche [guida utente](../README.md#come-nasce-la-settimana), [decisioni e prossime tappe](PIANO_RICETTE.md), [ricette pubblicate e condizioni d’uso](FONTI_RICETTE.md) e [pasto dalle sole scorte](CUCINA_CON_LE_SCORTE.md).
+Stato locale del 24 dicembre 2026. Vedi anche [guida utente](../README.md#come-nasce-la-settimana), [decisioni e prossime tappe](PIANO_RICETTE.md), [ricette pubblicate e condizioni d’uso](FONTI_RICETTE.md) e [pasto dalle sole scorte](CUCINA_CON_LE_SCORTE.md).
 
 ## Come nasce un piatto
 
 1. [Kitchen](../lib/dispensa/kitchen.ex) individua pasti da proporre, routine, eccezioni e pasti da conservare. [Costs](../lib/dispensa/costs.ex) ricava segnali datati della cucina. La data di riferimento è quella italiana dell’azione.
-2. [Ingredients](../lib/dispensa/dynamic_recipes/ingredients.ex) riconosce usi compatibili dal nome italiano e dagli ingredienti. Controlla unità, stato di preparazione, fonte, formato se presente e coerenza di energia e macro. Usa i controlli del planner e del catalogo. Esclude schede personali, duplicati segnalati, voci manuali o in revisione, seitan, segnali animali e prodotti con avvertenze di cottura obbligatoria. Un solo bollino vegan senza ingredienti è insufficiente. Le stime ammesse sono indicate nel dettaglio.
+2. [Ingredients](../lib/dispensa/dynamic_recipes/ingredients.ex) riconosce gli usi compatibili dal nome, dagli ingredienti e dai ruoli verificati in catalogo. Controlla unità, stato di preparazione, fonte, formato se presente e coerenza di energia e macro. Esclude schede personali, duplicati segnalati, voci manuali o in revisione, segnali animali e prodotti che richiedono una cottura non prevista dalla ricetta. Per le liste mancanti valgono le [regole dell’archivio](../README.md#archivio-open-food-facts). Le stime ammesse sono indicate nel dettaglio.
 3. [Templates](../lib/dispensa/dynamic_recipes/templates.ex) descrive tecnica, ruoli, porzione, tempo e abbinamenti. Una bevanda di avena da 100 ml ha valori riferiti al volume. I fiocchi sono pesati in grammi. Nel porridge il motore richiede entrambi i ruoli e costruisce le istruzioni in base alla frutta effettiva. Un nuovo prodotto riconoscibile entra nel confronto senza modificare [le ricette curate](../priv/recipes.json).
 4. [DynamicRecipes](../lib/dispensa/dynamic_recipes.ex) genera un insieme limitato di varianti. In pianificazione salta le tecniche inutilizzabili per i pasti richiesti. Nella scelta diretta l’utente può cercare per nome o ingrediente fra i piatti disponibili per quel pasto, anche di un’altra modalità. La scelta esplicita fissa il piatto.
 5. [Portions](../lib/dispensa/portions.ex) e [Planner](../lib/dispensa/planner.ex) valutano insieme piatti composti e ricette curate. I valori derivano dalle quantità finali e dalle singole schede per 100 g o 100 ml. Restano distinti i dati sconosciuti, inclusi sale e fibre. Pasti già registrati e fissati partecipano ai totali. Le porzioni registrate sono già state scaricate dalle scorte.
 
 ## Tecniche e quantità
 
-Dosi iniziali per una persona. Quantità in grammi salvo indicazione in ml. I tempi **attivi / totali** in minuti sono stime di sviluppo per una porzione. Rispettare le istruzioni del prodotto. Dove il totale ha due valori, il primo vale con la pasta di legumi. Le 25 tecniche del menù richiedono tutti gli ingredienti indicati, salvo quelli esplicitamente facoltativi. In [dispensa](CUCINA_CON_LE_SCORTE.md) si possono omettere o sostituire alcune parti e si aggiungono 44 tecniche. Le varianti sono quelle prodotte con `Kitchen.initial()` e il catalogo incluso, prima di applicare le preferenze di una cucina specifica.
+Dosi iniziali per una persona. Quantità in grammi salvo indicazione in ml. I tempi **attivi / totali** in minuti sono stime di sviluppo per una porzione. Rispettare le istruzioni del prodotto. Dove il totale ha due valori, il primo vale con la pasta di legumi. Le 27 tecniche comuni richiedono tutti gli ingredienti indicati, salvo quelli esplicitamente facoltativi. In [dispensa](CUCINA_CON_LE_SCORTE.md) si possono omettere o sostituire alcune parti e si aggiungono 44 tecniche. Le varianti sono quelle prodotte con `Kitchen.initial()` e il catalogo incluso, prima di applicare le preferenze di una cucina specifica.
 
 | Famiglia e varianti | Pasto e modalità | Quantità di partenza e tecnica | Minuti |
 |---|---|---|---:|
 | `yogurt` · 12 | Colazione, Zero cucina | Base di soia 200, granola o muesli 65, frutta 100. Cereali per ultimi. Mango e frutti di bosco escludono cacao, cioccolato e caffè. | 3 / 3 |
 | `pane-frutta` · 12 | Colazione, Zero cucina | Pane 90, crema di arachidi 25, frutta 100, bevanda di soia o avena 200 ml. Fette guarnite a freddo. | 4 / 4 |
-| `porridge` · 4 | Colazione, Con calma | Fiocchi di avena 65, bevanda 240 ml, mela o banana 110, crema di arachidi 18. Frutta dorata a parte. | 8 / 15 |
+| `porridge` · 12 | Colazione, Con calma | Fiocchi di avena 65, bevanda 240 ml, mela o banana 110, crema di arachidi 18. Frutta dorata a parte. | 8 / 15 |
 | `tofu-strapazzato` · 8 | Colazione, Con calma | Tofu al naturale o affumicato 150, pane 100, pomodorini 100, olio 7. Tofu sbriciolato sul pane tostato. | 8 / 15 |
 | `tartine` · 12 | Spuntino, Zero cucina | Pane 60, hummus 65, pomodorini 80. Copertura salata e pomodorini scolati. | 4 / 4 |
 | `crema-legumi` · 8 | Spuntino, Zero cucina | Ceci o cannellini pronti 125, carote 80, limone 10 ml, olio 4, pane 45. Crema rustica da raccogliere con le verdure e il pane. | 5 / 5 |
-| `biscotti` · 2 | Spuntino, Con calma | Avena 40, polpa di banana 80, nocciole o mandorle 14. Breve riposo e cottura in forno. | 8 / 30 |
+| `biscotti` · 4 | Spuntino, Con calma | Avena 40, polpa di banana 80, nocciole o mandorle 14. Breve riposo e cottura in forno. | 8 / 30 |
 | `french-toast` · 12 | Spuntino, Con calma | Pane consistente 65, banana 60, bevanda di soia o avena 35 ml, frutta a guscio 10, olio 4. Fette dorate in padella. | 8 / 12 |
 | `bowl` · 12 | Pranzo o cena, Zero cucina | Quinoa o basmati cotti 160, ceci o lenticchie sgocciolati 140, pomodorini 100, hummus 50. Edamame pronti 100 facoltativi. | 5 / 5–7 |
 | `insalata-farro` · 4 | Pranzo o cena, Zero cucina | Farro già cotto 250, legumi sgocciolati 150, fagiolini cotti 100, olive denocciolate 25, succo di limone 12 ml, olio 7. | 5 / 5 |
-| `panino-edamame` · 4 | Pranzo o cena, Zero cucina | Pane 130, edamame già cotti 130, insalata già lavata 30, pomodorini 100, limone 12 ml, olio 10. Gli edamame si schiacciano e si condiscono a freddo. | 5 / 5 |
+| `panino-edamame` · 12 | Pranzo o cena, Zero cucina | Pane 130, edamame già cotti 130, insalata già lavata 30, pomodorini 100, limone 12 ml, olio 10. Gli edamame si schiacciano e si condiscono a freddo. | 5 / 5 |
+| `pastina-legumi` · 8 | Pranzo o cena, Veloce | Pastina secca 60, legumi già cotti e sgocciolati 170, olio 8. Si schiaccia metà dei legumi in acqua e si cuoce la pastina nel brodo così ottenuto. | 5 / 20 |
+| `pasta-cremosa` · 12 | Pranzo o cena, Veloce | Pasta secca 90, broccoli già cotti 150, crema vegetale da cucina 50 ml. Scaldare la crema con i broccoli a fuoco dolce. | 5 / 15–20 |
 | `pasta-pesto` · 12 | Pranzo o cena, Veloce | Pasta secca 100, pesto vegano 40, pomodorini 125. Condimento fuori dal fuoco. | 5 / 15–20 |
 | `pasta-legumi` · 12 | Pranzo o cena, Con calma | Pasta secca 90, legumi sgocciolati 140, pomodoro 150, soffritto surgelato 40, olio 8. Si evita la crema dello stesso legume presente nella pasta. | 10 / 20–25 |
 | `pasta-ragu` · 12 | Pranzo o cena, Con calma | Pasta secca 90, tofu 130, pomodoro 160, soffritto surgelato 45, olio 8. Tofu sbriciolato e rosolato prima di aggiungere il pomodoro. | 12 / 30 |
-| `riso-tofu` · 4 | Pranzo o cena, Con calma | Basmati secco 85, tofu 150, carote o broccoli cotti 160, crema di arachidi 20, tamari o salsa di soia 10 ml e limone 10 ml. | 12 / 30 |
-| `gallette` · 6 | Spuntino, Zero cucina | Gallette di riso 40, crema di arachidi 22 e confettura 25. Preparare subito prima di servire. | 3 / 3 |
-| `mele-calde` · 4 | Spuntino, Con calma | Mela 160, frutta a guscio 18 e bevanda vegetale 90 ml. Tostare la frutta a guscio e cuocere la mela in padella. | 7 / 12 |
+| `riso-tofu` · 12 | Pranzo o cena, Con calma | Basmati secco 85, tofu 150, carote o broccoli cotti 160, crema di arachidi 20, tamari o salsa di soia 10 ml e limone 10 ml. | 12 / 30 |
+| `gallette` · 8 | Spuntino, Zero cucina | Gallette di riso 40, crema di arachidi 22 e confettura 25. Preparare subito prima di servire. | 3 / 3 |
+| `mele-calde` · 12 | Spuntino, Con calma | Mela 160, frutta a guscio 18 e bevanda vegetale 90 ml. Tostare la frutta a guscio e cuocere la mela in padella. | 7 / 12 |
 | `insalata-cereali` · 12 | Pranzo o cena, Zero cucina | Cereale già cotto 240, legumi sgocciolati 160, pomodorini 120, limone 12 ml e olio 7. | 5 / 5–7 |
 | `riso-mais` · 12 | Pranzo o cena, Zero cucina | Riso da riscaldare 200, legumi sgocciolati 150, mais 100, tahina 20 e limone 12 ml. | 5 / 7 |
 | `panino-hummus` · 12 | Pranzo o cena, Zero cucina | Pane 125, hummus 100, pomodorini 90, carote 75 e insalata già lavata 25. | 5 / 5 |
 | `panino-burger` · 12 | Pranzo o cena, Veloce | Pane 110, burger di soia 110 da cuocere, hummus 50, pomodorini 90 e insalata 35. | 5 / 15 |
 | `pasta-hummus` · 12 | Pranzo o cena, Veloce | Pasta secca 95, hummus 75, pomodorini 90 e limone 8 ml. Stemperare con acqua di cottura. | 5 / 15–20 |
 | `patate-legumi` · 4 | Pranzo o cena, Con calma | Patate 300, legumi 160, pomodoro 150, soffritto 35 e olio 8. Patate a dadini in umido. | 12 / 40 |
-| `riso-legumi` · 8 | Pranzo o cena, Con calma | Riso 85, legumi cotti 150, verdure 140, pomodoro 120, soffritto 35 e olio 8. | 10 / 30 |
+| `riso-legumi` · 12 | Pranzo o cena, Con calma | Riso 85, legumi cotti 150, verdure 140, pomodoro 120, soffritto 35 e olio 8. | 10 / 30 |
 | `insalata-patate` · 8 | Pranzo o cena, Zero cucina | Patate cotte al rosmarino 250 da riscaldare, legumi sgocciolati 150, fagiolini cotti 130 e limone 12 ml. | 5 / 10 |
 
-Alle 25 si aggiungono quattro tecniche della dispensa che riescono anche con i soli prodotti Base: `pasta-pomodoro`, `pasta-ragu-secco`, `zuppa` e `frutta-crema`. Dosi e tempi sono nella [guida alle scorte](CUCINA_CON_LE_SCORTE.md#tecniche-aggiuntive-per-le-scorte). Nel menù settimanale richiedono tutti gli ingredienti e servono a riempire le catene con pochi prodotti.
+Alle 27 si aggiungono quattro tecniche della dispensa che riescono anche con i soli prodotti Base: `pasta-pomodoro`, `pasta-ragu-secco`, `zuppa` e `frutta-crema`. Dosi e tempi sono nella [guida alle scorte](CUCINA_CON_LE_SCORTE.md#tecniche-aggiuntive-per-le-scorte). Nel menù settimanale richiedono tutti gli ingredienti e servono a riempire le catene con pochi prodotti.
 
 Zero cucina ammette l’assemblaggio e il riscaldamento. Per i cereali precotti riconosciuti come da riscaldare si aggiungono due minuti al totale e un passaggio nelle istruzioni. Veloce comprende anche Zero cucina. Qualsiasi comprende tutte le modalità. La presenza di una tecnica richiede che ogni ruolo obbligatorio trovi un prodotto utilizzabile. Un cereale pronto e uno secco si riconoscono separatamente. Per orzo e avena in chicchi pronti da consumare freddi si possono usare le buste verificate. Il mix di tre cereali richiede il riscaldamento. La dicitura «al vapore» da sola non rende le patate pronte da servire. Vedi i [riscontri sulle confezioni](FONTI_RICETTE.md#riscontri-sulle-confezioni).
 
@@ -53,7 +55,7 @@ Zero cucina ammette l’assemblaggio e il riscaldamento. Per i cereali precotti 
 - I vincoli di un singolo ruolo si applicano prima del limite di ricerca. Un pane aromatizzato con pomodori e rosmarino può entrare nelle tartine e rimane escluso dalle preparazioni dolci. Una lista di ingredienti troncata o l’indicazione di un prodotto surgelato esclude l’impiego a freddo. Il soffritto surgelato ha un ruolo specifico nelle preparazioni cotte.
 - Per ruolo e gruppo di sapore si considerano al massimo quattro prodotti. Prima si separano disponibilità ed esclusioni, poi si privilegiano etichette diverse all’interno di ogni livello. Così una serie di granole al cacao non nasconde il solo cereale compatibile con il mango. Una seconda confezione può servire dopo un voto negativo sulla variante, per un cambio o per completare una porzione con le sole scorte.
 - La graduatoria tiene conto di negozi, voti, scorte utilizzabili, urgenza, eventuale superamento del budget, obiettivo proteico confermato, data d’ingresso e ID stabile. A condizioni equivalenti si favorisce un prodotto che riduca il deficit di proteine per kcal. Il valore per l’intero pasto e la settimana viene valutato dal planner.
-- Per la bowl si prova al massimo un tipo di edamame e si mantiene la possibilità di ometterlo. Le varianti vengono deduplicate per combinazione di etichette e limitate a 12 per famiglia. Con 25 famiglie il limite è 300 candidati dinamici per la settimana. La ricerca può omettere ulteriori soluzioni valide.
+- Per la bowl si prova al massimo un tipo di edamame e si mantiene la possibilità di ometterlo. Le varianti vengono deduplicate per combinazione di etichette e limitate a 12 per famiglia. Con 31 famiglie il limite è 372 varianti. Quando si indica un prodotto preciso, la confezione richiesta ha la precedenza prima di raggruppare le varianti, anche con la spesa. La ricerca può omettere ulteriori soluzioni valide.
 - Le esclusioni possono servire a spiegare un vuoto. Il planner riapplica l’idoneità, il filtro esclusivo, i voti, il tipo di pasto e il tempo. Una stella esclude, due riservano la scelta ai casi senza alternative migliori. Lo scambio automatico evita l’ID corrente. La modalità con sole scorte controlla ogni quantità dopo gli arrotondamenti e consente prodotti già posseduti di altri negozi.
 - Per il ruolo di cereale già cotto, se una busta intera copre almeno il 90% della quantità indicata e pesa meno della dose iniziale, la quantità di partenza coincide con la busta. Per esempio, un’insalata può partire da 220 g di orzo usando una sola busta, evitando di aprirne due per 240 g. La regola richiede un peso intero in grammi e non si applica ai cereali secchi.
 - Con obiettivi confermati il planner prova anche porzioni adattate. Per le varianti dinamiche ogni ingrediente resta fra il 70% e il 130% della quantità iniziale. Porridge, biscotti, french toast e pasta al pesto conservano un fattore comune prima dell’arrotondamento per proteggere consistenza e proporzioni. I pezzi riconosciuti come interi rimangono tali. Con le sole scorte si può ridurre la porzione anche prima della conferma del profilo.
@@ -93,13 +95,17 @@ Il riempimento di una settimana parziale conserva ciò che è già presente, com
 
 ## Risultati riproducibili
 
-Dalla radice del progetto, dopo la preparazione dell’ambiente di test isolato, eseguire le due prove. Sono locali, senza accesso al database o a servizi esterni.
+Il 24 dicembre 2026, `DynamicRecipes.candidates(Kitchen.catalog("catalog"), Kitchen.initial())` ha prodotto 328 varianti di 31 famiglie con 107 prodotti distinti, 91 dei quali assenti dal ricettario curato. Per la prova sui singoli prodotti e sui menù effettivamente scelti vedi [Verifica dell’archivio Open Food Facts](MENU.md#verifica-dellarchivio-open-food-facts).
+
+Per ripetere le prove con le scorte, dalla radice del progetto dopo la preparazione dell’ambiente di test isolato:
 
 ```sh
 MIX_ENV=test mix run --no-start scripts/verify_pantry.exs --scale --diagnose --products --additions
 ```
 
-Lo script settimanale, ora rimosso, usa 631 prodotti e 62 ricette curate. Confronto con `7ad0907` rieseguito con lo stesso metodo, usando per ogni revisione il suo codice e i relativi dati. Cambiano anche le schede e i negozi, quindi il confronto misura l’effetto dell’insieme delle modifiche. I profili sono sintetici e servono unicamente a testare il software.
+### Confronto storico del 22 dicembre
+
+Lo script settimanale, ora rimosso, usava 631 prodotti e 62 ricette curate. Confronto con `7ad0907` rieseguito con lo stesso metodo, usando per ogni revisione il suo codice e i relativi dati. Cambiano anche le schede e i negozi, quindi il confronto misura l’effetto dell’insieme delle modifiche. I profili sono sintetici e servono unicamente a testare il software.
 
 | Menù con `Kitchen.initial()` | Tecniche | Varianti | Prodotti distinti | Di cui assenti nel ricettario curato |
 |---|---:|---:|---:|---:|

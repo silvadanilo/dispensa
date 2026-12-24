@@ -175,7 +175,21 @@ defmodule Dispensa.Discovery.Screen do
 
   def admit(f), do: admit(f, if(unlisted?(f), do: f["evidence"], else: "ingredients"))
 
-  defp admit(f, evidence) do
+  # Only the offline join can verify a page without a valid GTIN. That page
+  # remains addressable by URL and ID, never by scanning or receipt matching.
+  def admit_archive(%{"archive" => true, "id" => "off-" <> code} = f) do
+    reference =
+      is_nil(f["barcode"]) and f["source"] == "https://it.openfoodfacts.org/product/" <> code
+
+    evidence =
+      if f["vegan_label"] == true and f["ingredients"] == "" and is_binary(f["vegan_mark"]),
+        do: "label",
+        else: if(unlisted?(f), do: f["evidence"], else: "ingredients")
+
+    admit(f, evidence, reference)
+  end
+
+  defp admit(f, evidence, reference \\ false) do
     ingredients = f["ingredients"]
     {verdict, _} = Barcode.classify(ingredients)
 
@@ -200,7 +214,7 @@ defmodule Dispensa.Discovery.Screen do
       not valid_macros?(f) or f["unit"] not in ["g", "ml"] ->
         :review
 
-      not is_binary(Barcode.normalize(f["barcode"])) ->
+      not reference and not is_binary(Barcode.normalize(f["barcode"])) ->
         :review
 
       verdict != "compatible" and f["vegan_label"] != true and f["analysed"] != true ->

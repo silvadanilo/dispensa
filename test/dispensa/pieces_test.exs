@@ -74,6 +74,47 @@ defmodule Dispensa.PiecesTest do
     assert items["cotolette-vemondo"] == 100
   end
 
+  test "strict shops limit both the alternatives and their portions", %{kitchen: kitchen} do
+    id = "cotolette-vemondo"
+    items = %{"tempeh" => 300}
+    strict = put_in(kitchen.body["stores"]["strict"], true)
+    short = put_in(strict.body["stock"][id], 50)
+    enough = put_in(strict.body["stock"][id], 100)
+
+    refute id in Pieces.choices(short, items, "tempeh", ["tempeh", id])
+    assert id in Pieces.choices(enough, items, "tempeh")
+    assert Pieces.replace(enough, items, "tempeh", id) == %{id => 100}
+    assert Pieces.replace(kitchen, items, "tempeh", id) == %{id => 200}
+  end
+
+  test "manual additions start with the serving printed on the label", %{kitchen: kitchen} do
+    for {id, grams} <- [{"off-4335619023314", 75}, {"off-8003440136744", 4}] do
+      assert Pieces.add(kitchen, %{}, id)[id] == grams
+      assert Dispensa.Happened.from_label(kitchen.foods[id], 2, nil).qty == grams * 2
+      assert Dispensa.Happened.from_label(kitchen.foods[id], 2, 20).qty == 20
+    end
+  end
+
+  test "changing a piece preserves the accompaniments of cold soup and salad", %{kitchen: kitchen} do
+    soup = "off-8055118488006"
+    avocado = "off-2017360001682"
+    grated = "off-4335619280786"
+    items = %{soup => 150, "ceci" => 180, "pane" => 65}
+    proteins = Pieces.choices(kitchen, items, "ceci", ["ceci", "tofu-affumicato"])
+    assert Enum.any?(proteins, &(Bands.info(kitchen.foods[&1]).role == :edamame))
+
+    for id <- proteins,
+        do: assert(Bands.info(kitchen.foods[id]).role in [:legume, :pulse, :edamame])
+
+    refute "tofu-affumicato" in proteins
+    assert Pieces.additions(kitchen, items, "T") == []
+
+    salad = %{avocado => 60, "ceci" => 180, "insalata" => 60, "pane" => 65}
+    refute "broccoli" in Pieces.choices(kitchen, salad, "insalata", ["insalata", "broccoli"])
+    refute grated in Pieces.choices(kitchen, salad, avocado, [avocado, grated])
+    refute "pasta" in Pieces.choices(kitchen, salad, "pane", ["pane", "pasta"])
+  end
+
   test "the search by hand finds singular and plural", %{kitchen: kitchen} do
     found = fn query ->
       %{query: query, foods: kitchen.foods, draft: %{}, body: kitchen.body}

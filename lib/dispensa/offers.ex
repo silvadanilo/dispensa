@@ -45,17 +45,23 @@ defmodule Dispensa.Offers do
     week = Kitchen.week_id(date)
     day = Date.day_of_week(date) - 1
     limit = Times.limit(Kitchen.meal_mode(body, week, {day, slot}))
-    stock = at_home(body, foods, date, today)
-    says = if words(ask.query) == [], do: %{}, else: said(foods)
-    words = words(ask.query, Map.values(says) ++ for({_, r} <- recipes, do: plain(r["name"])))
+    available = for_meal(body, foods, recipes, date, slot, today)
+    stock = Stock.with_staples(available)
+    words = words(ask.query)
+    says = if words == [], do: %{}, else: said(foods)
     free? = ask.with != [] or words != []
     asked? = &asked?(&1, ask.with, words, says)
+
+    shopping? = fn dish ->
+      missing = lacking(dish.parts, stock)
+      missing != [] and not Enum.any?(missing, &Stores.stock_only?(foods[&1], body["stores"]))
+    end
 
     # A dish has at least one product for each word.
     groups =
       Enum.map(ask.with, &MapSet.new([&1])) ++
         for word <- words do
-          for {id, text} <- says, String.contains?(text, word), into: MapSet.new(), do: id
+          for {id, text} <- says, Finder.has?(text, word), into: MapSet.new(), do: id
         end
 
     searches = [
@@ -66,7 +72,7 @@ defmodule Dispensa.Offers do
         ),
       shop:
         if(not ask.home,
-          do: [count: @shop, only: &(asked?.(&1) and not stocked?(&1.parts, stock))]
+          do: [count: @shop, only: &(asked?.(&1) and shopping?.(&1))]
         )
     ]
 
@@ -79,6 +85,13 @@ defmodule Dispensa.Offers do
           options = Keyword.merge(common, options)
 
           key = Kitchen.key({day, slot})
+          # A pantry search can size the serving to what is left. A search
+          # with shopping already reserves the locked meals in Menu.
+          body =
+            if options[:home] && body["stores"]["strict"],
+              do: %{body | "stock" => available},
+              else: body
+
           {list, Kitchen.ideas(body, week, key, foods, recipes, today, options)}
         end,
         timeout: :infinity
@@ -138,23 +151,20 @@ defmodule Dispensa.Offers do
     for word <- Finder.words(query), String.length(word) > 2, word not in @joining, do: word
   end
 
-  # One carrot is found among the carrots: a word that nobody wrote like that
-  # loses its last letter.
-  defp words(query, texts) do
-    for word <- words(query) do
-      if String.length(word) < 5 or Enum.any?(texts, &String.contains?(&1, word)),
-        do: word,
-        else: String.slice(word, 0..-2//1)
-    end
-  end
-
   defp said(foods), do: Map.new(foods, fn {id, food} -> {id, text(food)} end)
   defp plain(text), do: Finder.plain(text || "")
 
   # What a product can be called: name, brand, kind.
   defp text(food) do
     info = Bands.info(food)
-    plain("#{food["name"]} #{food["brand"]} #{info.label} #{info.family}")
+    # "Farina per pizza" makes pan bread here. A search for a pizza should
+    # still find the actual dish, not every plate with that flour.
+    name = plain(food["name"])
+
+    name =
+      if info.role == :pan_bread, do: String.replace(name, ~r/\bper pizz[ae]\b/u, ""), else: name
+
+    name <> " " <> plain("#{food["brand"]} #{info.label} #{info.family}")
   end
 
   defp asked?(dish, ids, words, says) do
@@ -162,8 +172,8 @@ defmodule Dispensa.Offers do
 
     Enum.all?(ids, &List.keymember?(dish.parts, &1, 0)) and
       Enum.all?(words, fn word ->
-        String.contains?(name, word) or
-          Enum.any?(dish.parts, fn {id, _} -> String.contains?(says[id] || "", word) end)
+        Finder.has?(name, word) or
+          Enum.any?(dish.parts, fn {id, _} -> Finder.has?(says[id] || "", word) end)
       end)
   end
 
@@ -171,6 +181,31 @@ defmodule Dispensa.Offers do
   def counted(body, foods, date, today) do
     hints = Costs.planning(body, foods, Kitchen.week_id(date), today)
     Stock.on_day(body["stock"], Date.day_of_week(date) - 1, hints)
+  end
+
+  @doc """
+  Stock available per serving for a substitution. For products that cannot
+  be bought, reserve the other meals and include a linked, unlogged lunch.
+  """
+  def for_meal(body, foods, recipes, date, slot, today) do
+    stock = counted(body, foods, date, today)
+
+    if body["stores"]["strict"] == true and slot != nil do
+      double = Kitchen.replaces_lunch?(body, date, slot)
+      selected = if double, do: [{date, slot}, Kitchen.follower(date)], else: [{date, slot}]
+      reserved = Kitchen.reserved(body, recipes, today, selected)
+      usable = if double, do: counted(body, foods, Date.add(date, 1), today), else: stock
+
+      for {id, qty} <- usable,
+          food = foods[id],
+          Stores.stock_only?(food, body["stores"]),
+          into: stock do
+        left = max(qty - (reserved[id] || 0), 0)
+        {id, if(double, do: Stock.quantity(left / 2), else: Stock.quantity(left))}
+      end
+    else
+      stock
+    end
   end
 
   @doc "What is at home for a meal of that date: the stock of `counted/4` and the staples."
@@ -203,6 +238,8 @@ defmodule Dispensa.Offers do
     |> Enum.sort()
     |> Enum.map(&elem(&1, 1))
   end
+
+  defp starter?(%{role: :small_pasta}, slot) when slot in @main, do: true
 
   defp starter?(info, slot) when slot in @main,
     do: info.band in ~w(P V B U) and Plates.role?(info.role)
@@ -239,11 +276,12 @@ defmodule Dispensa.Offers do
     shops = if body["stores"]["strict"] == true, do: body["stores"]["preferred"], else: []
 
     # A shop cannot explain an empty search when another word is unknown.
-    Enum.reduce_while(words(query, Map.values(says)), nil, fn word, reason ->
+    Enum.reduce_while(words(query), nil, fn word, reason ->
       found =
-        for {id, text} <- says, String.contains?(text, word) do
-          food = foods[id]
-
+        for {id, text} <- says,
+            Finder.has?(text, word),
+            food = foods[id],
+            is_nil(food["duplicate_of"]) and Planner.suggestible_food?(id, food) do
           cond do
             body["ratings"][id] == 1 or id in avoided -> :never
             (body["stock"][id] || 0) > 0 -> :free
