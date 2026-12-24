@@ -47,10 +47,20 @@ defmodule Dispensa.Discovery.ArchivePlants do
 
     foods = Enum.count(words, &MapSet.member?(@plant_words, &1))
 
-    foods in 1..3 and Enum.all?(words, &MapSet.member?(@words, &1)) and
+    whole?(name) and foods in 1..3 and Enum.all?(words, &MapSet.member?(@words, &1)) and
       not Enum.any?(words, &(&1 in ~w(latte bevanda insalata curry))) and
       not (("burro" in words or "pasta" in words) and foods == 0)
   end
 
   def named?(_), do: false
+
+  # "41% papaya" says nothing about the other 59%. "100% mela" is the whole food.
+  defp whole?(name) do
+    ~r/(\d+(?:[.,]\d+)?)\s*%|%\s*(\d+(?:[.,]\d+)?)/u
+    |> Regex.scan(name)
+    |> Enum.all?(fn match ->
+      {share, _} = match |> List.last() |> String.replace(",", ".") |> Float.parse()
+      share == 100.0
+    end)
+  end
 end

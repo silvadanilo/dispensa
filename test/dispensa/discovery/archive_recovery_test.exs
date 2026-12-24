@@ -112,6 +112,17 @@ defmodule Dispensa.Discovery.ArchiveRecoveryTest do
     assert food["nutrition_note"] =~ "Lista degli ingredienti assente"
   end
 
+  test "a partial percentage in the name never proves a single plant" do
+    bare = %{"ingredients_text" => nil, "unknown_ingredients_n" => nil, "ingredients_n" => nil}
+
+    assert {:ok, _, %{rules: rules}} = read(Map.put(bare, "product_name", "100% papaya"))
+    assert :named_plant in rules
+
+    for name <- ["41% papaya", "Papaya 41 %", "Gallette di lenticchie 99,5%", "Mango % 60"] do
+      assert :no_ingredients in refused(Map.put(bare, "product_name", name)), name
+    end
+  end
+
   test "a certified mark covers one name, never a different variant" do
     mark = ["en:vegan", "en:european-vegetarian-union-vegan"]
     same = Map.put(unlisted("Triangolini MAIS", mark), "product_name_it", "triangolini mais")
