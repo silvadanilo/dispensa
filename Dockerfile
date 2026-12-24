@@ -16,7 +16,25 @@ COPY lib lib
 COPY priv priv
 COPY config/runtime.exs config/
 COPY rel rel
-RUN mix assets && mix release
+# Only reuse a completed build with matching dependencies and toolchain.
+# Git archives may contain old timestamps, including on a revert. Let Mix
+# compare source and external resource digests against the previous build.
+RUN --mount=type=cache,id=dispensa-prod,target=/cache,sharing=locked \
+    set -eu; \
+    elixir --version > /tmp/build-inputs; \
+    sha256sum mix.exs mix.lock config/*.exs >> /tmp/build-inputs; \
+    if cmp -s /tmp/build-inputs /cache/build-inputs \
+       && [ -d /cache/dispensa ] \
+       && [ "$(stat -c %Y /cache/build-inputs)" -lt "$(date +%s)" ]; then \
+      cp -a /cache/dispensa _build/prod/lib/; \
+    fi; \
+    find lib priv -type f -exec touch {} +; \
+    mix assets; \
+    mix release; \
+    rm -f /cache/build-inputs; \
+    rm -rf /cache/dispensa; \
+    cp -a _build/prod/lib/dispensa /cache/; \
+    cp /tmp/build-inputs /cache/
 
 FROM debian:bookworm-20250630-slim
 

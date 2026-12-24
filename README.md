@@ -319,6 +319,8 @@ git remote add dokku "dokku@${DOKKU_HOST:?}:dispensa"
 git push dokku HEAD:master
 ```
 
+Il [Dockerfile](Dockerfile) richiede BuildKit. La cache locale del builder riusa la compilazione di Dispensa quando le versioni di Elixir ed Erlang, le dipendenze e la configurazione coincidono. Mix controlla i sorgenti e le risorse esterne anche durante un revert.
+
 Dokku esegue `/app/bin/migrate` in predeploy tramite [app.json](app.json). Il processo web avvia `/app/bin/server`. Dokku verifica `/health` (incluso controllo connessione PostgreSQL) prima di inviare traffico al nuovo container. I valori predefiniti sono `PORT=5000` e `POOL_SIZE=10`.
 
 Dopo il primo push abilita HTTPS sulla VPS. Imposta `ACME_EMAIL` per il certificato e verifica che sia previsto il rinnovo automatico.
