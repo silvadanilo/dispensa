@@ -367,6 +367,7 @@
             phx-click="draft-step"
             phx-value-id={piece.id}
             phx-value-dir="down"
+            data-repeat
             aria-label={"Meno #{label(piece.food, piece.info)}"}
           >
             <.icon name="minus" />
@@ -386,6 +387,7 @@
             phx-click="draft-step"
             phx-value-id={piece.id}
             phx-value-dir="up"
+            data-repeat
             aria-label={"Più #{label(piece.food, piece.info)}"}
           >
             <.icon name="plus" />

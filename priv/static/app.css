@@ -122,6 +122,7 @@ a.sr-only:focus{position:fixed;inset:8px auto auto 8px;z-index:50;width:auto;hei
 .chip.quiet[aria-pressed=true],.chip.quiet:has(input:checked){background:var(--fill)}
 .round{flex:none;width:46px;height:46px;border-radius:23px;display:grid;place-items:center}
 .round svg{width:24px;height:24px}
+button[data-repeat]{user-select:none;-webkit-touch-callout:none}
 .toggle{display:flex;flex:none;border:1.5px solid var(--ink);border-radius:22px;overflow:hidden}
 .toggle>*{display:inline-flex;align-items:center;min-height:42px;padding:0 14px;font-size:15px;font-weight:600;font-stretch:88%;text-decoration:none}
 .toggle>[aria-pressed=true],.toggle>[aria-current=page]{background:var(--fill);color:var(--on-fill)}
@@ -140,6 +141,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline-offset:0
 .fields{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr))}
 .fields>*{min-width:0}
 input[type=date]{appearance:none}
+input[type=search]::-webkit-search-cancel-button{cursor:pointer}
 .check{display:flex;align-items:flex-start;gap:12px;font-size:15px;font-weight:400;line-height:1.4;cursor:pointer}
 .check input{flex:none;width:26px;height:26px;margin:0;accent-color:var(--fill)}
 .switch{width:100%;min-height:56px;display:flex;align-items:center;gap:16px;text-align:left}
@@ -206,7 +208,13 @@ input[type=date]{appearance:none}
   display:grid;gap:14px;align-content:start;grid-template-columns:minmax(0,1fr);grid-auto-rows:max-content;
   animation:up .26s cubic-bezier(.2,.8,.2,1);
 }
-.sheet header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.sheet>[role=dialog]::before{
+  content:"";display:block;width:38px;height:4px;border-radius:2px;background:var(--dim);opacity:.45;
+  margin:-10px auto 0;
+}
+.sheet>[role=dialog].dragging{will-change:transform}
+.sheet header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;touch-action:none;user-select:none;cursor:grab}
+.sheet>[role=dialog].dragging header{cursor:grabbing}
 .sheet header .round{margin:-6px -8px 0 0}
 @keyframes up{from{transform:translateY(40%);opacity:.4}}
 @keyframes fade{from{opacity:0}}
@@ -282,6 +290,8 @@ h1+.menu{margin-top:18px}
   .toast{inset:auto auto 24px 136px;margin:0;min-width:380px}
   .sheet{justify-content:center}
   .sheet>[role=dialog]{border-radius:26px;max-height:calc(100dvh - 80px)}
+  .sheet>[role=dialog]::before{display:none}
+  .sheet header{cursor:default}
 }
 @media(prefers-reduced-motion:reduce){
   *,::before,::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}

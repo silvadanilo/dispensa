@@ -4,6 +4,9 @@ const focusables = root => [...root.querySelectorAll(
   'button:not(:disabled),a[href],input:not(:disabled):not([type=hidden]),select:not(:disabled),textarea:not(:disabled),summary,[tabindex]:not([tabindex="-1"])'
 )].filter(el => !el.closest('[hidden]') && !(el.closest('details:not([open])') && !el.closest('summary')))
 
+const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+const haptic = () => { if (!still() && navigator.vibrate) navigator.vibrate(10) }
+
 // One hook for the shell of every screen: sheets, the Back button, notices.
 const Shell = {
   mounted() {
@@ -20,37 +23,78 @@ const Shell = {
     }
     window.addEventListener('popstate', this.onPop)
     this.onKey = event => {
-      if (!this.panel || event.key !== 'Tab') return
-      const focus = focusables(this.panel)
-      if (!focus.length) return
-      const first = focus[0], last = focus.at(-1)
-      if (!this.panel.contains(document.activeElement)) {
-        event.preventDefault()
-        first.focus()
-      } else if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault()
-        last.focus()
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault()
-        first.focus()
+      if (this.panel && event.key === 'Tab') {
+        const focus = focusables(this.panel)
+        if (!focus.length) return
+        const first = focus[0], last = focus.at(-1)
+        if (!this.panel.contains(document.activeElement)) {
+          event.preventDefault()
+          first.focus()
+        } else if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault()
+          last.focus()
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault()
+          first.focus()
+        }
+        return
+      }
+      if (!this.panel && event.key === 'Escape') {
+        const toast = this.el.querySelector('[data-toast=error], [data-toast=info]')
+        if (toast) {
+          const kind = toast.dataset.toast
+          this.pushEvent('dismiss', kind ? {kind} : {})
+          return
+        }
+        const moving = this.el.querySelector('button[phx-click=move][aria-pressed=true]')
+        if (moving) moving.click()
+        return
+      }
+      if ((event.metaKey || event.ctrlKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'z') {
+        const active = document.activeElement
+        if (active && (active.matches('input, textarea, select') || active.isContentEditable)) return
+        const undo = this.el.querySelector('[data-toast=info] button[phx-click=undo]')
+        if (undo) {
+          event.preventDefault()
+          undo.click()
+        }
       }
     }
     document.addEventListener('keydown', this.onKey)
+    this.onVisible = () => this.syncWakeLock()
+    document.addEventListener('visibilitychange', this.onVisible)
     this.initToastSwipe()
+    this.initSheetSwipe()
+    this.initRepeat()
+    this.initUX()
     this.updatePanel()
   },
   updated() { this.updatePanel() },
   destroyed() {
     window.removeEventListener('popstate', this.onPop)
     document.removeEventListener('keydown', this.onKey)
+    document.removeEventListener('visibilitychange', this.onVisible)
     this.el.removeEventListener('pointerdown', this.onToastDown)
     this.el.removeEventListener('click', this.onToastClick, true)
     window.removeEventListener('pointermove', this.onToastMove)
     window.removeEventListener('pointerup', this.onToastUp)
     window.removeEventListener('pointercancel', this.onToastCancel)
+    this.el.removeEventListener('pointerdown', this.onSheetDown)
+    window.removeEventListener('pointermove', this.onSheetMove)
+    window.removeEventListener('pointerup', this.onSheetUp)
+    window.removeEventListener('pointercancel', this.onSheetCancel)
+    this.stopRepeat()
+    this.el.removeEventListener('pointerdown', this.onRepeatDown)
+    this.el.removeEventListener('click', this.onRepeatClick, true)
+    this.el.removeEventListener('contextmenu', this.onRepeatMenu)
+    this.el.removeEventListener('click', this.onUXClick)
+    this.el.removeEventListener('submit', this.onSearchSubmit)
+    this.el.removeEventListener('keydown', this.onSearchKey)
+    this.releaseWakeLock()
     clearTimeout(this.releaseTimer)
     clearTimeout(this.timer)
     clearTimeout(this.swipeTimer)
+    clearTimeout(this.sheetTimer)
     document.body.style.overflow = ''
   },
   initToastSwipe() {
@@ -97,6 +141,7 @@ const Shell = {
         toast.dataset.dismissing = 'yes'
         toast.classList.remove('dragging')
         toast.style.pointerEvents = 'none'
+        haptic()
         clearTimeout(this.timer)
         const send = () => {
           if (toast.dataset.dismissed) return
@@ -188,6 +233,220 @@ const Shell = {
     this.el.addEventListener('pointerdown', this.onToastDown)
     this.el.addEventListener('click', this.onToastClick, true)
   },
+  initSheetSwipe() {
+    this.sheetDrag = null
+    const reset = (dialog, veil, animate) => {
+      if (!dialog?.isConnected) return
+      dialog.classList.remove('dragging')
+      if (!animate || still()) {
+        dialog.style.transition = ''
+        dialog.style.transform = ''
+        if (veil) { veil.style.transition = ''; veil.style.opacity = '' }
+        return
+      }
+      dialog.style.transition = 'transform .22s cubic-bezier(.2,.8,.2,1)'
+      dialog.style.transform = ''
+      if (veil) { veil.style.transition = 'opacity .22s ease'; veil.style.opacity = '' }
+      clearTimeout(this.sheetTimer)
+      this.sheetTimer = setTimeout(() => {
+        if (dialog.isConnected && !dialog.dataset.closing) {
+          dialog.style.transition = ''
+          if (veil) veil.style.transition = ''
+        }
+      }, 230)
+    }
+    const finish = (cancelled) => {
+      const s = this.sheetDrag
+      if (!s) return
+      this.sheetDrag = null
+      window.removeEventListener('pointermove', this.onSheetMove)
+      window.removeEventListener('pointerup', this.onSheetUp)
+      window.removeEventListener('pointercancel', this.onSheetCancel)
+      const {dialog, veil, dy, dragged, startedAt, height} = s
+      if (!dialog.isConnected) return
+      if (!dragged) return
+      const elapsed = Math.max(Date.now() - startedAt, 1)
+      const shouldClose = !cancelled && (dy > Math.min(height * 0.25, 110) || (dy > 32 && dy / elapsed > 0.45))
+      if (shouldClose) {
+        const closeEvent = dialog.getAttribute('phx-window-keydown') || 'close'
+        dialog.dataset.closing = 'yes'
+        dialog.classList.remove('dragging')
+        haptic()
+        const send = () => {
+          if (dialog.dataset.closed) return
+          dialog.dataset.closed = 'yes'
+          this.pushEvent(closeEvent, {})
+        }
+        if (still()) { send(); return }
+        dialog.style.transition = 'transform .2s ease-out'
+        dialog.style.transform = 'translateY(100%)'
+        if (veil) { veil.style.transition = 'opacity .2s ease-out'; veil.style.opacity = '0' }
+        dialog.addEventListener('transitionend', send, {once: true})
+        clearTimeout(this.sheetTimer)
+        this.sheetTimer = setTimeout(send, 230)
+      } else {
+        reset(dialog, veil, true)
+      }
+    }
+    this.onSheetMove = event => {
+      const s = this.sheetDrag
+      if (!s || event.pointerId !== s.pointerId) return
+      const dx = event.clientX - s.startX
+      const dy = event.clientY - s.startY
+      if (!s.dragged) {
+        if (Math.hypot(dx, dy) < 10) return
+        if (dy <= 0 || dy < Math.abs(dx) * 1.2 || (!s.inHeader && s.dialog.scrollTop > 0)) {
+          this.sheetDrag = null
+          window.removeEventListener('pointermove', this.onSheetMove)
+          window.removeEventListener('pointerup', this.onSheetUp)
+          window.removeEventListener('pointercancel', this.onSheetCancel)
+          return
+        }
+        s.dragged = true
+        s.startedAt = Date.now()
+        s.dialog.classList.add('dragging')
+        s.dialog.style.transition = 'none'
+        if (s.veil) s.veil.style.transition = 'none'
+        try { s.dialog.setPointerCapture(event.pointerId) } catch {}
+      }
+      const y = Math.max(0, dy)
+      s.dy = y
+      s.dialog.style.transform = `translateY(${y}px)`
+      if (s.veil) s.veil.style.opacity = String(Math.max(0.15, 1 - y / 300))
+    }
+    this.onSheetUp = event => {
+      if (this.sheetDrag && event.pointerId === this.sheetDrag.pointerId) finish(false)
+    }
+    this.onSheetCancel = event => {
+      if (this.sheetDrag && event.pointerId === this.sheetDrag.pointerId) finish(true)
+    }
+    this.onSheetDown = event => {
+      if (event.button && event.button !== 0) return
+      const dialog = event.target.closest('.sheet > [role=dialog]')
+      if (!dialog || dialog.dataset.closing) return
+      const inHeader = !!event.target.closest('.sheet > [role=dialog] > header')
+      if (event.target.closest('button, a, input, textarea, select')) return
+      if (!inHeader && dialog.scrollTop > 0) return
+      const veil = dialog.closest('.sheet')?.querySelector('.veil')
+      this.sheetDrag = {
+        dialog,
+        veil,
+        inHeader,
+        pointerId: event.pointerId,
+        startX: event.clientX,
+        startY: event.clientY,
+        dy: 0,
+        dragged: false,
+        startedAt: Date.now(),
+        height: dialog.getBoundingClientRect().height || 400
+      }
+      window.addEventListener('pointermove', this.onSheetMove)
+      window.addEventListener('pointerup', this.onSheetUp)
+      window.addEventListener('pointercancel', this.onSheetCancel)
+    }
+    this.el.addEventListener('pointerdown', this.onSheetDown)
+  },
+  initRepeat() {
+    this.repeat = null
+    this.suppressRepeatClick = false
+    this.stopRepeat = () => {
+      if (!this.repeat) return
+      const {didRepeat} = this.repeat
+      clearTimeout(this.repeat.delay)
+      clearInterval(this.repeat.interval)
+      window.removeEventListener('pointerup', this.onRepeatEnd)
+      window.removeEventListener('pointercancel', this.onRepeatEnd)
+      this.repeat = null
+      if (didRepeat) {
+        this.suppressRepeatClick = true
+        setTimeout(() => { this.suppressRepeatClick = false }, 0)
+      }
+    }
+    this.onRepeatEnd = () => this.stopRepeat()
+    this.onRepeatDown = event => {
+      if (event.button && event.button !== 0) return
+      const btn = event.target.closest('button[data-repeat]:not(:disabled)')
+      if (!btn) return
+      this.stopRepeat()
+      const state = {btn, didRepeat: false, delay: null, interval: null}
+      const step = () => {
+        if (!btn.isConnected || btn.disabled) return this.stopRepeat()
+        state.didRepeat = true
+        btn.click()
+      }
+      state.delay = setTimeout(() => {
+        step()
+        if (this.repeat === state) state.interval = setInterval(step, 130)
+      }, 420)
+      this.repeat = state
+      window.addEventListener('pointerup', this.onRepeatEnd)
+      window.addEventListener('pointercancel', this.onRepeatEnd)
+      btn.addEventListener('pointerleave', this.onRepeatEnd, {once: true})
+    }
+    this.onRepeatClick = event => {
+      if (!this.suppressRepeatClick || !event.target.closest('button[data-repeat]')) return
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      this.suppressRepeatClick = false
+    }
+    this.onRepeatMenu = event => {
+      if (event.target.closest('button[data-repeat]')) event.preventDefault()
+    }
+    this.el.addEventListener('pointerdown', this.onRepeatDown)
+    this.el.addEventListener('click', this.onRepeatClick, true)
+    this.el.addEventListener('contextmenu', this.onRepeatMenu)
+  },
+  initUX() {
+    // Active tab returns to top; key actions give subtle Android haptics.
+    this.onUXClick = event => {
+      const tab = event.target.closest('.tabs a[aria-current=page]')
+      if (tab && tab.pathname === location.pathname && tab.search === location.search && window.scrollY > 8) {
+        event.preventDefault()
+        event.stopPropagation()
+        window.scrollTo({top: 0, behavior: still() ? 'instant' : 'smooth'})
+        return
+      }
+      if (event.target.closest('.shop-tick, button[phx-click=done]')) haptic()
+    }
+    // Dismiss mobile keyboard after pressing Search so results underneath stay readable.
+    this.onSearchSubmit = event => {
+      if (!event.target.matches('form[role=search]')) return
+      event.target.querySelector('input[type=search]')?.blur()
+    }
+    this.onSearchKey = event => {
+      if (event.key !== 'Enter') return
+      const input = event.target
+      if (!input?.matches?.('input[type=search]') || input.closest('form[role=search]')) return
+      event.preventDefault()
+      input.blur()
+    }
+    this.el.addEventListener('click', this.onUXClick)
+    this.el.addEventListener('submit', this.onSearchSubmit)
+    this.el.addEventListener('keydown', this.onSearchKey)
+  },
+  syncWakeLock() {
+    const want = !document.hidden && !!this.el.querySelector('#ricetta, [data-keep-awake]')
+    if (want && !this.wakeLock && !this.wakePending && navigator.wakeLock) {
+      this.wakePending = true
+      navigator.wakeLock.request('screen').then(sentinel => {
+        this.wakePending = false
+        if (document.hidden || !this.el.isConnected || !this.el.querySelector('#ricetta, [data-keep-awake]')) {
+          sentinel.release().catch(() => {})
+          return
+        }
+        this.wakeLock = sentinel
+        sentinel.addEventListener('release', () => { if (this.wakeLock === sentinel) this.wakeLock = null })
+      }).catch(() => { this.wakePending = false })
+    } else if (!want) {
+      this.releaseWakeLock()
+    }
+  },
+  releaseWakeLock() {
+    if (!this.wakeLock) return
+    const lock = this.wakeLock
+    this.wakeLock = null
+    lock.release().catch(() => {})
+  },
   clearToastState(toast) {
     if (!toast) return
     delete toast.dataset.dismissing
@@ -229,6 +488,13 @@ const Shell = {
       if (!next) this.releaseBack()
       this.setInert(!!next)
       if (next) {
+        delete next.dataset.closing
+        delete next.dataset.closed
+        next.classList.remove('dragging')
+        next.style.transition = ''
+        next.style.transform = ''
+        const veil = next.closest('.sheet')?.querySelector('.veil')
+        if (veil) { veil.style.transition = ''; veil.style.opacity = '' }
         if (!this.panel) this.before = document.activeElement
         next.querySelector('.close')?.focus({preventScroll: true})
       } else {
@@ -237,6 +503,7 @@ const Shell = {
       }
       this.panel = next
     }
+    this.syncWakeLock()
     const notice = this.el.querySelector('[data-toast=info]')
     const text = notice?.textContent
     if (text !== this.notice) {
@@ -252,8 +519,6 @@ const Shell = {
     }
   }
 }
-
-const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
 // A line chart: the nearest reading follows the finger, the mouse or the arrows.
 const Chart = {

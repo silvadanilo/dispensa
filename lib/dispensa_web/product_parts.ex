@@ -180,6 +180,7 @@ defmodule DispensaWeb.ProductParts do
         phx-click="stock"
         phx-value-id={@food["id"]}
         phx-value-dir="down"
+        data-repeat
         aria-label={"Togli #{@step} #{@name}"}
         disabled={@quantity <= 0}
       >
@@ -193,6 +194,7 @@ defmodule DispensaWeb.ProductParts do
         phx-click="stock"
         phx-value-id={@food["id"]}
         phx-value-dir="up"
+        data-repeat
         aria-label={"Aggiungi #{@step} #{@name}"}
       >
         <.icon name="plus" />

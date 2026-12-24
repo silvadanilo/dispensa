@@ -25,7 +25,7 @@
       <.link navigate="/importa" class="secondary">Leggi lo scontrino</.link>
     </div>
   <% else %>
-    <header class="shop-head">
+    <header class="shop-head" data-keep-awake={@count > 0}>
       <div class="shop-title">
         <h1>Spesa</h1>
         <button
