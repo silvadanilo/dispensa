@@ -17,7 +17,8 @@ defmodule Dispensa.Discovery.ArchiveRecovery do
   unit of measure or a discarded value is always declared on the card.
   """
   alias Dispensa.Barcode
-  alias Dispensa.Discovery.{ArchiveBrands, ArchiveForms, ArchivePlants, ArchiveRefusals}
+  alias Dispensa.Discovery.{ArchiveBrands, ArchiveForms, ArchivePhotos, ArchivePlants}
+  alias Dispensa.Discovery.ArchiveRefusals
 
   @doc """
   Returns `{:ok, food, facts}` or `{:error, obstacles}`. `facts` lists the
@@ -32,7 +33,8 @@ defmodule Dispensa.Discovery.ArchiveRecovery do
     nutrition = nutrition(raw, name || "", text)
     measured = if match?({:ok, _, _}, nutrition), do: elem(nutrition, 1), else: %{}
     unit = unit(raw, label, measured, name || "", text)
-    vegan = vegan(name || "", item["brand"] || label["brand"], texts, raw, words)
+    photo = ArchivePhotos.claim(item["code"], raw["last_modified_t"])
+    vegan = vegan(name || "", item["brand"] || label["brand"], texts, raw, words, photo)
     form = form(name || "", text, raw, measured, unit)
 
     obstacles =
@@ -573,7 +575,7 @@ defmodule Dispensa.Discovery.ArchiveRecovery do
   defp other_recipe?(name, texts),
     do: name =~ @pulse and texts != [] and not Enum.any?(texts, &(&1 =~ @pulses))
 
-  defp vegan(name, brand, texts, raw, words) do
+  defp vegan(name, brand, texts, raw, words, photo) do
     labels = List.wrap(raw["labels_tags"])
     tags = List.wrap(raw["ingredients_analysis_tags"])
     claimed = "en:vegan" in labels
@@ -632,6 +634,10 @@ defmodule Dispensa.Discovery.ArchiveRecovery do
       claimed && ArchiveBrands.source(brand, name) ->
         {:ok, %{"evidence" => "label"}, [:vegan_brand],
          ["Il produttore dichiara vegana tutta la linea. " <> no_list()]}
+
+      claimed && photo ->
+        {:ok, %{"evidence" => "label"}, [:vegan_photo],
+         ["Dicitura vegana letta sulla foto della confezione. " <> no_list()]}
 
       mark != nil ->
         {:error, :name_variant}

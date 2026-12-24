@@ -66,7 +66,7 @@ defmodule Dispensa.DiscoveryTest do
         assert %{"archive" => true, "evidence" => "label"} = f
 
         # Without a certified mark the card says that the list is missing.
-        assert f["nutrition_note"] =~ "ingredienti assente" or
+        assert (f["nutrition_note"] || "") =~ "ingredienti assente" or
                  f["vegan_mark"] in [
                    "V-Label Vegan",
                    "The Vegan Society",

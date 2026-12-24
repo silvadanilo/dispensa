@@ -6,6 +6,76 @@ defmodule Dispensa.Discovery.ArchiveRefusals do
   """
 
   @cards %{
+    # Second batch: vegan claim read on the package, card still not usable.
+    "0111111004488" =>
+      "cotoletta di seitan 345 kcal P36 C39: valori da prodotto quasi secco, non da cotoletta fresca",
+    "2110548006575" => "cotoletta di seitan 345 kcal P36 C39: valori da prodotto quasi secco",
+    "0806802887715" => "«Green 4» non dice che alimento sia (polvere proteica al 76%)",
+    "0806808281715" => "«Green 4» non dice che alimento sia (doppione)",
+    "0806891538130" => "«Protein» non permette di riconoscere l'alimento",
+    "0808806890722" => "crema di arachidi con sale 6 g/100 g",
+    "0810027890016" => "toast all'aglio 166 kcal C17: valori per porzione",
+    "0834633000591" => "muffin 140 kcal: valori per porzione",
+    "07835667" => "hummus 499 kcal P14 C43 G27: valori da preparato secco, non da hummus",
+    "2041100002424" => "cracker 309 kcal C33: troppo bassi per un prodotto secco",
+    "3024007824411" => "tarallini di frumento con proteine 1,6 g",
+    "4004148024450" =>
+      "integratore al carciofo registrato come «Carciofo» (confondibile con l'ortaggio)",
+    "4009831402546" => "brodo in polvere con sale 1 g",
+    "7006753663045" => "brodo vegetale 177 kcal con sale 2,2 g: sale fuori scala",
+    "8006755220023" => "brodo vegetale 177 kcal con sale 2,2 g: sale fuori scala",
+    "8006755220061" => "brodo granulare con sale 2,2 g",
+    "8003144151395" => "dado vegetale con sale 4,9 g",
+    "8006755960035" => "dado al curry con sale 0",
+    "4250424130548" => "pastiglie ai fiori di Bach",
+    "4260137743447" => "archivio «tapioca», foto sciroppo di tapioca",
+    "4260282010005" => "«MXT Energy» non riconoscibile (polvere di carboidrati)",
+    "5034795001824" => "«German style affumicato» non dice che è un formaggio vegetale",
+    "5060751080046" => "pera liofilizzata con C100 più fibre 21: somma impossibile",
+    "5208056074074" => "snack dolce alla cannella con sale 3,66 g",
+    "80003629" => "polvere proteica 130 kcal P20: valori per porzione",
+    "8001563005183" => "«DietoLinea Fibraplus» non dice che alimento sia",
+    "8002480003825" => "pangrattato secco 254 kcal C48: valori da pane fresco",
+    "8003440185445" => "fette biscottate 215 kcal C25: troppo bassi",
+    "8003486260014" => "«Dolce Benessere con proteine» non dice che alimento sia",
+    "8003486260021" => "«Dolce Benessere con proteine» non dice che alimento sia",
+    "8004763016287" => "risotto secco con proteine 0,05 g",
+    "8005028136146" => "liquirizia 152 kcal P12 C26: impossibile per caramelle di liquirizia",
+    "8007197110019" =>
+      "sfoglie croccanti di farro 281 kcal C36: troppo bassi per un prodotto secco",
+    "8012609011075" => "hummus con sale 4 g",
+    "8016323031388" => "tofu 53 kcal P5,7: meno della metà di un tofu normale",
+    "8016323031517" => "«Soiaveg» non dice che alimento sia",
+    "8016323031531" => "«Risoveg» non dice che alimento sia",
+    "8016323040410" => "«Veggirelline» non dice che alimento sia",
+    "8018072002305" => "«Grano saraceno e cannella» non dice che sono biscotti",
+    "8018072003494" => "«5 Cereali» non dice che alimento sia",
+    "8018699017485" =>
+      "nome in archivio è una categoria «Biscuits petit déjeuner», foto croissant all'albicocca",
+    "8021228902688" => "pasta secca di lenticchie 259 kcal",
+    "8031771001400" =>
+      "in archivio «Olive taggiashe», in foto focaccina alle olive (485 kcal, C60)",
+    "8050450580838" => "fette biscottate con P17 + C75 + G5.6: proteine non plausibili",
+    "8051827720093" => "in archivio penne di grano saraceno, in foto di grano monococco",
+    "8053259601124" => "«Luce canapa» non fa capire che alimento sia",
+    "8053303550637" =>
+      "solo nome del biscottificio e confezione mista: alimento non riconoscibile",
+    "8056370640492" => "cioccolato 83% con sale 2.6 g, fuori scala",
+    "8057094340637" => "tarallini secchi a 377 kcal con C44: valori troppo bassi",
+    "8057094340668" => "tarallini secchi a 362 kcal con C45: valori troppo bassi",
+    "8057094341214" => "tarallini secchi a 330 kcal con C46: valori troppo bassi",
+    "8057717890211" => "in archivio «Mari Sacchi», in foto Fettarrosto",
+    "8057741680239" => "treccine di sfoglia con sale 5.47 g (uguale alle proteine)",
+    "8057741680376" => "ventaglietti di sfoglia con C10.6 e G65: impossibile",
+    "8057741684497" => "crackers a 220 kcal, impossibile",
+    "8057741687382" => "crackers a 224 kcal con C8.7, impossibile",
+    "8058774020153" =>
+      "in archivio ragione sociale «Eurochef Italia S.P.A.», in foto tortino nocciola caffè",
+    "8058983460696" => "«Soiaveg» non fa capire che alimento sia",
+    "9416892219122" =>
+      "preparato in busta (128 g) con valori del prodotto ricostituito (113 kcal)",
+
+    # First batch.
     "8056459024069" => "la foto della confezione riporta altri carboidrati",
     "8011515953059" => "anche la tabella in foto è incongruente",
     "20634629" => "anche la tabella in foto supera 100 g",

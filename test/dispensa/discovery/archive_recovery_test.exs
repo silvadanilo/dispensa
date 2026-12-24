@@ -2,7 +2,7 @@ defmodule Dispensa.Discovery.ArchiveRecoveryTest do
   use ExUnit.Case, async: true
 
   alias Dispensa.{Bands, Discovery.ArchiveBrands, Discovery.ArchiveRefusals}
-  alias Dispensa.Discovery.{ArchiveCatalog, ArchiveRecovery}
+  alias Dispensa.Discovery.{ArchiveCatalog, ArchivePhotos, ArchiveRecovery}
 
   @words MapSet.new(
            ~w(farina frumento acqua sale olio girasole ceci cipolla spezie lievito zucchero mele)
@@ -269,5 +269,37 @@ defmodule Dispensa.Discovery.ArchiveRecoveryTest do
 
     refused = MapSet.new(ArchiveRefusals.codes(), &("off-" <> &1))
     assert Enum.filter(foods, &(&1["id"] in refused)) == []
+  end
+
+  test "a vegan claim read on the package counts for that revision and only by hand" do
+    # Sheet of 24/12/2026: "Prodotto vegano" on the front of the pack.
+    {code, %{"revision" => revision}} =
+      Enum.find(ArchivePhotos.claims(), fn {_, c} -> c["kind"] == "vegan" end)
+
+    change = %{
+      "code" => code,
+      "last_modified_t" => revision,
+      "product_name" => "Mattonella del giorno",
+      "product_name_it" => nil,
+      "labels_tags" => ["en:vegan"],
+      "ingredients_text" => nil,
+      "ingredients_text_it" => nil
+    }
+
+    assert {:ok, food, %{strict: false, rules: rules}} = read(change)
+    assert :vegan_photo in rules
+    assert food["evidence"] == "label"
+    assert food["nutrition_note"] =~ "Lista degli ingredienti assente"
+
+    # Another revision, a missing tag and an animal ingredient undo the proof.
+    assert [:only_vegan_tag] = refused(%{change | "last_modified_t" => revision + 1})
+    assert [_ | _] = refused(%{change | "labels_tags" => []})
+    assert :animal_ingredient in refused(%{change | "ingredients_text" => "Farina, latte"})
+    assert :animal_name in refused(%{change | "product_name" => "Frico con formaggio Montasio"})
+
+    for {code, claim} <- ArchivePhotos.claims() do
+      assert is_integer(claim["revision"]) and claim["claim"] =~ ~r/v[eé]g|вега|100% plant/iu
+      assert ArchivePhotos.url(code) =~ ~r{^https://images\.openfoodfacts\.org/.+/\S+\.400\.jpg$}
+    end
   end
 end
