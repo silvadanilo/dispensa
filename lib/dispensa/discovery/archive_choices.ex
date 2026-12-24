@@ -68,7 +68,7 @@ defmodule Dispensa.Discovery.ArchiveChoices do
 
     text = List.first(texts, "")
     name = choice["name"] || ArchiveRecovery.tidy(item["name"] || label["name"])
-    {values, notes} = values(choice, raw)
+    {values, notes} = choice |> values(raw) |> unlisted_salt(choice, text)
     unit = unit(choice, label)
 
     evidence = evidence(text, raw)
@@ -171,6 +171,20 @@ defmodule Dispensa.Discovery.ArchiveChoices do
 
     {values |> Map.drop(List.wrap(choice["omit"])) |> drop_parts(), []}
   end
+
+  # A pack of instant coffee with 14.5 g of salt repeats the figure of another
+  # row. Where the list has no salt, a salty value stays unknown.
+  @salted ~r/\b(?:sale|salat\w*|salt\w*|salz|sel|sal|sodio|salamoia)\b/iu
+  defp unlisted_salt({%{"salt" => salt} = values, notes}, %{"kind" => kind}, text)
+       when salt > 1 and kind not in ["salt", "photo"] do
+    if text =~ @salted,
+      do: {values, notes},
+      else:
+        {Map.delete(values, "salt"),
+         notes ++ ["Il sale indicato da Open Food Facts non è credibile: resta sconosciuto."]}
+  end
+
+  defp unlisted_salt(read, _, _), do: read
 
   defp zero, do: Map.new(~w(kcal protein carbs fat salt), &{&1, 0.0})
 

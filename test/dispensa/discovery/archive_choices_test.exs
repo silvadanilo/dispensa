@@ -144,6 +144,18 @@ defmodule Dispensa.Discovery.ArchiveChoicesTest do
         do: assert(Bands.info(food).band == band)
   end
 
+  test "salt that the list does not name is left unknown", %{foods: foods} do
+    # 14.5 g on the OFF card, the same figure as the protein.
+    assert %{"salt" => nil, "protein" => 14.5} = Map.put_new(foods["8000965210409"], "salt", nil)
+
+    for {code, %{"kind" => kind}} <- ArchiveChoices.choices(), kind not in ~w(salt photo food) do
+      food = foods[code]
+
+      assert (food["salt"] || 0) <= 1 or food["ingredients"] =~ ~r/\b(?:sale|salt\w*|salz)\b/iu,
+             code
+    end
+  end
+
   test "alcoholic drinks can be logged with the energy of the alcohol", %{foods: foods} do
     for kind <- ~w(beer wine spirit),
         {choice, food} <- of_kind(kind, foods),
