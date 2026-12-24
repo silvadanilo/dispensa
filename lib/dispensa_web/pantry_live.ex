@@ -82,7 +82,7 @@ defmodule DispensaWeb.PantryLive do
 
     [
       if(food["brand"] not in [nil, "", "Generico"], do: food["brand"]),
-      if(is_number(size), do: stock_weight(quantity, food)),
+      if(is_number(size) || food["weight_basis"], do: stock_weight(quantity, food)),
       if(uses > 0, do: "in #{uses} #{if uses == 1, do: "piatto", else: "piatti"}")
     ]
     |> Enum.filter(& &1)
@@ -98,17 +98,15 @@ defmodule DispensaWeb.PantryLive do
   defp act("find", %{"query" => query}, s, _), do: assign(s, query: String.slice(query, 0, 60))
   defp act("clear", _, s, _), do: assign(s, query: "")
 
-  defp act("add", %{"id" => id}, s, a) do
-    if food = a.foods[id] do
-      quantity = food["pack"] || 100
-
+  defp act("add", %{"id" => id} = params, s, a) do
+    with %{} = food <- a.foods[id], quantity when is_number(quantity) <- food["pack"] do
       Board.save(s, Map.update!(a.body, "stock", &Kitchen.add(&1, %{id => quantity})),
         message: "#{ProductParts.name(food)}: #{stock_text(quantity, food)} in casa.",
         undo: true,
         assign: [query: ""]
       )
     else
-      s
+      _ -> ProductParts.act("product", params, s, a)
     end
   end
 

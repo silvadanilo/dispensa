@@ -57,6 +57,11 @@ defmodule Dispensa.Finder do
       text |> String.split(~r/[^\p{L}]+/u, trim: true) |> Enum.any?(&(root(&1) == stem))
   end
 
+  @doc "Search reference only: a barcode when available, otherwise the OFF page number."
+  def reference(%{"barcode" => code}) when is_binary(code) and code != "", do: code
+  def reference(%{"archive" => true, "id" => "off-" <> code}), do: code
+  def reference(_), do: nil
+
   defp text(food) do
     info = Bands.info(food)
 
@@ -65,7 +70,7 @@ defmodule Dispensa.Finder do
       food["brand"],
       info.label,
       food["asin"],
-      food["barcode"] | food["article_codes"] || []
+      reference(food) | food["article_codes"] || []
     ]
     |> Enum.reject(&is_nil/1)
     |> Enum.join(" ")

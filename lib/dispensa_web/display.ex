@@ -82,7 +82,7 @@ defmodule DispensaWeb.Display do
 
   @doc "How much of a product a dish needs: a share of the pack when it helps, always the weight."
   def serving(food, info, qty) do
-    weight = "#{fmt(tidy(qty))} #{food["unit"]}"
+    weight = stock_weight(tidy(qty), food)
     size = info.piece
 
     share =
@@ -172,8 +172,7 @@ defmodule DispensaWeb.Display do
   def fmt(_), do: ""
 
   @doc "Name of a stock unit in a form. Pieces need their weight to be told apart."
-  def stock_unit("base", _, %{"unit" => "ml"}), do: "millilitri"
-  def stock_unit("base", _, _), do: "grammi"
+  def stock_unit("base", _, food), do: Packs.weight_unit(food, :long)
   def stock_unit("pack", _, food), do: unit_name("pack", 2, food)
 
   def stock_unit(unit, size, food),
@@ -186,7 +185,7 @@ defmodule DispensaWeb.Display do
       |> Enum.filter(& &1)
       |> Enum.join(" · ")
 
-  def stock_weight(quantity, food), do: "#{fmt(quantity)} #{food["unit"]}"
+  def stock_weight(quantity, food), do: "#{fmt(quantity)} #{Packs.weight_unit(food)}"
 
   defp stock_count(quantity, food) do
     case Packs.natural(quantity, food) do

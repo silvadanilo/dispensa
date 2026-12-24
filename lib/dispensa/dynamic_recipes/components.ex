@@ -450,10 +450,20 @@ defmodule Dispensa.DynamicRecipes.Components do
     },
 
     # Soups and ready meals
+    gazpacho: %{
+      dose: 150,
+      total: 2,
+      taste: 2,
+      prep: "Tieni il gazpacho in frigorifero. Mescolalo e versalo freddo in una ciotola."
+    },
     ready_soup: %{
       dose: 330,
       total: 10,
       taste: 2,
+      by_label: %{
+        "minestrone senza patate" =>
+          "Versa il minestrone senza patate in pentola, portalo a ebollizione e fallo bollire per almeno 3 minuti, mescolando."
+      },
       prep: "Scalda la zuppa pronta (%) secondo la confezione, mescolando."
     },
     soup: %{
@@ -495,6 +505,17 @@ defmodule Dispensa.DynamicRecipes.Components do
     },
 
     # Seasonings
+    avocado: %{
+      dose: 60,
+      cut: true,
+      taste: 1,
+      prep: "Lava l’avocado, aprilo e togli il nocciolo. Pesa la polpa e tagliala a cubetti."
+    },
+    grated: %{
+      dose: 8,
+      taste: 2,
+      prep: "Distribuisci il grattugiato vegetale sul piatto al momento di servire."
+    },
     hummus: %{
       dose: 55,
       taste: 2,

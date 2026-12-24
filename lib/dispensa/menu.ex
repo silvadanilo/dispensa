@@ -273,8 +273,11 @@ defmodule Dispensa.Menu do
 
     followers = Map.new(mirror, fn {_, to} -> {to, true} end)
     free = Enum.reject(free, &is_map_key(followers, &1))
-    turns = favourite_products(ctx, free)
-    facts = Map.new(foods, fn {id, _} -> {id, facts(ctx, id, Map.get(turns, id, 0.0))} end)
+    turns = favourite_products(ctx, free) |> falafel_turn(ctx, free)
+    multiple = match?([_, _ | _], free)
+
+    facts =
+      Map.new(foods, fn {id, _} -> {id, facts(ctx, id, Map.get(turns, id, 0.0), multiple)} end)
 
     cover(
       Map.merge(ctx, %{
@@ -310,6 +313,26 @@ defmodule Dispensa.Menu do
       |> Stream.filter(&candidate?(ctx, free, &1))
       |> Enum.zip(@product_turns)
       |> Map.new(fn {id, weight} -> {id, weight * days / 7} end)
+    end
+  end
+
+  # For a first serving of falafel, prefer the photographed label over
+  # estimates at the same shop. Only at a preferred shop, and leave
+  # the rotation alone if a variety is already liked, familiar or in stock.
+  defp falafel_turn(turns, ctx, free) do
+    mains = Enum.count(free, &(rem(&1, 2) == 1))
+
+    with true <- mains >= 6,
+         available = for({_, %{role: :falafel} = o} <- ctx.by_id, do: o),
+         false <- Enum.any?(available, &(&1.keep or &1.id in ctx.opts.familiar)),
+         [%{id: id}] <- Enum.filter(available, &is_integer(ctx.foods[&1.id]["label_revision"])),
+         {:in, shop} <- ctx.shop[id],
+         true <- shop in (ctx.opts.stores["preferred"] || []),
+         nil <- vote(ctx.opts, id),
+         true <- candidate?(ctx, free, id) do
+      Map.put(turns, id, 12.0 * mains / 14)
+    else
+      _ -> turns
     end
   end
 
@@ -650,7 +673,7 @@ defmodule Dispensa.Menu do
   # Most people have a sweet breakfast here. A savoury one, such as scrambled
   # tofu, is proposed often only to those who asked for it.
   @savoury ~w(tofu smoked_tofu herb_tofu ready_tofu tempeh slices hummus legume pulse edamame
-              tomato salad leaves savory_spread pesto olives sundried_tomato)a
+              tomato salad leaves savory_spread pesto olives sundried_tomato avocado)a
   defp out_of_style?(ctx, r) do
     savoury = Enum.any?(r["items"], fn {id, _} -> ctx.info[id].role in @savoury end)
 
@@ -769,11 +792,7 @@ defmodule Dispensa.Menu do
     with true <- (is_map_key(pieces, "P") or is_map_key(pieces, "U")) and length(list) > 1,
          true <- side_fits?(pieces),
          true <- length(cuisines) < 2,
-         true <-
-           Plates.base_fits?(
-             pieces["U"] && elem(pieces["U"], 0),
-             pieces["B"] && elem(pieces["B"], 0)
-           ),
+         true <- Plates.accompaniments_fit?(pieces),
          minutes = Plates.together(options),
          true <- minutes <= ctx.limits[n],
          ids = options |> Enum.map(& &1.id) |> Enum.sort(),
@@ -1237,7 +1256,7 @@ defmodule Dispensa.Menu do
   # ------------------------------------------------------------------ costs
 
   # What the cost of a product depends on, read once per request.
-  defp facts(ctx, id, turn) do
+  defp facts(ctx, id, turn, multiple) do
     opts = ctx.opts
     i = ctx.info[id]
     {how, shop} = ctx.shop[id] || {:in, nil}
@@ -1245,6 +1264,14 @@ defmodule Dispensa.Menu do
     home = opts.stock[id] || 0
     {keeps, weight} = keeping(i)
     sealed = i.perishable and is_number(i.piece) and i.piece > 0
+    pack = ctx.foods[id]["pack"]
+
+    # The reward is proportional to the fraction used. Give a second
+    # perishable pack a little weight too, never more for a large stock.
+    extra =
+      if multiple and i.perishable and is_number(pack) and pack > 0 and home > pack,
+        do: 2.0 * min(home / pack - 1, 1),
+        else: 0.0
 
     %{
       family: i.family || i.role,
@@ -1264,7 +1291,7 @@ defmodule Dispensa.Menu do
       weight: if(sealed, do: weight / 100, else: 0.0),
       sealed: sealed,
       # What is at home comes first, more so when it does not keep.
-      reward: if(home > 0, do: 2.0 + if(i.perishable, do: 4.0, else: 0.0), else: 0.0),
+      reward: if(home > 0, do: 2.0 + if(i.perishable, do: 4.0 + extra, else: 0.0), else: 0.0),
       soon:
         if(is_map_key(opts.use_soon, id), do: -12.0, else: 0.0) -
           if(home > 0, do: urgency(opts.expiries[id], opts), else: 0.0),
@@ -1375,6 +1402,7 @@ defmodule Dispensa.Menu do
   end
 
   # Days an opened pack keeps, and the weight of 100 g left over.
+  defp keeping(%{role: :mini_cake}), do: {1, 9.0}
   defp keeping(%{band: "T"}), do: {6, 3.0}
 
   defp keeping(%{role: role}) when role in ~w(drink choc_drink orange_juice fruit_juice)a,
@@ -1401,9 +1429,13 @@ defmodule Dispensa.Menu do
           end
         end)
 
+      # When several meals can move, even a small excess should cost more
+      # than finishing a salty pack. Keep the single-meal search unchanged.
+      excess = max(salt - d.salt, 0.0)
+
       1.5 * square((k - tk) / (tk * 0.055)) + protein(p, tp, 0.10, 0.20) +
         square((c - tc) / max(tc * 0.23, 1)) + square((f - tf) / max(tf * 0.27, 1)) +
-        3.0 * square(max(salt - d.salt, 0.0)) +
+        3.0 * square(excess) + if(tuple_size(ctx.free) > 1, do: 10.0 * excess, else: 0.0) +
         0.8 * square(max(d.fiber - fiber, 0.0) / 6) +
         square(max(d.greens - greens, 0.0) / 120) + sizes
     end
@@ -1681,6 +1713,17 @@ defmodule Dispensa.Menu do
       end)
 
     case pieces do
+      # The usual soup draw (base and seasoning) cannot produce a cold
+      # gazpacho plate. Draw a protein and a compatible base from this pool.
+      %{"U" => {%{role: :gazpacho} = soup, _} = main} ->
+        pulses = for o <- Tuple.to_list(pool["P"]), Plates.cold_pulse?(o.role), do: o
+        breads = for o <- Tuple.to_list(pool["B"]), Plates.base_fits?(soup, o), do: o
+        {protein, rng} = option(List.to_tuple(pulses), rng)
+        {bread, rng} = option(List.to_tuple(breads), rng)
+        dish = %{"U" => main, "P" => protein}
+        dish = if bread, do: Map.put(dish, "B", bread), else: dish
+        {if(protein, do: plate(ctx, n, dish)), rng}
+
       %{"U" => {%{role: role}, _} = main} when role in @with_side ->
         {side, rng} = option(pool["V"], rng)
         {if(side, do: plate(ctx, n, %{"U" => main, "V" => side})), rng}
@@ -1754,9 +1797,11 @@ defmodule Dispensa.Menu do
     lead = if is_map_key(meal.pieces, "U"), do: "U", else: "P"
 
     bands =
-      if lead == "P" and pool["L"] != {},
-        do: {lead, "V", "B", "T", "L"},
-        else: {lead, "V", "B", "T"}
+      cond do
+        match?({%{role: :gazpacho}, _}, meal.pieces["U"]) -> {"U", "V", "B", "P"}
+        lead == "P" and pool["L"] != {} -> {lead, "V", "B", "T", "L"}
+        true -> {lead, "V", "B", "T"}
+      end
 
     {band, rng} = pick(bands, rng)
     {roll, rng} = :rand.uniform_s(100, rng)
@@ -1990,15 +2035,26 @@ defmodule Dispensa.Menu do
     swaps =
       for {id, o} <- ctx.by_id,
           o.minutes <= ctx.limits[n],
-          {current, _} <- [pieces[o.band]],
-          current.id != id,
+          base = swap_base(pieces, o),
           amount = swap_amount(ctx, state, o, repeated),
           is_nil(ctx.opts.expiries[id]) or ctx.opts.expiries[id] >= div(n, 4),
           i <- 0..(tuple_size(o.sizes) - 1),
           amount == :any or elem(elem(o.sizes, i), 0) <= amount,
-          do: Map.put(pieces, o.band, {o, i})
+          do: Map.put(base, o.band, {o, i})
 
     Enum.reject(Enum.map(sizes ++ fewer ++ more ++ swaps, &plate(ctx, n, &1)), &is_nil/1)
+  end
+
+  # Try cold soup alongside pulses even without another soup to swap out.
+  defp swap_base(%{"P" => {%{role: role}, _}} = pieces, %{role: :gazpacho})
+       when not is_map_key(pieces, "U"),
+       do: if(Plates.cold_pulse?(role), do: Map.drop(pieces, ~w(T L)))
+
+  defp swap_base(pieces, %{band: band, id: id}) do
+    case pieces[band] do
+      {%{id: current}, _} when current != id -> pieces
+      _ -> nil
+    end
   end
 
   defp swap_amount(ctx, state, o, repeated) do
@@ -2124,6 +2180,7 @@ defmodule Dispensa.Menu do
 
     {lead, side} =
       case pieces do
+        %{"U" => {%{role: :gazpacho}, _}} -> {"U", ["P" | Enum.filter(fixed, &(&1 == "V"))]}
         %{"U" => {%{role: role}, _}} when role in @with_side -> {"U", ["V", "P"]}
         %{"U" => _} -> {"U", for(band <- ~w(P V), band in fixed, do: band)}
         _ -> {"P", ["V"]}

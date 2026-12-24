@@ -603,15 +603,16 @@ defmodule Dispensa.Plan do
   # never change the source text or treat a translation as vegan evidence.
   @ingredient_names [
     {"frumento grano",
-     ~w(frumento farro spelta kamut khorasan timilia wheat ble trigo psenice weizenmehl weizenvollkornmehl weizengluten hartweizengriess hartweizengrieß hartweizenvollkorngrieß tarwegriesmeel froment)},
+     ~w(frumento farro spelta kamut khorasan timilia wheat ble trigo psenice weizenmehl weizenvollkornmehl weizenvollkornflocken weizengluten hartweizengriess hartweizengrieß hartweizenvollkorngrieß tarwegriesmeel froment)},
     {"segale", ~w(seigle rye)},
-    {"orzo", ~w(orge gerste barley)},
-    {"avena", ~w(avoine oats oat hafer)},
-    {"riso", ~w(riz rice reis rismel)},
+    {"orzo", ~w(orge gerste gerstenvollkornflocken barley)},
+    {"avena", ~w(avoine oats oat hafer haferflocken hafervoll овес)},
+    {"riso", ~w(riz rice reis rismel reisextrudat vollkornreismehl)},
     {"mais", ~w(maismel)},
     {"grano saraceno", ~w(sarrasin buckwheat)},
-    {"soia", ~w(soy soya soja soybeans sojabonen sojamehl sojabohnen)},
-    {"ceci", ~w(chickpea chickpeas kichererbsen)},
+    {"soia", ~w(soy soya soja soybeans sojabonen sojamehl sojabohnen соя)},
+    {"ceci", ~w(chickpea chickpeas kichererbsen cizrna)},
+    {"fagioli", ~w(beans haricots borlotti cannellini)},
     {"lenticchie", ~w(lentilles lentils lentejas)},
     {"piselli", ~w(pois pea peas)},
     {"fave", ~w(feves)},
@@ -622,21 +623,32 @@ defmodule Dispensa.Plan do
     {"anacardi", ~w(acagiu cashews)},
     {"mandorle", ~w(almonds almond amandes)},
     {"nocciole", ~w(hazelnuts noisettes)},
-    {"pinoli", ~w(pinienkerne)},
+    {"pinoli", ~w(pinienkerne pinones)},
     {"canapa", ~w(chanvre)},
-    {"girasole", ~w(sunflower tournesol)},
-    {"olio di colza", ~w(rapsol)},
+    {"girasole", ~w(sunflower tournesol girasol sonnenblumenlecithin)},
+    {"olio di girasole", ~w(sonnenblumenol)},
+    {"basilico", ~w(albahaca basilikum)},
+    {"patate", ~w(patatas)},
+    {"limone", ~w(limon)},
+    {"olio di colza", ~w(rapsol рапично)},
     {"olio di palma", ~w(palmol)},
     {"olio di oliva", ~w(olivenol olijfolie neitsytoliivioljy)},
-    {"olio", ~w(oil huile huiles)},
-    {"pomodori", ~w(tomato tomatoes tomates tomaten)},
+    {"olio", ~w(oil huile huiles aceite)},
+    {"pomodori", ~w(tomato tomatoes tomates tomaten tomatenmark)},
+    {"peperoni", ~w(paprikaschoten)},
+    {"peperoncino", ~w(chilischoten)},
+    {"prezzemolo", ~w(petersilie)},
     {"spinaci", ~w(spinach epinards)},
     {"aglio", ~w(knoblauch garlic)},
     {"lievito", ~w(hefe bierhefe levure yeast)},
-    {"zucchero", ~w(zucker sucre sugar)},
-    {"cacao", ~w(cocoa)},
-    {"vaniglia", ~w(vanilla)},
-    {"sale", ~w(salt sel salz speisesalz steinsalz)},
+    {"zucchero", ~w(zucker sucre sugar rohrohrzucker)},
+    {"cacao", ~w(cocoa kakao kakaobutter kakaopulver kakaomasse)},
+    {"datteri", ~w(dattelsaftkonzentrat)},
+    {"cioccolato", ~w(schokolade schokoladenstucke)},
+    {"cocco", ~w(kokosras)},
+    {"vaniglia", ~w(vanilla vanillepulver)},
+    {"sale", ~w(salt sel salz speisesalz steinsalz meersalz сол)},
+    {"amido", ~w(starch starke)},
     {"aceto", ~w(branntweinessig vinegar)}
   ]
   @translations for {name, tokens} <- @ingredient_names,
@@ -658,7 +670,7 @@ defmodule Dispensa.Plan do
       plain(text)
       |> String.replace(~r/[^\p{L}]+/u, " ")
       |> String.replace(~r/\b(?:ble noir|trigo sarraceno)\b/u, "sarrasin")
-      |> String.replace(~r/\bgrano (?:duro|tenero)\b/u, "frumento")
+      |> String.replace(~r/\bgrano\b(?! saraceno\b)/u, "frumento")
 
     names =
       for token <- String.split(text, " ", trim: true),

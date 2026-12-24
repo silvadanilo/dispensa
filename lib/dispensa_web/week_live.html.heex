@@ -46,7 +46,10 @@
         navigate={"/spesa?giorni=#{@packs.days}"}
         class="week-packs"
       >
-        <span class="big">{@packs.count}</span><small>confezioni da comprare</small>
+        <span class="big">{@packs.count}</span>
+        <small>
+          confezioni da comprare{if @packs.loose > 0, do: " + #{@packs.loose} a peso"}
+        </small>
       </.link>
     </div>
     <div class="week-tools">
@@ -206,7 +209,7 @@
 
   <div :if={Date.compare(Date.add(@monday, 6), @today) != :lt} class="block week-end">
     <.link
-      :if={@packs.days in 1..14 and @packs.count > 0}
+      :if={@packs.days in 1..14 and @packs.count + @packs.loose > 0}
       navigate={"/spesa?giorni=#{@packs.days}"}
       class="primary wide"
     >

@@ -11,6 +11,7 @@ defmodule Dispensa.Portions do
   @fixed %{
     "cotolette-vemondo" => 100,
     "off-4335619145306" => 80,
+    "off-4335619023314" => 75,
     "off-20968588" => 150,
     "off-8053369401720" => 150
   }
@@ -111,6 +112,11 @@ defmodule Dispensa.Portions do
   multipack of cans or blocks it is one of them, since the others stay sealed.
   Smaller pieces, such as two 90 g slices of tofu, count as a single pack.
   """
+  def whole_pack(%{"manual_only" => true, "archive" => true}), do: nil
+
+  def whole_pack(%{"roles" => [[role, _]]}) when role in ["grated", "gazpacho", "mini_cake"],
+    do: nil
+
   def whole_pack(%{"pack" => pack, "kcal" => kcal} = food)
       when is_number(pack) and pack >= 1 and is_number(kcal) do
     piece = Packs.piece(food)

@@ -43,16 +43,17 @@ Nove pasti semplici indicati da chi usa l’app, con quegli ingredienti e quelle
 - Tempeh e patate precotte, che sono già condite, contano come parte del sapore.
 - Una ciotola di zuppa da 450 g può essere un pasto da sola. È leggero o completo secondo i valori del prodotto.
 - Il ragù di legumi accetta anche pasta di legumi, funghi e lievito. Richiede ancora il pomodoro, perché l’app non presume ingredienti non registrati.
-- Il purè proteico e i funghi misti surgelati richiedono cottura. Il campo `cooked_in_recipe` li ammette dopo una revisione della scheda, solo perché il loro unico ruolo comprende quella cottura.
+- Il purè proteico e i funghi misti surgelati richiedono cottura, come i falafel e i Mini Cake Vemondo e il minestrone senza patate Tigros [verificati sulle confezioni](FONTI_RICETTE.md#verifiche-del-24-dicembre-2026). Il campo `cooked_in_recipe` li ammette dopo una revisione della scheda, solo perché il loro unico ruolo comprende quella cottura.
 
 #### Usa per intero
 
-Ogni scheda prodotto ha la spunta **Usa per intero**, spenta in partenza. Serve per ciò che, una volta aperto, va a male, come una ratatouille da 375 g. La scelta è della singola cucina, nel campo `use_whole`. Vale per le proposte con le scorte, il menù settimanale, il riequilibrio e i piatti scelti a mano, non per i pasti già nel menù. Il calcolo è in [Portions](../lib/dispensa/portions.ex).
+Le schede dei prodotti che si possono consumare per intero hanno la spunta **Usa per intero**, spenta in partenza. Serve per ciò che, una volta aperto, va a male, come una ratatouille da 375 g. La scelta è della singola cucina, nel campo `use_whole`. Vale per le proposte con le scorte, il menù settimanale, il riequilibrio e i piatti scelti a mano, non per i pasti già nel menù. Il calcolo è in [Portions](../lib/dispensa/portions.ex).
 
 - Il prodotto spuntato ha una quantità fissa. Gli altri ingredienti restano nel loro intervallo, quindi la pasta può scendere a 60 g e il pianificatore bilancia il resto.
 - Con le scorte si finisce prima la confezione aperta. Un avanzo troppo piccolo per una dose si unisce alla successiva. Le porzioni intere restano vincolanti anche con la spunta: per una cotoletta Vemondo servono 100 g, per i bastoncini di tofu 80 g a porzione (160 g con la spunta), per i tramezzini al tofu e i ravioli al vapore Mulan 150 g.
 - Dove le dosi sono legate da un rapporto, gli altri ingredienti seguono. Se servirebbe uscire dal 70–130%, il piatto non viene proposto. Un piatto scelto a mano in questo caso mantiene la dose della ricetta.
 - La spunta non compare oltre 600 g o 1.000 kcal, ad esempio per 500 g di pasta, né senza peso noto o sui prodotti personali. Nelle confezioni multiple si usa un pezzo se pesa almeno 100 g, altrimenti tutto.
+- La spunta è assente anche per le schede dell’archivio a uso manuale e per i prodotti con dosi specifiche: Mini Cake Vemondo da 75 g, gazpacho da 100 o 150 g e grattugiato vegetale da 5 o 10 g. Per esempio, con 140 g di gazpacho si propone la dose da 100 g. L’avanzo rimane in dispensa.
 
 Con sei prodotti spuntati, e anche spuntando tutto il catalogo, tre settimane di prova restano complete e vicine alle calorie previste. Polpette e fagiolini diventano un pasto solo con la spunta, perché la dose normale di 100 g è troppo leggera.
 
@@ -72,6 +73,8 @@ Il menù cambia solo se la persona accetta, e **Annulla** lo riporta com’era. 
 
 - Per i [prodotti verificati sulla confezione](FONTI_RICETTE.md#verifiche-del-24-dicembre-2026) contano la preparazione e il tempo specifici. I tramezzini si servono freddi; con 225 g di contorno Gias da cuocere in padella il piatto richiede 5 minuti. I ravioli al vapore Mulan si scaldano a bagnomaria nella versione da 150 g.
 - Le quantità di pastina, cereali secchi, legumi secchi e proteine vegetali disidratate si pesano prima della cottura o reidratazione. Per ceci e fagioli secchi interi si parte la sera prima, con una stima totale di 14 ore. Per la pastina con legumi già cotti servono invece 170 g di legumi sgocciolati alla dose di partenza. Dei 360 g netti dei ceci Lidl, nelle scorte ne entrano 230 g.
+- Quando il prodotto in acqua è identificato ma manca la resa, il saldo, la porzione e la spesa usano tutti i grammi sgocciolati. È il caso dei ceci Gustato MD `8019730009469` e dei borlotti Campo Largo `20009809`. Verifica che la tabella sulla lattina si riferisca al prodotto sgocciolato. Per le buste di legumi condite con olio non vale la stessa preparazione.
+- Per l’avocado si pesano i grammi di polpa: 65 g nella colazione di partenza con pane e pomodori, 50–80 g nel piatto con insalata o pomodorini. Non si presume una resa per frutto. Il gazpacho viene servito freddo con i legumi, senza altri condimenti. Anche le sostituzioni proposte dalle frecce controllano questi abbinamenti.
 - Nella dispensa si adatta la dose anche con profilo ancora da confermare. Si possono ridurre le quantità fino al 70% arrotondato per eccesso. Per le varianti dinamiche il massimo è il 130% arrotondato per difetto. L’arrotondamento non deve mai richiedere più del saldo. Per le ricette curate ridotte si mantiene un fattore comune. Le pizze curate conservano la dose prevista.
 - Rapporti collegati proteggono, fra gli altri, avena e liquidi, banana e avena, impasto del french toast, preparato per ragù e pomodoro, gnocchi e condimento, pasta e pesto o crema di tofu. Una guarnizione ridotta non obbliga a ridurre l’intero piatto. Si tengono interi i formati riconosciuti, ad esempio un burger da 110 g, una piadina da 100 o 120 g e una marinara da 375 g.
 - Per i cereali precotti una busta leggermente più piccola della dose di riferimento può bastare. A partire dal 90% della quantità indicata, si usa come dose iniziale la busta intera. Ad esempio 220 g di orzo cotto per un’insalata prevista da 240 g, senza aprire una seconda busta. L’adattamento successivo rispetta la nuova base.
@@ -223,7 +226,9 @@ I due campioni comprendono anche prodotti non riconosciuti e assortimenti poco p
 
 ### Copertura con tutte le scorte
 
-Il 24 dicembre 2026, con 2.000 g o ml di ognuno dei 3.281 prodotti, `--samples-only --scale` ha trovato **94 tecniche in 1.016 varianti** (27 comuni, 44 aggiuntive e 23 del modello compositivo). La mediana di 11 ripetizioni del pranzo è stata di 3,0 secondi senza obiettivi confermati e 3,1 con obiettivi confermati. Le scorte sono volutamente sovradimensionate. Il test controlla la ripetibilità a parità di dati.
+Il 24 dicembre 2026, con 2.000 g o ml di ognuno dei 6.091 prodotti, `--samples-only --scale` ha trovato **94 tecniche in 1.016 varianti** (27 comuni, 44 aggiuntive e 23 del modello compositivo). La mediana di 11 ripetizioni del pranzo è stata di 3,6 secondi senza obiettivi confermati e 3,8 con obiettivi confermati. Le scorte sono volutamente sovradimensionate. Il test controlla la ripetibilità a parità di dati.
+
+Nella stessa esecuzione con `--validation`, 105, 182 e 200 dispense casuali su 200 hanno dato almeno una proposta con 8, 16 e 32 prodotti. Per almeno un pranzo o una cena completi i risultati sono 60, 139 e 191. Con un prodotto per ripiano, 168 e 200 dispense su 200 hanno dato una proposta con 8 e 16 prodotti, di cui 143 e 194 con un pasto completo. I campioni includono le schede utilizzabili soltanto a mano: al cambiare del catalogo, gli stessi semi estraggono prodotti diversi.
 
 #### Prove storiche su 643 prodotti
 

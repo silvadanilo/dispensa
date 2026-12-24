@@ -240,9 +240,10 @@ defmodule Dispensa.Offers do
     # A shop cannot explain an empty search when another word is unknown.
     Enum.reduce_while(words(query), nil, fn word, reason ->
       found =
-        for {id, text} <- says, Finder.has?(text, word) do
-          food = foods[id]
-
+        for {id, text} <- says,
+            Finder.has?(text, word),
+            food = foods[id],
+            is_nil(food["duplicate_of"]) and Planner.suggestible_food?(id, food) do
           cond do
             body["ratings"][id] == 1 or id in avoided -> :never
             (body["stock"][id] || 0) > 0 -> :free

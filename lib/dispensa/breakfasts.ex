@@ -35,6 +35,8 @@ defmodule Dispensa.Breakfasts do
     jam: {~w(jam compote)a, 1},
     toast: {~w(sweet_bread rusks)a, 2},
     bread: {~w(bread)a, 1},
+    avocado: {[:avocado], 1},
+    mini_cake: {[:mini_cake], 1},
     cakes: {~w(cakes)a, 1},
     crackers: {~w(crackers cakes chips)a, 2},
     hummus: {~w(hummus)a, 1},
@@ -67,6 +69,8 @@ defmodule Dispensa.Breakfasts do
     {"breakfast", "frullato-proteico", 5, drink: 280, oats: 35, fruit: 130, powder: 25},
     {"breakfast", "gallette", 4, cakes: 30, cream: 20, jam: 20, yogurt: 125},
     {"breakfast", "pane-salato", 5, bread: 80, hummus: 60, tomato: 120},
+    {"breakfast", "pane-avocado", 5, bread: 80, avocado: 65, tomato: 100},
+    {"breakfast", "mini-cake", 12, mini_cake: 75, drink: 200},
     {"snack", "frutta-secca", 1, fruit: 150, nuts: 20},
     {"snack", "purea", 1, puree: 100, nuts: 20},
     {"snack", "friselle", 5, frisella: 40, tomato: 100, hummus: 30},
@@ -277,7 +281,7 @@ defmodule Dispensa.Breakfasts do
   defp serving({_, %{food: food}, grams}), do: {food["id"], grams}
 
   defp whole(recipe, chosen) do
-    case for {:bar, o, _} <- chosen, do: o.food["id"] do
+    case for {piece, o, _} <- chosen, piece in [:bar, :mini_cake], do: o.food["id"] do
       [] -> recipe
       ids -> Map.put(recipe, "whole", ids)
     end
@@ -550,6 +554,23 @@ defmodule Dispensa.Breakfasts do
        "Servi con lo #{p.yogurt} accanto."
      ]}
   end
+
+  defp write("pane-avocado", p) do
+    {"#{p.bread} con avocado e #{p.tomato}",
+     [
+       "Tosta il pane. Lava l’avocado e i pomodori.",
+       "Apri l’avocado, togli il nocciolo e pesa la polpa. Schiacciala con una forchetta.",
+       "Spalma la polpa sul pane e aggiungi i pomodori a fettine."
+     ]}
+  end
+
+  defp write("mini-cake", p),
+    do:
+      {"Mini cake con #{p.drink}",
+       [
+         "Togli i mini cake dalla confezione. Cuocili in padella a fuoco lento per 10 minuti, girandoli spesso come indicato sulla confezione.",
+         "Servili con la #{p.drink}."
+       ]}
 
   defp write("pane-salato", p) do
     {"#{p.bread} con #{p[:hummus] || p.spread} e #{p.tomato}",

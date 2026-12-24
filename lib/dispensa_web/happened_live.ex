@@ -331,7 +331,11 @@ defmodule DispensaWeb.HappenedLive do
   defp examples, do: @examples
 
   defp foods?(items), do: Enum.any?(items, &(&1.type == :food))
-  defp ready?(items), do: Enum.any?(items, &(&1.type != :unknown))
+
+  defp ready?(items),
+    do:
+      Enum.any?(items, &(&1.type != :unknown)) and
+        not Enum.any?(items, &match?(%{type: :bought, qty: nil}, &1))
 
   # Never include a weight, a shopping list or stock changes in a meal request.
   # A single unknown already has its own, narrower request.
@@ -354,6 +358,8 @@ defmodule DispensaWeb.HappenedLive do
   defp title(%{type: :weight, kg: kg}, _), do: "Peso: #{fmt(kg)} kg"
   defp title(%{type: :gone, name: name}, _), do: "#{name}: finito"
   defp title(%{type: :list, name: name}, _), do: "#{name}: da comprare"
+
+  defp title(%{type: :bought, qty: nil} = item, _), do: item.name
 
   defp title(%{type: :bought} = item, a),
     do: "#{item.name}: #{stock_text(item.qty, a.foods[item.food])}"
@@ -388,6 +394,10 @@ defmodule DispensaWeb.HappenedLive do
 
   defp note(%{type: :weight}, _), do: "Va in Andamento"
   defp note(%{type: :gone}, _), do: "Lo tolgo da casa. Se serve, torna in lista da solo"
+
+  defp note(%{type: :bought, qty: nil} = item, a),
+    do: "Scrivi nella frase la quantità in #{stock_unit("base", nil, a.foods[item.food])}."
+
   defp note(%{type: :bought}, _), do: "Lo aggiungo in casa"
   defp note(%{type: :list}, _), do: "Lo metto nella lista della spesa"
   defp note(%{type: :out}, _), do: "Tolgo il piatto e la spesa di quel pasto"

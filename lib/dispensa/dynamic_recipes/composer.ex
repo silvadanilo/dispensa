@@ -123,7 +123,18 @@ defmodule Dispensa.DynamicRecipes.Composer do
   @breads [:bread, :pan_bread, :flatbread, :frisella, :wrap]
   # What goes on a dish already served, in the structures that have such a moment.
   @served ~w(piatto completo primo secondo pronto zuppa zuppa-sola)
-  @last [:oil, :lemon, :yeast, :soy_sauce, :seeds, :savory_seeds, :savory_nuts, :mayo, :salsa]
+  @last [
+    :oil,
+    :lemon,
+    :yeast,
+    :grated,
+    :soy_sauce,
+    :seeds,
+    :savory_seeds,
+    :savory_nuts,
+    :mayo,
+    :salsa
+  ]
   @with_soy_sauce @grains ++ @tofu ++ [:edamame, :strips, :textured_protein]
   @nuts [:nuts, :cashews, :pistachios]
   @fruit [:fruit, :fresh_fruit]
@@ -679,6 +690,12 @@ defmodule Dispensa.DynamicRecipes.Composer do
     cond do
       match?([_], roles) and structure != "zuppa-sola" ->
         ["Servi subito."]
+
+      :gazpacho in roles ->
+        ["Servi il gazpacho freddo con il resto a parte."]
+
+      :avocado in roles and :wrap not in roles ->
+        ["Aggiungi i cubetti di avocado solo al momento di servire."]
 
       :wrap in roles ->
         ["Farcisci la piadina con gli ingredienti preparati, arrotolala e servi subito."]

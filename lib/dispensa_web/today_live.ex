@@ -693,7 +693,7 @@ defmodule DispensaWeb.TodayLive do
         is_nil(food["duplicate_of"]),
         not is_map_key(a.draft, id),
         text = String.downcase("#{food["name"]} #{food["brand"]}"),
-        Enum.all?(words, &Finder.has?(text, &1)) do
+        Enum.all?(words, &(&1 == Finder.reference(food) or Finder.has?(text, &1))) do
       food
     end
     |> Enum.sort_by(&{(a.body["stock"][&1["id"]] || 0) <= 0, String.length(&1["name"]), &1["id"]})
@@ -702,19 +702,23 @@ defmodule DispensaWeb.TodayLive do
 
   @doc """
   The results, each with what tells two of the same name apart: the brand or
-  else the shop, and the pack when that is not enough.
+  else the shop, then the pack and finally the code if both match.
   """
   def found(a) do
     foods = products(a)
     twins = Enum.frequencies_by(foods, &twin_key/1)
+    same_size = Enum.frequencies_by(foods, &size_key/1)
 
     for food <- foods do
       pack = food["pack"]
-      size = if twins[twin_key(food)] > 1 and is_number(pack), do: "#{fmt(pack)} #{food["unit"]}"
-      detail = [whose(food), size] |> Enum.reject(&(&1 in [nil, ""])) |> Enum.join(", ")
+      size = if twins[twin_key(food)] > 1 and is_number(pack), do: stock_weight(pack, food)
+      code = if same_size[size_key(food)] > 1, do: Finder.reference(food)
+      detail = [whose(food), size, code] |> Enum.reject(&(&1 in [nil, ""])) |> Enum.join(", ")
       {food, Bands.short(food, 40), detail}
     end
   end
+
+  defp size_key(food), do: {twin_key(food), fmt(food["pack"]), food["unit"]}
 
   defp twin_key(food),
     do: {String.downcase(Bands.short(food, 40)), String.downcase(whose(food))}

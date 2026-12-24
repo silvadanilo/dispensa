@@ -90,10 +90,62 @@ defmodule DispensaWeb.InventionLiveTest do
     assert has_element?(today, "#ricetta .steps", "Dora il tofu")
   end
 
+  test "a photographed cooking requirement stays visible and rules out raw assembly", %{
+    conn: conn,
+    tomorrow: day
+  } do
+    falafel = "off-4056289451893"
+    avocado = "off-2017360001682"
+    beans = "off-8019730009469"
+    ready(%{falafel => 120, avocado => 60, beans => 155})
+
+    dish =
+      invented(%{
+        "nome" => "Falafel e avocado",
+        "ingredienti" => [
+          %{"codice" => falafel, "quantita" => 120},
+          %{"codice" => avocado, "quantita" => 60}
+        ],
+        "passi" => ["Cuoci i falafel e servili con la polpa di avocado."],
+        "minuti" => 15
+      })
+
+    simulate(invents([%{dish | "stile" => "da assemblare"}, dish]))
+    view = conn |> open(day) |> start()
+    say(view, "Parto dai falafel")
+    assert has_element?(view, ".dish p.note", "Cuoci i falafel prima del consumo")
+    refute has_element?(view, ".dish", "Da assemblare")
+    assert has_element?(view, ".dish .ingredients", "60 g di polpa")
+
+    assert_receive {:request, "https://api.openai.com/v1/responses", _, _, raw}
+    facts = Jason.decode!(hd(Jason.decode!(raw)["input"])["content"])
+    assert facts["cottura_obbligatoria"][falafel] =~ "Cuoci i falafel"
+    assert Enum.any?(facts["prodotti"], &(&1 =~ avocado and &1 =~ "| g di polpa |"))
+    assert Enum.any?(facts["prodotti"], &(&1 =~ beans and &1 =~ "| g sgocciolati |"))
+  end
+
   defp id(name) do
     Invention.load(:home).body["messages"]
     |> Enum.flat_map(&(&1["dishes"] || []))
     |> Enum.find_value(&(&1["name"] == name && &1["id"]))
+  end
+
+  test "an open mini cake pack has a shorter deadline", %{conn: conn, tomorrow: day} do
+    cake = "off-4335619023314"
+    ready(%{cake => 150})
+
+    dish =
+      invented(%{
+        "nome" => "Mini Cake",
+        "ingredienti" => [%{"codice" => cake, "quantita" => 75}],
+        "passi" => ["Cuoci in padella a fuoco lento per 10 minuti."]
+      })
+
+    simulate(invents([dish]))
+    view = conn |> open(day) |> start()
+    say(view, "E per dolce?")
+    assert has_element?(view, ".dish .caution", "entro 24 ore dall’apertura")
+    refute has_element?(view, ".dish .caution", "due giorni")
   end
 
   test "a failed answer can be asked again, and the message is kept", %{conn: conn, tomorrow: day} do

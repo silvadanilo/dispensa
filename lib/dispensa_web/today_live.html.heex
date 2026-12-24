@@ -357,6 +357,9 @@
           <span class="text">
             <b>{label(piece.food, piece.info)}</b>
             <small>{piece.food["brand"]}</small>
+            <small :if={piece.food["weight_basis"] || piece.food["drained_g"]}>
+              {stock_unit("base", nil, piece.food)}
+            </small>
           </span>
           <button
             type="button"
@@ -373,7 +376,7 @@
             inputmode="decimal"
             name={"qty[#{piece.id}]"}
             value={fmt(piece.qty)}
-            aria-label={"Quantità di #{label(piece.food, piece.info)} in #{piece.food["unit"]}"}
+            aria-label={"Quantità di #{label(piece.food, piece.info)} in #{stock_unit("base", nil, piece.food)}"}
             phx-debounce="400"
           />
           <button
@@ -402,14 +405,15 @@
             type="search"
             name="query"
             value={@query}
-            placeholder="Per esempio olio, pane, noci"
+            placeholder="Nome, marca o codice"
             autocomplete="off"
             phx-debounce="200"
           />
         </label>
-        <div :if={products(assigns) != []} class="chips">
+        <% results = found(assigns) %>
+        <div :if={results != []} class="chips">
           <button
-            :for={{food, name, detail} <- found(assigns)}
+            :for={{food, name, detail} <- results}
             type="button"
             class="chip quiet named"
             phx-click="draft-add"
@@ -430,13 +434,14 @@
     </.sheet>
 
     <.sheet :if={@sheet == "recipe" and @current.recipe} id="ricetta" title={@current.name}>
+      <.cooking_notes :if={@current.recipe["mode"] == "manual"} pieces={@current.pieces} />
       <ol :if={@current.recipe["steps"] not in [nil, []]} class="steps">
         <li :for={step <- @current.recipe["steps"]}>{step}</li>
       </ol>
       <p :if={@current.recipe["steps"] in [nil, []]}>Un tuo piatto: non ha passaggi scritti.</p>
       <ul class="ingredients">
         <li :for={piece <- @current.pieces}>
-          <span>{piece.food["name"]}</span><b>{fmt(piece.qty)} {piece.food["unit"]}</b>
+          <span>{piece.food["name"]}</span><b>{stock_weight(piece.qty, piece.food)}</b>
         </li>
       </ul>
       <p class="num">

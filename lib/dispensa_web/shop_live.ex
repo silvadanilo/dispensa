@@ -9,7 +9,7 @@ defmodule DispensaWeb.ShopLive do
 
   import DispensaWeb.Display
   import DispensaWeb.Parts
-  alias Dispensa.{Bands, Costs, Finder, Kitchen, Packs, Product, Swaps}
+  alias Dispensa.{Bands, Costs, Finder, Kitchen, Packs, Product, Stock, Swaps}
   alias DispensaWeb.{Board, TodayLive}
 
   @longest 21
@@ -82,7 +82,7 @@ defmodule DispensaWeb.ShopLive do
           info: Bands.info(food),
           shop: Dispensa.Stores.shop(food, a.body["stores"]["preferred"]),
           need: 0,
-          packs: nil,
+          packs: Stock.packs(qty, food["pack"]),
           buy: qty,
           ticked: true,
           take: qty
@@ -100,6 +100,8 @@ defmodule DispensaWeb.ShopLive do
 
     assign(socket,
       rows: rows,
+      # Undo restores the previous trolley and must also reopen the list.
+      stored: if(a.stored && a.stored.version == a.doc.version, do: a.stored),
       groups: groups(if(shop, do: Enum.filter(rows, &(&1.shop == shop)), else: rows)),
       shops: Enum.sort_by(shops, fn {name, count} -> {name in ["Base", "Altro"], -count} end),
       shop: shop,
@@ -108,7 +110,7 @@ defmodule DispensaWeb.ShopLive do
       until: basket.to,
       ticked: Enum.count(rows, & &1.ticked) + Enum.count(list, & &1["done"]),
       count: length(rows) + length(list),
-      packs: rows |> Enum.map(&(&1.packs || 1)) |> Enum.sum(),
+      packs: Board.purchases(rows),
       cost: Costs.summary(a.body, a.foods, a.recipes, monday, day, "week", basket.rows, hints),
       waiting: MapSet.size(a.planning) > 0,
       product: Enum.find(rows, &(a.product && &1.id == a.product.id))
@@ -293,6 +295,8 @@ defmodule DispensaWeb.ShopLive do
   defp act("list-remove", %{"id" => id}, s, a),
     do: Board.save(s, Map.put(a.body, "list", Enum.reject(a.list, &(&1["id"] == id))), undo: true)
 
+  defp act("finish", _, s, %{stored: %{}}), do: s
+
   defp act("finish", params, s, a) do
     cart = a.body["cart"] || %{}
 
@@ -302,23 +306,39 @@ defmodule DispensaWeb.ShopLive do
     bought = Map.filter(bought, fn {id, _} -> a.foods[id] end)
     done = Enum.filter(a.list, &(all or &1["done"]))
 
+    # «Altro» has no recipe quantity. Confirm the useful weight before
+    # moving any part of the trolley, including in the buy-all flow.
+    extras = for %{"food" => id} <- done, food = a.foods[id], into: %{}, do: {id, food}
+    loose = Map.reject(extras, fn {_, food} -> is_number(food["pack"]) end)
+    weights = if is_map(params["qty"]), do: params["qty"], else: %{}
+
     products =
-      for %{"food" => id} <- done, food = a.foods[id], into: %{}, do: {id, food["pack"] || 100}
+      Map.new(extras, fn {id, food} ->
+        {id, food["pack"] || Product.number(weights[id], 0.01, 100_000)}
+      end)
 
-    if bought == %{} and done == [] do
-      s
-    else
-      body =
-        a.body
-        |> Map.update!("stock", &(&1 |> Kitchen.add(bought) |> Kitchen.add(products)))
-        |> Map.delete("cart")
-        |> Map.put("list", a.list -- done)
+    cond do
+      Enum.any?(products, fn {_, qty} -> is_nil(qty) end) ->
+        assign(s, sheet: "weigh", weigh: loose, all: all, invalid: is_map(params["qty"]))
 
-      s = Board.save(s, body, message: "Tutto in casa.", undo: true, assign: [sheet: nil])
+      bought == %{} and done == [] ->
+        s
 
-      if Board.saved?(s),
-        do: assign(s, stored: map_size(bought) + map_size(products)),
-        else: s
+      true ->
+        body =
+          a.body
+          |> Map.update!("stock", &(&1 |> Kitchen.add(bought) |> Kitchen.add(products)))
+          |> Map.delete("cart")
+          |> Map.put("list", a.list -- done)
+
+        s = Board.save(s, body, message: "Tutto in casa.", undo: true, assign: [sheet: nil])
+
+        if Board.saved?(s) do
+          count = map_size(Map.merge(bought, products))
+          assign(s, stored: %{count: count, version: s.assigns.doc.version})
+        else
+          s
+        end
     end
   end
 
@@ -390,20 +410,18 @@ defmodule DispensaWeb.ShopLive do
     |> Enum.take(26)
   end
 
-  defp amount(row) do
-    unit = row.food["unit"]
+  defp amount(row, format \\ :short) do
     pack = row.food["pack"]
+    quantity = pack || row.take
 
-    cond do
-      is_number(pack) and pack > 0 ->
-        packs = round(row.take / pack)
-        if packs == 1, do: "#{fmt(pack)} #{unit}", else: "#{packs} × #{fmt(pack)} #{unit}"
+    # A shared list goes out without the explanatory line under the name.
+    weight =
+      if format == :shared,
+        do: stock_weight(quantity, row.food),
+        else: "#{fmt(quantity)} #{row.food["unit"]}"
 
-      # Lemon juice by the spoon: a round quantity is enough.
-      true ->
-        step = if row.take < 100, do: 5, else: 10
-        "#{n(ceil(row.take / step) * step)} #{unit}"
-    end
+    packs = if is_number(pack) and pack > 0, do: round(row.take / pack), else: 1
+    if packs == 1, do: weight, else: "#{packs} × #{weight}"
   end
 
   defp details(a, row) do
@@ -411,6 +429,8 @@ defmodule DispensaWeb.ShopLive do
 
     [
       row.food["brand"],
+      if(row.food["weight_basis"] == "drained" || row.food["drained_g"], do: "peso sgocciolato"),
+      if(row.food["weight_basis"] == "pulp", do: "peso della polpa"),
       if(length(a.shops) > 1 and is_nil(a.shop) and not anywhere?(row), do: shop_name(row.shop)),
       if(price, do: Costs.euro(Costs.total(price, row.take)))
     ]
@@ -451,11 +471,11 @@ defmodule DispensaWeb.ShopLive do
     lines =
       for {band, rows} <- groups(a.rows), rows = Enum.reject(rows, & &1.ticked), rows != [] do
         "#{Bands.many(band)}\n" <>
-          Enum.map_join(
-            rows,
-            "\n",
-            &"- #{label(&1.food, &1.info)} (#{&1.food["brand"]}), #{amount(&1)}"
-          )
+          Enum.map_join(rows, "\n", fn row ->
+            brand = row.food["brand"]
+            suffix = if brand in [nil, "", "Generico"], do: "", else: " (#{brand})"
+            "- #{label(row.food, row.info)}#{suffix}, #{amount(row, :shared)}"
+          end)
       end
 
     other = for item <- a.list, item["done"] != true, do: "- #{item["name"]}"

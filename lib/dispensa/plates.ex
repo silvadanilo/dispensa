@@ -88,6 +88,8 @@ defmodule Dispensa.Plates do
     flatbread: {75, 125},
     frisella: {45, 90},
     yeast: {5, 10},
+    grated: {5, 10},
+    avocado: {50, 80},
     oil: {5, 10},
     lemon: {10, 15},
     pesto: {20, 30},
@@ -108,6 +110,7 @@ defmodule Dispensa.Plates do
     ready_soup: {300, 500},
     soup: {300, 500},
     soup_mix: {250, 500},
+    gazpacho: {100, 150},
     ready_meal: {200, 260},
     sandwich: {150, 150},
     steamed_dumplings: {150, 150},
@@ -144,6 +147,11 @@ defmodule Dispensa.Plates do
   def roles, do: Map.keys(@doses)
   def role?(role), do: is_map_key(@doses, role)
 
+  # At 1.65 g of salt per 100 g even 150 g accounts for about half
+  # the daily reference. Leave room for the rest of the plate.
+  def salt_cap(%{"barcode" => "4056289451893"}), do: 150
+  def salt_cap(_), do: nil
+
   @doc """
   The servings to choose from, smallest first. `scale` follows the energy of
   the person's meals: bases move the most, vegetables do not move. An `info`
@@ -154,6 +162,15 @@ defmodule Dispensa.Plates do
     pack = info.piece
 
     cond do
+      info.role == :gazpacho ->
+        [100, 150]
+
+      info.role == :grated ->
+        [5, 10]
+
+      cap = salt_cap(food) ->
+        steps(low, min(high, cap), 5, 5)
+
       food["barcode"] == "4335619145306" ->
         if whole, do: [160], else: [80, 160]
 
@@ -195,7 +212,7 @@ defmodule Dispensa.Plates do
   to use whole finishes the open pack before the next one.
   """
   def at_home(sizes, food, info, home, whole \\ false) do
-    if Portions.fixed_serving?(food) do
+    if Portions.fixed_serving?(food) or info.role in [:gazpacho, :grated] do
       Enum.filter(sizes, &(&1 <= home))
     else
       available_sizes(sizes, food, info, home, whole)
@@ -275,9 +292,48 @@ defmodule Dispensa.Plates do
   def base_fits?(_, nil), do: true
 
   def base_fits?(%{role: role}, _)
-      when role in [:marinara, :ready_meal, :sandwich, :steamed_dumplings], do: false
+      when role in [:marinara, :ready_meal, :sandwich, :steamed_dumplings] do
+    false
+  end
 
   def base_fits?(_, base), do: base.family in ~w(pane friselle focaccia)
+
+  def cold_pulse?(role), do: role in [:legume, :pulse, :edamame]
+
+  @doc "Check the accompaniments both when building a plate and when changing a piece."
+  def accompaniments_fit?(pieces) do
+    seasoning_fits?(pieces) and
+      base_fits?(pieces["U"] && elem(pieces["U"], 0), pieces["B"] && elem(pieces["B"], 0))
+  end
+
+  defp seasoning_fits?(%{"U" => {%{role: :gazpacho}, _}} = pieces) do
+    not is_map_key(pieces, "T") and not is_map_key(pieces, "L") and
+      is_map_key(pieces, "P") and cold_pulse?(elem(pieces["P"], 0).role)
+  end
+
+  defp seasoning_fits?(%{"T" => {%{role: :avocado}, _}} = pieces) do
+    not is_map_key(pieces, "U") and
+      match?({%{role: r}, _} when r in [:tomato, :leaves, :salad], pieces["V"]) and
+      (not is_map_key(pieces, "B") or
+         elem(pieces["B"], 0).family in [
+           "pane",
+           "piadina",
+           "cereali",
+           "riso",
+           "cous cous",
+           "friselle"
+         ])
+  end
+
+  defp seasoning_fits?(%{"T" => {%{role: :grated}, _}} = pieces) do
+    match?({%{role: r}, _} when r in [:ready_soup, :soup, :soup_mix], pieces["U"]) or
+      match?(
+        {%{family: f}, _} when f in ["pasta", "pasta di legumi", "gnocchi", "riso", "polenta"],
+        pieces["B"]
+      )
+  end
+
+  defp seasoning_fits?(_), do: true
 
   # How usual a base is on an Italian table, in the points of the planner:
   # pasta and rice are for every week, carasau bread is for once in a while.
@@ -411,6 +467,17 @@ defmodule Dispensa.Plates do
 
     names =
       case by["B"] do
+        base
+        when not is_map_key(by, "U") and is_tuple(protein) and elem(touch, 0) == "avocado" and
+               elem(greens, 0) in ["insalata", "pomodorini"] ->
+          if first && side_role?(elem(first, 1).role) do
+            tomato = if elem(greens, 0) == "pomodorini", do: name(greens)
+            salad = join([name(protein), "avocado", tomato] ++ others)
+            with_side("insalata di " <> salad, [name(base)])
+          else
+            with_side(name(protein), [name(greens), "avocado" | others] ++ [name(base)])
+          end
+
         _ when is_map_key(by, "U") ->
           with_side(
             name(by["U"]),

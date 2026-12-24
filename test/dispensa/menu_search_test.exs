@@ -6,7 +6,7 @@ defmodule Dispensa.MenuSearchTest do
   """
   use ExUnit.Case, async: false
 
-  alias Dispensa.{Kitchen, Kitchens, Menu, Stores}
+  alias Dispensa.{Bands, Kitchen, Kitchens, Menu, Planner, Stores}
 
   # A future Monday: every day of the week is still to eat.
   @today ~D[2027-01-11]
@@ -38,10 +38,14 @@ defmodule Dispensa.MenuSearchTest do
   end
 
   test "a favourite product gets a turn without stock or a vote on a particular recipe", c do
-    id = "cotolette-vemondo"
-
-    # Lidl is a preferred shop in the first case, an extra stop in the second.
-    for shops <- [Stores.defaults(:home)["preferred"], ~w(Esselunga Tigros)] do
+    preferred = Stores.defaults(:home)["preferred"]
+    # Lidl can be a preferred shop or an extra stop. Falafel can vary
+    # in weight, while the cutlets must stay whole.
+    for {id, shops, sizes} <- [
+          {"cotolette-vemondo", preferred, [100, 200]},
+          {"cotolette-vemondo", ~w(Esselunga Tigros), [100, 200]},
+          {"off-4056289451893", preferred, 90..150}
+        ] do
       body =
         Kitchen.initial()
         |> Kitchens.planned(%{"stores" => shops}, @today)
@@ -55,7 +59,73 @@ defmodule Dispensa.MenuSearchTest do
       assert map_size(meals) == 28
       portions = for {_, meal} <- meals, q = Kitchen.items(meal, known)[id], do: q
       assert portions != []
-      assert Enum.all?(portions, &(&1 in [100, 200]))
+      assert Enum.all?(portions, &(&1 in sizes))
+    end
+  end
+
+  test "the labelled falafel can be picked before a first vote at a preferred shop", c do
+    id = "off-4056289451893"
+    shops = Stores.defaults(:home)["preferred"]
+
+    body =
+      Kitchen.initial()
+      |> Kitchens.planned(%{"stores" => shops}, @today)
+      |> put_in(["weeks", @week], %{"meals" => %{}, "modes" => %{}, "seed" => 2})
+
+    week = Kitchen.fill_missing(body, @week, c.foods, c.recipes, @today)
+    refute week["ratings"][id]
+    known = Map.merge(c.recipes, week["recipes"])
+
+    portions =
+      for {_, meal} <- Kitchen.meals(week, @week), q = Kitchen.items(meal, known)[id], do: q
+
+    assert portions != []
+    assert Enum.all?(portions, &(&1 in 90..150))
+  end
+
+  test "a cold gazpacho with pulses can be chosen in a 1,800 kcal week", c do
+    id = "off-8055118488006"
+    fields = %{Kitchens.fields() | "sex" => "female", "weight" => 65, "height" => 160}
+    plan = %{"stores" => ~w(Tigros Esselunga), "kcal" => 1800, "protein" => 95}
+
+    body =
+      Kitchen.initial()
+      |> Kitchens.planned(plan, @today, fields)
+      |> Kitchen.rating("ratings", id, 5, c.recipes, @today)
+      |> put_in(["weeks", @week], %{"meals" => %{}, "modes" => %{}, "seed" => 1})
+
+    assert body["targets"]["kcal"] == 1800
+    assert body["plan"]["maintenance"] > 1800
+    week = Kitchen.fill_missing(body, @week, c.foods, c.recipes, @today)
+    known = Map.merge(c.recipes, week["recipes"])
+    meals = Kitchen.meals(week, @week)
+    assert map_size(meals) == 28
+
+    servings =
+      for {slot, meal} <- meals, items = Kitchen.items(meal, known), items[id] do
+        assert String.ends_with?(slot, ["-lunch", "-dinner"])
+        assert items[id] in [100, 150]
+        assert Enum.join(known[meal["id"]]["steps"]) =~ "gazpacho freddo"
+        roles = for {code, _} <- items, do: Bands.info(c.foods[code]).role
+        assert Enum.any?(roles, &(&1 in [:legume, :pulse, :edamame]))
+        refute :oil in roles
+        String.first(slot) |> String.to_integer()
+      end
+
+    assert servings != []
+
+    for day <- Enum.uniq(servings) do
+      portions =
+        for {key, m} <- meals, String.starts_with?(key, "#{day}-"), do: Kitchen.items(m, known)
+
+      totals = Enum.map(portions, &Planner.totals(c.foods, &1))
+      kcal = Enum.at(body["plan"]["days"], day)
+      assert_in_delta Enum.sum(Enum.map(totals, & &1.kcal)), kcal, kcal * 0.08
+      assert Enum.sum(Enum.map(totals, & &1.protein)) >= 0.8 * body["targets"]["protein"]
+
+      # For this fixture the declared salt stays within the target to one decimal.
+      salt = for items <- portions, {code, q} <- items, g = c.foods[code]["salt"], do: g * q / 100
+      assert Float.round(Enum.sum(salt), 1) <= 5.0
     end
   end
 

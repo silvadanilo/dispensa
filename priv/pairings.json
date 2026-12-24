@@ -2,9 +2,19 @@
   "version": 1,
   "written": "2026-12-23",
   "author": "Claude Opus 5.6",
-  "additions": "24/12/2026: taccole e barbabietole",
+  "additions": "24/12/2026: taccole, barbabietole, avocado, gazpacho, grattugiato vegetale e piatti con falafel",
   "scale": "-3 stona, -2 da evitare, -1 poco adatto, 0 neutro (non scritto), 1 sta bene, 2 molto bene, 3 classico",
   "pairs": {
+    "avocado": {
+      "ceci": 3, "fagioli": 3, "fagioli neri": 3, "lenticchie": 2, "edamame": 2, "falafel": 2,
+      "insalata": 3, "pomodorini": 3, "pane": 3, "friselle": 2, "piadina": 2, "riso": 2, "cereali": 2
+    },
+    "gazpacho": {
+      "ceci": 3, "fagioli": 2, "pane": 3, "friselle": 3, "focaccia": 1, "insalata": 1
+    },
+    "grattugiato vegetale": {
+      "pasta": 3, "pasta di legumi": 2, "gnocchi": 3, "riso": 2, "polenta": 2, "zuppa": 2
+    },
     "taccole": {
       "tofu": 2, "tempeh": 2, "edamame": 1, "riso": 3, "cereali": 1, "patate": 2, "salsa di soia": 2
     },
@@ -314,6 +324,13 @@
     ["burger", "spinaci", "purè"],
     ["falafel", "insalata", "piadina", "hummus"],
     ["falafel", "pomodorini", "cous cous", "tahina"],
+    ["falafel", "insalata", "piadina"],
+    ["falafel", "pomodorini", "cous cous"],
+    ["falafel", "insalata", "pane"],
+    ["falafel", "cetrioli", "cous cous"],
+    ["ceci", "pomodorini", "friselle", "avocado"],
+    ["fagioli", "insalata", "pane", "avocado"],
+    ["gazpacho", "ceci", "pane"],
     ["straccetti", "zucchine", "piadina"],
     ["straccetti", "funghi", "riso"],
     ["straccetti", "broccoli", "patate"],

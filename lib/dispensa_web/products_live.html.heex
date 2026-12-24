@@ -360,7 +360,7 @@
           >
             {if @foods[@product]["pack"],
               do: "Ce l’ho in casa",
-              else: "Aggiungi 100 #{@foods[@product]["unit"]}"}
+              else: "Aggiungi #{stock_weight(100, @foods[@product])}"}
           </button>
         </div>
         <button

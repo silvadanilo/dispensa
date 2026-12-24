@@ -88,16 +88,11 @@ defmodule DispensaWeb.WeekLive do
     total = Date.diff(sunday, a.today) + 1
     before = max(Date.diff(a.monday, a.today), 0)
 
-    if total > 0,
-      do: %{count: bought(a, total) - bought(a, before), days: total},
-      else: %{count: 0, days: 0}
-  end
-
-  defp bought(_, 0), do: 0
-
-  defp bought(a, days) do
-    for row <- Board.basket(a, days).rows, reduce: 0 do
-      acc -> acc + (row.packs || 1)
+    if total > 0 do
+      previous = if before > 0, do: Board.basket(a, before).rows, else: []
+      Board.purchases(Board.basket(a, total).rows, previous) |> Map.put(:days, total)
+    else
+      %{count: 0, loose: 0, days: 0}
     end
   end
 

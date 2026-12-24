@@ -209,13 +209,15 @@ defmodule Dispensa.Pieces do
 
     Map.merge(kitchen, %{
       others: for({_, info} <- others, do: info.family),
-      ready: Enum.find_value(others, fn {_, info} -> info.band == "U" && info end),
+      pieces: Map.new(others, fn {_, info} -> {info.band, {info, nil}} end),
       timing: for({food, info} <- others, Plates.role?(info.role), do: Plates.timing(food, info))
     })
   end
 
   defp suits?(context, id, food, info) do
-    (info.band != "B" or Plates.base_fits?(context.ready, info)) and
+    pieces = Map.put(context.pieces, info.band, {info, nil})
+
+    Plates.accompaniments_fit?(pieces) and
       allowed?(context, id, food) and fits_time?(context, food, info) and
       not Enum.any?(pairs(context, info), &(&1 <= -2))
   end
@@ -352,6 +354,8 @@ defmodule Dispensa.Pieces do
   defp distance(size, food, _, before, qty), do: abs(energy(food, size) - energy(before, qty))
 
   # Breakfasts and snacks: the usual dose, moved towards the same energy.
+  defp dose(%{"serving_g" => grams}, _, nil, _), do: grams
+
   defp dose(food, info, old, whole) do
     usual = usual(info.role)
     pack = info.piece

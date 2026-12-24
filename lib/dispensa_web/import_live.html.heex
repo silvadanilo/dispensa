@@ -878,7 +878,9 @@
               if purchase && line.confirmed_pack && line.bought &&
                    !Enum.any?(@quick, &(&1.id == line.id)),
                  do: line.bought * line.pack %>
-            <h3>{line.food["name"]} · {fmt(line.current)} {line.food["unit"]} in casa</h3>
+            <h3>
+              {line.food["name"]} · {DispensaWeb.Display.stock_weight(line.current, line.food)} in casa
+            </h3>
             <small :if={@receipt_scan && Enum.any?(@quick, &(&1.id == line.id))}>
               La quantità è già pronta. <a href="#quick-stock">Vai alla conferma</a>
               oppure inserisci qui una quantità diversa.
@@ -889,7 +891,8 @@
                 else: " acquistate"}
             </small>
             <small :if={!line.pack}>
-              Verifica il peso utile. Non convertiamo il numero dei contenitori.
+              Indica la quantità in {DispensaWeb.Display.stock_unit("base", nil, line.food)}.
+              Non convertiamo il numero dei contenitori.
             </small>
             <label :if={purchase}>
               Operazione

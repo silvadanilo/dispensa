@@ -125,6 +125,31 @@ defmodule Dispensa.Discovery.ArchiveForms do
   # products. A generic vegan tag is insufficient for a mixed recipe.
   def certified(%{
         "archive" => true,
+        "barcode" => "4056289451893",
+        "name" => "Falafel",
+        "ingredients" => "",
+        "vegan_mark" => "V-Label Vegan",
+        "unit" => "g",
+        "label_revision" => 1_774_912_820
+      }),
+      do: {:falafel, "falafel"}
+
+  def certified(%{
+        "archive" => true,
+        "barcode" => "4335619023314",
+        "name" => "Mini cake",
+        "label_revision" => 1_774_922_791,
+        "ingredients" => "",
+        "vegan_mark" => "V-Label Vegan",
+        "unit" => "g",
+        "pack" => size
+      })
+      when size == 150 do
+    {:mini_cake, "mini cake"}
+  end
+
+  def certified(%{
+        "archive" => true,
         "brand" => brand,
         "vegan_mark" => mark,
         "ingredients" => "",

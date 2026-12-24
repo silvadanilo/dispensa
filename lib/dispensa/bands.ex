@@ -41,11 +41,11 @@ defmodule Dispensa.Bands do
          ready_sauce rich_sauce sauce tomato_paste mayo savory_spread cooking_cream
          dried_mushrooms salsa soffritto seeds savory_seeds nuts cashews pistachios peanut
          nut_spread powder sweet_spread jam compote cocoa maple dates dried_fruit crunchy_fruit
-         fruit_powder)a,
-    "U" => ~w(ready_soup soup soup_mix ready_meal sandwich steamed_dumplings marinara)a,
+          fruit_powder avocado grated)a,
+    "U" => ~w(ready_soup soup soup_mix gazpacho ready_meal sandwich steamed_dumplings marinara)a,
     "C" =>
       ~w(yogurt coffee_yogurt drink choc_drink orange_juice fruit_juice chestnuts plant_dessert bar biscuit cookies
-         cakes choc_cakes crackers chips chocolate trail_mix savory_nuts roasted_chickpeas
+          cakes choc_cakes crackers chips chocolate trail_mix savory_nuts roasted_chickpeas mini_cake
          roasted_broad_beans roasted_soy)a
   }
   @by_role for {band, roles} <- @roles, role <- roles, into: %{}, do: {role, band}
@@ -68,7 +68,7 @@ defmodule Dispensa.Bands do
                  fresh_pasta filled_pasta bread sweet_bread wrap flatbread ready_soup soup ready_meal sandwich steamed_dumplings
                  ready_sauce sauce pesto hummus savory_spread cooking_cream salsa banana fruit
                  fresh_fruit puree yogurt coffee_yogurt drink choc_drink orange_juice fruit_juice chestnuts
-                 plant_dessert)a
+                  plant_dessert avocado gazpacho grated mini_cake)a
   @frozen ~r/\b(surgelat\w*|congelat\w*)\b/iu
   @fruit ~w(banana fruit fresh_fruit puree)a
 
@@ -166,6 +166,8 @@ defmodule Dispensa.Bands do
   end
 
   # A personal food is classified like the others to know where to show it.
+  defp roles(%{"archive" => true, "manual_only" => true}), do: []
+
   defp roles(%{"name" => name} = food) when is_binary(name) do
     plain =
       food
@@ -263,7 +265,7 @@ defmodule Dispensa.Bands do
       label == "cavolfiori" ->
         "cavolfiore"
 
-      label == "verdure miste grigliate" ->
+      label in ["verdure miste grigliate", "verdure grigliate con patate"] ->
         "verdure miste"
 
       label in ["cavolo nero", "cime di rapa", "cavolo cappuccio"] ->

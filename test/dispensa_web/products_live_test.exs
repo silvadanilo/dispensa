@@ -391,7 +391,7 @@ defmodule DispensaWeb.ProductsLiveTest do
 
     foods = Discovery.current().foods
 
-    assert Stores.counts(foods)["MD"] == 40
+    assert Stores.counts(foods)["MD"] == 51
 
     assert [%{"barcode" => "4058094300502"} = food] =
              Enum.filter(Map.values(foods), &(&1["barcode"] == "4058094300502"))
@@ -431,6 +431,12 @@ defmodule DispensaWeb.ProductsLiveTest do
     view = open(conn, "?vista=archivio&negozio=MD&cerca=8019730106243")
     assert has_element?(view, "button[phx-click=archive-open]", "solo marchio")
     view |> element("button[phx-click=archive-open]") |> render_click()
+    assert has_element?(view, "#prodotto", "Fagioli Red kidney")
+    assert Discovery.current().foods["off-8019730106243"]["store"] == "Altro"
+
+    view = open(conn, "?vista=archivio&negozio=MD&cerca=8019730106465")
+    assert has_element?(view, "button[phx-click=archive-open]", "solo marchio")
+    view |> element("button[phx-click=archive-open]") |> render_click()
     assert has_element?(view, "#nuovo", "Verifica il negozio")
     assert has_element?(view, "#nuovo select[name=store] option[value=Altro][selected]")
 
@@ -445,6 +451,12 @@ defmodule DispensaWeb.ProductsLiveTest do
     before = Kitchen.load(:home)
 
     for {code, text} <- [
+          {"4056289451893", "V-Label Vegan"},
+          {"4335619023314", "previa cottura"},
+          {"4056489466581", "avviso di OFF sul latte"},
+          {"8030582509570", "solo fra le possibili tracce"},
+          {"8003440136744", "farina di frumento"},
+          {"11994211", "Fiocchi di GRANO"},
           {"20968588", "11% tofu"},
           {"8017104008537", "Contorno surgelato, 5 minuti in padella"},
           {"4056489228561", "Peso netto 360 g, sgocciolato 230 g"},
@@ -457,6 +469,9 @@ defmodule DispensaWeb.ProductsLiveTest do
       view = open(conn, "?vista=archivio&cerca=#{code}")
       view |> element("button[phx-click=archive-open]") |> render_click()
       assert has_element?(view, "#prodotto details.label", text)
+
+      if code == "4056289451893",
+        do: assert(has_element?(view, "#prodotto p.note", "Cuoci i falafel prima del consumo"))
     end
 
     view = open(conn, "?vista=archivio&cerca=8007153006042")
@@ -503,9 +518,9 @@ defmodule DispensaWeb.ProductsLiveTest do
   test "a completed card keeps the warnings and is not added twice", %{conn: conn} do
     ready()
     before = Kitchen.load(:home)
-    code = "8030582509570"
+    code = "3046920028004"
     view = card(conn, code)
-    assert has_element?(view, "#nuovo", "sia vegan sia non vegano")
+    assert has_element?(view, "#nuovo", "Origine vegetale incerta")
     assert has_element?(view, "#nuovo", "Possibili tracce: latte")
 
     view
@@ -529,12 +544,12 @@ defmodule DispensaWeb.ProductsLiveTest do
 
   test "a reference without a valid barcode stays findable and says so", %{conn: conn} do
     ready()
-    code = "1080010910019479350"
+    code = "09636619"
     view = card(conn, code)
     assert has_element?(view, "#nuovo .note", "resta senza codice a barre")
 
     view
-    |> form("#nuovo form.stack", Map.merge(@entry, %{"name" => "Prova", "store" => "Altro"}))
+    |> form("#nuovo form.stack", %{"name" => "Prova", "ingredients" => "Farina, zucchero"})
     |> render_submit()
 
     assert [%{"barcode" => nil}] = Map.values(body()["foods"])

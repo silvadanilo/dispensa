@@ -54,13 +54,19 @@ end
 codes = MapSet.new(archive, & &1["code"])
 generated = Jason.decode!(File.read!("priv/products/off_auto.json"))
 
-for %{"id" => id, "barcode" => code} = food <- generated do
+for %{"id" => "off-" <> code = id} = food <- generated do
   ^food = Map.fetch!(foods, id)
-  true = code in codes and index[id].eligible
+  true = code in codes and food["barcode"] == Dispensa.Barcode.normalize(code)
+  true = index[id].eligible == (food["manual_only"] != true)
 end
 
 selected = MapSet.new(generated, & &1["id"])
-products = for {id, %{"barcode" => code}} <- foods, code in codes, do: {code, id}
+
+products =
+  for {id, food} <- foods,
+      code = if(id in selected, do: String.replace_prefix(id, "off-", ""), else: food["barcode"]),
+      code in codes,
+      do: {code, id}
 
 results =
   products
@@ -70,7 +76,10 @@ results =
       %{eligible: eligible, role: role, band: band} = index[id]
       dish = if eligible, do: trial.(id, role, band)
       %{code: code, id: id, generated: id in selected, eligible: eligible, role: role, dish: dish}
-    end, max_concurrency: 6, timeout: :infinity)
+    end,
+    max_concurrency: 6,
+    timeout: :infinity
+  )
   |> Enum.map(fn {:ok, result} -> result end)
 
 for {name, rows} <- Enum.group_by(results, &if(&1.generated, do: :generated, else: :existing)) do

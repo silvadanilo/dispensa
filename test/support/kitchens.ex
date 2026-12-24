@@ -54,15 +54,15 @@ defmodule Dispensa.Kitchens do
   def draft(changes \\ %{}), do: Map.merge(@draft, changes)
 
   @doc "The same plan after the checks of the server."
-  def plan(changes \\ %{}) do
-    {:ok, limits} = Plan.limits(@fields)
-    {:ok, plan, _} = Plan.build(draft(changes), @fields, limits)
+  def plan(changes \\ %{}, fields \\ @fields) do
+    {:ok, limits} = Plan.limits(fields)
+    {:ok, plan, _} = Plan.build(draft(changes), fields, limits)
     plan
   end
 
   @doc "A kitchen that accepted a plan."
-  def planned(body, changes \\ %{}, date \\ Display.today_in_rome()),
-    do: Plan.accept(body, plan(changes), @fields, date, "consulenza")
+  def planned(body, changes \\ %{}, date \\ Display.today_in_rome(), fields \\ @fields),
+    do: Plan.accept(body, plan(changes, fields), fields, date, "consulenza")
 
   @doc """
   Save a kitchen ready to use and return its document. The function receives the

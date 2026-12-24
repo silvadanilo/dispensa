@@ -62,7 +62,10 @@ case opts do
     if Jason.decode!(File.read!(path)) != foods, do: raise("Catalogo da rigenerare")
 
   ["--audit", destination] ->
-    by_code = Map.new(Map.values(catalog) ++ foods, &{&1["barcode"], &1})
+    by_code = Map.new(Map.values(catalog), &{&1["barcode"], &1})
+
+    by_code =
+      Enum.reduce(foods, by_code, &Map.put(&2, String.replace_prefix(&1["id"], "off-", ""), &1))
 
     lines =
       for item <- Enum.sort_by(items, & &1["code"]) do

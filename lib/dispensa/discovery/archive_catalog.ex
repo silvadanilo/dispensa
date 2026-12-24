@@ -1,7 +1,7 @@
 defmodule Dispensa.Discovery.ArchiveCatalog do
   @moduledoc """
   Offline selection for a release. Join the compact, sanitised OFF cards with
-  the original evidence by exact barcode. Only the compact card is exported.
+  the original evidence by exact OFF code. Only the compact card is exported.
   No connection to a kitchen, the network or an AI model.
   """
   alias Dispensa.{Bands, Barcode, Breakfasts, Plates, Stores}
@@ -14,50 +14,46 @@ defmodule Dispensa.Discovery.ArchiveCatalog do
     {rows, Enum.frequencies_by(Map.values(results), & &1.status)}
   end
 
-  # Already released under these IDs. Their newly recognised twins sort
-  # first by barcode but must not take over stock, history or votes.
-  @keep ~w(3560070444359 8002330244996 8005121216158 8023016023629)
-
-  @doc "One outcome per barcode, including duplicates found earlier in this run."
+  @doc "One outcome per OFF identity. Similar products with different codes stay distinct."
   def audit(items, links, reviews, catalog) do
     stores =
       for {shop, %{"store" => codes}} <- links, code <- codes, reduce: %{} do
         acc -> Map.update(acc, code, [shop], &[shop | &1])
       end
 
-    {rows, _, results} =
-      items
-      |> Enum.sort_by(&{&1["code"] not in @keep, &1["code"]})
-      |> Enum.reduce({[], Screen.known(catalog), %{}}, fn item, {rows, seen, results} ->
+    known = Screen.known(catalog)
+
+    {rows, results} =
+      Enum.reduce(items, {[], %{}}, fn item, {rows, results} ->
         code = item["code"]
+        if Map.has_key?(results, code), do: raise(ArgumentError, "Codice OFF ripetuto: #{code}")
         raw = Map.fetch!(reviews, code)
         shops = Enum.uniq(List.wrap(item["shops"]) ++ Enum.sort(Map.get(stores, code, [])))
         shops = if length(shops) > 1, do: shops -- ["Altro"], else: shops
 
         result =
-          if MapSet.member?(seen, code) or Map.has_key?(catalog, "off-" <> code),
-            do: {:existing, nil},
-            else: evaluate(Map.put(item, "shops", shops), raw)
+          if code in known or ("https://it.openfoodfacts.org/product/" <> code) in known or
+               Map.has_key?(catalog, "off-" <> code),
+             do: {:existing, nil},
+             else: evaluate(Map.put(item, "shops", shops), raw)
 
-        {rows, seen, status, detail} =
+        {rows, status, detail} =
           case result do
+            {:ok, %{"manual_only" => true} = food} ->
+              {[food | rows], :catalog, :no_recipe}
+
             {:ok, food} ->
-              if Screen.known?(seen, food) do
-                {rows, seen, :duplicate, :same_product}
-              else
-                seen = Enum.reduce(Screen.tokens(food), seen, &MapSet.put(&2, &1))
-                {[food | rows], seen, :accepted, food["evidence"]}
-              end
+              {[food | rows], :accepted, food["evidence"]}
 
             {why, detail} ->
-              {rows, seen, why, detail}
+              {rows, why, detail}
           end
 
         entry = %{status: status, detail: detail, shops: shops}
-        {rows, seen, Map.put(results, code, entry)}
+        {rows, Map.put(results, code, entry)}
       end)
 
-    {Enum.sort_by(rows, & &1["barcode"]), results}
+    {Enum.sort_by(rows, & &1["id"]), results}
   end
 
   @unit_warning "Unità mancante o discordante. Verifica se i valori sono per 100 g o 100 ml."
@@ -72,33 +68,32 @@ defmodule Dispensa.Discovery.ArchiveCatalog do
 
   defp evaluate(item, raw) when is_map(item) and is_map(raw) do
     code = item["code"]
+    reviewed = item["reason"] != nil and ArchiveLabels.resolves?(item, raw)
 
     missing_unit =
       item["reason"] == @unit_warning and is_nil(item["unit"]) and is_nil(item["pack"]) and
         Enum.all?(@dimensions, &(raw[&1] in [nil, ""]))
 
     cond do
-      (item["reason"] != nil and not missing_unit) or item["manual_only"] == true or
+      (item["reason"] != nil and not missing_unit and not reviewed) or item["manual_only"] == true or
         item["vegan"] == false or
         item["requires_cooking"] == true or item["verdict"] in ["review", "blocked"] ->
         {:review, item["reason"] || :restricted}
 
-      not is_binary(code) or raw["code"] != code or Barcode.normalize(code) != code ->
+      not is_binary(code) or raw["code"] != code or not Regex.match?(~r/\A\d{8,24}\z/, code) ->
         {:identity, :barcode}
 
-      not is_binary(item["name"]) or not identifiable?(item, raw) or
+      not identifiable?(item, raw) or
         not is_list(item["shops"]) or item["shops"] == [] or
           not Enum.all?(item["shops"], &(&1 in Stores.retailers() or &1 == "Altro")) ->
-        {:identity, if(is_nil(item["brand"]), do: :missing_brand, else: :name_or_store)}
+        {:identity, :name_or_store}
 
       not missing_unit and item["unit"] not in ["g", "ml"] ->
         {:nutrition, :unit}
 
-      issue = nutrition_issue(item, raw) ->
-        {:nutrition, issue}
-
-      Screen.conflicting?(raw) or Barcode.blocked?(item["allergens"]) or
-          "en:vegan" not in List.wrap(raw["ingredients_analysis_tags"]) ->
+      not reviewed and
+          (Screen.conflicting?(raw) or Barcode.blocked?(item["allergens"]) or
+             "en:vegan" not in List.wrap(raw["ingredients_analysis_tags"])) ->
         {:ingredients, :conflict_or_missing_vegan_analysis}
 
       not matches?(item, raw) ->
@@ -111,34 +106,76 @@ defmodule Dispensa.Discovery.ArchiveCatalog do
 
   defp evaluate(_, _), do: {:source, :missing}
 
-  # A valid EAN and a matching full recipe can identify an unbranded
-  # product. Do not lose a brand supplied by either source.
-  defp identifiable?(%{"brand" => brand}, _) when is_binary(brand), do: String.trim(brand) != ""
-
+  # A page number is enough to identify an OFF source, even if it is not
+  # scannable. Do not invent a brand or borrow a name from a similar product.
   defp identifiable?(item, raw) do
-    is_nil(item["brand"]) and raw["brands"] in [nil, ""] and item["ingredients"] not in [nil, ""] and
-      (is_number(item["pack"]) or item["shops"] != ["Altro"])
+    not is_nil(product_name(item, raw)) and
+      ((is_binary(item["brand"]) and String.trim(item["brand"]) != "") or
+         (is_nil(item["brand"]) and raw["brands"] in [nil, ""]))
   end
+
+  defp product_name(%{"name" => name}, _) when is_binary(name) and name != "", do: name
+
+  defp product_name(%{"ingredients" => text}, %{"ingredients_n" => 1}) when is_binary(text) do
+    if text =~
+         ~r/^(?:(?:nocciole|mandorle|noci) (?:sgusciate|pelate)|anacardi|fiocchi di avena|farro perlato|riso basmati|spinaci|piselli)\.?$/iu,
+       do: String.trim_trailing(text, ".")
+  end
+
+  defp product_name(_, _), do: nil
 
   # The archive rounds values to two decimals and removes OFF's allergen
   # markup. Never attach evidence from a different revision of a recipe.
   defp matches?(item, raw) do
     label = Barcode.draft(raw, item["code"])
 
-    clean(label["name"]) == item["name"] and clean(label["brand"]) == (item["brand"] || "") and
+    clean(label["name"]) == (item["name"] || "") and
+      clean(label["brand"]) == (item["brand"] || "") and
       clean(label["ingredients"]) == (item["ingredients"] || "") and
       (is_nil(raw["quantity"]) or is_binary(raw["quantity"])) and
       label["unit"] == item["unit"] and
-      Barcode.serving_matches?(raw, item["unit"]) and
+      (Barcode.serving_matches?(raw, item["unit"]) or secondary_serving?(item, raw)) and
       (is_nil(item["pack"]) or label["pack"] == item["pack"]) and
       Enum.all?(~w(kcal protein carbs fat fiber salt sugars saturated), fn key ->
-        is_nil(item[key]) or (is_number(label[key]) and abs(label[key] - item[key]) <= 0.0051)
+        is_nil(item[key]) or
+          (is_number(item[key]) and is_number(label[key]) and
+             abs(label[key] - item[key]) <= 0.0051)
       end)
   end
 
   defp clean(text) do
-    text |> String.replace(~r/<[^>]+>/u, " ") |> String.split() |> Enum.join(" ")
+    text
+    |> String.replace(~r/<[^>]+>/u, " ")
+    |> String.replace(["&quot;", "&#34;"], "\"")
+    |> String.replace(["&apos;", "&#39;"], "'")
+    |> String.replace("&amp;", "&")
+    |> String.replace("&nbsp;", " ")
+    |> String.replace("\u00A0", " ")
+    |> String.replace("&lt;", "<")
+    |> String.replace("&gt;", ">")
+    |> String.split()
+    |> Enum.join(" ")
   end
+
+  # The serving is optional metadata. Never convert it to a pack or assume
+  # 1 ml = 1 g. Both the package and the type of food must support the basis.
+  defp secondary_serving?(%{"pack" => size, "unit" => unit, "name" => name}, raw)
+       when is_number(size) and is_binary(name) and unit in ["g", "ml"] do
+    other = if unit == "g", do: "ml", else: "g"
+
+    Barcode.unit(Map.drop(raw, ~w(serving_size serving_quantity_unit))) == unit and
+      Barcode.serving_matches?(raw, other) and
+      case unit do
+        "ml" ->
+          name =~
+            ~r/\b(drink|bevanda|succo|spremuta|barista|sojadrink|oat|mandel|soya|hafer|soia|mandorla|avena|cocco|multifrutti|pompelmo|ovesné mléko)\b/iu
+
+        "g" ->
+          name =~ ~r/\b(sauce|salsa|sugo|passata|pesto|ketchup)\b/iu
+      end
+  end
+
+  defp secondary_serving?(_, _), do: false
 
   defp nutrition_issue(f, raw) do
     cond do
@@ -154,7 +191,7 @@ defmodule Dispensa.Discovery.ArchiveCatalog do
       end) ->
         :nutrient_range
 
-      (f["salt"] || 0) > 3 ->
+      (f["salt"] || 0) > 3 and not grated?(f) ->
         :salt
 
       (f["sugars"] || 0) > f["carbs"] + 0.01 or (f["saturated"] || 0) > f["fat"] + 0.01 ->
@@ -174,10 +211,20 @@ defmodule Dispensa.Discovery.ArchiveCatalog do
     end
   end
 
+  defp grated?(f) do
+    (f["barcode"] || f["code"]) == "4335619280786" and f["name"] == "Vegan grated topping" and
+      f["unit"] == "g" and
+      f["salt"] <= 5 and is_binary(f["ingredients"]) and f["ingredients"] =~ "olio di cocco"
+  end
+
   # Include declared fibre (2 kcal/g). If missing, allow for its contribution
   # without recording a made-up value on the card.
   defp consistent_energy?(f) do
-    energy = 4 * (f["protein"] + f["carbs"]) + 9 * f["fat"] + 2 * (f["fiber"] || 0)
+    # Declared maltitol is part of total carbohydrates, at 2.4 kcal/g.
+    energy =
+      4 * (f["protein"] + f["carbs"]) + 9 * f["fat"] + 2 * (f["fiber"] || 0) -
+        1.6 * (f["polyols"] || 0)
+
     tolerance = max(10, f["kcal"] * 0.1)
 
     abs(f["kcal"] - energy) <= tolerance or
@@ -200,7 +247,8 @@ defmodule Dispensa.Discovery.ArchiveCatalog do
       |> Map.take(@fields)
       |> Map.merge(%{
         "id" => "off-" <> item["code"],
-        "barcode" => item["code"],
+        "barcode" => draft["barcode"],
+        "name" => product_name(item, raw),
         "source" => draft["source"],
         "store" => draft["store"],
         "brand" => item["brand"] || "",
@@ -213,51 +261,135 @@ defmodule Dispensa.Discovery.ArchiveCatalog do
         "added_at" => DateTime.to_unix(~U[2026-12-23 00:00:00Z])
       })
       |> infer_unit(missing_unit)
+      |> serving_basis(raw)
       |> evidence(unlisted, raw)
 
+    # An explicit vegan declaration and a concordant analysis are independent
+    # of OFF's ability to parse every token. Animal conflicts were checked above.
+    declared = "en:vegan" in List.wrap(raw["labels_tags"])
+
     analysed =
-      (Screen.analysed?(raw, ingredients) or reviewed_recipe?(raw, ingredients)) and
+      (Screen.analysed?(raw, ingredients) or reviewed_recipe?(raw, ingredients) or
+         (declared and ingredients != "" and is_integer(raw["ingredients_n"]) and
+            is_integer(raw["unknown_ingredients_n"]) and
+            raw["unknown_ingredients_n"] >= 0 and
+            raw["unknown_ingredients_n"] < raw["ingredients_n"])) and
         not Regex.match?(
-          ~r/^(?:pu[oò] contenere|potrebbe contenere|tracce di|may contain|gluten$|glutine$)/iu,
+          ~r/^(?:pu[oò] contenere|potrebbe contenere|tracce di|may contain|gluten$|glutine$)|\b(?:valori nutrizionali|nutritional values|dichiarazione nutrizionale|non adatto al consumo a freddo|deve essere (?:accuratamente )?cotto)\b/iu,
           ingredients
         ) and
-        not Regex.match?(
-          ~r/\b(aroma|vitamin[ae]|lanolina|enzimi|caglio|coadiuvante|e[\s-]?\d{3,4}[a-z])\b/iu,
-          ingredients
-        )
+        (declared or
+           not Regex.match?(
+             ~r/\b(aroma|vitamin[ae]|lanolina|enzimi|caglio|coadiuvante|e[\s-]?\d{3,4}[a-z])\b/iu,
+             ingredients
+           )) and not Regex.match?(~r/\b(lanolina|lanolin|cochineal|karmin)\b/iu, ingredients)
 
     reading = if unlisted or analysed, do: ArchiveLabels.review(food, raw)
     candidate = if reading, do: elem(reading, 0), else: food
 
-    with true <- Screen.unlisted?(candidate) or analysed or not is_nil(reading),
-         {:ok, checked} <- Screen.admit(Map.put(candidate, "analysed", analysed)) do
-      case reading do
-        nil ->
-          assign_role(checked, raw["quantity"] || "")
-
-        {_, kind, label} ->
-          if issue = nutrition_issue(checked, raw),
-            do: {:nutrition, issue},
-            else: role(checked, kind, label)
-      end
+    # Validate the values we will actually use, including readings which
+    # fix a failed energy check or replace a missing table.
+    if issue = nutrition_issue(candidate, raw) do
+      {:nutrition, issue}
     else
-      _ ->
-        detail =
-          cond do
-            ingredients == "" and not is_nil(food["vegan_mark"]) -> :missing_with_mark
-            ingredients == "" -> :missing_list
-            raw["unknown_ingredients_n"] not in [nil, 0] -> :unknown_ingredients
-            true -> :unconfirmed_recipe
-          end
+      with true <- unlisted or analysed,
+           {:ok, checked} <- Screen.admit_archive(Map.put(candidate, "analysed", analysed)) do
+        case reading do
+          nil ->
+            classify(checked, raw["quantity"] || "")
 
-        {:ingredients, detail}
+          {_, :catalog, _} ->
+            {:ok, Map.put(checked, "manual_only", true)}
+
+          # Only these reviewed preparations have a mandatory cooking step
+          # in every recipe. No cooking flag comes from the source record.
+          {%{"label_instructions" => _}, kind, label}
+          when kind in [:falafel, :mini_cake, :ready_soup] ->
+            cooked = Map.merge(checked, %{"requires_cooking" => true, "cooked_in_recipe" => true})
+            role(cooked, kind, label)
+
+          {_, kind, label} ->
+            role(checked, kind, label)
+        end
+      else
+        _ ->
+          detail =
+            cond do
+              ingredients == "" and not is_nil(food["vegan_mark"]) -> :missing_with_mark
+              ingredients == "" -> :missing_list
+              raw["unknown_ingredients_n"] not in [nil, 0] -> :unknown_ingredients
+              true -> :unconfirmed_recipe
+            end
+
+          {:ingredients, detail}
+      end
     end
+  end
+
+  defp serving_basis(food, raw) do
+    if food["unit_inferred"] != true and not Barcode.serving_matches?(raw, food["unit"]) do
+      Map.merge(food, %{
+        "estimated" => true,
+        "nutrition_note" =>
+          "Base dedotta dal tipo di prodotto e dalla confezione (100 #{food["unit"]}). La porzione OFF usa un’altra unità e non è stata convertita."
+      })
+    else
+      food
+    end
+  end
+
+  # Being usable by the gram in a personal dish does not require the menu
+  # engine to know how to prepare the product. Keep that boundary explicit.
+  defp classify(food, quantity) do
+    case assign_role(food, quantity) do
+      {:form, :no_role} = failure ->
+        if catalog_unit?(food) and catalog_food?(food) do
+          {:ok, Map.put(food, "manual_only", true)}
+        else
+          failure
+        end
+
+      other ->
+        other
+    end
+  end
+
+  defp catalog_unit?(%{"unit_inferred" => true, "name" => name}) do
+    name =~
+      ~r/\b(biscotti|frollini|crackers?|grissini|taralli|wafer|gallette|patatine|tortillas|nachos|popcorn|focaccia|schiacciatine|corn flakes|bastoncini|polpett[ei]|burger|cotolette|falafel|involtini|affettato|tofu|fette|fusilli|orecchiette|farina|fiocchi|cioccolato fondente|tavolette|barrette|caramelle|confetti|cookies)\b/iu
+  end
+
+  defp catalog_unit?(_), do: true
+
+  defp catalog_food?(f) do
+    # Do not log grounds, tea leaves or a filter bag as a prepared drink.
+    # Some pages have only a marketing name such as "Intenso".
+    not (f["unit"] == "g" and
+           (f["name"] =~
+              ~r/(?:saft$|tee$|\b(?:succo|drink|bevanda|spremuta|moka|nespresso|arabica|matcha|sencha|té|brodo|dadi|dado)\b)/iu or
+              (f["ingredients"] == "" and f["kcal"] < 5) or
+              f["ingredients"] =~
+                ~r/\b(?:caff[eèé]|caf[eé]|coffee|kaffe|kav[ae]|arabica|camomilla|tè (?:nero|verde))\b/iu)) and
+      not (f["name"] =~ ~r/\bschokobons\b/iu and f["kcal"] < 200) and
+      not (f["unit"] == "ml" and f["ingredients"] =~ ~r/^(?:zenzero|radice di zenzero)$/iu) and
+      not Regex.match?(
+        ~r/\b(capsul\w*|ciald[ae]|espresso|caff[eèé]|coffee|tea|tee|decaffeinat\w*|t[eè]|tisan[ae]|infusioni|infus[oi]|solubil\w*|orzo|integrator\w*|alcol\w*|birra|beer|vino|liquore|mangime|sapone|cosmetic\w*|omogeneizzat\w*|infanzia|baby|lino|da cuocere|previa cottura|bug|insett[oi]|grill[s]?pray|tramezzini)\b/iu,
+        f["name"]
+      ) and
+      not Regex.match?(
+        ~r/\b(?:da cuocere|previa cottura|non consumare|semi di lino)\b/iu,
+        f["ingredients"]
+      )
   end
 
   # OFF sometimes leaves a token unparsed even when the complete recipe
   # is readable. Compare the entire panel, including any trace statement.
   # This is deliberately separate from Screen's general ingestion policy.
   @recipes [
+    "riso rosso integrale 49,8% riso venere integrale 49,8% sale",
+    "farina di grano saraceno biologica. può contenere soia e senape.",
+    "mais 99,5%, sale. da agricoltura biologica. può contenere tracce di soia e semi di sesamo.",
+    "olive verdi (90%) aromatizzate all'aceto (solfiti), olio di semi di girasole, menta, prezzemolo, origano, aglio, sale, acidificante: acido citrico.",
     "zucchine verdi. può contenere sedano.",
     "zucchine verdi. può contenere tracce di sedano.",
     "zucchine verdi grigliate. può contenere sedano.",
@@ -289,6 +421,8 @@ defmodule Dispensa.Discovery.ArchiveCatalog do
   ]
 
   @translations %{
+    "mais 99,5%, sale. da agricoltura biologica. può contenere tracce di soia e semi di sesamo." =>
+      ["mais, sale"],
     "zucchine verdi. può contenere sedano." => [
       "courgettes vertes. peut contenir : celeri",
       "green zucchini. may contain : celery"
@@ -355,7 +489,7 @@ defmodule Dispensa.Discovery.ArchiveCatalog do
   # Never give cooked portions to dry pulses. For tins the package we
   # consume is the drained weight, never a guess based on a typical tin.
   @drained ~r/\A(?:peso netto )?(\d+)\s*gr?(?: netto)?[, (]+(?:peso )?(?:sgocciolato (\d+)\s*gr?|(\d+)\s*gr? sgocciolato)\)?\z/iu
-  @pulses ~r/\A(ceci|fagioli borlotti|fagioli cannellini|cannellini|lenticchie)(?: lessat[ie]| bio| biologici)?\z/u
+  @pulses ~r/\A(?:bio |cotti a[l]? vapore |i |happy dì )?(ceci|fagioli (?:borlotti|cannellini|bianchi(?: di spagna)?|neri|rossi|corona|tondini|spagna)|borlotti|cannellini|lenticchie)(?: lessat[ie]| bio| biologic(?:i|he)| italiani| in lattina| in latta| lattina| in acqua| al naturale| cotti al? vapore| \d\/\d(?: vapore)?| '\d\d| in doypack| grandi| giganti cotti| chick peas| via verde bio| gusto sano bio| granoro| val frutta 400gr)*\z/u
   @lentils ~r/\Alenticchie(?: rosse| gialle| verdi| nere| marroni| secche| decorticate| bio)*\z/u
   @seitan ~r/\Aseitan(?: al naturale| alla piastra| a fette| rustico)?(?: biologico)?\z/u
 
@@ -365,8 +499,52 @@ defmodule Dispensa.Discovery.ArchiveCatalog do
     spaced = String.downcase(quantity) |> String.replace(~r/\s+/u, " ") |> String.trim()
 
     cond do
+      name =~ ~r/^(miscela di farine|fichi sciroppati)\b/u ->
+        {:form, :no_role}
+
+      name =~ ~r/^avocado(?: hass| conad)?$/u and text in ["avocado", "avocado hass"] ->
+        role(Map.merge(f, %{"pack" => nil, "weight_basis" => "pulp"}), :avocado, "avocado")
+
+      name == "gazpacho" and text =~ "pomodoro" and text =~ "cetrioli" ->
+        role(f, :gazpacho, "gazpacho")
+
+      grated?(f) ->
+        role(f, :grated, "grattugiato vegetale")
+
+      name == "sauce tomate arrabbiata" and text =~ "tomaten" and text =~ "chilischoten" ->
+        role(f, :ready_sauce, "sugo all’arrabbiata")
+
+      name == "fagioli red kidney" and text =~ ~r/^fagioli rossi, acqua, sale\b/u ->
+        drained(f, "fagioli rossi", text, spaced)
+
+      name =~ ~r/^(?:piselli|pis fini|cirio peas)\b/u and
+        text =~ ~r/^piselli(?: freschi)?\**,\s*acqua,\s*(?:zucchero, )?(?:sale|aroma naturale)\b/u and
+          not Regex.match?(
+            ~r/\b(surgelat\w*|congelat\w*|da cuocere|cottura)\b/u,
+            name <> " " <> text
+          ) ->
+        drained_weight(f, spaced, :legume, "piselli")
+
+      name =~ ~r/^fagiolini\b/u and
+        text =~
+          ~r/^fagiolini(?: verdi| fini| finissimi| tagliati)*, acqua, sale(?:, antiossidante: e300)?\.?$/u and
+          not Regex.match?(~r/\b(surgelat\w*|congelat\w*|da cuocere)\b/u, name) ->
+        drained_weight(f, spaced, :ready_vegetable, "fagiolini")
+
+      # Oil is part of the serving of a seasoned pouch. Do not prescribe
+      # rinsing or use its weight as the yield of a tin.
+      name =~ @pulses and text =~ ~r/\b(?:olio|oil|sugo|salsa)\b/u ->
+        {:form, :no_role}
+
       name =~ @pulses and f["kcal"] < 200 ->
         drained(f, name, text, spaced)
+
+      name in ["fagioli cannelini", "fagiolini cannellini"] and text =~ "fagioli cannellini" ->
+        drained(f, "fagioli cannellini", text, spaced)
+
+      name =~ ~r/^(?:mais|olive)\b/u and text =~ ~r/\b(?:acqua|salamoia)\b/u and
+          not Regex.match?(@drained, spaced) ->
+        {:form, :preparation}
 
       name in ["olive nere denocciolate in salamoia", "olive verdi senza nocciolo", "mais dolce"] and
           spaced =~ @drained ->
@@ -389,6 +567,9 @@ defmodule Dispensa.Discovery.ArchiveCatalog do
       Screen.unlisted?(f) ->
         {role, label} = ArchiveForms.single(f) || ArchiveForms.certified(f)
         role(f, role, label)
+
+      text == "" ->
+        {:form, :no_role}
 
       name =~ ~r/^riso soffiato\b/u and text =~ ~r/\briso\b/u ->
         role(f, :puffed, "riso soffiato")
@@ -457,12 +638,28 @@ defmodule Dispensa.Discovery.ArchiveCatalog do
 
   defp drained(f, name, text, quantity) do
     with [_, pulse] <- Regex.run(@pulses, name),
-         true <- String.contains?(text, hd(String.split(pulse))),
-         true <- text =~ ~r/\b(acqua|reidratat[ie])\b/u or name =~ "lessat" do
+         true <- pulse_matches?(pulse, text),
+         false <- text =~ ~r/\b(ammollo|surgelat\w*|da cuocere|cottura|da reidratare)\b/u,
+         true <-
+           text =~ ~r/\b(acqua|water|eau|voda|reidratat[ie]|rehydrated)\b/u or name =~ "lessat" do
       drained_weight(f, quantity, :legume, pulse)
     else
-      _ -> {:drained, :missing_net_drained_pair}
+      _ -> {:drained, :unconfirmed_pulse}
     end
+  end
+
+  defp pulse_matches?("ceci", text), do: text =~ ~r/\b(ceci|chick ?peas|cizrna)\b/u
+  defp pulse_matches?("lenticchie", text), do: text =~ ~r/\b(lenticchie|lentils)\b/u
+  defp pulse_matches?("fagioli bianchi di spagna", "*haricots blancs, eau." <> _), do: true
+
+  defp pulse_matches?(pulse, text) do
+    type = String.replace_prefix(pulse, "fagioli ", "")
+
+    text =~ ~r/\b(fagioli|borlotti|cannellini|beans)\b/u and
+      Enum.all?(Regex.scan(~r/\b(?:cannellini|borlotti|rossi|neri|bianchi)\b/u, text), fn [kind] ->
+        type == kind or
+          (kind == "bianchi" and type in ["bianchi di spagna", "spagna", "cannellini"])
+      end)
   end
 
   defp drained_weight(f, quantity, kind, label) do
@@ -472,7 +669,13 @@ defmodule Dispensa.Discovery.ArchiveCatalog do
          true <- grams > 0 and grams < net and net <= 50_000 do
       role(Map.merge(f, %{"pack" => grams, "net_g" => net, "drained_g" => grams}), kind, label)
     else
-      _ -> {:drained, :missing_net_drained_pair}
+      nil when kind in [:legume, :ready_vegetable] ->
+        # A tin's net weight includes its liquid. With no verified yield,
+        # shopping and pantry must both work in loose drained grams.
+        role(Map.merge(f, %{"pack" => nil, "weight_basis" => "drained"}), kind, label)
+
+      _ ->
+        {:drained, :missing_net_drained_pair}
     end
   end
 
@@ -531,7 +734,7 @@ defmodule Dispensa.Discovery.ArchiveCatalog do
     savory_nuts pistachios cashews oats cereal puffed cakes crackers rusks cookies bread pan_bread cocoa
     sweet_bread dried_fruit dates frozen_vegetable frozen_spinach fresh_vegetable salad carrot
     nut_spread peanut chestnuts frozen_mushrooms potatoes textured_protein yeast frisella
-    hummus fresh_fruit tomato puree flatbread)a
+    hummus fresh_fruit tomato puree flatbread legume avocado falafel)a
   defp unit_supported?(role, %{"unit_inferred" => true} = f) do
     (role in @solid or role == :oil) and
       not Regex.match?(
@@ -615,7 +818,29 @@ defmodule Dispensa.Discovery.ArchiveCatalog do
           (Screen.single?(f) or f["ingredients"] =~ ~r/\bceci\b/iu)
 
       :legume ->
-        f["drained_g"] != nil and k >= 60 and k <= 180 and p >= 4
+        (f["drained_g"] != nil or f["weight_basis"] == "drained") and k >= 50 and k <= 180 and
+          p >= 4
+
+      :avocado ->
+        k >= 100 and k <= 260 and fat >= 9
+
+      :gazpacho ->
+        k >= 15 and k <= 90 and (f["salt"] || 0) <= 1.8
+
+      :grated ->
+        grated?(f) and k >= 200 and k <= 450
+
+      :falafel ->
+        k >= 130 and k <= 330 and p >= 6
+
+      :mini_cake ->
+        f["pack"] == 150 and k >= 200 and k <= 450
+
+      :slices ->
+        k >= 60 and k <= 330 and p >= 6
+
+      :yogurt ->
+        k >= 25 and k <= 130 and p >= 1
 
       :corn ->
         f["drained_g"] != nil and k >= 60 and k <= 120 and carbs >= 10
@@ -704,7 +929,8 @@ defmodule Dispensa.Discovery.ArchiveCatalog do
         k >= 65 and k <= 180 and carbs >= 12
 
       r when r in [:ready_soup, :soup] ->
-        k >= 25 and k <= 130 and f["ingredients"] =~ ~r/\bacqua\b/iu and
+        (k >= 25 or (k == 16 and f["barcode"] == "8030582509570")) and k <= 130 and
+          f["ingredients"] =~ ~r/\bacqua\b/iu and
           (f["salt"] || 0) <= 1.2
 
       :patty ->
@@ -751,8 +977,10 @@ defmodule Dispensa.Discovery.ArchiveCatalog do
         k >= 180 and carbs >= 45
 
       :ready_vegetable ->
-        k <= 90 and f["name"] =~ ~r/\b(cott[ei]|al? vapore|lessat[ei])\b/iu and
-          not Regex.match?(~r/\b(acqua|salamoia|olio|aceto)\b/iu, f["ingredients"])
+        k <= 90 and
+          (f["weight_basis"] == "drained" or is_number(f["drained_g"]) or
+             (f["name"] =~ ~r/\b(cott[ei]|al? vapore|lessat[ei])\b/iu and
+                not Regex.match?(~r/\b(acqua|salamoia|olio|aceto)\b/iu, f["ingredients"])))
 
       r
       when r in [

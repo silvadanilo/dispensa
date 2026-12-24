@@ -15,7 +15,7 @@ defmodule Dispensa.Discovery.ArchiveCatalogTest do
     Stores
   }
 
-  alias Dispensa.Discovery.{ArchiveCatalog, Screen}
+  alias Dispensa.Discovery.{ArchiveCatalog, Enrichment, Screen}
   alias DispensaWeb.Display
 
   @unit_warning "Unità mancante o discordante. Verifica se i valori sono per 100 g o 100 ml."
@@ -53,6 +53,109 @@ defmodule Dispensa.Discovery.ArchiveCatalogTest do
   end
 
   defp labelled(card, extra \\ []), do: Map.put(raw(card), "labels_tags", ["en:vegan" | extra])
+
+  test "a vegan declaration can support a partly parsed recipe, never an animal ingredient" do
+    card = %{@card | "ingredients" => "Lenticchie rosse, rosmarino"}
+    counts = %{"unknown_ingredients_n" => 1, "ingredients_n" => 2}
+    assert :ingredients = ArchiveCatalog.select(card, Map.merge(raw(card), counts))
+    data = Map.merge(labelled(card), counts)
+    assert {:ok, _} = ArchiveCatalog.select(card, data)
+    assert :ingredients = ArchiveCatalog.select(card, Map.put(data, "ingredients_n", 1))
+
+    for text <- [
+          "Lenticchie, latte",
+          "Lenticchie, miele",
+          "Lenticchie, E120",
+          "Lenticchie, lanolina"
+        ] do
+      changed = %{card | "ingredients" => text}
+      assert :ingredients = ArchiveCatalog.select(changed, Map.merge(labelled(changed), counts))
+    end
+  end
+
+  test "the photographed yogurt resolves just the original OFF milk and cultures warning" do
+    %{"items" => items} =
+      "priv/discovery/off-20261222.json.gz" |> File.read!() |> :zlib.gunzip() |> Jason.decode!()
+
+    card = Enum.find(items, &(&1["code"] == "4056489466581"))
+
+    data =
+      Map.merge(labelled(card), %{
+        "last_modified_t" => 1_774_478_939,
+        "quantity" => "500 g",
+        "ingredients_analysis_tags" => ~w(en:palm-oil-free en:vegan en:vegetarian),
+        "allergens_tags" => ~w(en:milk en:soybeans),
+        "ingredients_n" => 13
+      })
+
+    data =
+      update_in(
+        data["nutriments"],
+        &Map.merge(&1, %{
+          "salt_100g" => 0.17,
+          "fiber_100g" => 0.17,
+          "saturated-fat_100g" => 0.4,
+          "sugars_100g" => 1.8
+        })
+      )
+
+    assert {:ok, food} = ArchiveCatalog.select(card, data)
+    assert Bands.info(food).role == :yogurt
+    assert food["ingredients"] =~ "modifizierte Stärke, Stärke"
+    assert food["allergens"] =~ "latte"
+    refute food["traces"]
+    refute food["fiber"]
+
+    for changes <- [
+          %{"last_modified_t" => 1},
+          %{"ingredients_text_it" => "Latte"},
+          %{"allergens_tags" => ~w(en:milk en:eggs en:soybeans)},
+          %{"ingredients_analysis_tags" => ~w(en:non-vegan)},
+          %{"product_name_it" => "Yogurt con miele"}
+        ] do
+      assert :review = ArchiveCatalog.select(card, Map.merge(data, changes))
+    end
+
+    assert :review = ArchiveCatalog.select(Map.update!(card, "reason", &(&1 <> " Altro.")), data)
+
+    assert :nutrition =
+             ArchiveCatalog.select(card, Map.put(data, "data_quality_errors_tags", ["error"]))
+
+    foods = %{food["id"] => food}
+    assert Enrichment.due(%{foods: foods, enrichment: %{}}, 100) == []
+    assert Enrichment.merge(foods, %{food["barcode"] => Map.put(food, "fiber", 0.17)}) == foods
+    chickpeas = Kitchen.catalog("catalog")["off-4056489228561"]
+    refute chickpeas["fiber"]
+    existing = %{chickpeas["id"] => chickpeas}
+    entry = %{chickpeas["barcode"] => Map.put(chickpeas, "fiber", 1.3)}
+    assert Enrichment.merge(existing, entry) == existing
+  end
+
+  test "source formatting and a secondary serving never change a package's weight" do
+    foods = Kitchen.catalog("catalog")
+    sauce = foods["off-20300623"]
+    assert %{"pack" => 400.0, "unit" => "g", "estimated" => true} = sauce
+    assert sauce["nutrition_note"] =~ "non è stata convertita"
+    assert Bands.info(sauce).role == :ready_sauce
+
+    assert %{"pack" => 1000.0, "unit" => "ml", "estimated" => false, "kcal" => 53.0} =
+             foods["off-4056489633969"]
+
+    assert Bands.info(foods["off-8019730049953"]).role == :pan_bread
+    card = %{@card | "name" => "Lenticchie \"rosse\""}
+
+    assert {:ok, _} =
+             ArchiveCatalog.select(
+               card,
+               Map.put(raw(card), "product_name", "Lenticchie&nbsp;&#34;rosse&#34;")
+             )
+
+    assert :source =
+             ArchiveCatalog.select(
+               card,
+               Map.put(raw(card), "product_name", "Lenticchie&nbsp;&#34;gialle&#34;")
+             )
+  end
 
   test "only an isolated unit warning and a solid form allow an estimated weight" do
     card = Map.merge(@card, %{"unit" => nil, "reason" => @unit_warning})
@@ -183,7 +286,7 @@ defmodule Dispensa.Discovery.ArchiveCatalogTest do
     end
   end
 
-  test "a specific vegan mark supports only known products, without inventing their ingredients" do
+  test "a vegan mark on an unfamiliar recipe supports catalogue use only" do
     card = %{@card | "name" => "Fusilli di lenticchie", "ingredients" => ""}
     mark = "en:european-vegetarian-union-vegan"
     assert :ingredients = ArchiveCatalog.select(card, labelled(card))
@@ -197,7 +300,11 @@ defmodule Dispensa.Discovery.ArchiveCatalogTest do
 
     for name <- ["Fusilli ripieni", "Piatto pronto", "Pasta di lenticchie con sugo"] do
       mix = %{card | "name" => name}
-      assert :ingredients = ArchiveCatalog.select(mix, labelled(mix, [mark]))
+
+      assert {:ok, %{"manual_only" => true, "ingredients" => ""} = product} =
+               ArchiveCatalog.select(mix, labelled(mix, [mark]))
+
+      refute Bands.info(product).eligible
     end
 
     for change <- [
@@ -213,9 +320,9 @@ defmodule Dispensa.Discovery.ArchiveCatalogTest do
     end
   end
 
-  test "an unbranded product needs an exact source, ingredients and either a pack or a confirmed store" do
+  test "an unbranded food can be identified without a pack, store or valid GTIN" do
     card = %{@card | "brand" => nil}
-    assert :identity = ArchiveCatalog.select(card, raw(card))
+    assert {:ok, %{"store" => "Altro", "pack" => nil}} = ArchiveCatalog.select(card, raw(card))
     assert {:ok, food} = ArchiveCatalog.select(%{card | "shops" => ["MD"]}, raw(card))
     assert food["brand"] == ""
     pack = Map.put(card, "pack", 500)
@@ -223,7 +330,14 @@ defmodule Dispensa.Discovery.ArchiveCatalogTest do
     assert {:ok, _} = ArchiveCatalog.select(pack, source)
     assert :source = ArchiveCatalog.select(pack, Map.put(source, "quantity", "250 g"))
     assert :identity = ArchiveCatalog.select(pack, Map.put(source, "brands", "Altra"))
-    assert :identity = ArchiveCatalog.select(%{pack | "ingredients" => ""}, source)
+    assert :source = ArchiveCatalog.select(%{pack | "ingredients" => ""}, source)
+    page = %{card | "code" => "4006381333932"}
+    assert {:ok, unscannable} = ArchiveCatalog.select(page, raw(page))
+    assert unscannable["id"] == "off-4006381333932"
+    assert unscannable["source"] == "https://it.openfoodfacts.org/product/4006381333932"
+    assert is_nil(unscannable["barcode"])
+    assert :review = Screen.admit(unscannable)
+    assert :identity = ArchiveCatalog.select(page, raw(card))
   end
 
   test "an unknown package stays unknown and the serving is dry" do
@@ -247,8 +361,25 @@ defmodule Dispensa.Discovery.ArchiveCatalogTest do
         "carbs" => 18
     }
 
-    for quantity <- ["400 g", "400 g, 450 g sgocciolato", "3×240g sgocciolato", ""] do
-      assert :drained = ArchiveCatalog.select(card, Map.put(raw(card), "quantity", quantity))
+    for quantity <- ["400 g", "3×240g sgocciolato", ""] do
+      assert {:ok, food} = ArchiveCatalog.select(card, Map.put(raw(card), "quantity", quantity))
+      assert %{"pack" => nil, "weight_basis" => "drained"} = food
+      assert Display.serving(food, Bands.info(food), 130) == "130 g sgocciolati"
+      meals = %{"0-lunch" => %{"items" => %{food["id"] => 130}}}
+
+      assert [%{need: 130, packs: nil, buy: 130}] =
+               Kitchen.shopping(meals, %{}, %{food["id"] => food}, %{}, [])
+    end
+
+    assert :drained =
+             ArchiveCatalog.select(
+               card,
+               Map.put(raw(card), "quantity", "400 g, 450 g sgocciolato")
+             )
+
+    for text <- ["Mela, cavolo, acqua", "Ceci secchi", "Ceci surgelati, acqua"] do
+      other = %{card | "ingredients" => text}
+      assert :drained = ArchiveCatalog.select(other, raw(other))
     end
 
     for quantity <- ["400 g, 240 g sgocciolato", "400g (sgocciolato 240g)"] do
@@ -286,7 +417,7 @@ defmodule Dispensa.Discovery.ArchiveCatalogTest do
           %{"manual_only" => true},
           %{"reason" => "Verificare"},
           %{"vegan" => false},
-          %{"code" => "4006381333932"},
+          %{"code" => "invalid-code"},
           %{"brand" => ""},
           %{"protein" => nil},
           %{"unit" => nil},
@@ -337,8 +468,11 @@ defmodule Dispensa.Discovery.ArchiveCatalogTest do
     assert {[], %{existing: 1}} = ArchiveCatalog.build([@card], links, reviews, foods)
     other = Map.put(@card, "code", "12345670")
 
-    assert {[], %{duplicate: 1}} =
+    assert {[twin], %{accepted: 1}} =
              ArchiveCatalog.build([other], %{}, %{"12345670" => raw(other)}, foods)
+
+    assert twin["id"] != food["id"]
+    assert Screen.known?(Screen.known(foods), twin)
 
     personal = Kitchens.food("my-card", %{"barcode" => code})
     local = Discovery.for_kitchen(foods, %{"foods" => %{"my-card" => personal}})
@@ -350,6 +484,14 @@ defmodule Dispensa.Discovery.ArchiveCatalogTest do
   # Only these fields differ from the compact source. Their expected values
   # come from the labels and are tested independently of the importer.
   @photo_changes %{
+    "4056289451893" => ~w(unit saturated),
+    "4335619023314" => ~w(allergens traces),
+    "4056489466581" => ~w(ingredients fiber),
+    "8030582509570" => ~w(allergens traces),
+    "8003440136744" => ~w(ingredients allergens traces),
+    "8002330113087" => ~w(kcal protein fat carbs sugars saturated fiber),
+    "8002330175672" => ~w(unit pack kcal protein fat carbs sugars saturated salt fiber),
+    "8056450920131" => ~w(protein),
     "20968588" => ~w(unit pack kcal salt ingredients allergens traces),
     "13508654" => ~w(unit pack ingredients allergens),
     "4056489545798" => ~w(unit pack),
@@ -357,7 +499,7 @@ defmodule Dispensa.Discovery.ArchiveCatalogTest do
     "4335619145306" => ~w(brand pack traces)
   }
 
-  test "every exported product has a menu portion, with original nutrition and warnings preserved" do
+  test "exported products preserve identity, values and warnings; only menu products have roles" do
     %{"items" => cards} =
       "priv/discovery/off-20261222.json.gz" |> File.read!() |> :zlib.gunzip() |> Jason.decode!()
 
@@ -366,14 +508,18 @@ defmodule Dispensa.Discovery.ArchiveCatalogTest do
     assert rows != []
 
     for food <- rows do
-      card = Map.fetch!(by_code, food["barcode"])
-      changed = Map.get(@photo_changes, food["barcode"], [])
+      "off-" <> code = food["id"]
+      card = Map.fetch!(by_code, code)
+      assert food["barcode"] == Dispensa.Barcode.normalize(code)
+      assert food["source"] == "https://it.openfoodfacts.org/product/" <> code
+      changed = Map.get(@photo_changes, code, [])
       if changed != [], do: assert(food["nutrition_note"] =~ "24/12/2026")
 
       cond do
         "unit" in changed ->
           assert card["reason"] == @unit_warning
-          assert food["unit"] == "g" and food["estimated"] == false
+          assert food["unit"] == if(code == "8002330175672", do: "ml", else: "g")
+          refute food["estimated"]
           refute food["unit_inferred"]
 
         food["unit_inferred"] ->
@@ -383,7 +529,7 @@ defmodule Dispensa.Discovery.ArchiveCatalogTest do
           assert food["unit"] == "g" or Bands.info(food).role == :oil
 
         true ->
-          assert is_nil(card["reason"])
+          if card["reason"], do: assert(code in ~w(4056489466581 8030582509570))
           assert food["unit"] == card["unit"]
       end
 
@@ -391,7 +537,7 @@ defmodule Dispensa.Discovery.ArchiveCatalogTest do
             ~w(kcal protein fat carbs salt sugars saturated fiber allergens traces) -- changed,
           do: assert(food[key] == card[key])
 
-      assert food["name"] == card["name"]
+      assert food["name"] == (card["name"] || card["ingredients"])
       unless "brand" in changed, do: assert(food["brand"] == (card["brand"] || ""))
       assert food["id"] == "off-" <> card["code"]
       if card["gluten"], do: assert(food["gluten"])
@@ -399,31 +545,43 @@ defmodule Dispensa.Discovery.ArchiveCatalogTest do
       unless "ingredients" in changed,
         do: assert(food["ingredients"] == (card["ingredients"] || ""))
 
-      unless "pack" in changed, do: assert(food["pack"] == (food["drained_g"] || card["pack"]))
-      info = Bands.info(food)
-      assert info.eligible
+      cond do
+        food["weight_basis"] in ["drained", "pulp"] -> assert is_nil(food["pack"])
+        "pack" not in changed -> assert food["pack"] == (food["drained_g"] || card["pack"])
+        true -> assert is_number(food["pack"])
+      end
 
-      if Plates.role?(info.role) do
-        assert Plates.sizes(food, info) != []
-        assert Enum.all?(Plates.sizes(food, info), &(&1 > 0))
-      else
-        assert info.role in Breakfasts.roles() or
-                 Enum.any?(DynamicRecipes.Templates.all(), &((&1.roles[info.role] || 0) > 0))
+      info = Bands.info(food)
+      assert info.eligible == (food["manual_only"] != true)
+
+      cond do
+        food["manual_only"] ->
+          assert info.roles == []
+          refute Dispensa.Planner.suggestible_food?(food["id"], food)
+
+        Plates.role?(info.role) ->
+          assert Plates.sizes(food, info) != []
+          assert Enum.all?(Plates.sizes(food, info), &(&1 > 0))
+
+        true ->
+          assert info.role in Breakfasts.roles() or
+                   Enum.any?(DynamicRecipes.Templates.all(), &((&1.roles[info.role] || 0) > 0))
       end
     end
   end
 
-  test "the audit records the actual decision and keeps the published barcode for a duplicate" do
+  test "the audit retains both codes of a possible duplicate and rejects repeated OFF IDs" do
     kept = %{@card | "code" => "8002330244996"}
     unknown = %{@card | "code" => "12345670", "name" => "Miscela", "ingredients" => "Farro, ceci"}
     items = [@card, kept, unknown]
     sources = Map.new(items, &{&1["code"], raw(&1)})
-    assert {[food], results} = ArchiveCatalog.audit(items, %{}, sources, %{})
-    assert food["barcode"] == kept["code"]
+    assert {foods, results} = ArchiveCatalog.audit(items, %{}, sources, %{})
+    assert Enum.map(foods, & &1["barcode"]) == ~w(12345670 4006381333931 8002330244996)
     assert results[kept["code"]].status == :accepted
-    assert results[@card["code"]].status == :duplicate
-    assert %{status: :form, detail: :no_role} = results[unknown["code"]]
-    assert {[food], results} == ArchiveCatalog.audit(Enum.reverse(items), %{}, sources, %{})
+    assert results[@card["code"]].status == :accepted
+    assert %{status: :catalog, detail: :no_recipe} = results[unknown["code"]]
+    assert {foods, results} == ArchiveCatalog.audit(Enum.reverse(items), %{}, sources, %{})
+    assert_raise ArgumentError, fn -> ArchiveCatalog.audit([kept | items], %{}, sources, %{}) end
   end
 
   test "a reviewed recipe matches the full list and still needs an appropriate preparation" do
@@ -447,7 +605,11 @@ defmodule Dispensa.Discovery.ArchiveCatalogTest do
 
     for name <- ["Preparato per pasta", "Pasta ripiena", "Pasta sfoglia", "Farina per pasta"] do
       other = %{card | "name" => name}
-      assert :form = ArchiveCatalog.select(other, source.(other))
+
+      case ArchiveCatalog.select(other, source.(other)) do
+        :form -> :ok
+        {:ok, food} -> assert food["manual_only"]
+      end
     end
   end
 
@@ -518,6 +680,13 @@ defmodule Dispensa.Discovery.ArchiveCatalogTest do
     foods = Kitchen.catalog("catalog")
 
     for {id, words} <- [
+          {"off-11994211", ~w(frumento avena nocciole)},
+          {"off-4056489633969", ~w(avena colza soia)},
+          {"off-4056489466581", ~w(soia latte amido zucchero)},
+          {"off-8030582509570", ~w(sedano latte soia glutine)},
+          {"off-20300623", ~w(pomodori peperoni peperoncino aglio prezzemolo)},
+          {"off-4260718298311", ~w(frumento avena orzo cacao girasole)},
+          {"off-8003712004184", ~w(basilico pinoli patate girasole)},
           {"off-8001250019653", ~w(frumento lenticchie fave piselli)},
           {"off-4061458024068", ~w(ceci sesamo aglio colza)},
           {"off-4305720064865", ~w(frumento orzo)},
@@ -549,6 +718,185 @@ defmodule Dispensa.Discovery.ArchiveCatalogTest do
     end
   end
 
+  test "photographed values replace the wrong table without changing total carbs for polyols" do
+    foods = Kitchen.catalog("catalog")
+    vegetables = foods["off-8002330113087"]
+
+    assert %{"kcal" => 62, "pack" => 450.0, "protein" => 2.2, "carbs" => 11.4, "fat" => 0.3} =
+             vegetables
+
+    assert Bands.info(vegetables).family == "verdure miste"
+    assert Plates.minutes(vegetables, Bands.info(vegetables)) == 9
+
+    assert %{"unit" => "ml", "kcal" => 41, "pack" => 1000, "protein" => 3.9} =
+             foods["off-8002330175672"]
+
+    chocolate = foods["off-8056450920131"]
+    assert chocolate["polyols"] == 38.8
+    assert chocolate["carbs"] >= chocolate["polyols"]
+
+    for code <- ~w(8006440013596 8005120226448 20634629 8056459024069 8011515953059 10558676),
+        do: refute(foods["off-" <> code])
+  end
+
+  test "requests respect the new serving sizes, cooking, exclusions, shops and votes" do
+    foods = Kitchen.catalog("catalog")
+    recipes = Kitchen.catalog("recipes")
+    day = ~D[2027-01-11]
+    profile = %{"stores" => [], "favour" => [], "kcal" => 1800, "protein" => 95}
+    fields = %{Kitchens.fields() | "sex" => "female", "weight" => 65, "height" => 160}
+    body = Kitchens.planned(Kitchen.initial(), profile, day, fields)
+    assert body["targets"]["kcal"] == 1800
+    assert body["plan"]["maintenance"] > 1800
+
+    find = fn kitchen, slot, ids ->
+      Offers.find(kitchen, day, slot, foods, recipes, day, %{query: "", with: ids, home: false}).shop
+    end
+
+    falafel = "off-4056289451893"
+    cake = "off-4335619023314"
+
+    for id <- [falafel, cake, "off-8030582509570"] do
+      assert Screen.requires_cooking?(foods[id])
+      assert is_binary(foods[id]["label_instructions"])
+      refute Dispensa.Planner.suggestible_food?(id, Map.delete(foods[id], "cooked_in_recipe"))
+    end
+
+    assert %{"vegan_mark" => "V-Label Vegan", "saturated" => 1.1, "pack" => nil} = foods[falafel]
+    assert [lunch | _] = find.(body, "lunch", [falafel])
+    assert Enum.join(lunch.recipe["steps"]) =~ "Cuoci i falafel"
+    assert lunch.recipe["total"] >= 15
+
+    strict =
+      Kitchens.planned(
+        Kitchen.initial(),
+        Map.merge(profile, %{"stores" => ["Tigros"], "only_stores" => true}),
+        day,
+        fields
+      )
+
+    assert find.(strict, "lunch", [falafel]) == []
+
+    for {id, slot} <- [{cake, "breakfast"}, {falafel, "lunch"}] do
+      assert find.(put_in(body, ["ratings", id], 1), slot, [id]) == []
+      assert find.(put_in(body, ["plan", "avoid"], ["sesamo"]), slot, [id]) == []
+    end
+
+    assert [breakfast | _] = find.(body, "breakfast", [cake])
+    assert breakfast.recipe["total"] == 12
+    assert Enum.join(breakfast.recipe["steps"]) =~ "10 minuti"
+
+    assert Enum.all?(
+             Portions.options(breakfast.recipe, foods, Portions.ratio(3100, 120)),
+             &(&1[cake] == 75)
+           )
+
+    assert Portions.options(
+             breakfast.recipe,
+             foods,
+             nil,
+             Map.put(breakfast.recipe["items"], cake, 74)
+           ) == []
+
+    for {id, sizes, step} <- [
+          {"off-8055118488006", [100, 150], "gazpacho freddo"},
+          {"off-4335619280786", [5, 10], "grattugiato vegetale"},
+          {"off-8030582509570", [350], "bollire per almeno 3 minuti"},
+          {"off-8015944006423", [350], "Scalda la zuppa"}
+        ] do
+      assert [_ | _] = dishes = find.(body, "dinner", [id])
+
+      for idea <- dishes do
+        assert idea.meal["items"][id] in sizes
+        assert map_size(idea.meal["items"]) >= 2
+        assert Enum.join(idea.recipe["steps"]) =~ step
+
+        if id == "off-8055118488006" do
+          roles = for {code, _} <- idea.meal["items"], do: Bands.info(foods[code]).role
+          assert Enum.any?(roles, &(&1 in [:legume, :pulse, :edamame]))
+          refute :oil in roles
+        end
+      end
+
+      if length(sizes) == 2 do
+        food = foods[id]
+        refute Portions.whole_pack(food)
+        assert Plates.sizes(food, Bands.info(food), 1.8, true) == sizes
+        assert Plates.at_home(sizes, food, Bands.info(food), List.last(sizes) - 1) == [hd(sizes)]
+      end
+    end
+  end
+
+  test "avocado and canned legumes use edible grams for breakfast, salad and shopping" do
+    foods = Kitchen.catalog("catalog")
+    recipes = Kitchen.catalog("recipes")
+    day = ~D[2027-01-11]
+    body = Kitchens.planned(Kitchen.initial(), %{"stores" => [], "favour" => []}, day)
+    avo = "off-2017360001682"
+    beans = "off-8019730009469"
+    assert Display.serving(foods[avo], Bands.info(foods[avo]), 65) == "65 g di polpa"
+
+    for id <- [
+          beans,
+          "off-20009809",
+          "off-8005360000402",
+          "off-8019730106243",
+          "off-3083680012836",
+          "off-3560070334940"
+        ] do
+      assert %{"weight_basis" => "drained", "pack" => nil} = foods[id]
+      assert Display.serving(foods[id], Bands.info(foods[id]), 160) == "160 g sgocciolati"
+    end
+
+    assert foods["off-8019730106243"]["store"] == "Altro"
+    assert Bands.info(foods["off-3083680012836"]).role == :legume
+    assert Bands.info(foods["off-3560070334940"]).role == :ready_vegetable
+    assert %{"manual_only" => true, "pack" => 250.0} = foods["off-8008703157962"]
+    refute foods["off-8008703157962"]["weight_basis"]
+
+    ask = %{query: "", with: [avo], home: false}
+    assert [toast | _] = Offers.find(body, day, "breakfast", foods, recipes, day, ask).shop
+    assert toast.recipe["items"][avo] == 65
+    assert Enum.join(toast.recipe["steps"]) =~ "pesa la polpa"
+    ideas = Offers.find(body, day, "lunch", foods, recipes, day, %{ask | with: [avo, beans]})
+    assert salad = Enum.find(ideas.shop, &(&1.recipe["name"] =~ "Insalata di ceci e avocado"))
+    assert salad.meal["items"][avo] in 50..80
+    assert Enum.join(salad.recipe["steps"]) =~ "Sgocciola"
+    meals = %{"0-lunch" => salad.meal}
+
+    shopping =
+      Kitchen.shopping(meals, %{salad.recipe["id"] => salad.recipe}, foods, %{avo => 10}, [])
+
+    for id <- [avo, beans] do
+      assert row = Enum.find(shopping, &(&1.id == id))
+      assert is_nil(row.packs)
+      assert row.buy == salad.meal["items"][id] - if(id == avo, do: 10, else: 0)
+    end
+  end
+
+  test "snacks and British Style are available manually; exact codes keep their own stock and votes" do
+    foods = Kitchen.catalog("catalog")
+    assert foods["off-4056489496298"]["protein"] == 0
+    assert foods["off-8003440136744"]["ingredients"] =~ "farina di frumento"
+    assert foods["off-8003440136744"]["traces"] == "senape"
+
+    for id <- ~w(off-4056489230892 off-8003440136744 off-4056489496298) do
+      assert foods[id]["manual_only"]
+      refute Bands.info(foods[id]).eligible
+      refute Dispensa.Planner.suggestible_food?(id, foods[id])
+      refute Portions.whole_pack(foods[id])
+    end
+
+    assert %{"name" => "Nocciole sgusciate", "store" => "MD"} = foods["off-8019730052212"]
+    assert %{"brand" => "Jordans", "barcode" => nil} = foods["off-11994211"]
+    assert Dispensa.Finder.fits?(foods["off-11994211"], "11994211")
+
+    for code <-
+          ~w(8001120722461 8001120599520 3560071083991 3560070981236 3560070122165 3560070444359) do
+      assert foods["off-" <> code]["barcode"] == code
+    end
+  end
+
   test "a pressed juice needs its full matching panel and a liquid unit" do
     juice = %{
       @card
@@ -570,7 +918,10 @@ defmodule Dispensa.Discovery.ArchiveCatalogTest do
           %{juice | "unit" => "g"},
           %{juice | "name" => "Granatapfelsaft Konzentrat"}
         ] do
-      refute match?({:ok, _}, ArchiveCatalog.select(changed, source.(changed)))
+      case ArchiveCatalog.select(changed, source.(changed)) do
+        {:ok, food} -> assert food["manual_only"]
+        reason -> assert reason in [:ingredients, :form]
+      end
     end
   end
 
@@ -863,7 +1214,7 @@ defmodule Dispensa.Discovery.ArchiveCatalogTest do
       assert Enum.any?(recipe["steps"], &String.contains?(&1, step))
     end
 
-    for code <- ~w(8019730096971 8056249419846 8019730009469), do: refute(foods["off-" <> code])
+    for code <- ~w(8019730096971 8056249419846 75288754), do: refute(foods["off-" <> code])
     assert "off-8019730056692" in Plan.named(foods, ["legumi"])
   end
 

@@ -691,6 +691,82 @@ defmodule DispensaWeb.TodayLiveTest do
     assert meal(today, "lunch")["items"] == items
   end
 
+  test "the manual search distinguishes equal packs and saves a snack without changing stock", %{
+    conn: conn,
+    today: today
+  } do
+    ready()
+    view = open(conn, "lunch")
+    view |> element("button[phx-value-name=amounts]") |> render_click()
+    before = body()
+    search = fn q -> render_change(view, "draft", %{"_target" => ["query"], "query" => q}) end
+    button = fn id -> "#quantita [phx-click=draft-add][phx-value-id=off-#{id}]" end
+
+    search.("farro perlato Coop")
+
+    for code <- ~w(8001120722461 8001120599520) do
+      assert has_element?(view, button.(code), "500 g, #{code}")
+    end
+
+    search.("11994211")
+    assert has_element?(view, button.("11994211"), "Jordans")
+
+    for {q, code} <- [
+          {"patatine classiche Lidl", "4056489230892"},
+          {"8003440136744", "8003440136744"}
+        ] do
+      search.(q)
+      view |> element(button.(code)) |> render_click()
+    end
+
+    assert has_element?(view, "#q-off-8003440136744 input[value='4']")
+    assert body() == before
+    view |> form("#quantita-form") |> render_submit()
+    saved = meal(today, "lunch")
+    assert saved["items"]["off-8003440136744"] == 4
+    assert saved["items"]["off-4056489230892"] > 0
+    assert body()["recipes"][saved["id"]]["mode"] == "manual"
+    assert body()["stock"] == before["stock"]
+  end
+
+  test "useful weights are visible both while editing a salad and in its recipe", %{
+    conn: conn,
+    today: today
+  } do
+    ready(fn body ->
+      items = %{"off-2017360001682" => 65, "off-8019730009469" => 155, "insalata" => 80}
+
+      Dishes.put(
+        body,
+        today,
+        "lunch",
+        items,
+        Kitchen.catalog("catalog"),
+        Kitchen.catalog("recipes")
+      )
+    end)
+
+    view = open(conn, "lunch")
+    view |> element("button[phx-value-name=amounts]") |> render_click()
+    assert has_element?(view, "#q-off-2017360001682 small", "grammi di polpa")
+    assert has_element?(view, "#q-off-8019730009469 small", "grammi sgocciolati")
+    render_click(view, "close")
+    view |> element(".why button") |> render_click()
+    assert has_element?(view, "#ricetta .ingredients b", "65 g di polpa")
+    assert has_element?(view, "#ricetta .ingredients b", "155 g sgocciolati")
+  end
+
+  test "a hand-made breakfast still shows the mandatory cooking step", %{conn: conn} do
+    ready()
+    view = open(conn, "breakfast")
+    view |> element("button[phx-value-name=amounts]") |> render_click()
+    render_click(view, "draft-add", %{"id" => "off-4335619023314"})
+    assert has_element?(view, "#q-off-4335619023314 input[value='75']")
+    view |> form("#quantita-form") |> render_submit()
+    view |> element(".why button") |> render_click()
+    assert has_element?(view, "#ricetta p.note", "10 minuti in padella")
+  end
+
   test "quantities corrected here do not touch a meal logged elsewhere", %{
     conn: conn,
     today: today
