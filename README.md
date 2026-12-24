@@ -66,7 +66,7 @@ Passa da **Dispensa** a **Stima AI** per confrontare le porzioni senza altre ric
 
 Con «A cena fuori, un aperitivo con due olive e un crostino», in **Quando** trovi già selezionato **Al posto della cena** se la cena è ancora da registrare. Puoi scegliere **In più** o un altro pasto disponibile. **Aggiungi** registra solo le voci riconosciute dell’anteprima selezionata. Un pasto dichiarato fuori casa e le stime AI lasciano intatte le scorte. In **Oggi** puoi riaprire **Porzioni stimate dall’AI** per il pasto sostituito.
 
-Dopo ogni modifica un avviso offre per qualche secondo **Annulla**, che riporta la cucina a com’era. Dopo il **+** l’avviso passa anche alla pagina che si apre.
+Dopo ogni modifica un avviso offre per qualche secondo **Annulla**, che riporta la cucina a com’era. Dopo il **+** l’avviso passa anche alla pagina che si apre. Puoi chiudere subito qualsiasi avviso trascinandolo via di lato o verso il basso.
 
 ## Spesa e In casa
 
@@ -284,7 +284,11 @@ Produzione: [Dispensa](https://dispensa.html5.it). Dal ramo `master` basta esegu
 git push origin master
 ```
 
-Il [workflow di GitHub Actions](https://github.com/silvadanilo/dispensa/actions/workflows/dokku-deploy.yml) esegue `mix format --check-formatted` e `mix test` con PostgreSQL su pull request e push verso `master`. Su push a `master`, se i test passano, invia lo stesso commit a Dokku e verifica che `/health` risponda `ok` via HTTPS. Anche un merge su `master` avvia il deploy. Per correggere una versione già pubblicata, crea un commit di revert e fai push normalmente.
+Il [workflow di GitHub Actions](https://github.com/silvadanilo/dispensa/actions/workflows/dokku-deploy.yml) controlla la formattazione e avvia l’intera suite di `mix test` in quattro partizioni parallele. Ogni runner avvia PostgreSQL 18 mentre prepara Elixir. Una nuova revisione della stessa pull request annulla l’esecuzione precedente.
+
+La CI conserva separatamente le dipendenze compilate e la compilazione di Dispensa. La chiave comprende piattaforma, versioni di Erlang ed Elixir, `mix.exs`, `mix.lock` e configurazione. Mix verifica il lockfile e ricompila i moduli interessati dalle modifiche. A cache vuota ricostruisce tutto.
+
+Su push o merge verso `master`, dopo il successo delle quattro partizioni, GitHub invia il commit verificato a Dokku e controlla che `/health` risponda `ok` via HTTPS. I push che modificano solo `README.md`, `AGENTS.md` o file Markdown in `docs/` saltano il workflow. Le pull request verso `master` eseguono sempre i controlli. Per correggere una versione già pubblicata, crea un commit di revert e fai push normalmente.
 
 La sessione che fa il push deve avere solo accesso in scrittura a GitHub. La chiave privata è nel secret Actions `DOKKU_SSH_PRIVATE_KEY`. Sulla VPS la riga `github-actions-dispensa` in `/home/dokku/.ssh/authorized_keys` limita la chiave al comando `git-receive-pack 'dispensa'`. La chiave pubblica del server è in [`.github/dokku_known_hosts`](.github/dokku_known_hosts).
 
@@ -314,6 +318,8 @@ Dal clone locale, con `DOKKU_HOST` impostato all'host SSH della VPS, invia la re
 git remote add dokku "dokku@${DOKKU_HOST:?}:dispensa"
 git push dokku HEAD:master
 ```
+
+Il [Dockerfile](Dockerfile) richiede BuildKit. La cache locale del builder riusa la compilazione di Dispensa quando le versioni di Elixir ed Erlang, le dipendenze e la configurazione coincidono. Mix controlla i sorgenti e le risorse esterne anche durante un revert.
 
 Dokku esegue `/app/bin/migrate` in predeploy tramite [app.json](app.json). Il processo web avvia `/app/bin/server`. Dokku verifica `/health` (incluso controllo connessione PostgreSQL) prima di inviare traffico al nuovo container. I valori predefiniti sono `PORT=5000` e `POOL_SIZE=10`.
 

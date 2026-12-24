@@ -186,8 +186,10 @@ input[type=date]{appearance:none}
   min-height:60px;padding:8px 8px 8px 16px;border-radius:14px;
   background:var(--fill);color:var(--on-fill);box-shadow:0 0 0 2px var(--page);
   display:flex;align-items:center;gap:8px;font-size:15px;line-height:1.35;
+  touch-action:none;user-select:none;cursor:grab;
   animation:rise .22s cubic-bezier(.2,.8,.2,1);
 }
+.toast.dragging{cursor:grabbing;will-change:transform,opacity}
 .toast.error{background:var(--red);color:#fff}
 .toast span{flex:1;min-width:0}
 .toast button{flex:none;min-height:44px;padding:0 12px;border-radius:10px;font-weight:700;color:var(--yellow)}

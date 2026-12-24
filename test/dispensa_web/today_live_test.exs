@@ -1094,6 +1094,25 @@ defmodule DispensaWeb.TodayLiveTest do
     assert Kitchen.load(:home).version == version
   end
 
+  test "dismissing an undo notice hides it without undoing the change", %{
+    conn: conn,
+    today: today
+  } do
+    ready()
+    {:ok, view, _} = live(conn, "/")
+    week = Kitchen.week_id(today)
+    key = "#{Date.day_of_week(today) - 1}-breakfast"
+
+    view |> element("button.primary[phx-click=done]") |> render_click()
+    assert Kitchen.meals(body(), week)[key]["done"]
+    assert has_element?(view, "[data-toast=info]")
+    assert has_element?(view, "[data-toast=info] button[phx-click=undo]")
+
+    render_hook(view, "dismiss", %{"kind" => "info"})
+    refute has_element?(view, "[data-toast=info]")
+    assert Kitchen.meals(body(), week)[key]["done"]
+  end
+
   test "addresses are read with care", %{today: today} do
     assert TodayLive.parse("2020-01-01", today) == today
     assert TodayLive.parse("no", today) == today

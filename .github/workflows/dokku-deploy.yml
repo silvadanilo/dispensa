@@ -3,6 +3,10 @@ name: Deploy su Dokku
 on:
   push:
     branches: [master]
+    paths-ignore:
+      - README.md
+      - AGENTS.md
+      - 'docs/**/*.md'
   pull_request:
     branches: [master]
 
@@ -12,39 +16,85 @@ permissions:
 concurrency:
   # GitHub keeps one waiting run per group: a pull request must not replace a waiting deploy.
   group: ${{ github.event_name == 'push' && 'dispensa-production' || format('dispensa-pr-{0}', github.event.pull_request.number) }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  test:
+  test-partition:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
-    services:
-      postgres:
-        image: postgres:18
-        env:
-          POSTGRES_PASSWORD: postgres
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 2s --health-timeout 5s --health-retries 10
+    strategy:
+      fail-fast: false
+      matrix:
+        partition: [1, 2, 3, 4]
     env:
       MIX_ENV: test
+      MIX_TEST_PARTITION: ${{ matrix.partition }}
     steps:
+      - name: Avvia PostgreSQL durante la preparazione del runner
+        run: |
+          docker run --detach --name dispensa-postgres --publish 127.0.0.1:5432:5432 \
+            --env POSTGRES_PASSWORD=postgres postgres:18 > "$RUNNER_TEMP/postgres.log" 2>&1 &
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
+        id: beam
         with:
           otp-version: '27.3.4.1'
           elixir-version: '1.18.4'
+      - name: Ripristina la cache delle dipendenze
+        id: deps-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            deps
+            _build/test/lib
+          key: mix-test-v1-ubuntu24.04-${{ runner.arch }}-${{ steps.beam.outputs.otp-version }}-${{ steps.beam.outputs.elixir-version }}-${{ hashFiles('mix.exs', 'mix.lock', 'config/**/*.exs') }}
       - run: mix deps.get --check-locked
+      - run: mix deps.compile
+        if: steps.deps-cache.outputs.cache-hit != 'true'
+      # Save once per matrix, before compiling Dispensa or running any tests.
+      - name: Salva la cache delle dipendenze
+        if: matrix.partition == 1 && steps.deps-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            deps
+            _build/test/lib
+          key: ${{ steps.deps-cache.outputs.cache-primary-key }}
       - run: mix format --check-formatted
-      - run: mix test
+        if: matrix.partition == 1
+      - name: Ripristina la compilazione di Dispensa
+        id: app-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: _build/test/lib/dispensa
+          key: app-${{ steps.deps-cache.outputs.cache-primary-key }}-${{ hashFiles('lib/**', 'test/support/**', 'priv/**') }}
+          restore-keys: |
+            app-${{ steps.deps-cache.outputs.cache-primary-key }}-
+      - run: mix compile
+      - name: Salva la compilazione di Dispensa
+        if: matrix.partition == 1 && steps.app-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: _build/test/lib/dispensa
+          key: ${{ steps.app-cache.outputs.cache-primary-key }}
+      - name: Attendi PostgreSQL
+        run: |
+          for attempt in {1..30}; do
+            if docker exec dispensa-postgres pg_isready -h 127.0.0.1 -U postgres; then
+              exit 0
+            fi
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/postgres.log"
+          docker logs dispensa-postgres
+          exit 1
+      - run: mix test --partitions ${{ strategy.job-total }}
 
   deploy:
     if: github.event_name == 'push' && github.ref == 'refs/heads/master'
-    needs: test
+    needs: test-partition
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:

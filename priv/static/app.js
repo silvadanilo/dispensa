@@ -36,15 +36,173 @@ const Shell = {
       }
     }
     document.addEventListener('keydown', this.onKey)
+    this.initToastSwipe()
     this.updatePanel()
   },
   updated() { this.updatePanel() },
   destroyed() {
     window.removeEventListener('popstate', this.onPop)
     document.removeEventListener('keydown', this.onKey)
+    this.el.removeEventListener('pointerdown', this.onToastDown)
+    this.el.removeEventListener('click', this.onToastClick, true)
+    window.removeEventListener('pointermove', this.onToastMove)
+    window.removeEventListener('pointerup', this.onToastUp)
+    window.removeEventListener('pointercancel', this.onToastCancel)
     clearTimeout(this.releaseTimer)
     clearTimeout(this.timer)
+    clearTimeout(this.swipeTimer)
     document.body.style.overflow = ''
+  },
+  initToastSwipe() {
+    this.swipe = null
+    this.suppressToastClick = false
+    const slop = 8
+    const reset = (toast, animate) => {
+      if (!toast?.isConnected) return
+      toast.classList.remove('dragging')
+      if (!animate || still()) {
+        toast.style.transition = ''
+        toast.style.transform = ''
+        toast.style.opacity = ''
+        return
+      }
+      toast.style.transition = 'transform .2s cubic-bezier(.2,.8,.2,1), opacity .2s ease'
+      toast.style.transform = ''
+      toast.style.opacity = ''
+      clearTimeout(this.swipeTimer)
+      this.swipeTimer = setTimeout(() => {
+        if (toast.isConnected && !toast.dataset.dismissing) toast.style.transition = ''
+      }, 210)
+    }
+    const finish = (cancelled) => {
+      const s = this.swipe
+      if (!s) return
+      this.swipe = null
+      window.removeEventListener('pointermove', this.onToastMove)
+      window.removeEventListener('pointerup', this.onToastUp)
+      window.removeEventListener('pointercancel', this.onToastCancel)
+      const {toast, axis, dx, dy, dragged, startedAt, width} = s
+      if (!toast.isConnected) return
+      if (!dragged) {
+        if (toast.dataset.toast === 'info') this.scheduleToastDismiss(toast)
+        return
+      }
+      this.suppressToastClick = true
+      setTimeout(() => { this.suppressToastClick = false }, 0)
+      const elapsed = Math.max(Date.now() - startedAt, 1)
+      const dismissX = axis === 'x' && (Math.abs(dx) > Math.min(width * 0.32, 120) || (Math.abs(dx) > 28 && Math.abs(dx) / elapsed > 0.45))
+      const dismissY = axis === 'y' && (dy > 38 || (dy > 18 && dy / elapsed > 0.35))
+      if (!cancelled && (dismissX || dismissY)) {
+        const kind = toast.dataset.toast
+        toast.dataset.dismissing = 'yes'
+        toast.classList.remove('dragging')
+        toast.style.pointerEvents = 'none'
+        clearTimeout(this.timer)
+        const send = () => {
+          if (toast.dataset.dismissed) return
+          toast.dataset.dismissed = 'yes'
+          this.pushEvent('dismiss', kind ? {kind} : {})
+        }
+        if (still()) {
+          send()
+          return
+        }
+        toast.style.transition = 'transform .18s ease-out, opacity .18s ease-out'
+        toast.style.transform = axis === 'x'
+          ? `translateX(${dx < 0 ? '-115%' : '115%'})`
+          : 'translateY(140%)'
+        toast.style.opacity = '0'
+        toast.addEventListener('transitionend', send, {once: true})
+        clearTimeout(this.swipeTimer)
+        this.swipeTimer = setTimeout(send, 210)
+      } else {
+        reset(toast, true)
+        if (toast.dataset.toast === 'info') this.scheduleToastDismiss(toast)
+      }
+    }
+    this.onToastClick = event => {
+      if (!this.suppressToastClick || !event.target.closest('.toast')) return
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      this.suppressToastClick = false
+    }
+    this.onToastMove = event => {
+      const s = this.swipe
+      if (!s || event.pointerId !== s.pointerId) return
+      const dx = event.clientX - s.startX
+      const dy = event.clientY - s.startY
+      if (!s.dragged) {
+        if (Math.hypot(dx, dy) < slop) return
+        if (Math.abs(dx) >= Math.abs(dy)) {
+          s.axis = 'x'
+        } else if (dy > 0) {
+          s.axis = 'y'
+        } else {
+          return
+        }
+        s.dragged = true
+        s.startedAt = Date.now()
+        s.toast.classList.add('dragging')
+        s.toast.style.transition = 'none'
+        try { s.toast.setPointerCapture(event.pointerId) } catch {}
+      }
+      s.dx = dx
+      s.dy = dy
+      if (s.axis === 'x') {
+        s.toast.style.transform = `translateX(${dx}px)`
+        s.toast.style.opacity = String(Math.max(0.2, 1 - Math.abs(dx) / Math.max(s.width * 0.65, 160)))
+      } else {
+        const y = Math.max(0, dy)
+        s.dy = y
+        s.toast.style.transform = `translateY(${y}px)`
+        s.toast.style.opacity = String(Math.max(0.2, 1 - y / 110))
+      }
+    }
+    this.onToastUp = event => {
+      if (this.swipe && event.pointerId === this.swipe.pointerId) finish(false)
+    }
+    this.onToastCancel = event => {
+      if (this.swipe && event.pointerId === this.swipe.pointerId) finish(true)
+    }
+    this.onToastDown = event => {
+      if (event.button && event.button !== 0) return
+      const toast = event.target.closest('.toast')
+      if (!toast || toast.dataset.dismissing) return
+      if (toast.dataset.toast === 'info') clearTimeout(this.timer)
+      this.swipe = {
+        toast,
+        pointerId: event.pointerId,
+        startX: event.clientX,
+        startY: event.clientY,
+        dx: 0,
+        dy: 0,
+        axis: null,
+        dragged: false,
+        startedAt: Date.now(),
+        width: toast.getBoundingClientRect().width || 320
+      }
+      window.addEventListener('pointermove', this.onToastMove)
+      window.addEventListener('pointerup', this.onToastUp)
+      window.addEventListener('pointercancel', this.onToastCancel)
+    }
+    this.el.addEventListener('pointerdown', this.onToastDown)
+    this.el.addEventListener('click', this.onToastClick, true)
+  },
+  clearToastState(toast) {
+    if (!toast) return
+    delete toast.dataset.dismissing
+    delete toast.dataset.dismissed
+    toast.classList.remove('dragging')
+    toast.style.transition = ''
+    toast.style.transform = ''
+    toast.style.opacity = ''
+    toast.style.pointerEvents = ''
+  },
+  scheduleToastDismiss(notice) {
+    clearTimeout(this.timer)
+    if (!notice || notice.dataset.dismissing) return
+    const undo = !!notice.querySelector('[phx-click=undo]')
+    this.timer = setTimeout(() => this.pushEvent('dismiss', {kind: 'info'}), undo ? 9000 : 5000)
   },
   setInert(active) {
     this.el.querySelectorAll(':scope > main, :scope > nav').forEach(el => { el.inert = active })
@@ -83,9 +241,14 @@ const Shell = {
     const text = notice?.textContent
     if (text !== this.notice) {
       this.notice = text
-      clearTimeout(this.timer)
-      const undo = !!notice?.querySelector('[phx-click=undo]')
-      if (notice) this.timer = setTimeout(() => this.pushEvent('dismiss', {}), undo ? 9000 : 5000)
+      this.clearToastState(notice)
+      this.scheduleToastDismiss(notice)
+    }
+    const err = this.el.querySelector('[data-toast=error]')
+    const errText = err?.textContent
+    if (errText !== this.errorNotice) {
+      this.errorNotice = errText
+      this.clearToastState(err)
     }
   }
 }
