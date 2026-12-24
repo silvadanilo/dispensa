@@ -5,6 +5,7 @@ defmodule Dispensa.Discovery.Archive do
   """
   import Ecto.Query
   alias Dispensa.{Barcode, Finder, Repo}
+  alias Dispensa.Discovery.StoreBrands
 
   @size 24
 
@@ -18,15 +19,17 @@ defmodule Dispensa.Discovery.Archive do
 
     query = from(p in "off_products")
 
-    # A brand match can help find a card, but it never preselects a store.
+    # Unverified hints are searchable but never preselect a store.
     query =
       if shops == [] do
         query
       else
+        verified = StoreBrands.archive_codes(shops)
+
         where(
           query,
           [p],
-          fragment("? && ?::varchar[]", p.shops, ^shops) or
+          p.code in ^verified or fragment("? && ?::varchar[]", p.shops, ^shops) or
             fragment("jsonb_exists_any(?->'brand_shops', ?::text[])", p.body, ^shops)
         )
       end
@@ -66,7 +69,12 @@ defmodule Dispensa.Discovery.Archive do
           select: p.body
       )
 
-    %{items: items, total: total, page: page, more: (page + 1) * @size < total}
+    %{
+      items: Enum.map(items, &StoreBrands.archive_item/1),
+      total: total,
+      page: page,
+      more: (page + 1) * @size < total
+    }
   end
 
   # The word as typed or, as a whole word, its singular or plural.

@@ -5,7 +5,20 @@ defmodule Dispensa.Discovery do
   errors, redeploys and incomplete feeds. Changes never regenerate a menu.
   """
   alias Dispensa.{Kitchen, Repo}
-  alias Dispensa.Discovery.{Amazon, Client, Enrichment, Index, Koro, Off, Roles, Screen}
+
+  alias Dispensa.Discovery.{
+    Amazon,
+    Client,
+    Enrichment,
+    Index,
+    Koro,
+    Off,
+    Roles,
+    Screen,
+    StoreBrands
+  }
+
+  alias Dispensa.Imports.ReceiptStores
   import Ecto.Query
   @sources ~w(index barcode koro amazon)
   @prefix "catalog.v1."
@@ -50,7 +63,7 @@ defmodule Dispensa.Discovery do
 
     case :persistent_term.get(key, nil) do
       nil ->
-        foods = Kitchen.catalog("catalog")
+        foods = StoreBrands.apply_to(Kitchen.catalog("catalog"))
         barcodes = for {id, f} <- foods, f["barcode"], into: %{}, do: {f["barcode"], id}
         seen = Screen.known(foods)
         index = Index.snapshot()
@@ -166,7 +179,7 @@ defmodule Dispensa.Discovery do
 
   defp add_discovered({foods, existing}, added) do
     next_foods =
-      Enum.reduce(added, foods, fn {id, food}, acc ->
+      Enum.reduce(StoreBrands.apply_to(added), foods, fn {id, food}, acc ->
         case existing[food["barcode"]] do
           nil -> Map.put_new(acc, id, food)
           canonical -> Map.put_new(acc, id, Map.put(food, "duplicate_of", canonical))
@@ -184,14 +197,17 @@ defmodule Dispensa.Discovery do
     {next_foods, next_barcodes}
   end
 
-  def for_kitchen(foods, %{"foods" => personal_foods}) when map_size(personal_foods) == 0,
-    do: foods
-
   def for_kitchen(foods, body) do
-    personal = for {id, f} <- body["foods"], f["barcode"], into: %{}, do: {f["barcode"], id}
+    foods |> merge_personal(body["foods"] || %{}) |> ReceiptStores.apply_to(body)
+  end
+
+  defp merge_personal(foods, personal_foods) when map_size(personal_foods) == 0, do: foods
+
+  defp merge_personal(foods, personal_foods) do
+    personal = for {id, f} <- personal_foods, f["barcode"], into: %{}, do: {f["barcode"], id}
 
     if map_size(personal) == 0 do
-      Map.merge(foods, body["foods"])
+      Map.merge(foods, personal_foods)
     else
       foods
       |> Map.new(fn {id, food} ->
@@ -200,7 +216,7 @@ defmodule Dispensa.Discovery do
           other -> {id, Map.put(food, "duplicate_of", other)}
         end
       end)
-      |> Map.merge(body["foods"])
+      |> Map.merge(personal_foods)
     end
   end
 

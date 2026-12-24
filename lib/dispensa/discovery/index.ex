@@ -107,16 +107,8 @@ defmodule Dispensa.Discovery.Index do
             acc
 
           extra ->
-            {shop, others} =
-              if food["store"] == "Altro",
-                do: {hd(extra), tl(extra)},
-                else: {food["store"], extra}
-
-            links = Map.merge(Map.new(others, &{&1, source}), food["also_at"] || %{})
-
-            updated =
-              Map.merge(food, %{"store" => shop, "also_at" => links, "index_source" => source})
-
+            linked = Enum.reduce(extra, food, &Stores.associate(&2, &1, source))
+            updated = Map.put(linked, "index_source", source)
             Map.put(acc, id, updated)
         end
     end

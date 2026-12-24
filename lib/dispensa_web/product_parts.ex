@@ -11,7 +11,7 @@ defmodule DispensaWeb.ProductParts do
 
   import Phoenix.LiveView, only: [put_flash: 3]
 
-  alias Dispensa.Discovery.Screen
+  alias Dispensa.Discovery.{Screen, StoreBrands}
   alias Dispensa.{Bands, Kitchen, Nutrients, Packs, Pairings, Portions, Product, Stores}
   alias DispensaWeb.Board
 
@@ -431,6 +431,9 @@ defmodule DispensaWeb.ProductParts do
 
   @doc "Ingredients, allergens and the sources of each value, with their licences."
   def label_details(assigns) do
+    verified = unless assigns.personal, do: StoreBrands.verified(assigns.food["brand"])
+    assigns = assign(assigns, :verified, verified)
+
     ~H"""
     <details class="label">
       <summary>Ingredienti e fonti</summary>
@@ -460,6 +463,15 @@ defmodule DispensaWeb.ProductParts do
         </p>
         <p :if={@food["pack_estimated"]}>Un pezzo pesa circa {fmt(@food["pack"])} {@food["unit"]}.</p>
         <p :if={@food["barcode"]} class="muted">Codice a barre {@food["barcode"]}</p>
+        <p :if={@verified}>
+          Negozio verificato dal marchio ·
+          <a href={elem(@verified, 1)} target="_blank" rel="noopener noreferrer">
+            {elem(@verified, 0)}
+          </a>
+        </p>
+        <p :if={@food["receipt_stores"]}>
+          Dai tuoi scontrini · {Enum.join(@food["receipt_stores"], ", ")}
+        </p>
         <p :if={@food["archive"] && !@food["barcode"]} class="muted">
           Riferimento Open Food Facts {String.replace_prefix(@food["id"], "off-", "")}. Senza codice a barre verificato.
         </p>
@@ -472,7 +484,7 @@ defmodule DispensaWeb.ProductParts do
             else: ": confronta ingredienti e valori con la confezione"}.
         </p>
         <ul class="sources">
-          <li :for={{name, url} <- sources(@food)}>
+          <li :for={{name, url} <- sources(@food)} :if={!@verified || url != elem(@verified, 1)}>
             <a href={url} target="_blank" rel="noopener noreferrer">{name}</a>
           </li>
         </ul>

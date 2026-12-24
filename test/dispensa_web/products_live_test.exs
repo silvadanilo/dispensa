@@ -392,8 +392,8 @@ defmodule DispensaWeb.ProductsLiveTest do
   test "shop evidence is distinct from brand hints, including when a card has multiple shops" do
     items = for page <- 0..3, item <- Archive.search("", "MD", [], page).items, do: item
     assert length(Enum.uniq_by(items, & &1["code"])) == 85
-    assert Enum.count(items, &("MD" in &1["shops"])) == 79
-    assert Enum.count(items, &(&1["brand_shops"] == ["MD"])) == 6
+    assert Enum.count(items, &("MD" in &1["shops"])) == 84
+    assert Enum.count(items, &(&1["brand_shops"] == ["MD"])) == 1
     # Netto MD in the original data refers to another chain.
     assert %{total: 0} = Archive.search("8000500426494", "MD", [])
 
@@ -408,7 +408,7 @@ defmodule DispensaWeb.ProductsLiveTest do
 
     foods = Discovery.current().foods
 
-    assert Stores.counts(foods)["MD"] == 78
+    assert Stores.counts(foods)["MD"] == 82
 
     assert [%{"barcode" => "4058094300502"} = food] =
              Enum.filter(Map.values(foods), &(&1["barcode"] == "4058094300502"))
@@ -441,15 +441,24 @@ defmodule DispensaWeb.ProductsLiveTest do
     assert Kitchen.load(:home) == before
   end
 
-  test "brand-only results never prefill the shop or follow the user into the catalogue", %{
-    conn: conn
-  } do
+  test "verified private labels identify a retailer while unverified hints still need confirmation",
+       %{
+         conn: conn
+       } do
     ready()
     view = open(conn, "?vista=archivio&negozio=MD&cerca=8019730106243")
-    assert has_element?(view, "button[phx-click=archive-open]", "solo marchio")
+
+    assert has_element?(
+             view,
+             "button[phx-click=archive-open]",
+             "Negozio verificato dal marchio · MD"
+           )
+
     view |> element("button[phx-click=archive-open]") |> render_click()
     assert has_element?(view, "#prodotto", "Fagioli Red kidney")
-    assert Discovery.current().foods["off-8019730106243"]["store"] == "Altro"
+    assert Discovery.current().foods["off-8019730106243"]["store"] == "MD"
+    assert has_element?(view, "#prodotto details", "Negozio verificato dal marchio · MD")
+    assert has_element?(view, "#prodotto a[href='https://www.mdspa.it/marchi-md/']")
 
     view = open(conn, "?vista=archivio&negozio=Aldi&cerca=4099200015323")
     assert has_element?(view, "button[phx-click=archive-open]", "solo marchio")
