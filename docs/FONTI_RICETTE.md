@@ -121,6 +121,26 @@ Per i [ravioli Mulan](https://it.openfoodfacts.org/product/8053369401720) già p
 
 Per ceci e fagioli secchi interi la stima di 14 ore comprende ammollo e cottura. Seguire le indicazioni della confezione, cambiare l’acqua dopo l’ammollo, sciacquare e far bollire in acqua nuova a 100 °C per almeno 30 minuti. Proseguire fino a completa cottura, finché i legumi sono teneri. Riferimento: [EFSA, lectine nei legumi poco cotti](https://www.efsa.europa.eu/it/news/lectins-food-undercooked-beans-pose-health-risk-says-efsa).
 
+### Marche e foto della seconda lettura
+
+Le pagine sono state lette il 24 dicembre 2026. Una marca entra in [ArchiveBrands](../lib/dispensa/discovery/archive_brands.ex) solo se la fonte dice che tutta la linea è senza ingredienti animali.
+
+| Marca | Fonte e limite |
+|---|---|
+| Kioene | [FAQ del produttore](https://kioene.copiaincolla.com/en/faq): linee fresca e surgelata vegane, tranne I’meat green. Esclusa per prudenza anche la grantagliata. |
+| Violife | [Sito del produttore](https://www.violife.com/it-it) |
+| MozzaRisella | [Yumda](https://www.yumda.com/de/news/1170594/mozzarisella-die-vegane-kaesealternative-aus-gekeimtem-bio-vollkornreis.html), stampa di settore |
+| Verys | [Dairy Reporter](https://dairyreporter.com/Article/2018/06/28/Verys-vegan-alternative-cheeses-tested-on-non-vegans), 2018 |
+| Grezzo | [GreenMe](https://www.greenme.it/?p=505478) |
+
+Vivera, Vemondo, Iswari, Mediterranea Bioveg, Biolab, Liveg, Io Veg e Fermaggio restano fuori dall’elenco: la pagina letta non lo dice di tutti i prodotti. I loro codici possono entrare con un’altra prova.
+
+Per le **diciture vegane** sono stati letti i fronti di 2.243 confezioni. Una prima lettura automatica ha trascritto le parole. Le 388 meno chiare del primo gruppo sono state rilette da un secondo lettore indipendente: 154 confermate. Un controllo a occhio su 48 confezioni estratte a caso fra quelle chiare non ha trovato errori. «Vegetale», «plant based» senza 100% e un marchio V con la parola illeggibile non bastano.
+
+Per i **valori** sono state trascritte 1.201 tabelle; 817 superano tutti i controlli. I 43 nuovi prodotti per i menù sono stati confrontati uno per uno con la foto, gli altri solo dai controlli automatici. Restano possibili errori di lettura che non alterano né l’energia né i totali.
+
+Le immagini sono dei contributori OFF e restano sui loro server: il repository conserva parole, numeri, nome del file e revisione. La foto può mostrare una ricetta diversa da quella oggi in vendita, quindi conta sempre la confezione che hai in mano.
+
 ### Tempi di cottura
 
 Consultate il 23 dicembre 2026 per correggere i [minuti dei piatti](MENU.md#i-minuti-di-un-piatto). I produttori contano dal bollore o dalla padella calda, Dispensa dal frigo alla tavola.

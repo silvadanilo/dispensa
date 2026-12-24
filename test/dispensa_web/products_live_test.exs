@@ -408,7 +408,7 @@ defmodule DispensaWeb.ProductsLiveTest do
 
     foods = Discovery.current().foods
 
-    assert Stores.counts(foods)["MD"] == 65
+    assert Stores.counts(foods)["MD"] == 70
 
     assert [%{"barcode" => "4058094300502"} = food] =
              Enum.filter(Map.values(foods), &(&1["barcode"] == "4058094300502"))
@@ -434,7 +434,7 @@ defmodule DispensaWeb.ProductsLiveTest do
     view |> element("button[phx-click=archive-open]") |> render_click()
     assert has_element?(view, "#prodotto", "MD")
     refute has_element?(view, "#nuovo")
-    view = open(conn, "?vista=archivio&negozio=MD&cerca=8019730113685")
+    view = open(conn, "?vista=archivio&negozio=MD&cerca=8019730089683")
     assert has_element?(view, "button[phx-click=archive-open]", "Da completare")
     view |> element("button[phx-click=archive-open]") |> render_click()
     assert has_element?(view, "#nuovo select[name=store] option[value=MD][selected]")
@@ -561,7 +561,7 @@ defmodule DispensaWeb.ProductsLiveTest do
 
   test "a reference without a valid barcode stays findable and says so", %{conn: conn} do
     ready()
-    code = "09636619"
+    code = "05151811"
     view = card(conn, code)
     assert has_element?(view, "#nuovo .note", "resta senza codice a barre")
 
