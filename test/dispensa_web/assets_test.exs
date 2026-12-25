@@ -56,6 +56,9 @@ defmodule DispensaWeb.AssetsTest do
              &(&1["sizes"] == "512x512" and &1["purpose"] == "maskable")
            )
 
+    assert %{"action" => "/prodotti", "params" => %{"text" => "testo", "url" => "link"}} =
+             manifest["share_target"]
+
     shortcut_urls = Enum.map(manifest["shortcuts"] || [], & &1["url"])
     assert Enum.all?(~w(/spesa /casa /registra /settimana), &(&1 in shortcut_urls))
 
