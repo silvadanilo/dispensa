@@ -172,12 +172,20 @@ def foodfactor(code, html):
                 dati=values, **{"stima_100" + size[2]: estimates}, avvisi=notes)
 
 
-def lookup(code, name=None, catalogs=(), fetch=download):
+def lookup(code, name=None, catalogs=(), fetch=download, index=None, offline=False):
     barcode(code)
     record = verified(code)
     results = [record] if record else []
     results.extend(r for path in catalogs for r in catalog(code, path))
-    for source in ("OFF", "FoodFactor"):
+    if index is not None:
+        local = next((r for r in index["prodotti"] if r["ean"] == code), None)
+        if local:
+            results.append(dict(fonte=index["archivio"], **local))
+            name = name or local.get("nome")
+        else:
+            results.append(dict(fonte=index["archivio"], errore="EAN non incluso nell’indice"))
+    sources = () if offline else (("FoodFactor",) if index is not None else ("OFF", "FoodFactor"))
+    for source in sources:
         if source == "FoodFactor" and not name:
             results.append(dict(fonte=source, errore="Manca il nome per costruire l’URL"))
             break
@@ -202,5 +210,9 @@ if __name__ == "__main__":
     cli.add_argument("--nome", help="Nome del prodotto se mancante o diverso in OFF")
     cli.add_argument("--catalogo", action="append", type=Path, default=[],
                      help="Export CSV del negozio, ripetibile")
+    cli.add_argument("--indice", type=Path, help="Indice locale generato da nutrition_photos.py scan")
+    cli.add_argument("--offline", action="store_true", help="Consulta esclusivamente i dati locali")
     args = cli.parse_args()
-    print(json.dumps(lookup(args.ean, args.nome, args.catalogo), ensure_ascii=False, indent=2))
+    index = json.loads(args.indice.read_text()) if args.indice else None
+    print(json.dumps(lookup(args.ean, args.nome, args.catalogo, index=index,
+                            offline=args.offline), ensure_ascii=False, indent=2))

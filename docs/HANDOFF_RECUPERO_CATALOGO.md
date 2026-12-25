@@ -1,0 +1,49 @@
+# Handoff — recupero e ampliamento del catalogo Dispensa
+
+## Mandato da consegnare al prossimo agente
+
+Lavora sul progetto Dispensa in `/Users/danilo.silva/sviluppo/private/dispensa-cataloghi`. Leggi AGENTS.md, README.md, [RECUPERO_SPESAVEG.md](RECUPERO_SPESAVEG.md) e [RIESAME_SPESAVEG.md](RIESAME_SPESAVEG.md). Il tuo obiettivo è massimizzare il numero di alimenti validi nel catalogo condiviso e realmente utilizzabili in menù automatici, sostituzioni e ricette, riducendo i falsi negativi. Procedi con analisi, implementazione, prove e commit locali, in autonomia.
+
+### Continuità del lavoro
+
+- Esegui `git status --short --branch`, controlla i branch e i commit remoti e confronta le modifiche con master. Il lavoro precedente è su `feature/ruoli-catalogo-menu`. Al momento dell'handoff il master remoto noto è `dba93f4`. Il branch contiene già otto commit di recupero fino a `84a2b25`, più l'ottimizzazione OCR di questo handoff. Integra il lavoro esistente con l'ultimo origin/master su un branch dedicato o worktree isolato. Conserva entrambe le evoluzioni, incluse quelle del pianificatore concorrenti su master. Evita reimplementazioni e pubblicazione su master senza autorizzazione.
+- L'ultimo controllo storico sul branch ha contato 16.273 schede, 14.177 con almeno un pasto generato e 2.096 senza pasto. I conteggi combinano una verifica completa precedente con verifiche mirate. Ricalcola il riferimento dopo l'integrazione con master.
+- I registri di lavoro sono `docs/catalogo-da-rivedere.csv` (con la colonna U per i commenti dell'utente), `docs/spesaveg-riesame.csv` (850 candidature), `docs/spesaveg-macro.csv` e `docs/spesaveg-da-decidere.csv`. Conserva commenti, EAN come testo e motivazioni individuali.
+- Ci sono altri agenti che raccolgono dati Carrefour e Tigros e valutano il catalogo con Qwen. Usa copie in sola lettura dei loro export già disponibili e verifica le intestazioni, la data di estrazione e la stabilità del file. Lascia i processi, gli SQLite, i lock e i loro file di lavoro al rispettivo agente.
+
+### Fonti da incrociare
+
+| Fonte | Dove trovarla | Impiego |
+|---|---|---|
+| Catalogo condiviso | `priv/catalog.json`, `priv/products/*.json` | Riferimento degli identificativi, controllo duplicati, prodotti manuali e ruoli |
+| OFF, dump mondiale del 22 dicembre 2026 | `$TMPDIR/opencode/dispensa-off-20261222.parquet`, 7,3 GB | Ricerca per EAN, ingredienti, macro, etichette, immagini e revisione |
+| OFF, selezione italiana e mondiale | `~/Downloads/dispensa/off-20261222-italia/`, `~/Downloads/dispensa/off-20261222-mondo/` | Candidati e CSV già esportati. In Italia c'è anche `nuovi_con_ingredienti_valutati.csv` |
+| SpesaVeg | CSV pubblico `https://spesaveg.com/api/data/products.csv`, sitemap `https://spesaveg.com/sitemap.xml`, snapshot `priv/discovery/index.json` | Idoneità vegana da verdetti positivi univoci e associazioni a tutte le catene supportate |
+| Carrefour e Tigros | `~/Downloads/dispensa/carrefour/`, `~/Downloads/dispensa/tigros/`, `~/Downloads/dispensa/privato/integrazioni.csv`, `~/Downloads/dispensa/privato/da_verificare.csv` | Sitemap, schede ufficiali, tabella e formato, associazioni per EAN. Verifica gli export pubblici aggiornati |
+| Foto OFF | Campo `images` del Parquet e bucket pubblico | Recupero da etichetta, OCR, distinzione del peso sgocciolato e del preparato |
+| FoodFactor, siti produttori e altre catene | `scripts/nutrition_lookup.py`, ricerche per EAN | Recupero residuale delle tabelle. FoodFactor può derivare da OFF e contiene talvolta errori di base o porzione |
+| Associazioni negozio | [NEGOZI.md](NEGOZI.md), scontrini, Open Prices, marchi esclusivi | Migliorare copertura e provenienza. Le informazioni private degli scontrini restano circoscritte alla cucina |
+
+Normalizza EAN preservando gli zeri iniziali e riconcilia gli identificativi OFF legacy senza generare duplicati. Un confronto per nome deve distinguere traduzioni dallo scambio di variante, peso o prodotto. Un marchio esclusivo comprovato costituisce un'associazione verificata. La copertura supermercati e la corrispondenza delle tabelle sono problemi distinti. Un prodotto può entrare senza negozio. Confronta la sitemap SpesaVeg con il CSV a ogni aggiornamento per individuare nuove segnalazioni.
+
+### Regole di ammissione e false esclusioni
+
+- SpesaVeg con esito positivo `label` o `ingredients` univoco e identità confermata costituisce prova vegana anche senza la lista. Una lista incompleta può essere completata da altre fonti. Risolvi i conflitti espliciti, distinguendo gli allergeni dichiarati come ingredienti dalle tracce. Aromi generici, E471 e additivi analoghi senza origine specificata sono ammessi. Mantieni esclusi gli ingredienti esplicitamente animali. Non trasformare un inserimento personale in un prodotto condiviso.
+- Per prodotti senza verdetto SpesaVeg usa etichetta, ingredienti, fotografie e fonti ufficiali. Rileggi le cause dei falsi negativi invece di dipendere da un singolo tag OFF o da una parola chiave. Mantieni le decisioni documentate pubbliche e controlla i risultati della valutazione già disponibile. Non avviare Qwen e non usare API OpenAI a pagamento.
+- Se mancano i valori nutrizionali cerca prima i campi nel dump e le immagini. Distingui per 100 g, per 100 ml, per porzione, prodotto secco, cotto, sgocciolato e preparato. Quando l'unità è veramente ignota usa grammi con indicazione esplicita. Conserva ml dichiarati, limiti, valori sconosciuti e stime con la loro provenienza. Evita conversioni fra massa e volume prive di una base. Verifica EAN, formato e coerenza energetica della tabella prima di importare.
+- La desiderabilità del prodotto va regolata dal ranking, dalle dosi e dalla frequenza. Recupera snack, dolci, patatine, salse, condimenti, succhi, pane e prodotti pronti tramite ruoli reali e porzioni sensate. Ketchup, olive, eritritolo, lasagne da farcire e cacao devono poter avere un ruolo nelle preparazioni. Il pasto e la giornata devono essere equilibrati nel complesso.
+- Amplia le regole generali e gli abbinamenti, senza costruire eccezioni isolate solo per alzare la percentuale. Verifica stato dell'alimento e cottura, peso edibile, multipack, pezzi, spesa, scorte, tempi attivi e totali. Rispetta FoodProfile, voti, preferenze, vincoli negozio, pasti fissati e storico.
+
+### Priorità operativa
+
+1. Integra i nuovi export dei supermercati e dei prodotti valutati già disponibili. Fai il confronto per codice con l'intero catalogo, quantifica le nuove schede, quelle arricchite e quelle ancora assenti. Usa le fonti pubbliche anche per completare schede già presenti.
+2. Avvia il recupero dei macro OFF a partire dai 145 codici del registro con problemi di tabella. Di questi, 97 hanno foto selezionate nel Parquet, 46 ne sono privi e due risultano assenti. I 439 codici senza riscontro OFF richiedono altri cataloghi o fotografie. Allarga lo stesso metodo alla selezione italiana e alle candidature vegane delle altre fonti, in lotti tracciabili.
+3. Il comando `scripts/nutrition_photos.py scan` genera l'indice offline. Il comando `read` recupera gli originali dal bucket AWS pubblico e usa Vision su macOS. Per istruzioni complete vedi [RIESAME_SPESAVEG.md](RIESAME_SPESAVEG.md#ricerca-offline-e-ocr). In questa workspace esistono `tmp/nutrition-photos/indice.json`, `tmp/nutrition-photos/cache/` e `tmp/nutrition-photos/pilota-risultati.json`. Sono dati locali deperibili, ricostruibili. Il pilota su cinque codici ha due proposte complete e tre da rivedere, e la ripetizione offline riusa tutte le foto e le letture. Resta da lavorare sul lotto completo, sulle tabelle a colonne multiple, sull'orientamento e sulle immagini originali che mostrano più testo. Per i casi dubbi verifica direttamente la foto. Per piccoli campioni puoi recuperare il ritaglio selezionato con `--selezionate`; in alternativa OFF pubblica anche OCR storico nel bucket, da investigare. Una proposta OCR deve essere verificata prima dell'importazione.
+4. Riesamina i 2.096 prodotti esclusi e il resto dei nuovi candidati, usando le indicazioni dell'utente nel CSV. Perfino in una scheda con ruolo controlla che possa generare un pasto. Le parole «amaro», «gocce», «multivitaminico» e «caffè» hanno causato falsi positivi. Il file `spesaveg-da-decidere.csv` raccoglie 24 prodotti d'uso specifico e sei di resa per le decisioni dell'utente. Conserva le decisioni esplicite e chiedi conferma solo dove resta effettivamente una scelta aperta.
+5. Crea un registro di recupero per EAN con fonte, data/revisione, motivazione precedente, motivazione aggiornata, stato dell'ammissione, eventuale pasto e quantità. Risolvi i falsi negativi prima di ampliare il ranking. Aggiorna il CSV delle esclusioni mantenendo la colonna U.
+
+### Verifica e consegna
+
+- Riusa `scripts/spesaveg_sources.py`, `scripts/spesaveg_recheck.exs`, `scripts/import_carrefour.exs`, `scripts/verify_off.exs`, `scripts/menu_report.exs`, `scripts/verify_menu.exs` e `scripts/verify_pantry.exs` adattandoli alla base integrata. Un pasto deve avere quantità positive, dose ragionevole, istruzioni coerenti e abbinamenti gastronomici.
+- Misura prima e dopo sull'intero catalogo. Esegui prove puntuali sui recuperati, sui prodotti già utilizzabili e sui dieci esempi originari. Esegui settimane complete, sostituzioni, scorte e spesa con negozi, voti, tempi e obiettivi differenti. Rispetta AGENTS.md per ambiente isolato, test Elixir, formattazione e documentazione. Esegui anche i test Python del recupero nutrizionale. Nessun deploy senza autorizzazione.
+- Riporta schede aggiunte, arricchite, realmente utilizzabili e ancora manuali per fonte, sovrapposizioni e cause residue. Includi quantitativi, piatti reali, test eseguiti, file CSV aggiornati, commit e problemi aperti. Il criterio di successo è la copertura degli alimenti effettivamente utilizzabili, senza imporre una percentuale artificiale.

@@ -14,6 +14,25 @@ Per un singolo codice pubblico, [lo strumento](../scripts/nutrition_lookup.py) v
 
 Per accettare una tabella confrontare prodotto, marca, formato e codice, poi leggere i quattro valori sulla stessa base. Privilegiare l’etichetta leggibile o una scheda ufficiale del produttore o del negozio. Se la foto mostra un codice diverso, isolare la scheda. Se le quantità sono del preparato, distinguere quanta polvere e quanta acqua servono. Una porzione arrotondata può dare soltanto una stima per 100 g o ml. Un limite come «meno di 0,5 g» resta un limite. Il comando segnala eventuali fotografie, senza trascriverle automaticamente.
 
+## Ricerca offline e OCR
+
+Il Parquet OFF del 22 dicembre contiene `images`, comprese le revisioni delle fotografie selezionate e l'ID dell'originale. L'indice conserva il nome e la marca, la revisione della scheda e i riferimenti alle immagini. La scansione usa una query DuckDB sui codici richiesti. Per i lotti viene usato il [bucket pubblico delle immagini OFF](https://openfoodfacts.github.io/openfoodfacts-server/api/aws-images-dataset/). Per un piccolo campione si può scegliere il ritaglio selezionato con `--selezionate`. Il percorso dell'originale segue il codice a 13 cifre con zeri iniziali, mentre quello della selezione conserva il codice OFF.
+
+```sh
+PYTHONDONTWRITEBYTECODE=1 uv run --offline --script scripts/nutrition_photos.py scan \
+  --parquet "$TMPDIR/opencode/dispensa-off-20261222.parquet" \
+  --registro docs/spesaveg-riesame.csv --esito Tabella --esito 'Assente da OFF' \
+  --ean 8001300401407 --output tmp/nutrition-photos/indice.json
+python3 -B scripts/nutrition_photos.py read --indice tmp/nutrition-photos/indice.json \
+  --cache tmp/nutrition-photos/cache --output tmp/nutrition-photos/risultati.json
+python3 -B scripts/nutrition_lookup.py 8001300401407 \
+  --indice tmp/nutrition-photos/indice.json --offline
+```
+
+Per un registro diverso indicare una colonna `ean`, `codice` oppure `code`. È possibile ripetere `--registro`, `--ean` e `--esito`. Il comando `read` accetta anche `--ean` per scegliere singoli codici, `--limit` per limitare il campione e `--offline` per usare le immagini già nella cache. L'OCR usa Vision di macOS tramite un programma Swift compilato localmente. La cache delle letture dipende dal contenuto della foto e dalla versione del programma. Il JSON conserva le righe lette, la posizione, la confidenza, la fonte e una proposta dei valori per 100 g/ml. Le proposte richiedono il confronto con la foto e il controllo dell'identità. Le letture con più colonne, limiti o macro incompleti restano nel risultato per la revisione.
+
+Il 25 dicembre, su 145 candidati SpesaVeg con problemi di tabella, 97 avevano una fotografia nutrizionale selezionata, 46 non ne avevano e due non risultavano nel Parquet. Gli altri 439 codici senza riscontro sono risultati assenti. Il pilota su cinque codici ha restituito due proposte complete e tre letture da rivedere. La seconda esecuzione ha riutilizzato tutte e cinque le immagini e le cinque letture senza rete. Nessuna nuova tabella del pilota è stata ancora importata.
+
 ## Riscontri
 
 Dei 121 casi inizialmente classificati come «Tabella», 56 riportavano come unico motivo «Tabella nutrizionale incompleta». Su questi 56 la ricerca ha trovato 27 fotografie nutrizionali in OFF. Diciotto tabelle lette sulle confezioni sono entrate nel [lotto](../priv/products/spesaveg_confermati.json), 17 con un pasto. La pizza alla cipolla resta manuale. Le altre nove foto hanno un problema di identità, leggibilità, destinazione o valori mancanti o espressi come limiti. Le [trascrizioni](../priv/discovery/spesaveg_photos.json) si applicano solo alla revisione dell’estratto usato per il confronto.
