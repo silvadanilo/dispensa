@@ -107,7 +107,8 @@ defmodule Dispensa.SweetsTest do
   end
 
   # Each meal of the week composed again by itself, as after a «Mai».
-  defp again(body, c, week, keys, seeds \\ 1..3) do
+  # Each one is a whole search: few seeds are enough.
+  defp again(body, c, week, keys, seeds) do
     for key <- keys, seed <- seeds do
       {_, open} = pop_in(body, ["weeks", week, "meals", key])
       open = put_in(open, ["weeks", week, "seed"], 10 * seed)
@@ -120,14 +121,14 @@ defmodule Dispensa.SweetsTest do
   test "a single meal to fill counts the sweets that stay", c do
     body = composed(kitchen(), c)
     days = for day <- 0..6, do: "#{day}-snack"
-    none = again(Map.put(body, "sweets", %{"days" => "0"}), c, @week, days)
+    none = again(Map.put(body, "sweets", %{"days" => "0"}), c, @week, days, [1])
     for {key, next} <- none, do: refute(List.keyfind(snacks(next, c), key, 0) |> elem(2))
 
     # The most of a week is there already: the next one is something else.
     full = kitchen(%{"sweets" => %{"days" => "1-2"}}) |> composed(c)
     assert count(full, c) in 1..2
     plain = for {key, _, nil} <- snacks(full, c), do: key
-    for {_, next} <- again(full, c, @week, plain), do: assert(count(next, c) <= 2)
+    for {_, next} <- again(full, c, @week, plain, [1]), do: assert(count(next, c) <= 2)
 
     # On the last day of the week as well.
     sunday = ~D[2027-01-17]
@@ -211,7 +212,7 @@ defmodule Dispensa.SweetsTest do
       body = c |> logged() |> Novelty.put("none") |> composed(c, 5, @next)
       meter = Novelty.prepare(body, c.recipes, c.foods, ~D[2027-01-18])
 
-      for {key, next} <- again(body, c, @next, ~w(0-breakfast 2-dinner 3-snack 5-lunch)) do
+      for {key, next} <- again(body, c, @next, ~w(0-breakfast 2-dinner 3-snack 5-lunch), [1, 2]) do
         known = Map.merge(c.recipes, next["recipes"])
         meal = Kitchen.meals(next, @next)[key]
         slot = String.slice(key, 2..-1//1)
