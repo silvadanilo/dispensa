@@ -2,7 +2,7 @@ defmodule DispensaWeb.TodayLiveTest do
   use ExUnit.Case, async: false
   import Phoenix.ConnTest
   import Phoenix.LiveViewTest
-  alias Dispensa.{Dishes, Extras, Kitchen, Kitchens, Repo}
+  alias Dispensa.{Bands, Dishes, Extras, Ideas, Kitchen, Kitchens, Repo}
   alias DispensaWeb.{Display, TodayLive}
   alias Ecto.Adapters.SQL.Sandbox
   @endpoint DispensaWeb.Endpoint
@@ -39,6 +39,22 @@ defmodule DispensaWeb.TodayLiveTest do
     assert has_element?(view, ".figures", "kcal")
     assert has_element?(view, ".why button")
     assert has_element?(view, "button", "Mangiato")
+  end
+
+  test "a dish that almost cooks itself fits five minutes and says so", %{
+    conn: conn,
+    today: today
+  } do
+    heated = %{"sedanini" => 80, "tg-bonduelle-ratatouille" => 250, "tofu-affumicato" => 90}
+
+    ready(fn body ->
+      foods = Kitchen.catalog("catalog")
+      Dishes.put(body, today, "lunch", heated, foods, Kitchen.catalog("recipes"))
+    end)
+
+    view = open(conn, "lunch")
+    assert has_element?(view, ".figures div", "15")
+    assert has_element?(view, ".hero-text p", "Poco lavoro")
   end
 
   test "a dish saved with the words of another food reads right", %{conn: conn, today: today} do
@@ -101,6 +117,42 @@ defmodule DispensaWeb.TodayLiveTest do
     render_click(view, "done", %{"slot" => "lunch"})
     refute meal(Date.add(today, 1), "lunch")["done"]
   end
+
+  test "another brand keeps the name and the steps of an idea", %{conn: conn, today: today} do
+    foods = Kitchen.catalog("catalog")
+    polenta = "off-8002330008833"
+
+    ready(fn body ->
+      {ideas, _} = Ideas.candidates(body, foods, %{month: today.month})
+      template = "idea-polenta-lenticchie-funghi-trifolati"
+      {id, recipe} = Enum.find(ideas, fn {_, r} -> r["template"] == template end)
+
+      # The brand of the book, whatever the shops of this kitchen are.
+      items = Map.new(recipe["items"], fn {i, q} -> {polenta?(foods[i], i, polenta), q} end)
+      recipe = Map.put(recipe, "items", items)
+      day = "#{Date.day_of_week(today) - 1}-lunch"
+
+      body
+      |> put_in(["recipes", id], recipe)
+      |> put_in(
+        ["weeks", Kitchen.week_id(today), "meals", day],
+        %{"id" => id, "items" => items}
+      )
+    end)
+
+    view = open(conn, "lunch")
+    [new | _] = "B" |> then(&alternatives(view, &1)) |> List.delete(polenta)
+    assert Bands.info(foods[new]).family == "polenta"
+
+    render_click(view, "piece", %{"from" => polenta, "to" => new})
+    recipe = body()["recipes"][meal(today, "lunch")["id"]]
+    assert is_map_key(recipe["items"], new)
+    assert recipe["name"] == "Polenta con lenticchie e funghi trifolati"
+    assert render(view) =~ "Polenta con lenticchie e funghi trifolati"
+  end
+
+  defp polenta?(food, id, wanted),
+    do: if(Bands.info(food).family == "polenta", do: wanted, else: id)
 
   test "one piece changes, the others and the other days stay", %{conn: conn, today: today} do
     ready()

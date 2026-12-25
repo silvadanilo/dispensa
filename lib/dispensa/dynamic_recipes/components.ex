@@ -730,6 +730,52 @@ defmodule Dispensa.DynamicRecipes.Components do
     end
   end
 
+  # Little work for the hands: food that goes to the pan, the pot, the oven or
+  # the microwave as it is, or after slicing one block, such as tofu and tempeh.
+  # Fresh vegetables to clean and what has to be stirred all the time are cooking.
+  @easy ~w(tofu smoked_tofu herb_tofu tempeh falafel soy_burger microwave_burger patty
+           strips stewed_legume curry flatbread wrap grain warm_rice warm_grain curry_rice
+           warm_potatoes couscous pasta fresh_pasta filled_pasta gnocchi rice dry_grain
+           ready_vegetable vegetable_stew frozen_vegetable frozen_spinach frozen_mushrooms
+           seasoned_mushrooms ready_soup soup ready_meal steamed_dumplings ready_sauce
+           rich_sauce tomato_paste)a
+  # On the table within the first number, it counts the second: legume pasta suits
+  # a meal of five minutes, durum wheat pasta one of fifteen, farro neither.
+  @easy_minutes [{15, 5}, {20, 15}]
+  @wait 20
+
+  @doc "Whether this food takes little work and is on the table soon enough."
+  def easy?(role, minutes), do: role in @easy and minutes <= @wait
+
+  @doc """
+  The minutes of a plate that count against the time of the meal. A dish that
+  almost cooks itself counts less than the clock says. With three
+  things to follow on the stove at once it is cooking again.
+  """
+  def hands(pieces) do
+    if Enum.count(pieces, &(&1.easy and &1.effort > 0)) > 2 do
+      together(pieces)
+    else
+      # With vegetables to clean the knife is busy: the block of tofu waits.
+      knife = Enum.any?(pieces, &(&1.cut and not &1.easy))
+
+      pieces
+      |> Enum.map(fn
+        %{easy: true, cut: cut} = piece when not (cut and knife) ->
+          %{minutes: easy_minutes(piece.minutes), cut: false}
+
+        piece ->
+          piece
+      end)
+      |> together()
+    end
+  end
+
+  defp easy_minutes(minutes) do
+    {_, counted} = Enum.find(@easy_minutes, fn {wait, _} -> minutes <= wait end)
+    min(minutes, counted)
+  end
+
   @doc "The minutes of the quickest food of the role."
   def least(role) do
     component = fetch!(role)

@@ -416,8 +416,20 @@ defmodule Dispensa.Plates do
   @doc "The minutes of a whole plate, from the `timing/2` of its pieces."
   defdelegate together(pieces), to: Components
 
-  @doc "What `together/1` needs to know of a piece."
-  def timing(food, info), do: %{minutes: minutes(food, info), cut: cut?(info.role)}
+  @doc "The minutes of a plate that count against the time of the meal, from its `timing/2`."
+  defdelegate hands(pieces), to: Components
+
+  @doc "What `together/1` and `hands/1` need to know of a piece."
+  def timing(food, info) do
+    minutes = minutes(food, info)
+
+    %{
+      minutes: minutes,
+      cut: cut?(info.role),
+      effort: effort(info.role),
+      easy: Components.easy?(known(info.role), minutes)
+    }
+  end
 
   def cut?(role), do: Components.fetch!(known(role)).cut
   def effort(role), do: Components.fetch!(known(role)).effort
@@ -445,7 +457,8 @@ defmodule Dispensa.Plates do
     ids = for {food, _, _} <- pieces, do: food["id"]
     known = Enum.filter(pieces, fn {_, info, _} -> role?(info.role) end)
     efforts = for {_, info, _} <- known, do: effort(info.role)
-    total = together(for {food, info, _} <- known, do: timing(food, info))
+    timing = for {food, info, _} <- known, do: timing(food, info)
+    total = together(timing)
 
     effort =
       if Enum.count(efforts, &(&1 == 1)) > 2, do: 2, else: Enum.max(efforts, fn -> 0 end)
@@ -458,6 +471,7 @@ defmodule Dispensa.Plates do
       "mode" => Enum.at(~w(instant express cook), effort),
       "minutes" => min(total, Enum.at([5, 5, 12], effort)),
       "total" => total,
+      "hands" => hands(timing),
       "items" => Map.new(pieces, fn {food, _, q} -> {food["id"], q} end),
       "steps" => steps_for(known)
     }
@@ -472,7 +486,7 @@ defmodule Dispensa.Plates do
       {id, %{"template" => "piatto", "items" => items} = recipe} ->
         if Enum.all?(items, fn {food, _} -> is_map_key(foods, food) end) do
           pieces = for {food, q} <- items, f = foods[food], do: {f, Bands.info(f), q}
-          words = pieces |> recipe() |> Map.take(~w(name steps minutes total mode))
+          words = pieces |> recipe() |> Map.take(~w(name steps minutes total hands mode))
           {id, Map.merge(recipe, words)}
         else
           {id, recipe}

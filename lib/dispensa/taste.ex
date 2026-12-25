@@ -12,7 +12,7 @@ defmodule Dispensa.Taste do
   * A vote on a product speaks a little for the others of its family: who likes
     one falafel may like another brand.
   """
-  alias Dispensa.Bands
+  alias Dispensa.{Bands, Ideas}
 
   @days 14
   @pair 0.8
@@ -92,8 +92,11 @@ defmodule Dispensa.Taste do
         offset <= 0 and offset >= -(@days + 6),
         {key, %{"done" => true, "id" => id}} <- meals,
         {day, _} <- [Integer.parse(key)],
-        do: {offset + day, id, known[id]["template"]}
+        do: {offset + day, dish(id, known[id]), known[id]["template"]}
   end
+
+  # An idea is the same dish with any brand.
+  defp dish(id, recipe), do: if(Ideas.idea?(recipe), do: recipe["template"], else: id)
 
   @doc "A bounded preference for a dish without its own vote."
   def affinity(taste, recipe, foods) do

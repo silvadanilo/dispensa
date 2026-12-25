@@ -17,6 +17,7 @@ defmodule DispensaWeb.TodayLive do
     DynamicRecipes,
     Extras,
     Finder,
+    Ideas,
     Invention,
     Kitchen,
     Offers,
@@ -254,7 +255,7 @@ defmodule DispensaWeb.TodayLive do
 
       lists =
         for id <- ids, into: %{} do
-          {name, known} = last[id] || {"#{id}-#{turn}", nil}
+          {name, known} = last[id] || {"#{id}-#{turn}", brands(a, current, id)}
           {id, {name, Pieces.choices(kitchen, current.items, id, known)}}
         end
 
@@ -263,6 +264,18 @@ defmodule DispensaWeb.TodayLive do
   end
 
   defp tracks(socket), do: assign(socket, tracks: %{})
+
+  # In a dish of the book of ideas the other brands come first: they keep the
+  # name and the steps. Nil when there is none, and for every other dish.
+  defp brands(a, current, id) do
+    limit = Times.limit(current.time)
+    opts = %{stock: a.pantry, home: a.home, month: a.date.month, minutes: limit}
+
+    case Ideas.alternatives(current.recipe, current.items, id, a.body, a.foods, opts) do
+      [] -> nil
+      ids -> [id | ids]
+    end
+  end
 
   defp kitchen(a, meal) do
     needed =

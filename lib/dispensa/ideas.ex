@@ -1,0 +1,411 @@
+defmodule Dispensa.Ideas do
+  @moduledoc """
+  The book of ideas: lunches and dinners written as a cook would, in
+  `priv/ideas.json`, and filled with the products this person can find.
+
+  `Dispensa.Menu` composes plates from pairs that go well together. An idea is a
+  whole dish, with its own name, steps and seasoning. Each ingredient names one
+  product, which comes first when it is in the shops of the person. When it is
+  not, another product of the same kind takes its place:
+
+  * the same family and the same role, or one of `roles`;
+  * with `like`, a name that contains one of those words. A cream of olives is
+    not replaced by a cream of artichokes, though the family is the same.
+
+  A vegetable can have others in its place, in `or`. Each one brings its words for
+  the name and the steps: `called`, `the` and `do`, written there as `{called}`,
+  `{the}` and `{do}`. Who does not eat fennel finds the same dish with broccoli.
+
+  An ingredient without a known shop is not enough: when nothing else fits and it
+  is not at home, the idea stays out. The rules of every proposal hold: vegan
+  screen, votes of "Mai", foods avoided in the plan, strict shops, season.
+  """
+  alias Dispensa.{Bands, Finder, Kitchen, Plan, Planner, Plates, Season, Stock, Stores}
+
+  @prefix "idea-"
+  @unknown "Altro"
+
+  @doc "The ideas as they are written."
+  def all do
+    key = {__MODULE__, :all}
+
+    case :persistent_term.get(key, nil) do
+      nil ->
+        ideas =
+          :dispensa
+          |> Application.app_dir("priv/ideas.json")
+          |> File.read!()
+          |> Jason.decode!()
+
+        :persistent_term.put(key, ideas)
+        ideas
+
+      ideas ->
+        ideas
+    end
+  end
+
+  @doc "Whether a recipe comes from this book."
+  def idea?(%{"template" => @prefix <> _}), do: true
+  def idea?(_), do: false
+
+  @doc """
+  The ideas this kitchen can cook, by recipe ID, and the votes to weigh them. A
+  vote belongs to the idea, whatever the brands on the plate were that day.
+  `foods` are the products to choose from, `opts` those of `Dispensa.Menu`.
+
+  With strict shops, what is left at home of a product from elsewhere cannot be
+  bought again, and other meals may need it. The idea then comes a second time
+  with products to buy in its place, and the menu takes the one it can serve.
+  """
+  def candidates(body, foods, opts) do
+    kitchen = kitchen(body, foods, opts)
+    votes = votes(body)
+
+    recipes =
+      for idea <- all(),
+          votes[idea["id"]] != 1,
+          not avoided?(idea, body),
+          items <- fillings(idea["items"], kitchen),
+          do: {idea |> recipe(items, foods) |> at_home(kitchen), votes[idea["id"]]}
+
+    {Map.new(recipes, fn {r, _} -> {r["id"], r} end),
+     for({r, vote} <- recipes, vote, into: %{}, do: {r["id"], vote})}
+  end
+
+  @doc """
+  Whether the person refused the idea of this recipe, with any brands, or avoids
+  something in its directions.
+  """
+  def refused?(body, recipe) do
+    idea?(recipe) and (votes(body)[recipe["template"]] == 1 or avoided?(recipe, body))
+  end
+
+  # Garlic and spices are in the directions, not among the products.
+  defp avoided?(idea, body) do
+    Plan.mentions?(
+      [idea["name"] | (idea["seasoning"] || []) ++ idea["steps"]],
+      body["plan"]["avoid"]
+    )
+  end
+
+  @doc """
+  The same idea with one product in the place of another of the same kind, or nil
+  when the dish is not an idea any more: something was added, or taken away, or
+  replaced by a different food.
+  """
+  def change(recipe, before, items, foods) do
+    with true <- idea?(recipe),
+         %{} = idea <- find(recipe),
+         [old] <- Map.keys(before) -- Map.keys(items),
+         [new] <- Map.keys(items) -- Map.keys(before),
+         %{} = wanted <- wanted(idea, foods, foods[old]),
+         true <- is_map(foods[new]) and choice(wanted, foods[new]) != nil do
+      recipe(idea, items, foods)
+    else
+      _ -> nil
+    end
+  end
+
+  @doc """
+  The other products that keep the idea when they take the place of `id`: first
+  one of each vegetable that can stand there, then the other brands. One with a
+  known shop comes before one without. `opts.minutes` is the time of the meal.
+  """
+  def alternatives(recipe, items, id, body, foods, opts, count \\ 6) do
+    with true <- idea?(recipe),
+         %{} = idea <- find(recipe),
+         %{} = wanted <- wanted(idea, foods, foods[id]) do
+      kitchen = kitchen(body, foods, opts)
+
+      wanted
+      |> options(kitchen)
+      |> Enum.reject(&is_map_key(items, &1.id))
+      |> Enum.filter(&in_time?(idea, items, id, &1.id, foods, opts[:minutes]))
+      |> Enum.sort_by(&{not &1.found, rank(&1)})
+      |> others_first(choice(wanted, foods[id]))
+      |> Enum.take(count)
+      |> Enum.map(& &1.id)
+    else
+      _ -> []
+    end
+  end
+
+  # A dish already longer than the meal must not get any longer.
+  defp in_time?(_, _, _, _, _, nil), do: true
+
+  defp in_time?(idea, items, old, new, foods, limit) do
+    {_, now} = time(idea, items, foods)
+    {_, then} = time(idea, items |> Map.delete(old) |> Map.put(new, items[old]), foods)
+    then <= max(limit, now)
+  end
+
+  defp others_first(options, now) do
+    first =
+      options
+      |> Enum.reject(&(&1.choice["id"] == now["id"] or not &1.found))
+      |> Enum.uniq_by(& &1.choice["id"])
+
+    first ++ (options -- first)
+  end
+
+  defp find(%{"template" => id}), do: Enum.find(all(), &(&1["id"] == id))
+
+  @doc "The vote on a dish. The one on an idea is the same with any brand."
+  def vote(body, recipe) do
+    if idea?(recipe),
+      do: votes(body)[recipe["template"]],
+      else: body["recipe_ratings"][recipe["id"]]
+  end
+
+  @doc "The other recipes of the same idea, among those of the kitchen."
+  def siblings(body, recipe) do
+    for {id, r} <- body["recipes"] || %{},
+        idea?(recipe) and id != recipe["id"] and r["template"] == recipe["template"],
+        do: id
+  end
+
+  # A new vote takes the place of the one on another brand: see `Kitchen.rating/6`.
+  defp votes(body) do
+    ratings = body["recipe_ratings"] || %{}
+
+    for {id, recipe} <- body["recipes"] || %{},
+        idea?(recipe),
+        vote = ratings[id],
+        reduce: %{} do
+      votes -> Map.update(votes, recipe["template"], vote, &strongest(&1, vote))
+    end
+  end
+
+  # A refusal wins over any other vote, then the highest one.
+  defp strongest(a, b), do: if(1 in [a, b], do: 1, else: max(a, b))
+
+  # -------------------------------------------------------------- products
+
+  defp kitchen(body, foods, opts) do
+    home = opts[:home] == true
+    stock = if home, do: opts.stock, else: Stock.with_staples(opts[:stock] || body["stock"])
+
+    %{
+      foods: foods,
+      ratings: body["ratings"] || %{},
+      avoid: opts[:avoid_ids] || Plan.containing(foods, body["plan"]["avoid"]),
+      stores: body["stores"],
+      stock: stock,
+      home: home,
+      month: opts[:month],
+      seed: opts[:seed],
+      families: families(foods)
+    }
+  end
+
+  # The bundled catalogue is read once. A kitchen adds few products to it.
+  defp families(foods) do
+    key = {__MODULE__, :families}
+    base = Kitchen.catalog("catalog")
+
+    table =
+      case :persistent_term.get(key, nil) do
+        nil -> tap(group(base), &:persistent_term.put(key, &1))
+        table -> table
+      end
+
+    # In a pantry `foods` is a small part of the catalogue, or a changed one.
+    if foods === base, do: table, else: group(foods)
+  end
+
+  defp group(foods) do
+    index = Bands.index(foods)
+    kinds = for idea <- all(), i <- idea["items"], c <- choices(i), uniq: true, do: kind(c["id"])
+
+    for {id, food} <- foods,
+        info = index[id],
+        info.eligible and info.family in kinds,
+        is_nil(food["duplicate_of"]),
+        Planner.suggestible_food?(id, food) do
+      {id, food, info}
+    end
+    |> Enum.group_by(fn {_, _, info} -> info.family end)
+  end
+
+  # The ways to fill an ingredient: itself, and what can stand in its place.
+  defp choices(ingredient), do: [Map.delete(ingredient, "or") | ingredient["or"] || []]
+
+  # The one that a product is, the product named in the book before its kind.
+  defp choice(ingredient, food) do
+    all = choices(ingredient)
+
+    Enum.find(all, &(&1["id"] == food["id"])) ||
+      Enum.find(all, &fits?(&1, food, Bands.info(food)))
+  end
+
+  # What an ingredient is, by the product that stands for it in the book.
+  defp kind(id), do: Bands.info(Kitchen.catalog("catalog")[id]).family
+
+  defp fillings(ingredients, kitchen) do
+    items = fill(ingredients, kitchen)
+    left = for {id, _} <- items || %{}, leftover?(id, kitchen), do: id
+
+    buying =
+      if left != [], do: fill(ingredients, %{kitchen | stock: Map.drop(kitchen.stock, left)})
+
+    Enum.filter([items, buying], & &1)
+  end
+
+  # At home, from a shop where this person does not go.
+  defp leftover?(id, kitchen),
+    do: not kitchen.home and Stores.stock_only?(kitchen.foods[id], kitchen.stores)
+
+  defp fill(ingredients, kitchen) do
+    Enum.reduce_while(ingredients, %{}, fn wanted, items ->
+      wanted
+      |> options(kitchen)
+      |> Enum.filter(&(&1.found and not is_map_key(items, &1.id)))
+      |> Enum.min_by(&{short?(&1, kitchen), rank(&1)}, fn -> nil end)
+      |> case do
+        nil -> {:halt, nil}
+        o -> {:cont, Map.put(items, o.id, serving(o.choice, o))}
+      end
+    end)
+  end
+
+  # Too little for a serving, and no way to buy more.
+  defp short?(o, kitchen) do
+    (kitchen.home or leftover?(o.id, kitchen)) and
+      (kitchen.stock[o.id] || 0) < serving(o.choice, o)
+  end
+
+  defp options(ingredient, kitchen) do
+    several = is_list(ingredient["or"])
+
+    for choice <- choices(ingredient),
+        {id, food, info} <- kitchen.families[kind(choice["id"])] || [],
+        fits?(choice, food, info),
+        kitchen.ratings[id] != 1,
+        id not in kitchen.avoid,
+        {:home, home} <- [home: (kitchen.stock[id] || 0) > 0],
+        home or (not kitchen.home and not Stores.stock_only?(food, kitchen.stores)) do
+      %{
+        id: id,
+        choice: choice,
+        # Among vegetables equally good the turn changes with the menu.
+        turn: if(several, do: :erlang.phash2({kitchen.seed, choice["id"]}), else: 0),
+        food: food,
+        info: info,
+        home: home,
+        vote: kitchen.ratings[id] || 3,
+        found: home or food["store"] != @unknown,
+        outside: Stores.outside?(food, kitchen.stores["preferred"]),
+        season: Season.in_season?(food, info, kitchen.month)
+      }
+    end
+  end
+
+  defp fits?(wanted, food, info) do
+    book = Kitchen.catalog("catalog")[wanted["id"]]
+    model = Bands.info(book)
+
+    food["id"] == wanted["id"] or
+      (info.family == model.family and
+         to_string(info.role) in (wanted["roles"] || [to_string(model.role)]) and
+         (is_nil(wanted["like"]) or
+            Regex.match?(Regex.compile!(wanted["like"]), Finder.plain(food["name"]))))
+  end
+
+  # What is at home, then the shops, the votes, the product of the book.
+  defp rank(o) do
+    {not o.home, o.outside, not o.season, -o.vote, o.turn, o.id != o.choice["id"],
+     o.food["estimated"] == true, o.id}
+  end
+
+  # The ingredient of the book that a product on the plate stands for.
+  defp wanted(_, _, nil), do: nil
+
+  defp wanted(idea, _, food),
+    do: Enum.find(idea["items"], &(choice(&1, food) != nil))
+
+  # Another brand comes in another pack: the nearest serving that makes sense.
+  defp serving(%{"id" => id, "g" => grams}, %{id: id}), do: grams
+
+  defp serving(%{"g" => grams}, %{food: food, info: info}) do
+    if Plates.role?(info.role),
+      do: food |> Plates.sizes(info) |> Enum.min_by(&abs(&1 - grams), fn -> grams end),
+      else: grams
+  end
+
+  # ---------------------------------------------------------------- recipe
+
+  @doc """
+  Directions for a meal made with what is at home alone. Nobody counts pepper and
+  vinegar in a pantry: they are not taken for granted.
+  """
+  def pantry(%{"steps" => ["Ti servono anche: " <> seasoning | steps]}),
+    do: %{"steps" => ["Se li hai, usa anche: #{seasoning} Altrimenti saltali." | steps]}
+
+  defp at_home(recipe, %{home: true}), do: Map.put(recipe, "pantry", pantry(recipe))
+  defp at_home(recipe, _), do: recipe
+
+  # The words of the vegetable on the plate, for the name and the steps.
+  defp say(idea, items, foods) do
+    several = Enum.find(idea["items"], &is_list(&1["or"]))
+
+    words =
+      if several, do: Enum.find_value(items, fn {id, _} -> choice(several, foods[id]) end)
+
+    fn text ->
+      Enum.reduce(~w(called the do), text, fn key, text ->
+        String.replace(text, "{#{key}}", (words || %{})[key] || "")
+      end)
+    end
+  end
+
+  defp recipe(idea, items, foods) do
+    say = say(idea, items, foods)
+    digest = :crypto.hash(:sha256, items |> Map.keys() |> Enum.sort() |> Enum.join("|"))
+    {minutes, hands} = time(idea, items, foods)
+
+    %{
+      "id" => "#{idea["id"]}-" <> Base.url_encode64(binary_part(digest, 0, 6), padding: false),
+      "template" => idea["id"],
+      "name" => say.(idea["name"]),
+      "why" => idea["why"],
+      "items" => items,
+      "slots" => ~w(lunch dinner),
+      "mode" => if(minutes > 10, do: "cook", else: "express"),
+      "minutes" => minutes,
+      "total" => minutes,
+      "pizza" => false,
+      # The products keep the servings of the book, as in an invented dish.
+      "proposed" => true,
+      "steps" => [
+        "Ti servono anche: #{Enum.join(idea["seasoning"], ", ")}." | Enum.map(idea["steps"], say)
+      ]
+    }
+    # What almost cooks itself, see Components.hands/1.
+    |> Map.merge(if hands < minutes, do: %{"hands" => hands}, else: %{})
+  end
+
+  # The minutes of the book are for its products. Traditional polenta in the
+  # place of the instant one makes the dish longer.
+  defp time(idea, items, foods) do
+    book = Kitchen.catalog("catalog")
+
+    for {id, _} <- items,
+        food = foods[id],
+        choice = Enum.find_value(idea["items"], &choice(&1, food)),
+        slower = slower(food, book[choice["id"]]),
+        reduce: {idea["minutes"], idea["hands"] || idea["minutes"]} do
+      {minutes, hands} -> {max(minutes, slower.minutes), max(hands, Plates.hands([slower]))}
+    end
+  end
+
+  defp slower(food, reference) do
+    [now, before] = for f <- [food, reference], do: timing(f)
+    if now && before && now.minutes > before.minutes, do: now
+  end
+
+  defp timing(food) do
+    info = Bands.info(food)
+    if Plates.role?(info.role), do: Plates.timing(food, info)
+  end
+end

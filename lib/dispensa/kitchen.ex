@@ -11,6 +11,7 @@ defmodule Dispensa.Kitchen do
     Costs,
     DynamicRecipes,
     Extras,
+    Ideas,
     Invention,
     Menu,
     Pairings,
@@ -268,13 +269,13 @@ defmodule Dispensa.Kitchen do
 
   defp quick_enough?(meal, mode, recipes) do
     limit = Times.limit(mode)
-    total = recipe(meal, recipes)["total"]
+    needed = Times.needed(recipe(meal, recipes))
 
     cond do
       Times.closed?(mode) -> false
       is_nil(limit) -> true
       is_binary(meal["ready"]) -> true
-      true -> is_number(total) and total <= limit
+      true -> is_number(needed) and needed <= limit
     end
   end
 
@@ -506,7 +507,7 @@ defmodule Dispensa.Kitchen do
   * `:home`: only with what is at home now, in quantities that are there;
   * `:with`: sets of products, the dish has at least one of each;
   * `:minutes`: `:any` for no limit instead of the time of the meal;
-  * `:only`: a function that accepts or refuses `%{name, parts, minutes}`, where
+  * `:only`: a function that accepts or refuses `%{name, parts, hands}`, where
     `parts` are `{id, quantity}` and a plate composed here has no name yet.
   """
   def ideas(body, week, key, foods, recipes, today, asked \\ []) do
@@ -892,9 +893,11 @@ defmodule Dispensa.Kitchen do
 
     # The dishes invented with the assistant that the person wants again.
     {invented, votes} = Invention.liked(body)
+    {ideas, idea_votes} = Ideas.candidates(body, usable, opts)
+    votes = Map.merge(votes, idea_votes)
 
     {Map.put(opts, :recipe_ratings, Map.merge(opts[:recipe_ratings] || %{}, votes)),
-     Map.merge(recipes, invented)}
+     recipes |> Map.merge(invented) |> Map.merge(ideas)}
   end
 
   defp single(groups),
@@ -1245,6 +1248,7 @@ defmodule Dispensa.Kitchen do
 
     (not prefs["strict"] or Stores.outside_items(items, foods, prefs["preferred"]) == []) and
       body["recipe_ratings"][recipe["id"]] != 1 and
+      not Ideas.refused?(body, recipe) and
       not Enum.any?(items, fn {id, _} -> body["ratings"][id] == 1 end) and
       (recipe["mode"] == "manual" or
          MapSet.size(Plan.containing(Map.take(foods, Map.keys(items)), body["plan"]["avoid"])) ==
@@ -1260,10 +1264,16 @@ defmodule Dispensa.Kitchen do
 
   @doc "Save a vote. One star also drops the dish from pending meals, never from days before today."
   def rating(body, field, id, value, recipes, today \\ nil) do
+    known = &(body["recipes"][&1] || recipes[&1])
     votes = if value == 0, do: Map.delete(body[field], id), else: Map.put(body[field], id, value)
-    body = Map.put(body, field, votes)
+    # The last vote on an idea counts, whatever the brands were in the others.
+    same = if field == "recipe_ratings", do: Ideas.siblings(body, known.(id) || %{}), else: []
+    body = Map.put(body, field, Map.drop(votes, same))
 
     if value == 1 do
+      # An idea is refused with all its brands.
+      idea = if field == "recipe_ratings" and Ideas.idea?(known.(id)), do: known.(id)["template"]
+
       # Invalidate affected suggestions in all open weeks, preserving the past.
       weeks =
         Map.new(body["weeks"], fn {week, w} ->
@@ -1275,7 +1285,7 @@ defmodule Dispensa.Kitchen do
               k not in past && !m["done"] && !m["pin"] &&
                 if(field == "ratings",
                   do: Map.has_key?(items(m, recipes), id),
-                  else: m["id"] == id
+                  else: m["id"] == id or (idea != nil and known.(m["id"])["template"] == idea)
                 )
             end)
 
