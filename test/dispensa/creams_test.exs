@@ -83,18 +83,16 @@ defmodule Dispensa.CreamsTest do
   end
 
   test "silken tofu and yogurt do not take each other's place", c do
-    kitchen = %{foods: c.foods, slot: "snack", body: c.body}
-    yogurt = Enum.find(Map.keys(c.foods), &(Bands.info(c.foods[&1]).role == :yogurt))
-    tofu = for %{id: id} <- options(kitchen, "silken", 170), do: id
-    cups = for %{id: id} <- options(kitchen, yogurt, 125), do: id
+    kitchen = %{foods: c.foods, slot: "snack", body: c.body, date: @today}
+    yogurt = "tg-valsoia-yosoi-bianco-cremoso"
+    role = &Bands.info(c.foods[&1]).role
+    assert role.(yogurt) == :yogurt
 
-    for id <- tofu, do: assert(Bands.info(c.foods[id]).role == :silken)
+    for id <- Pieces.choices(kitchen, %{"silken" => 170, "cacao" => 8}, "silken"),
+        do: assert(role.(id) == :silken)
+
+    cups = Pieces.choices(kitchen, %{yogurt => 125}, yogurt)
     assert cups != []
     refute "silken" in cups
-  end
-
-  defp options(kitchen, id, qty) do
-    context = Pieces.context(kitchen)
-    Pieces.options(context, %{id => qty}, id)
   end
 end

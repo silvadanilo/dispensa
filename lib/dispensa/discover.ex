@@ -106,18 +106,32 @@ defmodule Dispensa.Discover do
     all = candidates(r)
     size = max(length(all), 1)
 
-    ranked =
+    # Among equals, the one that suits this week best.
+    dishes =
       for {dish, i} <- Enum.with_index(all),
           dish.recipe["id"] not in r.skip,
           dish = describe(dish, r),
           dish.traits.core != nil,
-          {score, why} <- List.wrap(judge(r.intent, dish, habits)) do
-        # Among equals, the one that suits this week best.
-        Map.merge(dish, %{score: score - i / size - reluctance(dish, r.body), why: why})
+          do: Map.put(dish, :score, -i / size - reluctance(dish, r.body))
+
+    # A meal with few dishes can have none at that distance: then the next ones,
+    # as long as something familiar is left.
+    ranked =
+      case judged(dishes, r.intent, habits) do
+        [] when r.intent in [:safe, :new] -> judged(dishes, {:beyond, r.intent}, habits)
+        ranked -> ranked
       end
 
-    {all, Enum.sort_by(ranked, &{not &1.fits_time?, -&1.score, &1.recipe["id"]}),
-     habits.liked != []}
+    {all, ranked, habits.liked != []}
+  end
+
+  defp judged(dishes, intent, habits) do
+    ranked =
+      for dish <- dishes, {score, why} <- List.wrap(judge(intent, dish, habits)) do
+        Map.merge(dish, %{score: dish.score + score, why: why})
+      end
+
+    Enum.sort_by(ranked, &{not &1.fits_time?, -&1.score, &1.recipe["id"]})
   end
 
   defp candidates(r) do
@@ -161,6 +175,8 @@ defmodule Dispensa.Discover do
   @marks %{creamy: 2, cocoa: 2, coffee: 2, crisp: 1, fruit: 1}
 
   # Nobody said what they like: a good dish, and only what is true of it.
+  defp judge({:beyond, _}, _, %{liked: []}), do: nil
+
   defp judge(:safe, dish, %{liked: []} = habits),
     do: {if(dish.traits.core in habits.seen, do: 1, else: 0), plain(dish)}
 
@@ -211,6 +227,16 @@ defmodule Dispensa.Discover do
     {2 * min(steps, 3) + min(length(unseen), 2) - shared(gap) / 4, far(dish, near, unseen)}
   end
 
+  defp weigh({:beyond, :safe}, dish, near, %{steps: 1} = gap, unseen) do
+    if dish.traits.core not in unseen, do: {shared(gap), step(dish, near, gap)}
+  end
+
+  defp weigh({:beyond, :new}, dish, near, %{steps: steps} = gap, _)
+       when steps in [1, 2] and (gap.form or gap.core) do
+    if shared(gap) > 0 or not gap.form or not gap.core,
+      do: {shared(gap) - steps, step(dish, near, gap)}
+  end
+
   defp weigh(_, _, _, _, _), do: nil
 
   defp shared(gap), do: gap.shared |> Enum.map(&@marks[&1]) |> Enum.sum()
@@ -242,7 +268,8 @@ defmodule Dispensa.Discover do
         do: "questo è ancora #{dish.traits.form}",
         else: "anche questa proposta è #{marks |> Enum.take(2) |> Enum.join(" e ")}"
 
-    fact(near) <> ": #{kept}, con #{dish.traits.core} invece di #{near.traits.core}."
+    now = if dish.traits.bare, do: "senza", else: "con #{dish.traits.core} invece di"
+    fact(near) <> ": #{kept}, #{now} #{near.traits.core}."
   end
 
   defp step(dish, near, %{form: true}),
@@ -276,8 +303,12 @@ defmodule Dispensa.Discover do
   defp plain(%{rest: {:chilling, minutes}, hands: hands}),
     do: "Chiede #{hands} minuti di lavoro e #{minutes} in frigorifero."
 
-  defp plain(%{hands: 1}), do: "È pronto in un minuto."
-  defp plain(%{hands: hands}) when is_number(hands), do: "Chiede #{hands} minuti di lavoro."
+  defp plain(%{rest: {:cooking, minutes}, hands: hands}),
+    do: "Chiede #{hands} minuti di lavoro e #{minutes} di cottura."
+
+  defp plain(%{minutes: 1}), do: "È pronto in un minuto."
+  # How many of them are work, nobody wrote.
+  defp plain(%{minutes: minutes}) when is_number(minutes), do: "Pronto in #{minutes} minuti."
   defp plain(_), do: "Segui i tempi delle confezioni."
 
   # ------------------------------------------------------------------ choice

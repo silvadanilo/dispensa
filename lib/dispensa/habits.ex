@@ -135,7 +135,10 @@ defmodule Dispensa.Habits do
   def weight(%{vote: vote, times: times}),
     do: Enum.at([0, 0, 0, 0, 3, 4], vote || 0) + min(times, 3) / 2
 
-  @doc "A dish as `%{form, core, beside, marks}`. `core` is nil when nothing in it says what it is."
+  @doc """
+  A dish as `%{form, core, beside, marks, bare}`. `core` is nil when nothing in it says
+  what it is, and `bare` tells a plate with nothing but its cereal.
+  """
   def traits(recipe, items, foods, slot) do
     rows = for {id, qty} <- items, food = foods[id], do: {Bands.info(food), food, qty}
     if slot in @main, do: main(rows), else: sweet(recipe, rows)
@@ -161,6 +164,7 @@ defmodule Dispensa.Habits do
     %{
       form: form(ready, base),
       core: lead && said(lead),
+      bare: lead != nil and lead == base,
       beside: MapSet.new(List.delete(others, lead), &said/1),
       marks: MapSet.new()
     }
@@ -200,6 +204,7 @@ defmodule Dispensa.Habits do
     %{
       form: sweet_form("#{recipe["template"] || recipe["id"]} #{recipe["name"]}", roles),
       core: core,
+      bare: false,
       beside: MapSet.new(Enum.drop(placed, 1)),
       marks: marks(rows, roles)
     }
@@ -208,7 +213,8 @@ defmodule Dispensa.Habits do
   defp sweet_form(name, roles) do
     cond do
       name =~ ~r/frullat|frapp|shake/iu -> "un frullato"
-      name =~ ~r/porridge|pancake|budino/iu -> "una preparazione calda"
+      name =~ ~r/budino/iu -> "un budino"
+      name =~ ~r/porridge|pancake/iu -> "una preparazione calda"
       any?(roles, @places[:cream]) -> "una coppa"
       name =~ ~r/biscotti morbidi/iu -> "un dolce da forno"
       any?(roles, @places[:bread]) -> "uno spuntino da spalmare"
