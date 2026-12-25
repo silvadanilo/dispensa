@@ -31,6 +31,7 @@ defmodule DispensaWeb.TodayLive do
   }
 
   alias DispensaWeb.{Board, DiscoverSheet, DishSheet, InventionLive, ProductParts, Reasons}
+  alias DispensaWeb.TasteParts
 
   @first_products 8
   @max_products 20
@@ -474,7 +475,7 @@ defmodule DispensaWeb.TodayLive do
         product_limit: @first_products
       )
 
-  defp act("sheet", %{"name" => name}, s, _) when name in ~w(recipe plate),
+  defp act("sheet", %{"name" => name}, s, _) when name in ~w(recipe plate dislike),
     do: assign(s, sheet: name)
 
   defp act("time-scope", %{"scope" => scope}, s, _) when scope in ~w(once weekday always),
@@ -618,6 +619,16 @@ defmodule DispensaWeb.TodayLive do
       s
     end
   end
+
+  defp act("dislike", params, s, %{sheet: "ideas", found: %{} = found, current: %{} = m}) do
+    case DiscoverSheet.shown(found) do
+      nil -> s
+      dish -> TasteParts.answer(s, params, DiscoverSheet.tasted(dish, m.slot))
+    end
+  end
+
+  defp act("dislike", params, s, %{current: %{state: :planned} = m}),
+    do: TasteParts.answer(s, params, Map.take(m, [:recipe, :items, :slot, :pin]))
 
   defp act("extra-remove", %{"id" => id}, s, a),
     do:

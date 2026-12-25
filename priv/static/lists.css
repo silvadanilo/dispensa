@@ -162,3 +162,17 @@
 .checks>div{padding:12px 0;border-bottom:1px solid var(--line);display:grid;gap:4px}
 .checks dt{font-size:17px;font-weight:700}
 .checks dd{font-size:15px;line-height:1.4}
+
+/* what the person does not feel like */
+.dislike{display:grid;gap:16px}
+.dislike fieldset{border:0;padding:0;margin:0;display:grid;gap:8px;min-width:0}
+.dislike legend{font-weight:700;padding:0 0 8px}
+.dislike .chip{position:relative;cursor:pointer}
+.dislike .chip input{position:absolute;opacity:0;pointer-events:none}
+.check{display:flex;align-items:center;gap:10px;min-height:44px}
+.check input{flex:none;width:24px;height:24px;margin:0;accent-color:var(--fill)}
+.answers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.answers [aria-pressed=true]{background:var(--fill);color:var(--on-fill);border-color:var(--fill)}
+.not-this>summary,.refused>summary{min-height:44px;display:flex;align-items:center;font-weight:600;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.refused-one{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.why .text-btn{font-size:15px;font-weight:600}

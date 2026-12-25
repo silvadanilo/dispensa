@@ -474,7 +474,11 @@ defmodule Dispensa.Rules do
   """
   def guesses(body, recipes, foods, today) do
     facts = facts(body, recipes, foods, today)
-    known = MapSet.new(stored(body), &{&1["about"], &1["form"]})
+    said = for r <- stored(body), do: {r["about"], r["form"]}
+    # Who answered about smoked tofu is not asked about tofu, from the same dishes.
+    known? = fn {about, form} ->
+      Enum.any?(said, fn {other, f} -> f == form and same_food?(about, other) end)
+    end
 
     traits =
       for fact <- facts, {_, _} = trait <- fact.traits, reduce: %{} do
@@ -483,7 +487,7 @@ defmodule Dispensa.Rules do
 
     found =
       for {{about, form} = trait, all} <- traits,
-          trait not in known,
+          not known?.(trait),
           guess = guess(about, form, Enum.split_with(all, & &1.low), facts),
           do: guess
 
@@ -603,15 +607,27 @@ defmodule Dispensa.Rules do
   # Two guesses from the same dishes: the one with a contrast wins, then the more
   # precise word for the same food. Two different foods cancel each other.
   defp rival?(a, b) do
-    a["id"] != b["id"] and a.dishes == b.dishes and
-      case {a.contrast, b.contrast} do
-        {true, false} -> true
-        {false, true} -> false
-        _ -> not same_food?(a["about"], b["about"]) or wins?(a, b)
-      end
+    cond do
+      a["id"] == b["id"] or a["feel"] != b["feel"] ->
+        false
+
+      a.dishes == b.dishes ->
+        case {a.contrast, b.contrast} do
+          {true, false} -> true
+          {false, true} -> false
+          _ -> not same_food?(a["about"], b["about"]) or wins?(a, b)
+        end
+
+      # The same thing said of fewer dishes adds nothing.
+      true ->
+        a["form"] == b["form"] and same_food?(a["about"], b["about"]) and
+          b.dishes -- a.dishes == []
+    end
   end
 
-  defp same_food?(a, b), do: a == b or String.starts_with?(a, b) or String.starts_with?(b, a)
+  # "tofu" and "tofu affumicato", not "mela" and "melanzane".
+  defp same_food?(a, b),
+    do: a == b or String.starts_with?(a, b <> " ") or String.starts_with?(b, a <> " ")
 
   defp wins?(a, b),
     do: {String.length(a["about"]), a["form"]} > {String.length(b["about"]), b["form"]}

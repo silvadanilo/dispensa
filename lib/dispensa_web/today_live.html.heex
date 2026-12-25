@@ -222,6 +222,9 @@
       <div :if={@current.state == :planned} class="why">
         <button type="button" phx-click="sheet" phx-value-name="recipe">{@current.name}</button>
         <p>{Enum.join(reasons(assigns), " ")}</p>
+        <button type="button" class="text-btn" phx-click="sheet" phx-value-name="dislike">
+          Non mi va così
+        </button>
       </div>
 
       <%= case @current.state do %>
@@ -581,6 +584,19 @@
           else: "Fissa in questo giorno"}
       </button>
       <p class="muted">Dosi e tempi sono indicativi. Per la cottura vale sempre la confezione.</p>
+    </.sheet>
+
+    <.sheet
+      :if={(@sheet == "dislike" and @current) && @current.state == :planned}
+      id="non-va"
+      title="Non mi va così"
+    >
+      <TasteParts.dislike
+        recipe={@current.recipe}
+        items={@current.items}
+        foods={@foods}
+        slot={@current.slot}
+      />
     </.sheet>
 
     <.sheet :if={@sheet == "plate" and @current} id="piatto" title="Il tuo piatto">

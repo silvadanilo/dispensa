@@ -21,6 +21,13 @@
       </span>
       <.icon name="next" size={20} />
     </.link>
+    <.link :if={@ready} navigate="/gusti" class="row">
+      <span class="text">
+        <b>I tuoi gusti</b>
+        <small>Che cosa ti va, i dolci, quante novità</small>
+      </span>
+      <.icon name="next" size={20} />
+    </.link>
     <.link :if={@ready} navigate="/prodotti" class="row">
       <span class="text">
         <b>Prodotti</b>

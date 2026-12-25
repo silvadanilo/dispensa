@@ -20,7 +20,7 @@ defmodule DispensaWeb.DiscoverSheet do
   import DispensaWeb.ToolParts, only: [tool_question: 1]
 
   alias Dispensa.{Bands, Discover, Invention, Kitchen, Pieces, Planner, Stores, Times, Tools}
-  alias DispensaWeb.{Board, ToolParts}
+  alias DispensaWeb.{Board, TasteParts, ToolParts}
   alias Phoenix.LiveView.JS
 
   @intents [
@@ -231,6 +231,10 @@ defmodule DispensaWeb.DiscoverSheet do
 
   defp portion(%{recipe: recipe}), do: recipe
 
+  @doc "The dish on the page as `DispensaWeb.TasteParts.answer/3` reads it."
+  def tasted(%{meal: meal, recipe: recipe}, slot),
+    do: %{recipe: recipe, items: meal["items"] || recipe["items"], slot: slot}
+
   defp kept?(body, dish), do: is_map_key(Invention.saved(body), dish.id)
 
   defp note(%{assigns: %{found: found}} = s, text), do: assign(s, found: %{found | note: text})
@@ -356,6 +360,20 @@ defmodule DispensaWeb.DiscoverSheet do
         foods={@foods}
         today={@today}
       />
+      <details
+        :if={@dish}
+        id={"non-questo-#{@dish.id}"}
+        class="not-this"
+        phx-mounted={JS.ignore_attributes("open")}
+      >
+        <summary>Non mi va così</summary>
+        <TasteParts.dislike
+          recipe={@dish.recipe}
+          items={@dish.meal["items"] || @dish.recipe["items"]}
+          foods={@foods}
+          slot={@current.slot}
+        />
+      </details>
       <div class="proposal-more">
         <button
           :if={@dish}

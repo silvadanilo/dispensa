@@ -29,6 +29,9 @@ defmodule DispensaWeb.SettingsLive do
   end
 
   @impl true
+  def handle_params(%{"apri" => "piatti"}, _uri, socket),
+    do: {:noreply, assign(socket, sheet: if(socket.assigns.judged != [], do: "dishes"))}
+
   def handle_params(_params, _uri, socket), do: {:noreply, socket}
 
   # ------------------------------------------------------------------ load
