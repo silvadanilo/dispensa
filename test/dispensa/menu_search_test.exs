@@ -57,16 +57,16 @@ defmodule Dispensa.MenuSearchTest do
         Kitchen.initial()
         |> Kitchens.planned(%{"stores" => shops}, @today)
         |> Kitchen.rating("ratings", id, 5, c.recipes, @today)
-        |> put_in(["weeks", @week], %{"meals" => %{}, "modes" => %{}, "seed" => 1})
 
       assert body["stock"] == %{} and body["recipe_ratings"] == %{}
-      week = Kitchen.compose(body, @week, c.foods, c.recipes, @today)
-      known = Map.merge(c.recipes, week["recipes"])
-      meals = Kitchen.meals(week, @week)
-      assert map_size(meals) == 28
-      portions = for {_, meal} <- meals, q = Kitchen.items(meal, known)[id], do: q
-      assert portions != []
-      assert Enum.all?(portions, &(&1 in sizes))
+
+      # Nine weeks in ten have it: one draw alone can miss.
+      weeks =
+        for {meals, known} <- redraws(c, body, 3),
+            do: for({_, meal} <- meals, q = Kitchen.items(meal, known)[id], do: q)
+
+      assert Enum.count(weeks, &(&1 != [])) >= 2, "#{id}: #{inspect(weeks)}"
+      assert Enum.all?(Enum.concat(weeks), &(&1 in sizes))
     end
   end
 

@@ -39,7 +39,7 @@ defmodule DispensaWeb.DishSheet do
            totals: Planner.totals(foods, items),
            minutes: recipe["total"],
            hands: Times.needed(recipe),
-           heated: Times.heated?(recipe),
+           easy: Times.easy?(recipe),
            now: recipe["name"] == now,
            buy: for(id <- Offers.lacking(items, stock), do: product(foods[id])),
            vote: vote(Ideas.vote(body, recipe))
@@ -182,7 +182,7 @@ defmodule DispensaWeb.DishSheet do
       cond do
         is_nil(row.minutes) -> nil
         limit && row.hands > limit -> "#{minutes(row.minutes)} min e ne hai #{limit}"
-        row.heated -> "#{minutes(row.minutes)} min, solo da scaldare"
+        row.easy -> "#{minutes(row.minutes)} min, quasi tutti di cottura"
         true -> "#{minutes(row.minutes)} min"
       end
 

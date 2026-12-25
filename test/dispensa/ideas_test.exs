@@ -5,6 +5,7 @@ defmodule Dispensa.IdeasTest do
     Bands,
     Barcode,
     Dishes,
+    Greens,
     Ideas,
     Kitchen,
     Kitchens,
@@ -282,20 +283,23 @@ defmodule Dispensa.IdeasTest do
     assert Enum.all?(ideas, &(Times.needed(&1) <= 5 and &1["total"] <= 15))
   end
 
-  test "an idea that only has to be heated is quick, whatever the clock says", ctx do
+  test "an idea that almost cooks itself is quick, whatever the clock says", ctx do
     %{foods: foods} = ctx
-    heated = for %{"hands" => 5} = idea <- Ideas.all(), do: idea
-    assert length(heated) >= 10
+    easy = for %{"hands" => 5} = idea <- Ideas.all(), do: idea
+    assert length(easy) >= 12
 
-    for idea <- heated do
+    for idea <- easy do
       assert idea["minutes"] in 6..15, idea["name"]
-      refute Enum.join(idea["steps"], " ") =~ ~r/\b(taglia|affetta|trita|rosola)/i, idea["name"]
+
+      for %{"id" => id} <- idea["items"], food = foods[id] do
+        refute Greens.kind(food, Bands.info(food)) == :fresh, idea["name"]
+      end
     end
 
     {ideas, _} = ideas(body(), foods)
     sedanini = ideas["idea-sedanini-ratatouille-tofu-affumicato"]
     assert %{"total" => 15, "hands" => 5} = sedanini
-    assert Times.heated?(sedanini)
+    assert Times.easy?(sedanini)
   end
 
   test "a favourite idea with two brands is one favourite", %{foods: foods} = ctx do

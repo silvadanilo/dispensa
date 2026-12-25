@@ -205,13 +205,13 @@ defmodule Dispensa.OffersTest do
     offers = find(c, body(@pantry), %{slot: "lunch"})
     assert Times.limit("15") == 15
     assert offers.longer != []
-    for o <- offers.home, do: assert(o.recipe["total"] <= 15)
-    for o <- offers.longer, do: assert(o.recipe["total"] > 15)
+    for o <- offers.home, do: assert(Times.needed(o.recipe) <= 15)
+    for o <- offers.longer, do: assert(Times.needed(o.recipe) > 15)
 
     # Who asks for something in particular sees all of it together.
     asked = find(c, body(@pantry), %{slot: "lunch", with: ["funghi"]})
     assert asked.longer == []
-    assert Enum.any?(asked.home, &(&1.recipe["total"] > 15))
+    assert Enum.any?(asked.home, &(Times.needed(&1.recipe) > 15))
     for o <- asked.home, do: assert(uses?(o, "funghi"))
   end
 
@@ -222,9 +222,14 @@ defmodule Dispensa.OffersTest do
     assert [%{recipe: %{"total" => 15}} | _] =
              for(o <- offers.home, o.recipe["name"] == name, do: o)
 
-    # Durum wheat pasta boils longer: it waits for a meal with more time.
+    # Durum wheat pasta boils longer: a quarter of an hour is enough, five
+    # minutes are not.
     wheat = @lentils |> Map.delete("sedanini") |> Map.put("pasta", 500)
     offers = find(c, body(wheat), %{slot: "lunch"})
+    assert Enum.any?(offers.home, &uses?(&1, "pasta"))
+
+    hurry = &Map.put(&1, "weekly_modes", Map.new(0..6, fn day -> {"#{day}-lunch", "5"} end))
+    offers = find(c, body(wheat, hurry), %{slot: "lunch"})
     refute Enum.any?(offers.home, &uses?(&1, "pasta"))
     assert [_ | _] = longer = Enum.filter(offers.longer, &uses?(&1, "pasta"))
     assert Enum.all?(longer, &(&1.recipe["total"] >= 20))

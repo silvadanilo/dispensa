@@ -41,7 +41,7 @@ defmodule DispensaWeb.TodayLiveTest do
     assert has_element?(view, "button", "Mangiato")
   end
 
-  test "a dish that only has to be heated fits five minutes and says so", %{
+  test "a dish that almost cooks itself fits five minutes and says so", %{
     conn: conn,
     today: today
   } do
@@ -54,7 +54,7 @@ defmodule DispensaWeb.TodayLiveTest do
 
     view = open(conn, "lunch")
     assert has_element?(view, ".figures div", "15")
-    assert has_element?(view, ".hero-text p", "Va solo scaldato")
+    assert has_element?(view, ".hero-text p", "Poco lavoro")
   end
 
   test "a dish saved with the words of another food reads right", %{conn: conn, today: today} do

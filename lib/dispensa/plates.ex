@@ -427,7 +427,7 @@ defmodule Dispensa.Plates do
       minutes: minutes,
       cut: cut?(info.role),
       effort: effort(info.role),
-      heated: Components.heated?(known(info.role), "#{food["name"]} #{info.label}", minutes)
+      easy: Components.easy?(known(info.role), minutes)
     }
   end
 

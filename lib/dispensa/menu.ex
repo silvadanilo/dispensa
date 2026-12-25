@@ -703,7 +703,7 @@ defmodule Dispensa.Menu do
       minutes: timing.minutes,
       cut: timing.cut,
       effort: timing.effort,
-      heated: timing.heated,
+      easy: timing.easy,
       # What counts against the time of the meal.
       hands: Plates.hands([timing]),
       taste: Plates.taste(i.role),

@@ -39,7 +39,7 @@ Sono minuti dal frigo alla tavola, per una porzione, arrotondati ai cinque per q
 
 I fuochi lavorano insieme, quindi in un piatto conta il cibo più lento (`Components.together/1`). Le mani no: con due cibi da affettare, come tempeh e funghi freschi, il secondo arriva cinque minuti dopo. Nel procedimento va per primo quello che richiede più tempo e, a pari minuti, la base, perché l’acqua deve scaldarsi mentre si taglia il resto. I minuti dei piatti già in programma si ricalcolano alla lettura. Le frecce non allungano un piatto oltre il tempo del pasto.
 
-Con il tempo del pasto si confronta il lavoro delle mani, non l’orologio (`Components.hands/1`, nella ricetta `hands`). Quello che si scalda o si lessa così com’è, entro 15 minuti, conta 5: pasta di legumi, gnocchi, ratatouille, impanati, burger, falafel, verdure surgelate o già cotte, zuppe, tofu affumicato o alle erbe. Per esempio, sedanini di lenticchie con ratatouille e tofu affumicato sono a tavola in 15 minuti e stanno in un pasto da 5. Contano per intero le verdure da pulire, il tofu al naturale e il tempeh da rosolare, la polenta, i legumi secchi, la pasta di grano (20 minuti) e i piatti con più di due cose da seguire insieme sui fuochi. La schermata mostra sempre i minuti veri, e sotto **Va solo scaldato**. «Inventa un piatto» continua a confrontare i minuti totali.
+Con il tempo del pasto si confronta il lavoro delle mani, non l’orologio (`Components.hands/1`, nella ricetta `hands`). Quello che si scalda, si lessa o si rosola quasi da solo conta 5 minuti se è a tavola entro 15: pasta di legumi, gnocchi, cous cous, ratatouille, impanati, burger, falafel, verdure surgelate o già cotte, zuppe, tofu e tempeh, che sono un solo panetto da tagliare. Accanto a una verdura da pulire anche il panetto conta per intero. Conta 15 se è a tavola entro 20: pasta di grano, riso bianco, quinoa e bulgur. Per esempio, sedanini di lenticchie con ratatouille e tempeh stanno in un pasto da 5, la pasta di grano in uno da 15. Contano per intero le verdure da pulire, la polenta, i cereali lunghi, i legumi secchi e i piatti con più di due cose da seguire insieme sui fuochi. La schermata mostra sempre i minuti veri e sotto **Poco lavoro, il resto è cottura**. «Inventa un piatto» continua a confrontare i minuti totali.
 
 Le [fonti dei tempi](FONTI_RICETTE.md#tempi-di-cottura) sono le confezioni di alcuni prodotti. Il resto è una stima. I tempi specifici del prodotto hanno precedenza sulla stima per il ruolo, anche nelle composizioni con le scorte. Per esempio, una confezione di tramezzini al tofu e il contorno Gias richiedono insieme 5 minuti. Con una base secca da cuocere, una cotoletta da 5 minuti può far parte di un piatto da 30 minuti.
 
@@ -105,7 +105,7 @@ Aromi, aceto e spezie non sono fra le scorte. La ricetta li elenca in **Ti servo
 
 Una verdura può avere delle sostitute in `or`. Ognuna porta le parole per il nome e i passaggi: `called`, `the` e `do`, che nel testo stanno al posto di `{called}`, `{the}` e `{do}`. A parità di scorte, negozi, stagione e voti la verdura cambia da un menù all’altro. Il gusto di una persona passa dai suoi voti e dagli alimenti da evitare, mai dal libro, che è di tutti.
 
-Le idee da 5 minuti si assemblano: cereali, legumi e verdure già cotti, tofu che si mangia freddo, al più il microonde o il tostapane. Quelle con `"hands": 5` si scaldano soltanto: i minuti sull’orologio (`minutes`) sono fino a 15, senza niente da tagliare.
+Le idee da 5 minuti si assemblano: cereali, legumi e verdure già cotti, tofu che si mangia freddo, al più il microonde o il tostapane. Quelle con `hands` si cuociono quasi da sole, senza verdure da pulire: `minutes` sono i minuti sull’orologio, `hands` quelli che contano.
 
 La ricetta salvata ha per `template` l’idea e un codice che dipende dai prodotti. Cambiare marca in **Oggi** crea un’altra ricetta della stessa idea; un alimento diverso la trasforma in un piatto a pezzi. Per aggiungere un’idea basta una riga nel file: [ideas_test.exs](../test/dispensa/ideas_test.exs) controlla prodotti, energia e parole.
 
@@ -113,9 +113,9 @@ Medie su 16 settimane per riga, 25 dicembre 2026, con lo stesso catalogo (15.928
 
 | Persona di prova | Prodotti | Confezioni | Deperibili aperti | Piatti diversi su 14 | Settimana | Giorno più lontano | Proteine del giorno più basso |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| 2.450 kcal, Esselunga e Tigros | 24,9 → 27,4 | 31,8 → 35,6 | 123 → 353 g | 13,1 → 13,8 | 0,4% → 0,4% | 2,9% → 3,2% | 90% → 88% |
-| 2.100 kcal, Esselunga e Tigros | 25,1 → 27,4 | 29,4 → 33,4 | 82 → 346 g | 12,6 → 13,7 | 0,4% → 0,6% | 3,2% → 3,0% | 88% → 87% |
-| 2.450 kcal, solo Lidl | 25,4 → 28,1 | 34,2 → 34,3 | 112 → 323 g | 12,9 → 13,7 | 0,6% → 0,6% | 3,1% → 3,2% | 88% → 86% |
+| 2.450 kcal, Esselunga e Tigros | 24,9 → 28,0 | 31,8 → 33,6 | 123 → 229 g | 13,1 → 13,6 | 0,4% → 0,6% | 2,9% → 2,5% | 90% → 89% |
+| 2.100 kcal, Esselunga e Tigros | 25,1 → 27,7 | 29,4 → 32,1 | 82 → 349 g | 12,6 → 13,4 | 0,4% → 0,7% | 3,2% → 2,4% | 88% → 89% |
+| 2.450 kcal, solo Lidl | 25,4 → 29,3 | 34,2 → 34,6 | 112 → 309 g | 12,9 → 13,7 | 0,6% → 0,7% | 3,1% → 2,9% | 88% → 83% |
 
 ## Scegli un altro piatto
 
