@@ -36,7 +36,7 @@ defmodule Dispensa.Discovery.Added do
         {:personal, "Gli ingredienti letti non bastano a dire che è vegano."}
 
       true ->
-        food |> entry(claim, draft) |> commit(draft["id"])
+        food |> entry(claim, draft) |> commit(draft)
     end
   end
 
@@ -77,7 +77,9 @@ defmodule Dispensa.Discovery.Added do
   end
 
   # Two people may add the same product together: the second finds the first.
-  defp commit(food, editing) do
+  # A correction counts only on the version that was open while writing it.
+  defp commit(food, draft) do
+    editing = draft["id"]
     Repo.insert!(%Kitchen{key: @key, body: %{}}, on_conflict: :nothing)
 
     result =
@@ -100,9 +102,13 @@ defmodule Dispensa.Discovery.Added do
           editing != nil and not is_map_key(added, editing) ->
             Repo.rollback(:missing)
 
+          editing != nil and added[editing]["rev"] != draft["rev"] ->
+            Repo.rollback(:stale)
+
           true ->
             stamp = get_in(added, [food["id"], "added_at"]) || System.system_time(:second)
-            food = Map.put(food, "added_at", stamp)
+            rev = (get_in(added, [food["id"], "rev"]) || 0) + 1
+            food = Map.merge(food, %{"added_at" => stamp, "rev" => rev})
 
             case Kitchen.save(doc, Map.put(doc.body, "added", Map.put(added, food["id"], food))) do
               {:ok, _} -> {:added, food["id"]}
@@ -118,6 +124,9 @@ defmodule Dispensa.Discovery.Added do
 
       {:ok, {:known, id}} ->
         {:known, id}
+
+      {:error, :stale} ->
+        {:error, "La scheda è cambiata nel frattempo. Riaprila e ripeti la correzione."}
 
       _ ->
         {:error, "Impossibile aggiornare il catalogo. Riprova."}

@@ -195,6 +195,14 @@ defmodule DispensaWeb.LinkProductLiveTest do
     assert render(view) =~ "Scheda corretta nel catalogo."
     assert %{"pack" => 250, "kcal" => 220} = shared()[id]
 
+    # The same product, opened before the correction above.
+    old = Map.merge(@read, %{"id" => id, "rev" => 1})
+    assert {:error, "La scheda è cambiata" <> _} = Added.put(@read, old, owner: true)
+    assert %{"pack" => 250} = shared()[id]
+    view |> element("#prodotto button", "Correggi la scheda") |> render_click()
+    save(view, %{pack: "300"})
+    assert %{"pack" => 300} = shared()[id]
+
     {other, _} = member()
     view = open(other, "?cerca=#{@code}")
     view |> element(".row[phx-value-id=#{id}]") |> render_click()
