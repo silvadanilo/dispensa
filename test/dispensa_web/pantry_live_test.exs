@@ -138,7 +138,8 @@ defmodule DispensaWeb.PantryLiveTest do
     conn: conn,
     today: today
   } do
-    ready()
+    # With the blender told, a creamy pasta is chosen without a question first.
+    ready(&Map.put(&1, "tools", %{"frullatore" => true}))
     saved = Kitchen.load(:home)
     view = follow(open(conn), conn, "header a", "Cosa posso cucinare adesso")
     assert has_element?(view, "#idee h1, #idee h2", "Scegli")
