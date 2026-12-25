@@ -112,6 +112,9 @@ defmodule Dispensa.Offers do
           is_nil(Invention.obstacle(dish, kitchen)),
           do: %{meal: %{"id" => dish["id"]}, recipe: body["recipes"][dish["id"]]}
 
+    # A saved dish is among the proposals too: it stays in its own list.
+    ids = MapSet.new(saved, & &1.recipe["id"])
+    offers = Map.new(offers, fn {k, l} -> {k, Enum.reject(l, &(&1.recipe["id"] in ids))} end)
     offers = Map.put(offers, :saved, saved)
 
     if words == [] do

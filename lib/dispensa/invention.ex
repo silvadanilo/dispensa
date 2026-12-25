@@ -106,7 +106,7 @@ defmodule Dispensa.Invention do
     end)
   end
 
-  @doc "The dish as a recipe of this kitchen. It is never proposed by itself."
+  @doc "The dish as a recipe of this kitchen. The menus propose it when it is `liked/1`."
   def recipe(dish) do
     seasoning =
       if dish["seasoning"] == [],
@@ -118,6 +118,7 @@ defmodule Dispensa.Invention do
       "name" => dish["name"],
       "items" => dish["items"],
       "mode" => "manual",
+      "invented" => true,
       "slots" => @slots,
       "pizza" => false,
       "total" => dish["minutes"],
@@ -161,6 +162,32 @@ defmodule Dispensa.Invention do
 
   @doc "The saved recipes, by id."
   def saved(body), do: Map.filter(body["recipes"] || %{}, fn {_, r} -> is_binary(r["saved"]) end)
+
+  @doc """
+  The invented dishes that a menu can propose, by id, and the votes to weigh them.
+  A dish is there when it is voted «Spesso» or «Preferito», or saved and not voted
+  yet, which counts as «Spesso». A dish the person composed by hand is not: nobody
+  checked it. The products are checked by the planner, as in every proposal.
+  """
+  def liked(body) do
+    votes = body["recipe_ratings"] || %{}
+
+    chosen =
+      for {id, r} <- body["recipes"] || %{},
+          invented?(r),
+          vote = votes[id] || if(is_binary(r["saved"]), do: 4),
+          vote >= 4,
+          do: {id, Map.put(r, "proposed", true), vote}
+
+    {Map.new(chosen, fn {id, r, _} -> {id, r} end), Map.new(chosen, fn {id, _, v} -> {id, v} end)}
+  end
+
+  # The dishes chosen before there was a mark have steps and both main meals,
+  # those composed by hand have neither.
+  defp invented?(%{"invented" => true}), do: true
+
+  defp invented?(%{"mode" => "manual", "slots" => @slots, "steps" => [_ | _]}), do: true
+  defp invented?(_), do: false
 
   @doc "The saved recipes as dishes to show, the last saved first."
   def saved_dishes(body) do

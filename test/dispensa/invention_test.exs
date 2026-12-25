@@ -408,6 +408,86 @@ defmodule Dispensa.InventionTest do
     assert Enum.any?(facts["prodotti"], &(&1 =~ ~r/seitan/i))
   end
 
+  test "an invented dish that the person likes comes back in the menus" do
+    simulate(invents())
+    meal = meal()
+    {:ok, chat} = Invention.reply(:home, asked(), meal)
+    # The search is longer than in the other tests, and always the same.
+    settings = Application.fetch_env!(:dispensa, Dispensa.Menu)
+    on_exit(fn -> Application.put_env(:dispensa, Dispensa.Menu, settings) end)
+    Application.put_env(:dispensa, Dispensa.Menu, steps: 15_000)
+    dish = Map.put(hd(last(chat)["dishes"]), "id", "my-golosa")
+    chosen = Invention.remember(meal.body, dish)
+    vote = fn body, value -> put_in(body["recipe_ratings"], %{dish["id"] => value}) end
+    week = "2027-01-11"
+    recipes = Kitchen.catalog("recipes")
+
+    served = fn body ->
+      body = put_in(body, ["weeks", week], %{"meals" => %{}, "modes" => %{}, "seed" => 1})
+      body = Kitchen.fill_missing(body, week, meal.foods, recipes, ~D[2027-01-11])
+      for {key, %{"id" => id} = m} <- Kitchen.meals(body, week), id == dish["id"], do: {key, m}
+    end
+
+    # Choosing it once is not enough, and a low vote takes it away.
+    assert Invention.liked(chosen) == {%{}, %{}}
+    assert served.(chosen) == []
+    assert Invention.liked(vote.(chosen, 3)) == {%{}, %{}}
+
+    # «Preferito» is there, only at lunch or dinner, in sensible servings
+    loved = vote.(chosen, 5)
+    # and once a week.
+    assert [_] = found = served.(loved)
+
+    for {key, m} <- found do
+      assert String.ends_with?(key, ["lunch", "dinner"])
+      items = m["items"] || dish["items"]
+      assert Map.keys(items) == Map.keys(dish["items"])
+
+      for {id, q} <- items,
+          do: assert(q / dish["items"][id] >= 0.6 and q / dish["items"][id] <= 1.5)
+    end
+
+    # A saved dish counts as «Spesso» until it has a vote.
+    {:ok, saved} = Invention.save(meal.body, dish, @today)
+    assert {%{}, %{}} != Invention.liked(saved)
+    assert Invention.liked(saved) |> elem(1) == %{dish["id"] => 4}
+    assert Invention.liked(vote.(saved, 2)) == {%{}, %{}}
+
+    # The rules of the proposals hold: never a refused or a personal product.
+    assert served.(put_in(loved["ratings"], %{"sedanini" => 1})) == []
+    mine = put_in(loved, ["recipes", dish["id"], "items", "my-buono"], 100)
+    assert served.(put_in(mine["foods"], %{"my-buono" => Kitchens.food("my-buono", %{})})) == []
+
+    # A dish composed by hand stays out, one invented before the mark does not.
+    old = update_in(chosen, ["recipes", dish["id"]], &Map.delete(&1, "invented"))
+    assert map_size(elem(Invention.liked(vote.(old, 5)), 0)) == 1
+    by_hand = put_in(old, ["recipes", dish["id"], "steps"], [])
+    assert Invention.liked(vote.(by_hand, 5)) == {%{}, %{}}
+
+    # Among the dishes to choose from, a saved one is only in its list.
+    ask = %{home: false, with: [], query: ""}
+
+    found =
+      Dispensa.Offers.find(saved, @today, "lunch", meal.foods, saved["recipes"], @today, ask)
+
+    ids = for {list, offers} <- found, o <- offers, o.recipe["id"] == dish["id"], do: list
+    assert ids == [:saved]
+  end
+
+  test "the servings of a cutlet are whole pieces" do
+    foods = Kitchen.catalog("catalog")
+    items = %{"cotolette-vemondo" => 100, "sedanini" => 60, "olio" => 5}
+    infos = Map.new(items, fn {id, _} -> {id, Dispensa.Bands.info(foods[id])} end)
+    servings = Dispensa.Plates.servings(items, foods, infos, 1.2, %{})
+    assert items in servings
+    assert length(servings) > 2
+
+    for s <- servings do
+      assert s["cotolette-vemondo"] in [100, 200]
+      assert s["olio"] == 5
+    end
+  end
+
   test "a saved dish waits for another meal, inside the rules of the person" do
     simulate(invents())
     meal = meal()
