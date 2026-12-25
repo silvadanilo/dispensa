@@ -2,19 +2,17 @@ defmodule Dispensa.Discovery.Added do
   @moduledoc """
   Products that a person brings to the shared catalogue from the link of their
   page. What enters must be vegan: a recognised ingredient list, a name that
-  says so, or the owner who has read it on the pack. The owner may correct the
-  values; for the other accounts only an unchanged, coherent label of Open Food
-  Facts counts, so nobody can write invented values for everybody.
+  says so, or the owner who has read it on the pack. Only the owner may add and
+  correct them: what the other accounts add stays among their own products.
 
   A product with incoherent values, or with no way to check them, stays usable by
   hand and out of the automatic meals.
   """
-  alias Dispensa.{Barcode, Discovery, Kitchen, Nutrients, Repo}
+  alias Dispensa.{Barcode, Discovery, Kitchen, Repo}
   alias Dispensa.Discovery.Screen
   import Ecto.Query
 
   @key "catalog.v1.links"
-  @macros ~w(kcal protein carbs fat)
 
   @doc """
   Save a product for everybody. `draft` is what the page said, `food` what the
@@ -22,22 +20,20 @@ defmodule Dispensa.Discovery.Added do
   `{:personal, reason}` when the product can only stay among the personal ones.
   """
   def put(food, draft, opts) do
-    owner? = opts[:owner] == true
-    claim = claim(food, owner? and opts[:claim] == true)
+    claim = claim(food, opts[:claim] == true)
     {verdict, _} = Barcode.classify(food["ingredients"])
     same_list? = food["ingredients"] in ["", String.trim(draft["ingredients"] || "")]
 
     cond do
+      opts[:owner] != true ->
+        {:personal, "Nel catalogo aggiunge solo il proprietario."}
+
       verdict == "blocked" or Barcode.blocked?(food["name"]) or
           (same_list? and draft["verdict"] == "blocked") ->
         {:personal, "Nel catalogo entrano solo prodotti vegani."}
 
       is_nil(claim) and (verdict != "compatible" or draft["verdict"] != "compatible") ->
         {:personal, "Gli ingredienti letti non bastano a dire che è vegano."}
-
-      not owner? and not (same?(food, draft) and Screen.valid_macros?(food)) ->
-        {:personal,
-         "Per ora nel catalogo entrano solo schede di Open Food Facts, complete e senza modifiche."}
 
       true ->
         food |> entry(claim, draft) |> commit(draft["id"])
@@ -54,23 +50,6 @@ defmodule Dispensa.Discovery.Added do
       true -> nil
     end
   end
-
-  # Every field that is saved must be the one of the page. Its page may not
-  # know the shop: then nobody can name one for everybody. A form rounds to two
-  # decimals.
-  defp same?(food, draft) do
-    draft["structured"] == true and Enum.all?(@macros, &is_number(draft[&1])) and
-      Enum.all?(["pack" | @macros] ++ Nutrients.keys(), &near?(food[&1], draft[&1])) and
-      food["store"] == (draft["store"] || "Altro") and
-      (food["brand"] || "") == String.trim(draft["brand"] || "") and
-      food["barcode"] == draft["barcode"] and
-      food["gluten"] == true == (draft["gluten"] == true) and
-      food["unit"] == (draft["unit"] || "g") and food["name"] == draft["name"] and
-      food["ingredients"] == String.trim(draft["ingredients"] || "")
-  end
-
-  defp near?(a, b) when is_number(a) and is_number(b), do: abs(a - b) <= 0.006
-  defp near?(a, b), do: is_nil(a) and is_nil(b)
 
   defp entry(food, claim, draft) do
     food =

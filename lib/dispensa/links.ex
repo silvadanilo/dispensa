@@ -119,7 +119,7 @@ defmodule Dispensa.Links do
 
         code ->
           with {:ok, draft} <- off.(code),
-               do: {:ok, Map.merge(draft, %{"missing" => missing(draft), "structured" => true})}
+               do: {:ok, Map.put(draft, "missing", missing(draft))}
       end
     else
       page(url, get, off)
@@ -217,7 +217,6 @@ defmodule Dispensa.Links do
     # The text of a page can be cut or speak of another product: it never proves
     # by itself that something is vegan. Only a person who compares it can.
     from_text? = draft["ingredients"] not in [nil, ""] or draft["guessed"] == true
-    structured? = draft["closed"] == true and found != %{}
     label = one_label(draft, found)
 
     draft =
@@ -252,8 +251,7 @@ defmodule Dispensa.Links do
        |> Map.merge(%{
          "verdict" => verdict,
          "reason" => reason,
-         "missing" => missing,
-         "structured" => structured?
+         "missing" => missing
        })}
     end
   end
@@ -274,11 +272,6 @@ defmodule Dispensa.Links do
   @doc "Add to a draft what the page, or a later search by barcode, has found."
   def merge(before, found) do
     found = Map.reject(found, fn {_, value} -> value in [nil, ""] end)
-    # Everything comes from Open Food Facts if the page had given only a name.
-    structured? =
-      Map.get_lazy(found, "structured", fn ->
-        is_binary(before["partial"]) or is_nil(before["name"]) or before["structured"] == true
-      end)
 
     # The page of the shop stays the source, Open Food Facts gave the values.
     found =
@@ -292,7 +285,7 @@ defmodule Dispensa.Links do
     draft =
       before |> Map.delete("partial") |> Map.merge(found) |> Map.merge(one_label(found, before))
 
-    Map.merge(draft, %{"missing" => missing(draft), "structured" => structured?})
+    Map.put(draft, "missing", missing(draft))
   end
 
   # At least half of the words of the shorter name.

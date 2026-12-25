@@ -23,8 +23,7 @@ defmodule DispensaWeb.LinkProductLiveTest do
     "fat" => 14.123,
     "ingredients" => "Ceci, sesamo, sale",
     "verdict" => "compatible",
-    "missing" => [],
-    "structured" => true
+    "missing" => []
   }
 
   setup do
@@ -142,7 +141,7 @@ defmodule DispensaWeb.LinkProductLiveTest do
   end
 
   test "a corrected list does not replace the confirmation", %{conn: conn} do
-    draft = Map.merge(@read, %{"verdict" => "review", "structured" => false})
+    draft = Map.merge(@read, %{"verdict" => "review"})
     view = conn |> open() |> paste() |> answer(draft)
     save(view, %{ingredients: "Ceci, acqua, sesamo, sale"})
     assert render(view) =~ "Salvato solo tra i tuoi prodotti."
@@ -165,37 +164,15 @@ defmodule DispensaWeb.LinkProductLiveTest do
         do: assert({:personal, _} = Added.put(food, draft, owner: true, claim: true))
   end
 
-  test "another account adds only an unchanged label", %{conn: _} do
+  test "what another account adds stays personal" do
     {conn, scope} = member()
-    view = conn |> open() |> paste() |> answer(Map.put(@read, "structured", false))
-    refute has_element?(view, "#nuovo button", "Aggiungi al catalogo")
-
     view = conn |> open() |> paste() |> answer(@read)
-    assert has_element?(view, "#nuovo button", "Aggiungi al catalogo")
-    save(view, %{kcal: "120"})
+    refute has_element?(view, "#nuovo button", "Aggiungi al catalogo")
+    save(view)
+    assert has_element?(view, "#prodotto", "Hummus di prova")
     refute shared()["off-" <> @code]
-    assert map_size(body(scope)["foods"]) == 1
-
-    assert {:personal, _} =
-             Added.put(
-               Map.put(@read, "ingredients", "Aroma"),
-               %{@read | "ingredients" => "Aroma"},
-               owner: false,
-               claim: true
-             )
-
-    for change <- [
-          %{"pack" => 50_000},
-          %{"fiber" => 30},
-          %{"store" => "Tigros"},
-          %{"brand" => "Altra"},
-          %{"gluten" => true}
-        ],
-        do: assert({:personal, _} = Added.put(Map.merge(@read, change), @read, owner: false))
-
-    page = Map.put(@read, "structured", false)
-    assert {:personal, _} = Added.put(@read, page, owner: false)
-    assert {:ok, _} = Added.put(Map.put(@read, "fat", 14.12), @read, owner: false)
+    assert [{"my-" <> _, %{"kcal" => 220}}] = Map.to_list(body(scope)["foods"])
+    assert {:personal, _} = Added.put(@read, @read, owner: false, claim: true)
   end
 
   test "values out of balance stay out of the automatic meals" do

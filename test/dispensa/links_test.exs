@@ -61,7 +61,6 @@ defmodule Dispensa.LinksTest do
              "unit" => "g",
              "source" => @url,
              "verdict" => "review",
-             "structured" => false,
              "missing" => []
            } = draft
 
@@ -124,7 +123,7 @@ defmodule Dispensa.LinksTest do
 
     {:ok, draft} = Links.lookup(@url, page(page), off.("La crema di prova"))
     assert %{"barcode" => "4006381333931", "ingredients" => "Ceci, sale"} = draft
-    assert %{"structured" => false, "verdict" => "review"} = draft
+    assert %{"verdict" => "review"} = draft
   end
 
   test "among several declared products the page names its own" do
@@ -149,9 +148,7 @@ defmodule Dispensa.LinksTest do
     merged = draft |> Links.searching("2") |> Links.merge(found)
     assert %{"name" => "B", "store" => "Lidl", "barcode" => "2"} = merged
     refute merged["pack"] || merged["ingredients"]
-    assert %{"pack" => 500} = same = Links.searching(draft, "1")
-    assert merged["structured"]
-    refute same |> Links.merge(%{found | "barcode" => "1"}) |> Map.get("structured")
+    assert %{"pack" => 500} = Links.searching(draft, "1")
   end
 
   test "the macros stay together when the second source is incomplete" do

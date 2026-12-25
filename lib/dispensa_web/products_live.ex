@@ -411,7 +411,7 @@ defmodule DispensaWeb.ProductsLive do
 
   defp act(event, params, s, a), do: ProductParts.act(event, params, s, a) || s
 
-  # A product read from a link goes to the catalogue, for every account.
+  # A product read from a link goes to the catalogue only from the owner.
   defp share(s, food, draft, params) do
     opts = [owner: s.assigns.scope == :home, claim: params["vegan"] == "yes"]
 
@@ -422,6 +422,9 @@ defmodule DispensaWeb.ProductsLive do
 
       {:known, id} ->
         shared_product(s, id, "C’è già nel catalogo: ti apro la sua scheda.")
+
+      {:personal, _} when s.assigns.scope != :home ->
+        keep(s, food, draft)
 
       {:personal, reason} when is_map_key(draft, "id") ->
         put_flash(s, :error, reason)
@@ -618,7 +621,7 @@ defmodule DispensaWeb.ProductsLive do
   # What the button promises: the checks on saving decide.
   defp shareable?(_, %{"verdict" => "blocked"}), do: false
   defp shareable?(:home, _), do: true
-  defp shareable?(_, draft), do: draft["structured"] == true and draft["verdict"] == "compatible"
+  defp shareable?(_, _), do: false
 
   defp also_off(%{"off_source" => _, "closed" => true}), do: ""
   defp also_off(%{"off_source" => _}), do: " e da Open Food Facts"
