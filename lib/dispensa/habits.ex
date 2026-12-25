@@ -174,7 +174,7 @@ defmodule Dispensa.Habits do
     lead = lead || List.first(others)
 
     %{
-      form: form(ready, base),
+      form: form(ready && family(ready), base && family(base)),
       core: lead && said(lead),
       bare: lead != nil and lead == base,
       beside: MapSet.new(List.delete(others, lead), &said/1),
@@ -195,10 +195,13 @@ defmodule Dispensa.Habits do
     "patate" => "un piatto con patate",
     "purè" => "un piatto con patate"
   }
-  defp form({%{family: "zuppa"}, _, _}, _), do: "una zuppa"
-  defp form({_, _, _}, _), do: "un piatto pronto"
-  defp form(nil, nil), do: "un secondo"
-  defp form(nil, {info, _, _}), do: Map.get(@forms, info.family, "un piatto con pane")
+  @doc "What a lunch is called, from the family of its ready dish and the one of its base."
+  def form("zuppa", _), do: "una zuppa"
+  def form(ready, _) when is_binary(ready), do: "un piatto pronto"
+  def form(_, nil), do: "un secondo"
+  def form(_, base), do: Map.get(@forms, base, "un piatto con pane")
+
+  defp family({info, _, _}), do: info.family || ""
 
   defp sweet(recipe, rows) do
     placed =

@@ -27,6 +27,7 @@ defmodule Dispensa.Menu do
     Bands,
     Costs,
     Greens,
+    Habits,
     Ideas,
     MealKind,
     Novelty,
@@ -57,6 +58,8 @@ defmodule Dispensa.Menu do
   # Snacks that are sweet, of which from a packet, variants and discoveries.
   @wanted {0, 0, 0, 0}
   @classes {__MODULE__, :classes}
+  # What a plate is, and then what is beside it.
+  @leading %{"U" => 0, "P" => 1, "L" => 2, "V" => 3, "B" => 4}
 
   @defaults %{
     kcal: 2400,
@@ -1393,6 +1396,7 @@ defmodule Dispensa.Menu do
     changes = mirrored(ctx, changes)
 
     if not refused?(ctx, changes) do
+      changes = measured(ctx, changes)
       {uses, touched} = move_uses(changes, state.meals, state.uses, %{})
       if covered?(ctx, uses, touched), do: score(ctx, state, changes, uses, touched)
     end
@@ -2017,17 +2021,23 @@ defmodule Dispensa.Menu do
       end
 
     # A dish that stays was not chosen here, and a second portion is not another dish.
-    class =
-      if ctx.quota.novelty && not is_map_key(meal, :locked) &&
-           not is_map_key(ctx.followers, n),
-         do: class(ctx, meal, n)
-
-    case class do
+    case not is_map_key(ctx.followers, n) and Map.get(meal, :class) do
       :variant -> {sweet, packet, variants + by, news}
       :discovery -> {sweet, packet, variants, news + by}
       _ -> {sweet, packet, variants, news}
     end
   end
+
+  # How far each new dish is, written on it for as long as it stays in the week.
+  defp measured(%{quota: %{novelty: {_, _}}} = ctx, changes) do
+    for {n, meal} <- changes do
+      if is_map_key(meal, :class) or is_map_key(meal, :locked),
+        do: {n, meal},
+        else: {n, Map.put(meal, :class, class(ctx, meal, n))}
+    end
+  end
+
+  defp measured(_, changes), do: changes
 
   # The search meets the same dish thousands of times: it is measured once. The
   # answers live with the search, and the next one starts from none.
@@ -2040,12 +2050,30 @@ defmodule Dispensa.Menu do
         class
 
       _ ->
-        slot = Enum.at(@slots, rem(n, 4))
-        recipe = if meal.pieces, do: %{}, else: ctx.recipes[meal.id]
-        class = Novelty.class(ctx.opts.novelty, recipe, meal.parts, ctx.foods, slot)
+        class = distance(ctx, meal, n)
         Process.put(@classes, Map.put(known, key, class))
         class
     end
+  end
+
+  defp distance(ctx, %{pieces: nil} = meal, n) do
+    slot = Enum.at(@slots, rem(n, 4))
+    Novelty.class(ctx.opts.novelty, ctx.recipes[meal.id], meal.parts, ctx.foods, slot)
+  end
+
+  defp distance(ctx, %{pieces: pieces}, _) do
+    word = fn {_, {o, _}} ->
+      Habits.word(Map.fetch!(ctx.info, o.id), Map.fetch!(ctx.foods, o.id))
+    end
+
+    {lead, others} =
+      pieces
+      |> Map.drop(["T"])
+      |> Enum.sort_by(fn {band, _} -> Map.fetch!(@leading, band) end)
+      |> List.pop_at(0)
+
+    form = Habits.form(pieces["U"] && family(pieces["U"]), pieces["B"] && family(pieces["B"]))
+    Novelty.class(ctx.opts.novelty.main, form, word.(lead), Enum.map(others, word))
   end
 
   defp wanted_cost(nil, _), do: 0.0

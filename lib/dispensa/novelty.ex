@@ -60,24 +60,38 @@ defmodule Dispensa.Novelty do
 
   @doc "`:familiar`, `:variant` or `:discovery`, or nil when nobody can tell."
   def class(novelty, recipe, items, foods, slot) do
-    if known = if(slot in @main, do: novelty.main, else: novelty.light) do
+    known = if slot in @main, do: novelty.main, else: novelty.light
+
+    if known do
       traits = Habits.traits(recipe, items, foods, slot)
-      set = Habits.foods(traits)
-      beside = Enum.count(traits.beside, &(&1 not in known.seen))
+      class(known, traits.form, traits.core, traits.beside)
+    end
+  end
 
-      far =
-        cond do
-          traits.core == nil -> nil
-          {traits.form, traits.core} in known.pairs or {traits.form, set} in known.made -> 0
-          traits.form in known.forms or traits.core in known.cores or set in known.sets -> 1
-          true -> 2
-        end
+  @doc "The same for a plate already told as form, main food and the ones beside."
+  def class(nil, _, _, _), do: nil
+  def class(_, _, nil, _), do: nil
 
-      case {far, beside} do
-        {nil, _} -> nil
-        {0, few} when few < 2 -> :familiar
-        {1, 0} -> :variant
-        _ -> :discovery
+  def class(known, form, core, beside) do
+    new = Enum.count(beside, &(&1 not in known.seen))
+
+    case {far(known, form, core, beside), new} do
+      {0, few} when few < 2 -> :familiar
+      {1, 0} -> :variant
+      _ -> :discovery
+    end
+  end
+
+  defp far(known, form, core, beside) do
+    if {form, core} in known.pairs do
+      0
+    else
+      all = Enum.into(beside, MapSet.new([core]))
+
+      cond do
+        {form, all} in known.made -> 0
+        form in known.forms or core in known.cores or all in known.sets -> 1
+        true -> 2
       end
     end
   end

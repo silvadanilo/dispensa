@@ -264,9 +264,9 @@ defmodule Dispensa.Rules do
   defp sentences(_), do: []
 
   @doc "What the pieces of a plate do to a product: the sentence of its card."
-  def plate_steps(role) do
+  def plate_steps(%{role: role, family: family}) do
     if role && Plates.role?(role),
-      do: [String.replace(Components.prep(Plates.component(role), "%"), "%", "")],
+      do: [Components.prep(Plates.component(role), family || "")],
       else: []
   end
 
@@ -324,7 +324,7 @@ defmodule Dispensa.Rules do
 
   @doc "The rules that a product meets as a piece of a composed plate."
   def piece([], _, _), do: []
-  def piece(rules, food, info), do: piece(rules, food, info, plate_steps(info.role))
+  def piece(rules, food, info), do: piece(rules, food, info, plate_steps(info))
 
   defp piece(rules, food, info, steps) do
     kinds = kinds(info, food)
