@@ -502,6 +502,12 @@ defmodule Dispensa.Rules do
         do: r
   end
 
+  @doc "Whether one of these rules is about a product, in any form."
+  def about?(rules, food, info) do
+    kinds = kinds(info, food)
+    Enum.any?(rules, &(&1["about"] in kinds))
+  end
+
   @doc "Whether one of these rules keeps a product out of its place on the plate."
   def keeps_out?([], _, _), do: false
 

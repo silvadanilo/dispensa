@@ -211,12 +211,13 @@ defmodule DispensaWeb.Board do
   # What a menu depends on: the choices of the person and the shared products.
   defp tried(a), do: :erlang.phash2({choices(a.body), a.base_foods})
 
-  defp choices(body),
-    do:
-      Map.take(
-        body,
-        ~w(targets stores ratings recipe_ratings weekly_modes plan foods tools rules sweets novelty)
-      )
+  # Of the answers after cooking only the minutes count.
+  defp choices(body) do
+    keys =
+      ~w(targets stores ratings recipe_ratings weekly_modes plan foods tools rules sweets novelty)
+
+    {Map.take(body, keys), Trials.times(body)}
+  end
 
   defp async({:menu, weeks}, {:ok, {planned, tried}}, socket) do
     a = socket.assigns

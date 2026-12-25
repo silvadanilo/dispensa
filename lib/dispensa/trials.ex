@@ -330,6 +330,15 @@ defmodule Dispensa.Trials do
 
   # -------------------------------------------------------------------- time
 
+  @doc "The last answer about time of each dish: all that `timed/2` reads of the kitchen."
+  def times(body) do
+    for trial <- Enum.sort_by(all(body), &order/1),
+        trial["time"] == "said" or is_integer(trial["minutes"]),
+        into: %{} do
+      {trial["dish"], Map.take(trial, ~w(minutes steps))}
+    end
+  end
+
   @doc """
   The recipes with the minutes that they really took in this kitchen. Only the
   last answer about time counts, only when it is longer, and only for the dish
@@ -337,14 +346,7 @@ defmodule Dispensa.Trials do
   they were waiting. `"stated"` keeps the number of the recipe.
   """
   def timed(recipes, body) do
-    slower =
-      for trial <- Enum.sort_by(all(body), &order/1),
-          trial["time"] == "said" or is_integer(trial["minutes"]),
-          into: %{} do
-        {trial["dish"], trial}
-      end
-
-    for {id, %{"minutes" => minutes, "steps" => steps}} <- slower,
+    for {id, %{"minutes" => minutes, "steps" => steps}} <- times(body),
         %{"total" => total} = recipe when is_number(total) <- [recipes[id]],
         minutes > total and (recipe["steps"] || []) == steps,
         reduce: recipes do

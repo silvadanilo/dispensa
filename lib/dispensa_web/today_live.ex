@@ -324,7 +324,8 @@ defmodule DispensaWeb.TodayLive do
       basket: needed,
       minutes: Times.limit(meal.time),
       month: a.date.month,
-      place: {a.date, meal.slot}
+      place: {a.date, meal.slot},
+      recipe: meal.recipe
     })
   end
 

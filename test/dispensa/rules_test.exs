@@ -4,6 +4,7 @@ defmodule Dispensa.RulesTest do
   alias Dispensa.{
     Bands,
     Discover,
+    Ideas,
     Invention,
     Kitchen,
     Kitchens,
@@ -459,6 +460,34 @@ defmodule Dispensa.RulesTest do
 
       refute tofu?.({@today, "dinner"})
       assert tofu?.({@today, "lunch"})
+    end
+
+    test "another brand in an idea is judged by the steps of the idea", %{foods: foods} do
+      {ideas, _} = Ideas.candidates(menu(), foods, %{month: 1})
+
+      {_, wrap} =
+        Enum.find(ideas, fn {_, r} -> r["template"] == "idea-piadina-tofu-affumicato-hummus" end)
+
+      old = Enum.find(Map.keys(wrap["items"]), &(foods[&1]["name"] =~ ~r/tofu affumicato/i))
+      brands = Ideas.alternatives(wrap, wrap["items"], old, menu(), foods, %{month: 1})
+      assert brands != []
+
+      ids = fn form, recipe ->
+        %{
+          body: rule(menu(), "tofu", "never", %{"form" => form}),
+          foods: foods,
+          month: 1,
+          place: {@today, "dinner"},
+          recipe: recipe
+        }
+        |> Pieces.choices(wrap["items"], old, [old | brands])
+        |> Enum.filter(&(&1 in brands))
+      end
+
+      # The wrap has it in slices, a plate put together here has it diced.
+      assert ids.("cubetti", wrap) == brands
+      assert ids.("fette", wrap) == []
+      assert ids.("cubetti", nil) == []
     end
 
     test "the arrows do not make a refused dish again", %{foods: foods} do

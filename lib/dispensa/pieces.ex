@@ -16,6 +16,7 @@ defmodule Dispensa.Pieces do
     Bands,
     Costs,
     Equivalents,
+    Ideas,
     Kitchen,
     Menu,
     Pairings,
@@ -69,9 +70,12 @@ defmodule Dispensa.Pieces do
   `:body`, `:foods`, `:basket` (products already needed this week), `:minutes`
   (the limit of the meal, or nil) and `:month`. With `:place`, `{date, slot}`, the
   tastes of `Dispensa.Rules` for that meal hold too, and no change brings back a dish that
-  they exclude or that was voted «Mai».
+  they exclude or that was voted «Mai». With `:recipe`, the dish of these items, a
+  change that keeps the steps of an idea is judged by those steps.
   """
   def alternatives(kitchen, items, id) do
+    kitchen = Map.put(kitchen, :change, {items, id})
+
     case kitchen.foods[id] do
       nil -> []
       food -> ranked(kitchen, Map.delete(items, id), Bands.info(food), {food, items[id]})
@@ -85,7 +89,7 @@ defmodule Dispensa.Pieces do
   """
   def choices(kitchen, items, id, known \\ nil) do
     rest = Map.delete(items, id)
-    context = context(kitchen, rest)
+    context = kitchen |> Map.put(:change, {items, id}) |> context(rest)
 
     kept =
       for new <- known || [id],
@@ -279,11 +283,40 @@ defmodule Dispensa.Pieces do
     Planner.suggestible_food?(id, food) and Bands.info(food).eligible and
       body["ratings"][id] != 1 and id not in context.avoid and
       Bands.info(food).role not in context.unusable and
-      not Rules.keeps_out?(context.tastes, food, Bands.info(food)) and
+      not unwanted?(context, id, food) and
       Rules.plate(context.refused, [id | context.rest]) == [] and
       (context.never == [] or Enum.sort([id | context.rest]) not in context.never) and
       (not stock_only?(context, food) or enough?(context, food))
   end
+
+  # Another brand in a dish of the book of ideas leaves its steps: smoked tofu cut
+  # for a wrap is not the diced one of a plate.
+  defp unwanted?(%{tastes: []}, _, _), do: false
+
+  defp unwanted?(%{tastes: tastes, foods: foods} = context, id, food) do
+    info = Bands.info(food)
+
+    case Rules.about?(tastes, food, info) && idea(context, id) do
+      %{} = recipe ->
+        rules = Enum.filter(tastes, &(&1["about"] in Rules.kinds(info, food)))
+        match?({:out, _}, Rules.verdict(rules, recipe, %{id => 0}, slot(context), foods))
+
+      false ->
+        false
+
+      nil ->
+        Rules.keeps_out?(tastes, food, info)
+    end
+  end
+
+  defp slot(%{place: {_, slot}}), do: slot
+
+  defp idea(%{recipe: %{} = recipe, change: {items, old}, foods: foods} = context, new) do
+    if slot(context) in ~w(lunch dinner),
+      do: Ideas.change(recipe, items, items |> Map.delete(old) |> Map.put(new, 0), foods)
+  end
+
+  defp idea(_, _), do: nil
 
   defp stock_only?(kitchen, food),
     do: kitchen[:home] == true or Stores.stock_only?(food, kitchen.body["stores"])

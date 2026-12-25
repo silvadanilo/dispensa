@@ -28,6 +28,7 @@ defmodule Dispensa.Swaps do
           minutes: Times.limit(time(kitchen.body, date, slot)),
           month: date.month,
           place: {date, slot},
+          recipe: recipes[meal["id"]],
           limit: 40
         })
         |> Pieces.alternatives(Kitchen.items(meal, recipes), id)
