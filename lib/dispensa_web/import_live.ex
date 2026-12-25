@@ -572,6 +572,9 @@ defmodule DispensaWeb.ImportLive do
   defp act("find", %{"q" => q} = p, s, _) when is_binary(q) and byte_size(q) <= 200,
     do: assign(s, query: q, all_stores: p["all_stores"] == "yes", selected: nil, draft: nil)
 
+  defp act("clear-find", _, s, _),
+    do: assign(s, query: "", selected: nil, draft: nil)
+
   defp act("choose", %{"id" => id}, s, a) when is_map_key(a.foods, id),
     do: assign(s, selected: id, draft: nil)
 

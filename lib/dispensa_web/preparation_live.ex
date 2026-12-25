@@ -138,6 +138,7 @@ defmodule DispensaWeb.PreparationLive do
     end
   end
 
+  defp act("clear-search", _, s, a), do: assign(s, draft: Map.put(a.draft, "search", ""))
   defp act("cancel", _, s, _), do: assign(s, preview: nil, serving: nil)
   defp act(_, _, s, _), do: s
 

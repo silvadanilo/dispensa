@@ -100,14 +100,23 @@ defmodule DispensaWeb.ShopLive do
     hints = Board.hints(a, week)
     day = Date.day_of_week(a.today) - 1
 
+    visible = if(shop, do: Enum.filter(rows, &(&1.shop == shop)), else: rows)
+    {cart_rows, todo_rows} = Enum.split_with(visible, & &1.ticked)
+    {done_list, todo_list} = Enum.split_with(list, &(&1["done"] == true))
+    product = Enum.find(rows, &(a.product && &1.id == a.product.id))
+
     assign(socket,
       rows: rows,
       # Undo restores the previous trolley and must also reopen the list.
       stored: if(a.stored && a.stored.version == a.doc.version, do: a.stored),
-      groups: groups(if(shop, do: Enum.filter(rows, &(&1.shop == shop)), else: rows)),
+      groups: groups(todo_rows),
+      cart_rows:
+        Enum.sort_by(cart_rows, &{Bands.order(&1.info.band), Bands.name(&1.food, &1.info)}),
       shops: Enum.sort_by(shops, fn {name, count} -> {name in ["Base", "Altro"], -count} end),
       shop: shop,
       list: list,
+      todo_list: todo_list,
+      done_list: done_list,
       covered: covered(a, basket),
       until: basket.to,
       ticked: Enum.count(rows, & &1.ticked) + Enum.count(list, & &1["done"]),
@@ -115,7 +124,8 @@ defmodule DispensaWeb.ShopLive do
       packs: Board.purchases(rows),
       cost: Costs.summary(a.body, a.foods, a.recipes, monday, day, "week", basket.rows, hints),
       waiting: MapSet.size(a.planning) > 0,
-      product: Enum.find(rows, &(a.product && &1.id == a.product.id))
+      product: product,
+      sheet: if(a.sheet == "product" and is_nil(product), do: nil, else: a.sheet)
     )
   end
 
@@ -248,6 +258,10 @@ defmodule DispensaWeb.ShopLive do
       undo: true,
       assign: [sheet: nil]
     )
+  end
+
+  defp act("home-stock", %{"id" => id, "step" => dir}, s, a) when dir in ~w(up down) do
+    ProductParts.act("stock", %{"id" => id, "dir" => dir}, s, a)
   end
 
   defp act("replace", %{"id" => new}, s, %{product: %{id: old}} = a) do

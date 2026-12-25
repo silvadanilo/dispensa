@@ -16,7 +16,19 @@
 
   <%= if @current do %>
     <div class="hero">
-      <div class="hero-plate"><.plate pieces={@current.pieces} /></div>
+      <button
+        :if={@current.pieces != []}
+        type="button"
+        class="hero-plate"
+        phx-click="sheet"
+        phx-value-name="plate"
+        aria-label="Come leggere il piatto"
+      >
+        <.plate pieces={@current.pieces} />
+      </button>
+      <div :if={@current.pieces == []} class="hero-plate">
+        <.plate pieces={@current.pieces} />
+      </div>
       <div class="hero-text">
         <div class="hero-title">
           <h1>{slotname(@current.slot)}</h1>
@@ -81,12 +93,21 @@
             data-id={o.id}
             aria-hidden={!o.current && "true"}
           >
-            <.pack info={o.info} />
-            <div>
-              <small>{Bands.one(piece.info)}<em :if={o.note}>{o.note}</em></small>
-              <strong>{label(o.food, o.info)}</strong>
-              <span>{serving(o.food, o.info, o.qty)}</span>
-            </div>
+            <button
+              type="button"
+              class="stop-open"
+              phx-click="product"
+              phx-value-id={o.id}
+              tabindex={if !o.current, do: "-1"}
+              aria-label={"Scheda di #{label(o.food, o.info)}"}
+            >
+              <.pack info={o.info} />
+              <div>
+                <small>{Bands.one(piece.info)}<em :if={o.note}>{o.note}</em></small>
+                <strong>{label(o.food, o.info)}</strong>
+                <span>{serving(o.food, o.info, o.qty)}</span>
+              </div>
+            </button>
           </div>
         </div>
         <button
@@ -404,15 +425,26 @@
         </div>
         <label>
           Aggiungi un prodotto
-          <input
-            type="search"
-            name="query"
-            maxlength="60"
-            value={@query}
-            placeholder="Nome, marca o codice"
-            autocomplete="off"
-            phx-debounce="200"
-          />
+          <span class="search-box">
+            <input
+              type="search"
+              name="query"
+              maxlength="60"
+              value={@query}
+              placeholder="Nome, marca o codice"
+              autocomplete="off"
+              phx-debounce="200"
+            />
+            <button
+              :if={@query != ""}
+              type="button"
+              class="search-clear"
+              phx-click="draft-clear"
+              aria-label="Pulisci ricerca"
+            >
+              <.icon name="close" size={18} />
+            </button>
+          </span>
         </label>
         <% results = product_results(assigns) %>
         <div :if={results.present != []} class="chips in-meal">
@@ -470,6 +502,35 @@
         <li :for={step <- @current.recipe["steps"]}>{step}</li>
       </ol>
       <p :if={@current.recipe["steps"] in [nil, []]}>Un tuo piatto: non ha passaggi scritti.</p>
+      <% timers = recipe_timers(@current.recipe, @current.pieces) %>
+      <div
+        class="timers"
+        id={"timer-#{@current.recipe["id"]}"}
+        phx-hook="RecipeTimer"
+        phx-update="ignore"
+        data-presets={Jason.encode!(timers)}
+      >
+        <div class="timer-head">
+          <span class="timer-title"><.icon name="clock" size={18} />Timer rapido</span>
+          <strong class="timer-read" hidden>00:00</strong>
+        </div>
+        <div class="chips timer-presets">
+          <button
+            :for={t <- timers}
+            type="button"
+            class="chip quiet"
+            data-timer-start={t.seconds}
+          >
+            {t.label}
+          </button>
+        </div>
+        <div class="chips timer-controls" hidden>
+          <button type="button" class="secondary small" data-timer-toggle>Pausa</button>
+          <button type="button" class="chip quiet" data-timer-add="60">+1 min</button>
+          <button type="button" class="text-btn" data-timer-reset>Azzera</button>
+        </div>
+        <p class="timer-done note" role="status" hidden>Tempo scaduto!</p>
+      </div>
       <ul class="ingredients">
         <li :for={piece <- @current.pieces}>
           <span>{piece.food["name"]}</span><b>{stock_weight(piece.qty, piece.food)}</b>
@@ -499,5 +560,46 @@
       </button>
       <p class="muted">Dosi e tempi sono indicativi. Per la cottura vale sempre la confezione.</p>
     </.sheet>
+
+    <.sheet :if={@sheet == "plate" and @current} id="piatto" title="Il tuo piatto">
+      <div class="plate-preview">
+        <.plate pieces={@current.pieces} size={136} />
+        <ul class="plate-parts">
+          <li :for={part <- plate_summary(@current.pieces)}>
+            <i
+              class={["swatch", part.band == "T" && "dots"]}
+              data-band={part.band}
+              aria-hidden="true"
+            >
+            </i>
+            <span><b>{part.title}</b><small>{part.names}</small></span>
+          </li>
+        </ul>
+      </div>
+      <p class="muted">
+        Gli spicchi mostrano il volume visivo nel piatto, non le calorie: pasta, riso e legumi secchi contano come cotti. I pallini blu indicano che c’è un condimento o tocco finale.
+      </p>
+      <h2>I colori di Dispensa</h2>
+      <ul class="plate-legend">
+        <li :for={{band, title, desc} <- plate_legend()}>
+          <i class={["swatch", band == "T" && "dots"]} data-band={band} aria-hidden="true"></i>
+          <span><b>{title}</b><small>{desc}</small></span>
+        </li>
+      </ul>
+    </.sheet>
+
+    <ProductParts.product_sheet
+      :if={@sheet == "product" && @product && @foods[@product]}
+      id={@product}
+      body={@body}
+      foods={@foods}
+      uses={Board.uses(assigns, @product)}
+    >
+      <:actions>
+        <button type="button" class="secondary wide" phx-click="to-list" phx-value-id={@product}>
+          Metti in lista
+        </button>
+      </:actions>
+    </ProductParts.product_sheet>
   </:over>
 </.shell>

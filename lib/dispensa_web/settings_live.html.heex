@@ -113,6 +113,22 @@
     </button>
   </div>
 
+  <section class="block" aria-label="Aspetto">
+    <h2>Aspetto</h2>
+    <div
+      class="toggle full"
+      role="group"
+      aria-label="Tema"
+      id="tema-scelta"
+      phx-hook="ThemePicker"
+      phx-update="ignore"
+    >
+      <button type="button" data-theme-choice="auto" aria-pressed="true">Automatico</button>
+      <button type="button" data-theme-choice="light" aria-pressed="false">Chiaro</button>
+      <button type="button" data-theme-choice="dark" aria-pressed="false">Scuro</button>
+    </div>
+  </section>
+
   <nav class="menu spaced" aria-label="Altro">
     <button
       :if={@judged != []}

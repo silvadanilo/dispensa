@@ -144,13 +144,13 @@
 
     <section aria-label="Altro">
       <h2 class="section-title plain">Altro</h2>
-      <div :for={item <- @list} class={["row shop-row", item["done"] && "ticked"]}>
+      <div :for={item <- @todo_list} class="row shop-row">
         <button
           type="button"
           class="shop-tick"
           phx-click="list-tick"
           phx-value-id={item["id"]}
-          aria-pressed={to_string(item["done"] == true)}
+          aria-pressed="false"
         >
           <span class="tick"><.icon name="done" size={18} /></span>
           <span class="text"><b>{item["name"]}</b></span>
@@ -194,6 +194,63 @@
         <ProductParts.more_products total={length(results)} limit={@product_limit} />
       </div>
     </section>
+
+    <details
+      :if={@cart_rows != [] or @done_list != []}
+      class="covered cart-done"
+      id="nel-carrello"
+    >
+      <summary class="pad">
+        Nel carrello ({length(@cart_rows) + length(@done_list)})
+      </summary>
+      <div :for={row <- @cart_rows} class="row shop-row ticked" id={"riga-#{row.id}"}>
+        <button
+          type="button"
+          class="shop-tick"
+          phx-click="tick"
+          phx-value-id={row.id}
+          aria-pressed="true"
+        >
+          <span class="tick"><.icon name="done" size={18} /></span>
+          <.pack info={row.info} />
+          <span class="text">
+            <b>{label(row.food, row.info)}</b>
+            <small>{details(assigns, row)}</small>
+          </span>
+          <span class="qty">{amount(row)}</span>
+        </button>
+        <button
+          type="button"
+          class="round"
+          phx-click="product"
+          phx-value-id={row.id}
+          aria-label={"Opzioni per #{label(row.food, row.info)}"}
+        >
+          <.icon name="more" />
+        </button>
+      </div>
+      <div :for={item <- @done_list} class="row shop-row ticked">
+        <button
+          type="button"
+          class="shop-tick"
+          phx-click="list-tick"
+          phx-value-id={item["id"]}
+          aria-pressed="true"
+        >
+          <span class="tick"><.icon name="done" size={18} /></span>
+          <span class="text"><b>{item["name"]}</b></span>
+        </button>
+        <button
+          type="button"
+          class="round"
+          phx-click="list-remove"
+          phx-value-id={item["id"]}
+          aria-label={"Togli #{item["name"]}"}
+        >
+          <.icon name="close" size={20} />
+        </button>
+      </div>
+    </details>
 
     <details :if={@covered != []} class="covered">
       <summary class="pad">
@@ -327,6 +384,43 @@
         <button type="button" class="round" phx-click="take" phx-value-dir="up" aria-label="Più">
           <.icon name="plus" />
         </button>
+      </div>
+      <% home_qty = @body["stock"][@product.id] || 0 %>
+      <div class="at-home shop-home">
+        <div>
+          <b>In casa</b>
+          <small class="muted">
+            {if home_qty > 0, do: stock_text(home_qty, @product.food), else: "Per ora non ne hai"}
+          </small>
+        </div>
+        <div class="half-steps">
+          <button
+            type="button"
+            class="round"
+            phx-click="home-stock"
+            phx-value-id={@product.id}
+            phx-value-step="down"
+            data-repeat
+            aria-label={"Togli scorta di #{label(@product.food, @product.info)}"}
+            disabled={home_qty <= 0}
+          >
+            <.icon name="minus" />
+          </button>
+          <span class="count weight">
+            {if home_qty > 0, do: stock_weight(home_qty, @product.food), else: "0"}
+          </span>
+          <button
+            type="button"
+            class="round"
+            phx-click="home-stock"
+            phx-value-id={@product.id}
+            phx-value-step="up"
+            data-repeat
+            aria-label={"Aggiungi scorta di #{label(@product.food, @product.info)}"}
+          >
+            <.icon name="plus" />
+          </button>
+        </div>
       </div>
       <ul :if={Board.uses(assigns, @product.id, @days) != []} class="ingredients">
         <li :for={use <- Board.uses(assigns, @product.id, @days)}>

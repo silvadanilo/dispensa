@@ -74,17 +74,28 @@ defmodule DispensaWeb.DishSheet do
     <.sheet id="idee" title={"Scegli #{the(@slot)}#{if @day != "oggi", do: " di #{@day}"}"}>
       <.home_switch on={@ask.home} />
       <form id="cerca-piatto" phx-change="find" phx-submit="find" role="search">
-        <input
-          type="search"
-          name="query"
-          value={@ask.query}
-          maxlength="80"
-          autocomplete="off"
-          enterkeyhint="search"
-          placeholder="Piatto o ingrediente"
-          aria-label="Cerca un piatto o un ingrediente"
-          phx-debounce="300"
-        />
+        <span class="search-box">
+          <input
+            type="search"
+            name="query"
+            value={@ask.query}
+            maxlength="80"
+            autocomplete="off"
+            enterkeyhint="search"
+            placeholder="Piatto o ingrediente"
+            aria-label="Cerca un piatto o un ingrediente"
+            phx-debounce="300"
+          />
+          <button
+            :if={@ask.query != ""}
+            type="button"
+            class="search-clear"
+            phx-click="ask-clear"
+            aria-label="Pulisci ricerca"
+          >
+            <.icon name="close" size={18} />
+          </button>
+        </span>
       </form>
       <p :if={@starters != []} id="con-cosa" class="muted">Parti da qualcosa che hai in casa</p>
       <div :if={@starters != []} class="chips line" role="group" aria-labelledby="con-cosa">

@@ -5,21 +5,32 @@
       <button type="button" class="text-btn" phx-click="new">Aggiungi un tuo prodotto</button>
     </div>
     <form id="cerca-prodotti" phx-change="find" phx-submit="find" role="search">
-      <input
-        type="search"
-        name="query"
-        value={@query}
-        maxlength="2048"
-        autocomplete="off"
-        enterkeyhint="search"
-        placeholder={
-          if @view == "amazon",
-            do: "Nome, ASIN o link Amazon.it",
-            else: "Nome, marca o codice a barre"
-        }
-        aria-label="Cerca un prodotto"
-        phx-debounce="250"
-      />
+      <span class="search-box">
+        <input
+          type="search"
+          name="query"
+          value={@query}
+          maxlength="2048"
+          autocomplete="off"
+          enterkeyhint="search"
+          placeholder={
+            if @view == "amazon",
+              do: "Nome, ASIN o link Amazon.it",
+              else: "Nome, marca o codice a barre"
+          }
+          aria-label="Cerca un prodotto"
+          phx-debounce="250"
+        />
+        <button
+          :if={@query != ""}
+          type="button"
+          class="search-clear"
+          phx-click="clear"
+          aria-label="Pulisci ricerca"
+        >
+          <.icon name="close" size={18} />
+        </button>
+      </span>
     </form>
     <nav class="chips" aria-label="Elenchi">
       <.link

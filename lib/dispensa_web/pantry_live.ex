@@ -20,6 +20,7 @@ defmodule DispensaWeb.PantryLive do
      Board.open(socket,
        page_title: "In casa",
        query: "",
+       filter: nil,
        product_limit: @first_products,
        product: nil
      )}
@@ -62,10 +63,20 @@ defmodule DispensaWeb.PantryLive do
 
     # What is still good at the meal for which a dish is chosen from here.
     {date, _} = TodayLive.next_main(a)
+    soon_rows = Enum.filter(rows, & &1.soon)
+    bands = MapSet.new(rows, & &1.info.band)
+
+    filter =
+      cond do
+        a.filter == "soon" and soon_rows != [] -> "soon"
+        is_binary(a.filter) and a.filter in bands -> a.filter
+        true -> nil
+      end
 
     assign(socket,
       rows: rows,
-      soon: Enum.filter(rows, & &1.soon),
+      soon: soon_rows,
+      filter: filter,
       usable: Offers.counted(a.body, a.foods, date, a.today)
     )
   end
@@ -109,6 +120,11 @@ defmodule DispensaWeb.PantryLive do
   defp act("more-products", _, s, a), do: assign(s, product_limit: a.product_limit + 30)
   defp act("clear", _, s, _), do: assign(s, query: "")
 
+  defp act("filter", %{"band" => ""}, s, _), do: assign(s, filter: nil)
+
+  defp act("filter", %{"band" => band}, s, a) when band in ~w(soon P V B T U C),
+    do: assign(s, filter: if(a.filter == band, do: nil, else: band))
+
   defp act("add", %{"id" => id} = params, s, a) do
     with %{} = food <- a.foods[id], quantity when is_number(quantity) <- food["pack"] do
       Board.save(s, Map.update!(a.body, "stock", &Kitchen.add(&1, %{id => quantity})),
@@ -133,6 +149,16 @@ defmodule DispensaWeb.PantryLive do
       [] -> rows
       words -> Enum.filter(rows, &Finder.fits?(&1.food, words))
     end
+  end
+
+  defp by_filter(rows, nil), do: rows
+  defp by_filter(rows, "soon"), do: Enum.filter(rows, & &1.soon)
+  defp by_filter(rows, band), do: Enum.filter(rows, &(&1.info.band == band))
+
+  defp band_counts(rows) do
+    rows
+    |> Enum.frequencies_by(& &1.info.band)
+    |> Enum.sort_by(fn {band, _} -> Bands.order(band) end)
   end
 
   defp to_add(%{query: query}) when byte_size(query) < 2, do: []
