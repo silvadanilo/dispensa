@@ -105,17 +105,20 @@ defmodule Dispensa.Happened do
     {date, slot} = {date(text, ctx.today), slot(text)}
     items = opts[:estimate] || local_items(line, ctx, slot, opts[:known] || %{})
     items = Enum.with_index(items, fn item, i -> Map.put(item, :n, i) end)
-    items = if opts[:estimate], do: items, else: Enum.map(items, &swap(&1, opts[:swaps], ctx))
+    placed = Map.put(ctx, :away, line =~ @away)
+    items = if opts[:estimate], do: items, else: Enum.map(items, &swap(&1, opts[:swaps], placed))
 
     %{items: items, date: date, slot: place(items, slot, date, ctx)}
   end
 
-  # The person has pointed at the exact product for this entry.
+  # The person has pointed at the exact product for this entry. What they did
+  # with it stays as written: once saved, a product can be recognised by name.
   defp swap(%{n: n} = item, swaps, ctx) do
     with {id, qty} <- (swaps || %{})[n], %{} = food <- ctx.foods[id] do
-      case item do
-        %{mode: :bought} -> %{type: :bought, food: id, name: name(food), qty: qty, n: n}
-        _ -> food |> from_label(nil, qty) |> Map.put(:n, n)
+      case item[:mode] || item.type do
+        :bought -> %{type: :bought, food: id, name: name(food), qty: qty, n: n}
+        type when type in [:list, :gone] -> %{type: type, food: id, name: name(food), n: n}
+        _ -> food |> from_label(nil, qty) |> outside_home(ctx) |> Map.put(:n, n)
       end
     else
       _ -> item
@@ -227,7 +230,7 @@ defmodule Dispensa.Happened do
     item =
       cond do
         code(clause) ->
-          thing(clause, if(mode == :list, do: :bought, else: mode), ctx)
+          if mode == :list, do: wanted_code(clause, ctx), else: thing(clause, mode, ctx)
 
         kg = weight(clause) ->
           %{type: :weight, kg: kg}
@@ -343,6 +346,12 @@ defmodule Dispensa.Happened do
     }
   end
 
+  defp wanted_code(clause, ctx) do
+    if food = by_code(ctx.foods, code(clause)),
+      do: %{type: :list, name: name(food), food: food["id"]},
+      else: clause |> unknown() |> Map.put(:mode, :list)
+  end
+
   # «Preso un caffè» is a coffee, «preso due tempeh» is shopping.
   defp thing(clause, :taken, ctx) do
     if common_match(clause) && is_nil(code(clause)),
@@ -355,7 +364,7 @@ defmodule Dispensa.Happened do
   defp thing(clause, :gone, ctx) do
     if food = product(clause, ctx, :any),
       do: %{type: :gone, food: food["id"], name: name(food)},
-      else: unknown(clause)
+      else: clause |> unknown() |> Map.put(:mode, :gone)
   end
 
   defp thing(clause, :bought, ctx) do
@@ -441,7 +450,7 @@ defmodule Dispensa.Happened do
     cond do
       code = code(clause) ->
         if food = by_code(ctx.foods, code),
-          do: from_label(food, count, grams),
+          do: food |> from_label(count, grams) |> outside_home(ctx),
           else: unknown(clause)
 
       # Something at home named exactly beats a generic serving, whose size
@@ -461,13 +470,16 @@ defmodule Dispensa.Happened do
         estimate(entry, grams, written, factor(entry, count, clause))
 
       food = product(clause, ctx, :any) ->
-        item = from_label(food, count, grams)
-        if ctx.away, do: %{item | food: nil, qty: nil}, else: item
+        food |> from_label(count, grams) |> outside_home(ctx)
 
       true ->
         unknown(clause)
     end
   end
+
+  # What is eaten out does not come from the pantry.
+  defp outside_home(item, %{away: true}), do: %{item | food: nil, qty: nil}
+  defp outside_home(item, _), do: item
 
   # Every word written belongs to the name of the common serving.
   defp generic?(_, nil), do: false
@@ -475,6 +487,16 @@ defmodule Dispensa.Happened do
   defp generic?(clause, entry) do
     known = for word <- Finder.words(entry["name"]), do: root(word)
     Enum.all?(words(clause), &(root(&1) in known))
+  end
+
+  @doc "The packs bought, when their weight is known. Otherwise what is written."
+  def packs(line, food) do
+    {count, grams, _} =
+      line |> String.downcase() |> tidy() |> Finder.plain() |> without_code() |> quantity(true)
+
+    if is_nil(grams) and is_number(food["pack"]),
+      do: Product.round_qty((count || 1) * food["pack"]),
+      else: serving(line, food)
   end
 
   @doc "How much one eats of a product, from the amounts in the sentence."

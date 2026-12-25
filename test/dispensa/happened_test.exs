@@ -241,4 +241,37 @@ defmodule Dispensa.HappenedTest do
     assert [%{n: 0, food: "my-focaccelle", qty: 66}, %{n: 1, name: "Birra"}] = read.items
     assert read.slot == nil
   end
+
+  test "a chosen product keeps what was done with it", %{ctx: ctx} do
+    mine = with_mine(ctx)
+    swaps = %{0 => {"my-focaccelle", 66}}
+    item = &hd(Happened.read(&1, &2, swaps: swaps).items)
+
+    # The product was missing, then it has been saved and has a name.
+    for ctx <- [mine, put_in(mine.foods["my-focaccelle"]["name"], "Altro nome")] do
+      assert %{type: :bought, food: "my-focaccelle", qty: 66} =
+               item.("comprato 2 focaccelle", ctx)
+
+      assert %{type: :list, food: "my-focaccelle"} = item.("compra 80417927", ctx)
+      assert %{type: :food, food: nil, qty: nil} = item.("a cena fuori, 2 focaccelle", ctx)
+    end
+  end
+
+  test "a barcode goes on the shopping list or on a meal out like a name", %{ctx: ctx} do
+    for word <- ["compra", "manca"] do
+      assert [%{type: :list, food: "off-8001300610816"}] = read("#{word} 8001300610816", ctx)
+    end
+
+    assert [%{type: :unknown, mode: :list}] = read("compra 80417927", ctx)
+
+    assert [%{type: :food, food: nil, qty: nil, base: base}] =
+             read("a cena fuori, 8001300610816", ctx)
+
+    assert base["kcal"] > 0
+  end
+
+  test "what is bought is counted in packs" do
+    assert Happened.packs("comprato 2 tofu", %{"pack" => 180}) == 360
+    assert Happened.packs("comprato 100 g di tofu", %{"pack" => 180}) == 100
+  end
 end

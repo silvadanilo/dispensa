@@ -337,7 +337,10 @@ defmodule DispensaWeb.HappenedLive do
     line = if match?([_], a.items), do: a.text, else: ""
     row = Enum.find(a.items, &(&1.n == n))
     count = if line == "" and row[:amount], do: row.amount, else: line
-    Happened.serving(count, food)
+
+    if row[:mode] == :bought or row[:type] == :bought,
+      do: Happened.packs(count, food),
+      else: Happened.serving(count, food)
   end
 
   defp written(nil), do: nil
