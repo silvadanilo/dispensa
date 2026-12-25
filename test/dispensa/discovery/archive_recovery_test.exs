@@ -2,7 +2,14 @@ defmodule Dispensa.Discovery.ArchiveRecoveryTest do
   use ExUnit.Case, async: true
 
   alias Dispensa.{Bands, Discovery.ArchiveBrands, Discovery.ArchiveRefusals}
-  alias Dispensa.Discovery.{ArchiveCatalog, ArchivePhotos, ArchiveRecovery, Enrichment}
+
+  alias Dispensa.Discovery.{
+    ArchiveCatalog,
+    ArchiveForms,
+    ArchivePhotos,
+    ArchiveRecovery,
+    Enrichment
+  }
 
   @words MapSet.new(
            ~w(farina frumento acqua sale olio girasole ceci cipolla spezie lievito zucchero mele)
@@ -104,11 +111,12 @@ defmodule Dispensa.Discovery.ArchiveRecoveryTest do
     assert [:only_vegan_tag] = refused(unlisted("Burger della casa", ["en:vegan"]))
     assert [:no_ingredients] = refused(unlisted("Burger vegano", []))
 
-    assert {:ok, food, %{rules: [:vegan_name], strict: false}} =
+    assert {:ok, food, %{rules: [:vegan_name], strict: true}} =
              read(unlisted("Burger vegano", ["en:vegan"]))
 
     assert food["ingredients"] == ""
     assert food["evidence"] == "label"
+    assert food["vegan_claim"] == "nome"
     assert food["nutrition_note"] =~ "Lista degli ingredienti assente"
   end
 
@@ -322,7 +330,7 @@ defmodule Dispensa.Discovery.ArchiveRecoveryTest do
     assert Enum.filter(foods, &(&1["id"] in refused)) == []
   end
 
-  test "a vegan claim read on the package counts for that revision and only by hand" do
+  test "a vegan claim read on the package counts for that revision, in the menus too" do
     # Sheet of 24/12/2026: "Prodotto vegano" on the front of the pack.
     {code, %{"revision" => revision}} =
       Enum.find(ArchivePhotos.claims(), fn {_, c} -> c["kind"] == "vegan" end)
@@ -337,8 +345,9 @@ defmodule Dispensa.Discovery.ArchiveRecoveryTest do
       "ingredients_text_it" => nil
     }
 
-    assert {:ok, food, %{strict: false, rules: rules}} = read(change)
+    assert {:ok, food, %{strict: true, rules: rules}} = read(change)
     assert :vegan_photo in rules
+    assert food["vegan_claim"] == "confezione"
     assert food["evidence"] == "label"
     assert food["nutrition_note"] =~ "Lista degli ingredienti assente"
 
@@ -351,6 +360,65 @@ defmodule Dispensa.Discovery.ArchiveRecoveryTest do
     for {code, claim} <- ArchivePhotos.claims() do
       assert is_integer(claim["revision"]) and claim["claim"] =~ ~r/v[eé]g|вега|100% plant/iu
       assert ArchivePhotos.url(code) =~ ~r{^https://images\.openfoodfacts\.org/.+/\S+\.400\.jpg$}
+    end
+  end
+
+  test "a vegan claim opens the menus only to a food whose whole name is known" do
+    card = %{
+      "archive" => true,
+      "ingredients" => "",
+      "unit" => "g",
+      "kcal" => 230,
+      "protein" => 12,
+      "fat" => 10,
+      "salt" => 1.0,
+      "vegan_claim" => "confezione"
+    }
+
+    form = &ArchiveForms.labelled(Map.merge(card, &1))
+
+    for {name, role} <- [
+          {"Burger vegano ai peperoni", :patty},
+          {"Seitan biologico", :strips},
+          {"Affettato vegetale", :slices},
+          {"Ragù di soia", :ready_sauce}
+        ] do
+      assert {^role, _} = form.(%{"name" => name}), name
+      refute form.(%{"name" => name, "vegan_claim" => nil}), name
+      refute form.(%{"name" => name, "vegan_claim" => "tag"}), name
+    end
+
+    assert {:crackers, "taralli"} = form.(%{"name" => "Taralli al finocchio", "kcal" => 450})
+    assert {:pasta, "pasta di ceci"} = form.(%{"name" => "Fusilli 100% ceci", "kcal" => 345})
+    assert {:drink, "avena"} = form.(%{"name" => "Avena da bere", "unit" => "ml"})
+
+    for name <- [
+          "Mattonella del giorno",
+          "Pasta e fagioli",
+          "Taralli dolci al cioccolato",
+          "Seitan e verdure",
+          "Preparato per burger"
+        ] do
+      refute form.(%{"name" => name, "kcal" => 450}), name
+    end
+  end
+
+  test "claimed foods in the menus stay out when a plan avoids an ingredient" do
+    foods = Dispensa.Kitchen.catalog("catalog")
+
+    claimed =
+      for {id, %{"vegan_claim" => _} = food} <- foods,
+          Dispensa.Bands.info(food).eligible,
+          do: {id, food}
+
+    assert length(claimed) > 100
+    avoided = Dispensa.Plan.containing(foods, ["sedano"])
+
+    for {id, food} <- claimed do
+      refute food["manual_only"], id
+      assert food["vegan_claim"] in ["nome", "confezione"]
+      assert food["ingredients"] == "" and food["evidence"] in ["label", "single"], id
+      if food["evidence"] == "label", do: assert(id in avoided, id)
     end
   end
 

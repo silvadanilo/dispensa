@@ -121,6 +121,189 @@ defmodule Dispensa.Discovery.ArchiveForms do
 
   def single(_), do: nil
 
+  @doc """
+  A finished food known from its name and from a vegan mark or a vegan claim
+  printed on its package. The claim settles that it is vegan, nothing else.
+  """
+  def labelled(food), do: certified(food) || written(food)
+
+  @bio ~r/\b(?:bio|biologic(?:o|a|i|he)|vegan[oaie]?|100% vegetale)\b/u
+
+  # The package says that the food is vegan. Its form still comes from the
+  # whole name, and the usual bounds on its figures apply afterwards.
+  defp written(%{"archive" => true, "ingredients" => "", "name" => name, "unit" => unit} = f)
+       when is_binary(name) do
+    if f["vegan_claim"] in ["nome", "confezione"] or f["vegan_mark"] in Map.values(@marks) do
+      n =
+        name
+        |> String.downcase()
+        |> String.replace("’", "'")
+        |> String.replace(@bio, " ")
+        |> String.replace(~r/\s+/u, " ")
+        |> String.trim(" ")
+
+      if unit == "ml", do: poured(n), else: served(n, f)
+    end
+  end
+
+  defp written(_), do: nil
+
+  @juices %{
+    "orangen saft" => "succo di arancia",
+    "apfel mango saft" => "succo di mela e mango",
+    "saft apfel himbeer" => "succo di mela e lampone"
+  }
+
+  defp poured(n) do
+    cond do
+      n =~ ~r/^(?:altro barista avena|barista avena|avena (?:drink|da bere)|bevanda all'avena)$/u ->
+        {:drink, "avena"}
+
+      n in ["soia da bere", "soia calcio da bere", "soia con calcio", "spar bebida de soja"] ->
+        {:drink, "soia"}
+
+      n == "latte di riso" ->
+        {:drink, "riso"}
+
+      n in ["latte di mandorla", "bevanda alla mandorla di sicilia"] ->
+        {:drink, "mandorla"}
+
+      n == "panna vegetale soia" ->
+        {:cooking_cream, "panna vegetale"}
+
+      n == "olio extra vergine" ->
+        {:oil, "olio extravergine di oliva"}
+
+      juice = @juices[n] ->
+        {:fruit_juice, juice}
+
+      true ->
+        nil
+    end
+  end
+
+  # The whole name, so that a pasta sold with its sauce is left out.
+  @shapes ~r/^(?:pasta|mezze maniche|mezze penne|penne(?: rigate)?|fusilli|fusilloni|spaghetti|maccheroni|tagliatelle|protein pasta(?: penne)?)(?: (?:di|100%|31%|farina|integrali|senza grano|senatore cappelli|bianco|lenticchie|rosse|piselli|ceci|fave|fagioli neri|trevisan|farro|mais|sorgo|avena|oat))*$/u
+
+  defp served(n, f) do
+    # Below this a dry bake has figures that do not add up.
+    dry = f["kcal"] >= 380
+
+    cond do
+      n =~ ~r/^(?:mini )?(?:taralli|tarallini)(?! .*\b(?:cioccolato|dolci|zucchero)\b)(?: |$)/u and
+          dry ->
+        {:crackers, first(String.replace_prefix(n, "mini ", ""))}
+
+      n =~
+        ~r/^crackers?(?: con grano duro s\. cappelli papavero e curcuma| multicereali| integrali al farro| senza lievito)?$/u and
+          dry ->
+        {:crackers, "cracker"}
+
+      n == "grissini tipo torinesi" ->
+        {:crackers, "grissini"}
+
+      n =~ ~r/^fette biscottate(?: di farro)?(?: integrali| classiche)?$/u and
+          (f["salt"] || 0) <= 3 ->
+        {:rusks, "fette biscottate"}
+
+      n =~ ~r/^(?:gallette di farro|gallette di grano antico timilia|rice cakes)$/u ->
+        {:cakes, if(n == "rice cakes", do: "gallette di riso", else: n)}
+
+      n =~ ~r/^(?:biscotti|frollini)(?: 6 cereali e semi| variè multicereali)?$/u ->
+        {:cookies, "biscotti"}
+
+      n =~ @shapes and f["protein"] >= 5 ->
+        {:pasta, pasta_label(n)}
+
+      n =~ ~r/^(?:pane (?:di segale|com cereali)|pan bauletto|superpane)\b/u ->
+        {:bread, if(n =~ "integrale", do: "pane integrale", else: "pane")}
+
+      n =~ ~r/^(?:senza zuccheri aggiunti )?granola\b/u ->
+        {:cereal, "granola"}
+
+      n =~ ~r/^barrett[ae]\b|\bbar\b/u and not Regex.match?(~r/\bbox\b/u, n) ->
+        {:bar, "barretta"}
+
+      n =~ ~r/^(?:maionese(?: vegetale| di riso)?|mayo(?: soy| di riso)?|majo|mayonese veg)$/u ->
+        {:mayo, "maionese vegetale"}
+
+      n =~ ~r/^pesto(?: al basilico)?$/u ->
+        {:pesto, n}
+
+      n =~ ~r/^(?:sugo|ragù|ragu)\b/u or n =~ ~r/^bolognese(?: con soia)?$/u ->
+        {:ready_sauce, if(n =~ ~r/^sugo/u, do: n, else: "ragù vegetale")}
+
+      n =~ ~r/^pass(?:ata|\.) (?:rustica|di pomodoro)\b/u ->
+        {:sauce, "pomodoro"}
+
+      n =~
+          ~r/^(?:affettat[oi]|affetato|veg fette|petali)\b/u ->
+        {:slices, "affettato vegetale"}
+
+      n =~ ~r/^(?:mini ?|soy ?|tofu)?burger\b|^the wonder burger$/u ->
+        {:patty, "burger vegetale"}
+
+      n =~ ~r/^cotolette\b/u ->
+        {:patty, "cotolette vegetali"}
+
+      n =~ ~r/^polpettine vegetali\b/u ->
+        {:patty, "polpette vegetali"}
+
+      n =~ ~r/^falafel(?: di ceci)?$/u ->
+        {:falafel, "falafel"}
+
+      n =~ ~r/^(?:veggie )?tofu[ -]*(?:al naturale)?$/u ->
+        {:tofu, "tofu"}
+
+      n == "tempeh" ->
+        {:tempeh, "tempeh"}
+
+      n =~ ~r/^s[ae]itan(?: alla piastra| rustico| tradizionale)?$/u ->
+        {:strips, "seitan"}
+
+      n in ["hummus ceci", "hummus piccante", "hummus curry", "argeta humus natur"] ->
+        {:hummus, "hummus"}
+
+      n =~ ~r/^(?:bocconcini|granulare) di soia$/u ->
+        {:textured_protein,
+         if(n =~ "granulare", do: "granulare vegetale", else: "bocconcini vegetali reidratati")}
+
+      n =~ ~r/^cioccolato (?:extra )?fondente(?: extra)?(?: \d+%)?$/u ->
+        {:chocolate, "cioccolato fondente"}
+
+      n =~ ~r/^marmellata(?: di arance di sorrento)?$/u ->
+        {:compote, if(n == "marmellata", do: n, else: "marmellata di arance")}
+
+      n =~ ~r/^tahin\b/u ->
+        {:tahini, "tahina"}
+
+      f["protein"] >= 15 and f["fat"] >= 40 ->
+        spread(n)
+
+      true ->
+        nil
+    end
+  end
+
+  @flours ~r/\b(lenticchie rosse|lenticchie|piselli|ceci|fave|fagioli neri|mais|sorgo|avena)\b/u
+  defp pasta_label(n) do
+    case Regex.run(@flours, n) do
+      [_, flour] -> "pasta di #{flour}"
+      nil -> if n =~ "protein", do: "pasta proteica", else: "pasta"
+    end
+  end
+
+  # High protein and fat mean that the jar is nearly all nuts.
+  defp spread(n) do
+    cond do
+      n =~ ~r/\bpeanut (?:cream|butter)\b(?!.*\bbar\b)/u -> {:peanut, "crema di arachidi"}
+      n =~ ~r/\balmond cream$/u -> {:nut_spread, "crema di mandorle"}
+      n == "pistachio cream" -> {:nut_spread, "crema di pistacchi"}
+      n == "crema nocciola" -> {:nut_spread, "crema di nocciole"}
+      true -> nil
+    end
+  end
+
   # A named vegan mark reported by OFF can support these specific finished
   # products. A generic vegan tag is insufficient for a mixed recipe.
   def certified(%{

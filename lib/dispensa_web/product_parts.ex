@@ -416,6 +416,16 @@ defmodule DispensaWeb.ProductParts do
   defp rounded(value) when is_float(value), do: Float.round(value, 2)
   defp rounded(value), do: value
 
+  defp vegan_source(%{"vegan_mark" => mark}) when is_binary(mark),
+    do: "Il prodotto ha il marchio #{mark}."
+
+  defp vegan_source(%{"vegan_claim" => "nome"}), do: "Il nome del prodotto dice che è vegano."
+
+  defp vegan_source(%{"vegan_claim" => "confezione"}),
+    do: "Sulla confezione c’è scritto che è vegano."
+
+  defp vegan_source(_), do: "Open Food Facts indica il prodotto come vegano."
+
   attr :food, :map, required: true
   attr :personal, :boolean, default: false
 
@@ -426,7 +436,7 @@ defmodule DispensaWeb.ProductParts do
       <summary>Ingredienti e fonti</summary>
       <div class="stack">
         <p :if={@food["evidence"] == "label"}>
-          Open Food Facts riporta il marchio {@food["vegan_mark"] || "vegan"} ma non elenca gli ingredienti. Controlla sulla confezione allergeni e ingredienti che vuoi evitare.
+          {vegan_source(@food)} Open Food Facts non elenca gli ingredienti. Controlla sulla confezione allergeni e ingredienti che vuoi evitare.
         </p>
         <p :if={@food["evidence"] == "single"}>
           Open Food Facts indica il prodotto come vegano. Dal nome risulta un solo ingrediente, ma manca la lista. Verifica l’etichetta e gli allergeni.
