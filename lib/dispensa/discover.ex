@@ -411,8 +411,10 @@ defmodule Dispensa.Discover do
   defp shares?(%{traits: traits}, foods),
     do: traits.core in foods or not MapSet.disjoint?(traits.beside, foods)
 
+  # All that is at home: `pantry/1` can hold one portion of two, without what the
+  # other meals reserve, and `Dispensa.Leftovers` counts both by itself.
   defp kitchen(r) do
-    stock = r |> pantry() |> Dispensa.Stock.with_staples()
+    stock = Offers.at_home(r.body, r.foods, r.date, r.today)
     mine = [{r.date, r.slot}]
 
     mine =
@@ -427,12 +429,13 @@ defmodule Dispensa.Discover do
 
   defp complete(dishes, r) do
     kitchen = kitchen(r)
+    stock = r |> pantry() |> Dispensa.Stock.with_staples()
 
     dishes =
       for dish <- dishes do
         Map.merge(dish, %{
           unknown_tools: Tools.unknown(r.body, dish.recipe),
-          missing: Offers.lacking(dish.items, kitchen.stock),
+          missing: Offers.lacking(dish.items, stock),
           leftovers: Leftovers.left(kitchen, r.date, r.slot, dish.items)
         })
       end

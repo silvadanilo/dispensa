@@ -328,6 +328,18 @@ defmodule Dispensa.DiscoverTest do
                Leftovers.left(kitchen(c, twice), @friday, "dinner", items)
     end
 
+    test "a doubled dinner with a food of a shop left out opens the only pack there is", c do
+      {:ok, twice} = Kitchen.double(c.body, @friday, "dinner", c.recipes, true)
+      stores = %{"preferred" => ["Lidl"], "strict" => true}
+      body = Map.merge(twice, %{"stores" => stores, "stock" => %{"silken" => 400}})
+      items = %{"silken" => 170}
+      dish = %{meal: %{"items" => items}, recipe: %{"id" => "x", "name" => "x", "items" => items}}
+      catalog = Map.put(Map.take(c, [:foods, :recipes]), :today, @today)
+
+      assert %{missing: [], leftovers: [%{left: 60, free: 60}]} =
+               Discover.about(body, {@friday, "dinner"}, dish, catalog)
+    end
+
     # The dish that leaves the tofu, with what else it takes.
     defp first(kitchen, slot, items) do
       %{
