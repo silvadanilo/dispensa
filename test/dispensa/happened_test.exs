@@ -273,6 +273,9 @@ defmodule Dispensa.HappenedTest do
   test "what is bought is counted in packs" do
     assert Happened.packs("comprato 2 tofu", %{"pack" => 180}) == 360
     assert Happened.packs("comprato 100 g di tofu", %{"pack" => 180}) == 100
+    # With no weight on the pack a serving is not a guess to put in the pantry.
+    assert Happened.packs("comprato 2 zurkaburka", %{"pack" => nil}) == nil
+    assert Happened.packs("comprato 2 zurkaburka 150 g", %{"pack" => nil}) == 300
     assert Happened.packs("comprato 2 zurkaburka 180 g", %{"pack" => 200}) == 360
   end
 

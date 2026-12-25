@@ -495,7 +495,7 @@ defmodule Dispensa.Happened do
     Enum.all?(words(clause), &(root(&1) in known))
   end
 
-  @doc "The packs bought, when their weight is known. Otherwise what is written."
+  @doc "The weight of what was bought: written, or from the packs. Nil when unknown."
   def packs(line, food) do
     {count, grams, _} =
       line |> String.downcase() |> tidy() |> Finder.plain() |> without_code() |> quantity(true)
@@ -503,7 +503,7 @@ defmodule Dispensa.Happened do
     cond do
       grams -> grams
       is_number(food["pack"]) -> Product.round_qty((count || 1) * food["pack"])
-      true -> serving(line, food)
+      true -> nil
     end
   end
 

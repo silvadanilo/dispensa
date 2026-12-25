@@ -574,4 +574,18 @@ defmodule DispensaWeb.HappenedLiveTest do
     assert Repo.all(Oban.Job) == []
     assert has_element?(view, "#capito-0", "Tofu")
   end
+
+  test "a purchase with no weight on the pack asks for the grams", %{conn: conn} do
+    ready()
+    view = open(conn)
+    say(view, "comprato 2 zurkaburka")
+    scan(view, "4056489255963")
+    assert has_element?(view, "#capito-0", "quantità in grammi, poi ridammi il codice")
+    refute has_element?(view, "button[phx-click=add]")
+
+    say(view, "comprato 300 g di zurkaburka")
+    scan(view, "4056489255963")
+    {:ok, _, _} = add(view, conn)
+    assert body()["stock"] == %{"ld-olive-verdi" => 300}
+  end
 end

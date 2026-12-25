@@ -526,8 +526,11 @@ defmodule DispensaWeb.HappenedLive do
   defp note(%{type: :weight}, _), do: "Va in Andamento"
   defp note(%{type: :gone}, _), do: "Lo tolgo da casa. Se serve, torna in lista da solo"
 
-  defp note(%{type: :bought, qty: nil} = item, a),
-    do: "Scrivi nella frase la quantità in #{stock_unit("base", nil, a.foods[item.food])}."
+  # A new sentence forgets the code: it goes with the words it was read for.
+  defp note(%{type: :bought, qty: nil} = item, a) do
+    again = if is_map_key(a.swaps, item.n), do: ", poi ridammi il codice a barre"
+    "Scrivi nella frase la quantità in #{stock_unit("base", nil, a.foods[item.food])}#{again}."
+  end
 
   defp note(%{type: :bought}, _), do: "Lo aggiungo in casa"
   defp note(%{type: :list}, _), do: "Lo metto nella lista della spesa"
