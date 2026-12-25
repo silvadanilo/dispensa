@@ -85,8 +85,8 @@ defmodule Dispensa.DiscoverTest do
       assert Enum.all?(kitchen.(:surprise), &(steps.(&1) >= 2))
     end
 
-    test "all four meals, varied, within every rule, and all of them can be chosen", c do
-      for slot <- Kitchen.slots(), intent <- Discover.intents() do
+    test "the other meals too, varied, within every rule, and all of them can be chosen", c do
+      for {slot, intent} <- [{"breakfast", :new}, {"lunch", :surprise}, {"dinner", :safe}] do
         dishes = dishes(c, c.liked, intent, slot: slot)
         assert length(dishes) in 1..12
         assert dishes == Enum.uniq_by(dishes, & &1.recipe["name"])

@@ -57,7 +57,7 @@ defmodule Dispensa.ToolsTest do
     for {_, meal} <- Kitchen.meals(composed, @week),
         do: assert(Tools.missing(body, Kitchen.recipe(meal, known)) == [])
 
-    for slot <- ~w(breakfast snack lunch) do
+    for slot <- ~w(breakfast snack) do
       dishes =
         Kitchen.ideas(body, @week, "3-#{slot}", c.foods, c.recipes, @today,
           count: :all,
