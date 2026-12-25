@@ -742,9 +742,15 @@ defmodule Dispensa.Menu do
   defp servings(ctx, r, ratio) do
     home = if ctx.opts.home, do: ctx.opts.stock
 
+    proposed = r["proposed"] == true
+
     options =
-      for items <- Portions.options(r, ctx.foods, ratio, home, ctx.opts.use_whole),
-          items = if(home, do: items, else: finish_packs(ctx, r, items)),
+      for items <-
+            if(proposed,
+              do: Plates.servings(r["items"], ctx.foods, ctx.info, ctx.scale, ctx.opts.use_whole),
+              else: Portions.options(r, ctx.foods, ratio, home, ctx.opts.use_whole)
+            ),
+          items = if(home || proposed, do: items, else: finish_packs(ctx, r, items)),
           home == nil or Planner.stocked?(items, home),
           uniq: true,
           do: items
@@ -1607,9 +1613,16 @@ defmodule Dispensa.Menu do
     # without variety on purpose excepted, another one is worth a product.
     often = if ctx.opts.variety == "bassa", do: 6, else: rules.breakfast
 
+    once = if ctx.mirror == %{}, do: 1, else: 2
+
     {repeated, b_count, s_count} =
       :maps.fold(
         fn
+          # An invented dish is one precise dish: once a week, or one dinner that is
+          # also the next lunch. The others the person likes come before a repeat.
+          {:main, "my-" <> _}, n, {rep, bc, sc} when n > once ->
+            {rep + 40.0 * (n - once), bc, sc}
+
           {:main, _}, n, {rep, bc, sc} ->
             {if(n > 1, do: rep + 6.0 * (n - 1) * (n - 1), else: rep), bc, sc}
 

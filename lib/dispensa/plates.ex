@@ -209,6 +209,46 @@ defmodule Dispensa.Plates do
     end
   end
 
+  # What becomes smaller or larger in a dish: all of it, its protein, its base.
+  @changes [
+    %{},
+    %{"P" => 0.8, "U" => 0.8, "B" => 0.8, "V" => 0.8},
+    %{"P" => 1.25, "U" => 1.25, "B" => 1.25, "V" => 1.25},
+    %{"P" => 1.3},
+    %{"B" => 0.7},
+    %{"B" => 1.3}
+  ]
+
+  @doc """
+  The servings of a dish with its own quantities, such as an invented one: as it
+  is, and with the pieces in the nearest sizes that make sense for each product.
+  Dressings keep their quantity, and nothing becomes another dish.
+  """
+  def servings(items, foods, infos, scale, use_whole) do
+    for change <- @changes, uniq: true do
+      Map.new(items, fn {id, qty} ->
+        food = foods[id]
+        info = infos[id]
+        whole = is_map_key(use_whole, id)
+        factor = change[info.band]
+
+        if (factor || whole) && role?(info.role) do
+          target = qty * (factor || 1)
+
+          sizes =
+            for size <- sizes(food, info, scale, whole),
+                whole or (size >= 0.6 * qty and size <= 1.5 * qty),
+                do: size
+
+          {id,
+           Enum.min_by(if(whole, do: sizes, else: [qty | sizes]), &abs(&1 - target), fn -> qty end)}
+        else
+          {id, qty}
+        end
+      end)
+    end
+  end
+
   # Eaten by the piece: half a wrap is not a small wrap.
   @units ~w(wrap soy_burger marinara sandwich steamed_dumplings)a
 

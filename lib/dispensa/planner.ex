@@ -103,8 +103,10 @@ defmodule Dispensa.Planner do
     end)
   end
 
+  # `proposed` marks an invented dish that the person likes, for one search only.
   defp automatic?(recipe) do
-    recipe["mode"] != "manual" and not personal?(recipe["id"]) and
+    (recipe["proposed"] == true or
+       (recipe["mode"] != "manual" and not personal?(recipe["id"]))) and
       recipe["vegan"] != false and recipe["slots"] not in [nil, []]
   end
 
