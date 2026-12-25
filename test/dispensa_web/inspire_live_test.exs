@@ -105,6 +105,21 @@ defmodule DispensaWeb.InspireLiveTest do
     assert hd(cards(view)) == next
   end
 
+  test "undo brings back a card voted from its sheet, not the one before", %{conn: conn} do
+    Kitchens.ready()
+    view = open(conn)
+    [first, second | _] = cards(view)
+    swipe(view, first, "right")
+
+    view |> element("#carta-#{second} button", "Vedi la scheda") |> render_click()
+    view |> element(".sheet [phx-click=rate][phx-value-vote='5']") |> render_click()
+    assert body()["ratings"] == %{first => 4, second => 5}
+
+    view |> element("button[phx-click=back]") |> render_click()
+    assert body()["ratings"] == %{first => 4}
+    assert hd(cards(view)) == second
+  end
+
   test "the card says when the values are estimated", %{conn: conn} do
     # Only this product is left to vote.
     id = "tofu-affumicato"

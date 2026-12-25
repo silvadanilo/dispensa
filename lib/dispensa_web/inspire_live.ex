@@ -37,23 +37,24 @@ defmodule DispensaWeb.InspireLive do
   defp act("swipe", %{"id" => id, "dir" => dir}, s, %{queue: [id | _]} = a)
        when is_map_key(@votes, dir) do
     body = Kitchen.rating(a.body, "ratings", id, @votes[dir], a.recipes, a.today)
-    Board.save(s, body, undo: true, assign: [last: id])
+    Board.save(s, body, undo: true)
   end
 
   defp act("swipe", %{"id" => id, "dir" => "skip"}, s, %{queue: [id | _]} = a),
-    do: Board.save(s, Deck.skip(a.body, id, a.today), undo: true, assign: [last: id])
+    do: Board.save(s, Deck.skip(a.body, id, a.today), undo: true)
 
   defp act("swipe", _, s, _), do: s
 
-  # The card taken back returns on top.
+  # The card taken back returns on top, voted here or from its sheet.
   defp act("back", _, s, %{undo: %{body: body, version: version}, doc: %{version: version}} = a) do
-    queue = if a[:last], do: [a.last | a.queue], else: a.queue
-    s |> assign(queue: queue) |> Board.save(body, assign: [last: nil])
+    s |> assign(queue: Enum.uniq(decided(a.body) -- decided(body)) ++ a.queue) |> Board.save(body)
   end
 
   defp act("back", _, s, _), do: s
 
   defp act(event, params, s, a), do: ProductParts.act(event, params, s, a) || s
+
+  defp decided(body), do: Map.keys(body["ratings"]) ++ Map.keys(body["skipped"] || %{})
 
   @impl true
   def handle_info(_, s), do: {:noreply, s}
