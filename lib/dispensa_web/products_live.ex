@@ -354,7 +354,8 @@ defmodule DispensaWeb.ProductsLive do
         draft(s, food)
 
       a.scope == :home and Added.linked?(shared) ->
-        {verdict, _} = Barcode.classify(shared["ingredients"])
+        # What the owner has confirmed on the pack is asked again.
+        verdict = if shared["vegan_claim"], do: "review", else: "compatible"
         draft(s, Map.merge(shared, %{"link" => shared["source"], "verdict" => verdict}))
 
       true ->

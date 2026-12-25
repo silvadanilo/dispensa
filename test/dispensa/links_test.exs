@@ -182,6 +182,15 @@ defmodule Dispensa.LinksTest do
     assert read.("<td>Sale</td><td>0,5</td>") == 0.5
   end
 
+  test "two halves of different tables never make one label" do
+    first = "Per 100 g\nEnergia\n220 kcal\nGrassi\n14 g\ndi cui polioli\n0 g\n"
+    second = "Carboidrati\n15 g\nProteine\n7 g"
+    assert %{"kcal" => 220} = Links.nutrition(first <> second)
+    assert Links.nutrition(first <> "Consigliato\n" <> second) == %{}
+    assert Links.nutrition(first <> "Hummus\n250 g\n" <> second) == %{}
+    assert Links.nutrition(first <> "Consigliato\nHummus\nPer 100 g\n" <> second) == %{}
+  end
+
   test "a serving column is never read as 100 g" do
     values =
       "Energia\n205 kcal\n682 kcal\nGrassi\n17,1 g\n57 g\nCarboidrati\n4,8 g\n16 g\nProteine\n6,6 g\n22 g"

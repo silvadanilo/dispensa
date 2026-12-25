@@ -141,6 +141,14 @@ defmodule DispensaWeb.LinkProductLiveTest do
     assert shared()["off-" <> @code]["vegan_claim"] == "confezione"
   end
 
+  test "a corrected list does not replace the confirmation", %{conn: conn} do
+    draft = Map.merge(@read, %{"verdict" => "review", "structured" => false})
+    view = conn |> open() |> paste() |> answer(draft)
+    save(view, %{ingredients: "Ceci, acqua, sesamo, sale"})
+    assert render(view) =~ "Salvato solo tra i tuoi prodotti."
+    refute shared()["off-" <> @code]
+  end
+
   test "an animal ingredient never reaches the catalogue", %{conn: conn} do
     draft = Map.merge(@read, %{"ingredients" => "Latte, sale", "verdict" => "blocked"})
     view = conn |> open() |> paste() |> answer(draft)

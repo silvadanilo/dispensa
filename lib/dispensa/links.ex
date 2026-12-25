@@ -591,8 +591,10 @@ defmodule Dispensa.Links do
   end
 
   defp table(text, unit) do
-    with kcal when is_number(kcal) <- energy(text),
-         %{"protein" => protein, "carbs" => carbs, "fat" => fat} = rows <- rows(text),
+    lines = text |> lines() |> one_table()
+
+    with kcal when is_number(kcal) <- energy(Enum.join(lines, "\n")),
+         %{"protein" => protein, "carbs" => carbs, "fat" => fat} = rows <- rows(lines),
          true <- plausible?(kcal, protein, carbs, fat, rows["fiber"] || 0) do
       rows
       |> Enum.reject(fn {key, value} ->
@@ -662,14 +664,36 @@ defmodule Dispensa.Links do
     end)
   end
 
-  # A label, then the first number in grams, on the same line or the next ones.
-  defp rows(text) do
-    lines =
-      text
-      |> String.split(~r/\n|\t|\|/u)
-      |> Enum.map(&String.replace(&1, ~r/\A[•\s]+|\s+\z/u, ""))
-      |> Enum.reject(&(&1 == ""))
+  defp lines(text) do
+    text
+    |> String.split(~r/\n|\t|\|/u)
+    |> Enum.map(&String.replace(&1, ~r/\A[•\s]+|\s+\z/u, ""))
+    |> Enum.reject(&(&1 == ""))
+  end
 
+  # From the first value on, a line that is neither a nutrient nor a number ends
+  # the table. What comes later may belong to another product.
+  defp one_table(lines) do
+    {heading, rows} = Enum.split_while(lines, &(not nutrient?(&1)))
+    heading ++ rows_only(rows)
+  end
+
+  defp rows_only([]), do: []
+
+  defp rows_only([line | rest]) do
+    if nutrient?(line) or number?(line), do: [line | rows_only(rest)], else: []
+  end
+
+  defp nutrient?(line) do
+    line =~
+      ~r/\A[-–*\s]*(?:di cui|dei quali|(?:acidi )?grassi|polioli|amido|colesterolo|omega|vitamin|sodio|calcio|ferro|potassio|magnesio|fosforo|zinco|iodio|valore energetico|energia|calorie|kcal|kj)/iu or
+      Enum.any?(@labels, fn {_, re} -> Regex.match?(re, line) end)
+  end
+
+  defp number?(line), do: line =~ ~r/\A(?:[<≤]?\s*\d|\(?(?:g|gr|mg|mcg|[µμ]g|kcal|kj|%)\)?\z)/iu
+
+  # A label, then the first number in grams, on the same line or the next ones.
+  defp rows(lines) do
     lines
     |> Enum.with_index()
     |> Enum.reduce(%{}, fn {line, i}, rows ->

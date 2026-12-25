@@ -32,7 +32,7 @@ defmodule Dispensa.Discovery.Added do
           (same_list? and draft["verdict"] == "blocked") ->
         {:personal, "Nel catalogo entrano solo prodotti vegani."}
 
-      is_nil(claim) and (verdict != "compatible" or (same_list? and draft["verdict"] == "review")) ->
+      is_nil(claim) and (verdict != "compatible" or draft["verdict"] != "compatible") ->
         {:personal, "Gli ingredienti letti non bastano a dire che è vegano."}
 
       not owner? and not (same?(food, draft) and Screen.valid_macros?(food)) ->
