@@ -35,14 +35,15 @@ defmodule DispensaWeb.TastesLive do
     {"5-7", "Quasi ogni giorno"}
   ]
 
-  # The shares measured over whole weeks, see docs/MENU.md. Every choice puts a limit:
-  # nobody should pick one hoping for more new dishes than without it.
+  # Every choice puts a limit, see docs/MENU.md: nobody should pick one hoping for more
+  # new dishes than without it.
   @levels [
-    {"", "Come viene", "Il menù varia da sé: di solito un piatto su cinque è tutto nuovo."},
-    {"none", "Nessuna", "Solo piatti come quelli che voti bene o segni come mangiati."},
-    {"few", "Poche", "Otto piatti su dieci li conosci, gli altri sono quasi sempre varianti."},
+    {"", "Come viene", "Il menù varia da sé e porta anche piatti del tutto nuovi."},
+    {"none", "Nessuna",
+     "Piatti come quelli che voti bene o segni come mangiati, finché ce ne sono."},
+    {"few", "Poche", "Quasi tutti piatti che conosci, con qualche variante."},
     {"usual", "Un po’ ogni settimana",
-     "Sei piatti su dieci li conosci, tre sono varianti, uno è tutto nuovo."}
+     "Più varianti di piatti che conosci, e meno piatti del tutto nuovi che senza un limite."}
   ]
 
   @impl true
