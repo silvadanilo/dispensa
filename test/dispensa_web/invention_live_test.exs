@@ -283,6 +283,7 @@ defmodule DispensaWeb.InventionLiveTest do
     view = open(conn, next)
     view |> element(".saved-link", "Piatti salvati (1)") |> render_click()
     assert has_element?(view, "#salvati .dish header", "per colazione")
+    refute has_element?(view, "#salvati .dish", "Con questo piatto")
     refute has_element?(view, "#salvati button[phx-click=choose]")
     before = body()
     render_click(view, "choose", %{"id" => dish})

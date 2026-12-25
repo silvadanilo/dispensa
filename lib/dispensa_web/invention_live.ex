@@ -487,7 +487,7 @@ defmodule DispensaWeb.InventionLive do
           <li :for={step <- @dish["steps"]}>{step}</li>
         </ol>
       </details>
-      <p class="muted">
+      <p :if={is_nil(@obstacle)} class="muted">
         Con questo piatto la giornata arriva a {n(@day_kcal)} kcal su {n(@day.target.kcal)}.
       </p>
       <p :if={@open && @obstacle} class="caution">{@obstacle}</p>
