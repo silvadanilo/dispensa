@@ -11,7 +11,7 @@ defmodule Dispensa.Invention.Checks do
   A good dish dropped by mistake was paid for as well, so each rule stays on the
   safe side: a doubtful case passes.
   """
-  alias Dispensa.{Bands, Barcode, Breakfasts, Finder, Plates, Portions}
+  alias Dispensa.{Bands, Barcode, Breakfasts, Finder, Plates, Portions, Product}
   alias Dispensa.Discovery.Screen
 
   # Without a known role there is no usual serving to compare with.
@@ -56,24 +56,42 @@ defmodule Dispensa.Invention.Checks do
 
   # ------------------------------------------------------------------- time
 
+  @sentence ~r/[.;](?:\s|$)/u
+
   # Raw or half cooked food that the usual cut cannot explain: half of its time
   # is not enough for any cook. Diced, these are faster than the others.
   @slow 20
-  @diced %{potatoes: 15, oven_potatoes: 15, chickpea_flour: 12}
+  @diced %{potatoes: 15, oven_potatoes: 15, chickpea_flour: 8}
+  # A pepper is also a raw stick, and a spoon of flour thickens a sauce: the time
+  # of these counts only when a step boils or bakes them.
+  @any_way ~w(fresh_vegetable frozen_vegetable pan_bread)a
+  @long ~r/\b(?:forno|inforn|less|boll|arrost|stuf|brasa)/
 
   defp cooked?(food, dish) do
+    info = Bands.info(food)
     needed = cooking_time(food)
 
     cond do
       Screen.requires_cooking?(food) ->
         dish["style"] != "da assemblare" and dish["minutes"] >= needed
 
-      needed < @slow ->
+      needed < @slow or (info.role in @any_way and not long?(info, dish["steps"])) ->
         true
 
       true ->
-        dish["minutes"] >= Map.get(@diced, Bands.info(food).role, div(needed, 2))
+        dish["minutes"] >= Map.get(@diced, info.role, div(needed, 2))
     end
+  end
+
+  defp long?(info, steps) do
+    name = info.label |> Finder.words() |> List.first()
+
+    Enum.any?(steps, fn step ->
+      step
+      |> Finder.plain()
+      |> String.split(@sentence)
+      |> Enum.any?(&(&1 =~ @long and Finder.has?(&1, name)))
+    end)
   end
 
   @doc "The usual minutes of a product, from the fridge to the table."
@@ -87,25 +105,44 @@ defmodule Dispensa.Invention.Checks do
     end
   end
 
-  # «10-12 minuti» counts as 10. How long something keeps is not time to cook.
-  @time ~r/(\d+)(?:\s*(?:-|–|o|a|\/)\s*\d+)?\s*(minut[oi]\b|min\b|or[ae]\b)/u
+  # «10-12 minuti» counts as 10, «1/2 ora» as 30. How long something keeps is not
+  # time to cook, and neither is a wait that the person can skip.
+  @time ~r/(?<![\d.,\/])(\d+(?:[.,]\d+)?)(?:\s*(-|–|o|a|\/)\s*(\d+))?\s*(minut[oi]\b|min\b|or[ae]\b)/u
   @night ~r/\b(tutta la notte|una notte|la sera prima|dalla sera)\b/u
   @keeping ~r/\b(entro|conserv\w*|si mantien\w*|dura|durano|meno di|fino a|massimo|consum\w*)\b/u
+  @skip ~S"\b(?:puoi|volendo|facoltativ\w*|meglio se|se (?:hai (?:più )?tempo|vuoi|puoi|preferisci|ti (?:va|piace)))\b"
+  # «Se hai tempo, lascia in frigo 1 ora», «lascia in frigo 1 ora, se vuoi»: from
+  # there on in the first case, all of it in the second.
+  @optional ~r/#{@skip}.*$/su
+  @at_will ~r/^.*#{@skip}(?: (?:un|una|il|la|più|che)\b[^,;:]*)?\W*$/su
   defp written_minutes(steps) do
     for step <- steps,
-        sentence <- String.split(String.downcase(step), ~r/[.;](?:\s|$)/u),
-        not (sentence =~ @keeping) do
-      night = if sentence =~ @night, do: 8 * 60, else: 0
-
-      @time
-      |> Regex.scan(sentence, capture: :all_but_first)
-      |> Enum.map(fn [n, unit] ->
-        String.to_integer(n) * if(String.starts_with?(unit, "or"), do: 60, else: 1)
-      end)
-      |> Enum.max(fn -> 0 end)
-      |> max(night)
+        sentence <- String.split(String.downcase(step), @sentence),
+        not (sentence =~ @keeping or sentence =~ @at_will) do
+      sentence
+      |> String.replace(@optional, "")
+      |> String.split(~r/\boppure\b/u)
+      |> Enum.map(&longest/1)
+      |> Enum.reject(&(&1 == 0))
+      |> Enum.min(fn -> 0 end)
     end
     |> Enum.max(fn -> 0 end)
+  end
+
+  defp longest(text) do
+    night = if text =~ @night, do: 8 * 60, else: 0
+    times = for found <- Regex.scan(@time, text, capture: :all_but_first), do: minutes(found)
+    Enum.max([night | times])
+  end
+
+  defp minutes([n, sep, m, unit]) do
+    n = Product.number(n, 0, 10_000) || 0
+
+    cond do
+      String.starts_with?(unit, "min") -> n
+      sep == "/" and n < String.to_integer(m) -> 60 * n / String.to_integer(m)
+      true -> 60 * n
+    end
   end
 
   # ---------------------------------------------------------------- amounts

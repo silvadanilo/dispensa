@@ -79,6 +79,8 @@ defmodule Dispensa.Happened do
     {~r/\b(merenda|spuntino|aperitivo)\b/, "snack"},
     {~r/\b(cena|stasera|stanotte|ieri sera)\b/, "dinner"}
   ]
+  # «Dopo cena un gelato» is not the dinner, «a cena pizza e dopo cena un gelato» is.
+  @late ~r/\bdopo\s+(?:la\s+)?cena\b/
   @away ~r/\bfuori\b(?![-\s]*men[uù]\b)|ristorante|trattoria|invitat/
   @before ~r/\b(saltat[oi]|non\s+(ho|abbiamo)\s+(mangiat|bevut|cenat|pranzat|fatt)[oaie])\b/
   @consumed ~r/\b(mangiat[oaie]|bevut[oaie]|cenato|pranzato)\b/
@@ -96,7 +98,7 @@ defmodule Dispensa.Happened do
     tutti tutte finito finita finiti finite buttato buttata comprato comprata comprati comprate
     confezione confezioni pacco pacchi pacchetto pacchetti barattolo barattoli vasetto vasetti busta
     buste lattina lattine bicchiere bicchieri porzione porzioni piatto fetta fette pezzo pezzi e ed
-    mi ci si sera casa x manca mancano serve servono comprare aggiungi lista spesa devo ho
+    mi ci si dopo sera casa x manca mancano serve servono comprare aggiungi lista spesa devo ho
     buttati buttate scaduto scaduta scaduti scadute terminato terminata terminati terminate
     altroieri dopodomani scorso scorsa prossimo prossima)
 
@@ -115,14 +117,14 @@ defmodule Dispensa.Happened do
     # when a product just saved changes what the other entries mean.
     items = Enum.with_index(items, fn item, i -> item && Map.put(item, :n, i) end)
     items = Enum.reject(items, &is_nil/1)
-    placed = Map.put(ctx, :away, line =~ @away)
+    placed = Map.merge(ctx, %{away: line =~ @away, late: text =~ @late})
 
     items =
       if opts[:estimate],
         do: items,
         else: items |> Enum.map(&swap(&1, opts[:swaps], placed)) |> away_or_eaten()
 
-    %{items: items, date: date, slot: place(items, slot, date, ctx)}
+    %{items: items, date: date, slot: place(items, slot, date, placed)}
   end
 
   # The person has pointed at the exact product for this entry. What they did
@@ -211,7 +213,12 @@ defmodule Dispensa.Happened do
     end
   end
 
-  defp slot(text), do: Enum.find_value(@slots, fn {word, slot} -> if text =~ word, do: slot end)
+  defp slot(text) do
+    rest = String.replace(text, @late, " ")
+    slot = Enum.find_value(@slots, fn {word, slot} -> if rest =~ word, do: slot end)
+    evening? = slot == "dinner" and not (rest =~ ~r/\bcen(?:a|o|ato)\b/)
+    if rest != text and (is_nil(slot) or evening?), do: "snack", else: slot
+  end
 
   # «Pasta e fagioli» is one thing, «pizza e birra» are two.
   defp clauses(text) do
@@ -837,12 +844,18 @@ defmodule Dispensa.Happened do
     cond do
       foods == [] or Enum.any?(items, &(&1.type == :eaten)) -> nil
       slot in ~w(lunch dinner breakfast) -> slot
+      slot == "snack" and ctx.late and late_snack?(ctx.body, date) -> "snack"
       not Enum.any?(foods, & &1.meal) -> nil
       slot == "snack" -> nil
       Date.compare(date, ctx.today) == :lt -> "dinner"
       ctx.hour < 16 -> "lunch"
       true -> "dinner"
     end
+  end
+
+  defp late_snack?(body, date) do
+    day = Date.day_of_week(date) - 1
+    {"snack", :after_dinner} in Kitchen.day_slots(body, Kitchen.week_id(date), day)
   end
 
   # --------------------------------------------------------------- the change
