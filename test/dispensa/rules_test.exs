@@ -1,7 +1,18 @@
 defmodule Dispensa.RulesTest do
   use ExUnit.Case, async: true
 
-  alias Dispensa.{Bands, Discover, Invention, Kitchen, Kitchens, Offers, Pieces, Rules}
+  alias Dispensa.{
+    Bands,
+    Discover,
+    Invention,
+    Kitchen,
+    Kitchens,
+    Offers,
+    Pieces,
+    Planner,
+    Rules,
+    Trials
+  }
 
   @today ~D[2027-01-11]
   @week "2027-01-11"
@@ -366,6 +377,53 @@ defmodule Dispensa.RulesTest do
       assert tofu?.({@today, "lunch"})
     end
 
+    test "the arrows do not make a refused dish again", %{foods: foods} do
+      items = %{"tempeh" => 150, "funghi" => 150, "riso" => 70}
+      to = &%{body: &1, foods: foods, month: 1, limit: 40, place: {@today, "dinner"}}
+      ids = &for(o <- Pieces.alternatives(to.(&1), items, "tempeh"), do: o.id)
+      [first | _] = plain = ids.(menu())
+
+      dish = %{
+        "name" => "Quel piatto",
+        "foods" => [first, "funghi", "riso"],
+        "slot" => "dinner"
+      }
+
+      refused = rule(menu(), "dish:quello", "pause", Map.put(dish, "days", 14))
+      assert first not in ids.(refused)
+      assert plain -- ids.(refused) == [first]
+      assert first in ids.(rule(menu(), "dish:quello", "less", dish))
+    end
+
+    test "the pantry search puts last what is wanted less often", %{foods: foods} do
+      dishes =
+        for {id, food} <- [{"uno", "riso"}, {"due", "sedanini"}] do
+          %{
+            "id" => id,
+            "name" => id,
+            "slots" => ["dinner"],
+            "mode" => "cook",
+            "total" => 20,
+            "items" => %{"tofu-affumicato" => 150, food => 80},
+            "steps" => ["Cuoci."]
+          }
+        end
+
+      search = fn body ->
+        Planner.portion_plan(foods, dishes, %{
+          requested: [{2, "dinner"}],
+          stock_only: true,
+          stock: %{"tofu-affumicato" => 400, "riso" => 400, "sedanini" => 400},
+          tastes: Rules.active(body, @today)
+        })[{2, "dinner"}].id
+      end
+
+      for {id, food} <- [{"due", "riso"}, {"uno", "sedanini"}] do
+        about = hd(Rules.kinds(Bands.info(foods[food]), foods[food]))
+        assert search.(rule(menu(), about, "less")) == id
+      end
+    end
+
     test "the pantry search finds no excluded dish", %{foods: foods, recipes: recipes} do
       body =
         Map.put(menu(), "stock", %{
@@ -470,6 +528,124 @@ defmodule Dispensa.RulesTest do
       mixed = kitchen() |> voted([@liked, {"tempeh", "Tofu e tempeh", 5, @cubes} | @low])
       refute Enum.any?(Rules.guesses(mixed, recipes, foods, @today), &(&1["form"] == "cubetti"))
     end
+  end
+
+  describe "the guesses from cooking" do
+    # Two weeks ago, so that no meal of these kitchens is in the way.
+    defp cooked(body, dishes) do
+      trials =
+        for {{items, step, answers}, i} <- Enum.with_index(dishes) do
+          Map.merge(answers, %{
+            "date" => "2026-12-#{20 + i}",
+            "slot" => "dinner",
+            "dish" => "d#{i}",
+            "items" => Map.merge(%{"tofu-affumicato" => 150}, items),
+            "steps" => [step]
+          })
+        end
+
+      Map.put(body, "trials", trials)
+    end
+
+    @bad %{"result" => "bad", "changes" => "nota-privata"}
+    @failed [{%{"riso" => 70}, @cubes, @bad}, {%{"sedanini" => 70}, @cubes, @bad}]
+
+    defp ask(body, %{foods: foods, recipes: recipes}),
+      do: Rules.guesses(body, recipes, foods, @today)
+
+    test "are asked like the others, and weigh only after a yes", ctx do
+      body = cooked(kitchen(), @failed)
+      assert [%{"about" => "tofu", "form" => "cubetti", "id" => id} = guess] = ask(body, ctx)
+      assert guess["because"] == "In 2 pasti con tofu a cubetti hai segnato: piatto non riuscito."
+      assert Rules.active(body, @today) == []
+
+      # The same thing said by hand has the same id.
+      by_hand = rule(kitchen(), "tofu", "less", %{"form" => "cubetti"})
+      assert [%{"id" => ^id}] = Rules.list(by_hand, @today)
+
+      {:ok, yes} = Rules.confirm(body, guess, @today)
+      assert [%{"feel" => "less", "from" => "guess"} = kept] = Rules.active(yes, @today)
+      refute inspect(kept) =~ "nota-privata"
+      assert ask(yes, ctx) == []
+
+      no = Rules.refuse(body, guess, @today)
+      assert Rules.active(no, @today) == [] and ask(no, ctx) == []
+      assert ask(Rules.revoke(yes, id), ctx) == []
+    end
+
+    test "join the question of the votes about the same food", ctx do
+      body = kitchen() |> voted([@liked | @low]) |> cooked(@failed)
+      assert [%{"form" => "cubetti", "because" => because} = guess] = ask(body, ctx)
+      assert because =~ "voto basso a" and because =~ "In 2 pasti con tofu a cubetti"
+      assert ask(Rules.refuse(body, guess, @today), ctx) == []
+    end
+
+    test "are never more than two, one for each food", ctx do
+      dishes =
+        for food <- ~w(riso sedanini),
+            {step, extra} <- [{@cubes, "funghi"}, {"Tofu a fette.", "fagioli"}],
+            do: {%{food => 70, extra => 100}, step, @bad}
+
+      guesses = kitchen() |> cooked(dishes) |> ask(ctx)
+      assert length(guesses) == 2
+      assert [%{"about" => "tofu"}, %{"about" => other} = plain] = guesses
+      assert other != "tofu" and not is_map_key(plain, "form")
+      assert {:ok, _} = Rules.confirm(kitchen(), plain, @today)
+    end
+
+    test "are not made about a food that is liked, refused already or not wanted", ctx do
+      body = cooked(kitchen(), @failed)
+      liked = voted(body, [{"fagioli", "Tofu e fagioli", 5, @cubes}])
+      assert ask(liked, ctx) == []
+
+      # One dish that fails twice says something of the dish.
+      assert kitchen() |> cooked(List.duplicate(hd(@failed), 2)) |> ask(ctx) == []
+
+      for feel <- ~w(never less more), do: assert(body |> rule("tofu", feel) |> ask(ctx) == [])
+    end
+  end
+
+  test "the minutes a plate really took keep it out of a shorter meal", ctx do
+    %{foods: foods, recipes: recipes} = ctx
+    body = composed(kitchen(), foods, recipes)
+
+    # A plate put together by the search, for a lunch with little time.
+    {_, recipe, items} =
+      Enum.find(dishes(body, recipes), fn {key, r, _} ->
+        key =~ "lunch" and r["template"] == "piatto"
+      end)
+
+    ids = items |> Map.keys() |> Enum.sort()
+    past = "2026-12-28"
+    meal = %{"id" => recipe["id"], "items" => items}
+
+    loved =
+      body
+      |> put_in(["weeks"], %{past => %{"meals" => %{"0-lunch" => meal}, "modes" => %{}}})
+      |> put_in(["recipe_ratings", recipe["id"]], 5)
+      |> Kitchen.toggle_done(past, "0-lunch", Map.merge(recipes, body["recipes"]))
+
+    known = Map.merge(recipes, loved["recipes"])
+
+    {:ok, slow} =
+      Trials.put(
+        loved,
+        ~D[2026-12-28],
+        "lunch",
+        %{"time" => "more", "minutes" => recipe["total"] + 200},
+        known
+      )
+
+    lunches = fn body ->
+      for {key, _, items} <- body |> composed(foods, recipes) |> dishes(recipes),
+          key =~ "lunch",
+          do: items |> Map.keys() |> Enum.sort()
+    end
+
+    assert Dispensa.Times.limit(Kitchen.meal_mode(loved, @week, {0, "lunch"}))
+
+    assert ids in lunches.(loved)
+    refute ids in lunches.(slow)
   end
 
   test "a kitchen knows nothing of another one", %{foods: foods, recipes: recipes} do

@@ -11,7 +11,7 @@ defmodule DispensaWeb.TrialParts do
   use Phoenix.Component
   import DispensaWeb.Display
   import DispensaWeb.Parts
-  alias Dispensa.{Bands, Ideas, Kitchen, Trials}
+  alias Dispensa.{Bands, Ideas, Kitchen, Rules, Trials}
   alias DispensaWeb.Board
 
   @fields for {field, _, options} <- Trials.choices(),
@@ -24,8 +24,10 @@ defmodule DispensaWeb.TrialParts do
   def asking(%{trial_ask: {date, slot}, date: date} = a, day) do
     meal = Enum.find(day.meals, &(&1.slot == slot))
 
-    if meal && Trials.prepared?(meal.meal, meal.recipe),
-      do: %{meal: meal, trial: Trials.get(a.body, date, slot)}
+    if meal && Trials.prepared?(meal.meal, meal.recipe) do
+      trial = Trials.get(a.body, date, slot)
+      %{meal: meal, trial: trial, vote: Trials.unhappy?(trial) and votable?(a.body, a, meal)}
+    end
   end
 
   def asking(_, _), do: nil
@@ -73,6 +75,9 @@ defmodule DispensaWeb.TrialParts do
 
   def act("trial-dismiss", _, s, _), do: assign(s, trial_ask: nil, asking: nil)
 
+  def act("trial-vote", _, s, %{asking: %{vote: true, meal: meal, trial: trial}}),
+    do: s |> open(meal, trial) |> assign(sheet: "trial-vote")
+
   def act("trial-open", %{"from" => "asked"}, s, %{asking: %{meal: meal, trial: trial}}),
     do: open(s, meal, trial)
 
@@ -99,13 +104,17 @@ defmodule DispensaWeb.TrialParts do
     do: write(s, a, form, %{})
 
   def act("trial-prompts", _, s, a) do
-    s = Board.save(s, Trials.prompts(a.body, Trials.asking(a.body) != :on))
+    s = prompts(s, a)
     # Who turns it off does not want the question that is on the page either.
     if Trials.asking(s.assigns.body) == :on, do: s, else: assign(s, trial_ask: nil, asking: nil)
   end
 
   # A sheet closed meanwhile, or a meal taken back on another device.
   def act(_, _, s, _), do: s
+
+  @doc "The switch of `prompt_switch/1`, here and in the settings."
+  def prompts(s, a),
+    do: Board.save(s, Trials.prompts(a.body, Trials.asking(a.body) != :on))
 
   defp open(s, meal, trial) do
     form = %{
@@ -135,11 +144,12 @@ defmodule DispensaWeb.TrialParts do
       {:ok, body} ->
         trial = Trials.get(body, date, slot)
         sheet = if a.sheet == "trial" and vote?(body, a, meal, trial), do: "trial-vote"
+        form = if sheet, do: %{a.trial_form | answers: trial}, else: a.trial_form
 
         Board.save(s, body,
           message: if(trial, do: saved(trial), else: "Tolto."),
           undo: true,
-          assign: [sheet: sheet]
+          assign: [sheet: sheet, trial_form: form]
         )
 
       {:error, message} ->
@@ -149,11 +159,26 @@ defmodule DispensaWeb.TrialParts do
     end
   end
 
-  # Said and not decided: how often a dish comes back is a vote.
-  defp vote?(body, a, %{dish: dish}, %{"again" => "no"}),
-    do: (Ideas.vote(body, a.recipes[dish] || %{"id" => dish}) || 5) > 2
+  # Said and not decided: how often a dish comes back is a vote. It is offered once, by
+  # the question of the page or after its details, and never to who said it already with a
+  # low vote or with «Non mi va così».
+  defp vote?(body, a, %{date: date, slot: slot} = meal, trial) do
+    before = Trials.get(a.body, date, slot) || %{}
+    offered? = match?(%{vote: true, meal: %{date: ^date, slot: ^slot}}, a.asking)
+    news? = not Trials.unhappy?(before) or before["again"] != trial["again"]
 
-  defp vote?(_, _, _, _), do: false
+    Trials.unhappy?(trial) and news? and not offered? and votable?(body, a, meal)
+  end
+
+  defp votable?(body, a, %{date: date, slot: slot} = meal) do
+    dish = meal[:dish] || meal.recipe["id"]
+    recipe = a.recipes[dish] || %{"id" => dish}
+    items = Kitchen.items(Trials.meal(body, date, slot), a.recipes)
+    # Only the rules about the whole dish: the pieces are another matter.
+    rules = for %{"about" => "dish:" <> _} = r <- Rules.list(body, a.today), do: r
+
+    (Ideas.vote(body, recipe) || 5) > 2 and Rules.matches(rules, recipe, items, a.foods) == []
+  end
 
   defp saved(%{"result" => result}),
     do: "Segnato: #{String.downcase(Trials.text("result", result))}."
@@ -185,6 +210,9 @@ defmodule DispensaWeb.TrialParts do
       <div class="trial-more">
         <button type="button" class="text-btn" phx-click="trial-open" phx-value-from="asked">
           Aggiungi qualcosa
+        </button>
+        <button :if={@asking.vote} type="button" class="text-btn" phx-click="trial-vote">
+          Vederlo meno spesso?
         </button>
         <small :if={is_nil(@asking.trial) and Trials.last_call?(@body)} class="muted">
           Se non rispondi, non lo chiedo più.
@@ -301,12 +329,14 @@ defmodule DispensaWeb.TrialParts do
   attr :body, :map, required: true
   attr :recipes, :map, required: true
 
-  @doc "After «Lo rifaresti? No»: the vote is there, and nothing changes without it."
+  @doc "After «Non riuscito» or «Lo rifaresti? No»: the vote is there, and nothing changes without it."
   def vote_sheet(assigns) do
     ~H"""
     <.sheet id="prova-voto" title="Quanto spesso lo vuoi?">
       <p>
-        Ho segnato che non lo rifaresti. Nei menù può tornare lo stesso: per vederlo meno, o mai, c’è il voto.
+        Ho segnato che {if @form.answers["again"] == "no",
+          do: "non lo rifaresti",
+          else: "non è riuscito"}. Nei menù può tornare lo stesso: per vederlo meno, o mai, c’è il voto.
       </p>
       <.votes
         field="recipe_ratings"

@@ -13,13 +13,13 @@ defmodule Dispensa.Rules do
     was refused, so that it is not asked again.
 
   Only the person excludes. A guess is a question, computed by `guesses/4` from
-  votes and logged dishes and stored nowhere: it has no effect before a yes, and
+  votes, logged dishes and how they came out, and stored nowhere: it has no effect before a yes, and
   then it is a soft taste. Nothing here repeats what is said elsewhere: votes of
   products and dishes, and the foods to avoid of the plan, stay where they are.
 
   A kitchen without rules pays nothing and gets the menus it always had.
   """
-  alias Dispensa.{Bands, Extras, Habits, Kitchen, Plan, Plates}
+  alias Dispensa.{Bands, Extras, Habits, Kitchen, Plan, Plates, Trials}
   alias Dispensa.DynamicRecipes.Components
 
   @slots ~w(breakfast lunch snack dinner)
@@ -440,6 +440,15 @@ defmodule Dispensa.Rules do
         do: r
   end
 
+  @doc "The rules that exclude a whole dish from a meal, for the changes that could make it again."
+  def refused_plates(_, nil), do: []
+
+  def refused_plates(body, {%Date{} = date, slot}) do
+    for %{"about" => "dish:" <> _} = r <- active(body, date),
+        r["feel"] in @hard and r["slot"] in [nil, slot],
+        do: r
+  end
+
   @doc "Whether one of these rules keeps a product out of its place on the plate."
   def keeps_out?([], _, _), do: false
 
@@ -468,12 +477,25 @@ defmodule Dispensa.Rules do
   @shown 2
 
   @doc """
-  What the votes and the diary suggest, as rules to confirm: at least three
-  different dishes that agree and none that says the opposite. When two foods explain the
-  same dishes nobody can tell which one it is, and nothing is asked.
+  What the votes, the diary and the answers about cooking suggest, as rules to
+  confirm. The votes need at least three different dishes that agree and none that says
+  the opposite. When two foods explain the same dishes nobody can tell which one it
+  is, and nothing is asked. What `Dispensa.Trials.suggestions/2` finds about a food of
+  the votes joins that question instead of making another one.
   """
   def guesses(body, recipes, foods, today) do
     facts = facts(body, recipes, foods, today)
+    voted = voted(body, facts)
+
+    body
+    |> cooked(facts, foods)
+    |> Enum.reduce(voted, &join/2)
+    |> Enum.reject(&needless?(&1, list(body, today)))
+    |> Enum.sort_by(&(&1["feel"] != "less"))
+    |> Enum.take(@shown)
+  end
+
+  defp voted(body, facts) do
     said = for r <- stored(body), do: {r["about"], r["form"]}
     # Who answered about smoked tofu is not asked about tofu, from the same dishes.
     known? = fn {about, form} ->
@@ -493,10 +515,53 @@ defmodule Dispensa.Rules do
 
     found
     |> Enum.reject(fn g -> Enum.any?(found, &rival?(&1, g)) end)
-    |> Enum.sort_by(&{&1["feel"] != "less", -length(&1.dishes), &1["about"], &1["form"]})
-    |> Enum.take(@shown)
+    |> Enum.sort_by(&{-length(&1.dishes), &1["about"], &1["form"]})
     |> Enum.map(&Map.drop(&1, [:dishes, :contrast]))
   end
+
+  # A dish can come out badly for many reasons: a food that somebody votes high, or an
+  # answer already given about it, is enough not to ask.
+  defp cooked(body, facts, foods) do
+    said = stored(body)
+
+    for %{"about" => about} = guess <- Trials.suggestions(body, foods),
+        is_map_key(catalogue(), about),
+        not Enum.any?(said, &overlap?(&1, guess)),
+        not Enum.any?(facts, &(&1.vote in [4, 5] and {about, guess["form"]} in &1.traits)),
+        do: Map.put(guess, "id", id(guess))
+  end
+
+  # One question for one food.
+  defp join(guess, asked) do
+    case Enum.find_index(asked, &same_food?(&1["about"], guess["about"])) do
+      nil -> asked ++ [guess]
+      i -> List.update_at(asked, i, &both(&1, guess))
+    end
+  end
+
+  defp both(%{"feel" => "less"} = voted, guess) do
+    if overlap?(voted, guess),
+      do: Map.update!(voted, "because", &"#{&1} #{guess["because"]}"),
+      else: voted
+  end
+
+  defp both(voted, _), do: voted
+
+  # The same food in the same form, or in any.
+  defp overlap?(a, b) do
+    same_food?(a["about"], b["about"]) and
+      (a["form"] == b["form"] or nil in [a["form"], b["form"]])
+  end
+
+  # Who does not want a food at all is not asked about one of its forms.
+  defp needless?(%{"feel" => "less"} = guess, rules) do
+    Enum.any?(rules, fn r ->
+      r["feel"] in ~w(never pause less) and r["form"] == nil and r["slot"] == nil and
+        same_food?(r["about"], guess["about"])
+    end)
+  end
+
+  defp needless?(_, _), do: false
 
   defp facts(body, recipes, foods, today) do
     known = Map.merge(recipes, body["recipes"] || %{})

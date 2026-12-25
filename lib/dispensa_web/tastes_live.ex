@@ -35,11 +35,14 @@ defmodule DispensaWeb.TastesLive do
     {"5-7", "Quasi ogni giorno"}
   ]
 
+  # The shares measured over whole weeks, see docs/MENU.md. Every choice puts a limit:
+  # nobody should pick one hoping for more new dishes than without it.
   @levels [
-    {"", "Come viene"},
-    {"none", "Nessuna"},
-    {"few", "Poche"},
-    {"usual", "Un po’ ogni settimana"}
+    {"", "Come viene", "Il menù varia da sé: di solito un piatto su cinque è tutto nuovo."},
+    {"none", "Nessuna", "Solo piatti come quelli che voti bene o segni come mangiati."},
+    {"few", "Poche", "Otto piatti su dieci li conosci, gli altri sono quasi sempre varianti."},
+    {"usual", "Un po’ ogni settimana",
+     "Sei piatti su dieci li conosci, tre sono varianti, uno è tutto nuovo."}
   ]
 
   @impl true
@@ -196,16 +199,4 @@ defmodule DispensaWeb.TastesLive do
 
   defp count(1, one, _), do: "1 #{one}"
   defp count(n, _, many), do: "#{n} #{many}"
-
-  defp level_note(nil, _),
-    do: "Il menù varia i piatti come sempre, senza contare quanti ne conosci."
-
-  defp level_note(_, false),
-    do: "Servono un voto o un pasto segnato: per ora non so che cosa conosci."
-
-  defp level_note("none", _), do: "Solo piatti come quelli che voti bene o segni come mangiati."
-  defp level_note("few", _), do: "Circa otto piatti noti su dieci. Gli altri cambiano poco."
-
-  defp level_note("usual", _),
-    do: "Circa sei piatti noti su dieci, tre con una variante, uno tutto da scoprire."
 end

@@ -85,7 +85,10 @@ defmodule DispensaWeb.TastesLiveTest do
     view |> element("button", "Poche") |> render_click()
     assert %{"days" => "3-4", "place" => "dinner"} = body()["sweets"]
     assert body()["novelty"] == "few"
-    assert render(view) =~ "per ora non so che cosa conosci"
+    assert render(view) =~ "Per ora non so che cosa conosci"
+    # Nobody chooses a level hoping for more new dishes than without one.
+    assert has_element?(view, "[aria-labelledby=novita] .row", "uno è tutto nuovo")
+    assert has_element?(view, "#contenuto", "è quella con più piatti nuovi")
 
     view |> element("[aria-labelledby=dolci] button", "Come viene") |> render_click()
     view |> element("[aria-labelledby=novita] button", "Come viene") |> render_click()

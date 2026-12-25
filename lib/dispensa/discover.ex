@@ -556,7 +556,7 @@ defmodule Dispensa.Discover do
 
     dish =
       %{"id" => recipe["id"], "items" => items}
-      |> Map.merge(Map.take(recipe, ~w(steps template tools)))
+      |> Map.merge(Map.take(recipe, ~w(steps template original_id tools)))
 
     cond do
       shown.version != doc.version or is_nil(body["weeks"][week]) ->

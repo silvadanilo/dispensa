@@ -15,7 +15,7 @@ defmodule Dispensa.Trials do
 
   No answer excludes a dish: that is what the votes are for.
   """
-  alias Dispensa.{Bands, Extras, Ideas, Invention, Kitchen}
+  alias Dispensa.{Extras, Ideas, Invention, Kitchen, Rules}
 
   @keep 200
   @text 200
@@ -75,6 +75,9 @@ defmodule Dispensa.Trials do
   defp logged?(_, _), do: false
 
   defp items(meal, recipe), do: meal["items"] || recipe["items"] || %{}
+
+  @doc "The meal of a day, or nil."
+  def meal(body, date, slot), do: body |> place(date, slot) |> elem(2)
 
   @doc "What was said about a logged meal, or nil."
   def get(body, date, slot) do
@@ -258,6 +261,15 @@ defmodule Dispensa.Trials do
     |> Enum.max_by(&order/1, fn -> nil end)
   end
 
+  @doc """
+  Whether the person was not happy with a dish: «Non riuscito», or «Lo rifaresti? No».
+  Who would make it again, also with a change, was happy enough.
+  """
+  def unhappy?(%{"again" => "no"}), do: true
+  def unhappy?(%{"again" => _}), do: false
+  def unhappy?(%{"result" => "bad"}), do: true
+  def unhappy?(_), do: false
+
   @doc "The last answer about every dish, by the id of its recipe."
   def latest(body),
     do: body |> all() |> Enum.sort_by(&order/1) |> Map.new(&{&1["dish"], &1})
@@ -410,16 +422,6 @@ defmodule Dispensa.Trials do
   # -------------------------------------------------------------- suggestions
 
   @least 2
-  @most 3
-  # How tofu is worked, from the sentence of the steps that names it. The words
-  # are the forms of `Dispensa.Rules`: other foods have none a dish can tell apart.
-  @tofu ~w(tofu smoked_tofu)a
-  @forms [
-    {"cubetti", "a cubetti", ~r/cubett|dadin|dadol|pezzett/u},
-    {"sbriciolato", "sbriciolato", ~r/sbriciol|strapazz/u},
-    {"fette", "a fette", ~r/\bfett[ae]\b|affett/u},
-    {"crema", "in crema", ~r/\bfrull|crema di tofu/u}
-  ]
   @wrong %{
     "wet" => "troppo liquida",
     "thick" => "troppo densa",
@@ -429,36 +431,41 @@ defmodule Dispensa.Trials do
   }
 
   @doc """
-  What the answers could mean for the taste of the person, as guesses to confirm.
-  Nothing is a guess after one dish: the same food in the same form must have gone
-  wrong in at least two meals, and never well. Of the foods that went wrong
-  together only the first of the plate is named, because the answers cannot tell
-  them apart. The free text is not read.
+  What the answers could mean for the taste of the person, as guesses to confirm
+  in `Dispensa.Rules.guesses/4`. The same food in the same form must have gone wrong
+  in at least two different dishes, and never well: a dish that fails twice says
+  something of the dish. Of the foods that went wrong together only the first of
+  the plate is named, because the answers cannot tell them apart. The free text is
+  not read.
   """
   def suggestions(body, foods) do
     facts =
       for trial <- all(body),
           outcome = outcome(trial),
-          {food, order} <- main_foods(trial, foods),
-          do: {food, order, order(trial), outcome}
+          items = trial["items"] || %{},
+          {topic, place} <- Enum.with_index(Rules.topics(trial, items, foods)),
+          do: %{
+            topic: topic,
+            place: place,
+            meal: order(trial),
+            dish: Enum.sort(Map.keys(items)),
+            outcome: outcome
+          }
 
     facts
-    |> Enum.group_by(&elem(&1, 0))
+    |> Enum.group_by(& &1.topic)
     |> Enum.filter(fn {_, facts} ->
-      length(facts) >= @least and Enum.all?(facts, &(elem(&1, 3) != :good))
+      facts |> Enum.uniq_by(& &1.dish) |> length() >= @least and
+        Enum.all?(facts, &(&1.outcome != :good))
     end)
-    |> Enum.sort_by(fn {food, facts} -> {-length(facts), elem(hd(facts), 1), food} end)
-    |> Enum.uniq_by(fn {_, facts} -> facts |> Enum.map(&elem(&1, 2)) |> Enum.sort() end)
-    |> Enum.take(@most)
-    |> Enum.map(fn {{word, form}, facts} ->
-      %{
-        "about" => word,
-        "form" => form,
-        "slot" => nil,
+    |> Enum.sort_by(fn {topic, facts} -> {-length(facts), hd(facts).place, topic} end)
+    |> Enum.uniq_by(fn {_, facts} -> facts |> Enum.map(& &1.meal) |> Enum.sort() end)
+    |> Enum.map(fn {topic, facts} ->
+      Map.merge(topic, %{
         "feel" => "less",
         "from" => "guess",
-        "because" => because(word, form, Enum.map(facts, &elem(&1, 3)))
-      }
+        "because" => because(topic, Enum.map(facts, & &1.outcome))
+      })
     end)
   end
 
@@ -469,34 +476,7 @@ defmodule Dispensa.Trials do
   defp outcome(%{"texture" => "right"}), do: :good
   defp outcome(_), do: nil
 
-  # Proteins, vegetables and bases: a pinch of something is nobody's fault.
-  defp main_foods(trial, foods) do
-    for {id, _} <- trial["items"] || %{},
-        food = foods[id],
-        info = Bands.info(food),
-        info.band in ~w(P V B) and is_binary(info.family),
-        uniq: true,
-        do: {{info.family, form(info.role, trial["steps"])}, Bands.order(info.band)}
-  end
-
-  defp form(role, steps) when role in @tofu do
-    sentences =
-      for step <- steps || [],
-          sentence <- String.split(String.downcase(step), ~r/[.;]\s*/u),
-          sentence =~ "tofu",
-          do: sentence
-
-    Enum.find_value(@forms, fn {form, _, words} ->
-      if Enum.any?(sentences, &(&1 =~ words)), do: form
-    end)
-  end
-
-  defp form(_, _), do: nil
-
-  defp because(word, form, outcomes) do
-    said = with {_, said, _} <- List.keyfind(@forms, form, 0), do: said
-    food = if said, do: "#{word} #{said}", else: word
-
+  defp because(topic, outcomes) do
     textures =
       for {:wrong, texture} <- outcomes, texture, uniq: true, do: @wrong[texture]
 
@@ -505,6 +485,6 @@ defmodule Dispensa.Trials do
         do: "piatto non riuscito",
         else: "consistenza #{textures |> Enum.sort() |> Enum.join(" o ")}"
 
-    "In #{length(outcomes)} pasti con #{food} hai segnato: #{what}."
+    "In #{length(outcomes)} pasti con #{Rules.name(topic)} hai segnato: #{what}."
   end
 end

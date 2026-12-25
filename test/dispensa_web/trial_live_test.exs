@@ -3,7 +3,7 @@ defmodule DispensaWeb.TrialLiveTest do
   use ExUnit.Case, async: false
   import Phoenix.ConnTest
   import Phoenix.LiveViewTest
-  alias Dispensa.{Dishes, Kitchen, Kitchens, Repo, Trials}
+  alias Dispensa.{Dishes, Kitchen, Kitchens, Repo, Rules, Trials}
   alias DispensaWeb.Display
   alias Ecto.Adapters.SQL.Sandbox
   @endpoint DispensaWeb.Endpoint
@@ -223,6 +223,58 @@ defmodule DispensaWeb.TrialLiveTest do
     # Late taps do nothing.
     render_click(view, "trial-doses", %{})
     assert length(trials()) == 1
+  end
+
+  test "a dish that failed offers the vote once", %{conn: conn, today: today} do
+    ready()
+    view = conn |> open() |> eat()
+    refute has_element?(view, "button[phx-click=trial-vote]")
+    render_click(view, "trial-vote", %{})
+    refute has_element?(view, ".sheet")
+
+    quick(view, "Non riuscito")
+    refute has_element?(view, ".sheet")
+    assert has_element?(view, ".trial-ask button[phx-click=trial-vote]")
+
+    # The offer is on the page already: the details do not repeat it.
+    more(view)
+    view |> element("#prova [aria-label='Lo rifaresti?'] .chip", "No") |> render_click()
+    view |> element("#prova-form") |> render_submit(%{"trial" => %{"changes" => ""}})
+    refute has_element?(view, ".sheet")
+
+    view |> element("button[phx-click=trial-vote]") |> render_click()
+    assert has_element?(view, "#prova-voto", "non lo rifaresti")
+    view |> element("#prova-voto .votes button", "Solo se serve") |> render_click()
+    refute has_element?(view, ".sheet")
+    refute has_element?(view, "button[phx-click=trial-vote]")
+    assert Kitchens.meal(body(), today, "lunch")["done"]
+  end
+
+  test "who said «Non mi va così» of a dish is not offered the vote", %{conn: conn} do
+    ready(fn body ->
+      recipe = known(body)[Kitchens.meal(body, Display.today_in_rome(), "lunch")["id"]]
+      dish = Rules.dish(recipe, Kitchens.plate("lunch"))
+      attrs = Map.merge(dish, %{"feel" => "less", "slot" => "lunch"})
+      {:ok, body} = Rules.add(body, attrs, Display.today_in_rome())
+      body
+    end)
+
+    view = conn |> open() |> eat()
+    quick(view, "Non riuscito")
+    refute has_element?(view, "button[phx-click=trial-vote]")
+  end
+
+  test "the question can be turned off and on in the settings", %{conn: conn} do
+    ready()
+    {:ok, settings, _} = live(conn, "/impostazioni")
+    settings |> element("button[role=switch]", "Chiedimi com’è venuto") |> render_click()
+    assert has_element?(settings, "button[phx-click=trial-prompts][aria-checked=false]")
+    refute conn |> open() |> eat() |> has_element?(".trial-ask")
+
+    {:ok, settings, _} = live(conn, "/impostazioni")
+    settings |> element("button[phx-click=trial-prompts][aria-checked=false]") |> render_click()
+    assert has_element?(settings, "button[phx-click=trial-prompts][aria-checked=true]")
+    refute body()["trial_prompts"]["off"]
   end
 
   test "an answer on a kitchen changed elsewhere is not written over it", %{

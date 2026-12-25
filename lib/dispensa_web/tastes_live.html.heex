@@ -110,19 +110,25 @@
 
   <section class="block" aria-labelledby="novita">
     <h2 id="novita">Quante novità</h2>
-    <div class="chips" role="group" aria-labelledby="novita">
+    <p class="muted">
+      Ogni scelta mette un limite. Se ti piace provare, lascia «Come viene»: è quella con più piatti nuovi.
+    </p>
+    <div class="bleed" role="group" aria-labelledby="novita">
       <button
-        :for={{value, text} <- levels()}
+        :for={{value, text, note} <- levels()}
         type="button"
-        class="chip"
+        class="row"
         phx-click="novelty"
         phx-value-level={value}
         aria-pressed={to_string((@novelty || "") == value)}
       >
-        {text}
+        <span class="text"><b>{text}</b><small>{note}</small></span>
+        <span class="tick"><.icon name="done" size={18} /></span>
       </button>
     </div>
-    <p class="muted" role="status">{level_note(@novelty, @told?)}</p>
+    <p :if={@novelty && !@told?} class="note" role="status">
+      Per ora non so che cosa conosci: serve un voto o un pasto segnato.
+    </p>
   </section>
 
   <div :if={@changed} class="block colour" data-band="B" role="status">

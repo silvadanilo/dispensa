@@ -289,6 +289,7 @@ defmodule Dispensa.Menu do
       rules: @variety |> Map.get(opts.variety, @variety["media"]) |> known_dishes(opts.novelty),
       scale: scale(opts),
       votes: plate_votes(opts.recipe_ratings, all),
+      slower: slower_plates(all),
       recent: Map.get(taste, :eaten, []),
       preferred: preferred,
       # The tastes with a context. `rules` above are those of the variety.
@@ -643,6 +644,22 @@ defmodule Dispensa.Menu do
         not light?(recipes[id]),
         into: %{} do
       {items |> Map.keys() |> Enum.sort(), vote}
+    end
+  end
+
+  # The minutes that the person needed beyond those of the recipe, see
+  # `Dispensa.Trials.timed/2`, for the same products on a plate put together here.
+  defp slower_plates(recipes) do
+    for {_, %{"stated" => stated, "total" => total, "items" => items} = r} <- recipes,
+        not light?(r),
+        reduce: %{} do
+      acc ->
+        Map.update(
+          acc,
+          items |> Map.keys() |> Enum.sort(),
+          total - stated,
+          &max(&1, total - stated)
+        )
     end
   end
 
@@ -1122,9 +1139,9 @@ defmodule Dispensa.Menu do
          true <- side_fits?(pieces),
          true <- length(cuisines) < 2,
          true <- Plates.accompaniments_fit?(pieces),
-         hands = Plates.hands(options),
-         true <- hands <= ctx.limits[n],
          ids = options |> Enum.map(& &1.id) |> Enum.sort(),
+         hands = Plates.hands(options) + Map.get(ctx.slower, ids, 0),
+         true <- hands <= ctx.limits[n],
          vote = ctx.votes[ids],
          true <- vote != 1 and not avoided_plate?(ctx, n, ids),
          tastes when is_list(tastes) <- plate_tastes(ctx, n, options, ids),

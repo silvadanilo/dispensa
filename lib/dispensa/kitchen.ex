@@ -887,6 +887,9 @@ defmodule Dispensa.Kitchen do
     excluded = stocked |> Plan.containing(body["plan"]["avoid"]) |> MapSet.to_list()
     pantry = Map.drop(body["stock"], excluded)
 
+    [{day, slot}] = opts.requested
+    date = Date.add(Date.from_iso8601!(week), day)
+
     opts =
       Map.merge(opts, %{
         stock_only: true,
@@ -894,18 +897,16 @@ defmodule Dispensa.Kitchen do
         use_food: filters[:use_food],
         max_total: filters[:max_total],
         seen: filters[:seen],
+        tastes: for(r <- Rules.active(body, date), r["slot"] in [nil, slot], do: r),
         modes: Map.new(opts.requested, &{&1, filters[:effort] || "any"})
       })
-
-    [{day, slot}] = opts.requested
-    place = {Date.add(Date.from_iso8601!(week), day), slot}
 
     recipes =
       recipes
       |> DynamicRecipes.expand(foods, %{body | "stock" => pantry}, true, opts)
       |> Trials.timed(body)
       |> Tools.usable(body, true)
-      |> Rules.usable(body, place, foods)
+      |> Rules.usable(body, {date, slot}, foods)
 
     {Planner.portion_plan(foods, Map.values(recipes) ++ snapshots, opts), recipes}
   end

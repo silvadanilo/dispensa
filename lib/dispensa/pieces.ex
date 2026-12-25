@@ -65,7 +65,8 @@ defmodule Dispensa.Pieces do
   The products that can take the place of `id`, best first. `kitchen` holds
   `:body`, `:foods`, `:basket` (products already needed this week), `:minutes`
   (the limit of the meal, or nil) and `:month`. With `:place`, `{date, slot}`, the
-  tastes of `Dispensa.Rules` for that meal hold too.
+  tastes of `Dispensa.Rules` for that meal hold too, and no change brings back a dish that
+  they exclude.
   """
   def alternatives(kitchen, items, id) do
     case kitchen.foods[id] do
@@ -215,6 +216,8 @@ defmodule Dispensa.Pieces do
 
     Map.merge(kitchen, %{
       tastes: Rules.at(kitchen.body, kitchen[:place]),
+      refused: Rules.refused_plates(kitchen.body, kitchen[:place]),
+      rest: Map.keys(rest),
       others: for({_, info} <- others, do: info.family),
       pieces: Map.new(others, fn {_, info} -> {info.band, {info, nil}} end),
       timing: for({food, info} <- others, Plates.role?(info.role), do: Plates.timing(food, info))
@@ -256,6 +259,7 @@ defmodule Dispensa.Pieces do
       body["ratings"][id] != 1 and id not in context.avoid and
       Bands.info(food).role not in context.unusable and
       not Rules.keeps_out?(context.tastes, food, Bands.info(food)) and
+      Rules.plate(context.refused, [id | context.rest]) == [] and
       (not stock_only?(context, food) or enough?(context, food))
   end
 

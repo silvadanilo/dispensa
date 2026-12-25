@@ -379,13 +379,11 @@ defmodule Dispensa.TrialsTest do
 
       assert Trials.suggestions(two, foods()) == [
                %{
-                 "about" => "tofu affumicato",
+                 "about" => "tofu",
                  "form" => "cubetti",
-                 "slot" => nil,
                  "feel" => "less",
                  "from" => "guess",
-                 "because" =>
-                   "In 2 pasti con tofu affumicato a cubetti hai segnato: consistenza asciutta."
+                 "because" => "In 2 pasti con tofu a cubetti hai segnato: consistenza asciutta."
                }
              ]
 
@@ -398,13 +396,16 @@ defmodule Dispensa.TrialsTest do
       assert Trials.suggestions(soso, foods()) == Trials.suggestions(two, foods())
     end
 
-    test "a dish that failed twice names one food, not everything on the plate" do
-      body =
-        for day <- [@monday, tuesday()], reduce: kitchen() do
-          body -> tofu(body, day, %{"result" => "bad"}, %{"riso" => 70, "funghi" => 100})
-        end
+    test "two failed dishes name one food, not everything on the plate" do
+      bad = %{"result" => "bad"}
+      once = tofu(kitchen(), @monday, bad, %{"riso" => 70, "funghi" => 100})
+      # The same dish again says nothing more of its foods.
+      same = tofu(once, tuesday(), bad, %{"riso" => 80, "funghi" => 100})
+      assert Trials.suggestions(same, foods()) == []
 
-      assert [%{"about" => "tofu affumicato", "because" => because}] =
+      body = tofu(once, tuesday(), bad, %{"riso" => 70, "funghi" => 100, "fagioli" => 60})
+
+      assert [%{"about" => "tofu", "because" => because}] =
                Trials.suggestions(body, foods())
 
       assert because =~ "piatto non riuscito"
