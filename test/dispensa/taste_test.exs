@@ -1,7 +1,7 @@
 defmodule Dispensa.TasteTest do
   use ExUnit.Case, async: true
 
-  alias Dispensa.{Kitchen, Planner, Taste}
+  alias Dispensa.{Bands, Kitchen, Planner, Taste}
 
   @week "2026-12-21"
   @foods %{
@@ -111,5 +111,22 @@ defmodule Dispensa.TasteTest do
     assert choose.(5) == "uno"
     assert choose.(1) == "due"
     assert choose.(5) == "uno"
+  end
+
+  test "votes on products speak for their family, without exceeding a full vote" do
+    catalog = Kitchen.catalog("catalog")
+    falafel = for {_, food} <- catalog, Bands.info(food).family == "falafel", do: food
+    foods = ~w(a b c) |> Enum.zip(falafel) |> Map.new()
+
+    families = &Taste.families(%{"ratings" => &1}, foods)
+
+    assert families.(%{}) == %{}
+    family = "falafel"
+    assert families.(%{"a" => 5}) == %{family => 0.5}
+    assert families.(%{"a" => 5, "b" => 5})[family] > 0.5
+    assert families.(%{"a" => 5, "b" => 5, "c" => 5})[family] < 1
+    assert families.(%{"a" => 5, "b" => 1})[family] == 0
+    assert families.(%{"a" => 2})[family] < 0
+    assert families.(%{"gone" => 5}) == %{}
   end
 end

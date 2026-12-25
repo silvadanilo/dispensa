@@ -1419,6 +1419,8 @@ defmodule Dispensa.Menu do
         if(is_map_key(opts.use_soon, id), do: -12.0, else: 0.0) -
           if(home > 0, do: urgency(opts.expiries[id], opts), else: 0.0),
       vote: vote,
+      # Without a vote, those on the other products of the family count a little.
+      leaning: if(vote, do: 0.0, else: Map.get(ctx.taste[:families] || %{}, i.family, 0.0)),
       turn: turn,
       # Times in a week after which anything is dull: the same banana morning
       # and afternoon, or hummus at every meal. Oil and drinks are not noticed.
@@ -1442,6 +1444,10 @@ defmodule Dispensa.Menu do
 
   defp urgency(nil, _), do: 0.0
   defp urgency(expiry, opts), do: max(0.0, 6.0 - 1.5 * max(expiry - opts.first_day, 0))
+
+  # The votes on a family count well below a direct one, worth 7 points at the
+  # first serving, and only once: they help to choose, not to repeat.
+  @leaning 3.0
 
   # Buying, opening and finishing one product across the week. `uses` are
   # sorted by meal.
@@ -1468,8 +1474,8 @@ defmodule Dispensa.Menu do
     stock = if home > 0, do: -facts.reward * min(need / home, 1.0), else: 0.0
     often = if facts.most, do: 4.0 * square(max(mains - facts.most, 0)), else: 0.0
 
-    {bought + waste + stock + facts.soon + liking(facts.vote, times) + often + dull - facts.turn,
-     shop, price}
+    {bought + waste + stock + facts.soon + liking(facts.vote, times) + often + dull - facts.turn -
+       @leaning * facts.leaning, shop, price}
   end
 
   defp used([{n, q}], need, times, mains), do: {need + q, times + 1, mains + rem(n, 2), n}

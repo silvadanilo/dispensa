@@ -60,6 +60,8 @@ Dopo un extra o un pasto lasciato a metà, l’app può proporre di alleggerire 
 
 In **+ → Cosa è successo?** puoi scrivere o dettare anche più cose insieme. [Happened](lib/dispensa/happened.ex) riconosce cibi fuori menù, prodotti finiti o comprati, peso, pasti saltati o mangiati fuori e cose da comprare. Mentre scrivi mostra un’anteprima basata sul catalogo e su una [tabella di porzioni comuni](priv/common_foods.json). Il riconoscimento del testo è locale. Le porzioni comuni sono stime.
 
+Se un cibo confezionato manca o viene scambiato per uno generico, tocca **Cerca con il codice a barre** sotto la voce, oppure scrivi il codice nella frase («2 x 80417927»). Il prodotto si cerca prima nel catalogo e poi su Open Food Facts, a cui arriva solo il codice. Dopo la tua conferma resta tra i tuoi prodotti e la volta dopo basta il nome: «focaccelle» indica quelle che hai salvato e non più un trancio di focaccia.
+
 Se le quantità proposte ti sembrano poco adatte, puoi toccare **Chiedi una stima all’AI** sotto il testo anche quando Dispensa ha riconosciuto tutti i cibi. Con quel tocco invii a OpenAI l’intera frase, fino a 300 caratteri. Scrivi solo quello che hai mangiato e bevuto. Se la frase comprende anche operazioni come una pesata o un acquisto, inseriscile separatamente. Per un alimento sconosciuto puoi sempre scrivere tu le calorie oppure chiedere una stima delle sole parole mostrate accanto alla voce.
 
 Passa da **Dispensa** a **Stima AI** per confrontare le porzioni senza altre richieste. L’AI può riunire più alimenti in una voce se sono più di sei. Controlla alimenti e quantità e usa **−** e **+** per correggerle. Se cambi la frase, torni al riconoscimento locale. Se la stima fallisce, l’anteprima locale resta disponibile.
@@ -83,6 +85,8 @@ Nella scheda di un prodotto ci sono i valori, il voto e **Usa per intero**. Con 
 ## Prodotti e voti
 
 In **Prodotti** si cerca per nome, marca o codice a barre nel catalogo, tra i propri e nell’archivio di Open Food Facts. I voti sono cinque: **Mai**, **Solo se serve**, **Ogni tanto**, **Spesso**, **Preferito**. «Mai» toglie il prodotto dai pasti ancora da mangiare e dalle proposte future. Anche i piatti si votano, dalla loro scheda.
+
+**Ti ispira?**, in cima a Prodotti, mostra un prodotto alla volta da votare in fretta: a destra **Mi ispira** (vale «Spesso»), a sinistra **Non mi ispira** (vale «Solo se serve»), in alto **Assolutamente sì** (vale «Preferito»). Ci sono anche i pulsanti, le frecce della tastiera e **Annulla**. **Foto e scheda** apre la pagina del prodotto sul sito del negozio o su Open Food Facts, quando è nota. **Salta** non lascia un voto e il prodotto torna dopo 30 giorni. Compaiono solo prodotti dei tuoi negozi o in casa, senza voto e che si mangiano così come sono: non olio, passata, pasta secca o farine. Si parte da un prodotto per ogni tipo. I tipi che ti ispirano tornano prima con altre marche, gli altri dopo. Il codice è in [deck.ex](lib/dispensa/deck.ex).
 
 **Mai provati, adatti al tuo piano** ordina i prodotti vegani senza voto e senza scorte, rispettando le esclusioni del piano. I prodotti esclusi restano consultabili con la ricerca. Il calcolo è locale:
 

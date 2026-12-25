@@ -157,7 +157,81 @@
               Chiedi una stima all’AI
           <% end %>
         </button>
+        <button
+          :if={@preview == :local and is_nil(@scan)}
+          type="button"
+          class="chip"
+          phx-click="scan"
+          phx-value-row={item.n}
+          disabled={@busy != nil}
+        >
+          Cerca con il codice a barre
+        </button>
         <small :if={@ai} class="muted">Invio a OpenAI solo queste parole.</small>
+      </div>
+      <div
+        :if={item.type == :food and @preview == :local and swappable?(item) and is_nil(@scan)}
+        class="explain"
+      >
+        <button
+          type="button"
+          class="chip quiet"
+          phx-click="scan"
+          phx-value-row={item.n}
+          disabled={@busy != nil}
+        >
+          È una confezione? Usa il codice a barre
+        </button>
+      </div>
+      <div :if={@scan && @scan.n == item.n && @preview == :local} class="explain">
+        <form id="codice" class="fields" phx-submit="scan-code">
+          <label>
+            Codice a barre
+            <input
+              name="code"
+              value={@scan.code}
+              inputmode="numeric"
+              maxlength="24"
+              autocomplete="off"
+              phx-mounted={Phoenix.LiveView.JS.focus()}
+            />
+          </label>
+          <button class="secondary small" disabled={@scan.topic != nil}>
+            {if @scan.topic, do: "Cerco…", else: "Cerca"}
+          </button>
+          <button type="button" class="text-btn" phx-click="scan-close">Annulla</button>
+        </form>
+        <small :if={is_nil(@scan.draft)} class="muted" role="status">
+          Se non è nel catalogo lo chiedo a Open Food Facts. Invio solo il codice.
+        </small>
+        <form :if={draft = @scan.draft} id="trovato" class="stack" phx-submit="scan-use">
+          <p>
+            <b>{draft["name"]}</b>
+            <small>{found_note(draft)}</small>
+          </p>
+          <div class="fields">
+            <label>
+              Quantità
+              <input
+                name="qty"
+                inputmode="decimal"
+                maxlength="7"
+                value={fmt(amount(assigns, item.n, draft))}
+              />
+            </label>
+            <label>
+              Unità
+              <select name="unit" required>
+                <option value="g" selected={draft["unit"] != "ml"}>grammi</option>
+                <option value="ml" selected={draft["unit"] == "ml"}>millilitri</option>
+              </select>
+            </label>
+          </div>
+          <button class="primary small" phx-disable-with="Un momento…">È lui, usalo</button>
+          <small class="muted">
+            {draft["reason"]} Lo salvo solo tra i tuoi prodotti: non entra nelle proposte.
+          </small>
+        </form>
       </div>
       <form
         :if={item.type == :unknown and @form == item.text}
@@ -236,7 +310,7 @@
     </p>
   </div>
 
-  <div :if={ready?(@items)} class="act">
+  <div :if={ready?(@items) and is_nil(@scan)} class="act">
     <button
       type="button"
       class="primary wide"
