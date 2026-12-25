@@ -67,6 +67,32 @@ defmodule Dispensa.Discovery.Ranking do
     |> vary()
   end
 
+  @doc """
+  How many points out of 100 `other` is ahead of `food`, on nutrition alone and
+  with the same weights. Only the values both labels declare count, so a missing
+  one never makes a product look better or worse. Nil without protein or energy.
+  """
+  def lead(other, food, targets, goal) do
+    weights = weights(targets)
+
+    parts =
+      for {key, value} <- [
+            protein: &density(&1, "protein"),
+            fiber: &density(&1, "fiber"),
+            salt: &salt/1,
+            energy: &energy(&1, goal)
+          ],
+          a = value.(other),
+          b = value.(food),
+          a != :none,
+          do: {key, a - b}
+
+    if List.keymember?(parts, :protein, 0) do
+      total = Enum.sum(for {key, _} <- parts, do: weights[key])
+      Enum.sum(for {key, gap} <- parts, do: gap * weights[key]) / total * 100
+    end
+  end
+
   defp evaluate(food, recipe, targets, goal, voted) do
     {taste, liked} = taste(food, voted)
 

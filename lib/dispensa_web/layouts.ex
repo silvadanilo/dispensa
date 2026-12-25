@@ -4,7 +4,7 @@ defmodule DispensaWeb.Layouts do
   # Static files can outlive a deployment in browser and proxy caches.
   # Build the URLs from the shipped bytes, even without an asset bundler.
   for name <-
-        ~w(app.css today.css talk.css week.css lists.css pages.css imports.css theme.js capture.js app.js) do
+        ~w(app.css today.css talk.css week.css lists.css pages.css imports.css theme.js capture.js scan.js app.js) do
     path = Path.expand("../../priv/static/" <> name, __DIR__)
     @external_resource path
     digest =
@@ -53,6 +53,8 @@ defmodule DispensaWeb.Layouts do
         <script defer src={asset("vendor/phoenix_live_view.min.js")}>
         </script>
         <script defer src={asset("capture.js")}>
+        </script>
+        <script defer src={asset("scan.js")}>
         </script>
         <script defer src={asset("app.js")}>
         </script>
