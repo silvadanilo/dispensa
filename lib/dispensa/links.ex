@@ -205,6 +205,14 @@ defmodule Dispensa.Links do
         _ -> %{}
       end
 
+    # A code found somewhere in the page can be the one of a suggested product.
+    {draft, found} =
+      cond do
+        is_nil(draft["guessed"]) -> {draft, found}
+        akin?(draft["name"], found["name"]) -> {Map.put(draft, "joined", true), found}
+        true -> {Map.delete(draft, "barcode"), %{}}
+      end
+
     label = one_label(draft, found)
 
     draft =
@@ -222,7 +230,7 @@ defmodule Dispensa.Links do
           else: {verdict, reason}
 
       {verdict, reason} =
-        if verdict == "compatible" and draft["cut"],
+        if verdict == "compatible" and (draft["cut"] || draft["joined"]),
           do:
             {"review",
              "La lista degli ingredienti potrebbe non essere quella giusta o completa. Controllala sulla confezione."},
@@ -278,6 +286,21 @@ defmodule Dispensa.Links do
     Map.put(draft, "missing", missing(draft))
   end
 
+  # At least half of the words of the shorter name.
+  defp akin?(a, b) when is_binary(a) and is_binary(b) do
+    [short, long] =
+      [a, b]
+      |> Enum.map(fn name ->
+        ~r/[\p{L}\d]{3,}/u |> Regex.scan(String.downcase(name)) |> List.flatten() |> MapSet.new()
+      end)
+      |> Enum.sort_by(&MapSet.size/1)
+
+    MapSet.size(short) > 0 and
+      2 * MapSet.size(MapSet.intersection(short, long)) >= MapSet.size(short)
+  end
+
+  defp akin?(_, _), do: false
+
   # All the values from one source: the first when its macros are complete, then
   # the second. Two halves could describe a product that does not exist. Every
   # key is present, so that a merge also clears what the other source said.
@@ -307,7 +330,7 @@ defmodule Dispensa.Links do
 
   @doc "What a page says of its product. Missing values are absent or nil."
   def read(html, url) do
-    product = html |> data() |> Enum.find(&product?/1) || %{}
+    product = main_product(html)
     text = text(html)
     title = first([product["name"], meta(html, "og:title"), heading(html), title(html)])
     # A page that declares no product is trusted only for its written label.
@@ -321,16 +344,16 @@ defmodule Dispensa.Links do
       %{
         "name" => name && String.slice(name, 0, 90),
         "brand" => product["brand"] |> brand() |> own_brand(store(url)) |> String.slice(0, 80),
-        "barcode" => code(product, html, url),
         "store" => store(url),
         "pack" => pack([product["weight"], name, heading(html), title(html)]),
         "ingredients" => list,
         "cut" => if(not whole?, do: true)
       }
       |> Map.merge(label)
+      |> Map.merge(code(product, html, url))
       |> gluten()
     else
-      %{"barcode" => code(%{}, html, url), "store" => store(url)}
+      %{} |> code(html, url) |> Map.put("store", store(url))
     end
   end
 
@@ -374,6 +397,17 @@ defmodule Dispensa.Links do
 
   defp flatten(_, _), do: []
 
+  # With several products declared, the one that the page itself is named after.
+  defp main_product(html) do
+    products = html |> data() |> Enum.filter(&product?/1)
+
+    case Enum.uniq_by(products, &(is_binary(&1["name"]) && tidy(&1["name"]))) do
+      [] -> %{}
+      [_] -> hd(products)
+      _ -> Enum.find(products, %{}, &akin?(&1["name"], heading(html) || title(html)))
+    end
+  end
+
   defp product?(%{"@type" => type}),
     do:
       type |> List.wrap() |> Enum.any?(&(&1 in ["Product", "ProductGroup", "IndividualProduct"]))
@@ -411,8 +445,14 @@ defmodule Dispensa.Links do
         _ -> nil
       end
 
-    Enum.find_value(declared, &Barcode.normalize/1) || barcode(url) ||
-      if(match?([_], named), do: hd(named)) || written
+    sure = Enum.find_value(declared, &Barcode.normalize/1) || barcode(url)
+    guess = if(match?([_], named), do: hd(named)) || written
+
+    cond do
+      sure -> %{"barcode" => sure}
+      guess -> %{"barcode" => guess, "guessed" => true}
+      true -> %{"barcode" => nil}
+    end
   end
 
   defp to_text(value) when is_integer(value), do: Integer.to_string(value)

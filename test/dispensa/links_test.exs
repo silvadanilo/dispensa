@@ -113,6 +113,27 @@ defmodule Dispensa.LinksTest do
     refute draft["kcal"]
   end
 
+  test "a barcode found elsewhere in the page is only a hint" do
+    page = @page |> String.replace(~s(,"gtin13":"4006381333931"), "") |> String.replace(@row, "")
+    page = page <> "<h2>Consigliato</h2><p>EAN: 4006381333931</p>"
+    off = fn name -> fn _ -> {:ok, %{"name" => name, "ingredients" => "Ceci, sale"}} end end
+
+    {:ok, draft} = Links.lookup(@url, page(page), off.("Hummus classico"))
+    refute draft["barcode"]
+    assert %{"ingredients" => "", "verdict" => "review"} = draft
+
+    {:ok, draft} = Links.lookup(@url, page(page), off.("La crema di prova"))
+    assert %{"barcode" => "4006381333931", "ingredients" => "Ceci, sale"} = draft
+    assert %{"joined" => true, "verdict" => "review"} = draft
+  end
+
+  test "among several declared products the page names its own" do
+    other = ~s({"@type":"Product","name":"Hummus classico","gtin13":"8002114990026"},)
+    html = String.replace(@page, ~s({"@graph":[), ~s({"@graph":[) <> other)
+    {:ok, draft} = Links.lookup(@url, page(html), &nothing/1)
+    assert %{"name" => "Crema di prova", "barcode" => "4006381333931"} = draft
+  end
+
   test "a later barcode never mixes two products" do
     draft = %{
       "link" => @url,
