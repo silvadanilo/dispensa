@@ -76,8 +76,17 @@ defmodule DispensaWeb.ProductsLive do
      socket
      |> assign(view: view, band: band, query: query, shop: shop, limit: @page, found: [])
      |> Board.reload()
-     |> archive(0)}
+     |> archive(0)
+     |> start_draft(params["nuovo"])}
   end
+
+  # From «Lo compro?», with the code already read on the pack.
+  defp start_draft(%{assigns: %{draft: nil}} = socket, code) when is_binary(code) do
+    code = Barcode.normalize(code)
+    if code && connected?(socket), do: socket |> draft(%{}) |> look_up(code), else: socket
+  end
+
+  defp start_draft(socket, _), do: socket
 
   # ------------------------------------------------------------------ load
 

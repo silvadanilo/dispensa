@@ -86,6 +86,18 @@ La lista parte da oggi e arriva a quattro giorni, a sette o a domenica. Un prodo
 
 Nella scheda di un prodotto ci sono i valori, il voto e **Usa per intero**. Con la spunta, quando il prodotto entra in un piatto si finisce tutta la confezione. È spenta in partenza e non compare per prodotti personali, confezioni senza peso noto, troppo grandi o incompatibili con la dose del piatto. Per esempio, il menù usa 10 ml di salsa di soia anche se la bottiglia è da 150 ml. [Regole e limiti](docs/CUCINA_CON_LE_SCORTE.md#usa-per-intero).
 
+### Lo compro?
+
+In **Spesa → Lo compro?** inquadri il codice a barre di un prodotto davanti allo scaffale, oppure scrivi le cifre. La lettura avviene sul telefono: nessuna immagine viene salvata o inviata. Dove il browser non ha un lettore proprio, per esempio su iPhone, i codici EAN e UPC si decodificano in [scan.js](priv/static/scan.js).
+
+La risposta dice:
+
+- **Se è vegano**, e da dove lo sappiamo: marchio, scritta sulla confezione o ingredienti. Se un prodotto manca nel catalogo, a Open Food Facts arriva solo il codice. Un’origine incerta resta «da controllare».
+- **Quanto è adatto al tuo piano**: quanto pesa una porzione sulla giornata e dove si colloca fra i prodotti dello stesso tipo. Il confronto usa i pesi di proteine, fibre, sale e densità calorica della [classifica](#prodotti-e-voti) e solo i valori presenti in entrambe le schede. Servono almeno 8 punti su 100 per dire che uno è migliore. Un prodotto votato «Spesso» o «Preferito» resta un sì.
+- **Se nello stesso negozio c’è di meglio**: fino a tre prodotti vegani dello stesso tipo, utilizzabili nei menù, non votati «Mai» o «Solo se serve» e senza ingredienti da evitare. Contano solo quelli che risultano in vendita nel negozio scelto, più quelli appena inquadrati. Per gran parte del catalogo il negozio è sconosciuto, e la pagina lo dice.
+
+Guardare un prodotto non cambia nulla. **Lo prendo** lo mette nel carrello della lista, che entra in casa con «Spesa fatta». Il codice è in [shelf.ex](lib/dispensa/shelf.ex).
+
 ## Prodotti e voti
 
 In **Prodotti** si cerca per nome, marca o codice a barre nel catalogo, tra i propri e nell’archivio di Open Food Facts. I voti sono cinque: **Mai**, **Solo se serve**, **Ogni tanto**, **Spesso**, **Preferito**. «Mai» toglie il prodotto dai pasti ancora da mangiare e dalle proposte future. Anche i piatti si votano, dalla loro scheda.

@@ -138,6 +138,12 @@ defmodule DispensaWeb.ShopLive do
     |> suggest()
   end
 
+  defp shelf_path(shop) do
+    if shop in Dispensa.Stores.retailers(),
+      do: "/compro?" <> URI.encode_query(negozio: shop),
+      else: "/compro"
+  end
+
   defp groups(rows) do
     rows
     |> Enum.group_by(& &1.info.band)

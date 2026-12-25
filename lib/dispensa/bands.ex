@@ -235,7 +235,8 @@ defmodule Dispensa.Bands do
   end
 
   defp by_macros(%{"kcal" => kcal, "protein" => protein, "carbs" => carbs, "fat" => fat})
-       when is_number(kcal) and kcal > 0 do
+       when is_number(kcal) and kcal > 0 and is_number(protein) and is_number(carbs) and
+              is_number(fat) do
     cond do
       protein * 4 / kcal >= 0.25 and protein >= 8 -> "P"
       kcal < 60 -> "V"
