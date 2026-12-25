@@ -49,7 +49,7 @@ Con **Solo quello che ho in casa** l’elenco e le frecce usano soltanto le scor
 
 Con **Solo questi negozi**, le alternative di **Oggi** e **Inventa un piatto** usano prodotti di altri negozi solo se le scorte bastano. Tengono da parte le quantità previste per gli altri pasti dei prossimi 14 giorni e contano anche il pranzo collegato a una cena doppia. In **Spesa**, per sostituire un prodotto in più piatti, le scorte devono bastare per tutte le porzioni della lista, tenendo conto delle scadenze confermate.
 
-**Cucino doppio** mette la stessa cena nel pranzo del giorno dopo. **Mangiato** segna il pasto nel diario e scala le scorte.
+**Cucino doppio** mette la stessa cena nel pranzo del giorno dopo. Se poi cambi la cena, cambia anche quel pranzo. Se la togli perché mangi fuori o la salti, torna il pranzo di prima. **Mangiato** segna il pasto nel diario e scala le scorte.
 
 **Ho 15 minuti** dice quanto tempo c’è davvero: 5, 15 o 30 minuti, nessun limite, **Fuori** o **Salto**. Con 5 minuti ci stanno anche i piatti che si cuociono quasi da soli, come pasta di lenticchie, ratatouille e tempeh: sono a tavola entro 15 minuti, ma non ci sono verdure da pulire. Con 15 minuti ci sta anche la pasta di grano. Vale solo per quel giorno, per ogni settimana in quel giorno o sempre. Se il piatto non ci sta, ne arriva un altro. Se niente rispetta quel tempo, il pasto resta vuoto e la schermata lo spiega.
 
@@ -60,6 +60,10 @@ Dopo un extra o un pasto lasciato a metà, l’app può proporre di alleggerire 
 ## Il pulsante +
 
 In **+ → Cosa è successo?** puoi scrivere o dettare anche più cose insieme. [Happened](lib/dispensa/happened.ex) riconosce cibi fuori menù, prodotti finiti o comprati, peso, pasti saltati o mangiati fuori e cose da comprare. Mentre scrivi mostra un’anteprima basata sul catalogo e su una [tabella di porzioni comuni](priv/common_foods.json). Il riconoscimento del testo è locale. Le porzioni comuni sono stime.
+
+- **Giorni.** «Sabato mangio fuori» vale per il prossimo sabato, «sabato ho mangiato fuori» per l’ultimo. Vanno bene anche «dopodomani», «l’altro ieri», «lunedì scorso» e «lunedì prossimo». La frase intera vale per un solo giorno.
+- **Quello che non hai mangiato.** «Non ho fatto colazione» e «stasera non mangio» segnano il pasto come saltato. «Ieri ho saltato la cena» e «ieri a pranzo ho mangiato fuori» correggono un giorno passato, se quel pasto non è già registrato. Le altre frasi con «non» restano da chiarire: l’app non registra cibo.
+- **Parti.** «Ho mangiato metà del pranzo» registra e toglie da casa metà delle quantità. «Buttato metà del tempeh», «finito un pacco di riso» e «buttati 100 g di funghi» tolgono solo quella parte. «Finito il tempeh» porta la scorta a zero.
 
 Se un cibo confezionato manca o viene scambiato per uno generico, tocca **Cerca con il codice a barre** sotto la voce, oppure scrivi il codice nella frase («2 x 80417927»). Il prodotto si cerca prima nel catalogo e poi su Open Food Facts, a cui arriva solo il codice. Dopo la tua conferma resta tra i tuoi prodotti e la volta dopo basta il nome: «focaccelle» indica quelle che hai salvato e non più un trancio di focaccia.
 
@@ -83,9 +87,25 @@ La lista parte da oggi e arriva a quattro giorni, a sette o a domenica. Un prodo
 
 Nella scheda di un prodotto ci sono i valori, il voto e **Usa per intero**. Con la spunta, quando il prodotto entra in un piatto si finisce tutta la confezione. È spenta in partenza e non compare per prodotti personali, confezioni senza peso noto, troppo grandi o incompatibili con la dose del piatto. Per esempio, il menù usa 10 ml di salsa di soia anche se la bottiglia è da 150 ml. [Regole e limiti](docs/CUCINA_CON_LE_SCORTE.md#usa-per-intero).
 
+### Lo compro?
+
+In **Spesa → Lo compro?** inquadri il codice a barre di un prodotto davanti allo scaffale, oppure scrivi le cifre. La lettura avviene sul telefono: nessuna immagine viene salvata o inviata. Dove il browser non ha un lettore proprio, per esempio su iPhone, i codici EAN e UPC si decodificano in [scan.js](priv/static/scan.js).
+
+La risposta dice:
+
+- **Se è vegano**, e da dove lo sappiamo: marchio, scritta sulla confezione o ingredienti. Se un prodotto manca nel catalogo, a Open Food Facts arriva solo il codice. Un’origine incerta resta «da controllare».
+- **Quanto è adatto al tuo piano**: quanto pesa una porzione sulla giornata e dove si colloca fra i prodotti dello stesso tipo. Il confronto usa i pesi di proteine, fibre, sale e densità calorica della [classifica](#prodotti-e-voti) e solo i valori presenti in entrambe le schede. Servono almeno 8 punti su 100 per dire che uno è migliore. Un prodotto votato «Spesso» o «Preferito» resta un sì.
+- **Se nello stesso negozio c’è di meglio**: fino a tre prodotti vegani dello stesso tipo, utilizzabili nei menù, non votati «Mai» o «Solo se serve» e senza ingredienti da evitare. Contano solo quelli che risultano in vendita nel negozio scelto, più quelli appena inquadrati. Per gran parte del catalogo il negozio è sconosciuto, e la pagina lo dice.
+
+Guardare un prodotto non cambia nulla. **Lo prendo** lo mette nel carrello della lista, che entra in casa con «Spesa fatta». Il codice è in [shelf.ex](lib/dispensa/shelf.ex).
+
 ## Prodotti e voti
 
 In **Prodotti** si cerca per nome, marca o codice a barre nel catalogo, tra i propri e nell’archivio di Open Food Facts. I voti sono cinque: **Mai**, **Solo se serve**, **Ogni tanto**, **Spesso**, **Preferito**. «Mai» toglie il prodotto dai pasti ancora da mangiare e dalle proposte future. Anche i piatti si votano, dalla loro scheda.
+
+Per aggiungere un prodotto che manca incolla il link della sua pagina nella ricerca, oppure in **Aggiungi un prodotto → Oppure il link della sua pagina**. Con l’app installata su Android puoi anche usare **Condividi → Dispensa** dal browser. Dispensa legge nome, marca, confezione, codice a barre, ingredienti e valori per 100 g, li completa con Open Food Facts quando trova il codice e dice cosa manca. Dopo la conferma del proprietario il prodotto entra **nel catalogo, per tutti gli account**. Quello che aggiungono gli altri account resta tra i loro prodotti. I ruoli per far aggiungere anche altri sono tra le [funzioni da fare](docs/DA_FARE.md). Alcuni siti (oggi Tigros, Bennet, Carrefour, Esselunga) non lasciano leggere la pagina: restano il codice a barre o il nome scritti nell’indirizzo, il resto si completa a mano. Il server apre solo indirizzi pubblici HTTPS e invia solo l’indirizzo.
+
+Nel catalogo entra solo ciò che è vegano: lista di ingredienti di Open Food Facts riconosciuta, nome che lo dice, oppure la conferma del proprietario che è scritto sulla confezione. Gli ingredienti letti dal testo di un negozio chiedono sempre quella conferma. Quello che non entra si salva tra i prodotti personali. Con valori incoerenti il prodotto si usa a mano ma non nei menù automatici. Il proprietario può correggere la scheda con **Correggi la scheda**. Il codice è in [links.ex](lib/dispensa/links.ex) e [added.ex](lib/dispensa/discovery/added.ex).
 
 **Ti ispira?**, in cima a Prodotti, mostra un prodotto alla volta da votare in fretta: a destra **Mi ispira** (vale «Spesso»), a sinistra **Non mi ispira** (vale «Solo se serve»), in alto **Assolutamente sì** (vale «Preferito»). Ci sono anche i pulsanti, le frecce della tastiera e **Annulla**. **Foto e scheda** apre la pagina del prodotto sul sito del negozio o su Open Food Facts, quando è nota. **Salta** non lascia un voto e il prodotto torna dopo 30 giorni. Compaiono solo prodotti dei tuoi negozi o in casa, senza voto e che si mangiano così come sono: non olio, passata, pasta secca o farine. Si parte da un prodotto per ogni tipo. I tipi che ti ispirano tornano prima con altre marche, gli altri dopo. Il codice è in [deck.ex](lib/dispensa/deck.ex).
 
@@ -126,7 +146,7 @@ Più in basso ci sono le medie degli ultimi sette giorni e i piatti che tornano 
 
 Per tutti gli account, i menù, le sostituzioni automatiche, i prodotti consigliati e la consulenza seguono la stessa regola vegana. Voti, scorte e preferenze di negozio non possono disattivarla. Le importazioni condivise verificano anche le indicazioni discordanti sul nome del prodotto e sull’origine degli ingredienti. Questi controlli dipendono dai dati disponibili e non certificano la ricetta reale.
 
-In **Prodotti → Aggiungi un tuo prodotto** è possibile salvare qualsiasi alimento, anche senza una lista degli ingredienti o con un avviso di Open Food Facts. Servono i valori di base per calcolare i totali. Le aggiunte personali si possono usare per comporre o modificare un pasto e restano disponibili nel diario, nelle scorte e nella lista della spesa. Non diventano proposte automatiche, neanche con un voto alto.
+In **Prodotti → Aggiungi un prodotto** è possibile salvare qualsiasi alimento, anche senza una lista degli ingredienti o con un avviso di Open Food Facts. Servono i valori di base per calcolare i totali. Le aggiunte personali si possono usare per comporre o modificare un pasto e restano disponibili nel diario, nelle scorte e nella lista della spesa. Non diventano proposte automatiche, neanche con un voto alto.
 
 I valori derivano dai prodotti e dalle quantità selezionate. I tempi sono indicativi e le dosi non sono state provate in cucina una per una. Controlla istruzioni, allergeni e scadenze sulle confezioni.
 

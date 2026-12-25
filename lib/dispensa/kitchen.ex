@@ -158,8 +158,6 @@ defmodule Dispensa.Kitchen do
   def schedule(body, week, foods, recipes, weekly_changes, exception_changes, today) do
     recurring = body["weekly_modes"] || %{}
     weekly = change_modes(recurring, weekly_changes, %{})
-    saved = body["weeks"][week]["modes"] || %{}
-    dated = change_modes(saved, exception_changes, meals(body, week))
 
     {next, weeks} =
       if recurring == weekly do
@@ -167,14 +165,23 @@ defmodule Dispensa.Kitchen do
       else
         first = week_id(today)
         future = for {id, _} <- body["weeks"], id >= first, do: id
-        {Map.put(body, "weekly_modes", weekly), future}
+        {body |> Map.put("weekly_modes", weekly) |> keep_past_times(body, today), future}
       end
+
+    # «Ogni giorno» clears the exceptions of the days to come, not of those gone.
+    gone = if today, do: Date.diff(today, Date.from_iso8601!(week)), else: 0
+
+    exception_changes =
+      Map.reject(exception_changes, fn {{day, _}, mode} -> mode == "inherit" and day < gone end)
+
+    saved = next["weeks"][week]["modes"] || %{}
+    dated = change_modes(saved, exception_changes, meals(body, week))
 
     {next, weeks} =
       if saved == dated do
         {next, weeks}
       else
-        plan = body["weeks"][week] || empty_week(week)
+        plan = next["weeks"][week] || empty_week(week)
         {put_in(next, ["weeks", week], Map.put(plan, "modes", dated)), [week | weeks]}
       end
 
@@ -205,6 +212,55 @@ defmodule Dispensa.Kitchen do
         {:error, {:unavailable, k}} -> {:halt, {:error, {:unavailable, id, k}}}
       end
     end)
+  end
+
+  @doc """
+  The usual week holds from today on. A lunch that becomes «Salto» was not
+  skipped last month too: the days already gone keep what was true in `before`,
+  because the averages of the diary depend on it.
+  """
+  def keep_past_times(body, _, nil), do: body
+
+  def keep_past_times(body, before, today) do
+    weeks =
+      Map.new(body["weeks"], fn {id, plan} ->
+        gone = Date.diff(today, Date.from_iso8601!(id))
+
+        modes =
+          for {day, _} = k <- @keys,
+              day < gone,
+              mode = meal_mode(before, id, k),
+              now = meal_mode(body, id, k),
+              mode != now and (Times.closed?(mode) or Times.closed?(now)),
+              into: plan["modes"] || %{},
+              do: {key(k), mode}
+
+        {id, if(modes == (plan["modes"] || %{}), do: plan, else: Map.put(plan, "modes", modes))}
+      end)
+
+    Map.put(body, "weeks", weeks)
+  end
+
+  @doc """
+  Say afterwards that a meal of a day gone by was skipped or eaten out. Its dish
+  goes, and nothing else is composed. What was logged does not change.
+  """
+  def missed(body, date, slot, value) when value in ~w(out skip) do
+    {week, k} = place({date, slot})
+
+    cond do
+      is_nil(body["weeks"][week]) ->
+        {:error, "Di quel giorno non ho il menù."}
+
+      meals(body, week)[k]["done"] ->
+        {:error, "Quel pasto è già segnato: prima togli la spunta."}
+
+      true ->
+        plan = body["weeks"][week]
+        modes = Map.put(plan["modes"] || %{}, k, value)
+        plan = Map.merge(plan, %{"meals" => Map.delete(plan["meals"], k), "modes" => modes})
+        {:ok, put_in(body, ["weeks", week], plan)}
+    end
   end
 
   defp editable?(meal), do: !meal["done"] and !meal["pin"]
@@ -265,7 +321,7 @@ defmodule Dispensa.Kitchen do
       for {id, plan} <- body["weeks"],
           plan =
             if(id >= week_id(today) and only in [nil, id],
-              do: reset(plan, id, body, today),
+              do: reset(plan, id, body, today, only),
               else: plan
             ),
           into: %{},
@@ -274,13 +330,16 @@ defmodule Dispensa.Kitchen do
     Map.put(body, "weeks", weeks)
   end
 
-  defp reset(plan, id, body, today) do
+  defp reset(plan, id, body, today, only) do
     first_day = Date.diff(today, Date.from_iso8601!(id))
 
     kept =
       Map.filter(plan["meals"], fn {key, meal} ->
-        String.to_integer(String.first(key)) < first_day or not editable?(meal) or
-          cooked?(body, meal["ready"])
+        String.to_integer(String.first(key)) < first_day or meal["done"] == true or
+          if(is_binary(meal["ready"]),
+            do: stays?(body, meal["ready"], today, only),
+            else: not editable?(meal)
+          )
       end)
 
     plan
@@ -288,12 +347,53 @@ defmodule Dispensa.Kitchen do
     |> Map.delete("tried")
   end
 
-  defp cooked?(body, source) when is_binary(source) do
-    [week, key] = String.split(source, "/", parts: 2)
-    meals(body, week)[key]["done"] == true
+  # A second portion follows the meal it is cooked with: eaten, pinned, of a day
+  # already gone or of another week, that one is not composed again.
+  defp stays?(body, source, today, only) do
+    {date, meal} = source(body, source)
+
+    is_map(meal) and
+      (not editable?(meal) or Date.before?(date, today) or only not in [nil, week_id(date)])
   end
 
-  defp cooked?(_, _), do: false
+  defp source(body, source) do
+    [week, key] = String.split(source, "/", parts: 2)
+    day = String.to_integer(String.first(key))
+    {Date.add(Date.from_iso8601!(week), day), meals(body, week)[key]}
+  end
+
+  @doc """
+  Keep the second portions true. When the meal they were to be cooked with has
+  another dish, they follow it. When nobody cooks it any more, because the person
+  eats out or had a pizza, the lunch gets back the dish it had, or stays empty
+  to be composed. A lunch already eaten, or of a day before today, does not change.
+  """
+  def follow_doubles(body, recipes, today) do
+    for {week, plan} <- body["weeks"] || %{},
+        {key, %{"ready" => source} = lunch} when is_binary(source) <- plan["meals"] || %{},
+        lunch["done"] != true,
+        not Date.before?(elem(source(body, "#{week}/#{key}"), 0), today),
+        reduce: body do
+      body ->
+        {_, meal} = source(body, source)
+        path = ["weeks", week, "meals"]
+
+        cond do
+          is_map(meal) and meal["id"] == lunch["id"] ->
+            body
+
+          is_map(meal) and not Extras.free?(meal) ->
+            second = Map.merge(lunch, %{"id" => meal["id"], "items" => items(meal, recipes)})
+            put_in(body, path ++ [key], second)
+
+          map_size(lunch["was"] || %{}) > 0 ->
+            put_in(body, path ++ [key], lunch["was"])
+
+          true ->
+            update_in(body, path, &Map.delete(&1, key))
+        end
+    end
+  end
 
   @doc "Retry empty slots in a saved week, keeping every existing meal and all previous days."
   def fill_missing(body, week, foods, recipes, today) do

@@ -18,6 +18,7 @@ defmodule DispensaWeb.ProductsLive do
     Discovery,
     Finder,
     Kitchen,
+    Links,
     Nutrients,
     Plan,
     Planner,
@@ -25,6 +26,7 @@ defmodule DispensaWeb.ProductsLive do
     Product
   }
 
+  alias Dispensa.Discovery.Added
   alias Dispensa.Discovery.{Amazon, Archive, Ranking}
   alias Dispensa.Stores
   alias DispensaWeb.{Board, ProductParts}
@@ -76,8 +78,32 @@ defmodule DispensaWeb.ProductsLive do
      socket
      |> assign(view: view, band: band, query: query, shop: shop, limit: @page, found: [])
      |> Board.reload()
-     |> archive(0)}
+     |> archive(0)
+     |> shared(params)
+     |> start_draft(params["nuovo"])}
   end
+
+  # A page sent here with «Condividi» of the phone. The address leaves the
+  # history at once, so that going back does not read the page again.
+  defp shared(socket, params) do
+    text =
+      Enum.map_join(~w(link testo titolo), "\n", &((is_binary(params[&1]) && params[&1]) || ""))
+
+    url = Links.find(text)
+
+    cond do
+      is_nil(url) or not connected?(socket) -> socket
+      true -> socket |> link(url) |> push_patch(to: "/prodotti", replace: true)
+    end
+  end
+
+  # From «Lo compro?», with the code already read on the pack.
+  defp start_draft(%{assigns: %{draft: nil}} = socket, code) when is_binary(code) do
+    code = Barcode.normalize(code)
+    if code && connected?(socket), do: socket |> draft(%{}) |> look_up(code), else: socket
+  end
+
+  defp start_draft(socket, _), do: socket
 
   # ------------------------------------------------------------------ load
 
@@ -253,8 +279,23 @@ defmodule DispensaWeb.ProductsLive do
   def handle_event(event, params, socket),
     do: {:noreply, act(event, params, socket, socket.assigns)}
 
-  defp act("find", %{"query" => query}, s, a),
-    do: push_patch(s, to: path(a, query: search_term(query)), replace: true)
+  defp act("find", %{"query" => query}, s, a) do
+    term = search_term(query)
+    url = Links.find(query)
+
+    # The Amazon pages are read elsewhere, from their code.
+    if url && not Regex.match?(~r/\A[A-Z0-9]{10}\z/, term),
+      do: s |> link(url) |> push_patch(to: path(a, query: ""), replace: true),
+      else: push_patch(s, to: path(a, query: term), replace: true)
+  end
+
+  defp act("link", %{"url" => text}, s, %{lookup: nil}) do
+    if url = Links.find(text),
+      do: link(s, url),
+      else: put_flash(s, :error, "Incolla l’indirizzo completo, che inizia con https://.")
+  end
+
+  defp act("link", _, s, _), do: s
 
   defp act("clear", _, s, a),
     do: push_patch(s, to: path(a, query: ""), replace: true)
@@ -315,7 +356,20 @@ defmodule DispensaWeb.ProductsLive do
   end
 
   defp act("edit", %{"id" => id}, s, a) do
-    if food = (a.body["foods"] || %{})[id], do: draft(s, food), else: s
+    shared = a.base_foods[id]
+
+    cond do
+      food = (a.body["foods"] || %{})[id] ->
+        draft(s, food)
+
+      a.scope == :home and Added.linked?(shared) ->
+        # What the owner has confirmed on the pack is asked again.
+        verdict = if shared["vegan_claim"], do: "review", else: "compatible"
+        draft(s, Map.merge(shared, %{"link" => shared["source"], "verdict" => verdict}))
+
+      true ->
+        s
+    end
   end
 
   defp act("archive-open", %{"code" => code}, s, %{archive: %{items: items}} = a) do
@@ -351,42 +405,112 @@ defmodule DispensaWeb.ProductsLive do
 
   defp act("save-product", _, s, %{lookup: topic}) when not is_nil(topic), do: s
 
-  defp act("save-product", params, s, %{draft: %{} = draft} = a) do
+  defp act("save-product", params, s, %{draft: %{} = draft}) do
     params = if draft["code"], do: Map.delete(params, "barcode"), else: params
 
     # Only Amazon also exposes the barcode when correcting a saved product.
     base = if draft["asin"], do: Map.delete(draft, "barcode"), else: draft
 
-    with {:ok, food} <- Product.from_form(params, base) do
-      existing =
-        if is_nil(draft["id"]) or (draft["asin"] != nil and food["barcode"] != draft["barcode"]),
-          do: existing(a.foods, food, draft)
-
-      if existing do
-        s
-        |> assign(product: existing, sheet: "product", draft: nil)
-        |> put_flash(:info, "C’è già: ti apro la sua scheda.")
-      else
-        food =
-          Map.merge(food, Map.take(draft, ~w(allergens traces reason asin manufacturer_source)))
-
-        food = if draft["id"], do: Map.put(food, "id", draft["id"]), else: food
-        foods = Map.put(a.body["foods"] || %{}, food["id"], food)
-
-        Board.save(s, Map.put(a.body, "foods", foods),
-          message: "Salvato tra i tuoi prodotti.",
-          assign: [draft: nil, product: food["id"], sheet: "product"]
-        )
-      end
-    else
+    case Product.from_form(params, base) do
+      {:ok, food} when is_map_key(draft, "link") -> share(s, food, draft, params)
+      {:ok, food} -> keep(s, food, draft)
       {:error, message} -> put_flash(s, :error, message)
     end
   end
 
   defp act(event, params, s, a), do: ProductParts.act(event, params, s, a) || s
 
+  # A product read from a link goes to the catalogue only from the owner.
+  defp share(s, food, draft, params) do
+    opts = [owner: s.assigns.scope == :home, claim: params["vegan"] == "yes"]
+
+    case Added.put(food, draft, opts) do
+      {:ok, id} ->
+        text = if draft["id"], do: "Scheda corretta nel catalogo.", else: "Aggiunto al catalogo."
+        shared_product(s, id, text)
+
+      {:known, id} ->
+        shared_product(s, id, "C’è già nel catalogo: ti apro la sua scheda.")
+
+      {:personal, _} when s.assigns.scope != :home ->
+        keep(s, food, draft)
+
+      {:personal, reason} when is_map_key(draft, "id") ->
+        put_flash(s, :error, reason)
+
+      {:personal, reason} ->
+        keep(s, food, draft, "Salvato solo tra i tuoi prodotti. " <> reason)
+
+      {:error, message} ->
+        put_flash(s, :error, message)
+    end
+  end
+
+  defp keep(s, food, draft, message \\ "Salvato tra i tuoi prodotti.") do
+    a = s.assigns
+
+    existing =
+      if is_nil(draft["id"]) or (draft["asin"] != nil and food["barcode"] != draft["barcode"]),
+        do: existing(a.foods, food, draft)
+
+    if existing do
+      s
+      |> assign(product: existing, sheet: "product", draft: nil)
+      |> put_flash(:info, "C’è già: ti apro la sua scheda.")
+    else
+      food =
+        Map.merge(food, Map.take(draft, ~w(allergens traces reason asin manufacturer_source)))
+
+      food = if draft["id"], do: Map.put(food, "id", draft["id"]), else: food
+      foods = Map.put(a.body["foods"] || %{}, food["id"], food)
+
+      Board.save(s, Map.put(a.body, "foods", foods),
+        message: message,
+        assign: [draft: nil, product: food["id"], sheet: "product"]
+      )
+    end
+  end
+
   defp draft(s, draft),
     do: assign(s, draft: draft, draft_rev: s.assigns.draft_rev + 1, lookup: nil, sheet: "new")
+
+  defp link(s, url) do
+    if id = s |> addable() |> Links.known(url) do
+      s
+      |> assign(product: id, draft: nil, lookup: nil, sheet: "product")
+      |> put_flash(:info, "C’è già: ti apro la sua scheda.")
+    else
+      late = "La pagina non risponde. Puoi cercare il codice a barre o scrivere i valori."
+
+      s
+      |> clear_flash()
+      |> draft(%{"link" => url, "source" => url, "store" => Links.store(url)})
+      |> ask(&Dispensa.LinkWorker.new(%{"url" => url, "topic" => &1}), late, 28_000)
+    end
+  end
+
+  # The owner can bring to the catalogue also what is already among the personal
+  # products, for example a product scanned before the catalogue had it.
+  defp addable(%{assigns: %{scope: :home, foods: foods}}),
+    do: Map.reject(foods, fn {id, _} -> String.starts_with?(id, "my-") end)
+
+  defp addable(s), do: s.assigns.foods
+
+  # Ask beside the page: the answer comes back on a topic of its own.
+  defp ask(s, job, late, wait) do
+    topic = Product.uid()
+    Phoenix.PubSub.subscribe(Dispensa.PubSub, topic)
+
+    case Oban.insert(job.(topic)) do
+      {:ok, _} ->
+        Process.send_after(self(), {:preview, topic, {:error, late}}, wait)
+        assign(s, lookup: topic)
+
+      _ ->
+        Phoenix.PubSub.unsubscribe(Dispensa.PubSub, topic)
+        put_flash(s, :error, "La ricerca non è disponibile ora. Puoi scrivere i valori a mano.")
+    end
+  end
 
   defp look_up(s, code) do
     topic = Product.uid()
@@ -399,7 +523,13 @@ defmodule DispensaWeb.ProductsLive do
         late = {:error, "Open Food Facts non risponde. Puoi scrivere i valori dall’etichetta."}
         Process.send_after(self(), {:preview, topic, late}, 15_000)
         code = Barcode.normalize(code) || draft["barcode"]
-        assign(s, lookup: topic, draft: Map.put(draft, "barcode", code))
+
+        draft =
+          if draft["link"],
+            do: Links.searching(draft, code),
+            else: Map.put(draft, "barcode", code)
+
+        assign(s, lookup: topic, draft: draft)
 
       _ ->
         Phoenix.PubSub.unsubscribe(Dispensa.PubSub, topic)
@@ -435,27 +565,8 @@ defmodule DispensaWeb.ProductsLive do
   def handle_info(_, s), do: {:noreply, s}
 
   # The checks passed: the product is now in the catalogue for everybody.
-  defp found(s, {:catalog, id}) do
-    s = s |> assign(base_foods: Discovery.current().foods) |> Board.reload()
-    item = s.assigns.base_foods[id]
-
-    known =
-      item &&
-        Enum.find_value(s.assigns.foods, fn {key, food} ->
-          if key == id or (is_binary(item["barcode"]) and food["barcode"] == item["barcode"]),
-            do: key
-        end)
-
-    if known do
-      s
-      |> assign(product: known, draft: nil, sheet: "product")
-      |> put_flash(:info, "Ha passato i controlli: ora è nel catalogo.")
-    else
-      s
-      |> assign(sheet: nil, draft: nil)
-      |> put_flash(:error, "Riapri la pagina per vedere il prodotto.")
-    end
-  end
+  defp found(s, {:catalog, id}),
+    do: shared_product(s, id, "Ha passato i controlli: ora è nel catalogo.")
 
   # A refusal of the shared catalogue never forbids a private entry.
   defp found(s, :blocked) do
@@ -470,6 +581,17 @@ defmodule DispensaWeb.ProductsLive do
     )
   end
 
+  # The barcode of the page may belong to a product that is already here.
+  defp found(%{assigns: %{draft: %{"link" => url} = before}} = s, {:ok, draft}) do
+    if id = s |> addable() |> existing(draft, %{}) do
+      s
+      |> assign(product: id, draft: nil, sheet: "product")
+      |> put_flash(:info, "C’è già: ti apro la sua scheda.")
+    else
+      draft(s, before |> Links.merge(draft) |> Map.put("link", url))
+    end
+  end
+
   defp found(s, {:ok, draft}) do
     before = s.assigns.draft
     same = before["candidate"] == true or before["barcode"] == draft["barcode"]
@@ -479,9 +601,40 @@ defmodule DispensaWeb.ProductsLive do
 
   defp found(s, {:error, message}), do: put_flash(s, :error, message)
 
+  defp shared_product(s, id, message) do
+    s = s |> assign(base_foods: Discovery.current().foods) |> Board.reload()
+    item = s.assigns.base_foods[id]
+
+    known =
+      item &&
+        Enum.find_value(s.assigns.foods, fn {key, food} ->
+          if key == id or (is_binary(item["barcode"]) and food["barcode"] == item["barcode"]),
+            do: key
+        end)
+
+    if known do
+      s
+      |> assign(product: known, draft: nil, sheet: "product")
+      |> put_flash(:info, message)
+    else
+      s
+      |> assign(sheet: nil, draft: nil)
+      |> put_flash(:error, "Riapri la pagina per vedere il prodotto.")
+    end
+  end
+
   # ------------------------------------------------------------------ view
 
   defp views, do: @views
+
+  # What the button promises: the checks on saving decide.
+  defp shareable?(_, %{"verdict" => "blocked"}), do: false
+  defp shareable?(:home, _), do: true
+  defp shareable?(_, _), do: false
+
+  defp also_off(%{"off_source" => _, "closed" => true}), do: ""
+  defp also_off(%{"off_source" => _}), do: " e da Open Food Facts"
+  defp also_off(_), do: ""
 
   defp path(a, changes) do
     values = Map.merge(Map.take(a, [:view, :band, :query, :shop]), Map.new(changes))
@@ -511,15 +664,6 @@ defmodule DispensaWeb.ProductsLive do
   end
 
   # «Altro» stands for a shop nobody knows, and a brand can be its own shop.
-  defp origin(brand, shops) do
-    [brand | shops]
-    |> Enum.flat_map(&String.split(&1 || "", ","))
-    |> Enum.map(&String.trim/1)
-    |> Enum.reject(&(&1 in ["", "Altro"]))
-    |> Enum.uniq_by(&String.downcase/1)
-    |> Enum.join(", ")
-  end
-
   defp empty_text("preferiti"),
     do: "Quando voti «Spesso» o «Preferito» un prodotto, lo ritrovi qui."
 

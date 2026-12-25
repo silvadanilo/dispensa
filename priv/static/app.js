@@ -1205,7 +1205,7 @@ const Swipe = {
 
 const liveSocket = new LiveView.LiveSocket("/live", Phoenix.Socket, {
   params:{_csrf_token:csrf},
-  hooks:{Shell, Swipe, Track, Chart, Chat, Voice, RecipeTimer, ThemePicker, Capture:window.DispensaCapture, PackScan:window.DispensaPackScan}
+  hooks:{Shell, Swipe, Track, Chart, Chat, Voice, RecipeTimer, ThemePicker, Capture:window.DispensaCapture, PackScan:window.DispensaPackScan, Scan:window.DispensaScan}
 })
 liveSocket.connect()
 document.addEventListener('click', event => {

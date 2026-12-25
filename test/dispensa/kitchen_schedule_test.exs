@@ -195,4 +195,40 @@ defmodule Dispensa.KitchenScheduleTest do
     # More time does not throw away a dish that is already chosen.
     assert Kitchen.meals(changed, @week) == Kitchen.meals(week, @week)
   end
+
+  test "a new habit does not rewrite the days already gone" do
+    body = kitchen(["2026-12-14", @week, @holiday])
+    monday = {0, "lunch"}
+
+    assert {:ok, next} = schedule(body, %{monday => "skip", @friday => "skip"}, %{})
+    # Wednesday is today: Monday is gone, Friday is still to come.
+    assert Kitchen.meal_mode(next, "2026-12-14", monday) == "15"
+    assert Kitchen.meal_mode(next, "2026-12-14", @friday) == "15"
+    assert Kitchen.meal_mode(next, @week, monday) == "15"
+    assert Kitchen.meal_mode(next, @week, @friday) == "skip"
+    assert Kitchen.meal_mode(next, @holiday, monday) == "skip"
+
+    # Going back changes the days to come alone.
+    assert {:ok, back} = schedule(next, %{monday => "15", @friday => "15"}, %{})
+    assert Kitchen.exceptions(back, @holiday) == %{}
+    assert Kitchen.meal_mode(back, "2026-12-14", monday) == "15"
+
+    # «Ogni giorno» written from a day of this week, with a Monday out.
+    out = put_in(body, ["weeks", @week, "modes"], %{"0-lunch" => "out", "4-lunch" => "out"})
+    every = fn value -> Map.new(0..6, &{{&1, "lunch"}, value}) end
+
+    assert {:ok, next} =
+             Kitchen.schedule(
+               out,
+               @week,
+               @foods,
+               @recipes,
+               every.("skip"),
+               every.("inherit"),
+               @today
+             )
+
+    assert for(day <- 0..6, do: Kitchen.meal_mode(next, @week, {day, "lunch"})) ==
+             ~w(out 15 skip skip skip skip skip)
+  end
 end

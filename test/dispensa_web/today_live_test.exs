@@ -345,7 +345,8 @@ defmodule DispensaWeb.TodayLiveTest do
     for {scope, exceptions, same_day, others} <- [
           {"once", 1, false, false},
           {"weekday", 0, true, false},
-          {"always", 0, true, true}
+          # The days of this week already gone keep the time they had.
+          {"always", day, true, true}
         ] do
       doc = Kitchen.load(:home)
 

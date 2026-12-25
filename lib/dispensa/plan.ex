@@ -437,6 +437,7 @@ defmodule Dispensa.Plan do
       "weekly_modes" => weekly_modes(plan),
       "stores" => %{"preferred" => plan["stores"], "strict" => plan["only_stores"]}
     })
+    |> Dispensa.Kitchen.keep_past_times(body, today)
     |> budget_to_body(plan["budget"])
   end
 
