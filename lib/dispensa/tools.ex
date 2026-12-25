@@ -8,7 +8,8 @@ defmodule Dispensa.Tools do
   What a dish needs comes from its `"tools"`, when the technique declares them, or
   from its steps. Each need is a list of tools that do the same job: "in
   friggitrice ad aria o in forno" is one need with two answers, and "in padella
-  o in forno" is no need at all, because everybody has a pan.
+  o in forno" is no need at all, because everybody has a pan. Neither is a
+  microwave that only heats what is already cooked: a pan does it as well.
 
   A scale and a freezer are not here: every dish has weights, and no step asks
   to freeze anything.
@@ -30,9 +31,12 @@ defmodule Dispensa.Tools do
     {"frullatore",
      ~r/\b(?:frulla(?:l[oaie]|ne|ndo|re|rl[oaie])?|frullatore|mixer|minipimer)\b/iu},
     {"forno", ~r/(?<!carta )(?<!al )\bforno\b/iu},
-    {"microonde", ~r/\bmicroonde\b/iu},
+    {"microonde", ~r/(?<!da )\bmicroonde\b/iu},
     {"friggitrice", ~r/\bfriggitrice(?: ad aria)?\b/iu}
   ]
+  @heating ~r/\b(?:ri)?scald(?:a|al[oaie]|are|arl[oaie]|ando)\b|\bintiepidis\p{L}+/iu
+  # What is made in the microwave, also when the same sentence heats something.
+  @making ~r/(?<!già )\b(?:cuoc|cott|less|sciogl|scongel|vapore)/iu
   @token ~r/<([a-z]+)>/
   # Two tools joined by "o", with at most a few words in between.
   @joined ~r/<([a-z]+)>(?: ben caldo)?,? (?:o|oppure) (?:[\p{L}’]+ ){0,2}<([a-z]+)>/u
@@ -98,15 +102,17 @@ defmodule Dispensa.Tools do
 
   def to_confirm(_, _), do: []
 
-  @doc "The recipes with those this kitchen cannot cook out of every proposal. Meals keep theirs."
-  def usable(recipes, body) do
-    if Enum.any?(get(body), fn {_, has} -> not has end) do
-      Map.new(recipes, fn {id, r} ->
-        {id, if(missing(body, r) == [], do: r, else: Map.put(r, "slots", []))}
-      end)
-    else
-      recipes
-    end
+  @doc """
+  The recipes with those this kitchen cannot cook out of every proposal. Meals keep
+  theirs. Without `ask?`, when nobody is there to answer, those to confirm are out too.
+  """
+  def usable(recipes, body, ask?) do
+    absent? = Enum.any?(get(body), fn {_, has} -> not has end)
+
+    out? =
+      &((absent? and missing(body, &1) != []) or (not ask? and to_confirm(body, &1) != []))
+
+    Map.new(recipes, fn {id, r} -> {id, if(out?.(r), do: Map.put(r, "slots", []), else: r)} end)
   end
 
   @doc "The culinary roles that this kitchen cannot prepare as a piece of a plate."
@@ -129,6 +135,7 @@ defmodule Dispensa.Tools do
         text =
           Enum.reduce(@words, sentence, fn {id, word}, t -> Regex.replace(word, t, "<#{id}>") end),
         need <- needs(text),
+        not (need == ["microonde"] and text =~ @heating and not (text =~ @making)),
         do: need
   end
 

@@ -2,7 +2,7 @@ defmodule Dispensa.AfterDinnerTest do
   @moduledoc "The snack of a day, eaten after dinner: always one portion, under one key."
   use ExUnit.Case, async: true
 
-  alias Dispensa.{Kitchen, Kitchens, Planner}
+  alias Dispensa.{Extras, Kitchen, Kitchens, Planner}
 
   @today ~D[2027-01-13]
   @week "2027-01-11"
@@ -107,5 +107,51 @@ defmodule Dispensa.AfterDinnerTest do
 
     refute is_map_key(composed["weeks"][@week], "late")
     for {_, meal} <- Kitchen.meals(composed, @week), do: refute(is_map_key(meal, "after_dinner"))
+  end
+
+  test "the place comes back with the meal after «Salto» and «Fuori»", c do
+    {:ok, moved} = move(c.body)
+
+    for mode <- ~w(skip out) do
+      change = &Kitchen.generate(&1, @week, c.foods, c.recipes, {:meals, &2}, @today)
+      {:ok, closed} = change.(moved, %{{3, "snack"} => mode})
+      assert snack(closed) == nil
+      assert {"snack", :after_dinner} in Kitchen.day_slots(closed, @week, 3)
+      {:ok, back} = change.(closed, %{{3, "snack"} => "15"})
+      assert late?(back)
+      refute is_map_key(back["weeks"][@week], "late")
+    end
+
+    {:ok, missed} = Kitchen.missed(moved, ~D[2027-01-14], "snack", "skip")
+    assert missed["weeks"][@week]["late"] == [@key]
+  end
+
+  test "the place belongs to the day: two snacks change dish and not place", c do
+    {:ok, moved} = move(c.body)
+    here = {~D[2027-01-14], "snack"}
+    there = {~D[2027-01-15], "snack"}
+    {:ok, changed} = Kitchen.exchange(moved, here, there)
+    assert late?(changed)
+    refute Kitchen.after_dinner?(snack(changed, "4-snack"))
+    assert snack(changed)["id"] == snack(moved, "4-snack")["id"]
+    assert snack(changed, "4-snack")["id"] == snack(moved)["id"]
+  end
+
+  test "«Fissa» by hand protects a dish that was chosen", c do
+    dish = %{"id" => "yogurt-cacao", "pin" => true}
+    chosen = Kitchen.put_meal(c.body, ~D[2027-01-14], "snack", dish, c.recipes)
+    assert {:ok, _} = move(chosen)
+    kept = chosen |> Kitchen.pin(@week, @key, false) |> Kitchen.pin(@week, @key, true)
+    assert snack(kept)["pin"]
+    assert {:error, text} = move(kept)
+    assert text =~ "Fissa"
+  end
+
+  test "what was eaten instead of it was eaten after dinner", c do
+    {:ok, moved} = move(c.body)
+    gelato = %{"name" => "Gelato", "kcal" => 200, "protein" => 3, "carbs" => 25, "fat" => 9}
+    eaten = Extras.add(moved, ~D[2027-01-14], [gelato], "snack")
+    assert Extras.free?(snack(eaten)) and late?(eaten)
+    assert late?(Extras.reopen(eaten, ~D[2027-01-14], "snack"))
   end
 end

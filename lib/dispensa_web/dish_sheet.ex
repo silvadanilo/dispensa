@@ -159,6 +159,7 @@ defmodule DispensaWeb.DishSheet do
             class="row idea"
             phx-click="choose"
             phx-value-id={row.id}
+            phx-value-list={list}
           >
             <.plate pieces={row.pieces} size={52} rim={false} />
             <span class="text">

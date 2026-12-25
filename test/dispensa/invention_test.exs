@@ -11,7 +11,8 @@ defmodule Dispensa.InventionTest do
     Planner,
     Repo,
     Stock,
-    Talk
+    Talk,
+    Tools
   }
 
   alias Ecto.Adapters.SQL.Sandbox
@@ -833,7 +834,118 @@ defmodule Dispensa.InventionTest do
     end
   end
 
+  test "a cream comes back in the week with a blender and enough time, once" do
+    settings = Application.fetch_env!(:dispensa, Dispensa.Menu)
+    on_exit(fn -> Application.put_env(:dispensa, Dispensa.Menu, settings) end)
+    Application.put_env(:dispensa, Dispensa.Menu, steps: 15_000)
+    week = "2027-01-11"
+    monday = ~D[2027-01-11]
+    recipes = Kitchen.catalog("recipes")
+    meal = meal(%{"stock" => %{}}, "snack")
+    has = &Tools.put(&1, "frullatore", true)
+    empty = %{"meals" => %{}, "modes" => %{}, "seed" => 1}
+    body = put_in(meal.body, ["weeks", week], empty)
+    options = [count: :all, minutes: :any]
+    found = Kitchen.ideas(has.(body), week, "3-snack", meal.foods, recipes, monday, options)
+    %{recipe: cream} = Enum.find(found, &(&1.recipe["template"] == "crema-cacao"))
+    id = cream["id"]
+    {:ok, saved} = Invention.save_recipe(body, cream, nil, @today)
+
+    voted = body |> put_in(["recipes", id], cream) |> put_in(["recipe_ratings", id], 5)
+
+    creams = fn body, minutes, seed ->
+      times = Map.new(0..6, &{"#{&1}-snack", minutes})
+
+      body =
+        body
+        |> Map.update("weekly_modes", times, &Map.merge(&1, times))
+        |> put_in(["weeks", week, "seed"], seed)
+        |> Kitchen.fill_missing(week, meal.foods, recipes, monday)
+
+      meals = Kitchen.meals(body, week)
+      assert map_size(meals) == 28
+
+      for {_, m} <- meals, Kitchen.recipe(m, body["recipes"])["template"] == "crema-cacao", do: m
+    end
+
+    # Nobody said that the blender is there, and nobody is asked by a menu.
+    loved = put_in(saved, ["recipe_ratings", id], 5)
+    for body <- [saved, loved, voted], do: assert(creams.(body, "15", 1) == [])
+
+    for seed <- 1..2, body <- [voted, loved], do: assert([_] = creams.(has.(body), "15", seed))
+
+    # Ten minutes of work do not fit a snack of five.
+    assert creams.(has.(voted), "5", 1) == []
+  end
+
+  test "a saved idea is not three dinners of a week" do
+    settings = Application.fetch_env!(:dispensa, Dispensa.Menu)
+    on_exit(fn -> Application.put_env(:dispensa, Dispensa.Menu, settings) end)
+    Application.put_env(:dispensa, Dispensa.Menu, steps: 15_000)
+    {week, monday} = {"2027-01-11", ~D[2027-01-11]}
+    recipes = Kitchen.catalog("recipes")
+    meal = meal(%{"stock" => %{}}, "dinner")
+    body = put_in(meal.body, ["weeks", week], %{"meals" => %{}, "modes" => %{}, "seed" => 2})
+    found = Kitchen.ideas(body, week, "3-dinner", meal.foods, recipes, monday, count: :all)
+    idea = "idea-cotolette-lenticchie-pomodoro"
+    %{recipe: recipe} = Enum.find(found, &(&1.recipe["template"] == idea))
+    {:ok, body} = Invention.save_recipe(body, recipe, nil, @today)
+    body = Kitchen.fill_missing(body, week, meal.foods, recipes, monday)
+
+    served =
+      for {key, m} <- Kitchen.meals(body, week),
+          Kitchen.recipe(m, body["recipes"])["template"] == idea,
+          do: key
+
+    assert length(served) <= 1
+  end
+
   # ------------------------------------------------------------ stricter checks
+
+  test "raw food, waits that can be skipped and half an hour are not a reason to drop a dish" do
+    foods = Kitchen.catalog("catalog")
+
+    flour =
+      Enum.find_value(foods, fn {id, food} ->
+        if Dispensa.Bands.info(food).role == :pan_bread, do: id
+      end)
+
+    problem = fn items, step, minutes ->
+      dish = %{
+        "name" => "Prova",
+        "style" => "goloso",
+        "items" => Map.new(items, &{&1, 20}),
+        "seasoning" => [],
+        "steps" => [step],
+        "minutes" => minutes
+      }
+
+      Dispensa.Invention.Checks.problem(dish, foods, nil)
+    end
+
+    for {items, step, minutes} <- [
+          {[flour], "Addensa la salsa con la farina.", 10},
+          {["fr-peperoni"], "Taglia i peperoni a bastoncini.", 5},
+          {["fr-peperoni"], "Salta i peperoni in padella 5 minuti.", 7},
+          {["banana"], "Puoi anche prepararla la sera prima.", 5},
+          {["banana"], "Se hai tempo, lascia in frigo 1 ora.", 5},
+          {["banana"], "Lascia in frigo 1 ora, se vuoi.", 5},
+          {["banana"], "Lascia in frigo 1/2 ora.", 30},
+          {["banana"], "Cuoci in forno 20 minuti oppure in padella 10 minuti.", 15},
+          {["banana"], "Cuoci 10/12 minuti.", 10}
+        ],
+        do: assert(problem.(items, step, minutes) == nil, step)
+
+    for {items, step, minutes} <- [
+          {["patate"], "Taglia le patate.", 10},
+          {["fr-peperoni"], "Cuoci i peperoni in forno.", 5},
+          {["banana"], "Lascia in frigo 1/2 ora.", 20},
+          {["banana"], "Lascia in frigo la sera prima.", 30},
+          {["banana"], "Cuoci 40 minuti, se vuoi gira a metà.", 20},
+          {["banana"], "Lascia riposare 1,5 ore.", 60}
+        ],
+        do: assert(problem.(items, step, minutes) == :time, step)
+  end
 
   test "a dish takes the time, the quantities and the foods it says" do
     foods = %{

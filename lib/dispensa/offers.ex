@@ -115,17 +115,26 @@ defmodule Dispensa.Offers do
           not Ideas.refused?(body, recipe),
           do: %{meal: saved_meal(dish, recipe), recipe: recipe}
 
-    # A saved dish is among the proposals too: it stays in its own list. The same
-    # products under another name, or the same idea to buy again, are that dish.
-    kept = for %{recipe: r} <- saved, key <- [r["id"], products(r), r["name"]], do: key
-    kept = MapSet.new(kept)
+    # A saved dish is among the proposals too: it stays in its own list, unless
+    # only a smaller serving can be made now. The same name with other products is
+    # that dish when it has to be bought, and another one when it is at home.
+    ready =
+      for %{recipe: r, meal: meal} <- saved,
+          stocked?(meal["items"] || r["items"], stock),
+          key <- [r["id"], named(r)],
+          into: MapSet.new(),
+          do: key
+
+    kept = for %{recipe: r} <- saved, key <- [r["id"], r["name"]], into: MapSet.new(), do: key
 
     offers =
       Map.new(offers, fn {list, dishes} ->
-        {list,
-         Enum.reject(dishes, fn %{recipe: r} ->
-           r["id"] in kept or products(r) in kept or (list != :home and r["name"] in kept)
-         end)}
+        same? =
+          if list in [:home, :longer],
+            do: &(&1["id"] in ready or named(&1) in ready),
+            else: &(&1["id"] in kept or &1["name"] in kept)
+
+        {list, Enum.reject(dishes, &same?.(&1.recipe))}
       end)
 
     offers = Map.put(offers, :saved, saved)
@@ -157,7 +166,7 @@ defmodule Dispensa.Offers do
 
   defp saved_meal(dish, _), do: %{"id" => dish["id"]}
 
-  defp products(recipe), do: recipe["items"] |> Map.keys() |> Enum.sort()
+  defp named(recipe), do: {recipe["name"], recipe["items"] |> Map.keys() |> Enum.sort()}
 
   # The rules of the proposals hold for the recipes the person looks for. Their
   # own dishes are free.

@@ -42,6 +42,7 @@ defmodule Dispensa.Invention do
     Tools
   }
 
+  alias Dispensa.DynamicRecipes.Pantry
   alias Dispensa.Invention.{Checks, Light, Prompt}
 
   @slots ~w(breakfast lunch snack dinner)
@@ -236,7 +237,8 @@ defmodule Dispensa.Invention do
   The dishes that a menu can propose because the person likes them, by id, and the
   votes to weigh them. An invented dish is there when it is voted «Spesso» or
   «Preferito», or saved and not voted yet, which counts as «Spesso». A dish the
-  person composed by hand is not: nobody checked it. The products are checked by
+  person composed by hand is not: nobody checked it. A technique that also starts
+  from the shop, such as a cream, needs only the vote. The products are checked by
   the planner, as in every proposal, and a dish stays at the meals it is for.
 
   A saved dish of the generator comes back with its own id, so that the same one
@@ -248,7 +250,7 @@ defmodule Dispensa.Invention do
 
     chosen =
       for {id, r} <- body["recipes"] || %{},
-          invented?(r) or saved?(r),
+          invented?(r) or saved?(r) or Pantry.tied?(r),
           vote = votes[id] || if(saved?(r), do: 4),
           vote >= 4,
           not Ideas.refused?(body, r),

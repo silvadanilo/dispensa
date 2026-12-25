@@ -156,7 +156,7 @@ Con Esselunga, KoRo, Lidl e Tigros, 2.450 kcal e casa vuota, in 24 settimane sim
 
 [Offers](../lib/dispensa/offers.ex) la interroga in parallelo, fuori dalla pagina, e restituisce cinque elenchi:
 
-- i piatti salvati, inventati o composti dall’app, nei pasti per cui sono nati. Quello che chiede uno strumento di cui non si sa niente apre prima la domanda;
+- i piatti salvati, inventati o composti dall’app, nei pasti per cui sono nati. Quello che chiede uno strumento di cui non si sa niente apre prima la domanda. Da **Hai già tutto in casa** un piatto salvato toglie solo sé stesso, e solo se le scorte bastano per la sua dose;
 - **Hai già tutto in casa**, fino a 150 piatti, così il numero mostrato è quello vero;
 - **Hai già tutto, con più tempo**, quando il pasto ha un limite;
 - **Con qualcosa da comprare**, al massimo 18, ognuno con i prodotti che mancano. Un piatto già possibile con le scorte non si ripete qui con una dose più grande, solo se con un altro prodotto è più veloce;
@@ -179,31 +179,33 @@ La pagina ripete la ricerca quando cambia qualcosa nella cucina. Non salva nient
 
 `Discover.find/8` parte dai candidati di ogni altra ricerca (`Kitchen.ideas/7`), senza modello. Voti «Mai», regola vegana, alimenti evitati, **Solo questi negozi**, sole scorte e strumenti assenti escludono. L’intenzione ordina quello che resta.
 
-[Habits](../lib/dispensa/habits.ex) riduce un piatto a forma (coppa, porridge, piatto di pasta), alimento principale, alimenti accanto e tratti come cremoso o al cacao. Conta i tipi di alimento, non i prodotti: un’altra marca, qualche grammo in più, un condimento o una bevanda non fanno un altro piatto. La distanza si misura dai piatti votati 4 o 5 e da quelli segnati nelle ultime 12 settimane. Colazioni e merende si confrontano tra loro, pranzi e cene tra loro.
+[Habits](../lib/dispensa/habits.ex) riduce un piatto a forma (coppa, porridge, piatto di pasta), alimento principale, alimenti accanto e tratti come cremoso o al cacao. Conta i tipi di alimento, non i prodotti: un’altra marca, qualche grammo in più, un condimento o una bevanda non fanno un altro piatto. La distanza si misura dai piatti votati 4 o 5, anche mai serviti, e da quelli segnati nelle ultime 12 settimane. Un piatto votato dista zero da sé stesso. «Nei tuoi menù degli ultimi mesi» guarda invece solo i menù. Colazioni e merende si confrontano tra loro, pranzi e cene tra loro.
 
 | Scelta | Distanza | Se non basta |
 |---|---|---|
 | Vai sul sicuro | Nessun passo, o un passo che non cambia né forma né alimento principale | Un passo, con un alimento principale già conosciuto |
-| Fammi scoprire | Un passo: forma o alimento principale | Due passi, con qualcosa di familiare |
+| Fammi scoprire | Un passo: forma o alimento principale | Due passi, con qualcosa di familiare. Poi qualunque piatto diverso |
 | Sorprendimi | Almeno due passi | |
 
 Senza voti e senza diario la frase riporta solo fatti sul piatto. Le proposte sono al massimo 12. Prima vengono quelle che stanno nel tempo del pasto, poi al massimo sei più lunghe, segnalate.
 
-- **Avanzi.** Il resto di un deperibile esclude quello che altri pasti dei 14 giorni successivi hanno già impegnato, una cena doppia compresa. Il secondo piatto viene da una vera ricerca su un pranzo o una cena libera, entro due giorni, nei grammi rimasti. La pagina la fa solo per la scheda aperta, dopo averla mostrata. La durata da aperto non è nel catalogo.
+- **Avanzi.** Il resto di un deperibile esclude quello che altri pasti dei 14 giorni successivi hanno già impegnato, una cena doppia compresa. Quello che prende il primo piatto risulta da comprare per il secondo. Se la merenda è dopo cena, la cena dello stesso giorno non vale. Il secondo piatto viene da una vera ricerca su un pranzo o una cena libera, entro due giorni, nei grammi rimasti. La pagina la fa solo per la scheda aperta, dopo averla mostrata. La durata da aperto non è nel catalogo.
 - **Scelta.** La pagina rilegge la cucina e `Discover.choose/5` ripete i controlli. Se pasti, voti, scorte o negozi sono cambiati riparte la ricerca. Un piatto salvato per dopo o una risposta su uno strumento non la invalidano.
 - **Tempi misurati** il 25 dicembre 2026 in locale su 4 core, dal tocco alla scheda nel browser: circa 1,4 secondi per la merenda e da 1,9 a 2,4 per la cena. Il calcolo della sola ricerca prende circa 0,6 e 2 secondi. Con la ricerca degli avanzi per tutte le proposte erano da 1,0 a 1,4 e da 3,1 a 3,7.
 
 ### Creme da comprare
 
-`crema-cacao`, `crema-fondente` e `pasta-tofu` con il vellutato si propongono anche quando i prodotti mancano in casa, a chi ha il frullatore. Chi non lo ha detto le trova solo nelle tre scelte, con la domanda. Contro il tempo del pasto contano i 10 minuti di lavoro. I 25 o 30 in frigorifero (`chill`) si leggono a parte e non sono mai chiamati cottura.
+`crema-cacao`, `crema-fondente` e `pasta-tofu` con il vellutato si propongono anche quando i prodotti mancano in casa, a chi ha il frullatore. Chi non lo ha detto le trova solo nelle tre scelte, con la domanda, e fra i piatti salvati: nei menù automatici non entrano, neppure se votate. Contro il tempo del pasto contano i 10 minuti di lavoro. I 25 o 30 in frigorifero (`chill`) si leggono a parte e non sono mai chiamati cottura.
+
+Una crema votata «Preferito» torna nei menù anche quando è da comprare, al massimo una volta a settimana, se la merenda ha almeno 15 minuti. Con i 5 minuti iniziali non ci sta. La stessa frequenza vale per i piatti composti che la persona ha salvato.
 
 ### Attrezzatura
 
-Una tecnica dichiara gli strumenti in `tools`. Per gli altri piatti [Tools](../lib/dispensa/tools.ex) li legge dai passaggi: «in friggitrice ad aria o in forno» chiede uno dei due, «in padella o in forno» niente. Con uno strumento assente il piatto esce da menù, elenchi, salvati e proposte di **Inventa un piatto**. `Kitchen.drop_unusable/3` toglie quelli già in programma, tranne fissati, segnati e passati, e la pagina li ricompone. Uno strumento sconosciuto non cambia i piatti di prima.
+Una tecnica dichiara gli strumenti in `tools`. Per gli altri piatti [Tools](../lib/dispensa/tools.ex) li legge dai passaggi: «in friggitrice ad aria o in forno» chiede uno dei due, «in padella o in forno» niente. Il microonde che scalda soltanto non è uno strumento necessario, quello che cuoce sì. Con uno strumento assente il piatto esce da menù, elenchi, salvati e proposte di **Inventa un piatto**. `Kitchen.drop_unusable/3` toglie quelli già in programma, tranne fissati, segnati e passati, e la pagina li ricompone. Uno strumento sconosciuto non cambia i piatti di prima.
 
 ### Dopo cena
 
-Il dopocena è lo spuntino dello stesso giorno, con la stessa chiave e il campo `after_dinner`. `Kitchen.day_slots/3` dà l’ordine dei pasti. `Kitchen.after_dinner/5` rifiuta pasti segnati, passati, saltati o fissati con «Fissa». Una merenda fissata perché scelta dalla persona si può spostare. Se la settimana si ricompone, il posto resta.
+Il dopocena è lo spuntino dello stesso giorno, con la stessa chiave e il campo `after_dinner`. `Kitchen.day_slots/3` dà l’ordine dei pasti. `Kitchen.after_dinner/5` rifiuta pasti segnati, passati, saltati o fissati con «Fissa». Una merenda fissata perché scelta dalla persona si può spostare. Il posto è del giorno, non del piatto: resta se la settimana si ricompone, se due merende si scambiano e, in `late`, finché il pasto è saltato.
 
 ### Colazioni e merende inventate
 

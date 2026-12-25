@@ -503,8 +503,12 @@ defmodule DispensaWeb.TodayLive do
   defp act("more", %{"list" => list}, s, a),
     do: assign(s, shown: DishSheet.more(a.shown, list))
 
-  defp act("choose", %{"id" => id}, s, %{sheet: "ideas"} = a) do
-    row = Enum.find_value(a.offers || %{}, fn {_, rows} -> Enum.find(rows, &(&1.id == id)) end)
+  defp act("choose", %{"id" => id} = params, s, %{sheet: "ideas"} = a) do
+    # A saved dish can also be there in a smaller serving, made with what is at home.
+    row =
+      Enum.find_value(a.offers || %{}, fn {list, rows} ->
+        if params["list"] in [nil, to_string(list)], do: Enum.find(rows, &(&1.id == id))
+      end)
 
     cond do
       a.current.state in [:done, :free] -> s
@@ -589,7 +593,7 @@ defmodule DispensaWeb.TodayLive do
   end
 
   defp act("pin", _, s, %{current: %{meal: %{}, state: :planned} = m} = a) do
-    body = update_in(a.body, ["weeks", m.week, "meals", m.key], &Map.put(&1, "pin", not m.pin))
+    body = Kitchen.pin(a.body, m.week, m.key, not m.pin)
 
     message =
       if m.pin,

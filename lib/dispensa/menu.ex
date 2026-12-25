@@ -328,6 +328,7 @@ defmodule Dispensa.Menu do
         by_id: by_id,
         sides: sides,
         ideas: count_ideas(whole),
+        singles: singles(recipes),
         wished: wished(opts.wishes, pieces),
         avoided: avoided(ctx, all)
       })
@@ -464,8 +465,8 @@ defmodule Dispensa.Menu do
     |> take_turns()
   end
 
-  # The same for the breakfasts and snacks invented on request, each at its own
-  # meal. The key is the one of tally/4.
+  # The same for the precise breakfasts and snacks, each at its own meal. The key is
+  # the one of tally/4.
   defp light_favourites(ctx, free) do
     for index <- [0, 2],
         places = Enum.filter(free, &(rem(&1, 4) == index)),
@@ -481,7 +482,7 @@ defmodule Dispensa.Menu do
         Enum.any?(places, &is_map_key(ctx.whole_by_id[&1], id)),
         do:
           {-vote, :erlang.phash2({ctx.opts.seed, id}),
-           %{dish: id, pieces: nil, keys: [{index, id}]}}
+           %{dish: id, pieces: nil, keys: [{index, kind_of(r) || id}]}}
   end
 
   defp take_turns(found) do
@@ -623,9 +624,29 @@ defmodule Dispensa.Menu do
     end
   end
 
-  # An invented breakfast or snack.
-  defp light?(recipe),
-    do: recipe["invented"] == true and not Enum.any?(recipe["slots"] || [], &(&1 in @main))
+  # One dish and not a family of them: invented, saved by the person, or a cream.
+  # It comes once a week.
+  defp single?(recipe),
+    do: recipe["invented"] == true or is_binary(recipe["saved"]) or Pantry.tied?(recipe)
+
+  defp main?(recipe), do: Enum.any?(recipe["slots"] || [], &(&1 in @main))
+  defp light?(recipe), do: single?(recipe) and not main?(recipe)
+
+  # As tally/4 counts them.
+  defp singles(recipes) do
+    for r <- recipes,
+        single?(r) or String.starts_with?(r["original_id"] || r["id"], "my-"),
+        into: %{},
+        do: {if(main?(r), do: dish_id(r), else: kind_of(r) || dish_id(r)), true}
+  end
+
+  # What two breakfasts have in common: the technique, unless the person saved
+  # that very dish. Every cream of one technique is the same cream.
+  defp kind_of(recipe) do
+    if is_binary(recipe["saved"]) and not Pantry.tied?(recipe),
+      do: recipe["original_id"] || recipe["id"],
+      else: recipe["template"]
+  end
 
   defp avoided(ctx, recipes) do
     Map.new(ctx.opts.avoid, fn {key, ids} ->
@@ -869,7 +890,7 @@ defmodule Dispensa.Menu do
           Map.merge(base, %{
             id: r["id"],
             dish: dish_id(r),
-            kind: r["template"],
+            kind: kind_of(r),
             parts: parts,
             sum: sum,
             score: score,
@@ -1225,7 +1246,7 @@ defmodule Dispensa.Menu do
          |> Map.merge(%{
            id: id,
            dish: dish_id(r),
-           kind: r["template"],
+           kind: kind_of(r),
            parts: parts,
            sum: sum(ctx, parts),
            score: 0.0,
@@ -1771,36 +1792,24 @@ defmodule Dispensa.Menu do
 
     {repeated, b_count, s_count, {ideas, functions}} =
       :maps.fold(
-        fn
-          # An invented dish, or an idea, is one precise dish: once a week, or one dinner that is
-          # also the next lunch. The others the person likes come before a repeat.
-          {:main, "my-" <> _}, n, {rep, bc, sc, is} when n > once ->
-            {rep + 40.0 * (n - once), bc, sc, is}
+        fn {slot, dish}, n, {rep, bc, sc, {is, fs}} ->
+          idea? = match?("idea-" <> _, dish)
+          function? = match?("idea-f-" <> _, dish)
+          spare = max(n - if(slot == :main, do: once, else: 1), 0)
 
-          # An invented breakfast or snack is one precise dish too. Slots as in number/1.
-          {0, "my-" <> _}, n, {rep, bc, sc, is} ->
-            {rep + 40.0 * max(n - 1, 0), bc + 1, sc, is}
+          # One precise dish comes once a week, or in one dinner that is also the next
+          # lunch, whatever votes and packs left open say.
+          again =
+            cond do
+              is_map_key(ctx.singles, dish) -> 400.0 * spare
+              idea? -> 40.0 * spare
+              slot == :main -> 6.0 * square(n - 1)
+              true -> 2.0 * square(max(n - often, 0))
+            end
 
-          {2, "my-" <> _}, n, {rep, bc, sc, is} ->
-            {rep + 40.0 * max(n - 1, 0), bc, sc + 1, is}
-
-          {:main, "idea-f-" <> _}, n, {rep, bc, sc, {is, fs}} ->
-            {rep + 40.0 * max(n - once, 0), bc, sc, {is, fs + 1}}
-
-          {:main, "idea-" <> _}, n, {rep, bc, sc, {is, fs}} ->
-            {rep + 40.0 * max(n - once, 0), bc, sc, {is + 1, fs}}
-
-          {:main, _}, n, {rep, bc, sc, is} ->
-            {if(n > 1, do: rep + 6.0 * (n - 1) * (n - 1), else: rep), bc, sc, is}
-
-          {0, _}, n, {rep, bc, sc, is} ->
-            {if(n > often, do: rep + 2.0 * (n - often) * (n - often), else: rep), bc + 1, sc, is}
-
-          {2, _}, n, {rep, bc, sc, is} ->
-            {if(n > often, do: rep + 2.0 * (n - often) * (n - often), else: rep), bc, sc + 1, is}
-
-          _, n, {rep, bc, sc, is} ->
-            {if(n > often, do: rep + 2.0 * (n - often) * (n - often), else: rep), bc, sc, is}
+          # Slots as in number/1.
+          {rep + again, bc + one(slot == 0), sc + one(slot == 2),
+           {is + one(idea? and not function?), fs + one(function?)}}
         end,
         {0.0, 0, 0, {0, 0}},
         dishes
@@ -1837,6 +1846,9 @@ defmodule Dispensa.Menu do
 
     missing + crowd + repeated
   end
+
+  defp one(true), do: 1
+  defp one(false), do: 0
 
   defp forgotten({}, _), do: 0.0
 

@@ -35,6 +35,27 @@ defmodule Dispensa.ToolsTest do
     assert Tools.needed(Map.put(steps("Frulla."), "tools", [])) == []
   end
 
+  test "a microwave that only heats is no need, one that cooks is" do
+    for text <- [
+          "Scalda i cereali al microonde e sgranali.",
+          "Riscalda la quinoa e i broccoli separatamente al microonde, seguendo le due confezioni.",
+          "Sciacqua i cannellini, scaldali al microonde e schiacciali.",
+          "Scalda i ceci già cotti al microonde.",
+          "Versa la zuppa in una ciotola da microonde."
+        ],
+        do: assert(Tools.needed(steps(text)) == [], text)
+
+    for text <- [
+          "Cuoci le patate a pezzi al microonde finché sono tenere.",
+          "Cuoci i broccoli al microonde e scalda il riso.",
+          "Sciogli il cioccolato al microonde."
+        ],
+        do: assert(Tools.needed(steps(text)) == [["microonde"]], text)
+
+    burger = Dispensa.DynamicRecipes.Components.prep(:microwave_burger, "burger")
+    assert Tools.needed(steps(burger)) == [["microonde"]]
+  end
+
   test "one tool of two is enough, and only a known absence is missing", %{body: body} do
     recipe = %{"tools" => [["forno", "friggitrice"]]}
     assert Tools.missing(body, recipe) == []
