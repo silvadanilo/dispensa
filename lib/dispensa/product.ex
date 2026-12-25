@@ -88,6 +88,15 @@ defmodule Dispensa.Product do
   end
 end
 
+defmodule Dispensa.LinkWorker do
+  use Oban.Worker, queue: :catalog, max_attempts: 1
+  @impl true
+  def perform(%Oban.Job{args: %{"url" => url, "topic" => topic}}) do
+    result = Dispensa.Links.lookup(url)
+    Phoenix.PubSub.broadcast(Dispensa.PubSub, topic, {:preview, topic, result})
+  end
+end
+
 defmodule Dispensa.LookupWorker do
   use Oban.Worker, queue: :catalog, max_attempts: 1
   @impl true

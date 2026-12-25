@@ -219,7 +219,7 @@ defmodule DispensaWeb.ProductsLiveTest do
     ready()
     view = open(conn, "?vista=miei")
     assert render(view) =~ "Non hai ancora aggiunto prodotti tuoi"
-    view |> element("header button", "Aggiungi un tuo prodotto") |> render_click()
+    view |> element("header button", "Aggiungi un prodotto") |> render_click()
 
     view |> form("#nuovo form.stack", %{@entry | "kcal" => "2000"}) |> render_submit()
     assert has_element?(view, "#errore, [role=alert]", ~r/kcal|energia|valori/i)
