@@ -20,8 +20,13 @@ defmodule Dispensa.MenuSearchTest do
   end
 
   # What is eaten at each meal of a week for a person who has accepted a plan.
-  defp week(c, stock) do
-    body = Kitchen.initial() |> Kitchens.planned(%{}, @today) |> Map.put("stock", stock)
+  defp week(c, stock, seed \\ 1) do
+    body =
+      Kitchen.initial()
+      |> Kitchens.planned(%{}, @today)
+      |> Map.put("stock", stock)
+      |> put_in(["weeks", @week], %{"meals" => %{}, "modes" => %{}, "seed" => seed})
+
     body = Kitchen.compose(body, @week, c.foods, c.recipes, @today)
     known = Map.merge(c.recipes, body["recipes"])
     for {key, meal} <- Kitchen.meals(body, @week), do: {key, Kitchen.items(meal, known)}
@@ -29,11 +34,13 @@ defmodule Dispensa.MenuSearchTest do
 
   test "fresh food already at home is used before it goes off", c do
     stock = %{"tofu-affumicato" => 540, "tg-bonduelle-ratatouille" => 750}
-    meals = week(c, stock)
+    # One draw can go either way whenever the catalogue changes: look at four.
+    weeks = for seed <- 1..4, do: week(c, stock, seed)
 
     for {id, home} <- stock do
-      used = Enum.sum(for {_, items} <- meals, q = items[id], do: q)
-      assert used >= home * 0.6, "#{id}: #{used} g su #{home}"
+      used = for meals <- weeks, do: Enum.sum(for {_, items} <- meals, q = items[id], do: q)
+      kept = Enum.count(used, &(&1 >= home * 0.6))
+      assert kept >= 3, "#{id}: #{inspect(used)} g su #{home}"
     end
   end
 

@@ -60,6 +60,7 @@ defmodule DispensaWeb.TodayLive do
        shown: DishSheet.first(),
        query: "",
        product_limit: @first_products,
+       product: nil,
        draft: nil,
        scope_time: "once",
        adjusting: false,
@@ -78,6 +79,7 @@ defmodule DispensaWeb.TodayLive do
         date: date,
         slot: asked,
         sheet: nil,
+        product: nil,
         tracks: %{},
         home_now: false,
         draft: nil,
@@ -428,7 +430,8 @@ defmodule DispensaWeb.TodayLive do
         product_limit: @first_products
       )
 
-  defp act("sheet", %{"name" => name}, s, _) when name in ~w(recipe), do: assign(s, sheet: name)
+  defp act("sheet", %{"name" => name}, s, _) when name in ~w(recipe plate),
+    do: assign(s, sheet: name)
 
   defp act("time-scope", %{"scope" => scope}, s, _) when scope in ~w(once weekday always),
     do: assign(s, scope_time: scope)
@@ -441,6 +444,9 @@ defmodule DispensaWeb.TodayLive do
 
   defp act("find", %{"query" => query}, s, %{ask: %{}} = a),
     do: ask(s, %{a.ask | query: String.slice(query, 0, 80)})
+
+  defp act("ask-clear", _, s, %{ask: %{}} = a),
+    do: ask(s, %{a.ask | query: ""})
 
   # Three products in one dish are already a precise request.
   defp act("with", %{"id" => id}, s, %{ask: %{with: ids}} = a) do
@@ -475,6 +481,9 @@ defmodule DispensaWeb.TodayLive do
 
   defp act("draft", %{"query" => query}, s, _),
     do: assign(s, query: String.slice(query, 0, 60), product_limit: @first_products)
+
+  defp act("draft-clear", _, s, _),
+    do: assign(s, query: "", product_limit: @first_products)
 
   defp act("more-products", _, s, a), do: assign(s, product_limit: a.product_limit + 30)
 
@@ -545,7 +554,7 @@ defmodule DispensaWeb.TodayLive do
   defp act("retry", _, s, a),
     do: s |> assign(body: forget(a.body, a.date)) |> Board.prepare([a.date]) |> Board.reload()
 
-  defp act(_, _, s, _), do: s
+  defp act(event, params, s, a), do: ProductParts.act(event, params, s, a) || s
 
   defp voted("1", _, _), do: "Non te lo propongo più."
 
@@ -885,6 +894,121 @@ defmodule DispensaWeb.TodayLive do
 
     sum = fn key -> days |> Enum.map(& &1[key].kcal) |> Enum.sum() end
     if whole? and close?(sum.(:planned), sum.(:target)), do: " La settimana resta in linea."
+  end
+
+  @doc "Extract cooking durations in seconds from recipe steps and cooking notes."
+  def recipe_timers(recipe, pieces) do
+    texts =
+      List.wrap(recipe && recipe["steps"]) ++
+        for(
+          p <- List.wrap(pieces),
+          note = p.food["label_instructions"],
+          is_binary(note),
+          do: note
+        )
+
+    found =
+      texts
+      |> Enum.flat_map(&extract_durations/1)
+      |> Enum.uniq()
+      |> Enum.sort()
+      |> Enum.take(4)
+
+    seconds = if found == [], do: [300, 600, 900], else: found
+    Enum.map(seconds, &%{seconds: &1, label: timer_label(&1)})
+  end
+
+  @word_nums %{
+    "un" => 1,
+    "una" => 1,
+    "uno" => 1,
+    "due" => 2,
+    "tre" => 3,
+    "quattro" => 4,
+    "cinque" => 5,
+    "sei" => 6,
+    "sette" => 7,
+    "otto" => 8,
+    "nove" => 9,
+    "dieci" => 10,
+    "undici" => 11,
+    "dodici" => 12,
+    "quindici" => 15,
+    "venti" => 20,
+    "venticinque" => 25,
+    "trenta" => 30,
+    "quaranta" => 40,
+    "quarantacinque" => 45
+  }
+
+  defp extract_durations(text) do
+    down = String.downcase(text)
+
+    specials =
+      []
+      |> then(
+        &if(String.contains?(down, "mezz'ora") or String.contains?(down, "mezz’ora"),
+          do: [1800 | &1],
+          else: &1
+        )
+      )
+      |> then(
+        &if(String.contains?(down, "quarto d'ora") or String.contains?(down, "quarto d’ora"),
+          do: [900 | &1],
+          else: &1
+        )
+      )
+
+    digits =
+      Regex.scan(
+        ~r/\b(\d+)(?:\s*[-–]\s*(\d+))?\s*(ore|ora|minuti|minuto|min|secondi|secondo|sec)\b/u,
+        down
+      )
+      |> Enum.flat_map(fn [_, a, b, unit] ->
+        n = String.to_integer(if(b != "", do: b, else: a))
+        to_timer_seconds(n, unit)
+      end)
+
+    words =
+      Regex.scan(
+        ~r/\b(un|una|uno|due|tre|quattro|cinque|sei|sette|otto|nove|dieci|undici|dodici|quindici|venti|venticinque|trenta|quaranta|quarantacinque)\s+(ore|ora|minuti|minuto|secondi|secondo)\b/u,
+        down
+      )
+      |> Enum.flat_map(fn [_, word, unit] ->
+        to_timer_seconds(Map.fetch!(@word_nums, word), unit)
+      end)
+
+    specials ++ digits ++ words
+  end
+
+  defp to_timer_seconds(n, unit) when unit in ~w(secondi secondo sec) and n in 15..300, do: [n]
+  defp to_timer_seconds(n, unit) when unit in ~w(minuti minuto min) and n in 1..180, do: [n * 60]
+  defp to_timer_seconds(n, unit) when unit in ~w(ore ora) and n in 1..4, do: [n * 3600]
+  defp to_timer_seconds(_, _), do: []
+
+  defp timer_label(sec) when sec < 60, do: "#{sec} s"
+  defp timer_label(sec) when rem(sec, 3600) == 0, do: "#{div(sec, 3600)} h"
+  defp timer_label(sec), do: "#{div(sec, 60)} min"
+
+  defp plate_summary(pieces) do
+    pieces
+    |> Enum.group_by(& &1.info.band)
+    |> Enum.sort_by(fn {band, _} -> Bands.order(band) end)
+    |> Enum.map(fn {band, list} ->
+      names = Enum.map_join(list, ", ", &label(&1.food, &1.info))
+      %{band: band, title: Bands.many(band), names: names}
+    end)
+  end
+
+  defp plate_legend do
+    [
+      {"P", "Proteine", "Tofu, tempeh, legumi, burger vegetali, granulare"},
+      {"V", "Verdure e frutta", "Verdure fresche o surgelate, insalate, frutta"},
+      {"B", "Basi", "Pasta, riso, cereali, pane, patate, avena"},
+      {"U", "Zuppe e piatti pronti", "Vellutate, zuppe e piatti unici pronti"},
+      {"C", "Colazione e spuntini", "Yogurt, bevande vegetali, barrette, spuntini"},
+      {"T", "Tocchi (pallini blu)", "Olio, semi, frutta secca, salse, hummus, lievito"}
+    ]
   end
 
   defp close?(kcal, target), do: abs(kcal - target) <= 0.03 * target

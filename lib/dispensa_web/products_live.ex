@@ -256,6 +256,9 @@ defmodule DispensaWeb.ProductsLive do
   defp act("find", %{"query" => query}, s, a),
     do: push_patch(s, to: path(a, query: search_term(query)), replace: true)
 
+  defp act("clear", _, s, a),
+    do: push_patch(s, to: path(a, query: ""), replace: true)
+
   defp act("filter-shop", %{"shop" => shop}, s, %{view: view} = a)
        when is_binary(shop) and view in ["archivio", "amazon"],
        do: push_patch(s, to: path(a, shop: shop))

@@ -193,14 +193,24 @@ Tutte le 7.072 schede sono state esaminate, nessuna di quelle già in catalogo �
 I recuperi sono arrivati in tre passaggi:
 
 1. **Rilettura dei dati, 2.356 schede (108 per i menù).** L’unità è dedotta in grammi solo per i cibi solidi o con almeno 30 g di sostanza secca. L’energia si confronta anche contando le fibre dentro i carboidrati. Una [marca interamente vegana](FONTI_RICETTE.md#marche-e-foto-della-seconda-lettura) vale solo insieme alla dichiarazione vegana su quel codice.
-2. **Dicitura vegana sulla confezione, 1.108 schede, tutte a mano.** Il tag generico `en:vegan` di OFF non basta: lo hanno anche il Frico con formaggio Montasio e un gelato con siero di latte. Serve la scritta leggibile sulla foto.
+2. **Dicitura vegana sulla confezione, 1.108 schede.** All’inizio tutte a mano, poi in parte [anche per i menù](#la-scritta-vegano-vale-anche-per-i-menù). Il tag generico `en:vegan` di OFF non basta: lo hanno anche il Frico con formaggio Montasio e un gelato con siero di latte. Serve la scritta leggibile sulla foto.
 3. **Tabella nutrizionale in foto, 592 schede (43 per i menù).** La lettura vale se l’intestazione dice «per 100 g» o «per 100 ml», tutte le cifre principali sono nitide e kJ e kcal concordano entro il 3%. Sostituisce l’intera tabella di OFF e porta con sé l’unità.
 
 Un nome prova da solo un alimento vegetale unicamente se nomina una sola pianta, come «Mandorle» o «Fiocchi di avena». «Crema di nocciole» può contenere altro e resta fuori senza una lista o un’altra prova.
 
 Le letture delle foto stanno in due file ([diciture](../priv/discovery/off-photo-claims-20261224.json), [tabelle](../priv/discovery/off-photo-tables-20261224.json)) e valgono solo per il codice e la revisione OFF letti. [ArchiveRefusals](../lib/dispensa/discovery/archive_refusals.ex) elenca con il motivo le schede respinte dopo una lettura a mano.
 
-La tabella si ferma a questi tre passaggi. Le 3.016 schede rimaste sono scese a 2.078 con le scelte descritte sotto.
+La tabella si ferma a questi tre passaggi e precede la regola qui sotto. Le 3.016 schede rimaste sono scese a 2.078 con le scelte descritte sotto.
+
+### La scritta «vegano» vale anche per i menù
+
+Regola del proprietario, 24 dicembre 2026: se sulla confezione c’è scritto che il prodotto è vegano, è vegano. Vale per la scritta letta in foto, per «vegano» nel nome e per i marchi certificati, sempre insieme alla dichiarazione vegana su quel codice. La scheda conserva la prova in `vegan_claim` (`confezione` o `nome`) o in `vegan_mark`.
+
+La scritta non dice però che cosa farne in cucina. Il ruolo viene dal nome riconosciuto da [ArchiveForms.labelled](../lib/dispensa/discovery/archive_forms.ex) e i valori devono rientrare nei limiti di quel ruolo. Sono passati ai menù **183 prodotti** che prima si potevano solo registrare: 155 dei 7.072 riletti e 28 che erano già in catalogo con il solo marchio. Sono soprattutto pasta di legumi, taralli e cracker, sughi e ragù vegetali, maionesi, seitan, tofu, burger, affettati, bevande vegetali e barrette. Nessun prodotto è uscito dal catalogo o dai menù.
+
+Altri 1.399 prodotti con la scritta restano a mano: per 935 l’unità o un valore è dedotto e non letto, per 464 il nome non corrisponde a un ruolo dei menù (gelati, dolci, proteine in polvere, zuppe da preparare).
+
+Senza la lista completa, tutti questi prodotti restano fuori quando il piano evita un ingrediente qualsiasi. Per 176 su 183 il negozio non è noto: con dei negozi preferiti compaiono soprattutto se li hai in casa, li voti o li chiedi.
 
 ### Scelte del proprietario
 
@@ -215,7 +225,7 @@ Il 24 dicembre 2026 il proprietario ha riletto l’elenco delle 3.016 schede e h
 
 Delle 2.078 schede ancora fuori, 1.278 hanno un solo ostacolo fra questi: solo il tag vegano generico (520), energia incoerente (195), valori assenti (183), respinte a mano (125), nome assente o illeggibile (105), unità sconosciuta (62), sale, massa o base impossibili (88). Le altre hanno più ostacoli insieme oppure cause più rare.
 
-`verify_off.exs` ha trovato un piatto per tutti i 151 nuovi prodotti dei menù. Il numero di piatti possibili non dice quanto spesso un prodotto compaia in una settimana.
+`verify_off.exs` ha trovato un piatto per tutti i 151 nuovi prodotti dei menù e per i 183 aggiunti con la scritta sulla confezione. Il numero di piatti possibili non dice quanto spesso un prodotto compaia in una settimana.
 
 ## Prodotti e abbinamenti nuovi
 

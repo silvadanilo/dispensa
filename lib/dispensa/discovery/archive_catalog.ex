@@ -609,7 +609,7 @@ defmodule Dispensa.Discovery.ArchiveCatalog do
   @drained ~r/\A(?:peso netto )?(\d+)\s*gr?(?: netto)?[, (]+(?:peso )?(?:sgocciolato (\d+)\s*gr?|(\d+)\s*gr? sgocciolato)\)?\z/iu
   @pulses ~r/\A(?:bio |cotti a[l]? vapore |i |happy dì )?(ceci|fagioli (?:borlotti|cannellini|bianchi(?: di spagna)?|neri|rossi|corona|tondini|spagna)|borlotti|cannellini|lenticchie)(?: lessat[ie]| bio| biologic(?:i|he)| italiani| in lattina| in latta| lattina| in acqua| al naturale| cotti al? vapore| \d\/\d(?: vapore)?| '\d\d| in doypack| grandi| giganti cotti| chick peas| via verde bio| gusto sano bio| granoro| val frutta 400gr)*\z/u
   @lentils ~r/\Alenticchie(?: rosse| gialle| verdi| nere| marroni| secche| decorticate| bio)*\z/u
-  @seitan ~r/\Aseitan(?: al naturale| alla piastra| a fette| rustico)?(?: biologico)?\z/u
+  @seitan ~r/\As[ae]itan(?: bio)?(?: al naturale| alla piastra| a fette| rustico| tradizionale)?(?: biologico)?\z/u
 
   defp assign_role(f, quantity) do
     name = String.downcase(f["name"])
@@ -683,8 +683,15 @@ defmodule Dispensa.Discovery.ArchiveCatalog do
         {:form, :preparation}
 
       Screen.unlisted?(f) ->
-        {role, label} = ArchiveForms.single(f) || ArchiveForms.certified(f)
-        role(f, role, label)
+        case ArchiveForms.single(f) || ArchiveForms.certified(f) do
+          {role, label} ->
+            role(f, role, label)
+
+          nil ->
+            {role, label} = ArchiveForms.labelled(f)
+            # Outside the bounds it is still a food to log by hand.
+            with {:form, _} <- role(f, role, label), do: {:form, :no_role}
+        end
 
       text == "" ->
         {:form, :no_role}
@@ -983,7 +990,8 @@ defmodule Dispensa.Discovery.ArchiveCatalog do
         k >= 250 and k <= 770 and fat >= 25
 
       :textured_protein ->
-        k >= 300 and k <= 420 and p >= 45 and f["ingredients"] =~ ~r/\bso[iy]a\b/iu
+        text = if f["ingredients"] == "", do: f["name"], else: f["ingredients"]
+        k >= 300 and k <= 420 and p >= 45 and text =~ ~r/\bso[iy]a\b/iu
 
       :yeast ->
         k >= 250 and k <= 420 and p >= 30 and f["name"] =~ ~r/lievito (?:secco )?alimentare/iu

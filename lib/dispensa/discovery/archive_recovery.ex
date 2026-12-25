@@ -98,7 +98,8 @@ defmodule Dispensa.Discovery.ArchiveRecovery do
   # These rules read or tidy the source. Every other rule keeps the card out
   # of the menus, because part of it is a deduction or an unlisted recipe.
   defp plain do
-    ~w(panel_words vegan_label additives trace_only named_plant oil_basis name_from_panel photo_table)a
+    ~w(panel_words vegan_label vegan_mark vegan_name vegan_photo additives trace_only named_plant
+       oil_basis name_from_panel photo_table)a
   end
 
   defp estimates,
@@ -664,14 +665,14 @@ defmodule Dispensa.Discovery.ArchiveRecovery do
          ["Alimento di un solo vegetale, riconosciuto dal nome. Lista degli ingredienti assente."]}
 
       claimed and Regex.match?(@claim, Enum.join([name, brand || ""], " ")) ->
-        {:ok, %{"evidence" => "label"}, [:vegan_name], [no_list()]}
+        {:ok, %{"evidence" => "label", "vegan_claim" => "nome"}, [:vegan_name], [no_list()]}
 
       claimed && ArchiveBrands.source(brand, name) ->
         {:ok, %{"evidence" => "label"}, [:vegan_brand],
          ["Il produttore dichiara vegana tutta la linea. " <> no_list()]}
 
       claimed && photo ->
-        {:ok, %{"evidence" => "label"}, [:vegan_photo],
+        {:ok, %{"evidence" => "label", "vegan_claim" => "confezione"}, [:vegan_photo],
          ["Dicitura vegana letta sulla foto della confezione. " <> no_list()]}
 
       mark != nil ->

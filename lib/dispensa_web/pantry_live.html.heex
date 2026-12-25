@@ -13,21 +13,63 @@
       </.link>
     <% end %>
     <form id="cerca-casa" phx-change="find" phx-submit="find" role="search">
-      <input
-        type="search"
-        name="query"
-        value={@query}
-        maxlength="60"
-        autocomplete="off"
-        enterkeyhint="search"
-        placeholder="Cerca o aggiungi un prodotto"
-        aria-label="Cerca o aggiungi un prodotto"
-        phx-debounce="150"
-      />
+      <span class="search-box">
+        <input
+          type="search"
+          name="query"
+          value={@query}
+          maxlength="60"
+          autocomplete="off"
+          enterkeyhint="search"
+          placeholder="Cerca o aggiungi un prodotto"
+          aria-label="Cerca o aggiungi un prodotto"
+          phx-debounce="150"
+        />
+        <button
+          :if={@query != ""}
+          type="button"
+          class="search-clear"
+          phx-click="clear"
+          aria-label="Pulisci ricerca"
+        >
+          <.icon name="close" size={18} />
+        </button>
+      </span>
     </form>
+    <nav :if={@rows != [] and @query == ""} class="chips line" aria-label="Filtra per tipo">
+      <button
+        type="button"
+        class="chip"
+        phx-click="filter"
+        phx-value-band=""
+        aria-pressed={to_string(is_nil(@filter))}
+      >
+        Tutti ({length(@rows)})
+      </button>
+      <button
+        :if={@soon != []}
+        type="button"
+        class="chip"
+        phx-click="filter"
+        phx-value-band="soon"
+        aria-pressed={to_string(@filter == "soon")}
+      >
+        Da finire ({length(@soon)})
+      </button>
+      <button
+        :for={{band, count} <- band_counts(@rows)}
+        type="button"
+        class="chip"
+        phx-click="filter"
+        phx-value-band={band}
+        aria-pressed={to_string(@filter == band)}
+      >
+        {Bands.many(band)} ({count})
+      </button>
+    </nav>
   </header>
 
-  <section :if={@soon != [] and @query == ""} aria-label="Da finire presto">
+  <section :if={@soon != [] and @query == "" and is_nil(@filter)} aria-label="Da finire presto">
     <h2 class="section-title warn">Da finire presto</h2>
     <div :for={row <- @soon} class="row">
       <.pack info={row.info} />
@@ -46,7 +88,10 @@
   </section>
 
   <section
-    :for={{band, rows} <- @rows |> filtered(@query) |> groups()}
+    :for={
+      {band, rows} <-
+        @rows |> filtered(@query) |> by_filter(if(@query == "", do: @filter)) |> groups()
+    }
     aria-label={Bands.many(band)}
   >
     <h2 class="section-title" data-band={band}>{Bands.many(band)}</h2>

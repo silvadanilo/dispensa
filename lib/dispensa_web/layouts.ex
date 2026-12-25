@@ -4,7 +4,7 @@ defmodule DispensaWeb.Layouts do
   # Static files can outlive a deployment in browser and proxy caches.
   # Build the URLs from the shipped bytes, even without an asset bundler.
   for name <-
-        ~w(app.css today.css talk.css week.css lists.css pages.css imports.css capture.js app.js) do
+        ~w(app.css today.css talk.css week.css lists.css pages.css imports.css theme.js capture.js app.js) do
     path = Path.expand("../../priv/static/" <> name, __DIR__)
     @external_resource path
     digest =
@@ -32,6 +32,8 @@ defmodule DispensaWeb.Layouts do
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
         <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
         <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#131417" />
+        <script src={asset("theme.js")}>
+        </script>
         <meta name="apple-mobile-web-app-title" content="Dispensa" />
         <meta name="csrf-token" content={Plug.CSRFProtection.get_csrf_token()} />
         <.live_title default="Dispensa" suffix=" · Dispensa">{assigns[:page_title]}</.live_title>

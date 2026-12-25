@@ -231,4 +231,24 @@ defmodule DispensaWeb.PantryLiveTest do
     # What was eaten before is history.
     assert Kitchens.meal(body(), Date.add(today, -7), "lunch")["items"]["tofu-affumicato"]
   end
+
+  test "quick band filters and search clear button work in In casa", %{conn: conn} do
+    ready(&Map.put(&1, "stock", %{"tofu-affumicato" => 200, "riso" => 500}))
+    view = open(conn)
+    assert has_element?(view, "#casa-tofu-affumicato")
+    assert has_element?(view, "#casa-riso")
+
+    view |> element("button[phx-click=filter][phx-value-band=P]") |> render_click()
+    assert has_element?(view, "#casa-tofu-affumicato")
+    refute has_element?(view, "#casa-riso")
+
+    view |> element("button[phx-click=filter][phx-value-band='']") |> render_click()
+    assert has_element?(view, "#casa-riso")
+
+    view |> form("#cerca-casa", query: "tofu") |> render_change()
+    assert has_element?(view, "#cerca-casa .search-clear")
+    view |> element("#cerca-casa .search-clear") |> render_click()
+    refute has_element?(view, "#cerca-casa .search-clear")
+    assert has_element?(view, "#casa-riso")
+  end
 end

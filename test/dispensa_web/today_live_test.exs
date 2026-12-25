@@ -1113,6 +1113,40 @@ defmodule DispensaWeb.TodayLiveTest do
     assert Kitchen.meals(body(), week)[key]["done"]
   end
 
+  test "plate legend, product sheet from Oggi, and recipe timers work", %{conn: conn} do
+    ready()
+    view = open(conn, "lunch")
+
+    # Tapping the plate opens the legend sheet.
+    view |> element("button.hero-plate") |> render_click()
+    assert has_element?(view, "#piatto", "Il tuo piatto")
+    assert has_element?(view, "#piatto .plate-legend", "Tocchi (pallini blu)")
+    render_hook(view, "close", %{})
+    refute has_element?(view, "#piatto")
+
+    # Tapping an ingredient band opens its full product sheet right inside Oggi.
+    view |> element(".band[data-band=P] .stop:not([aria-hidden]) .stop-open") |> render_click()
+    assert has_element?(view, "#prodotto", "Quanto spesso lo vuoi")
+    render_hook(view, "close", %{})
+    refute has_element?(view, "#prodotto")
+
+    # Recipe sheet shows timer presets.
+    view |> element(".why button") |> render_click()
+    assert has_element?(view, "#ricetta .timers [data-timer-start]")
+
+    # Duration extraction handles digits, ranges, Italian words, and defaults.
+    extracted =
+      TodayLive.recipe_timers(
+        %{"steps" => ["Cuoci per 9–11 minuti e lascia riposare cinque minuti. Poi mezz’ora."]},
+        []
+      )
+
+    assert Enum.map(extracted, & &1.seconds) == [300, 660, 1800]
+
+    assert Enum.map(TodayLive.recipe_timers(%{"steps" => ["Mescola bene."]}, []), & &1.seconds) ==
+             [300, 600, 900]
+  end
+
   test "addresses are read with care", %{today: today} do
     assert TodayLive.parse("2020-01-01", today) == today
     assert TodayLive.parse("no", today) == today

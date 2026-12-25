@@ -76,14 +76,25 @@
       </div>
       <label>
         Ingredienti
-        <input
-          type="search"
-          name="search"
-          placeholder="Nome, marca o codice"
-          maxlength="120"
-          value={@draft["search"]}
-          phx-debounce="180"
-        />
+        <span class="search-box">
+          <input
+            type="search"
+            name="search"
+            placeholder="Nome, marca o codice"
+            maxlength="120"
+            value={@draft["search"]}
+            phx-debounce="180"
+          />
+          <button
+            :if={(@draft["search"] || "") != ""}
+            type="button"
+            class="search-clear"
+            phx-click="clear-search"
+            aria-label="Pulisci ricerca"
+          >
+            <.icon name="close" size={18} />
+          </button>
+        </span>
       </label>
       <select
         name="extra"

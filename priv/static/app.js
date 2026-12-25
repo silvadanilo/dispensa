@@ -625,25 +625,70 @@ const Chart = {
     this.tip = this.el.querySelector('.tip')
     this.svg = this.el.querySelector('svg')
     this.at = null
-    const near = event => {
+    this.pinned = false
+    this.touch = null
+    const pick = clientX => {
       const box = this.svg.getBoundingClientRect()
-      const x = (event.clientX - box.left) / box.width * 350
+      if (!box.width) return
+      const x = (clientX - box.left) / box.width * 350
       const points = this.points()
+      if (!points.length) return
       this.show(points.reduce((best, p, i) => Math.abs(p[0] - x) < Math.abs(points[best][0] - x) ? i : best, 0))
     }
-    this.el.addEventListener('pointermove', near)
-    this.el.addEventListener('pointerdown', near)
-    this.el.addEventListener('pointerleave', () => this.hide())
-    this.el.addEventListener('blur', () => this.hide())
+    this.onMouseMove = event => { if (event.pointerType === 'mouse') pick(event.clientX) }
+    this.onMouseDown = event => { if (event.pointerType === 'mouse') { this.pinned = true; pick(event.clientX) } }
+    this.onMouseLeave = () => { if (!this.pinned) this.hide() }
+    this.onOutside = event => {
+      if (this.pinned && !this.el.contains(event.target)) {
+        this.pinned = false
+        this.hide()
+      }
+    }
+    this.onTouchStart = event => {
+      if (!event.touches || event.touches.length !== 1) return
+      const t = event.touches[0]
+      this.touch = {id: t.identifier, x: t.clientX, y: t.clientY, axis: null}
+      this.pinned = true
+      pick(t.clientX)
+    }
+    this.onTouchMove = event => {
+      const s = this.touch
+      if (!s || !event.touches) return
+      const t = [...event.touches].find(p => p.identifier === s.id)
+      if (!t) return
+      const dx = t.clientX - s.x, dy = t.clientY - s.y
+      if (!s.axis) {
+        if (Math.hypot(dx, dy) < 6) return
+        s.axis = Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y'
+      }
+      if (s.axis === 'x') {
+        if (event.cancelable) event.preventDefault()
+        pick(t.clientX)
+      }
+    }
+    this.onTouchEnd = () => { this.touch = null }
+    this.el.addEventListener('pointermove', this.onMouseMove)
+    this.el.addEventListener('pointerdown', this.onMouseDown)
+    this.el.addEventListener('pointerleave', this.onMouseLeave)
+    this.el.addEventListener('touchstart', this.onTouchStart, {passive: true})
+    this.el.addEventListener('touchmove', this.onTouchMove, {passive: false})
+    this.el.addEventListener('touchend', this.onTouchEnd)
+    this.el.addEventListener('touchcancel', this.onTouchEnd)
+    document.addEventListener('pointerdown', this.onOutside)
+    this.el.addEventListener('blur', () => { this.pinned = false; this.hide() })
     this.el.addEventListener('keydown', event => {
       const step = {ArrowLeft: -1, ArrowRight: 1}[event.key]
       if (!step) return
       event.preventDefault()
       const last = this.points().length - 1
+      this.pinned = true
       this.show(Math.max(0, Math.min(last, (this.at === null ? last + 1 : this.at) + step)))
     })
   },
-  updated() { this.hide() },
+  updated() { this.pinned = false; this.hide() },
+  destroyed() {
+    document.removeEventListener('pointerdown', this.onOutside)
+  },
   points() { return JSON.parse(this.el.dataset.points) },
   show(i) {
     const [x, y, day, kg, level] = this.points()[i]
@@ -669,11 +714,21 @@ const Chart = {
 const Track = {
   mounted() {
     this.from = this.el.dataset.from
+    this.scrolling = false
     this.place(false)
     this.el.addEventListener('scroll', () => {
+      this.scrolling = true
       clearTimeout(this.timer)
+      clearTimeout(this.scrollClear)
       this.timer = setTimeout(() => this.settle(), 110)
+      this.scrollClear = setTimeout(() => { this.scrolling = false }, 220)
     }, {passive: true})
+    this.el.addEventListener('click', event => {
+      if (this.scrolling && event.target.closest('.stop-open')) {
+        event.preventDefault()
+        event.stopImmediatePropagation()
+      }
+    }, true)
     this.resize = new ResizeObserver(() => this.place(false))
     this.resize.observe(this.el)
   },
@@ -685,6 +740,7 @@ const Track = {
   },
   destroyed() {
     clearTimeout(this.timer)
+    clearTimeout(this.scrollClear)
     this.resize.disconnect()
   },
   index() { return Number(this.el.dataset.index) },
@@ -698,6 +754,140 @@ const Track = {
     if (at !== this.index() && stop) {
       this.pushEvent('piece', {from: this.el.dataset.from, to: stop.dataset.id})
     }
+  }
+}
+
+// Client-side kitchen countdown inside the recipe sheet.
+const RecipeTimer = {
+  mounted() {
+    this.read = this.el.querySelector('.timer-read')
+    this.controls = this.el.querySelector('.timer-controls')
+    this.toggleBtn = this.el.querySelector('[data-timer-toggle]')
+    this.doneNote = this.el.querySelector('.timer-done')
+    this.remaining = 0
+    this.endAt = null
+    this.running = false
+    this.interval = null
+    this.audio = null
+    const fmt = sec => {
+      const s = Math.max(0, Math.ceil(sec))
+      const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60
+      const pad = n => String(n).padStart(2, '0')
+      return h > 0 ? `${h}:${pad(m)}:${pad(r)}` : `${pad(m)}:${pad(r)}`
+    }
+    const chime = () => {
+      if (!still() && navigator.vibrate) navigator.vibrate([200, 100, 200, 100, 200])
+      try {
+        const Ctx = window.AudioContext || window.webkitAudioContext
+        if (!Ctx) return
+        if (!this.audio) this.audio = new Ctx()
+        const ctx = this.audio
+        if (ctx.state === 'suspended') ctx.resume().catch(() => {})
+        ;[0, 0.25, 0.5].forEach(offset => {
+          const osc = ctx.createOscillator(), gain = ctx.createGain()
+          osc.type = 'sine'
+          osc.frequency.value = 880
+          gain.gain.setValueAtTime(0.001, ctx.currentTime + offset)
+          gain.gain.exponentialRampToValueAtTime(0.16, ctx.currentTime + offset + 0.02)
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + offset + 0.18)
+          osc.connect(gain).connect(ctx.destination)
+          osc.start(ctx.currentTime + offset)
+          osc.stop(ctx.currentTime + offset + 0.19)
+        })
+      } catch {}
+    }
+    const render = () => {
+      this.read.textContent = fmt(this.remaining)
+      this.toggleBtn.textContent = this.running ? 'Pausa' : 'Riprendi'
+    }
+    const stopLoop = () => {
+      clearInterval(this.interval)
+      this.interval = null
+      this.running = false
+      this.endAt = null
+    }
+    const tick = () => {
+      if (!this.running || !this.endAt) return
+      const left = Math.max(0, (this.endAt - Date.now()) / 1000)
+      this.remaining = left
+      render()
+      if (left <= 0) {
+        stopLoop()
+        this.read.classList.add('ringing')
+        this.doneNote.hidden = false
+        chime()
+      }
+    }
+    const start = sec => {
+      try {
+        const Ctx = window.AudioContext || window.webkitAudioContext
+        if (Ctx && !this.audio) this.audio = new Ctx()
+        if (this.audio?.state === 'suspended') this.audio.resume().catch(() => {})
+      } catch {}
+      stopLoop()
+      this.remaining = sec
+      this.endAt = Date.now() + sec * 1000
+      this.running = true
+      this.read.hidden = false
+      this.read.classList.remove('ringing')
+      this.controls.hidden = false
+      this.doneNote.hidden = true
+      render()
+      this.interval = setInterval(tick, 250)
+      haptic()
+    }
+    this.el.addEventListener('click', event => {
+      const preset = event.target.closest('[data-timer-start]')
+      if (preset) { start(Number(preset.dataset.timerStart) || 300); return }
+      if (event.target.closest('[data-timer-toggle]')) {
+        if (this.running) {
+          this.remaining = Math.max(0, (this.endAt - Date.now()) / 1000)
+          stopLoop()
+          render()
+        } else if (this.remaining > 0) {
+          start(this.remaining)
+        }
+        return
+      }
+      const add = event.target.closest('[data-timer-add]')
+      if (add) {
+        const extra = Number(add.dataset.timerAdd) || 60
+        const base = this.running && this.endAt ? Math.max(0, (this.endAt - Date.now()) / 1000) : this.remaining
+        start(base + extra)
+        return
+      }
+      if (event.target.closest('[data-timer-reset]')) {
+        stopLoop()
+        this.remaining = 0
+        this.read.hidden = true
+        this.read.classList.remove('ringing')
+        this.controls.hidden = true
+        this.doneNote.hidden = true
+      }
+    })
+  },
+  destroyed() {
+    clearInterval(this.interval)
+    if (this.audio) { this.audio.close().catch(() => {}); this.audio = null }
+  }
+}
+
+// Manual light/dark/auto theme selector stored locally on the device.
+const ThemePicker = {
+  mounted() {
+    const sync = mode => {
+      this.el.querySelectorAll('[data-theme-choice]').forEach(btn => {
+        btn.setAttribute('aria-pressed', String(btn.dataset.themeChoice === mode))
+      })
+    }
+    sync(window.DispensaTheme ? window.DispensaTheme.get() : 'auto')
+    this.el.addEventListener('click', event => {
+      const btn = event.target.closest('[data-theme-choice]')
+      if (!btn || !window.DispensaTheme) return
+      const mode = window.DispensaTheme.set(btn.dataset.themeChoice)
+      sync(mode)
+      haptic()
+    })
   }
 }
 
@@ -901,7 +1091,7 @@ const Voice = {
 
 const liveSocket = new LiveView.LiveSocket("/live", Phoenix.Socket, {
   params:{_csrf_token:csrf},
-  hooks:{Shell, Track, Chart, Chat, Voice, Capture:window.DispensaCapture, PackScan:window.DispensaPackScan}
+  hooks:{Shell, Track, Chart, Chat, Voice, RecipeTimer, ThemePicker, Capture:window.DispensaCapture, PackScan:window.DispensaPackScan}
 })
 liveSocket.connect()
 document.addEventListener('click', event => {

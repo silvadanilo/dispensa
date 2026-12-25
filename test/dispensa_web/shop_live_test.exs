@@ -501,8 +501,29 @@ defmodule DispensaWeb.ShopLiveTest do
   test "what is ticked stays in the trolley when the menu no longer needs it", %{conn: conn} do
     ready(&(&1 |> quiet() |> Map.put("cart", %{"lievito" => 125})))
     view = open(conn)
-    assert has_element?(view, "#riga-lievito .shop-tick[aria-pressed=true]")
+    assert has_element?(view, "#nel-carrello #riga-lievito .shop-tick[aria-pressed=true]")
     view |> element("button[phx-click=finish]") |> render_click()
     assert body()["stock"] == %{"lievito" => 125}
+  end
+
+  test "ticked items move to Nel carrello and product sheet lets you adjust home stock", %{
+    conn: conn
+  } do
+    ready()
+    view = open(conn)
+    refute has_element?(view, "#nel-carrello")
+
+    view |> element("#riga-riso .shop-tick") |> render_click()
+    assert has_element?(view, "#nel-carrello", "Nel carrello (1)")
+    assert has_element?(view, "#nel-carrello #riga-riso .shop-tick[aria-pressed=true]")
+
+    view |> element("#nel-carrello #riga-riso .shop-tick") |> render_click()
+    refute has_element?(view, "#nel-carrello")
+
+    view |> element("#riga-riso button[phx-click=product]") |> render_click()
+    assert has_element?(view, "#prodotto .shop-home", "In casa")
+    before = body()["stock"]["riso"] || 0
+    view |> element("#prodotto button[phx-click=home-stock][phx-value-step=up]") |> render_click()
+    assert (body()["stock"]["riso"] || 0) > before
   end
 end
