@@ -14,6 +14,8 @@
     </.link>
   </nav>
 
+  <TrialParts.trial_question :if={@asking} asking={@asking} body={@body} />
+
   <%= if @current do %>
     <div class="hero">
       <button
@@ -41,6 +43,9 @@
           </div>
           <div><span class="big">{minutes(@current.minutes)}</span><small>minuti</small></div>
         </div>
+        <p :if={stated = @current.recipe["stated"]} class="whole-day">
+          Il tempo è quello che hai segnato tu. La ricetta dice {minutes(stated)} minuti.
+        </p>
         <p :if={@current.easy} class="whole-day">Poco lavoro, il resto è cottura.</p>
         <p :if={text = whole_day(assigns)} class="whole-day">{text}</p>
       </div>
@@ -222,6 +227,12 @@
       <div :if={@current.state == :planned} class="why">
         <button type="button" phx-click="sheet" phx-value-name="recipe">{@current.name}</button>
         <p>{Enum.join(reasons(assigns), " ")}</p>
+        <p :if={@tried.last && TrialParts.sentence(@tried.last) != ""}>
+          <b>L’altra volta:</b> {TrialParts.sentence(@tried.last)}
+        </p>
+        <button :if={@tried.doses} type="button" class="text-btn" phx-click="trial-doses">
+          Come l’altra volta
+        </button>
       </div>
 
       <%= case @current.state do %>
@@ -244,6 +255,7 @@
           </p>
         <% :done -> %>
           <p>Segnato come mangiato.</p>
+          <TrialParts.trial_line tried={@tried} />
           <button
             type="button"
             class="secondary"
@@ -563,6 +575,14 @@
           @current.totals.carbs
         )} g di carboidrati, {n(@current.totals.fat)} g di grassi
       </p>
+      <TrialParts.last_time
+        tried={@tried}
+        recipe={@current.recipe}
+        pieces={@current.pieces}
+        foods={@foods}
+        today={@today}
+      />
+      <TrialParts.trial_line :if={@current.state == :done} tried={@tried} />
       <h2>Quanto spesso lo vuoi?</h2>
       <.votes
         field="recipe_ratings"
@@ -580,8 +600,22 @@
           do: "Fissato in questo giorno",
           else: "Fissa in questo giorno"}
       </button>
+      <TrialParts.origin body={@body} recipe={@current.recipe} today={@today} />
       <p class="muted">Dosi e tempi sono indicativi. Per la cottura vale sempre la confezione.</p>
     </.sheet>
+
+    <TrialParts.trial_sheet
+      :if={@sheet == "trial" and @trial_form}
+      form={@trial_form}
+      body={@body}
+      today={@today}
+    />
+    <TrialParts.vote_sheet
+      :if={@sheet == "trial-vote" and @trial_form}
+      form={@trial_form}
+      body={@body}
+      recipes={@recipes}
+    />
 
     <.sheet :if={@sheet == "plate" and @current} id="piatto" title="Il tuo piatto">
       <div class="plate-preview">

@@ -31,6 +31,7 @@ defmodule DispensaWeb.TodayLive do
   }
 
   alias DispensaWeb.{Board, DiscoverSheet, DishSheet, InventionLive, ProductParts, Reasons}
+  alias DispensaWeb.TrialParts
 
   @first_products 8
   @max_products 20
@@ -67,7 +68,9 @@ defmodule DispensaWeb.TodayLive do
        draft: nil,
        scope_time: "once",
        adjusting: false,
-       settled: nil
+       settled: nil,
+       trial_ask: nil,
+       trial_form: nil
      )}
   end
 
@@ -224,7 +227,9 @@ defmodule DispensaWeb.TodayLive do
       strip: for(i <- 0..6, do: strip(a.body, Date.add(monday, i))),
       waiting: Kitchen.week_id(a.date) in a.planning and current != nil and current.meal == nil,
       doubled: current != nil and Kitchen.doubled?(a.body, a.date, slot || "lunch"),
-      shift: shift(a, day)
+      shift: shift(a, day),
+      asking: TrialParts.asking(a, day),
+      tried: TrialParts.known(a, current)
     )
     |> tracks()
     |> look()
@@ -233,7 +238,8 @@ defmodule DispensaWeb.TodayLive do
   # The meal of the open sheet may have been eaten meanwhile, and another one
   # taken its place on the page.
   @impl true
-  def start_over(socket), do: assign(socket, sheet: nil, draft: nil, offers: nil, found: nil)
+  def start_over(socket),
+    do: assign(socket, sheet: nil, draft: nil, offers: nil, found: nil, trial_form: nil)
 
   # After a pizza at lunch, dinner can make up for it. Only a day that moved away
   # from the plan by something outside the menu is worth a question.
@@ -432,7 +438,7 @@ defmodule DispensaWeb.TodayLive do
 
       # After «Mangiato» the page moves on to the next meal by itself.
       meal.state == :planned and Date.compare(a.date, a.today) != :gt ->
-        s = Board.toggle_done(s, meal, slot: nil, tracks: %{})
+        s = TrialParts.log(s, meal, slot: nil, tracks: %{})
 
         if Board.saved?(s),
           do: push_patch(s, to: path(a.date, nil, a.today)),
@@ -617,6 +623,11 @@ defmodule DispensaWeb.TodayLive do
       s
     end
   end
+
+  defp act("trial-doses", _, s, %{tried: %{doses: %{} = items}, current: m}),
+    do: save_items(s, m, items, message: "Dosi dell’altra volta.")
+
+  defp act("trial" <> _ = event, params, s, a), do: TrialParts.act(event, params, s, a)
 
   defp act("extra-remove", %{"id" => id}, s, a),
     do:

@@ -23,7 +23,8 @@ defmodule Dispensa.Kitchen do
     Stores,
     Taste,
     Times,
-    Tools
+    Tools,
+    Trials
   }
 
   @primary_key {:key, :string, autogenerate: false}
@@ -876,6 +877,7 @@ defmodule Dispensa.Kitchen do
     recipes =
       recipes
       |> DynamicRecipes.expand(foods, %{body | "stock" => pantry}, true, opts)
+      |> Trials.timed(body)
       |> Tools.usable(body, true)
 
     {Planner.portion_plan(foods, Map.values(recipes) ++ snapshots, opts), recipes}
@@ -927,6 +929,7 @@ defmodule Dispensa.Kitchen do
      recipes
      |> Map.merge(invented)
      |> Map.merge(ideas, fn _, r, idea -> Map.merge(idea, Map.take(r, ["saved"])) end)
+     |> Trials.timed(body)
      |> Tools.usable(body, home or opts[:ask_tools] == true)}
   end
 

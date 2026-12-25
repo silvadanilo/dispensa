@@ -1,0 +1,275 @@
+defmodule DispensaWeb.TrialLiveTest do
+  @moduledoc "«Com’è venuto?» after a dish somebody cooked, and what it says the next time."
+  use ExUnit.Case, async: false
+  import Phoenix.ConnTest
+  import Phoenix.LiveViewTest
+  alias Dispensa.{Dishes, Kitchen, Kitchens, Repo, Trials}
+  alias DispensaWeb.Display
+  alias Ecto.Adapters.SQL.Sandbox
+  @endpoint DispensaWeb.Endpoint
+
+  setup do
+    owner = Sandbox.start_owner!(Repo, shared: true)
+    on_exit(fn -> Sandbox.stop_owner(owner) end)
+    %{conn: Kitchens.sign_in(), today: Display.today_in_rome()}
+  end
+
+  defp body, do: Kitchen.load(:home).body
+  defp trials, do: body()["trials"]
+
+  defp ready(change \\ & &1),
+    do: Kitchens.ready(:home, &(&1 |> Kitchens.with_menu() |> change.()))
+
+  defp elsewhere(change) do
+    doc = Kitchen.load(:home)
+    {:ok, _} = Kitchen.save(doc, change.(doc.body))
+  end
+
+  defp known(body), do: Map.merge(Kitchen.catalog("recipes"), body["recipes"])
+
+  defp cooked(body, date, answers, slot \\ "lunch") do
+    key = Kitchen.key({Date.day_of_week(date) - 1, slot})
+    body = Kitchen.toggle_done(body, Kitchen.week_id(date), key, known(body))
+    {:ok, body} = Trials.put(body, date, slot, answers, known(body))
+    body
+  end
+
+  defp open(conn, slot \\ "pranzo", date \\ nil) do
+    day = if date, do: "giorno=#{date}&", else: ""
+    {:ok, view, _} = live(conn, "/?#{day}pasto=#{slot}")
+    view
+  end
+
+  defp eat(view, text \\ "Mangiato") do
+    view |> element(".act button", text) |> render_click()
+    view
+  end
+
+  defp quick(view, text), do: view |> element(".trial-ask .chip", text) |> render_click()
+  defp press(view, text), do: view |> element("#prova button", text) |> render_click()
+
+  defp more(view),
+    do: view |> element(".trial-ask button", "Aggiungi qualcosa") |> render_click()
+
+  test "one tap answers after a dish somebody cooked, and can be taken back", %{conn: conn} do
+    ready()
+    view = conn |> open() |> eat()
+    assert has_element?(view, ".trial-ask h2", "Com’è venuto?")
+    # The page went on, and the question does not stand in the way.
+    assert has_element?(view, ".hero h1", "Colazione")
+    refute has_element?(view, ".sheet")
+    refute trials()
+
+    quick(view, "Così così")
+    assert [%{"result" => "soso"} = trial] = trials()
+    assert trial["items"] == Kitchens.plate("lunch")
+    assert has_element?(view, ".trial-ask .chip[aria-pressed=true]", "Così così")
+    assert has_element?(view, ".toast", "Segnato: così così.")
+
+    # A second tap on the same answer is the same answer.
+    version = Kitchen.load(:home).version
+    quick(view, "Così così")
+    assert Kitchen.load(:home).version == version
+
+    quick(view, "Venuto bene")
+    assert [%{"result" => "good"}] = trials()
+    view |> element("button[phx-click=undo]") |> render_click()
+    assert [%{"result" => "soso"}] = trials()
+  end
+
+  test "nothing is asked after a snack, a meal of last week or a second question", %{
+    conn: conn,
+    today: today
+  } do
+    ready()
+    view = conn |> open("merenda") |> eat()
+    refute has_element?(view, ".trial-ask")
+
+    view = conn |> open("pranzo", Date.add(today, -3)) |> eat()
+    refute has_element?(view, ".trial-ask")
+    refute body()["trial_prompts"]
+
+    view = conn |> open() |> eat()
+    assert has_element?(view, ".trial-ask")
+    view |> element(".trial-ask button[aria-label='Chiudi la domanda']") |> render_click()
+    refute has_element?(view, ".trial-ask")
+
+    # Taken back and logged again: the question was there already.
+    for _ <- 1..2,
+        do: view |> element(".meal-row button[phx-value-slot=lunch]") |> render_click()
+
+    assert Kitchens.meal(body(), today, "lunch")["done"]
+    refute has_element?(view, ".trial-ask")
+  end
+
+  test "the question goes when the meal is taken back", %{conn: conn, today: today} do
+    ready()
+    view = conn |> open() |> eat()
+    view |> element("button[phx-click=undo]") |> render_click()
+    refute Kitchens.meal(body(), today, "lunch")["done"]
+    refute has_element?(view, ".trial-ask")
+    render_click(view, "trial-quick", %{"value" => "good"})
+    refute trials()
+    refute body()["trial_prompts"]
+  end
+
+  test "after three questions without an answer it stops, and says so before", %{conn: conn} do
+    ready(&Map.put(&1, "trial_prompts", %{"ignored" => 2}))
+    view = conn |> open() |> eat()
+    assert has_element?(view, ".trial-ask", "Se non rispondi, non lo chiedo più.")
+    view = conn |> open("cena") |> eat()
+    refute has_element?(view, ".trial-ask")
+
+    # It is still there for who looks for it, with the way to be asked again.
+    view = open(conn, "cena")
+    view |> element("button[phx-click=trial-open]") |> render_click()
+    assert has_element?(view, "#prova .switch[aria-checked=false]", "In pausa")
+    view |> element("#prova .switch") |> render_click()
+    assert has_element?(view, "#prova .switch[aria-checked=true]")
+    assert Trials.asking(body()) == :on
+    view |> element("#prova .switch") |> render_click()
+    assert Trials.asking(body()) == :off
+  end
+
+  test "the details are optional and are found again in the meal and in its recipe", %{
+    conn: conn
+  } do
+    ready()
+    view = conn |> open() |> eat()
+    quick(view, "Così così")
+    more(view)
+    assert has_element?(view, "#prova .chip[aria-pressed=true]", "Così così")
+    press(view, "Troppo liquida")
+    press(view, "Di più")
+    form = element(view, "#prova-form")
+
+    render_submit(form, %{"trial" => %{"minutes" => "10", "changes" => "meno acqua"}})
+    assert has_element?(view, "#prova [role=alert]", "La ricetta dice già")
+    assert has_element?(view, "#prova textarea", "meno acqua")
+
+    render_change(form, %{"trial" => %{"minutes" => "35", "changes" => "meno acqua"}})
+    press(view, "Con una modifica")
+    render_submit(form, %{"trial" => %{"minutes" => "35", "changes" => "meno acqua"}})
+    refute has_element?(view, "#prova")
+
+    assert [%{"minutes" => 35, "texture" => "wet", "again" => "changed"} = trial] = trials()
+    assert trial["changes"] == "meno acqua"
+
+    view = open(conn)
+
+    assert has_element?(
+             view,
+             ".trial-said",
+             "Così così, consistenza troppo liquida, 35 minuti in tutto"
+           )
+
+    view |> element(".chips button[phx-value-name=recipe]") |> render_click()
+    assert has_element?(view, "#ricetta .trial-said", "«meno acqua»")
+    assert has_element?(view, "#ricetta", "Provato da te una volta, oggi.")
+    view |> element("#ricetta button[phx-click=trial-open]") |> render_click()
+    press(view, "Togli queste risposte")
+    refute trials()
+  end
+
+  test "«Lo rifaresti? No» offers the vote and decides nothing", %{conn: conn, today: today} do
+    ready(&cooked(&1, today, %{"result" => "bad"}))
+    view = open(conn)
+    view |> element("button[phx-click=trial-open]") |> render_click()
+    view |> element("#prova [aria-label='Lo rifaresti?'] .chip", "No") |> render_click()
+    view |> element("#prova-form") |> render_submit(%{"trial" => %{"changes" => ""}})
+    assert has_element?(view, "#prova-voto .votes")
+    assert body()["recipe_ratings"] == %{}
+    view |> element("#prova-voto .votes button", "Solo se serve") |> render_click()
+    assert body()["recipe_ratings"] == %{Kitchens.meal(body(), today, "lunch")["id"] => 2}
+    refute has_element?(view, ".sheet")
+  end
+
+  test "the dish that comes back says how it went, with its minutes and its doses", %{
+    conn: conn,
+    today: today
+  } do
+    items = %{Kitchens.plate("lunch") | "sedanini" => 85}
+
+    ready(fn body ->
+      body
+      |> cooked(Date.add(today, -1), %{
+        "result" => "good",
+        "time" => "more",
+        "minutes" => 40,
+        "changes" => "aggiunto limone"
+      })
+      |> then(&Dishes.put(&1, today, "lunch", items, Kitchen.catalog("catalog"), known(&1)))
+    end)
+
+    view = open(conn)
+    assert has_element?(view, ".why", "«aggiunto limone»")
+    assert has_element?(view, ".figures div", "40")
+    assert has_element?(view, ".hero-text", "Il tempo è quello che hai segnato tu")
+
+    view |> element(".chips button[phx-value-name=recipe]") |> render_click()
+    assert has_element?(view, "#ricetta .trial-last", "ieri")
+    assert has_element?(view, "#ricetta .trial-last", "60 g invece di 85 g")
+    assert has_element?(view, "#ricetta", "Composto da Dispensa con una sua tecnica.")
+    view |> element("#ricetta button", "Come l’altra volta") |> render_click()
+    assert Kitchens.meal(body(), today, "lunch")["items"] == Kitchens.plate("lunch")
+    refute has_element?(view, "button", "Come l’altra volta")
+
+    # Late taps do nothing.
+    render_click(view, "trial-doses", %{})
+    assert length(trials()) == 1
+  end
+
+  test "an answer on a kitchen changed elsewhere is not written over it", %{
+    conn: conn,
+    today: today
+  } do
+    ready()
+    view = conn |> open() |> eat()
+    more(view)
+    press(view, "Troppo densa")
+    elsewhere(&Map.put(&1, "home_only", true))
+    view |> element("#prova-form") |> render_submit(%{"trial" => %{"changes" => ""}})
+    assert has_element?(view, ".toast.error", "altro dispositivo")
+    refute trials()
+    refute has_element?(view, "#prova")
+    quick(view, "Venuto bene")
+    assert length(trials()) == 1
+
+    # Taken back on the other device: there is nothing to answer about.
+    elsewhere(fn body ->
+      key = Kitchen.key({Date.day_of_week(today) - 1, "lunch"})
+      Kitchen.toggle_done(body, Kitchen.week_id(today), key, known(body))
+    end)
+
+    quick(view, "Non riuscito")
+    assert has_element?(view, ".toast.error")
+    refute has_element?(view, ".trial-ask")
+  end
+
+  test "what comes from the page is not trusted", %{conn: conn} do
+    ready()
+    view = open(conn)
+
+    for {event, params} <- [
+          {"trial-quick", %{"value" => "good"}},
+          {"trial-open", %{}},
+          {"trial-open", %{"from" => "asked"}},
+          {"trial-set", %{"field" => "result", "value" => "good"}},
+          {"trial-type", %{"trial" => %{"changes" => "x"}}},
+          {"trial-save", %{"trial" => "x"}},
+          {"trial-remove", %{}},
+          {"trial-doses", %{}}
+        ] do
+      render_click(view, event, params)
+      refute trials()
+    end
+
+    eat(view)
+    render_click(view, "trial-quick", %{"value" => "ottimo"})
+    more(view)
+    render_click(view, "trial-set", %{"field" => "nome", "value" => "good"})
+    render_click(view, "trial-set", %{"field" => "result", "value" => "x"})
+    view |> element("#prova-form") |> render_submit(%{})
+    refute trials()
+  end
+end
