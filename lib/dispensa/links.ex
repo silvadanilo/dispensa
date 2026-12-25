@@ -575,12 +575,19 @@ defmodule Dispensa.Links do
         do: table(after_heading, unit)
     end)
     |> Enum.reject(&is_nil/1)
-    |> Enum.uniq_by(&Map.take(&1, @macros))
-    |> case do
-      [only] -> only
-      # No table, or also the one of another product.
-      _ -> %{}
-    end
+    |> agreed()
+  end
+
+  defp agreed([]), do: %{}
+
+  # Tables with other macros speak of another product. With the same macros, a
+  # value on which two tables disagree stays unknown.
+  defp agreed([first | _] = tables) do
+    same? = fn key -> Enum.all?(tables, &(&1[key] in [nil, first[key]])) end
+
+    if Enum.all?(["unit" | @macros], same?),
+      do: Map.filter(first, fn {key, _} -> same?.(key) end),
+      else: %{}
   end
 
   defp table(text, unit) do

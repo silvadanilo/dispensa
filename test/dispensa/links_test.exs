@@ -207,6 +207,17 @@ defmodule Dispensa.LinksTest do
              Links.nutrition("Valori\nPer 100 g\nPer porzione (30 g)\n" <> values)
   end
 
+  test "two tables that disagree only on the salt leave it unknown" do
+    table = fn salt ->
+      "Per 100 g\nEnergia\n220 kcal\nGrassi\n14 g\nCarboidrati\n15 g\nProteine\n7 g\nSale\n#{salt} g\n"
+    end
+
+    assert %{"salt" => 0.1} = Links.nutrition(table.("0,1") <> "Consigliato\n" <> table.("0,1"))
+    read = Links.nutrition(table.("0,1") <> "Consigliato\n" <> table.("3"))
+    assert %{"kcal" => 220, "fat" => 14} = read
+    refute read["salt"]
+  end
+
   test "values that do not agree with the energy are not read" do
     html = String.replace(@page, "2822 / 682", "900 / 215")
     assert {:ok, draft} = Links.lookup(@url, page(html), &nothing/1)
