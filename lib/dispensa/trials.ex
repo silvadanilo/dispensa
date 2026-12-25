@@ -411,13 +411,14 @@ defmodule Dispensa.Trials do
 
   @least 2
   @most 3
-  # How a food is worked, from the sentence of the steps that names it.
+  # How tofu is worked, from the sentence of the steps that names it. The words
+  # are the forms of `Dispensa.Rules`: other foods have none a dish can tell apart.
+  @tofu ~w(tofu smoked_tofu)a
   @forms [
-    {"a cubetti", ~r/\b(cubett\w*|dadin\w*|dadi|cubi)\b/u},
-    {"sbriciolato", ~r/\bsbriciol\w*/u},
-    {"a fette", ~r/\b(fett[ae]|fettine|affett\w*)\b/u},
-    {"a strisce", ~r/\b(strisc\w*|listarell\w*|bastoncin\w*)\b/u},
-    {"in crema", ~r/\b(crema|frull\w*|vellutat\w*)\b/u}
+    {"cubetti", "a cubetti", ~r/cubett|dadin|dadol|pezzett/u},
+    {"sbriciolato", "sbriciolato", ~r/sbriciol|strapazz/u},
+    {"fette", "a fette", ~r/\bfett[ae]\b|affett/u},
+    {"crema", "in crema", ~r/\bfrull|crema di tofu/u}
   ]
   @wrong %{
     "wet" => "troppo liquida",
@@ -475,25 +476,26 @@ defmodule Dispensa.Trials do
         info = Bands.info(food),
         info.band in ~w(P V B) and is_binary(info.family),
         uniq: true,
-        do: {{info.family, form(info.family, trial["steps"])}, Bands.order(info.band)}
+        do: {{info.family, form(info.role, trial["steps"])}, Bands.order(info.band)}
   end
 
-  defp form(family, steps) do
-    word = family |> String.split() |> hd() |> String.downcase()
-
+  defp form(role, steps) when role in @tofu do
     sentences =
       for step <- steps || [],
           sentence <- String.split(String.downcase(step), ~r/[.;]\s*/u),
-          sentence =~ word,
+          sentence =~ "tofu",
           do: sentence
 
-    Enum.find_value(@forms, fn {form, words} ->
+    Enum.find_value(@forms, fn {form, _, words} ->
       if Enum.any?(sentences, &(&1 =~ words)), do: form
     end)
   end
 
+  defp form(_, _), do: nil
+
   defp because(word, form, outcomes) do
-    food = if form, do: "#{word} #{form}", else: word
+    said = with {_, said, _} <- List.keyfind(@forms, form, 0), do: said
+    food = if said, do: "#{word} #{said}", else: word
 
     textures =
       for {:wrong, texture} <- outcomes, texture, uniq: true, do: @wrong[texture]

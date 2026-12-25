@@ -380,7 +380,7 @@ defmodule Dispensa.TrialsTest do
       assert Trials.suggestions(two, foods()) == [
                %{
                  "about" => "tofu affumicato",
-                 "form" => "a cubetti",
+                 "form" => "cubetti",
                  "slot" => nil,
                  "feel" => "less",
                  "from" => "guess",
