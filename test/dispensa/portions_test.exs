@@ -42,7 +42,7 @@ defmodule Dispensa.PortionsTest do
       plan = Kitchen.meals(next, @week)
       assert map_size(plan) == 28
       limit = Times.limit(mode) || 999
-      assert Enum.all?(plan, fn {_, m} -> recipes[m["id"]]["total"] <= limit end)
+      assert Enum.all?(plan, fn {_, m} -> Times.needed(recipes[m["id"]]) <= limit end)
       assert Enum.any?(plan, fn {_, m} -> m["items"] != nil end)
       total = Planner.totals(foods, Kitchen.sum(plan, recipes))
       assert_in_delta total.kcal / 7, energy, energy * 0.04

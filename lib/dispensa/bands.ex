@@ -235,7 +235,8 @@ defmodule Dispensa.Bands do
   end
 
   defp by_macros(%{"kcal" => kcal, "protein" => protein, "carbs" => carbs, "fat" => fat})
-       when is_number(kcal) and kcal > 0 do
+       when is_number(kcal) and kcal > 0 and is_number(protein) and is_number(carbs) and
+              is_number(fat) do
     cond do
       protein * 4 / kcal >= 0.25 and protein >= 8 -> "P"
       kcal < 60 -> "V"
@@ -414,12 +415,18 @@ defmodule Dispensa.Bands do
 
   @doc "A name a person would use: the kind of product, or its short commercial name."
   def name(food, info) do
-    label = info.label
+    label = said(info)
 
-    if is_binary(label) and String.length(label) in 3..34,
+    if is_binary(info.label) and String.length(info.label) in 3..34,
       do: String.upcase(String.first(label)) <> String.slice(label, 1..-1//1),
       else: short(food)
   end
+
+  # «Riso» on a shopping list is the cereal: a drink says that it is one.
+  defp said(%{role: :drink, label: label}) when is_binary(label),
+    do: if(label =~ ~r/bevanda|latte|drink/i, do: label, else: "bevanda di #{label}")
+
+  defp said(info), do: info.label
 
   @doc "The product name without the pack details that follow a comma or a bracket."
   def short(food, limit \\ 34) do

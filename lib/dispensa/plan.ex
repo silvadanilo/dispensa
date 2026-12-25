@@ -437,6 +437,7 @@ defmodule Dispensa.Plan do
       "weekly_modes" => weekly_modes(plan),
       "stores" => %{"preferred" => plan["stores"], "strict" => plan["only_stores"]}
     })
+    |> Dispensa.Kitchen.keep_past_times(body, today)
     |> budget_to_body(plan["budget"])
   end
 
@@ -605,6 +606,14 @@ defmodule Dispensa.Plan do
       # ingredient the person explicitly avoids.
       for {id, %{"evidence" => "label", "ingredients" => ""}} <- foods, into: excluded, do: id
     end
+  end
+
+  @doc "Whether some directions mention one of the words to avoid, such as a spice that is no product."
+  def mentions?(_, words) when words in [nil, []], do: false
+
+  def mentions?(texts, words) do
+    text = plain(Enum.join(texts, " "))
+    Enum.any?(words, &Regex.match?(pattern(&1, "\\b"), text))
   end
 
   defp cached_containing_text(id, food, base_foods, base_texts) do

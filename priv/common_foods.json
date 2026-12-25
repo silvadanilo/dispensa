@@ -1225,7 +1225,8 @@
    "fat": 12,
    "low": 200,
    "high": 350,
-   "pieces": 2
+   "pieces": 2,
+   "also": ["pallin"]
   },
   {
    "name": "Sorbetto",

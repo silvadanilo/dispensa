@@ -77,7 +77,10 @@ defmodule Dispensa.DynamicRecipes do
 
   def remember(body, recipe) do
     if recipe["template"] do
-      update_in(body["recipes"], &Map.put_new(&1, recipe["id"], Map.delete(recipe, "fit")))
+      update_in(
+        body["recipes"],
+        &Map.put_new(&1, recipe["id"], Map.drop(recipe, ~w(fit proposed)))
+      )
     else
       body
     end

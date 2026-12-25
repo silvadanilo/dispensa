@@ -111,7 +111,7 @@ defmodule Dispensa.CookingTest do
         [_, slot] = String.split(key, "-", parts: 2)
         r = planned["recipes"][m["id"]]
         assert slot in r["slots"]
-        assert r["total"] <= (Times.limit(mode) || 999)
+        assert Times.needed(r) <= (Times.limit(mode) || 999)
         assert Planner.suggestible?(r, foods)
         assert Enum.sort(Map.keys(m["items"])) == Enum.sort(Map.keys(r["items"]))
         assert Stores.outside_items(m["items"], foods, shops) == []
@@ -139,7 +139,7 @@ defmodule Dispensa.CookingTest do
         [_, slot] = String.split(key, "-", parts: 2)
         r = all[m["id"]]
         assert slot in r["slots"]
-        assert r["total"] <= (Times.limit(mode) || 999)
+        assert Times.needed(r) <= (Times.limit(mode) || 999)
         assert Planner.suggestible?(r, foods)
       end
     end

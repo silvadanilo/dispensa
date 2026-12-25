@@ -588,4 +588,16 @@ defmodule DispensaWeb.HappenedLiveTest do
     {:ok, _, _} = add(view, conn)
     assert body()["stock"] == %{"ld-olive-verdi" => 300}
   end
+
+  test "a food that was not eaten, and half a meal, are said as they are", %{conn: conn} do
+    ready()
+    view = open(conn)
+
+    html = view |> say("non ho mangiato il pane") |> render()
+    assert html =~ "«non ho mangiato il pane»"
+    assert html =~ "non serve segnarlo"
+    refute html =~ "Aggiungi</button>"
+
+    assert view |> say("ho mangiato metà del pranzo") |> render() =~ "Mangiato in parte (50%)"
+  end
 end

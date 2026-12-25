@@ -190,6 +190,14 @@ defmodule Dispensa.Discovery.Screen do
     admit(f, evidence, reference)
   end
 
+  @doc """
+  A product added from its page. The page can lack the barcode, and a claim
+  printed on the pack or in the name counts as the vegan label.
+  """
+  def admit_link(f, evidence) do
+    f |> Map.put("vegan_label", is_binary(f["vegan_claim"])) |> admit(evidence, true)
+  end
+
   defp admit(f, evidence, reference \\ false) do
     ingredients = f["ingredients"]
     {verdict, _} = Barcode.classify(ingredients)
