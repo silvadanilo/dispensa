@@ -222,10 +222,16 @@
       <div :if={@current.state == :planned} class="why">
         <button type="button" phx-click="sheet" phx-value-name="recipe">{@current.name}</button>
         <p>{Enum.join(reasons(assigns), " ")}</p>
-        <button type="button" class="text-btn" phx-click="sheet" phx-value-name="dislike">
-          Non mi va così
-        </button>
       </div>
+      <button
+        :if={@current.state == :planned}
+        type="button"
+        class="text-btn not-this"
+        phx-click="sheet"
+        phx-value-name="dislike"
+      >
+        Non mi va così
+      </button>
 
       <%= case @current.state do %>
         <% :empty -> %>

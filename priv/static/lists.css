@@ -173,5 +173,5 @@
 .answers [aria-pressed=true]{background:var(--fill);color:var(--on-fill);border-color:var(--fill)}
 .refused>summary{min-height:44px}
 .refused-one{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.why .text-btn{margin-left:-4px;font-size:15px;font-weight:600}
+.text-btn.not-this{justify-self:start;margin:-8px 0 0 -4px}
 .guess{margin-top:10px}
