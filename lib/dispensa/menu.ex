@@ -650,19 +650,12 @@ defmodule Dispensa.Menu do
   end
 
   # The minutes that the person needed beyond those of the recipe, see
-  # `Dispensa.Trials.timed/2`, for the same products on a plate put together here.
+  # `Dispensa.Trials.timed/2`, for the plates put together here. An idea or an
+  # invented dish with the same products is cooked in another way.
   defp slower_plates(recipes) do
-    for {_, %{"stated" => stated, "total" => total, "items" => items} = r} <- recipes,
-        not light?(r),
-        reduce: %{} do
-      acc ->
-        Map.update(
-          acc,
-          items |> Map.keys() |> Enum.sort(),
-          total - stated,
-          &max(&1, total - stated)
-        )
-    end
+    for {_, %{"template" => "piatto", "stated" => stated, "total" => total} = r} <- recipes,
+        into: %{},
+        do: {r["items"] |> Map.keys() |> Enum.sort(), total - stated}
   end
 
   # One dish and not a family of them: invented, saved by the person, or a cream.

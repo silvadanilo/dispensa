@@ -281,6 +281,7 @@ defmodule Dispensa.TrialsTest do
 
   test "a dish that takes longer here says so also when it is found again" do
     found = fn body, minutes, only ->
+      only = &(is_nil(&1.name) and only.(&1))
       options = [count: 1, only: only, minutes: minutes]
       recipes = Trials.timed(known(body), body)
       week = Kitchen.week_id(tuesday())
@@ -288,7 +289,7 @@ defmodule Dispensa.TrialsTest do
     end
 
     # A plate put together by the search, cooked the day before.
-    [%{recipe: %{"id" => id} = plate}] = found.(kitchen(), :any, &is_nil(&1.name))
+    [%{recipe: %{"id" => id} = plate}] = found.(kitchen(), nil, fn _ -> true end)
     assert plate["template"] == "piatto"
     ids = Enum.sort(Map.keys(plate["items"]))
     same = &(Enum.sort(for({id, _} <- &1.parts, do: id)) == ids)
@@ -304,6 +305,29 @@ defmodule Dispensa.TrialsTest do
 
     assert [%{recipe: %{"id" => ^id, "total" => 90, "stated" => ^total}}] =
              found.(slow, :any, same)
+
+    # That dinner is too short for it now.
+    assert found.(slow, nil, same) == []
+
+    # An invention with the same products is cooked in another way: its minutes
+    # say nothing of the plate.
+    invented =
+      plate
+      |> Map.drop(~w(template hands minutes))
+      |> Map.merge(%{"id" => "inventato", "mode" => "manual", "invented" => true})
+      |> Map.merge(%{"name" => "Un’altra cosa", "steps" => ["Cuoci tutto in forno."]})
+
+    other =
+      body
+      |> put_in(["recipes", "inventato"], invented)
+      |> put_in(["recipe_ratings", "inventato"], 4)
+      |> update_in(["weeks", Kitchen.week_id(@monday), "meals", "0-lunch"], fn meal ->
+        %{meal | "id" => "inventato"}
+      end)
+      |> say(@monday, %{"time" => "more", "minutes" => 90})
+
+    assert Trials.timed(known(other), other)["inventato"]["stated"] == total
+    assert [%{recipe: %{"id" => ^id, "total" => ^total}}] = found.(other, nil, same)
   end
 
   test "the minutes of a dish made with what is at home count, whatever its seasoning" do
