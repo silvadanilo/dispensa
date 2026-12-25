@@ -71,6 +71,40 @@ defmodule Dispensa.RulesTest do
       assert [%{"feel" => "less"}] = Rules.active(body, ~D[2027-01-26])
     end
 
+    test "a refused question never takes the place of a taste" do
+      kinds = Rules.catalogue() |> Map.keys() |> Enum.sort()
+      full = kinds |> Enum.take(60) |> Enum.reduce(kitchen(), &rule(&2, &1, "less"))
+      guess = &%{"id" => "g#{&1}", "about" => "tofu", "feel" => "less", "from" => "guess"}
+      body = Enum.reduce(1..70, full, &Rules.refuse(&2, guess.(&1), @today))
+
+      assert length(Rules.list(body, @today)) == 60
+      assert [%{"id" => "g70"} | _] = refused = Rules.refused(body)
+      assert length(refused) == 60
+      assert {:error, _} = Rules.add(body, %{"about" => "zuppa", "feel" => "less"}, @today)
+
+      # The answers to the questions leave the room to the tastes.
+      no = Enum.reduce(1..60, kitchen(), &Rules.refuse(&2, guess.(&1), @today))
+      assert [%{"about" => "zuppa"}] = no |> rule("zuppa", "less") |> Rules.list(@today)
+    end
+
+    test "damaged rules are ignored" do
+      dish = %{"id" => "a", "on" => true, "about" => "dish:x", "feel" => "never", "name" => "X"}
+      kind = %{"id" => "b", "on" => true, "about" => "tofu", "feel" => "less"}
+
+      for bad <- [
+            Map.put(dish, "foods", "riso"),
+            Map.put(dish, "foods", [%{}]),
+            dish,
+            Map.merge(dish, %{"foods" => ["riso"], "name" => %{}}),
+            Map.put(kind, "name", %{}),
+            Map.put(kind, "because", ["?"])
+          ],
+          do: assert(Rules.list(Map.put(kitchen(), "rules", [bad]), @today) == [])
+
+      good = Map.put(dish, "foods", ["riso"])
+      assert Rules.list(%{"rules" => [good, kind]}, @today) == [good, kind]
+    end
+
     test "what cannot be read is refused, and ignored if it is already there" do
       for attrs <- [
             %{"about" => "unicorno", "feel" => "less"},
@@ -136,6 +170,56 @@ defmodule Dispensa.RulesTest do
 
       assert {:out, _} = verdict(rules, raw, "lunch", foods)
       assert {:ok, _, _} = verdict(rules, cooked, "lunch", foods)
+    end
+
+    test "a vegetable is cooked by the order that names it", %{foods: foods} do
+      find = fn role, family ->
+        Enum.find_value(foods, fn {id, f} ->
+          info = Bands.info(f)
+          info.role == role && info.family == family && id
+        end)
+      end
+
+      form = fn {role, family}, steps ->
+        id = find.(role, family)
+        assert is_binary(id)
+
+        for form <- ~w(crudo cotto),
+            rule = %{"about" => "verdura", "form" => form, "feel" => "less"},
+            Rules.matches([rule], %{"steps" => steps}, %{id => 90}, foods) != [],
+            do: form
+      end
+
+      salad = {:salad, "insalata"}
+      leaves = {:leaves, "insalata"}
+      tomato = {:tomato, "pomodorini"}
+      carrots = {:vegetable, "carote"}
+
+      for {food, steps} <- [
+            {leaves, ["Versa la salsa sui ceci già cotti e mescola con l’insalata."]},
+            {salad, ["Scalda la piadina, spalmala di hummus e farcisci con l’insalata."]},
+            {salad, ["Servi il tofu passato in padella con l’insalata."]},
+            {tomato, ["Scalda la piadina e farcisci con i pomodorini."]},
+            {carrots, ["Lava e spunta le carote, poi tagliale a nastri o a bastoncini."]},
+            {carrots, ["Taglia le carote a bastoncini da intingere nell’hummus."]},
+            {carrots, ["Scalda la piadina, spalmala di hummus, farcisci con tofu e le carote."]}
+          ],
+          do: assert({steps, form.(food, steps)} == {steps, ["crudo"]})
+
+      for {food, steps} <- [
+            {salad, ["Rosola l’insalata in padella."]},
+            {salad, ["Lava l’insalata, tagliala e saltala con l’olio."]},
+            {tomato, ["Lava i pomodorini, tagliali a metà e falli appassire in padella."]},
+            {tomato, ["Scaldalo in padella con i pomodorini interi."]},
+            {carrots, ["Lava le carote, tagliale a nastri e saltale con poca acqua."]},
+            {carrots, ["Taglia le carote a bastoncini. Cuocile in padella."]},
+            {carrots, ["Rosola a parte tempeh e carote."]},
+            {{:raw_vegetable, "cavolo cappuccio"},
+             ["Unisci il cappuccio, poi salta a fuoco vivo."]}
+          ],
+          do: assert({steps, form.(food, steps)} == {steps, ["cotto"]})
+
+      assert Rules.forms("carote") == ~w(crudo cotto)
     end
 
     test "a dish is the same in any quantity", %{foods: foods, cubes: cubes, crumbs: crumbs} do
@@ -689,6 +773,20 @@ defmodule Dispensa.RulesTest do
            }
 
     assert Rules.told(kitchen(), {@today, "dinner"}) == %{}
+  end
+
+  test "a form is not said twice" do
+    for {kind, form} <- [{"tofu affumicato", "affumicato"}, {"tofu alle erbe", "erbe"}] do
+      refute form in Rules.forms(kind)
+      assert "cubetti" in Rules.forms(kind) or "fette" in Rules.forms(kind)
+      # Also what was saved before.
+      assert Rules.name(%{"about" => kind, "form" => form}) == kind
+      {:ok, body} = Rules.add(%{}, %{"about" => kind, "form" => form, "feel" => "less"}, @today)
+      assert [%{"about" => ^kind} = rule] = Rules.list(body, @today)
+      refute rule["form"]
+    end
+
+    assert Rules.name(%{"about" => "tofu", "form" => "affumicato"}) == "tofu affumicato"
   end
 
   test "the words agree with the food" do

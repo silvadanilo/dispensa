@@ -45,7 +45,13 @@ defmodule Dispensa.Rules do
     {"fette", ~r/\bfett[ae]\b|affett/iu},
     {"crema", ~r/\bfrull|crema di tofu/iu}
   ]
-  @cooking ~r/\b(?:ri)?(?:cuoc|cott|salta|rosol|scald|less|bolli|stuf|griglia|dora|sbollent)|padella|forno|vapore|microonde/iu
+  # An order and not a participle: the chickpeas beside can be «già cotti».
+  @cook ~r/\b(?:ri)?(?:cuoci|(?:salta|rosola|scalda|lessa|sbollenta|stufa|griglia|dora|brasa)(?!t))/iu
+  @warm ~r/\b(?:in|nella) (?:una )?padella|\b(?:in|nel) forno|\bmicroonde|a fuoco/iu
+  # The same food again: «tagliale e saltale», «falli appassire in padella».
+  @again ~r/\b(?:(?:ri)?(?:cuoci|salta|rosola|scalda|lessa|sbollenta|stufa|griglia|dora|brasa)|fal)l[aeio]\b|a fuoco/iu
+  # Where another order begins inside a sentence.
+  @orders ~r/,\s+(?:e |poi )*|\s(?:e|poi)\s+(?=(?:ri)?(?:cuoci|salta|rosola|scalda|lessa|sbollenta|stufa|griglia|dora|brasa|tosta|fa(?:i|ll[aeio])\b|taglia|servi|unisci|aggiungi|mescola|farcisci|condisci|completa|disponi|distribuisci|metti|passa|versa))/iu
   @uncooked ~r/\bcrud[aeio]\b|grattugi|julienne/iu
 
   @forms ~w(cubetti fette sbriciolato crema vellutato affumicato erbe crudo cotto)
@@ -71,7 +77,9 @@ defmodule Dispensa.Rules do
   defp known?(%{"id" => id, "about" => about, "feel" => feel} = r),
     do:
       is_binary(id) and is_binary(about) and feel in @feels and r["slot"] in [nil | @slots] and
-        r["form"] in [nil | @forms] and (feel != "pause" or match?({:ok, _}, until(r)))
+        r["form"] in [nil | @forms] and (feel != "pause" or match?({:ok, _}, until(r))) and
+        Enum.all?(~w(name because), &(is_nil(r[&1]) or is_binary(r[&1]))) and
+        (not String.starts_with?(about, "dish:") or subject?(r))
 
   defp known?(_), do: false
 
@@ -95,6 +103,7 @@ defmodule Dispensa.Rules do
       attrs
       |> Map.take(~w(about form slot feel until name foods because))
       |> Map.reject(fn {_, value} -> value in [nil, "", []] end)
+      |> plain()
       |> ending(attrs["days"], today)
       |> Map.merge(%{
         "from" => if(attrs["from"] == "guess", do: "guess", else: "you"),
@@ -106,11 +115,21 @@ defmodule Dispensa.Rules do
     others = for r <- stored(body), r["id"] != rule["id"], not over?(r, today), do: r
 
     cond do
-      not valid?(rule, today) -> {:error, "Non ho capito questo gusto. Riprova."}
-      length(others) >= @most -> {:error, "Hai già molti gusti salvati: togline uno."}
-      true -> {:ok, Map.put(body, "rules", [rule | others])}
+      not valid?(rule, today) ->
+        {:error, "Non ho capito questo gusto. Riprova."}
+
+      Enum.count(others, &(&1["on"] == true)) >= @most ->
+        {:error, "Hai già molti gusti salvati: togline uno."}
+
+      true ->
+        {:ok, Map.put(body, "rules", [rule | others])}
     end
   end
+
+  defp plain(%{"about" => about, "form" => form} = rule) when is_binary(about),
+    do: if(named?(about, form), do: Map.delete(rule, "form"), else: rule)
+
+  defp plain(rule), do: rule
 
   defp ending(%{"feel" => "pause"} = rule, days, today) when is_integer(days) and days > 0,
     do: Map.put(rule, "until", today |> Date.add(days) |> Date.to_iso8601())
@@ -140,11 +159,12 @@ defmodule Dispensa.Rules do
   @doc "Say yes to a guess of `guesses/4`: from now on it weighs."
   def confirm(body, guess, today), do: add(body, Map.put(guess, "from", "guess"), today)
 
-  @doc "Say no to a guess: it is not asked again."
+  @doc "Say no to a guess: it is not asked again. Beyond a number of them the oldest is forgotten."
   def refuse(body, guess, today) do
     others = for r <- stored(body), r["id"] != guess["id"], do: r
     no = Map.merge(guess, %{"on" => false, "since" => Date.to_iso8601(today)})
-    Map.put(body, "rules", Enum.take([no | others], @most))
+    {active, refused} = Enum.split_with([no | others], &(&1["on"] == true))
+    Map.put(body, "rules", Enum.take(refused, @most) ++ active)
   end
 
   @doc "Take a rule away, at once. A guess that was accepted counts as refused."
@@ -192,9 +212,13 @@ defmodule Dispensa.Rules do
       end
 
     Map.new(found, fn {kind, forms} ->
-      {kind, if(MapSet.size(forms) > 1, do: Enum.filter(@forms, &(&1 in forms)), else: [])}
+      forms = for f <- @forms, f in forms, not named?(kind, f), do: f
+      {kind, if(length(forms) > 1, do: forms, else: [])}
     end)
   end
+
+  # «Tofu affumicato» says its form already.
+  defp named?(kind, form), do: is_binary(form) and form in String.split(kind)
 
   defp into(set, list), do: Enum.into(list, set)
 
@@ -213,6 +237,7 @@ defmodule Dispensa.Rules do
     do: ~w(erbe fette sbriciolato)
 
   defp shapes(%{role: :tofu}), do: ~w(cubetti fette sbriciolato crema)
+  defp shapes(%{role: :vegetable, family: "carote"}), do: ~w(crudo cotto)
   defp shapes(%{role: role}) when role in @raw, do: ["crudo"]
   defp shapes(%{role: role}) when role in @cooked, do: ["cotto"]
   defp shapes(_), do: []
@@ -246,17 +271,45 @@ defmodule Dispensa.Rules do
   end
 
   defp shape(%{role: role} = info, steps) when role in @raw or role in @cooked do
-    stem = String.slice(info.family || "", 0, 5)
-    said = for s <- steps, stem != "", String.contains?(String.downcase(s), stem), do: s
+    stem = info.family |> to_string() |> String.replace("cavolo cap", "cap") |> String.slice(0, 5)
+    said = if stem == "", do: [], else: about(steps, stem)
+    # The whole carrots are sold raw, and a step that cooks them says so.
+    raw? = role in @raw or (role == :vegetable and info.family == "carote" and said != [])
 
     cond do
-      Enum.any?(said, &(&1 =~ @cooking)) -> ["cotto"]
-      role in @raw or Enum.any?(said, &(&1 =~ @uncooked)) -> ["crudo"]
+      Enum.any?(said, &cooked?(&1, stem, role)) -> ["cotto"]
+      raw? or Enum.any?(said, &(&1 =~ @uncooked)) -> ["crudo"]
       true -> ["cotto"]
     end
   end
 
   defp shape(_, _), do: []
+
+  # The sentences that name a food, each with the next when it goes on about it:
+  # «Lava le carote. Saltale in padella.»
+  defp about(steps, stem) do
+    for {s, next} <- Enum.zip(steps, Enum.drop(steps, 1) ++ [""]),
+        String.contains?(String.downcase(s), stem),
+        do: if(next =~ ~r/^\s*\w+l[aeio]\b/iu, do: "#{s}, #{next}", else: s)
+  end
+
+  # The order that names the food, or one after it that takes it up again: in «Scalda la
+  # piadina e farcisci con l’insalata» nobody cooks the salad. Leaves are cooked by an
+  # order only, because they are often laid beside what comes out of the pan.
+  defp cooked?(sentence, stem, role) do
+    [named | later] =
+      sentence
+      |> String.downcase()
+      |> String.split(@orders)
+      |> Enum.drop_while(&(not String.contains?(&1, stem)))
+      |> case do
+        [] -> [""]
+        parts -> parts
+      end
+
+    named =~ @cook or (role not in ~w(salad leaves)a and named =~ @warm) or
+      Enum.any?(later, &(&1 =~ @again))
+  end
 
   defp sentences(steps) when is_list(steps),
     do: Enum.flat_map(steps, &String.split(&1, ~r/[.;:]\s/))
@@ -714,13 +767,15 @@ defmodule Dispensa.Rules do
   def name(%{"about" => "dish:" <> _, "name" => name}), do: "«#{name}»"
   def name(%{"about" => about} = rule), do: said(about, rule["form"])
 
-  defp said(about, nil), do: about
-  defp said(about, "cubetti"), do: "#{about} a cubetti"
-  defp said(about, "fette"), do: "#{about} a fette"
-  defp said(about, "crema"), do: "#{about} in crema"
-  defp said(about, "erbe"), do: "#{about} alle erbe"
-  defp said(about, form) when form in ~w(crudo cotto), do: "#{about} #{agree(about, form)}"
-  defp said(about, form), do: "#{about} #{form}"
+  defp said(about, form), do: if(named?(about, form), do: about, else: shaped(about, form))
+
+  defp shaped(about, nil), do: about
+  defp shaped(about, "cubetti"), do: "#{about} a cubetti"
+  defp shaped(about, "fette"), do: "#{about} a fette"
+  defp shaped(about, "crema"), do: "#{about} in crema"
+  defp shaped(about, "erbe"), do: "#{about} alle erbe"
+  defp shaped(about, form) when form in ~w(crudo cotto), do: "#{about} #{agree(about, form)}"
+  defp shaped(about, form), do: "#{about} #{form}"
 
   # The word agrees with the food, never with the person.
   defp agree(about, form) do
