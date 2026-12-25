@@ -9,7 +9,8 @@ defmodule Dispensa.Tools do
   from its steps. Each need is a list of tools that do the same job: "in
   friggitrice ad aria o in forno" is one need with two answers, and "in padella
   o in forno" is no need at all, because everybody has a pan. Neither is a
-  microwave that only heats what is already cooked: a pan does it as well.
+  microwave that only heats what is already cooked: a pan does it as well. An air
+  fryer does the job of an oven, because a dish is a serving or two.
 
   A scale and a freezer are not here: every dish has weights, and no step asks
   to freeze anything.
@@ -21,19 +22,21 @@ defmodule Dispensa.Tools do
     {"frullatore", "Frullatore", "Anche a immersione"},
     {"forno", "Forno", "Anche un fornetto"},
     {"microonde", "Microonde", "Per scaldare e cuocere a vapore"},
-    {"friggitrice", "Friggitrice ad aria", "Per patate, falafel e impanati"}
+    {"friggitrice", "Friggitrice ad aria", "Per piccole dosi fa anche da forno"}
   ]
   @ids Enum.map(@tools, &elem(&1, 0))
 
   # Only verbs and the tool itself: "frutta frullata" and "patate al forno" are
-  # products, and the paper that lines a tray is no oven.
+  # products, and the paper that lines a tray is no oven. "Al forno" is an
+  # instruction when a verb of cooking holds it, in the same clause.
   @words [
     {"frullatore",
      ~r/\b(?:frulla(?:l[oaie]|ne|ndo|re|rl[oaie])?|frullatore|mixer|minipimer)\b/iu},
-    {"forno", ~r/(?<!carta )(?<!al )\bforno\b/iu},
+    {"forno", ~r/(?<!carta )(?<!al )\bforno\b|\binforn(?:a|al[oaie]|are|arl[oaie]|ando)\b/iu},
     {"microonde", ~r/(?<!da )\bmicroonde\b/iu},
     {"friggitrice", ~r/\bfriggitrice(?: ad aria)?\b/iu}
   ]
+  @baking ~r/\b((?:cuoc|arrost|gratin|dora|rosol|tost|pass|finisc|termin|complet|prosegu|mett)\p{L}*(?: (?!(?:e|ed|con|poi|mentre)\b)[\p{L}’'\d]+){0,5}?) al forno\b(?! in p)/iu
   @heating ~r/\b(?:ri)?scald(?:a|al[oaie]|are|arl[oaie]|ando)\b|\bintiepidis\p{L}+/iu
   # What is made in the microwave, also when the same sentence heats something.
   @making ~r/(?<!già )\b(?:cuoc|cott|less|sciogl|scongel|vapore)/iu
@@ -132,6 +135,7 @@ defmodule Dispensa.Tools do
 
   defp read(step) do
     for sentence <- String.split(step, ~r/[.;:]\s/),
+        sentence = Regex.replace(@baking, sentence, "\\1 in forno"),
         text =
           Enum.reduce(@words, sentence, fn {id, word}, t -> Regex.replace(word, t, "<#{id}>") end),
         need <- needs(text),
@@ -145,9 +149,12 @@ defmodule Dispensa.Tools do
     case {tools, Regex.run(@joined, text)} do
       {[], _} -> []
       {_, [_, a, b]} when a != b -> [Enum.sort_by([a, b], &rank/1)]
-      _ -> if text =~ @other_way, do: [], else: Enum.map(tools, &[&1])
+      _ -> if text =~ @other_way, do: [], else: Enum.map(tools, &same_job/1)
     end
   end
+
+  defp same_job("forno"), do: ~w(forno friggitrice)
+  defp same_job(tool), do: [tool]
 
   # An oven is more common than an air fryer: ask about it first.
   defp rank(id), do: Enum.find_index(@ids, &(&1 == id))
