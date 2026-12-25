@@ -40,6 +40,8 @@ defmodule Dispensa.Menu do
     Times
   }
 
+  alias Dispensa.DynamicRecipes.Pantry
+
   @slots ~w(breakfast lunch snack dinner)
   @main ~w(lunch dinner)
   @index Map.new(Enum.with_index(@slots))
@@ -93,6 +95,8 @@ defmodule Dispensa.Menu do
     steps: nil,
     home: false,
     reserved: %{},
+    unusable: MapSet.new(),
+    at_most: %{},
     must: [],
     only: nil
   }
@@ -179,7 +183,11 @@ defmodule Dispensa.Menu do
     the other meals need is not in the way, but a product that no meal in
     `reserved` counts on comes first;
   * `must`: sets of products, a plate has at least one of each;
-  * `only`: a function that accepts or refuses a dish, `%{id, parts, hands}`.
+  * `only`: a function that accepts or refuses a dish, `%{id, parts, hands}`;
+  * `at_most`: the largest quantity of some products.
+
+  With `:all` as `count` every dish comes back, the best first, whatever they have
+  in common.
   """
   def choices(foods, recipes, opts, count) do
     ctx = prepare(foods, recipes, opts)
@@ -200,7 +208,7 @@ defmodule Dispensa.Menu do
         (best_plates(ctx, n, cost) ++ best_servings(ctx, n, cost))
         |> Enum.reject(fn {cost, _} -> cost == :unavailable end)
         |> Enum.filter(fn {_, meal} -> dish?(meal) and only.(meal) end)
-        |> different(count)
+        |> then(&if(count == :all, do: cheapest(&1), else: different(&1, count)))
         |> Enum.map(&output(ctx, %{meals: %{n => &1}}))
 
       _ ->
@@ -605,6 +613,7 @@ defmodule Dispensa.Menu do
             Map.get(opts.ratings, id) != 1,
             not MapSet.member?(opts.avoid_ids, id),
             available?(ctx, id, f),
+            hd(places_list).role not in opts.unusable,
             as <- places_list,
             option = piece(ctx, id, f, as),
             option.sizes != {},
@@ -618,6 +627,7 @@ defmodule Dispensa.Menu do
             Map.get(opts.ratings, id) != 1,
             not MapSet.member?(opts.avoid_ids, id),
             available?(ctx, id, f),
+            i.role not in opts.unusable,
             as <- places(i),
             option = piece(ctx, id, f, as),
             option.sizes != {},
@@ -721,6 +731,7 @@ defmodule Dispensa.Menu do
     stock = Map.get(ctx.opts.stock, id) || 0
     sizes = Plates.sizes(f, i, ctx.scale, whole)
     sizes = if ctx.opts.home, do: Plates.at_home(sizes, f, i, stock, whole), else: sizes
+    sizes = Enum.filter(sizes, &within?(ctx, %{id => &1}))
     vote = vote(ctx.opts, id)
     home = stock > 0
     nutrients = per_unit(f, i)
@@ -806,6 +817,7 @@ defmodule Dispensa.Menu do
             ),
           items = if(home || proposed, do: items, else: finish_packs(ctx, r, items)),
           home == nil or Planner.stocked?(items, home),
+          within?(ctx, items),
           uniq: true,
           do: items
 
@@ -830,6 +842,12 @@ defmodule Dispensa.Menu do
           })
   end
 
+  # A search about what is left of a pack takes no more than that.
+  defp within?(%{opts: %{at_most: most}}, _) when map_size(most) == 0, do: true
+
+  defp within?(ctx, items),
+    do: Enum.all?(items, fn {id, q} -> q <= (ctx.opts.at_most[id] || q) end)
+
   # Most people have a sweet breakfast here. A savoury one, such as scrambled
   # tofu, is proposed often only to those who asked for it.
   @savoury ~w(tofu smoked_tofu herb_tofu ready_tofu tempeh slices hummus legume pulse edamame
@@ -849,20 +867,30 @@ defmodule Dispensa.Menu do
 
   defp finish_packs(ctx, r, items) do
     fixed = r["whole"] || []
+    tied = if Pantry.tied?(r), do: List.flatten(r["linked"] || []), else: []
+
+    items =
+      for id <- tied, target = simple_part(ctx, fixed, id, items[id]), reduce: items do
+        items -> Portions.rescale(r, items, id, target)
+      end
 
     Map.new(items, fn {id, q} ->
-      i = ctx.info[id]
-
-      with true <- i.perishable and is_number(i.piece) and id not in fixed,
-           true <- not is_map_key(ctx.opts.use_whole, id),
-           target when is_number(target) <-
-             @near |> Enum.map(&(i.piece * &1)) |> Enum.min_by(&abs(&1 - q)),
-           true <- abs(target - q) <= 0.2 * q do
-        {id, tidy(target)}
-      else
-        _ -> {id, q}
-      end
+      {id, if(id in tied, do: q, else: simple_part(ctx, fixed, id, q) || q)}
     end)
+  end
+
+  defp simple_part(ctx, fixed, id, q) do
+    i = ctx.info[id]
+
+    with true <- i.perishable and is_number(i.piece) and id not in fixed,
+         true <- not is_map_key(ctx.opts.use_whole, id),
+         target when is_number(target) <-
+           @near |> Enum.map(&(i.piece * &1)) |> Enum.min_by(&abs(&1 - q)),
+         true <- abs(target - q) <= 0.2 * q do
+      tidy(target)
+    else
+      _ -> nil
+    end
   end
 
   # Whole grams, rounded down: three thirds never ask for a second pack.
@@ -2504,6 +2532,14 @@ defmodule Dispensa.Menu do
       |> Enum.min_by(&elem(&1, 0))
     end
   end
+
+  # Every dish there is, for who has another way to tell them apart.
+  defp cheapest(options),
+    do:
+      options
+      |> Enum.sort_by(fn {cost, meal} -> {cost, meal.dish} end)
+      |> Enum.map(&elem(&1, 1))
+      |> Enum.uniq_by(& &1.dish)
 
   # Something else for real: after each choice, what resembles it waits.
   defp different(options, count) do

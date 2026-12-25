@@ -1,0 +1,472 @@
+defmodule Dispensa.Discover do
+  @moduledoc """
+  Another dish for one meal, chosen by how much the person wants to try:
+
+  * `:safe`: a dish they like, or one made the same way with foods they know;
+  * `:new`: one step away, another main food or another way to make it, with
+    something familiar left;
+  * `:surprise`: at least two steps away.
+
+  The candidates are those of every search (`Dispensa.Kitchen.ideas/7`): recipes,
+  ideas, dishes by function, breakfasts, creams, all found here without a model.
+  Votes of «Mai», the vegan screen, foods avoided, strict shops and missing tools
+  exclude; the intention only orders what is left. `Dispensa.Habits` measures the
+  distance from the votes and the diary of this kitchen alone, and every reason
+  comes from something that is written there.
+
+  Nothing is saved by a search. `choose/4` checks everything again and writes.
+  """
+  alias Dispensa.{
+    DynamicRecipes,
+    Extras,
+    Habits,
+    Ideas,
+    Invention,
+    Kitchen,
+    Leftovers,
+    Offers,
+    Planner,
+    Times,
+    Tools
+  }
+
+  @intents [:safe, :new, :surprise]
+  @count 12
+  # Dishes that fit the time come first, and leave room for some that do not.
+  @longer 6
+
+  def intents, do: @intents
+
+  @doc """
+  The dishes for an intention: `{:ok, %{dishes: list, history: known?}}`, or
+  `{:none, reason}`. `history` is false when no vote and no logged meal says what
+  this person likes: the dishes are good ones, and nobody knows their taste.
+
+  Each dish is a map with:
+
+  * `:meal` and `:recipe`, as in `Kitchen.ideas/7`;
+  * `:why`, a sentence about facts;
+  * `:fits_time?`, `:minutes` on the clock, `:hands`, those of work, and `:rest`, what
+    fills the others (`Times.rest/1`);
+  * `:unknown_tools`, to ask about before choosing it;
+  * `:missing`, the products to buy;
+  * `:leftovers` and `:reuse`, from `Dispensa.Leftovers`.
+
+  The reasons are `:past`, `:logged`, `:closed`, `{:tools, ids}`, `:home`, `:shops`, `:time`,
+  `:intent` when there are dishes but none like that, and `:other`.
+
+  Options: `:home`, only with what is at home; `:in_time`, nothing longer than the
+  meal; `:count`; `:skip`, the ids of the recipes already seen.
+  """
+  def find(body, date, slot, foods, recipes, today, intent, options \\ [])
+      when intent in @intents do
+    week = Kitchen.week_id(date)
+    k = {Date.day_of_week(date) - 1, slot}
+    meal = Kitchen.meals(body, week)[Kitchen.key(k)]
+    mode = Kitchen.meal_mode(body, week, k)
+
+    request = %{
+      body: body,
+      date: date,
+      slot: slot,
+      week: week,
+      key: Kitchen.key(k),
+      foods: foods,
+      recipes: recipes,
+      today: today,
+      intent: intent,
+      limit: Times.limit(mode),
+      home: options[:home] == true,
+      in_time: options[:in_time] == true,
+      count: options[:count] || @count,
+      skip: options[:skip] || []
+    }
+
+    cond do
+      Date.before?(date, today) -> {:none, :past}
+      Extras.free?(meal) or (is_map(meal) and meal["done"] == true) -> {:none, :logged}
+      Times.closed?(mode) -> {:none, :closed}
+      true -> answer(request)
+    end
+  end
+
+  defp answer(request) do
+    {all, ranked, history?} = ranked(request)
+
+    case pick(ranked, request) do
+      [] -> {:none, why_none(request, all, ranked)}
+      dishes -> {:ok, %{dishes: complete(dishes, request), history: history?}}
+    end
+  end
+
+  # -------------------------------------------------------------- candidates
+
+  defp ranked(r) do
+    habits = Habits.build(r.body, r.recipes, r.foods, r.slot, r.today)
+    all = candidates(r)
+    size = max(length(all), 1)
+
+    ranked =
+      for {dish, i} <- Enum.with_index(all),
+          dish.recipe["id"] not in r.skip,
+          dish = describe(dish, r),
+          dish.traits.core != nil,
+          {score, why} <- List.wrap(judge(r.intent, dish, habits)) do
+        # Among equals, the one that suits this week best.
+        Map.merge(dish, %{score: score - i / size - reluctance(dish, r.body), why: why})
+      end
+
+    {all, Enum.sort_by(ranked, &{not &1.fits_time?, -&1.score, &1.recipe["id"]}),
+     habits.liked != []}
+  end
+
+  defp candidates(r) do
+    stock = pantry(r)
+
+    body =
+      if r.home and r.body["stores"]["strict"], do: %{r.body | "stock" => stock}, else: r.body
+
+    Kitchen.ideas(body, r.week, r.key, r.foods, r.recipes, r.today,
+      count: :all,
+      minutes: :any,
+      home: r.home,
+      ask_tools: true
+    )
+  end
+
+  defp pantry(r), do: Offers.for_meal(r.body, r.foods, r.recipes, r.date, r.slot, r.today)
+
+  defp describe(%{meal: meal, recipe: recipe} = dish, r) do
+    items = meal["items"] || recipe["items"]
+    hands = Times.needed(recipe)
+
+    Map.merge(dish, %{
+      items: items,
+      traits: Habits.traits(recipe, items, r.foods, r.slot),
+      minutes: recipe["total"],
+      hands: hands,
+      rest: Times.rest(recipe),
+      fits_time?: Planner.fits_total?(hands, r.limit)
+    })
+  end
+
+  # «Solo se serve» is not a refusal, and not something to discover either.
+  defp reluctance(%{recipe: recipe, items: items}, body) do
+    votes = [Ideas.vote(body, recipe) | for({id, _} <- items, do: body["ratings"][id])]
+    if 2 in votes, do: 6, else: 0
+  end
+
+  # ---------------------------------------------------------------- distance
+
+  @marks %{creamy: 2, cocoa: 2, coffee: 2, crisp: 1, fruit: 1}
+
+  # Nobody said what they like: a good dish, and only what is true of it.
+  defp judge(:safe, dish, %{liked: []} = habits),
+    do: {if(dish.traits.core in habits.seen, do: 1, else: 0), plain(dish)}
+
+  defp judge(intent, dish, %{liked: []} = habits) do
+    unseen = new_foods(dish, habits)
+    worked = if length(dish.recipe["steps"] || []) > 3, do: 0.5, else: 0
+    wanted = if intent == :surprise, do: 2, else: 1
+
+    if unseen != [],
+      do: {min(length(unseen), wanted) + worked, "#{never(unseen)} #{plain(dish)}"}
+  end
+
+  defp judge(intent, dish, habits) do
+    {near, far} =
+      habits.liked
+      |> Enum.map(&{Habits.compare(dish.traits, &1.traits, habits.seen), &1})
+      |> Enum.min_by(fn {gap, liked} ->
+        {gap.steps, -shared(gap), -Habits.weight(liked), liked.name}
+      end)
+      |> then(fn {gap, liked} -> {liked, gap} end)
+
+    unseen = new_foods(dish, habits)
+    weigh(intent, dish, near, far, unseen)
+  end
+
+  defp weigh(:safe, dish, near, %{steps: 0} = gap, _) do
+    again? = near.name == dish.recipe["name"]
+
+    {2 * Habits.weight(near) + shared(gap) + if(again?, do: 3, else: 0),
+     familiar(dish, near, again?)}
+  end
+
+  # The same thing with another fruit beside it is not a discovery.
+  defp weigh(:safe, dish, near, %{steps: 1, form: false, core: false} = gap, _),
+    do: {shared(gap) - 4, step(dish, near, gap)}
+
+  defp weigh(:new, dish, near, %{steps: 1, form: form, core: core} = gap, unseen)
+       when form or core do
+    kept? = not core or shared(gap) > 0 or dish.traits.marks == MapSet.new()
+    worked = if length(dish.recipe["steps"] || []) > 3, do: 1, else: 0
+    news = if dish.traits.core in unseen, do: 3, else: 0
+
+    if kept?,
+      do: {shared(gap) + news + worked + Habits.weight(near) / 2, step(dish, near, gap)}
+  end
+
+  defp weigh(:surprise, dish, near, %{steps: steps} = gap, unseen) when steps > 1 do
+    {2 * min(steps, 3) + min(length(unseen), 2) - shared(gap) / 4, far(dish, near, unseen)}
+  end
+
+  defp weigh(_, _, _, _, _), do: nil
+
+  defp shared(gap), do: gap.shared |> Enum.map(&@marks[&1]) |> Enum.sum()
+
+  defp new_foods(%{traits: traits}, habits),
+    do: Enum.reject([traits.core | Enum.sort(traits.beside)], &(&1 in habits.seen))
+
+  # ------------------------------------------------------------------- words
+
+  @said %{
+    creamy: "cremosa",
+    cocoa: "al cacao",
+    coffee: "al caffè",
+    crisp: "croccante",
+    fruit: "con frutta"
+  }
+
+  defp familiar(_, near, true), do: fact(near, "questo piatto") <> "."
+
+  defp familiar(dish, near, _),
+    do: fact(near) <> ": anche qui c’è #{dish.traits.core}, preparato allo stesso modo."
+
+  defp step(dish, near, %{core: true} = gap) do
+    marks =
+      for {mark, _} <- Enum.sort_by(@marks, &(-elem(&1, 1))), mark in gap.shared, do: @said[mark]
+
+    kept =
+      if marks == [],
+        do: "questo è ancora #{dish.traits.form}",
+        else: "anche questa proposta è #{marks |> Enum.take(2) |> Enum.join(" e ")}"
+
+    fact(near) <> ": #{kept}, con #{dish.traits.core} invece di #{near.traits.core}."
+  end
+
+  defp step(dish, near, %{form: true}),
+    do: fact(near) <> ": qui ritrovi #{dish.traits.core} in #{dish.traits.form}."
+
+  defp step(_, near, %{beside: [food | _]}),
+    do: fact(near) <> ": la base è la stessa, con #{food}."
+
+  defp far(dish, _, [_ | _] = unseen), do: "#{never(unseen)} #{plain(dish)}"
+
+  defp far(dish, near, _),
+    do:
+      fact(near) <> ": questo è #{dish.traits.form} con #{dish.traits.core}, tutta un’altra cosa."
+
+  # No verb, which would have to agree with the food.
+  defp never(foods),
+    do:
+      "Non ancora nei tuoi menù degli ultimi mesi: #{foods |> Enum.take(2) |> Enum.join(" e ")}."
+
+  defp fact(liked, name \\ nil)
+
+  defp fact(%{vote: vote} = liked, name) when vote in [4, 5],
+    do:
+      "Hai votato «#{if vote == 5, do: "Preferito", else: "Spesso"}» #{name || "«#{liked.name}»"}"
+
+  defp fact(%{times: 1} = liked, name), do: "Hai già mangiato #{name || "«#{liked.name}»"}"
+
+  defp fact(%{times: times} = liked, name),
+    do: "Hai mangiato #{name || "«#{liked.name}»"} #{times} volte"
+
+  defp plain(%{rest: {:chilling, minutes}, hands: hands}),
+    do: "Chiede #{hands} minuti di lavoro e #{minutes} in frigorifero."
+
+  defp plain(%{hands: 1}), do: "È pronto in un minuto."
+  defp plain(%{hands: hands}) when is_number(hands), do: "Chiede #{hands} minuti di lavoro."
+  defp plain(_), do: "Segui i tempi delle confezioni."
+
+  # ------------------------------------------------------------------ choice
+
+  defp pick(ranked, r) do
+    {fit, long} = Enum.split_with(ranked, & &1.fits_time?)
+    long = if r.in_time, do: [], else: varied(long, r.count)
+    fit = varied(fit, r.count)
+    room = max(r.count - length(long), r.count - @longer)
+    Enum.take(Enum.take(fit, room) ++ long, r.count)
+  end
+
+  # First dishes with no food in common, then those that share one, then other
+  # ways to make the same thing. Never the same thing twice.
+  defp varied(dishes, count) do
+    {apart, rest} =
+      Enum.reduce(dishes, {[], []}, fn dish, {apart, rest} ->
+        foods = MapSet.put(dish.traits.beside, dish.traits.core)
+
+        if Enum.any?(apart, &shares?(&1, foods)),
+          do: {apart, [dish | rest]},
+          else: {[dish | apart], rest}
+      end)
+
+    ways = [
+      &{&1.traits.form, &1.traits.core},
+      &{&1.traits.form, &1.traits.core, &1.recipe["template"]},
+      &{&1.traits.form, &1.traits.core, &1.traits.beside}
+    ]
+
+    rest = Enum.reverse(rest)
+
+    Enum.reduce(ways, Enum.reverse(apart), fn way, chosen ->
+      taken = MapSet.new(chosen, way)
+      chosen ++ (rest |> Enum.uniq_by(way) |> Enum.reject(&(way.(&1) in taken)))
+    end)
+    |> Enum.take(count)
+  end
+
+  defp shares?(%{traits: traits}, foods),
+    do: traits.core in foods or not MapSet.disjoint?(traits.beside, foods)
+
+  defp complete(dishes, r) do
+    stock = r |> pantry() |> Dispensa.Stock.with_staples()
+    kitchen = r |> Map.take([:body, :foods, :recipes, :today, :home]) |> Map.put(:stock, stock)
+    mine = [{r.date, r.slot}]
+
+    mine =
+      if Kitchen.replaces_lunch?(r.body, r.date, r.slot),
+        do: [Kitchen.follower(r.date) | mine],
+        else: mine
+
+    kitchen = Map.put(kitchen, :reserved, Kitchen.reserved(r.body, r.recipes, r.today, mine))
+
+    dishes =
+      for dish <- dishes do
+        Map.merge(dish, %{
+          unknown_tools: Tools.unknown(r.body, dish.recipe),
+          missing: Offers.lacking(dish.items, stock),
+          leftovers: Leftovers.left(kitchen, r.date, r.slot, dish.items)
+        })
+      end
+
+    reuse =
+      Leftovers.reuse(
+        kitchen,
+        r.date,
+        r.slot,
+        dishes
+      )
+
+    for dish <- dishes do
+      dish
+      |> Map.drop([:items, :traits, :score])
+      |> Map.put(:reuse, reuse[dish.recipe["id"]])
+    end
+  end
+
+  # ------------------------------------------------------------------- none
+
+  # Take away one limit at a time: the first without which there is a dish is the
+  # reason.
+  defp why_none(r, all, ranked) do
+    absent = for {tool, false} <- Tools.get(r.body), do: tool
+
+    cond do
+      ranked != [] ->
+        :time
+
+      absent != [] and other?(%{r | body: Map.delete(r.body, "tools")}) ->
+        {:tools, absent}
+
+      r.home and other?(%{r | home: false}) ->
+        :home
+
+      r.body["stores"]["strict"] == true and not r.home and
+          other?(put_in(r, [:body, "stores", "strict"], false)) ->
+        :shops
+
+      all != [] ->
+        :intent
+
+      true ->
+        :other
+    end
+  end
+
+  defp other?(r), do: r |> ranked() |> elem(1) |> pick(r) != []
+
+  # ------------------------------------------------------------------ choose
+
+  @doc """
+  Put a proposal in its meal, exactly as it was shown, or say why it cannot be.
+  `doc` is the kitchen of now, `shown` holds the `:version` of the kitchen of the
+  search and the `:meal` and `:recipe` of the proposal, from the server and never
+  from the browser.
+
+  Returns `{:ok, body}`, to save with `Kitchen.save/2`, which is where two devices
+  meet. Otherwise `{:error, reason}`: `:changed` when the kitchen is not the one of
+  the search any more, so that the dishes have to be looked for again; `:past`,
+  `:logged`, `:closed`; `{:tools, ids}` for a tool that is not there and `{:ask, ids}` for
+  one to confirm first; `:gone`, `:never`, `:refused` and `:shopping` as in
+  `Invention.obstacle/2`.
+
+  Options: `:home`, as in the search; `:after_dinner`, for a snack.
+  """
+  def choose(
+        doc,
+        shown,
+        {date, slot},
+        %{foods: foods, recipes: recipes, today: today},
+        options \\ []
+      ) do
+    %{meal: meal, recipe: recipe} = shown
+    body = doc.body
+    week = Kitchen.week_id(date)
+    k = {Date.day_of_week(date) - 1, slot}
+    now = Kitchen.meals(body, week)[Kitchen.key(k)]
+    items = meal["items"] || recipe["items"]
+    stock = Offers.for_meal(body, foods, recipes, date, slot, today)
+
+    kitchen = %{
+      body: body,
+      foods: foods,
+      stock: Dispensa.Stock.with_staples(stock),
+      home: options[:home] == true
+    }
+
+    cond do
+      shown.version != doc.version or is_nil(body["weeks"][week]) ->
+        {:error, :changed}
+
+      Date.before?(date, today) ->
+        {:error, :past}
+
+      Extras.free?(now) or (is_map(now) and now["done"] == true) ->
+        {:error, :logged}
+
+      Times.closed?(Kitchen.meal_mode(body, week, k)) ->
+        {:error, :closed}
+
+      (reason = Invention.obstacle(%{"id" => recipe["id"], "items" => items}, kitchen)) != nil ->
+        {:error, reason}
+
+      Ideas.refused?(body, recipe) ->
+        {:error, :never}
+
+      (tools = Tools.missing(body, recipe)) != [] ->
+        {:error, {:tools, tools}}
+
+      (tools = Tools.to_confirm(body, recipe)) != [] ->
+        {:error, {:ask, tools}}
+
+      true ->
+        {:ok, write(body, date, slot, meal, recipe, recipes, options)}
+    end
+  end
+
+  defp write(body, date, slot, meal, recipe, recipes, options) do
+    meal = Map.put(meal, "pin", true)
+
+    meal =
+      if slot == "snack" and options[:after_dinner] == true,
+        do: Map.put(meal, "after_dinner", true),
+        else: meal
+
+    body
+    |> DynamicRecipes.remember(recipe)
+    |> Kitchen.put_meal(date, slot, meal, Map.put(recipes, recipe["id"], recipe))
+    |> Kitchen.prune_dynamic_recipes()
+  end
+end

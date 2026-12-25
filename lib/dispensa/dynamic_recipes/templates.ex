@@ -459,9 +459,14 @@ defmodule Dispensa.DynamicRecipes.Templates do
       "pizza" => template.id in ["marinara", "marinara-orto", "piadipizza"]
     }
     |> then(&if(template[:structure], do: Map.put(&1, "composed", true), else: &1))
+    |> Map.merge(details(template))
     |> Dispensa.Portions.link_products(parts)
     |> Dispensa.DynamicRecipes.Remainders.attach(parts)
   end
+
+  @doc "What a technique says of its work beyond the minutes, as a recipe writes it."
+  def details(template),
+    do: for(key <- [:hands, :chill, :tools], v = template[key], into: %{}, do: {"#{key}", v})
 
   defp instructions("insalata-cereali", [grain, pulse, _, _, _]) do
     {"Insalata di #{grain} e #{pulse} con pomodorini al limone",

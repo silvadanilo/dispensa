@@ -4,7 +4,7 @@ defmodule Dispensa.DynamicRecipes.Pantry do
   requirement is an essential role, a choice, or a minimum number of
   distinct groups. Other roles contribute when available.
   """
-  alias Dispensa.{Portions, Stock}
+  alias Dispensa.{Portions, Stock, Tools}
   alias Dispensa.DynamicRecipes.{Remainders, Templates}
 
   @main ~w(lunch dinner)
@@ -15,7 +15,7 @@ defmodule Dispensa.DynamicRecipes.Pantry do
     {"insalata-pesto", @main, "instant", 5, 5,
      [legume: 230, pesto: 30, tomato: 115, leaves: 45, bread: 65],
      [:legume, [:pesto, :savory_spread]]},
-    {"crema-cacao", ["snack"], "cook", 7, 35, [silken: 170, cocoa: 8, maple: 14, fruit: 85],
+    {"crema-cacao", ["snack"], "cook", 10, 35, [silken: 170, cocoa: 8, maple: 14, fruit: 85],
      [:silken, :cocoa, :maple]},
     {"frutta-croccante", ["breakfast"], "instant", 5, 5, [fruit: 135, cereal: 55, nuts: 16],
      [[:fruit, :puree], [:cereal, :biscuit], [:cereal, :nuts, :cashews]]},
@@ -128,7 +128,7 @@ defmodule Dispensa.DynamicRecipes.Pantry do
      [:buckwheat, {:at_least, 2, [:fruit, :drink, :nuts, :cocoa]}]},
     {"frullato", ["snack"], "instant", 4, 4, [banana: 110, drink: 230, peanut: 14, cocoa: 5],
      [[:banana, :fruit], [:drink, :choc_drink]]},
-    {"crema-fondente", ["snack"], "cook", 8, 40,
+    {"crema-fondente", ["snack"], "cook", 10, 40,
      [silken: 180, chocolate: 24, cocoa: 6, fruit: 80], [:silken, :chocolate]},
     {"coppa", ["snack"], "instant", 3, 3, [yogurt: 165, crispies: 18, chocolate: 10, nuts: 14],
      [[:yogurt, :coffee_yogurt], [:crispies, :chocolate, :nuts, :biscuit]]},
@@ -167,19 +167,74 @@ defmodule Dispensa.DynamicRecipes.Pantry do
      ]}
   ]
 
+  # What a technique needs beyond its foods: a tool, and time in the fridge that
+  # is no work at all. Only the work counts against the time of the meal.
+  @details %{
+    "crema-cacao" => %{hands: 10, chill: 25, tools: ["frullatore"]},
+    "crema-fondente" => %{hands: 10, chill: 30, tools: ["frullatore"]},
+    "pasta-tofu" => %{tools: ["frullatore"]}
+  }
+
   def extras do
     for {id, slots, mode, minutes, total, roles, required} <- @extras do
-      %{
-        id: id,
-        slots: slots,
-        mode: mode,
-        minutes: minutes,
-        total: total,
-        roles: roles,
-        required: required
-      }
+      Map.merge(
+        %{
+          id: id,
+          slots: slots,
+          mode: mode,
+          minutes: minutes,
+          total: total,
+          roles: roles,
+          required: required
+        },
+        Map.get(@details, id, %{})
+      )
     end
   end
+
+  # Techniques of silken tofu that can also start from the shop, each with the
+  # foods it cannot do without and then with one more. The pasta gives the
+  # rest of the pack something to do.
+  @to_buy [
+    {"crema-cacao", [silken: 170, cocoa: 8, maple: 14]},
+    {"crema-cacao", [silken: 170, cocoa: 8, maple: 14, fruit: 85]},
+    {"crema-fondente", [silken: 180, chocolate: 24]},
+    {"crema-fondente", [silken: 180, chocolate: 24, fruit: 80]},
+    {"pasta-tofu", [pasta: 95, silken: 135, olives: 25]},
+    {"pasta-tofu", [pasta: 95, silken: 135, pesto: 25]}
+  ]
+  @to_buy_ids @to_buy |> Enum.map(&elem(&1, 0)) |> Enum.uniq()
+
+  @doc """
+  The techniques to propose with something to buy, for a kitchen with a blender.
+  `:ask` also takes one that never said if it has it, for a search that can ask.
+  """
+  def to_buy(body, ask? \\ false) do
+    known = Map.new(extras(), &{&1.id, &1})
+
+    for {id, roles} <- @to_buy,
+        extra = known[id],
+        recipe = %{"tools" => extra.tools},
+        Tools.missing(body, recipe) == [],
+        ask? or Tools.unknown(body, recipe) == [],
+        do: Map.merge(extra, %{roles: roles, flexible: true, to_buy: true})
+  end
+
+  @doc "Whether the main foods of a recipe keep their proportions when its pack is finished."
+  def tied?(%{"template" => id}), do: id in @to_buy_ids
+  def tied?(_), do: false
+
+  @plain_chocolate ~r/nocciol|mandorl|pistacch|granella|goji|scorz|aranc|ripien|menta|peperoncin|sale\b|salat|caff|lampon|senza zucchero|\b(?:9\d|100) ?%/iu
+  @with_chocolate ["banana", "fragole", "mirtilli", "lamponi freschi", "pera", "pere"] ++
+                    ["arancia", "ciliegie"]
+
+  # At home one makes do with the chocolate that is there. To buy, one that melts
+  # and brings its own sugar, and a fruit that everybody has with chocolate.
+  defp worth_buying?("crema-fondente", :chocolate, food, _),
+    do: not Regex.match?(@plain_chocolate, food["name"])
+
+  defp worth_buying?("crema-fondente", :fruit, _, label), do: label in @with_chocolate
+  defp worth_buying?(_, _, _, _), do: true
 
   # Techniques that also belong in the menu with shopping. They need only
   # staples sold everywhere, so they keep a week possible in a retailer with
@@ -321,7 +376,13 @@ defmodule Dispensa.DynamicRecipes.Pantry do
       end)
       |> Remainders.choices(role, Portions.minimum(amount), context)
     else
-      valid
+      if template[:to_buy] do
+        Enum.filter(valid, fn {f, label} ->
+          f["id"] not in context.avoid_ids and worth_buying?(template.id, role, f, label)
+        end)
+      else
+        valid
+      end
     end
   end
 

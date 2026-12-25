@@ -99,13 +99,33 @@ defmodule Dispensa.DynamicRecipes do
       end
 
     groups = Ingredients.group(products, body["foods"], stock_only)
+    to_buy = if stock_only, do: [], else: Pantry.to_buy(body, opts[:ask_tools] == true)
+    templates = templates ++ to_buy
+
+    # No other weekly technique uses these, and most have no weekly role.
+    groups =
+      if to_buy == [] do
+        groups
+      else
+        sweet =
+          foods
+          |> Ingredients.group(body["foods"], true)
+          |> Map.take(~w(silken maple cocoa chocolate)a)
+
+        Map.merge(groups, sweet)
+      end
+
     context = Map.put(context, :use_roles, roles_for(groups, context.use_food))
 
     for base <- templates,
         relevant?(base, requested, opts),
         {id, template, parts} <- family(base, groups, context),
         into: %{} do
-      {id, body["recipes"][id] || Templates.build(template, id, parts)}
+      case body["recipes"][id] do
+        nil -> {id, Templates.build(template, id, parts)}
+        # Saved before the recipes said which tools and how much work they need.
+        saved -> {id, Map.merge(Templates.details(template), saved)}
+      end
     end
   end
 
@@ -222,6 +242,7 @@ defmodule Dispensa.DynamicRecipes do
       remaining: opts[:remaining],
       expiries: opts[:expiries] || %{},
       avoid: opts[:avoid] || %{},
+      avoid_ids: opts[:avoid_ids] || MapSet.new(),
       stores: body["stores"],
       ratings: body["ratings"],
       recipe_ratings: body["recipe_ratings"],

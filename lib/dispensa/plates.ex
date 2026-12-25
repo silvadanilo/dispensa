@@ -447,6 +447,9 @@ defmodule Dispensa.Plates do
   }
   defp known(role), do: Map.get(@alias, role, role)
 
+  @doc "The component that describes how a role is prepared."
+  def component(role), do: known(role)
+
   @doc """
   A complete recipe from the chosen pieces, `[{food, info, quantity}]`. The ID
   depends on the products only: the same dish in a larger serving keeps its

@@ -44,10 +44,24 @@ defmodule Dispensa.Times do
   def needed(recipe), do: recipe["hands"] || recipe["total"]
 
   @doc "Whether the rest of the time on the clock is almost only waiting for the food to cook."
+  def easy?(%{"chill" => _}), do: false
+
   def easy?(%{"hands" => hands, "total" => total}) when is_integer(hands) and is_integer(total),
     do: hands <= 5 and hands < total
 
   def easy?(_), do: false
+
+  @doc """
+  What fills the minutes that are no work, as `{:cooking, minutes}` or, for a
+  dish that sets in the fridge, `{:chilling, minutes}`. Nil when there is no wait.
+  """
+  def rest(%{"chill" => minutes}), do: {:chilling, minutes}
+
+  def rest(%{"hands" => hands, "total" => total})
+      when is_integer(hands) and is_integer(total) and hands < total,
+      do: {:cooking, total - hands}
+
+  def rest(_), do: nil
 
   @doc "Whether no dish has to be planned."
   def closed?(value), do: normalize(value) in ~w(out skip)
