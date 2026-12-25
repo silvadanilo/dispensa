@@ -17,6 +17,10 @@ Descrive il motore dei menù introdotto il 23 dicembre 2026. [Uso](../README.md#
 | [Season](../lib/dispensa/season.ex) | I mesi della frutta e della verdura fresca. |
 | [Menu](../lib/dispensa/menu.ex) | La ricerca della settimana intera, di un pasto, di altri piatti. |
 | [Offers](../lib/dispensa/offers.ex) | I piatti che si possono scegliere per un pasto: con le scorte, con più tempo, con la spesa, dal ricettario. |
+| [Discover](../lib/dispensa/discover.ex) | **Vai sul sicuro**, **Fammi scoprire**, **Sorprendimi**: quali piatti, in che ordine e perché. Ricontrolla tutto prima di scrivere. |
+| [Habits](../lib/dispensa/habits.ex) | Che cosa mangia questa cucina, da voti e diario, e quanto un piatto ne è lontano. |
+| [Leftovers](../lib/dispensa/leftovers.ex) | Che cosa resta aperto dopo un piatto e quale pasto vicino può usarlo. |
+| [Tools](../lib/dispensa/tools.ex) | Gli strumenti che un piatto richiede e quelli che la cucina ha, non ha o non ha detto. |
 | [Pieces](../lib/dispensa/pieces.ex) | Che cosa può prendere il posto di un pezzo, e in che quantità. |
 | [Kitchen](../lib/dispensa/kitchen.ex) | Che cosa si può cambiare e che cosa resta fermo. Salva il risultato. |
 
@@ -67,7 +71,7 @@ Tutto è nella stessa unità. Un prodotto in più da comprare vale 10 punti.
 | Gusto | Abbinamenti, voti ai prodotti e ai piatti, gusti detti nella consulenza. Ogni gusto trovato nei negozi arriva in tavola almeno una volta. Una delle 90 combinazioni note vale 6 punti in più dei suoi abbinamenti. |
 | Prodotti simili a quelli votati | Un prodotto senza voto guadagna o perde fino a 3 punti secondo la media dei voti dati alla sua famiglia, per esempio i falafel. Un solo voto vale al massimo la metà. Un voto diretto «Spesso» ne vale 7 e sostituisce questa stima. |
 | Prodotti preferiti | Oltre al voto normale, la prima presenza di un prodotto con voto 5 vale fino a 54 punti. Altri due preferiti possono valere 16 punti ciascuno. Le ripetizioni mantengono il peso ordinario. |
-| Piatti preferiti | La settimana che dimentica un piatto votato «Preferito» paga 60 punti, circa quanto due prodotti comprati fuori dai negozi preferiti. Con più preferiti il seme ne sceglie tre: il primo vale 60 punti, gli altri 16. Un piatto «Spesso» ne vale 9. Il condimento può cambiare. Valgono anche i piatti di **Inventa un piatto**: quelli salvati e non ancora votati contano come «Spesso». Restano interi, con le dosi scelte fra quelle sensate per ogni prodotto ([Plates](../lib/dispensa/plates.ex)). |
+| Piatti preferiti | La settimana che dimentica un piatto votato «Preferito» paga 60 punti, circa quanto due prodotti comprati fuori dai negozi preferiti. Con più preferiti il seme ne sceglie tre: il primo vale 60 punti, gli altri 16. Un piatto «Spesso» ne vale 9. Il condimento può cambiare. Valgono anche i piatti di **Inventa un piatto**, di tutti e quattro i pasti, e quelli composti dall’app che la persona ha salvato: quelli salvati e non ancora votati contano come «Spesso». Restano interi, con le dosi scelte fra quelle sensate per ogni prodotto ([Plates](../lib/dispensa/plates.ex)). |
 | Idee | Ogni idea che manca alle tre della settimana costa 30 punti, il prezzo dei due o tre prodotti che servono solo a lei. Un terzo del libro, scelto dal seme, vale 15 punti in più, altrimenti tornerebbero sempre le idee con meno prodotti. La stessa idea due volte in una settimana costa 40 punti. |
 | Piatti per funzione | Ogni piatto che manca ai due della settimana costa 30 punti, con lo stesso turno e la stessa regola sulle ripetizioni delle idee. |
 | Varietà | Stessa proteina, verdura o base in due pasti vicini, stesso piatto due volte, quante volte torna una famiglia. Il piano sceglie tra bassa, media e alta. |
@@ -152,7 +156,7 @@ Con Esselunga, KoRo, Lidl e Tigros, 2.450 kcal e casa vuota, in 24 settimane sim
 
 [Offers](../lib/dispensa/offers.ex) la interroga in parallelo, fuori dalla pagina, e restituisce cinque elenchi:
 
-- i piatti salvati per un altro pasto con **Inventa un piatto**, a pranzo e a cena;
+- i piatti salvati, inventati o composti dall’app, nei pasti per cui sono nati. Quello che chiede uno strumento di cui non si sa niente apre prima la domanda;
 - **Hai già tutto in casa**, fino a 150 piatti, così il numero mostrato è quello vero;
 - **Hai già tutto, con più tempo**, quando il pasto ha un limite;
 - **Con qualcosa da comprare**, al massimo 18, ognuno con i prodotti che mancano. Un piatto già possibile con le scorte non si ripete qui con una dose più grande, solo se con un altro prodotto è più veloce;
@@ -170,6 +174,42 @@ Con le sole scorte (`home: true`):
 - l’olio si considera in casa finché la persona non lo conta, anche a zero (`Stock.with_staples/1`).
 
 La pagina ripete la ricerca quando cambia qualcosa nella cucina. Non salva niente finché non si sceglie un piatto.
+
+## Le tre scelte
+
+`Discover.find/8` parte dai candidati di ogni altra ricerca (`Kitchen.ideas/7`), senza modello. Voti «Mai», regola vegana, alimenti evitati, **Solo questi negozi**, sole scorte e strumenti assenti escludono. L’intenzione ordina quello che resta.
+
+[Habits](../lib/dispensa/habits.ex) riduce un piatto a forma (coppa, porridge, piatto di pasta), alimento principale, alimenti accanto e tratti come cremoso o al cacao. Conta i tipi di alimento, non i prodotti: un’altra marca, qualche grammo in più, un condimento o una bevanda non fanno un altro piatto. La distanza si misura dai piatti votati 4 o 5 e da quelli segnati nelle ultime 12 settimane. Colazioni e merende si confrontano tra loro, pranzi e cene tra loro.
+
+| Scelta | Distanza | Se non basta |
+|---|---|---|
+| Vai sul sicuro | Nessun passo, o un passo che non cambia né forma né alimento principale | Un passo, con un alimento principale già conosciuto |
+| Fammi scoprire | Un passo: forma o alimento principale | Due passi, con qualcosa di familiare |
+| Sorprendimi | Almeno due passi | |
+
+Senza voti e senza diario la frase riporta solo fatti sul piatto. Le proposte sono al massimo 12. Prima vengono quelle che stanno nel tempo del pasto, poi al massimo sei più lunghe, segnalate.
+
+- **Avanzi.** Il resto di un deperibile esclude quello che altri pasti dei 14 giorni successivi hanno già impegnato, una cena doppia compresa. Il secondo piatto viene da una vera ricerca su un pranzo o una cena libera, entro due giorni, nei grammi rimasti. La pagina la fa solo per la scheda aperta, dopo averla mostrata. La durata da aperto non è nel catalogo.
+- **Scelta.** La pagina rilegge la cucina e `Discover.choose/5` ripete i controlli. Se pasti, voti, scorte o negozi sono cambiati riparte la ricerca. Un piatto salvato per dopo o una risposta su uno strumento non la invalidano.
+- **Tempi misurati** il 25 dicembre 2026 in locale su 4 core, dal tocco alla scheda nel browser: circa 1,4 secondi per la merenda e da 1,9 a 2,4 per la cena. Il calcolo della sola ricerca prende circa 0,6 e 2 secondi. Con la ricerca degli avanzi per tutte le proposte erano da 1,0 a 1,4 e da 3,1 a 3,7.
+
+### Creme da comprare
+
+`crema-cacao`, `crema-fondente` e `pasta-tofu` con il vellutato si propongono anche quando i prodotti mancano in casa, a chi ha il frullatore. Chi non lo ha detto le trova solo nelle tre scelte, con la domanda. Contro il tempo del pasto contano i 10 minuti di lavoro. I 25 o 30 in frigorifero (`chill`) si leggono a parte e non sono mai chiamati cottura.
+
+### Attrezzatura
+
+Una tecnica dichiara gli strumenti in `tools`. Per gli altri piatti [Tools](../lib/dispensa/tools.ex) li legge dai passaggi: «in friggitrice ad aria o in forno» chiede uno dei due, «in padella o in forno» niente. Con uno strumento assente il piatto esce da menù, elenchi, salvati e proposte di **Inventa un piatto**. `Kitchen.drop_unusable/3` toglie quelli già in programma, tranne fissati, segnati e passati, e la pagina li ricompone. Uno strumento sconosciuto non cambia i piatti di prima.
+
+### Dopo cena
+
+Il dopocena è lo spuntino dello stesso giorno, con la stessa chiave e il campo `after_dinner`. `Kitchen.day_slots/3` dà l’ordine dei pasti. `Kitchen.after_dinner/5` rifiuta pasti segnati, passati, saltati o fissati con «Fissa». Una merenda fissata perché scelta dalla persona si può spostare. Se la settimana si ricompone, il posto resta.
+
+### Colazioni e merende inventate
+
+[Light](../lib/dispensa/invention/light.ex) sceglie i prodotti adatti e [Checks](../lib/dispensa/invention/checks.ex) controlla le risposte. Una ricetta conserva i pasti per cui è nata: una colazione non finisce a cena. I test usano risposte finte: **per colazioni e merende nessuna chiamata al modello vero è stata fatta**, quindi la qualità delle idee resta da provare.
+
+Le medie di `verify_menu.exs` con quattro semi per profilo sono identiche prima e dopo queste novità, per una cucina che non le usa.
 
 ## Misure
 

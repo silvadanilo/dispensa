@@ -555,7 +555,15 @@ defmodule DispensaWeb.TodayLiveTest do
   end
 
   test "the open list follows the kitchen and what is asked", %{conn: conn} do
-    ready(&(&1 |> Map.put("stock", @stock) |> Map.put("home_only", true)))
+    # With the blender told, a creamy pasta is chosen without a question first.
+    ready(
+      &Map.merge(&1, %{
+        "stock" => @stock,
+        "home_only" => true,
+        "tools" => %{"frullatore" => true}
+      })
+    )
+
     view = open(conn, "dinner")
     view |> element("button[phx-value-name=ideas]") |> render_click()
     render_async(view, 20_000)
