@@ -1,0 +1,203 @@
+<.shell active="spesa" flash={@flash} undo={@undo && "undo"}>
+  <header class="head">
+    <.link navigate="/spesa" class="round" aria-label="Torna alla spesa">
+      <.icon name="back" />
+    </.link>
+    <h1>Lo compro?</h1>
+    <span class="round" aria-hidden="true"></span>
+  </header>
+
+  <nav :if={shops(assigns) != []} class="chips pad" aria-label="In che negozio sei?">
+    <button
+      :for={shop <- shops(assigns)}
+      type="button"
+      class="chip quiet"
+      phx-click="shop"
+      phx-value-name={shop}
+      aria-pressed={to_string(@shop == shop)}
+    >
+      {shop_name(shop)}
+    </button>
+  </nav>
+  <p :if={is_nil(@shop)} class="pad shelf-hint muted">
+    {if shops(assigns) == [],
+      do: "Scegli i tuoi negozi nelle impostazioni: ti dico se lì c’è di meglio.",
+      else: "Tocca il negozio in cui sei: ti dico se lì c’è di meglio."}
+  </p>
+
+  <div class="block">
+    <div id="fotocamera" class="scanner" phx-hook="Scan" phx-update="ignore">
+      <div class="scan-view" data-scan-view hidden>
+        <video playsinline muted></video>
+        <span aria-hidden="true"></span>
+        <button type="button" class="secondary small" data-scan-stop>Chiudi</button>
+      </div>
+      <button type="button" class="primary wide" data-scan-start>
+        <.icon name="barcode" /> Inquadra il codice a barre
+      </button>
+      <p class="muted" role="status" data-scan-status></p>
+    </div>
+    <details id="a-mano" open={is_nil(@code)}>
+      <summary>Oppure scrivi il codice</summary>
+      <form id="codice" class="exact code" phx-submit="code">
+        <label>
+          Codice a barre
+          <input
+            id={"codice-#{@code}"}
+            name="code"
+            value={@code}
+            inputmode="numeric"
+            maxlength="24"
+            autocomplete="off"
+            enterkeyhint="search"
+          />
+        </label>
+        <button class="secondary small">Cerca</button>
+      </form>
+    </details>
+  </div>
+
+  <p :if={@lookup} class="block" role="status">
+    Non è nel catalogo. Lo cerco su Open Food Facts, a cui mando solo il codice…
+  </p>
+
+  <section :if={@problem} class="block" aria-label="Prodotto non trovato">
+    <h2>Non lo conosco</h2>
+    <p>{@problem}</p>
+    <.link navigate={"/prodotti?nuovo=#{@code}"} class="secondary">
+      Aggiungilo dall’etichetta
+    </.link>
+  </section>
+
+  <section :if={@found} id="risposta" aria-label="Risposta" aria-live="polite">
+    <div class="block colour answer" data-band={colour(@found.answer)}>
+      <h2>{headline(@found)}</h2>
+      <p>
+        <b>{title(@found.food)}</b><span :if={@found.food["brand"] not in [nil, "", "Generico"]}>, {@found.food["brand"]}</span>
+      </p>
+    </div>
+
+    <section :if={@found.better != []} aria-label="Alternative migliori">
+      <h3 class="section-title plain">
+        {if @shop, do: "Meglio, da #{shop_name(@shop)}", else: "Meglio, nei tuoi negozi"}
+      </h3>
+      <button
+        :for={option <- @found.better}
+        type="button"
+        class="row"
+        phx-click="product"
+        phx-value-id={option.food["id"]}
+      >
+        <.pack info={option.info} />
+        <span class="text">
+          <b>{option.food["name"]}</b>
+          <small>{origin(option, @shop)}</small>
+          <small>{gains(option, @found.food["unit"])}</small>
+        </span>
+        <.icon name="next" size={20} />
+      </button>
+    </section>
+
+    <dl class="checks">
+      <div>
+        <dt>{vegan_word(elem(@found.vegan, 0))}</dt>
+        <dd>{elem(@found.vegan, 1)}</dd>
+        <dd :if={match?({:unknown, _}, @found.avoid)}>
+          Controlla sulla confezione che non ci sia {Enum.join(elem(@found.avoid, 1), " o ")}.
+        </dd>
+      </div>
+      <div>
+        <dt>Nel tuo piano</dt>
+        <dd :if={text = of_the_day(@found)}>{text}</dd>
+        <dd :for={note <- @found.points.notes}>{note(note)}</dd>
+        <dd :if={text = standing(@found)}>{text}</dd>
+        <dd :if={@found.points.missing != []}>{missing(@found.points.missing)}</dd>
+        <dd :if={@found.food["estimated"] == true}>
+          Valori stimati: confrontali con l’etichetta.
+        </dd>
+      </div>
+      <div :if={text = @found.better == [] && nothing_better(@found, @shop)}>
+        <dt>C’è di meglio?</dt>
+        <dd>{text}</dd>
+      </div>
+      <div :if={@found.food["id"]}>
+        <dt>A casa e in lista</dt>
+        <dd>
+          {if (quantity = @body["stock"][@found.food["id"]] || 0) > 0,
+            do: "In casa ne hai #{stock_text(quantity, @found.food)}.",
+            else: "In casa non ne hai."}
+        </dd>
+        <dd :if={@row}>
+          I menù dei prossimi 7 giorni ne chiedono ancora {stock_text(@row.buy, @found.food)}.
+        </dd>
+        <dd :if={vote_name(@found.vote)}>Il tuo voto: {vote_name(@found.vote)}.</dd>
+      </div>
+    </dl>
+
+    <div class="block">
+      <div :if={@found.food["id"]} class="pair">
+        <button
+          type="button"
+          class="primary small"
+          phx-click="take"
+          disabled={@taken}
+          phx-disable-with="Un momento…"
+        >
+          {if @taken, do: "Nel carrello", else: "Lo prendo"}
+        </button>
+        <button
+          type="button"
+          class="secondary small"
+          phx-click="product"
+          phx-value-id={@found.food["id"]}
+        >
+          Vedi la scheda
+        </button>
+      </div>
+      <%= if is_nil(@found.food["id"]) do %>
+        <h3>Per 100 {@found.food["unit"] || "g o ml"}</h3>
+        <.values food={@found.food} />
+        <p class="muted">
+          Dati di <a href={@found.food["source"]} target="_blank" rel="noopener noreferrer">
+            Open Food Facts, ODbL</a>: confrontali con la confezione.
+        </p>
+        <.link navigate={"/prodotti?nuovo=#{@code}"} class="secondary">
+          Salvalo tra i tuoi prodotti
+        </.link>
+      <% end %>
+    </div>
+  </section>
+
+  <section :if={@before != []} aria-label="Guardati prima">
+    <h3 class="section-title plain">Guardati prima</h3>
+    <.link
+      :for={id <- @before}
+      patch={path(assigns, code: @foods[id]["barcode"])}
+      class="row"
+    >
+      <.pack info={Dispensa.Bands.info(@foods[id])} />
+      <span class="text">
+        <b>{@foods[id]["name"]}</b>
+        <small>{place(@foods[id])}</small>
+      </span>
+      <.icon name="next" size={20} />
+    </.link>
+  </section>
+
+  <:over>
+    <.product_sheet
+      :if={@sheet == "product" and is_map_key(@foods, @product || "")}
+      id={@product}
+      today={@today}
+      body={@body}
+      foods={@foods}
+      uses={Board.uses(assigns, @product)}
+    >
+      <:actions>
+        <button type="button" class="secondary wide" phx-click="to-list" phx-value-id={@product}>
+          Metti in lista
+        </button>
+      </:actions>
+    </.product_sheet>
+  </:over>
+</.shell>
