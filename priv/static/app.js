@@ -1096,18 +1096,23 @@ const Swipe = {
     this.id = this.el.dataset.id
     this.root = this.el.closest('.inspire')
     this.onDown = event => {
-      if (event.button || this.busy || this.drag || event.target.closest('button, a')) return
+      if (event.button || this.busy || this.drag) return
       const card = this.card()
       if (!card?.contains(event.target)) return
       this.drag = {card, id: event.pointerId, x: event.clientX, y: event.clientY, dx: 0, dy: 0, at: performance.now()}
-      card.classList.add('dragging')
-      try { card.setPointerCapture(event.pointerId) } catch {}
     }
     this.onMove = event => {
       const d = this.drag
       if (!d || event.pointerId !== d.id) return
       d.dx = event.clientX - d.x
       d.dy = event.clientY - d.y
+      if (!d.moved) {
+        // Below this it is still a tap, on a link too.
+        if (Math.hypot(d.dx, d.dy) < 8) return
+        d.moved = true
+        d.card.classList.add('dragging')
+        try { d.card.setPointerCapture(event.pointerId) } catch {}
+      }
       // Down means nothing: the card resists.
       const y = d.dy > 0 ? d.dy * .25 : d.dy
       d.card.style.transform = `translate(${d.dx}px,${y}px) rotate(${d.dx / 22}deg)`
@@ -1117,6 +1122,8 @@ const Swipe = {
       const d = this.drag
       if (!d || event.pointerId !== d.id) return
       this.drag = null
+      if (!d.moved) return
+      this.dragged = performance.now()
       d.card.classList.remove('dragging')
       if (d.card !== this.card()) return this.reset(d.card)
       const way = this.way(d)
@@ -1124,6 +1131,12 @@ const Swipe = {
       const fast = length / Math.max(performance.now() - d.at, 1) > .35
       if (event.type === 'pointerup' && way && (length > 90 || (length > 35 && fast))) this.send(way)
       else this.reset(d.card)
+    }
+    // A swipe that starts on a link does not open it.
+    this.onClick = event => {
+      if (performance.now() - (this.dragged || -1000) > 300) return
+      event.preventDefault()
+      event.stopPropagation()
     }
     this.onButton = event => {
       const button = event.target.closest('[data-swipe]')
@@ -1140,6 +1153,7 @@ const Swipe = {
     this.el.addEventListener('pointermove', this.onMove)
     this.el.addEventListener('pointerup', this.onUp)
     this.el.addEventListener('pointercancel', this.onUp)
+    this.el.addEventListener('click', this.onClick, true)
     this.root.addEventListener('click', this.onButton)
     document.addEventListener('keydown', this.onKey)
   },

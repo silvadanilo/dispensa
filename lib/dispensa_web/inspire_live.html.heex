@@ -39,6 +39,18 @@
             <li :for={fact <- facts(assigns, @foods[id])}>{fact}</li>
           </ul>
         </div>
+        <p :if={pages(@foods[id]) != []} class="card-links">
+          Foto e scheda:
+          <a
+            :for={{name, url} <- pages(@foods[id]) |> Enum.take(2)}
+            href={url}
+            target="_blank"
+            rel="noopener noreferrer"
+            draggable="false"
+          >
+            {name}
+          </a>
+        </p>
         <span class="stamp yes" aria-hidden="true">Mi ispira</span>
         <span class="stamp no" aria-hidden="true">Non mi ispira</span>
         <span class="stamp best" aria-hidden="true">Assolutamente sì</span>

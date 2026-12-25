@@ -9,7 +9,7 @@ defmodule DispensaWeb.InspireLive do
 
   import DispensaWeb.Display
   import DispensaWeb.Parts
-  import DispensaWeb.ProductParts, only: [product_sheet: 1, place: 1]
+  import DispensaWeb.ProductParts, only: [product_sheet: 1, place: 1, pages: 1]
 
   alias Dispensa.{Bands, Deck, Kitchen, Plates}
   alias DispensaWeb.{Board, ProductParts}

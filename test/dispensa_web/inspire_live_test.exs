@@ -3,6 +3,7 @@ defmodule DispensaWeb.InspireLiveTest do
   import Phoenix.LiveViewTest
   import Phoenix.ConnTest
   alias Dispensa.{Kitchen, Kitchens, Repo}
+  alias DispensaWeb.ProductParts
   alias Ecto.Adapters.SQL.Sandbox
   @endpoint DispensaWeb.Endpoint
 
@@ -134,6 +135,23 @@ defmodule DispensaWeb.InspireLiveTest do
     view = open(conn)
     assert cards(view) == [id]
     assert has_element?(view, ".card", "Valori stimati o da verificare")
+  end
+
+  test "the card links to the pages with the photos", %{conn: conn} do
+    Kitchens.ready()
+    view = open(conn)
+    foods = Kitchen.catalog("catalog")
+
+    for id <- cards(view), {_, url} <- foods[id] |> ProductParts.pages() |> Enum.take(2) do
+      assert has_element?(view, "#carta-#{id} a[href='#{url}'][target=_blank]")
+    end
+
+    off = "https://it.openfoodfacts.org/product/123"
+    shop = "https://www.tigros.it/product/prova"
+    food = %{"store" => "Tigros", "source" => shop, "barcode" => "123"}
+    assert ProductParts.pages(food) == [{"Tigros", shop}, {"Open Food Facts", off}]
+    assert ProductParts.pages(%{food | "source" => off}) == [{"Open Food Facts", off}]
+    assert ProductParts.pages(%{"store" => "Base", "source" => "Tabelle CREA"}) == []
   end
 
   test "with nothing left it says so", %{conn: conn} do
