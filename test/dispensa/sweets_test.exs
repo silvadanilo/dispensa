@@ -71,6 +71,37 @@ defmodule Dispensa.SweetsTest do
     assert kitchen(%{"sweets" => %{"days" => "5-7"}}) |> composed(c) |> count(c) >= 4
   end
 
+  # Each meal of the week composed again by itself, as after a «Mai».
+  defp again(body, c, week, keys, seeds \\ 1..3) do
+    for key <- keys, seed <- seeds do
+      {_, open} = pop_in(body, ["weeks", week, "meals", key])
+      open = put_in(open, ["weeks", week, "seed"], 10 * seed)
+      filled = Kitchen.fill_missing(open, week, c.foods, c.recipes, Date.from_iso8601!(week))
+      assert Kitchen.meals(filled, week)[key]
+      {key, filled}
+    end
+  end
+
+  test "a single meal to fill counts the sweets that stay", c do
+    body = composed(kitchen(), c)
+    days = for day <- 0..6, do: "#{day}-snack"
+    none = again(Map.put(body, "sweets", %{"days" => "0"}), c, @week, days)
+    for {key, next} <- none, do: refute(List.keyfind(snacks(next, c), key, 0) |> elem(2))
+
+    # The most of a week is there already: the next one is something else.
+    full = kitchen(%{"sweets" => %{"days" => "1-2"}}) |> composed(c)
+    assert count(full, c) in 1..2
+    plain = for {key, _, nil} <- snacks(full, c), do: key
+    for {_, next} <- again(full, c, @week, plain), do: assert(count(next, c) <= 2)
+
+    # On the last day of the week as well.
+    sunday = ~D[2027-01-17]
+    late = put_in(kitchen(%{"sweets" => %{"days" => "0"}}), ["weeks", @week], %{"meals" => %{}})
+    late = put_in(late, ["weeks", @week, "seed"], 3) |> put_in(["weeks", @week, "modes"], %{})
+    late = Kitchen.fill_missing(late, @week, c.foods, c.recipes, sunday)
+    assert [{"6-snack", _, nil}] = snacks(late, c)
+  end
+
   test "new sweets go after dinner, and a place given by hand stays", c do
     sweets = %{"days" => "3-4", "place" => "dinner", "made" => "home"}
     body = kitchen(%{"sweets" => sweets}) |> composed(c)
@@ -139,6 +170,48 @@ defmodule Dispensa.SweetsTest do
       assert composed(new, c)["weeks"] == composed(kitchen(), c)["weeks"]
       assert Novelty.get(%{"novelty" => "tanto"}) == nil
       assert Novelty.put(%{"novelty" => "few"}, "") == %{}
+    end
+
+    test "a single meal to fill respects «Nessuna»", c do
+      body = c |> logged() |> Novelty.put("none") |> composed(c, 5, @next)
+      meter = Novelty.prepare(body, c.recipes, c.foods, ~D[2027-01-18])
+
+      for {key, next} <- again(body, c, @next, ~w(0-breakfast 2-dinner 3-snack 5-lunch)) do
+        known = Map.merge(c.recipes, next["recipes"])
+        meal = Kitchen.meals(next, @next)[key]
+        slot = String.slice(key, 2..-1//1)
+        items = Kitchen.items(meal, known)
+        recipe = Kitchen.recipe(meal, known)
+        assert {key, Novelty.class(meter, recipe, items, c.foods, slot)} == {key, :familiar}
+      end
+    end
+
+    test "a diary begun this week is known from the next meal on", c do
+      thursday = ~D[2027-01-14]
+      known = &Map.merge(c.recipes, &1["recipes"])
+
+      body =
+        for day <- 0..2, slot <- Kitchen.slots(), reduce: composed(kitchen(), c) do
+          body -> Kitchen.toggle_done(body, @week, "#{day}-#{slot}", known.(body))
+        end
+
+      refill = fn body ->
+        body
+        |> Kitchen.restart(thursday)
+        |> Kitchen.fill_missing(@week, c.foods, c.recipes, thursday)
+      end
+
+      far = fn body ->
+        meter = Novelty.prepare(Map.put(body, "novelty", "none"), c.recipes, c.foods, thursday)
+
+        for {<<day, "-", slot::binary>>, meal} <- Kitchen.meals(body, @week), day >= ?3 do
+          items = Kitchen.items(meal, known.(body))
+          Novelty.class(meter, Kitchen.recipe(meal, known.(body)), items, c.foods, slot)
+        end
+        |> Enum.count(&(&1 != :familiar))
+      end
+
+      assert far.(refill.(Map.put(body, "novelty", "none"))) < far.(refill.(body)) / 2
     end
 
     test "the levels change how far the week goes, and not what it is worth", c do

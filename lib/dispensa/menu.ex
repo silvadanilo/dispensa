@@ -109,6 +109,7 @@ defmodule Dispensa.Menu do
     at_most: %{},
     must: [],
     only: nil,
+    search: false,
     rules: [],
     sweets: nil,
     novelty: nil
@@ -2035,10 +2036,12 @@ defmodule Dispensa.Menu do
   @packet 22.0
   @novel {13.0, 16.0}
 
-  # The targets of a week. A search for one meal compares dishes and has no quota.
+  # The targets of a week, with the meals that stay in the count: also for the only one
+  # that is missing. Whoever searches for another dish compares them, and has no quota.
+  # It is a cost like the others, so it never leaves a meal empty.
   defp quota(%{opts: %{sweets: nil, novelty: nil}}, _), do: nil
+  defp quota(%{opts: %{search: true}}, _), do: nil
   defp quota(_, []), do: nil
-  defp quota(_, [_]), do: nil
 
   defp quota(ctx, free) do
     Process.delete(@classes)
@@ -2058,7 +2061,12 @@ defmodule Dispensa.Menu do
     novelty =
       with %{level: level} <- ctx.opts.novelty do
         {_, variants, discoveries} = Novelty.shares(level)
-        {variants * length(free), discoveries * length(free)}
+
+        kept =
+          for {key, id} <- ctx.opts.locks, ctx.recipes[id], not consumed?(ctx.opts, key), do: key
+
+        meals = length(free) + length(kept)
+        {variants * meals, discoveries * meals}
       end
 
     %{sweets: sweets, novelty: novelty}
@@ -2082,7 +2090,7 @@ defmodule Dispensa.Menu do
         _ -> {sweet, packet}
       end
 
-    # A dish that stays was not chosen here, and a second portion is not another dish.
+    # A second portion is not another dish.
     case not is_map_key(ctx.followers, n) and Map.get(meal, :class) do
       :variant -> {sweet, packet, variants + by, news}
       :discovery -> {sweet, packet, variants, news + by}
@@ -2090,10 +2098,10 @@ defmodule Dispensa.Menu do
     end
   end
 
-  # How far each new dish is, written on it for as long as it stays in the week.
+  # How far each dish still to eat is, written on it for as long as it stays in the week.
   defp measured(%{quota: %{novelty: {_, _}}} = ctx, changes) do
     for {n, meal} <- changes do
-      if is_map_key(meal, :class) or is_map_key(meal, :locked),
+      if is_map_key(meal, :class) or is_map_key(meal, :consumed),
         do: {n, meal},
         else: {n, Map.put(meal, :class, class(ctx, meal, n))}
     end

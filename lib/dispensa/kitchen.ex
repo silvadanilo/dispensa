@@ -568,7 +568,7 @@ defmodule Dispensa.Kitchen do
       end
 
     times = if asked[:minutes] == :any, do: Map.put(request.times, k, "free"), else: request.times
-    {opts, recipes} = proposals(body, week, foods, recipes, %{opts: opts, times: times})
+    {opts, recipes} = proposals(body, week, foods, recipes, %{opts: opts, times: times}, today)
 
     only = asked[:only] || (&has_all?(&1, must))
     only = fn dish -> only.(Map.put(dish, :name, recipes[dish.id]["name"])) end
@@ -797,6 +797,8 @@ defmodule Dispensa.Kitchen do
       stores: body["stores"],
       extras: Extras.week(body, week),
       requested: Enum.reject(requested, &is_map_key(closed, &1)),
+      # The person looks for another dish, instead of the app filling a gap.
+      search: match?({:swap, _, _, _}, change),
       closed: closed,
       locks: locks,
       seed: seed,
@@ -822,7 +824,7 @@ defmodule Dispensa.Kitchen do
     {plan, recipes} =
       if stock_only,
         do: from_pantry(body, week, foods, recipes, request, filters),
-        else: from_menu(body, week, foods, recipes, request)
+        else: from_menu(body, week, foods, recipes, request, today)
 
     with :ok <- check_plan(change, plan, opts, prev["meals"]) do
       # A missing historical product can keep a lock out of the optimiser.
@@ -912,14 +914,18 @@ defmodule Dispensa.Kitchen do
   end
 
   # The usual proposal: few packs that combine, following the plan.
-  defp from_menu(body, week, foods, recipes, request) do
-    {opts, recipes} = proposals(body, week, foods, recipes, request)
+  defp from_menu(body, week, foods, recipes, request, today) do
+    {opts, recipes} = proposals(body, week, foods, recipes, request, today)
     result = Menu.plan(foods, Map.values(recipes) ++ request.snapshots, opts)
     {result.meals, Map.merge(recipes, result.recipes)}
   end
 
   # The wishes of the plan, and the whole dishes that can be cooked.
-  defp proposals(body, week, foods, recipes, %{opts: opts, times: times}) do
+  defp proposals(body, week, foods, recipes, %{opts: opts, times: times}, today) do
+    monday = Date.from_iso8601!(week)
+    # What was eaten since Monday is known as well.
+    now = if today && Date.after?(today, monday), do: today, else: monday
+
     opts =
       opts
       |> Map.merge(Plan.options(body, foods))
@@ -932,9 +938,9 @@ defmodule Dispensa.Kitchen do
         unusable: Tools.unusable_roles(body),
         rules: Rules.week(body, week),
         sweets: Sweets.get(body),
-        novelty: Novelty.prepare(body, recipes, foods, Date.from_iso8601!(week)),
+        novelty: Novelty.prepare(body, recipes, foods, now),
         mirror: mirror(body, opts.requested),
-        month: Date.from_iso8601!(week).month
+        month: monday.month
       })
 
     # With the pantry alone more techniques apply: remainders, salads, soups.
