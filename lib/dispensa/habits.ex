@@ -174,7 +174,7 @@ defmodule Dispensa.Habits do
     lead = lead || List.first(others)
 
     %{
-      form: form(ready, base),
+      form: form(ready && family(ready), base && family(base)),
       core: lead && said(lead),
       bare: lead != nil and lead == base,
       beside: MapSet.new(List.delete(others, lead), &said/1),
@@ -195,10 +195,13 @@ defmodule Dispensa.Habits do
     "patate" => "un piatto con patate",
     "purè" => "un piatto con patate"
   }
-  defp form({%{family: "zuppa"}, _, _}, _), do: "una zuppa"
-  defp form({_, _, _}, _), do: "un piatto pronto"
-  defp form(nil, nil), do: "un secondo"
-  defp form(nil, {info, _, _}), do: Map.get(@forms, info.family, "un piatto con pane")
+  @doc "What a lunch is called, from the family of its ready dish and the one of its base."
+  def form("zuppa", _), do: "una zuppa"
+  def form(ready, _) when is_binary(ready), do: "un piatto pronto"
+  def form(_, nil), do: "un secondo"
+  def form(_, base), do: Map.get(@forms, base, "un piatto con pane")
+
+  defp family({info, _, _}), do: info.family || ""
 
   defp sweet(recipe, rows) do
     placed =
@@ -261,7 +264,8 @@ defmodule Dispensa.Habits do
   defp any?(roles, wanted), do: Enum.any?(wanted, &(&1 in roles))
   defp said({info, food, _}), do: word(info, food)
 
-  defp word(%{role: role} = info, food) do
+  @doc "The kind of a food, in the words of `traits/4`: tofu vellutato, zucchine, pane."
+  def word(%{role: role} = info, food) do
     @words[role] ||
       cond do
         role in @fruit -> info.label |> String.replace_suffix(" freschi", "") |> plural()
@@ -273,8 +277,8 @@ defmodule Dispensa.Habits do
   defp plural("pere"), do: "pera"
   defp plural(word), do: word
 
-  # Two servings of the same foods can put another one first.
-  defp foods(%{core: core, beside: beside}), do: MapSet.put(beside, core)
+  @doc "All the foods of a dish: two servings of the same ones can put another one first."
+  def foods(%{core: core, beside: beside}), do: MapSet.put(beside, core)
 
   @doc """
   How a dish differs from a liked one: `:form` and `:core` when they change,

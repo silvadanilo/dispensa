@@ -4,7 +4,7 @@ defmodule Dispensa.DynamicRecipes do
   archives only selected variants. Retired variants remain readable for
   history and ratings but never re-enter the planner through the archive.
   """
-  alias Dispensa.{Costs, Equivalents, Planner, Portions, Stock, Stores}
+  alias Dispensa.{Costs, Equivalents, Planner, Portions, Stock, Stores, Trials}
   alias Dispensa.DynamicRecipes.{Composer, Ingredients, Pantry, Remainders, Templates}
 
   @per_role 4
@@ -79,7 +79,11 @@ defmodule Dispensa.DynamicRecipes do
     if recipe["template"] do
       update_in(
         body["recipes"],
-        &Map.put_new(&1, recipe["id"], Map.drop(recipe, ~w(fit proposed)))
+        &Map.put_new(
+          &1,
+          recipe["id"],
+          recipe |> Trials.untimed() |> Map.drop(~w(fit proposed))
+        )
       )
     else
       body

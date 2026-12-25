@@ -754,6 +754,9 @@ defmodule Dispensa.Plan do
   }
   @groups Map.put(@groups, "verdure", @groups["verdura"])
 
+  @doc "The roles behind a word that stands for a whole drawer, such as «verdura», or nil."
+  def group(word), do: @groups[word]
+
   @doc """
   Products a person means when saying what they like. "Riso" is the rice and not
   a drink or a cake of rice: kinds that begin with those words come first, names

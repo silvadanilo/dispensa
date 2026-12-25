@@ -31,6 +31,7 @@ defmodule DispensaWeb.TodayLive do
   }
 
   alias DispensaWeb.{Board, DiscoverSheet, DishSheet, InventionLive, ProductParts, Reasons}
+  alias DispensaWeb.{TasteParts, TrialParts}
 
   @first_products 8
   @max_products 20
@@ -67,7 +68,9 @@ defmodule DispensaWeb.TodayLive do
        draft: nil,
        scope_time: "once",
        adjusting: false,
-       settled: nil
+       settled: nil,
+       trial_ask: nil,
+       trial_form: nil
      )}
   end
 
@@ -224,7 +227,9 @@ defmodule DispensaWeb.TodayLive do
       strip: for(i <- 0..6, do: strip(a.body, Date.add(monday, i))),
       waiting: Kitchen.week_id(a.date) in a.planning and current != nil and current.meal == nil,
       doubled: current != nil and Kitchen.doubled?(a.body, a.date, slot || "lunch"),
-      shift: shift(a, day)
+      shift: shift(a, day),
+      asking: TrialParts.asking(a, day),
+      tried: TrialParts.known(a, current)
     )
     |> tracks()
     |> look()
@@ -233,7 +238,8 @@ defmodule DispensaWeb.TodayLive do
   # The meal of the open sheet may have been eaten meanwhile, and another one
   # taken its place on the page.
   @impl true
-  def start_over(socket), do: assign(socket, sheet: nil, draft: nil, offers: nil, found: nil)
+  def start_over(socket),
+    do: assign(socket, sheet: nil, draft: nil, offers: nil, found: nil, trial_form: nil)
 
   # After a pizza at lunch, dinner can make up for it. Only a day that moved away
   # from the plan by something outside the menu is worth a question.
@@ -272,8 +278,8 @@ defmodule DispensaWeb.TodayLive do
     a = socket.assigns
     ids = Enum.map(current.pieces, & &1.id)
     stock = (a.home or a.body["stores"]["strict"] == true) and a.pantry
-    rules = {Map.take(a.body, ~w(ratings stores foods plan)), current.time, a.home, stock}
-    rules = :erlang.phash2(rules)
+    choices = Map.take(a.body, ~w(ratings recipe_ratings stores foods plan rules))
+    rules = :erlang.phash2({choices, current.time, a.home, stock})
     same = {a.date, current.slot, rules}
 
     if a.tracks[:for] == same and a.tracks[:ids] == ids do
@@ -317,7 +323,8 @@ defmodule DispensaWeb.TodayLive do
       home: a.home,
       basket: needed,
       minutes: Times.limit(meal.time),
-      month: a.date.month
+      month: a.date.month,
+      place: {a.date, meal.slot}
     })
   end
 
@@ -432,7 +439,7 @@ defmodule DispensaWeb.TodayLive do
 
       # After «Mangiato» the page moves on to the next meal by itself.
       meal.state == :planned and Date.compare(a.date, a.today) != :gt ->
-        s = Board.toggle_done(s, meal, slot: nil, tracks: %{})
+        s = TrialParts.log(s, meal, slot: nil, tracks: %{})
 
         if Board.saved?(s),
           do: push_patch(s, to: path(a.date, nil, a.today)),
@@ -473,7 +480,7 @@ defmodule DispensaWeb.TodayLive do
         product_limit: @first_products
       )
 
-  defp act("sheet", %{"name" => name}, s, _) when name in ~w(recipe plate),
+  defp act("sheet", %{"name" => name}, s, _) when name in ~w(recipe plate dislike),
     do: assign(s, sheet: name)
 
   defp act("time-scope", %{"scope" => scope}, s, _) when scope in ~w(once weekday always),
@@ -617,6 +624,21 @@ defmodule DispensaWeb.TodayLive do
       s
     end
   end
+
+  defp act("dislike", params, s, %{sheet: "ideas", found: %{} = found, current: %{} = m}) do
+    case DiscoverSheet.shown(found) do
+      nil -> s
+      dish -> TasteParts.answer(s, params, DiscoverSheet.tasted(dish, m))
+    end
+  end
+
+  defp act("dislike", params, s, %{current: %{state: :planned} = m}),
+    do: TasteParts.answer(s, params, Map.take(m, [:recipe, :items, :slot, :date, :pin]))
+
+  defp act("trial-doses", _, s, %{tried: %{doses: %{} = items}, current: m}),
+    do: save_items(s, m, items, message: "Dosi dell’altra volta.")
+
+  defp act("trial" <> _ = event, params, s, a), do: TrialParts.act(event, params, s, a)
 
   defp act("extra-remove", %{"id" => id}, s, a),
     do:

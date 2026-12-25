@@ -26,6 +26,7 @@ defmodule Dispensa.Discover do
     Leftovers,
     Offers,
     Planner,
+    Rules,
     Times,
     Tools
   }
@@ -137,6 +138,7 @@ defmodule Dispensa.Discover do
     habits = Habits.build(r.body, r.recipes, r.foods, r.slot, r.today)
     all = candidates(r)
     size = max(length(all), 1)
+    tastes = Rules.active(r.body, r.date)
 
     # Among equals, the one that suits this week best.
     dishes =
@@ -144,7 +146,7 @@ defmodule Dispensa.Discover do
           dish.recipe["id"] not in r.skip,
           dish = describe(dish, r),
           dish.traits.core != nil,
-          do: Map.put(dish, :score, -i / size - reluctance(dish, r.body))
+          do: Map.put(dish, :score, taste(dish, tastes, r) - i / size - reluctance(dish, r.body))
 
     # A meal with few dishes can have none at that distance: then the next ones.
     ranked =
@@ -193,6 +195,21 @@ defmodule Dispensa.Discover do
       rest: Times.rest(recipe),
       fits_time?: Planner.fits_total?(hands, r.limit)
     })
+  end
+
+  # The points of the menu, in the smaller measure of the distances. What makes the
+  # person curious is worth more here than in a menu: this is where to try it.
+  defp taste(_, [], _), do: 0
+
+  defp taste(%{recipe: recipe, items: items}, tastes, r) do
+    case Rules.verdict(tastes, recipe, items, r.slot, r.foods) do
+      {:ok, points, met} ->
+        curious? = Enum.any?(met, &(&1["feel"] == "curious"))
+        -points / 2 + if(curious? and r.intent != :safe, do: 4, else: 0)
+
+      _ ->
+        -100
+    end
   end
 
   # «Solo se serve» is not a refusal, and not something to discover either.
@@ -508,8 +525,8 @@ defmodule Dispensa.Discover do
   meet. Otherwise `{:error, reason}`: `:changed` when the kitchen is not the one of
   the search any more, so that the dishes have to be looked for again; `:past`,
   `:logged`, `:closed`; `{:tools, ids}` for a tool that is not there and `{:ask, ids}` for
-  one to confirm first; `:gone`, `:never`, `:refused` and `:shopping` as in
-  `Invention.obstacle/2`.
+  one to confirm first; `:gone`, `:never`, `:refused` `:shopping` and
+  `{:taste, rule}` as in `Invention.obstacle/2`.
 
   Options: `:home`, as in the search; `:after_dinner`, for a snack.
   """
@@ -532,8 +549,14 @@ defmodule Dispensa.Discover do
       body: body,
       foods: foods,
       stock: Dispensa.Stock.with_staples(stock),
-      home: options[:home] == true
+      home: options[:home] == true,
+      date: date,
+      slot: slot
     }
+
+    dish =
+      %{"id" => recipe["id"], "items" => items}
+      |> Map.merge(Map.take(recipe, ~w(steps template original_id tools)))
 
     cond do
       shown.version != doc.version or is_nil(body["weeks"][week]) ->
@@ -548,7 +571,7 @@ defmodule Dispensa.Discover do
       Times.closed?(Kitchen.meal_mode(body, week, k)) ->
         {:error, :closed}
 
-      (reason = Invention.obstacle(%{"id" => recipe["id"], "items" => items}, kitchen)) != nil ->
+      (reason = Invention.obstacle(dish, kitchen)) != nil ->
         {:error, reason}
 
       Ideas.refused?(body, recipe) ->

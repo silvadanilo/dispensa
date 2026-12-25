@@ -4,7 +4,7 @@ defmodule Dispensa.Dishes do
   quantity corrected, something added. The same products keep the same dish;
   other products make another one, with its own name, time and votes.
   """
-  alias Dispensa.{Bands, DynamicRecipes, Ideas, Kitchen, Planner, Plates, Product}
+  alias Dispensa.{Bands, DynamicRecipes, Ideas, Kitchen, Planner, Plates, Product, Trials}
 
   @doc """
   Save `items` as the dish of a slot. It stays there unless `pin: false`. A
@@ -62,7 +62,8 @@ defmodule Dispensa.Dishes do
         "mode" => "manual",
         "slots" => [slot],
         "pizza" => false,
-        "total" => base["total"],
+        # Not the minutes the first dish took here: this one was never cooked.
+        "total" => Trials.stated(base),
         "steps" => []
       }
     end

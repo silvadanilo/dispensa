@@ -1,0 +1,276 @@
+<.shell active="andamento" flash={@flash} undo={@undo && "undo"}>
+  <header class="head">
+    <.link navigate="/impostazioni" class="back">
+      <.icon name="back" size={20} />Impostazioni
+    </.link>
+  </header>
+  <h1 class="pad">I tuoi gusti</h1>
+
+  <section
+    :for={guess <- @guesses}
+    class="block colour guess"
+    data-band="B"
+    aria-label="Una domanda"
+  >
+    <p><b>{Rules.ask(guess)}</b></p>
+    <p>{guess["because"]}</p>
+    <div class="pair">
+      <button
+        :for={{answer, text} <- [{"yes", "Sì"}, {"no", "No"}]}
+        type="button"
+        class="secondary"
+        phx-click="guess"
+        phx-value-id={guess["id"]}
+        phx-value-answer={answer}
+        aria-label={"#{text}: #{Rules.subject(guess)}"}
+      >
+        {text}
+      </button>
+    </div>
+  </section>
+
+  <section class="block" aria-labelledby="regole">
+    <h2 id="regole">Che cosa ti va</h2>
+    <p :if={@rules == []} class="muted">
+      Un cibo ti piace, ma non fatto così, o non a quell’ora? Dillo qui: vale solo nella tua cucina.
+    </p>
+    <div :if={@rules != []} class="bleed">
+      <button
+        :for={rule <- @rules}
+        type="button"
+        class="row"
+        phx-click="rule"
+        phx-value-id={rule["id"]}
+      >
+        <span class="text">
+          <b>{Rules.subject(rule)}</b>
+          <small>
+            {Rules.feeling(rule)}{if rule["from"] == "guess", do: ", da una domanda dell’app"}
+          </small>
+        </span>
+        <.icon name="next" size={20} />
+      </button>
+    </div>
+    <button type="button" class="secondary wide" phx-click="add">
+      <.icon name="plus" size={18} />Aggiungi un gusto
+    </button>
+    <details :if={@refused != []} class="refused">
+      <summary>Domande a cui hai detto no</summary>
+      <div :for={rule <- @refused} class="refused-one">
+        <span>{Rules.subject(rule)}: {TasteParts.feeling(rule)}</span>
+        <button type="button" class="text-btn" phx-click="again" phx-value-id={rule["id"]}>
+          Dimentica il no
+        </button>
+      </div>
+    </details>
+  </section>
+
+  <section class="block" aria-labelledby="dolci">
+    <h2 id="dolci">Un dolce durante la settimana</h2>
+    <p class="muted">
+      Dessert, biscotti, cioccolato, creme e cereali al cacao. Le bevande no. Il menù cerca di avvicinarsi, senza obblighi.
+    </p>
+    <div class="chips" role="group" aria-labelledby="dolci">
+      <button
+        :for={{value, text} <- days()}
+        type="button"
+        class="chip"
+        phx-click="sweets"
+        phx-value-days={value}
+        aria-pressed={to_string(((@sweets && @sweets["days"]) || "") == value)}
+      >
+        {text}
+      </button>
+    </div>
+    <div :if={@sweets && @sweets["days"] != "0"} class="stack">
+      <div class="toggle full" role="group" aria-label="Quando">
+        <button
+          :for={{value, text} <- [{"snack", "A merenda"}, {"dinner", "Dopo cena"}]}
+          type="button"
+          phx-click="sweets"
+          phx-value-place={value}
+          aria-pressed={to_string(@sweets["place"] == value)}
+        >
+          {text}
+        </button>
+      </div>
+      <div class="toggle full" role="group" aria-label="Quali">
+        <button
+          :for={{value, text} <- [{"any", "Anche confezionati"}, {"home", "Fatti in casa"}]}
+          type="button"
+          phx-click="sweets"
+          phx-value-made={value}
+          aria-pressed={to_string(@sweets["made"] == value)}
+        >
+          {text}
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" aria-labelledby="novita">
+    <h2 id="novita">Quante novità</h2>
+    <p class="muted">
+      Ogni scelta mette un limite. Se ti piace provare, lascia «Come viene»: è quella con più piatti nuovi.
+    </p>
+    <div class="bleed" role="group" aria-labelledby="novita">
+      <button
+        :for={{value, text, note} <- levels()}
+        type="button"
+        class="row"
+        phx-click="novelty"
+        phx-value-level={value}
+        aria-pressed={to_string((@novelty || "") == value)}
+      >
+        <span class="text"><b>{text}</b><small>{note}</small></span>
+        <span class="tick"><.icon name="done" size={18} /></span>
+      </button>
+    </div>
+    <p :if={@novelty && !@told?} class="note" role="status">
+      Per ora non so che cosa conosci: serve un voto o un pasto segnato.
+    </p>
+  </section>
+
+  <div :if={@changed} class="block colour" data-band="B" role="status">
+    <p><b>I menù già pronti non sono cambiati.</b> Vuoi rifarli con questi gusti?</p>
+    <button type="button" class="primary" phx-click="compose" phx-disable-with="Un momento…">
+      Rifai i prossimi pasti
+    </button>
+  </div>
+
+  <nav class="menu spaced" aria-label="Voti e cibi da evitare">
+    <.link navigate="/impostazioni?apri=piatti" class="row">
+      <span class="text">
+        <b>Piatti votati</b>
+        <small>
+          {if @judged == 0, do: "Ancora nessuno", else: count(@judged, "voto", "voti")}
+        </small>
+      </span>
+      <.icon name="next" size={20} />
+    </.link>
+    <.link navigate="/prodotti?vista=preferiti" class="row">
+      <span class="text">
+        <b>Prodotti che ti piacciono</b>
+        <small>
+          {if @liked == 0, do: "Ancora nessuno", else: count(@liked, "prodotto", "prodotti")}
+        </small>
+      </span>
+      <.icon name="next" size={20} />
+    </.link>
+    <.link navigate="/prodotti?vista=esclusi" class="row">
+      <span class="text">
+        <b>Prodotti esclusi</b>
+        <small>{if @out == 0, do: "Nessuno", else: count(@out, "prodotto", "prodotti")}</small>
+      </span>
+      <.icon name="next" size={20} />
+    </.link>
+    <.link navigate="/piano" class="row">
+      <span class="text">
+        <b>Da evitare</b>
+        <small>
+          {if @avoid == [], do: "Niente nel piano", else: Enum.join(@avoid, ", ")}
+        </small>
+      </span>
+      <.icon name="next" size={20} />
+    </.link>
+  </nav>
+
+  <:over>
+    <.sheet :if={@sheet == "add"} id="nuovo" title="Aggiungi un gusto">
+      <form class="dislike" id="nuovo-gusto" phx-change="draft" phx-submit="save">
+        <TasteParts.no_default />
+        <fieldset>
+          <legend>Che cosa?</legend>
+          <div class="chips">
+            <label :for={kind <- common()} class="chip">
+              <input
+                type="radio"
+                name="about"
+                value={kind}
+                checked={@draft["about"] == kind}
+              />{Rules.subject(%{"about" => kind})}
+            </label>
+          </div>
+        </fieldset>
+        <label>
+          Oppure scegli dall’elenco
+          <select name="other">
+            <option value="">Altri cibi</option>
+            <option :for={kind <- others()} value={kind} selected={@draft["about"] == kind}>
+              {Rules.subject(%{"about" => kind})}
+            </option>
+          </select>
+        </label>
+        <fieldset :if={Rules.forms(@draft["about"]) != []}>
+          <legend>Fatto come?</legend>
+          <div class="chips">
+            <label class="chip">
+              <input type="radio" name="shape" value="" checked={!@draft["form"]} />In ogni modo
+            </label>
+            <label :for={form <- Rules.forms(@draft["about"])} class="chip">
+              <input
+                type="radio"
+                name="shape"
+                value={form}
+                checked={@draft["form"] == form}
+              />{Rules.form_name(@draft["about"], form)}
+            </label>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>In quale pasto?</legend>
+          <div class="chips">
+            <label class="chip">
+              <input type="radio" name="slot" value="" checked={@draft["slot"] in [nil, ""]} />Tutti
+            </label>
+            <label :for={slot <- Kitchen.slots()} class="chip">
+              <input type="radio" name="slot" value={slot} checked={@draft["slot"] == slot} />{slotname(
+                slot
+              )}
+            </label>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>Come lo vuoi?</legend>
+          <div class="answers">
+            <button
+              :for={{value, text} <- feels()}
+              class="secondary small"
+              name="feel"
+              value={value}
+              disabled={@draft["about"] in [nil, ""]}
+            >
+              {text}
+            </button>
+          </div>
+        </fieldset>
+        <p class="muted">Per un’allergia non basta: scrivila in «Da evitare», nel piano.</p>
+      </form>
+    </.sheet>
+
+    <.sheet :if={@sheet == "rule" and @rule} id="gusto" title={Rules.subject(@rule)}>
+      <p :if={@rule["because"]}>{@rule["because"]}</p>
+      <p :if={@rule["feel"] == "pause"}>{Rules.feeling(@rule)}.</p>
+      <div class="answers">
+        <button
+          :for={{value, text} <- feels()}
+          type="button"
+          class="secondary small"
+          phx-click="change"
+          phx-value-feel={value}
+          aria-pressed={to_string(now(@rule, value))}
+        >
+          {text}
+        </button>
+      </div>
+      <button
+        type="button"
+        class="secondary wide"
+        phx-click="revoke"
+        phx-value-id={@rule["id"]}
+      >
+        Togli questo gusto
+      </button>
+    </.sheet>
+  </:over>
+</.shell>

@@ -20,6 +20,7 @@ defmodule DispensaWeb.InventionLive do
     Offers,
     Pieces,
     Planner,
+    Rules,
     Stock,
     Talk,
     Times,
@@ -262,6 +263,7 @@ defmodule DispensaWeb.InventionLive do
       :elsewhere -> "È tra le idee per #{destination(dish)}: lo trovi lì."
       :never -> "Hai votato «Mai» per questo piatto."
       :gone -> "Un prodotto di questo piatto non è più nel catalogo."
+      {:taste, rule} -> "Tra i tuoi gusti hai escluso: #{Rules.name(rule)}."
       :refused -> "Questo piatto usa un prodotto che hai escluso."
       {:tools, tools} -> "Ti manca: #{Tools.names(tools)}. Si cambia in Impostazioni."
       :shopping -> "Per questo piatto manca qualcosa in casa."

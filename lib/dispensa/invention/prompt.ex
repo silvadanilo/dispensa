@@ -107,6 +107,7 @@ defmodule Dispensa.Invention.Prompt do
     - Cacao e caffè non vanno con uva, kiwi o ananas. Non mettere insieme dolce e salato, se non è un abbinamento classico.
     - Usa la varietà: guarda tutti i prodotti e non ripetere i piatti recenti, quelli salvati, quelli previsti né la loro coppia di ingredienti principali.
     - I piatti amati mostrano i gusti della persona: prendine lo spirito, non copiarli.
+    - Se c'è gusti_di_questo_pasto: mai usare quello che è in "mai", in quella forma; poco quello che è in "meno"; volentieri quello che è in "volentieri", se sta bene nel piatto.
     """
   end
 
@@ -117,6 +118,7 @@ defmodule Dispensa.Invention.Prompt do
     - Ogni piatto ha un sapore principale chiaro, un contrasto di consistenza e qualcosa che lo lega, come una salsa, una crema o un condimento. Un ingrediente secco ha sempre la sua parte umida.
     - Usa la varietà: guarda tutti i prodotti e non ripetere i piatti recenti, quelli salvati, quelli previsti né la loro coppia di ingredienti principali.
     - I piatti amati mostrano i gusti della persona: prendine lo spirito, non copiarli.
+    - Se c'è gusti_di_questo_pasto: mai usare quello che è in "mai", in quella forma; poco quello che è in "meno"; volentieri quello che è in "volentieri", se sta bene nel piatto.
     """
   end
 
