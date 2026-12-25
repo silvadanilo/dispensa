@@ -1423,13 +1423,7 @@ defmodule Dispensa.Kitchen do
 
     body = body |> put_in(["weeks", week, "meals", k], next) |> Map.put("stock", stock)
 
-    if m["done"] do
-      [day, slot] = String.split(k, "-", parts: 2)
-      date = Date.add(Date.from_iso8601!(week), String.to_integer(day))
-      Trials.taken_back(body, date, slot)
-    else
-      body
-    end
+    if m["done"], do: Trials.taken_back(body, week, k), else: body
   end
 
   # The same restrictions apply both when displaying a choice and when

@@ -449,9 +449,14 @@ defmodule Dispensa.Trials do
   A meal goes back to be eaten: its question, if nobody answered, was not ignored. It
   counts back once, because the same meal is not asked about again.
   """
-  def taken_back(body, date, slot) do
-    mark = mark(date, slot)
+  def taken_back(body, week, key) do
     waiting = marks(body, "waiting")
+
+    mark =
+      if waiting != [] do
+        [day, slot] = String.split(key, "-", parts: 2)
+        week |> Date.from_iso8601!() |> Date.add(String.to_integer(day)) |> mark(slot)
+      end
 
     if mark in waiting do
       prompts =
