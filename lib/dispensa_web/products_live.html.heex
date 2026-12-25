@@ -515,9 +515,11 @@
       <p :if={@draft["allergens"]}>Allergeni secondo Open Food Facts: {@draft["allergens"]}</p>
       <p :if={@draft["traces"]}>Possibili tracce: {@draft["traces"]}</p>
       <p :if={@draft["link"]} class="muted">
-        {if @draft["verdict"] == "blocked",
-          do: "Non è vegano: lo salvo solo tra i tuoi prodotti.",
-          else: "Entra nel catalogo, visibile a tutti gli account."}
+        {cond do
+          @draft["verdict"] == "blocked" -> "Non è vegano: lo salvo solo tra i tuoi prodotti."
+          shareable?(@scope, @draft) -> "Entra nel catalogo, visibile a tutti gli account."
+          true -> "Lo salvo tra i tuoi prodotti."
+        end}
       </p>
       <p :if={!@draft["link"]} class="muted">
         Resta tra i tuoi prodotti: lo usi nei piatti che componi tu e nel diario, non nelle proposte automatiche.
@@ -633,7 +635,7 @@
           disabled={!is_nil(@lookup)}
           phx-disable-with="Salvo…"
         >
-          {if @draft["link"] && !@draft["id"] && @draft["verdict"] != "blocked",
+          {if @draft["link"] && !@draft["id"] && shareable?(@scope, @draft),
             do: "Aggiungi al catalogo",
             else: "Salva"}
         </button>

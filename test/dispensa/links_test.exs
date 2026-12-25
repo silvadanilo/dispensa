@@ -60,7 +60,8 @@ defmodule Dispensa.LinksTest do
              "salt" => 0.5,
              "unit" => "g",
              "source" => @url,
-             "verdict" => "compatible",
+             "verdict" => "review",
+             "structured" => false,
              "missing" => []
            } = draft
 
@@ -78,6 +79,10 @@ defmodule Dispensa.LinksTest do
     assert draft["ingredients"] == "Farina di frumento, Latte, Zucchero"
     assert draft["verdict"] == "blocked"
 
+    items = "<ul><li>Farina di frumento</li><li>Preparazione a base di latte</li></ul>"
+    draft = read.("</table><h2>Ingredienti</h2>#{items}<table>")
+    assert draft["verdict"] == "blocked"
+
     for tag <- ~w(p div) do
       items = for name <- ~w(Mandorle Latte Zucchero), do: "<#{tag}>#{name}</#{tag}>"
       draft = read.("</table><h2>Ingredienti</h2>#{items}<table>")
@@ -86,7 +91,7 @@ defmodule Dispensa.LinksTest do
     end
 
     # A menu is not a list, whatever it holds.
-    assert {nil, _} =
+    assert nil ==
              Links.ingredients(
                Links.text("<ul><li><a>Ingredienti</a></li><li><a>Semi, farine</a></li></ul>")
              )
@@ -100,11 +105,6 @@ defmodule Dispensa.LinksTest do
 
     {:ok, draft} = Links.lookup(@url, page(@page <> other), &nothing/1)
     assert %{"ingredients" => "Mandorle, sale", "verdict" => "review"} = draft
-
-    {:ok, draft} =
-      Links.lookup(@url, page(@page <> "<p>Ingredienti: mandorle, sale.</p>"), &nothing/1)
-
-    assert draft["verdict"] == "compatible"
 
     table =
       "<p>Per 100 g</p><p>120 kcal</p><p>Grassi 4 g</p><p>Carboidrati 11 g</p><p>Proteine 10 g</p>"
@@ -124,7 +124,7 @@ defmodule Dispensa.LinksTest do
 
     {:ok, draft} = Links.lookup(@url, page(page), off.("La crema di prova"))
     assert %{"barcode" => "4006381333931", "ingredients" => "Ceci, sale"} = draft
-    assert %{"joined" => true, "verdict" => "review"} = draft
+    assert %{"structured" => false, "verdict" => "review"} = draft
   end
 
   test "among several declared products the page names its own" do
@@ -150,8 +150,8 @@ defmodule Dispensa.LinksTest do
     assert %{"name" => "B", "store" => "Lidl", "barcode" => "2"} = merged
     refute merged["pack"] || merged["ingredients"]
     assert %{"pack" => 500} = same = Links.searching(draft, "1")
-    refute same["joined"]
-    assert draft |> Map.delete("barcode") |> Links.searching("2") |> Map.get("joined")
+    assert merged["structured"]
+    refute same |> Links.merge(%{found | "barcode" => "1"}) |> Map.get("structured")
   end
 
   test "the macros stay together when the second source is incomplete" do

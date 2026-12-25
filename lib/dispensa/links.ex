@@ -118,7 +118,8 @@ defmodule Dispensa.Links do
           {:error, "Questo link non porta a un prodotto di Open Food Facts."}
 
         code ->
-          with {:ok, draft} <- off.(code), do: {:ok, Map.put(draft, "missing", missing(draft))}
+          with {:ok, draft} <- off.(code),
+               do: {:ok, Map.merge(draft, %{"missing" => missing(draft), "structured" => true})}
       end
     else
       page(url, get, off)
@@ -209,10 +210,14 @@ defmodule Dispensa.Links do
     {draft, found} =
       cond do
         is_nil(draft["guessed"]) -> {draft, found}
-        akin?(draft["name"], found["name"]) -> {Map.put(draft, "joined", true), found}
+        akin?(draft["name"], found["name"]) -> {draft, found}
         true -> {Map.delete(draft, "barcode"), %{}}
       end
 
+    # The text of a page can be cut or speak of another product: it never proves
+    # by itself that something is vegan. Only a person who compares it can.
+    from_text? = draft["ingredients"] not in [nil, ""] or draft["guessed"] == true
+    structured? = draft["closed"] == true and found != %{}
     label = one_label(draft, found)
 
     draft =
@@ -230,10 +235,10 @@ defmodule Dispensa.Links do
           else: {verdict, reason}
 
       {verdict, reason} =
-        if verdict == "compatible" and (draft["cut"] || draft["joined"]),
+        if verdict == "compatible" and from_text?,
           do:
             {"review",
-             "La lista degli ingredienti potrebbe non essere quella giusta o completa. Controllala sulla confezione."},
+             "Ho letto gli ingredienti dal testo della pagina: confrontali con la confezione."},
           else: {verdict, reason}
 
       missing = missing(draft)
@@ -244,7 +249,12 @@ defmodule Dispensa.Links do
        draft
        |> Map.put_new("brand", "")
        |> Map.put_new("ingredients", "")
-       |> Map.merge(%{"verdict" => verdict, "reason" => reason, "missing" => missing})}
+       |> Map.merge(%{
+         "verdict" => verdict,
+         "reason" => reason,
+         "missing" => missing,
+         "structured" => structured?
+       })}
     end
   end
 
@@ -253,23 +263,22 @@ defmodule Dispensa.Links do
   is a different product, so nothing of the first one may remain.
   """
   def searching(draft, code) do
-    cond do
-      draft["barcode"] not in [nil, code] ->
-        Map.take(draft, ~w(link source store))
+    draft =
+      if draft["barcode"] in [nil, code],
+        do: draft,
+        else: Map.take(draft, ~w(link source store))
 
-      # Only the person says that this page and this code are the same product.
-      is_nil(draft["barcode"]) and is_nil(draft["partial"]) and draft["name"] != nil ->
-        Map.put(draft, "joined", true)
-
-      true ->
-        draft
-    end
-    |> Map.put("barcode", code)
+    Map.put(draft, "barcode", code)
   end
 
-  @doc "Add to a draft what a later search by barcode has found."
+  @doc "Add to a draft what the page, or a later search by barcode, has found."
   def merge(before, found) do
     found = Map.reject(found, fn {_, value} -> value in [nil, ""] end)
+    # Everything comes from Open Food Facts if the page had given only a name.
+    structured? =
+      Map.get_lazy(found, "structured", fn ->
+        is_binary(before["partial"]) or is_nil(before["name"]) or before["structured"] == true
+      end)
 
     # The page of the shop stays the source, Open Food Facts gave the values.
     found =
@@ -283,7 +292,7 @@ defmodule Dispensa.Links do
     draft =
       before |> Map.delete("partial") |> Map.merge(found) |> Map.merge(one_label(found, before))
 
-    Map.put(draft, "missing", missing(draft))
+    Map.merge(draft, %{"missing" => missing(draft), "structured" => structured?})
   end
 
   # At least half of the words of the shorter name.
@@ -337,7 +346,7 @@ defmodule Dispensa.Links do
     label = nutrition(text)
     name = tidy(title)
 
-    {list, whole?} = ingredients(text)
+    list = ingredients(text)
     declared? = product != %{} or label != %{} or list != nil
 
     if declared? do
@@ -346,8 +355,7 @@ defmodule Dispensa.Links do
         "brand" => product["brand"] |> brand() |> own_brand(store(url)) |> String.slice(0, 80),
         "store" => store(url),
         "pack" => pack([product["weight"], name, heading(html), title(html)]),
-        "ingredients" => list,
-        "cut" => if(not whole?, do: true)
+        "ingredients" => list
       }
       |> Map.merge(label)
       |> Map.merge(code(product, html, url))
@@ -498,23 +506,13 @@ defmodule Dispensa.Links do
   @stop ~r/\A(?:valori nutrizionali|dichiarazione nutrizionale|informazioni|tabella nutrizionale|valori medi|allergeni|contaminazione|pu[oò] contenere|modalit[àa] d|conservazione|modo d|istruzioni|preparazione|produttore|prodotto da|avvertenze|descrizione|recensioni|condizioni|origine|peso netto|dettagli|caratteristiche|denominazione|consigli|numero di prodotto)/iu
 
   # The heading stands alone or before a colon: «Ingredienti per ricette» is a
-  # menu entry. The answer says also if the end of the list was recognised: a
-  # list that may be cut never proves that a product is vegan.
+  # menu entry. The first list is the one of the product.
   @doc false
   def ingredients(text) do
     text
     |> String.split("\n")
     |> lists([])
-    |> Enum.filter(fn {list, _} ->
-      String.length(list) in 3..3000 and Regex.match?(~r/\p{L}{3}/u, list)
-    end)
-    |> Enum.uniq_by(fn {list, _} -> list |> String.downcase() |> String.trim_trailing(".") end)
-    |> case do
-      [] -> {nil, true}
-      [only] -> only
-      # A second list can belong to a suggested product.
-      [{list, _} | _] -> {list, false}
-    end
+    |> Enum.find(&(String.length(&1) in 3..3000 and Regex.match?(~r/\p{L}{3}/u, &1)))
   end
 
   defp lists([], found), do: Enum.reverse(found)
@@ -531,7 +529,7 @@ defmodule Dispensa.Links do
     end
   end
 
-  defp follow(list, []), do: {list, true}
+  defp follow(list, []), do: list
 
   defp follow(list, [next | rest]) do
     next = String.trim(next)
@@ -539,12 +537,13 @@ defmodule Dispensa.Links do
 
     cond do
       item == "" -> follow(list, rest)
-      Regex.match?(@stop, item) -> {list, true}
-      String.length(list) > 3000 -> {list, false}
+      # «Preparazione a base di latte» in a list is an ingredient.
+      item == next and Regex.match?(@stop, item) -> list
+      String.length(list) > 3000 -> list
       list == "" -> follow(item, rest)
       open?(list) or item =~ ~r/\A(?:[,;().]|contiene\b)/iu -> follow(list <> " " <> item, rest)
       item != next -> follow(list <> ", " <> item, rest)
-      true -> {list, false}
+      true -> list
     end
   end
 

@@ -614,6 +614,11 @@ defmodule DispensaWeb.ProductsLive do
 
   defp views, do: @views
 
+  # What the button promises: the checks on saving decide.
+  defp shareable?(_, %{"verdict" => "blocked"}), do: false
+  defp shareable?(:home, _), do: true
+  defp shareable?(_, draft), do: draft["structured"] == true and draft["verdict"] == "compatible"
+
   defp also_off(%{"off_source" => _, "closed" => true}), do: ""
   defp also_off(%{"off_source" => _}), do: " e da Open Food Facts"
   defp also_off(_), do: ""

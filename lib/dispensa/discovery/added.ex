@@ -3,8 +3,8 @@ defmodule Dispensa.Discovery.Added do
   Products that a person brings to the shared catalogue from the link of their
   page. What enters must be vegan: a recognised ingredient list, a name that
   says so, or the owner who has read it on the pack. The owner may correct the
-  values; for the other accounts only an unchanged, coherent label counts, so
-  nobody can write invented values for everybody.
+  values; for the other accounts only an unchanged, coherent label of Open Food
+  Facts counts, so nobody can write invented values for everybody.
 
   A product with incoherent values, or with no way to check them, stays usable by
   hand and out of the automatic meals.
@@ -36,7 +36,8 @@ defmodule Dispensa.Discovery.Added do
         {:personal, "Gli ingredienti letti non bastano a dire che è vegano."}
 
       not owner? and not (same?(food, draft) and Screen.valid_macros?(food)) ->
-        {:personal, "Nel catalogo entrano solo valori letti dalla pagina e coerenti."}
+        {:personal,
+         "Per ora nel catalogo entrano solo schede di Open Food Facts, complete e senza modifiche."}
 
       true ->
         food |> entry(claim, draft) |> commit(draft["id"])
@@ -58,7 +59,7 @@ defmodule Dispensa.Discovery.Added do
   # know the shop: then nobody can name one for everybody. A form rounds to two
   # decimals.
   defp same?(food, draft) do
-    is_nil(draft["joined"]) and Enum.all?(@macros, &is_number(draft[&1])) and
+    draft["structured"] == true and Enum.all?(@macros, &is_number(draft[&1])) and
       Enum.all?(["pack" | @macros] ++ Nutrients.keys(), &near?(food[&1], draft[&1])) and
       food["store"] == (draft["store"] || "Altro") and
       (food["brand"] || "") == String.trim(draft["brand"] || "") and

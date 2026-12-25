@@ -23,7 +23,8 @@ defmodule DispensaWeb.LinkProductLiveTest do
     "fat" => 14.123,
     "ingredients" => "Ceci, sesamo, sale",
     "verdict" => "compatible",
-    "missing" => []
+    "missing" => [],
+    "structured" => true
   }
 
   setup do
@@ -158,7 +159,11 @@ defmodule DispensaWeb.LinkProductLiveTest do
 
   test "another account adds only an unchanged label", %{conn: _} do
     {conn, scope} = member()
+    view = conn |> open() |> paste() |> answer(Map.put(@read, "structured", false))
+    refute has_element?(view, "#nuovo button", "Aggiungi al catalogo")
+
     view = conn |> open() |> paste() |> answer(@read)
+    assert has_element?(view, "#nuovo button", "Aggiungi al catalogo")
     save(view, %{kcal: "120"})
     refute shared()["off-" <> @code]
     assert map_size(body(scope)["foods"]) == 1
@@ -180,8 +185,8 @@ defmodule DispensaWeb.LinkProductLiveTest do
         ],
         do: assert({:personal, _} = Added.put(Map.merge(@read, change), @read, owner: false))
 
-    joined = Map.put(@read, "joined", true)
-    assert {:personal, _} = Added.put(@read, joined, owner: false)
+    page = Map.put(@read, "structured", false)
+    assert {:personal, _} = Added.put(@read, page, owner: false)
     assert {:ok, _} = Added.put(Map.put(@read, "fat", 14.12), @read, owner: false)
   end
 
