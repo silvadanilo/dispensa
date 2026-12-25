@@ -407,6 +407,15 @@ defmodule Dispensa.HappenedTest do
     end
   end
 
+  test "the digits of a barcode are not a quantity thrown away", %{ctx: ctx} do
+    food = Map.merge(ctx.foods["tempeh"], %{"id" => "coded", "barcode" => "8001300610816"})
+    ctx = put_in(ctx.foods["coded"], food)
+    ctx = put_in(ctx.body["stock"], %{"coded" => 1000})
+
+    assert [%{type: :gone, food: "coded", left: 900}] =
+             read("buttati 100 g di 8 001300 610816", ctx)
+  end
+
   test "yesterday's meal can be told as skipped, and half a lunch counts for half", %{ctx: ctx} do
     sunday = Date.add(@today, -1)
     meal = %{"id" => "x", "items" => %{"tempeh" => 150, "riso" => 80}}

@@ -131,7 +131,7 @@ defmodule Dispensa.Happened do
     with {id, qty} <- (swaps || %{})[n], %{} = food <- ctx.foods[id] do
       case item[:mode] || item.type do
         :bought -> %{type: :bought, food: id, name: name(food), qty: qty}
-        :gone -> item |> Map.get(:clause, "") |> without_code() |> removed(food, ctx)
+        :gone -> item |> Map.get(:clause, "") |> removed(food, ctx)
         :list -> %{type: :list, food: id, name: name(food)}
         _ -> food |> from_label(nil, qty) |> outside_home(ctx)
       end
@@ -442,7 +442,7 @@ defmodule Dispensa.Happened do
   # «Buttato metà del tempeh», «finito un pacco di riso» and «buttati 100 g di
   # funghi» do not empty the shelf.
   defp taken(clause, food) do
-    {count, grams, _} = quantity(clause, packed?(food))
+    {count, grams, _} = clause |> without_code() |> quantity(packed?(food))
     pack = is_number(food["pack"]) && food["pack"]
 
     cond do
