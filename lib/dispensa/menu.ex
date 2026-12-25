@@ -264,7 +264,7 @@ defmodule Dispensa.Menu do
 
     whole =
       for {n, day, slot} <- requested, into: %{} do
-        {n, whole(dishes, {day, slot}, limits[n], opts)}
+        {n, whole(dishes, {day, slot}, limits[n], all, opts)}
       end
 
     whole_by_id =
@@ -738,6 +738,7 @@ defmodule Dispensa.Menu do
         servings != [],
         do: %{
           id: r["id"],
+          dish: dish_id(r),
           slots: r["slots"],
           total: r["total"],
           pizza: r["pizza"] == true,
@@ -861,9 +862,9 @@ defmodule Dispensa.Menu do
   defp count_ideas(whole) do
     for {n, dishes} <- whole,
         rem(n, 2) == 1,
-        %{id: "idea-" <> _ = id} <- Tuple.to_list(dishes),
+        %{dish: "idea-" <> _ = idea} <- Tuple.to_list(dishes),
         uniq: true do
-      id
+      idea
     end
     |> length()
   end
@@ -889,13 +890,16 @@ defmodule Dispensa.Menu do
   end
 
   # Candidates of one meal: slot, time, pizza evening, dishes to avoid.
-  defp whole(dishes, {_, slot} = key, limit, opts) do
-    avoid = MapSet.new(opts.avoid[key] || [])
+  defp whole(dishes, {_, slot} = key, limit, recipes, opts) do
+    ids = opts.avoid[key] || []
+    # An idea with other brands is not another dish.
+    ideas = for id <- ids, r = recipes[id], Ideas.idea?(r), do: r["template"]
+    avoid = MapSet.new(ids ++ ideas)
 
     fitting =
       for d <- dishes,
           slot in d.slots,
-          d.id not in avoid,
+          d.id not in avoid and d.dish not in avoid,
           limit == 999 or Planner.fits_total?(d.total, limit),
           do: d
 
@@ -1109,7 +1113,7 @@ defmodule Dispensa.Menu do
          |> shape(parts)
          |> Map.merge(%{
            id: id,
-           dish: r["original_id"] || id,
+           dish: dish_id(r),
            kind: r["template"],
            parts: parts,
            sum: sum(ctx, parts),

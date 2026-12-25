@@ -1,7 +1,7 @@
 defmodule Dispensa.IdeasTest do
   use ExUnit.Case, async: false
 
-  alias Dispensa.{Bands, Barcode, Dishes, Ideas, Kitchen, Kitchens, Offers, Planner}
+  alias Dispensa.{Bands, Barcode, Dishes, Ideas, Kitchen, Kitchens, Menu, Offers, Planner, Taste}
 
   @today ~D[2027-01-11]
   @week "2027-01-11"
@@ -171,6 +171,51 @@ defmodule Dispensa.IdeasTest do
     {left, _} = ideas(put_in(body(), ["plan", "avoid"], ["aglio"]), foods)
     assert map_size(left) > 0
     for {_, r} <- left, do: refute(Enum.join(r["steps"], " ") =~ ~r/\baglio\b/)
+  end
+
+  test "an idea already on the table is the same one with other brands", ctx do
+    settings = Application.fetch_env!(:dispensa, Dispensa.Menu)
+    on_exit(fn -> Application.put_env(:dispensa, Dispensa.Menu, settings) end)
+    Application.put_env(:dispensa, Dispensa.Menu, [])
+
+    {ideas, _} = ideas(body(), ctx.foods)
+    recipe = ideas["idea-polenta-lenticchie-funghi-trifolati"]
+    other = %{Map.delete(recipe, "proposed") | "id" => recipe["id"] <> "-altra"}
+
+    # Pinned with its own servings, and loved: the week does not repeat it.
+    pinned = %{"id" => other["id"], "items" => other["items"], "pin" => true}
+    week = %{"meals" => %{"0-dinner" => pinned}, "modes" => %{}, "seed" => 1}
+
+    body =
+      %{"recipes" => %{other["id"] => other}, "recipe_ratings" => %{other["id"] => 5}}
+      |> body()
+      |> put_in(["weeks", @week], week)
+
+    filled = Kitchen.fill_missing(body, @week, ctx.foods, ctx.recipes, @today)
+    meals = Kitchen.meals(filled, @week)
+    assert map_size(meals) == 28
+
+    same =
+      for {k, m} <- meals, filled["recipes"][m["id"]]["template"] == recipe["template"], do: k
+
+    assert same == ["0-dinner"]
+
+    # Another dish instead of it is not the same idea again.
+    key = {0, "dinner"}
+
+    opts = %{
+      requested: [key],
+      avoid: %{key => [other["id"]]},
+      stores: body["stores"],
+      only: &(&1.id == recipe["id"])
+    }
+
+    assert Menu.choices(ctx.foods, [recipe, other], opts, 5) == []
+    assert [_ | _] = Menu.choices(ctx.foods, [recipe, other], %{opts | avoid: %{}}, 5)
+
+    eaten = put_in(week, ["meals", "0-dinner", "done"], true)
+    taste = Taste.build(put_in(body, ["weeks", @week], eaten), %{}, ctx.foods, @week)
+    assert Taste.recent(taste, recipe["template"], nil, 1) > 1
   end
 
   test "with the pantry alone the seasoning is not taken for granted", ctx do
