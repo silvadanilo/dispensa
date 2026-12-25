@@ -258,7 +258,7 @@ defmodule Dispensa.Barcode do
     |> String.replace(~r/[_*]+/, " ")
     |> String.replace(~r/[^\S\n]+/u, " ")
     |> String.replace(
-      ~r/\b(?:pu[oò] contenere|potrebbe contenere|tracce di|may contain)\b[^.;\n)]*/u,
+      ~r/\b(?:pu[oò] contenere|potrebbe contenere|tracce di|may contain)\b(?:[^.;\n()]|\([^.;\n()]*\))*/u,
       ""
     )
     |> String.replace(

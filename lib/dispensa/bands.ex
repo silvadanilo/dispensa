@@ -24,27 +24,29 @@ defmodule Dispensa.Bands do
 
   @roles %{
     "P" =>
-      ~w(tofu smoked_tofu herb_tofu ready_tofu tempeh strips patty soy_burger microwave_burger
+      ~w(patty_mix tofu smoked_tofu herb_tofu ready_tofu tempeh strips patty soy_burger microwave_burger
          falafel slices dry_ragu textured_protein dry_chunks legume pulse edamame lupini
          stewed_legume curry split_lentils dry_lentils dry_split_pulses dry_beans chickpea_flour silken protein_powder
          crispies)a,
     "V" =>
-      ~w(vegetable fresh_vegetable raw_vegetable frozen_vegetable frozen_spinach frozen_mushrooms seasoned_mushrooms
+      ~w(stew_fruit cook_veg vegetable fresh_vegetable raw_vegetable frozen_vegetable frozen_spinach frozen_mushrooms seasoned_mushrooms
          ready_vegetable seasoned_vegetable vegetable_stew green_beans artichokes salad leaves
          tomato carrot corn pickled kimchi banana fruit fresh_fruit puree)a,
     "B" =>
-      ~w(pasta fresh_pasta small_pasta filled_pasta gnocchi rice slow_grain warm_rice curry_rice grain farro
+      ~w(konjac noodle_soup pizza_base bun flour batter cornmeal pastry_dough pizza_dough risotto grill_polenta pasta fresh_pasta small_pasta filled_pasta gnocchi rice slow_grain warm_rice curry_rice grain farro
          warm_grain dry_grain buckwheat quinoa_mix couscous polenta mash potatoes warm_potatoes
          oven_potatoes bread sweet_bread pan_bread wrap flatbread frisella oats flakes porridge_mix cereal
          puffed rusks)a,
-    "T" => ~w(yeast oil lemon pesto hummus hummus_powder tahini soy_sauce olives sundried_tomato
+    "T" =>
+      ~w(broth cold_oil crumbs sandwich_slice ketchup mustard vinegar capers dip syrup meal starch stock_cube salt spice bran yeast oil lemon pesto hummus hummus_powder tahini soy_sauce olives sundried_tomato
          ready_sauce rich_sauce sauce tomato_paste mayo savory_spread cooking_cream
          dried_mushrooms salsa soffritto seeds savory_seeds nuts cashews pistachios peanut
          nut_spread powder sweet_spread jam compote cocoa maple dates dried_fruit crunchy_fruit
           fruit_powder avocado grated)a,
-    "U" => ~w(ready_soup soup soup_mix gazpacho ready_meal sandwich steamed_dumplings marinara)a,
+    "U" =>
+      ~w(dry_soup soak_soup ready_soup soup soup_mix gazpacho ready_meal sandwich steamed_dumplings marinara)a,
     "C" =>
-      ~w(yogurt coffee_yogurt drink choc_drink orange_juice fruit_juice chestnuts plant_dessert bar biscuit cookies
+      ~w(bake_sweet hot_cocoa coconut popping coffee infusion water beverage soluble yogurt coffee_yogurt drink choc_drink orange_juice fruit_juice chestnuts plant_dessert bar biscuit cookies
           cakes choc_cakes crackers chips chocolate trail_mix savory_nuts roasted_chickpeas mini_cake
          roasted_broad_beans roasted_soy ice_cream pastry candy shake)a
   }
@@ -319,6 +321,8 @@ defmodule Dispensa.Bands do
     end
   end
 
+  def family(:seasoned_vegetable, "verdure condite"), do: "verdure miste"
+
   def family(:seasoned_vegetable, label) do
     Enum.find(~w(carciofi zucchine melanzane peperoni), "funghi", &(label =~ &1))
   end
@@ -449,9 +453,9 @@ defmodule Dispensa.Bands do
          savory_spread ready_sauce rich_sauce mayo sundried_tomato salsa pickled kimchi
          hummus_powder tomato_paste fruit_powder silken shake)a,
     bottiglia:
-      ~w(oil lemon soy_sauce drink choc_drink orange_juice fruit_juice maple cooking_cream)a,
+      ~w(water beverage ketchup vinegar cold_oil oil lemon soy_sauce drink choc_drink orange_juice fruit_juice maple cooking_cream)a,
     vasetto: ~w(yogurt coffee_yogurt plant_dessert ice_cream)a,
-    pane: ~w(bread sweet_bread flatbread frisella marinara)a,
+    pane: ~w(bun bread sweet_bread flatbread frisella marinara)a,
     frutto: ~w(banana fruit fresh_fruit raw_vegetable tomato carrot potatoes puree)a,
     barretta: ~w(bar chocolate)a
   }

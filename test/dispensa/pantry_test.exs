@@ -272,13 +272,19 @@ defmodule Dispensa.PantryTest do
           assert meal["minutes"] <= meal["total"]
           text = Enum.join([meal["name"] | meal["steps"]], " ")
           refute text =~ ~r/\bnil\b|  | ,|\. \./
-          if !stock["olio"], do: refute(text =~ ~r/\bolio\b/iu)
+
+          if !stock["olio"] and not Keyword.has_key?(t.roles, :cold_oil),
+            do: refute(text =~ ~r/\bolio\b/iu)
+
           if !stock["limone"], do: refute(text =~ ~r/\blimone\b/iu)
           if !stock["soffritto"], do: refute(text =~ ~r/\bsoffritto\b/iu)
           if !stock["pomodorini"], do: refute(text =~ ~r/\bpomodorini\b/iu)
           assert Planner.stocked?(meal["items"], stock)
 
-          smallest = Map.new(stock, fn {id, q} -> {id, Portions.minimum(id, q)} end)
+          smallest =
+            Map.new(stock, fn {id, q} ->
+              {id, if(id in (meal["whole"] || []), do: q, else: Portions.minimum(id, q))}
+            end)
 
           for ratio <- [nil, {0.6, 0.03}, {1.6, 0.08}] do
             portions = Portions.options(meal, c.foods, ratio, smallest)

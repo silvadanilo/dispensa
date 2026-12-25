@@ -102,9 +102,14 @@ defmodule Dispensa.Pairings do
   def missing(index, table) do
     judged = table |> Map.keys() |> Enum.flat_map(&Tuple.to_list/1) |> MapSet.new()
 
+    # Template-only roles have explicit pairings in the formula. They
+    # never participate in the free composition of a plate.
     index
     |> Map.values()
-    |> Enum.filter(&(&1.band in ~w(P V B T) and is_binary(&1.family) and main?(&1)))
+    |> Enum.filter(
+      &(&1.band in ~w(P V B T) and is_binary(&1.family) and main?(&1) and
+          Dispensa.Plates.role?(&1.role))
+    )
     |> Enum.frequencies_by(&{&1.family, &1.band})
     |> Enum.reject(fn {{family, _}, _} -> MapSet.member?(judged, family) end)
     |> Enum.sort_by(fn {{family, _}, count} -> {-count, family} end)

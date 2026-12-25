@@ -169,6 +169,9 @@ defmodule Dispensa.Discovery.Screen do
 
   def single?(_), do: false
 
+  def unlisted?(%{"menu_form" => true} = f),
+    do: Dispensa.MenuForms.confirmed?(f) or unlisted?(Map.delete(f, "menu_form"))
+
   def unlisted?(food) do
     single?(food) or (food["evidence"] == "label" and ArchiveForms.labelled(food) != nil)
   end

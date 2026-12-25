@@ -178,7 +178,9 @@ defmodule Dispensa.DynamicRecipes do
 
   # Templates name these ingredients by role. Keep the highest ranked
   # suitable product when the only difference would be the package.
-  defp same_food(%{role: role}) when role in [:soy_sauce, :oil, :oats, :tomato, :olives], do: role
+  defp same_food(%{role: role}) when role in [:soy_sauce, :sauce, :oil, :oats, :tomato, :olives],
+    do: role
+
   defp same_food(part), do: part.label
 
   defp already_shown?(_, nil), do: false
@@ -434,7 +436,7 @@ defmodule Dispensa.DynamicRecipes do
     # that close the protein gap. Leave the final meal score to the planner.
     gap =
       case context.ratio do
-        {_, target} -> max(0.0, target - Map.fetch!(f, "protein") / Map.fetch!(f, "kcal"))
+        {_, target} -> max(0.0, target - Map.fetch!(f, "protein") / max(1, Map.fetch!(f, "kcal")))
         nil -> 0.0
       end
 

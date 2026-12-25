@@ -77,7 +77,8 @@ defmodule Dispensa.FoodProfileTest do
 
   test "only the reviewed simple foods use the corresponding CREA estimate" do
     apple = Kitchen.catalog("catalog")["off-4056489186373"]
-    assert apple["estimated"] && apple["manual_only"]
+    assert apple["estimated"]
+    assert %{eligible: true, role: :fruit} = Bands.info(apple)
     assert apple["nutrition_source"] =~ "007120"
     assert apple["nutrition_note"] =~ "CREA"
     assert is_nil(apple["salt"])

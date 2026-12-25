@@ -824,7 +824,10 @@ defmodule Dispensa.Menu do
     learned = if vote, do: 0.0, else: Taste.affinity(ctx.taste, r, ctx.foods)
     gluten = Enum.any?(r["items"], fn {id, _} -> ctx.foods[id]["gluten"] == true end)
 
-    base - 0.8 * (r["fit"] || 0) + reward(vote) - 2 * learned +
+    occasional =
+      Enum.any?(r["items"], fn {id, _} -> ctx.info[id].role in [:chips, :beverage, :candy] end)
+
+    base + if(occasional, do: 2.5, else: 0.0) - 0.8 * (r["fit"] || 0) + reward(vote) - 2 * learned +
       if(gluten and ctx.opts.gluten, do: 0.9, else: 0.0) +
       min(r["total"] || 20, 60) / 25 - if(not main and in_turn?(ctx, r), do: 3.5, else: 0.0)
   end
@@ -1568,9 +1571,9 @@ defmodule Dispensa.Menu do
       # than finishing a salty pack. Keep the single-meal search unchanged.
       excess = max(salt - d.salt, 0.0)
 
-      1.5 * square((k - tk) / (tk * 0.055)) + protein(p, tp, 0.10, 0.20) +
+      1.5 * square((k - tk) / (tk * 0.055)) + protein(p, tp, 0.06, 0.20) +
         square((c - tc) / max(tc * 0.23, 1)) + square((f - tf) / max(tf * 0.27, 1)) +
-        3.0 * square(excess) + if(tuple_size(ctx.free) > 1, do: 10.0 * excess, else: 0.0) +
+        3.0 * square(excess) + if(tuple_size(ctx.free) > 1, do: 16.0 * excess, else: 0.0) +
         0.8 * square(max(d.fiber - fiber, 0.0) / 6) +
         square(max(d.greens - greens, 0.0) / 120) + sizes
     end
@@ -1583,7 +1586,7 @@ defmodule Dispensa.Menu do
       0.0
     else
       ctx.week_weight *
-        (square((k - tk) / (tk * 0.025)) + protein(p, tp, 0.05, 0.12) +
+        (square((k - tk) / (tk * 0.025)) + protein(p, tp, 0.05, 0.09) +
            square((c - tc) / max(tc * 0.10, 1)) + square((f - tf) / max(tf * 0.10, 1)))
     end
   end

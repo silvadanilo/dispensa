@@ -119,7 +119,7 @@ defmodule Dispensa.Discovery.CarrefourTest do
       refute "Carrefour" in Stores.outlets(foods[codes[code]])
     end
 
-    assert foods["off-80042525"]["manual_only"]
+    assert %{role: :tomato_paste, eligible: true} = Dispensa.Bands.info(foods["off-80042525"])
     assert Stores.preferred?(foods["off-80042525"], ["Carrefour"])
     personal = %{"mine" => %{@food | "barcode" => "80042525"}}
     assert Discovery.for_kitchen(foods, %{"foods" => personal})["mine"] == personal["mine"]

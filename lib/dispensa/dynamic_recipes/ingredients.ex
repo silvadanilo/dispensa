@@ -16,8 +16,8 @@ defmodule Dispensa.DynamicRecipes.Ingredients do
   )\b/iux
   @dessert ~r/\b(cacao|cioccolat\w*|vaniglia|caramello|caff[eè]|dolce)\b/u
   @savoury ~r/\b(peperoncino|aglio|cipoll[ae]|salat[ei]|pomodor\w*|rosmarino|basilico|curry|origano|pesto|olive)\b/u
-  # Roles of `Pantry.weekly/0` that no other weekly technique uses.
-  @weekly_pantry [:soup, :dry_ragu]
+  # Roles previously used only when cooking from stock.
+  @weekly_pantry ~w(soup dry_ragu tomato_paste dried_mushrooms filled_pasta hummus_powder cooking_cream small_pasta)a
   @frozen ~r/\b(surgelat\w*|congelat\w*)\b/u
   @produce [
     "banana",
@@ -156,6 +156,11 @@ defmodule Dispensa.DynamicRecipes.Ingredients do
     known =
       if known == [], do: Forms.classify(name, ingredients, food, not pantry), else: known
 
+    known =
+      if known == [] and not pantry,
+        do: Keyword.take(Forms.classify(name, ingredients, food, false), @weekly_pantry),
+        else: known
+
     # In the usual menus any fresh fruit can take the place of another one.
     if not pantry and known[:fresh_fruit], do: [fruit: known[:fresh_fruit]], else: known
   end
@@ -188,8 +193,15 @@ defmodule Dispensa.DynamicRecipes.Ingredients do
 
   def eligible?(_), do: false
 
-  defp compute_eligible?(%{"id" => id, "name" => name, "ingredients" => ingredients} = food)
-       when is_binary(id) and is_binary(name) and is_binary(ingredients) do
+  def recognized?(%{"name" => n, "ingredients" => t} = f) when is_binary(t),
+    do: roles(normalize(n), normalize(t), f, true) != []
+
+  def recognized?(_), do: false
+
+  defp compute_eligible?(f), do: sound_form?(f) and Planner.suggestible_food?(f["id"], f)
+
+  def sound_form?(%{"id" => id, "name" => name, "ingredients" => ingredients} = food)
+      when is_binary(id) and is_binary(name) and is_binary(ingredients) do
     !food["duplicate_of"] and food["unit"] in ["g", "ml"] and
       is_binary(food["source"]) and String.trim(food["source"]) != "" and
       String.trim(name) != "" and (String.trim(ingredients) != "" or Screen.unlisted?(food)) and
@@ -197,12 +209,13 @@ defmodule Dispensa.DynamicRecipes.Ingredients do
       food["nutrition_checked"] != false and
       (is_nil(food["pack"]) or (is_number(food["pack"]) and food["pack"] > 0)) and
       not Screen.incomplete_ingredients?(food["ingredients"]) and
-      not Regex.match?(@unsuitable, food["name"]) and
-      not Regex.match?(@unsuitable, food["ingredients"]) and
-      Screen.valid_macros?(food) and Planner.suggestible_food?(food["id"], food)
+      ((food["menu_form"] == true and food["cooked_in_recipe"] == true) or
+         (not Regex.match?(@unsuitable, name) and not Regex.match?(@unsuitable, ingredients))) and
+      (Screen.valid_macros?(food) or
+         (food["menu_form"] == true and Dispensa.MenuForms.resolved_macros?(food)))
   end
 
-  defp compute_eligible?(_), do: false
+  def sound_form?(_), do: false
 
   # Distinguish the verified drained can from frozen edamame and
   # the two-burger pack from products needing a different method.

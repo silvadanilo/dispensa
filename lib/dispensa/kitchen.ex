@@ -88,7 +88,10 @@ defmodule Dispensa.Kitchen do
         | Path.wildcard(Application.app_dir(:dispensa, "priv/products/*.json"))
       ]
 
-      for path <- paths, f <- Jason.decode!(File.read!(path)), into: %{} do
+      for path <- paths,
+          raw <- Jason.decode!(File.read!(path)),
+          f = Dispensa.MenuForms.apply_to(raw),
+          into: %{} do
         if Path.basename(path) == "catalog.json" do
           {f["id"], f}
         else

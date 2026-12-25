@@ -230,7 +230,11 @@ defmodule Dispensa.DynamicRecipesTest do
 
         if family == "bowl" do
           assert r["slots"] == ["lunch", "dinner"]
-          assert r["items"]["pomodorini"] == 100
+
+          assert Enum.any?(r["items"], fn {id, q} ->
+                   q == 100 and Dispensa.Bands.info(foods[id]).role == :tomato
+                 end)
+
           refute r["items"]["riso"]
           refute r["items"]["kr-hummus-in-polvere-bio"]
         end

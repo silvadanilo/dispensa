@@ -108,6 +108,10 @@ defmodule Dispensa.DynamicRecipes.Components do
       taste: 2,
       prep: "Rosola gli straccetti vegetali in padella antiaderente secondo la confezione.",
       by_label: %{
+        "spezzatino alla pizzaiola" =>
+          "Scalda lo spezzatino in padella come indicato sulla confezione.",
+        "tofu di legumi" =>
+          "Taglia il tofu di legumi a strisce e rosolalo in padella fino a completa cottura secondo le istruzioni della confezione.",
         "seitan" =>
           "Taglia il seitan a strisce e rosolalo in padella seguendo le istruzioni della confezione."
       }
@@ -244,11 +248,12 @@ defmodule Dispensa.DynamicRecipes.Components do
         "Pesa il preparato per purè a secco, aggiungi l’acqua indicata sulla confezione e cuocilo mescolando per il tempo richiesto."
     },
     oven_potatoes: %{
+      cut: true,
       dose: 220,
       effort: 1,
       total: 35,
       prep:
-        "Distribuisci le patate ancora surgelate su una teglia e cuocile in forno secondo la confezione, girandole una volta.",
+        "Se fresche, lava, sbuccia e taglia le patate a spicchi. Distribuiscile sulla teglia senza scongelarle se surgelate. Cuocile a fondo in forno seguendo la confezione, girandole a metà cottura.",
       by_label: %{
         "patate rustiche al rosmarino" =>
           "Cuoci le patate rustiche ancora surgelate in padella seguendo le indicazioni della confezione.",
@@ -336,7 +341,8 @@ defmodule Dispensa.DynamicRecipes.Components do
       effort: 1,
       total: 15,
       cuisine: :mediterranean,
-      prep: "Lessa gli gnocchi in acqua bollente e scolali quando salgono a galla."
+      prep:
+        "Cuoci gli gnocchi in acqua bollente per tutto il tempo indicato sulla confezione e scolali."
     },
     polenta: %{
       dose: 75,
@@ -582,14 +588,15 @@ defmodule Dispensa.DynamicRecipes.Components do
       dose: 25,
       taste: 2,
       cuisine: :mediterranean,
-      prep: "Scola le olive denocciolate e tagliale a rondelle."
+      prep: "Sgocciola le olive, elimina eventuali noccioli e pesa la polpa prima di affettarla."
     },
     mayo: %{dose: 15, taste: 2, prep: "Accompagna con la maionese vegetale."},
     sundried_tomato: %{
       dose: 25,
       taste: 2,
       cuisine: :mediterranean,
-      prep: "Scola i pomodori secchi e tagliali a striscioline."
+      prep:
+        "Se necessario ammorbidisci i pomodori secchi come indicato in etichetta, scolali e tagliali a striscioline."
     },
     cooking_cream: %{
       dose: 60,

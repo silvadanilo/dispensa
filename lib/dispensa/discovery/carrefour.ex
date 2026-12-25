@@ -36,6 +36,9 @@ defmodule Dispensa.Discovery.Carrefour do
   # Do not let a valid check digit vouch for a different product. A single
   # pack must be readable independently on both sides, in the same dimension.
   def check(food, slug) do
+    # The sitemap describes the sale unit. Its mass can include liquid
+    # or peel even if the menu has no dependable edible pack weight.
+    pack = food["sale_pack"] || food["pack"]
     brand = words(food["brand"])
     name = words(food["name"]) -- brand
     tokens = words(slug)
@@ -50,13 +53,13 @@ defmodule Dispensa.Discovery.Carrefour do
       Regex.match?(~r{[/?#\\\x00-\x1f]}u, slug) or Barcode.blocked?(slug) ->
         :identity
 
-      !food["pack"] || food["pack_estimated"] || food["net_g"] || food["drained_g"] ->
+      !pack || food["pack_estimated"] || food["net_g"] || food["drained_g"] ->
         :pack
 
       Regex.match?(~r/\d-?x-?\d|\d-?(?:g|ml|cl|l|kg)-?x|multipack|bipack|confezioni/, slug) ->
         :pack
 
-      quantity(slug) == {food["unit"], food["pack"]} ->
+      quantity(slug) == {food["unit"], pack} ->
         :verified
 
       true ->

@@ -17,6 +17,25 @@ defmodule Dispensa.Breakfasts do
 
   # A piece: the roles that can fill it and how many products share a week.
   @pieces %{
+    bake: {[:bake_sweet], 1},
+    granules: {[:coconut], 1},
+    hot: {[:hot_cocoa], 1},
+    popping: {[:popping], 1},
+    oil: {[:oil], 1},
+    stewed: {[:stew_fruit], 1},
+    coffee: {[:coffee], 1},
+    infusion: {[:infusion], 1},
+    water: {[:water], 1},
+    beverage: {[:beverage], 1},
+    soluble: {[:soluble], 1},
+    flakes: {[:flakes, :porridge_mix], 2},
+    bran: {[:bran], 1},
+    topping: {[:crunchy_fruit, :fruit_powder], 1},
+    trail: {[:trail_mix], 1},
+    choc_cakes: {[:choc_cakes], 1},
+    syrup: {[:syrup], 1},
+    meal: {[:meal], 1},
+    batter: {[:batter], 1},
     yogurt: {~w(yogurt coffee_yogurt)a, 2},
     cereal: {~w(cereal puffed)a, 2},
     crispies: {~w(crispies)a, 1},
@@ -59,6 +78,26 @@ defmodule Dispensa.Breakfasts do
 
   # Grams or millilitres for an adult who eats about 2,400 kcal a day.
   @patterns [
+    {"snack", "dolce-cotto", 60, bake: 75, drink: 150},
+    {"snack", "mais-scoppiato", 10, popping: 25, oil: 4},
+    {"breakfast", "tazza-calda", 10, hot: 20, drink: 200, cookies: 30},
+    {"breakfast", "granella", 3, granules: 10, yogurt: 180, cereal: 40},
+    {"breakfast", "frutta-cotta", 20, stewed: 100, oats: 45, drink: 200},
+    {"breakfast", "tazzina", 5, coffee: 40, toast: 65, jam: 25, nuts: 20},
+    {"breakfast", "infuso", 8, infusion: 220, cookies: 45, nuts: 20},
+    {"breakfast", "solubile", 4, soluble: 4, drink: 200, cookies: 45},
+    {"breakfast", "fiocchi", 15, flakes: 50, drink: 220, nuts: 15},
+    {"breakfast", "crusca", 12, bran: 12, oats: 40, drink: 220, fruit: 100},
+    {"breakfast", "sciroppo", 10, syrup: 8, oats: 45, drink: 220, nuts: 15},
+    {"breakfast", "scaglie", 5, chocolate: 12, yogurt: 180, cereal: 45},
+    {"breakfast", "spremuta", 4, juice: 150, toast: 70, cream: 22},
+    {"breakfast", "farina-dolce", 15, meal: 12, oats: 45, drink: 230, fruit: 100},
+    {"breakfast", "pancake", 15, batter: 70, drink: 110, jam: 25},
+    {"snack", "yogurt-mix", 2, trail: 22, yogurt: 150},
+    {"snack", "acqua", 2, water: 250, trail: 30},
+    {"snack", "bibita", 2, beverage: 150, crackers: 25},
+    {"snack", "frutta-croccante", 2, topping: 8, yogurt: 170, cereal: 20},
+    {"snack", "gallette-fondenti", 1, choc_cakes: 25, drink: 150},
     {"breakfast", "ciotola", 3, yogurt: 200, cereal: 45, fruit: 130},
     {"breakfast", "ciotola-proteica", 3, yogurt: 200, crispies: 25, cereal: 30, fruit: 120},
     {"breakfast", "ciotola-avena", 6, yogurt: 200, oats: 45, fruit: 120, nuts: 12},
@@ -106,6 +145,13 @@ defmodule Dispensa.Breakfasts do
 
   @doc "Roles that can be a piece of a breakfast or a snack."
   def roles, do: for({_, {roles, _}} <- @pieces, role <- roles, uniq: true, do: role)
+
+  def uses(role) do
+    for {slot, id, _, parts} <- @patterns,
+        {key, amount} <- parts,
+        role in elem(Map.fetch!(@pieces, key), 0),
+        do: {"#{if slot == "snack", do: "spuntino", else: "colazione"}-#{id}", amount}
+  end
 
   @doc "Techniques of the older generator with the same products as these."
   def replaces, do: ~w(yogurt porridge pane-frutta tartine gallette crema-legumi frutta-crema)
@@ -385,6 +431,12 @@ defmodule Dispensa.Breakfasts do
   defp serving({:bread, %{food: %{"id" => "off-80417927"}}, grams}),
     do: {"off-80417927", if(grams > 50, do: 66, else: 33)}
 
+  defp serving({piece, %{food: %{"whole_pieces" => true} = f}, grams})
+       when piece in [:bar, :pastry] do
+    size = Dispensa.Packs.piece(f)
+    {f["id"], round(max(1, round(grams / size)) * size)}
+  end
+
   defp serving({:bar, %{food: %{"pack" => pack} = food}, _}) when is_number(pack) and pack <= 80,
     do: {food["id"], trunc(pack)}
 
@@ -392,7 +444,8 @@ defmodule Dispensa.Breakfasts do
 
   defp whole(recipe, chosen) do
     case for {piece, o, _} <- chosen,
-             piece in [:bar, :mini_cake] or o.food["id"] == "off-80417927",
+             piece in [:bar, :mini_cake] or o.food["whole_pieces"] == true or
+               o.food["id"] == "off-80417927",
              do: o.food["id"] do
       [] -> recipe
       ids -> Map.put(recipe, "whole", ids)
@@ -491,6 +544,9 @@ defmodule Dispensa.Breakfasts do
   }
 
   # Oat and soy drinks have no flavour of their own; a cocoa one does.
+  defp tags(role, _) when role in [:coffee, :infusion, :water, :beverage, :fruit_juice, :chips],
+    do: []
+
   defp tags(:drink, text), do: if(text =~ ~r/cocco/iu, do: [:cocco], else: [])
   defp tags(role, _) when role in ~w(oats bread cakes crackers hummus)a, do: []
   defp tags(_, text), do: for({tag, words} <- @flavours, Regex.match?(words, text), do: tag)
@@ -561,6 +617,137 @@ defmodule Dispensa.Breakfasts do
 
   defp word(:fruit, label), do: String.replace_suffix(label, " freschi", "")
   defp word(_, label), do: label
+
+  defp write("dolce-cotto", p),
+    do:
+      {"Dolce di mele al forno con #{p.drink}",
+       [
+         "Calcola la porzione prima della cottura. Preriscalda il forno e cuoci completamente il dolce secondo la confezione.",
+         "Lascialo intiepidire e servi la tua porzione con la bevanda."
+       ]}
+
+  defp write("mais-scoppiato", _),
+    do:
+      {"Popcorn in pentola",
+       [
+         "Pesa il mais in chicchi. Scalda l’olio in pentola, distribuisci i chicchi in uno strato e copri.",
+         "Scuoti a tratti a fuoco medio e spegni quando gli scoppi si diradano. Scarta i chicchi rimasti interi."
+       ]}
+
+  defp write("tazza-calda", p),
+    do:
+      {"Cioccolata calda con #{p.cookies}",
+       [
+         "Stempera il preparato in #{p.drink} e cuoci mescolando come da confezione. Accompagna con i biscotti."
+       ]}
+
+  defp write("granella", p),
+    do:
+      {"#{p.yogurt} con cereali e granella",
+       [
+         "Versa lo yogurt in una ciotola, aggiungi i cereali e cospargi con la granella. Sminuzzala prima se è in pezzi grandi."
+       ]}
+
+  defp write("frutta-cotta", p),
+    do:
+      {"Porridge con frutti di bosco cotti",
+       [
+         "Cuoci i frutti di bosco in un pentolino con poca acqua. Porta a pieno bollore per almeno due minuti o più a lungo se indicato sulla confezione.",
+         "Fai sobbollire l’avena in #{p.drink} fino a ottenere una crema. Aggiungi la frutta cotta."
+       ]}
+
+  defp write("tazzina", p),
+    do:
+      {"Caffè e #{p.toast} con #{p.jam}",
+       [
+         "Prepara il caffè come da confezione e misura la bevanda pronta. Spalma la confettura sul pane e servi con #{p.nuts}."
+       ]}
+
+  defp write("infuso", p),
+    do:
+      {"Infuso e #{p.cookies}",
+       [
+         "Lascia in infusione in acqua calda per il tempo indicato. Misura la bevanda filtrata e servi con #{p.cookies} e #{p.nuts}."
+       ]}
+
+  defp write("solubile", p),
+    do:
+      {"Tazza calda con #{p.cookies}",
+       ["Sciogli la polvere in #{p.drink} calda secondo etichetta e accompagna con i biscotti."]}
+
+  defp write("fiocchi", p),
+    do:
+      {"Porridge ai cereali con #{p.nuts}",
+       [
+         "Fai sobbollire i fiocchi in #{p.drink}, mescolando fino a completa cottura come da confezione. Guarnisci con #{p.nuts}."
+       ]}
+
+  defp write("crusca", p),
+    do:
+      {"Avena e crusca con #{p.fruit}",
+       [
+         "Cuoci fiocchi e crusca in #{p.drink} fino a ottenere una crema.",
+         PantryInstructions.fruit(p.fruit),
+         "Aggiungi la frutta alla crema."
+       ]}
+
+  defp write("sciroppo", p),
+    do:
+      {"Porridge dolce con #{p.nuts}",
+       [
+         "Cuoci i fiocchi in #{p.drink}, mescolando fino ad addensare. Dolcifica con #{p.syrup} e aggiungi #{p.nuts}."
+       ]}
+
+  defp write("scaglie", p),
+    do:
+      {"#{p.yogurt} con #{p.cereal} e cioccolato",
+       ["Riunisci yogurt e cereali nella ciotola, poi aggiungi il cioccolato in scaglie."]}
+
+  defp write("spremuta", p),
+    do:
+      {"#{p.toast} con #{p.cream} e succo",
+       ["Spalma la crema su #{p.toast}. Versa #{p.juice} in un bicchiere a parte."]}
+
+  defp write("farina-dolce", p),
+    do:
+      {"Porridge cremoso con #{p.fruit}",
+       [
+         "Stempera la farina in #{p.drink}, aggiungi l’avena e cuoci bene mescolando finché si addensa.",
+         PantryInstructions.fruit(p.fruit),
+         "Completa con la frutta."
+       ]}
+
+  defp write("pancake", p),
+    do:
+      {"Pancake con #{p.jam}",
+       [
+         "Mescola il preparato con #{p.drink}, correggendo con acqua se necessario. Cuoci piccole porzioni su entrambi i lati in una padella antiaderente fino a cottura completa. Spalma la confettura."
+       ]}
+
+  defp write("yogurt-mix", p),
+    do:
+      {"#{p.yogurt} con #{p.trail}",
+       ["Versa lo yogurt in una ciotola, spezzetta il mix e aggiungilo solo prima di servire."]}
+
+  defp write("acqua", p),
+    do:
+      {"#{p.trail} e acqua",
+       ["Servi #{p.trail} con un bicchiere d’acqua. Pesa solo la parte edibile."]}
+
+  defp write("bibita", p),
+    do:
+      {"#{p.crackers} e bibita",
+       ["Disponi #{p.crackers} su un piattino e versa la bibita in un bicchiere piccolo."]}
+
+  defp write("frutta-croccante", p),
+    do:
+      {"#{p.yogurt} con #{p.topping}",
+       ["Versa lo yogurt, unisci #{p.cereal} e completa con la frutta liofilizzata."]}
+
+  defp write("gallette-fondenti", p),
+    do:
+      {"Gallette al cioccolato con #{p.drink}",
+       ["Servi le gallette con la bevanda in un bicchiere."]}
 
   defp write("ciotola", p) do
     {"#{p.yogurt} con #{p.cereal} e #{p.fruit}",
