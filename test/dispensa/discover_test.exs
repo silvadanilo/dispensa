@@ -388,6 +388,44 @@ defmodule Dispensa.DiscoverTest do
       assert food in twice.missing
     end
 
+    test "a food of a shop left out must be enough for both dishes", c do
+      body = Tools.put(c.liked, "frullatore", true)
+      items = %{"silken" => 170, "cacao" => 8}
+      use = reuse(kitchen(c, body), "snack", items)
+
+      {food, qty} =
+        Enum.find(items(use), fn {id, _} ->
+          id != "olio" and not Dispensa.Bands.info(c.foods[id]).perishable
+        end)
+
+      # Nothing can be bought: every food is of a shop that is not chosen.
+      foods =
+        Map.new(c.foods, fn
+          {id, %{"store" => "Base"} = food} -> {id, food}
+          {id, food} -> {id, Map.merge(food, %{"store" => "Lidl", "stores" => []})}
+        end)
+
+      stores = %{"preferred" => ["Coop"], "strict" => true}
+      first = Map.put(items, food, qty)
+      plenty = first |> Map.merge(items(use), fn _, a, b -> a + b end) |> Map.new(&double/1)
+      # One pack of tofu, as before.
+      plenty = Map.put(plenty, "silken", 400)
+
+      again = fn stock ->
+        body = Map.merge(body, %{"stock" => stock, "stores" => stores})
+        reuse(kitchen(%{c | foods: foods}, body, stock), "snack", first)
+      end
+
+      both = again.(plenty)
+      assert is_map_key(items(both), food)
+      assert both.missing == []
+      # Enough for one dish only: the second cannot count on it.
+      alone = again.(Map.put(plenty, food, qty))
+      refute alone && is_map_key(items(alone), food)
+    end
+
+    defp double({id, qty}), do: {id, 2 * qty}
+
     test "the dinner of the day is over for a snack after dinner", c do
       body = Tools.put(c.liked, "frullatore", true)
       items = %{"silken" => 170, "cacao" => 8}
