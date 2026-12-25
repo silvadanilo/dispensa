@@ -487,6 +487,10 @@ defmodule DispensaWeb.HappenedLive do
 
   defp title(%{type: :food} = item, _), do: join(item.name, item.amount)
   defp title(%{type: :weight, kg: kg}, _), do: "Peso: #{fmt(kg)} kg"
+
+  defp title(%{type: :gone, left: left} = item, a) when left > 0,
+    do: "#{item.name}: ne resta #{stock_text(left, a.foods[item.food])}"
+
   defp title(%{type: :gone, name: name}, _), do: "#{name}: finito"
   defp title(%{type: :list, name: name}, _), do: "#{name}: da comprare"
 
@@ -497,6 +501,10 @@ defmodule DispensaWeb.HappenedLive do
 
   defp title(%{type: :out, slot: slot}, a), do: "Mangi fuori, #{meal(slot, a)}"
   defp title(%{type: :skip, slot: slot}, a), do: "Salti il pasto, #{meal(slot, a)}"
+
+  defp title(%{type: :eaten, slot: slot, part: part}, a) when part < 1,
+    do: "Mangiato in parte (#{round(part * 100)}%), #{meal(slot, a)}"
+
   defp title(%{type: :eaten, slot: slot}, a), do: "Mangiato come previsto, #{meal(slot, a)}"
   defp title(%{type: :time} = item, a), do: "#{item.minutes} minuti, #{meal(item.slot, a)}"
   defp title(%{type: :unknown, text: text}, _), do: "«#{text}»"
@@ -524,6 +532,7 @@ defmodule DispensaWeb.HappenedLive do
   end
 
   defp note(%{type: :weight}, _), do: "Va in Andamento"
+  defp note(%{type: :gone, left: left}, _) when left > 0, do: "Tolgo da casa solo questa parte"
   defp note(%{type: :gone}, _), do: "Lo tolgo da casa. Se serve, torna in lista da solo"
 
   # A new sentence forgets the code: it goes with the words it was read for.
@@ -538,6 +547,7 @@ defmodule DispensaWeb.HappenedLive do
   defp note(%{type: :skip}, _), do: "Quel pasto non conta, gli altri restano"
   defp note(%{type: :eaten}, _), do: "Aggiorno le scorte"
   defp note(%{type: :time}, _), do: "Se il piatto è più lungo, lo cambio"
+  defp note(%{refused: true}, _), do: "Se non l’hai mangiato, non serve segnarlo"
   defp note(%{type: :unknown}, _), do: "Non la conosco"
 
   defp band(%{type: :food, food: id}, a) when is_binary(id), do: Bands.info(a.foods[id]).band

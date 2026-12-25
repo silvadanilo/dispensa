@@ -258,7 +258,8 @@ defmodule Dispensa.FoodProfile do
 
   # Estimate a comparison serving for a few packaged foods even when
   # no recipe accepts them. This never grants a role in the planner.
-  defp comparison(%{"off_categories" => cats, "unit" => unit, "name" => name} = f) do
+  defp comparison(%{"off_categories" => cats, "unit" => unit, "name" => name} = f)
+       when is_list(cats) do
     cond do
       name =~ ~r/surgel|congel|preparat|impasto|crudo|cuocere|polvere|concentrat/iu -> {nil, nil}
       unit == "ml" and "en:juices-and-nectars" in cats -> {nil, 150}

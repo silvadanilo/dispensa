@@ -68,10 +68,10 @@ defmodule DispensaWeb.Display do
     {1 / 5, "un quinto"},
     {1 / 4, "un quarto"},
     {1 / 3, "un terzo"},
-    {1 / 2, "mezza"},
+    {1 / 2, :half},
     {2 / 3, "due terzi"},
     {3 / 4, "tre quarti"},
-    {3 / 2, "una e mezza"}
+    {3 / 2, :one_and_half}
   ]
   @dry ~w(lasagne cannelloni egg_mix dry_soup soak_soup risotto cornmeal noodle_soup patty_mix popping pasta small_pasta rice slow_grain dry_grain buckwheat couscous dry_split_pulses
           dry_beans dry_lentils split_lentils textured_protein dry_chunks dry_ragu)a
@@ -96,8 +96,7 @@ defmodule DispensaWeb.Display do
             "#{whole} #{piece_word(food, size, whole)}"
 
           found = Enum.find(@shares, fn {part, _} -> abs(ratio - part) < 0.02 end) ->
-            {part, words} = found
-            if part in [0.5, 1.5], do: "#{words} #{piece_word(food, size, 1)}", else: words
+            share_words(elem(found, 1), piece_word(food, size, 1))
 
           true ->
             nil
@@ -115,6 +114,12 @@ defmodule DispensaWeb.Display do
         weight
     end
   end
+
+  defp share_words(:half, "pezzo"), do: "mezzo pezzo"
+  defp share_words(:half, pack), do: "mezza #{pack}"
+  defp share_words(:one_and_half, "pezzo"), do: "un pezzo e mezzo"
+  defp share_words(:one_and_half, pack), do: "una #{pack} e mezza"
+  defp share_words(words, _), do: words
 
   defp tidy(q) when q >= 20, do: round(q)
   defp tidy(q), do: Float.round(q * 1.0, 1)
@@ -160,6 +165,15 @@ defmodule DispensaWeb.Display do
   def shop_name("Base"), do: "Ovunque"
   def shop_name("Altro"), do: "Altro negozio"
   def shop_name(name), do: name
+
+  @doc "Brand and shops without repetitions: «Bio, Esselunga» sold by Esselunga."
+  def brand_and_shops(brand, shops) do
+    [brand | shops]
+    |> Enum.flat_map(&String.split(&1 || "", ","))
+    |> Enum.map(&String.trim/1)
+    |> Enum.reject(&(&1 in ["", "Generico", "Altro"]))
+    |> Enum.uniq_by(&String.downcase/1)
+  end
 
   @doc "A short name for a product, without the commercial details."
   defdelegate label(food, info), to: Dispensa.Bands, as: :name

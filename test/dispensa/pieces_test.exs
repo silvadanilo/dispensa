@@ -1,6 +1,6 @@
 defmodule Dispensa.PiecesTest do
   use ExUnit.Case, async: true
-  alias Dispensa.{Bands, Kitchen, Kitchens, Pairings, Pieces, Plates}
+  alias Dispensa.{Bands, Kitchen, Kitchens, Pairings, Pieces, Plates, Times}
 
   setup_all do
     foods = Kitchen.catalog("catalog")
@@ -170,27 +170,27 @@ defmodule Dispensa.PiecesTest do
   test "the arrows keep the whole plate within the minutes of the meal", c do
     kitchen = %{c.kitchen | minutes: 15}
 
-    total = fn items ->
-      Plates.recipe(for {id, q} <- items, f = kitchen.foods[id], do: {f, Bands.info(f), q})[
-        "total"
-      ]
+    needed = fn items ->
+      pieces = for {id, q} <- items, f = kitchen.foods[id], do: {f, Bands.info(f), q}
+      pieces |> Plates.recipe() |> Times.needed()
     end
 
-    # Tempeh is sliced: beside it, a vegetable to slice too comes five minutes late.
+    # Three pans are cooking. With a vegetable to slice beside the tempeh, five
+    # minutes more.
     items = %{"tempeh" => 150, "funghi" => 180, "sedanini" => 80}
-    assert total.(items) == 15
+    assert needed.(items) == 15
     greens = Pieces.choices(kitchen, items, "funghi")
     assert length(greens) > 5
-    for id <- greens, do: assert(total.(Pieces.replace(kitchen, items, "funghi", id)) <= 15)
+    for id <- greens, do: assert(needed.(Pieces.replace(kitchen, items, "funghi", id)) <= 15)
     slower = Pieces.choices(c.kitchen, items, "funghi")
-    assert Enum.any?(slower, &(total.(Pieces.replace(c.kitchen, items, "funghi", &1)) > 15))
+    assert Enum.any?(slower, &(needed.(Pieces.replace(c.kitchen, items, "funghi", &1)) > 15))
 
     # A plate that already takes longer still has choices, none of them slower.
     items = %{"tempeh" => 150, "fr-funghi" => 180, "sedanini" => 80}
-    assert total.(items) == 20
+    assert needed.(items) == 20
     greens = Pieces.choices(kitchen, items, "fr-funghi")
     assert length(greens) > 5
-    for id <- greens, do: assert(total.(Pieces.replace(kitchen, items, "fr-funghi", id)) <= 20)
+    for id <- greens, do: assert(needed.(Pieces.replace(kitchen, items, "fr-funghi", id)) <= 20)
   end
 
   test "with only what is at home, choices and quantities are those of the pantry", c do

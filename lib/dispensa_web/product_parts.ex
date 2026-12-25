@@ -496,12 +496,8 @@ defmodule DispensaWeb.ProductParts do
 
   @doc "Brand and shops of a product in one line."
   def place(food) do
-    shops = Stores.outlets(food)
-    brand = food["brand"]
-
-    [if(brand not in [nil, "", "Generico"] and brand not in shops, do: brand) | shops]
-    |> Enum.reject(&is_nil/1)
-    |> Enum.map_join(", ", &shop_name/1)
+    shops = food |> Stores.outlets() |> Enum.map(&shop_name/1)
+    food["brand"] |> brand_and_shops(shops) |> Enum.join(", ")
   end
 
   attr :food, :map, required: true
@@ -565,7 +561,9 @@ defmodule DispensaWeb.ProductParts do
       <summary>Ingredienti e fonti</summary>
       <div class="stack">
         <p :if={@food["evidence"] == "label"}>
-          {vegan_source(@food)} Open Food Facts non elenca gli ingredienti. Controlla sulla confezione allergeni e ingredienti che vuoi evitare.
+          {vegan_source(@food)} {if @food["linked"],
+            do: "La lista degli ingredienti manca.",
+            else: "Open Food Facts non elenca gli ingredienti."} Controlla sulla confezione allergeni e ingredienti che vuoi evitare.
         </p>
         <p :if={@food["evidence"] == "single"}>
           Open Food Facts indica il prodotto come vegano. Dal nome risulta un solo ingrediente, ma manca la lista. Verifica l’etichetta e gli allergeni.
@@ -624,6 +622,9 @@ defmodule DispensaWeb.ProductParts do
         </p>
         <p :if={@food["article_codes"]} class="muted">
           Codice articolo {@food["store"]} {Enum.join(@food["article_codes"], " o ")}
+        </p>
+        <p :if={@food["linked"]} class="muted">
+          Scheda aggiunta da un link: confronta ingredienti e valori con la confezione.
         </p>
         <p :if={@food["discovered"]} class="muted">
           Scheda raccolta in automatico{if @food["off_checked"],
@@ -709,6 +710,7 @@ defmodule DispensaWeb.ProductParts do
       String.contains?(url, "altroconsumo.it/") -> "Altroconsumo"
       String.contains?(url, "spesaveg.com/") -> "SpesaVeg, ODbL"
       String.starts_with?(url, "https://www.amazon.it/dp/") -> "Inserzione Amazon.it"
+      food["store"] in [nil, "Altro"] -> "Scheda su #{URI.parse(url).host}"
       true -> "Scheda su #{food["store"]}"
     end
   end

@@ -57,21 +57,21 @@ defmodule Dispensa.MenuSearchTest do
         Kitchen.initial()
         |> Kitchens.planned(%{"stores" => shops}, @today)
         |> Kitchen.rating("ratings", id, 5, c.recipes, @today)
-        |> put_in(["weeks", @week], %{"meals" => %{}, "modes" => %{}, "seed" => 1})
 
       assert body["stock"] == %{} and body["recipe_ratings"] == %{}
-      week = Kitchen.compose(body, @week, c.foods, c.recipes, @today)
-      known = Map.merge(c.recipes, week["recipes"])
-      meals = Kitchen.meals(week, @week)
-      assert map_size(meals) == 28
-      portions = for {_, meal} <- meals, q = Kitchen.items(meal, known)[id], do: q
-      assert portions != []
-      assert Enum.all?(portions, &(&1 in sizes))
+
+      # Nine weeks in ten have it: one draw alone can miss.
+      weeks =
+        for {meals, known} <- redraws(c, body, 3),
+            do: for({_, meal} <- meals, q = Kitchen.items(meal, known)[id], do: q)
+
+      assert Enum.count(weeks, &(&1 != [])) >= 2, "#{id}: #{inspect(weeks)}"
+      assert Enum.all?(Enum.concat(weeks), &(&1 in sizes))
     end
   end
 
   # A preference gives a product a turn, not a place in every redraw.
-  defp redraws(c, body, count \\ 4) do
+  defp redraws(c, body, count) do
     for seed <- 1..count do
       week =
         body
@@ -90,8 +90,9 @@ defmodule Dispensa.MenuSearchTest do
     body = Kitchens.planned(Kitchen.initial(), %{"stores" => shops}, @today)
     refute body["ratings"][id]
 
+    # About two weeks in five have it: the book of ideas takes other turns.
     portions =
-      for {meals, known} <- redraws(c, body),
+      for {meals, known} <- redraws(c, body, 12),
           {_, meal} <- meals,
           q = Kitchen.items(meal, known)[id],
           do: q
@@ -143,10 +144,10 @@ defmodule Dispensa.MenuSearchTest do
         )
       end
 
-    # Salt is a preference of the search and not a limit: a draw can go over it
-    # by a pinch, most of them stay within.
-    assert Enum.max(salts) <= 5.5
-    assert Enum.count(salts, &(Float.round(&1, 1) <= 5.0)) * 2 > length(salts)
+    # Salt is a soft limit: a day can go over the reference of 5 g, up to a third
+    # at no cost. Most days stay there, and none goes far beyond.
+    assert Enum.max(salts) <= 7.5
+    assert Enum.count(salts, &(&1 <= 6.5)) * 2 > length(salts)
 
     for {day, portions} <- servings do
       totals = Enum.map(portions, &Planner.totals(c.foods, &1))
@@ -160,8 +161,10 @@ defmodule Dispensa.MenuSearchTest do
   test "little time brings prepared vegetables, more time mostly fresh ones", c do
     body = Kitchens.planned(Kitchen.initial(), %{}, @today)
 
+    # One plate more or less can decide a single week: look at three.
     kinds =
-      for {key, items} <- week(c, %{}),
+      for seed <- 1..3,
+          {key, items} <- week(c, %{}, seed),
           [day, slot] = String.split(key, "-"),
           slot in ~w(lunch dinner),
           time = Kitchen.meal_mode(body, @week, {String.to_integer(day), slot}),
@@ -170,8 +173,8 @@ defmodule Dispensa.MenuSearchTest do
           do: {Greens.hurry?(Times.limit(time)), kind}
 
     count = fn hurry?, kind -> Enum.count(kinds, &(&1 == {hurry?, kind})) end
-    assert count.(true, :prepared) >= 3
-    assert count.(true, :fresh) <= 1
+    assert count.(true, :prepared) >= 9
+    assert count.(true, :fresh) <= 3
     assert count.(false, :fresh) > count.(false, :prepared)
 
     # What is at home is used also when there is little time.

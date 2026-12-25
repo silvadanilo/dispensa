@@ -89,6 +89,13 @@ defmodule DispensaWeb.Board do
   def save(socket, body, opts \\ []) do
     before = socket.assigns.body
 
+    body =
+      Kitchen.follow_doubles(
+        body,
+        Map.merge(socket.assigns.recipes, body["recipes"]),
+        socket.assigns.today
+      )
+
     case Kitchen.save(socket.assigns.doc, body) do
       {:ok, doc} ->
         undo =
@@ -400,6 +407,7 @@ defmodule DispensaWeb.Board do
       pieces: Pieces.list(items, a.foods),
       totals: plus(Planner.totals(a.foods, items), Extras.total(extras)),
       minutes: minutes(meal, recipe),
+      easy: easy?(meal, recipe),
       time: time,
       extras: extras,
       pin: is_map(meal) and meal["pin"] == true,
@@ -417,6 +425,9 @@ defmodule DispensaWeb.Board do
   defp name(%{"name" => name}, _), do: name
   defp name(_, [_ | _] = extras), do: Enum.map_join(extras, ", ", & &1["name"])
   defp name(_, _), do: nil
+
+  defp easy?(%{"ready" => from}, _) when is_binary(from), do: false
+  defp easy?(_, recipe), do: Times.easy?(recipe)
 
   defp minutes(%{"ready" => from}, _) when is_binary(from), do: 3
   defp minutes(_, %{"total" => total}) when is_number(total), do: total

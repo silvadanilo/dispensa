@@ -118,7 +118,7 @@ defmodule Dispensa.MenuTest do
       meal = Kitchen.meals(c.week, @week)[Kitchen.key(k)]
       limit = Times.limit(Kitchen.meal_mode(c.week, @week, k))
       recipe = known[meal["id"]]
-      minutes = recipe["total"] || recipe["minutes"]
+      minutes = Times.needed(recipe) || recipe["minutes"]
       assert Planner.fits_total?(minutes, limit), "#{slot}: #{recipe["name"]}, #{minutes} minuti"
     end
   end
@@ -293,7 +293,7 @@ defmodule Dispensa.MenuTest do
     assert Map.fetch!(used, fast) > 0
     refute used[slow]
     refute used[manual]
-    for {_, meal} <- fresh, do: assert(recipes[meal["id"]]["total"] <= 5)
+    for {_, meal} <- fresh, do: assert(Times.needed(recipes[meal["id"]]) <= 5)
   end
 
   # A dish the person cooks, voted from the page of the recipe.
@@ -388,7 +388,7 @@ defmodule Dispensa.MenuTest do
     end
 
     lunches = ideas.(c.week, "0-lunch")
-    assert Enum.all?(lunches, &(&1.recipe["total"] <= 15 and &1.recipe["id"] != now))
+    assert Enum.all?(lunches, &(Times.needed(&1.recipe) <= 15 and &1.recipe["id"] != now))
 
     # Five dishes and at least four different things to build them around.
     leads =
@@ -427,7 +427,7 @@ defmodule Dispensa.MenuTest do
   end
 
   test "a time nobody can respect leaves the meal open instead of breaking the rule", c do
-    foods = Map.take(c.foods, ~w(tempeh riso funghi))
+    foods = Map.take(c.foods, ~w(tempeh riso fr-zucchine))
     body = put_in(c.body, ["weekly_modes", "0-dinner"], "5")
     week = Kitchen.compose(body, @week, foods, %{}, @today)
     assert Kitchen.meals(week, @week)["0-dinner"] == nil

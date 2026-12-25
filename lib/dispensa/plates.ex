@@ -416,8 +416,20 @@ defmodule Dispensa.Plates do
   @doc "The minutes of a whole plate, from the `timing/2` of its pieces."
   defdelegate together(pieces), to: Components
 
-  @doc "What `together/1` needs to know of a piece."
-  def timing(food, info), do: %{minutes: minutes(food, info), cut: cut?(info.role)}
+  @doc "The minutes of a plate that count against the time of the meal, from its `timing/2`."
+  defdelegate hands(pieces), to: Components
+
+  @doc "What `together/1` and `hands/1` need to know of a piece."
+  def timing(food, info) do
+    minutes = minutes(food, info)
+
+    %{
+      minutes: minutes,
+      cut: cut?(info.role),
+      effort: effort(info.role),
+      easy: Components.easy?(known(info.role), minutes)
+    }
+  end
 
   def cut?(role), do: Components.fetch!(known(role)).cut
   def effort(role), do: Components.fetch!(known(role)).effort
@@ -445,7 +457,8 @@ defmodule Dispensa.Plates do
     ids = for {food, _, _} <- pieces, do: food["id"]
     known = Enum.filter(pieces, fn {_, info, _} -> role?(info.role) end)
     efforts = for {_, info, _} <- known, do: effort(info.role)
-    total = together(for {food, info, _} <- known, do: timing(food, info))
+    timing = for {food, info, _} <- known, do: timing(food, info)
+    total = together(timing)
 
     effort =
       if Enum.count(efforts, &(&1 == 1)) > 2, do: 2, else: Enum.max(efforts, fn -> 0 end)
@@ -458,6 +471,7 @@ defmodule Dispensa.Plates do
       "mode" => Enum.at(~w(instant express cook), effort),
       "minutes" => min(total, Enum.at([5, 5, 12], effort)),
       "total" => total,
+      "hands" => hands(timing),
       "items" => Map.new(pieces, fn {food, _, q} -> {food["id"], q} end),
       "steps" => steps_for(known)
     }
@@ -472,7 +486,7 @@ defmodule Dispensa.Plates do
       {id, %{"template" => "piatto", "items" => items} = recipe} ->
         if Enum.all?(items, fn {food, _} -> is_map_key(foods, food) end) do
           pieces = for {food, q} <- items, f = foods[food], do: {f, Bands.info(f), q}
-          words = pieces |> recipe() |> Map.take(~w(name steps minutes total mode))
+          words = pieces |> recipe() |> Map.take(~w(name steps minutes total hands mode))
           {id, Map.merge(recipe, words)}
         else
           {id, recipe}
@@ -588,7 +602,8 @@ defmodule Dispensa.Plates do
   # The family says it better than a commercial name: "funghi", "insalata". It
   # does not when it groups different foods that go with the same things: kimchi
   # is judged as pickles, a caponata as a ratatouille.
-  defp word(food, info) do
+  @doc "What a dish calls one of its products: \"tofu affumicato\", \"ragù di legumi\"."
+  def word(food, info) do
     text =
       cond do
         info.role in [:kimchi, :vegetable_stew, :tomato] or info.label == "crauti" -> info.label
@@ -607,19 +622,28 @@ defmodule Dispensa.Plates do
     String.downcase(String.first(clean)) <> String.slice(clean, 1..-1//1)
   end
 
+  @doc "How to prepare each product of a dish, `[{food, info}]`, whatever takes longest first."
+  def preparations(pieces) do
+    for {food, info} <- longest_first(pieces), uniq: true do
+      Components.prep(known(info.role), info.label || Bands.short(food))
+    end
+  end
+
+  # Whatever takes longest goes first, so that everything is ready together. In
+  # a tie the base does: its water has to boil while the rest is sliced.
+  defp longest_first(pieces) do
+    Enum.sort_by(pieces, fn {food, info} ->
+      minutes = minutes(food, info)
+      {info.band == "T" and minutes < 6, -minutes, info.band != "B"}
+    end)
+  end
+
   defp steps_for([]), do: ["Prepara gli ingredienti seguendo le confezioni e componi il piatto."]
 
   defp steps_for(pieces) do
-    # Whatever takes longest goes first, so that everything is ready together. In
-    # a tie the base does: its water has to boil while the rest is sliced.
-    ordered =
-      Enum.sort_by(pieces, fn {food, info, _} ->
-        minutes = minutes(food, info)
-        {info.band == "T" and minutes < 6, -minutes, info.band != "B"}
-      end)
-
-    labels = Map.new(ordered, fn {_, info, _} -> {known(info.role), info.label} end)
-    roles = ordered |> Enum.map(fn {_, info, _} -> known(info.role) end) |> Enum.uniq()
+    ordered = longest_first(for {food, info, _} <- pieces, do: {food, info})
+    labels = Map.new(ordered, fn {_, info} -> {known(info.role), info.label} end)
+    roles = ordered |> Enum.map(fn {_, info} -> known(info.role) end) |> Enum.uniq()
 
     # A pizza and a ready salad are served like any plate, a soup in its bowl.
     structure =

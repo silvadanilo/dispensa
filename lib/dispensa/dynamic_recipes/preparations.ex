@@ -60,7 +60,7 @@ defmodule Dispensa.DynamicRecipes.Preparations do
      "Pasta al pomodoro con grattugiato vegetale",
      [
        "Scalda il pomodoro con l’olio. Lessa la pasta secondo la confezione, scolala e saltala nel sugo.",
-       "Se il condimento vegetale è in pezzi, grattugialo. Aggiungilo sulla pasta al momento di servire."
+       "Se è in pezzi, grattugia al momento il grattugiato vegetale e aggiungilo sulla pasta prima di servire."
      ]},
     {"crostoni-filanti", 8, 15, [melting_slice: 50, bread: 100, tomato: 120, oil: 5],
      "Crostoni filanti al pomodoro",

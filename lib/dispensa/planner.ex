@@ -103,7 +103,8 @@ defmodule Dispensa.Planner do
     end)
   end
 
-  # `proposed` marks an invented dish that the person likes, for one search only.
+  # `proposed` marks an invented dish that the person likes, or an idea, for one
+  # search only.
   defp automatic?(recipe) do
     (recipe["proposed"] == true or
        (recipe["mode"] != "manual" and not personal?(recipe["id"]))) and
@@ -487,6 +488,9 @@ defmodule Dispensa.Planner do
   defp known_sum(a, nil), do: a
   defp known_sum(a, b), do: a + b
 
+  # Salt is a soft limit: a day may go over it by a third and cost nothing.
+  @salty_day 1.3
+
   # A known subtotal can establish that salt is over a ceiling or fiber
   # has reached a minimum. Unknowns don't prove either nutrient is low.
   defp limits(_, _, %{salt: nil, fiber: nil}), do: 0.0
@@ -497,7 +501,7 @@ defmodule Dispensa.Planner do
 
     excess =
       if is_number(opts.salt) and opts.salt > 0 and is_number(salt),
-        do: square(max(salt - opts.salt, 0) / opts.salt * 4),
+        do: square(max(salt / opts.salt - @salty_day, 0) * 2),
         else: 0.0
 
     progress =

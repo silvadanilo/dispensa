@@ -50,7 +50,7 @@ defmodule Dispensa.Discovery do
   end
 
   defp states do
-    keys = Enum.map(["roles" | @sources], &(@prefix <> &1))
+    keys = Enum.map(["roles", "links" | @sources], &(@prefix <> &1))
 
     Repo.all(from d in Kitchen, where: d.key in ^keys)
     |> Map.new(&{String.replace_prefix(&1.key, @prefix, ""), &1.body})
@@ -110,6 +110,7 @@ defmodule Dispensa.Discovery do
       enrichment = state["barcode"]["enrichment"] || %{}
       barcode_added = get_in(state, ["barcode", "added"]) || %{}
       koro_added = get_in(state, ["koro", "added"]) || %{}
+      links_added = get_in(state, ["links", "added"]) || %{}
       roles = state["roles"]["roles"] || %{}
 
       index = get_in(state, ["index", "entries"])
@@ -118,6 +119,7 @@ defmodule Dispensa.Discovery do
         {base.foods, base.barcodes}
         |> add_discovered(barcode_added)
         |> add_discovered(koro_added)
+        |> add_discovered(links_added)
 
       foods =
         foods
@@ -127,7 +129,8 @@ defmodule Dispensa.Discovery do
         |> merge_roles(roles)
 
       checks = get_in(state, ["barcode", "checks"]) || %{}
-      added_any? = map_size(barcode_added) > 0 or map_size(koro_added) > 0
+      added = barcode_added |> Map.merge(koro_added) |> Map.merge(links_added)
+      added_any? = map_size(added) > 0
 
       candidates =
         if is_nil(index) and map_size(checks) == 0 and not added_any? do
@@ -136,7 +139,7 @@ defmodule Dispensa.Discovery do
           seen =
             if added_any? do
               extra_foods =
-                for {id, _} <- Map.merge(barcode_added, koro_added),
+                for {id, _} <- added,
                     is_map_key(foods, id),
                     do: foods[id]
 

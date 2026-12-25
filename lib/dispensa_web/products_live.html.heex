@@ -2,7 +2,7 @@
   <header class="shop-head">
     <div class="shop-title">
       <h1>Prodotti</h1>
-      <button type="button" class="text-btn" phx-click="new">Aggiungi un tuo prodotto</button>
+      <button type="button" class="text-btn" phx-click="new">Aggiungi un prodotto</button>
     </div>
     <form id="cerca-prodotti" phx-change="find" phx-submit="find" role="search">
       <span class="search-box">
@@ -16,7 +16,7 @@
           placeholder={
             if @view == "amazon",
               do: "Nome, ASIN o link Amazon.it",
-              else: "Nome, marca o codice a barre"
+              else: "Nome, marca, codice o link"
           }
           aria-label="Cerca un prodotto"
           phx-debounce="250"
@@ -128,7 +128,7 @@
     >
       <span class="text">
         <b>{row["name"]}</b>
-        <small>{origin(row["brand"], [row["store"]])}</small>
+        <small>{Enum.join(brand_and_shops(row["brand"], [row["store"]]), ", ")}</small>
       </span>
       <.icon name="search" size={20} />
     </button>
@@ -239,7 +239,7 @@
     <div :for={{asin, row} <- Enum.take(@amazon.others, @limit)} class="block stack">
       <b>{row["name"]}</b>
       <small>
-        {origin(row["brand"], [shop_name(Amazon.store(row))])} · {asin} · {Calendar.strftime(
+        {Enum.join(brand_and_shops(row["brand"], [shop_name(Amazon.store(row))]), ", ")} · {asin} · {Calendar.strftime(
           Date.from_iso8601!(row["date"]),
           "%d/%m/%Y"
         )}
@@ -305,7 +305,7 @@
     >
       <span class="text">
         <b>{if item["name"] in [nil, ""], do: "Senza nome", else: item["name"]}</b>
-        <small>{origin(item["brand"], item["shops"] || [])}</small>
+        <small>{Enum.join(brand_and_shops(item["brand"], item["shops"] || []), ", ")}</small>
         <small :if={item["verified_catalog"]}>
           Negozio verificato dal catalogo · {item["verified_catalog"]}
         </small>
@@ -391,7 +391,10 @@
           </button>
         </div>
         <button
-          :if={is_map_key(@body["foods"] || %{}, @product)}
+          :if={
+            is_map_key(@body["foods"] || %{}, @product) or
+              (@scope == :home and Added.linked?(@base_foods[@product]))
+          }
           type="button"
           class="text-btn"
           phx-click="edit"
@@ -429,8 +432,55 @@
           {if @lookup, do: "Cerco…", else: "Cerca"}
         </button>
       </form>
+      <form
+        :if={@draft == %{} or (@draft["link"] && is_nil(@draft["name"]))}
+        id="link-form"
+        class="exact code"
+        phx-submit="link"
+      >
+        <label>
+          Oppure il link della sua pagina
+          <input
+            id={"link-#{@draft_rev}"}
+            name="url"
+            type="text"
+            inputmode="url"
+            value={@draft["link"]}
+            maxlength="2048"
+            autocomplete="off"
+            autocapitalize="none"
+            placeholder="https://"
+          />
+        </label>
+        <button class="secondary small" disabled={!is_nil(@lookup)}>
+          {if @lookup, do: "Leggo…", else: "Leggi"}
+        </button>
+      </form>
       <p :if={@lookup} role="status" class="muted">
-        Chiedo la scheda a Open Food Facts. Invio solo il codice.
+        {if @draft["link"] && is_nil(@draft["name"]),
+          do: "Leggo la pagina del prodotto. Invio solo l’indirizzo.",
+          else: "Chiedo la scheda a Open Food Facts. Invio solo il codice."}
+      </p>
+      <p :if={@draft["partial"]} class="note">
+        {@draft["partial"]} Ho preso il nome dall’indirizzo.
+      </p>
+      <p
+        :if={@draft["link"] && @draft["name"] && !@draft["id"] && !@draft["partial"]}
+        class="note"
+      >
+        {if @draft["closed"],
+          do: "Il sito non permette all’app di leggere la pagina: i dati arrivano da",
+          else: "Dati letti da"}
+        <a
+          href={(@draft["closed"] && @draft["off_source"]) || @draft["source"]}
+          target="_blank"
+          rel="noopener noreferrer"
+        >{if @draft["closed"], do: "Open Food Facts", else: URI.parse(@draft["source"]).host}</a>{also_off(
+          @draft
+        )}. Confrontali con la confezione.
+        <span :if={(@draft["missing"] || []) != []}>
+          Non ho trovato: {Enum.join(@draft["missing"], ", ")}.
+        </span>
       </p>
       <p :if={@draft["reason"]} class="note">{@draft["reason"]}</p>
       <p :if={@draft["asin"]} class="note">
@@ -464,7 +514,14 @@
       </p>
       <p :if={@draft["allergens"]}>Allergeni secondo Open Food Facts: {@draft["allergens"]}</p>
       <p :if={@draft["traces"]}>Possibili tracce: {@draft["traces"]}</p>
-      <p class="muted">
+      <p :if={@draft["link"]} class="muted">
+        {cond do
+          @draft["verdict"] == "blocked" -> "Non è vegano: lo salvo solo tra i tuoi prodotti."
+          shareable?(@scope, @draft) -> "Entra nel catalogo, visibile a tutti gli account."
+          true -> "Lo salvo tra i tuoi prodotti."
+        end}
+      </p>
+      <p :if={!@draft["link"]} class="muted">
         Resta tra i tuoi prodotti: lo usi nei piatti che componi tu e nel diario, non nelle proposte automatiche.
       </p>
       <form id={"prodotto-#{@draft_rev}"} class="stack" phx-submit="save-product">
@@ -556,12 +613,31 @@
           <input type="checkbox" name="gluten" value="yes" checked={@draft["gluten"]} />
           <span>Contiene glutine</span>
         </label>
+        <label
+          :if={
+            @scope == :home && @draft["link"] &&
+              @draft["verdict"] not in ["blocked", "compatible"]
+          }
+          class="check"
+        >
+          <input
+            type="checkbox"
+            name="vegan"
+            value="yes"
+            checked={@draft["vegan_claim"] == "confezione"}
+          />
+          <span>
+            Sulla confezione c’è scritto che è vegano. Senza questa conferma resta solo tra i tuoi prodotti.
+          </span>
+        </label>
         <button
           class="primary wide"
           disabled={!is_nil(@lookup)}
           phx-disable-with="Salvo…"
         >
-          Salva
+          {if @draft["link"] && !@draft["id"] && shareable?(@scope, @draft),
+            do: "Aggiungi al catalogo",
+            else: "Salva"}
         </button>
       </form>
     </.sheet>

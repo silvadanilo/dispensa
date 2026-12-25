@@ -41,7 +41,7 @@ defmodule Dispensa.Desserts do
   end
 
   defp base?(r, opts) do
-    is_binary(r["template"]) and r["slots"] == ~w(lunch dinner) and
+    is_binary(r["template"]) and not Dispensa.Ideas.idea?(r) and r["slots"] == ~w(lunch dinner) and
       r["mode"] != "manual" and r["vegan"] != false and r["proposed"] != true and
       opts.recipe_ratings[r["id"]] != 1 and
       not Enum.any?(opts[:avoid] || %{}, fn {_, ids} -> r["id"] in ids end) and

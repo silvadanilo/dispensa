@@ -1,6 +1,6 @@
 defmodule Dispensa.PlatesTest do
   use ExUnit.Case, async: true
-  alias Dispensa.{Bands, Kitchen, Plates}
+  alias Dispensa.{Bands, Kitchen, Plates, Times}
   alias Dispensa.DynamicRecipes.Components
 
   setup_all do
@@ -55,6 +55,16 @@ defmodule Dispensa.PlatesTest do
     assert Plates.sizes(food, info) == [100, 200]
     assert Plates.sizes(food, Map.put(info, :side, true)) == [100]
     refute Bands.name(food, info) =~ "100"
+  end
+
+  test "a plant drink is never called like the cereal it is made of", %{foods: foods} do
+    names =
+      for {_, food} <- foods, info = Bands.info(food), info.role == :drink, uniq: true do
+        String.downcase(Bands.name(food, info))
+      end
+
+    assert "bevanda di avena" in names
+    refute Enum.any?(names, &(&1 in ~w(avena riso soia mandorla mandorle cocco nocciola)))
   end
 
   test "no step names a food that is not in the dish, whatever the product", %{foods: foods} do
@@ -133,6 +143,32 @@ defmodule Dispensa.PlatesTest do
     assert String.starts_with?(name, "Tofu affumicato")
     assert name =~ "broccoli"
     assert name =~ "edamame"
+  end
+
+  test "what almost cooks itself counts as quick, what is cleaned or stirred does not", %{
+    foods: foods
+  } do
+    for {ids, total, hands} <- [
+          # A pot, a pan and a block of tofu that is ready to eat.
+          {~w(sedanini tg-bonduelle-ratatouille tofu-affumicato lievito), 15, 5},
+          {~w(cotolette-vemondo tg-bonduelle-ratatouille), 8, 5},
+          {~w(falafel off-20757755 es-755261), 15, 5},
+          # One block to slice is little work as well.
+          {~w(tempeh tg-bonduelle-ratatouille sedanini), 15, 5},
+          # Wheat pasta is for who has fifteen minutes.
+          {~w(tempeh tg-bonduelle-ratatouille pasta), 20, 15},
+          {~w(ld-tofu-classico es-755261), 15, 5},
+          # Vegetables to clean are cooking, polenta has to be stirred.
+          {~w(sedanini fr-zucchine), 15, 15},
+          {~w(tempeh fr-zucchine), 20, 20},
+          {~w(tempeh off-8002330008833), 15, 15},
+          # Three things on the stove at once as well.
+          {~w(cotolette-vemondo spinaci sedanini), 15, 15}
+        ] do
+      recipe = plate(foods, Map.new(ids, &{&1, 100}))
+      assert {recipe["total"], recipe["hands"]} == {total, hands}, inspect(ids)
+      assert Times.easy?(recipe) == (hands == 5)
+    end
   end
 
   test "the minutes are those of the food, not of its kind", %{foods: foods} do

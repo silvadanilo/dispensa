@@ -116,6 +116,55 @@ defmodule Dispensa.DynamicRecipesTest do
     assert preferred.(put_in(target, ["stock", "oats"], 65))["oats"]
   end
 
+  test "among equivalent brands keep the usual pack unless a real saving, vote or stock wins",
+       %{foods: foods, b: b} do
+    large = %{foods["oats"] | "id" => "large", "pack" => 800}
+    foods = Map.put(foods, "large", large)
+
+    choose = fn body, paid, familiar, seed ->
+      prices = %{"oats" => %{paid: 200, quantity: 400}, "large" => %{paid: paid, quantity: 800}}
+      opts = %{seed: seed, unit_prices: prices, familiar: MapSet.new(familiar)}
+      [recipe] = Map.values(DynamicRecipes.candidates(foods, body, false, opts))
+      recipe["items"]
+    end
+
+    for seed <- 1..5 do
+      assert choose.(b, 390, [], seed)["large"]
+      assert choose.(b, 390, ["oats"], seed)["oats"]
+      assert choose.(b, 340, ["oats"], seed)["large"]
+      assert choose.(put_in(b, ["ratings", "oats"], 5), 300, [], seed)["oats"]
+      assert choose.(put_in(b, ["ratings", "large"], 1), 300, [], seed)["oats"]
+      assert choose.(put_in(b, ["stock", "oats"], 65), 300, [], seed)["oats"]
+    end
+  end
+
+  test "a personal hummus wins among classics, leaving another flavour to choose", %{b: b} do
+    foods = Map.take(Kitchen.catalog("catalog"), ~w(pane pomodorini))
+
+    products =
+      for {id, name} <- [
+            {"a", "Hummus di ceci"},
+            {"b", "Hummus classico"},
+            {"c", "Hummus con barbabietola"}
+          ],
+          into: foods do
+        {id, food(id, name, "Ceci, sesamo, acqua, sale", [220, 8, 11, 16])}
+      end
+
+    for seed <- 1..3 do
+      votes = put_in(b, ["ratings", "b"], 5)
+
+      selected =
+        for {_, %{"template" => "tartine", "items" => items}} <-
+              DynamicRecipes.candidates(products, votes, false, %{seed: seed}),
+            id <- Map.keys(items),
+            id in ~w(a b c),
+            do: id
+
+      assert Enum.sort(selected) == ["b", "c"]
+    end
+  end
+
   test "shops and votes are never bypassed to fill a meal", %{foods: foods, b: b} do
     {:ok, planned} = Kitchen.generate(b, @week, foods, %{})
     %{"id" => id} = Kitchen.meals(planned, @week)["0-breakfast"]
