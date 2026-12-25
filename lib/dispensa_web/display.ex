@@ -186,6 +186,10 @@ defmodule DispensaWeb.Display do
   def mealname(slot, meal),
     do: if(Kitchen.after_dinner?(meal), do: "Dopo cena", else: slotname(slot))
 
+  @doc "What to do with an opened pack: an advice, because the catalogue has no date for it."
+  def leftover_advice,
+    do: "Se riesci usa il resto entro due giorni e controlla sulla confezione quanto dura."
+
   def fmt(v) when is_number(v) and v == round(v), do: round(v)
   def fmt(v) when is_float(v), do: Float.round(v, 2) |> to_string() |> String.replace(".", ",")
   def fmt(_), do: ""

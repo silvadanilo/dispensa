@@ -437,7 +437,7 @@ defmodule DispensaWeb.DiscoverSheet do
       </p>
       <div :if={@dish.left != []} class="leftover">
         <p>
-          Restano {Enum.map_join(@dish.left, " e ", &elem(&1, 1))}. Controlla sulla confezione quanto dura.
+          Restano {Enum.map_join(@dish.left, " e ", &elem(&1, 1))}. {leftover_advice()}
         </p>
         <p :if={(use = @found.reuse[@dish.id]) || @found.intent} class="reuse">
           {if is_map(use), do: reuse(use, @foods, @today)}

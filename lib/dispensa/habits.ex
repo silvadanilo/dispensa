@@ -68,7 +68,8 @@ defmodule Dispensa.Habits do
   @doc """
   The habits behind a meal of this slot: `:liked`, the dishes voted «Spesso» or
   «Preferito» or logged and not voted down, each with `:name`, `:vote`, `:times`
-  and `:traits`; `:seen`, every food of the weeks, of the votes and of the pantry.
+  and `:traits`; `:seen`, every food of the weeks, of the votes, of the liked dishes
+  and of the pantry; `:menus`, only those of the menus up to today.
   """
   def build(body, recipes, foods, slot, today) do
     known = Map.merge(recipes, body["recipes"] || %{})
@@ -105,20 +106,31 @@ defmodule Dispensa.Habits do
         }
       end
 
-    planned = for {_, _, meal} <- meals, {id, _} <- Kitchen.items(meal, known), do: id
+    planned =
+      for {date, _, meal} <- meals, {id, _} <- Kitchen.items(meal, known), do: {date, id}
+
+    past = for {date, id} <- planned, not Date.after?(date, today), do: id
+    voted_dishes = for {_, r, vote} <- voted, vote >= 4, {id, _} <- r["items"], do: id
     voted_foods = for {id, vote} <- body["ratings"] || %{}, vote >= 3, do: id
     home = for {id, qty} <- body["stock"] || %{}, qty > 0, do: id
 
-    seen =
-      for id <- Enum.uniq(planned ++ voted_foods ++ home), food = foods[id], into: MapSet.new() do
-        word(Bands.info(food), food)
-      end
+    all = Enum.map(planned, &elem(&1, 1)) ++ voted_dishes ++ voted_foods ++ home
 
-    %{liked: Enum.uniq_by(liked, &{&1.dish, &1.traits}), seen: seen}
+    %{
+      liked: Enum.uniq_by(liked, &{&1.dish, &1.traits}),
+      seen: words(all, foods),
+      menus: words(past, foods)
+    }
   end
 
-  # An idea is the same dish with any brand.
-  defp dish(recipe, id), do: if(Ideas.idea?(recipe), do: recipe["template"], else: id)
+  defp words(ids, foods) do
+    for id <- Enum.uniq(ids), food = foods[id], into: MapSet.new() do
+      word(Bands.info(food), food)
+    end
+  end
+
+  @doc "What two servings of a dish have in common: an idea is the same one with any brand."
+  def dish(recipe, id), do: if(Ideas.idea?(recipe), do: recipe["template"], else: id)
 
   defp meals(body, today) do
     oldest = Kitchen.week_id(Date.add(today, -7 * @weeks))
@@ -210,16 +222,21 @@ defmodule Dispensa.Habits do
     }
   end
 
+  @bread @places[:bread] -- ~w(mini_cake pastry)a
+  # The name comes after the technique: «Pane dorato con mele e yogurt» is no cup.
+  @on_bread ~r/^\S* (?:pane|panino|fette|gallette|friselle|cracker|toast)\b/iu
   defp sweet_form(name, roles) do
     cond do
       name =~ ~r/frullat|frapp|shake/iu -> "un frullato"
       name =~ ~r/budino/iu -> "un budino"
-      name =~ ~r/porridge|pancake/iu -> "una preparazione calda"
-      any?(roles, @places[:cream]) -> "una coppa"
-      name =~ ~r/biscotti morbidi/iu -> "un dolce da forno"
-      any?(roles, @places[:bread]) -> "uno spuntino da spalmare"
-      any?(roles, @places[:grain]) -> "una tazza"
-      true -> "uno spuntino da mangiare così"
+      name =~ ~r/pancake/iu -> "un pancake"
+      name =~ ~r/porridge/iu -> "un porridge"
+      name =~ ~r/strapazzat/iu -> "un piatto di tofu strapazzato"
+      any?(roles, @places[:cream]) and not (name =~ @on_bread) -> "una coppa"
+      any?(roles, @bread) -> "qualcosa da spalmare"
+      any?(roles, ~w(mini_cake pastry)a) or name =~ ~r/biscotti morbidi/iu -> "un dolce da forno"
+      any?(roles, @places[:grain]) -> "una tazza di cereali"
+      true -> "qualcosa da mangiare così"
     end
   end
 
@@ -256,15 +273,18 @@ defmodule Dispensa.Habits do
   defp plural("pere"), do: "pera"
   defp plural(word), do: word
 
+  # Two servings of the same foods can put another one first.
+  defp foods(%{core: core, beside: beside}), do: MapSet.put(beside, core)
+
   @doc """
   How a dish differs from a liked one: `:form` and `:core` when they change,
   `:beside`, the foods beside it that this kitchen never had, and `:steps`, how many
   of these there are. `:shared` are the marks in common.
   """
   def compare(traits, liked, seen) do
-    beside = Enum.reject(traits.beside, &(&1 in seen))
+    beside = Enum.reject(traits.beside, &(&1 in seen or &1 in liked.beside or &1 == liked.core))
     form = traits.form != liked.form
-    core = traits.core != liked.core
+    core = traits.core != liked.core and foods(traits) != foods(liked)
 
     %{
       form: form,

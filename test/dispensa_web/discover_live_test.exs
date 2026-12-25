@@ -109,7 +109,7 @@ defmodule DispensaWeb.DiscoverLiveTest do
     assert has_element?(view, ".proposal .caution", "hai 5 minuti")
     assert has_element?(view, ".proposal", "tofu vellutato (Esselunga)")
     assert has_element?(view, ".proposal .leftover", "Restano #{400 - grams} g di tofu vellutato")
-    assert has_element?(view, ".proposal .leftover", "Controlla sulla confezione")
+    assert has_element?(view, ".proposal .leftover", "controlla sulla confezione")
     assert has_element?(view, ".proposal details:not([open]) .steps li")
     assert body() == before
 

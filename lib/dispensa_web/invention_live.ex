@@ -484,7 +484,7 @@ defmodule DispensaWeb.InventionLive do
           ", "
         )}. {if @within_day,
           do: "Consuma i Mini Cake entro 24 ore dall’apertura.",
-          else: "Da finire entro due giorni."}
+          else: leftover_advice()}
       </p>
       <.cooking_notes pieces={@pieces} />
       <details>

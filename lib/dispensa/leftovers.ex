@@ -64,6 +64,9 @@ defmodule Dispensa.Leftovers do
   food yet. One search for each meal answers for all the dishes together.
   """
   def reuse(kitchen, date, slot, dishes) do
+    # A doubled dinner takes both its portions.
+    times = if Kitchen.replaces_lunch?(kitchen.body, date, slot), do: 2, else: 1
+
     free =
       for dish <- dishes, %{id: id, free: q} <- dish.leftovers, q > 0, reduce: %{} do
         acc -> Map.update(acc, id, q, &max(&1, q))
@@ -79,7 +82,8 @@ defmodule Dispensa.Leftovers do
         |> Enum.flat_map(fn {:ok, list} -> list end)
 
       for dish <- dishes,
-          use = Enum.find_value(found, &fits(kitchen, &1, dish, date)),
+          taken = Map.new(dish.items, fn {id, qty} -> {id, times * qty} end),
+          use = Enum.find_value(found, &fits(kitchen, &1, %{dish | items: taken}, date)),
           into: %{},
           do: {dish.recipe["id"], use}
     end
@@ -134,11 +138,14 @@ defmodule Dispensa.Leftovers do
     use = Kitchen.items(dish.meal, %{dish.recipe["id"] => dish.recipe})
     pack = Enum.find(first.leftovers, &(is_map_key(use, &1.id) and use[&1.id] <= &1.free))
 
-    # What the first dish takes from the pantry is not there for the second. Its
-    # leftover is, also when the pack was bought.
+    # What the first dish takes is not there for the second, at home or still to
+    # buy. Its leftover is, also when the pack was bought.
     stock =
       if pack do
-        Map.merge(dish.stock, items, fn _, have, qty -> max(have - qty, 0) end)
+        items
+        |> Enum.reduce(dish.stock, fn {id, qty}, stock ->
+          Map.update(stock, id, 0, &max(&1 - qty, 0))
+        end)
         |> Map.put(pack.id, pack.free)
       end
 
