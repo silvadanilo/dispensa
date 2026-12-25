@@ -47,12 +47,28 @@ defmodule DispensaWeb.ShelfLive do
       end
 
     code = Barcode.normalize(params["codice"])
-    socket = assign(socket, shop: shop, sheet: nil)
+    socket = assign(socket, shop: shop, sheet: nil, seen: here(a, shop))
 
-    if code == a.code,
-      do: {:noreply, Board.reload(socket)},
-      else: {:noreply, socket |> forget() |> assign(code: code) |> Board.reload() |> look_up()}
+    if code == a.code do
+      {:noreply, socket |> Board.reload() |> remember()}
+    else
+      {:noreply,
+       socket |> forget() |> assign(code: code) |> Board.reload() |> remember() |> look_up()}
+    end
   end
+
+  # What was scanned before saying the shop was scanned in this one.
+  defp here(%{shop: nil, seen: seen}, shop), do: for({id, at} <- seen, do: {id, at || shop})
+  defp here(%{seen: seen}, _), do: seen
+
+  # A product keeps the shop where it was scanned: looking at it again from the
+  # list, or changing shop, does not put it on another shelf.
+  defp remember(%{assigns: %{found: %{food: %{"id" => id}}} = a} = socket) do
+    entry = List.keyfind(a.seen, id, 0, {id, a.shop})
+    assign(socket, seen: Enum.take([entry | List.keydelete(a.seen, id, 0)], @remembered))
+  end
+
+  defp remember(socket), do: socket
 
   # An answer that arrives late belongs to another code.
   defp forget(%{assigns: %{lookup: topic}} = socket) do
@@ -66,14 +82,14 @@ defmodule DispensaWeb.ShelfLive do
   def load(%{assigns: a} = socket) do
     food = a.code && (Happened.by_code(a.foods, a.code) || a.draft)
     id = food && food["id"]
-    seen = if id, do: Enum.take([id | List.delete(a.seen, id)], @remembered), else: a.seen
-    before = for other <- seen, other != id, is_map_key(a.foods, other), do: other
+    before = for {other, at} <- a.seen, other != id, is_map_key(a.foods, other), do: {other, at}
+    # Only what was seen in this shop is on its shelves.
+    near = for {other, at} <- before, is_nil(a.shop) or at == a.shop, do: other
     row = id && Enum.find(Board.basket(a).rows, &(&1.id == id))
 
     assign(socket,
-      found: food && Shelf.judge(food, %{body: a.body, foods: a.foods}, a.shop, before),
-      seen: seen,
-      before: before,
+      found: food && Shelf.judge(food, %{body: a.body, foods: a.foods}, a.shop, near),
+      before: Enum.map(before, &elem(&1, 0)),
       row: row,
       taken: id != nil and taken?(a.body, id)
     )
@@ -113,8 +129,14 @@ defmodule DispensaWeb.ShelfLive do
 
   defp act("code", %{"code" => raw}, s, a) do
     case Barcode.normalize(raw) do
-      nil -> put_flash(s, :error, "Controlla le cifre del codice a barre.")
-      code -> push_patch(s, to: path(a, code: code))
+      nil ->
+        put_flash(s, :error, "Controlla le cifre del codice a barre.")
+
+      code ->
+        # Scanned again: it is on the shelf of the shop chosen now.
+        food = Happened.by_code(a.foods, code)
+        seen = if food, do: List.keydelete(a.seen, food["id"], 0), else: a.seen
+        s |> assign(seen: seen) |> push_patch(to: path(a, code: code))
     end
   end
 
@@ -125,9 +147,14 @@ defmodule DispensaWeb.ShelfLive do
 
   # Into the trolley of the shopping list: «Spesa fatta» takes it home.
   defp act("take", _, s, %{taken: false, found: %{food: %{"id" => id} = food}} = a) do
+    # The same product written under «Altro» is this purchase, not a second one.
+    list = Enum.reject(a.body["list"] || [], &(&1["food"] == id))
+
     body =
       if quantity = (a.row && a.row.buy) || food["pack"] do
-        Map.put(a.body, "cart", Map.put(a.body["cart"] || %{}, id, quantity))
+        a.body
+        |> Map.put("cart", Map.put(a.body["cart"] || %{}, id, quantity))
+        |> Map.put("list", list)
       else
         # Without a weight the list asks for it at the end.
         item = %{
@@ -137,7 +164,6 @@ defmodule DispensaWeb.ShelfLive do
           "done" => true
         }
 
-        list = Enum.reject(a.body["list"] || [], &(&1["food"] == id))
         Map.put(a.body, "list", list ++ [item])
       end
 
@@ -161,7 +187,7 @@ defmodule DispensaWeb.ShelfLive do
         {:error, :late} -> assign(s, problem: "Open Food Facts non risponde.")
         {:error, message} -> assign(s, problem: message)
         # The code entered the shared catalogue while it was being looked up.
-        _ -> Board.reload(s)
+        _ -> s |> Board.reload() |> remember()
       end
 
     {:noreply, s}

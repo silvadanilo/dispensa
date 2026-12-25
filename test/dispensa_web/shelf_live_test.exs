@@ -82,6 +82,45 @@ defmodule DispensaWeb.ShelfLiveTest do
     assert has_element?(view, "button:not([disabled])", "Lo prendo")
   end
 
+  test "the same product written in the list is one purchase", %{conn: conn} do
+    food =
+      Enum.find_value(Discovery.current().foods, fn {_, f} -> f["barcode"] == @cutlets && f end)
+
+    doc = Kitchen.load(:home)
+    item = %{"id" => "voce", "name" => "Cotolette", "food" => food["id"], "done" => false}
+    {:ok, _} = Kitchen.save(doc, Map.put(doc.body, "list", [item]))
+
+    conn |> open("?codice=#{@cutlets}") |> element("button", "Lo prendo") |> render_click()
+    assert body()["list"] == []
+
+    {:ok, shop, _} = live(conn, "/spesa")
+    render_click(shop, "finish", %{"all" => "yes"})
+    assert body()["stock"][food["id"]] == food["pack"]
+  end
+
+  test "a product seen in one shop is not on the shelf of another", %{conn: conn} do
+    # Better cutlets, known to be sold by Esselunga alone.
+    better = "8002330003289"
+    alternative = "section[aria-label='Alternative migliori'] .row"
+
+    view = open(conn, "?negozio=Lidl")
+    scan(view, better)
+    scan(view, @cutlets)
+    assert has_element?(view, alternative, "guardato poco fa")
+
+    view |> element(".chips button", "Tigros") |> render_click()
+    refute has_element?(view, alternative, "guardato poco fa")
+    assert has_element?(view, "section[aria-label='Guardati prima'] a")
+
+    # Opening it from the list is not a scan, scanning it here is.
+    view |> element("section[aria-label='Guardati prima'] a") |> render_click()
+    view |> element("section[aria-label='Guardati prima'] a") |> render_click()
+    refute has_element?(view, alternative, "guardato poco fa")
+    scan(view, better)
+    view |> element("section[aria-label='Guardati prima'] a") |> render_click()
+    assert has_element?(view, alternative, "guardato poco fa")
+  end
+
   test "a code outside the catalogue is looked up and judged as it is", %{conn: conn} do
     view = open(conn)
     scan(view, @unknown)
