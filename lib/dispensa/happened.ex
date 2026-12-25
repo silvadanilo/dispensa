@@ -106,7 +106,11 @@ defmodule Dispensa.Happened do
     items = opts[:estimate] || local_items(line, ctx, slot, opts[:known] || %{})
     items = Enum.with_index(items, fn item, i -> Map.put(item, :n, i) end)
     placed = Map.put(ctx, :away, line =~ @away)
-    items = if opts[:estimate], do: items, else: Enum.map(items, &swap(&1, opts[:swaps], placed))
+
+    items =
+      if opts[:estimate],
+        do: items,
+        else: items |> Enum.map(&swap(&1, opts[:swaps], placed)) |> away_or_eaten()
 
     %{items: items, date: date, slot: place(items, slot, date, ctx)}
   end
@@ -259,7 +263,8 @@ defmodule Dispensa.Happened do
           thing(clause, mode, ctx)
       end
 
-    {item, mode}
+    # A product chosen later for this entry starts from its own amount.
+    {item && Map.put(item, :clause, clause), mode}
   end
 
   # «Ho mangiato fuori una pizza» also names the food, without a comma.

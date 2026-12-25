@@ -274,4 +274,17 @@ defmodule Dispensa.HappenedTest do
     assert Happened.packs("comprato 2 tofu", %{"pack" => 180}) == 360
     assert Happened.packs("comprato 100 g di tofu", %{"pack" => 180}) == 100
   end
+
+  test "a product chosen for a meal out replaces its description", %{ctx: ctx} do
+    swaps = %{1 => {"off-8001300610816", 100}}
+    read = &Happened.read("ieri a cena fuori, zurkaburka", ctx, &1)
+
+    assert [%{type: :out}, %{type: :unknown}] = read.([]).items
+    assert [%{type: :food, n: 1, food: nil}] = read.(swaps: swaps).items
+  end
+
+  test "every entry keeps its own amount", %{ctx: ctx} do
+    assert [%{type: :unknown, clause: clause}, _] = read("2 zurkaburka e una birra", ctx)
+    assert Happened.serving(clause, %{"unit" => "g", "pack" => 33}) == 66
+  end
 end

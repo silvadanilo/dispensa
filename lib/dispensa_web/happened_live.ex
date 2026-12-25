@@ -334,9 +334,8 @@ defmodule DispensaWeb.HappenedLive do
 
   # What the row already says («33 g», «2 × …») or the usual serving.
   defp amount(a, n, food) do
-    line = if match?([_], a.items), do: a.text, else: ""
     row = Enum.find(a.items, &(&1.n == n))
-    count = if line == "" and row[:amount], do: row.amount, else: line
+    count = row[:clause] || row[:amount] || ""
 
     if row[:mode] == :bought or row[:type] == :bought,
       do: Happened.packs(count, food),
