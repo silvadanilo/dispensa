@@ -201,7 +201,7 @@ Una crema votata «Preferito» torna nei menù anche quando è da comprare, al m
 
 ### Attrezzatura
 
-Una tecnica dichiara gli strumenti in `tools`. Per gli altri piatti [Tools](../lib/dispensa/tools.ex) li legge dai passaggi: «in friggitrice ad aria o in forno» chiede uno dei due, «in padella o in forno» niente. Il microonde che scalda soltanto non è uno strumento necessario, quello che cuoce sì. Con uno strumento assente il piatto esce da menù, elenchi, salvati e proposte di **Inventa un piatto**. `Kitchen.drop_unusable/3` toglie quelli già in programma, tranne fissati, segnati e passati, e la pagina li ricompone. Uno strumento sconosciuto non cambia i piatti di prima.
+Una tecnica dichiara gli strumenti in `tools`. Per gli altri piatti [Tools](../lib/dispensa/tools.ex) li legge dai passaggi: «in friggitrice ad aria o in forno» chiede uno dei due, «in padella o in forno» niente. «Inforna» e «cuoci al forno» chiedono il forno o la friggitrice ad aria. Il microonde che scalda soltanto non è uno strumento necessario, quello che cuoce sì. Con uno strumento assente il piatto esce da menù, elenchi, salvati e proposte di **Inventa un piatto**. `Kitchen.drop_unusable/3` toglie quelli già in programma, tranne fissati, segnati e passati, e la pagina li ricompone. Uno strumento sconosciuto non cambia i piatti di prima.
 
 ### Dopo cena
 

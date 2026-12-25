@@ -35,6 +35,32 @@ defmodule Dispensa.ToolsTest do
     assert Tools.needed(Map.put(steps("Frulla."), "tools", [])) == []
   end
 
+  test "baking is read from the verbs, and an air fryer does it too", %{body: body} do
+    for text <- [
+          "Cuoci al forno per 20 minuti.",
+          "Cuoci le patate a spicchi al forno.",
+          "Inforna a 180 °C per 20 minuti.",
+          "Condisci i ceci e infornali.",
+          "Gratinale al forno per 5 minuti.",
+          "Metti in forno caldo."
+        ] do
+      assert Tools.needed(steps(text)) == [~w(forno friggitrice)], text
+      no = Tools.put(body, "forno", false)
+      assert Tools.missing(no, steps(text)) == []
+      assert Tools.missing(Tools.put(no, "friggitrice", true), steps(text)) == []
+      assert Tools.missing(Tools.put(no, "friggitrice", false), steps(text)) == ["forno"]
+    end
+
+    for text <- [
+          "Scalda le patate al forno in padella.",
+          "Cuoci la pasta e aggiungi le verdure al forno.",
+          "Cuoci in padella o al forno.",
+          "Cuoci le patate al forno in padella.",
+          "Servi con le melanzane al forno."
+        ],
+        do: assert(Tools.needed(steps(text)) == [], text)
+  end
+
   test "a microwave that only heats is no need, one that cooks is" do
     for text <- [
           "Scalda i cereali al microonde e sgranali.",
