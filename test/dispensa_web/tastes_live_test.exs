@@ -166,6 +166,55 @@ defmodule DispensaWeb.TastesLiveTest do
     assert Kitchens.meal(body(), date, "dinner") == before
   end
 
+  test "a pause covers the day of the dish it was asked for", ctx do
+    %{conn: conn, today: today} = ctx
+    later = Date.add(today, 20)
+    week = Kitchen.week_id(later)
+    known = Kitchen.catalog("recipes")
+
+    Kitchens.ready(:home, fn body ->
+      meal = %{"id" => "riso-spinaci"}
+      body = put_in(body, ["weeks", week], %{"meals" => %{}, "modes" => %{}, "seed" => 1})
+      Kitchen.put_meal(body, later, "lunch", meal, known)
+    end)
+
+    view = open(conn, later, "pranzo")
+    render_async(view, 60_000)
+    assert not_this(view, "dish", "14") =~ "Cambio i prossimi piatti."
+    assert [%{"feel" => "pause", "until" => until}] = rules()
+    assert until == Date.to_iso8601(Date.add(later, 14))
+  end
+
+  test "what comes from the page is not trusted", %{conn: conn, date: date} do
+    view = open(conn, date, "pranzo")
+    id = Kitchens.meal(body(), date, "lunch")["id"]
+
+    for what <- [%{"0" => "x"}, ["0"], nil, "-1", "99"] do
+      render_click(view, "dislike", %{"dish" => id, "what" => what, "feel" => "never"})
+      assert rules() == []
+    end
+  end
+
+  # A browser presses the first button that is not disabled.
+  test "Enter in a field does not choose the first answer", %{conn: conn, date: date} do
+    first = "form.dislike > button[hidden]:not([name]):not([disabled]):first-child"
+    view = open(conn, date, "pranzo")
+    view |> element("button", "Non mi va così") |> render_click()
+    assert has_element?(view, first)
+    view |> form(".dislike", %{"what" => "0"}) |> render_submit()
+    assert has_element?(view, ".dislike")
+    assert rules() == []
+
+    view = page(conn, "/gusti")
+    view |> element("button", "Aggiungi un gusto") |> render_click()
+    assert has_element?(view, first)
+    pick = %{"_target" => ["about"], "about" => "tofu"}
+    view |> form("#nuovo-gusto") |> render_change(pick)
+    view |> form("#nuovo-gusto") |> render_submit()
+    assert has_element?(view, "#nuovo-gusto")
+    assert rules() == []
+  end
+
   test "a proposal that is not right leaves the page for the next one", ctx do
     %{conn: conn, date: date} = ctx
     view = open(conn, date, "cena")

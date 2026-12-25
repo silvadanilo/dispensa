@@ -31,6 +31,7 @@ defmodule DispensaWeb.TasteParts do
 
     ~H"""
     <form class="dislike" id={"non-va-#{@recipe["id"]}"} phx-submit="dislike">
+      <.no_default />
       <input type="hidden" name="dish" value={@recipe["id"]} />
       <fieldset>
         <legend>Che cosa?</legend>
@@ -62,8 +63,17 @@ defmodule DispensaWeb.TasteParts do
   end
 
   @doc """
-  Save the answer about a dish on the page. `dish` holds `:recipe`, `:items`, `:slot` and, for a meal
-  that is in the calendar, `:pin`. Nothing happens for a form of another dish.
+  Goes first in a form where every button is an answer. Enter in a field presses the first
+  button that is not disabled: this one, which carries no answer, so nothing is written.
+  """
+  def no_default(assigns) do
+    ~H|<button type="submit" hidden></button>|
+  end
+
+  @doc """
+  Save the answer about a dish on the page. `dish` holds `:recipe`, `:items`, `:slot`, `:date` and, for a
+  meal that is in the calendar, `:pin`. A pause lasts from that day on, so that it always
+  covers the dish it was asked for. Nothing happens for a form of another dish.
   """
   def answer(s, %{"dish" => id, "feel" => feel} = params, %{recipe: %{"id" => id}} = dish) do
     a = s.assigns
@@ -82,7 +92,8 @@ defmodule DispensaWeb.TasteParts do
   defp topic("dish", _, _), do: :dish
 
   defp topic(index, dish, foods) do
-    with {i, ""} when i >= 0 <- Integer.parse(to_string(index)),
+    with true <- is_binary(index),
+         {i, ""} when i >= 0 <- Integer.parse(index),
          do: Enum.at(Rules.topics(dish.recipe, dish.items, foods), i),
          else: (_ -> nil)
   end
@@ -104,7 +115,7 @@ defmodule DispensaWeb.TasteParts do
 
     timing =
       case feel do
-        days when days in ~w(14 30) -> %{"feel" => "pause", "days" => String.to_integer(days)}
+        days when days in ~w(14 30) -> %{"feel" => "pause", "until" => until(a, dish, days)}
         feel -> %{"feel" => feel}
       end
 
@@ -118,6 +129,10 @@ defmodule DispensaWeb.TasteParts do
       {:error, message} ->
         Phoenix.LiveView.put_flash(s, :error, message)
     end
+  end
+
+  defp until(%{today: today}, %{date: date}, days) do
+    [today, date] |> Enum.max(Date) |> Date.add(String.to_integer(days)) |> Date.to_iso8601()
   end
 
   @doc "What the person feels, inside a sentence."

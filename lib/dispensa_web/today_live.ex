@@ -628,12 +628,12 @@ defmodule DispensaWeb.TodayLive do
   defp act("dislike", params, s, %{sheet: "ideas", found: %{} = found, current: %{} = m}) do
     case DiscoverSheet.shown(found) do
       nil -> s
-      dish -> TasteParts.answer(s, params, DiscoverSheet.tasted(dish, m.slot))
+      dish -> TasteParts.answer(s, params, DiscoverSheet.tasted(dish, m))
     end
   end
 
   defp act("dislike", params, s, %{current: %{state: :planned} = m}),
-    do: TasteParts.answer(s, params, Map.take(m, [:recipe, :items, :slot, :pin]))
+    do: TasteParts.answer(s, params, Map.take(m, [:recipe, :items, :slot, :date, :pin]))
 
   defp act("trial-doses", _, s, %{tried: %{doses: %{} = items}, current: m}),
     do: save_items(s, m, items, message: "Dosi dell’altra volta.")

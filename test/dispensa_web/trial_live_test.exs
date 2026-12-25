@@ -329,7 +329,37 @@ defmodule DispensaWeb.TrialLiveTest do
     more(view)
     render_click(view, "trial-set", %{"field" => "nome", "answer" => "good"})
     render_click(view, "trial-set", %{"field" => "result", "answer" => "x"})
+    render_click(view, "trial-type", %{"trial" => %{"changes" => %{}, "minutes" => ["5"]}})
+    render_click(view, "trial-type", %{"trial" => "x"})
     view |> element("#prova-form") |> render_submit(%{})
     refute trials()
+    render_click(view, "trial-save", %{"trial" => "x"})
+    refute trials()
+  end
+
+  test "a damaged kitchen still opens", %{conn: conn, today: today} do
+    dish = %{"id" => "a", "on" => true, "about" => "dish:x", "feel" => "never"}
+
+    ready(fn body ->
+      [trial] = cooked(body, today, %{"result" => "good"})["trials"]
+      body = cooked(body, today, %{"result" => "good"})
+
+      Map.merge(body, %{
+        "trials" => [Map.delete(trial, "items"), %{trial | "items" => "riso"}],
+        "trial_prompts" => "?",
+        "sweets" => "?",
+        "rules" => [
+          Map.merge(dish, %{"name" => "X", "foods" => "riso"}),
+          Map.merge(dish, %{"name" => %{}, "foods" => ["riso"]})
+        ]
+      })
+    end)
+
+    for path <- ["/", "/?pasto=pranzo", "/?pasto=cena", "/gusti", "/impostazioni"],
+        do: assert({:ok, _, _} = live(conn, path))
+
+    {:ok, view, _} = live(conn, "/gusti")
+    view |> element("button", "3-4 giorni") |> render_click()
+    assert body()["sweets"]["days"] == "3-4"
   end
 end

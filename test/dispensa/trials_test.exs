@@ -251,6 +251,16 @@ defmodule Dispensa.TrialsTest do
     assert Trials.timed(plain, toggle(body, @monday)) == plain
   end
 
+  test "another dish made from a slow one starts from the minutes of the recipe" do
+    body = kitchen() |> toggle(@monday) |> say(@monday, %{"time" => "more", "minutes" => 45})
+    stated = recipe(body, @monday)["total"]
+    timed = Trials.timed(known(body), body)
+    # Something only the person adds: it is a dish of its own.
+    items = Map.put(@lunch, "banana", 100)
+    body = Dishes.put(body, tuesday(), "lunch", items, foods(), timed)
+    assert %{"mode" => "manual", "total" => ^stated} = recipe(body, tuesday())
+  end
+
   test "a dish that takes longer here does not stay in a shorter meal" do
     body = kitchen()
     day = tuesday()
@@ -317,6 +327,72 @@ defmodule Dispensa.TrialsTest do
     assert Trials.asking(Trials.prompts(off, true)) == :on
     assert Trials.asking(Trials.prompts(three, true)) == :on
     assert body |> Trials.prompts(false) |> Trials.prompts(true) == body
+  end
+
+  test "a meal taken back was not a question ignored" do
+    log = &(&1 |> toggle(&2) |> Trials.asked(&2, "lunch"))
+    wednesday = Date.add(@monday, 2)
+    three = kitchen() |> log.(@monday) |> log.(tuesday()) |> log.(wednesday)
+    assert Trials.asking(three) == :quiet
+
+    back = toggle(three, wednesday)
+    assert Trials.asking(back) == :on
+    # The same meal is not asked about twice, and does not count twice.
+    refute Trials.ask?(back, wednesday, "lunch")
+    again = back |> toggle(wednesday) |> toggle(wednesday)
+    assert again["trial_prompts"] == back["trial_prompts"]
+
+    # Once answered it was not ignored, and the others keep their count.
+    answered = kitchen() |> log.(@monday) |> say(@monday, %{"result" => "good"})
+    later = answered |> log.(tuesday()) |> toggle(@monday)
+    assert later["trial_prompts"]["ignored"] == 1
+  end
+
+  test "damaged answers are ignored" do
+    body = kitchen() |> toggle(@monday) |> say(@monday, %{"result" => "bad"})
+    [trial] = body["trials"]
+
+    for bad <- [
+          Map.delete(trial, "items"),
+          %{trial | "items" => "riso"},
+          %{trial | "items" => %{"riso" => "70"}},
+          %{trial | "steps" => "Cuoci."},
+          %{trial | "result" => %{}},
+          Map.put(trial, "changes", %{}),
+          Map.put(trial, "minutes", "35")
+        ] do
+      body = Map.put(body, "trials", [bad])
+      assert Trials.all(body) == [] and Trials.latest(body) == %{}
+      assert Trials.suggestions(body, foods()) == []
+      assert Trials.timed(known(body), body) == known(body)
+    end
+
+    assert Trials.all(%{body | "trials" => [Map.delete(trial, "steps")]}) != []
+
+    for bad <- ["?", ["?"], %{"asked" => "?", "ignored" => "2"}] do
+      body = Map.put(body, "trial_prompts", bad)
+      assert Trials.asking(body) == :on and not Trials.last_call?(body)
+      assert Trials.ask?(body, tuesday(), "lunch")
+      assert Trials.asked(body, tuesday(), "lunch")["trial_prompts"]["ignored"] == 1
+      assert is_map(Trials.prompts(body, false)["trial_prompts"])
+    end
+  end
+
+  test "the limits of what is written are said and kept" do
+    body = kitchen() |> toggle(@monday)
+    long = %{"time" => "more", "minutes" => "1441"}
+    assert {:error, message} = put(body, @monday, long)
+    assert message =~ "1.440 minuti"
+    assert {:error, ^message} = put(body, @monday, %{long | "minutes" => 2000})
+    assert {:ok, _} = put(body, @monday, %{long | "minutes" => "1440"})
+
+    # An accent on another is still one letter.
+    heavy = String.duplicate("a" <> String.duplicate("\u0301", 200), 200)
+    assert String.length(heavy) == 200
+    kept = say(body, @monday, %{"result" => "good", "changes" => heavy})
+    assert byte_size(hd(kept["trials"])["changes"] || "") <= 800
+    plain = say(body, @monday, %{"changes" => String.duplicate("è", 300)})
+    assert String.length(hd(plain["trials"])["changes"]) == 200
   end
 
   test "the oldest answers leave after two hundred" do
@@ -409,6 +485,18 @@ defmodule Dispensa.TrialsTest do
                Trials.suggestions(body, foods())
 
       assert because =~ "piatto non riuscito"
+    end
+
+    test "the same dish with another brand or another rice is not another dish" do
+      bad = %{"result" => "bad"}
+
+      rices =
+        for {id, f} <- foods(), info = Dispensa.Bands.info(f), info.family == "riso", do: id
+
+      [one, other | _] = Enum.sort(rices)
+      body = tofu(kitchen(), @monday, bad, %{one => 70})
+      assert Trials.suggestions(tofu(body, tuesday(), bad, %{other => 70}), foods()) == []
+      assert [_] = Trials.suggestions(tofu(body, tuesday(), bad, %{"sedanini" => 70}), foods())
     end
   end
 

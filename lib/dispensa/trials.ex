@@ -15,10 +15,12 @@ defmodule Dispensa.Trials do
 
   No answer excludes a dish: that is what the votes are for.
   """
-  alias Dispensa.{Extras, Ideas, Invention, Kitchen, Rules}
+  alias Dispensa.{Bands, Extras, Habits, Ideas, Invention, Kitchen, Rules}
 
   @keep 200
   @text 200
+  # One letter can carry any number of accents.
+  @bytes 4 * @text
   @longest 1440
   # A dish assembled or warmed up in this time has nothing to tell.
   @quick 5
@@ -194,6 +196,9 @@ defmodule Dispensa.Trials do
       :error ->
         {:error, "Scrivi i minuti con un numero intero, per esempio 35."}
 
+      :long ->
+        {:error, "Puoi scrivere al massimo 1.440 minuti, cioè 24 ore."}
+
       minutes when is_number(stated) and minutes <= stated ->
         {:error,
          "La ricetta dice già #{round(stated)} minuti: scrivine di più o scegli «Come detto»."}
@@ -203,11 +208,13 @@ defmodule Dispensa.Trials do
     end
   end
 
-  defp minutes(value) when is_integer(value) and value in 1..@longest, do: value
+  defp minutes(value) when is_integer(value) and value > @longest, do: :long
+  defp minutes(value) when is_integer(value) and value > 0, do: value
 
   defp minutes(value) when is_binary(value) do
     case Integer.parse(String.trim(value)) do
-      {minutes, ""} when minutes in 1..@longest -> minutes
+      {minutes, ""} when minutes > @longest -> :long
+      {minutes, ""} when minutes > 0 -> minutes
       :error -> if String.trim(value) == "", do: nil, else: :error
       _ -> :error
     end
@@ -219,19 +226,48 @@ defmodule Dispensa.Trials do
   defp tidy(text) when is_binary(text) do
     if String.valid?(text),
       do:
-        text |> String.replace(~r/[\s\p{Cc}]+/u, " ") |> String.trim() |> String.slice(0, @text),
+        text
+        |> String.replace(~r/[\s\p{Cc}]+/u, " ")
+        |> String.trim()
+        |> String.slice(0, @text)
+        |> short(),
       else: ""
   end
 
   defp tidy(_), do: ""
 
+  defp short(text) when byte_size(text) <= @bytes, do: text
+
+  defp short(text) do
+    text
+    |> String.graphemes()
+    |> Enum.reduce_while("", fn letter, kept ->
+      if byte_size(kept) + byte_size(letter) <= @bytes,
+        do: {:cont, kept <> letter},
+        else: {:halt, kept}
+    end)
+  end
+
   # ------------------------------------------------------------ the same dish
 
   defp stored(body) do
     for %{"date" => date, "slot" => slot} = trial <- List.wrap(body["trials"]),
-        is_binary(date) and is_map_key(@slots, slot),
-        do: trial
+        is_binary(date) and is_map_key(@slots, slot) and readable?(trial),
+        do: Map.put_new(trial, "steps", [])
   end
+
+  # What is damaged, or written by another version, is as if it was not there.
+  defp readable?(%{"items" => %{} = items} = trial) do
+    steps = Map.get(trial, "steps", [])
+
+    Enum.all?(items, fn {_, qty} -> is_number(qty) end) and
+      is_list(steps) and Enum.all?(steps, &is_binary/1) and
+      Enum.all?(~w(dish name changes), &(is_nil(trial[&1]) or is_binary(trial[&1]))) and
+      (is_nil(trial["minutes"]) or is_integer(trial["minutes"])) and
+      Enum.all?(@values, fn {field, values} -> trial[field] in [nil | values] end)
+  end
+
+  defp readable?(_), do: false
 
   @doc "The answers that count: those whose meal is still logged with the dish they are about."
   def all(body), do: Enum.filter(stored(body), &counts?(body, &1))
@@ -373,39 +409,66 @@ defmodule Dispensa.Trials do
   off, and not any more after a few questions left without an answer.
   """
   def ask?(body, date, slot) do
-    asking(body) == :on and mark(date, slot) not in (body["trial_prompts"]["asked"] || []) and
+    asking(body) == :on and mark(date, slot) not in asked_before(body) and
       is_nil(get(body, date, slot))
   end
 
   defp mark(date, slot), do: "#{date}/#{slot}"
 
+  defp prompts(body), do: if(is_map(body["trial_prompts"]), do: body["trial_prompts"], else: %{})
+  defp asked_before(body), do: marks(body, "asked")
+  defp marks(body, key), do: body |> prompts() |> Map.get(key) |> List.wrap()
+
+  defp ignored(body) do
+    count = prompts(body)["ignored"]
+    if is_integer(count), do: count, else: 0
+  end
+
   @doc "`:on`, `:off` for the choice of the person, `:quiet` when nobody answered."
   def asking(body) do
-    prompts = body["trial_prompts"] || %{}
-
     cond do
-      prompts["off"] == true -> :off
-      (prompts["ignored"] || 0) >= @patience -> :quiet
+      prompts(body)["off"] == true -> :off
+      ignored(body) >= @patience -> :quiet
       true -> :on
     end
   end
 
   @doc "Whether this is the last question before the app stops asking."
-  def last_call?(body), do: (body["trial_prompts"]["ignored"] || 0) >= @patience
+  def last_call?(body), do: ignored(body) >= @patience
 
   @doc "Remember that the question is on the page: without an answer it counts as ignored."
   def asked(body, date, slot) do
-    prompts = body["trial_prompts"] || %{}
-
     Map.put(body, "trial_prompts", %{
-      "asked" => Enum.take([mark(date, slot) | prompts["asked"] || []], 20),
-      "ignored" => (prompts["ignored"] || 0) + 1
+      "asked" => Enum.take([mark(date, slot) | asked_before(body)], 20),
+      "waiting" => Enum.take([mark(date, slot) | marks(body, "waiting")], @patience),
+      "ignored" => ignored(body) + 1
     })
+  end
+
+  @doc """
+  A meal goes back to be eaten: its question, if nobody answered, was not ignored. It
+  counts back once, because the same meal is not asked about again.
+  """
+  def taken_back(body, date, slot) do
+    mark = mark(date, slot)
+    waiting = marks(body, "waiting")
+
+    if mark in waiting do
+      prompts =
+        Map.merge(prompts(body), %{
+          "waiting" => List.delete(waiting, mark),
+          "ignored" => max(ignored(body) - 1, 0)
+        })
+
+      Map.put(body, "trial_prompts", prompts)
+    else
+      body
+    end
   end
 
   @doc "Turn the question on or off."
   def prompts(body, on?) when is_boolean(on?) do
-    asked = Map.take(body["trial_prompts"] || %{}, ["asked"])
+    asked = body |> prompts() |> Map.take(["asked"])
     prompts = if on?, do: asked, else: Map.put(asked, "off", true)
 
     if prompts == %{},
@@ -415,7 +478,7 @@ defmodule Dispensa.Trials do
 
   # An answer says that the question is welcome. A choice of the person stays.
   defp listened(%{"trial_prompts" => %{} = prompts} = body),
-    do: Map.put(body, "trial_prompts", Map.delete(prompts, "ignored"))
+    do: Map.put(body, "trial_prompts", Map.drop(prompts, ["ignored", "waiting"]))
 
   defp listened(body), do: body
 
@@ -434,7 +497,7 @@ defmodule Dispensa.Trials do
   What the answers could mean for the taste of the person, as guesses to confirm
   in `Dispensa.Rules.guesses/4`. The same food in the same form must have gone wrong
   in at least two different dishes, and never well: a dish that fails twice says
-  something of the dish. Of the foods that went wrong together only the first of
+  something of the dish, with another brand or another rice as well. Of the foods that went wrong together only the first of
   the plate is named, because the answers cannot tell them apart. The free text is
   not read.
   """
@@ -448,7 +511,7 @@ defmodule Dispensa.Trials do
             topic: topic,
             place: place,
             meal: order(trial),
-            dish: Enum.sort(Map.keys(items)),
+            dish: kinds(items, foods),
             outcome: outcome
           }
 
@@ -467,6 +530,22 @@ defmodule Dispensa.Trials do
         "because" => because(topic, Enum.map(facts, & &1.outcome))
       })
     end)
+  end
+
+  # What a dish is made of, without the dressings. A product that is gone is only itself.
+  defp kinds(items, foods) do
+    for {id, _} <- items,
+        kind = kind(id, foods[id]),
+        kind != :dressing,
+        into: MapSet.new(),
+        do: kind
+  end
+
+  defp kind(id, nil), do: id
+
+  defp kind(_, food) do
+    info = Bands.info(food)
+    if info.band == "T", do: :dressing, else: Habits.word(info, food)
   end
 
   defp outcome(%{"texture" => texture}) when is_map_key(@wrong, texture), do: {:wrong, texture}

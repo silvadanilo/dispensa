@@ -253,8 +253,8 @@ defmodule DispensaWeb.DiscoverSheet do
   defp portion(%{recipe: recipe}), do: recipe
 
   @doc "The dish on the page as `DispensaWeb.TasteParts.answer/3` reads it."
-  def tasted(%{meal: meal, recipe: recipe}, slot),
-    do: %{recipe: recipe, items: meal["items"] || recipe["items"], slot: slot}
+  def tasted(%{meal: meal, recipe: recipe}, %{slot: slot, date: date}),
+    do: %{recipe: recipe, items: meal["items"] || recipe["items"], slot: slot, date: date}
 
   defp kept?(body, dish), do: is_map_key(Invention.saved(body), dish.id)
 

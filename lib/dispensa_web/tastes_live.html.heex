@@ -68,7 +68,7 @@
   <section class="block" aria-labelledby="dolci">
     <h2 id="dolci">Un dolce durante la settimana</h2>
     <p class="muted">
-      Dessert, biscotti, cioccolato, cereali e snack al cacao. Le bevande no. Il menù cerca di avvicinarsi, senza obblighi.
+      Dessert, biscotti, cioccolato, creme e cereali al cacao. Le bevande no. Il menù cerca di avvicinarsi, senza obblighi.
     </p>
     <div class="chips" role="group" aria-labelledby="dolci">
       <button
@@ -178,6 +178,7 @@
   <:over>
     <.sheet :if={@sheet == "add"} id="nuovo" title="Aggiungi un gusto">
       <form class="dislike" id="nuovo-gusto" phx-change="draft" phx-submit="save">
+        <TasteParts.no_default />
         <fieldset>
           <legend>Che cosa?</legend>
           <div class="chips">

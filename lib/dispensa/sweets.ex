@@ -48,7 +48,8 @@ defmodule Dispensa.Sweets do
   def put(body, %{"days" => none}) when none in [nil, ""], do: Map.delete(body, "sweets")
 
   def put(body, changes) do
-    next = Map.merge(body["sweets"] || %{}, Map.take(changes, ~w(days place made)))
+    now = if is_map(body["sweets"]), do: body["sweets"], else: %{}
+    next = Map.merge(now, Map.take(changes, ~w(days place made)))
 
     case get(%{"sweets" => next}) do
       nil -> body

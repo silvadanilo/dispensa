@@ -94,11 +94,10 @@ defmodule DispensaWeb.TrialParts do
   end
 
   def act("trial-type", %{"trial" => %{} = typed}, s, %{trial_form: %{} = form}),
-    do: answers(s, form, Map.merge(form.answers, Map.take(typed, ~w(minutes changes))))
+    do: answers(s, form, Map.merge(form.answers, typed(typed)))
 
   def act("trial-save", params, s, %{sheet: "trial", trial_form: %{} = form} = a) do
-    typed = Map.take(params["trial"] || %{}, ~w(minutes changes))
-    write(s, a, form, Map.merge(form.answers, typed))
+    write(s, a, form, Map.merge(form.answers, typed(params["trial"])))
   end
 
   def act("trial-remove", _, s, %{sheet: "trial", trial_form: %{} = form} = a),
@@ -112,6 +111,19 @@ defmodule DispensaWeb.TrialParts do
 
   # A sheet closed meanwhile, or a meal taken back on another device.
   def act(_, _, s, _), do: s
+
+  # The two fields to write in, when they hold text.
+  defp typed(%{} = typed),
+    do:
+      for(
+        {field, text} <- typed,
+        field in ~w(minutes changes),
+        is_binary(text),
+        into: %{},
+        do: {field, text}
+      )
+
+  defp typed(_), do: %{}
 
   @doc "The switch of `prompt_switch/1`, here and in the settings."
   def prompts(s, a),
