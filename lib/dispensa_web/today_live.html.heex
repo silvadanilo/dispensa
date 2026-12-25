@@ -591,6 +591,7 @@
     <ProductParts.product_sheet
       :if={@sheet == "product" && @product && @foods[@product]}
       id={@product}
+      today={@today}
       body={@body}
       foods={@foods}
       uses={Board.uses(assigns, @product)}

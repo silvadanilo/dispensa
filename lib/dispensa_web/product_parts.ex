@@ -208,6 +208,7 @@ defmodule DispensaWeb.ProductParts do
   attr :id, :string, required: true
   attr :body, :map, required: true
   attr :foods, :map, required: true
+  attr :today, Date, required: true
   attr :uses, :list, default: [], doc: "coming dishes with this product: when, name, qty"
   slot :actions
 
@@ -217,8 +218,15 @@ defmodule DispensaWeb.ProductParts do
     quantity = assigns.body["stock"][assigns.id] || 0
     unit = Packs.natural(quantity, food)
 
+    profile =
+      unless personal?(assigns, assigns.id) do
+        price = Dispensa.Costs.product_price(assigns.body, food, assigns.today)
+        Dispensa.FoodProfile.describe(food, info, price)
+      end
+
     assigns =
       assign(assigns,
+        profile: profile,
         food: food,
         info: info,
         personal: personal?(assigns, assigns.id),
@@ -335,6 +343,13 @@ defmodule DispensaWeb.ProductParts do
 
       <h2>Per 100 {@food["unit"]}</h2>
       <.values food={@food} />
+      <.profile
+        :if={@profile}
+        p={@profile}
+        food={@food}
+        goal={@body["profile"]["goal"]}
+        targets={@body["targets"]}
+      />
       <p :if={@food["unit_inferred"]} class="muted">
         Unità dedotta dal tipo di alimento e dai valori nutrizionali. Verifica sulla confezione che la tabella sia per 100 {@food[
           "unit"
@@ -346,6 +361,114 @@ defmodule DispensaWeb.ProductParts do
       <.label_details food={@food} personal={@personal} />
       {render_slot(@actions)}
     </.sheet>
+    """
+  end
+
+  defp profile(assigns) do
+    assigns =
+      assign(
+        assigns,
+        :shares,
+        Dispensa.FoodProfile.shares(assigns.targets, assigns.p.per_portion)
+      )
+
+    ~H"""
+    <details class="label" id="profilo-alimento">
+      <summary>Porzione e confronto</summary>
+      <div class="stack">
+        <p>Stime indicative, versione 1. Il trattino indica un dato sconosciuto.</p>
+        <h3>Nutrizione · {@p.basis}</h3>
+        <p :if={@p.portion}>
+          Porzione indicativa: {fmt(@p.portion)} {@food["unit"]}. I valori si riferiscono al peso indicato, senza condimenti.
+        </p>
+        <p :if={!@p.portion}>Porzione da definire.</p>
+        <dl class="values">
+          <div :for={{k, label, u} <- shown(@food)}>
+            <dt>{label} ({u})</dt>
+            <dd>{Nutrients.format(@p.per_portion[k])} / {Nutrients.format(@p.per_energy[k])}</dd>
+          </div>
+        </dl>
+        <small>Primo valore per porzione, secondo per 100 kcal.</small>
+        <h3>Sport</h3>
+        <p :if={@shares != %{}}>
+          Una porzione rispetto al tuo piano giornaliero: {Enum.join(
+            for(
+              {k, label} <- [
+                {"kcal", "energia"},
+                {"protein", "proteine"},
+                {"carbs", "carboidrati"},
+                {"fat", "grassi"}
+              ],
+              value = @shares[k],
+              do: "#{label} #{Nutrients.format(value)}%"
+            ),
+            ", "
+          )}.
+        </p>
+        <p>
+          {case @p.protein do
+            :soy -> "Soia: apporta tutti gli amminoacidi essenziali."
+            :pulse -> "Legumi: abbinali a cereali per completare il profilo amminoacidico."
+            :grain -> "Cereali: abbinali a legumi per aumentare l’apporto di lisina."
+            _ -> "Qualità proteica non determinata."
+          end} {case @goal do
+            "gain" -> "Per aumentare il peso considera anche l’energia totale del pasto."
+            "lose" -> "Per perdere peso confronta proteine e fibre a parità di calorie."
+            _ -> "Considera carboidrati, grassi e proteine dell’intero pasto."
+          end}
+        </p>
+        <h3>Salute</h3>
+        <p :if={@shares["fiber"] || @shares["salt"]}>
+          Per porzione:
+          <span :if={@shares["fiber"]}>
+            {Nutrients.format(@shares["fiber"])}% dell’obiettivo di fibre.
+          </span>
+          <span :if={@shares["salt"]}>
+            {Nutrients.format(@shares["salt"])}% del limite giornaliero di sale.
+          </span>
+        </p>
+        <p>
+          NOVA: {@food["nova"] || "—"}. Zuccheri aggiunti: {if @p.added,
+            do: "indicati tra gli ingredienti, quantità ignota",
+            else: "non determinati"}.
+          Funzioni degli additivi: {if @p.functions == [],
+            do: "—",
+            else: Enum.join(@p.functions, ", ")}.
+        </p>
+        <p :if={@food["off_micro"]}>
+          Stime OFF non confermate per 100 {@food["unit"]}, escluse dai totali: {Enum.join(
+            for(
+              {k, label, u} <- Nutrients.fields(),
+              v = @food["off_micro"][k],
+              do: "#{label} #{Nutrients.format(v)} #{u}"
+            ),
+            ", "
+          )}.
+        </p>
+        <h3>Praticità</h3>
+        <p :if={!@p.practice}>Preparazione da verificare.</p>
+        <p :if={@p.practice}>
+          {@p.practice.score}/10 · {@p.practice.method} · circa {@p.practice.active} min attivi su {@p.practice.total} totali, anticipo {@p.practice.advance} ore.
+          Passaggi: {@p.practice.steps}. Utensili: {Enum.join(@p.practice.equipment, ", ")
+          |> then(&if(&1 == "", do: "nessuno", else: &1))}.
+          Pulizia {@p.practice.cleaning}/2, impegno di conservazione {@p.practice.storage}/2. {if @p.practice.spontaneous,
+            do: "Anche all’ultimo.",
+            else: "Da pianificare."}
+          {if @p.practice.batch, do: "Conviene preparare più porzioni."} Segui sempre la confezione.
+        </p>
+        <h3>Costo dai tuoi scontrini</h3>
+        <p>
+          Per 100 {@food["unit"]}: {Dispensa.Costs.euro(@p.prices.hundred)} · porzione: {Dispensa.Costs.euro(
+            @p.prices.serving
+          )} · 20 g di proteine: {Dispensa.Costs.euro(@p.prices.protein)}. Energia, scarti e altri ingredienti esclusi.
+        </p>
+        <h3>Versatilità</h3>
+        <p>
+          Ricette di base con un ruolo compatibile: {length(@p.recipes)}. Piatti componibili esclusi.
+        </p>
+        <p :if={@p.pairs != []}>Abbinamenti: {Enum.join(Enum.take(@p.pairs, 8), ", ")}.</p>
+      </div>
+    </details>
     """
   end
 
@@ -457,6 +580,9 @@ defmodule DispensaWeb.ProductParts do
           ]}
         </p>
         <p :if={@food["traces"]}>Possibili tracce: {@food["traces"]}</p>
+        <p :if={@food["reviewed_off"] && @food["review_notes"] not in [nil, ""]}>
+          Segnalati nella lettura degli ingredienti: {@food["review_notes"]}. La compatibilità è stimata dagli ingredienti, senza certificazione.
+        </p>
         <p :if={@food["gluten"]}>Contiene o può contenere glutine.</p>
         <p :if={@food["nutrition_note"]} class="note">{@food["nutrition_note"]}</p>
         <p :if={@food["net_g"]}>

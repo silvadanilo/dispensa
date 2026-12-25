@@ -127,11 +127,33 @@ I valori derivano dai prodotti e dalle quantità selezionate. I tempi sono indic
 
 ## Archivio Open Food Facts
 
+### Selezione italiana del 25 dicembre 2026
+
+La [selezione aggiuntiva](priv/products/off_valutati.json) usa il Parquet di Open Food Facts del 22 dicembre e il CSV italiano revisionato. Su 9.146 candidati compatibili, 14 codici erano già presenti, 1.069 hanno un ruolo nei menù, 3.770 si possono usare a mano e 4.293 restano fuori. Le 3.112 schede nuove senza catena riconosciuta restano disponibili con «Altro». Le segnalazioni di negozio e le 123 pagine associate dalla sitemap Carrefour del 24 dicembre non garantiscono la disponibilità in negozio.
+
+Il controllo specifico di questo import ammette aromi generici ed emulsionanti come E471 di origine non indicata se il resto della ricetta è compatibile. Le tracce si leggono a parte. Restano esclusi ingredienti animali espliciti e conflitti irrisolti. La verifica degli ingredienti non costituisce una certificazione vegana. Le Focaccelle usano la scheda OFF 80417927 e il codice di vendita 8076809546478: si compra la confezione da 198 g, si consumano pezzi da 33 g.
+
+Tutte le nuove schede hanno energia e tre macronutrienti; 3.836 hanno anche sale, fibre, saturi e zuccheri. Sette alimenti semplici senza tabella (mandorle, mele e cinque confezioni di pomodori) usano stime CREA per la parte edibile, con fonte nella scheda e solo per uso manuale. La fonte OFF può contenere valori calcolati senza indicazione della stima. I micronutrienti importati da questo file sono separati dai totali. Le lacune restano visibili. **Porzione e confronto** mostra i dati per porzione, quando stimabile, e per 100 kcal nello stato indicato. Non si converte un peso secco in cotto senza resa. Prezzi per 100 g/ml, porzione e 20 g di proteine vengono dagli scontrini confrontabili della sola cucina. La Spesa conserva il confronto per 30 g.
+
+Le [stime di praticità](lib/dispensa/food_profile.ex) partono da 10 e sottraggono dieci volte la media ponderata delle difficoltà normalizzate. L’anticipo pesa il doppio degli altri fattori. I tempi sono ipotesi per il confronto, da verificare sulla confezione. Praticità e saturi incidono leggermente sulla scelta degli acquisti e a parità di punteggio nella scoperta. Il piano continua a considerare i totali dei pasti e i vincoli personali. La prima ricetta preferita di turno ha più peso per conservare la rotazione nel catalogo ampliato. NOVA e presenza di additivi non determinano esclusioni o penalità.
+
+Le ricette conteggiate sono modelli con un ruolo compatibile, prima dei filtri personali. Se hai confermato un piano, la scheda confronta la porzione con gli obiettivi della giornata e il limite di sale.
+
+Per riprodurre la selezione con i file originali in una cartella di lavoro esterna, usare un percorso nuovo per `righe`. `--check` confronta il risultato con il catalogo incluso, `--audit` produce solo il resoconto e `--write` rigenera il file.
+
+```sh
+uv run scripts/off_valutati.py "$csv" "$parquet" "$righe"
+MIX_ENV=test mix run --no-start scripts/promote_valutati.exs "$righe" "$report" --check
+MIX_ENV=test mix run --no-start scripts/verify_off.exs "$prove" --valutati
+```
+
+### Archivio consultabile
+
 In **Prodotti → Archivio** ci sono 12.563 schede di prodotti venduti in Italia, da cercare per nome, marca, ingrediente o codice. Sono riferimenti da verificare: possono avere dati incompleti o discordanti, anche sull’origine vegetale. Ogni risultato indica se il prodotto è **In catalogo**, **Tra i tuoi prodotti** o **Da completare**. Nei primi due casi si apre la scheda disponibile. Per completare una bozza e salvarla tra i propri prodotti occorrono l’unità (100 g o 100 ml) e i quattro valori di base, mentre il formato della confezione è facoltativo.
 
 Con **Negozio** puoi limitare la ricerca a una catena senza cambiare i preferiti. Per esempio, scegliendo **MD** trovi 84 schede con il negozio, di cui 5 riconosciute dal marchio, e una con la dicitura **solo marchio, negozio da verificare**. In quest’ultimo caso la bozza lascia «Altro negozio» finché non scegli tu. Il numero in **Impostazioni → Dove fai la spesa** conta i prodotti già in catalogo, escludendo le schede disponibili soltanto nell’archivio.
 
-Il catalogo comprende **10.485 codici dell’archivio**: 457 erano già presenti e [10.028 provengono dalla selezione offline](priv/products/off_auto.json). Per MD i prodotti in catalogo sono 82, compreso l’hummus NOA disponibile anche da Coop. Le 2.078 schede rimaste fuori sono consultabili e completabili come prodotti personali.
+Il catalogo comprende **10.485 codici dell’archivio**: 457 erano già presenti e [10.028 provengono dalla selezione offline](priv/products/off_auto.json). Per MD i prodotti in catalogo sono 128, compreso l’hummus NOA disponibile anche da Coop. Le 2.078 schede rimaste fuori sono consultabili e completabili come prodotti personali.
 
 Il 24 dicembre 2026 una [seconda lettura](docs/MENU.md#seconda-lettura-delle-schede-escluse) ha recuperato **4.056 delle 7.072 schede** escluse fino a quel momento, senza cambiare quelle già presenti: 151 per i menù e 3.905 per uso manuale. La sera stessa la [scritta «vegano» sulla confezione](docs/MENU.md#la-scritta-vegano-vale-anche-per-i-menù) è diventata una prova sufficiente anche per i menù: 183 prodotti già in catalogo sono passati dall’uso manuale alle proposte. Dopo che il proprietario ha riletto l’elenco dei prodotti ancora fuori se ne sono aggiunti [altri 938, tutti per uso manuale](docs/MENU.md#scelte-del-proprietario): acqua, sale, caffè, tè, tisane, birra, vino, marmellate, frutta, frutta secca e spezie. Per 494 di questi i valori mancavano in tutto o in parte e sono una stima dalle tabelle CREA e USDA, dichiarata sulla scheda. Caffè, tè e tisane si registrano in millilitri di bevanda pronta. Fra tutti i codici dell’archivio in catalogo:
 

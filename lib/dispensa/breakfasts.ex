@@ -372,13 +372,18 @@ defmodule Dispensa.Breakfasts do
   end
 
   # Bars are eaten as they are sold.
+  defp serving({:bread, %{food: %{"id" => "off-80417927"}}, grams}),
+    do: {"off-80417927", if(grams > 50, do: 66, else: 33)}
+
   defp serving({:bar, %{food: %{"pack" => pack} = food}, _}) when is_number(pack) and pack <= 80,
     do: {food["id"], trunc(pack)}
 
   defp serving({_, %{food: food}, grams}), do: {food["id"], grams}
 
   defp whole(recipe, chosen) do
-    case for {piece, o, _} <- chosen, piece in [:bar, :mini_cake], do: o.food["id"] do
+    case for {piece, o, _} <- chosen,
+             piece in [:bar, :mini_cake] or o.food["id"] == "off-80417927",
+             do: o.food["id"] do
       [] -> recipe
       ids -> Map.put(recipe, "whole", ids)
     end
@@ -532,6 +537,8 @@ defmodule Dispensa.Breakfasts do
 
   defp word(role, label) when role in ~w(jam compote)a,
     do: String.replace(label, ~r/ (extra|spalmabile)\b/u, "")
+
+  defp word(:bread, "focaccelle"), do: "focaccelle"
 
   defp word(role, label) when role in ~w(bread sweet_bread)a do
     cond do

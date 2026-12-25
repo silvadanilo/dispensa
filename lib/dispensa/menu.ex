@@ -380,7 +380,7 @@ defmodule Dispensa.Menu do
   # the pieces or the recipe that make them. When they are many they take turns:
   # the first is worth a few products more, the others come if they fit.
   @favourites 3
-  @worth %{first: 60.0, others: 16.0, often: 9.0}
+  @worth %{first: 75.0, others: 16.0, often: 9.0}
   defp favourites(ctx, free) do
     main = Enum.filter(free, &(rem(&1, 2) == 1))
     whole = for n <- main, dish <- Tuple.to_list(ctx.whole[n]), into: %{}, do: {dish.id, dish}
@@ -1399,11 +1399,13 @@ defmodule Dispensa.Menu do
       home: home,
       expiry: opts.expiries[id],
       pack: i.piece,
+      retail: if(food["whole_pieces"], do: pack || i.piece, else: i.piece),
       shop: shop,
       buy:
         if(MapSet.member?(opts.familiar, id), do: 7.0, else: 10.0) +
           if(how == :out, do: 22.0, else: 0.0) +
-          if(ctx.foods[id]["estimated"], do: 1.5, else: 0.0) +
+          if(ctx.foods[id]["estimated"], do: 1.5, else: 0.0) -
+          Dispensa.FoodProfile.bonus(food, i.role) +
           if(Season.in_season?(ctx.foods[id], i, opts.month), do: 0.0, else: 5.0),
       price: opts.prices[id],
       keeps: keeps,
@@ -1456,7 +1458,7 @@ defmodule Dispensa.Menu do
 
     {bought, shop, price} =
       if buy > 0.01 do
-        packs = if facts.pack, do: packs(buy, facts.pack), else: 1
+        packs = if facts.retail, do: packs(buy, facts.retail), else: 1
         {facts.buy + 1.4 * packs, facts.shop, price(facts, packs, buy)}
       else
         {0.0, nil, 0}
@@ -1484,7 +1486,7 @@ defmodule Dispensa.Menu do
   defp price(%{price: nil}, _, _), do: 0
 
   defp price(facts, packs, buy),
-    do: Dispensa.Costs.total(facts.price, packs * (facts.pack || buy)) || 0
+    do: Dispensa.Costs.total(facts.price, packs * (facts.retail || buy)) || 0
 
   # The first time counts most: who asks for tempeh often expects to see it.
   defp liking(nil, _), do: 0.0

@@ -60,7 +60,10 @@ defmodule Dispensa.Discovery.Ranking do
     pairs
     |> Enum.map(fn {food, recipe} -> evaluate(food, recipe, targets, goal, voted) end)
     |> Enum.filter(&useful?(&1.food))
-    |> Enum.sort_by(&{-&1.score, String.downcase(&1.food["name"]), &1.food["id"]})
+    |> Enum.sort_by(
+      &{-&1.score, -Dispensa.FoodProfile.bonus(&1.food, nil), String.downcase(&1.food["name"]),
+       &1.food["id"]}
+    )
     |> vary()
   end
 

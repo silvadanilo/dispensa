@@ -2,7 +2,8 @@
 # Try each archive product in the bundled catalogue. Only synthetic data.
 alias Dispensa.{Bands, Kitchen, Kitchens, Menu, Offers, Plates}
 
-[path] = System.argv()
+[path | opts] = System.argv()
+true = opts in [[], ["--valutati"]]
 Application.put_env(:dispensa, Menu, [])
 Bands.start()
 foods = Kitchen.catalog("catalog")
@@ -51,12 +52,19 @@ end
 %{"items" => archive} =
   "priv/discovery/off-20261222.json.gz" |> File.read!() |> :zlib.gunzip() |> Jason.decode!()
 
-codes = MapSet.new(archive, & &1["code"])
-generated = Jason.decode!(File.read!("priv/products/off_auto.json"))
+reviewed = opts == ["--valutati"]
+file = if reviewed, do: "off_valutati", else: "off_auto"
+generated = Jason.decode!(File.read!("priv/products/#{file}.json"))
+
+codes =
+  if reviewed,
+    do: MapSet.new(generated, &String.replace_prefix(&1["id"], "off-", "")),
+    else: MapSet.new(archive, & &1["code"])
 
 for %{"id" => "off-" <> code = id} = food <- generated do
   ^food = Map.fetch!(foods, id)
-  true = code in codes and food["barcode"] == Dispensa.Barcode.normalize(code)
+  barcode = if reviewed and code == "80417927", do: "8076809546478", else: code
+  true = code in codes and food["barcode"] == Dispensa.Barcode.normalize(barcode)
   true = index[id].eligible == (food["manual_only"] != true)
 end
 
@@ -91,3 +99,4 @@ for {name, rows} <- Enum.group_by(results, &if(&1.generated, do: :generated, els
 end
 
 File.write!(path, Enum.map(results, &[Jason.encode!(&1), "\n"]))
+if reviewed, do: true = Enum.all?(results, &(&1.eligible == not is_nil(&1.dish)))

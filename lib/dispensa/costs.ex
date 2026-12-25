@@ -87,6 +87,12 @@ defmodule Dispensa.Costs do
     end
   end
 
+  def product_price(body, food, today) do
+    id = food["id"]
+    {_, _, prices} = history(body, %{id => food}, Date.to_iso8601(today), Date.add(today, -6))
+    prices[id]
+  end
+
   defp history(body, foods, start, monday) do
     finish = Date.to_iso8601(Date.add(monday, 6))
 

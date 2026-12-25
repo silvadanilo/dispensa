@@ -106,6 +106,95 @@ defmodule Dispensa.Discovery.ArchiveCatalog do
   defp obstacle({reason, details}), do: "#{reason}: #{Enum.join(details, ", ")}"
   defp obstacle(reason), do: Atom.to_string(reason)
 
+  @doc "Offline review only. The caller has joined a vetted CSV and OFF by code and panel."
+  def reviewed(%{"review" => "compatibile", "code" => code} = raw, shops, words, legible) do
+    item = %{
+      "code" => code,
+      "shops" => shops,
+      "name" => raw["product_name"],
+      "brand" => raw["brands"],
+      "allergens" => Enum.join(raw["allergens_tags"] || [], ", "),
+      "traces" => Enum.join(raw["traces_tags"] || [], ", ")
+    }
+
+    with true <- Regex.match?(~r/^\d{8,24}$/, code),
+         :ok <- quality(raw),
+         false <- Enum.any?(raw["panels"] ++ raw["names"], &ArchiveRecovery.animal?/1),
+         false <-
+           Enum.any?(raw["labels_tags"] || [], &(&1 in ["en:non-vegan", "en:non-vegetarian"])),
+         false <-
+           Enum.any?(
+             raw["alerts"] || [],
+             &(&1 in ~w(en:pet-food en:dog-food en:cat-food en:bee-products en:dietary-supplements))
+           ),
+         {:ok, read, meta} <- reviewed_read(item, raw, words, legible),
+         true <- read["ingredients"] not in [nil, ""] and read["evidence"] == "ingredients",
+         false <-
+           Enum.any?(
+             [read["name"], read["ingredients"], read["brand"]],
+             &String.contains?(&1, "[omesso]")
+           ),
+         false <- Screen.incomplete_ingredients?(read["ingredients"]) do
+      micro = Dispensa.Nutrients.from_off(raw) |> Map.drop(~w(fiber sugars saturated salt))
+      # Parquet also exports calculated values without the API's ~ modifier.
+      # Do not let these silently contribute to dietary totals.
+      food =
+        recovered(item, read)
+        |> then(fn f -> if micro == %{}, do: f, else: Map.put(f, "off_micro", micro) end)
+        |> Map.merge(%{
+          "reviewed_off" => true,
+          "added_at" => DateTime.to_unix(~U[2026-12-25 00:00:00Z]),
+          "off_categories" => raw["alerts"] || [],
+          "review_notes" => raw["notes"],
+          "nutrition_revision" => raw["last_modified_t"]
+        })
+
+      food =
+        case raw["nutriments"]["nova-group_100g"] do
+          n when n in [1.0, 2.0, 3.0, 4.0] -> Map.put(food, "nova", trunc(n))
+          _ -> food
+        end
+
+      role = if meta.strict and is_nil(nutrition_issue(food, raw)), do: menu_role(food, raw)
+      role || manual(net_of_liquid(food, raw))
+    else
+      {:error, reasons} ->
+        {:error,
+         Enum.map(reasons, fn
+           {r, _} -> r
+           r -> r
+         end)}
+
+      _ ->
+        {:error, [:source_or_ingredients]}
+    end
+  end
+
+  def reviewed(_, _, _, _), do: {:error, [:revision]}
+
+  defp reviewed_read(item, raw, words, legible) do
+    case ArchiveRecovery.read(item, raw, words, reviewed_panel: true, legible: legible) do
+      {:error, [{:missing_nutrition, _}]} -> ArchiveChoices.estimate_reviewed(item, raw)
+      result -> result
+    end
+  end
+
+  defp quality(raw) do
+    cond do
+      Enum.any?(raw["data_quality_errors_tags"] || [], &String.starts_with?(&1, "en:nutrition")) ->
+        {:error, [:nutrition_conflict]}
+
+      Enum.any?(
+        raw["ingredients_analysis_tags"] || [],
+        &(&1 in ~w(en:non-vegan en:non-vegetarian))
+      ) ->
+        {:error, [:off_non_vegan]}
+
+      true ->
+        :ok
+    end
+  end
+
   defp recovered(item, read) do
     draft = Archive.draft(item, "", [])
 
@@ -617,6 +706,39 @@ defmodule Dispensa.Discovery.ArchiveCatalog do
     spaced = String.downcase(quantity) |> String.replace(~r/\s+/u, " ") |> String.trim()
 
     cond do
+      f["reviewed_off"] == true and f["id"] == "off-80417927" and f["pack"] == 33 and
+        f["unit"] == "g" and name == "focaccelle con olio extravergine di oliva" ->
+        f
+        |> Map.merge(%{
+          "pack" => 198,
+          "whole_pieces" => true,
+          "barcode" => "8076809546478",
+          "name" => f["name"] <> ", 6 × 33 g"
+        })
+        |> role(:bread, "focaccelle")
+
+      f["reviewed_off"] == true and name =~ ~r/^(patatine|chips di patate)\b/u and
+        text =~ ~r/^patate\b/u and text =~ ~r/\bolio\b/u and
+          not Regex.match?(~r/surgel|congel|cottura|friggere/u, name <> text) ->
+        role(f, :chips, "patatine")
+
+      f["reviewed_off"] == true and name =~ ~r/\b(?:hamburger|burger|panini|pane|pan bauletto)\b/u and
+        text =~ ~r/^(?:farina (?:integrale )?di (?:grano|frumento)|pane di tipo)/u and
+        text =~ ~r/\bacqua\b/u and text =~ ~r/\blievito\b/u and
+          not Regex.match?(
+            ~r/\b(?:preparato|impasto|ripien\w*|surgel\w*|congel\w*|cuocere|farcit\w*|dolce|cacao|cioccolato|pizza|grattugiat\w*)\b/u,
+            name <> " " <> text
+          ) ->
+        role(f, :bread, if(name =~ "integrale", do: "pane integrale", else: "pane"))
+
+      f["reviewed_off"] == true and name =~ ~r/\b(?:hamburger|burger)\b/u and
+          text =~ ~r/^(?:farina di grano|pane di tipo)/u ->
+        {:form, :preparation}
+
+      f["reviewed_off"] == true and name =~ ~r/\b(?:fiocchi|flakes)\b/u and
+          text =~ ~r/\bmiglio\b/u ->
+        {:form, :preparation}
+
       name =~ ~r/^(miscela di farine|fichi sciroppati)\b/u ->
         {:form, :no_role}
 
@@ -1078,6 +1200,9 @@ defmodule Dispensa.Discovery.ArchiveCatalog do
 
       :chocolate ->
         k >= 460 and k <= 650 and fat >= 25 and f["name"] =~ ~r/fondente/iu
+
+      :chips ->
+        f["reviewed_off"] == true and k >= 430 and k <= 610 and carbs >= 35 and fat >= 15
 
       :seeds ->
         fat >= 25 and not String.contains?(String.downcase(f["name"]), "lino") and

@@ -1,0 +1,255 @@
+defmodule Dispensa.FoodProfile do
+  @moduledoc """
+  Version 1. Public recipe and nutrition estimates are derived from the current
+  card. Prices and votes stay in the kitchen.
+  """
+  alias Dispensa.{Costs, Nutrients, Packs, Pairings, Plates}
+  alias Dispensa.DynamicRecipes.Templates
+
+  @weights %{
+    active: 1,
+    total: 1,
+    advance: 2,
+    steps: 1,
+    equipment: 1,
+    cleaning: 1,
+    storage: 1,
+    spontaneity: 1,
+    batch: 1
+  }
+  # Active and elapsed minutes, advance hours, operations, tools, cleaning
+  # (0..2), storage effort (0..2), spontaneous, batch preferable.
+  @methods %{
+    ready: {"pronto", 0, 0, 0, 1, [], 0, 0, true, false},
+    air: {"friggitrice ad aria", 1, 5, 0, 1, ["friggitrice ad aria"], 0, 0, true, false},
+    drain: {"sgocciolare", 2, 2, 0, 2, ["colino"], 1, 0, true, false},
+    heat: {"riscaldare", 1, 5, 0, 2, ["microonde"], 1, 0, true, false},
+    slice: {"tagliare", 3, 3, 0, 2, ["coltello", "tagliere"], 1, 1, true, false},
+    pan: {"in padella", 5, 10, 0, 3, ["padella", "spatola"], 1, 1, true, false},
+    boil: {"bollire", 5, 15, 0, 3, ["pentola", "colino"], 2, 0, true, false},
+    soak:
+      {"ammollo e cottura", 6, 810, 12, 4, ["ciotola", "pentola", "colino"], 1, 0, false, true}
+  }
+  @pilot %{
+    "cotolette-vemondo" => {:air, 100},
+    "tg-valfrutta-ceci-reidratati" => {:drain, 150},
+    "off-8717163885772" => {:heat, 250},
+    "tofu-affumicato" => {:slice, 90},
+    "off-8012609013277" => {:pan, 100},
+    "off-8017596000613" => {:soak, 70},
+    "off-80417927" => {:ready, 33}
+  }
+  @dry ~w(dry_beans dry_grain pasta rice dry_lentils split_lentils dry_split_pulses)a
+  @snacks %{
+    cookies: 30,
+    crackers: 30,
+    cereal: 40,
+    oats: 40,
+    nuts: 30,
+    chocolate: 20,
+    drink: 200,
+    yogurt: 125,
+    compote: 20,
+    rusks: 30,
+    chips: 25,
+    seeds: 15
+  }
+
+  def practice(method, weights \\ %{})
+  def practice(nil, _), do: nil
+
+  def practice(method, weights) do
+    {label, a, t, h, s, tools, c, k, now, batch} = Map.fetch!(@methods, method)
+
+    costs = %{
+      active: min(max(a - 2, 0) / 8, 1),
+      total: min(max(t - 5, 0) / 40, 1),
+      advance: min(h / 8, 1),
+      steps: min((s - 1) / 3, 1),
+      equipment: min(max(length(tools) - 1, 0) / 2, 1),
+      cleaning: c / 2,
+      storage: k / 2,
+      spontaneity: if(now, do: 0, else: 1),
+      batch: if(batch, do: 1, else: 0)
+    }
+
+    weights = Map.merge(@weights, Map.take(weights, Map.keys(@weights)))
+    sum = Enum.sum(Map.values(weights))
+    penalty = Enum.sum(for {key, w} <- weights, do: w * costs[key])
+
+    %{
+      method: label,
+      active: a,
+      total: t,
+      advance: h,
+      steps: s,
+      equipment: tools,
+      cleaning: c,
+      storage: k,
+      spontaneous: now,
+      batch: batch,
+      score: if(sum > 0, do: round(10 - 10 * penalty / sum))
+    }
+  end
+
+  # A small secondary preference. Meal budgets, stock, votes and bans are
+  # evaluated by Menu before comparing the remaining alternatives.
+  def bonus(food, role) do
+    m =
+      case @pilot[food["id"]] do
+        {m, _} -> m
+        nil -> method(role)
+      end
+
+    ease =
+      case practice(m) do
+        nil -> 0
+        p -> (p.score - 5) / 25
+      end
+
+    sat = food["saturated"]
+    ease + if(is_number(sat), do: (2 - min(sat, 4)) / 25, else: 0)
+  end
+
+  defp method(role) do
+    cond do
+      role == :dry_beans -> :soak
+      role in @dry -> :boil
+      role in [:legume, :pulse] -> :drain
+      role in [:ready_soup, :warm_rice] -> :heat
+      role in [:tempeh, :patty, :strips] -> :pan
+      role in [:bread, :fresh_fruit, :tomato] or is_map_key(@snacks, role) -> :ready
+      true -> nil
+    end
+  end
+
+  defp serving(f, info) do
+    cond do
+      f["whole_pieces"] && Packs.piece(f) ->
+        Packs.piece(f)
+
+      Plates.role?(info.role) ->
+        sizes = Plates.sizes(f, info)
+        Enum.at(sizes, div(length(sizes), 2))
+
+      true ->
+        @snacks[info.role]
+    end
+  end
+
+  def scale(_, nil), do: nil
+
+  def scale(f, qty) do
+    for k <- ~w(kcal protein carbs fat) ++ Nutrients.keys(),
+        is_number(f[k]),
+        into: %{},
+        do: {k, f[k] * qty / 100}
+  end
+
+  @doc "Contribution of a serving to the agreed day, including the salt ceiling."
+  def shares(%{"set" => true} = targets, portion) when is_map(portion) do
+    for k <- ~w(kcal protein carbs fat fiber salt),
+        is_number(portion[k]),
+        is_number(targets[k]) and targets[k] > 0,
+        into: %{},
+        do: {k, Float.round(100 * portion[k] / targets[k], 1)}
+  end
+
+  def shares(_, _), do: %{}
+
+  defp source(f, role) do
+    cond do
+      role in [:tofu, :tempeh, :edamame] or f["id"] in ~w(tofu-affumicato off-8012609013277) ->
+        :soy
+
+      role in [:legume, :pulse, :dry_beans, :dry_lentils, :split_lentils] or
+          f["id"] == "tg-valfrutta-ceci-reidratati" ->
+        :pulse
+
+      role in [:bread, :pasta, :rice, :oats, :dry_grain] ->
+        :grain
+
+      true ->
+        nil
+    end
+  end
+
+  defp prices(f, q, price) do
+    %{
+      hundred: Costs.total(price, 100),
+      serving: q && Costs.total(price, q),
+      protein:
+        if(is_number(f["protein"]) and f["protein"] > 0 and f["estimated"] != true,
+          do: Costs.total(price, 2000 / f["protein"])
+        )
+    }
+  end
+
+  # Estimate a comparison serving for a few packaged foods even when
+  # no recipe accepts them. This never grants a role in the planner.
+  defp comparison(%{"off_categories" => cats, "unit" => unit, "name" => name} = f) do
+    cond do
+      name =~ ~r/surgel|congel|preparat|impasto|crudo|cuocere|polvere|concentrat/iu -> {nil, nil}
+      unit == "ml" and "en:juices-and-nectars" in cats -> {nil, 150}
+      unit == "g" and "en:chocolates" in cats -> {nil, 20}
+      unit == "g" and "en:biscuits-and-crackers" in cats -> {nil, 30}
+      unit == "g" and "en:breads" in cats and name =~ ~r/^pane\b/iu -> {nil, 50}
+      unit == "g" and "en:breakfast-cereals" in cats and f["kcal"] >= 300 -> {nil, 40}
+      true -> {nil, nil}
+    end
+  end
+
+  defp comparison(_), do: {nil, nil}
+
+  def describe(f, info, price \\ nil) do
+    {m, q} =
+      Map.get_lazy(@pilot, f["id"], fn ->
+        if is_nil(info.role), do: comparison(f), else: {method(info.role), serving(f, info)}
+      end)
+
+    recipes =
+      for r <- Templates.all(),
+          {role, label} <- info.roles,
+          Keyword.has_key?(r.roles, role),
+          Templates.accepts?(r.id, role, label),
+          uniq: true,
+          do: r.id
+
+    matches =
+      for {{a, b}, n} <- Pairings.table(%{}),
+          n >= 2,
+          info.family in [a, b],
+          do: if(a == info.family, do: b, else: a)
+
+    %{
+      portion: q,
+      per_portion: scale(f, q),
+      per_energy: if(is_number(f["kcal"]) and f["kcal"] > 0, do: scale(f, 10000 / f["kcal"])),
+      basis:
+        cond do
+          info.role in @dry -> "a secco"
+          f["weight_basis"] == "drained" or is_number(f["drained_g"]) -> "sgocciolato"
+          f["weight_basis"] == "pulp" -> "polpa"
+          m in [:ready, :heat] -> "pronto"
+          true -> "come venduto"
+        end,
+      protein: source(f, info.role),
+      practice: practice(m),
+      prices: prices(f, q, price),
+      recipes: recipes,
+      pairs: Enum.sort(matches),
+      added:
+        Regex.match?(
+          ~r/\b(zucchero|saccarosio|sciroppo di glucosio|sugar)\b/iu,
+          f["ingredients"] || ""
+        ),
+      functions:
+        Regex.scan(
+          ~r/\b(emulsionant[ei]|addensant[ei]|conservant[ei]|antiossidant[ei]|stabilizzant[ei]|colorant[ei]|acidificant[ei])\b/iu,
+          f["ingredients"] || ""
+        )
+        |> Enum.map(&hd/1)
+        |> Enum.uniq()
+    }
+  end
+end
