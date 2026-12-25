@@ -269,6 +269,16 @@ defmodule Dispensa.IdeasTest do
 
     {other, _} = put.("es-154125")
     refute Ideas.idea?(other)
+
+    # Chosen with the pantry alone, its seasoning stays optional with that brand.
+    pantry = %{"steps" => ["Se li hai, usa anche: aglio. Altrimenti saltali."]}
+    body = put_in(body, ["weeks", @week, "meals", "0-dinner", "pantry"], pantry)
+
+    for {new, kept} <- [{hd(others), pantry}, {"es-154125", nil}] do
+      items = recipe["items"] |> Map.delete(polenta) |> Map.put(new, 65)
+      body = Dishes.put(body, @today, "dinner", items, foods, body["recipes"])
+      assert Kitchen.meals(body, @week)["0-dinner"]["pantry"] == kept
+    end
   end
 
   test "a week has some ideas, each of them once, and keeps its recipes", ctx do

@@ -27,11 +27,13 @@ defmodule Dispensa.Dishes do
 
       true ->
         base = recipes[meal["id"]] || %{}
-        # Another brand in a dish of the book of ideas leaves its name and steps.
+        # Another brand in a dish of the book of ideas leaves its name and steps,
+        # also those written for what is at home.
         idea = if slot in ~w(lunch dinner), do: Ideas.change(base, before, items, foods)
         recipe = idea || compose(items, slot, foods, base)
         body = keep(body, recipe)
-        meal = %{"id" => recipe["id"], "items" => items, "pin" => pin}
+        kept = if idea, do: Map.take(meal, ["pantry"]), else: %{}
+        meal = Map.merge(kept, %{"id" => recipe["id"], "items" => items, "pin" => pin})
 
         body
         |> Kitchen.put_meal(date, slot, meal, Map.put(recipes, recipe["id"], recipe))
