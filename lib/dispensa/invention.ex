@@ -21,6 +21,7 @@ defmodule Dispensa.Invention do
     Bands,
     Barcode,
     Consultation,
+    Finder,
     Greens,
     Kitchen,
     Offers,
@@ -52,12 +53,27 @@ defmodule Dispensa.Invention do
   @saved 60
   @unsuitable "Non ho ricevuto piatti adatti. Riprova, o scrivi da cosa vuoi partire."
 
-  # Products that make a dish almost alone, or complete one with no cooking.
-  @ready ~w(patty strips soy_burger microwave_burger falafel slices smoked_tofu herb_tofu
-            ready_tofu stewed_legume curry vegetable_stew seasoned_vegetable seasoned_mushrooms
-            ready_vegetable grain warm_grain warm_rice curry_rice quinoa_mix warm_potatoes gnocchi
-            flatbread wrap ready_soup soup ready_meal marinara hummus pesto)a
-  @staples ~w(pasta rice couscous)a
+  # The share of each band among the products to buy. Without it a long list of
+  # burgers or soups leaves no place for chickpeas. A band with few products
+  # leaves its places to the others.
+  @share %{"P" => 32, "V" => 24, "B" => 18, "U" => 14, "T" => 12}
+  # Longer than any dish of the model, such as beans to soak overnight.
+  @longest 240
+  # Every kitchen has one oil in the list, and a bottle is not an idea.
+  @not_ideas ~w(oil)a
+  # Products for each word of the person, and words that name no food.
+  @per_word 8
+  @written 48
+  @talk ~w(alla alle allo agli anche ancora altra altre altri altro avrei bello bene buona buono
+           casa cena come cosa cose cucina della delle dello degli dammi dieci dopo ecco fare
+           fresca fresche freschi fresco goloso golosa grammi grande idea idee invece leggera
+           leggero magari meno mangiare manca minuti molta molto nella nello niente nuova nuovo
+           ogni oggi parti pasto pero piatti piatto piccolo piacciono piace pochi poca poco
+           posso pranzo prima primo pronta pronte pronti pronto proponi proponimi proteine
+           quale qualche qualcosa quella quello questa questo ricetta saporito secondo semplice
+           senza solo sono stasera tanta tanto terzo troppa troppo tutta tutti tutto usare uso
+           vegana vegane vegani vegano vegetale vegetali veloce veloci vorrei voglia)
+
   # Pieces that share one tray: opening it opens all of them.
   @tray ~w(patty strips soy_burger microwave_burger falafel slices)a
 
@@ -192,7 +208,8 @@ defmodule Dispensa.Invention do
   def reply(scope, body, meal) do
     # A dish that is being corrected keeps its products, whatever the time is now.
     named = for m <- body["messages"], d <- m["dishes"] || [], {id, _} <- d["items"], do: id
-    offered = offered(Map.put(meal, :named, named))
+    said = for %{"role" => "user", "text" => text} <- body["messages"], do: text
+    offered = offered(Map.merge(meal, %{named: named, said: said}))
     first? = not Enum.any?(body["messages"], & &1["dishes"])
 
     with true <- Talk.waiting?(body),
@@ -461,46 +478,154 @@ defmodule Dispensa.Invention do
   end
 
   @doc """
-  The products the model can use, by id. First all that is at home, then what
-  the person loves, the Vemondo line, ready products, plain pasta and rice,
-  vegetables, from the shops of the person. Who has time finds the fresh ones of
-  the month before the ready products, who is in a hurry only the prepared ones.
+  The products the model can use, by id. First all that is at home, then the
+  dishes being corrected, what the person writes, what they love and the Vemondo
+  line. The places left are shared among the bands of a plate, in the shops of
+  the person: one product for each family, then other kinds of the same family,
+  then other brands. Among equals the turn changes with the meal, so that no
+  product is left out for good.
+
+  Who is in a hurry finds only prepared vegetables, who has time also the fresh
+  ones of the month. What the person writes is looked for in every shop, unless
+  they buy only in some.
   """
   def offered(%{body: body, foods: foods, stock: stock, home: home} = meal) do
     allowed = allowed(body, foods)
-    shops = body["stores"]["preferred"] || []
-    named = meal[:named] || []
 
-    rank = fn id, food, info, home? ->
-      cond do
-        home? -> 0
-        id in named -> 1
-        true -> rank(food, info, body["ratings"][id], shops, meal)
-      end
-    end
-
-    candidates =
+    products =
       for {id, food} <- foods,
           {:home, home?} <- [home: (stock[id] || 0) > 0],
           home? or (not home and is_nil(food["duplicate_of"])),
           allowed.(id, food, home?),
-          info = Bands.info(food),
-          rank = rank.(id, food, info, home?),
-          do: {rank, info.role, id, food}
+          do: {id, food, Bands.info(food), home?}
 
-    # One of each kind in turn, so that a long list of soups does not leave out
-    # the burgers.
-    candidates
-    |> Enum.group_by(fn {rank, role, _, _} -> {rank, rank > 0 && role} end)
-    |> Enum.flat_map(fn {{rank, _}, list} ->
-      list
-      |> Enum.sort_by(&elem(&1, 2))
-      |> Enum.with_index(fn {_, _, id, food}, i -> {rank, i, id, food} end)
-    end)
-    |> Enum.sort_by(fn {rank, i, id, _} -> {rank, i, id} end)
+    {at_home, others} = Enum.split_with(products, &elem(&1, 3))
+    turn = &:erlang.phash2({meal.date, meal.slot, &1})
+    first = MapSet.new((meal[:named] || []) ++ written(others, meal, turn))
+    {asked, others} = Enum.split_with(others, fn {id, _, _, _} -> id in first end)
+
+    {loved, others} =
+      others
+      |> Enum.filter(fn {_, food, info, _} -> near?(food, info, meal) end)
+      |> Enum.split_with(fn {id, food, _, _} ->
+        (body["ratings"][id] || 0) >= 4 or vemondo?(food)
+      end)
+
+    others = Enum.filter(others, fn {_, food, info, _} -> idea?(food, info, meal) end)
+
+    loved = Enum.sort_by(loved, fn {id, _, _, _} -> {-(body["ratings"][id] || 0), id} end)
+
+    (Enum.sort_by(at_home, &elem(&1, 0)) ++ asked ++ loved ++ in_turn(others, turn))
     |> Enum.take(@most)
-    |> Map.new(fn {_, _, id, food} -> {id, food} end)
+    |> Map.new(fn {id, food, _, _} -> {id, food} end)
   end
+
+  # In the shops of the person, for a main meal, and no peeling in a hurry.
+  defp near?(food, info, meal) do
+    shops = meal.body["stores"]["preferred"] || []
+
+    not Stores.outside?(food, shops) and info.band != "C" and
+      not (Greens.kind(food, info) == :fresh and Greens.hurry?(meal.minutes))
+  end
+
+  # Whether a product nobody asked for is worth buying for this dish.
+  defp idea?(food, info, meal) do
+    info.eligible and Plates.role?(info.role) and info.role not in @not_ideas and
+      (is_nil(Greens.kind(food, info)) or Season.in_season?(food, info, meal.date.month)) and
+      in_time?(food, info, meal.minutes)
+  end
+
+  # The minutes of a product are for its usual cut: a cook with less time dices
+  # the potatoes. Farro in ten minutes or beans to soak are out of reach.
+  @margin 10
+  defp in_time?(food, info, minutes) do
+    limit = if is_integer(minutes), do: max(minutes, 15) + @margin, else: @longest
+    Plates.minutes(food, info) <= limit
+  end
+
+  defp vemondo?(food), do: String.downcase("#{food["brand"]}") =~ "vemondo"
+
+  # The bands take turns according to their share.
+  defp in_turn(products, turn) do
+    products
+    |> Enum.group_by(fn {_, _, info, _} -> info.band end)
+    |> Enum.flat_map(fn {band, list} ->
+      list
+      |> varied(turn)
+      |> Enum.with_index(1)
+      |> Enum.map(fn {product, i} -> {i / @share[band], band, product} end)
+    end)
+    |> Enum.sort_by(fn {place, band, _} -> {place, band} end)
+    |> Enum.map(&elem(&1, 2))
+  end
+
+  # All the fresh vegetables of the month, which nobody finds in a hurry. Then one
+  # product for each family before a second one, one for each kind before a brand.
+  defp varied(products, turn) do
+    {fresh, others} =
+      Enum.split_with(products, fn {_, food, info, _} -> Greens.kind(food, info) == :fresh end)
+
+    others =
+      others
+      |> alternate(fn {_, _, info, _} -> {info.role, info.label} end, turn)
+      |> Enum.group_by(fn {{_, _, info, _}, _} -> info.family end)
+      |> Enum.flat_map(fn {family, list} ->
+        list
+        |> Enum.sort_by(fn {{id, food, _, _}, i} -> {i, food["estimated"] == true, turn.(id)} end)
+        |> Enum.with_index(fn {product, _}, i -> {i, turn.(family), product} end)
+      end)
+      |> Enum.sort_by(fn {i, family, {id, _, _, _}} -> {i, family, id} end)
+      |> Enum.map(&elem(&1, 2))
+
+    Enum.sort_by(fresh, &elem(&1, 0)) ++ others
+  end
+
+  # Each product with its place among those of the same kind.
+  defp alternate(products, kind, turn) do
+    products
+    |> Enum.group_by(kind)
+    |> Enum.flat_map(fn {_, list} ->
+      list
+      |> Enum.sort_by(fn {id, food, _, _} -> {food["estimated"] == true, turn.(id)} end)
+      |> Enum.with_index()
+    end)
+  end
+
+  # The products named by the person, whatever their shop. The kind of a product
+  # counts before its commercial name: «ceci» are chickpeas, then pasta with them.
+  defp written(products, meal, turn) do
+    shops = meal.body["stores"]["preferred"] || []
+
+    words =
+      for text <- Enum.take(meal[:said] || [], -6),
+          word <- Finder.words(text),
+          String.length(word) > 3,
+          word not in @talk,
+          uniq: true,
+          do: word
+
+    # The last words count more, in a long conversation.
+    for word <- Enum.reverse(words),
+        root = Finder.stem(word) || word,
+        {_, id} <-
+          products
+          |> Enum.flat_map(fn {id, food, info, _} ->
+            kind? = names?("#{info.label} #{info.family}", root)
+
+            if kind? or names?("#{food["name"]} #{food["brand"]}", root),
+              do: [{{not kind?, Stores.outside?(food, shops), turn.(id)}, id}],
+              else: []
+          end)
+          |> Enum.sort()
+          |> Enum.take(@per_word),
+        uniq: true do
+      id
+    end
+    |> Enum.take(@written)
+  end
+
+  defp names?(text, root),
+    do: Enum.any?(Finder.words(text), &((Finder.stem(&1) || &1) == root))
 
   # What the person bought and described is in their kitchen, not in the shared
   # catalogue: it can be used, on their request, if the ingredients are written
@@ -512,25 +637,6 @@ defmodule Dispensa.Invention do
   end
 
   defp usable?(id, food, _), do: Planner.suggestible_food?(id, food)
-
-  defp rank(food, info, vote, shops, meal) do
-    near? = shops == [] or food["store"] == "Base" or Stores.preferred?(food, shops)
-    hurry? = Greens.hurry?(meal.minutes)
-    greens = Greens.kind(food, info)
-
-    cond do
-      not near? -> nil
-      info.band == "C" -> nil
-      hurry? and greens == :fresh -> nil
-      is_integer(vote) and vote >= 4 -> 1
-      String.downcase("#{food["brand"]}") =~ "vemondo" -> 2
-      greens != nil and not Season.in_season?(food, info, meal.date.month) -> nil
-      greens == :fresh -> 3
-      info.role in @staples and food["store"] == "Base" -> 3
-      greens == :prepared or info.role in @ready -> if(hurry?, do: 3, else: 4)
-      true -> nil
-    end
-  end
 
   # ----------------------------------------------------------------- facts
 

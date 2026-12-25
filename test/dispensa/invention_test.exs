@@ -320,14 +320,17 @@ defmodule Dispensa.InventionTest do
 
   test "little time brings prepared vegetables, more time fresh ones first" do
     role = fn {_, food} -> Dispensa.Bands.info(food).role end
+    greens = fn {_, food} -> Dispensa.Greens.kind(food, Dispensa.Bands.info(food)) end
+    bagged? = &(greens.(&1) == :prepared)
     fresh = ~w(fr-cavolo-nero fr-broccoli fr-radicchio fr-lattuga patate)
-    prepared = ~w(insalata tg-bonduelle-ratatouille)
+    # Any brand will do: they take turns.
+    prepared? = fn list, roles -> Enum.any?(list, &(role.(&1) in roles and bagged?.(&1))) end
     offered = fn minutes, changes -> Invention.offered(%{meal(changes) | minutes: minutes}) end
 
     for minutes <- [5, 15] do
       list = offered.(minutes, %{})
       for id <- fresh, do: refute(is_map_key(list, id), id)
-      for id <- prepared, do: assert(is_map_key(list, id), id)
+      for roles <- [~w(salad leaves)a, [:vegetable_stew]], do: assert(prepared?.(list, roles))
       assert Enum.any?(list, &(role.(&1) == :frozen_vegetable))
       # What is already at home stays: the person may ask for it.
       assert is_map_key(offered.(minutes, %{"stock" => %{"fr-broccoli" => 300}}), "fr-broccoli")
@@ -335,7 +338,8 @@ defmodule Dispensa.InventionTest do
 
     for minutes <- [30, nil] do
       list = offered.(minutes, %{})
-      for id <- fresh ++ prepared, do: assert(is_map_key(list, id), id)
+      for id <- fresh, do: assert(is_map_key(list, id), id)
+      for roles <- [~w(salad leaves)a, [:vegetable_stew]], do: assert(prepared?.(list, roles))
       # In December there are no fresh courgettes.
       refute is_map_key(list, "fr-zucchine")
     end
@@ -348,12 +352,60 @@ defmodule Dispensa.InventionTest do
     assert is_map_key(named, "fr-broccoli")
 
     simulate(invents())
-    {:ok, _} = Invention.reply(:home, asked(), %{meal() | minutes: 30})
+    stock = %{"tofu-affumicato" => 360, "sedanini" => 500, "insalata" => 100}
+    calm = %{meal(%{"stock" => stock}) | minutes: 30}
+    {:ok, _} = Invention.reply(:home, asked(), calm)
     facts = Jason.decode!(hd(request()["input"])["content"])
     assert facts["tempo"] == "con calma"
     line = &Enum.find(facts["prodotti"], fn line -> String.starts_with?(line, &1 <> " |") end)
     assert line.("fr-broccoli") =~ "| fresca |"
     assert line.("insalata") =~ "| pronta |"
+  end
+
+  test "every kind of food in the shops has a place, and brands take turns" do
+    shops = ~w(Esselunga KoRo Lidl Tigros)
+    meal = put_in(meal(%{"stock" => %{}}).body["stores"], %{"preferred" => shops})
+    offered = fn day -> Invention.offered(%{meal | minutes: 30, date: Date.add(@today, day)}) end
+    first = offered.(0)
+    families = for {_, food} <- first, uniq: true, do: Dispensa.Bands.info(food).family
+
+    for family <-
+          ~w(ceci fagioli lenticchie edamame lupini tofu tempeh pane) ++
+            ["pasta di legumi", "cous cous", "tahina", "semi"],
+        do: assert(family in families, family)
+
+    # No band takes the places of the others.
+    bands = Enum.frequencies_by(first, fn {_, food} -> Dispensa.Bands.info(food).band end)
+    for band <- ~w(P V B T U), do: assert(bands[band] in 20..100, band)
+
+    # The same meal keeps its list, while other days bring other products.
+    assert offered.(0) == first
+    week = for day <- 0..6, id <- Map.keys(offered.(day)), uniq: true, do: id
+    assert length(week) > map_size(first) * 1.4
+  end
+
+  test "a product written by the person is looked for in the whole catalogue" do
+    meal = put_in(meal().body["stores"], %{"preferred" => ["Lidl"], "strict" => false})
+    seitan? = fn {_, food} -> food["name"] =~ ~r/seitan/i end
+    outside? = fn {_, food} -> Dispensa.Stores.outside?(food, ["Lidl"]) end
+    refute meal |> Invention.offered() |> Enum.any?(&(seitan?.(&1) and outside?.(&1)))
+
+    said = Map.put(meal, :said, ["Vorrei qualcosa di veloce con il seitan"])
+    found = Enum.filter(Invention.offered(said), &(seitan?.(&1) and outside?.(&1)))
+    assert length(found) in 1..8
+
+    # Not against the shops, the votes or the pantry they asked to respect.
+    strict = put_in(said.body["stores"]["strict"], true)
+    refute strict |> Invention.offered() |> Enum.any?(&(seitan?.(&1) and outside?.(&1)))
+    refute %{said | home: true} |> Invention.offered() |> Enum.any?(seitan?)
+    [{id, _} | _] = found
+    refute is_map_key(Invention.offered(put_in(said.body["ratings"], %{id => 1})), id)
+
+    # It works from the first message of the conversation.
+    simulate(invents())
+    {:ok, _} = Invention.reply(:home, asked("Parti dal seitan"), meal)
+    facts = Jason.decode!(hd(request()["input"])["content"])
+    assert Enum.any?(facts["prodotti"], &(&1 =~ ~r/seitan/i))
   end
 
   test "a saved dish waits for another meal, inside the rules of the person" do
