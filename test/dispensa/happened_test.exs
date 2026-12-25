@@ -184,4 +184,132 @@ defmodule Dispensa.HappenedTest do
     assert [%{type: type}] = read("comprato pesche 35 pezzi", ctx)
     assert type != :weight
   end
+
+  @focaccelle %{
+    "id" => "my-focaccelle",
+    "manual_only" => true,
+    "name" => "Focaccelle con olio di oliva",
+    "brand" => "Marca di prova",
+    "store" => "Altro",
+    "unit" => "g",
+    "pack" => 33,
+    "ingredients" => "farina",
+    "kcal" => 346,
+    "protein" => 7.5,
+    "carbs" => 40.6,
+    "fat" => 16.2,
+    "barcode" => "80417927"
+  }
+
+  defp with_mine(ctx) do
+    mine = %{@focaccelle["id"] => @focaccelle}
+    %{ctx | foods: Map.merge(ctx.foods, mine), body: Map.put(ctx.body, "foods", mine)}
+  end
+
+  test "a product saved by the person beats a common serving with a similar name", %{ctx: ctx} do
+    assert [%{name: "Focaccia", source: "stima"}] = read("2 focaccelle", ctx)
+    mine = with_mine(ctx)
+
+    for {line, qty} <- [
+          {"2 focaccelle", 66},
+          {"focaccelle", 33},
+          {"ho mangiato 40 g di focaccelle", 40}
+        ] do
+      assert [%{food: "my-focaccelle", qty: ^qty, source: "scheda"}] = read(line, mine), line
+    end
+
+    # The generic name still means the generic food.
+    assert [%{name: "Focaccia", source: "stima"}] = read("focaccia", mine)
+  end
+
+  test "a barcode in the sentence names its product and is never a quantity", %{ctx: ctx} do
+    assert [%{type: :unknown, code: "80417927"}] = read("80417927", ctx)
+    mine = with_mine(ctx)
+    assert [%{food: "my-focaccelle", qty: 33}] = read("80417927", mine)
+    assert [%{food: "my-focaccelle", qty: 66}] = read("2 x 80417927", mine)
+    assert [%{type: :bought, food: "my-focaccelle", qty: 66}] = read("comprato 2 80417927", mine)
+
+    assert [%{type: :food, food: "off-8001300610816"}] = read("8 001300 610816", ctx)
+
+    # A number of packs beside the groups is not a part of the code.
+    ctx = put_in(ctx.foods["off-8001300610816"]["pack"], 160)
+
+    for line <- ["comprato 2 8 001300 610816", "comprato 8 001300 610816 x 2"] do
+      assert [%{type: :bought, food: "off-8001300610816", qty: 320}] = read(line, ctx)
+    end
+
+    # A wrong check digit is not a barcode.
+    assert [] = read("80417928", ctx)
+  end
+
+  test "the product chosen for one entry keeps the others", %{ctx: ctx} do
+    mine = with_mine(ctx)
+    swaps = %{0 => {"my-focaccelle", 66}}
+    read = Happened.read("pizza e una birra", mine, swaps: swaps)
+    assert [%{n: 0, food: "my-focaccelle", qty: 66}, %{n: 1, name: "Birra"}] = read.items
+    assert read.slot == nil
+  end
+
+  test "a chosen product keeps what was done with it", %{ctx: ctx} do
+    mine = with_mine(ctx)
+    swaps = %{0 => {"my-focaccelle", 66}}
+    item = &hd(Happened.read(&1, &2, swaps: swaps).items)
+
+    # The product was missing, then it has been saved and has a name.
+    for ctx <- [mine, put_in(mine.foods["my-focaccelle"]["name"], "Altro nome")] do
+      assert %{type: :bought, food: "my-focaccelle", qty: 66} =
+               item.("comprato 2 focaccelle", ctx)
+
+      assert %{type: :list, food: "my-focaccelle"} = item.("compra 80417927", ctx)
+      assert %{type: :food, food: nil, qty: nil} = item.("a cena fuori, 2 focaccelle", ctx)
+    end
+  end
+
+  test "a barcode goes on the shopping list or on a meal out like a name", %{ctx: ctx} do
+    for word <- ["compra", "manca"] do
+      assert [%{type: :list, food: "off-8001300610816"}] = read("#{word} 8001300610816", ctx)
+    end
+
+    assert [%{type: :unknown, mode: :list}] = read("compra 80417927", ctx)
+
+    assert [%{type: :food, food: nil, qty: nil, base: base}] =
+             read("a cena fuori, 8001300610816", ctx)
+
+    assert base["kcal"] > 0
+  end
+
+  test "what is bought is counted in packs" do
+    assert Happened.packs("comprato 2 tofu", %{"pack" => 180}) == 360
+    assert Happened.packs("comprato 100 g di tofu", %{"pack" => 180}) == 100
+    # With no weight on the pack a serving is not a guess to put in the pantry.
+    assert Happened.packs("comprato 2 zurkaburka", %{"pack" => nil}) == nil
+    boxed = %{"pack" => nil, "barcode" => "8001300610816"}
+    assert Happened.packs("comprato 2 zurkaburka 150 g", boxed) == 300
+    # The pulp is weighed all together.
+    pulp = Map.put(boxed, "weight_basis", "pulp")
+    assert Happened.packs("comprato due zurkaburka 155 g di polpa", pulp) == 155
+    assert Happened.packs("comprato 2 zurkaburka 180 g", %{"pack" => 200}) == 360
+  end
+
+  test "a product chosen for a meal out replaces its description", %{ctx: ctx} do
+    swaps = %{1 => {"off-8001300610816", 100}}
+    read = &Happened.read("ieri a cena fuori, zurkaburka", ctx, &1)
+
+    assert [%{type: :out}, %{type: :unknown}] = read.([]).items
+    assert [%{type: :food, n: 1, food: nil}] = read.(swaps: swaps).items
+
+    # The first product, once saved, is known by its name. The second stays.
+    saved = %{"name" => "Zurkaburka", "unit" => "g", "kcal" => 200, "protein" => 5}
+    saved = Map.merge(saved, %{"id" => "my-z", "carbs" => 30, "fat" => 5, "pack" => nil})
+    ctx = put_in(ctx.foods["my-z"], saved)
+    two = "ieri a cena fuori, zurkaburka e gurraburka"
+
+    assert [%{type: :food, n: 1, name: "Zurkaburka"}, %{type: :unknown, n: 2}] =
+             Happened.read(two, ctx, swaps: %{1 => {"my-z", 50}}).items
+  end
+
+  test "every entry keeps its own amount", %{ctx: ctx} do
+    assert [%{type: :unknown, clause: clause}, _] = read("2 zurkaburka e una birra", ctx)
+    assert Happened.serving(clause, %{"unit" => "g", "pack" => 33}) == 66
+  end
 end
