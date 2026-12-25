@@ -9,7 +9,11 @@ defmodule Dispensa.Taste do
   * A vote on a dish speaks a little for the other dishes that combine its
     two main products, and less for those made with the same technique.
   * A dish logged in the last two weeks can wait, more so if it was recent.
+  * A vote on a product speaks a little for the others of its family: who likes
+    one falafel may like another brand.
   """
+  alias Dispensa.Bands
+
   @days 14
   @pair 0.8
   @technique 0.5
@@ -18,7 +22,7 @@ defmodule Dispensa.Taste do
   @again 1.6
   @again_technique 0.4
 
-  @none %{pairs: %{}, techniques: %{}, eaten: []}
+  @none %{pairs: %{}, techniques: %{}, families: %{}, eaten: []}
 
   def none, do: @none
 
@@ -35,15 +39,28 @@ defmodule Dispensa.Taste do
     %{
       pairs: average(votes, &main_pair(&1["items"], foods)),
       techniques: average(votes, & &1["template"]),
+      families: families(body, foods),
       eaten: eaten(body, known, Date.from_iso8601!(week))
     }
+  end
+
+  @doc "How much each family of products appeals, from -1 to 1, by the votes on them."
+  def families(body, foods) do
+    votes =
+      for {id, vote} <- body["ratings"] || %{},
+          vote in 1..5,
+          food = foods[id],
+          is_map(food),
+          do: {food, (vote - 3) / 2}
+
+    average(votes, &Bands.info(&1).family)
   end
 
   # One vote moves the estimate only part of the way. Several votes that
   # agree approach the full value, and opposite ones cancel out.
   defp average(votes, key) do
     votes
-    |> Enum.group_by(fn {recipe, _} -> key.(recipe) end, &elem(&1, 1))
+    |> Enum.group_by(fn {voted, _} -> key.(voted) end, &elem(&1, 1))
     |> Map.delete(nil)
     |> Map.new(fn {k, values} -> {k, Enum.sum(values) / (length(values) + 1)} end)
   end

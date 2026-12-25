@@ -84,6 +84,8 @@ Nella scheda di un prodotto ci sono i valori, il voto e **Usa per intero**. Con 
 
 In **Prodotti** si cerca per nome, marca o codice a barre nel catalogo, tra i propri e nell’archivio di Open Food Facts. I voti sono cinque: **Mai**, **Solo se serve**, **Ogni tanto**, **Spesso**, **Preferito**. «Mai» toglie il prodotto dai pasti ancora da mangiare e dalle proposte future. Anche i piatti si votano, dalla loro scheda.
 
+**Ti ispira?**, in cima a Prodotti, mostra un prodotto alla volta da votare in fretta: a destra **Mi ispira** (vale «Spesso»), a sinistra **Non mi ispira** (vale «Solo se serve»), in alto **Assolutamente sì** (vale «Preferito»). Ci sono anche i pulsanti, le frecce della tastiera e **Annulla**. **Salta** non lascia un voto e il prodotto torna dopo 30 giorni. Compaiono solo prodotti dei tuoi negozi o in casa, senza voto e che si mangiano così come sono: non olio, passata, pasta secca o farine. Si parte da un prodotto per ogni tipo. I tipi che ti ispirano tornano prima con altre marche, gli altri dopo. Il codice è in [deck.ex](lib/dispensa/deck.ex).
+
 **Mai provati, adatti al tuo piano** ordina i prodotti vegani senza voto e senza scorte, rispettando le esclusioni del piano. I prodotti esclusi restano consultabili con la ricerca. Il calcolo è locale:
 
 | Criterio | Peso | Come si calcola |

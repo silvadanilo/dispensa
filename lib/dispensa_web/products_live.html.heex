@@ -44,6 +44,15 @@
     </nav>
   </header>
 
+  <.link :if={@counts != %{}} navigate="/ispira" class="row inspire-link">
+    <.icon name="star" size={28} />
+    <span class="text">
+      <b>Ti ispira?</b>
+      <small>Vota i prodotti in fretta, uno alla volta</small>
+    </span>
+    <.icon name="next" size={20} />
+  </.link>
+
   <section :if={@best != []} aria-label="Mai provati, adatti al tuo piano">
     <h2 class="section-title plain">Mai provati, adatti al tuo piano</h2>
     <button

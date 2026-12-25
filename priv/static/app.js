@@ -1089,9 +1089,106 @@ const Voice = {
   }
 }
 
+// Cards to vote: right, left or up. The buttons and the arrow keys do the same.
+const Swipe = {
+  mounted() {
+    this.drag = null
+    this.id = this.el.dataset.id
+    this.root = this.el.closest('.inspire')
+    this.onDown = event => {
+      if (event.button || this.busy || this.drag || event.target.closest('button, a')) return
+      const card = this.card()
+      if (!card?.contains(event.target)) return
+      this.drag = {card, id: event.pointerId, x: event.clientX, y: event.clientY, dx: 0, dy: 0, at: performance.now()}
+      card.classList.add('dragging')
+      try { card.setPointerCapture(event.pointerId) } catch {}
+    }
+    this.onMove = event => {
+      const d = this.drag
+      if (!d || event.pointerId !== d.id) return
+      d.dx = event.clientX - d.x
+      d.dy = event.clientY - d.y
+      // Down means nothing: the card resists.
+      const y = d.dy > 0 ? d.dy * .25 : d.dy
+      d.card.style.transform = `translate(${d.dx}px,${y}px) rotate(${d.dx / 22}deg)`
+      this.stamp(d.card, this.way(d), Math.min(1, Math.max(Math.abs(d.dx), -d.dy) / 90))
+    }
+    this.onUp = event => {
+      const d = this.drag
+      if (!d || event.pointerId !== d.id) return
+      this.drag = null
+      d.card.classList.remove('dragging')
+      const way = this.way(d)
+      const length = way === 'up' ? -d.dy : Math.abs(d.dx)
+      const fast = length / Math.max(performance.now() - d.at, 1) > .35
+      if (event.type === 'pointerup' && way && (length > 90 || (length > 35 && fast))) this.send(way)
+      else this.reset(d.card)
+    }
+    this.onButton = event => {
+      const button = event.target.closest('[data-swipe]')
+      if (button) this.send(button.dataset.swipe)
+    }
+    this.onKey = event => {
+      const way = {ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up'}[event.key]
+      if (!way || event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+      if (document.querySelector('.sheet') || event.target.closest?.('input, textarea, select')) return
+      event.preventDefault()
+      this.send(way)
+    }
+    this.el.addEventListener('pointerdown', this.onDown)
+    this.el.addEventListener('pointermove', this.onMove)
+    this.el.addEventListener('pointerup', this.onUp)
+    this.el.addEventListener('pointercancel', this.onUp)
+    this.root.addEventListener('click', this.onButton)
+    document.addEventListener('keydown', this.onKey)
+  },
+  updated() {
+    if (this.id === this.el.dataset.id) return
+    this.id = this.el.dataset.id
+    this.free()
+  },
+  reconnected() { this.free() },
+  destroyed() {
+    clearTimeout(this.timer)
+    this.root.removeEventListener('click', this.onButton)
+    document.removeEventListener('keydown', this.onKey)
+  },
+  card() { return this.el.querySelector('.card[data-place="0"]') },
+  way({dx, dy}) {
+    if (Math.max(Math.abs(dx), -dy) < 12) return null
+    return -dy > Math.abs(dx) ? 'up' : dx > 0 ? 'right' : 'left'
+  },
+  stamp(card, way, strength) {
+    for (const [name, to] of [['yes', 'right'], ['no', 'left'], ['best', 'up']])
+      card.querySelector(`.stamp.${name}`).style.opacity = way === to ? strength : 0
+  },
+  reset(card) {
+    if (!card) return
+    card.style.transform = ''
+    this.stamp(card, null, 0)
+  },
+  free() {
+    clearTimeout(this.timer)
+    this.busy = false
+    this.reset(this.card())
+  },
+  // The card leaves at once. If the vote is not saved it comes back.
+  send(dir) {
+    const card = this.card()
+    if (this.busy || this.drag || !card) return
+    this.busy = true
+    haptic()
+    this.stamp(card, dir, 1)
+    const out = {left: 'translate(-130%,0) rotate(-14deg)', right: 'translate(130%,0) rotate(14deg)', up: 'translate(0,-140%)', skip: 'translate(0,60%) scale(.8)'}
+    card.style.transform = out[dir]
+    setTimeout(() => this.pushEvent('swipe', {id: this.el.dataset.id, dir}), still() ? 0 : 150)
+    this.timer = setTimeout(() => this.free(), 4000)
+  }
+}
+
 const liveSocket = new LiveView.LiveSocket("/live", Phoenix.Socket, {
   params:{_csrf_token:csrf},
-  hooks:{Shell, Track, Chart, Chat, Voice, RecipeTimer, ThemePicker, Capture:window.DispensaCapture, PackScan:window.DispensaPackScan}
+  hooks:{Shell, Swipe, Track, Chart, Chat, Voice, RecipeTimer, ThemePicker, Capture:window.DispensaCapture, PackScan:window.DispensaPackScan}
 })
 liveSocket.connect()
 document.addEventListener('click', event => {
