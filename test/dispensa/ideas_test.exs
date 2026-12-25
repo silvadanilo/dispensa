@@ -1,0 +1,144 @@
+defmodule Dispensa.IdeasTest do
+  use ExUnit.Case, async: false
+
+  alias Dispensa.{Bands, Barcode, Dishes, Ideas, Kitchen, Kitchens, Planner}
+
+  @today ~D[2027-01-11]
+  @week "2027-01-11"
+  @shops ~w(Esselunga KoRo Lidl Tigros)
+
+  setup_all do
+    %{foods: Kitchen.catalog("catalog"), recipes: Kitchen.catalog("recipes")}
+  end
+
+  defp body(changes \\ %{}) do
+    Kitchen.initial()
+    |> Kitchens.planned(%{"stores" => @shops}, @today, Kitchens.fields())
+    |> Map.merge(changes)
+  end
+
+  defp ideas(body, foods, opts \\ %{}) do
+    {recipes, votes} = Ideas.candidates(body, foods, Map.merge(%{month: 1}, opts))
+    {Map.new(recipes, fn {_, r} -> {r["template"], r} end), votes}
+  end
+
+  test "every idea is vegan, complete and made of products the menus may use", %{foods: foods} do
+    ideas = Ideas.all()
+    assert length(Enum.uniq_by(ideas, & &1["id"])) == length(ideas)
+
+    for idea <- ideas do
+      texts = [idea["name"], idea["why"] | idea["seasoning"] ++ idea["steps"]]
+      refute Enum.any?(texts, &Barcode.blocked?/1), idea["name"]
+      assert "idea-" <> _ = idea["id"]
+      assert idea["minutes"] in 5..30
+      assert idea["steps"] != []
+
+      for %{"id" => id, "g" => grams} <- idea["items"] do
+        assert Planner.suggestible_food?(id, foods[id]), "#{idea["name"]}: #{id}"
+        assert Bands.info(foods[id]).eligible, "#{idea["name"]}: #{id}"
+        assert grams > 0
+      end
+
+      items = Map.new(idea["items"], &{&1["id"], &1["g"]})
+      assert round(Planner.totals(foods, items).kcal) in 400..950, idea["name"]
+    end
+  end
+
+  test "a product without a known shop gives way to one that can be found", %{foods: foods} do
+    {ideas, _} = ideas(body(), foods)
+    kebab = ideas["idea-kebab-vegetale-piadina"]["items"]
+    # The book names one whose shop nobody knows.
+    refute is_map_key(kebab, "off-7649990821887")
+
+    for {_, r} <- ideas, {id, _} <- r["items"], do: refute(foods[id]["store"] == "Altro")
+
+    # At home it is found.
+    {ideas, _} = ideas(body(%{"stock" => %{"off-7649990821887" => 160}}), foods)
+    assert is_map_key(ideas["idea-kebab-vegetale-piadina"]["items"], "off-7649990821887")
+  end
+
+  test "votes, strict shops and an empty pantry are respected", %{foods: foods} do
+    never = %{"cotolette-vemondo" => 1, "fr-cavolo-cappuccio" => 1}
+    {ideas, _} = ideas(body(%{"ratings" => never}), foods)
+    for {_, r} <- ideas, {id, _} <- r["items"], do: refute(is_map_key(never, id))
+    # Nothing else is a cabbage: the idea stays out.
+    refute is_map_key(ideas, "idea-kebab-vegetale-piadina")
+    assert is_map_key(ideas, "idea-pinsa-bianca-porri-stufati-cotoletta-strisce")
+
+    stores = %{"preferred" => ["Lidl"], "strict" => true}
+    {ideas, _} = ideas(body(%{"stores" => stores}), foods)
+    for {_, r} <- ideas, {id, _} <- r["items"], do: assert(foods[id]["store"] in ["Lidl", "Base"])
+
+    assert {none, _} = ideas(body(), foods, %{home: true, stock: %{}})
+    assert none == %{}
+  end
+
+  test "a vote belongs to the idea, whatever the brands", %{foods: foods} do
+    {ideas, _} = ideas(body(), foods)
+    recipe = ideas["idea-kebab-vegetale-piadina"]
+    old = %{recipe | "id" => "idea-kebab-vegetale-piadina-altra"}
+    voted = &%{"recipes" => %{old["id"] => old}, "recipe_ratings" => %{old["id"] => &1}}
+
+    assert {_, votes} = ideas(body(voted.(5)), foods)
+    assert votes == %{recipe["id"] => 5}
+
+    {ideas, _} = ideas(body(voted.(1)), foods)
+    refute is_map_key(ideas, recipe["template"])
+  end
+
+  test "another brand keeps the dish, another food makes a new one", %{foods: foods} do
+    {ideas, _} = ideas(body(), foods)
+    recipe = ideas["idea-polenta-lenticchie-funghi-trifolati"]
+    polenta = "off-8002330008833"
+    opts = %{month: 1, stock: %{}, home: false}
+
+    assert [_, _ | _] =
+             others = Ideas.alternatives(recipe, recipe["items"], polenta, body(), foods, opts)
+
+    assert Enum.all?(others, &(Bands.info(foods[&1]).family == "polenta"))
+    refute polenta in others
+    assert foods[hd(others)]["store"] != "Altro"
+
+    body =
+      put_in(body(%{"recipes" => %{recipe["id"] => recipe}}), ["weeks", @week], %{
+        "meals" => %{"0-dinner" => %{"id" => recipe["id"], "items" => recipe["items"]}}
+      })
+
+    put = fn new ->
+      items = recipe["items"] |> Map.delete(polenta) |> Map.put(new, 65)
+      body = Dishes.put(body, @today, "dinner", items, foods, body["recipes"])
+      {body["recipes"][Kitchen.meals(body, @week)["0-dinner"]["id"]], items}
+    end
+
+    {same, items} = put.(hd(others))
+    assert same["name"] == recipe["name"]
+    assert same["steps"] == recipe["steps"]
+    assert same["items"] == items
+    refute same["id"] == recipe["id"]
+    refute is_map_key(same, "proposed")
+
+    {other, _} = put.("es-154125")
+    refute Ideas.idea?(other)
+  end
+
+  test "a week has some ideas, each of them once, and keeps its recipes", ctx do
+    body = put_in(body(), ["weeks", @week], %{"meals" => %{}, "modes" => %{}, "seed" => 1})
+    settings = Application.fetch_env!(:dispensa, Dispensa.Menu)
+    on_exit(fn -> Application.put_env(:dispensa, Dispensa.Menu, settings) end)
+    # The search of the app: the short one of the tests depends on chance.
+    Application.put_env(:dispensa, Dispensa.Menu, [])
+
+    body = Kitchen.fill_missing(body, @week, ctx.foods, ctx.recipes, @today)
+
+    ideas =
+      for {key, meal} <- Kitchen.meals(body, @week),
+          recipe = body["recipes"][meal["id"]],
+          Ideas.idea?(recipe) do
+        assert String.ends_with?(key, ["lunch", "dinner"])
+        recipe["template"]
+      end
+
+    assert length(ideas) in 2..5
+    assert Enum.uniq(ideas) == ideas
+  end
+end

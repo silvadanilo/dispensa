@@ -11,6 +11,7 @@ defmodule Dispensa.Kitchen do
     Costs,
     DynamicRecipes,
     Extras,
+    Ideas,
     Invention,
     Menu,
     Pairings,
@@ -792,9 +793,11 @@ defmodule Dispensa.Kitchen do
 
     # The dishes invented with the assistant that the person wants again.
     {invented, votes} = Invention.liked(body)
+    {ideas, idea_votes} = Ideas.candidates(body, usable, opts)
+    votes = Map.merge(votes, idea_votes)
 
     {Map.put(opts, :recipe_ratings, Map.merge(opts[:recipe_ratings] || %{}, votes)),
-     Map.merge(recipes, invented)}
+     recipes |> Map.merge(invented) |> Map.merge(ideas)}
   end
 
   defp single(groups),

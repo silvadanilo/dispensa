@@ -4,7 +4,7 @@ defmodule Dispensa.Dishes do
   quantity corrected, something added. The same products keep the same dish;
   other products make another one, with its own name, time and votes.
   """
-  alias Dispensa.{Bands, DynamicRecipes, Kitchen, Planner, Plates, Product}
+  alias Dispensa.{Bands, DynamicRecipes, Ideas, Kitchen, Planner, Plates, Product}
 
   @doc """
   Save `items` as the dish of a slot. It stays there unless `pin: false`. A
@@ -26,7 +26,10 @@ defmodule Dispensa.Dishes do
         Kitchen.put_meal(body, date, slot, meal, recipes)
 
       true ->
-        recipe = compose(items, slot, foods, recipes[meal["id"]] || %{})
+        base = recipes[meal["id"]] || %{}
+        # Another brand in a dish of the book of ideas leaves its name and steps.
+        idea = if slot in ~w(lunch dinner), do: Ideas.change(base, before, items, foods)
+        recipe = idea || compose(items, slot, foods, base)
         body = keep(body, recipe)
         meal = %{"id" => recipe["id"], "items" => items, "pin" => pin}
 

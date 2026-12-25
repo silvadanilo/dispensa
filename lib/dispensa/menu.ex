@@ -27,6 +27,7 @@ defmodule Dispensa.Menu do
     Bands,
     Costs,
     Greens,
+    Ideas,
     MealKind,
     Pairings,
     Planner,
@@ -97,10 +98,14 @@ defmodule Dispensa.Menu do
   # How often a product may come back in the main meals of a week, how many
   # different proteins, vegetables and bases are expected.
   @variety %{
-    "bassa" => %{max: 4, p: 4, v: 4, b: 3, breakfast: 1, snack: 1, recipes: 1},
-    "media" => %{max: 3, p: 5, v: 5, b: 4, breakfast: 3, snack: 2, recipes: 2},
-    "alta" => %{max: 2, p: 7, v: 7, b: 5, breakfast: 4, snack: 3, recipes: 3}
+    "bassa" => %{max: 4, p: 4, v: 4, b: 3, breakfast: 1, snack: 1, recipes: 1, ideas: 2},
+    "media" => %{max: 3, p: 5, v: 5, b: 4, breakfast: 3, snack: 2, recipes: 2, ideas: 3},
+    "alta" => %{max: 2, p: 7, v: 7, b: 5, breakfast: 4, snack: 3, recipes: 3, ideas: 4}
   }
+
+  # What a week without one of its dishes from the book of ideas misses: enough
+  # for the two or three products that only that dish needs.
+  @idea 30.0
 
   def shares, do: @shares
 
@@ -276,6 +281,7 @@ defmodule Dispensa.Menu do
         whole_by_id: whole_by_id,
         by_id: by_id,
         sides: sides,
+        ideas: count_ideas(whole),
         wished: wished(opts.wishes, pieces),
         avoided: avoided(ctx, all)
       })
@@ -392,7 +398,7 @@ defmodule Dispensa.Menu do
       found =
         cond do
           dish = whole[id] ->
-            %{dish: dish.id, pieces: nil, keys: [r["original_id"] || id]}
+            %{dish: dish.id, pieces: nil, keys: [dish_id(r)]}
 
           pieces != nil ->
             %{dish: nil, pieces: pieces, keys: [id, kind(pieces)]}
@@ -739,6 +745,9 @@ defmodule Dispensa.Menu do
         }
   end
 
+  # A dish of the book is the same one with other brands on the plate.
+  defp dish_id(r), do: if(Ideas.idea?(r), do: r["template"], else: r["original_id"] || r["id"])
+
   defp servings(ctx, r, ratio) do
     home = if ctx.opts.home, do: ctx.opts.stock
 
@@ -765,7 +774,7 @@ defmodule Dispensa.Menu do
         do:
           Map.merge(base, %{
             id: r["id"],
-            dish: r["original_id"] || r["id"],
+            dish: dish_id(r),
             kind: r["template"],
             parts: parts,
             sum: sum,
@@ -826,8 +835,17 @@ defmodule Dispensa.Menu do
 
     base - 0.8 * (r["fit"] || 0) + reward(vote) - 2 * learned +
       if(gluten and ctx.opts.gluten, do: 0.9, else: 0.0) +
-      min(r["total"] || 20, 60) / 25 - if(not main and in_turn?(ctx, r), do: 3.5, else: 0.0)
+      min(r["total"] || 20, 60) / 25 - turn(ctx, r, main)
   end
+
+  # The book of ideas would always open at the page with the fewest products.
+  # Who changes one meal compares dishes, and has no week to vary.
+  defp turn(%{opts: %{requested: [_]}}, _, true), do: 0.0
+
+  defp turn(ctx, r, true),
+    do: if(Ideas.idea?(r) and in_turn?(ctx, r), do: @idea / 2, else: 0.0)
+
+  defp turn(ctx, r, _), do: if(in_turn?(ctx, r), do: 3.5, else: 0.0)
 
   # Without a reason to choose, breakfast would be bread and peanut butter all
   # year long. Every week a third of the techniques goes first.
@@ -839,6 +857,16 @@ defmodule Dispensa.Menu do
   defp reward(3), do: 0.5
   defp reward(2), do: 6.0
   defp reward(_), do: 0.0
+
+  defp count_ideas(whole) do
+    for {n, dishes} <- whole,
+        rem(n, 2) == 1,
+        %{id: "idea-" <> _ = id} <- Tuple.to_list(dishes),
+        uniq: true do
+      id
+    end
+    |> length()
+  end
 
   # The families that stand for the dish when comparing it with its neighbours.
   defp shape(ctx, parts) do
@@ -1623,27 +1651,30 @@ defmodule Dispensa.Menu do
 
     once = if ctx.mirror == %{}, do: 1, else: 2
 
-    {repeated, b_count, s_count} =
+    {repeated, b_count, s_count, ideas} =
       :maps.fold(
         fn
-          # An invented dish is one precise dish: once a week, or one dinner that is
+          # An invented dish, or an idea, is one precise dish: once a week, or one dinner that is
           # also the next lunch. The others the person likes come before a repeat.
-          {:main, "my-" <> _}, n, {rep, bc, sc} when n > once ->
-            {rep + 40.0 * (n - once), bc, sc}
+          {:main, "my-" <> _}, n, {rep, bc, sc, is} when n > once ->
+            {rep + 40.0 * (n - once), bc, sc, is}
 
-          {:main, _}, n, {rep, bc, sc} ->
-            {if(n > 1, do: rep + 6.0 * (n - 1) * (n - 1), else: rep), bc, sc}
+          {:main, "idea-" <> _}, n, {rep, bc, sc, is} ->
+            {rep + 40.0 * max(n - once, 0), bc, sc, is + 1}
 
-          {0, _}, n, {rep, bc, sc} ->
-            {if(n > often, do: rep + 2.0 * (n - often) * (n - often), else: rep), bc + 1, sc}
+          {:main, _}, n, {rep, bc, sc, is} ->
+            {if(n > 1, do: rep + 6.0 * (n - 1) * (n - 1), else: rep), bc, sc, is}
 
-          {2, _}, n, {rep, bc, sc} ->
-            {if(n > often, do: rep + 2.0 * (n - often) * (n - often), else: rep), bc, sc + 1}
+          {0, _}, n, {rep, bc, sc, is} ->
+            {if(n > often, do: rep + 2.0 * (n - often) * (n - often), else: rep), bc + 1, sc, is}
 
-          _, n, {rep, bc, sc} ->
-            {if(n > often, do: rep + 2.0 * (n - often) * (n - often), else: rep), bc, sc}
+          {2, _}, n, {rep, bc, sc, is} ->
+            {if(n > often, do: rep + 2.0 * (n - often) * (n - often), else: rep), bc, sc + 1, is}
+
+          _, n, {rep, bc, sc, is} ->
+            {if(n > often, do: rep + 2.0 * (n - often) * (n - often), else: rep), bc, sc, is}
         end,
-        {0.0, 0, 0},
+        {0.0, 0, 0, 0},
         dishes
       )
 
@@ -1654,6 +1685,7 @@ defmodule Dispensa.Menu do
           5.0 * max(rules.v * part - map_size(fam.v), 0) +
           4.0 * max(rules.b * part - map_size(fam.b), 0) +
           12.0 * max(rules.recipes * part - wholes, 0) +
+          @idea * max(min(rules.ideas, ctx.ideas) * part - ideas, 0) +
           part * forgotten(ctx.favourites, dishes) +
           14.0 * max(rules.breakfast * part - max(b_count, 1), 0) +
           14.0 * max(rules.snack * part - max(s_count, 1), 0)
@@ -1706,7 +1738,7 @@ defmodule Dispensa.Menu do
     if meal.pieces do
       0.0
     else
-      Taste.recent(ctx.taste, meal.dish, nil, div(n, 4)) * 2
+      Taste.recent(ctx.taste, meal.dish, meal.dish, div(n, 4)) * 2
     end
   end
 
