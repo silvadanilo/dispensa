@@ -17,6 +17,7 @@ defmodule Dispensa.Portions do
   }
   # Units used in the original recipes (one wrap, one bar, one burger).
   @unit Map.merge(@fixed, %{
+          "off-80417927" => 33,
           "barretta" => 55,
           "piadina" => 100,
           "ld-piadina" => 120,
@@ -113,6 +114,7 @@ defmodule Dispensa.Portions do
   Smaller pieces, such as two 90 g slices of tofu, count as a single pack.
   """
   def whole_pack(%{"manual_only" => true, "archive" => true}), do: nil
+  def whole_pack(%{"id" => "off-80417927"}), do: nil
 
   def whole_pack(%{"roles" => [[role, _]]}) when role in ["grated", "gazpacho", "mini_cake"],
     do: nil

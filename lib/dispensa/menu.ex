@@ -380,7 +380,7 @@ defmodule Dispensa.Menu do
   # the pieces or the recipe that make them. When they are many they take turns:
   # the first is worth a few products more, the others come if they fit.
   @favourites 3
-  @worth %{first: 60.0, others: 16.0, often: 9.0}
+  @worth %{first: 75.0, others: 16.0, often: 9.0}
   defp favourites(ctx, free) do
     main = Enum.filter(free, &(rem(&1, 2) == 1))
     whole = for n <- main, dish <- Tuple.to_list(ctx.whole[n]), into: %{}, do: {dish.id, dish}
@@ -1399,11 +1399,13 @@ defmodule Dispensa.Menu do
       home: home,
       expiry: opts.expiries[id],
       pack: i.piece,
+      retail: if(food["whole_pieces"], do: pack || i.piece, else: i.piece),
       shop: shop,
       buy:
         if(MapSet.member?(opts.familiar, id), do: 7.0, else: 10.0) +
           if(how == :out, do: 22.0, else: 0.0) +
-          if(ctx.foods[id]["estimated"], do: 1.5, else: 0.0) +
+          if(ctx.foods[id]["estimated"], do: 1.5, else: 0.0) -
+          Dispensa.FoodProfile.bonus(food, i.role) +
           if(Season.in_season?(ctx.foods[id], i, opts.month), do: 0.0, else: 5.0),
       price: opts.prices[id],
       keeps: keeps,
@@ -1417,6 +1419,8 @@ defmodule Dispensa.Menu do
         if(is_map_key(opts.use_soon, id), do: -12.0, else: 0.0) -
           if(home > 0, do: urgency(opts.expiries[id], opts), else: 0.0),
       vote: vote,
+      # Without a vote, those on the other products of the family count a little.
+      leaning: if(vote, do: 0.0, else: Map.get(ctx.taste[:families] || %{}, i.family, 0.0)),
       turn: turn,
       # Times in a week after which anything is dull: the same banana morning
       # and afternoon, or hummus at every meal. Oil and drinks are not noticed.
@@ -1441,6 +1445,10 @@ defmodule Dispensa.Menu do
   defp urgency(nil, _), do: 0.0
   defp urgency(expiry, opts), do: max(0.0, 6.0 - 1.5 * max(expiry - opts.first_day, 0))
 
+  # The votes on a family count well below a direct one, worth 7 points at the
+  # first serving, and only once: they help to choose, not to repeat.
+  @leaning 3.0
+
   # Buying, opening and finishing one product across the week. `uses` are
   # sorted by meal.
   defp food_cost(_, []), do: {0.0, nil, 0}
@@ -1456,7 +1464,7 @@ defmodule Dispensa.Menu do
 
     {bought, shop, price} =
       if buy > 0.01 do
-        packs = if facts.pack, do: packs(buy, facts.pack), else: 1
+        packs = if facts.retail, do: packs(buy, facts.retail), else: 1
         {facts.buy + 1.4 * packs, facts.shop, price(facts, packs, buy)}
       else
         {0.0, nil, 0}
@@ -1466,8 +1474,8 @@ defmodule Dispensa.Menu do
     stock = if home > 0, do: -facts.reward * min(need / home, 1.0), else: 0.0
     often = if facts.most, do: 4.0 * square(max(mains - facts.most, 0)), else: 0.0
 
-    {bought + waste + stock + facts.soon + liking(facts.vote, times) + often + dull - facts.turn,
-     shop, price}
+    {bought + waste + stock + facts.soon + liking(facts.vote, times) + often + dull - facts.turn -
+       @leaning * facts.leaning, shop, price}
   end
 
   defp used([{n, q}], need, times, mains), do: {need + q, times + 1, mains + rem(n, 2), n}
@@ -1484,7 +1492,7 @@ defmodule Dispensa.Menu do
   defp price(%{price: nil}, _, _), do: 0
 
   defp price(facts, packs, buy),
-    do: Dispensa.Costs.total(facts.price, packs * (facts.pack || buy)) || 0
+    do: Dispensa.Costs.total(facts.price, packs * (facts.retail || buy)) || 0
 
   # The first time counts most: who asks for tempeh often expects to see it.
   defp liking(nil, _), do: 0.0

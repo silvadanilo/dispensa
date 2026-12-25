@@ -190,12 +190,13 @@ defmodule Dispensa.Offers do
   # What a product can be called: name, brand, kind.
   defp text(food) do
     info = Bands.info(food)
-    # "Farina per pizza" makes pan bread here. A search for a pizza should
-    # still find the actual dish, not every plate with that flour.
+    # "Per pizza" describes a possible use of flour or sauce, not the dish.
     name = plain(food["name"])
 
     name =
-      if info.role == :pan_bread, do: String.replace(name, ~r/\bper pizz[ae]\b/u, ""), else: name
+      if info.role in [:pan_bread, :ready_sauce, :sauce],
+        do: String.replace(name, ~r/\bper pizz[ae]\b/u, ""),
+        else: name
 
     name <> " " <> plain("#{food["brand"]} #{info.label} #{info.family}")
   end

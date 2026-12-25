@@ -30,7 +30,7 @@ defmodule Dispensa.Discovery.ArchiveRecovery do
   def read(item, raw, words, opts \\ []) do
     {raw, photo_unit} = ArchivePhotos.with_table(raw, item["code"])
     label = Barcode.draft(raw, item["code"])
-    texts = raw |> panels() |> Enum.reject(&garbled?(&1, raw, words))
+    texts = raw |> panels() |> Enum.reject(&garbled?(&1, raw, Keyword.get(opts, :legible, words)))
     text = List.first(texts) || ""
 
     name = ArchivePhotos.name(item["code"], raw["last_modified_t"]) || name(item, raw, text)
@@ -38,7 +38,7 @@ defmodule Dispensa.Discovery.ArchiveRecovery do
     measured = if match?({:ok, _, _}, nutrition), do: elem(nutrition, 1), else: %{}
     unit = photo_unit(photo_unit, label) || unit(raw, label, measured, name || "", text)
     photo = ArchivePhotos.claim(item["code"], raw["last_modified_t"])
-    vegan = vegan(name || "", item["brand"] || label["brand"], texts, raw, words, photo)
+    vegan = vegan(name || "", item["brand"] || label["brand"], texts, raw, words, photo, opts)
 
     form =
       if Keyword.get(opts, :form, true),
@@ -97,8 +97,9 @@ defmodule Dispensa.Discovery.ArchiveRecovery do
 
   # These rules read or tidy the source. Every other rule keeps the card out
   # of the menus, because part of it is a deduction or an unlisted recipe.
+  # A missing unit is the exception: the owner reads those tables as grams.
   defp plain do
-    ~w(panel_words vegan_label vegan_mark vegan_name vegan_photo additives trace_only named_plant
+    ~w(unit_deduced unit_family panel_words reviewed_panel vegan_label vegan_mark vegan_name vegan_photo additives trace_only named_plant
        oil_basis name_from_panel photo_table)a
   end
 
@@ -611,7 +612,11 @@ defmodule Dispensa.Discovery.ArchiveRecovery do
   defp other_recipe?(name, texts),
     do: name =~ @pulse and texts != [] and not Enum.any?(texts, &(&1 =~ @pulses))
 
-  defp vegan(name, brand, texts, raw, words, photo) do
+  # Only the offline, revision-matched ingredient review allows generic flavourings
+  # and variable-origin emulsifiers. A review is never itself a vegan label.
+  @plant_basis ~r/\b(?:farin[ae]|frumento|grano|semol[ao]|mais|ris[oa]|orzo|avena|cereali|soia|soja|tofu|tempeh|legumi|ceci|lenticchie|fagioli|piselli|verdure|ortaggi|pomodor[oi]|patat[ae]|olio di (?:palma|girasole|semi|oliva)|olive|frutta|mela|mele|pera|pere|pesca|aranc[ie]\w*|limon[ei]|nocciole|mandorl[ae]|cacao|arachidi|sesamo|semi|uva|cocco|wheat|flour|oats|soy|rice|potatoes|farine|blé|maïs|riz|weizenmehl|reis|vegetale)\b/iu
+  @remaining_doubts ~r/\b(?:vitamin[ae]?\s*d3?|colecalciferolo|lanolin\w*|enzim\w*|mieli|polline|coadiuvant\w*|grassi animali|olio di pesce|collagen\w*|animal fat|milchzucker|kumelk|insett\w*|acheta|tenebrio)\b/iu
+  defp vegan(name, brand, texts, raw, words, photo, opts) do
     labels = List.wrap(raw["labels_tags"])
     tags = List.wrap(raw["ingredients_analysis_tags"])
     claimed = "en:vegan" in labels
@@ -652,6 +657,12 @@ defmodule Dispensa.Discovery.ArchiveRecovery do
 
       flagged ->
         {:error, :animal_allergen}
+
+      Keyword.get(opts, :reviewed_panel) == true and texts != [] and
+        hd(texts) == tidy(raw["ingredients_text"]) and
+        not Enum.any?(texts, &Regex.match?(@remaining_doubts, core(&1))) and
+          (claimed or Enum.any?(texts, &Regex.match?(@plant_basis, core(&1)))) ->
+        {:ok, %{"evidence" => "ingredients"}, [:reviewed_panel], []}
 
       texts != [] ->
         listed(texts, claimed, raw, words)

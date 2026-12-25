@@ -50,7 +50,11 @@ defmodule Dispensa.Breakfasts do
     powder: {~w(protein_powder)a, 1},
     bar: {~w(bar)a, 2},
     cookies: {~w(cookies biscuit)a, 1},
-    dessert: {~w(plant_dessert)a, 2}
+    dessert: {~w(plant_dessert)a, 2},
+    ice_cream: {~w(ice_cream)a, 2},
+    pastry: {~w(pastry)a, 2},
+    candy: {~w(candy)a, 1},
+    shake: {~w(shake)a, 1}
   }
 
   # Grams or millilitres for an adult who eats about 2,400 kcal a day.
@@ -89,9 +93,15 @@ defmodule Dispensa.Breakfasts do
     {"snack", "succo", 2, juice: 150, nuts: 18},
     {"snack", "pane-salato", 4, bread: 45, spread: 30, tomato: 80},
     {"snack", "biscotti", 1, cookies: 25, drink: 200},
-    {"snack", "dessert", 1, dessert: 125, fruit: 110}
+    {"snack", "dessert", 1, dessert: 125, fruit: 110},
+    {"snack", "gelato", 2, ice_cream: 90, fruit: 110},
+    {"snack", "dolce-forno", 1, pastry: 50, fruit: 130},
+    {"snack", "caramelle", 1, fruit: 150, candy: 10},
+    {"snack", "shake", 2, drink: 250, shake: 30}
   ]
   @per_pattern 10
+  # The sweet of the day can wait: it counts the same after dinner.
+  @after_dinner "Va bene anche come dolce dopo cena."
   @proteins ~w(yogurt drink cereal toast bread dessert bar)a
 
   @doc "Roles that can be a piece of a breakfast or a snack."
@@ -372,13 +382,18 @@ defmodule Dispensa.Breakfasts do
   end
 
   # Bars are eaten as they are sold.
+  defp serving({:bread, %{food: %{"id" => "off-80417927"}}, grams}),
+    do: {"off-80417927", if(grams > 50, do: 66, else: 33)}
+
   defp serving({:bar, %{food: %{"pack" => pack} = food}, _}) when is_number(pack) and pack <= 80,
     do: {food["id"], trunc(pack)}
 
   defp serving({_, %{food: food}, grams}), do: {food["id"], grams}
 
   defp whole(recipe, chosen) do
-    case for {piece, o, _} <- chosen, piece in [:bar, :mini_cake], do: o.food["id"] do
+    case for {piece, o, _} <- chosen,
+             piece in [:bar, :mini_cake] or o.food["id"] == "off-80417927",
+             do: o.food["id"] do
       [] -> recipe
       ids -> Map.put(recipe, "whole", ids)
     end
@@ -532,6 +547,8 @@ defmodule Dispensa.Breakfasts do
 
   defp word(role, label) when role in ~w(jam compote)a,
     do: String.replace(label, ~r/ (extra|spalmabile)\b/u, "")
+
+  defp word(:bread, "focaccelle"), do: "focaccelle"
 
   defp word(role, label) when role in ~w(bread sweet_bread)a do
     cond do
@@ -757,7 +774,27 @@ defmodule Dispensa.Breakfasts do
 
   defp write("dessert", p) do
     {"#{p.dessert} con #{p.fruit}",
-     [PantryInstructions.fruit(p.fruit), "Servi il dessert con la frutta."]}
+     [PantryInstructions.fruit(p.fruit), "Servi il dessert con la frutta.", @after_dinner]}
+  end
+
+  defp write("gelato", p) do
+    {"#{p.ice_cream} con #{p.fruit}",
+     [PantryInstructions.fruit(p.fruit), "Servi il #{p.ice_cream} con la frutta.", @after_dinner]}
+  end
+
+  defp write("dolce-forno", p) do
+    {"#{p.pastry} e #{p.fruit}",
+     [PantryInstructions.fruit(p.fruit), "Servi con una porzione di #{p.pastry}.", @after_dinner]}
+  end
+
+  defp write("caramelle", p) do
+    {"#{p.fruit} e #{p.candy}",
+     [PantryInstructions.fruit(p.fruit), "Chiudi con qualche caramella.", @after_dinner]}
+  end
+
+  defp write("shake", p) do
+    {"#{p.shake} con #{p.drink}",
+     ["Versa la #{p.drink} fredda in uno shaker, unisci la polvere e agita bene."]}
   end
 
   defp prepare_raw("carote"), do: "Lava e spunta le carote, poi tagliale a bastoncini."

@@ -63,13 +63,20 @@ defmodule Dispensa.Discovery.ArchivePhotos do
     revision = raw["last_modified_t"]
 
     case @tables[code] do
-      %{"revision" => ^revision, "values" => values, "unit" => unit} ->
+      %{"revision" => ^revision, "values" => values, "unit" => unit} = read ->
         table = Map.new(values, fn {key, value} -> {Map.fetch!(@fields, key), value} end)
-        {Map.put(raw, "nutriments", table), unit}
+        {raw |> Map.put("nutriments", table) |> with_pack(read["pack"], unit), unit}
 
       _ ->
         {raw, nil}
     end
+  end
+
+  # The net weight printed beside the table, where the card has none.
+  defp with_pack(raw, pack, unit) do
+    if is_number(pack) and raw["quantity"] in [nil, ""],
+      do: Map.put(raw, "quantity", "#{pack} #{unit}"),
+      else: raw
   end
 
   @doc "Address of the picture on the Open Food Facts servers."

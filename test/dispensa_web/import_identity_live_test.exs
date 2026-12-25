@@ -18,7 +18,7 @@ defmodule DispensaWeb.ImportIdentityLiveTest do
     if context[:index_only] do
       candidate = %{
         "barcode" => @ean,
-        "name" => "Crema Fantasia Prova",
+        "name" => context[:candidate_name] || "Crema Fantasia Prova",
         "brand" => "Prova",
         "store" => "Lidl",
         "source" => "https://example.test/crema"
@@ -226,6 +226,7 @@ defmodule DispensaWeb.ImportIdentityLiveTest do
     assert body()["stock"] == %{}
   end
 
+  @tag index_only: true, candidate_name: "Tofu Bio Naturale"
   test "raw alternatives require an explicit choice before selecting a nutritional variant", %{
     view: v
   } do

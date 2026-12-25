@@ -60,6 +60,7 @@ Tutto è nella stessa unità. Un prodotto in più da comprare vale 10 punti.
 | Verdura e frutta | Solo sotto i 400 g al giorno indicati dall’OMS. |
 | Confezioni | Prodotti diversi, confezioni, prezzo se il piano ha un budget, deperibili che restano aperti, scadenze vicine. |
 | Gusto | Abbinamenti, voti ai prodotti e ai piatti, gusti detti nella consulenza. Ogni gusto trovato nei negozi arriva in tavola almeno una volta. Una delle 90 combinazioni note vale 6 punti in più dei suoi abbinamenti. |
+| Prodotti simili a quelli votati | Un prodotto senza voto guadagna o perde fino a 3 punti secondo la media dei voti dati alla sua famiglia, per esempio i falafel. Un solo voto vale al massimo la metà. Un voto diretto «Spesso» ne vale 7 e sostituisce questa stima. |
 | Prodotti preferiti | Oltre al voto normale, la prima presenza di un prodotto con voto 5 vale fino a 48 punti. Altri due preferiti possono valere 16 punti ciascuno. Le ripetizioni mantengono il peso ordinario. |
 | Piatti preferiti | La settimana che dimentica un piatto votato «Preferito» paga 60 punti, circa quanto due prodotti comprati fuori dai negozi preferiti. Con più preferiti il seme ne sceglie tre: il primo vale 60 punti, gli altri 16. Un piatto «Spesso» ne vale 9. Il condimento può cambiare. Valgono anche i piatti di **Inventa un piatto**: quelli salvati e non ancora votati contano come «Spesso». Restano interi, con le dosi scelte fra quelle sensate per ogni prodotto ([Plates](../lib/dispensa/plates.ex)). |
 | Varietà | Stessa proteina, verdura o base in due pasti vicini, stesso piatto due volte, quante volte torna una famiglia. Il piano sceglie tra bassa, media e alta. |
@@ -208,9 +209,22 @@ Regola del proprietario, 24 dicembre 2026: se sulla confezione c’è scritto ch
 
 La scritta non dice però che cosa farne in cucina. Il ruolo viene dal nome riconosciuto da [ArchiveForms.labelled](../lib/dispensa/discovery/archive_forms.ex) e i valori devono rientrare nei limiti di quel ruolo. Sono passati ai menù **183 prodotti** che prima si potevano solo registrare: 155 dei 7.072 riletti e 28 che erano già in catalogo con il solo marchio. Sono soprattutto pasta di legumi, taralli e cracker, sughi e ragù vegetali, maionesi, seitan, tofu, burger, affettati, bevande vegetali e barrette. Nessun prodotto è uscito dal catalogo o dai menù.
 
-Altri 1.399 prodotti con la scritta restano a mano: per 935 l’unità o un valore è dedotto e non letto, per 464 il nome non corrisponde a un ruolo dei menù (gelati, dolci, proteine in polvere, zuppe da preparare).
+Restavano a mano altri 1.399 prodotti con la scritta. Con le [regole del giorno dopo](#grammi-dedotti-e-piatti-pronti-nei-menù) sono scesi a 1.139.
 
 Senza la lista completa, tutti questi prodotti restano fuori quando il piano evita un ingrediente qualsiasi. Per 176 su 183 il negozio non è noto: con dei negozi preferiti compaiono soprattutto se li hai in casa, li voti o li chiedi.
+
+### Grammi dedotti e piatti pronti nei menù
+
+Regole del proprietario, 25 dicembre 2026. Sono passati ai menù altri **500 prodotti**, 321 dei quali con l’unità dedotta:
+
+- **Unità mancante: grammi.** La scheda continua a dire che l’unità è dedotta, ma questo non esclude più dai menù. Le altre deduzioni, come le fibre contate nei carboidrati, sì. Una bevanda in grammi resta a mano.
+- **Peso della confezione mancante: non esclude.** Il motore propone una porzione, per esempio 75 g di burger, e la spesa la fai tu.
+- **Gnocchi e piadine** hanno un loro ruolo e i loro limiti: gnocchi 110–200 kcal e almeno 20 g di carboidrati, piadine 210–390 kcal e almeno 30 g. Un burger ha almeno 7 g di proteine, altrimenti resta a mano.
+- **Gelati, cornetti e dolci da forno, caramelle, shake** sono una merenda: 90, 50, 10 e 30 g, con frutta o con una bevanda. Per i primi tre e per i dessert la ricetta aggiunge «Va bene anche come dolce dopo cena». Non fanno mai parte di un pranzo o di una cena.
+
+[ArchiveForms.finished](../lib/dispensa/discovery/archive_forms.ex) riconosce il prodotto dal nome della cosa che si mangia: «Gnocchi al ragù», «Hamburger rolls» e «Preparato per gelato» non passano. Se i valori non rientrano nei limiti del ruolo, il prodotto resta a mano. La fotografia della confezione ha corretto anche la scheda della piadina integrale La Biologica: OFF dichiara 4,75 g di sale, l’etichetta 1,91 g.
+
+Nelle settimane simulate calorie e proteine restano in linea con l’obiettivo e i dolci compaiono circa una volta a settimana. Con il gazpacho votato «Preferito» il sale medio sale da 3,35 a 3,53 g al giorno. Per 440 prodotti su 500 il negozio non è noto: per vederli spesso conviene votarli o metterli in casa.
 
 ### Scelte del proprietario
 
@@ -225,7 +239,7 @@ Il 24 dicembre 2026 il proprietario ha riletto l’elenco delle 3.016 schede e h
 
 Delle 2.078 schede ancora fuori, 1.278 hanno un solo ostacolo fra questi: solo il tag vegano generico (520), energia incoerente (195), valori assenti (183), respinte a mano (125), nome assente o illeggibile (105), unità sconosciuta (62), sale, massa o base impossibili (88). Le altre hanno più ostacoli insieme oppure cause più rare.
 
-`verify_off.exs` ha trovato un piatto per tutti i 151 nuovi prodotti dei menù e per i 183 aggiunti con la scritta sulla confezione. Il numero di piatti possibili non dice quanto spesso un prodotto compaia in una settimana.
+`verify_off.exs` ha trovato un piatto per tutti i 151 nuovi prodotti dei menù e per i 183 aggiunti con la scritta sulla confezione e per i 500 del 25 dicembre. Il numero di piatti possibili non dice quanto spesso un prodotto compaia in una settimana.
 
 ## Prodotti e abbinamenti nuovi
 

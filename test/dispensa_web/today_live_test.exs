@@ -530,7 +530,9 @@ defmodule DispensaWeb.TodayLiveTest do
     view |> element("#idee button", "Guarda anche con qualcosa da comprare") |> render_click()
     render_async(view, 20_000)
     assert has_element?(view, "#piatti-shop .idea", "Da comprare")
-    assert Enum.all?(names.(), &(&1 =~ ~r/pizz|piadipizza/i))
+    # A burger «alla pizzaiola» says it too, on its label.
+    assert Enum.all?(names.(), &(&1 =~ ~r/pizz|piadipizza|burger/i))
+    assert Enum.count(names.(), &(&1 =~ ~r/pizz|piadipizza/i)) >= 2
 
     # What another device finished is not offered any more.
     search(view, "tofu affumicato")

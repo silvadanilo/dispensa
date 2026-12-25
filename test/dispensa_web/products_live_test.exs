@@ -36,6 +36,18 @@ defmodule DispensaWeb.ProductsLiveTest do
     |> LazyHTML.attribute("phx-value-id")
   end
 
+  test "the reviewed retail pack opens the portion comparison without changing stock", %{
+    conn: conn
+  } do
+    ready()
+    before = body()
+    view = conn |> open() |> search("focaccelle")
+    view |> element(".row[phx-value-id=off-80417927]") |> render_click()
+    assert has_element?(view, "#profilo-alimento", "33 g")
+    assert has_element?(view, "#profilo-alimento", "20 g di proteine")
+    assert body()["stock"] == before["stock"]
+  end
+
   @entry %{
     "name" => "Hummus di prova",
     "brand" => "Casa",
@@ -408,7 +420,7 @@ defmodule DispensaWeb.ProductsLiveTest do
 
     foods = Discovery.current().foods
 
-    assert Stores.counts(foods)["MD"] == 82
+    assert Stores.counts(foods)["MD"] == 128
 
     assert [%{"barcode" => "4058094300502"} = food] =
              Enum.filter(Map.values(foods), &(&1["barcode"] == "4058094300502"))

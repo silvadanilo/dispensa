@@ -160,6 +160,7 @@
     <.product_sheet
       :if={@sheet == "product" and is_map_key(@foods, @product || "")}
       id={@product}
+      today={@today}
       body={@body}
       foods={@foods}
       uses={Board.uses(assigns, @product)}

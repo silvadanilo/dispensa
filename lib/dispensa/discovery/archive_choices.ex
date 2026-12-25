@@ -45,6 +45,40 @@ defmodule Dispensa.Discovery.ArchiveChoices do
   def choices, do: @choices
   def references, do: @references
 
+  # Single-ingredient foods in the separately reviewed Italian snapshot.
+  # Only these exact revisions lack the entire primary panel.
+  @simple %{
+    "2100024006694" => {1_774_919_357, "MANDORLE NATURALI SICILIANE", "crea:008540"},
+    "4056489186373" => {1_750_332_109, "Mele Pinova", "crea:007120"},
+    "8032774560345" => {1_774_919_315, "POMODORO PICCADILLY", "crea:006610"},
+    "8053853450180" => {1_780_082_818, "POMODORO PICCADILLY", "crea:006610"},
+    "8054036770170" => {1_781_897_016, "POMODORO PICCADILLY", "crea:006610"},
+    "8057017680291" => {1_778_009_839, "Pomodoro piccadilly", "crea:006610"},
+    "8058368010126" => {1_782_251_042, "POMODORO DATTERINO SGRAPPOLATO", "crea:006610"}
+  }
+
+  def estimate_reviewed(item, raw) do
+    with {revision, panel, ref} <- @simple[item["code"]],
+         true <-
+           raw["last_modified_t"] == revision and raw["panels"] == [panel] and
+             raw["ingredients_text"] == panel and raw["product_quantity_unit"] == "g",
+         false <- Enum.any?(@macros, &is_number(raw["nutriments"][@nutrients[&1]])) do
+      choice =
+        case ref do
+          "crea:008540" -> %{"kind" => "nut", "shell" => true}
+          "crea:007120" -> %{"kind" => "fruit", "edible" => true}
+          "crea:006610" -> %{"kind" => "fruit"}
+        end
+
+      case food(Map.put(choice, "reference", ref), item, raw) do
+        {:ok, estimated, _} -> {:ok, estimated, %{strict: false}}
+        _ -> {:error, [:missing_nutrition]}
+      end
+    else
+      _ -> {:error, [:missing_nutrition]}
+    end
+  end
+
   @doc """
   `{:ok, food, rule}` for a chosen product, `:form` when only the refusal of its
   form (coffee, alcohol) was wrong and the ordinary reading has to decide, nil
