@@ -1,6 +1,6 @@
 # Dal codice a barre al pasto · 25 dicembre 2026
 
-Il [CSV dei recuperi](catalogo-recuperati.csv) mostra per ogni prodotto almeno un piatto ottenuto dal motore, occasione e dose. Il [CSV delle 2.085 esclusioni](catalogo-da-rivedere.csv) mantiene la colonna U per i commenti. Il [registro degli 850 codici SpesaVeg](spesaveg-recupero.csv) comprende anche prodotti assenti dal catalogo condiviso. Importare i codici come testo per conservare gli zeri iniziali.
+Il [CSV dei recuperi](catalogo-recuperati.csv) mostra per ogni prodotto almeno un piatto ottenuto dal motore, occasione e dose. Il [CSV delle esclusioni](catalogo-da-rivedere.csv) mantiene la colonna U per i commenti. Le 2.085 esclusioni di questa rilevazione sono ora aggiornate nel [riesame successivo](RIESAME_SPESAVEG.md). Il [registro degli 850 codici SpesaVeg](spesaveg-recupero.csv) comprende anche prodotti assenti dal catalogo condiviso. Importare i codici come testo per conservare gli zeri iniziali.
 
 ## Confronto con c4c29c9
 

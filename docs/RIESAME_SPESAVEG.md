@@ -1,0 +1,74 @@
+# Ricerca delle tabelle per EAN · 25 dicembre 2026
+
+[Registro aggiornato degli 850 codici](spesaveg-riesame.csv) · [Confronto delle 56 tabelle](spesaveg-macro.csv) · [Destinazione e resa, con colonna per le decisioni](spesaveg-da-decidere.csv). Aprire gli EAN come testo per conservare gli zeri iniziali.
+
+## Come cercare un prodotto
+
+```sh
+python3 scripts/nutrition_lookup.py 8012666009886
+python3 scripts/nutrition_lookup.py 8001300401407 --nome 'Fusilli integrali' --catalogo integrazioni.csv --catalogo da_verificare.csv
+python3 scripts/test_nutrition_lookup.py
+```
+
+Per un singolo codice pubblico, [lo strumento](../scripts/nutrition_lookup.py) verifica la cifra di controllo e confronta le fonti senza scrivere nel catalogo. Mostra le eventuali trascrizioni locali datate. Interroga Open Food Facts e tenta l’URL di FoodFactor costruito con EAN e nome. Se il nome non è disponibile o il percorso differisce, si può specificare `--nome`. Un errore HTTP non dimostra l’assenza del prodotto. Gli export locali dei negozi sono facoltativi e usano i campi CSV `ean,nome,base,kcal,proteine,carboidrati,grassi,qualita,url` e, se presenti, `limiti` in JSON e `letto`. Ogni fonte conserva la sua tabella. Non usare dati privati.
+
+Per accettare una tabella confrontare prodotto, marca, formato e codice, poi leggere i quattro valori sulla stessa base. Privilegiare l’etichetta leggibile o una scheda ufficiale del produttore o del negozio. Se la foto mostra un codice diverso, isolare la scheda. Se le quantità sono del preparato, distinguere quanta polvere e quanta acqua servono. Una porzione arrotondata può dare soltanto una stima per 100 g o ml. Un limite come «meno di 0,5 g» resta un limite. Il comando segnala eventuali fotografie, senza trascriverle automaticamente.
+
+## Riscontri
+
+Dei 121 casi inizialmente classificati come «Tabella», 56 riportavano come unico motivo «Tabella nutrizionale incompleta». Su questi 56 la ricerca ha trovato 27 fotografie nutrizionali in OFF. Diciotto tabelle lette sulle confezioni sono entrate nel [lotto](../priv/products/spesaveg_confermati.json), 17 con un pasto. La pizza alla cipolla resta manuale. Le altre nove foto hanno un problema di identità, leggibilità, destinazione o valori mancanti o espressi come limiti. Le [trascrizioni](../priv/discovery/spesaveg_photos.json) si applicano solo alla revisione dell’estratto usato per il confronto.
+
+FoodFactor ha restituito 23 pagine per codice e nome, di cui 14 con quattro valori per porzione. Le due fonti si sovrappongono. FoodFactor attribuisce i dati ai contributori OFF e può conservare numeri di una versione diversa. Non conta come conferma indipendente. Nessuna stima da FoodFactor è entrata nel catalogo.
+
+- Per i [fusilli integrali Despar](https://images.openfoodfacts.org/images/products/800/130/040/1407/nutrition_it.7.full.jpg) i campi strutturati erano vuoti. La confezione da 500 g riporta 349 kcal, 12 g di proteine, 67 g di carboidrati e 2 g di grassi per 100 g. Il motore ne ha usati 75 g a secco.
+- I [crostini integrali Carrefour](https://www.foodfactor.net/produits/8012666009886/crostini%2Bintegrali.php) riportano 0,2 g di zuccheri per 9 g e 68 g per 100 g. In OFF i dati sono nella sezione del preparato e l’energia è incoerente. Serve una foto della variante integrale. I [crostini classici](https://images.openfoodfacts.org/images/products/801/266/600/9893/nutrition_it.11.full.jpg) hanno un altro EAN e una propria tabella.
+- Per il [nettare di albicocca](https://images.openfoodfacts.org/images/products/356/007/039/2063/nutrition_it.31.400.jpg) la confezione indica meno di 0,5 g di proteine per 200 ml. La [scheda secondaria](https://www.foodfactor.net/produits/3560070392063/nettare%2Balbicocca.php) ne indica 1 g.
+
+## Dal verdetto al pasto
+
+SpesaVeg serve per l’idoneità vegana e la segnalazione delle catene. Una scheda Carrefour per lo stesso codice può completare la tabella anche quando la segnalazione SpesaVeg riguarda un altro negozio. Fra gli 850 codici del [confronto precedente](RECUPERO_SPESAVEG.md), 43 erano già stati recuperati, 42 con un pasto. Il riesame aggiunge 102 schede, 89 con un pasto e 13 manuali. Fra le 102 ci sono 57 delle 130 classificate sotto «Ingredienti», 21 delle 25 sotto «Unità» e 24 delle 121 sotto «Tabella». Per 44 la base di 100 g è presunta. La confezione resta vuota quando manca il formato.
+
+| Esito aggiornato | Codici |
+|---|---:|
+| Pasto verificato | 131 |
+| A catalogo, solo manuale | 14 |
+| Mancanti dall’estratto OFF e senza tabella della catena | 439 |
+| Tabella da completare o correggere | 145 |
+| Identità o codice | 63 |
+| Destinazione o scarto precedente | 24 |
+| Conflitto su nome, allergene, testo o verdetto OFF | 22 |
+| Unità discordanti | 6 |
+| Resa da chiarire | 6 |
+
+La categoria «Identità» raggruppava 44 codici non validi, 17 segnalazioni respinte dal filtro dell’indice e due nomi senza termini in comune. Una pagina OFF può esistere senza avere un codice a barre valido. Per 36 codici è già presente un identificativo OFF. Un filtro sul nome può anche respingere un’imitazione vegetale. Le clementine essiccate in inglese e in tedesco sembrano lo stesso prodotto. Per «Bio albicocche» va chiarito se si tratta di una preparazione spalmabile.
+
+Le 23 righe originarie sulla destinazione e le sei sulla resa restano da decidere. Si aggiunge una bevanda energetica emersa dal riesame degli ingredienti. Il registro conserva la causa iniziale anche quando è evidente un errore, come «gocce» interpretato come integratore.
+
+Il controllo puntuale ha riguardato anche 89 schede precedenti interessate dalle regole gastronomiche. Tutte le 86 che avevano già un pasto lo conservano. Il pane guttiau 0020926000588 e l’olio 8002470029941 ne acquistano uno. Sommando la verifica precedente e quelle mirate si passa da 14.086 su 16.171 a 14.177 su 16.273. La prova misura una sostituzione possibile con spesa e tempo libero, non la frequenza in una settimana. I conteggi non comprendono modifiche concorrenti su master.
+
+Il [CSV delle 2.096 esclusioni attuali](catalogo-da-rivedere.csv) conserva la colonna U per i commenti. Le 705 candidature SpesaVeg ancora senza scheda sono un insieme distinto. Una parte può riferirsi a prodotti già censiti con un altro identificativo.
+
+### Prova delle settimane
+
+Con `scripts/verify_menu.exs --seeds 4` i quattro profili hanno generato 16 settimane complete, 448 pasti. Medie sui quattro semi di ciascun profilo. L’ultima colonna confronta le proteine del giorno più basso di ogni settimana con il suo obiettivo.
+
+| Profilo | Piatti distinti su 14 | Scarto calorico settimanale assoluto | Confezioni | Proteine |
+|---|---:|---:|---:|---:|
+| 2.450 kcal, Esselunga e Tigros | 13,5 | 0,6% | 31,5 | 94% |
+| 2.100 kcal, Esselunga e Tigros | 13,5 | 0,4% | 27 | 93% |
+| 2.450 kcal, solo Lidl | 13,3 | 0,5% | 34,5 | 93% |
+| 2.450 kcal, 15 minuti per pasto | 13,3 | 0,4% | 32 | 94% |
+
+La prova mostra ancora giornate sotto l’obiettivo proteico. Le simulazioni sui preferiti e sulle ripetizioni dei piatti inventati usano il numero di iterazioni dell’app. La ricerca abbreviata dei test può fermarsi prima di risolvere la rotazione.
+
+## Ripetere il riesame
+
+Usare la stessa cartella dell’importazione storica con `spesaveg.csv`, `extra.csv` e `off.jsonl`. Il [registro di partenza](spesaveg-recupero.csv) identifica il sottoinsieme già vagliato per identità, separando gli scarti e le decisioni aperte. Le [tre tabelle ufficiali](../priv/discovery/spesaveg_tables.json) riportano solo avvertenze sulle tracce. Il riscontro vegano viene dall’indice. Il primo comando scrive in una cartella di lavoro esistente. La verifica dei pasti usa le schede distribuite, dopo il confronto del file.
+
+```sh
+python3 -c 'import json,csv; [print(json.dumps(row)) for row in csv.DictReader(open("docs/spesaveg-recupero.csv",encoding="utf-8-sig"),delimiter=";")]' | MIX_ENV=test mix run --no-start scripts/spesaveg_recheck.exs tmp/dolci tmp/schede.json >tmp/motivi.jsonl
+cmp tmp/schede.json priv/products/spesaveg_confermati.json
+MIX_ENV=test mix run --no-start scripts/verify_off.exs tmp/pasti.jsonl --spesaveg
+```
+
+Dati [SpesaVeg](https://spesaveg.com/), © contributori [Open Food Facts](https://world.openfoodfacts.org/data), [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Le foto rimangono sui server originali.
