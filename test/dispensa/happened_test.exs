@@ -373,6 +373,20 @@ defmodule Dispensa.HappenedTest do
     end
   end
 
+  test "the same product thrown away or bought twice in a sentence is counted twice", %{ctx: ctx} do
+    ctx = put_in(ctx.body["stock"], %{"funghi" => 1000, "tempeh" => 300})
+    at = %{date: @today, slot: nil, today: @today, foods: ctx.foods, recipes: %{}}
+
+    for {line, id, left} <- [
+          {"buttati 100 g di funghi, buttati 200 g di funghi", "funghi", 700},
+          {"comprato 2 tempeh, buttato un pacco di tempeh", "tempeh", 450}
+        ] do
+      items = read(line, ctx)
+      assert length(items) == 2, line
+      assert {:ok, %{"stock" => %{^id => ^left}}, _} = Happened.apply(ctx.body, items, at)
+    end
+  end
+
   test "yesterday's meal can be told as skipped, and half a lunch counts for half", %{ctx: ctx} do
     sunday = Date.add(@today, -1)
     meal = %{"id" => "x", "items" => %{"tempeh" => 150, "riso" => 80}}

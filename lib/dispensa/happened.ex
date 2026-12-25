@@ -411,12 +411,7 @@ defmodule Dispensa.Happened do
 
   defp thing(clause, :gone, ctx) do
     if food = product(clause, ctx, :any),
-      do: %{
-        type: :gone,
-        food: food["id"],
-        name: name(food),
-        left: left(clause, food, ctx.body["stock"][food["id"]] || 0)
-      },
+      do: removed(clause, food, ctx),
       else: clause |> unknown() |> Map.put(:mode, :gone)
   end
 
@@ -435,25 +430,33 @@ defmodule Dispensa.Happened do
     end
   end
 
-  # What stays at home: «buttato metà del tempeh», «finito un pacco di riso» and
-  # «buttati 100 g di funghi» do not empty the shelf.
-  defp left(clause, food, stock) do
+  # `left` is for the preview. A sentence can touch the same product twice, so
+  # what is taken away is measured again on the shelf when it is applied.
+  defp removed(clause, food, ctx) do
+    taken = taken(clause, food)
+    left = left(ctx.body["stock"][food["id"]] || 0, taken)
+    %{type: :gone, food: food["id"], name: name(food), taken: taken, left: left}
+  end
+
+  # «Buttato metà del tempeh», «finito un pacco di riso» and «buttati 100 g di
+  # funghi» do not empty the shelf.
+  defp taken(clause, food) do
     {count, grams, _} = quantity(clause, true)
     pack = is_number(food["pack"]) && food["pack"]
-    packs? = clause =~ @containers
 
-    left =
-      cond do
-        grams -> stock - grams
-        is_nil(count) -> 0
-        pack && packs? -> stock - count * pack
-        count < 1 -> stock * (1 - count)
-        clause =~ ~r/\b(buttat|scadut)/ -> stock - count * (pack || portion(food))
-        true -> 0
-      end
-
-    Product.round_qty(max(left, 0))
+    cond do
+      grams -> {:qty, grams}
+      is_nil(count) -> :all
+      pack && clause =~ @containers -> {:qty, count * pack}
+      count < 1 -> {:share, count}
+      clause =~ ~r/\b(buttat|scadut)/ -> {:qty, count * (pack || portion(food))}
+      true -> :all
+    end
   end
+
+  defp left(_, :all), do: 0
+  defp left(stock, {:qty, qty}), do: Product.round_qty(max(stock - qty, 0))
+  defp left(stock, {:share, share}), do: Product.round_qty(stock * (1 - share))
 
   # A dry pulse on the shopping list cannot stand for drained beans.
   @drained ~r/\bsgocciolat[ioae]\b/u
@@ -903,7 +906,7 @@ defmodule Dispensa.Happened do
   end
 
   defp change(body, %{type: :gone} = item, _) do
-    left = item[:left] || 0
+    left = left(body["stock"][item.food] || 0, item[:taken] || :all)
     body = put_in(body, ["stock", item.food], left)
 
     if left > 0,
