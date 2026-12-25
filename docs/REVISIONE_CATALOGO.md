@@ -1,6 +1,6 @@
 # Revisione del catalogo del 25 dicembre 2026
 
-Il [CSV da rivedere](catalogo-da-rivedere.csv) elenca le schede condivise che restano senza pasto. Il [confronto SpesaVeg](spesaveg-mancanti.csv) riguarda invece i codici senza corrispondenza iniziale tramite codice a barre. In entrambi i file usare UTF-8, separatore punto e virgola e codici come testo, compresi gli zeri iniziali. Si confrontano i prodotti distribuiti con l’app. Le aggiunte locali del servizio di scoperta e le cucine personali non fanno parte del conteggio.
+I conteggi di questa pagina si riferiscono a `c4c29c9`. Il [CSV da rivedere](catalogo-da-rivedere.csv) segue il [controllo più recente](RECUPERO_SPESAVEG.md). Il [confronto SpesaVeg](spesaveg-mancanti.csv) riguarda invece i codici senza corrispondenza iniziale tramite codice a barre. In entrambi i file usare UTF-8, separatore punto e virgola e codici come testo, compresi gli zeri iniziali. Si confrontano i prodotti distribuiti con l’app. Le aggiunte locali del servizio di scoperta e le cucine personali non fanno parte del conteggio.
 
 ## Copertura misurata
 
@@ -72,7 +72,7 @@ Il [CSV pubblico](https://spesaveg.com/api/data/products.csv) aveva 6.191 righe 
 
 Dei 5.862 codici, 4.189 ora hanno un codice a barre corrispondente e 3.852 hanno prodotto un pasto. Le 337 schede presenti ma senza pasto si trovano nel CSV da rivedere.
 
-L’importazione ha aggiunto [200 prodotti](../priv/products/spesaveg.json), 195 dal CSV e cinque dalle pagine aggiuntive. Fra le schede aggiunte, 14 hanno una stima dichiarata, di cui 12 con unità dedotta. Le segnalazioni di negozio restano distinte dalle prove ufficiali. Le fonti esterne possono essere obsolete. La ricerca di pagine supplementari è una procedura offline di preparazione del catalogo.
+L’importazione ha aggiunto [200 prodotti](../priv/products/spesaveg.json), 195 dal CSV e cinque dalle pagine aggiuntive. Fra le schede aggiunte, 14 hanno una stima dichiarata, di cui 12 con unità dedotta. Le segnalazioni di negozio restano distinte dalle prove ufficiali. Le fonti esterne possono essere obsolete. In questa rilevazione la ricerca delle pagine supplementari era offline. Il controllo notturno ora usa anche la sitemap.
 
 Il [dolce MilanoVeg](https://spesaveg.com/prodotto/8002114990026) manca nel CSV. [OFF](https://it.openfoodfacts.org/product/8002114990026) non forniva la lista degli ingredienti. [Carrefour](https://www.carrefour.it/p/milanoveg-il-dolce-di-natale-al-cioccolato-750-g/8002114990026.html) conferma EAN, prodotto da 750 g e idoneità vegana. Frumento e soia sono allergeni presenti, latte e uova tra le possibili tracce. La scheda usa la tabella Carrefour per intero. Le 377 kcal per 100 g sono coerenti con i macro, ma discordano sia dalle 340 kcal di OFF sia dai 1.518 kJ riportati da Carrefour. Verificare sulla confezione. In una prova di sostituzione sono usciti 80 g con bevanda di soia e banana, 55 g con yogurt e frutti di bosco e 35 g dopo un’insalata di legumi e pomodoro. A cena la stessa dose può seguire pane al pomodoro e tofu dorato.
 
