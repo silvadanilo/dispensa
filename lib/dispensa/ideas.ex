@@ -184,9 +184,17 @@ defmodule Dispensa.Ideas do
          %{} = wanted <- wanted(idea, foods, foods[id]) do
       kitchen = kitchen(body, foods, opts)
 
+      kitchen =
+        if Schemes.scheme?(idea["id"]),
+          do: Map.put(kitchen, :table, Pairings.table()),
+          else: kitchen
+
+      rest = Map.delete(items, id)
+
       wanted
       |> options(kitchen)
       |> Enum.reject(&is_map_key(items, &1.id))
+      |> Enum.filter(&suits?(&1, rest, kitchen))
       |> Enum.filter(&in_time?(idea, items, id, &1.id, foods, opts[:minutes]))
       |> Enum.sort_by(&{not &1.found, rank(&1)})
       |> others_first(choice(wanted, foods[id]))

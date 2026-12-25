@@ -175,6 +175,22 @@ defmodule Dispensa.SchemesTest do
     assert changed != []
   end
 
+  test "the arrows offer only foods that go with the rest of the dish", %{foods: foods} do
+    {dishes, _} = dishes(body(), foods)
+    table = Pairings.table()
+
+    checked =
+      for dish <- dishes,
+          {id, _} <- dish["items"],
+          other <- Ideas.alternatives(dish, dish["items"], id, body(), foods, %{month: 1}, 200),
+          {rest, _} <- Map.delete(dish["items"], id) do
+        assert Schemes.suits?(Bands.info(foods[other]), Bands.info(foods[rest]), table),
+               "#{dish["name"]}: #{other}, #{rest}"
+      end
+
+    assert checked != []
+  end
+
   test "the catalogue says which foods have no card yet", %{foods: foods} do
     without = Functions.without(foods)
     refute is_map_key(without, :curry)
