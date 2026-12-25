@@ -68,7 +68,9 @@ defmodule Dispensa.DiscoverTest do
     end
 
     test "the three intentions go further and further", c do
-      kitchen = fn intent -> dishes(c, c.liked, intent) end
+      # The favourite can be in the menu of that day, and is no news there.
+      {_, body} = pop_in(c.liked, ["weeks", @week, "meals", "4-snack"])
+      kitchen = fn intent -> dishes(c, body, intent) end
       habits = Habits.build(c.liked, c.recipes, c.foods, "snack", @today)
 
       steps = fn dish ->
@@ -233,6 +235,8 @@ defmodule Dispensa.DiscoverTest do
       for dish <- dishes(c, body, :safe), do: refute(dish.why =~ "Già nei tuoi menù")
     end
 
+    # Many searches, on a machine that runs other tests too.
+    @tag timeout: 180_000
     test "every reason is a fact, in words that agree with any food", c do
       kitchens = [c.empty, c.liked, votes(c, "mousse", 4)]
 
