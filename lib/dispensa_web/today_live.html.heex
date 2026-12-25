@@ -41,6 +41,7 @@
           </div>
           <div><span class="big">{minutes(@current.minutes)}</span><small>minuti</small></div>
         </div>
+        <p :if={@current.heated} class="whole-day">Va solo scaldato.</p>
         <p :if={text = whole_day(assigns)} class="whole-day">{text}</p>
       </div>
     </div>

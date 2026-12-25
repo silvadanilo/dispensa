@@ -159,8 +159,10 @@ defmodule Dispensa.MenuSearchTest do
   test "little time brings prepared vegetables, more time mostly fresh ones", c do
     body = Kitchens.planned(Kitchen.initial(), %{}, @today)
 
+    # One plate more or less can decide a single week: look at three.
     kinds =
-      for {key, items} <- week(c, %{}),
+      for seed <- 1..3,
+          {key, items} <- week(c, %{}, seed),
           [day, slot] = String.split(key, "-"),
           slot in ~w(lunch dinner),
           time = Kitchen.meal_mode(body, @week, {String.to_integer(day), slot}),
@@ -169,8 +171,8 @@ defmodule Dispensa.MenuSearchTest do
           do: {Greens.hurry?(Times.limit(time)), kind}
 
     count = fn hurry?, kind -> Enum.count(kinds, &(&1 == {hurry?, kind})) end
-    assert count.(true, :prepared) >= 3
-    assert count.(true, :fresh) <= 1
+    assert count.(true, :prepared) >= 9
+    assert count.(true, :fresh) <= 3
     assert count.(false, :fresh) > count.(false, :prepared)
 
     # What is at home is used also when there is little time.

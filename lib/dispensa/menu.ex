@@ -35,7 +35,8 @@ defmodule Dispensa.Menu do
     Portions,
     Season,
     Stock,
-    Taste
+    Taste,
+    Times
   }
 
   @slots ~w(breakfast lunch snack dinner)
@@ -146,7 +147,7 @@ defmodule Dispensa.Menu do
     the other meals need is not in the way, but a product that no meal in
     `reserved` counts on comes first;
   * `must`: sets of products, a plate has at least one of each;
-  * `only`: a function that accepts or refuses a dish, `%{id, parts, minutes}`.
+  * `only`: a function that accepts or refuses a dish, `%{id, parts, hands}`.
   """
   def choices(foods, recipes, opts, count) do
     ctx = prepare(foods, recipes, opts)
@@ -207,6 +208,11 @@ defmodule Dispensa.Menu do
     {output(ctx, state),
      Map.take(state, [:total, :fsum, :dsum, :wcost, :score, :adj, :ccost, :scost])}
   end
+
+  @doc false
+  # For the tests: the dishes the week should not forget.
+  def remembered(foods, recipes, opts),
+    do: foods |> prepare(recipes, opts) |> Map.fetch!(:favourites) |> Tuple.to_list()
 
   # ---------------------------------------------------------------- request
 
@@ -377,7 +383,7 @@ defmodule Dispensa.Menu do
     piece = ctx.by_id[id]
 
     Enum.any?(free, fn n ->
-      (piece != nil and rem(n, 2) == 1 and piece.minutes <= ctx.limits[n]) or
+      (piece != nil and rem(n, 2) == 1 and piece.hands <= ctx.limits[n]) or
         Enum.any?(Tuple.to_list(ctx.whole[n]), &is_map_key(ctx.recipes[&1.id]["items"], id))
     end)
   end
@@ -400,7 +406,8 @@ defmodule Dispensa.Menu do
           dish = whole[id] ->
             %{dish: dish.id, pieces: nil, keys: [dish_id(r)]}
 
-          pieces != nil ->
+          # With other brands an idea is still one favourite, not two.
+          pieces != nil and not Ideas.idea?(r) ->
             %{dish: nil, pieces: pieces, keys: [id, kind(pieces)]}
 
           true ->
@@ -411,6 +418,7 @@ defmodule Dispensa.Menu do
     end
     |> Enum.filter(& &1)
     |> Enum.sort()
+    |> Enum.uniq_by(fn {_, _, found} -> found.keys end)
     |> Enum.take(@favourites)
     |> Enum.with_index(fn
       {-5, _, found}, 0 -> Map.put(found, :weight, @worth.first)
@@ -685,15 +693,19 @@ defmodule Dispensa.Menu do
     home = stock > 0
     nutrients = per_unit(f, i)
     food_shop = shop(f, ctx.preferred)
+    timing = Plates.timing(f, i)
 
     %{
       id: id,
       band: if(i[:side], do: "L", else: i.band),
       role: i.role,
       family: i.family,
-      minutes: Plates.minutes(f, i),
-      cut: Plates.cut?(i.role),
-      effort: Plates.effort(i.role),
+      minutes: timing.minutes,
+      cut: timing.cut,
+      effort: timing.effort,
+      heated: timing.heated,
+      # What counts against the time of the meal.
+      hands: Plates.hands([timing]),
       taste: Plates.taste(i.role),
       cuisine: Plates.cuisine(i.role),
       sizes: List.to_tuple(for q <- sizes, do: {q, times(nutrients, q)}),
@@ -707,7 +719,7 @@ defmodule Dispensa.Menu do
 
   defp pool(pieces, limit) do
     Map.new(~w(P L V B T U), fn band ->
-      fitting = for o <- pieces[band] || [], o.minutes <= limit, do: o
+      fitting = for o <- pieces[band] || [], o.hands <= limit, do: o
       # Sorted, so that the same request always walks the same path.
       {band, fitting |> Enum.sort_by(& &1.id) |> List.to_tuple()}
     end)
@@ -740,7 +752,7 @@ defmodule Dispensa.Menu do
           id: r["id"],
           dish: dish_id(r),
           slots: r["slots"],
-          total: r["total"],
+          needed: Times.needed(r),
           pizza: r["pizza"] == true,
           servings: List.to_tuple(servings)
         }
@@ -780,7 +792,7 @@ defmodule Dispensa.Menu do
             parts: parts,
             sum: sum,
             score: score,
-            minutes: r["total"] || 20,
+            hands: Times.needed(r) || 20,
             pieces: nil,
             whole: true
           })
@@ -900,7 +912,7 @@ defmodule Dispensa.Menu do
       for d <- dishes,
           slot in d.slots,
           d.id not in avoid and d.dish not in avoid,
-          limit == 999 or Planner.fits_total?(d.total, limit),
+          limit == 999 or Planner.fits_total?(d.needed, limit),
           do: d
 
     fitting =
@@ -931,8 +943,8 @@ defmodule Dispensa.Menu do
          true <- side_fits?(pieces),
          true <- length(cuisines) < 2,
          true <- Plates.accompaniments_fit?(pieces),
-         minutes = Plates.together(options),
-         true <- minutes <= ctx.limits[n],
+         hands = Plates.hands(options),
+         true <- hands <= ctx.limits[n],
          ids = options |> Enum.map(& &1.id) |> Enum.sort(),
          vote = ctx.votes[ids],
          true <- vote != 1 and not avoided_plate?(ctx, n, ids),
@@ -955,7 +967,7 @@ defmodule Dispensa.Menu do
           if(Enum.count(options, &(&1.effort > 0)) > 2, do: 2.0, else: 0.0) +
           if(ctx.opts.gluten and Enum.any?(options, & &1.gluten), do: 0.9, else: 0.0) +
           if(base = pieces["B"], do: Plates.usual(elem(base, 0).family), else: 0.0) +
-          minutes / 25
+          Plates.together(options) / 25
 
       %{
         id: nil,
@@ -964,7 +976,7 @@ defmodule Dispensa.Menu do
         parts: for({o, i} <- list, do: {o.id, elem(elem(o.sizes, i), 0)}),
         sum: Enum.reduce(list, @zero, fn {o, i}, acc -> plus(acc, elem(elem(o.sizes, i), 1)) end),
         score: score,
-        minutes: minutes,
+        hands: hands,
         classic: classic,
         pieces: pieces,
         whole: false,
@@ -1986,7 +1998,7 @@ defmodule Dispensa.Menu do
     do: is_map_key(Map.fetch!(ctx.whole_by_id, n), meal.id)
 
   defp allowed?(ctx, n, meal),
-    do: meal.minutes <= Map.fetch!(ctx.limits, n) and not avoided_plate?(ctx, n, meal.dish)
+    do: meal.hands <= Map.fetch!(ctx.limits, n) and not avoided_plate?(ctx, n, meal.dish)
 
   # Two meals change place.
   defp trade(ctx, state, n, meal, rng) do
@@ -2023,7 +2035,7 @@ defmodule Dispensa.Menu do
 
         case state.meals[m] do
           %{pieces: %{^band => {o, i}}} ->
-            if o.minutes <= ctx.limits[n], do: {{o, i}, rng}, else: {nil, rng}
+            if o.hands <= ctx.limits[n], do: {{o, i}, rng}, else: {nil, rng}
 
           _ ->
             option(pool[band], rng)
@@ -2072,7 +2084,7 @@ defmodule Dispensa.Menu do
         for {m, _} <- state.uses[old.id],
             %{pieces: %{^band => {%{id: id}, i}} = pieces} <- [state.meals[m]],
             id == old.id do
-          fits = o.minutes <= ctx.limits[m]
+          fits = o.hands <= ctx.limits[m]
           i = min(i, tuple_size(o.sizes) - 1)
           fits && {m, plate(ctx, m, Map.put(pieces, band, {o, i}))}
         end
@@ -2136,7 +2148,7 @@ defmodule Dispensa.Menu do
            {band, _} <- Enum.find(pieces, fn {_, {o, _}} -> o.id == id end) do
         used =
           for {_, %{pieces: %{^band => {o, _}}}} <- state.meals,
-              o.id != id and o.minutes <= limit,
+              o.id != id and o.hands <= limit,
               uniq: true,
               do: o
 
@@ -2245,7 +2257,7 @@ defmodule Dispensa.Menu do
 
     swaps =
       for {id, o} <- ctx.by_id,
-          o.minutes <= ctx.limits[n],
+          o.hands <= ctx.limits[n],
           base = swap_base(pieces, o),
           amount = swap_amount(ctx, state, o, repeated),
           is_nil(ctx.opts.expiries[id]) or ctx.opts.expiries[id] >= div(n, 4),

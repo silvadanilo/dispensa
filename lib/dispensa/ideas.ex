@@ -371,5 +371,7 @@ defmodule Dispensa.Ideas do
         "Ti servono anche: #{Enum.join(idea["seasoning"], ", ")}." | Enum.map(idea["steps"], say)
       ]
     }
+    # What only has to be heated or boiled, see Components.hands/1.
+    |> Map.merge(Map.take(idea, ["hands"]))
   end
 end

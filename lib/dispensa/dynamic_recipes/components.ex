@@ -730,6 +730,48 @@ defmodule Dispensa.DynamicRecipes.Components do
     end
   end
 
+  # Food that goes from the pack to the pan, the pot, the oven or the microwave
+  # as it is. Smoked and seasoned tofu are ready to eat: one block to slice is
+  # all the work. Fresh vegetables, plain tofu, tempeh and what has to be stirred
+  # all the time are cooking.
+  @heated ~w(smoked_tofu herb_tofu falafel soy_burger microwave_burger patty strips
+             stewed_legume curry flatbread wrap grain warm_rice warm_grain curry_rice
+             warm_potatoes couscous pasta fresh_pasta filled_pasta gnocchi ready_vegetable
+             vegetable_stew frozen_vegetable frozen_spinach frozen_mushrooms
+             seasoned_mushrooms ready_soup soup ready_meal steamed_dumplings ready_sauce
+             rich_sauce tomato_paste)a
+  @heating 5
+  # Who has five minutes does not wait for a pot half an hour.
+  @wait 15
+
+  @doc """
+  Whether this food only has to be heated or boiled, in a short time. The
+  catalogue can have smoked tofu among the plain one: the name decides.
+  """
+  def heated?(role, name, minutes) do
+    minutes <= @wait and
+      (role in @heated or (role == :tofu and String.downcase(name) =~ "affumicat"))
+  end
+
+  @doc """
+  The minutes of a plate that count against the time of the meal. A dish that
+  only has to be heated counts five, though it is on the table later: nobody has
+  to wash, cut or stay at the stove. With three things to follow on the stove at
+  once it is cooking again.
+  """
+  def hands(pieces) do
+    if Enum.count(pieces, &(&1.heated and &1.effort > 0)) > 2 do
+      together(pieces)
+    else
+      pieces
+      |> Enum.map(fn
+        %{heated: true, minutes: minutes} -> %{minutes: min(minutes, @heating), cut: false}
+        piece -> piece
+      end)
+      |> together()
+    end
+  end
+
   @doc "The minutes of the quickest food of the role."
   def least(role) do
     component = fetch!(role)

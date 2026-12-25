@@ -213,13 +213,13 @@ defmodule Dispensa.Kitchen do
 
   defp quick_enough?(meal, mode, recipes) do
     limit = Times.limit(mode)
-    total = recipe(meal, recipes)["total"]
+    needed = Times.needed(recipe(meal, recipes))
 
     cond do
       Times.closed?(mode) -> false
       is_nil(limit) -> true
       is_binary(meal["ready"]) -> true
-      true -> is_number(total) and total <= limit
+      true -> is_number(needed) and needed <= limit
     end
   end
 
@@ -407,7 +407,7 @@ defmodule Dispensa.Kitchen do
   * `:home`: only with what is at home now, in quantities that are there;
   * `:with`: sets of products, the dish has at least one of each;
   * `:minutes`: `:any` for no limit instead of the time of the meal;
-  * `:only`: a function that accepts or refuses `%{name, parts, minutes}`, where
+  * `:only`: a function that accepts or refuses `%{name, parts, hands}`, where
     `parts` are `{id, quantity}` and a plate composed here has no name yet.
   """
   def ideas(body, week, key, foods, recipes, today, asked \\ []) do

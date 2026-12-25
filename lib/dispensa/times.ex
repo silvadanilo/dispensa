@@ -37,6 +37,19 @@ defmodule Dispensa.Times do
     end
   end
 
+  @doc """
+  The minutes of a recipe that count against the limit. `"hands"` is there when
+  they are fewer than those on the clock, as for a dish that only has to be
+  heated.
+  """
+  def needed(recipe), do: recipe["hands"] || recipe["total"]
+
+  @doc "Whether the rest of the time on the clock is only waiting for the food to be hot."
+  def heated?(%{"hands" => hands, "total" => total}) when is_integer(hands) and is_integer(total),
+    do: hands <= 5 and hands < total
+
+  def heated?(_), do: false
+
   @doc "Whether no dish has to be planned."
   def closed?(value), do: normalize(value) in ~w(out skip)
 end

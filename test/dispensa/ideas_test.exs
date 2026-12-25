@@ -1,7 +1,19 @@
 defmodule Dispensa.IdeasTest do
   use ExUnit.Case, async: false
 
-  alias Dispensa.{Bands, Barcode, Dishes, Ideas, Kitchen, Kitchens, Menu, Offers, Planner, Taste}
+  alias Dispensa.{
+    Bands,
+    Barcode,
+    Dishes,
+    Ideas,
+    Kitchen,
+    Kitchens,
+    Menu,
+    Offers,
+    Planner,
+    Taste,
+    Times
+  }
 
   @today ~D[2027-01-11]
   @week "2027-01-11"
@@ -267,7 +279,43 @@ defmodule Dispensa.IdeasTest do
           do: recipe
 
     assert length(ideas) >= 2
-    assert Enum.all?(ideas, &(&1["total"] <= 5))
+    assert Enum.all?(ideas, &(Times.needed(&1) <= 5 and &1["total"] <= 15))
+  end
+
+  test "an idea that only has to be heated is quick, whatever the clock says", ctx do
+    %{foods: foods} = ctx
+    heated = for %{"hands" => 5} = idea <- Ideas.all(), do: idea
+    assert length(heated) >= 10
+
+    for idea <- heated do
+      assert idea["minutes"] in 6..15, idea["name"]
+      refute Enum.join(idea["steps"], " ") =~ ~r/\b(taglia|affetta|trita|rosola)/i, idea["name"]
+    end
+
+    {ideas, _} = ideas(body(), foods)
+    sedanini = ideas["idea-sedanini-ratatouille-tofu-affumicato"]
+    assert %{"total" => 15, "hands" => 5} = sedanini
+    assert Times.heated?(sedanini)
+  end
+
+  test "a favourite idea with two brands is one favourite", %{foods: foods} = ctx do
+    # The brand voted some weeks ago and the one proposed today.
+    {ideas, _} = ideas(body(), foods)
+    now = ideas["idea-sedanini-ratatouille-tofu-affumicato"]
+    old = Map.merge(now, %{"id" => "idea-sedanini-old", "slots" => []})
+
+    opts = %{
+      requested: [{0, "lunch"}],
+      minutes: %{{0, "lunch"} => 5},
+      recipe_ratings: %{now["id"] => 5, old["id"] => 5},
+      seed: 1,
+      kcal: 2100,
+      protein: 100
+    }
+
+    recipes = [now, old | Map.values(ctx.recipes)]
+    assert [%{dish: dish, pieces: nil}] = Menu.remembered(foods, recipes, opts)
+    assert dish == now["id"]
   end
 
   test "a vegetable gives way to another one, in the name and in the steps", %{foods: foods} do

@@ -118,7 +118,7 @@ defmodule Dispensa.MenuTest do
       meal = Kitchen.meals(c.week, @week)[Kitchen.key(k)]
       limit = Times.limit(Kitchen.meal_mode(c.week, @week, k))
       recipe = known[meal["id"]]
-      minutes = recipe["total"] || recipe["minutes"]
+      minutes = Times.needed(recipe) || recipe["minutes"]
       assert Planner.fits_total?(minutes, limit), "#{slot}: #{recipe["name"]}, #{minutes} minuti"
     end
   end
@@ -287,7 +287,7 @@ defmodule Dispensa.MenuTest do
     assert Map.fetch!(used, fast) > 0
     refute used[slow]
     refute used[manual]
-    for {_, meal} <- fresh, do: assert(recipes[meal["id"]]["total"] <= 5)
+    for {_, meal} <- fresh, do: assert(Times.needed(recipes[meal["id"]]) <= 5)
   end
 
   # A dish the person cooks, voted from the page of the recipe.

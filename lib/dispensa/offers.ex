@@ -68,7 +68,7 @@ defmodule Dispensa.Offers do
       home: [home: true, count: @all],
       longer:
         if(is_integer(limit) and not free?,
-          do: [home: true, count: @all, minutes: :any, only: &(&1.minutes > limit)]
+          do: [home: true, count: @all, minutes: :any, only: &(&1.hands > limit)]
         ),
       shop:
         if(not ask.home,

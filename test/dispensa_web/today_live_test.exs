@@ -41,6 +41,22 @@ defmodule DispensaWeb.TodayLiveTest do
     assert has_element?(view, "button", "Mangiato")
   end
 
+  test "a dish that only has to be heated fits five minutes and says so", %{
+    conn: conn,
+    today: today
+  } do
+    heated = %{"sedanini" => 80, "tg-bonduelle-ratatouille" => 250, "tofu-affumicato" => 90}
+
+    ready(fn body ->
+      foods = Kitchen.catalog("catalog")
+      Dishes.put(body, today, "lunch", heated, foods, Kitchen.catalog("recipes"))
+    end)
+
+    view = open(conn, "lunch")
+    assert has_element?(view, ".figures div", "15")
+    assert has_element?(view, ".hero-text p", "Va solo scaldato")
+  end
+
   test "a dish saved with the words of another food reads right", %{conn: conn, today: today} do
     items = %{"edamame" => 130, "carote" => 150, "riso" => 60}
 

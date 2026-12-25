@@ -268,7 +268,7 @@ defmodule Dispensa.Pieces do
   # A plate already longer than the time of the meal must not get any longer.
   defp fits_time?(%{minutes: limit, timing: others}, food, info) when is_integer(limit) do
     not Plates.role?(info.role) or
-      Plates.together([Plates.timing(food, info) | others]) <= max(limit, Plates.together(others))
+      Plates.hands([Plates.timing(food, info) | others]) <= max(limit, Plates.hands(others))
   end
 
   defp fits_time?(_, _, _), do: true
