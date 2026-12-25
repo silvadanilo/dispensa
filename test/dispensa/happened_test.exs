@@ -273,6 +273,7 @@ defmodule Dispensa.HappenedTest do
   test "what is bought is counted in packs" do
     assert Happened.packs("comprato 2 tofu", %{"pack" => 180}) == 360
     assert Happened.packs("comprato 100 g di tofu", %{"pack" => 180}) == 100
+    assert Happened.packs("comprato 2 zurkaburka 180 g", %{"pack" => 200}) == 360
   end
 
   test "a product chosen for a meal out replaces its description", %{ctx: ctx} do
@@ -281,6 +282,15 @@ defmodule Dispensa.HappenedTest do
 
     assert [%{type: :out}, %{type: :unknown}] = read.([]).items
     assert [%{type: :food, n: 1, food: nil}] = read.(swaps: swaps).items
+
+    # The first product, once saved, is known by its name. The second stays.
+    saved = %{"name" => "Zurkaburka", "unit" => "g", "kcal" => 200, "protein" => 5}
+    saved = Map.merge(saved, %{"id" => "my-z", "carbs" => 30, "fat" => 5, "pack" => nil})
+    ctx = put_in(ctx.foods["my-z"], saved)
+    two = "ieri a cena fuori, zurkaburka e gurraburka"
+
+    assert [%{type: :food, n: 1, name: "Zurkaburka"}, %{type: :unknown, n: 2}] =
+             Happened.read(two, ctx, swaps: %{1 => {"my-z", 50}}).items
   end
 
   test "every entry keeps its own amount", %{ctx: ctx} do

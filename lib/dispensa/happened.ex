@@ -104,7 +104,10 @@ defmodule Dispensa.Happened do
     text = Finder.plain(line)
     {date, slot} = {date(text, ctx.today), slot(text)}
     items = opts[:estimate] || local_items(line, ctx, slot, opts[:known] || %{})
-    items = Enum.with_index(items, fn item, i -> Map.put(item, :n, i) end)
+    # Number them before leaving any out: a choice belongs to its words, even
+    # when a product just saved changes what the other entries mean.
+    items = Enum.with_index(items, fn item, i -> item && Map.put(item, :n, i) end)
+    items = Enum.reject(items, &is_nil/1)
     placed = Map.put(ctx, :away, line =~ @away)
 
     items =
@@ -120,10 +123,11 @@ defmodule Dispensa.Happened do
   defp swap(%{n: n} = item, swaps, ctx) do
     with {id, qty} <- (swaps || %{})[n], %{} = food <- ctx.foods[id] do
       case item[:mode] || item.type do
-        :bought -> %{type: :bought, food: id, name: name(food), qty: qty, n: n}
-        type when type in [:list, :gone] -> %{type: type, food: id, name: name(food), n: n}
-        _ -> food |> from_label(nil, qty) |> outside_home(ctx) |> Map.put(:n, n)
+        :bought -> %{type: :bought, food: id, name: name(food), qty: qty}
+        type when type in [:list, :gone] -> %{type: type, food: id, name: name(food)}
+        _ -> food |> from_label(nil, qty) |> outside_home(ctx)
       end
+      |> Map.merge(Map.take(item, [:n, :clause]))
     else
       _ -> item
     end
@@ -137,13 +141,10 @@ defmodule Dispensa.Happened do
     {items, _} =
       Enum.map_reduce(parts, :eaten, fn clause, mode -> understand(clause, mode, ctx, slot) end)
 
-    items
-    |> Enum.reject(&is_nil/1)
-    |> Enum.map(fn
+    Enum.map(items, fn
       %{type: :unknown, text: text} = item -> Map.get(known, text, item)
       item -> item
     end)
-    |> away_or_eaten()
   end
 
   # «Un chilo e mezzo di patate» is one number, «33 cl e mezza pizza» are two
@@ -499,9 +500,11 @@ defmodule Dispensa.Happened do
     {count, grams, _} =
       line |> String.downcase() |> tidy() |> Finder.plain() |> without_code() |> quantity(true)
 
-    if is_nil(grams) and is_number(food["pack"]),
-      do: Product.round_qty((count || 1) * food["pack"]),
-      else: serving(line, food)
+    cond do
+      grams -> grams
+      is_number(food["pack"]) -> Product.round_qty((count || 1) * food["pack"])
+      true -> serving(line, food)
+    end
   end
 
   @doc "How much one eats of a product, from the amounts in the sentence."

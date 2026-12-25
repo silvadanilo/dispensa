@@ -221,7 +221,7 @@ defmodule DispensaWeb.HappenedLiveTest do
     assert has_element?(view, @dinner)
     assert has_element?(view, @ask, "Chiedi una stima all’AI")
     assert has_element?(view, "#estimate-info", "OpenAI l’intera frase")
-    assert has_element?(view, "#capito-0", "Pane")
+    assert has_element?(view, "#capito-1", "Pane")
     refute has_element?(view, "button[phx-click=estimate]")
     refute_received {:request, _, _, _, _}
     ask(view, text)
@@ -245,7 +245,7 @@ defmodule DispensaWeb.HappenedLiveTest do
     view |> element("#capito-0 button[phx-value-dir=down]") |> render_click()
     assert has_element?(view, ".meal-estimate", "60 kcal")
     preview(view, "local")
-    assert has_element?(view, "#capito-0", "Pane")
+    assert has_element?(view, "#capito-1", "Pane")
     preview(view, "ai")
     assert has_element?(view, "#capito-0", "40 kcal")
     assert has_element?(view, "#capito-0", "Crostini, 10 g")
