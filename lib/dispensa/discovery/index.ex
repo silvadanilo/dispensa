@@ -69,28 +69,60 @@ defmodule Dispensa.Discovery.Index do
     %{"source" => "SpesaVeg · https://spesaveg.com", "license" => "ODbL 1.0", "rows" => rows}
   end
 
-  def parse(<<0xEF, 0xBB, 0xBF, csv::binary>>), do: parse(csv)
+  def parse(csv) do
+    with {:ok, index, _} <- parse_with_codes(csv), do: {:ok, index}
+  end
 
-  def parse(csv) when is_binary(csv) and byte_size(csv) in 1..4_000_000 do
+  def parse_with_codes(<<0xEF, 0xBB, 0xBF, csv::binary>>), do: parse_with_codes(csv)
+
+  def parse_with_codes(csv) when is_binary(csv) and byte_size(csv) in 1..4_000_000 do
     with true <- String.valid?(csv),
          false <- String.contains?(csv, <<0>>),
          {@header, rest} <- row(csv),
-         {:ok, groups} <- rows(rest, %{}) do
-      index =
-        for {code, {name, brand, stores, verdict}} <- groups,
-            shops = for({k, shop} <- @shops, k in stores, do: shop),
-            shops != [],
-            into: %{} do
-          {code, record(code, name, brand, shops, verdict)}
-        end
-
-      if map_size(index) > 0, do: {:ok, index}, else: {:error, :format}
+         {:ok, groups} <- rows(rest, %{}),
+         index when map_size(index) > 0 <- records(groups) do
+      {:ok, index, Map.keys(groups)}
     else
       _ -> {:error, :format}
     end
   end
 
-  def parse(_), do: {:error, :format}
+  def parse_with_codes(_), do: {:error, :format}
+
+  # An unreadable page must not be confused with a known negative verdict.
+  def page(code, html) when is_binary(code) and is_binary(html) do
+    key = "api:/products/" <> code
+
+    with ^code <- Barcode.normalize(code),
+         [_, json] <-
+           Regex.run(~r/<script id="ng-state" type="application\/json">(.*?)<\/script>/s, html),
+         {:ok,
+          %{
+            ^key =>
+              %{"barcode" => ^code, "name" => name, "chains" => chains, "veganStatus" => verdict} =
+                data
+          }} <- Jason.decode(json),
+         brand = data["brand"] || "",
+         true <-
+           is_binary(name) and is_binary(brand) and is_binary(verdict) and
+             is_list(chains) and Enum.all?(chains, &is_binary/1) do
+      group =
+        Enum.reduce(chains, nil, &merge(&2, String.trim(name), String.trim(brand), &1, verdict))
+
+      {:ok, records(%{code => group})[code]}
+    else
+      _ -> {:error, :format}
+    end
+  end
+
+  defp records(groups) do
+    for {code, {name, brand, stores, verdict}} <- groups,
+        shops = for({k, shop} <- @shops, k in stores, do: shop),
+        shops != [],
+        into: %{} do
+      {code, record(code, name, brand, shops, verdict)}
+    end
+  end
 
   # Only public, canonical cards with an exact barcode. Never use a name,
   # brand or OFF page id as evidence that the retailer carries this pack.
