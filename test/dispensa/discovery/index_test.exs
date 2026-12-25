@@ -1,6 +1,6 @@
 defmodule Dispensa.Discovery.IndexTest do
   use ExUnit.Case, async: true
-  alias Dispensa.{Barcode, Discovery.Index}
+  alias Dispensa.{Barcode, Discovery.Index, Stores}
 
   @header "code,name,brand,chain,verdict\r\n"
   @ean "8002670504019"
@@ -31,7 +31,7 @@ defmodule Dispensa.Discovery.IndexTest do
 
     assert index[@ean] == %{
              "store" => "Esselunga",
-             "also_at" => %{"Tigros" => url, "Lidl" => url},
+             "also_at" => %{"Tigros" => url, "Lidl" => url, "Coop" => url},
              "name" => "Burger vegetale",
              "brand" => "Test",
              "source" => url,
@@ -40,6 +40,50 @@ defmodule Dispensa.Discovery.IndexTest do
            }
 
     assert {:ok, ^index} = Index.parse(@header <> Enum.join(Enum.reverse(rows), "\n"))
+  end
+
+  test "all supermarket slugs from the December feed resolve to selectable labels" do
+    slugs =
+      ~w(aldi bennet carrefour conad coop crai deco despar dpiu esselunga eurospin
+               famila il-gigante ins iper iperal lidl md naturasi pam penny tigros todis tosano unes)
+
+    shops = Stores.retailers() -- ["Amazon", "Amazon Fresh", "KoRo", "Prix"]
+    assert length(slugs) == length(shops)
+
+    for {slug, shop} <- Enum.zip(slugs, shops) do
+      assert {:ok, index} = Index.parse(@header <> String.replace(@record, "esselunga", slug))
+      assert index[@ean]["store"] == shop
+    end
+  end
+
+  test "store evidence only augments exact public codes and keeps existing sources" do
+    csv = @header <> "#{@ean},Tofu,Test,dpiu,label\n#{@ean},Tofu,Test,coop,label"
+    assert {:ok, index} = Index.parse(csv)
+    source = index[@ean]["source"]
+    codes = %{@ean => "pack"}
+    food = %{"name" => "Tofu", "barcode" => @ean, "store" => "Altro", "manual_only" => true}
+    foods = %{"pack" => food, "other" => Map.delete(food, "barcode")}
+    next = Index.add_stores(foods, codes, index)
+    assert next["other"] == foods["other"]
+
+    assert next["pack"] ==
+             Map.merge(food, %{
+               "store" => "Coop",
+               "also_at" => %{"Dpiù" => source},
+               "index_source" => source,
+               "index_stores" => ["Coop", "Dpiù"]
+             })
+
+    assert next == Index.add_stores(next, codes, index)
+
+    known =
+      Map.merge(food, %{"store" => "Lidl", "also_at" => %{"Coop" => "https://example.org/coop"}})
+
+    pack = Index.add_stores(%{"pack" => known}, codes, index)["pack"]
+    assert pack["store"] == "Lidl"
+    assert pack["also_at"] == %{"Coop" => "https://example.org/coop", "Dpiù" => source}
+    assert Stores.shop(pack, ["Dpiù"]) == "Dpiù"
+    assert Index.add_stores(foods, %{}, index) == foods
   end
 
   test "rejects short or malformed data rather than losing existing candidates" do
@@ -74,7 +118,7 @@ defmodule Dispensa.Discovery.IndexTest do
       "8002330003432,Burger,Test,esselunga,new_verdict",
       "8002330014896,Pollo,Test,tigros,label",
       "8002330033118,Latte e miele,Test,lidl,label",
-      "8002330032814,Tofu,Test,coop,label",
+      "8002330032814,Tofu,Test,unknown,label",
       "8002670504018,Patate,Test,lidl,label",
       "00000000,Patate,Test,lidl,label",
       "1234,Patate,Test,lidl,label",
@@ -103,13 +147,14 @@ defmodule Dispensa.Discovery.IndexTest do
 
   test "the shipped compact snapshot has only accepted EAN and store evidence" do
     index = Index.snapshot()
-    assert map_size(index) > 900
+    assert map_size(index) == 3352
+    assert map_size(Stores.counts(index)) == 25
 
     for {code, entry} <- index do
       assert code == Barcode.normalize(code)
       assert code == entry["barcode"]
       assert entry["verdict"] in ~w(label ingredients)
-      assert entry["store"] in ~w(Esselunga Lidl Tigros)
+      assert Enum.all?(Stores.outlets(entry), &(&1 in Stores.retailers()))
       refute Barcode.blocked?(entry["name"])
       refute Map.has_key?(entry, "kcal")
     end

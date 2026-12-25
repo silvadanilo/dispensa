@@ -1,7 +1,7 @@
 defmodule Dispensa.Imports.StoreTest do
   use ExUnit.Case, async: true
 
-  alias Dispensa.Imports
+  alias Dispensa.{Discovery, Imports, Stores}
   alias Dispensa.Imports.{Resume, Review, Scan}
 
   @text """
@@ -67,5 +67,61 @@ defmodule Dispensa.Imports.StoreTest do
     for store <- [nil, "", "Base", "Altro", "Unknown", ["Lidl"]] do
       assert {:error, _} = Imports.set_store(body, ref, store)
     end
+  end
+
+  test "only confirmed receipt lines teach this kitchen, including when a store is added later",
+       %{body: body, ref: ref, rows: [first, second]} do
+    a = %{"id" => "a", "name" => "Orzo", "store" => "Altro"}
+    b = %{"id" => "b", "name" => "Pere", "store" => "Lidl"}
+    foods = %{"a" => a, "b" => b}
+    {:ok, linked} = Imports.link(body, ref, first, a, "", false)
+    assert Discovery.for_kitchen(foods, linked) == foods
+    {:ok, saved} = Imports.set_store(linked, ref, "Coop")
+    view = Discovery.for_kitchen(foods, saved)
+    assert Stores.outlets(view["a"]) == ["Coop"]
+    assert view["a"]["receipt_stores"] == ["Coop"]
+    assert view["b"] == b
+    assert Discovery.for_kitchen(foods, saved) == view
+    assert Discovery.for_kitchen(foods, body) == foods
+    assert Imports.aliases(saved) == Imports.aliases(body)
+    assert saved["stock"] == %{}
+
+    {:ok, changed} = Imports.link(saved, ref, first, b, "Coop", false)
+    {:ok, both} = Imports.link(changed, ref, second, b, "Coop", false)
+    next = Discovery.for_kitchen(foods, both)
+    assert next["a"] == a
+    assert next["b"]["receipt_stores"] == ["Coop"]
+    assert Stores.shop(next["b"], ["Coop"]) == "Coop"
+    refute Stores.stock_only?(next["b"], %{"preferred" => ["Coop"], "strict" => true})
+    assert Stores.stock_only?(b, %{"preferred" => ["Coop"], "strict" => true})
+    {:ok, others} = Imports.set_others(both, ref, %{first.key => true})
+    {:ok, expense} = Dispensa.Imports.Batch.expense(others, ref, second, true)
+    assert Discovery.for_kitchen(foods, expense) == foods
+  end
+
+  test "receipt references resolve only on exact identity and shelf-only rows are ignored", %{
+    body: body,
+    ref: ref,
+    rows: [first | _]
+  } do
+    product = %{"id" => "product", "store" => "Altro", "barcode" => "4006381333931"}
+    raw = %{product | "id" => "raw-4006381333931"}
+    {:ok, saved} = Imports.set_store(body, ref, "Coop")
+    {:ok, linked} = Imports.link(saved, ref, first, raw, "Coop", false)
+    foods = %{"product" => product}
+    assert Discovery.for_kitchen(foods, linked)["product"]["store"] == "Coop"
+
+    assert Discovery.for_kitchen(foods, put_in(linked, ["imports", ref, "receipt", "lines"], [])) ==
+             foods
+
+    assert Discovery.for_kitchen(
+             foods,
+             put_in(linked, ["imports", ref, "receipt", "store"], "Unknown")
+           ) == foods
+
+    assert Discovery.for_kitchen(
+             foods,
+             put_in(linked, ["imports", ref, "links", first.key], "raw-1234")
+           ) == foods
   end
 end

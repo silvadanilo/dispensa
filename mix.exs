@@ -18,11 +18,15 @@ defmodule Dispensa.MixProject do
     ]
   end
 
-  def application,
-    do: [
+  def application do
+    # OTP's SAX reader is only needed by the offline catalog importer.
+    tools = if Mix.env() == :prod, do: [], else: [:xmerl]
+
+    [
       mod: {Dispensa.Application, []},
-      extra_applications: [:logger, :runtime_tools, :crypto, :ssl, :inets]
+      extra_applications: [:logger, :runtime_tools, :crypto, :ssl, :inets] ++ tools
     ]
+  end
 
   defp deps do
     [

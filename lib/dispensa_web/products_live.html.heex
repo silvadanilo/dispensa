@@ -297,6 +297,12 @@
       <span class="text">
         <b>{if item["name"] in [nil, ""], do: "Senza nome", else: item["name"]}</b>
         <small>{origin(item["brand"], item["shops"] || [])}</small>
+        <small :if={item["verified_catalog"]}>
+          Negozio verificato dal catalogo · {item["verified_catalog"]}
+        </small>
+        <small :if={item["verified_brand"]}>
+          Negozio verificato dal marchio · {item["verified_brand"]}
+        </small>
         <small :if={item["brand_shops"]}>
           {Enum.join(item["brand_shops"], ", ")}: solo marchio, negozio da verificare
         </small>
@@ -433,6 +439,12 @@
       </p>
       <p :if={@draft["code"]} class="note">
         Scheda dell’archivio: controlla sulla confezione ingredienti, allergeni e valori prima di salvare.
+      </p>
+      <p :if={@draft["verified_catalog"]} class="note">
+        Negozio verificato dal catalogo · {@draft["verified_catalog"]}
+      </p>
+      <p :if={@draft["verified_brand"]} class="note">
+        Negozio verificato dal marchio · {@draft["verified_brand"]}
       </p>
       <p :if={@draft["brand_shops"]} class="note">
         {Enum.join(@draft["brand_shops"], ", ")} compare solo nel marchio. Verifica il negozio.
