@@ -266,8 +266,8 @@ defmodule DispensaWeb.ShelfLive do
   defp note({_, :kcal, share}), do: "Molte calorie: #{percent(share)} della giornata."
 
   defp missing(keys) do
-    names = for key <- keys, do: %{"fiber" => "fibre", "salt" => "sale"}[key]
-    "Mancano i dati su #{Enum.join(names, " e ")}."
+    names = %{"kcal" => "calorie", "protein" => "proteine", "fiber" => "fibre", "salt" => "sale"}
+    "Mancano i dati su #{Enum.map_join(keys, ", ", &names[&1])}."
   end
 
   defp standing(%{place: nil}), do: nil

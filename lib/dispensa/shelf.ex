@@ -292,7 +292,7 @@ defmodule Dispensa.Shelf do
       portion: portion,
       shares: shares,
       notes: Enum.reject([protein, fiber, salt, kcal], &is_nil/1),
-      missing: for(key <- ~w(fiber salt), not is_number(food[key]), do: key)
+      missing: for(key <- ~w(kcal protein fiber salt), not is_number(food[key]), do: key)
     }
   end
 

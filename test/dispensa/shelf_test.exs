@@ -148,6 +148,26 @@ defmodule Dispensa.ShelfTest do
       assert %{answer: :alone, vegan: {:yes, _}, better: []} = read.("compatible", "ceci")
     end
 
+    test "a card with missing values is still judged", c do
+      full = %{"kcal" => 250, "protein" => 9, "carbs" => 30, "fat" => 8, "salt" => 1}
+      kitchen = %{body: c.body, foods: c.foods}
+      keys = Map.keys(full)
+
+      for name <- ["Prodotto misterioso", "Tofu affumicato", "Hummus", "Zuppa di ceci", "Pane"],
+          gone <- [keys | Enum.map(keys, &[&1])] ++ [~w(protein fat), ~w(protein carbs)],
+          unit <- ["g", nil] do
+        food =
+          full
+          |> Map.merge(Map.new(gone, &{&1, nil}))
+          |> Map.merge(%{"name" => name, "unit" => unit, "ingredients" => "ceci"})
+          |> Map.merge(%{"source" => "https://it.openfoodfacts.org/product/1"})
+
+        result = Shelf.judge(food, kitchen, "Lidl")
+        assert result.answer
+        for key <- gone, key in ~w(kcal protein salt), do: assert(key in result.points.missing)
+      end
+    end
+
     test "a personal product is read, unless the catalogue has the same one", c do
       mine = Kitchens.food("my-1", %{"ingredients" => "Latte, sale"})
       body = %{"foods" => %{"my-1" => mine}}

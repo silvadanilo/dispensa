@@ -149,6 +149,16 @@ defmodule DispensaWeb.ShelfLiveTest do
     assert has_element?(view, "a[href='/prodotti?nuovo=#{@unknown}']", "Salvalo")
   end
 
+  test "an incomplete card is shown with what it has", %{conn: conn} do
+    view = open(conn)
+    scan(view, @unknown)
+    product = %{"product_name" => "Misterioso", "nutriments" => %{"energy-kcal_100g" => 200}}
+    {_, html} = answer(view, {:ok, Dispensa.Barcode.draft(product, @unknown)})
+    assert html =~ "Misterioso"
+    assert html =~ "Mancano i dati su proteine, fibre, sale."
+    assert has_element?(view, "a", "Salvalo tra i tuoi prodotti")
+  end
+
   test "a missing product, a wrong code and a late answer are explained", %{conn: conn} do
     view = open(conn)
     assert scan(view, "8000000000010") =~ "Controlla le cifre"
