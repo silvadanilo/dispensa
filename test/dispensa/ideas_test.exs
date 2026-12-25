@@ -1,7 +1,7 @@
 defmodule Dispensa.IdeasTest do
   use ExUnit.Case, async: false
 
-  alias Dispensa.{Bands, Barcode, Dishes, Ideas, Kitchen, Kitchens, Planner}
+  alias Dispensa.{Bands, Barcode, Dishes, Ideas, Kitchen, Kitchens, Offers, Planner}
 
   @today ~D[2027-01-11]
   @week "2027-01-11"
@@ -97,6 +97,63 @@ defmodule Dispensa.IdeasTest do
 
     {ideas, _} = ideas(body(voted.(1)), foods)
     refute is_map_key(ideas, recipe["template"])
+  end
+
+  test "a refusal holds for the archived brands and the meals to come", %{foods: foods} = ctx do
+    {ideas, _} = ideas(body(), foods)
+    recipe = Map.delete(ideas["idea-polenta-lenticchie-funghi-trifolati"], "proposed")
+    other = %{recipe | "id" => recipe["id"] <> "-altra"}
+    saved = %{recipe["id"] => recipe, other["id"] => other}
+    recipes = Map.merge(ctx.recipes, saved)
+
+    meals = %{
+      "1-dinner" => %{"id" => other["id"]},
+      "2-dinner" => %{"id" => other["id"], "done" => true},
+      "3-dinner" => %{"id" => "p1"}
+    }
+
+    body =
+      put_in(body(%{"recipes" => saved}), ["weeks", @week], %{
+        "meals" => meals,
+        "modes" => %{},
+        "seed" => 1
+      })
+
+    ask = %{home: false, with: [], query: "polenta trifolati"}
+
+    names = fn body ->
+      found = Offers.find(body, @today, "dinner", foods, recipes, @today, ask)
+      for {_, list} <- found, o <- list, do: o.recipe["name"]
+    end
+
+    assert recipe["name"] in names.(body)
+    body = Kitchen.rating(body, "recipe_ratings", recipe["id"], 1, recipes, @today)
+    refute Kitchen.available?(body, other, foods)
+    refute recipe["name"] in names.(body)
+    assert Enum.sort(Map.keys(body["weeks"][@week]["meals"])) == ["2-dinner", "3-dinner"]
+  end
+
+  test "a leftover from another shop does not hide what can be bought", %{foods: foods} do
+    id = "idea-polenta-lenticchie-funghi-trifolati"
+    polenta? = &(Bands.info(foods[&1]).family == "polenta")
+    kinds = for {food, f} <- foods, polenta?.(food), Planner.suggestible_food?(food, f), do: food
+    stores = %{"preferred" => @shops, "strict" => true}
+    coop = Enum.find(kinds, &(foods[&1]["store"] == "Coop"))
+    assert coop
+
+    polentas = fn grams, opts ->
+      body = body(%{"stores" => stores, "stock" => %{coop => grams}})
+      {recipes, _} = Ideas.candidates(body, foods, Map.merge(%{month: 1}, opts))
+
+      for {_, %{"template" => ^id} = r} <- recipes, {food, _} <- r["items"], polenta?.(food) do
+        food
+      end
+    end
+
+    # One gram is no serving. With enough of it, other meals may still need it.
+    assert [bought] = polentas.(1, %{})
+    assert foods[bought]["store"] in @shops
+    assert Enum.sort(polentas.(500, %{})) == Enum.sort([coop, bought])
   end
 
   test "another brand keeps the dish, another food makes a new one", %{foods: foods} do

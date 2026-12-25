@@ -1148,6 +1148,7 @@ defmodule Dispensa.Kitchen do
 
     (not prefs["strict"] or Stores.outside_items(items, foods, prefs["preferred"]) == []) and
       body["recipe_ratings"][recipe["id"]] != 1 and
+      not Ideas.refused?(body, recipe) and
       not Enum.any?(items, fn {id, _} -> body["ratings"][id] == 1 end) and
       (recipe["mode"] == "manual" or
          MapSet.size(Plan.containing(Map.take(foods, Map.keys(items)), body["plan"]["avoid"])) ==
@@ -1167,6 +1168,10 @@ defmodule Dispensa.Kitchen do
     body = Map.put(body, field, votes)
 
     if value == 1 do
+      # An idea is refused with all its brands.
+      known = &(body["recipes"][&1] || recipes[&1])
+      idea = if field == "recipe_ratings" and Ideas.idea?(known.(id)), do: known.(id)["template"]
+
       # Invalidate affected suggestions in all open weeks, preserving the past.
       weeks =
         Map.new(body["weeks"], fn {week, w} ->
@@ -1178,7 +1183,7 @@ defmodule Dispensa.Kitchen do
               k not in past && !m["done"] && !m["pin"] &&
                 if(field == "ratings",
                   do: Map.has_key?(items(m, recipes), id),
-                  else: m["id"] == id
+                  else: m["id"] == id or (idea != nil and known.(m["id"])["template"] == idea)
                 )
             end)
 

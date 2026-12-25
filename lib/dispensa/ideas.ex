@@ -49,6 +49,10 @@ defmodule Dispensa.Ideas do
   The ideas this kitchen can cook, by recipe ID, and the votes to weigh them. A
   vote belongs to the idea, whatever the brands on the plate were that day.
   `foods` are the products to choose from, `opts` those of `Dispensa.Menu`.
+
+  With strict shops, what is left at home of a product from elsewhere cannot be
+  bought again, and other meals may need it. The idea then comes a second time
+  with products to buy in its place, and the menu takes the one it can serve.
   """
   def candidates(body, foods, opts) do
     kitchen = kitchen(body, foods, opts)
@@ -57,12 +61,15 @@ defmodule Dispensa.Ideas do
     recipes =
       for idea <- all(),
           votes[idea["id"]] != 1,
-          items = fill(idea["items"], kitchen),
+          items <- fillings(idea["items"], kitchen),
           do: {recipe(idea, items), votes[idea["id"]]}
 
     {Map.new(recipes, fn {r, _} -> {r["id"], r} end),
      for({r, vote} <- recipes, vote, into: %{}, do: {r["id"], vote})}
   end
+
+  @doc "Whether the person refused the idea of this recipe, with any brands."
+  def refused?(body, recipe), do: idea?(recipe) and votes(body)[recipe["template"]] == 1
 
   @doc """
   The same idea with one product in the place of another of the same kind, or nil
@@ -105,8 +112,7 @@ defmodule Dispensa.Ideas do
 
   defp find(%{"template" => id}), do: Enum.find(all(), &(&1["id"] == id))
 
-  # The last word on an idea is the vote of its most recent recipe with one: the
-  # recipes of an idea differ only in the brands.
+  # The recipes of an idea differ only in the brands: their votes are one.
   defp votes(body) do
     ratings = body["recipe_ratings"] || %{}
 
@@ -171,17 +177,37 @@ defmodule Dispensa.Ideas do
   # What an ingredient is, by the product that stands for it in the book.
   defp kind(id), do: Bands.info(Kitchen.catalog("catalog")[id]).family
 
+  defp fillings(ingredients, kitchen) do
+    items = fill(ingredients, kitchen)
+    left = for {id, _} <- items || %{}, leftover?(id, kitchen), do: id
+
+    buying =
+      if left != [], do: fill(ingredients, %{kitchen | stock: Map.drop(kitchen.stock, left)})
+
+    Enum.filter([items, buying], & &1)
+  end
+
+  # At home, from a shop where this person does not go.
+  defp leftover?(id, kitchen),
+    do: not kitchen.home and Stores.stock_only?(kitchen.foods[id], kitchen.stores)
+
   defp fill(ingredients, kitchen) do
     Enum.reduce_while(ingredients, %{}, fn wanted, items ->
       wanted
       |> options(kitchen)
       |> Enum.filter(&(&1.found and not is_map_key(items, &1.id)))
-      |> Enum.min_by(&rank(&1, wanted), fn -> nil end)
+      |> Enum.min_by(&{short?(&1, wanted, kitchen), rank(&1, wanted)}, fn -> nil end)
       |> case do
         nil -> {:halt, nil}
         o -> {:cont, Map.put(items, o.id, serving(wanted, o))}
       end
     end)
+  end
+
+  # Too little for a serving, and no way to buy more.
+  defp short?(o, wanted, kitchen) do
+    (kitchen.home or leftover?(o.id, kitchen)) and
+      (kitchen.stock[o.id] || 0) < serving(wanted, o)
   end
 
   defp options(wanted, kitchen) do
