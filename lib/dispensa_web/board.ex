@@ -11,7 +11,15 @@ defmodule DispensaWeb.Board do
   import Phoenix.LiveView
 
   import DispensaWeb.Display,
-    only: [today_in_rome: 0, slotname: 1, dayname: 1, said: 2, label: 2, stock_weight: 2]
+    only: [
+      today_in_rome: 0,
+      slotname: 1,
+      mealname: 2,
+      dayname: 1,
+      said: 2,
+      label: 2,
+      stock_weight: 2
+    ]
 
   alias Dispensa.{
     Bands,
@@ -200,7 +208,7 @@ defmodule DispensaWeb.Board do
   defp tried(a), do: :erlang.phash2({choices(a.body), a.base_foods})
 
   defp choices(body),
-    do: Map.take(body, ~w(targets stores ratings recipe_ratings weekly_modes plan foods))
+    do: Map.take(body, ~w(targets stores ratings recipe_ratings weekly_modes plan foods tools))
 
   defp async({:menu, weeks}, {:ok, {planned, tried}}, socket) do
     a = socket.assigns
@@ -331,7 +339,7 @@ defmodule DispensaWeb.Board do
     meal = String.downcase(slotname(slot))
 
     case scope do
-      "once" -> "#{slotname(slot)}, solo #{said(date, a.today)}: #{label}."
+      "once" -> "#{meal(a, date, slot).title}, solo #{said(date, a.today)}: #{label}."
       "weekday" -> "Ogni #{String.downcase(dayname(date))} a #{meal}: #{label}."
       "always" -> "Ogni giorno a #{meal}: #{label}."
     end
@@ -352,7 +360,7 @@ defmodule DispensaWeb.Board do
 
       meal.state == :done ->
         body = Kitchen.toggle_done(a.body, meal.week, meal.key, a.recipes)
-        save(socket, body, message: "#{slotname(meal.slot)} di nuovo da mangiare.", undo: true)
+        save(socket, body, message: "#{again(meal)} di nuovo da mangiare.", undo: true)
 
       Date.compare(meal.date, a.today) == :gt ->
         put_flash(
@@ -367,6 +375,9 @@ defmodule DispensaWeb.Board do
     end
   end
 
+  defp again(%{after_dinner: true}), do: "Lo spuntino dopo cena è"
+  defp again(meal), do: meal.title
+
   defp eaten(a, meal, body) do
     finished =
       for {id, qty} <- a.body["stock"],
@@ -377,7 +388,7 @@ defmodule DispensaWeb.Board do
           do: String.downcase(label(food, Bands.info(food)))
 
     case finished do
-      [] -> "#{slotname(meal.slot)}: segnato."
+      [] -> "#{meal.title}: segnato."
       names -> "Segnato. In casa hai finito: #{Enum.join(names, ", ")}."
     end
   end
@@ -398,6 +409,8 @@ defmodule DispensaWeb.Board do
     %{
       date: date,
       slot: slot,
+      title: mealname(slot, meal),
+      after_dinner: Kitchen.after_dinner?(meal),
       week: week,
       key: key,
       meal: meal,
@@ -434,9 +447,10 @@ defmodule DispensaWeb.Board do
   defp minutes(_, %{"minutes" => minutes}) when is_number(minutes), do: minutes
   defp minutes(_, _), do: nil
 
-  @doc "The four meals of a day, its extras and how it compares with the plan."
+  @doc "The four meals of a day as they are eaten, its extras and how it compares with the plan."
   def day(a, date) do
-    meals = Enum.map(Kitchen.slots(), &meal(a, date, &1))
+    slots = Kitchen.day_slots(a.body, Kitchen.week_id(date), Date.day_of_week(date) - 1)
+    meals = for {slot, _} <- slots, do: meal(a, date, slot)
     extras = for e <- Extras.on(a.body, date), is_nil(e["slot"]), do: e
     loose = Extras.total(extras)
 
@@ -505,11 +519,17 @@ defmodule DispensaWeb.Board do
     Map.merge(Map.new(a.body["use_soon"] || %{}, fn {id, _} -> {id, "da finire"} end), dated)
   end
 
+  @doc "When a meal is eaten: a pranzo, dopo cena."
+  def at(slot, meal) do
+    name = String.downcase(mealname(slot, meal))
+    if Kitchen.after_dinner?(meal), do: name, else: "a #{name}"
+  end
+
   @doc "The dishes of the next days that use a product, ready to be listed."
   def uses(a, id, days \\ 7) do
     for {date, slot, meal} <- Swaps.uses(a.body, a.recipes, a.today, days, id) do
       %{
-        when: "#{String.capitalize(said(date, a.today))} a #{String.downcase(slotname(slot))}",
+        when: "#{String.capitalize(said(date, a.today))} #{at(slot, meal)}",
         name: Kitchen.recipe(meal, a.recipes)["name"],
         qty: stock_weight(Product.round_qty(Kitchen.items(meal, a.recipes)[id]), a.foods[id])
       }

@@ -147,6 +147,9 @@ defmodule Dispensa.Plates do
   def roles, do: Map.keys(@doses)
   def role?(role), do: is_map_key(@doses, role)
 
+  @doc "The largest usual serving of a role for one adult, nil for an unknown one."
+  def most(role), do: with({_, high} <- @doses[role], do: high)
+
   # At 1.65 g of salt per 100 g even 150 g accounts for about half
   # the daily reference. Leave room for the rest of the plate.
   def salt_cap(%{"barcode" => "4056289451893"}), do: 150
@@ -446,6 +449,9 @@ defmodule Dispensa.Plates do
     marinara: :flatbread
   }
   defp known(role), do: Map.get(@alias, role, role)
+
+  @doc "The component that describes how a role is prepared."
+  def component(role), do: known(role)
 
   @doc """
   A complete recipe from the chosen pieces, `[{food, info, quantity}]`. The ID

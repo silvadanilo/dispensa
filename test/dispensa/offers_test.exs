@@ -422,4 +422,39 @@ defmodule Dispensa.OffersTest do
     assert why.(never, "tempeh e riso") == :never
     assert why.(&put_in(&1, ["plan", "avoid"], ["tempeh"]), "tempeh") == :never
   end
+
+  test "a saved dish hides itself, and not what can be made now", c do
+    stock = %{"banana" => 100, "arachidi" => 15, "tg-alpro-soia-fermentata-bianca" => 140}
+    ask = %{slot: "snack", home: false}
+    [%{recipe: recipe} = shown | _] = found = find(c, body(stock), ask).home
+    now = items(shown)
+
+    saved = fn recipe, items ->
+      {:ok, body} =
+        Dispensa.Invention.save_recipe(
+          body(stock),
+          Map.put(recipe, "serving", items),
+          nil,
+          @today
+        )
+
+      body
+    end
+
+    # The same serving is only in its own list.
+    offers = find(c, saved.(recipe, now), ask)
+    assert [%{recipe: %{"id" => id}}] = offers.saved
+    refute id in Enum.map(offers.home, & &1.recipe["id"])
+
+    # One that needs more than there is does not take away the smaller one.
+    more = Map.new(now, fn {food, qty} -> {food, 3 * qty} end)
+    offers = find(c, saved.(recipe, more), ask)
+    assert [%{recipe: %{"id" => ^id}}] = offers.saved
+    assert id in Enum.map(offers.home, & &1.recipe["id"])
+
+    # Another dish with the same foods stays, whatever the saved one needs.
+    other = %{recipe | "id" => "auto-altro", "name" => "Un altro piatto"}
+    offers = find(c, saved.(other, now), ask)
+    assert Enum.map(found, & &1.recipe["id"]) -- Enum.map(offers.home, & &1.recipe["id"]) == []
+  end
 end

@@ -260,7 +260,7 @@ defmodule DispensaWeb.WeekLive do
     ~H"""
     <.plate pieces={@meal.pieces} size={46} rim={false} />
     <span class="text">
-      <small>{slotname(@meal.slot)}<.icon :if={@meal.pin} name="pin" size={13} /></small>
+      <small>{@meal.title}<.icon :if={@meal.pin} name="pin" size={13} /></small>
       <b class={@meal.state in [:out, :skip, :empty] && "quiet"}>
         {if @waiting and @meal.state == :empty, do: "In arrivo…", else: meal_text(@meal)}
       </b>
@@ -271,6 +271,8 @@ defmodule DispensaWeb.WeekLive do
     """
   end
 
-  defp title_time({nil, slot}), do: "#{slotname(slot)}, tutti i giorni"
-  defp title_time({date, slot}), do: "#{slotname(slot)} di #{String.downcase(dayname(date))}"
+  defp title_time({nil, slot}, _), do: "#{slotname(slot)}, tutti i giorni"
+
+  defp title_time({date, slot}, a),
+    do: "#{Board.meal(a, date, slot).title} di #{String.downcase(dayname(date))}"
 end

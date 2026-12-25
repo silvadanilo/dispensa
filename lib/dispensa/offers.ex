@@ -2,7 +2,7 @@ defmodule Dispensa.Offers do
   @moduledoc """
   The dishes a person can choose for one meal, in five lists:
 
-  * `saved`: the invented dishes that they saved for another meal;
+  * `saved`: the dishes that they saved for a meal like this, invented or composed;
   * `home`: everything is at home now, in the quantity that the dish needs;
   * `longer`: the same, but it takes more than the time of the meal;
   * `shop`: something has to be bought;
@@ -19,6 +19,7 @@ defmodule Dispensa.Offers do
     Breakfasts,
     Costs,
     Finder,
+    Ideas,
     Invention,
     Kitchen,
     Plan,
@@ -107,14 +108,35 @@ defmodule Dispensa.Offers do
     parts = &%{name: &1["name"], parts: Map.to_list(&1["items"])}
 
     saved =
-      for dish <- if(slot in @main, do: Invention.saved_dishes(body), else: []),
+      for dish <- Invention.saved_dishes(body, slot),
           asked?.(parts.(dish)),
           is_nil(Invention.obstacle(dish, kitchen)),
-          do: %{meal: %{"id" => dish["id"]}, recipe: body["recipes"][dish["id"]]}
+          recipe = body["recipes"][dish["id"]],
+          not Ideas.refused?(body, recipe),
+          do: %{meal: saved_meal(dish, recipe), recipe: recipe}
 
-    # A saved dish is among the proposals too: it stays in its own list.
-    ids = MapSet.new(saved, & &1.recipe["id"])
-    offers = Map.new(offers, fn {k, l} -> {k, Enum.reject(l, &(&1.recipe["id"] in ids))} end)
+    # A saved dish is among the proposals too: it stays in its own list, unless
+    # only a smaller serving can be made now. The same name with other products is
+    # that dish when it has to be bought, and another one when it is at home.
+    ready =
+      for %{recipe: r, meal: meal} <- saved,
+          stocked?(meal["items"] || r["items"], stock),
+          key <- [r["id"], named(r)],
+          into: MapSet.new(),
+          do: key
+
+    kept = for %{recipe: r} <- saved, key <- [r["id"], r["name"]], into: MapSet.new(), do: key
+
+    offers =
+      Map.new(offers, fn {list, dishes} ->
+        same? =
+          if list in [:home, :longer],
+            do: &(&1["id"] in ready or named(&1) in ready),
+            else: &(&1["id"] in kept or &1["name"] in kept)
+
+        {list, Enum.reject(dishes, &same?.(&1.recipe))}
+      end)
+
     offers = Map.put(offers, :saved, saved)
 
     if words == [] do
@@ -137,6 +159,14 @@ defmodule Dispensa.Offers do
       %{offers | book: Enum.take(book, @book)}
     end
   end
+
+  # A composed dish keeps in the calendar the servings it had when it was saved.
+  defp saved_meal(dish, %{"template" => name}) when is_binary(name),
+    do: %{"id" => dish["id"], "items" => dish["items"]}
+
+  defp saved_meal(dish, _), do: %{"id" => dish["id"]}
+
+  defp named(recipe), do: {recipe["name"], recipe["items"] |> Map.keys() |> Enum.sort()}
 
   # The rules of the proposals hold for the recipes the person looks for. Their
   # own dishes are free.

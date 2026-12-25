@@ -11,7 +11,7 @@ defmodule DispensaWeb.SettingsLive do
   import DispensaWeb.Parts
   alias Dispensa.{AiAccess, AiClient, Discovery, Kitchen, Pairings, Plan, Stores}
   alias Dispensa.Discovery.Roles
-  alias DispensaWeb.Board
+  alias DispensaWeb.{Board, ToolParts}
 
   @impl true
   def mount(_params, _session, socket) do
@@ -80,6 +80,8 @@ defmodule DispensaWeb.SettingsLive do
     targets = Map.put(a.body["targets"], name, not habit?(a.body, name))
     Board.save(s, Map.put(a.body, "targets", targets), assign: [changed: true])
   end
+
+  defp act("tool", params, s, _), do: ToolParts.answer(s, params)
 
   # The menus follow at once only if the person asks: a shopping list may be
   # half done already.

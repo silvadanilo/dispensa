@@ -103,7 +103,7 @@ defmodule Dispensa.DynamicRecipes.PantryInstructions.BreakfastAndSnacks do
   end
 
   def build("crema-fondente", p) do
-    dish(["Crema di tofu vellutato e fondente", p[:cocoa], p[:fruit]], [
+    dish(["Crema di tofu vellutato al fondente", p[:cocoa], p[:fruit]], [
       "Sgocciola il tofu vellutato e preparalo come indicato sulla confezione. Lascialo intiepidire se necessario.",
       "Trita il cioccolato e scioglilo a bagnomaria, evitando che l’acqua entri nella ciotola.",
       p[:cocoa] && "Setaccia il cacao amaro sul tofu.",

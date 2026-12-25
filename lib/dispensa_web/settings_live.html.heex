@@ -106,6 +106,8 @@
     </button>
   </section>
 
+  <ToolParts.tool_settings body={@body} />
+
   <div :if={@changed} class="block colour" data-band="B" role="status">
     <p><b>I menù già pronti non sono cambiati.</b> Vuoi rifarli con queste scelte?</p>
     <button type="button" class="primary" phx-click="compose" phx-disable-with="Un momento…">

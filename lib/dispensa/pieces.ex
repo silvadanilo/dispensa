@@ -25,7 +25,8 @@ defmodule Dispensa.Pieces do
     Product,
     Season,
     Stock,
-    Stores
+    Stores,
+    Tools
   }
 
   alias Dispensa.DynamicRecipes.Components
@@ -36,7 +37,9 @@ defmodule Dispensa.Pieces do
   @groups [
     ~w(oats flakes porridge_mix cereal puffed rusks)a,
     ~w(sweet_bread bread rusks)a,
-    ~w(yogurt coffee_yogurt plant_dessert silken)a,
+    ~w(yogurt coffee_yogurt plant_dessert)a,
+    # A cream of silken tofu is a recipe of its own, not a yogurt of the same energy.
+    ~w(silken)a,
     ~w(drink choc_drink orange_juice)a,
     ~w(fruit_juice orange_juice)a,
     ~w(chestnuts)a,
@@ -107,7 +110,8 @@ defmodule Dispensa.Pieces do
       likes: Plan.named(foods, body["plan"]["favour"]),
       unit_prices: Costs.unit_prices(body, foods, kitchen[:today] || Date.utc_today()),
       basket: kitchen[:basket] || MapSet.new(),
-      stores: body["stores"]
+      stores: body["stores"],
+      unusable: Tools.unusable_roles(body)
     })
   end
 
@@ -255,6 +259,7 @@ defmodule Dispensa.Pieces do
 
     Planner.suggestible_food?(id, food) and Bands.info(food).eligible and
       body["ratings"][id] != 1 and id not in context.avoid and
+      Bands.info(food).role not in context.unusable and
       (not stock_only?(context, food) or enough?(context, food))
   end
 

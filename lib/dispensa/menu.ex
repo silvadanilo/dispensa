@@ -41,6 +41,8 @@ defmodule Dispensa.Menu do
     Times
   }
 
+  alias Dispensa.DynamicRecipes.Pantry
+
   @slots ~w(breakfast lunch snack dinner)
   @main ~w(lunch dinner)
   @index Map.new(Enum.with_index(@slots))
@@ -94,6 +96,8 @@ defmodule Dispensa.Menu do
     steps: nil,
     home: false,
     reserved: %{},
+    unusable: MapSet.new(),
+    at_most: %{},
     must: [],
     only: nil
   }
@@ -180,7 +184,11 @@ defmodule Dispensa.Menu do
     the other meals need is not in the way, but a product that no meal in
     `reserved` counts on comes first;
   * `must`: sets of products, a plate has at least one of each;
-  * `only`: a function that accepts or refuses a dish, `%{id, parts, hands}`.
+  * `only`: a function that accepts or refuses a dish, `%{id, parts, hands}`;
+  * `at_most`: the largest quantity of some products.
+
+  With `:all` as `count` every dish comes back, the best first, whatever they have
+  in common.
   """
   def choices(foods, recipes, opts, count) do
     ctx = prepare(foods, recipes, opts)
@@ -201,7 +209,7 @@ defmodule Dispensa.Menu do
         (best_plates(ctx, n, cost) ++ best_servings(ctx, n, cost))
         |> Enum.reject(fn {cost, _} -> cost == :unavailable end)
         |> Enum.filter(fn {_, meal} -> dish?(meal) and only.(meal) end)
-        |> different(count)
+        |> then(&if(count == :all, do: cheapest(&1), else: different(&1, count)))
         |> Enum.map(&output(ctx, %{meals: %{n => &1}}))
 
       _ ->
@@ -321,6 +329,7 @@ defmodule Dispensa.Menu do
         by_id: by_id,
         sides: sides,
         ideas: count_ideas(whole),
+        singles: singles(recipes),
         wished: wished(opts.wishes, pieces),
         avoided: avoided(ctx, all)
       })
@@ -361,7 +370,8 @@ defmodule Dispensa.Menu do
         free: List.to_tuple(free),
         mirror: mirror,
         followers: followers,
-        favourites: favourites(ctx, free)
+        favourites: ctx |> favourites(free) |> List.to_tuple(),
+        light: light_favourites(ctx, free)
       })
     )
   end
@@ -430,7 +440,10 @@ defmodule Dispensa.Menu do
     main = Enum.filter(free, &(rem(&1, 2) == 1))
     whole = for n <- main, dish <- Tuple.to_list(ctx.whole[n]), into: %{}, do: {dish.id, dish}
 
-    for {id, vote} <- ctx.opts.recipe_ratings, vote in [4, 5], r = ctx.recipes[id] do
+    for {id, vote} <- ctx.opts.recipe_ratings,
+        vote in [4, 5],
+        r = ctx.recipes[id],
+        not light?(r) do
       options = Enum.map(Map.keys(r["items"]), &ctx.by_id[&1])
       pieces = if Enum.all?(options), do: on_plate(options, ctx.sides)
 
@@ -450,6 +463,31 @@ defmodule Dispensa.Menu do
       if found, do: {-vote, :erlang.phash2({ctx.opts.seed, id}), found}
     end
     |> Enum.filter(& &1)
+    |> take_turns()
+  end
+
+  # The same for the precise breakfasts and snacks, each at its own meal. The key is
+  # the one of tally/4.
+  defp light_favourites(ctx, free) do
+    for index <- [0, 2],
+        places = Enum.filter(free, &(rem(&1, 4) == index)),
+        found <- take_turns(light_favourites(ctx, places, index)),
+        do: found
+  end
+
+  defp light_favourites(ctx, places, index) do
+    for {id, vote} <- ctx.opts.recipe_ratings,
+        vote in [4, 5],
+        r = ctx.recipes[id],
+        light?(r),
+        Enum.any?(places, &is_map_key(ctx.whole_by_id[&1], id)),
+        do:
+          {-vote, :erlang.phash2({ctx.opts.seed, id}),
+           %{dish: id, pieces: nil, keys: [{index, kind_of(r) || id}]}}
+  end
+
+  defp take_turns(found) do
+    found
     |> Enum.sort()
     |> Enum.uniq_by(fn {_, _, found} -> found.keys end)
     |> Enum.take(@favourites)
@@ -458,7 +496,6 @@ defmodule Dispensa.Menu do
       {-5, _, found}, _ -> Map.put(found, :weight, @worth.others)
       {_, _, found}, _ -> Map.put(found, :weight, @worth.often)
     end)
-    |> List.to_tuple()
   end
 
   # The pieces of a known dish in their places, each in its usual serving, or nil
@@ -578,9 +615,38 @@ defmodule Dispensa.Menu do
 
   # A plate is recognised by its products, whatever the quantities.
   defp plate_votes(ratings, recipes) do
-    for {id, vote} <- ratings, items = get_in(recipes, [id, "items"]), is_map(items), into: %{} do
+    for {id, vote} <- ratings,
+        items = get_in(recipes, [id, "items"]),
+        is_map(items),
+        # The vote on an invented breakfast is not one on the same products at dinner.
+        not light?(recipes[id]),
+        into: %{} do
       {items |> Map.keys() |> Enum.sort(), vote}
     end
+  end
+
+  # One dish and not a family of them: invented, saved by the person, or a cream.
+  # It comes once a week.
+  defp single?(recipe),
+    do: recipe["invented"] == true or is_binary(recipe["saved"]) or Pantry.tied?(recipe)
+
+  defp main?(recipe), do: Enum.any?(recipe["slots"] || [], &(&1 in @main))
+  defp light?(recipe), do: single?(recipe) and not main?(recipe)
+
+  # As tally/4 counts them.
+  defp singles(recipes) do
+    for r <- recipes,
+        single?(r) or String.starts_with?(r["original_id"] || r["id"], "my-"),
+        into: %{},
+        do: {if(main?(r), do: dish_id(r), else: kind_of(r) || dish_id(r)), true}
+  end
+
+  # What two breakfasts have in common: the technique, unless the person saved
+  # that very dish. Every cream of one technique is the same cream.
+  defp kind_of(recipe) do
+    if is_binary(recipe["saved"]) and not Pantry.tied?(recipe),
+      do: recipe["original_id"] || recipe["id"],
+      else: recipe["template"]
   end
 
   defp avoided(ctx, recipes) do
@@ -605,6 +671,7 @@ defmodule Dispensa.Menu do
             Map.get(opts.ratings, id) != 1,
             not MapSet.member?(opts.avoid_ids, id),
             available?(ctx, id, f),
+            hd(places_list).role not in opts.unusable,
             as <- places_list,
             option = piece(ctx, id, f, as),
             option.sizes != {},
@@ -618,6 +685,7 @@ defmodule Dispensa.Menu do
             Map.get(opts.ratings, id) != 1,
             not MapSet.member?(opts.avoid_ids, id),
             available?(ctx, id, f),
+            i.role not in opts.unusable,
             as <- places(i),
             option = piece(ctx, id, f, as),
             option.sizes != {},
@@ -751,6 +819,7 @@ defmodule Dispensa.Menu do
     stock = Map.get(ctx.opts.stock, id) || 0
     sizes = Plates.sizes(f, i, ctx.scale, whole)
     sizes = if ctx.opts.home, do: Plates.at_home(sizes, f, i, stock, whole), else: sizes
+    sizes = Enum.filter(sizes, &within?(ctx, %{id => &1}))
     vote = vote(ctx.opts, id)
     home = stock > 0
     nutrients = per_unit(f, i)
@@ -849,6 +918,7 @@ defmodule Dispensa.Menu do
             ),
           items = if(home || proposed, do: items, else: finish_packs(ctx, r, items)),
           home == nil or Planner.stocked?(items, home),
+          within?(ctx, items),
           uniq: true,
           do: items
 
@@ -863,7 +933,7 @@ defmodule Dispensa.Menu do
           Map.merge(base, %{
             id: r["id"],
             dish: dish_id(r),
-            kind: r["template"],
+            kind: kind_of(r),
             parts: parts,
             sum: sum,
             score: score,
@@ -872,6 +942,12 @@ defmodule Dispensa.Menu do
             whole: true
           })
   end
+
+  # A search about what is left of a pack takes no more than that.
+  defp within?(%{opts: %{at_most: most}}, _) when map_size(most) == 0, do: true
+
+  defp within?(ctx, items),
+    do: Enum.all?(items, fn {id, q} -> q <= (ctx.opts.at_most[id] || q) end)
 
   # Most people have a sweet breakfast here. A savoury one, such as scrambled
   # tofu, is proposed often only to those who asked for it.
@@ -892,20 +968,30 @@ defmodule Dispensa.Menu do
 
   defp finish_packs(ctx, r, items) do
     fixed = r["whole"] || []
+    tied = if Pantry.tied?(r), do: List.flatten(r["linked"] || []), else: []
+
+    items =
+      for id <- tied, target = simple_part(ctx, fixed, id, items[id]), reduce: items do
+        items -> Portions.rescale(r, items, id, target)
+      end
 
     Map.new(items, fn {id, q} ->
-      i = ctx.info[id]
-
-      with true <- i.perishable and is_number(i.piece) and id not in fixed,
-           true <- not is_map_key(ctx.opts.use_whole, id),
-           target when is_number(target) <-
-             @near |> Enum.map(&(i.piece * &1)) |> Enum.min_by(&abs(&1 - q)),
-           true <- abs(target - q) <= 0.2 * q do
-        {id, tidy(target)}
-      else
-        _ -> {id, q}
-      end
+      {id, if(id in tied, do: q, else: simple_part(ctx, fixed, id, q) || q)}
     end)
+  end
+
+  defp simple_part(ctx, fixed, id, q) do
+    i = ctx.info[id]
+
+    with true <- i.perishable and is_number(i.piece) and id not in fixed,
+         true <- not is_map_key(ctx.opts.use_whole, id),
+         target when is_number(target) <-
+           @near |> Enum.map(&(i.piece * &1)) |> Enum.min_by(&abs(&1 - q)),
+         true <- abs(target - q) <= 0.2 * q do
+      tidy(target)
+    else
+      _ -> nil
+    end
   end
 
   # Whole grams, rounded down: three thirds never ask for a second pack.
@@ -1203,7 +1289,7 @@ defmodule Dispensa.Menu do
          |> Map.merge(%{
            id: id,
            dish: dish_id(r),
-           kind: r["template"],
+           kind: kind_of(r),
            parts: parts,
            sum: sum(ctx, parts),
            score: 0.0,
@@ -1751,32 +1837,24 @@ defmodule Dispensa.Menu do
 
     {repeated, b_count, s_count, {ideas, functions}} =
       :maps.fold(
-        fn
-          # An invented dish, or an idea, is one precise dish: once a week, or one dinner that is
-          # also the next lunch. The others the person likes come before a repeat.
-          {:main, "my-" <> _ = id}, n, {rep, bc, sc, is} when n > once ->
-            # A vote should bring the dish back, without subsidising every
-            # further repeat just because it uses the usual products.
-            first_only = max(0.0, -reward(ctx.opts.recipe_ratings[id]))
-            {rep + (40.0 + first_only) * (n - once), bc, sc, is}
+        fn {slot, dish}, n, {rep, bc, sc, {is, fs}} ->
+          idea? = match?("idea-" <> _, dish)
+          function? = match?("idea-f-" <> _, dish)
+          spare = max(n - if(slot == :main, do: once, else: 1), 0)
 
-          {:main, "idea-f-" <> _}, n, {rep, bc, sc, {is, fs}} ->
-            {rep + 40.0 * max(n - once, 0), bc, sc, {is, fs + 1}}
+          # One precise dish comes once a week, or in one dinner that is also the next
+          # lunch, whatever votes and packs left open say.
+          again =
+            cond do
+              is_map_key(ctx.singles, dish) -> 400.0 * spare
+              idea? -> 40.0 * spare
+              slot == :main -> 6.0 * square(n - 1)
+              true -> 2.0 * square(max(n - often, 0))
+            end
 
-          {:main, "idea-" <> _}, n, {rep, bc, sc, {is, fs}} ->
-            {rep + 40.0 * max(n - once, 0), bc, sc, {is + 1, fs}}
-
-          {:main, _}, n, {rep, bc, sc, is} ->
-            {if(n > 1, do: rep + 6.0 * (n - 1) * (n - 1), else: rep), bc, sc, is}
-
-          {0, _}, n, {rep, bc, sc, is} ->
-            {if(n > often, do: rep + 2.0 * (n - often) * (n - often), else: rep), bc + 1, sc, is}
-
-          {2, _}, n, {rep, bc, sc, is} ->
-            {if(n > often, do: rep + 2.0 * (n - often) * (n - often), else: rep), bc, sc + 1, is}
-
-          _, n, {rep, bc, sc, is} ->
-            {if(n > often, do: rep + 2.0 * (n - often) * (n - often), else: rep), bc, sc, is}
+          # Slots as in number/1.
+          {rep + again, bc + one(slot == 0), sc + one(slot == 2),
+           {is + one(idea? and not function?), fs + one(function?)}}
         end,
         {0.0, 0, 0, {0, 0}},
         dishes
@@ -1791,7 +1869,7 @@ defmodule Dispensa.Menu do
           12.0 * max(rules.recipes * part - wholes, 0) +
           @idea * max(min(rules.ideas, ctx.ideas.book) * part - ideas, 0) +
           @idea * max(min(rules.functions, ctx.ideas.functions) * part - functions, 0) +
-          part * forgotten(ctx.favourites, dishes) +
+          part * (forgotten(ctx.favourites, dishes) + forgotten_light(ctx.light, dishes)) +
           14.0 * max(rules.breakfast * part - max(b_count, 1), 0) +
           14.0 * max(rules.snack * part - max(s_count, 1), 0)
       else
@@ -1814,6 +1892,9 @@ defmodule Dispensa.Menu do
     missing + crowd + repeated
   end
 
+  defp one(true), do: 1
+  defp one(false), do: 0
+
   defp forgotten({}, _), do: 0.0
 
   defp forgotten(favourites, dishes) do
@@ -1821,6 +1902,14 @@ defmodule Dispensa.Menu do
         not Enum.any?(keys, &is_map_key(dishes, {:main, &1})),
         reduce: 0.0,
         do: (sum -> sum + weight)
+  end
+
+  defp forgotten_light([], _), do: 0.0
+
+  defp forgotten_light(light, dishes) do
+    for %{keys: [key], weight: weight} <- light, not is_map_key(dishes, key), reduce: 0.0 do
+      sum -> sum + weight
+    end
   end
 
   defp granted?(kinds, fam),
@@ -1955,7 +2044,7 @@ defmodule Dispensa.Menu do
   defp favourite_meals(ctx, n) when rem(n, 2) == 1,
     do: Enum.flat_map(Tuple.to_list(ctx.favourites), &favourite_plates(ctx, n, &1))
 
-  defp favourite_meals(_, _), do: []
+  defp favourite_meals(ctx, n), do: Enum.flat_map(ctx.light, &favourite_plates(ctx, n, &1))
 
   defp favourite_plates(ctx, n, %{pieces: nil, dish: id}) do
     case Map.get(Map.fetch!(ctx.whole_by_id, n), id) do
@@ -2586,6 +2675,14 @@ defmodule Dispensa.Menu do
       |> Enum.min_by(&elem(&1, 0))
     end
   end
+
+  # Every dish there is, for who has another way to tell them apart.
+  defp cheapest(options),
+    do:
+      options
+      |> Enum.sort_by(fn {cost, meal} -> {cost, meal.dish} end)
+      |> Enum.map(&elem(&1, 1))
+      |> Enum.uniq_by(& &1.dish)
 
   # Something else for real: after each choice, what resembles it waits.
   defp different(options, count) do

@@ -288,6 +288,20 @@ defmodule Dispensa.Portions do
     end
   end
 
+  @doc """
+  A serving with `id` brought to `amount`, together with what is linked to it. It
+  stays as it is when that would take the dish out of its proportions.
+  """
+  def rescale(%{"items" => base} = recipe, items, id, amount) do
+    ids = Enum.find(recipe["linked"] || [], [id], &(id in &1))
+    scale = amount / base[id]
+    scaled = proportional(Map.take(base, ids), scale)
+
+    if scale >= 0.7 and scale <= 1.3 and scaled[id] == amount,
+      do: Map.merge(items, scaled),
+      else: items
+  end
+
   # Pack rounding a liquid independently can change the consistency of
   # a batter or sauce. Use the same scale and round to whole g/ml once.
   defp proportional(base, scale) do
