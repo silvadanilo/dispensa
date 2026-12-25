@@ -103,6 +103,18 @@ defmodule DispensaWeb.WeekLiveTest do
     second = visit.()
     assert second["tried"] != first["tried"]
     assert visit.() == second
+
+    # The minutes a dish took here change what fits a meal, a note does not.
+    answer = fn change ->
+      doc = Kitchen.load(:home)
+      trial = Map.merge(%{"dish" => "x", "items" => %{"riso" => 70}, "steps" => []}, change)
+      {:ok, _} = Kitchen.save(doc, Map.put(doc.body, "trials", [trial]))
+    end
+
+    answer.(%{"date" => "2026-01-05", "slot" => "lunch", "note" => "Buono"})
+    assert visit.()["tried"] == second["tried"]
+    answer.(%{"date" => "2026-01-05", "slot" => "lunch", "minutes" => 50})
+    assert visit.()["tried"] != second["tried"]
   end
 
   test "a time changes one day, a column every day, and dishes quick enough stay", %{

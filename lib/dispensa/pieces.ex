@@ -16,6 +16,8 @@ defmodule Dispensa.Pieces do
     Bands,
     Costs,
     Equivalents,
+    Ideas,
+    Kitchen,
     Menu,
     Pairings,
     Plan,
@@ -23,6 +25,7 @@ defmodule Dispensa.Pieces do
     Plates,
     Portions,
     Product,
+    Rules,
     Season,
     Stock,
     Stores,
@@ -65,9 +68,14 @@ defmodule Dispensa.Pieces do
   @doc """
   The products that can take the place of `id`, best first. `kitchen` holds
   `:body`, `:foods`, `:basket` (products already needed this week), `:minutes`
-  (the limit of the meal, or nil) and `:month`.
+  (the limit of the meal, or nil) and `:month`. With `:place`, `{date, slot}`, the
+  tastes of `Dispensa.Rules` for that meal hold too, and no change brings back a dish that
+  they exclude or that was voted «Mai». With `:recipe`, the dish of these items, a
+  change that keeps the steps of an idea is judged by those steps.
   """
   def alternatives(kitchen, items, id) do
+    kitchen = Map.put(kitchen, :change, {items, id})
+
     case kitchen.foods[id] do
       nil -> []
       food -> ranked(kitchen, Map.delete(items, id), Bands.info(food), {food, items[id]})
@@ -81,7 +89,7 @@ defmodule Dispensa.Pieces do
   """
   def choices(kitchen, items, id, known \\ nil) do
     rest = Map.delete(items, id)
-    context = context(kitchen, rest)
+    context = kitchen |> Map.put(:change, {items, id}) |> context(rest)
 
     kept =
       for new <- known || [id],
@@ -220,10 +228,25 @@ defmodule Dispensa.Pieces do
     others = for {id, _} <- rest, food = kitchen.foods[id], do: {food, Bands.info(food)}
 
     Map.merge(kitchen, %{
+      tastes: Rules.at(kitchen.body, kitchen[:place]),
+      refused: Rules.refused_plates(kitchen.body, kitchen[:place]),
+      never: never(kitchen.body, kitchen[:place]),
+      rest: Map.keys(rest),
       others: for({_, info} <- others, do: info.family),
       pieces: Map.new(others, fn {_, info} -> {info.band, {info, nil}} end),
       timing: for({food, info} <- others, Plates.role?(info.role), do: Plates.timing(food, info))
     })
+  end
+
+  # The products of the dishes voted «Mai» for a meal like this, as in `Dispensa.Menu`.
+  defp never(_, nil), do: []
+
+  defp never(body, {_, slot}) do
+    for {id, 1} <- body["recipe_ratings"] || %{},
+        %{"items" => %{} = items} = recipe <-
+          [body["recipes"][id] || Kitchen.catalog("recipes")[id]],
+        slot in (recipe["slots"] || []),
+        do: items |> Map.keys() |> Enum.sort()
   end
 
   defp suits?(context, id, food, info) do
@@ -260,8 +283,40 @@ defmodule Dispensa.Pieces do
     Planner.suggestible_food?(id, food) and Bands.info(food).eligible and
       body["ratings"][id] != 1 and id not in context.avoid and
       Bands.info(food).role not in context.unusable and
+      not unwanted?(context, id, food) and
+      Rules.plate(context.refused, [id | context.rest]) == [] and
+      (context.never == [] or Enum.sort([id | context.rest]) not in context.never) and
       (not stock_only?(context, food) or enough?(context, food))
   end
+
+  # Another brand in a dish of the book of ideas leaves its steps: smoked tofu cut
+  # for a wrap is not the diced one of a plate.
+  defp unwanted?(%{tastes: []}, _, _), do: false
+
+  defp unwanted?(%{tastes: tastes, foods: foods} = context, id, food) do
+    info = Bands.info(food)
+
+    case Rules.about?(tastes, food, info) && idea(context, id) do
+      %{} = recipe ->
+        rules = Enum.filter(tastes, &(&1["about"] in Rules.kinds(info, food)))
+        match?({:out, _}, Rules.verdict(rules, recipe, %{id => 0}, slot(context), foods))
+
+      false ->
+        false
+
+      nil ->
+        Rules.keeps_out?(tastes, food, info)
+    end
+  end
+
+  defp slot(%{place: {_, slot}}), do: slot
+
+  defp idea(%{recipe: %{} = recipe, change: {items, old}, foods: foods} = context, new) do
+    if slot(context) in ~w(lunch dinner),
+      do: Ideas.change(recipe, items, items |> Map.delete(old) |> Map.put(new, 0), foods)
+  end
+
+  defp idea(_, _), do: nil
 
   defp stock_only?(kitchen, food),
     do: kitchen[:home] == true or Stores.stock_only?(food, kitchen.body["stores"])
@@ -298,7 +353,8 @@ defmodule Dispensa.Pieces do
       Enum.at([0, 0, -6, 0, 5, 9], vote || 0) +
       if(Stores.outside?(food, context.stores["preferred"]) and stock <= 0, do: -10, else: 0) +
       if(food["estimated"] == true, do: -1.5, else: 0) +
-      if(Season.in_season?(food, info, context[:month]), do: 0, else: -5)
+      if(Season.in_season?(food, info, context[:month]), do: 0, else: -5) -
+      Rules.weight(context.tastes, food, info)
   end
 
   defp kind(food) do

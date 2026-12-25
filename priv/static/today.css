@@ -108,6 +108,17 @@ button.hero-plate:active{transform:scale(.97)}
 .proposal-act{position:sticky;z-index:1;bottom:calc(-22px - var(--bottom));margin:0 -20px calc(-22px - var(--bottom));padding:10px 20px calc(14px + var(--bottom));background:var(--page);border-top:1px solid var(--line);display:grid;gap:8px}
 .proposal-act .text-btn{justify-content:center}
 .tool-question{display:grid;gap:8px}
+/* «Com’è venuto?», above the next meal and in its sheets */
+.trial-ask{scroll-margin-top:90px;outline:0;gap:8px;padding-block:12px 6px;margin-top:8px;border-block:1px solid var(--line);background:var(--stone)}
+.trial-ask>div:first-child{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center}
+.trial-ask>div:first-child p{grid-column:1/-1;font-size:15px;line-height:1.3;color:var(--muted)}
+.trial-ask .round{margin:-8px -10px -8px 0}
+.trial-more{margin-top:-4px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 12px}
+.trial-form>div{display:grid;gap:8px}
+.trial-minutes{display:flex;align-items:center;gap:12px}
+.trial-minutes input:not([type=checkbox]){width:92px;text-align:center;font-weight:700}
+.trial-last{display:grid;gap:8px;justify-items:start;padding:12px 14px;border-radius:14px;background:var(--stone)}
+.trial-last h2 small{color:var(--muted);font-weight:400;font-stretch:100%}
 .tool{display:grid;gap:6px}
 .tool .toggle>*{min-height:44px}
 .amount{display:flex;align-items:center;gap:4px;border-bottom:1px solid var(--line);padding-bottom:8px}

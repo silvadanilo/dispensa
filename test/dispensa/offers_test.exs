@@ -5,7 +5,8 @@ defmodule Dispensa.OffersTest do
   """
   use ExUnit.Case, async: true
 
-  alias Dispensa.{Bands, Dishes, Invention, Kitchen, Kitchens, Offers, Planner, Stock, Times}
+  alias Dispensa.{Bands, Dishes, Ideas, Invention, Kitchen, Kitchens, Offers}
+  alias Dispensa.{Planner, Rules, Stock, Times}
 
   # A Tuesday: half an hour for dinner, a quarter of an hour for lunch.
   @today ~D[2026-12-22]
@@ -421,6 +422,57 @@ defmodule Dispensa.OffersTest do
     assert offers.shop == [] and offers.home == []
     assert why.(never, "tempeh e riso") == :never
     assert why.(&put_in(&1, ["plan", "avoid"], ["tempeh"]), "tempeh") == :never
+  end
+
+  test "a pause on an idea holds for a saved one with other brands", c do
+    {ideas, _} = Ideas.candidates(body(%{}), c.foods, %{month: 1})
+    template = "idea-polenta-lenticchie-funghi-trifolati"
+    {_, idea} = Enum.find(ideas, fn {_, r} -> r["template"] == template end)
+    old = Enum.find(Map.keys(idea["items"]), &(Bands.info(c.foods[&1]).family == "polenta"))
+    [new | _] = Ideas.alternatives(idea, idea["items"], old, body(%{}), c.foods, %{month: 1})
+    items = idea["items"] |> Map.delete(old) |> Map.put(new, idea["items"][old])
+    other = Ideas.change(idea, idea["items"], items, c.foods)
+
+    {:ok, body} = Invention.save_recipe(body(items), other, nil, @today)
+    saved = fn body -> for(o <- find(c, body, %{}).saved, do: o.recipe["id"]) end
+    assert saved.(body) == [other["id"]]
+
+    topic = %{
+      "about" => "dish:" <> template,
+      "name" => idea["name"],
+      "foods" => Map.keys(idea["items"]),
+      "feel" => "pause",
+      "days" => 14
+    }
+
+    {:ok, paused} = Rules.add(body, topic, @today)
+    assert saved.(paused) == []
+  end
+
+  test "a saved dish says the minutes it took here", c do
+    dish = %{
+      "id" => "saved-tempeh",
+      "name" => "Tempeh con riso",
+      "items" => %{"tempeh" => 150, "riso" => 70},
+      "seasoning" => [],
+      "minutes" => 15,
+      "steps" => ["Cuoci il tempeh e il riso."]
+    }
+
+    {:ok, body} = Invention.save(body(%{"tempeh" => 150, "riso" => 150}), dish, @today)
+
+    trial =
+      dish
+      |> Map.take(~w(name items steps))
+      |> Map.merge(%{"dish" => dish["id"], "date" => "2020-01-06", "slot" => "lunch"})
+      |> Map.merge(%{"time" => "more", "minutes" => 45})
+
+    slow = Map.put(body, "trials", [trial])
+    total = fn body -> for(o <- find(c, body, %{}).saved, do: o.recipe["total"]) end
+    assert total.(body) == [15]
+    assert total.(slow) == [45]
+    assert [%{"minutes" => 45}] = Invention.saved_dishes(slow)
+    assert slow["recipes"][dish["id"]]["total"] == 15
   end
 
   test "a saved dish hides itself, and not what can be made now", c do

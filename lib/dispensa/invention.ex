@@ -34,12 +34,14 @@ defmodule Dispensa.Invention do
     Planner,
     Plates,
     Product,
+    Rules,
     Season,
     Stock,
     Stores,
     Talk,
     Times,
-    Tools
+    Tools,
+    Trials
   }
 
   alias Dispensa.DynamicRecipes.Pantry
@@ -167,7 +169,7 @@ defmodule Dispensa.Invention do
   """
   def save_recipe(body, recipe, why, today) do
     if complete?(recipe) do
-      kept = Map.drop(recipe, ~w(fit proposed saved why style))
+      kept = recipe |> Trials.untimed() |> Map.drop(~w(fit proposed saved why style))
       why = if valid_text?(why, 400), do: why
 
       mark(body, recipe["id"], today, %{"why" => why, "slots" => recipe["slots"]}, fn body ->
@@ -267,21 +269,27 @@ defmodule Dispensa.Invention do
     {recipes, Map.new(chosen, fn {id, _, v} -> {id, v} end)}
   end
 
+  @doc "Whether the assistant invented this dish for the person."
+  def invented?(%{"invented" => true}), do: true
+
   # The dishes chosen before there was a mark have steps and both main meals,
   # those composed by hand have neither.
-  defp invented?(%{"invented" => true}), do: true
-
-  defp invented?(%{"mode" => "manual", "slots" => @main, "steps" => [_ | _]}), do: true
-  defp invented?(_), do: false
+  def invented?(%{"mode" => "manual", "slots" => @main, "steps" => [_ | _]}), do: true
+  def invented?(_), do: false
 
   @doc """
   The saved recipes as dishes to show, the last saved first. With a slot, only
-  those that are for that meal. Each has the meals it is for, in `"slots"`.
+  those that are for that meal. Each has the meals it is for, in `"slots"`, and
+  the minutes that it took here, see `Dispensa.Trials.timed/2`.
   """
   def saved_dishes(body, slot \\ nil) do
-    for {id, r} <- saved(body), slots = r["slots"] || @main, is_nil(slot) or slot in slots do
+    for {id, r} <- body |> saved() |> Trials.timed(body),
+        slots = r["slots"] || @main,
+        is_nil(slot) or slot in slots do
       dish = %{
         "id" => id,
+        # A taste about an idea holds for all its brands.
+        "template" => r["template"],
         "name" => r["name"],
         "style" => r["style"],
         "why" => r["why"],
@@ -403,6 +411,9 @@ defmodule Dispensa.Invention do
     do: "Per le idee ricevute manca qualcosa in casa o nei tuoi negozi."
 
   defp why(:refused, _), do: "Le idee ricevute usavano prodotti che hai escluso."
+
+  defp why({:taste, rule}, _),
+    do: "Le idee ricevute avevano qualcosa che hai escluso: #{Rules.name(rule)}."
 
   defp why({:tools, tools}, _),
     do: "Per le idee ricevute serviva quello che non hai: #{Tools.names(tools)}."
@@ -569,9 +580,10 @@ defmodule Dispensa.Invention do
   or the pantry may have changed since. `:gone` when a product left the
   catalogue, `:never` for a dish voted «Mai», `:refused` when the person
   excluded it, `{:tools, ids}` for tools that this kitchen does not have,
-  `:shopping` when a missing amount cannot be bought.
+  `:shopping` when a missing amount cannot be bought. With `:date` and `:slot` in the
+  kitchen, `{:taste, rule}` for a dish that a taste of `Dispensa.Rules` excludes there.
   """
-  def obstacle(dish, %{body: body, foods: foods, stock: stock, home: home}) do
+  def obstacle(dish, %{body: body, foods: foods, stock: stock, home: home} = kitchen) do
     known = Map.take(foods, Map.keys(dish["items"]))
     allowed = allowed(body, known)
     missing = Offers.lacking(dish["items"], stock)
@@ -586,6 +598,9 @@ defmodule Dispensa.Invention do
       not Enum.all?(known, fn {id, food} -> allowed.(id, food, (stock[id] || 0) > 0) end) ->
         :refused
 
+      rule = excluded(body, dish, known, kitchen) ->
+        {:taste, rule}
+
       (tools = Tools.missing(body, dish)) != [] ->
         {:tools, tools}
 
@@ -596,6 +611,15 @@ defmodule Dispensa.Invention do
         nil
     end
   end
+
+  defp excluded(body, dish, foods, %{date: %Date{} = date, slot: slot}) do
+    case Rules.verdict(Rules.active(body, date), dish, dish["items"], slot, foods) do
+      {:out, rule} -> rule
+      _ -> nil
+    end
+  end
+
+  defp excluded(_, _, _, _), do: nil
 
   # The choices of the person, for the list of the model and for the final yes.
   defp allowed(body, foods) do
@@ -625,11 +649,13 @@ defmodule Dispensa.Invention do
   """
   def offered(%{body: body, foods: foods, stock: stock, home: home} = meal) do
     allowed = allowed(body, foods)
+    barred = Rules.barred(body, foods, {meal.date, meal.slot})
 
     products =
       for {id, food} <- foods,
           {:home, home?} <- [home: (stock[id] || 0) > 0],
           home? or (not home and is_nil(food["duplicate_of"])),
+          id not in barred,
           allowed.(id, food, home?),
           do: {id, food, Bands.info(food), home?}
 
@@ -872,6 +898,15 @@ defmodule Dispensa.Invention do
         end
     }
     |> Map.merge(without(body))
+    |> Map.merge(tastes(meal))
+  end
+
+  # Only for a kitchen that has some: the words of the rules that hold at this meal.
+  defp tastes(meal) do
+    case Rules.told(meal.body, {meal.date, meal.slot}) do
+      none when none == %{} -> %{}
+      told -> %{gusti_di_questo_pasto: told}
+    end
   end
 
   # Only for a kitchen that said so.

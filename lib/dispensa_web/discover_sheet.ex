@@ -20,7 +20,8 @@ defmodule DispensaWeb.DiscoverSheet do
   import DispensaWeb.ToolParts, only: [tool_question: 1]
 
   alias Dispensa.{Bands, Discover, Invention, Kitchen, Pieces, Planner, Stores, Times, Tools}
-  alias DispensaWeb.{Board, ToolParts}
+  alias Dispensa.Trials
+  alias DispensaWeb.{Board, TasteParts, ToolParts, TrialParts}
   alias Phoenix.LiveView.JS
 
   @intents [
@@ -186,6 +187,26 @@ defmodule DispensaWeb.DiscoverSheet do
   def act("proposal-again", _, s, %{found: found}),
     do: seek(assign(s, found: %{found | key: nil, note: nil}))
 
+  # The same dish with the doses that were tried. It is still a proposal.
+  def act("proposal-doses", _, s, %{found: found} = a) do
+    with %{doses: %{} = items} = dish <- shown(found) do
+      place = {a.date, a.current.slot}
+      tried = %{meal: Map.put(dish.meal, "items", items), recipe: dish.recipe}
+      tried = a.body |> Discover.about(place, tried, catalog(a)) |> Map.put(:why, dish.why)
+
+      if a.home and tried.missing != [] do
+        note(s, "In casa non c’è abbastanza per le dosi dell’altra volta.")
+      else
+        dishes = List.replace_at(found.dishes, found.index, row(tried, a))
+        # What it leaves is another quantity, and maybe another meal.
+        reuse = Map.delete(found.reuse, dish.id)
+        fill(s, %{found | dishes: dishes, reuse: reuse, note: nil})
+      end
+    else
+      _ -> s
+    end
+  end
+
   def act("proposal-keep", _, s, %{found: found} = a) do
     dish = shown(found)
 
@@ -230,6 +251,10 @@ defmodule DispensaWeb.DiscoverSheet do
        do: Map.put(recipe, "serving", items)
 
   defp portion(%{recipe: recipe}), do: recipe
+
+  @doc "The dish on the page as `DispensaWeb.TasteParts.answer/3` reads it."
+  def tasted(%{meal: meal, recipe: recipe}, %{slot: slot, date: date}),
+    do: %{recipe: recipe, items: meal["items"] || recipe["items"], slot: slot, date: date}
 
   defp kept?(body, dish), do: is_map_key(Invention.saved(body), dish.id)
 
@@ -283,8 +308,11 @@ defmodule DispensaWeb.DiscoverSheet do
   # What does not change while the dish is on the page.
   defp row(%{meal: meal, recipe: recipe} = dish, %{body: body, foods: foods}) do
     items = Map.take(meal["items"] || recipe["items"], Map.keys(foods))
+    last = Trials.latest(body)[recipe["id"]]
 
     Map.merge(dish, %{
+      last: last,
+      doses: Trials.doses(last, items),
       id: recipe["id"],
       pieces: Pieces.list(items, foods),
       totals: Planner.totals(foods, items),
@@ -356,6 +384,20 @@ defmodule DispensaWeb.DiscoverSheet do
         foods={@foods}
         today={@today}
       />
+      <details
+        :if={@dish}
+        id={"non-questo-#{@dish.id}"}
+        class="not-this"
+        phx-mounted={JS.ignore_attributes("open")}
+      >
+        <summary>Non mi va così</summary>
+        <TasteParts.dislike
+          recipe={@dish.recipe}
+          items={@dish.meal["items"] || @dish.recipe["items"]}
+          foods={@foods}
+          slot={@current.slot}
+        />
+      </details>
       <div class="proposal-more">
         <button
           :if={@dish}
@@ -422,6 +464,17 @@ defmodule DispensaWeb.DiscoverSheet do
         <div><span class="big">{minutes(@dish.minutes)}</span><small>minuti</small></div>
       </div>
       <p :if={text = time_line(@dish)}>{text}</p>
+      <p :if={@dish.last && TrialParts.sentence(@dish.last) != ""}>
+        <b>L’altra volta:</b> {TrialParts.sentence(@dish.last)}
+      </p>
+      <button
+        :if={@dish.doses}
+        type="button"
+        class="secondary small"
+        phx-click="proposal-doses"
+      >
+        Come l’altra volta
+      </button>
       <p :if={@limit && !@dish.fits_time?} class="caution">
         Per questo pasto hai {@limit} minuti: qui ne servono {@dish.hands} di lavoro.
       </p>
