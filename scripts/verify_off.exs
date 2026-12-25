@@ -1,4 +1,4 @@
-# MIX_ENV=test mix run --no-start scripts/verify_off.exs tmp/off-meals.jsonl [--valutati | --all]
+# MIX_ENV=test mix run --no-start scripts/verify_off.exs tmp/off-meals.jsonl [--valutati | --all | --spesaveg]
 # The same replacement request for each product. No user data, Repo or network.
 defmodule VerifyOff do
   alias Dispensa.{Bands, Breakfasts, Kitchen, Kitchens, Menu, MenuForms, Planner, Plates}
@@ -7,7 +7,9 @@ defmodule VerifyOff do
   @week "2027-01-11"
 
   def run([path | opts]) do
-    true = opts in [[], ["--valutati"], ["--all"]]
+    true = opts in [[], ["--valutati"], ["--all"], ["--spesaveg"]]
+    supplement = opts == ["--spesaveg"]
+    opts = if supplement, do: ["--all"], else: opts
     Application.put_env(:dispensa, Menu, [])
     Bands.start()
     foods = Kitchen.catalog("catalog")
@@ -49,6 +51,12 @@ defmodule VerifyOff do
           do: {id, code}
 
     if opts == ["--all"], do: true = length(ids) == map_size(foods)
+
+    ids =
+      if supplement,
+        do: Enum.filter(ids, fn {id, _} -> foods[id]["evidence"] == "spesaveg" end),
+        else: ids
+
     IO.inspect(length(ids), label: "Schede")
     # Keep a pool of workers alive instead of copying the entire catalogue
     # and its index to a new process for each single query.

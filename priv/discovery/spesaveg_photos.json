@@ -1,0 +1,296 @@
+{
+  "3024160001575": {
+    "revision": 1784071538,
+    "unit": "ml",
+    "kj": 3397,
+    "values": {
+      "kcal": 826,
+      "protein": 0,
+      "carbs": 0,
+      "fat": 92,
+      "saturated": 11,
+      "sugars": 0,
+      "fiber": 0,
+      "salt": 0
+    },
+    "image": "nutrition_it.5.full.jpg",
+    "pack": 1000
+  },
+  "3041263932575": {
+    "revision": 1784066342,
+    "unit": "g",
+    "kj": 1794,
+    "values": {
+      "kcal": 426,
+      "protein": 6.7,
+      "carbs": 75,
+      "fat": 11,
+      "saturated": 1.2,
+      "fiber": 2.6,
+      "salt": 1
+    },
+    "image": "nutrition_it.8.full.jpg",
+    "pack": 120,
+    "note": "Zuccheri inferiori a 0,5 g. Sei porzioni da 20 g."
+  },
+  "4335619146693": {
+    "revision": 1784066335,
+    "unit": "g",
+    "kj": 442,
+    "values": {
+      "kcal": 105,
+      "protein": 6.7,
+      "carbs": 15,
+      "fat": 0.6,
+      "saturated": 0.1,
+      "fiber": 6.4,
+      "salt": 0.9
+    },
+    "image": "nutrition_it.8.full.jpg",
+    "drained_g": 240,
+    "note": "Valori per prodotto sgocciolato. Peso netto 360 g, sgocciolato 240 g."
+  },
+  "7613036488013": {
+    "revision": 1774892452,
+    "unit": "g",
+    "kj": 1555,
+    "values": {
+      "kcal": 367,
+      "protein": 9.4,
+      "carbs": 74.8,
+      "fat": 1.7,
+      "saturated": 0.5,
+      "sugars": 10.8,
+      "fiber": 7.5,
+      "salt": 0.95
+    },
+    "image": "nutrition_it.14.full.jpg"
+  },
+  "8001300401407": {
+    "revision": 1787905083,
+    "unit": "g",
+    "kj": 1481,
+    "values": {
+      "kcal": 349,
+      "protein": 12,
+      "carbs": 67,
+      "fat": 2,
+      "saturated": 0.7,
+      "sugars": 3.6,
+      "fiber": 8,
+      "salt": 0.011
+    },
+    "image": "nutrition_it.7.full.jpg"
+  },
+  "8002330061098": {
+    "revision": 1786135509,
+    "unit": "g",
+    "kj": 3700,
+    "values": {
+      "kcal": 900,
+      "protein": 0,
+      "carbs": 0,
+      "fat": 100,
+      "saturated": 14.1,
+      "sugars": 0,
+      "fiber": 0,
+      "salt": 0
+    },
+    "image": "nutrition_it.8.full.jpg",
+    "note": "Confezione da 750 ml, nessuna conversione in peso."
+  },
+  "8012666009893": {
+    "revision": 1774892517,
+    "unit": "g",
+    "kj": 1726,
+    "values": {
+      "kcal": 409,
+      "protein": 9.8,
+      "carbs": 71,
+      "fat": 8.8,
+      "saturated": 0.8,
+      "sugars": 3.7,
+      "fiber": 3.3,
+      "salt": 1.8
+    },
+    "image": "nutrition_it.11.full.jpg"
+  },
+  "8012666044962": {
+    "revision": 1774884472,
+    "unit": "g",
+    "kj": 1834,
+    "values": {
+      "kcal": 436,
+      "protein": 10,
+      "carbs": 70,
+      "fat": 12,
+      "saturated": 1.7,
+      "sugars": 2,
+      "fiber": 3.5,
+      "salt": 2.3
+    },
+    "image": "nutrition_it.17.full.jpg"
+  },
+  "8020926003598": {
+    "revision": 1781630241,
+    "unit": "g",
+    "kj": 932,
+    "values": {
+      "kcal": 220,
+      "protein": 7.4,
+      "carbs": 41,
+      "fat": 2.4
+    },
+    "image": "nutrition_it.9.full.jpg"
+  },
+  "8025916132166": {
+    "revision": 1783323597,
+    "unit": "g",
+    "kj": 1734,
+    "values": {
+      "kcal": 414,
+      "protein": 12,
+      "carbs": 45,
+      "fat": 19,
+      "saturated": 2.4,
+      "sugars": 28,
+      "fiber": 7.7,
+      "salt": 0.07
+    },
+    "image": "nutrition_it.7.full.jpg"
+  },
+  "8056814360047": {
+    "revision": 1787159244,
+    "unit": "g",
+    "kj": 1860,
+    "values": {
+      "kcal": 443,
+      "protein": 11,
+      "carbs": 65,
+      "fat": 15,
+      "saturated": 2.5,
+      "sugars": 1.5,
+      "fiber": 2.7,
+      "salt": 2
+    },
+    "image": "nutrition_it.11.full.jpg"
+  },
+  "4056489797548": {
+    "revision": 1797855146,
+    "unit": "g",
+    "kj": 1498,
+    "values": {
+      "kcal": 353,
+      "protein": 11.7,
+      "carbs": 72,
+      "fat": 1.4,
+      "saturated": 0.3,
+      "sugars": 3,
+      "fiber": 2.9,
+      "salt": 0
+    },
+    "image": "nutrition_it.8.full.jpg"
+  },
+  "4335619243408": {
+    "revision": 1783530631,
+    "unit": "g",
+    "kj": 1489,
+    "values": {
+      "kcal": 351,
+      "protein": 12,
+      "carbs": 71,
+      "fat": 1.4,
+      "saturated": 0.3,
+      "sugars": 3.1,
+      "fiber": 3.3,
+      "salt": 0
+    },
+    "image": "nutrition_it.8.full.jpg"
+  },
+  "8000633062064": {
+    "revision": 1783698364,
+    "unit": "g",
+    "kj": 448,
+    "values": {
+      "kcal": 108,
+      "protein": 0.8,
+      "carbs": 5.2,
+      "fat": 9,
+      "saturated": 1.2,
+      "sugars": 0,
+      "fiber": 1.6,
+      "salt": 2.5
+    },
+    "image": "nutrition_it.8.full.jpg",
+    "pack": 130,
+    "drained_g": 130,
+    "note": "Valori per prodotto sgocciolato. Peso netto 230 g, sgocciolato 130 g."
+  },
+  "8005110007248": {
+    "revision": 1783535144,
+    "unit": "g",
+    "kj": 352,
+    "values": {
+      "kcal": 84,
+      "protein": 4,
+      "carbs": 10,
+      "fat": 2.1,
+      "saturated": 0.3,
+      "sugars": 3.1,
+      "fiber": 4,
+      "salt": 0.85
+    },
+    "image": "nutrition_it.8.full.jpg"
+  },
+  "8019730004242": {
+    "revision": 1783969040,
+    "unit": "g",
+    "kj": 76,
+    "values": {
+      "kcal": 18,
+      "protein": 0.3,
+      "carbs": 3.1,
+      "fat": 0.2,
+      "saturated": 0,
+      "sugars": 1.3,
+      "fiber": 1.4,
+      "salt": 1.8
+    },
+    "image": "nutrition_it.9.full.jpg",
+    "pack": 310,
+    "drained_g": 310,
+    "note": "Valori per prodotto sgocciolato."
+  },
+  "8051597880102": {
+    "revision": 1780854006,
+    "unit": "g",
+    "kj": 1117,
+    "values": {
+      "kcal": 266,
+      "protein": 6.6,
+      "carbs": 37,
+      "fat": 9.9,
+      "saturated": 1.6,
+      "sugars": 1.1,
+      "fiber": 1.2,
+      "salt": 1
+    },
+    "image": "nutrition_it.8.full.jpg"
+  },
+  "9019237071647": {
+    "revision": 1791610453,
+    "unit": "g",
+    "kj": 1948,
+    "values": {
+      "kcal": 464,
+      "protein": 9.7,
+      "carbs": 64,
+      "fat": 18,
+      "saturated": 1.9,
+      "sugars": 1.6,
+      "fiber": 3.6,
+      "salt": 2.4
+    },
+    "image": "nutrition_it.8.full.jpg"
+  }
+}

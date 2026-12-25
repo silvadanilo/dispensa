@@ -107,6 +107,40 @@ defmodule Dispensa.MenuFormsTest do
     "protein" => 15
   }
 
+  test "SpesaVeg photos retain basis, edible packs and distinct product variants" do
+    foods = Kitchen.catalog("catalog")
+
+    assert %{
+             "pack" => 500.0,
+             "unit" => "g",
+             "kcal" => 349,
+             "carbs" => 67,
+             "fat" => 2,
+             "protein" => 12,
+             "nutrition_source" => photo
+           } = foods["off-8001300401407"]
+
+    assert photo =~ "/800/130/040/1407/nutrition_it.7."
+    assert %{"pack" => nil, "unit" => "g", "fat" => 100} = foods["off-8002330061098"]
+    assert %{"drained_g" => 240, "pack" => 240.0} = foods["off-4335619146693"]
+    assert is_nil(foods["off-3041263932575"]["sugars"])
+    assert foods["off-8012666009893"]["kcal"] == 409
+    assert foods["off-8020926003598"]["roles"] == [["pizza_base", "base per pinsa"]]
+    assert foods["off-8005110007248"]["roles"] == [["ready_soup", "pisarei e fagioli"]]
+  end
+
+  test "a sweet onion is a condiment and remilled semolina is flour" do
+    for {name, expected} <- [
+          {"Cipolla rossa caramellata", :dip},
+          {"Semola rimacinata di grano duro", :flour},
+          {"Farina W 170", :flour},
+          {"Farina tipo 00", :flour}
+        ] do
+      assert [{^expected, _}] =
+               MenuForms.classify(Map.merge(@base, %{"name" => name, "kcal" => 340}))
+    end
+  end
+
   test "a trace with parentheses does not hide an ingredient in another sentence" do
     trace = "Soia. Può contenere tracce di cereali (grano, orzo) e latte."
     refute Barcode.blocked?(trace)

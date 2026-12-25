@@ -16,7 +16,11 @@ defmodule SpesaVegImport do
       for file <- ["priv/catalog.json" | Path.wildcard("priv/products/*.json")],
           # Rebuild the first SpesaVeg batch independently of the later
           # retailer supplement. Reject duplicate admissions across batches.
-          file not in [path, "priv/products/carrefour_spesaveg.json"],
+          file not in [
+            path,
+            "priv/products/carrefour_spesaveg.json",
+            "priv/products/spesaveg_confermati.json"
+          ],
           f <- Jason.decode!(File.read!(file)),
           key <- [f["barcode"], f["id"]],
           into: MapSet.new(),

@@ -412,10 +412,12 @@ defmodule Dispensa.InventionTest do
     simulate(invents())
     meal = meal()
     {:ok, chat} = Invention.reply(:home, asked(), meal)
-    # The search is longer than in the other tests, and always the same.
+    # Exercise the production search budget. The shortened test search
+    # can stop before it resolves the competition between favourite meals.
     settings = Application.fetch_env!(:dispensa, Dispensa.Menu)
     on_exit(fn -> Application.put_env(:dispensa, Dispensa.Menu, settings) end)
-    Application.put_env(:dispensa, Dispensa.Menu, steps: 15_000)
+    Application.put_env(:dispensa, Dispensa.Menu, [])
+
     dish = Map.put(hd(last(chat)["dishes"]), "id", "my-golosa")
     chosen = Invention.remember(meal.body, dish)
     vote = fn body, value -> put_in(body["recipe_ratings"], %{dish["id"] => value}) end

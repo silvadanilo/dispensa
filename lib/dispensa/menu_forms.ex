@@ -161,6 +161,45 @@ defmodule Dispensa.MenuForms do
           ~r/\b(?:chewing gum|gomme? da masticare|gomma da masticare|bubble gum|spearmint|brucia grassi|lassativ\w*|integratore)\b/ ->
         []
 
+      f["unit"] == "g" and n =~ ~r/pisarei e fagioli/ and t =~ ~r/pisarei/ and f["kcal"] < 150 ->
+        [ready_soup: "pisarei e fagioli"]
+
+      f["unit"] == "g" and n =~ ~r/^(?:la )?(?:mini )?pinsa\b/ and
+          not (n =~ ~r/farcit|con pomodor|preparato/) ->
+        [pizza_base: "base per pinsa"]
+
+      f["unit"] == "g" and n =~ ~r/^(?:pane )?guttiau\b/ and t =~ ~r/semol/ ->
+        [crackers: "pane guttiau"]
+
+      f["unit"] == "g" and n =~ ~r/^cereales?\b/ and t =~ ~r/frumento.*riso.*avena/ ->
+        [cereal: "cereali da colazione"]
+
+      f["unit"] == "ml" and "en:vegetable-oils" in tags and t =~ ~r/^olio di semi/ and
+          f["fat"] >= 85 ->
+        [oil: "olio di semi"]
+
+      f["unit"] == "g" and n =~ ~r/^cipoll[ae] (?:ross[ae] )?caramellat[ae]\b/ ->
+        [dip: "cipolla caramellata"]
+
+      f["unit"] == "g" and
+        n =~ ~r/\b(?:semola rimacinata di grano duro|farina (?:tipo ["“]?0{1,2}\b|w ?\d{3}\b))/u and
+        not (n =~ ~r/\b(?:con|pasta|pane|filone|focaccia|pizza|biscott\w*|preparato|lievit\w*)\b/) and
+          f["kcal"] >= 250 ->
+        [flour: "farina di grano"]
+
+      f["unit"] == "g" and
+          ("en:frozen-potato-fries" in tags or
+             (n =~ ~r/^patate a spicchi/ and t =~ ~r/in forno/)) ->
+        [oven_potatoes: "patate da forno"]
+
+      f["unit"] == "g" and "en:vegan minced meat" in tags and t =~ ~r/sojaprotein/ ->
+        [plant_mince: "macinato vegetale"]
+
+      f["unit_inferred"] == true and f["unit"] == "g" and f["kcal"] < 100 and
+        n =~ ~r/^(?:bio |100% )?(?:nettare |succo (?:di |e polpa ))/ and
+          not (n =~ ~r/(?:limone|lime|concentrato|sciroppo|da diluire|agave|acero)/) ->
+        [fruit_juice: "succo di frutta"]
+
       n =~ ~r/^infuso|^tisana/ and k == "brew" ->
         [infusion: "infuso"]
 

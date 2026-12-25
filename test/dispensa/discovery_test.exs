@@ -69,7 +69,8 @@ defmodule Dispensa.DiscoveryTest do
       assert f["source"] =~ if(f["brand"] == "Generico", do: "tabelle CREA", else: "https://")
 
       if f["manual_only"] && f["ingredients"] == "" do
-        assert %{"archive" => true, "evidence" => "label"} = f
+        assert f["archive"] == true
+        assert f["evidence"] == "label" or (f["evidence"] == "spesaveg" and Screen.unlisted?(f))
 
         # Without a certified mark the card says that the list is missing.
         assert (f["nutrition_note"] || "") =~ "ingredienti assente" or
@@ -152,7 +153,6 @@ defmodule Dispensa.DiscoveryTest do
           %{"ingredients_text" => "Tuna, water"},
           %{"allergens_tags" => ["en:eggs"]},
           %{"product_quantity_unit" => "ml"},
-          %{"quantity" => nil},
           %{"nutriments" => Map.delete(@facts, "fat_100g")},
           %{"nutriments" => Map.put(@facts, "proteins_100g", 99)}
         ] do
@@ -161,6 +161,60 @@ defmodule Dispensa.DiscoveryTest do
 
     assert {:error, :format} = Screen.from_off(@item, sample(%{"code" => "8002670504019"}))
     assert {:error, :format} = Screen.from_off(@item, "<html>unavailable</html>")
+  end
+
+  test "a positive SpesaVeg verdict supplies vegan evidence only for the matching public code" do
+    for verdict <- ~w(ingredients label) do
+      row = Map.merge(@item, %{"source" => Client.page_url(@ean), "verdict" => verdict})
+
+      for text <- [nil, "Ceci, aromi, E471. Può contenere latte.", "Ceci..."] do
+        body =
+          sample(%{
+            "ingredients_text_it" => text,
+            "ingredients_analysis_tags" => ["en:maybe-vegan"],
+            "traces_tags" => ["en:milk"]
+          })
+
+        assert {:ok, %{"evidence" => "spesaveg"} = f} = Screen.from_off(row, body)
+        assert Screen.unlisted?(f)
+
+        if text == nil do
+          assert f["ingredients"] == "" and is_nil(f["gluten"])
+          refute Screen.unlisted?(Map.put(f, "id", "my-1"))
+
+          assert {:review, _} =
+                   Screen.from_off(Map.put(row, "source", Client.page_url("12345678")), body)
+
+          assert {:review, _} = Screen.from_off(Map.put(row, "verdict", "unknown"), body)
+        end
+      end
+
+      assert :blocked =
+               Screen.from_off(row, sample(%{"ingredients_text_it" => "Latte, zucchero..."}))
+
+      for changes <- [
+            %{"ingredients_text" => "Milk, water"},
+            %{"allergens_tags" => ["en:eggs"]},
+            %{"labels_tags" => ["en:non-vegan"]},
+            %{"categories_tags" => ["en:dog-food"]},
+            %{"nutriments" => Map.delete(@facts, "fat_100g")}
+          ] do
+        assert {:review, _} = Screen.from_off(row, sample(changes))
+      end
+    end
+  end
+
+  test "a missing basis defaults to grams, a conflicting basis remains unknown" do
+    assert {:ok, %{"unit" => "g", "unit_inferred" => true, "estimated" => true, "pack" => nil}} =
+             Screen.from_off(@item, sample(%{"quantity" => nil, "product_quantity" => 500}))
+
+    for changes <- [
+          %{"quantity" => "100 g / 95 ml"},
+          %{"quantity" => "500 ml", "serving_size" => "100 g"},
+          %{"quantity" => "4 oz"}
+        ] do
+      assert {:review, %{"nutrition_checked" => false}} = Screen.from_off(@item, sample(changes))
+    end
   end
 
   test "no false success, polling loop or data loss during a network failure" do

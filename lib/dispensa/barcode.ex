@@ -164,6 +164,15 @@ defmodule Dispensa.Barcode do
     end
   end
 
+  def missing_unit?(p) do
+    dimensions(p["quantity"], p["product_quantity_unit"]) == [] and
+      dimensions(p["serving_size"], p["serving_quantity_unit"]) == [] and
+      not Regex.match?(
+        ~r/\d\s*(?:oz|lb|fl|dl)\b/iu,
+        text(p["quantity"]) <> " " <> text(p["serving_size"])
+      )
+  end
+
   @doc "An absent serving unit is fine; conflicting serving dimensions are not."
   def serving_matches?(p, unit) do
     dimensions(p["serving_size"], p["serving_quantity_unit"]) in [[], [unit]]

@@ -296,7 +296,7 @@ defmodule DispensaWeb.ProductsLiveTest do
     ready()
     before = Kitchen.load(:home)
     {row, view, topic} = candidate(conn)
-    finish(row, topic, "Ceci, acqua e sale")
+    finish(row, topic, "Ceci, aromi, E471")
     assert has_element?(view, "#prodotto", "Prova del catalogo")
     assert Kitchen.load(:home) == before
     assert Discovery.current().foods["off-" <> row["barcode"]]
@@ -305,7 +305,7 @@ defmodule DispensaWeb.ProductsLiveTest do
   test "an uncertain label waits for a person, with the values already read", %{conn: conn} do
     ready()
     {row, view, topic} = candidate(conn)
-    finish(row, topic, "Ceci, aromi, E471")
+    finish(row, topic, "Ceci, acqua e sale", ["en:milk"])
     assert has_element?(view, "#nuovo input[name=kcal][value='130']")
     render_click(view, "close")
     render_click(view, "candidate", %{"code" => row["barcode"]})
@@ -330,7 +330,7 @@ defmodule DispensaWeb.ProductsLiveTest do
     ready()
     {row, view, topic} = candidate(conn)
     render_click(view, "close")
-    finish(row, topic, "Ceci, acqua e sale")
+    finish(row, topic, "Ceci, aromi, E471")
     render(view)
     refute has_element?(view, "[role=dialog] #nuovo, #nuovo")
   end
@@ -347,13 +347,14 @@ defmodule DispensaWeb.ProductsLiveTest do
     {row, view, job.args["topic"]}
   end
 
-  defp finish(row, topic, ingredients) do
+  defp finish(row, topic, ingredients, allergens \\ []) do
     code = row["barcode"]
 
     product = %{
       "code" => code,
       "quantity" => "200 g",
       "ingredients_text_it" => ingredients,
+      "allergens_tags" => allergens,
       "product_name_it" => "Prova del catalogo",
       "brands" => "Marca test",
       "nutriments" => %{
@@ -420,7 +421,12 @@ defmodule DispensaWeb.ProductsLiveTest do
 
     foods = Discovery.current().foods
 
-    assert Stores.counts(foods)["MD"] == 135
+    {supplement, earlier} =
+      Map.split_with(foods, fn {_, food} -> food["evidence"] == "spesaveg" end)
+
+    assert Stores.counts(earlier)["MD"] == 135
+    assert Stores.counts(supplement)["MD"] == 7
+    assert Stores.counts(foods)["MD"] == 142
 
     assert [%{"barcode" => "4058094300502"} = food] =
              Enum.filter(Map.values(foods), &(&1["barcode"] == "4058094300502"))

@@ -59,10 +59,10 @@ defmodule Dispensa.Discovery.ArchivePhotos do
   The record with the table read on the photo, and the unit of its heading.
   Returns the record as it is, and nil, without a reading of this revision.
   """
-  def with_table(raw, code) do
+  def with_table(raw, code, tables \\ @tables) do
     revision = raw["last_modified_t"]
 
-    case @tables[code] do
+    case tables[code] do
       %{"revision" => ^revision, "values" => values, "unit" => unit} = read ->
         table = Map.new(values, fn {key, value} -> {Map.fetch!(@fields, key), value} end)
         {raw |> Map.put("nutriments", table) |> with_pack(read["pack"], unit), unit}
