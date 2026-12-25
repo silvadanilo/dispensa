@@ -423,6 +423,32 @@ defmodule Dispensa.OffersTest do
     assert why.(&put_in(&1, ["plan", "avoid"], ["tempeh"]), "tempeh") == :never
   end
 
+  test "a saved dish says the minutes it took here", c do
+    dish = %{
+      "id" => "saved-tempeh",
+      "name" => "Tempeh con riso",
+      "items" => %{"tempeh" => 150, "riso" => 70},
+      "seasoning" => [],
+      "minutes" => 15,
+      "steps" => ["Cuoci il tempeh e il riso."]
+    }
+
+    {:ok, body} = Invention.save(body(%{"tempeh" => 150, "riso" => 150}), dish, @today)
+
+    trial =
+      dish
+      |> Map.take(~w(name items steps))
+      |> Map.merge(%{"dish" => dish["id"], "date" => "2020-01-06", "slot" => "lunch"})
+      |> Map.merge(%{"time" => "more", "minutes" => 45})
+
+    slow = Map.put(body, "trials", [trial])
+    total = fn body -> for(o <- find(c, body, %{}).saved, do: o.recipe["total"]) end
+    assert total.(body) == [15]
+    assert total.(slow) == [45]
+    assert [%{"minutes" => 45}] = Invention.saved_dishes(slow)
+    assert slow["recipes"][dish["id"]]["total"] == 15
+  end
+
   test "a saved dish hides itself, and not what can be made now", c do
     stock = %{"banana" => 100, "arachidi" => 15, "tg-alpro-soia-fermentata-bianca" => 140}
     ask = %{slot: "snack", home: false}

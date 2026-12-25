@@ -28,7 +28,8 @@ defmodule Dispensa.Offers do
     Rules,
     Stock,
     Stores,
-    Times
+    Times,
+    Trials
   }
 
   @main ~w(lunch dinner)
@@ -108,11 +109,15 @@ defmodule Dispensa.Offers do
     kitchen = %{body: body, foods: foods, stock: stock, home: ask.home, date: date, slot: slot}
     parts = &%{name: &1["name"], parts: Map.to_list(&1["items"])}
 
+    # As on the page, with the minutes they took here.
+    own = Invention.saved(body)
+    own = own |> Map.merge(Map.take(recipes, Map.keys(own))) |> Trials.timed(body)
+
     saved =
       for dish <- Invention.saved_dishes(body, slot),
           asked?.(parts.(dish)),
           is_nil(Invention.obstacle(dish, kitchen)),
-          recipe = body["recipes"][dish["id"]],
+          recipe = own[dish["id"]],
           not Ideas.refused?(body, recipe),
           do: %{meal: saved_meal(dish, recipe), recipe: recipe}
 

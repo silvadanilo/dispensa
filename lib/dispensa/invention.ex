@@ -279,10 +279,13 @@ defmodule Dispensa.Invention do
 
   @doc """
   The saved recipes as dishes to show, the last saved first. With a slot, only
-  those that are for that meal. Each has the meals it is for, in `"slots"`.
+  those that are for that meal. Each has the meals it is for, in `"slots"`, and
+  the minutes that it took here, see `Dispensa.Trials.timed/2`.
   """
   def saved_dishes(body, slot \\ nil) do
-    for {id, r} <- saved(body), slots = r["slots"] || @main, is_nil(slot) or slot in slots do
+    for {id, r} <- body |> saved() |> Trials.timed(body),
+        slots = r["slots"] || @main,
+        is_nil(slot) or slot in slots do
       dish = %{
         "id" => id,
         "name" => r["name"],
