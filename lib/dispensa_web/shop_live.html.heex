@@ -63,6 +63,15 @@
       </div>
     </header>
 
+    <.link navigate={shelf_path(@shop)} class="row inspire-link">
+      <.icon name="barcode" size={28} />
+      <span class="text">
+        <b>Lo compro?</b>
+        <small>Inquadra un codice a barre: vegano, adatto a te, c’è di meglio</small>
+      </span>
+      <.icon name="next" size={20} />
+    </.link>
+
     <div :if={@waiting} class="block" role="status">
       <p>Sto componendo i menù che mancano. La lista si completa tra un momento.</p>
     </div>

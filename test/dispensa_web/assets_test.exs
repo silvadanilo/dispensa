@@ -7,7 +7,7 @@ defmodule DispensaWeb.AssetsTest do
     html = get(build_conn(), "/login") |> html_response(200)
 
     for name <-
-          ~w(theme.js capture.js app.js app.css today.css talk.css week.css lists.css pages.css imports.css) do
+          ~w(theme.js capture.js scan.js app.js app.css today.css talk.css week.css lists.css pages.css imports.css) do
       data = File.read!(Application.app_dir(:dispensa, "priv/static/" <> name))
       version = :crypto.hash(:sha256, data) |> Base.encode16(case: :lower) |> binary_part(0, 16)
       path = "/#{name}?v=#{version}"

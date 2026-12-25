@@ -79,7 +79,8 @@ defmodule DispensaWeb.ProductsLive do
      |> assign(view: view, band: band, query: query, shop: shop, limit: @page, found: [])
      |> Board.reload()
      |> archive(0)
-     |> shared(params)}
+     |> shared(params)
+     |> start_draft(params["nuovo"])}
   end
 
   # A page sent here with «Condividi» of the phone. The address leaves the
@@ -95,6 +96,14 @@ defmodule DispensaWeb.ProductsLive do
       true -> socket |> link(url) |> push_patch(to: "/prodotti", replace: true)
     end
   end
+
+  # From «Lo compro?», with the code already read on the pack.
+  defp start_draft(%{assigns: %{draft: nil}} = socket, code) when is_binary(code) do
+    code = Barcode.normalize(code)
+    if code && connected?(socket), do: socket |> draft(%{}) |> look_up(code), else: socket
+  end
+
+  defp start_draft(socket, _), do: socket
 
   # ------------------------------------------------------------------ load
 
