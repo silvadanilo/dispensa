@@ -21,6 +21,10 @@ Descrive il motore dei menù introdotto il 23 dicembre 2026. [Uso](../README.md#
 | [Habits](../lib/dispensa/habits.ex) | Che cosa mangia questa cucina, da voti e diario, e quanto un piatto ne è lontano. |
 | [Leftovers](../lib/dispensa/leftovers.ex) | Che cosa resta aperto dopo un piatto e quale pasto vicino può usarlo. |
 | [Tools](../lib/dispensa/tools.ex) | Gli strumenti che un piatto richiede e quelli che la cucina ha, non ha o non ha detto. |
+| [Rules](../lib/dispensa/rules.ex) | I gusti con un contesto: cibo, forma, pasto, durata. Che cosa escludono, quanto pesano e quali domande fare. |
+| [Sweets](../lib/dispensa/sweets.ex) | Che cosa è un dolce e quanti ne vuole la persona. |
+| [Novelty](../lib/dispensa/novelty.ex) | Quanto un piatto è lontano da quelli noti e quanti ne ammette ogni livello. |
+| [Trials](../lib/dispensa/trials.ex) | **Com’è venuto?**: le risposte, i minuti veri, quando chiedere e quando smettere. |
 | [Pieces](../lib/dispensa/pieces.ex) | Che cosa può prendere il posto di un pezzo, e in che quantità. |
 | [Kitchen](../lib/dispensa/kitchen.ex) | Che cosa si può cambiare e che cosa resta fermo. Salva il risultato. |
 
@@ -52,6 +56,7 @@ Le [fonti dei tempi](FONTI_RICETTE.md#tempi-di-cottura) sono le confezioni di al
 ## Regole che non si scambiano con altro
 
 - Regola vegana, voto «Mai» su prodotti e piatti, alimenti evitati nel piano.
+- Un gusto «Mai» o in pausa, al pasto e nei giorni in cui vale.
 - Minuti del pasto. Se niente ci sta, il pasto resta vuoto e la schermata lo spiega.
 - Filtro **Solo questi negozi**, con gli alimenti di base sempre ammessi.
 - Coppie giudicate −2 o −3, salvo un piatto votato 4 o 5 dalla persona.
@@ -75,6 +80,8 @@ Tutto è nella stessa unità. Un prodotto in più da comprare vale 10 punti.
 | Idee | Ogni idea che manca alle tre della settimana costa 30 punti, il prezzo dei due o tre prodotti che servono solo a lei. Un terzo del libro, scelto dal seme, vale 15 punti in più, altrimenti tornerebbero sempre le idee con meno prodotti. La stessa idea due volte in una settimana costa 40 punti. |
 | Piatti per funzione | Ogni piatto che manca ai due della settimana costa 30 punti, con lo stesso turno e la stessa regola sulle ripetizioni delle idee. |
 | Varietà | Stessa proteina, verdura o base in due pasti vicini, stesso piatto due volte, quante volte torna una famiglia. Il piano sceglie tra bassa, media e alta. |
+| I tuoi gusti | «Meno spesso» costa 9 punti, «Più spesso» ne vale 5 e «Mi incuriosisce» 4, fra −8 e 14 per piatto. Per lo stesso cibo conta il gusto più preciso. |
+| Dolci e novità | Ogni giorno di dolce fuori dalla frequenza scelta costa 26 punti, uno confezionato 22 se si chiedono fatti in casa. Ogni piatto di scarto dal livello di novità costa 13 punti se è una variante e 16 se è tutto nuovo. Senza una scelta non si misura niente. |
 | Stagione | I prodotti freschi fuori stagione restano possibili, ma vengono dopo. |
 | Tempo e verdura | A pranzo e a cena, fino a 15 minuti una verdura fresca da comprare costa 12 punti: viene prima quella già pronta, come insalata in busta, ratatouille, surgelata o in barattolo. Con più tempo costa 4 punti quella già pronta, quindi vince spesso la fresca. Quello che è in casa non paga niente. Le categorie sono in [Greens](../lib/dispensa/greens.ex). |
 
@@ -212,6 +219,31 @@ Il dopocena è lo spuntino dello stesso giorno, con la stessa chiave e il campo 
 [Light](../lib/dispensa/invention/light.ex) sceglie i prodotti adatti e [Checks](../lib/dispensa/invention/checks.ex) controlla le risposte. Una ricetta conserva i pasti per cui è nata: una colazione non finisce a cena. I test usano risposte finte: **per colazioni e merende nessuna chiamata al modello vero è stata fatta**, quindi la qualità delle idee resta da provare.
 
 Le medie di `verify_menu.exs` con quattro semi per profilo sono identiche prima e dopo queste novità, per una cucina che non le usa.
+
+## Gusti, dolci e novità
+
+Tutto sta nel documento della cucina (`rules`, `sweets`, `novelty`, `trials`, `trial_prompts`). Una chiave assente vuol dire nessuna scelta.
+
+**Gusti.** Una regola riguarda un tipo di cibo o un piatto, con forma e pasto facoltativi. La forma si legge dal prodotto e dai passaggi: tofu a cubetti, a fette, sbriciolato, in crema, vellutato, affumicato o alle erbe; verdura cruda o cotta. Solo la persona può escludere. `Kitchen.drop_refused/4` toglie i pasti ancora da mangiare che un «Mai» o una pausa rifiutano, tranne fissati, segnati e passati. Se rifiutano il pranzo di una cena doppia ancora da cucinare, se ne va anche la cena. Valgono anche per elenchi, tre scelte, frecce, sostituzioni in **Spesa** e **Inventa un piatto**. Nella ricerca con le sole scorte un piatto «Meno spesso» viene dopo tutti gli altri. Le frecce saltano anche i prodotti che ricomporrebbero un piatto votato «Mai».
+
+**Domande.** `Rules.guesses/4` è l’unico posto da cui escono, al massimo due per volta, e non le salva. Dai voti servono tre piatti diversi concordi e nessuno contrario. Dalle risposte dopo la cucina ne servono due, andati male con lo stesso cibo nella stessa forma e mai bene. Lo stesso cibo fa una sola domanda. Un sì diventa un gusto leggero, mai un’esclusione. Un gusto nato così e poi tolto vale come un no, e non viene richiesto.
+
+**Dolci.** `Sweets.kind/3` guarda i ruoli: dessert, gelati, pasticceria, biscotti, caramelle, tortine e barrette sono confezionati; cacao e creme dolci sono fatti in casa, il cioccolato solo se i passaggi lo sciolgono, lo frullano o lo cuociono. Le bevande al cacao non contano. Si contano solo gli spuntini. Con «Dopo cena» ci vanno i dolci nuovi. Un posto scelto a mano per quel giorno prevale.
+
+**Novità.** Un piatto è noto se uno gradito ha la stessa forma e lo stesso alimento principale, è una variante se ne cambia uno, altrimenti è nuovo. Prova locale del 25 dicembre 2026: due serie di sei settimane consecutive segnate per intero, profilo da 2.450 kcal, due colazioni votate, prima settimana esclusa.
+
+| Livello | Noti | Varianti | Nuovi |
+|---|---:|---:|---:|
+| Come viene | 54% | 25% | 21% |
+| Nessuna | 100% | 0% | 0% |
+| Poche | 81% | 15% | 5% |
+| Un po’ ogni settimana | 60% | 30% | 11% |
+
+Ogni livello quindi riduce le novità. Nessuno ne porta più di adesso. La pagina lo dice senza numeri, perché cambiano con la cucina.
+
+**Com’è venuto?** Si chiede per un pasto di oggi o di ieri che ha richiesto più di cinque minuti, una volta sola, mai per una seconda porzione o un pasto fuori. Tre domande di fila senza risposta mettono in pausa, e la terza lo annuncia. Una risposta azzera il conto. L’interruttore in **Impostazioni** riaccende. Con ogni risposta restano prodotti, dosi e passaggi di quel giorno: riportare il pasto a «da mangiare» la mette da parte, segnare lo stesso piatto la ritrova. Si tengono le ultime 200.
+
+I minuti detti contano solo se superano quelli della ricetta e finché i passaggi sono gli stessi. Si sommano al lavoro, quindi un piatto può uscire da un pasto breve. Nei menù valgono anche per il piatto a pezzi con gli stessi prodotti.
 
 ## Misure
 
@@ -352,3 +384,5 @@ Partono solo etichette pubbliche, con il consenso e il budget del proprietario. 
 - Una colazione che piace può tornare tre o quattro volte in una settimana.
 - Le catene con poche schede coprono i pasti con molti alimenti di base.
 - Le scorte sono un saldo per prodotto, non per lotto.
+- La forma di un cibo dipende dalle parole dei passaggi: un piatto scritto a mano senza passaggi non fa riconoscere il tofu a cubetti.
+- Un piatto rifiutato è l’insieme dei suoi prodotti. Con un’altra marca può tornare: per escludere un cibo serve un gusto sul cibo.

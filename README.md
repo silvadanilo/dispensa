@@ -60,6 +60,10 @@ La scheda dice perché te lo propone, con fatti presi solo dai voti e dai pasti 
 
 **Dopo cena.** Una merenda da mangiare si può spostare con **Sposta dopo cena** e riportare con **Riporta a merenda**. È sempre la stessa porzione: conta una volta nei totali, nella spesa e nel diario, e **Oggi** e **Settimana** la mostrano dopo la cena. Il posto è del giorno: resta se cambi piatto, se scambi due merende o se salti il pasto e poi lo riprendi. Una merenda segnata o fissata con «Fissa» non si sposta.
 
+**Non mi va così**, sotto il piatto e sotto ogni proposta, chiede che cosa non va (il piatto o un suo cibo, anche solo in quella forma, come il tofu a cubetti), se vale solo a quel pasto e per quanto: due settimane, un mese, **Meno spesso** o **Mai più**. Con una pausa o un «Mai» cambiano anche i piatti già previsti, tranne quelli fissati, segnati o passati, e le frecce non rifanno un piatto rifiutato. La risposta si ritrova in [I tuoi gusti](#i-tuoi-gusti). «Meno spesso» e «Mai più» su tutto il piatto, a ogni pasto, diventano invece il suo voto.
+
+**Com’è venuto?** compare dopo **Mangiato**, se il piatto chiedeva più di cinque minuti. Basta un tocco, oppure niente. **Aggiungi qualcosa** apre consistenza, minuti veri, quantità, «Lo rifaresti?» e una nota che resta nella tua cucina. Quando il piatto torna, la scheda riporta com’era andata e **Come l’altra volta** rimette le dosi di allora. Se ci hai messo di più, da lì in poi contano i tuoi minuti, anche nei menù. Un piatto non riuscito non viene escluso: l’app offre una volta il voto. Dopo tre domande di fila senza risposta smette di chiedere. Si riaccende o si spegne in **Impostazioni → Chiedimi com’è venuto**.
+
 Con **Solo quello che ho in casa** l’elenco e le frecce usano soltanto le scorte, nelle quantità che ci sono, e cambiano insieme alle scorte. La pagina dice che cosa manca per il piatto già in programma, che resta finché non ne scegli un altro. L’interruttore resta come lo lasci. L’olio si considera in casa finché non lo conti tu.
 
 Con **Solo questi negozi**, le alternative di **Oggi** e **Inventa un piatto** usano prodotti di altri negozi solo se le scorte bastano. Tengono da parte le quantità previste per gli altri pasti dei prossimi 14 giorni e contano anche il pranzo collegato a una cena doppia. In **Spesa**, per sostituire un prodotto in più piatti, le scorte devono bastare per tutte le porzioni della lista, tenendo conto delle scadenze confermate.
@@ -144,6 +148,17 @@ Nel catalogo entra solo ciò che è vegano: lista di ingredienti di Open Food Fa
 Se fibre o sale mancano, quel criterio vale zero. Le schede stimate ricevono l’80% dei punti nutrizionali. I pesi sono una scelta di Dispensa e non una valutazione medica. Il codice è in [ranking.ex](lib/dispensa/discovery/ranking.ex).
 
 In **Impostazioni → Dove fai la spesa** si scelgono i negozi preferiti. **Solo questi negozi** ammette soltanto i loro prodotti e gli alimenti di base, come frutta e verdura sfuse, e può lasciare qualche pasto vuoto. Un cambio di negozi o di abitudini non tocca i menù già pronti finché non scegli **Rifai i prossimi pasti**.
+
+### I tuoi gusti
+
+In **Impostazioni → I tuoi gusti** ci sono le preferenze che un voto non sa dire. Sono tutte facoltative: senza, i menù restano quelli di sempre.
+
+- **Che cosa ti va.** Un cibo, la sua forma e il pasto: «Tofu a cubetti a pranzo, meno spesso». Le risposte sono **Mai**, **Meno spesso**, **Più spesso**, **Mi incuriosisce** o una pausa. «Mai» e le pause escludono, le altre spostano soltanto le scelte. Per togliere un gusto toccalo e scegli **Togli questo gusto**: smette di valere subito, e i pasti già pronti cambiano solo con **Rifai i prossimi pasti**. Una pausa finisce da sola.
+- **Le domande.** Se voti, pasti e risposte dopo la cucina vanno nella stessa direzione, l’app chiede per esempio «Tofu a cubetti: ti piace meno?» e dice perché. Senza un sì non cambia niente. Un no resta, finché non scegli **Dimentica il no**.
+- **Un dolce durante la settimana.** Quanti giorni, a merenda o dopo cena, anche confezionati o fatti in casa. Conta come dolce la merenda con un dessert, un gelato, biscotti, barrette, tortine, caramelle, cioccolato, cacao o una crema dolce. Frutta, yogurt e pane con marmellata no. È un desiderio: il menù si avvicina, senza garantirlo.
+- **Quante novità.** Ogni livello mette un limite ai piatti lontani da quelli che voti bene o segni. Chi vuole provare di più lascia **Come viene**. Serve almeno un voto alto o un pasto segnato.
+
+Per le allergie non bastano: usa **Da evitare** nel piano. [Regole e limiti](docs/MENU.md#gusti-dolci-e-novità).
 
 ### Scoperte su Amazon
 
@@ -293,7 +308,7 @@ L'AI serve per la consulenza, per **Inventa un piatto**, i vocali, la rilettura 
 | Che cosa | Modello predefinito | Che cosa parte |
 |---|---|---|
 | Consulenza | `gpt-6.3-astra` | La conversazione, età, altezza, peso, attività, il piano in uso, l’andamento del peso, le medie dei pasti segnati e i voti ai prodotti. Serve il consenso, chiesto prima del primo messaggio. |
-| Inventa un piatto | `gpt-6.2-sol` | I messaggi, gli obiettivi del piano, i pasti dei giorni vicini, le scorte, i gusti e gli strumenti che hai detto di non avere. Serve un consenso a parte, chiesto prima del primo messaggio. |
+| Inventa un piatto | `gpt-6.2-sol` | I messaggi, gli obiettivi del piano, i pasti dei giorni vicini, le scorte, i gusti, quelli di **I tuoi gusti** che valgono a quel pasto e gli strumenti che hai detto di non avere. Le risposte a **Com’è venuto?** no. Serve un consenso a parte, chiesto prima del primo messaggio. |
 | Vocali | `gpt-transcribe` | L’audio, poi scartato. Si può correggere il testo prima di inviarlo. |
 | Foto di scontrini e ripiani | `gpt-5.4-mini` | Il ritaglio, solo su richiesta. |
 | Stima fuori menù | `gpt-5.4-mini` | Solo su richiesta. Dal pulsante sotto il testo parte l’intera frase, da quello accanto a un cibo sconosciuto solo le parole di quella voce. |
