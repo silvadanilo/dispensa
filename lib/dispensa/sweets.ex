@@ -10,7 +10,9 @@ defmodule Dispensa.Sweets do
   Without it the menus are those of always. It is a wish and not a limit: the week
   moves towards it, and energy, budget and votes still count. Sweet is what a dish
   is, a dessert, biscuits, chocolate, something with cocoa, and says nothing about
-  how good it is for anybody. Fruit, yogurt and bread with jam are not counted.
+  how good it is for anybody. A solid product with cocoa or chocolate in its name is
+  one too, such as a granola or chickpeas with chocolate. Drinks, also with cocoa,
+  yogurt, fruit and bread with jam are not counted.
   """
   alias Dispensa.Bands
 
@@ -20,8 +22,12 @@ defmodule Dispensa.Sweets do
 
   @packet ~w(plant_dessert ice_cream pastry cookies biscuit candy mini_cake bar choc_cakes)a
   @other ~w(chocolate cocoa sweet_spread)a
+  @cocoa ~r/cacao|cioc|fondente|cocoa|choco/iu
+  # Whatever their flavour, they are drinks, yogurts and powders to dissolve.
+  @liquid ~w(drink choc_drink shake yogurt coffee_yogurt protein_powder powder)a
+  @drunk ~r/^(?:latte|yogurt|skyr)\b|\b(?:bevand|drink|shake|polvere)/iu
   # Chocolate that is melted or blended became something else.
-  @worked ~r/\b(?:frull|sciogl|fond[ei]|cuoc|inforn|impast|mescola|amalgam)/iu
+  @worked ~r/\b(?:frull|sciogl|fond(?:i|ere|ete)\b|cuoc|inforn|impast|mescola|amalgam)/iu
 
   @doc "The choice of this kitchen, or nil."
   def get(body) do
@@ -58,13 +64,26 @@ defmodule Dispensa.Sweets do
 
   @doc "`:home` or `:packet` for a sweet dish, nil for the others."
   def kind(recipe, items, foods) do
-    roles = for {id, _} <- items, food = foods[id], do: Bands.info(food).role
+    roles = for {id, _} <- items, food = foods[id], do: role(food)
 
     cond do
       Enum.any?(roles, &(&1 in @packet)) -> :packet
       not Enum.any?(roles, &(&1 in @other)) -> nil
       :chocolate in roles and not worked?(recipe) -> :packet
       true -> :home
+    end
+  end
+
+  # What the name says when the role does not: the granola with chocolate of a packet.
+  defp role(food) do
+    %{role: role, label: label} = Bands.info(food)
+    text = "#{label} #{food["name"]}"
+
+    cond do
+      role in @packet or role in @other or role in @liquid -> role
+      not (text =~ @cocoa) or food["name"] =~ @drunk -> role
+      role == :nut_spread -> :sweet_spread
+      true -> :candy
     end
   end
 
