@@ -241,6 +241,25 @@ defmodule Dispensa.Links do
     end
   end
 
+  @doc """
+  The draft before the search of a barcode typed by the person. A different code
+  is a different product, so nothing of the first one may remain.
+  """
+  def searching(draft, code) do
+    cond do
+      draft["barcode"] not in [nil, code] ->
+        Map.take(draft, ~w(link source store))
+
+      # Only the person says that this page and this code are the same product.
+      is_nil(draft["barcode"]) and is_nil(draft["partial"]) and draft["name"] != nil ->
+        Map.put(draft, "joined", true)
+
+      true ->
+        draft
+    end
+    |> Map.put("barcode", code)
+  end
+
   @doc "Add to a draft what a later search by barcode has found."
   def merge(before, found) do
     found = Map.reject(found, fn {_, value} -> value in [nil, ""] end)
@@ -254,13 +273,11 @@ defmodule Dispensa.Links do
           |> Map.drop(["source", "store"]),
         else: found
 
-    # Another barcode is another product, and the values come from one source.
+    # The values come from one source.
     before =
-      cond do
-        before["barcode"] not in [nil, found["barcode"]] -> Map.take(before, ~w(link store))
-        found["kcal"] -> Map.drop(before, @macros ++ Nutrients.keys() ++ ["unit"])
-        true -> before
-      end
+      if found["kcal"],
+        do: Map.drop(before, @macros ++ Nutrients.keys() ++ ["unit"]),
+        else: before
 
     draft = before |> Map.delete("partial") |> Map.merge(found)
     Map.put(draft, "missing", missing(draft))
@@ -508,8 +525,10 @@ defmodule Dispensa.Links do
       before = binary_part(text, 0, start)
       after_heading = binary_part(text, start + size, byte_size(text) - start - size)
 
-      if not serving_first?(before),
-        do: table(String.slice(after_heading, 0, 2500), unit)
+      after_heading = String.slice(after_heading, 0, 2500)
+
+      if not serving_first?(before) and heading?(before, after_heading),
+        do: table(after_heading, unit)
     end)
   end
 
@@ -531,10 +550,27 @@ defmodule Dispensa.Links do
     end
   end
 
-  defp serving_first?(before) do
-    before
-    |> String.slice(-60, 60)
-    |> then(&Regex.match?(~r/\bper porzione\b|\bporzione da\b/iu, &1))
+  @serving ~r/porzion|\bserving\b|(?:\A|\n)\s*(?:per\s*)?(?!100\b)\d{1,3}\s*(?:g|gr|ml)\s*(?=\n|\z)/iu
+
+  defp serving_first?(before), do: before |> String.slice(-120, 120) |> serving?()
+  defp serving?(text), do: Regex.match?(@serving, text)
+
+  # The heading must be the one of the numbers: the last «100 g» before the
+  # energy. With a column for a serving it must also be a heading, not a
+  # sentence such as «22 g per 100 g». In doubt the values stay unknown.
+  defp heading?(before, after_heading) do
+    between =
+      case Regex.run(~r/\A(.*?)(?:kcal|calor|energ)/isu, after_heading) do
+        [_, between] -> between
+        _ -> after_heading
+      end
+
+    line = before |> String.split("\n") |> List.last()
+
+    not Regex.match?(~r/\b100\s*(?:g|gr|ml)\b/iu, between) and
+      (not serving?(between) or
+         (String.length(line) <= 40 and not Regex.match?(~r/\d/, line) and
+            String.starts_with?(String.trim_leading(after_heading, " "), "\n")))
   end
 
   defp energy(text) do

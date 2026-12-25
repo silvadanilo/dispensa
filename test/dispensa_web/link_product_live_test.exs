@@ -180,6 +180,8 @@ defmodule DispensaWeb.LinkProductLiveTest do
         ],
         do: assert({:personal, _} = Added.put(Map.merge(@read, change), @read, owner: false))
 
+    joined = Map.put(@read, "joined", true)
+    assert {:personal, _} = Added.put(@read, joined, owner: false)
     assert {:ok, _} = Added.put(Map.put(@read, "fat", 14.12), @read, owner: false)
   end
 

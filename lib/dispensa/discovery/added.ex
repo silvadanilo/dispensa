@@ -58,7 +58,7 @@ defmodule Dispensa.Discovery.Added do
   # know the shop: then nobody can name one for everybody. A form rounds to two
   # decimals.
   defp same?(food, draft) do
-    Enum.all?(@macros, &is_number(draft[&1])) and
+    is_nil(draft["joined"]) and Enum.all?(@macros, &is_number(draft[&1])) and
       Enum.all?(["pack" | @macros] ++ Nutrients.keys(), &near?(food[&1], draft[&1])) and
       food["store"] == (draft["store"] || "Altro") and
       (food["brand"] || "") == String.trim(draft["brand"] || "") and

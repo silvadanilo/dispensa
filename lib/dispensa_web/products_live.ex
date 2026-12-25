@@ -510,7 +510,13 @@ defmodule DispensaWeb.ProductsLive do
         late = {:error, "Open Food Facts non risponde. Puoi scrivere i valori dall’etichetta."}
         Process.send_after(self(), {:preview, topic, late}, 15_000)
         code = Barcode.normalize(code) || draft["barcode"]
-        assign(s, lookup: topic, draft: Map.put(draft, "barcode", code))
+
+        draft =
+          if draft["link"],
+            do: Links.searching(draft, code),
+            else: Map.put(draft, "barcode", code)
+
+        assign(s, lookup: topic, draft: draft)
 
       _ ->
         Phoenix.PubSub.unsubscribe(Dispensa.PubSub, topic)

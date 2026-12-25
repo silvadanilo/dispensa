@@ -93,10 +93,42 @@ defmodule Dispensa.LinksTest do
   end
 
   test "a later barcode never mixes two products" do
-    before = %{"link" => @url, "barcode" => "1", "name" => "A", "fiber" => 9, "store" => "Lidl"}
-    found = %{"barcode" => "2", "name" => "B", "kcal" => 100}
-    assert %{"name" => "B", "store" => "Lidl"} = draft = Links.merge(before, found)
-    refute draft["fiber"]
+    draft = %{
+      "link" => @url,
+      "source" => @url,
+      "barcode" => "1",
+      "name" => "A",
+      "pack" => 500,
+      "ingredients" => "Ceci",
+      "store" => "Lidl"
+    }
+
+    found = %{"barcode" => "2", "name" => "B", "kcal" => 100, "pack" => nil, "ingredients" => ""}
+    merged = draft |> Links.searching("2") |> Links.merge(found)
+    assert %{"name" => "B", "store" => "Lidl", "barcode" => "2"} = merged
+    refute merged["pack"] || merged["ingredients"]
+    assert %{"pack" => 500} = same = Links.searching(draft, "1")
+    refute same["joined"]
+    assert draft |> Map.delete("barcode") |> Links.searching("2") |> Map.get("joined")
+  end
+
+  test "a serving column is never read as 100 g" do
+    values =
+      "Energia\n205 kcal\n682 kcal\nGrassi\n17,1 g\n57 g\nCarboidrati\n4,8 g\n16 g\nProteine\n6,6 g\n22 g"
+
+    for head <- [
+          "Fonte di proteine (22 g per 100 g)\nPer porzione (30 g)\nPer 100 g\n",
+          "Fonte di proteine (22 g per 100 g)\nPer porzione\n",
+          "Proteine 22 g per 100 g\n30 g\n100 g\n",
+          "Valori\n30 g\n100 g\n"
+        ],
+        do: assert(Links.nutrition(head <> values) == %{}, head)
+
+    values =
+      "Energia\n682 kcal\n205 kcal\nGrassi\n57 g\n17,1 g\nCarboidrati\n16 g\n4,8 g\nProteine\n22 g\n6,6 g"
+
+    assert %{"kcal" => 682, "fat" => 57} =
+             Links.nutrition("Valori\nPer 100 g\nPer porzione (30 g)\n" <> values)
   end
 
   test "values that do not agree with the energy are not read" do
