@@ -93,6 +93,11 @@ defmodule Dispensa.Costs do
     prices[id]
   end
 
+  def unit_prices(body, foods, today) do
+    {_, _, prices} = history(body, foods, Date.to_iso8601(today), Date.add(today, -6))
+    prices
+  end
+
   defp history(body, foods, start, monday) do
     finish = Date.to_iso8601(Date.add(monday, 6))
 
@@ -122,10 +127,10 @@ defmodule Dispensa.Costs do
       %{}
     else
       budget = budget(body)
-      hints = %{first_day: first, expiries: expiries(body, foods, monday)}
+      {_, spent, prices} = history(body, foods, week, monday)
+      hints = %{first_day: first, expiries: expiries(body, foods, monday), unit_prices: prices}
 
       if is_integer(budget) do
-        {_, spent, prices} = history(body, foods, week, monday)
         Map.merge(hints, %{prices: prices, remaining: max(0, budget - spent)})
       else
         hints

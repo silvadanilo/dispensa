@@ -12,7 +12,7 @@ defmodule Dispensa.Breakfasts do
   Flavours that nobody mixes, such as cocoa and kiwi, are never combined;
   classic pairs, such as pears and walnuts, are proposed first.
   """
-  alias Dispensa.{Bands, Costs, Menu, Planner, Season, Stock}
+  alias Dispensa.{Bands, Costs, Equivalents, Menu, Planner, Season, Stock}
   alias Dispensa.DynamicRecipes.PantryInstructions
 
   # A piece: the roles that can fill it and how many products share a week.
@@ -238,18 +238,27 @@ defmodule Dispensa.Breakfasts do
       end
 
     Map.new(@pieces, fn {piece, {roles, count}} ->
-      {piece, roles |> Enum.flat_map(&(by_role[&1] || [])) |> few(piece, count)}
+      options =
+        roles |> Enum.flat_map(&(by_role[&1] || [])) |> Equivalents.order(foods, opts, :direct)
+
+      {piece, few(options, piece, count)}
     end)
   end
 
   defp put_option(acc, role, id, food, info, word, tags, shop, opts) do
+    rank = rank(id, food, info, shop, opts)
+    variant = Equivalents.variant(role, word, food)
+
     option = %{
+      id: id,
+      priority: Tuple.to_list(rank) |> Enum.take(6),
+      variant: {variant, tags},
       food: food,
       role: role,
-      word: word,
+      word: Equivalents.hummus_label(variant, word),
       tags: tags,
       asked: Enum.any?(opts.must, &(id in &1)),
-      rank: rank(id, food, info, shop, opts)
+      rank: rank
     }
 
     Map.update(acc, role, [option], &[option | &1])
@@ -320,7 +329,10 @@ defmodule Dispensa.Breakfasts do
     distinct =
       options
       |> Enum.sort_by(&{not &1.asked, &1.rank})
-      |> Enum.uniq_by(&{kind(piece, &1.word), &1.tags})
+      |> Enum.uniq_by(fn
+        %{role: :hummus} = o -> o.variant
+        o -> {kind(piece, o.word), o.tags}
+      end)
 
     kept = Enum.take(distinct, count)
 

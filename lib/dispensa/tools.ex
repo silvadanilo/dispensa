@@ -133,12 +133,15 @@ defmodule Dispensa.Tools do
 
   # ---------------------------------------------------------------- reading
 
+  # A sentence can hold more than one action: "o" joins the ways to do one of them.
+  @next ~r/,? (?:e|ed) (?!(?:in|al|nel|con|se)\b)|,? poi |, (?!(?:in|al|nel|con|o|oppure)\b)/u
+
   defp read(step) do
     for sentence <- String.split(step, ~r/[.;:]\s/),
         sentence = Regex.replace(@baking, sentence, "\\1 in forno"),
         text =
           Enum.reduce(@words, sentence, fn {id, word}, t -> Regex.replace(word, t, "<#{id}>") end),
-        need <- needs(text),
+        need <- text |> String.split(@next) |> Enum.flat_map(&needs/1),
         not (need == ["microonde"] and text =~ @heating and not (text =~ @making)),
         do: need
   end
@@ -148,7 +151,8 @@ defmodule Dispensa.Tools do
 
     case {tools, Regex.run(@joined, text)} do
       {[], _} -> []
-      {_, [_, a, b]} when a != b -> [Enum.sort_by([a, b], &rank/1)]
+      {_, [_, a, a]} -> [same_job(a)]
+      {_, [_, a, b]} -> [Enum.sort_by([a, b], &rank/1)]
       _ -> if text =~ @other_way, do: [], else: Enum.map(tools, &same_job/1)
     end
   end

@@ -14,6 +14,8 @@ defmodule Dispensa.Pieces do
   """
   alias Dispensa.{
     Bands,
+    Costs,
+    Equivalents,
     Menu,
     Pairings,
     Plan,
@@ -92,12 +94,12 @@ defmodule Dispensa.Pieces do
           do: new
 
     # Another brand of something already in the list is no news.
-    kinds = if known, do: Enum.map(kept, &Bands.info(kitchen.foods[&1]).family), else: []
+    kinds = if known, do: Enum.map(kept, &kind(kitchen.foods[&1])), else: []
 
     more =
       for option <- alternatives(context, items, id),
           option.id not in kept,
-          option.home or option.basket or option.info.family not in kinds,
+          option.home or option.basket or kind(option.food) not in kinds,
           do: option.id
 
     kept ++ Enum.take(more, max(@limit + 1 - length(kept), 0))
@@ -109,6 +111,7 @@ defmodule Dispensa.Pieces do
       table: kitchen[:pairings] || Pairings.table(),
       avoid: Plan.containing(foods, body["plan"]["avoid"]),
       likes: Plan.named(foods, body["plan"]["favour"]),
+      unit_prices: Costs.unit_prices(body, foods, kitchen[:today] || Date.utc_today()),
       basket: kitchen[:basket] || MapSet.new(),
       stores: body["stores"],
       unusable: Tools.unusable_roles(body)
@@ -193,6 +196,8 @@ defmodule Dispensa.Pieces do
         wanted.band != "L" or info.family not in context.others,
         suits?(context, id, food, info) do
       home = (kitchen.body["stock"][id] || 0) > 0
+      score = score(context, id, food, info)
+      priority = {legumes_first? and not Plates.side_role?(info.role), -score}
 
       %{
         id: id,
@@ -201,10 +206,13 @@ defmodule Dispensa.Pieces do
         qty: quantity(kitchen, food, portion_info(kitchen, rest, info, old == nil), old),
         home: home,
         basket: id in context.basket,
-        score: score(context, id, food, info)
+        score: score,
+        priority: priority,
+        rank: {priority, id},
+        variant: Equivalents.variant(info.role, info.label, food)
       }
     end
-    |> Enum.sort_by(&{legumes_first? and not Plates.side_role?(&1.info.role), -&1.score, &1.id})
+    |> Equivalents.order(kitchen.foods, context, :direct)
     |> distinct()
     |> Enum.take(kitchen[:limit] || @limit)
   end
@@ -302,14 +310,23 @@ defmodule Dispensa.Pieces do
       Rules.weight(context.tastes, food, info)
   end
 
+  defp kind(food) do
+    info = Bands.info(food)
+
+    if info.role in [:hummus, :tofu, :ready_tofu, :herb_tofu, :falafel],
+      do: Equivalents.variant(info.role, info.label, food),
+      else: info.family
+  end
+
   # Two brands of the same thing are one choice, unless both are at hand.
   defp distinct(options) do
     {kept, _} =
       Enum.reduce(options, {[], %{}}, fn option, {kept, seen} ->
-        count = Map.get(seen, option.info.family, 0)
+        key = kind(option.food)
+        count = Map.get(seen, key, 0)
 
         if count == 0 or option.home or option.basket,
-          do: {[option | kept], Map.put(seen, option.info.family, count + 1)},
+          do: {[option | kept], Map.put(seen, key, count + 1)},
           else: {kept, seen}
       end)
 

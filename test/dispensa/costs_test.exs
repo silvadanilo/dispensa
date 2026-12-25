@@ -69,6 +69,14 @@ defmodule Dispensa.CostsTest do
     Costs.summary(body, %{"x" => food}, %{}, @monday, 0, "week", shopping)
   end
 
+  test "planning compares receipt prices without enabling a budget" do
+    body = kitchen() |> buy("a", "2025-01-06", 200, 2)
+    hints = Costs.planning(body, %{"x" => @food}, "2025-01-06", @monday)
+    assert hints.unit_prices["x"].per_unit == 250
+    refute Map.has_key?(hints, :remaining)
+    refute Map.has_key?(hints, :prices)
+  end
+
   test "discounted price is weighted across purchases and spent is dated, consumption is not counted twice" do
     b =
       kitchen()

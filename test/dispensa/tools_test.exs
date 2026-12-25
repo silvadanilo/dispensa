@@ -61,6 +61,21 @@ defmodule Dispensa.ToolsTest do
         do: assert(Tools.needed(steps(text)) == [], text)
   end
 
+  test "an alternative for one action leaves the needs of the others" do
+    blender = ["frullatore"]
+    oven = ~w(forno friggitrice)
+
+    for {text, needs} <- [
+          {"Frulla il tofu e cuoci in forno oppure in padella.", [blender]},
+          {"Frulla il tofu, cuoci in padella o in forno.", [blender]},
+          {"Frulla i ceci e cuocili in forno o in friggitrice ad aria.", [blender, oven]},
+          {"Cuoci in forno, in friggitrice ad aria o in padella.", []},
+          {"Frulla o schiaccia con una forchetta.", []},
+          {"Riduci in crema con il mixer o il frullatore.", [blender]}
+        ],
+        do: assert(Tools.needed(steps(text)) == needs, text)
+  end
+
   test "a microwave that only heats is no need, one that cooks is" do
     for text <- [
           "Scalda i cereali al microonde e sgranali.",
