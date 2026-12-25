@@ -306,6 +306,36 @@ defmodule Dispensa.TrialsTest do
              found.(slow, :any, same)
   end
 
+  test "the minutes of a dish made with what is at home count, whatever its seasoning" do
+    {ideas, _} = Dispensa.Ideas.candidates(kitchen(), foods(), %{month: 12})
+    template = "idea-polenta-lenticchie-funghi-trifolati"
+    {id, idea} = Enum.find(ideas, fn {_, r} -> r["template"] == template end)
+
+    cooked = fn {id, recipe, pantry} ->
+      items = recipe["items"]
+      meal = %{"id" => id, "items" => items, "pantry" => pantry}
+      key = ["weeks", Kitchen.week_id(@monday), "meals", "0-lunch"]
+
+      kitchen()
+      |> put_in(key, meal)
+      |> put_in(["recipes", id], recipe)
+      |> toggle(@monday)
+      |> say(@monday, %{"time" => "more", "minutes" => 90})
+    end
+
+    body = cooked.({id, idea, Dispensa.Ideas.pantry(idea)})
+    assert hd(body["trials"])["steps"] != idea["steps"]
+    assert Trials.timed(%{id => idea}, body)[id]["total"] == 90
+
+    # A dish of the book has its own words for the pantry.
+    {id, dish} = Enum.find(Kitchen.catalog("recipes"), fn {_, r} -> r["pantry"]["steps"] end)
+    body = cooked.({id, dish, dish["pantry"]})
+    assert Trials.timed(%{id => dish}, body)[id]["total"] == 90
+    # With other steps it is not the dish that was tried.
+    other = Map.merge(dish, %{"steps" => ["Altro."], "pantry" => nil})
+    assert Trials.timed(%{id => other}, body)[id]["total"] == dish["total"]
+  end
+
   test "«Lo rifaresti? No» changes no menu and no vote" do
     body = kitchen() |> toggle(@monday)
     said = say(body, @monday, %{"again" => "no"})

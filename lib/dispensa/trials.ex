@@ -342,13 +342,14 @@ defmodule Dispensa.Trials do
   @doc """
   The recipes with the minutes that they really took in this kitchen. Only the
   last answer about time counts, only when it is longer, and only for the dish
-  with the steps that were tried. The minutes in more are work: nobody said that
+  with the steps that were tried, or their version for what is at home, which is
+  the same work and states the same minutes. The minutes in more are work: nobody said that
   they were waiting. `"stated"` keeps the number of the recipe.
   """
   def timed(recipes, body) do
     for {id, %{"minutes" => minutes, "steps" => steps}} <- times(body),
         %{"total" => total} = recipe when is_number(total) <- [recipes[id]],
-        minutes > total and (recipe["steps"] || []) == steps,
+        minutes > total and steps in versions(recipe),
         reduce: recipes do
       recipes ->
         longer = Map.merge(recipe, %{"total" => minutes, "stated" => total})
@@ -360,6 +361,14 @@ defmodule Dispensa.Trials do
 
         Map.put(recipes, id, longer)
     end
+  end
+
+  # Only the seasoning of an idea changes when nothing is bought for it.
+  defp versions(recipe) do
+    steps = recipe["steps"] || []
+    home = if match?(["Ti servono anche: " <> _ | _], steps), do: Ideas.pantry(recipe), else: %{}
+    home = if is_map(recipe["pantry"]), do: recipe["pantry"], else: home
+    [steps, home["steps"] || steps]
   end
 
   @doc "The recipe as it is written, before saving it among those of the kitchen."
