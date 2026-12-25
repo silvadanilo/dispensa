@@ -50,6 +50,19 @@ defmodule DispensaWeb.SettingsLiveTest do
     assert Kitchen.meals(body(), past) == Kitchen.meals(before, past)
   end
 
+  test "the five new SpesaVeg supermarkets are selectable without changing meals", %{conn: conn} do
+    Kitchens.ready()
+    before = body()
+    view = open(conn)
+
+    for shop <- ["Decò", "Dpiù", "Il Gigante", "Todis", "Tosano"] do
+      view |> element(~s(button[phx-click=shop][phx-value-name="#{shop}"])) |> render_click()
+      assert shop in body()["stores"]["preferred"]
+    end
+
+    assert body()["weeks"] == before["weeks"]
+  end
+
   test "a shop that does not exist is refused", %{conn: conn} do
     Kitchens.ready()
     view = open(conn)

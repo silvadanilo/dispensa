@@ -1,7 +1,7 @@
 defmodule Dispensa.Stores do
   @moduledoc """
-  Store links are shared product metadata. Preferences belong to one kitchen
-  document. Multiple retailers selling the same pack share a rating and stock.
+  Store links combine public evidence and private purchases in one kitchen.
+  Multiple retailers selling the same pack share a rating and stock.
   """
   @retailers [
     "Aldi",
@@ -12,10 +12,13 @@ defmodule Dispensa.Stores do
     "Conad",
     "Coop",
     "Crai",
+    "Decò",
     "Despar",
+    "Dpiù",
     "Esselunga",
     "Eurospin",
     "Famila",
+    "Il Gigante",
     "In’s",
     "Iper",
     "Iperal",
@@ -27,6 +30,8 @@ defmodule Dispensa.Stores do
     "Penny",
     "Prix",
     "Tigros",
+    "Todis",
+    "Tosano",
     "Unes"
   ]
   @owner_choices ["Esselunga", "KoRo", "Lidl", "Tigros"]
@@ -53,6 +58,15 @@ defmodule Dispensa.Stores do
   end
 
   def outlets(food), do: [food["store"] | Map.keys(food["also_at"] || %{})]
+
+  def associate(food, shop, source) do
+    cond do
+      food["store"] == "Base" or shop in outlets(food) -> food
+      food["store"] == "Altro" -> Map.put(food, "store", shop)
+      true -> Map.put(food, "also_at", Map.put(food["also_at"] || %{}, shop, source))
+    end
+  end
+
   def counts(foods), do: foods |> Map.values() |> Enum.flat_map(&outlets/1) |> Enum.frequencies()
 
   def preferred?(food, choices) do

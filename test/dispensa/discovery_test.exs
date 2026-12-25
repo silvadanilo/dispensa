@@ -173,17 +173,27 @@ defmodule Dispensa.DiscoveryTest do
   end
 
   test "the public index is refreshed only on a complete download" do
-    codes = Dispensa.Discovery.Index.snapshot() |> Map.keys() |> Enum.sort() |> Enum.take(550)
+    codes = Map.keys(Dispensa.Discovery.Index.snapshot())
+    before = Kitchen.load(:home)
+    one_candidate()
+    assert :ok = Discovery.run("barcode", fn _ -> {:ok, sample()} end)
 
     csv =
-      "code,name,brand,chain,verdict\n" <>
+      "code,name,brand,chain,verdict\n#{@ean},Ceci,Test,todis,ingredients\n" <>
         Enum.map_join(codes, "\n", fn code ->
           "#{code},Ceci,Test,lidl,ingredients"
         end)
 
     assert :ok = Discovery.run("index", fn _ -> {:ok, csv} end)
     data = Discovery.snapshot()
-    assert data.status["index"]["count"] == 550
+    assert data.status["index"]["count"] == length(codes) + 1
+    assert data.foods["off-" <> @ean]["store"] == "Lidl"
+
+    assert data.foods["off-" <> @ean]["also_at"]["Todis"] ==
+             "https://spesaveg.com/prodotto/" <> @ean
+
+    refute data.candidates[@ean]
+    assert before == Kitchen.load(:home)
 
     assert {:error, :incomplete} =
              Discovery.run("index", fn _ ->
@@ -191,6 +201,7 @@ defmodule Dispensa.DiscoveryTest do
              end)
 
     actual = Discovery.snapshot()
+    assert actual.foods == data.foods
     assert actual.candidates == data.candidates
     assert actual.status["index"]["error"]
     assert actual.status["index"]["success"] == data.status["index"]["success"]

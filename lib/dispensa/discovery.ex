@@ -5,7 +5,21 @@ defmodule Dispensa.Discovery do
   errors, redeploys and incomplete feeds. Changes never regenerate a menu.
   """
   alias Dispensa.{Kitchen, Repo}
-  alias Dispensa.Discovery.{Amazon, Client, Enrichment, Index, Koro, Off, Roles, Screen}
+
+  alias Dispensa.Discovery.{
+    Amazon,
+    Carrefour,
+    Client,
+    Enrichment,
+    Index,
+    Koro,
+    Off,
+    Roles,
+    Screen,
+    StoreBrands
+  }
+
+  alias Dispensa.Imports.ReceiptStores
   import Ecto.Query
   @sources ~w(index barcode koro amazon)
   @prefix "catalog.v1."
@@ -50,7 +64,7 @@ defmodule Dispensa.Discovery do
 
     case :persistent_term.get(key, nil) do
       nil ->
-        foods = Kitchen.catalog("catalog")
+        foods = StoreBrands.apply_to(Kitchen.catalog("catalog"))
         barcodes = for {id, f} <- foods, f["barcode"], into: %{}, do: {f["barcode"], id}
         seen = Screen.known(foods)
         index = Index.snapshot()
@@ -70,7 +84,7 @@ defmodule Dispensa.Discovery do
           index: index,
           candidates: candidates,
           snapshot: %{
-            foods: foods,
+            foods: foods |> Index.add_stores(barcodes, index) |> Carrefour.apply_to(barcodes),
             candidates: candidates,
             status: status,
             enrichment: %{},
@@ -98,18 +112,21 @@ defmodule Dispensa.Discovery do
       koro_added = get_in(state, ["koro", "added"]) || %{}
       roles = state["roles"]["roles"] || %{}
 
-      {foods, _barcodes} =
+      index = get_in(state, ["index", "entries"])
+
+      {foods, barcodes} =
         {base.foods, base.barcodes}
         |> add_discovered(barcode_added)
         |> add_discovered(koro_added)
 
       foods =
         foods
+        |> Index.add_stores(barcodes, index || base.index)
+        |> Carrefour.apply_to(barcodes)
         |> merge_enrichment(enrichment)
         |> merge_roles(roles)
 
       checks = get_in(state, ["barcode", "checks"]) || %{}
-      index = get_in(state, ["index", "entries"])
       added_any? = map_size(barcode_added) > 0 or map_size(koro_added) > 0
 
       candidates =
@@ -164,7 +181,7 @@ defmodule Dispensa.Discovery do
 
   defp add_discovered({foods, existing}, added) do
     next_foods =
-      Enum.reduce(added, foods, fn {id, food}, acc ->
+      Enum.reduce(StoreBrands.apply_to(added), foods, fn {id, food}, acc ->
         case existing[food["barcode"]] do
           nil -> Map.put_new(acc, id, food)
           canonical -> Map.put_new(acc, id, Map.put(food, "duplicate_of", canonical))
@@ -182,14 +199,17 @@ defmodule Dispensa.Discovery do
     {next_foods, next_barcodes}
   end
 
-  def for_kitchen(foods, %{"foods" => personal_foods}) when map_size(personal_foods) == 0,
-    do: foods
-
   def for_kitchen(foods, body) do
-    personal = for {id, f} <- body["foods"], f["barcode"], into: %{}, do: {f["barcode"], id}
+    foods |> merge_personal(body["foods"] || %{}) |> ReceiptStores.apply_to(body)
+  end
+
+  defp merge_personal(foods, personal_foods) when map_size(personal_foods) == 0, do: foods
+
+  defp merge_personal(foods, personal_foods) do
+    personal = for {id, f} <- personal_foods, f["barcode"], into: %{}, do: {f["barcode"], id}
 
     if map_size(personal) == 0 do
-      Map.merge(foods, body["foods"])
+      Map.merge(foods, personal_foods)
     else
       foods
       |> Map.new(fn {id, food} ->
@@ -198,7 +218,7 @@ defmodule Dispensa.Discovery do
           other -> {id, Map.put(food, "duplicate_of", other)}
         end
       end)
-      |> Map.merge(body["foods"])
+      |> Map.merge(personal_foods)
     end
   end
 
@@ -298,9 +318,10 @@ defmodule Dispensa.Discovery do
   defp fetch("index", old, get, _) do
     with {:ok, csv} <- get.(Client.index_url()),
          {:ok, entries} <- Index.parse(csv) do
-      previous = old["entries"] || Index.snapshot()
+      previous = old["entries"] || %{}
+      baseline = max(map_size(previous), map_size(Index.snapshot()))
 
-      if map_size(entries) < div(map_size(previous), 2) do
+      if map_size(entries) < div(baseline, 2) do
         {:error, :incomplete}
       else
         {:ok, Map.put(old, "entries", entries), map_size(entries)}
