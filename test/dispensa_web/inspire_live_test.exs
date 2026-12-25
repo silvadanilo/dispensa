@@ -105,6 +105,22 @@ defmodule DispensaWeb.InspireLiveTest do
     assert hd(cards(view)) == next
   end
 
+  test "the card says when the values are estimated", %{conn: conn} do
+    # Only this product is left to vote.
+    id = "tofu-affumicato"
+    catalog = Kitchen.catalog("catalog")
+    assert catalog[id]["estimated"]
+
+    Kitchens.ready(:home, fn body ->
+      ratings = for {other, _} <- catalog, other != id, into: %{}, do: {other, 3}
+      %{body | "ratings" => ratings, "stock" => %{id => 100}}
+    end)
+
+    view = open(conn)
+    assert cards(view) == [id]
+    assert has_element?(view, ".card", "Valori stimati o da verificare")
+  end
+
   test "with nothing left it says so", %{conn: conn} do
     Kitchens.ready(:home, fn body ->
       ratings = Map.new(Kitchen.catalog("catalog"), fn {id, _} -> {id, 3} end)

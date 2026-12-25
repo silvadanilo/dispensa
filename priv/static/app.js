@@ -1118,6 +1118,7 @@ const Swipe = {
       if (!d || event.pointerId !== d.id) return
       this.drag = null
       d.card.classList.remove('dragging')
+      if (d.card !== this.card()) return this.reset(d.card)
       const way = this.way(d)
       const length = way === 'up' ? -d.dy : Math.abs(d.dx)
       const fast = length / Math.max(performance.now() - d.at, 1) > .35
@@ -1177,11 +1178,13 @@ const Swipe = {
     const card = this.card()
     if (this.busy || this.drag || !card) return
     this.busy = true
+    // The vote is for this card, even if an undo puts another on top meanwhile.
+    const {id} = this.el.dataset
     haptic()
     this.stamp(card, dir, 1)
     const out = {left: 'translate(-130%,0) rotate(-14deg)', right: 'translate(130%,0) rotate(14deg)', up: 'translate(0,-140%)', skip: 'translate(0,60%) scale(.8)'}
     card.style.transform = out[dir]
-    setTimeout(() => this.pushEvent('swipe', {id: this.el.dataset.id, dir}), still() ? 0 : 150)
+    setTimeout(() => this.pushEvent('swipe', {id, dir}), still() ? 0 : 150)
     this.timer = setTimeout(() => this.free(), 4000)
   }
 }

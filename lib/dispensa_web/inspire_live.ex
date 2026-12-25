@@ -66,11 +66,17 @@ defmodule DispensaWeb.InspireLive do
 
     [
       "#{n(food["kcal"])} kcal e #{n(food["protein"])} g di proteine ogni 100 #{food["unit"]}",
+      doubt(food),
       ready_in(Plates.minutes(food, info)),
       if(quantity > 0, do: "In casa: #{stock_text(quantity, food)}")
     ]
     |> Enum.filter(& &1)
   end
+
+  # Whoever votes may never open the sheet, so the card says it as well.
+  defp doubt(%{"unit_inferred" => true}), do: "Unità da verificare sulla confezione"
+  defp doubt(%{"estimated" => true}), do: "Valori stimati o da verificare sulla confezione"
+  defp doubt(_), do: nil
 
   defp ready_in(minutes) when minutes <= 3, do: "Pronto subito"
   defp ready_in(minutes), do: "Circa #{minutes} minuti"
