@@ -8,7 +8,7 @@ defmodule Dispensa.Leftovers do
   in the quantity that is left. The catalogue does not say how long an opened
   pack keeps, so everything carries `storage: :unknown`: the label decides.
   """
-  alias Dispensa.{Bands, Costs, Extras, Kitchen, Offers, Product, Stock, Times, Tools}
+  alias Dispensa.{Bands, Costs, Extras, Kitchen, Offers, Product, Stock, Stores, Times, Tools}
 
   @days 2
   @main ~w(lunch dinner)
@@ -26,8 +26,7 @@ defmodule Dispensa.Leftovers do
   def left(kitchen, date, slot, items) do
     %{body: body, foods: foods, recipes: recipes, today: today, stock: stock} = kitchen
     twice? = Kitchen.replaces_lunch?(body, date, slot)
-    mine = if twice?, do: [{date, slot}, Kitchen.follower(date)], else: [{date, slot}]
-    others = kitchen[:reserved] || Kitchen.reserved(body, recipes, today, mine)
+    others = kitchen[:reserved] || Kitchen.reserved(body, recipes, today, own(body, date, slot))
 
     for {id, qty} <- items,
         food = foods[id],
@@ -42,6 +41,13 @@ defmodule Dispensa.Leftovers do
       free = max(min(open(have, qty + (others[id] || 0), size), left), 0)
       %{id: id, left: round_down(left), free: round_down(free), storage: :unknown}
     end
+  end
+
+  # A doubled dinner is the lunch of the day after too.
+  defp own(body, date, slot) do
+    if Kitchen.replaces_lunch?(body, date, slot),
+      do: [{date, slot}, Kitchen.follower(date)],
+      else: [{date, slot}]
   end
 
   # Packs are bought whole, and those still sealed can wait: only the last one
@@ -83,7 +89,7 @@ defmodule Dispensa.Leftovers do
 
       for dish <- dishes,
           taken = Map.new(dish.items, fn {id, qty} -> {id, times * qty} end),
-          use = Enum.find_value(found, &fits(kitchen, &1, %{dish | items: taken}, date)),
+          use = Enum.find_value(found, &fits(kitchen, &1, %{dish | items: taken}, {date, slot})),
           into: %{},
           do: {dish.recipe["id"], use}
     end
@@ -133,7 +139,7 @@ defmodule Dispensa.Leftovers do
     end
   end
 
-  defp fits(%{body: body, home: home} = kitchen, dish, first, date) do
+  defp fits(%{body: body, home: home} = kitchen, dish, first, {date, _} = place) do
     items = first.items
     use = Kitchen.items(dish.meal, %{dish.recipe["id"] => dish.recipe})
     pack = Enum.find(first.leftovers, &(is_map_key(use, &1.id) and use[&1.id] <= &1.free))
@@ -156,6 +162,9 @@ defmodule Dispensa.Leftovers do
       home and not Offers.stocked?(use, stock) ->
         nil
 
+      not supplied?(kitchen, use, items, dish, place) ->
+        nil
+
       Tools.to_confirm(body, dish.recipe) -- first.unknown_tools != [] ->
         nil
 
@@ -172,6 +181,24 @@ defmodule Dispensa.Leftovers do
           missing: Offers.lacking(use, stock),
           storage: pack.storage
         })
+    end
+  end
+
+  # A shop left out sells nothing more: its products must be enough for the first
+  # dish, for the other meals and for this one.
+  defp supplied?(%{body: body, foods: foods} = kitchen, use, items, dish, {date, slot}) do
+    case Enum.filter(use, fn {id, _} -> Stores.stock_only?(foods[id], body["stores"]) end) do
+      [] ->
+        true
+
+      bound ->
+        places = [{dish.date, dish.slot} | own(body, date, slot)]
+        others = Kitchen.reserved(body, kitchen.recipes, kitchen.today, places)
+
+        Enum.all?(bound, fn {id, qty} ->
+          left = (dish.stock[id] || 0) - (items[id] || 0) - (others[id] || 0)
+          Stock.quantity(left) >= Stock.quantity(qty)
+        end)
     end
   end
 
