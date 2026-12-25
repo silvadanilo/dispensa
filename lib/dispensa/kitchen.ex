@@ -580,7 +580,7 @@ defmodule Dispensa.Kitchen do
       if(count == :all, do: :all, else: 2 * count)
     )
     |> Enum.map(fn %{meals: %{^k => serving}, recipes: composed} ->
-      recipe = composed[serving.id] || recipes[serving.id]
+      recipe = Trials.timed(composed, body)[serving.id] || recipes[serving.id]
       %{meal: planned_meal(recipe, serving, home), recipe: recipe}
     end)
     # Two products of the same kind make two dishes with the same name.
@@ -917,7 +917,8 @@ defmodule Dispensa.Kitchen do
   defp from_menu(body, week, foods, recipes, request, today) do
     {opts, recipes} = proposals(body, week, foods, recipes, request, today)
     result = Menu.plan(foods, Map.values(recipes) ++ request.snapshots, opts)
-    {result.meals, Map.merge(recipes, result.recipes)}
+    # The plates put together here take the minutes they took, as the others.
+    {result.meals, Map.merge(recipes, Trials.timed(result.recipes, body))}
   end
 
   # The wishes of the plan, and the whole dishes that can be cooked.

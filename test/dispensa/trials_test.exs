@@ -279,6 +279,33 @@ defmodule Dispensa.TrialsTest do
     assert other["trials"] == body["trials"]
   end
 
+  test "a dish that takes longer here says so also when it is found again" do
+    found = fn body, minutes, only ->
+      options = [count: 1, only: only, minutes: minutes]
+      recipes = Trials.timed(known(body), body)
+      week = Kitchen.week_id(tuesday())
+      Kitchen.ideas(body, week, "1-dinner", foods(), recipes, tuesday(), options)
+    end
+
+    # A plate put together by the search, cooked the day before.
+    [%{recipe: %{"id" => id} = plate}] = found.(kitchen(), :any, &is_nil(&1.name))
+    assert plate["template"] == "piatto"
+    ids = Enum.sort(Map.keys(plate["items"]))
+    same = &(Enum.sort(for({id, _} <- &1.parts, do: id)) == ids)
+
+    body =
+      kitchen()
+      |> then(&Dishes.put(&1, @monday, "lunch", plate["items"], foods(), known(&1)))
+      |> toggle(@monday)
+
+    slow = say(body, @monday, %{"time" => "more", "minutes" => 90})
+    total = plate["total"]
+    assert [%{recipe: %{"id" => ^id, "total" => ^total}}] = found.(body, :any, same)
+
+    assert [%{recipe: %{"id" => ^id, "total" => 90, "stated" => ^total}}] =
+             found.(slow, :any, same)
+  end
+
   test "«Lo rifaresti? No» changes no menu and no vote" do
     body = kitchen() |> toggle(@monday)
     said = say(body, @monday, %{"again" => "no"})
