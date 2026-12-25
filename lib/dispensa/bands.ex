@@ -46,7 +46,7 @@ defmodule Dispensa.Bands do
     "C" =>
       ~w(yogurt coffee_yogurt drink choc_drink orange_juice fruit_juice chestnuts plant_dessert bar biscuit cookies
           cakes choc_cakes crackers chips chocolate trail_mix savory_nuts roasted_chickpeas mini_cake
-         roasted_broad_beans roasted_soy)a
+         roasted_broad_beans roasted_soy ice_cream pastry candy shake)a
   }
   @by_role for {band, roles} <- @roles, role <- roles, into: %{}, do: {role, band}
   @spelled Map.new(@by_role, fn {role, _} -> {Atom.to_string(role), role} end)
@@ -447,10 +447,10 @@ defmodule Dispensa.Bands do
          choc_cakes cookies biscuit cocoa)a,
     barattolo: ~w(yeast protein_powder peanut nut_spread sweet_spread jam compote pesto tahini
          savory_spread ready_sauce rich_sauce mayo sundried_tomato salsa pickled kimchi
-         hummus_powder tomato_paste fruit_powder silken)a,
+         hummus_powder tomato_paste fruit_powder silken shake)a,
     bottiglia:
       ~w(oil lemon soy_sauce drink choc_drink orange_juice fruit_juice maple cooking_cream)a,
-    vasetto: ~w(yogurt coffee_yogurt plant_dessert)a,
+    vasetto: ~w(yogurt coffee_yogurt plant_dessert ice_cream)a,
     pane: ~w(bread sweet_bread flatbread frisella marinara)a,
     frutto: ~w(banana fruit fresh_fruit raw_vegetable tomato carrot potatoes puree)a,
     barretta: ~w(bar chocolate)a

@@ -614,6 +614,10 @@ defmodule Dispensa.DynamicRecipes.Components do
     yogurt: %{dose: 200, prep: "Versa la base (%) in una ciotola."},
     coffee_yogurt: %{dose: 200, prep: "Versa la base (%) in una ciotola."},
     plant_dessert: %{dose: 120, prep: "Versa il % in una ciotolina."},
+    ice_cream: %{dose: 90, prep: "Servi una porzione di %."},
+    pastry: %{dose: 50, prep: "Servi una porzione di %."},
+    candy: %{dose: 10, prep: "Tieni da parte le caramelle."},
+    shake: %{dose: 30, prep: "Sciogli la polvere (%) in una bevanda fredda e agita bene."},
     drink: %{
       dose: 200,
       prefix: "bevanda di ",

@@ -97,8 +97,9 @@ defmodule Dispensa.Discovery.ArchiveRecovery do
 
   # These rules read or tidy the source. Every other rule keeps the card out
   # of the menus, because part of it is a deduction or an unlisted recipe.
+  # A missing unit is the exception: the owner reads those tables as grams.
   defp plain do
-    ~w(panel_words vegan_label vegan_mark vegan_name vegan_photo additives trace_only named_plant
+    ~w(unit_deduced unit_family panel_words vegan_label vegan_mark vegan_name vegan_photo additives trace_only named_plant
        oil_basis name_from_panel photo_table)a
   end
 
