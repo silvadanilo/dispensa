@@ -5,7 +5,7 @@ defmodule DispensaWeb.Reasons do
   saying, nothing is said.
   """
   import DispensaWeb.Display
-  alias Dispensa.{Bands, Intake, Pairings, Stock}
+  alias Dispensa.{Bands, Ideas, Intake, Pairings, Stock}
   alias DispensaWeb.Board
 
   # A few grams less do not send anyone to the shop.
@@ -57,7 +57,7 @@ defmodule DispensaWeb.Reasons do
         n -> n + 1
       end
 
-    vote = a.body["recipe_ratings"][meal.meal["id"]]
+    vote = Ideas.vote(a.body, meal.recipe)
 
     cond do
       times >= 2 -> "Un tuo piatto di casa, già fatto #{times} volte."

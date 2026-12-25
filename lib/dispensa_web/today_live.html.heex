@@ -545,7 +545,7 @@
       <.votes
         field="recipe_ratings"
         id={@current.recipe["id"]}
-        value={@body["recipe_ratings"][@current.recipe["id"]]}
+        value={Ideas.vote(@body, @current.recipe)}
       />
       <button
         :if={@current.state == :planned}

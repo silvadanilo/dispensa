@@ -141,7 +141,21 @@ defmodule Dispensa.Ideas do
 
   defp find(%{"template" => id}), do: Enum.find(all(), &(&1["id"] == id))
 
-  # The recipes of an idea differ only in the brands: their votes are one.
+  @doc "The vote on a dish. The one on an idea is the same with any brand."
+  def vote(body, recipe) do
+    if idea?(recipe),
+      do: votes(body)[recipe["template"]],
+      else: body["recipe_ratings"][recipe["id"]]
+  end
+
+  @doc "The other recipes of the same idea, among those of the kitchen."
+  def siblings(body, recipe) do
+    for {id, r} <- body["recipes"] || %{},
+        idea?(recipe) and id != recipe["id"] and r["template"] == recipe["template"],
+        do: id
+  end
+
+  # A new vote takes the place of the one on another brand: see `Kitchen.rating/6`.
   defp votes(body) do
     ratings = body["recipe_ratings"] || %{}
 

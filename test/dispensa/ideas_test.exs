@@ -111,6 +111,13 @@ defmodule Dispensa.IdeasTest do
 
     {ideas, _} = ideas(body(voted.(1)), foods)
     refute is_map_key(ideas, recipe["template"])
+
+    # The last vote counts, also when it goes down or away with other brands.
+    body = put_in(body(voted.(5)), ["recipes", recipe["id"]], recipe)
+    assert Ideas.vote(body, recipe) == 5
+    lower = Kitchen.rating(body, "recipe_ratings", recipe["id"], 2, %{}, @today)
+    assert Ideas.vote(lower, old) == 2
+    assert Kitchen.rating(body, "recipe_ratings", recipe["id"], 0, %{})["recipe_ratings"] == %{}
   end
 
   test "a refusal holds for the archived brands and the meals to come", %{foods: foods} = ctx do

@@ -1164,12 +1164,14 @@ defmodule Dispensa.Kitchen do
 
   @doc "Save a vote. One star also drops the dish from pending meals, never from days before today."
   def rating(body, field, id, value, recipes, today \\ nil) do
+    known = &(body["recipes"][&1] || recipes[&1])
     votes = if value == 0, do: Map.delete(body[field], id), else: Map.put(body[field], id, value)
-    body = Map.put(body, field, votes)
+    # The last vote on an idea counts, whatever the brands were in the others.
+    same = if field == "recipe_ratings", do: Ideas.siblings(body, known.(id) || %{}), else: []
+    body = Map.put(body, field, Map.drop(votes, same))
 
     if value == 1 do
       # An idea is refused with all its brands.
-      known = &(body["recipes"][&1] || recipes[&1])
       idea = if field == "recipe_ratings" and Ideas.idea?(known.(id)), do: known.(id)["template"]
 
       # Invalidate affected suggestions in all open weeks, preserving the past.

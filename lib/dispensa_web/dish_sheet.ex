@@ -7,7 +7,7 @@ defmodule DispensaWeb.DishSheet do
   import DispensaWeb.Display
   import DispensaWeb.Parts
   import DispensaWeb.MealParts, only: [home_switch: 1]
-  alias Dispensa.{Bands, Offers, Pieces, Planner, Times}
+  alias Dispensa.{Bands, Ideas, Offers, Pieces, Planner, Times}
 
   @first %{saved: 3, home: 6, longer: 3, shop: 6, book: 6}
   @more 12
@@ -40,7 +40,7 @@ defmodule DispensaWeb.DishSheet do
            minutes: recipe["total"],
            now: recipe["name"] == now,
            buy: for(id <- Offers.lacking(items, stock), do: product(foods[id])),
-           vote: vote(body["recipe_ratings"][recipe["id"]])
+           vote: vote(Ideas.vote(body, recipe))
          }
        end}
     end)
