@@ -3,7 +3,7 @@
 # home. No Repo, network or user session. The tests search less than the app:
 # here the search is the one of the app.
 defmodule VerifyMenu do
-  alias Dispensa.{Bands, Greens, Kitchen, Kitchens, Menu, Planner, Stock, Times}
+  alias Dispensa.{Bands, Greens, Kitchen, Kitchens, Menu, Planner, Stock, Stores, Times}
 
   @today ~D[2027-01-11]
   @week "2027-01-11"
@@ -11,7 +11,8 @@ defmodule VerifyMenu do
   @people [
     {"2.450 kcal, Esselunga e Tigros", %{}},
     {"2.100 kcal, Esselunga e Tigros", %{"kcal" => 2100, "protein" => 130}},
-    {"2.450 kcal, solo Lidl", %{"stores" => ["Lidl"], "only_stores" => true}}
+    {"2.450 kcal, solo Lidl", %{"stores" => ["Lidl"], "only_stores" => true}},
+    {"2.450 kcal, 15 minuti per ogni pasto", %{"minutes" => "15"}}
   ]
 
   def run(args) do
@@ -40,10 +41,19 @@ defmodule VerifyMenu do
     fields = Kitchens.fields()
     fields = if change["kcal"] == 2100, do: %{fields | "activity" => "sedentary"}, else: fields
 
+    {minutes, change} = Map.pop(change, "minutes")
+
+    modes =
+      for day <- 0..6,
+          slot <- ~w(breakfast lunch snack dinner),
+          minutes != nil,
+          into: %{},
+          do: {Kitchen.key({day, slot}), minutes}
+
     body =
       Kitchen.initial()
       |> Kitchens.planned(change, @today, fields)
-      |> put_in(["weeks", @week], %{"meals" => %{}, "modes" => %{}, "seed" => seed})
+      |> put_in(["weeks", @week], %{"meals" => %{}, "modes" => modes, "seed" => seed})
 
     true = body["targets"]["kcal"] == (change["kcal"] || 2450)
 
@@ -53,10 +63,30 @@ defmodule VerifyMenu do
     known = Map.merge(recipes, body["recipes"])
     meals = for {key, meal} <- Kitchen.meals(body, @week), do: {key, Kitchen.items(meal, known)}
 
+    28 = length(meals)
+
+    for {key, meal} <- Kitchen.meals(body, @week) do
+      [day, slot] = String.split(key, "-")
+      mode = Kitchen.meal_mode(body, @week, {String.to_integer(day), slot})
+      true = is_nil(minutes) or minutes == mode
+      recipe = Map.fetch!(known, meal["id"])
+      true = Planner.fits_total?(recipe["total"] || recipe["minutes"], Times.limit(mode))
+    end
+
     need =
       for {_, items} <- meals, {id, q} <- items, reduce: %{} do
         need -> Map.update(need, id, q, &(&1 + q))
       end
+
+    for {id, q} <- need do
+      true = q > 0
+      if change["only_stores"], do: false = Stores.outside?(foods[id], change["stores"])
+
+      if pack = foods[id]["pack"] do
+        packs = Stock.packs(q, pack)
+        true = packs * pack >= q and (packs - 1) * pack < q
+      end
+    end
 
     days = for day <- 0..6, do: day(meals, "#{day}-", foods)
     wanted = body["plan"]["days"]
@@ -84,6 +114,10 @@ defmodule VerifyMenu do
       hurry: greens.(true),
       calm: greens.(false),
       meals: length(meals),
+      extended:
+        Enum.count(meals, fn {_, items} ->
+          Enum.any?(items, fn {id, _} -> foods[id]["menu_form"] end)
+        end),
       products: map_size(need),
       packs: Enum.sum(for {id, q} <- need, n = Stock.packs(q, foods[id]["pack"]), do: n),
       loose: Enum.count(need, fn {id, _} -> is_nil(foods[id]["pack"]) end),
@@ -120,7 +154,7 @@ defmodule VerifyMenu do
 
   defp report(label, w) do
     IO.puts(
-      "#{label}: #{n(w.meals)} pasti, #{n(w.products)} prodotti, #{n(w.packs)} confezioni, #{n(w.loose)} a peso, " <>
+      "#{label}: #{n(w.meals)} pasti, #{n(w.extended)} con nuovi ruoli, #{n(w.products)} prodotti, #{n(w.packs)} confezioni, #{n(w.loose)} a peso, " <>
         "#{round(w.left)} g deperibili aperti, #{n(w.dishes)} piatti diversi su 14, " <>
         "settimana #{n(w.week)}%, giorno più lontano #{n(w.day)}%, " <>
         "proteine del giorno più basso #{round(w.protein)}%, " <>
