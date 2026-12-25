@@ -117,6 +117,8 @@ defmodule DispensaWeb.TrialLiveTest do
     ready(&Map.put(&1, "trial_prompts", %{"ignored" => 2}))
     view = conn |> open() |> eat()
     assert has_element?(view, ".trial-ask", "Se non rispondi, non lo chiedo più.")
+    # Who logged the meal from the bottom of the page is taken to the question.
+    assert has_element?(view, ".trial-ask[tabindex='-1'][phx-mounted*=focus]")
     view = conn |> open("cena") |> eat()
     refute has_element?(view, ".trial-ask")
 

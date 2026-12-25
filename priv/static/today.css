@@ -109,7 +109,7 @@ button.hero-plate:active{transform:scale(.97)}
 .proposal-act .text-btn{justify-content:center}
 .tool-question{display:grid;gap:8px}
 /* «Com’è venuto?», above the next meal and in its sheets */
-.trial-ask{gap:8px;padding-block:12px 6px;margin-top:8px;border-block:1px solid var(--line);background:var(--stone)}
+.trial-ask{scroll-margin-top:90px;outline:0;gap:8px;padding-block:12px 6px;margin-top:8px;border-block:1px solid var(--line);background:var(--stone)}
 .trial-ask>div:first-child{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center}
 .trial-ask>div:first-child p{grid-column:1/-1;font-size:15px;line-height:1.3;color:var(--muted)}
 .trial-ask .round{margin:-8px -10px -8px 0}

@@ -13,6 +13,7 @@ defmodule DispensaWeb.TrialParts do
   import DispensaWeb.Parts
   alias Dispensa.{Bands, Ideas, Kitchen, Rules, Trials}
   alias DispensaWeb.Board
+  alias Phoenix.LiveView.JS
 
   @fields for {field, _, options} <- Trials.choices(),
               into: %{},
@@ -190,10 +191,19 @@ defmodule DispensaWeb.TrialParts do
   attr :asking, :map, required: true
   attr :body, :map, required: true
 
-  @doc "The question, above the next meal. It stays out of the way and goes with a tap."
+  @doc """
+  The question, above the next meal. It stays out of the way and goes with a tap. Who
+  logged the meal from further down is taken to it: without an answer it counts as ignored.
+  """
   def trial_question(assigns) do
     ~H"""
-    <section class="block trial-ask" aria-labelledby="com-e-venuto">
+    <section
+      id="prova-domanda"
+      class="block trial-ask"
+      aria-labelledby="com-e-venuto"
+      tabindex="-1"
+      phx-mounted={JS.focus()}
+    >
       <div>
         <h2 id="com-e-venuto">Com’è venuto?</h2>
         <button
