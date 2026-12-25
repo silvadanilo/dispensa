@@ -1,0 +1,101 @@
+<.shell active="casa" flash={@flash}>
+  <header class="head">
+    <.link navigate="/prodotti" class="round" aria-label="Torna ai prodotti">
+      <.icon name="back" />
+    </.link>
+    <h1>Ti ispira?</h1>
+    <button
+      type="button"
+      class="text-btn"
+      phx-click="back"
+      disabled={is_nil(@undo)}
+    >
+      Annulla
+    </button>
+  </header>
+
+  <section :if={@queue != []} class="inspire" aria-label="Prodotti da votare">
+    <div id="carte" class="deck" phx-hook="Swipe" data-id={hd(@queue)}>
+      <article
+        :for={{id, i} <- @queue |> Enum.take(3) |> Enum.with_index()}
+        id={"carta-#{id}"}
+        class="card"
+        data-place={i}
+        data-band={Bands.info(@foods[id]).band}
+        aria-hidden={i > 0 && "true"}
+        inert={i > 0}
+      >
+        <div class="card-top on-band">
+          <.pack info={Bands.info(@foods[id])} />
+          <span>{kind(@foods[id])}</span>
+          <button type="button" class="text-btn" phx-click="product" phx-value-id={id}>
+            Vedi la scheda
+          </button>
+        </div>
+        <div class="card-text">
+          <h2>{@foods[id]["name"]}</h2>
+          <p class="muted">{place(@foods[id])}</p>
+          <ul>
+            <li :for={fact <- facts(assigns, @foods[id])}>{fact}</li>
+          </ul>
+        </div>
+        <p :if={pages(@foods[id]) != []} class="card-links">
+          Foto e scheda:
+          <a
+            :for={{name, url} <- pages(@foods[id]) |> Enum.take(2)}
+            href={url}
+            target="_blank"
+            rel="noopener noreferrer"
+            draggable="false"
+          >
+            {name}
+          </a>
+        </p>
+        <span class="stamp yes" aria-hidden="true">Mi ispira</span>
+        <span class="stamp no" aria-hidden="true">Non mi ispira</span>
+        <span class="stamp best" aria-hidden="true">Assolutamente sì</span>
+      </article>
+    </div>
+
+    <div class="swipe-buttons">
+      <button type="button" class="secondary" data-swipe="left">
+        <.icon name="close" />Non mi ispira
+      </button>
+      <button type="button" class="primary" data-swipe="up">
+        <.icon name="star" />Assoluta&shy;mente sì
+      </button>
+      <button type="button" class="secondary" data-swipe="right">
+        <.icon name="done" />Mi ispira
+      </button>
+    </div>
+    <p class="swipe-end">
+      <button type="button" class="text-btn" data-swipe="skip">Salta, non lo conosco</button>
+      <span class="muted" role="status">Prodotti votati: {@voted}</span>
+    </p>
+  </section>
+
+  <div :if={@queue == []} class="block">
+    <p>
+      <strong>Hai visto tutto.</strong>
+      Per ora non ci sono altri prodotti da votare nei tuoi negozi. Quelli saltati tornano dopo un mese.
+    </p>
+    <.link navigate="/prodotti" class="secondary">Vai ai prodotti</.link>
+  </div>
+
+  <details class="block swipe-help">
+    <summary>A che cosa servono questi voti</summary>
+    <p>
+      «Assolutamente sì» vale «Preferito», «Mi ispira» vale «Spesso», «Non mi ispira» vale «Solo se serve». Contano nei prossimi menù, e un po’ anche per i prodotti dello stesso tipo. Puoi cambiarli dalla scheda del prodotto, dove trovi anche «Mai».
+    </p>
+  </details>
+
+  <:over>
+    <.product_sheet
+      :if={@sheet == "product" and is_map_key(@foods, @product || "")}
+      id={@product}
+      body={@body}
+      foods={@foods}
+      uses={Board.uses(assigns, @product)}
+    />
+  </:over>
+</.shell>

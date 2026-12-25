@@ -118,3 +118,33 @@
 .explain{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:2px 0 8px 26px}
 .explain.fields{display:grid;align-items:end}
 .already{padding-block:14px}
+
+/* voting the products one card at a time */
+.inspire-link{color:inherit;text-decoration:none}
+.inspire{padding:4px 20px 8px;display:grid;gap:14px;overflow-x:clip}
+.deck{position:relative;height:clamp(320px,calc(100dvh - 400px),440px);touch-action:none;user-select:none;-webkit-user-select:none}
+.card{
+  position:absolute;inset:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden;
+  border:1.5px solid var(--line);border-radius:22px;background:var(--page);
+  transition:transform .2s cubic-bezier(.2,.8,.2,1);cursor:grab;
+}
+.card[data-place="0"]{z-index:3}
+.card[data-place="1"]{z-index:2;transform:translateY(10px) scale(.965)}
+.card[data-place="2"]{z-index:1;transform:translateY(20px) scale(.93)}
+.card.dragging{transition:none;cursor:grabbing}
+.card-top{display:flex;align-items:center;gap:12px;padding:14px 18px;background:var(--band);color:var(--on-band);font-size:17px;font-weight:600}
+.card-text{padding:16px 18px 4px;display:flex;flex-direction:column;gap:8px;overflow:hidden}
+.card-text>*{flex:none}
+.card-text h2{font-size:clamp(23px,7vw,30px);line-height:1.15;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}
+.card-text ul{display:grid;gap:4px;padding:0;margin:0;list-style:none;font-size:16px;line-height:1.3}
+.card-top .text-btn{margin-left:auto;color:inherit;white-space:nowrap}
+.card-links{padding:0 18px 6px;display:flex;flex-wrap:wrap;align-items:center;gap:0 14px;font-size:16px}
+.card-links a{min-height:44px;display:inline-flex;align-items:center;font-weight:600}
+.stamp{position:absolute;top:92px;padding:8px 14px;border-radius:12px;color:#fff;font-size:21px;font-weight:800;opacity:0;pointer-events:none}
+.stamp.yes{left:16px;background:var(--green);transform:rotate(-7deg)}
+.stamp.no{right:16px;background:#5a5c63;transform:rotate(7deg)}
+.stamp.best{left:50%;top:auto;bottom:22px;background:var(--red);transform:translateX(-50%);white-space:nowrap}
+.swipe-buttons{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding-top:12px}
+.swipe-buttons button{flex-direction:column;gap:3px;min-height:72px;padding:8px 4px;font-size:15px;font-weight:700}
+.swipe-end{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 12px;font-size:15px}
+.swipe-help{border-top:1px solid var(--line)}

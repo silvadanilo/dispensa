@@ -17,6 +17,8 @@ defmodule DispensaWeb.ProductParts do
 
   # ---------------------------------------------------------------- commands
 
+  @off "Open Food Facts"
+
   @doc "Handle a command of the sheet, or nil when the event is not one of these."
   def act(event, params, socket, assigns)
 
@@ -513,6 +515,42 @@ defmodule DispensaWeb.ProductParts do
       </div>
     </details>
     """
+  end
+
+  @doc """
+  The pages where the product can be seen, shops first, as `{name, url}`. A
+  known barcode always has its page on Open Food Facts.
+  """
+  def pages(food) do
+    off = food["barcode"] && "https://it.openfoodfacts.org/product/#{food["barcode"]}"
+
+    shops =
+      Enum.to_list(food["also_at"] || %{}) ++
+        for {store, evidence} <- food["official_stores"] || %{}, do: {store, evidence["url"]}
+
+    [
+      {food["store"], food["source"]},
+      {"sito del produttore", food["manufacturer_source"]}
+      | shops ++ [{nil, food["off_source"]}, {nil, off}]
+    ]
+    |> Enum.filter(fn {_, url} -> is_binary(url) and String.starts_with?(url, "https://") end)
+    |> Enum.map(fn {name, url} -> {page_name(url, name), url} end)
+    |> Enum.uniq_by(&elem(&1, 0))
+    |> Enum.sort_by(&(elem(&1, 0) == @off))
+  end
+
+  defp page_name(url, name) do
+    cond do
+      String.contains?(url, "openfoodfacts.org/") -> @off
+      String.contains?(url, "esselunga.it/") -> "Esselunga"
+      String.contains?(url, "tigros.it/") -> "Tigros"
+      String.contains?(url, "altroconsumo.it/") -> "Altroconsumo"
+      String.contains?(url, "fatsecret.it/") -> "FatSecret"
+      String.contains?(url, "spesaveg.com/") -> "SpesaVeg"
+      String.contains?(url, "amazon.it/") -> "Amazon"
+      name in [nil, "Base", "Altro"] -> url |> URI.parse() |> Map.get(:host)
+      true -> name
+    end
   end
 
   defp observed_on(date), do: Calendar.strftime(Date.from_iso8601!(date), "%d/%m/%Y")
