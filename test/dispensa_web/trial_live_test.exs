@@ -108,7 +108,7 @@ defmodule DispensaWeb.TrialLiveTest do
     view |> element("button[phx-click=undo]") |> render_click()
     refute Kitchens.meal(body(), today, "lunch")["done"]
     refute has_element?(view, ".trial-ask")
-    render_click(view, "trial-quick", %{"value" => "good"})
+    render_click(view, "trial-quick", %{"answer" => "good"})
     refute trials()
     refute body()["trial_prompts"]
   end
@@ -209,7 +209,13 @@ defmodule DispensaWeb.TrialLiveTest do
     view |> element(".chips button[phx-value-name=recipe]") |> render_click()
     assert has_element?(view, "#ricetta .trial-last", "ieri")
     assert has_element?(view, "#ricetta .trial-last", "60 g invece di 85 g")
-    assert has_element?(view, "#ricetta", "Composto da Dispensa con una sua tecnica.")
+
+    assert has_element?(
+             view,
+             "#ricetta",
+             "Composto da Dispensa con una sua tecnica, senza una prova"
+           )
+
     view |> element("#ricetta button", "Come l’altra volta") |> render_click()
     assert Kitchens.meal(body(), today, "lunch")["items"] == Kitchens.plate("lunch")
     refute has_element?(view, "button", "Come l’altra volta")
@@ -251,10 +257,10 @@ defmodule DispensaWeb.TrialLiveTest do
     view = open(conn)
 
     for {event, params} <- [
-          {"trial-quick", %{"value" => "good"}},
+          {"trial-quick", %{"answer" => "good"}},
           {"trial-open", %{}},
           {"trial-open", %{"from" => "asked"}},
-          {"trial-set", %{"field" => "result", "value" => "good"}},
+          {"trial-set", %{"field" => "result", "answer" => "good"}},
           {"trial-type", %{"trial" => %{"changes" => "x"}}},
           {"trial-save", %{"trial" => "x"}},
           {"trial-remove", %{}},
@@ -265,10 +271,10 @@ defmodule DispensaWeb.TrialLiveTest do
     end
 
     eat(view)
-    render_click(view, "trial-quick", %{"value" => "ottimo"})
+    render_click(view, "trial-quick", %{"answer" => "ottimo"})
     more(view)
-    render_click(view, "trial-set", %{"field" => "nome", "value" => "good"})
-    render_click(view, "trial-set", %{"field" => "result", "value" => "x"})
+    render_click(view, "trial-set", %{"field" => "nome", "answer" => "good"})
+    render_click(view, "trial-set", %{"field" => "result", "answer" => "x"})
     view |> element("#prova-form") |> render_submit(%{})
     refute trials()
   end

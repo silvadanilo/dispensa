@@ -65,7 +65,7 @@ defmodule DispensaWeb.TrialParts do
 
   # ---------------------------------------------------------------- events
 
-  def act("trial-quick", %{"value" => value}, s, %{asking: %{meal: meal, trial: trial}} = a) do
+  def act("trial-quick", %{"answer" => value}, s, %{asking: %{meal: meal, trial: trial}} = a) do
     if value in @fields["result"],
       do: write(s, a, meal, Map.put(trial || %{}, "result", value)),
       else: s
@@ -79,7 +79,7 @@ defmodule DispensaWeb.TrialParts do
   def act("trial-open", _, s, %{current: %{} = meal, tried: %{open: true, now: trial}}),
     do: open(s, meal, trial)
 
-  def act("trial-set", %{"field" => field, "value" => value}, s, %{trial_form: %{} = form}) do
+  def act("trial-set", %{"field" => field, "answer" => value}, s, %{trial_form: %{} = form}) do
     cond do
       value not in (@fields[field] || []) -> s
       form.answers[field] == value -> answers(s, form, Map.delete(form.answers, field))
@@ -211,7 +211,7 @@ defmodule DispensaWeb.TrialParts do
         class="chip"
         phx-click={@click}
         phx-value-field={@field}
-        phx-value-value={value}
+        phx-value-answer={value}
         aria-pressed={to_string(@value == value)}
       >
         {text}
@@ -372,13 +372,13 @@ defmodule DispensaWeb.TrialParts do
   end
 
   defp source(recipe) do
-    unproven = "Dosi e tempi sono stime, senza una prova in cucina documentata."
+    unproven = "senza una prova in cucina documentata."
 
     case Trials.origin(recipe) do
       :own -> "Un piatto tuo."
-      :ai -> "Inventato con l’AI. #{unproven}"
-      :book -> "Dal ricettario di Dispensa. #{unproven}"
-      :app -> "Composto da Dispensa con una sua tecnica. #{unproven}"
+      :ai -> "Inventato con l’AI, #{unproven}"
+      :book -> "Dal ricettario di Dispensa, #{unproven}"
+      :app -> "Composto da Dispensa con una sua tecnica, #{unproven}"
     end
   end
 

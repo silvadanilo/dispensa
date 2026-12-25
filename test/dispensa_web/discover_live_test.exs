@@ -171,6 +171,48 @@ defmodule DispensaWeb.DiscoverLiveTest do
     assert view |> meals() |> Enum.at(2) == "Merenda"
   end
 
+  test "a proposal that was cooked before says how it went, with its doses", %{
+    conn: conn,
+    today: today
+  } do
+    ready(today, &Tools.put(&1, "frullatore", true))
+    view = conn |> open(today) |> sheet() |> discover() |> reach(@cream)
+    grams = tofu(view)
+    refute has_element?(view, ".proposal", "L’altra volta")
+    press(view, "Scegli per questo pasto")
+
+    # Cooked on another day, with a little more tofu.
+    stale(fn body ->
+      cream = Map.delete(meal(today), "pin")
+      cream = put_in(cream, ["items", "silken"], grams + 30)
+      yesterday = Date.add(today, -1)
+
+      body =
+        body
+        |> put_meal(yesterday, Map.merge(cream, %{"done" => true, "used" => %{}}))
+        |> put_meal(today, %{"id" => "banana-arachidi"})
+
+      answers = %{"result" => "good", "changes" => "più cacao"}
+      recipes = Map.merge(Kitchen.catalog("recipes"), body["recipes"])
+      {:ok, body} = Dispensa.Trials.put(body, yesterday, "snack", answers, recipes)
+      body
+    end)
+
+    view = conn |> open(today) |> sheet()
+
+    view |> element(".intents button", "Vai sul sicuro") |> render_click()
+    render_async(view, 30_000)
+    view |> reach(@cream)
+    before = body()
+    assert has_element?(view, ".proposal", "Venuto bene. «più cacao»")
+    press(view, "Come l’altra volta")
+    assert tofu(view) == grams + 30
+    refute has_element?(view, ".proposal button", "Come l’altra volta")
+    assert body() == before
+    press(view, "Scegli per questo pasto")
+    assert meal(today)["items"]["silken"] == grams + 30
+  end
+
   defp meals(view) do
     ~r/class="[^"]*meal-row.*?<b>\s*([^<]+?)\s*<\/b>/s
     |> Regex.scan(render(view), capture: :all_but_first)

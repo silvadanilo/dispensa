@@ -230,7 +230,9 @@
         <p :if={@tried.last && TrialParts.sentence(@tried.last) != ""}>
           <b>L’altra volta:</b> {TrialParts.sentence(@tried.last)}
         </p>
-        <button :if={@tried.doses} type="button" class="text-btn" phx-click="trial-doses">
+      </div>
+      <div :if={@current.state == :planned and @tried.doses}>
+        <button type="button" class="secondary small" phx-click="trial-doses">
           Come l’altra volta
         </button>
       </div>
@@ -531,6 +533,13 @@
     </.sheet>
 
     <.sheet :if={@sheet == "recipe" and @current.recipe} id="ricetta" title={@current.name}>
+      <TrialParts.last_time
+        tried={@tried}
+        recipe={@current.recipe}
+        pieces={@current.pieces}
+        foods={@foods}
+        today={@today}
+      />
       <.cooking_notes :if={@current.recipe["mode"] == "manual"} pieces={@current.pieces} />
       <ol :if={@current.recipe["steps"] not in [nil, []]} class="steps">
         <li :for={step <- @current.recipe["steps"]}>{step}</li>
@@ -575,13 +584,6 @@
           @current.totals.carbs
         )} g di carboidrati, {n(@current.totals.fat)} g di grassi
       </p>
-      <TrialParts.last_time
-        tried={@tried}
-        recipe={@current.recipe}
-        pieces={@current.pieces}
-        foods={@foods}
-        today={@today}
-      />
       <TrialParts.trial_line :if={@current.state == :done} tried={@tried} />
       <h2>Quanto spesso lo vuoi?</h2>
       <.votes

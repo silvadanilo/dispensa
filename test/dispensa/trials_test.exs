@@ -1,7 +1,19 @@
 defmodule Dispensa.TrialsTest do
   use ExUnit.Case, async: false
 
-  alias Dispensa.{Dishes, DynamicRecipes, Extras, Invention, Kitchen, Kitchens, Repo, Trials}
+  alias Dispensa.{
+    Consultation,
+    Dishes,
+    DynamicRecipes,
+    Extras,
+    FakeAi,
+    Invention,
+    Kitchen,
+    Kitchens,
+    Repo,
+    Trials
+  }
+
   alias Ecto.Adapters.SQL.Sandbox
 
   @monday ~D[2026-12-21]
@@ -396,6 +408,48 @@ defmodule Dispensa.TrialsTest do
                Trials.suggestions(body, foods())
 
       assert because =~ "piatto non riuscito"
+    end
+  end
+
+  test "neither the consultation nor an invented dish sends what was said" do
+    FakeAi.simulate(FakeAi.says())
+    answers = %{"result" => "bad", "changes" => "nota-privata"}
+    body = kitchen() |> toggle(@monday) |> say(@monday, answers)
+
+    talk = Map.merge(Consultation.empty(), %{"fields" => Kitchens.fields(), "consent_on" => "x"})
+    {:ok, talk} = Consultation.add_user(talk, "Come va?")
+    Consultation.reply(:home, talk, body, foods(), tuesday())
+
+    meal = %{
+      body: body,
+      foods: foods(),
+      recipes: known(body),
+      today: tuesday(),
+      date: tuesday(),
+      slot: "dinner",
+      meals: for(s <- Kitchen.slots(), do: %{slot: s, state: :empty, name: nil}),
+      eaten: %{kcal: 0, protein: 0},
+      target: %{kcal: 2000, protein: 120},
+      stock: %{},
+      home: false,
+      minutes: 15,
+      soon: []
+    }
+
+    talk = Invention.load(:home).body |> Invention.about(tuesday(), "dinner")
+    {:ok, talk} = Consultation.add_user(talk, "Proponimi tre piatti")
+    Invention.reply(:home, talk, meal)
+
+    sent = requests([])
+    assert Enum.any?(sent, &(&1 =~ "Come va?")) and Enum.any?(sent, &(&1 =~ "Proponimi"))
+    refute Enum.any?(sent, &(&1 =~ "nota-privata" or &1 =~ "trials"))
+  end
+
+  defp requests(known) do
+    receive do
+      {:request, _, _, _, payload} -> requests([payload | known])
+    after
+      0 -> known
     end
   end
 
