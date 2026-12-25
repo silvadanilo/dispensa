@@ -496,12 +496,8 @@ defmodule DispensaWeb.ProductParts do
 
   @doc "Brand and shops of a product in one line."
   def place(food) do
-    shops = Stores.outlets(food)
-    brand = food["brand"]
-
-    [if(brand not in [nil, "", "Generico"] and brand not in shops, do: brand) | shops]
-    |> Enum.reject(&is_nil/1)
-    |> Enum.map_join(", ", &shop_name/1)
+    shops = food |> Stores.outlets() |> Enum.map(&shop_name/1)
+    food["brand"] |> brand_and_shops(shops) |> Enum.join(", ")
   end
 
   attr :food, :map, required: true

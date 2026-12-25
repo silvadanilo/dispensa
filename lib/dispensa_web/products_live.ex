@@ -664,15 +664,6 @@ defmodule DispensaWeb.ProductsLive do
   end
 
   # «Altro» stands for a shop nobody knows, and a brand can be its own shop.
-  defp origin(brand, shops) do
-    [brand | shops]
-    |> Enum.flat_map(&String.split(&1 || "", ","))
-    |> Enum.map(&String.trim/1)
-    |> Enum.reject(&(&1 in ["", "Altro"]))
-    |> Enum.uniq_by(&String.downcase/1)
-    |> Enum.join(", ")
-  end
-
   defp empty_text("preferiti"),
     do: "Quando voti «Spesso» o «Preferito» un prodotto, lo ritrovi qui."
 
