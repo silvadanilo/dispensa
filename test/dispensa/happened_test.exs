@@ -230,6 +230,14 @@ defmodule Dispensa.HappenedTest do
     assert [%{type: :bought, food: "my-focaccelle", qty: 66}] = read("comprato 2 80417927", mine)
 
     assert [%{type: :food, food: "off-8001300610816"}] = read("8 001300 610816", ctx)
+
+    # A number of packs beside the groups is not a part of the code.
+    ctx = put_in(ctx.foods["off-8001300610816"]["pack"], 160)
+
+    for line <- ["comprato 2 8 001300 610816", "comprato 8 001300 610816 x 2"] do
+      assert [%{type: :bought, food: "off-8001300610816", qty: 320}] = read(line, ctx)
+    end
+
     # A wrong check digit is not a barcode.
     assert [] = read("80417928", ctx)
   end
@@ -275,7 +283,11 @@ defmodule Dispensa.HappenedTest do
     assert Happened.packs("comprato 100 g di tofu", %{"pack" => 180}) == 100
     # With no weight on the pack a serving is not a guess to put in the pantry.
     assert Happened.packs("comprato 2 zurkaburka", %{"pack" => nil}) == nil
-    assert Happened.packs("comprato 2 zurkaburka 150 g", %{"pack" => nil}) == 300
+    boxed = %{"pack" => nil, "barcode" => "8001300610816"}
+    assert Happened.packs("comprato 2 zurkaburka 150 g", boxed) == 300
+    # The pulp is weighed all together.
+    pulp = Map.put(boxed, "weight_basis", "pulp")
+    assert Happened.packs("comprato due zurkaburka 155 g di polpa", pulp) == 155
     assert Happened.packs("comprato 2 zurkaburka 180 g", %{"pack" => 200}) == 360
   end
 

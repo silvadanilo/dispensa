@@ -377,17 +377,11 @@ defmodule Dispensa.Happened do
     if food = purchase(clause, ctx) do
       # A packaged product can have an EAN without a known pack weight.
       # In «2 tofu 180 g» the person supplies the missing weight per pack.
-      packed =
-        is_number(food["pack"]) or (is_binary(food["barcode"]) and food["weight_basis"] != "pulp")
-
-      {count, grams, _} = clause |> without_code() |> quantity(packed)
-      qty = grams || (food["pack"] && (count || 1) * food["pack"])
-
       %{
         type: :bought,
         food: food["id"],
         name: name(food),
-        qty: Product.round_qty(qty)
+        qty: bought(clause, food)
       }
     else
       clause |> unknown() |> Map.put(:mode, :bought)
@@ -423,11 +417,23 @@ defmodule Dispensa.Happened do
   end
 
   # A barcode names one product. Its check digit tells it from other numbers.
-  # Some packs print it in groups: «8 001300 610816».
+  # Some packs print it in groups, «8 001300 610816», and a number of packs can
+  # come before them.
   defp code(clause) do
-    Enum.find_value([~r/(?<!\d)\d{8,14}(?!\d)/, ~r/(?<!\d)\d(?: ?\d){7,13}(?!\d)/], fn shape ->
-      shape |> Regex.scan(clause) |> Enum.find_value(fn [digits] -> Barcode.normalize(digits) end)
-    end)
+    written = for [digits] <- Regex.scan(~r/(?<!\d)\d{8,14}(?!\d)/, clause), do: digits
+
+    grouped =
+      for [run] <- Regex.scan(~r/(?<!\d)\d+(?: \d+)+(?!\d)/, clause),
+          groups = String.split(run, " "),
+          from <- 0..(length(groups) - 2),
+          to <- (from + 1)..(length(groups) - 1)//1,
+          digits = groups |> Enum.slice(from..to) |> Enum.join(),
+          String.length(digits) in 8..14,
+          do: digits
+
+    # «2 8 001300» happens to be a valid short code: the longest one wins.
+    longest = Enum.sort_by(grouped, &String.length/1, :desc)
+    Enum.find_value(written ++ longest, &Barcode.normalize/1)
   end
 
   defp without_code(clause) do
@@ -497,14 +503,16 @@ defmodule Dispensa.Happened do
 
   @doc "The weight of what was bought: written, or from the packs. Nil when unknown."
   def packs(line, food) do
-    {count, grams, _} =
-      line |> String.downcase() |> tidy() |> Finder.plain() |> without_code() |> quantity(true)
+    line |> String.downcase() |> tidy() |> Finder.plain() |> bought(food)
+  end
 
-    cond do
-      grams -> grams
-      is_number(food["pack"]) -> Product.round_qty((count || 1) * food["pack"])
-      true -> nil
-    end
+  # The weight of the pulp is what all the pieces weigh together.
+  defp bought(clause, food) do
+    packed =
+      is_number(food["pack"]) or (is_binary(food["barcode"]) and food["weight_basis"] != "pulp")
+
+    {count, grams, _} = clause |> without_code() |> quantity(packed)
+    Product.round_qty(grams || (food["pack"] && (count || 1) * food["pack"]))
   end
 
   @doc "How much one eats of a product, from the amounts in the sentence."
