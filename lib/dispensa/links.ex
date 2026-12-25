@@ -205,11 +205,10 @@ defmodule Dispensa.Links do
         _ -> %{}
       end
 
-    values = @macros ++ Nutrients.keys() ++ ["unit"]
-    own = Enum.all?(@macros, &is_number(draft[&1]))
-    base = if own, do: Map.drop(found, values), else: found
-    mine = if own or found["kcal"] == nil, do: draft, else: Map.drop(draft, values)
-    draft = Map.merge(base, Map.reject(mine, fn {_, v} -> v in [nil, ""] end))
+    label = one_label(draft, found)
+
+    draft =
+      found |> Map.merge(Map.reject(draft, fn {_, v} -> v in [nil, ""] end)) |> Map.merge(label)
 
     if draft["name"] in [nil, ""] do
       {:error,
@@ -273,14 +272,23 @@ defmodule Dispensa.Links do
           |> Map.drop(["source", "store"]),
         else: found
 
-    # The values come from one source.
-    before =
-      if found["kcal"],
-        do: Map.drop(before, @macros ++ Nutrients.keys() ++ ["unit"]),
-        else: before
+    draft =
+      before |> Map.delete("partial") |> Map.merge(found) |> Map.merge(one_label(found, before))
 
-    draft = before |> Map.delete("partial") |> Map.merge(found)
     Map.put(draft, "missing", missing(draft))
+  end
+
+  # All the values from one source: the first when its macros are complete, then
+  # the second. Two halves could describe a product that does not exist. Every
+  # key is present, so that a merge also clears what the other source said.
+  defp one_label(first, second) do
+    whole? = fn draft -> Enum.all?(@macros, &is_number(draft[&1])) end
+    any? = fn draft -> Enum.any?(@macros, &is_number(draft[&1])) end
+
+    chosen =
+      Enum.find([first, second], whole?) || Enum.find([first, second], any?) || %{}
+
+    Map.new(["unit" | @macros] ++ Nutrients.keys(), &{&1, chosen[&1]})
   end
 
   defp missing(draft) do
@@ -605,6 +613,8 @@ defmodule Dispensa.Links do
 
       with {key, _} <- Enum.find(@labels, fn {_, re} -> Regex.match?(re, line) end),
            false <- is_map_key(rows, key),
+           # «Sale (mg)»: the number below is not in grams.
+           false <- Regex.match?(~r/\(\s*(?:mg|mcg|[µμ]g)\s*\)/iu, line),
            value when is_number(value) <- grams(line) || grams_after(Enum.slice(lines, i + 1, 2)) do
         Map.put(rows, key, value)
       else
@@ -613,27 +623,37 @@ defmodule Dispensa.Links do
     end)
   end
 
-  defp grams_after(lines) do
-    Enum.reduce_while(lines, nil, fn line, _ ->
-      cond do
-        value = Regex.run(~r/\A[<≤]?\s*(\d{1,3}(?:[.,]\d{1,3})?)\s*(?:g|gr)?\b/iu, line) ->
-          {:halt, bounded(Enum.at(value, 1), 100)}
+  # The number can be on the next line, and its unit on the one after.
+  defp grams_after([]), do: nil
 
-        Regex.match?(~r/\A\(?(?:g|gr)\)?\z/iu, line) ->
-          {:cont, nil}
-
-        true ->
-          {:halt, nil}
-      end
-    end)
-  end
-
-  defp grams(line) do
-    case Regex.run(~r/(\d{1,3}(?:[.,]\d{1,3})?)\s*(?:g|gr)?(?![\p{L}\d%])/iu, line) do
-      [_, n] -> bounded(n, 100)
-      _ -> nil
+  defp grams_after([line | rest]) do
+    cond do
+      Regex.match?(~r/\A\(?(?:g|gr)\)?\z/iu, line) -> grams_after(rest)
+      Regex.match?(~r/\A[<≤]?\s*\d+(?:[.,]\d+)?\z/u, line) -> grams("#{line} #{unit_alone(rest)}")
+      Regex.match?(~r/\A[<≤]?\s*\d/u, line) -> grams(line)
+      true -> nil
     end
   end
+
+  defp unit_alone([next | _]),
+    do: if(next =~ ~r/\A(?:g|gr|mg|mcg|[µμ]g|%)\z/iu, do: next, else: "")
+
+  defp unit_alone([]), do: ""
+
+  defp grams(line) do
+    ~r/(?<![\d.,])(\d{1,5}+(?:[.,]\d{1,3}+)?+)(?!\d)\s*+(%|\p{L}*+)/u
+    |> Regex.scan(line, capture: :all_but_first)
+    |> Enum.reject(fn [_, unit] -> unit == "%" end)
+    |> case do
+      [[n, unit] | _] -> weighed(n, String.downcase(unit))
+      [] -> nil
+    end
+  end
+
+  # An unknown unit leaves the value unknown.
+  defp weighed(n, unit) when unit in ["", "g", "gr", "grammi"], do: bounded(n, 100)
+  defp weighed(n, "mg"), do: Float.round(decimal(n) / 1000, 3)
+  defp weighed(_, _), do: nil
 
   defp plausible?(kcal, protein, carbs, fat, fiber) do
     expected = 4 * protein + 4 * carbs + 9 * fat + 2 * fiber

@@ -112,6 +112,34 @@ defmodule Dispensa.LinksTest do
     assert draft |> Map.delete("barcode") |> Links.searching("2") |> Map.get("joined")
   end
 
+  test "the macros stay together when the second source is incomplete" do
+    page = %{"link" => @url, "barcode" => "1", "name" => "A", "unit" => "g", "fiber" => 3}
+    page = Map.merge(page, %{"kcal" => 220, "protein" => 7, "carbs" => 15, "fat" => 14})
+    half = %{"barcode" => "1", "name" => "A", "protein" => 0, "carbs" => 0, "fat" => 24}
+    assert %{"kcal" => 220, "protein" => 7, "fat" => 14, "fiber" => 3} = Links.merge(page, half)
+
+    whole = Map.put(half, "kcal", 216)
+    assert %{"kcal" => 216, "protein" => 0, "fat" => 24} = merged = Links.merge(page, whole)
+    refute merged["fiber"]
+  end
+
+  test "a unit other than grams is converted or left unknown" do
+    read = fn salt ->
+      html = String.replace(@page, "<td>Sale</td><td>0,5 g</td>", salt)
+      {:ok, draft} = Links.lookup(@url, page(html), &nothing/1)
+      assert draft["kcal"] == 682
+      draft["salt"]
+    end
+
+    assert read.("<td>Sale</td><td>50 mg</td>") == 0.05
+    assert read.("<td>Sale 50 mg</td>") == 0.05
+    assert read.("<td>Sale</td><td>50</td><td>mg</td>") == 0.05
+    assert read.("<td>Sale</td><td>1200mg</td>") == 1.2
+    assert read.("<td>Sale (mg)</td><td>50</td>") == nil
+    assert read.("<td>Sale</td><td>50 µg</td>") == nil
+    assert read.("<td>Sale</td><td>0,5</td>") == 0.5
+  end
+
   test "a serving column is never read as 100 g" do
     values =
       "Energia\n205 kcal\n682 kcal\nGrassi\n17,1 g\n57 g\nCarboidrati\n4,8 g\n16 g\nProteine\n6,6 g\n22 g"
