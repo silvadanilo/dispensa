@@ -5,6 +5,9 @@ defmodule MenuReport do
   alias Dispensa.Discovery.Screen
 
   @fix %{
+    taco:
+      {"Guscio da farcire",
+       "Verificare il peso per pezzo e aggiungere un ripieno di legumi e ortaggi con istruzioni per scaldare i gusci."},
     confirmation:
       {"Identità o variante da confermare",
        "Verificare codice e variante sulla confezione prima di proporre il prodotto."},
@@ -73,6 +76,9 @@ defmodule MenuReport do
     n = String.downcase(f["name"])
 
     cond do
+      n =~ ~r/^taco shells?\b/ ->
+        :taco
+
       Screen.requires_cooking?(f) ->
         :cooking
 
@@ -181,6 +187,7 @@ defmodule MenuReport do
       id: f["id"],
       lot:
         cond do
+          String.starts_with?(f["id"], "cf-") -> "Carrefour"
           b["added"] -> "SpesaVeg"
           a["new"] -> "nuovo"
           true -> "precedente"
@@ -254,9 +261,15 @@ defmodule MenuReport do
     foods = Kitchen.catalog("catalog")
     baseline = File.stream!(before) |> Enum.map(&Jason.decode!(&1)["id"])
     b = read(before, Map.take(foods, baseline))
-    additions = Jason.decode!(File.read!("priv/products/spesaveg.json")) |> MapSet.new(& &1["id"])
+
+    lots =
+      for name <- ~w(spesaveg carrefour_spesaveg),
+          do: Jason.decode!(File.read!("priv/products/#{name}.json")) |> MapSet.new(& &1["id"])
+
     added = MapSet.difference(MapSet.new(Map.keys(foods)), MapSet.new(baseline))
-    true = MapSet.size(added) == 0 or added == additions
+    # Only complete, documented batches may be absent from an older audit.
+    true = MapSet.subset?(added, Enum.reduce(lots, &MapSet.union/2))
+    true = Enum.all?(lots, &(MapSet.disjoint?(&1, added) or MapSet.subset?(&1, added)))
     a = read(result, foods)
 
     rows =
@@ -271,6 +284,7 @@ defmodule MenuReport do
     missing = Enum.reject(rows, & &1.ok)
     export(prefix <> "-tutti.csv", rows)
     export(prefix <> "-esclusi.csv", missing)
+    export(prefix <> "-recuperati.csv", Enum.filter(rows, &(&1.ok and &1.previous != "pasto")))
     IO.inspect(Enum.frequencies_by(rows, &{&1.lot, &1.previous, &1.ok}), label: "Confronto")
     IO.inspect(Enum.frequencies_by(missing, &hd(&1.why)), label: "Prima causa residua")
     IO.inspect(Enum.frequencies_by(missing, & &1.why), label: "Intersezioni residue")

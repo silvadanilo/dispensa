@@ -4,6 +4,52 @@ defmodule Dispensa.DynamicRecipes.Preparations do
   Amounts refer to the product as measured before following the steps.
   """
   @recipes [
+    {"lasagne-legumi", 18, 60, [lasagne: 80, sauce: 200, legume: 130, cooking_cream: 75],
+     "Lasagne al ragù di legumi",
+     [
+       "Pesa le sfoglie a secco. Se la confezione richiede di sbollentarle, lessale e stendile separate su un telo.",
+       "Scola e sciacqua i legumi già cotti. Schiacciali e falli sobbollire con il pomodoro. Aggiungi acqua quanto basta per mantenere il ragù fluido.",
+       "Copri il fondo della teglia di sugo. Alterna sfoglie, ragù e crema vegetale, coprendo bene i bordi. Cuoci nel forno preriscaldato per il tempo e alla temperatura indicati sulla pasta. Verifica che sia tenera e fai riposare cinque minuti."
+     ]},
+    {"lasagne-zucca", 20, 65,
+     [fresh_lasagne: 125, squash: 200, tofu: 105, cooking_cream: 80, oil: 6],
+     "Lasagne fresche con crema di zucca e tofu",
+     [
+       "Pesa la polpa di zucca pulita. Cuocila a cubetti con poca acqua finché tenera. Se è surgelata segui la confezione.",
+       "Frulla la zucca con la crema vegetale, allungando con acqua calda per ottenere una salsa fluida. Sbriciola il tofu e rosolalo nell’olio.",
+       "Prepara la sfoglia fresca secondo la confezione, sbollentandola se necessario. Alterna in teglia salsa, sfoglie e tofu. Copri ogni bordo con la salsa e cuoci nel forno preriscaldato secondo le indicazioni della pasta, finché tenera."
+     ]},
+    {"cannelloni-tofu", 20, 60, [cannelloni: 80, tofu: 150, sauce: 200, oil: 6],
+     "Cannelloni di tofu al pomodoro",
+     [
+       "Pesa i cannelloni secchi e sbollentali se richiesto. Sbriciola il tofu e rosolalo nell’olio.",
+       "Scalda il pomodoro e mantienilo fluido con poca acqua. Mescolane due cucchiai al tofu e farcisci i cannelloni.",
+       "Disponili in teglia sul sugo, coprili completamente con il resto del pomodoro e cuoci nel forno già caldo secondo la confezione fino a completa cottura della pasta."
+     ]},
+    {"zucca-legumi", 12, 35, [squash: 220, legume: 160, bread: 80, oil: 7],
+     "Vellutata di zucca e legumi con crostini",
+     [
+       "Pesa la polpa pulita di zucca. Tagliala a cubetti e cuocila con acqua a filo finché morbida. Per la zucca surgelata segui la confezione.",
+       "Sgocciola e risciacqua i legumi cotti. Scaldali con la zucca e frulla, regolando la densità con poca acqua. Servi con il pane tostato a cubetti e l’olio."
+     ]},
+    {"zucca-rosolata", 10, 25, [roasted_squash: 180, tofu: 130, oil: 6, bread: 75],
+     "Tofu dorato con zucca calda e pane tostato",
+     [
+       "Scalda la zucca in padella, rispettando la cottura indicata anche per il prodotto surgelato.",
+       "Taglia a cubetti il tofu, rosolalo in padella con l’olio e servilo con la zucca e il pane tostato."
+     ]},
+    {"udon-saltati", 12, 20, [udon: 170, tofu: 120, carrot: 100, soy_sauce: 10, oil: 5],
+     "Udon saltati con tofu e carote",
+     [
+       "Lava le carote e tagliale a bastoncini. Tampona il tofu, taglialo a cubetti e rosola entrambi nell’olio.",
+       "Prepara gli udon secondo la confezione, scolali se necessario e saltali in padella con le verdure, il tofu e la salsa di soia."
+     ]},
+    {"tofu-balsamico", 10, 15, [glaze: 8, tofu: 140, salad: 100, bread: 85, oil: 6],
+     "Insalata di tofu dorato e crostini al balsamico",
+     [
+       "Lava e asciuga l’insalata. Tosta il pane a dadini. Rosola il tofu a cubetti nell’olio fino a doratura.",
+       "Riunisci tofu, crostini e insalata e completa con un filo di crema di balsamico."
+     ]},
     {"strapazzato-vegetale", 9, 15, [egg_mix: 30, bread: 80, tomato: 140, oil: 7],
      "Strapazzato di lenticchie con pane e pomodori",
      [

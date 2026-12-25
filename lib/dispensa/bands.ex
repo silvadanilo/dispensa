@@ -30,16 +30,16 @@ defmodule Dispensa.Bands do
          stewed_legume curry split_lentils dry_lentils dry_split_pulses dry_beans chickpea_flour silken protein_powder
          crispies)a,
     "V" =>
-      ~w(stew_fruit cook_veg vegetable fresh_vegetable raw_vegetable frozen_vegetable frozen_spinach frozen_mushrooms seasoned_mushrooms
+      ~w(squash roasted_squash stew_fruit cook_veg vegetable fresh_vegetable raw_vegetable frozen_vegetable frozen_spinach frozen_mushrooms seasoned_mushrooms
          ready_vegetable seasoned_vegetable vegetable_stew green_beans artichokes salad leaves
          tomato carrot corn pickled kimchi banana fruit fresh_fruit puree)a,
     "B" =>
-      ~w(konjac noodle_soup pizza_base bun flour batter cornmeal pastry_dough pizza_dough risotto grill_polenta pasta fresh_pasta small_pasta filled_pasta gnocchi rice slow_grain warm_rice curry_rice grain farro
+      ~w(lasagne fresh_lasagne cannelloni udon konjac noodle_soup pizza_base bun flour batter cornmeal pastry_dough pizza_dough risotto grill_polenta pasta fresh_pasta small_pasta filled_pasta gnocchi rice slow_grain warm_rice curry_rice grain farro
          warm_grain dry_grain buckwheat quinoa_mix couscous polenta mash potatoes warm_potatoes
          oven_potatoes bread sweet_bread pan_bread wrap flatbread frisella oats flakes porridge_mix cereal
          puffed rusks)a,
     "T" =>
-      ~w(melting_slice soft_cheese margarine miso broth cold_oil crumbs sandwich_slice ketchup mustard vinegar capers dip syrup meal starch stock_cube salt spice bran yeast oil lemon pesto hummus hummus_powder tahini soy_sauce olives sundried_tomato
+      ~w(erythritol cinnamon glaze melting_slice soft_cheese margarine miso broth cold_oil crumbs sandwich_slice ketchup mustard vinegar capers dip syrup meal starch stock_cube salt spice bran yeast oil lemon pesto hummus hummus_powder tahini soy_sauce olives sundried_tomato
          ready_sauce rich_sauce sauce tomato_paste mayo savory_spread cooking_cream
          dried_mushrooms salsa soffritto seeds savory_seeds nuts cashews pistachios peanut
          nut_spread powder sweet_spread jam compote cocoa maple dates dried_fruit crunchy_fruit
@@ -63,7 +63,7 @@ defmodule Dispensa.Bands do
 
   # Fresh or opened food that does not wait for another week. Frozen bags,
   # dry goods and jars closed by themselves do.
-  @perishable ~w(soft_cheese melting_slice plant_mince tofu smoked_tofu herb_tofu ready_tofu silken tempeh strips patty soy_burger
+  @perishable ~w(fresh_lasagne udon soft_cheese melting_slice plant_mince tofu smoked_tofu herb_tofu ready_tofu silken tempeh strips patty soy_burger
                  microwave_burger falafel slices legume pulse edamame lupini stewed_legume curry
                  corn green_beans vegetable_stew seasoned_vegetable seasoned_mushrooms
                  ready_vegetable vegetable fresh_vegetable raw_vegetable salad leaves tomato carrot

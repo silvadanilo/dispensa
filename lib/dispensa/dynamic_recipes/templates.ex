@@ -334,6 +334,9 @@ defmodule Dispensa.DynamicRecipes.Templates do
   end
 
   # Apply constraints on a single role before shortlisting products.
+  def accepts?(id, :cooking_cream, label) when id in ["lasagne-legumi", "lasagne-zucca"],
+    do: not String.contains?(label, "cocco")
+
   def accepts?("bun-burger", :patty, label), do: label =~ "burger"
   def accepts?("c-" <> _, :vegetable, label), do: label == "broccoli"
   def accepts?("c-" <> _, :tofu, label), do: label == "tofu"

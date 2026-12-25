@@ -49,8 +49,9 @@ defmodule Dispensa.MenuEvidence do
           n =~ ~r/\d+ mois|energy drink|monster energy/ ->
         []
 
-      n =~
-          ~r/\b(?:bris[eè]|sfoglia\b|sfogliata\b|sfogliatissima|vol au vent|bougatsa|cheescake|pasta fillo|pizza classica|saltimbocca|tigelle)/ ->
+      role not in [:lasagne, :fresh_lasagne] and
+          n =~
+            ~r/\b(?:bris[eè]|sfoglia\b|sfogliata\b|sfogliatissima|vol au vent|bougatsa|cheescake|pasta fillo|pizza classica|saltimbocca|tigelle)/ ->
         []
 
       role == :pastry and n =~ ~r/preparato|impasto|basi per/ ->
@@ -63,6 +64,9 @@ defmodule Dispensa.MenuEvidence do
 
       role == :ready_soup and (n =~ ~r/surgel/ or has?(tags, ~w(frozen-foods))) ->
         []
+
+      role == :bread and has?(tags, ~w(wholemeal-rye-crispbreads rye-crispbreads)) ->
+        [crackers: "sfoglie di segale"]
 
       role == :bread and n =~ ~r/semmelbrösel|pan ?grattato/ ->
         [crumbs: "pangrattato"]
@@ -199,12 +203,40 @@ defmodule Dispensa.MenuEvidence do
       has?(tags, ~w(baby-foods dietary-supplements chewing-gum alcoholic-beverages)) ->
         []
 
+      has?(tags, ~w(frozen-potato-fries frozen-fried-potatoes)) and
+        n =~ ~r/forno|fries/ and t =~ ~r/^p(?:atate|otatoes)/ ->
+        [oven_potatoes: "patate da forno"]
+
       has?(tags, ~w(frozen-foods)) and
         n =~ ~r/edamame|piselli|fagiolini|carote|zucchin|broccoli|spinaci/ and e < 150 ->
         [frozen_vegetable: "verdure miste"]
 
       has?(tags, ~w(frozen-foods)) ->
         []
+
+      has?(tags, ~w(dry-pastas)) and n =~ ~r/^lasagnette\b/ and
+        t =~ ~r/semol/ and e >= 300 ->
+        [pasta: "lasagnette"]
+
+      has?(tags, ~w(boiled-chestnuts)) and t =~ ~r/^castagne/ ->
+        [chestnuts: "castagne"]
+
+      has?(tags, ~w(fruit-soy-yogurts)) and t =~ ~r/soia/ and e < 150 ->
+        [yogurt: "yogurt di soia alla frutta"]
+
+      has?(tags, ~w(fruits seedless-grapes mandarins)) and e < 110 and
+        n =~ ~r/^(uva|mandarini|mirtillo)( senza semi)?$/ and t =~ ~r/^(uva|mandarini|mirtilli)/ ->
+        [fruit: String.replace_suffix(n, " senza semi", "")]
+
+      n =~ ~r/^mandarino sfuso$/ and t == "mandarino" ->
+        [fruit: "mandarino"]
+
+      n =~ ~r/medjool dates/ and t =~ ~r/^(whole )?(organic )?medjool dates$/ and e > 200 ->
+        [dried_fruit: "datteri da denocciolare"]
+
+      n =~ ~r/\bsnack\b/ and
+        t =~ ~r/^(?:estruso di riso|fiocchi di patata|fave, olio|ceci tostati)/ and e >= 300 ->
+        [chips: "snack salato"]
 
       has?(tags, ~w(biscuits cookies chocolate-biscuits shortbread small-biscuits)) and e >= 250 ->
         [cookies: "biscotti"]

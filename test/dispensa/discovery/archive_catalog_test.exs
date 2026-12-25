@@ -1365,9 +1365,14 @@ defmodule Dispensa.Discovery.ArchiveCatalogTest do
         for recipe <- candidates,
             {id, q} <- recipe["items"],
             Bands.info(foods[id]).role == role,
-            do: q
+            do: {recipe["template"], q}
 
-      assert Enum.uniq(portions) == [size]
+      assert {if(role == :cocoa, do: "colazione-", else: "spuntino-") <> pattern, size} in portions
+
+      for {template, q} <- portions do
+        assert q ==
+                 if(role == :cocoa and template == "colazione-tortino-cacao", do: 8, else: size)
+      end
     end
   end
 

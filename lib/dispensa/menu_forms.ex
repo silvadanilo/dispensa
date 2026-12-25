@@ -8,7 +8,7 @@ defmodule Dispensa.MenuForms do
   alias Dispensa.DynamicRecipes.Ingredients
   alias Dispensa.{Barcode, Packs}
 
-  @cooked ~w(egg_mix plant_mince melting_slice gnocchi pasta fresh_pasta dry_beans patty dry_soup soak_soup flour batter soup_mix oven_potatoes bake_sweet patty_mix)a
+  @cooked ~w(squash roasted_squash lasagne fresh_lasagne cannelloni udon egg_mix plant_mince melting_slice gnocchi pasta fresh_pasta dry_beans patty dry_soup soak_soup flour batter soup_mix oven_potatoes bake_sweet patty_mix)a
   @drained ~w(konjac olives pickled capers legume artichokes corn seasoned_vegetable)a
   @pieces ~w(bun wrap patty bar pastry)a
 
@@ -57,7 +57,8 @@ defmodule Dispensa.MenuForms do
         Map.put(f, "whole_pieces", true)
 
       role in [:nuts, :fruit, :dried_fruit] and
-          f["name"] =~ ~r/in guscio|con guscio|datter|banana|ananas|mango|melagrana|kiwi/iu ->
+          f["name"] =~
+            ~r/in guscio|con guscio|datter|dates|banana|ananas|mango|melagrana|kiwi|mandarin/iu ->
         Map.merge(f, %{"pack" => nil, "weight_basis" => "pulp", "sale_pack" => f["pack"]})
 
       true ->
@@ -67,6 +68,7 @@ defmodule Dispensa.MenuForms do
 
   def confirmed?(%{"archive" => true, "evidence" => "label"} = f) do
     kind(f) in ~w(brew water salt spice fruit nut) or
+      (kind(f) == "sweetener" and f["off_vegan_tag"] == true and pure_erythritol?(f)) or
       f["vegan_mark"] in ["V-Label Vegan", "The Vegan Society", "ICEA Bio Vegan", "VEGANOK"] or
       f["vegan_claim"] in ["nome", "confezione"] or
       String.contains?(f["nutrition_note"] || "", [
@@ -97,6 +99,8 @@ defmodule Dispensa.MenuForms do
               (String.trim(text) == "" and not (confirmed?(f) or Screen.unlisted?(f))),
           nutrition:
             (not Screen.valid_macros?(f) and not resolved_macros?(f)) or
+              (f["name"] =~ ~r/^(eritritolo|erythritol)( biologico)?$/iu and
+                 not pure_erythritol?(f)) or
               conflicting_panel?(f, text),
           unit: f["unit"] not in ["ml", "g"] or f["nutrition_checked"] == false
         ],
@@ -126,8 +130,24 @@ defmodule Dispensa.MenuForms do
     end
   end
 
+  # EU 1169/2011, annex XIV. The carbohydrate grams on an erythritol
+  # label are real, but their energy factor is zero. Never infer a missing
+  # value or apply this to a blend or a product sweetened with erythritol.
+  defp pure_erythritol?(f) do
+    f["unit"] == "g" and f["name"] =~ ~r/^(eritritolo|erythritol)( biologico)?$/iu and
+      is_number(f["carbs"]) and f["carbs"] >= 99 and f["carbs"] <= 100 and
+      Enum.all?(~w(kcal fat protein), &(f[&1] == 0)) and
+      ((f["ingredients"] || "") =~ ~r/^\s*(100\s*%\s*)?(eritritolo|erythritol)\.?\s*$/iu or
+         (f["ingredients"] == "" and f["archive"] == true and kind(f) == "sweetener" and
+            f["evidence"] == "label" and f["off_vegan_tag"] == true and
+            Dispensa.Discovery.ArchivePhotos.claim(f["barcode"], f["nutrition_revision"]) ==
+              "VEGAN"))
+  end
+
   defp zero?(f) do
-    kind(f) in ~w(water zero_drink salt) and Enum.all?(~w(kcal protein carbs fat), &(f[&1] == 0))
+    pure_erythritol?(f) or
+      (kind(f) in ~w(water zero_drink salt) and
+         Enum.all?(~w(kcal protein carbs fat), &(f[&1] == 0)))
   end
 
   def classify(f) do
@@ -146,6 +166,78 @@ defmodule Dispensa.MenuForms do
 
       n =~ ~r/^sorbetto|il sorbetto/ ->
         [ice_cream: "sorbetto"]
+
+      f["unit"] == "g" and "en:chocolate-cereals" in tags and t =~ ~r/cacao|chocol/ ->
+        [cereal: "cereali al cacao"]
+
+      f["unit"] == "g" and n =~ ~r/biscuits ap[eé]ritifs?\b/u and t =~ ~r/\bsel\b/ ->
+        [crackers: "salatini"]
+
+      f["unit"] == "g" and n =~ ~r/^pumpkin cream/ and t =~ ~r/^pumpkin.*oil/ ->
+        [savory_spread: "crema di zucca"]
+
+      n =~ ~r/^taco shells?\b/ ->
+        []
+
+      f["unit"] == "g" and
+        n =~ ~r/preparazione (?:biologica )?a(?:i|lle) (?:mirtilli|fragole|pesche|albicocche)/ and
+        t =~ ~r/pectina/ and not (t =~ ~r/fermenti|soia|yogurt/) ->
+        [jam: "preparazione di frutta"]
+
+      n =~ ~r/^formelle di frumento/ and t =~ ~r/frumento/ ->
+        [cereal: "formelle integrali"]
+
+      n =~ ~r/soffiat.*\bceci\b/ and t =~ ~r/sale/ ->
+        [chips: "snack di ceci"]
+
+      n =~ ~r/^drink avena$/ and f["unit"] == "ml" and t =~ ~r/avena/ ->
+        [drink: "avena"]
+
+      n =~ ~r/^(?:pasta )?ditalini\b/ and t =~ ~r/semola/ and f["kcal"] >= 300 ->
+        [small_pasta: "ditalini"]
+
+      pure_erythritol?(f) ->
+        [erythritol: "eritritolo"]
+
+      f["unit"] == "g" and n =~ ~r/\b(?:lasagn[ae]s?|cannelloni)\b/u ->
+        sheets(n, t, tags, f)
+
+      f["unit"] == "g" and n =~ ~r/^(?:zucca\b|pumpkin\b|butternut squash)/ and f["kcal"] < 160 and
+        t =~ ~r/^(?:zucca|pumpkin|potimarron|butternut)/ and
+          not (n =~ ~r/semi|snack|tortin|zuppa|mix|vellutat|ripien|farina/) ->
+        if n =~ ~r/grigliat|al forno|arrost|cotta/ or t =~ ~r/grigliat|cotta/,
+          do: [roasted_squash: "zucca già cotta"],
+          else: [squash: "zucca da cuocere"]
+
+      f["unit"] == "g" and n =~ ~r/^udon( noodle[s]?| vegani)?$/ and f["kcal"] < 260 and
+          (t =~ ~r/farin/ or confirmed?(f)) ->
+        [udon: "udon freschi"]
+
+      f["unit"] == "g" and
+        n =~ ~r/^(?:aivar|ajvar|roasted ajvar|green olive tapenade|babaganoush)/ and
+          t =~ ~r/peperon|paprika|melanzan|olive|aubergin/ ->
+        [savory_spread: "crema di verdure"]
+
+      f["unit"] == "g" and n =~ ~r/^crema.*balsamico/ and t =~ ~r/aceto/ ->
+        [glaze: "crema di balsamico"]
+
+      f["unit"] == "g" and n =~ ~r/^cannella/ and not (n =~ ~r/stecc/) and
+          (t =~ ~r/^cannella/ or confirmed?(f)) ->
+        [cinnamon: "cannella"]
+
+      f["unit"] == "g" and
+        n =~
+          ~r/^(?:timo\b|peperoncino (?:cayenna|frantumato|italiano)|italpepe curcuma|curry indiano|prezzemolo\b)/ and
+          t =~ ~r/peperoncino|prezzemolo|timo|curcuma|curry/ ->
+        [spice: "aromi per legumi"]
+
+      f["unit"] == "g" and n =~ ~r/^(dadi (?:da brodo )?vegetal|brodo vegetale|vegetalbrodo)/ and
+        t =~ ~r/sale/ and f["kcal"] > 80 ->
+        [stock_cube: "brodo vegetale concentrato"]
+
+      f["unit"] == "g" and n =~ ~r/^crema (?:di verdure con zucca|con zucca e carote)/ and
+        t =~ ~r/zucca/ and f["kcal"] < 95 and f["pack"] >= 250 and is_number(f["pack"]) ->
+        [ready_soup: "crema di zucca"]
 
       n =~ ~r/^gondino\b|grattugiat[oa].*vegetal|grattugiabile.*veg|alternativa.*parmigian/ ->
         [grated: "grattugiato vegetale"]
@@ -260,6 +352,40 @@ defmodule Dispensa.MenuForms do
     end
     |> check_format(n, t, f["kcal"])
     |> Dispensa.MenuEvidence.refine(f, n, t, tags)
+  end
+
+  # A regional name can describe sheets too. Check the actual recipe
+  # before distinguishing the dry weight from the weight of fresh pasta.
+  defp sheets(n, t, tags, f) do
+    pasta =
+      t =~ ~r/semol|semoul|grano duro|farina di (?:mais|riso)|durum wheat/ or
+        (t == "" and confirmed?(f) and
+           (n == "lasagne" or "en:dry-pastas" in tags or "en:lasagna-sheets" in tags))
+
+    cond do
+      not pasta or
+          n <> " " <> t =~
+            ~r/rag[uùú]|pront|ripien|besciam|b[eé]chamel|pomodor|spinac|sugo|salsa|tofu|veggie|surgel|olio/ ->
+        []
+
+      "en:prepared-lasagne" in tags or "en:ready-made-meals" in tags ->
+        []
+
+      n =~ ~r/cannelloni/ and f["kcal"] >= 300 ->
+        [cannelloni: "cannelloni secchi"]
+
+      n =~ ~r/cannelloni/ ->
+        []
+
+      "en:fresh-pasta" in tags or n =~ ~r/fresc/ ->
+        [fresh_lasagne: "sfoglia fresca"]
+
+      f["kcal"] >= 300 and f["kcal"] <= 410 ->
+        [lasagne: "sfoglia secca"]
+
+      true ->
+        []
+    end
   end
 
   # Disambiguate names that also describe unrelated products. Keep this

@@ -45,7 +45,8 @@ defmodule Dispensa.Portions do
     "pasta-limone" => [[:pasta, :lemon, :oil, :tahini]],
     "riso-tofu" => [[:rice, :tofu, :tempeh], [:peanut, :tahini, :soy_sauce, :lemon]]
   }
-  @proportional Map.keys(@links)
+  @proportional Map.keys(@links) ++
+                  ~w(colazione-tortino-cacao spuntino-tortino-cacao colazione-porridge-cannella)
 
   # Store the products that must scale together. A smaller garnish
   # should not shrink the entire plate, e.g. tomatoes on pesto pasta.
@@ -130,7 +131,7 @@ defmodule Dispensa.Portions do
   Smaller pieces, such as two 90 g slices of tofu, count as a single pack.
   """
   def whole_pack(%{"menu_form" => true, "roles" => [[role, _]]})
-      when role in ~w(chips ketchup mustard salt spice jam capers coffee dip soy_sauce stock_cube oil syrup vinegar cold_oil olives seeds nuts savory_nuts candy chocolate),
+      when role in ~w(erythritol cinnamon glaze chips ketchup mustard salt spice jam capers coffee dip soy_sauce stock_cube oil syrup vinegar cold_oil olives seeds nuts savory_nuts candy chocolate),
       do: nil
 
   def whole_pack(%{"manual_only" => true, "archive" => true}), do: nil

@@ -14,7 +14,9 @@ defmodule SpesaVegImport do
 
     known =
       for file <- ["priv/catalog.json" | Path.wildcard("priv/products/*.json")],
-          file != path,
+          # Rebuild the first SpesaVeg batch independently of the later
+          # retailer supplement. Reject duplicate admissions across batches.
+          file not in [path, "priv/products/carrefour_spesaveg.json"],
           f <- Jason.decode!(File.read!(file)),
           key <- [f["barcode"], f["id"]],
           into: MapSet.new(),
@@ -100,6 +102,11 @@ defmodule SpesaVegImport do
     IO.inspect(Enum.frequencies_by(missing, fn {_, r} -> Enum.at(r, 5) end))
     IO.inspect(Enum.frequencies_by(missing, fn {_, r} -> Enum.at(r, 6) end), limit: 35)
     products = for {p, _} <- missing, p, do: p
+    later = Jason.decode!(File.read!("priv/products/carrefour_spesaveg.json"))
+
+    true =
+      MapSet.disjoint?(MapSet.new(products, & &1["barcode"]), MapSet.new(later, & &1["barcode"]))
+
     content = "[\n" <> Enum.map_join(products, ",\n", &Jason.encode!/1) <> "\n]\n"
     export(path, content, action)
 

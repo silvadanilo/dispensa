@@ -41,8 +41,10 @@ defmodule Dispensa.FoodProfile do
     "off-8017596000613" => {:soak, 70},
     "off-80417927" => {:ready, 33}
   }
-  @dry ~w(soak_soup dry_soup risotto cornmeal dry_beans dry_grain pasta rice dry_lentils split_lentils dry_split_pulses)a
+  @dry ~w(lasagne cannelloni soak_soup dry_soup risotto cornmeal dry_beans dry_grain pasta rice dry_lentils split_lentils dry_split_pulses)a
   @snacks %{
+    erythritol: 5,
+    cinnamon: 1,
     pastry: 50,
     silken: 150,
     powder: 20,
@@ -136,11 +138,29 @@ defmodule Dispensa.FoodProfile do
       role in [:infusion, :coffee, :soluble] ->
         :brew
 
-      role in [:pizza_base, :pizza_dough, :pastry_dough, :bake_sweet, :oven_potatoes] ->
+      role in [
+        :lasagne,
+        :fresh_lasagne,
+        :cannelloni,
+        :pizza_base,
+        :pizza_dough,
+        :pastry_dough,
+        :bake_sweet,
+        :oven_potatoes
+      ] ->
         :oven
 
       role in [:dry_beans, :soak_soup] ->
         :soak
+
+      role in [:udon, :squash] ->
+        :boil
+
+      role == :roasted_squash ->
+        :heat
+
+      role == :glaze ->
+        :ready
 
       role in @dry ->
         :boil

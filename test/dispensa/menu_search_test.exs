@@ -71,8 +71,8 @@ defmodule Dispensa.MenuSearchTest do
   end
 
   # A preference gives a product a turn, not a place in every redraw.
-  defp redraws(c, body) do
-    for seed <- 1..4 do
+  defp redraws(c, body, count \\ 4) do
+    for seed <- 1..count do
       week =
         body
         |> put_in(["weeks", @week], %{"meals" => %{}, "modes" => %{}, "seed" => seed})
@@ -113,8 +113,10 @@ defmodule Dispensa.MenuSearchTest do
     assert body["targets"]["kcal"] == 1800
     assert body["plan"]["maintenance"] > 1800
 
+    # Gazpacho is occasional. Measure the distribution across twelve weeks
+    # so a single pair of meals does not decide the majority salt check.
     servings =
-      for {meals, known} <- redraws(c, body),
+      for {meals, known} <- redraws(c, body, 12),
           {slot, meal} <- meals,
           items = Kitchen.items(meal, known),
           items[id] do

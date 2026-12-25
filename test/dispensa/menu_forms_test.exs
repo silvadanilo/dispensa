@@ -340,4 +340,87 @@ defmodule Dispensa.MenuFormsTest do
                })
              )
   end
+
+  test "dry sheets, fresh sheets and cooked squash lead to different preparations", c do
+    for {code, role, template} <- [
+          {"8003039016242", :fresh_lasagne, "lasagne-zucca"},
+          {"3560071360757", :lasagne, "lasagne-legumi"},
+          {"8012169001301", :cannelloni, "cannelloni-tofu"},
+          {"3083681141948", :roasted_squash, "zucca-rosolata"}
+        ] do
+      id = "off-" <> code
+      assert %{eligible: true, role: ^role} = Bands.info(c.foods[id])
+      assert [o | _] = offers(c, id, "dinner")
+      assert o.recipe["template"] == template
+      assert o.recipe["items"][id] > 0
+    end
+
+    assert MenuForms.classify(%{
+             @base
+             | "name" => "Lasagne al ragù vegetale",
+               "ingredients" => "Semola, pomodoro, legumi",
+               "kcal" => 340
+           }) == []
+
+    refute Barcode.blocked?("Semoule. Peut contenir des traces d'œufs.")
+    assert Barcode.blocked?("Semola, uova. Peut contenir des traces de soja.")
+  end
+
+  test "pure erythritol is measured in grams and baked in a complete recipe", c do
+    id = "off-8054181989441"
+    f = c.foods[id]
+    assert %{eligible: true, role: :erythritol} = info = Bands.info(f)
+    assert FoodProfile.describe(f, info).portion == 5
+    assert FoodProfile.scale(f, 5)["kcal"] == 0
+    assert FoodProfile.scale(f, 5)["carbs"] > 4
+    refute Portions.whole_pack(f)
+
+    for slot <- ["breakfast", "snack"] do
+      assert [o | _] = offers(c, id, slot)
+      r = o.recipe
+      assert r["name"] =~ "Tortino"
+      assert r["items"][id] in 2..8
+      assert map_size(r["items"]) == 5
+      assert r["total"] >= 30 and r["minutes"] == 8
+      assert Enum.join(r["steps"]) =~ "180 °C"
+    end
+
+    for change <- [
+          %{"kcal" => 400},
+          %{"kcal" => nil},
+          %{"protein" => nil},
+          %{"ingredients" => "Eritritolo, zucchero"}
+        ] do
+      assert :nutrition in MenuForms.barriers(Map.merge(f, change))
+    end
+
+    assert :nutrition in MenuForms.barriers(c.foods["off-8009750251672"])
+  end
+
+  test "the ingredient list and the category distinguish sweet from savoury snacks", c do
+    assert Bands.info(c.foods["off-4099200065878"]).role == :cereal
+    assert Bands.info(c.foods["off-8017977034169"]).role == :crackers
+    assert Bands.info(c.foods["off-8017995101591"]).role == :savory_spread
+    assert Bands.info(c.foods["off-8020340481828"]).role == :pasta
+  end
+
+  test "retailer supplements require labelled quantities and preserve limits", c do
+    cards = Jason.decode!(File.read!("priv/products/carrefour_spesaveg.json"))
+
+    for card <- cards do
+      code = card["barcode"]
+      assert {^code, _} = Dispensa.Discovery.Carrefour.listing(card["source"])
+      assert Barcode.normalize(code) == code
+      assert MenuForms.barriers(card) == []
+      assert card["pack"] > 0 and card["unit"] in ["g", "ml"]
+      assert card["estimated"] == false
+      assert Enum.all?(~w(kcal protein carbs fat), &is_number(card[&1]))
+    end
+
+    assert Bands.info(c.foods["cf-8052575090025"]).role == :jam
+    assert Packs.piece(c.foods["cf-8012666054428"]) == 75
+    assert Packs.piece(c.foods["cf-8027890009151"]) == 100
+    refute c.foods["cf-8032804430471"]["salt"]
+    assert c.foods["cf-7311312008220"]["manual_only"]
+  end
 end

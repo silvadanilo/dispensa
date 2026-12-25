@@ -17,6 +17,10 @@ defmodule Dispensa.Breakfasts do
 
   # A piece: the roles that can fill it and how many products share a week.
   @pieces %{
+    baking_flour: {[:flour], 2},
+    erythritol: {[:erythritol], 1},
+    cinnamon: {[:cinnamon], 1},
+    banana_pulp: {[:fruit], 1},
     bake: {[:bake_sweet], 1},
     granules: {[:coconut], 1},
     hot: {[:hot_cocoa], 1},
@@ -78,6 +82,11 @@ defmodule Dispensa.Breakfasts do
 
   # Grams or millilitres for an adult who eats about 2,400 kcal a day.
   @patterns [
+    {"breakfast", "tortino-cacao", 35,
+     baking_flour: 55, banana_pulp: 110, cocoa: 8, erythritol: 5, drink: 70},
+    {"snack", "tortino-cacao", 30,
+     baking_flour: 35, banana_pulp: 75, cocoa: 5, erythritol: 4, drink: 45},
+    {"breakfast", "porridge-cannella", 10, oats: 50, banana_pulp: 100, cinnamon: 1, drink: 200},
     {"snack", "dolce-cotto", 60, bake: 75, drink: 150},
     {"snack", "mais-scoppiato", 10, popping: 25, oil: 4},
     {"breakfast", "dolce-tostato", 8, pastry: 65, yogurt: 155, stewed: 90},
@@ -293,7 +302,27 @@ defmodule Dispensa.Breakfasts do
       end
 
     Map.new(@pieces, fn {piece, {roles, count}} ->
-      {piece, roles |> Enum.flat_map(&(by_role[&1] || [])) |> few(piece, count)}
+      options = Enum.flat_map(roles, &(by_role[&1] || []))
+
+      choices =
+        case piece do
+          :banana_pulp ->
+            Enum.filter(options, &(&1.word == "banana"))
+
+          :baking_flour ->
+            Enum.filter(options, fn o ->
+              name = String.downcase(o.food["name"])
+
+              name =~ ~r/farina/ and name =~ ~r/grano tenero|frumento|tipo .?0|farina 0/ and
+                not (name =~ ~r/preparat|pizza|mix|lievit|semol|pane/) and
+                (o.food["ingredients"] || "") =~ ~r/frumento|grano tenero/iu
+            end)
+
+          _ ->
+            options
+        end
+
+      {piece, few(choices, piece, count)}
     end)
   end
 
@@ -435,8 +464,12 @@ defmodule Dispensa.Breakfasts do
       "template" => "#{if slot == "snack", do: "spuntino", else: "colazione"}-#{pattern}",
       "name" => capitalize(name),
       "slots" => [slot],
-      "mode" => if(total > 5, do: "express", else: "instant"),
-      "minutes" => min(total, 5),
+      "mode" =>
+        if(pattern == "tortino-cacao",
+          do: "cook",
+          else: if(total > 5, do: "express", else: "instant")
+        ),
+      "minutes" => if(pattern == "tortino-cacao", do: 8, else: min(total, 5)),
       "total" => total,
       "items" => Map.new(chosen, &serving/1),
       "steps" => Enum.reject(steps, &is_nil/1),
@@ -635,6 +668,23 @@ defmodule Dispensa.Breakfasts do
 
   defp word(:fruit, label), do: String.replace_suffix(label, " freschi", "")
   defp word(_, label), do: label
+
+  defp write("tortino-cacao", p) do
+    {"Tortino morbido alla banana e cacao con eritritolo",
+     [
+       "Preriscalda il forno a 180 °C. Sbuccia una banana matura, pesa la polpa e schiacciala con una forchetta.",
+       "Stempera l’eritritolo nella #{p.drink}. Mescola con la banana, la farina e il cacao setacciati fino a ottenere una pastella densa.",
+       "Versa in uno stampino basso di silicone. Cuoci per circa 20 minuti, finché il centro è cotto e lo stecchino esce senza impasto crudo. Lascia intiepidire."
+     ]}
+  end
+
+  defp write("porridge-cannella", p) do
+    {"Porridge alla banana e cannella",
+     [
+       "Scalda i fiocchi di avena nella #{p.drink} mescolando fino a cottura.",
+       "Pesa la banana sbucciata, tagliala a rondelle e aggiungila con la cannella."
+     ]}
+  end
 
   defp write("dolce-cotto", p),
     do:

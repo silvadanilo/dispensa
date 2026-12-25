@@ -728,6 +728,7 @@ defmodule Dispensa.Menu do
         ids = Map.keys(r["items"]),
         not Enum.any?(ids, &(opts.ratings[&1] == 1 or &1 in opts.avoid_ids)),
         Enum.all?(ids, &available?(ctx, &1)),
+        compatible_recipe?(ctx, r, ids),
         servings = servings(ctx, r, ratio),
         servings != [],
         do: %{
@@ -738,6 +739,16 @@ defmodule Dispensa.Menu do
           servings: List.to_tuple(servings)
         }
   end
+
+  # A template can transform a pairing (e.g. hummus whisked into a
+  # pasta sauce). Keep these preparations on explicit ingredient searches,
+  # but apply the plate veto when choosing main dishes automatically.
+  defp compatible_recipe?(ctx, %{"template" => template} = r, ids) when is_binary(template) do
+    ctx.opts.must != [] or not Enum.any?(r["slots"], &(&1 in @main)) or
+      is_number(pairs(ctx.table, Enum.map(ids, &ctx.info[&1]), ctx.opts.recipe_ratings[r["id"]]))
+  end
+
+  defp compatible_recipe?(_, _, _), do: true
 
   defp servings(ctx, r, ratio) do
     home = if ctx.opts.home, do: ctx.opts.stock
@@ -792,6 +803,9 @@ defmodule Dispensa.Menu do
   # already close to one: 250 g of a 500 g yogurt instead of 230 g.
   @near [1, 1 / 2, 2 / 3, 1 / 3, 1 / 4, 1 / 5, 1 / 6]
   defp finish_packs(_, %{"pizza" => true}, items), do: items
+
+  defp finish_packs(_, %{"template" => t}, items)
+       when t in ~w(colazione-tortino-cacao spuntino-tortino-cacao), do: items
 
   defp finish_packs(ctx, r, items) do
     fixed = r["whole"] || []

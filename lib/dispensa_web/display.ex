@@ -73,7 +73,7 @@ defmodule DispensaWeb.Display do
     {3 / 4, "tre quarti"},
     {3 / 2, "una e mezza"}
   ]
-  @dry ~w(egg_mix dry_soup soak_soup risotto cornmeal noodle_soup patty_mix popping pasta small_pasta rice slow_grain dry_grain buckwheat couscous dry_split_pulses
+  @dry ~w(lasagne cannelloni egg_mix dry_soup soak_soup risotto cornmeal noodle_soup patty_mix popping pasta small_pasta rice slow_grain dry_grain buckwheat couscous dry_split_pulses
           dry_beans dry_lentils split_lentils textured_protein dry_chunks dry_ragu)a
   # A pack of pasta lasts for weeks: its fraction says nothing.
   @weighed @dry ++
