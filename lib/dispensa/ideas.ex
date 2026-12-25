@@ -62,7 +62,7 @@ defmodule Dispensa.Ideas do
       for idea <- all(),
           votes[idea["id"]] != 1,
           items <- fillings(idea["items"], kitchen),
-          do: {recipe(idea, items), votes[idea["id"]]}
+          do: {idea |> recipe(items) |> at_home(idea, kitchen), votes[idea["id"]]}
 
     {Map.new(recipes, fn {r, _} -> {r["id"], r} end),
      for({r, vote} <- recipes, vote, into: %{}, do: {r["id"], vote})}
@@ -263,6 +263,15 @@ defmodule Dispensa.Ideas do
   end
 
   # ---------------------------------------------------------------- recipe
+
+  # Nobody counts pepper and vinegar in a pantry: with what is at home alone,
+  # the directions of that meal do not take them for granted.
+  defp at_home(recipe, idea, %{home: true}) do
+    note = "Se li hai, usa anche: #{Enum.join(idea["seasoning"], ", ")}. Altrimenti saltali."
+    Map.put(recipe, "pantry", %{"steps" => [note | idea["steps"]]})
+  end
+
+  defp at_home(recipe, _, _), do: recipe
 
   defp recipe(idea, items) do
     digest = :crypto.hash(:sha256, items |> Map.keys() |> Enum.sort() |> Enum.join("|"))

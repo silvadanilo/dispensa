@@ -156,6 +156,24 @@ defmodule Dispensa.IdeasTest do
     assert Enum.sort(polentas.(500, %{})) == Enum.sort([coop, bought])
   end
 
+  test "with the pantry alone the seasoning is not taken for granted", ctx do
+    {ideas, _} = ideas(body(), ctx.foods)
+    recipe = ideas["idea-piadina-calda-cotoletta-hummus-cavolo-cappuccio-aceto"]
+    assert ["Ti servono anche: aceto di mele, pepe nero." | steps] = recipe["steps"]
+
+    week = %{"meals" => %{}, "modes" => %{}, "seed" => 1}
+    body = put_in(body(%{"stock" => recipe["items"]}), ["weeks", @week], week)
+
+    asked = [home: true, minutes: :any, count: 50]
+    offers = Kitchen.ideas(body, @week, "0-dinner", ctx.foods, ctx.recipes, @today, asked)
+
+    assert %{meal: meal} = Enum.find(offers, &(&1.recipe["name"] == recipe["name"]))
+    shown = Kitchen.recipe(meal, %{meal["id"] => recipe})
+
+    assert ["Se li hai, usa anche: aceto di mele, pepe nero. Altrimenti saltali." | ^steps] =
+             shown["steps"]
+  end
+
   test "another brand keeps the dish, another food makes a new one", %{foods: foods} do
     {ideas, _} = ideas(body(), foods)
     recipe = ideas["idea-polenta-lenticchie-funghi-trifolati"]
