@@ -86,7 +86,9 @@ defmodule Dispensa.Leftovers do
   end
 
   defp open_meals(%{body: body, recipes: recipes, today: today}, date, slot) do
-    order = Map.new(Enum.with_index(Kitchen.slots()))
+    # The day of the first dish: a snack can be after dinner.
+    slots = Kitchen.day_slots(body, Kitchen.week_id(date), Date.day_of_week(date) - 1)
+    order = slots |> Enum.with_index() |> Map.new(fn {{s, _}, i} -> {s, i} end)
     known = Map.merge(recipes, body["recipes"] || %{})
 
     for i <- 0..@days,

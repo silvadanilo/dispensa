@@ -1130,11 +1130,11 @@ defmodule Dispensa.Happened do
 
   @doc "Whether a planned dish is waiting in that slot."
   def open_slots(body, date, recipes) do
-    for slot <- Kitchen.slots(),
-        meal =
-          Kitchen.meals(body, Kitchen.week_id(date))[
-            Kitchen.key({Date.day_of_week(date) - 1, slot})
-          ],
+    week = Kitchen.week_id(date)
+    day = Date.day_of_week(date) - 1
+
+    for {slot, _} <- Kitchen.day_slots(body, week, day),
+        meal = Kitchen.meals(body, week)[Kitchen.key({day, slot})],
         meal["done"] != true,
         items = Kitchen.items(meal, recipes),
         map_size(items) > 0,

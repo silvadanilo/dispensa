@@ -50,37 +50,21 @@ defmodule Dispensa.Discover do
     fills the others (`Times.rest/1`);
   * `:unknown_tools`, to ask about before choosing it;
   * `:missing`, the products to buy;
-  * `:leftovers` and `:reuse`, from `Dispensa.Leftovers`.
+  * `:leftovers` and `:reuse`, from `Dispensa.Leftovers`. With `reuse: false` the
+    second is not there, and `reuse/5` looks for it: each dish is a search.
 
   The reasons are `:past`, `:logged`, `:closed`, `{:tools, ids}`, `:home`, `:shops`, `:time`,
   `:intent` when there are dishes but none like that, and `:other`.
 
   Options: `:home`, only with what is at home; `:in_time`, nothing longer than the
-  meal; `:count`; `:skip`, the ids of the recipes already seen.
+  meal; `:count`; `:skip`, the ids of the recipes already seen; `:reuse`.
   """
   def find(body, date, slot, foods, recipes, today, intent, options \\ [])
       when intent in @intents do
-    week = Kitchen.week_id(date)
-    k = {Date.day_of_week(date) - 1, slot}
-    meal = Kitchen.meals(body, week)[Kitchen.key(k)]
-    mode = Kitchen.meal_mode(body, week, k)
-
-    request = %{
-      body: body,
-      date: date,
-      slot: slot,
-      week: week,
-      key: Kitchen.key(k),
-      foods: foods,
-      recipes: recipes,
-      today: today,
-      intent: intent,
-      limit: Times.limit(mode),
-      home: options[:home] == true,
-      in_time: options[:in_time] == true,
-      count: options[:count] || @count,
-      skip: options[:skip] || []
-    }
+    catalog = %{foods: foods, recipes: recipes, today: today}
+    request = request(body, {date, slot}, catalog, options) |> Map.put(:intent, intent)
+    meal = Kitchen.meals(body, request.week)[request.key]
+    mode = mode(body, date, slot)
 
     cond do
       Date.before?(date, today) -> {:none, :past}
@@ -88,6 +72,50 @@ defmodule Dispensa.Discover do
       Times.closed?(mode) -> {:none, :closed}
       true -> answer(request)
     end
+  end
+
+  defp request(body, {date, slot}, catalog, options) do
+    Map.merge(catalog, %{
+      body: body,
+      date: date,
+      slot: slot,
+      week: Kitchen.week_id(date),
+      key: Kitchen.key({Date.day_of_week(date) - 1, slot}),
+      limit: Times.limit(mode(body, date, slot)),
+      home: options[:home] == true,
+      in_time: options[:in_time] == true,
+      count: options[:count] || @count,
+      skip: options[:skip] || [],
+      reuse: options[:reuse] != false
+    })
+  end
+
+  defp mode(body, date, slot),
+    do: Kitchen.meal_mode(body, Kitchen.week_id(date), {Date.day_of_week(date) - 1, slot})
+
+  @doc """
+  One dish of another list, `%{meal: _, recipe: _}`, with what `find/8` says of
+  its own: time, tools, products to buy, leftovers. `:why` is nil, because nobody
+  compared it with the others. `catalog` holds `:foods`, `:recipes` and `:today`.
+  """
+  def about(body, place, dish, catalog) do
+    r = request(body, place, catalog, reuse: false)
+    [dish] = complete([dish |> Map.take([:meal, :recipe]) |> describe(r)], r)
+    Map.put(dish, :why, nil)
+  end
+
+  @doc """
+  The meal that can use what a dish of `find/8` leaves open, as `:reuse`, or nil.
+  Options: `:home`, as in the search.
+  """
+  def reuse(body, {date, slot} = place, dish, catalog, options \\ []) do
+    dish = Map.put(dish, :items, dish.meal["items"] || dish.recipe["items"])
+
+    body
+    |> request(place, catalog, options)
+    |> kitchen()
+    |> Leftovers.reuse(date, slot, [dish])
+    |> Map.get(dish.recipe["id"])
   end
 
   defp answer(request) do
@@ -178,7 +206,7 @@ defmodule Dispensa.Discover do
   defp judge({:beyond, _}, _, %{liked: []}), do: nil
 
   defp judge(:safe, dish, %{liked: []} = habits),
-    do: {if(dish.traits.core in habits.seen, do: 1, else: 0), plain(dish)}
+    do: if(dish.traits.core in habits.seen, do: {1, already(dish)}, else: {0, plain(dish)})
 
   defp judge(intent, dish, %{liked: []} = habits) do
     unseen = new_foods(dish, habits)
@@ -289,6 +317,8 @@ defmodule Dispensa.Discover do
     do:
       "Non ancora nei tuoi menù degli ultimi mesi: #{foods |> Enum.take(2) |> Enum.join(" e ")}."
 
+  defp already(dish), do: "Già nei tuoi menù degli ultimi mesi: #{dish.traits.core}."
+
   defp fact(liked, name \\ nil)
 
   defp fact(%{vote: vote} = liked, name) when vote in [4, 5],
@@ -351,9 +381,8 @@ defmodule Dispensa.Discover do
   defp shares?(%{traits: traits}, foods),
     do: traits.core in foods or not MapSet.disjoint?(traits.beside, foods)
 
-  defp complete(dishes, r) do
+  defp kitchen(r) do
     stock = r |> pantry() |> Dispensa.Stock.with_staples()
-    kitchen = r |> Map.take([:body, :foods, :recipes, :today, :home]) |> Map.put(:stock, stock)
     mine = [{r.date, r.slot}]
 
     mine =
@@ -361,29 +390,28 @@ defmodule Dispensa.Discover do
         do: [Kitchen.follower(r.date) | mine],
         else: mine
 
-    kitchen = Map.put(kitchen, :reserved, Kitchen.reserved(r.body, r.recipes, r.today, mine))
+    r
+    |> Map.take([:body, :foods, :recipes, :today, :home])
+    |> Map.merge(%{stock: stock, reserved: Kitchen.reserved(r.body, r.recipes, r.today, mine)})
+  end
+
+  defp complete(dishes, r) do
+    kitchen = kitchen(r)
 
     dishes =
       for dish <- dishes do
         Map.merge(dish, %{
           unknown_tools: Tools.unknown(r.body, dish.recipe),
-          missing: Offers.lacking(dish.items, stock),
+          missing: Offers.lacking(dish.items, kitchen.stock),
           leftovers: Leftovers.left(kitchen, r.date, r.slot, dish.items)
         })
       end
 
-    reuse =
-      Leftovers.reuse(
-        kitchen,
-        r.date,
-        r.slot,
-        dishes
-      )
+    reuse = if r.reuse, do: Leftovers.reuse(kitchen, r.date, r.slot, dishes)
 
     for dish <- dishes do
-      dish
-      |> Map.drop([:items, :traits, :score])
-      |> Map.put(:reuse, reuse[dish.recipe["id"]])
+      shown = Map.drop(dish, [:items, :traits, :score])
+      if reuse, do: Map.put(shown, :reuse, reuse[dish.recipe["id"]]), else: shown
     end
   end
 

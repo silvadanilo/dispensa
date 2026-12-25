@@ -7,7 +7,7 @@
     >
       <.icon name="back" />
     </.link>
-    <strong>{slotname(@slot)}, {said(@date, @today)}</strong>
+    <strong>{@current.title}, {said(@date, @today)}</strong>
     <button
       type="button"
       class="round"
@@ -105,6 +105,7 @@
         day={@day}
         open={open?(assigns)}
         obstacle={obstacle(assigns, dish)}
+        ask={Tools.to_confirm(@body, dish)}
         busy={@busy != nil}
         saved={saved?(@saved, dish)}
       />
@@ -191,6 +192,7 @@
         day={@day}
         open={open?(assigns)}
         obstacle={obstacle(assigns, dish)}
+        ask={Tools.to_confirm(@body, dish)}
         busy={@busy != nil}
         for={destination(dish)}
         saved

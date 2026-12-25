@@ -44,6 +44,13 @@ defmodule Dispensa.Tools do
   @doc "The name of a tool, in Italian."
   def name(id), do: with({_, name, _} <- List.keyfind(@tools, id, 0), do: name)
 
+  @doc "The name inside a sentence: il frullatore."
+  def the("friggitrice"), do: "la friggitrice ad aria"
+  def the(id), do: "il #{String.downcase(name(id))}"
+
+  @doc "Some tools in a sentence: frullatore, forno."
+  def names(ids), do: Enum.map_join(ids, ", ", &String.downcase(name(&1)))
+
   @doc "What this kitchen said: `true` for a tool that is there, `false` for one that is not."
   def get(body),
     do: Map.filter(body["tools"] || %{}, fn {id, has} -> id in @ids and is_boolean(has) end)
@@ -86,7 +93,9 @@ defmodule Dispensa.Tools do
   end
 
   @doc "Among `unknown/2`, those to confirm before the dish enters a menu."
-  def to_confirm(body, %{"tools" => _} = recipe), do: unknown(body, recipe)
+  def to_confirm(body, %{"tools" => tools} = recipe) when is_list(tools),
+    do: unknown(body, recipe)
+
   def to_confirm(_, _), do: []
 
   @doc "The recipes with those this kitchen cannot cook out of every proposal. Meals keep theirs."

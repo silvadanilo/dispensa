@@ -31,7 +31,7 @@
       </div>
       <div class="hero-text">
         <div class="hero-title">
-          <h1>{slotname(@current.slot)}</h1>
+          <h1>{@current.title}</h1>
           <span>{said(@date, @today)}</span>
         </div>
         <div :if={@current.pieces != []} class="figures">
@@ -192,6 +192,14 @@
           Cucino doppio
         </button>
         <button
+          :if={after_dinner?(assigns)}
+          type="button"
+          class="chip"
+          phx-click="after-dinner"
+        >
+          {if @current.after_dinner, do: "Riporta a merenda", else: "Sposta dopo cena"}
+        </button>
+        <button
           :if={@current.state == :planned}
           type="button"
           class="chip"
@@ -305,7 +313,7 @@
       <.link patch={path(@date, m.slot, @today)} class="meal-link">
         <.plate pieces={m.pieces} size={44} rim={false} />
         <span class="text">
-          <b>{slotname(m.slot)}</b>
+          <b>{m.title}</b>
           <small>{meal_text(m)}</small>
         </span>
         <span :if={m.totals.kcal > 0} class="kcal">{n(m.totals.kcal)}</span>
@@ -317,7 +325,7 @@
         phx-click="done"
         phx-value-slot={m.slot}
         aria-pressed={to_string(m.state in [:done, :free])}
-        aria-label={"#{slotname(m.slot)}: #{if m.state in [:done, :free], do: "segnato, annulla", else: "segna come mangiato"}"}
+        aria-label={"#{m.title}: #{if m.state in [:done, :free], do: "segnato, annulla", else: "segna come mangiato"}"}
       >
         <span class="tick"><.icon name="done" size={18} /></span>
       </button>
@@ -370,7 +378,20 @@
       starters={starters(assigns)}
       none={Offers.why_none(on_that_day(assigns), @foods, @current.slot)}
       barred={Offers.barred(on_that_day(assigns), @foods, @ask.query)}
-    />
+      late={@current.after_dinner}
+      discover={Date.compare(@date, @today) != :lt}
+      found={@found}
+    >
+      <:proposal :if={@found}>
+        <DiscoverSheet.proposal
+          found={@found}
+          body={@body}
+          foods={@foods}
+          today={@today}
+          current={@current}
+        />
+      </:proposal>
+    </.dish_sheet>
 
     <.sheet :if={@sheet == "amounts" and @draft} id="quantita" title="Quantità">
       <form id="quantita-form" phx-change="draft" phx-submit="draft-save" class="stack">

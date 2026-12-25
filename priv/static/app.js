@@ -904,6 +904,11 @@ const Chat = {
   }
 }
 
+// Another proposal is read from its name, wherever the last one was scrolled to.
+const Proposal = {
+  mounted() { this.el.closest('[role=dialog]')?.scrollTo({top: 0}) }
+}
+
 // Fixed-rate PCM lets the server verify the duration before paying for transcription.
 async function voiceWav(chunks) {
   const rate = 16000
@@ -1205,7 +1210,7 @@ const Swipe = {
 
 const liveSocket = new LiveView.LiveSocket("/live", Phoenix.Socket, {
   params:{_csrf_token:csrf},
-  hooks:{Shell, Swipe, Track, Chart, Chat, Voice, RecipeTimer, ThemePicker, Capture:window.DispensaCapture, PackScan:window.DispensaPackScan, Scan:window.DispensaScan}
+  hooks:{Shell, Proposal, Swipe, Track, Chart, Chat, Voice, RecipeTimer, ThemePicker, Capture:window.DispensaCapture, PackScan:window.DispensaPackScan, Scan:window.DispensaScan}
 })
 liveSocket.connect()
 document.addEventListener('click', event => {

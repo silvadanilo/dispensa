@@ -164,6 +164,21 @@ defmodule Dispensa.DiscoverTest do
       assert find(c, no, :new, home: true) == {:none, {:tools, ["frullatore"]}}
     end
 
+    test "the reuse can wait for the dish that is shown", c do
+      body = Tools.put(c.liked, "frullatore", true)
+      catalog = c |> Map.take([:foods, :recipes]) |> Map.put(:today, @today)
+      later = cream(dishes(c, body, :new, reuse: false))
+      refute is_map_key(later, :reuse)
+      now = cream(dishes(c, body, :new))
+      assert Map.delete(now, :reuse) == later
+      use = Discover.reuse(body, {@friday, "snack"}, later, catalog)
+      assert use.qty <= hd(later.leftovers).free
+
+      # A dish of another list says the same of itself, without a reason.
+      about = Discover.about(body, {@friday, "snack"}, later, catalog)
+      assert about == %{later | why: nil}
+    end
+
     test "what was seen can be skipped, and a search writes nothing", c do
       [first | _] = dishes(c, c.liked, :new)
       again = dishes(c, c.liked, :new, skip: [first.recipe["id"]])

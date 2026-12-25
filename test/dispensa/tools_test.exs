@@ -1,7 +1,7 @@
 defmodule Dispensa.ToolsTest do
   use ExUnit.Case, async: true
 
-  alias Dispensa.{Kitchen, Kitchens, Tools}
+  alias Dispensa.{Invention, Kitchen, Kitchens, Tools}
 
   @today ~D[2027-01-13]
   @week "2027-01-11"
@@ -71,5 +71,39 @@ defmodule Dispensa.ToolsTest do
 
     refute Kitchen.available?(body, c.recipes["mousse"], c.foods)
     assert Kitchen.available?(c.body, c.recipes["mousse"], c.foods)
+  end
+
+  test "without a tool the meals to come lose the dishes that need it, the others stay", c do
+    dish = %{"id" => "x", "name" => "X", "items" => %{"banana" => 80}, "tools" => ["frullatore"]}
+    meal = %{"id" => "x"}
+
+    meals = %{
+      "1-snack" => meal,
+      "2-snack" => Map.put(meal, "done", true),
+      "3-snack" => Map.put(meal, "after_dinner", true),
+      "4-snack" => Map.put(meal, "pin", true),
+      "5-snack" => %{"id" => "yogurt-cacao"}
+    }
+
+    body =
+      c.body
+      |> Map.put("recipes", %{"x" => dish})
+      |> Map.put("weeks", %{@week => %{"meals" => meals, "modes" => %{}, "seed" => 1}})
+
+    recipes = Map.put(c.recipes, "x", dish)
+    assert Kitchen.drop_unusable(body, recipes, @today) == body
+    plan = Kitchen.drop_unusable(Tools.put(body, "frullatore", false), recipes, @today)
+    plan = plan["weeks"][@week]
+    assert plan["meals"] == Map.delete(meals, "3-snack")
+    # The next dish will be after dinner too.
+    assert plan["late"] == ["3-snack"]
+  end
+
+  test "a saved dish says which tool is missing", c do
+    dish = %{"id" => "x", "items" => %{"banana" => 80}, "steps" => ["Frulla la banana."]}
+    kitchen = %{body: c.body, foods: c.foods, stock: %{}, home: false}
+    assert Invention.obstacle(dish, kitchen) == nil
+    kitchen = %{kitchen | body: Tools.put(c.body, "frullatore", false)}
+    assert Invention.obstacle(dish, kitchen) == {:tools, ["frullatore"]}
   end
 end

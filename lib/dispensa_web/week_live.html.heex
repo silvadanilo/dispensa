@@ -146,7 +146,7 @@
             phx-click="timing"
             phx-value-date={m.date}
             phx-value-slot={m.slot}
-            aria-label={"#{slotname(m.slot)}: #{time_text(m.time)}. Cambia"}
+            aria-label={"#{m.title}: #{time_text(m.time)}. Cambia"}
           >
             <.icon name="clock" size={16} />{short_time(m.time)}
           </button>
@@ -158,7 +158,7 @@
             phx-value-date={m.date}
             phx-value-slot={m.slot}
             aria-pressed={to_string(m.state in [:done, :free])}
-            aria-label={"#{slotname(m.slot)}: #{if m.state in [:done, :free], do: "segnato, annulla", else: "segna come mangiato"}"}
+            aria-label={"#{m.title}: #{if m.state in [:done, :free], do: "segnato, annulla", else: "segna come mangiato"}"}
           >
             <span class="tick"><.icon name="done" size={18} /></span>
           </button>
@@ -194,7 +194,7 @@
               data-time={cell(assigns, day.date, slot)}
               class={exception?(assigns, day.date, slot) && "only-here"}
               disabled={locked?(assigns, day.date, slot)}
-              aria-label={"#{slotname(slot)} di #{dayname(day.date)}: #{time_text(cell(assigns, day.date, slot))}"}
+              aria-label={"#{Board.meal(assigns, day.date, slot).title} di #{dayname(day.date)}: #{time_text(cell(assigns, day.date, slot))}"}
             >
               {short_time(cell(assigns, day.date, slot))}
             </button>
@@ -226,7 +226,7 @@
       date={elem(@timing, 0)}
       today={@today}
       scope={@scope_time}
-      title={title_time(@timing)}
+      title={title_time(@timing, assigns)}
       value={if date = elem(@timing, 0), do: cell(assigns, date, elem(@timing, 1))}
     />
     <.sheet :if={@sheet == "restart"} id="rifai" title="Rifaccio la settimana?">

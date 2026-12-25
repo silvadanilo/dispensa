@@ -1367,6 +1367,29 @@ defmodule Dispensa.Kitchen do
   def use_whole(body, id, false),
     do: Map.put(body, "use_whole", Map.delete(body["use_whole"] || %{}, id))
 
+  @doc """
+  Take away the meals still to eat that need a tool this kitchen does not have,
+  to be composed again, as after a «Mai». Days before today, logged and pinned
+  meals stay. A second portion follows the meal it is cooked with.
+  """
+  def drop_unusable(body, recipes, today) do
+    weeks =
+      Map.new(body["weeks"], fn {week, plan} ->
+        first_day = Date.diff(today, Date.from_iso8601!(week))
+
+        kept =
+          Map.reject(plan["meals"], fn {key, meal} ->
+            String.to_integer(String.first(key)) >= first_day and editable?(meal) and
+              not Extras.free?(meal) and is_nil(meal["ready"]) and
+              Tools.missing(body, recipe(meal, recipes)) != []
+          end)
+
+        {week, if(kept == plan["meals"], do: plan, else: keep_meals(plan, kept))}
+      end)
+
+    Map.put(body, "weeks", weeks)
+  end
+
   @doc "Save a vote. One star also drops the dish from pending meals, never from days before today."
   def rating(body, field, id, value, recipes, today \\ nil) do
     known = &(body["recipes"][&1] || recipes[&1])

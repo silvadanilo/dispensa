@@ -38,7 +38,8 @@ defmodule Dispensa.Invention do
     Stock,
     Stores,
     Talk,
-    Times
+    Times,
+    Tools
   }
 
   alias Dispensa.Invention.{Checks, Light, Prompt}
@@ -286,6 +287,7 @@ defmodule Dispensa.Invention do
         "seasoning" => [],
         "steps" => r["steps"],
         "minutes" => r["total"],
+        "tools" => r["tools"],
         "slots" => slots
       }
 
@@ -377,7 +379,7 @@ defmodule Dispensa.Invention do
         end
       end
 
-    {for({:ok, dish} <- checked, do: dish), for(r <- checked, is_atom(r), do: r)}
+    {for({:ok, dish} <- checked, do: dish), for(r <- checked, not match?({:ok, _}, r), do: r)}
   end
 
   # The reason of most dishes is the one to change.
@@ -399,6 +401,10 @@ defmodule Dispensa.Invention do
     do: "Per le idee ricevute manca qualcosa in casa o nei tuoi negozi."
 
   defp why(:refused, _), do: "Le idee ricevute usavano prodotti che hai escluso."
+
+  defp why({:tools, tools}, _),
+    do: "Per le idee ricevute serviva quello che non hai: #{Tools.names(tools)}."
+
   defp why(_, _), do: @unsuitable
 
   defp enough(offered, slot) do
@@ -560,7 +566,8 @@ defmodule Dispensa.Invention do
   Why a dish proposed some time ago cannot be chosen now, or nil: a vote, a shop
   or the pantry may have changed since. `:gone` when a product left the
   catalogue, `:never` for a dish voted «Mai», `:refused` when the person
-  excluded it, `:shopping` when a missing amount cannot be bought.
+  excluded it, `{:tools, ids}` for tools that this kitchen does not have,
+  `:shopping` when a missing amount cannot be bought.
   """
   def obstacle(dish, %{body: body, foods: foods, stock: stock, home: home}) do
     known = Map.take(foods, Map.keys(dish["items"]))
@@ -576,6 +583,9 @@ defmodule Dispensa.Invention do
 
       not Enum.all?(known, fn {id, food} -> allowed.(id, food, (stock[id] || 0) > 0) end) ->
         :refused
+
+      (tools = Tools.missing(body, dish)) != [] ->
+        {:tools, tools}
 
       Enum.any?(missing, &(home or Stores.stock_only?(known[&1], body["stores"]))) ->
         :shopping
@@ -859,6 +869,15 @@ defmodule Dispensa.Invention do
           line(id, food, stock[id] || 0, body)
         end
     }
+    |> Map.merge(without(body))
+  end
+
+  # Only for a kitchen that said so.
+  defp without(body) do
+    case for({id, false} <- Tools.get(body), do: Tools.name(id)) do
+      [] -> %{}
+      names -> %{strumenti_che_mancano: names}
+    end
   end
 
   defp line(id, food, have, body) do

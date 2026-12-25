@@ -22,10 +22,11 @@ defmodule DispensaWeb.InventionLive do
     Planner,
     Stock,
     Talk,
-    Times
+    Times,
+    Tools
   }
 
-  alias DispensaWeb.{Board, TodayLive}
+  alias DispensaWeb.{Board, TodayLive, ToolParts}
 
   @elsewhere "La conversazione è cambiata in un’altra scheda. Riprova."
   @late "La risposta non è arrivata. Il tuo messaggio è salvo."
@@ -168,6 +169,8 @@ defmodule DispensaWeb.InventionLive do
       else: s
   end
 
+  defp act("tool", params, s, _), do: ToolParts.answer(s, params)
+
   defp act("delete", _, s, a) do
     s = if match?({_, _}, a.busy), do: cancel_async(s, a.busy), else: s
     :ok = Invention.delete(a.scope)
@@ -194,6 +197,10 @@ defmodule DispensaWeb.InventionLive do
 
       reason = obstacle(a, dish) ->
         put_flash(s, :error, reason)
+
+      # The page asks about it first.
+      Tools.to_confirm(a.body, dish) != [] ->
+        s
 
       true ->
         choose(s, a, dish)
@@ -256,6 +263,7 @@ defmodule DispensaWeb.InventionLive do
       :never -> "Hai votato «Mai» per questo piatto."
       :gone -> "Un prodotto di questo piatto non è più nel catalogo."
       :refused -> "Questo piatto usa un prodotto che hai escluso."
+      {:tools, tools} -> "Ti manca: #{Tools.names(tools)}. Si cambia in Impostazioni."
       :shopping -> "Per questo piatto manca qualcosa in casa."
     end
   end
@@ -289,7 +297,7 @@ defmodule DispensaWeb.InventionLive do
       |> Kitchen.prune_dynamic_recipes()
 
     Board.save(s, body,
-      message: "#{slotname(a.slot)}: #{dish["name"]}.",
+      message: "#{a.current.title}: #{dish["name"]}.",
       undo: true,
       to: TodayLive.path(a.date, a.slot, a.today)
     )
@@ -417,6 +425,7 @@ defmodule DispensaWeb.InventionLive do
   attr :open, :boolean, required: true
   attr :obstacle, :string, default: nil, doc: "why it cannot be chosen now"
   attr :busy, :boolean, required: true
+  attr :ask, :list, default: [], doc: "tools to confirm before choosing it"
   attr :saved, :boolean, required: true
   attr :id, :string, default: "piatto", doc: "a saved dish may be on the page twice"
   attr :for, :string, default: nil, doc: "the meals it is for, among the saved ones"
@@ -491,8 +500,13 @@ defmodule DispensaWeb.InventionLive do
         Con questo piatto la giornata arriva a {n(@day_kcal)} kcal su {n(@day.target.kcal)}.
       </p>
       <p :if={@open && @obstacle} class="caution">{@obstacle}</p>
+      <ToolParts.tool_question
+        :if={@open and is_nil(@obstacle) and @ask != []}
+        id={"#{@id}-#{@dish["id"]}"}
+        tool={hd(@ask)}
+      />
       <button
-        :if={@open and is_nil(@obstacle)}
+        :if={@open and is_nil(@obstacle) and @ask == []}
         type="button"
         class="primary wide"
         phx-click="choose"
