@@ -32,7 +32,7 @@ defmodule Dispensa.Dishes do
         idea = if slot in ~w(lunch dinner), do: Ideas.change(base, before, items, foods)
         recipe = idea || compose(items, slot, foods, base)
         body = keep(body, recipe)
-        kept = if idea, do: Map.take(meal, ["pantry"]), else: %{}
+        kept = if idea && meal["pantry"], do: %{"pantry" => Ideas.pantry(idea)}, else: %{}
         meal = Map.merge(kept, %{"id" => recipe["id"], "items" => items, "pin" => pin})
 
         body

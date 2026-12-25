@@ -71,8 +71,8 @@ defmodule Dispensa.MenuSearchTest do
   end
 
   # A preference gives a product a turn, not a place in every redraw.
-  defp redraws(c, body) do
-    for seed <- 1..4 do
+  defp redraws(c, body, count \\ 4) do
+    for seed <- 1..count do
       week =
         body
         |> put_in(["weeks", @week], %{"meals" => %{}, "modes" => %{}, "seed" => seed})
@@ -90,8 +90,9 @@ defmodule Dispensa.MenuSearchTest do
     body = Kitchens.planned(Kitchen.initial(), %{"stores" => shops}, @today)
     refute body["ratings"][id]
 
+    # About two weeks in five have it: the book of ideas takes other turns.
     portions =
-      for {meals, known} <- redraws(c, body),
+      for {meals, known} <- redraws(c, body, 12),
           {_, meal} <- meals,
           q = Kitchen.items(meal, known)[id],
           do: q

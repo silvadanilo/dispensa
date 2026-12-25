@@ -27,20 +27,34 @@ defmodule Dispensa.IdeasTest do
     assert length(Enum.uniq_by(ideas, & &1["id"])) == length(ideas)
 
     for idea <- ideas do
-      texts = [idea["name"], idea["why"] | idea["seasoning"] ++ idea["steps"]]
+      several = Enum.filter(idea["items"], & &1["or"])
+      assert length(several) <= 1
+      choices = Enum.flat_map(several, &[&1 | &1["or"]])
+      words = Enum.flat_map(choices, &[&1["called"], &1["the"], &1["do"]])
+      texts = [idea["name"], idea["why"] | idea["seasoning"] ++ idea["steps"] ++ words]
+
+      # Every vegetable has its words, and the text has a place for them.
+      assert Enum.all?(words, &is_binary/1), idea["name"]
+      if several == [], do: refute(idea["name"] =~ "{called}")
+      assert "{do}" in idea["steps"] == (several != []), idea["name"]
+      refute Regex.match?(~r/\{(?!called\}|the\}|do\})/, Enum.join(texts, " ")), idea["name"]
+
       refute Enum.any?(texts, &Barcode.blocked?/1), idea["name"]
       assert "idea-" <> _ = idea["id"]
       assert idea["minutes"] in 5..30
       assert idea["steps"] != []
 
-      for %{"id" => id, "g" => grams} <- idea["items"] do
+      for %{"id" => id, "g" => grams} <- idea["items"] ++ choices do
         assert Planner.suggestible_food?(id, foods[id]), "#{idea["name"]}: #{id}"
         assert Bands.info(foods[id]).eligible, "#{idea["name"]}: #{id}"
         assert grams > 0
       end
 
-      items = Map.new(idea["items"], &{&1["id"], &1["g"]})
-      assert round(Planner.totals(foods, items).kcal) in 400..950, idea["name"]
+      for choice <- if(choices == [], do: [nil], else: choices) do
+        items = Map.new(idea["items"] -- several, &{&1["id"], &1["g"]})
+        items = if choice, do: Map.put(items, choice["id"], choice["g"]), else: items
+        assert round(Planner.totals(foods, items).kcal) in 400..950, idea["name"]
+      end
     end
   end
 
@@ -218,6 +232,69 @@ defmodule Dispensa.IdeasTest do
     assert Taste.recent(taste, recipe["template"], nil, 1) > 1
   end
 
+  test "who has five minutes finds ideas to put together", %{foods: foods} = ctx do
+    quick = for %{"minutes" => 5} = idea <- Ideas.all(), do: idea
+    assert length(quick) >= 12
+
+    for idea <- quick do
+      items = Map.new(idea["items"], &{&1["id"], &1["g"]})
+      totals = Planner.totals(foods, items)
+      assert round(totals.kcal) in 550..800, idea["name"]
+      assert totals.protein >= 25, idea["name"]
+      refute Enum.join(idea["steps"], " ") =~ ~r/padella|forno|less[ao]|rosola/i, idea["name"]
+    end
+
+    modes = for day <- 0..6, slot <- ~w(lunch dinner), into: %{}, do: {"#{day}-#{slot}", "5"}
+    body = body(%{"weekly_modes" => modes})
+    week = %{"meals" => %{}, "modes" => %{}, "seed" => 1}
+    body = put_in(body, ["weeks", @week], week)
+    settings = Application.fetch_env!(:dispensa, Dispensa.Menu)
+    on_exit(fn -> Application.put_env(:dispensa, Dispensa.Menu, settings) end)
+    Application.put_env(:dispensa, Dispensa.Menu, [])
+    body = Kitchen.fill_missing(body, @week, foods, ctx.recipes, @today)
+
+    ideas =
+      for {_, meal} <- Kitchen.meals(body, @week),
+          recipe = body["recipes"][meal["id"]],
+          Ideas.idea?(recipe),
+          do: recipe
+
+    assert length(ideas) >= 2
+    assert Enum.all?(ideas, &(&1["total"] <= 5))
+  end
+
+  test "a vegetable gives way to another one, in the name and in the steps", %{foods: foods} do
+    id = "idea-cotoletta-croccante-crema-cannellini-broccoli-dorati"
+    names = &(ideas(&1, foods) |> elem(0) |> get_in([id, "name"]))
+    fennel = "Cotoletta croccante con crema di cannellini e finocchi dorati"
+
+    # Fennel is in the book, and leaves only the kitchens that refuse it.
+    seeds = for seed <- 1..30, do: elem(ideas(body(), foods, %{seed: seed}), 0)[id]["name"]
+    assert fennel in seeds
+    assert Enum.any?(seeds, &(&1 =~ "broccoli"))
+
+    refused = body(%{"ratings" => %{"fr-finocchi" => 1}})
+
+    for seed <- 1..30, {_, r} <- elem(ideas(refused, foods, %{seed: seed}), 0) do
+      refute is_map_key(r["items"], "fr-finocchi")
+      refute Enum.join([r["name"] | r["steps"]], " ") =~ ~r/finocchi/
+    end
+
+    # What is at home comes first, and the arrows offer the others.
+    home = body(%{"stock" => %{"fr-finocchi" => 400}})
+    assert names.(home) == fennel
+    recipe = elem(ideas(home, foods), 0)[id]
+    opts = %{month: 1, stock: %{}, home: false}
+    others = Ideas.alternatives(recipe, recipe["items"], "fr-finocchi", body(), foods, opts)
+    assert MapSet.subset?(MapSet.new(~w(fr-broccoli fr-cavolfiore)), MapSet.new(others))
+
+    items = recipe["items"] |> Map.delete("fr-finocchi") |> Map.put("fr-broccoli", 300)
+    changed = Ideas.change(recipe, recipe["items"], items, foods)
+    assert changed["name"] =~ "broccoli dorati"
+    assert Enum.any?(changed["steps"], &(&1 =~ "Taglia i broccoli"))
+    refute Enum.join(changed["steps"], " ") =~ ~r/finocch|\{/
+  end
+
   test "with the pantry alone the seasoning is not taken for granted", ctx do
     {ideas, _} = ideas(body(), ctx.foods)
     recipe = ideas["idea-piadina-calda-cotoletta-hummus-cavolo-cappuccio-aceto"]
@@ -274,10 +351,16 @@ defmodule Dispensa.IdeasTest do
     pantry = %{"steps" => ["Se li hai, usa anche: aglio. Altrimenti saltali."]}
     body = put_in(body, ["weeks", @week, "meals", "0-dinner", "pantry"], pantry)
 
-    for {new, kept} <- [{hd(others), pantry}, {"es-154125", nil}] do
+    for {new, kept} <- [{hd(others), true}, {"es-154125", false}] do
       items = recipe["items"] |> Map.delete(polenta) |> Map.put(new, 65)
       body = Dishes.put(body, @today, "dinner", items, foods, body["recipes"])
-      assert Kitchen.meals(body, @week)["0-dinner"]["pantry"] == kept
+      meal = Kitchen.meals(body, @week)["0-dinner"]
+      assert is_map_key(meal, "pantry") == kept
+
+      if kept do
+        assert ["Se li hai, usa anche: " <> _ | steps] = meal["pantry"]["steps"]
+        assert steps == tl(body["recipes"][meal["id"]]["steps"])
+      end
     end
   end
 

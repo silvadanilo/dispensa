@@ -101,15 +101,19 @@ Ogni ingrediente di [ideas.json](../priv/ideas.json) ha un prodotto di riferimen
 
 Aromi, aceto e spezie non sono fra le scorte. La ricetta li elenca in **Ti servono anche**. Fra i piatti che si fanno solo con quello che è in casa diventano facoltativi: **Se li hai, usa anche**.
 
+Una verdura può avere delle sostitute in `or`. Ognuna porta le parole per il nome e i passaggi: `called`, `the` e `do`, che nel testo stanno al posto di `{called}`, `{the}` e `{do}`. A parità di scorte, negozi, stagione e voti la verdura cambia da un menù all’altro. Il gusto di una persona passa dai suoi voti e dagli alimenti da evitare, mai dal libro, che è di tutti.
+
+Le idee da 5 minuti si assemblano: cereali, legumi e verdure già cotti, tofu che si mangia freddo, al più il microonde o il tostapane.
+
 La ricetta salvata ha per `template` l’idea e un codice che dipende dai prodotti. Cambiare marca in **Oggi** crea un’altra ricetta della stessa idea; un alimento diverso la trasforma in un piatto a pezzi. Per aggiungere un’idea basta una riga nel file: [ideas_test.exs](../test/dispensa/ideas_test.exs) controlla prodotti, energia e parole.
 
 Medie su 16 settimane per riga, 25 dicembre 2026, con lo stesso catalogo (15.928 schede), prima e dopo il libro:
 
 | Persona di prova | Prodotti | Confezioni | Deperibili aperti | Piatti diversi su 14 | Settimana | Giorno più lontano | Proteine del giorno più basso |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| 2.450 kcal, Esselunga e Tigros | 24,9 → 28,8 | 31,8 → 33,9 | 123 → 286 g | 13,1 → 13,6 | 0,4% → 0,4% | 2,9% → 2,8% | 90% → 89% |
-| 2.100 kcal, Esselunga e Tigros | 25,1 → 27,9 | 29,4 → 31,7 | 82 → 238 g | 12,6 → 13,9 | 0,4% → 0,5% | 3,2% → 3,0% | 88% → 86% |
-| 2.450 kcal, solo Lidl | 25,4 → 28,1 | 34,2 → 34,2 | 112 → 156 g | 12,9 → 13,6 | 0,6% → 0,8% | 3,1% → 3,2% | 88% → 84% |
+| 2.450 kcal, Esselunga e Tigros | 24,9 → 28,6 | 31,8 → 35,5 | 123 → 346 g | 13,1 → 13,7 | 0,4% → 0,4% | 2,9% → 3,0% | 90% → 87% |
+| 2.100 kcal, Esselunga e Tigros | 25,1 → 27,2 | 29,4 → 30,9 | 82 → 308 g | 12,6 → 13,7 | 0,4% → 0,4% | 3,2% → 3,2% | 88% → 89% |
+| 2.450 kcal, solo Lidl | 25,4 → 27,9 | 34,2 → 33,8 | 112 → 242 g | 12,9 → 13,3 | 0,6% → 0,7% | 3,1% → 3,3% | 88% → 83% |
 
 ## Scegli un altro piatto
 
