@@ -387,6 +387,23 @@ defmodule Dispensa.HappenedTest do
     end
   end
 
+  test "a product pointed at by its code loses only the part that was written", %{ctx: ctx} do
+    ctx = put_in(ctx.body["stock"], %{"tempeh" => 600})
+    swaps = [swaps: %{0 => {"tempeh", nil}}]
+
+    for {line, left} <- [
+          {"buttato 100 g di sconosciutone", 500},
+          {"buttato metà dello sconosciutone", 300},
+          {"finito lo sconosciutone", 0}
+        ] do
+      assert %{items: [%{type: :gone, food: "tempeh", left: ^left} = item]} =
+               Happened.read(line, ctx, swaps)
+
+      at = %{date: @today, slot: nil, today: @today, foods: ctx.foods, recipes: %{}}
+      assert {:ok, %{"stock" => %{"tempeh" => ^left}}, _} = Happened.apply(ctx.body, [item], at)
+    end
+  end
+
   test "yesterday's meal can be told as skipped, and half a lunch counts for half", %{ctx: ctx} do
     sunday = Date.add(@today, -1)
     meal = %{"id" => "x", "items" => %{"tempeh" => 150, "riso" => 80}}

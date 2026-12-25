@@ -131,7 +131,8 @@ defmodule Dispensa.Happened do
     with {id, qty} <- (swaps || %{})[n], %{} = food <- ctx.foods[id] do
       case item[:mode] || item.type do
         :bought -> %{type: :bought, food: id, name: name(food), qty: qty}
-        type when type in [:list, :gone] -> %{type: type, food: id, name: name(food)}
+        :gone -> item |> Map.get(:clause, "") |> without_code() |> removed(food, ctx)
+        :list -> %{type: :list, food: id, name: name(food)}
         _ -> food |> from_label(nil, qty) |> outside_home(ctx)
       end
       |> Map.merge(Map.take(item, [:n, :clause]))
