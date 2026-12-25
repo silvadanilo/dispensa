@@ -8,7 +8,8 @@ defmodule DispensaWeb.DishSheet do
   import DispensaWeb.Parts
   import DispensaWeb.MealParts, only: [home_switch: 1]
   import DispensaWeb.DiscoverSheet, only: [intents: 1]
-  alias Dispensa.{Bands, Ideas, Offers, Pieces, Planner, Times}
+  alias Dispensa.{Bands, Ideas, Offers, Pieces, Planner, Times, Trials}
+  alias DispensaWeb.TrialParts
 
   @first %{saved: 3, home: 6, longer: 3, shop: 6, book: 6}
   @more 12
@@ -26,6 +27,8 @@ defmodule DispensaWeb.DishSheet do
   name of the dish that the meal already has.
   """
   def rows(offers, body, foods, stock, now) do
+    tried = Trials.latest(body)
+
     Map.new(offers, fn {list, ideas} ->
       {list,
        for %{meal: meal, recipe: recipe} <- ideas do
@@ -41,6 +44,8 @@ defmodule DispensaWeb.DishSheet do
            minutes: recipe["total"],
            hands: Times.needed(recipe),
            easy: Times.easy?(recipe),
+           stated: recipe["stated"],
+           last: with(%{} = trial <- tried[recipe["id"]], do: TrialParts.summary(trial)),
            now: recipe["name"] == now,
            buy: for(id <- Offers.lacking(items, stock), do: product(foods[id])),
            vote: vote(Ideas.vote(body, recipe))
@@ -165,6 +170,7 @@ defmodule DispensaWeb.DishSheet do
             <span class="text">
               <b>{row.name}</b>
               <small>{detail(row, if(list != :longer, do: @limit))}</small>
+              <small :if={row.last not in [nil, ""]}>L’altra volta: {row.last}</small>
               <small :if={row.buy != []} class="buy">Da comprare: {Enum.join(row.buy, ", ")}</small>
             </span>
           </button>
@@ -204,6 +210,7 @@ defmodule DispensaWeb.DishSheet do
       cond do
         is_nil(row.minutes) -> nil
         limit && row.hands > limit -> "#{minutes(row.minutes)} min e ne hai #{limit}"
+        row.stated -> "#{minutes(row.minutes)} min come l’altra volta"
         row.easy -> "#{minutes(row.minutes)} min, quasi tutti di cottura"
         true -> "#{minutes(row.minutes)} min"
       end

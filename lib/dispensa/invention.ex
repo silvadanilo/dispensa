@@ -40,7 +40,8 @@ defmodule Dispensa.Invention do
     Stores,
     Talk,
     Times,
-    Tools
+    Tools,
+    Trials
   }
 
   alias Dispensa.DynamicRecipes.Pantry
@@ -168,7 +169,7 @@ defmodule Dispensa.Invention do
   """
   def save_recipe(body, recipe, why, today) do
     if complete?(recipe) do
-      kept = Map.drop(recipe, ~w(fit proposed saved why style))
+      kept = recipe |> Trials.untimed() |> Map.drop(~w(fit proposed saved why style))
       why = if valid_text?(why, 400), do: why
 
       mark(body, recipe["id"], today, %{"why" => why, "slots" => recipe["slots"]}, fn body ->
@@ -268,12 +269,13 @@ defmodule Dispensa.Invention do
     {recipes, Map.new(chosen, fn {id, _, v} -> {id, v} end)}
   end
 
+  @doc "Whether the assistant invented this dish for the person."
+  def invented?(%{"invented" => true}), do: true
+
   # The dishes chosen before there was a mark have steps and both main meals,
   # those composed by hand have neither.
-  defp invented?(%{"invented" => true}), do: true
-
-  defp invented?(%{"mode" => "manual", "slots" => @main, "steps" => [_ | _]}), do: true
-  defp invented?(_), do: false
+  def invented?(%{"mode" => "manual", "slots" => @main, "steps" => [_ | _]}), do: true
+  def invented?(_), do: false
 
   @doc """
   The saved recipes as dishes to show, the last saved first. With a slot, only
