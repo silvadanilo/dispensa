@@ -156,6 +156,23 @@ defmodule Dispensa.IdeasTest do
     assert Enum.sort(polentas.(500, %{})) == Enum.sort([coop, bought])
   end
 
+  test "a food to avoid counts in the seasoning and the directions too", %{foods: foods} do
+    ragu = "idea-pasta-ragu-soia"
+    {ideas, _} = ideas(body(), foods)
+    assert recipe = ideas[ragu]
+    assert Kitchen.available?(body(), recipe, foods)
+
+    body = put_in(body(), ["plan", "avoid"], ["alloro"])
+    {left, _} = ideas(body, foods)
+    assert Map.keys(ideas) -- Map.keys(left) == [ragu]
+    # The archived one cannot be found by name either.
+    refute Kitchen.available?(body, recipe, foods)
+
+    {left, _} = ideas(put_in(body(), ["plan", "avoid"], ["aglio"]), foods)
+    assert map_size(left) > 0
+    for {_, r} <- left, do: refute(Enum.join(r["steps"], " ") =~ ~r/\baglio\b/)
+  end
+
   test "with the pantry alone the seasoning is not taken for granted", ctx do
     {ideas, _} = ideas(body(), ctx.foods)
     recipe = ideas["idea-piadina-calda-cotoletta-hummus-cavolo-cappuccio-aceto"]

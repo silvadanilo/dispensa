@@ -97,7 +97,7 @@ In una seconda prova, per 12 settimane consecutive dall’11 gennaio 2027, ogni 
 
 ## Il libro delle idee
 
-Ogni ingrediente di [ideas.json](../priv/ideas.json) ha un prodotto di riferimento (`id`), i grammi (`g`) e, se serve, le parole che il nome di un sostituto deve contenere (`like`) e i ruoli ammessi (`roles`). Un sostituto ha la stessa famiglia e lo stesso ruolo. Vengono prima quello che è in casa, i negozi preferiti, la stagione, i voti, il prodotto del libro. Un prodotto con negozio «Altro» entra solo se è in casa. Restano validi i voti «Mai», gli alimenti da evitare, **Solo questi negozi** e il controllo vegano. Un «Mai» a un’idea vale con qualsiasi marca.
+Ogni ingrediente di [ideas.json](../priv/ideas.json) ha un prodotto di riferimento (`id`), i grammi (`g`) e, se serve, le parole che il nome di un sostituto deve contenere (`like`) e i ruoli ammessi (`roles`). Un sostituto ha la stessa famiglia e lo stesso ruolo. Vengono prima quello che è in casa, i negozi preferiti, la stagione, i voti, il prodotto del libro. Un prodotto con negozio «Altro» entra solo se è in casa. Restano validi i voti «Mai», gli alimenti da evitare, **Solo questi negozi** e il controllo vegano. Un «Mai» a un’idea vale con qualsiasi marca. Gli alimenti da evitare si cercano anche negli aromi e nel procedimento.
 
 Aromi, aceto e spezie non sono fra le scorte. La ricetta li elenca in **Ti servono anche**. Fra i piatti che si fanno solo con quello che è in casa diventano facoltativi: **Se li hai, usa anche**.
 

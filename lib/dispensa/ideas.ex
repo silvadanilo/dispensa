@@ -61,6 +61,7 @@ defmodule Dispensa.Ideas do
     recipes =
       for idea <- all(),
           votes[idea["id"]] != 1,
+          not avoided?(idea, body),
           items <- fillings(idea["items"], kitchen),
           do: {idea |> recipe(items) |> at_home(idea, kitchen), votes[idea["id"]]}
 
@@ -68,8 +69,21 @@ defmodule Dispensa.Ideas do
      for({r, vote} <- recipes, vote, into: %{}, do: {r["id"], vote})}
   end
 
-  @doc "Whether the person refused the idea of this recipe, with any brands."
-  def refused?(body, recipe), do: idea?(recipe) and votes(body)[recipe["template"]] == 1
+  @doc """
+  Whether the person refused the idea of this recipe, with any brands, or avoids
+  something in its directions.
+  """
+  def refused?(body, recipe) do
+    idea?(recipe) and (votes(body)[recipe["template"]] == 1 or avoided?(recipe, body))
+  end
+
+  # Garlic and spices are in the directions, not among the products.
+  defp avoided?(idea, body) do
+    Plan.mentions?(
+      [idea["name"] | (idea["seasoning"] || []) ++ idea["steps"]],
+      body["plan"]["avoid"]
+    )
+  end
 
   @doc """
   The same idea with one product in the place of another of the same kind, or nil
