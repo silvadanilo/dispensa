@@ -54,8 +54,14 @@ defmodule Dispensa.DiscoveryTest do
       refute ArchiveRecovery.animal?(food["ingredients"]), "Animal ingredient in #{id}"
     end
 
-    for {id, food} <- others, key <- ~w(name ingredients) do
-      refute Barcode.blocked?(food[key]), "Conflicting vegan evidence for #{id} in #{key}"
+    for {id, food} <- others do
+      refute Barcode.blocked?(food["ingredients"]), "Conflicting ingredients for #{id}"
+      refute Barcode.blocked_name?(food), "Conflicting sales name for #{id}"
+
+      if Barcode.blocked?(food["name"]) do
+        assert food["off_vegan_tag"] and food["archive"]
+        refute ArchiveRecovery.animal?(food["ingredients"])
+      end
     end
 
     for f <- rows do

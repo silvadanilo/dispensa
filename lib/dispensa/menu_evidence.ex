@@ -1,0 +1,309 @@
+defmodule Dispensa.MenuEvidence do
+  @moduledoc """
+  Public OFF categories are hints about the form of a food, never proof
+  of vegan suitability. Bind the December extract to the exact card.
+  """
+
+  def enrich(%{"archive" => true, "barcode" => code, "name" => name} = f) when is_binary(code) do
+    case tags()[code] do
+      [^name, vegan, categories] ->
+        f
+        |> Map.put("off_vegan_tag", vegan)
+        |> Map.put("off_categories", Enum.uniq(categories ++ (f["off_categories"] || [])))
+
+      _ ->
+        f
+    end
+  end
+
+  def enrich(f), do: f
+
+  defp tags do
+    key = {__MODULE__, :tags}
+
+    :persistent_term.get(key, nil) ||
+      (
+        data =
+          Application.app_dir(:dispensa, "priv/discovery/menu_tags.json")
+          |> File.read!()
+          |> Jason.decode!()
+
+        :persistent_term.put(key, data)
+        data
+      )
+  end
+
+  defp has?(tags, names), do: Enum.any?(names, &MapSet.member?(tags, "en:" <> &1))
+
+  # OFF hierarchies include broad parents (e.g. dough under pastries).
+  # Recheck the specific form before offering a ready-to-eat serving.
+  def refine(roles, %{"off_vegan_tag" => _} = f, n, t, tags) do
+    role =
+      case roles do
+        [{r, _} | _] -> r
+        [] -> nil
+      end
+
+    cond do
+      has?(tags, ~w(baby-foods dietary-supplements energy-drinks alcoholic-beverages)) or
+          n =~ ~r/\d+ mois|energy drink|monster energy/ ->
+        []
+
+      n =~
+          ~r/\b(?:bris[eè]|sfoglia\b|sfogliata\b|sfogliatissima|vol au vent|bougatsa|cheescake|pasta fillo|pizza classica|saltimbocca|tigelle)/ ->
+        []
+
+      role == :pastry and n =~ ~r/preparato|impasto|basi per/ ->
+        []
+
+      role == :ice_cream and
+          not (n =~ ~r/gelat|helado|sorbett|ice cream|ghiacciol/ or
+                   has?(tags, ~w(ice-creams sorbets ice-pops))) ->
+        []
+
+      role == :ready_soup and (n =~ ~r/surgel/ or has?(tags, ~w(frozen-foods))) ->
+        []
+
+      role == :bread and n =~ ~r/semmelbrösel|pan ?grattato/ ->
+        [crumbs: "pangrattato"]
+
+      role == :bread and n =~ ~r/tramezzin.*tofu|farcit|con hummus/ ->
+        []
+
+      role == :bread and n =~ ~r/freselle|friselle/ ->
+        [frisella: "friselle"]
+
+      role == :bread and
+          n =~
+            ~r/griss|gressin|knusper|tostadas|croutons|torinesi|guttiau|tyčinky|kritsini|pangrì/ ->
+        [crackers: "salatini"]
+
+      role == :bread and n =~ ~r/gran ?fett/ ->
+        [rusks: "fette biscottate"]
+
+      role == :bread and f["kcal"] > 370 ->
+        []
+
+      role == :patty and n =~ ~r/salsicc|sausage|wurst|párky|sticks|fillet/ ->
+        [strips: "secondo vegetale a pezzi"]
+
+      role == :sandwich_slice and n =~ ~r/dried|essiccat/ ->
+        [dried_fruit: "frutta essiccata"]
+
+      role == :candy and n =~ ~r/palmine|ventagli|sfogliatine|fregolotta|mostaccioli|margheritine/ ->
+        [cookies: "biscotti"]
+
+      role == :candy and n =~ ~r/puffs/ ->
+        [chips: "snack croccante"]
+
+      role == :candy and
+          (n =~ ~r/variegato|soia e cacao|assortiment/ or has?(tags, ~w(frozen-foods))) ->
+        []
+
+      role == :candy and n =~ ~r/zenzero|scorzette/ ->
+        [dried_fruit: "frutta candita"]
+
+      role in [:pasta, :dry_grain] and n =~ ~r/лазан|nudeln|soba|scoppiati/ ->
+        []
+
+      role == :dry_grain and n =~ ~r/sesam/ ->
+        [seeds: "sesamo"]
+
+      role == :pasta and n =~ ~r/puntine|stellin|tubetti/ ->
+        [small_pasta: "pastina"]
+
+      role == :crackers and n =~ ~r/polvere|farina di arachidi/ ->
+        []
+
+      role == :crackers and n =~ ~r/pestki dyni/ ->
+        [seeds: "semi di zucca"]
+
+      role == :crackers and f["fat"] > 36 ->
+        [savory_nuts: "snack salato"]
+
+      role == :sauce and n =~ ~r/ke[t]?chup/ ->
+        [ketchup: "ketchup"]
+
+      role == :sauce and n =~ ~r/pappa al pomodoro/ ->
+        []
+
+      role == :seasoned_vegetable and
+          (n =~ ~r/tomate|dattorino|pizzutello|pelato|polpa fine/ or
+             has?(tags, ~w(canned-tomatoes tomato-purees))) ->
+        [sauce: "pomodoro"]
+
+      role == :seasoned_vegetable and n =~ ~r/mais|sweetcorn/ ->
+        [corn: "mais"]
+
+      role == :pickled and n =~ ~r/oliv/ ->
+        [olives: "olive"]
+
+      role == :nuts and n =~ ~r/croccante/ ->
+        [trail_mix: "croccante"]
+
+      role == nil and n =~ ~r/insalata mista|insalata.*fantasia|julienne|insalat.*orto/ and
+        t =~ ~r/radicchio|indivia|cicoria/ and f["unit"] == "g" ->
+        [salad: "insalata"]
+
+      role == nil and n =~ ~r/^bevanda.*miglio/ and f["unit"] == "ml" and f["kcal"] < 100 ->
+        [drink: "miglio"]
+
+      role == nil and n =~ ~r/peperoncini.*macinati/ and f["unit"] == "g" ->
+        [spice: "peperoncino"]
+
+      n =~ ~r/^(pesche|ananas|mango|albicocche)/ and
+        t =~ ~r/sciropp|acqua.*zucchero/ and not (n =~ ~r/essiccat/) and f["unit"] == "g" ->
+        [fruit: "frutta sgocciolata"]
+
+      true ->
+        roles
+    end
+  end
+
+  def refine(roles, _, _, _, _), do: roles
+
+  def classify(%{"unit" => "ml", "kcal" => e}, n, t, tags) do
+    cond do
+      n =~ ~r/sciropp|estratto|concentrato|energ|integra|sport|diluire|alcool|aperitiv|polvere/ ->
+        []
+
+      has?(tags, ~w(fruit-juices fruit-nectars smoothies orange-juices multi-fruit-juices)) and
+          e <= 110 ->
+        [fruit_juice: "succo di frutta"]
+
+      has?(tags, ~w(soft-drinks carbonated-drinks sodas colas sweetened-beverages iced-teas)) and
+          e < 90 ->
+        [beverage: "bibita"]
+
+      has?(tags, ~w(plant-milks oat-based-drinks soy-milks)) and e < 100 and
+          t =~ ~r/avena|mandorl|soia|soja|oat|rice/ ->
+        [drink: "origine vegetale"]
+
+      has?(tags, ~w(olive-oils extra-virgin-olive-oils sunflower-oils)) and e > 650 ->
+        [oil: "olio"]
+
+      has?(tags, ~w(vinegars balsamic-vinegars)) ->
+        [vinegar: "aceto"]
+
+      true ->
+        []
+    end
+  end
+
+  def classify(%{"unit" => "g", "kcal" => e}, n, t, tags) do
+    cond do
+      n =~
+          ~r/baby|infanzia|omogeneizz|primi mesi|integrator|lievito|lassativ|gomma da masticare|chewing|da diluire|microonde/ ->
+        []
+
+      has?(tags, ~w(baby-foods dietary-supplements chewing-gum alcoholic-beverages)) ->
+        []
+
+      has?(tags, ~w(frozen-foods)) and
+        n =~ ~r/edamame|piselli|fagiolini|carote|zucchin|broccoli|spinaci/ and e < 150 ->
+        [frozen_vegetable: "verdure miste"]
+
+      has?(tags, ~w(frozen-foods)) ->
+        []
+
+      has?(tags, ~w(biscuits cookies chocolate-biscuits shortbread small-biscuits)) and e >= 250 ->
+        [cookies: "biscotti"]
+
+      has?(tags, ~w(dark-chocolates chocolates chocolate-candies)) and e > 350 and
+          not (n =~ ~r/crema|bevanda|spalmabil|preparato/) ->
+        [chocolate: "cioccolato"]
+
+      has?(tags, ~w(cakes viennoiseries sweet-pastries-and-pies muffins)) and e >= 200 and
+          not (n =~ ~r/preparato|impasto|basi|mix/) ->
+        [pastry: "dolce da forno"]
+
+      has?(tags, ~w(candies gummi-candies lollipops confectioneries)) and e > 120 and
+          not (n =~ ~r/gum|confettura|sciropp|cioccolato/) ->
+        [candy: "caramelle"]
+
+      has?(tags, ~w(vegetal-yogurts plant-based-yogurts soy-yogurts)) and e < 185 ->
+        [yogurt: "yogurt vegetale"]
+
+      has?(tags, ~w(soy-desserts plant-based-desserts)) and e < 200 ->
+        [plant_dessert: "dessert vegetale"]
+
+      has?(tags, ~w(potato-crisps crisps potato-chips tortilla-chips puffed-snacks)) and e > 300 ->
+        [chips: "snack croccante"]
+
+      has?(tags, ~w(popcorn)) and e > 375 and t =~ ~r/olio|grasso/ ->
+        [chips: "popcorn"]
+
+      has?(
+        tags,
+        ~w(breadsticks crackers-appetizers crackers salty-snacks pretzels rusks crispbreads)
+      ) and e > 275 ->
+        [crackers: "salatini"]
+
+      has?(tags, ~w(rice-cakes puffed-corn-cakes puffed-rice-cakes puffed-cereal-cakes)) ->
+        [cakes: "gallette"]
+
+      has?(tags, ~w(breads sliced-breads sandwich-breads)) and e > 145 and
+          not (n =~ ~r/preparato|mix|impasto|pane gratt|precott|cuocere|tortilla|tramezzino con/) ->
+        [bread: "pane"]
+
+      has?(tags, ~w(jams fruit-spreads marmalades)) ->
+        [jam: "confettura"]
+
+      has?(tags, ~w(peanut-butters nut-butters hazelnut-butters)) and e > 390 ->
+        [nut_spread: "crema di frutta a guscio"]
+
+      has?(tags, ~w(breakfast-cereals mueslis granolas)) and e > 220 and
+          not (n =~ ~r/preparato|porridge|farina/) ->
+        [cereal: "cereali"]
+
+      has?(tags, ~w(cereal-bars fruit-bars protein-bars)) and e > 200 ->
+        [bar: "barretta"]
+
+      has?(tags, ~w(dried-fruits dried-apricots raisins dried-figs prunes)) and e > 140 and
+          not (n =~ ~r/farin|polvere|mix|guscio/) ->
+        [dried_fruit: "frutta essiccata"]
+
+      has?(tags, ~w(fresh-fruits apples oranges pears kiwis clementines)) and e < 120 and
+          not (n =~ ~r/sciropp|succo|purea|frullato|limon|cocco/) ->
+        [fruit: "frutta fresca"]
+
+      has?(tags, ~w(leaf-salads lettuces lamb-s-lettuces)) and e < 40 ->
+        [salad: "insalata"]
+
+      has?(tags, ~w(canned-mushrooms canned-vegetables)) and e < 135 and
+          not (n =~ ~r/legum|fagiol|ceci|lenticch|pomodor|olive/) ->
+        [seasoned_vegetable: "verdure in conserva"]
+
+      has?(tags, ~w(tomato-pastes)) ->
+        [tomato_paste: "concentrato di pomodoro"]
+
+      has?(tags, ~w(tomato-sauces canned-tomatoes tomato-purees)) ->
+        [sauce: "pomodoro"]
+
+      has?(tags, ~w(pickles pickled-vegetables)) ->
+        [pickled: "sottaceti"]
+
+      has?(tags, ~w(vegetarian-sausages vegan-patties)) and e < 320 ->
+        [patty: "secondo vegetale"]
+
+      has?(tags, ~w(dry-pastas pastas)) and e >= 285 and e < 410 and
+          not (n =~ ~r/lasagn|cannellon|noodle|precott|pront|ripiena|sfoglia|brodo|istant|mix/) ->
+        [pasta: "pasta"]
+
+      has?(tags, ~w(canned-legumes canned-lentils canned-chickpeas canned-beans)) and e < 180 ->
+        [legume: "legumi cotti"]
+
+      has?(tags, ~w(hummus houmous)) ->
+        [hummus: "hummus"]
+
+      has?(tags, ~w(plant-based-pates vegetable-spreads)) and
+          not (n =~ ~r/dolc|cacao|tartufo|pesto/) ->
+        [savory_spread: "crema vegetale"]
+
+      true ->
+        []
+    end
+  end
+
+  def classify(_, _, _, _), do: []
+end

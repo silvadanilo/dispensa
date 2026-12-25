@@ -109,7 +109,7 @@ defmodule VerifyOff do
     slots =
       cond do
         Plates.role?(i.role) -> ~w(dinner lunch snack breakfast)
-        i.role in Breakfasts.roles() and i.band == "C" -> ~w(snack breakfast dinner lunch)
+        i.role in Breakfasts.roles() and i.band in ~w(C D) -> ~w(snack breakfast dinner lunch)
         i.role in Breakfasts.roles() -> ~w(breakfast snack dinner lunch)
         true -> ~w(dinner lunch breakfast snack)
       end
@@ -179,6 +179,12 @@ defmodule VerifyOff do
     ready_soup: {130, 620},
     candy: {2, 20},
     bar: {10, 90},
+    grated: {4, 25},
+    egg_mix: {15, 60},
+    margarine: {3, 25},
+    pastry: {15, 120},
+    melting_slice: {15, 95},
+    miso: {3, 25},
     popping: {12, 40}
   }
   defp sensible?(f, q) do

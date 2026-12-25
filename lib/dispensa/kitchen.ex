@@ -785,13 +785,14 @@ defmodule Dispensa.Kitchen do
     usable =
       if home, do: Map.filter(foods, fn {id, _} -> (opts.stock[id] || 0) > 0 end), else: foods
 
-    expand =
-      Map.merge(opts, %{skip: Breakfasts.replaces(), use_food: single(opts[:must])})
+    # A requested dessert is added after the main dish has been selected.
+    must = Enum.reject(opts[:must] || [], &Dispensa.Desserts.requested?(usable, [&1]))
+    expand = Map.merge(opts, %{skip: Breakfasts.replaces(), use_food: single(must)})
 
     recipes =
       recipes
       |> DynamicRecipes.expand(foods, body, home, expand)
-      |> Map.merge(Breakfasts.candidates(usable, opts))
+      |> Breakfasts.complete(usable, opts)
 
     # The dishes invented with the assistant that the person wants again.
     {invented, votes} = Invention.liked(body)

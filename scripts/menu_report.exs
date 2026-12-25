@@ -1,4 +1,4 @@
-# Compare two --all runs over exactly the same public products. The CSV
+# Compare two --all runs including an optional new lot. The CSV
 # contains the first failing gate, independent overlaps and suggested work.
 defmodule MenuReport do
   alias Dispensa.{Kitchen, MenuForms}
@@ -132,6 +132,7 @@ defmodule MenuReport do
 
   defp previous(f, b) do
     cond do
+      b["added"] -> "assente"
       b["dish"] -> "pasto"
       b["manual"] -> "manual_only"
       b["eligible"] -> "idoneo senza proposta"
@@ -158,7 +159,7 @@ defmodule MenuReport do
     flags =
       for {flag, true} <- [
             manual_only: b["manual"],
-            unclassified: !b["eligible"] and !b["role_without_flag"],
+            unclassified: !b["added"] and !b["eligible"] and !b["role_without_flag"],
             ingredients_gate: b["ingredients_pass"] == false,
             manual_with_role: b["manual"] && b["role_without_flag"] != nil,
             no_meal: b["eligible"] and !b["dish"],
@@ -178,7 +179,12 @@ defmodule MenuReport do
 
     %{
       id: f["id"],
-      lot: if(a["new"], do: "nuovo", else: "precedente"),
+      lot:
+        cond do
+          b["added"] -> "SpesaVeg"
+          a["new"] -> "nuovo"
+          true -> "precedente"
+        end,
       previous: old,
       flags: flags,
       why: why,
@@ -198,7 +204,17 @@ defmodule MenuReport do
         a["dish"]["name"],
         a["dish"]["amount"],
         reason,
-        fix
+        fix,
+        "",
+        Enum.join(f["off_categories"] || [], " | "),
+        case f["off_vegan_tag"] do
+          true -> "presente"
+          false -> "assente"
+          _ -> ""
+        end,
+        f["ingredients"],
+        f["pack"],
+        f["weight_basis"]
       ]
     }
   end
@@ -216,7 +232,7 @@ defmodule MenuReport do
       IO.binwrite(out, [
         "\uFEFF",
         line(
-          ~w(catalogo prima indicatori dopo cause id ean prodotto marca negozio unita fonte evidenza note ruolo occasione piatto dose motivo soluzione)
+          ~w(catalogo prima indicatori dopo cause id ean prodotto marca negozio unita fonte evidenza note ruolo occasione piatto dose motivo soluzione commento categorie_off tag_vegano_off ingredienti formato_utilizzabile base_peso)
         )
       ])
 
@@ -236,9 +252,22 @@ defmodule MenuReport do
 
   def run([before, result, prefix]) do
     foods = Kitchen.catalog("catalog")
-    b = read(before, foods)
+    baseline = File.stream!(before) |> Enum.map(&Jason.decode!(&1)["id"])
+    b = read(before, Map.take(foods, baseline))
+    additions = Jason.decode!(File.read!("priv/products/spesaveg.json")) |> MapSet.new(& &1["id"])
+    added = MapSet.difference(MapSet.new(Map.keys(foods)), MapSet.new(baseline))
+    true = MapSet.size(added) == 0 or added == additions
     a = read(result, foods)
-    rows = for {id, f} <- Enum.sort(foods), do: row(f, Map.fetch!(b, id), Map.fetch!(a, id))
+
+    rows =
+      for {id, f} <- Enum.sort(foods),
+          do:
+            row(
+              f,
+              Map.get(b, id, %{"added" => true, "eligible" => false, "new" => false}),
+              Map.fetch!(a, id)
+            )
+
     missing = Enum.reject(rows, & &1.ok)
     export(prefix <> "-tutti.csv", rows)
     export(prefix <> "-esclusi.csv", missing)
@@ -247,7 +276,7 @@ defmodule MenuReport do
     IO.inspect(Enum.frequencies_by(missing, & &1.why), label: "Intersezioni residue")
 
     IO.inspect(
-      Enum.reject(rows, &(&1.previous == "pasto"))
+      Enum.reject(rows, &(&1.previous in ["pasto", "assente"]))
       |> Enum.flat_map(& &1.flags)
       |> Enum.frequencies(),
       label: "Indicatori iniziali sovrapposti"

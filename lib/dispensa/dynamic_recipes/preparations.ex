@@ -4,6 +4,48 @@ defmodule Dispensa.DynamicRecipes.Preparations do
   Amounts refer to the product as measured before following the steps.
   """
   @recipes [
+    {"strapazzato-vegetale", 9, 15, [egg_mix: 30, bread: 80, tomato: 140, oil: 7],
+     "Strapazzato di lenticchie con pane e pomodori",
+     [
+       "Pesa il preparato a secco e stemperalo con la quantità di acqua fredda indicata sulla busta. Monta con la frusta fino a eliminare i grumi.",
+       "Scalda l’olio in padella, versa il composto e mescola fino a completa cottura secondo etichetta. Accompagna con pane tostato e pomodori lavati e affettati."
+     ]},
+    {"pasta-grattugiato", 9, 22, [pasta: 85, sauce: 120, grated: 10, oil: 6],
+     "Pasta al pomodoro con grattugiato vegetale",
+     [
+       "Scalda il pomodoro con l’olio. Lessa la pasta secondo la confezione, scolala e saltala nel sugo.",
+       "Se il condimento vegetale è in pezzi, grattugialo. Aggiungilo sulla pasta al momento di servire."
+     ]},
+    {"crostoni-filanti", 8, 15, [melting_slice: 50, bread: 100, tomato: 120, oil: 5],
+     "Crostoni filanti al pomodoro",
+     [
+       "Lava i pomodori, tagliali e distribuiscili sul pane con un filo d’olio. Copri con il filante vegetale a fettine.",
+       "Scalda in forno o in padella con il coperchio finché il pane è croccante e il filante è ben caldo. Segui i tempi in etichetta."
+     ]},
+    {"piada-cremosa", 7, 10, [soft_cheese: 50, wrap: 100, salad: 55, tomato: 85],
+     "Piadina con crema vegetale e insalata",
+     [
+       "Lava i pomodori e l’insalata. Affetta i pomodori e asciuga le foglie.",
+       "Scalda la piadina su entrambi i lati, spalma la crema vegetale o sbriciolala se compatta. Farcisci con le verdure e arrotola."
+     ]},
+    {"ragu-macinato", 12, 35, [plant_mince: 110, pasta: 80, sauce: 150, oil: 6],
+     "Pasta al ragù di macinato vegetale",
+     [
+       "Rosola il macinato nell’olio, sgranandolo. Unisci il pomodoro e porta a completa cottura secondo confezione.",
+       "Lessa la pasta, scolala e falla insaporire nel ragù."
+     ]},
+    {"miso-tofu", 10, 20, [miso: 10, tofu: 130, carrot: 100, bread: 80],
+     "Zuppa di miso, tofu e carote con crostini",
+     [
+       "Taglia la carota lavata a fettine e il tofu a cubetti. Fai sobbollire in 300 ml d’acqua finché le carote sono tenere. Tosta il pane a dadini.",
+       "A fuoco spento stempera il miso in poco brodo, uniscilo alla zuppa e servi con i crostini."
+     ]},
+    {"patate-mantecate", 12, 45, [margarine: 10, potatoes: 270, legume: 170],
+     "Patate schiacciate con legumi caldi",
+     [
+       "Lava, pela e taglia le patate, poi lessale finché tenere. Tieni da parte un po’ di acqua di cottura.",
+       "Schiacciale con la margarina vegetale e poca acqua calda. Scola, risciacqua e scalda i legumi già cotti e servili sulle patate."
+     ]},
     {"brodo-vegetale", 8, 25, [broth: 300, small_pasta: 60, legume: 150, oil: 5],
      "Pastina in brodo vegetale con legumi",
      [

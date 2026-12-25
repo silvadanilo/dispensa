@@ -615,6 +615,9 @@ defmodule Dispensa.Discovery.ArchiveRecovery do
   # Only the offline, revision-matched ingredient review allows generic flavourings
   # and variable-origin emulsifiers. A review is never itself a vegan label.
   @plant_basis ~r/\b(?:farin[ae]|frumento|grano|semol[ao]|mais|ris[oa]|orzo|avena|cereali|soia|soja|tofu|tempeh|legumi|ceci|lenticchie|fagioli|piselli|verdure|ortaggi|pomodor[oi]|patat[ae]|olio di (?:palma|girasole|semi|oliva)|olive|frutta|mela|mele|pera|pere|pesca|aranc[ie]\w*|limon[ei]|nocciole|mandorl[ae]|cacao|arachidi|sesamo|semi|uva|cocco|wheat|flour|oats|soy|rice|potatoes|farine|blé|maïs|riz|weizenmehl|reis|vegetale)\b/iu
+  # Additional plants often found in ready salads, preserves and drinks.
+  # Only for a second, positive ingredient review by SpesaVeg at the same GTIN.
+  @produce_basis ~r/\b(?:cicoria|indivia|radicchio|zucca|carote|cipoll\w*|rape|rapa|peperon\w*|cetriol\w*|capperi|mirtill\w*|fagiolini|bergamotto|cedro|canna|marron[ie]|fichi|chinotto|mandarini|fragole|amarene|albicocc\w*|ananas|ciliegie|datteri|clementine|pannocchiette|menta|zenzero|sambuco|olio extra vergine di oliva)\b/iu
   @remaining_doubts ~r/\b(?:vitamin[ae]?\s*d3?|colecalciferolo|lanolin\w*|enzim\w*|mieli|polline|coadiuvant\w*|grassi animali|olio di pesce|collagen\w*|animal fat|milchzucker|kumelk|insett\w*|acheta|tenebrio)\b/iu
   defp vegan(name, brand, texts, raw, words, photo, opts) do
     labels = List.wrap(raw["labels_tags"])
@@ -658,10 +661,13 @@ defmodule Dispensa.Discovery.ArchiveRecovery do
       flagged ->
         {:error, :animal_allergen}
 
-      Keyword.get(opts, :reviewed_panel) == true and texts != [] and
+      (Keyword.get(opts, :reviewed_panel) == true or Keyword.get(opts, :spesaveg) == true) and
+        texts != [] and
         hd(texts) == tidy(raw["ingredients_text"]) and
         not Enum.any?(texts, &Regex.match?(@remaining_doubts, core(&1))) and
-          (claimed or Enum.any?(texts, &Regex.match?(@plant_basis, core(&1)))) ->
+          (claimed or Enum.any?(texts, &Regex.match?(@plant_basis, core(&1))) or
+             (Keyword.get(opts, :spesaveg) == true and
+                Regex.match?(@produce_basis, core(hd(texts))))) ->
         {:ok, %{"evidence" => "ingredients"}, [:reviewed_panel], []}
 
       texts != [] ->

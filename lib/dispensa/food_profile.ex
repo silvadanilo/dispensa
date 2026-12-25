@@ -43,6 +43,7 @@ defmodule Dispensa.FoodProfile do
   }
   @dry ~w(soak_soup dry_soup risotto cornmeal dry_beans dry_grain pasta rice dry_lentils split_lentils dry_split_pulses)a
   @snacks %{
+    pastry: 50,
     silken: 150,
     powder: 20,
     maple: 10,
@@ -132,15 +133,43 @@ defmodule Dispensa.FoodProfile do
 
   defp method(role) do
     cond do
-      role in [:infusion, :coffee, :soluble] -> :brew
-      role in [:pizza_base, :pizza_dough, :pastry_dough, :bake_sweet, :oven_potatoes] -> :oven
-      role in [:dry_beans, :soak_soup] -> :soak
-      role in @dry -> :boil
-      role in [:legume, :pulse] -> :drain
-      role in [:ready_soup, :warm_rice] -> :heat
-      role in [:tempeh, :patty, :strips, :tofu, :flour, :cook_veg, :patty_mix] -> :pan
-      role in [:bread, :fresh_fruit, :tomato] or is_map_key(@snacks, role) -> :ready
-      true -> nil
+      role in [:infusion, :coffee, :soluble] ->
+        :brew
+
+      role in [:pizza_base, :pizza_dough, :pastry_dough, :bake_sweet, :oven_potatoes] ->
+        :oven
+
+      role in [:dry_beans, :soak_soup] ->
+        :soak
+
+      role in @dry ->
+        :boil
+
+      role in [:legume, :pulse, :seasoned_vegetable] ->
+        :drain
+
+      role in [:ready_soup, :warm_rice, :melting_slice, :miso] ->
+        :heat
+
+      role in [
+        :plant_mince,
+        :egg_mix,
+        :tempeh,
+        :patty,
+        :strips,
+        :tofu,
+        :flour,
+        :cook_veg,
+        :patty_mix
+      ] ->
+        :pan
+
+      role in [:bread, :fresh_fruit, :tomato, :soft_cheese, :margarine, :grated] or
+          is_map_key(@snacks, role) ->
+        :ready
+
+      true ->
+        nil
     end
   end
 

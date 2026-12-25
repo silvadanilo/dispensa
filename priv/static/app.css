@@ -80,6 +80,7 @@
 [data-band=B]{--band:var(--yellow);--on-band:#16171a;--pack:#16171a;--pack-2:rgba(244,184,28,.45);--chip:rgba(22,23,26,.12)}
 [data-band=T]{--band:var(--blue)}
 [data-band=U]{--band:var(--teal)}
+[data-band=D]{--band:#87422c}
 
 html{-webkit-text-size-adjust:100%;scroll-padding-top:12px}
 body{

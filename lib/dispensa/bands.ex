@@ -18,13 +18,14 @@ defmodule Dispensa.Bands do
     {"B", "Base", "Basi"},
     {"T", "Tocco", "Tocchi"},
     {"U", "Piatto pronto", "Zuppe e piatti pronti"},
-    {"C", "Colazione", "Colazione e spuntini"}
+    {"C", "Colazione", "Colazione e spuntini"},
+    {"D", "Dolce", "Dolci"}
   ]
   @order Map.new(Enum.with_index(@bands), fn {{key, _, _}, i} -> {key, i} end)
 
   @roles %{
     "P" =>
-      ~w(patty_mix tofu smoked_tofu herb_tofu ready_tofu tempeh strips patty soy_burger microwave_burger
+      ~w(egg_mix plant_mince patty_mix tofu smoked_tofu herb_tofu ready_tofu tempeh strips patty soy_burger microwave_burger
          falafel slices dry_ragu textured_protein dry_chunks legume pulse edamame lupini
          stewed_legume curry split_lentils dry_lentils dry_split_pulses dry_beans chickpea_flour silken protein_powder
          crispies)a,
@@ -38,7 +39,7 @@ defmodule Dispensa.Bands do
          oven_potatoes bread sweet_bread pan_bread wrap flatbread frisella oats flakes porridge_mix cereal
          puffed rusks)a,
     "T" =>
-      ~w(broth cold_oil crumbs sandwich_slice ketchup mustard vinegar capers dip syrup meal starch stock_cube salt spice bran yeast oil lemon pesto hummus hummus_powder tahini soy_sauce olives sundried_tomato
+      ~w(melting_slice soft_cheese margarine miso broth cold_oil crumbs sandwich_slice ketchup mustard vinegar capers dip syrup meal starch stock_cube salt spice bran yeast oil lemon pesto hummus hummus_powder tahini soy_sauce olives sundried_tomato
          ready_sauce rich_sauce sauce tomato_paste mayo savory_spread cooking_cream
          dried_mushrooms salsa soffritto seeds savory_seeds nuts cashews pistachios peanut
          nut_spread powder sweet_spread jam compote cocoa maple dates dried_fruit crunchy_fruit
@@ -46,9 +47,10 @@ defmodule Dispensa.Bands do
     "U" =>
       ~w(dry_soup soak_soup ready_soup soup soup_mix gazpacho ready_meal sandwich steamed_dumplings marinara)a,
     "C" =>
-      ~w(bake_sweet hot_cocoa coconut popping coffee infusion water beverage soluble yogurt coffee_yogurt drink choc_drink orange_juice fruit_juice chestnuts plant_dessert bar biscuit cookies
-          cakes choc_cakes crackers chips chocolate trail_mix savory_nuts roasted_chickpeas mini_cake
-         roasted_broad_beans roasted_soy ice_cream pastry candy shake)a
+      ~w(hot_cocoa coconut popping coffee infusion water beverage soluble yogurt coffee_yogurt drink choc_drink orange_juice fruit_juice chestnuts bar cakes crackers chips trail_mix savory_nuts roasted_chickpeas
+         roasted_broad_beans roasted_soy shake)a,
+    "D" =>
+      ~w(bake_sweet plant_dessert biscuit cookies choc_cakes chocolate mini_cake ice_cream pastry candy)a
   }
   @by_role for {band, roles} <- @roles, role <- roles, into: %{}, do: {role, band}
   @spelled Map.new(@by_role, fn {role, _} -> {Atom.to_string(role), role} end)
@@ -61,7 +63,7 @@ defmodule Dispensa.Bands do
 
   # Fresh or opened food that does not wait for another week. Frozen bags,
   # dry goods and jars closed by themselves do.
-  @perishable ~w(tofu smoked_tofu herb_tofu ready_tofu silken tempeh strips patty soy_burger
+  @perishable ~w(soft_cheese melting_slice plant_mince tofu smoked_tofu herb_tofu ready_tofu silken tempeh strips patty soy_burger
                  microwave_burger falafel slices legume pulse edamame lupini stewed_legume curry
                  corn green_beans vegetable_stew seasoned_vegetable seasoned_mushrooms
                  ready_vegetable vegetable fresh_vegetable raw_vegetable salad leaves tomato carrot
@@ -324,7 +326,7 @@ defmodule Dispensa.Bands do
   def family(:seasoned_vegetable, "verdure condite"), do: "verdure miste"
 
   def family(:seasoned_vegetable, label) do
-    Enum.find(~w(carciofi zucchine melanzane peperoni), "funghi", &(label =~ &1))
+    Enum.find(~w(carciofi zucchine melanzane peperoni funghi), "verdure miste", &(label =~ &1))
   end
 
   def family(:savory_spread, label) do
@@ -466,7 +468,8 @@ defmodule Dispensa.Bands do
     "B" => :pacco,
     "T" => :barattolo,
     "U" => :lattina,
-    "C" => :busta
+    "C" => :busta,
+    "D" => :pacco
   }
 
   @doc "The drawing used for the pack: a tin, a tub, a bag, a jar."

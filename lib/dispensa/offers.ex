@@ -195,7 +195,7 @@ defmodule Dispensa.Offers do
 
     name =
       if info.role in [:pan_bread, :ready_sauce, :sauce],
-        do: String.replace(name, ~r/\bper pizz[ae]\b/u, ""),
+        do: String.replace(name, ~r/\b(?:(?:per|pour|for) )?pizz[ae]\b/u, ""),
         else: name
 
     name <> " " <> plain("#{food["brand"]} #{info.label} #{info.family}")

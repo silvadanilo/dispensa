@@ -108,6 +108,8 @@ defmodule Dispensa.DynamicRecipes.Components do
       taste: 2,
       prep: "Rosola gli straccetti vegetali in padella antiaderente secondo la confezione.",
       by_label: %{
+        "secondo vegetale a pezzi" =>
+          "Taglia il secondo vegetale a pezzetti e cuocilo in padella secondo la confezione, fino a completa cottura.",
         "spezzatino alla pizzaiola" =>
           "Scalda lo spezzatino in padella come indicato sulla confezione.",
         "tofu di legumi" =>
@@ -401,7 +403,8 @@ defmodule Dispensa.DynamicRecipes.Components do
       taste: 2,
       total: 3,
       cuisine: :mediterranean,
-      prep: "Prendi le verdure già condite (%) e scolale dall’eccesso di condimento."
+      prep:
+        "Sgocciola le verdure (%) e pesale senza il liquido di governo. Se sono già condite, elimina il condimento in eccesso."
     },
     vegetable_stew: %{
       dose: 180,

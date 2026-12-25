@@ -1,5 +1,7 @@
 # Quanti prodotti possono entrare in un pasto
 
+Per i dati successivi a questa fotografia, vedi la [revisione con SpesaVeg](REVISIONE_CATALOGO.md) e il [nuovo CSV](catalogo-da-rivedere.csv).
+
 Rilevazione del 25 dicembre 2026 sul catalogo condiviso di Dispensa. Il confronto usa gli stessi 15.928 identificativi in entrambe le versioni. Il gruppo nuovo coincide con le 4.839 schede di [off_valutati.json](../priv/products/off_valutati.json), il precedente comprende tutte le altre fonti. I codici a barre mancanti o condivisi fra schede non cambiano l’unità di conteggio.
 
 ## Risultato

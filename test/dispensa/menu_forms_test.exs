@@ -215,4 +215,129 @@ defmodule Dispensa.MenuFormsTest do
     assert balance.left[id] == row.buy - 1
     assert offers(%{c | body: put_in(c.body, ["ratings", id], 1)}, id, "lunch") == []
   end
+
+  test "a sweet has a breakfast, a snack and separate portions at the end of real meals", c do
+    code = "8002114990026"
+    id = "off-" <> code
+    f = c.foods[id]
+    assert f["source"] == Dispensa.Discovery.Carrefour.snapshot()[code]["url"]
+    assert f["index_source"] == "https://spesaveg.com/prodotto/" <> code
+    assert {f["pack"], f["unit"], f["kcal"], f["protein"]} == {750, "g", 377, 8.1}
+    assert %{eligible: true, role: :pastry, band: "D"} = info = Bands.info(f)
+    assert Bands.shape(info) == :pacco
+    assert Bands.many(info.band) == "Dolci"
+    assert FoodProfile.describe(f, info).portion == 50
+
+    for {slot, range} <- [
+          {"breakfast", 40..95},
+          {"snack", 25..65},
+          {"lunch", 35..35},
+          {"dinner", 35..35}
+        ] do
+      assert [o | _] = offers(c, id, slot)
+      r = o.recipe
+      recipes = %{r["id"] => r}
+      items = Kitchen.items(o.meal, recipes)
+      assert round(items[id]) in range
+      assert map_size(items) > 1
+      assert Planner.suggestible?(r, c.foods)
+
+      if slot in ~w(lunch dinner) do
+        assert r["dessert"] == id
+        assert List.last(r["steps"]) =~ "a parte"
+
+        assert_in_delta Planner.totals(c.foods, items).kcal -
+                          Planner.totals(c.foods, Map.delete(items, id)).kcal,
+                        131.95,
+                        0.001
+
+        assert [] == Kitchen.shopping(%{("0-" <> slot) => o.meal}, recipes, c.foods, items)
+
+        assert [%{need: 35, packs: 1, buy: 750}] =
+                 Kitchen.shopping(
+                   %{("0-" <> slot) => o.meal},
+                   recipes,
+                   c.foods,
+                   Map.delete(items, id)
+                 )
+      end
+    end
+
+    assert offers(%{c | body: put_in(c.body, ["ratings", id], 1)}, id, "dinner") == []
+  end
+
+  test "receipt identity stays separate from a portion, with no guessed drained yield", c do
+    for {id, slot} <- [
+          {"ld-banane-bio", "breakfast"},
+          {"ld-lattughino-bio", "dinner"},
+          {"ld-champignons-terza", "dinner"},
+          {"ld-zuppa-con-lenticchie", "lunch"},
+          {"ld-spremuta-arancia-1l", "snack"}
+        ] do
+      assert c.foods[id]["receipt_confirmation"]
+      assert [o | _] = offers(c, id, slot)
+      assert o.recipe["items"][id] > 0
+    end
+
+    mushrooms = c.foods["ld-champignons-terza"]
+    assert mushrooms["weight_basis"] == "drained"
+    assert is_nil(mushrooms["pack"])
+  end
+
+  test "a plant alternative needs qualifying evidence and a usable panel", c do
+    for {code, role, slot} <-
+          [
+            {"03251331", :drink, "breakfast"},
+            {"8053853072078", :sandwich_slice, "lunch"},
+            {"8054314401420", :egg_mix, "dinner"}
+          ] ++
+            Enum.map(
+              ~w(0701197223356 0701197223417 0701197223431 0701197223455 0701197223486),
+              &{&1, :grated, "dinner"}
+            ) do
+      id = "off-" <> code
+      assert %{role: ^role, eligible: true} = info = Bands.info(c.foods[id])
+      assert FoodProfile.describe(c.foods[id], info).portion > 0
+      assert [o | _] = offers(c, id, slot)
+      steps = Enum.join(o.recipe["steps"], " ")
+      if role == :egg_mix, do: assert(steps =~ "acqua fredda" and steps =~ "cottura")
+      if role == :grated, do: assert(steps =~ "grattugi")
+    end
+
+    f =
+      Map.merge(@base, %{
+        "name" => "Affettato al prosciutto crudo",
+        "off_categories" => ["en:meat-alternatives"]
+      })
+
+    assert :vegan in MenuForms.barriers(f)
+    qualified = Map.put(f, "off_vegan_tag", true)
+    refute :vegan in MenuForms.barriers(qualified)
+
+    for ingredient <- ["Soia, prosciutto crudo", "Soia, latte", "Soia, albume d’uovo"] do
+      unsafe = Map.put(qualified, "ingredients", ingredient)
+      assert :vegan in MenuForms.barriers(unsafe)
+      assert MenuForms.apply_to(unsafe)["manual_only"]
+    end
+  end
+
+  test "OFF parent categories cannot turn raw dough into a snack or fruit into deli slices" do
+    base =
+      Map.merge(@base, %{
+        "off_vegan_tag" => true,
+        "off_categories" => ["en:sweet-pastries-and-pies"],
+        "kcal" => 345
+      })
+
+    assert [] == MenuForms.classify(Map.put(base, "name", "Brisèe rotonda"))
+
+    assert [dried_fruit: _] =
+             MenuForms.classify(
+               Map.merge(base, %{
+                 "name" => "Kiwi dried slices",
+                 "ingredients" => "Kiwi, zucchero",
+                 "off_categories" => ["en:dried-fruits"]
+               })
+             )
+  end
 end

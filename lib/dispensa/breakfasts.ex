@@ -80,6 +80,11 @@ defmodule Dispensa.Breakfasts do
   @patterns [
     {"snack", "dolce-cotto", 60, bake: 75, drink: 150},
     {"snack", "mais-scoppiato", 10, popping: 25, oil: 4},
+    {"breakfast", "dolce-tostato", 8, pastry: 65, yogurt: 155, stewed: 90},
+    {"breakfast", "dolce-latte", 4, pastry: 70, drink: 200, fruit: 100},
+    {"breakfast", "dolce-yogurt", 3, pastry: 55, yogurt: 170, fruit: 110},
+    {"breakfast", "crema-cereali", 3, dessert: 125, cereal: 40, fruit: 100},
+    {"snack", "dolce-yogurt", 2, pastry: 45, yogurt: 125, fruit: 65},
     {"breakfast", "tazza-calda", 10, hot: 20, drink: 200, cookies: 30},
     {"breakfast", "granella", 3, granules: 10, yogurt: 180, cereal: 40},
     {"breakfast", "frutta-cotta", 20, stewed: 100, oats: 45, drink: 200},
@@ -177,14 +182,26 @@ defmodule Dispensa.Breakfasts do
   The dishes to choose from for the request of `Dispensa.Menu.plan/3`, by ID. The
   products of `opts.must` come before any other.
   """
-  def candidates(foods, opts) do
+  def candidates(foods, opts), do: complete(%{}, foods, opts)
+
+  # Reuse the same ranked pools once for all four occasions.
+  def complete(mains, foods, opts) do
     opts = Map.merge(@defaults, Map.reject(Map.new(opts), fn {_, v} -> is_nil(v) end))
     requested = opts[:requested] || [{0, "breakfast"}, {0, "snack"}]
     slots = for {_, slot} <- requested, slot in ~w(breakfast snack), uniq: true, do: slot
-    if slots == [], do: %{}, else: for_slots(slots, foods, requested, opts)
+
+    finish =
+      map_size(mains) > 0 and Enum.any?(requested, fn {_, slot} -> slot in ~w(lunch dinner) end) and
+        (opts.must == [] or Dispensa.Desserts.requested?(foods, opts.must))
+
+    if slots == [] and not finish do
+      mains
+    else
+      for_slots(slots, foods, requested, opts, mains, finish)
+    end
   end
 
-  defp for_slots(slots, foods, requested, opts) do
+  defp for_slots(slots, foods, requested, opts, mains, finish) do
     first = requested |> Enum.map(&elem(&1, 0)) |> Enum.min(fn -> 0 end) |> max(opts.first_day)
 
     # What will have expired by then is not at home any more.
@@ -196,11 +213,12 @@ defmodule Dispensa.Breakfasts do
     }
 
     pools = pools(foods, opts)
+    mains = if finish, do: Dispensa.Desserts.expand(mains, pools, opts), else: mains
 
     for {slot, id, total, parts} <- @patterns,
         slot in slots,
         recipe <- dishes(slot, id, total, parts, pools, opts.seed),
-        into: %{},
+        into: mains,
         do: {recipe["id"], recipe}
   end
 
@@ -967,6 +985,38 @@ defmodule Dispensa.Breakfasts do
   defp write("gelato", p) do
     {"#{p.ice_cream} con #{p.fruit}",
      [PantryInstructions.fruit(p.fruit), "Servi il #{p.ice_cream} con la frutta.", @after_dinner]}
+  end
+
+  defp write("dolce-tostato", p) do
+    {"#{p.pastry} con crema di yogurt e frutti di bosco",
+     [
+       "Porta i frutti di bosco a pieno bollore con poca acqua per almeno due minuti o più a lungo se richiesto in etichetta.",
+       "Scalda il dolce da forno a pezzetti in una padella asciutta a fuoco basso. Lavora lo yogurt a crema e servi con il dolce e i frutti cotti."
+     ]}
+  end
+
+  defp write("dolce-latte", p) do
+    {"#{p.pastry} con #{p.drink} e #{p.fruit}",
+     [
+       PantryInstructions.fruit(p.fruit),
+       "Versa la #{p.drink} in tazza. Servi il dolce con la frutta."
+     ]}
+  end
+
+  defp write("dolce-yogurt", p) do
+    {"#{p.pastry} con yogurt e #{p.fruit}",
+     [
+       PantryInstructions.fruit(p.fruit),
+       "Versa lo yogurt in una ciotola, aggiungi la frutta e accompagna con il dolce."
+     ]}
+  end
+
+  defp write("crema-cereali", p) do
+    {"#{p.dessert} con #{p.cereal} e #{p.fruit}",
+     [
+       PantryInstructions.fruit(p.fruit),
+       "Distribuisci la frutta e i cereali sul dessert vegetale al momento di servirlo."
+     ]}
   end
 
   defp write("dolce-forno", p) do

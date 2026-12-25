@@ -229,6 +229,44 @@ defmodule Dispensa.Barcode do
 
   # Used for additional names/ingredients that must not contradict a positive
   # vegan claim. No match alone is insufficient to admit a new product.
+  # Positive evidence can qualify a sales name. It never sanitises an
+  # ingredient panel, a negative claim or an unresolved vegan verdict.
+  def blocked_name?(
+        %{"archive" => true, "off_vegan_tag" => true, "name" => name, "ingredients" => panel} = f
+      )
+      when is_binary(panel) and byte_size(panel) > 0 do
+    tags = f["off_categories"] || []
+    name = String.downcase(name)
+
+    meat =
+      "en:meat-alternatives" in tags or
+        name =~ ~r/\b(?:vegetal[ei]|veg(?:an[oaie]?)?|plant[ -]based|chicken.free)\b/
+
+    qualified =
+      name
+      |> String.replace(
+        ~r/^(?:questo non è latte|bevanda avena al gusto latte|lait d.avoine)\b/u,
+        ""
+      )
+      |> String.replace(~r/\buovo plant[ -]based\b|\balternativa all['’]albume\b/u, "")
+      |> String.replace(~r/\b(?:peanut|nut|cashew|almond|hazelnut) butter\b/u, "")
+
+    qualified =
+      if meat and panel =~ ~r/soia|pisell|glutine|frumento|proteine vegetali|wheat|pea protein/iu do
+        String.replace(
+          qualified,
+          ~r/\b(?:prosciutto(?: crudo)?|pollo|speck|salame|bresaola|salsicce?|w[üu]rstel|chicken|bacon|mortadella)\b/u,
+          ""
+        )
+      else
+        qualified
+      end
+
+    blocked?(qualified)
+  end
+
+  def blocked_name?(food), do: blocked?(food["name"])
+
   def blocked?(value) when value in [nil, ""], do: false
   def blocked?(value), do: Regex.match?(@animal, clean(value))
 

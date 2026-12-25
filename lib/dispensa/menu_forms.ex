@@ -8,7 +8,7 @@ defmodule Dispensa.MenuForms do
   alias Dispensa.DynamicRecipes.Ingredients
   alias Dispensa.{Barcode, Packs}
 
-  @cooked ~w(gnocchi pasta fresh_pasta dry_beans patty dry_soup soak_soup flour batter soup_mix oven_potatoes bake_sweet patty_mix)a
+  @cooked ~w(egg_mix plant_mince melting_slice gnocchi pasta fresh_pasta dry_beans patty dry_soup soak_soup flour batter soup_mix oven_potatoes bake_sweet patty_mix)a
   @drained ~w(konjac olives pickled capers legume artichokes corn seasoned_vegetable)a
   @pieces ~w(bun wrap patty bar pastry)a
 
@@ -23,6 +23,8 @@ defmodule Dispensa.MenuForms do
   def kind(f), do: get_in(ArchiveChoices.choices(), [f["barcode"], "kind"])
 
   defp extend(f) do
+    f = Dispensa.MenuEvidence.enrich(f)
+
     with [] <- barriers(f),
          [{role, _} | _] = roles <- classify(f),
          true <- role in @cooked or not Screen.requires_cooking?(f),
@@ -46,7 +48,8 @@ defmodule Dispensa.MenuForms do
         else: f
 
     cond do
-      role in @drained and not is_number(f["drained_g"]) and f["weight_basis"] != "drained" ->
+      (role in @drained or f["roles"] == [["fruit", "frutta sgocciolata"]]) and
+        not is_number(f["drained_g"]) and f["weight_basis"] != "drained" ->
         # A jar's net mass isn't a serving or a dependable usable pack.
         Map.merge(f, %{"weight_basis" => "drained", "pack" => nil, "sale_pack" => f["pack"]})
 
@@ -81,11 +84,12 @@ defmodule Dispensa.MenuForms do
           confirmation: f["receipt_confirmation"] == true or f["duplicate_of"] != nil,
           alcohol:
             kind(f) in ~w(beer wine spirit) or
+              "en:alcoholic-beverages" in (f["off_categories"] || []) or
               (f["name"] =~ ~r/\b(birra|vino (?:rosso|bianco)|liquore|prosecco|vodka|whisky)\b/iu and
                  not (f["name"] =~ ~r/aceto|lievito/iu)),
           vegan:
             f["vegan"] == false or f["verdict"] in ["blocked", "review"] or
-              Barcode.blocked?(f["name"]) or Barcode.blocked?(text) or
+              Barcode.blocked_name?(f) or Barcode.blocked?(text) or
               ArchiveRecovery.animal?(text),
           panel:
             (text == "" and Screen.incomplete_ingredients?(f["name"])) or
@@ -143,11 +147,56 @@ defmodule Dispensa.MenuForms do
       n =~ ~r/^sorbetto|il sorbetto/ ->
         [ice_cream: "sorbetto"]
 
+      n =~ ~r/^gondino\b|grattugiat[oa].*vegetal|grattugiabile.*veg|alternativa.*parmigian/ ->
+        [grated: "grattugiato vegetale"]
+
+      n =~ ~r/^(?:uovo plant based|preparato .*alternativ.*uov|alternativa.*uov)/ and
+        t =~ ~r/farina di lenticchia/ and f["unit"] == "g" ->
+        [egg_mix: "preparato per uova vegetali"]
+
+      n =~ ~r/^(?:questo non è latte|bevanda avena al gusto latte|lait d.avoine)/ and
+        f["unit"] == "ml" and t =~ ~r/avena|avoine|oat/ ->
+        [drink: "avena"]
+
+      n =~ ~r/^(?:affettat[oi]|fette di veg|i gustosissimi al|prosciutto vegan|veg.fette)/ and
+          t =~ ~r/glutine|soia|pisell|frumento|legumi/ ->
+        [sandwich_slice: "affettato vegetale"]
+
+      n =~
+        ~r/^(?:salsicc|wurstel|würstel|bastoncini di pollo vegan|plant based like chicken|chicken.free)/ and
+          t =~ ~r/glutine|soia|pisell|frumento|legumi/ ->
+        [patty: "secondo vegetale"]
+
+      n =~
+        ~r/^(?:mozza ?risella|veggarella|filante|gusto mozzarella|fettine filanti|sottilette veg)/ and
+          f["unit"] == "g" ->
+        [melting_slice: "filante vegetale"]
+
+      n =~
+          ~r/^(?:freshicotta|stracchetto|panetto vegano alla greca|cremoso vegetale|spalmabile vegetale)/ ->
+        [soft_cheese: "crema vegetale salata"]
+
+      n =~ ~r/macinato (?:vegan|vegetal)|vegan mince|ground meat substitute/ and f["kcal"] < 280 ->
+        [plant_mince: "macinato vegetale"]
+
+      n =~
+          ~r/\b(?:panettone|pandoro|pandolce|dolce (?:di )?(?:natale|pasqua)|vegan d oro|easter cake|colomba (?:veg|al)|lievitato (?:di |del )?natale)\b/ ->
+        [pastry: "dolce lievitato"]
+
+      n =~ ~r/^margarina/ and f["unit"] == "g" ->
+        [margarine: "margarina vegetale"]
+
+      n =~ ~r/^miso\b/ and f["unit"] == "g" and not (n =~ ~r/zupp|soup|istant/) ->
+        [miso: "miso"]
+
       f["requires_cooking"] == true and n =~ ~r/^strudel/ ->
         [bake_sweet: "strudel"]
 
       f["unit"] == "ml" ->
-        liquid(n, t, tags, k, f["kcal"])
+        case liquid(n, t, tags, k, f["kcal"]) do
+          [] -> Dispensa.MenuEvidence.classify(f, n, t, tags)
+          roles -> roles
+        end
 
       f["unit"] != "g" ->
         []
@@ -199,11 +248,18 @@ defmodule Dispensa.MenuForms do
 
       true ->
         case solid(n, t, tags, f["kcal"]) do
-          [] -> fallback(n, t, tags, f["kcal"])
-          roles -> roles
+          [] ->
+            case Dispensa.MenuEvidence.classify(f, n, t, tags) do
+              [] -> fallback(n, t, tags, f["kcal"])
+              roles -> roles
+            end
+
+          roles ->
+            roles
         end
     end
     |> check_format(n, t, f["kcal"])
+    |> Dispensa.MenuEvidence.refine(f, n, t, tags)
   end
 
   # Disambiguate names that also describe unrelated products. Keep this
