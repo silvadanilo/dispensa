@@ -21,6 +21,7 @@ defmodule Dispensa.Pieces do
     Plates,
     Portions,
     Product,
+    Rules,
     Season,
     Stock,
     Stores,
@@ -63,7 +64,8 @@ defmodule Dispensa.Pieces do
   @doc """
   The products that can take the place of `id`, best first. `kitchen` holds
   `:body`, `:foods`, `:basket` (products already needed this week), `:minutes`
-  (the limit of the meal, or nil) and `:month`.
+  (the limit of the meal, or nil) and `:month`. With `:place`, `{date, slot}`, the
+  tastes of `Dispensa.Rules` for that meal hold too.
   """
   def alternatives(kitchen, items, id) do
     case kitchen.foods[id] do
@@ -212,6 +214,7 @@ defmodule Dispensa.Pieces do
     others = for {id, _} <- rest, food = kitchen.foods[id], do: {food, Bands.info(food)}
 
     Map.merge(kitchen, %{
+      tastes: Rules.at(kitchen.body, kitchen[:place]),
       others: for({_, info} <- others, do: info.family),
       pieces: Map.new(others, fn {_, info} -> {info.band, {info, nil}} end),
       timing: for({food, info} <- others, Plates.role?(info.role), do: Plates.timing(food, info))
@@ -252,6 +255,7 @@ defmodule Dispensa.Pieces do
     Planner.suggestible_food?(id, food) and Bands.info(food).eligible and
       body["ratings"][id] != 1 and id not in context.avoid and
       Bands.info(food).role not in context.unusable and
+      not Rules.keeps_out?(context.tastes, food, Bands.info(food)) and
       (not stock_only?(context, food) or enough?(context, food))
   end
 
@@ -290,7 +294,8 @@ defmodule Dispensa.Pieces do
       Enum.at([0, 0, -6, 0, 5, 9], vote || 0) +
       if(Stores.outside?(food, context.stores["preferred"]) and stock <= 0, do: -10, else: 0) +
       if(food["estimated"] == true, do: -1.5, else: 0) +
-      if(Season.in_season?(food, info, context[:month]), do: 0, else: -5)
+      if(Season.in_season?(food, info, context[:month]), do: 0, else: -5) -
+      Rules.weight(context.tastes, food, info)
   end
 
   # Two brands of the same thing are one choice, unless both are at hand.

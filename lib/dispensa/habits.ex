@@ -261,7 +261,8 @@ defmodule Dispensa.Habits do
   defp any?(roles, wanted), do: Enum.any?(wanted, &(&1 in roles))
   defp said({info, food, _}), do: word(info, food)
 
-  defp word(%{role: role} = info, food) do
+  @doc "The kind of a food, in the words of `traits/4`: tofu vellutato, zucchine, pane."
+  def word(%{role: role} = info, food) do
     @words[role] ||
       cond do
         role in @fruit -> info.label |> String.replace_suffix(" freschi", "") |> plural()
@@ -273,8 +274,8 @@ defmodule Dispensa.Habits do
   defp plural("pere"), do: "pera"
   defp plural(word), do: word
 
-  # Two servings of the same foods can put another one first.
-  defp foods(%{core: core, beside: beside}), do: MapSet.put(beside, core)
+  @doc "All the foods of a dish: two servings of the same ones can put another one first."
+  def foods(%{core: core, beside: beside}), do: MapSet.put(beside, core)
 
   @doc """
   How a dish differs from a liked one: `:form` and `:core` when they change,

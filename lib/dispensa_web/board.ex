@@ -208,7 +208,11 @@ defmodule DispensaWeb.Board do
   defp tried(a), do: :erlang.phash2({choices(a.body), a.base_foods})
 
   defp choices(body),
-    do: Map.take(body, ~w(targets stores ratings recipe_ratings weekly_modes plan foods tools))
+    do:
+      Map.take(
+        body,
+        ~w(targets stores ratings recipe_ratings weekly_modes plan foods tools rules sweets novelty)
+      )
 
   defp async({:menu, weeks}, {:ok, {planned, tried}}, socket) do
     a = socket.assigns

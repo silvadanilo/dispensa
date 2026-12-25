@@ -272,7 +272,7 @@ defmodule DispensaWeb.TodayLive do
     a = socket.assigns
     ids = Enum.map(current.pieces, & &1.id)
     stock = (a.home or a.body["stores"]["strict"] == true) and a.pantry
-    rules = {Map.take(a.body, ~w(ratings stores foods plan)), current.time, a.home, stock}
+    rules = {Map.take(a.body, ~w(ratings stores foods plan rules)), current.time, a.home, stock}
     rules = :erlang.phash2(rules)
     same = {a.date, current.slot, rules}
 
@@ -317,7 +317,8 @@ defmodule DispensaWeb.TodayLive do
       home: a.home,
       basket: needed,
       minutes: Times.limit(meal.time),
-      month: a.date.month
+      month: a.date.month,
+      place: {a.date, meal.slot}
     })
   end
 

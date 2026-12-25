@@ -27,6 +27,7 @@ defmodule Dispensa.Swaps do
         |> Map.merge(%{
           minutes: Times.limit(time(kitchen.body, date, slot)),
           month: date.month,
+          place: {date, slot},
           limit: 40
         })
         |> Pieces.alternatives(Kitchen.items(meal, recipes), id)

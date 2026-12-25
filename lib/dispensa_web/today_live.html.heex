@@ -377,7 +377,7 @@
       shown={@shown}
       starters={starters(assigns)}
       none={Offers.why_none(on_that_day(assigns), @foods, @current.slot)}
-      barred={Offers.barred(on_that_day(assigns), @foods, @ask.query)}
+      barred={Offers.barred(on_that_day(assigns), @foods, @ask.query, {@date, @current.slot})}
       late={@current.after_dinner}
       discover={Date.compare(@date, @today) != :lt}
       found={@found}

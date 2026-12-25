@@ -29,13 +29,16 @@ defmodule Dispensa.Menu do
     Greens,
     Ideas,
     MealKind,
+    Novelty,
     Pairings,
     Planner,
     Plates,
     Portions,
+    Rules,
     Schemes,
     Season,
     Stock,
+    Sweets,
     Taste,
     Times
   }
@@ -51,6 +54,9 @@ defmodule Dispensa.Menu do
   @side 3.0
   @shares %{"breakfast" => 0.25, "lunch" => 0.31, "snack" => 0.14, "dinner" => 0.30}
   @zero {0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0}
+  # Snacks that are sweet, of which from a packet, variants and discoveries.
+  @wanted {0, 0, 0, 0}
+  @classes {__MODULE__, :classes}
 
   @defaults %{
     kcal: 2400,
@@ -98,7 +104,10 @@ defmodule Dispensa.Menu do
     unusable: MapSet.new(),
     at_most: %{},
     must: [],
-    only: nil
+    only: nil,
+    rules: [],
+    sweets: nil,
+    novelty: nil
   }
 
   # How often a product may come back in the main meals of a week, how many
@@ -167,6 +176,7 @@ defmodule Dispensa.Menu do
         polish(ctx, anneal(ctx, state, rng))
       end
 
+    Process.delete(@classes)
     output(ctx, state)
   end
 
@@ -273,11 +283,13 @@ defmodule Dispensa.Menu do
       recipes: all,
       taste: taste,
       table: table,
-      rules: Map.get(@variety, opts.variety, @variety["media"]),
+      rules: @variety |> Map.get(opts.variety, @variety["media"]) |> known_dishes(opts.novelty),
       scale: scale(opts),
       votes: plate_votes(opts.recipe_ratings, all),
       recent: Map.get(taste, :eaten, []),
-      preferred: preferred
+      preferred: preferred,
+      # The tastes with a context. `rules` above are those of the variety.
+      tastes: opts.rules
     }
 
     requested =
@@ -370,7 +382,8 @@ defmodule Dispensa.Menu do
         mirror: mirror,
         followers: followers,
         favourites: ctx |> favourites(free) |> List.to_tuple(),
-        light: light_favourites(ctx, free)
+        light: light_favourites(ctx, free),
+        quota: quota(ctx, free)
       })
     )
   end
@@ -589,6 +602,12 @@ defmodule Dispensa.Menu do
     end
   end
 
+  # The book of ideas asks for a few of its dishes every week. Who wants none, or few,
+  # new dishes is not asked to try them.
+  defp known_dishes(rules, %{level: "none"}), do: %{rules | ideas: 0, functions: 0}
+  defp known_dishes(rules, %{level: "few"}), do: %{rules | ideas: 1, functions: 1}
+  defp known_dishes(rules, _), do: rules
+
   # A vote on a dish speaks for the pairs inside it.
   defp learn(table, ratings, recipes, info) do
     votes =
@@ -696,6 +715,7 @@ defmodule Dispensa.Menu do
     asked = for group <- opts.must, o <- asked(options, group), into: liked, do: o.id
 
     options
+    |> tasted(ctx)
     |> Enum.group_by(&{&1.band, &1.family})
     |> Enum.reduce(%{}, fn {{band, _}, options}, acc ->
       kept = options |> Enum.sort_by(& &1.rank) |> Enum.take(@per_family[band])
@@ -705,6 +725,32 @@ defmodule Dispensa.Menu do
       Map.update(acc, band, kept, &(kept ++ &1))
     end)
   end
+
+  # What the person said of a food goes with every piece made of it. The ones that no
+  # meal of the week can have leave before the brands are chosen.
+  defp tasted(options, %{tastes: []}), do: options
+
+  defp tasted(options, ctx) do
+    asked = for {day, slot} = k <- ctx.opts.requested || [], do: {number(k), day, slot}
+
+    for o <- options,
+        tastes = Rules.piece(ctx.tastes, Map.fetch!(ctx.foods, o.id), Map.fetch!(ctx.info, o.id)),
+        tastes == [] or asked == [] or
+          Enum.any?(asked, fn {n, _, slot} -> slot in @main and not Rules.out?(tastes, n) end) do
+      if tastes == [], do: o, else: Map.put(o, :tastes, tastes)
+    end
+  end
+
+  # Nil for a plate that a rule keeps out of this meal.
+  defp plate_tastes(%{tastes: []}, _, _, _), do: []
+
+  defp plate_tastes(ctx, n, options, ids) do
+    tastes = Rules.plate(ctx.tastes, ids) ++ Enum.flat_map(options, &Map.get(&1, :tastes, []))
+    if Rules.out?(tastes, n), do: nil, else: tastes
+  end
+
+  defp put_tastes(meal, []), do: meal
+  defp put_tastes(meal, tastes), do: Map.put(meal, :tastes, tastes)
 
   defp base_plates do
     key = {__MODULE__, :base_plates}
@@ -851,6 +897,7 @@ defmodule Dispensa.Menu do
         servings != [],
         do: %{
           id: r["id"],
+          tastes: Map.get(hd(servings), :tastes, []),
           dish: dish_id(r),
           slots: r["slots"],
           needed: Times.needed(r),
@@ -880,7 +927,7 @@ defmodule Dispensa.Menu do
           do: items
 
     score = dish_score(ctx, r) + if(out_of_style?(ctx, r), do: 9.0, else: 0.0)
-    base = shape(ctx, Map.to_list(r["items"]))
+    base = ctx |> shape(Map.to_list(r["items"])) |> marked(ctx, r)
 
     for items <- options,
         parts = Map.to_list(items),
@@ -898,6 +945,13 @@ defmodule Dispensa.Menu do
             pieces: nil,
             whole: true
           })
+  end
+
+  # What the wishes of the person need to know of a whole dish.
+  defp marked(meal, ctx, r) do
+    meal = put_tastes(meal, Rules.matches(ctx.tastes, r, r["items"], ctx.foods))
+    sweet = ctx.opts.sweets && Sweets.kind(r, r["items"], ctx.foods)
+    if sweet, do: Map.put(meal, :sweet, sweet), else: meal
   end
 
   # A search about what is left of a pack takes no more than that.
@@ -973,6 +1027,8 @@ defmodule Dispensa.Menu do
   # Who changes one meal compares dishes, and has no week to vary.
   defp turn(%{opts: %{requested: [_]}}, _, true), do: 0.0
 
+  defp turn(%{opts: %{novelty: %{level: "none"}}}, _, _), do: 0.0
+
   defp turn(ctx, r, true),
     do: if(Ideas.idea?(r) and in_turn?(ctx, r), do: @idea / 2, else: 0.0)
 
@@ -1031,6 +1087,7 @@ defmodule Dispensa.Menu do
       for d <- dishes,
           slot in d.slots,
           d.id not in avoid and d.dish not in avoid,
+          not Rules.out?(d.tastes, number(key)),
           limit == 999 or Planner.fits_total?(d.needed, limit),
           do: d
 
@@ -1067,6 +1124,7 @@ defmodule Dispensa.Menu do
          ids = options |> Enum.map(& &1.id) |> Enum.sort(),
          vote = ctx.votes[ids],
          true <- vote != 1 and not avoided_plate?(ctx, n, ids),
+         tastes when is_list(tastes) <- plate_tastes(ctx, n, options, ids),
          pairs when is_number(pairs) <- pairs(ctx.table, options, vote) do
       families = for %{family: f, band: b} <- options, b not in ~w(T L), do: f
       all = Enum.map(options, & &1.family)
@@ -1104,6 +1162,7 @@ defmodule Dispensa.Menu do
         v: family(pieces["V"]),
         b: family(pieces["B"])
       }
+      |> put_tastes(tastes)
     else
       _ -> nil
     end
@@ -1243,6 +1302,7 @@ defmodule Dispensa.Menu do
         {n,
          ctx
          |> shape(parts)
+         |> then(&if(ctx.opts.sweets, do: marked(&1, %{ctx | tastes: []}, r), else: &1))
          |> Map.merge(%{
            id: id,
            dish: dish_id(r),
@@ -1279,6 +1339,7 @@ defmodule Dispensa.Menu do
       dishes: %{},
       wholes: 0,
       ccost: 0.0,
+      wanted: @wanted,
       total: 0.0
     }
 
@@ -1330,9 +1391,21 @@ defmodule Dispensa.Menu do
   # Replace some meals and update every part of the cost that depends on them.
   defp change(ctx, state, changes) do
     changes = mirrored(ctx, changes)
-    {uses, touched} = move_uses(changes, state.meals, state.uses, %{})
 
-    if covered?(ctx, uses, touched), do: score(ctx, state, changes, uses, touched)
+    if not refused?(ctx, changes) do
+      {uses, touched} = move_uses(changes, state.meals, state.uses, %{})
+      if covered?(ctx, uses, touched), do: score(ctx, state, changes, uses, touched)
+    end
+  end
+
+  # A dish can come from another day, or be the second portion of a dinner: the rules
+  # hold for the meal where it goes.
+  defp refused?(%{tastes: []}, _), do: false
+
+  defp refused?(_, changes) do
+    Enum.any?(changes, fn {n, meal} ->
+      not is_map_key(meal, :locked) and Rules.out?(Map.get(meal, :tastes, []), n)
+    end)
   end
 
   # Count all new servings together, including tomorrow's portion of a
@@ -1394,11 +1467,15 @@ defmodule Dispensa.Menu do
           old = Map.get(state_meals, n)
           diff = if old, do: minus(meal.sum, old.sum), else: meal.sum
           week = if is_map_key(ctx.active, day), do: plus(week, diff), else: week
-          before = if old, do: old.score + recent(ctx, old, n) + pace(ctx, old, n), else: 0.0
+
+          before =
+            if old,
+              do: old.score + recent(ctx, old, n) + pace(ctx, old, n) + taste(ctx, old, n),
+              else: 0.0
 
           {Map.put(days, day, plus(Map.fetch!(days, day), diff)), week,
-           score - before + meal.score + recent(ctx, meal, n) + pace(ctx, meal, n),
-           if(day in moved, do: moved, else: [day | moved])}
+           score - before + meal.score + recent(ctx, meal, n) + pace(ctx, meal, n) +
+             taste(ctx, meal, n), if(day in moved, do: moved, else: [day | moved])}
       end)
 
     {dcost, dsum} =
@@ -1418,16 +1495,19 @@ defmodule Dispensa.Menu do
         end
       end)
 
-    {fam, dishes, wholes, ccost, adj} =
+    {fam, dishes, wholes, wanted, ccost, adj} =
       if same do
-        {state.fam, state.dishes, state.wholes, state.ccost, state.adj}
+        {state.fam, state.dishes, state.wholes, state.wanted, state.ccost, state.adj}
       else
         {fam, dishes, wholes} =
           Enum.reduce(changes, {state.fam, state.dishes, state.wholes}, fn {n, meal}, acc ->
             acc |> tally(Map.get(state_meals, n), n, -1) |> tally(meal, n, 1)
           end)
 
-        {fam, dishes, wholes, counts_cost(ctx, fam, dishes, wholes),
+        wanted = count_wanted(ctx, state.wanted, changes, state_meals)
+
+        {fam, dishes, wholes, wanted,
+         counts_cost(ctx, fam, dishes, wholes) + wanted_cost(ctx.quota, wanted),
          state.adj + near(changes, state_meals, meals)}
       end
 
@@ -1453,6 +1533,7 @@ defmodule Dispensa.Menu do
       dishes: dishes,
       wholes: wholes,
       ccost: ccost,
+      wanted: wanted,
       total: fsum + scost + dsum + wcost + score + adj + ccost
     }
   end
@@ -1879,6 +1960,121 @@ defmodule Dispensa.Menu do
 
     18.0 * max(map_size(shops) - 1, 0) + over
   end
+
+  # ----------------------------------------------------------------- wishes
+
+  # Enough for the two products a sweet may need, and for a dish that is less
+  # convenient; not for a day far from the plan.
+  @sweet 26.0
+  @packet 22.0
+  @novel {13.0, 16.0}
+
+  # The targets of a week. A search for one meal compares dishes and has no quota.
+  defp quota(%{opts: %{sweets: nil, novelty: nil}}, _), do: nil
+  defp quota(_, []), do: nil
+  defp quota(_, [_]), do: nil
+
+  defp quota(ctx, free) do
+    Process.delete(@classes)
+
+    snacks =
+      Enum.count(free, &(rem(&1, 4) == 2)) +
+        Enum.count(ctx.opts.locks, fn {{_, slot}, _} -> slot == "snack" end)
+
+    sweets =
+      with %{} = choice <- ctx.opts.sweets do
+        {low, high} = Sweets.range(choice)
+        # Three days of a week already begun ask for their part.
+        part = min(snacks / 7, 1.0)
+        {round(low * part), ceil(high * part), choice["made"] == "home"}
+      end
+
+    novelty =
+      with %{level: level} <- ctx.opts.novelty do
+        {_, variants, discoveries} = Novelty.shares(level)
+        {variants * length(free), discoveries * length(free)}
+      end
+
+    %{sweets: sweets, novelty: novelty}
+  end
+
+  defp count_wanted(%{quota: nil}, wanted, _, _), do: wanted
+
+  defp count_wanted(ctx, wanted, changes, before) do
+    Enum.reduce(changes, wanted, fn {n, meal}, acc ->
+      acc |> want(ctx, Map.get(before, n), n, -1) |> want(ctx, meal, n, 1)
+    end)
+  end
+
+  defp want(acc, _, nil, _, _), do: acc
+
+  defp want({sweet, packet, variants, news}, ctx, meal, n, by) do
+    {sweet, packet} =
+      case rem(n, 4) == 2 and Map.get(meal, :sweet) do
+        :home -> {sweet + by, packet}
+        :packet -> {sweet + by, packet + by}
+        _ -> {sweet, packet}
+      end
+
+    # A dish that stays was not chosen here, and a second portion is not another dish.
+    class =
+      if ctx.quota.novelty && not is_map_key(meal, :locked) &&
+           not is_map_key(ctx.followers, n),
+         do: class(ctx, meal, n)
+
+    case class do
+      :variant -> {sweet, packet, variants + by, news}
+      :discovery -> {sweet, packet, variants, news + by}
+      _ -> {sweet, packet, variants, news}
+    end
+  end
+
+  # The search meets the same dish thousands of times: it is measured once. The
+  # answers live with the search, and the next one starts from none.
+  defp class(ctx, meal, n) do
+    known = Process.get(@classes, %{})
+    key = {rem(n, 2), meal.id, meal.dish}
+
+    case known do
+      %{^key => class} ->
+        class
+
+      _ ->
+        slot = Enum.at(@slots, rem(n, 4))
+        recipe = if meal.pieces, do: %{}, else: ctx.recipes[meal.id]
+        class = Novelty.class(ctx.opts.novelty, recipe, meal.parts, ctx.foods, slot)
+        Process.put(@classes, Map.put(known, key, class))
+        class
+    end
+  end
+
+  defp wanted_cost(nil, _), do: 0.0
+
+  defp wanted_cost(quota, {sweet, packet, variants, news}) do
+    {few, many} = @novel
+
+    sweets =
+      case quota.sweets do
+        nil ->
+          0.0
+
+        {low, high, home?} ->
+          @sweet * (max(low - sweet, 0) + max(sweet - high, 0)) +
+            if(home?, do: @packet * packet, else: 0.0)
+      end
+
+    novelty =
+      case quota.novelty do
+        nil -> 0.0
+        {wanted, new} -> few * abs(variants - wanted) + many * abs(news - new)
+      end
+
+    sweets + novelty
+  end
+
+  # What the rules of the person add at this meal.
+  defp taste(%{tastes: []}, _, _), do: 0.0
+  defp taste(_, meal, n), do: Rules.cost(Map.get(meal, :tastes, []), n)
 
   # A dish logged in the last two weeks can wait a little.
   defp recent(%{recent: []}, _, _), do: 0.0

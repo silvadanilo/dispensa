@@ -34,6 +34,7 @@ defmodule Dispensa.Invention do
     Planner,
     Plates,
     Product,
+    Rules,
     Season,
     Stock,
     Stores,
@@ -404,6 +405,9 @@ defmodule Dispensa.Invention do
 
   defp why(:refused, _), do: "Le idee ricevute usavano prodotti che hai escluso."
 
+  defp why({:taste, rule}, _),
+    do: "Le idee ricevute avevano qualcosa che hai escluso: #{Rules.name(rule)}."
+
   defp why({:tools, tools}, _),
     do: "Per le idee ricevute serviva quello che non hai: #{Tools.names(tools)}."
 
@@ -569,9 +573,10 @@ defmodule Dispensa.Invention do
   or the pantry may have changed since. `:gone` when a product left the
   catalogue, `:never` for a dish voted «Mai», `:refused` when the person
   excluded it, `{:tools, ids}` for tools that this kitchen does not have,
-  `:shopping` when a missing amount cannot be bought.
+  `:shopping` when a missing amount cannot be bought. With `:date` and `:slot` in the
+  kitchen, `{:taste, rule}` for a dish that a taste of `Dispensa.Rules` excludes there.
   """
-  def obstacle(dish, %{body: body, foods: foods, stock: stock, home: home}) do
+  def obstacle(dish, %{body: body, foods: foods, stock: stock, home: home} = kitchen) do
     known = Map.take(foods, Map.keys(dish["items"]))
     allowed = allowed(body, known)
     missing = Offers.lacking(dish["items"], stock)
@@ -586,6 +591,9 @@ defmodule Dispensa.Invention do
       not Enum.all?(known, fn {id, food} -> allowed.(id, food, (stock[id] || 0) > 0) end) ->
         :refused
 
+      rule = excluded(body, dish, known, kitchen) ->
+        {:taste, rule}
+
       (tools = Tools.missing(body, dish)) != [] ->
         {:tools, tools}
 
@@ -596,6 +604,15 @@ defmodule Dispensa.Invention do
         nil
     end
   end
+
+  defp excluded(body, dish, foods, %{date: %Date{} = date, slot: slot}) do
+    case Rules.verdict(Rules.active(body, date), dish, dish["items"], slot, foods) do
+      {:out, rule} -> rule
+      _ -> nil
+    end
+  end
+
+  defp excluded(_, _, _, _), do: nil
 
   # The choices of the person, for the list of the model and for the final yes.
   defp allowed(body, foods) do
@@ -625,11 +642,13 @@ defmodule Dispensa.Invention do
   """
   def offered(%{body: body, foods: foods, stock: stock, home: home} = meal) do
     allowed = allowed(body, foods)
+    barred = Rules.barred(body, foods, {meal.date, meal.slot})
 
     products =
       for {id, food} <- foods,
           {:home, home?} <- [home: (stock[id] || 0) > 0],
           home? or (not home and is_nil(food["duplicate_of"])),
+          id not in barred,
           allowed.(id, food, home?),
           do: {id, food, Bands.info(food), home?}
 
@@ -872,6 +891,15 @@ defmodule Dispensa.Invention do
         end
     }
     |> Map.merge(without(body))
+    |> Map.merge(tastes(meal))
+  end
+
+  # Only for a kitchen that has some: the words of the rules that hold at this meal.
+  defp tastes(meal) do
+    case Rules.told(meal.body, {meal.date, meal.slot}) do
+      none when none == %{} -> %{}
+      told -> %{gusti_di_questo_pasto: told}
+    end
   end
 
   # Only for a kitchen that said so.

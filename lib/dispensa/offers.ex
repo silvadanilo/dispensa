@@ -25,6 +25,7 @@ defmodule Dispensa.Offers do
     Plan,
     Planner,
     Plates,
+    Rules,
     Stock,
     Stores,
     Times
@@ -104,7 +105,7 @@ defmodule Dispensa.Offers do
     ready = Map.new(offers.home, &{&1.recipe["name"], &1.recipe["total"]})
     again? = &(is_map_key(ready, &1["name"]) and ready[&1["name"]] <= &1["total"])
     offers = %{offers | shop: Enum.reject(offers.shop, &again?.(&1.recipe))}
-    kitchen = %{body: body, foods: foods, stock: stock, home: ask.home}
+    kitchen = %{body: body, foods: foods, stock: stock, home: ask.home, date: date, slot: slot}
     parts = &%{name: &1["name"], parts: Map.to_list(&1["items"])}
 
     saved =
@@ -149,7 +150,7 @@ defmodule Dispensa.Offers do
             # A saved dish has its own list, with stricter rules.
             is_nil(recipe["saved"]),
             recipe["name"] not in known,
-            servable?(recipe, %{body | "stock" => stock}, slot, foods),
+            servable?(recipe, %{body | "stock" => stock}, {date, slot}, foods),
             asked?.(parts.(recipe)),
             not ask.home or stocked?(recipe["items"], stock),
             do: %{meal: %{"id" => id}, recipe: recipe}
@@ -170,11 +171,12 @@ defmodule Dispensa.Offers do
 
   # The rules of the proposals hold for the recipes the person looks for. Their
   # own dishes are free.
-  defp servable?(%{"items" => items} = recipe, body, slot, foods) when map_size(items) > 0 do
+  defp servable?(%{"items" => items} = recipe, body, {_, slot} = place, foods)
+       when map_size(items) > 0 do
     Enum.all?(items, fn {food, _} -> is_map_key(foods, food) end) and
       (recipe["mode"] == "manual" or
          (slot in (recipe["slots"] || []) and Planner.suggestible?(recipe, foods))) and
-      Kitchen.available?(body, recipe, foods)
+      Kitchen.available?(body, recipe, foods, place)
   end
 
   defp servable?(_, _, _, _), do: false
@@ -328,15 +330,17 @@ defmodule Dispensa.Offers do
 
   @doc """
   The choice of the person that keeps the words of a search out of every dish:
-  `:never` for a food they refused, `{:shops, names}` for one sold only outside
+  `:never` for a food they refused, also with a taste of that meal when there is a
+  `place`, `{:shops, names}` for one sold only outside
   the shops they allow. Nil when there is no such reason.
   """
-  def barred(body, foods, query) do
-    if words(query) != [], do: barring(body, foods, query, said(foods))
+  def barred(body, foods, query, place \\ nil) do
+    if words(query) != [], do: barring(body, foods, query, said(foods), place)
   end
 
-  defp barring(body, foods, query, says) do
+  defp barring(body, foods, query, says, place) do
     avoided = Plan.containing(foods, body["plan"]["avoid"])
+    avoided = if place, do: MapSet.union(avoided, Rules.barred(body, foods, place)), else: avoided
     shops = if body["stores"]["strict"] == true, do: body["stores"]["preferred"], else: []
 
     # A shop cannot explain an empty search when another word is unknown.
