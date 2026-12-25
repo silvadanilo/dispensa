@@ -325,10 +325,12 @@ defmodule Dispensa.HappenedTest do
           {"mercoledì scorso a pranzo pizza", -5},
           {"lunedì a cena mangio fuori", 0},
           {"lunedì prossimo a cena mangio fuori", 7},
+          {"sabato prossimo non ho tempo, mangio fuori", 5},
+          {"sabato non ho tempo, mangio fuori", 5},
           {"l'altro ieri a cena pizza", -2},
           {"dopodomani a pranzo mangio fuori", 2}
         ] do
-      assert %{date: date, items: [_]} = Happened.read(line, ctx), line
+      assert %{date: date, items: [_ | _]} = Happened.read(line, ctx), line
       assert Date.diff(date, @today) == days, line
     end
   end
@@ -356,7 +358,7 @@ defmodule Dispensa.HappenedTest do
     assert [%{name: "Gelato", factor: three}] = read("gelato tre palline", ctx)
     assert {two, three} == {1, 1.5}
 
-    ctx = put_in(ctx.body["stock"], %{"tempeh" => 300, "ceci" => 530, "funghi" => 400})
+    ctx = put_in(ctx.body["stock"], %{"tempeh" => 300, "fr-zucchine" => 900, "funghi" => 400})
 
     for {line, id, left} <- [
           {"finito il tempeh", "tempeh", 0},
@@ -365,6 +367,7 @@ defmodule Dispensa.HappenedTest do
           {"finito 2 tempeh", "tempeh", 0},
           {"buttati 100 g di funghi", "funghi", 300},
           {"scaduti i funghi", "funghi", 0},
+          {"buttate 3 zucchine 500 g", "fr-zucchine", 400},
           {"buttati 900 g di funghi", "funghi", 0}
         ] do
       assert [%{type: :gone, food: ^id, left: ^left} = item] = read(line, ctx), line

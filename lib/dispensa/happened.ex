@@ -80,7 +80,7 @@ defmodule Dispensa.Happened do
     {~r/\b(cena|stasera|stanotte|ieri sera)\b/, "dinner"}
   ]
   @away ~r/\bfuori\b(?![-\s]*men[uù]\b)|ristorante|trattoria|invitat/
-  @before ~r/\b(saltat[oi]|non\s+(ho|abbiamo))\b/
+  @before ~r/\b(saltat[oi]|non\s+(ho|abbiamo)\s+(mangiat|bevut|cenat|pranzat|fatt)[oaie])\b/
   @consumed ~r/\b(mangiat[oaie]|bevut[oaie]|cenato|pranzato)\b/
   # «Stasera non mangio», «non ho fatto colazione»: a meal that is not there, or a
   # food that was not eaten. Never something to log.
@@ -202,7 +202,7 @@ defmodule Dispensa.Happened do
 
       cond do
         text =~ ~r/\bscors[oa]\b/ -> Date.add(today, ahead - 7)
-        text =~ ~r/\bprossim[oa]\b/ and ahead == 0 -> Date.add(today, 7)
+        text =~ ~r/\bprossim[oa]\b/ -> Date.add(today, if(ahead == 0, do: 7, else: ahead))
         ahead > 0 and (text =~ @consumed or text =~ @before) -> Date.add(today, ahead - 7)
         true -> Date.add(today, ahead)
       end
@@ -442,7 +442,7 @@ defmodule Dispensa.Happened do
   # «Buttato metà del tempeh», «finito un pacco di riso» and «buttati 100 g di
   # funghi» do not empty the shelf.
   defp taken(clause, food) do
-    {count, grams, _} = quantity(clause, true)
+    {count, grams, _} = quantity(clause, packed?(food))
     pack = is_number(food["pack"]) && food["pack"]
 
     cond do
@@ -577,13 +577,14 @@ defmodule Dispensa.Happened do
     line |> String.downcase() |> tidy() |> Finder.plain() |> bought(food)
   end
 
-  # The weight of the pulp is what all the pieces weigh together.
   defp bought(clause, food) do
-    packed =
-      is_number(food["pack"]) or (is_binary(food["barcode"]) and food["weight_basis"] != "pulp")
-
-    {count, grams, _} = clause |> without_code() |> quantity(packed)
+    {count, grams, _} = clause |> without_code() |> quantity(packed?(food))
     Product.round_qty(grams || (food["pack"] && (count || 1) * food["pack"]))
+  end
+
+  # The weight of the pulp is what all the pieces weigh together.
+  defp packed?(food) do
+    is_number(food["pack"]) or (is_binary(food["barcode"]) and food["weight_basis"] != "pulp")
   end
 
   @doc "How much one eats of a product, from the amounts in the sentence."
