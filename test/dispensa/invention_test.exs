@@ -49,9 +49,9 @@ defmodule Dispensa.InventionTest do
     }
   end
 
-  defp asked(text \\ "Proponimi tre piatti") do
+  defp asked(text \\ "Proponimi tre piatti", slot \\ "lunch") do
     {:ok, body} =
-      Invention.load(:home).body |> Invention.about(@today, "lunch") |> Talk.add_user(text)
+      Invention.load(:home).body |> Invention.about(@today, slot) |> Talk.add_user(text)
 
     body
   end
@@ -142,7 +142,8 @@ defmodule Dispensa.InventionTest do
 
     dish = fn id, doses, minutes ->
       ingredients = for q <- doses, do: %{"codice" => id, "quantita" => q}
-      invented(%{"ingredienti" => ingredients, "minuti" => minutes})
+      steps = ["Prepara tutto e servi."]
+      invented(%{"ingredienti" => ingredients, "minuti" => minutes, "passi" => steps})
     end
 
     for {id, good, bad} <- [
@@ -174,7 +175,8 @@ defmodule Dispensa.InventionTest do
     meal = meal(%{"stock" => %{id => 100}, "stores" => stores})
 
     dish = fn qty ->
-      invented(%{"ingredienti" => [%{"codice" => id, "quantita" => qty}]})
+      ingredients = [%{"codice" => id, "quantita" => qty}]
+      invented(%{"ingredienti" => ingredients, "passi" => ["Dora le cotolette."]})
     end
 
     simulate(invents([dish.(100), dish.(200)]))
@@ -478,6 +480,430 @@ defmodule Dispensa.InventionTest do
 
     ids = for {list, offers} <- found, o <- offers, o.recipe["id"] == dish["id"], do: list
     assert ids == [:saved]
+  end
+
+  # ------------------------------------------------------- breakfast and snack
+
+  @morning %{"silken" => 400, "banana" => 260, "sedanini" => 500}
+
+  defp cream(changes) do
+    invented(
+      Map.merge(
+        %{
+          "nome" => "Crema di tofu vellutato al cacao",
+          "stile" => "dolce",
+          "perche" => "Cremosa e fresca.",
+          "ingredienti" => [
+            %{"codice" => "silken", "quantita" => 170},
+            %{"codice" => "cacao", "quantita" => 8},
+            %{"codice" => "banana", "quantita" => 100}
+          ],
+          "aromi" => ["cannella"],
+          "passi" => ["Frulla il tofu vellutato con il cacao.", "Completa con la banana."],
+          "minuti" => 5
+        },
+        changes
+      )
+    )
+  end
+
+  defp creams(names \\ ~w(dolce salato proteico)),
+    do: invents(for style <- names, do: cream(%{"stile" => style, "nome" => "Crema #{style}"}))
+
+  test "a breakfast has its styles, its products and its meal" do
+    simulate(creams())
+    meal = meal(%{"stock" => @morning}, "breakfast")
+    assert {:ok, body} = Invention.reply(:home, asked("Tre idee", "breakfast"), meal)
+    assert [dish, _, _] = last(body)["dishes"]
+    assert dish["slots"] == ["breakfast"]
+    assert Invention.recipe(dish)["slots"] == ["breakfast"]
+
+    sent = request()
+    schema = sent["text"]["format"]["schema"]["properties"]["piatti"]
+    properties = schema["items"]["properties"]
+    assert properties["stile"]["enum"] == ~w(dolce salato proteico)
+    codes = properties["ingredienti"]["items"]["properties"]["codice"]["enum"]
+    assert "silken" in codes
+    # The pasta at home is not a breakfast.
+    refute "sedanini" in codes
+    refute sent["instructions"] =~ "pasta secca"
+    refute sent["instructions"] =~ "gazpacho"
+    assert sent["instructions"] =~ "Solo cibi vegani"
+    assert Jason.decode!(hd(sent["input"])["content"])["pasto"] == "colazione"
+
+    simulate(creams(~w(goloso salato proteico)))
+
+    assert {:ok, body} =
+             Invention.reply(:home, asked("Un dolce", "snack"), %{meal | slot: "snack"})
+
+    assert [%{"slots" => ["snack"], "style" => "goloso"} | _] = last(body)["dishes"]
+    assert request()["instructions"] =~ "dolce dopo cena"
+
+    # Each meal keeps its own styles.
+    simulate(creams(["cucinato"]))
+    assert {:error, _} = Invention.reply(:home, asked("Tre idee", "breakfast"), meal)
+  end
+
+  test "a breakfast sends the same facts as a lunch, and nothing about the person" do
+    person = fn body ->
+      body
+      |> Map.put("diary", %{"2026-12-22" => %{"weight" => 79.6}})
+      |> Map.put("receipts", [%{"shop" => "Scontrino segreto"}])
+      |> Map.put("name", "Nome Segreto")
+    end
+
+    facts = fn slot ->
+      simulate(if slot == "lunch", do: invents(), else: creams(["dolce"]))
+      meal = update_in(meal(%{}, slot).body, person)
+      assert {:ok, _} = Invention.reply(:home, asked("Tre idee", slot), meal)
+      sent = request()
+      # The count of the tokens carries the same text.
+      flush()
+      {Jason.decode!(hd(sent["input"])["content"]), Jason.encode!(sent)}
+    end
+
+    {lunch, _} = facts.("lunch")
+    {breakfast, raw} = facts.("breakfast")
+    assert Map.keys(breakfast) == Map.keys(lunch)
+    for word <- ["79.6", "segreto", "Segreto", "weight"], do: refute(raw =~ word)
+  end
+
+  defp flush do
+    receive do
+      {:request, _, _, _, _} -> flush()
+    after
+      0 -> :ok
+    end
+  end
+
+  test "breakfasts and snacks have products of every kind, in the shops of the person" do
+    alias Dispensa.Invention.Light
+    assert Light.left_out() == []
+
+    offered = fn slot, stores, changes ->
+      meal = meal(%{"stock" => %{}, "stores" => stores}, slot)
+      Invention.offered(Map.merge(meal, changes))
+    end
+
+    role = fn {_, food} -> Dispensa.Bands.info(food).role end
+    all = %{"preferred" => ~w(Esselunga KoRo Lidl Tigros), "strict" => false}
+
+    for shops <- [[], ["Esselunga"], ["KoRo"], ["Lidl"], ["Tigros"]],
+        strict <- [false, true],
+        slot <- ~w(breakfast snack) do
+      list = offered.(slot, %{"preferred" => shops, "strict" => strict and shops != []}, %{})
+      assert map_size(list) in 90..240, "#{shops} #{map_size(list)}"
+
+      kinds =
+        for {id, food} <- list, id != "olio", uniq: true do
+          info = Dispensa.Bands.info(food)
+          assert Light.suits?(info, slot), id
+          refute Dispensa.Stores.outside?(food, shops), id
+          elem(Light.group(info), 0)
+        end
+
+      for kind <- ~w(creamy drinks cereals breads fresh_fruit spreads sweeteners nuts savoury)a,
+          do: assert(kind in kinds, "#{shops} #{kind}")
+    end
+
+    first = offered.("breakfast", all, %{})
+    assert is_map_key(first, "silken")
+    refute Enum.any?(first, &(role.(&1) in ~w(ice_cream candy pasta ready_soup)a))
+    assert Enum.any?(offered.("snack", all, %{}), &(role.(&1) == :ice_cream))
+
+    # In season, and in turns.
+    refute is_map_key(first, "fr-albicocche")
+    assert offered.("breakfast", all, %{}) == first
+    days = for day <- 0..6, do: offered.("breakfast", all, %{date: Date.add(@today, day)})
+    assert days |> Enum.flat_map(&Map.keys/1) |> Enum.uniq() |> length() > 1.4 * map_size(first)
+
+    # What is at home comes first, if it can be a breakfast or the person asks for it.
+    home = meal(%{"stock" => @morning}, "breakfast")
+
+    assert home |> Map.put(:home, true) |> Invention.offered() |> Map.keys() ==
+             ~w(banana olio silken)
+
+    said = Map.merge(home, %{home: true, said: ["Parto dai sedanini"]})
+    assert is_map_key(Invention.offered(said), "sedanini")
+    # A vote brings a breakfast food, not a burger.
+    loved = put_in(home.body["ratings"], %{"tempeh" => 5, "kiwi" => 5})
+    refute is_map_key(Invention.offered(loved), "tempeh")
+
+    nothing = %{home | stock: %{"sedanini" => 500}, home: true}
+    simulate(creams())
+    assert {:error, message} = Invention.reply(:home, asked("Tre idee", "breakfast"), nothing)
+    assert message =~ "adatto a colazione"
+    refute_received {:request, _, _, _, _}
+  end
+
+  test "the words of a breakfast can be those of its plant products" do
+    meal = meal(%{"stock" => %{"silken" => 400}}, "breakfast")
+
+    yogurt =
+      Enum.find_value(Invention.offered(meal), fn {id, food} ->
+        if Dispensa.Bands.info(food).role == :yogurt, do: id
+      end)
+
+    dish = fn id, step ->
+      cream(%{"ingredienti" => [%{"codice" => id, "quantita" => 150}], "passi" => [step]})
+    end
+
+    simulate(invents([dish.(yogurt, "Versa lo yogurt in una ciotola.")]))
+    assert {:ok, _} = Invention.reply(:home, asked("Tre idee", "breakfast"), meal)
+
+    for {id, step} <- [
+          {"silken", "Versa lo yogurt in una ciotola."},
+          {yogurt, "Versa lo yogurt e il latte intero."},
+          {yogurt, "Versa lo yogurt e un cucchiaio di miele."}
+        ] do
+      simulate(invents([dish.(id, step)]))
+      assert {:error, _} = Invention.reply(:home, asked("Tre idee", "breakfast"), meal), step
+    end
+  end
+
+  test "an invented breakfast comes back in the menus at breakfast only, once a week" do
+    settings = Application.fetch_env!(:dispensa, Dispensa.Menu)
+    on_exit(fn -> Application.put_env(:dispensa, Dispensa.Menu, settings) end)
+    Application.put_env(:dispensa, Dispensa.Menu, steps: 15_000)
+    week = "2027-01-11"
+
+    for {slot, style} <- [{"breakfast", "dolce"}, {"snack", "goloso"}] do
+      simulate(creams([style]))
+      meal = meal(%{"stock" => @morning}, slot)
+      {:ok, chat} = Invention.reply(:home, asked("Un’idea", slot), meal)
+      dish = Map.put(hd(last(chat)["dishes"]), "id", "my-crema-#{slot}")
+      {:ok, saved} = Invention.save(meal.body, dish, @today)
+      loved = put_in(saved["recipe_ratings"], %{dish["id"] => 5})
+
+      draw = fn body, seed ->
+        body = put_in(body, ["weeks", week], %{"meals" => %{}, "modes" => %{}, "seed" => seed})
+        recipes = Kitchen.catalog("recipes")
+        body = Kitchen.fill_missing(body, week, meal.foods, recipes, ~D[2027-01-11])
+        meals = Kitchen.meals(body, week)
+        assert map_size(meals) == 28
+        for {key, %{"id" => id}} <- meals, id == dish["id"], do: key
+      end
+
+      for seed <- 1..2 do
+        assert [key] = draw.(loved, seed)
+        assert String.ends_with?(key, slot)
+      end
+
+      assert draw.(put_in(loved["recipe_ratings"], %{dish["id"] => 1}), 1) == []
+      # A breakfast of five minutes does not enter one that takes longer.
+      long = put_in(loved, ["recipes", dish["id"], "total"], 40)
+      assert draw.(long, 1) == []
+    end
+  end
+
+  test "a dish saved before the other meals existed stays at lunch and dinner" do
+    dish = %{
+      "id" => "my-vecchio",
+      "name" => "Vecchio",
+      "style" => "goloso",
+      "items" => %{"sedanini" => 60, "tofu-affumicato" => 180},
+      "seasoning" => [],
+      "steps" => ["Cuoci."],
+      "minutes" => 12
+    }
+
+    # The conversations of before have no meal in their dishes.
+    assert Invention.recipe(dish)["slots"] == ~w(lunch dinner)
+    {:ok, body} = Invention.save(meal().body, dish, @today)
+    # The oldest recipes have no mark either.
+    old = update_in(body, ["recipes", "my-vecchio"], &Map.delete(&1, "invented"))
+
+    for body <- [body, old] do
+      assert [%{"slots" => ~w(lunch dinner)}] = Invention.saved_dishes(body, "dinner")
+      assert Invention.saved_dishes(body, "breakfast") == []
+      assert Invention.saved_dishes(body, "snack") == []
+      {recipes, votes} = Invention.liked(body)
+      assert recipes["my-vecchio"]["slots"] == ~w(lunch dinner)
+      assert votes == %{"my-vecchio" => 4}
+    end
+  end
+
+  # ----------------------------------------------- saving what the app composes
+
+  defp composed(slot, changes \\ %{}) do
+    meal = meal(changes, slot)
+    week = Kitchen.week_id(@today)
+    key = Kitchen.key({Date.day_of_week(@today) - 1, slot})
+    recipes = Kitchen.catalog("recipes")
+    found = Kitchen.ideas(meal.body, week, key, meal.foods, recipes, @today, count: 60)
+    {meal, for(%{recipe: r} <- found, is_binary(r["template"]), do: r)}
+  end
+
+  test "a dish composed by the app is saved for later without a request" do
+    ask = %{home: false, with: [], query: ""}
+
+    for slot <- ~w(breakfast lunch snack dinner) do
+      {meal, recipes} = composed(slot)
+      [recipe | _] = recipes
+      id = recipe["id"]
+      serving = Map.new(recipe["items"], fn {food, qty} -> {food, qty + 1} end)
+      shown = Map.put(recipe, "serving", serving)
+      assert {:ok, body} = Invention.save_recipe(meal.body, shown, "Perché è cremoso.", @today)
+
+      # The menu does not change, and saving again does not either.
+      assert Map.delete(body, "recipes") == Map.delete(meal.body, "recipes")
+      assert Invention.save_recipe(body, shown, "Altro.", Date.add(@today, 1)) == {:ok, body}
+      assert Kitchen.prune_dynamic_recipes(body) == body
+
+      assert [%{"id" => ^id, "why" => "Perché è cremoso.", "items" => ^serving}] =
+               Invention.saved_dishes(body, slot)
+
+      # It counts as «Spesso», once, and is served only at its meals.
+      {liked, votes} = Invention.liked(body)
+      assert votes == %{id => 4}
+      if recipe["template"] == "piatto", do: assert(liked == %{}), else: assert(liked[id])
+      for {_, r} <- liked, do: assert(r["slots"] == recipe["slots"])
+
+      found = Dispensa.Offers.find(body, @today, slot, meal.foods, %{}, @today, ask)
+      assert [%{meal: %{"id" => ^id, "items" => ^serving}}] = found.saved
+      same = Enum.sort(Map.keys(recipe["items"]))
+
+      for {list, offers} <- found, list != :saved, %{recipe: r} <- offers do
+        refute r["id"] == id
+        refute Enum.sort(Map.keys(r["items"])) == same
+      end
+
+      gone = Invention.unsave(body, id)
+      refute is_map_key(gone["recipes"], id)
+      # A meal that has it keeps the recipe, without the mark.
+      dish = %{"id" => id, "items" => serving}
+      week = %{"meals" => %{}, "modes" => %{}, "seed" => 1}
+      eaten = put_in(body, ["weeks", Kitchen.week_id(@today)], week)
+      eaten = Kitchen.put_meal(eaten, @today, slot, dish, body["recipes"])
+      kept = eaten |> Invention.unsave(id) |> Kitchen.prune_dynamic_recipes()
+      assert is_map_key(kept["recipes"], id)
+      assert Invention.saved(kept) == %{}
+    end
+
+    refute_received {:request, _, _, _, _}
+  end
+
+  test "saving a composed dish has the limits of the others" do
+    {meal, [recipe | _]} = composed("snack")
+    many = Map.new(1..60, &{"r#{&1}", %{"saved" => "2026-12-01"}})
+    full = %{meal.body | "recipes" => many}
+    assert {:error, message} = Invention.save_recipe(full, recipe, nil, @today)
+    assert message =~ "60 piatti"
+    # One that is already there is not a new one.
+    there = put_in(full, ["recipes", recipe["id"]], Map.put(recipe, "saved", "2026-12-01"))
+    assert Invention.save_recipe(there, recipe, nil, @today) == {:ok, there}
+
+    for broken <- [
+          %{},
+          Map.delete(recipe, "id"),
+          %{recipe | "slots" => []},
+          %{recipe | "slots" => ["midnight"]},
+          %{recipe | "items" => %{}},
+          %{recipe | "items" => %{"banana" => -1}},
+          Map.put(recipe, "serving", %{"banana" => 1, "x" => 2})
+        ],
+        do: assert({:error, _} = Invention.save_recipe(meal.body, broken, nil, @today))
+  end
+
+  test "a saved dish of the generator is never twice in a week of menus" do
+    settings = Application.fetch_env!(:dispensa, Dispensa.Menu)
+    on_exit(fn -> Application.put_env(:dispensa, Dispensa.Menu, settings) end)
+    Application.put_env(:dispensa, Dispensa.Menu, steps: 15_000)
+    week = "2027-01-11"
+
+    for slot <- ~w(dinner snack) do
+      {meal, [recipe | _]} = composed(slot)
+      {:ok, body} = Invention.save_recipe(meal.body, recipe, nil, @today)
+      body = put_in(body, ["weeks", week], %{"meals" => %{}, "modes" => %{}, "seed" => 1})
+      recipes = Kitchen.catalog("recipes")
+      body = Kitchen.fill_missing(body, week, meal.foods, recipes, ~D[2027-01-11])
+      same = Enum.sort(Map.keys(recipe["items"]))
+
+      ids =
+        for {key, m} <- Kitchen.meals(body, week),
+            items = Kitchen.items(m, Map.merge(recipes, body["recipes"])),
+            Enum.sort(Map.keys(items)) == same do
+          refute slot == "snack" and not String.ends_with?(key, "snack")
+          m["id"]
+        end
+
+      # The same dish has one name in the calendar, however often it comes.
+      assert length(Enum.uniq(ids)) <= 1
+      assert is_binary(body["recipes"][recipe["id"]]["saved"])
+    end
+  end
+
+  # ------------------------------------------------------------ stricter checks
+
+  test "a dish takes the time, the quantities and the foods it says" do
+    foods = %{
+      "sedanini" => 500,
+      "tofu-affumicato" => 400,
+      "olio" => 100,
+      "lenticchie-secche" => 500
+    }
+
+    dry =
+      Enum.find_value(Kitchen.catalog("catalog"), fn {id, food} ->
+        if Dispensa.Bands.info(food).role == :dry_beans and
+             Dispensa.Planner.suggestible_food?(id, food),
+           do: id
+      end)
+
+    meal = meal(%{"stock" => Map.put(foods, dry, 500)})
+    dose = fn id, qty -> %{"codice" => id, "quantita" => qty} end
+    both = [dose.("tofu-affumicato", 180), dose.("sedanini", 60)]
+
+    answer = fn change, minutes ->
+      simulate(invents([invented(change)]))
+      Invention.reply(:home, asked(), %{meal | minutes: minutes})
+    end
+
+    # The total time counts for every dish, not only where cooking is compulsory.
+    assert {:error, late} = answer.(%{"minuti" => 16}, 15)
+    assert late =~ "15 minuti"
+    assert late =~ "Scegli un altro piatto"
+    assert {:ok, _} = answer.(%{"minuti" => 15}, 15)
+    assert {:ok, _} = answer.(%{"minuti" => 100}, nil)
+    # Time written in the steps, and beans that nobody cooks in a quarter of an hour.
+    assert {:error, _} = answer.(%{"passi" => ["Lascia in forno per 40 minuti."]}, 15)
+    assert {:error, _} = answer.(%{"passi" => ["Metti in frigo per 2 ore."]}, 15)
+    assert {:ok, _} = answer.(%{"passi" => ["Cuoci 10-12 minuti. Si conserva 2 ore."]}, 15)
+    assert {:error, slow} = answer.(%{"ingredienti" => [dose.(dry, 70)]}, nil)
+    assert slow =~ "impossibili"
+
+    # The sum of a repeated product, and a quantity that nobody eats.
+    twice = [dose.("sedanini", 100), dose.("sedanini", 100), dose.("tofu-affumicato", 180)]
+    assert {:error, much} = answer.(%{"ingredienti" => twice}, 15)
+    assert much =~ "quantità"
+    once = [dose.("sedanini", 50), dose.("sedanini", 50), dose.("tofu-affumicato", 180)]
+    assert {:ok, body} = answer.(%{"ingredienti" => once}, 15)
+    assert [%{"items" => %{"sedanini" => 100}}] = last(body)["dishes"]
+    assert {:error, _} = answer.(%{"ingredienti" => [dose.("olio", 60) | both]}, 15)
+
+    # A product of the list that only the steps have.
+    only = [dose.("sedanini", 60)]
+    steps = &%{"ingredienti" => only, "passi" => [&1]}
+    assert {:error, hidden} = answer.(steps.("Unisci il tofu alla pasta."), 15)
+    assert hidden =~ "fuori dall’elenco"
+    assert {:error, _} = answer.(steps.("Condisci con un filo d’olio."), 15)
+    assert {:error, _} = answer.(steps.("Aggiungi un cucchiaino di zucchero."), 15)
+
+    for good <- [
+          "Cuoci in padella senza olio.",
+          "Servi con una crema di basilico, senza tofu.",
+          "Cuoci la pasta di lenticchie in acqua e sale.",
+          "Aggiungi aceto di mele e verdure se vuoi."
+        ],
+        do: assert({:ok, _} = answer.(steps.(good), 15), good)
+  end
+
+  test "a wrong answer is not asked again by itself" do
+    simulate(invents(for _ <- 1..3, do: invented(%{"minuti" => 50})))
+    assert {:error, _} = Invention.reply(:home, asked(), meal())
+    request()
+    assert_receive {:request, _, _, _, _}
+    refute_received {:request, @url, _, _, _}
   end
 
   test "the servings of a cutlet are whole pieces" do

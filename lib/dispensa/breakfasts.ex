@@ -107,6 +107,15 @@ defmodule Dispensa.Breakfasts do
   @doc "Roles that can be a piece of a breakfast or a snack."
   def roles, do: for({_, {roles, _}} <- @pieces, role <- roles, uniq: true, do: role)
 
+  @most (for {_, _, _, parts} <- @patterns, {piece, grams} <- parts, reduce: %{} do
+           acc ->
+             {roles, _} = @pieces[piece]
+             Enum.reduce(roles, acc, &Map.update(&2, &1, grams, fn g -> max(g, grams) end))
+         end)
+
+  @doc "The largest serving of a role in these dishes, nil when it is in none."
+  def most(role), do: @most[role]
+
   @doc "Techniques of the older generator with the same products as these."
   def replaces, do: ~w(yogurt porridge pane-frutta tartine gallette crema-legumi frutta-crema)
 

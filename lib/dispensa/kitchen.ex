@@ -967,7 +967,7 @@ defmodule Dispensa.Kitchen do
       else: meal
   end
 
-  @doc "Retain generated recipes used by a meal or vote, along with all private recipes."
+  @doc "Retain generated recipes saved, used by a meal or voted, and all private recipes."
   def prune_dynamic_recipes(body) do
     used =
       for {_, w} <- body["weeks"] || %{},
@@ -978,7 +978,7 @@ defmodule Dispensa.Kitchen do
 
     update_in(body["recipes"], fn saved ->
       Map.reject(saved || %{}, fn {id, r} ->
-        r["template"] != nil and not MapSet.member?(used, id)
+        r["template"] != nil and is_nil(r["saved"]) and not MapSet.member?(used, id)
       end)
     end)
   end
