@@ -1359,6 +1359,32 @@ defmodule Dispensa.Discovery.ArchiveCatalogTest do
     end
   end
 
+  test "ice cream, pastries, candies and shakes are a snack with its own serving" do
+    foods = Kitchen.catalog("catalog")
+    candidates = Breakfasts.candidates(foods, %{}) |> Map.values()
+
+    for {role, size, template, after_dinner?} <- [
+          {:ice_cream, 90, "spuntino-gelato", true},
+          {:pastry, 50, "spuntino-dolce-forno", true},
+          {:candy, 10, "spuntino-caramelle", true},
+          {:shake, 30, "spuntino-shake", false}
+        ] do
+      found = Enum.filter(candidates, &(&1["template"] == template))
+      assert found != [], template
+      assert Enum.all?(found, &(&1["slots"] == ["snack"])), template
+
+      for recipe <- found do
+        assert [^size] =
+                 for({id, q} <- recipe["items"], Bands.info(foods[id]).role == role, do: q)
+
+        assert Enum.join(recipe["steps"], " ") =~ "dopo cena" == after_dinner?
+      end
+    end
+
+    # A dessert is never part of a lunch or of a dinner.
+    refute Enum.any?([:ice_cream, :pastry, :candy, :shake], &(&1 in Plates.roles()))
+  end
+
   test "a strict MD week uses promoted foods, excludes Mai and keeps unconfirmed stores out" do
     foods = Kitchen.catalog("catalog")
     recipes = Kitchen.catalog("recipes")

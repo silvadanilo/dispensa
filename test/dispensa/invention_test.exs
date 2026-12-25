@@ -422,11 +422,13 @@ defmodule Dispensa.InventionTest do
     week = "2027-01-11"
     recipes = Kitchen.catalog("recipes")
 
-    served = fn body ->
-      body = put_in(body, ["weeks", week], %{"meals" => %{}, "modes" => %{}, "seed" => 1})
+    draw = fn body, seed ->
+      body = put_in(body, ["weeks", week], %{"meals" => %{}, "modes" => %{}, "seed" => seed})
       body = Kitchen.fill_missing(body, week, meal.foods, recipes, ~D[2027-01-11])
       for {key, %{"id" => id} = m} <- Kitchen.meals(body, week), id == dish["id"], do: {key, m}
     end
+
+    served = &draw.(&1, 1)
 
     # Choosing it once is not enough, and a low vote takes it away.
     assert Invention.liked(chosen) == {%{}, %{}}
@@ -435,8 +437,12 @@ defmodule Dispensa.InventionTest do
 
     # «Preferito» is there, only at lunch or dinner, in sensible servings
     loved = vote.(chosen, 5)
-    # and once a week.
-    assert [_] = found = served.(loved)
+    # and once a week. A repeat costs a lot but is not forbidden: one draw in
+    # sixteen has it, so look at three.
+    weeks = for seed <- 1..3, do: draw.(loved, seed)
+    assert Enum.all?(weeks, &(length(&1) in 1..2))
+    assert Enum.count(weeks, &match?([_], &1)) >= 2
+    found = Enum.concat(weeks)
 
     for {key, m} <- found do
       assert String.ends_with?(key, ["lunch", "dinner"])

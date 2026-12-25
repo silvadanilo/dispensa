@@ -609,7 +609,7 @@ defmodule Dispensa.Discovery.ArchiveCatalog do
   @drained ~r/\A(?:peso netto )?(\d+)\s*gr?(?: netto)?[, (]+(?:peso )?(?:sgocciolato (\d+)\s*gr?|(\d+)\s*gr? sgocciolato)\)?\z/iu
   @pulses ~r/\A(?:bio |cotti a[l]? vapore |i |happy dì )?(ceci|fagioli (?:borlotti|cannellini|bianchi(?: di spagna)?|neri|rossi|corona|tondini|spagna)|borlotti|cannellini|lenticchie)(?: lessat[ie]| bio| biologic(?:i|he)| italiani| in lattina| in latta| lattina| in acqua| al naturale| cotti al? vapore| \d\/\d(?: vapore)?| '\d\d| in doypack| grandi| giganti cotti| chick peas| via verde bio| gusto sano bio| granoro| val frutta 400gr)*\z/u
   @lentils ~r/\Alenticchie(?: rosse| gialle| verdi| nere| marroni| secche| decorticate| bio)*\z/u
-  @seitan ~r/\As[ae]itan(?: bio)?(?: al naturale| alla piastra| a fette| rustico| tradizionale)?(?: biologico)?\z/u
+  @seitan ~r/\As[ae]itan(?: bio)?(?: al naturale| alla piastra| a fette| rustico| tradizionale| naturale| fum[eé]| affumicato| grigliato)?(?: biologico)?\z/u
 
   defp assign_role(f, quantity) do
     name = String.downcase(f["name"])
@@ -689,8 +689,7 @@ defmodule Dispensa.Discovery.ArchiveCatalog do
 
           nil ->
             {role, label} = ArchiveForms.labelled(f)
-            # Outside the bounds it is still a food to log by hand.
-            with {:form, _} <- role(f, role, label), do: {:form, :no_role}
+            or_by_hand(role(f, role, label))
         end
 
       text == "" ->
@@ -736,12 +735,26 @@ defmodule Dispensa.Discovery.ArchiveCatalog do
 
           nil ->
             info = Bands.info(f)
+
             extra = if is_nil(info.role), do: ArchiveForms.additional(f, name, text)
-            {kind, label} = extra || {info.role, info.label}
-            role(f, kind, recipe_label(kind, label, name, text))
+
+            finished =
+              if is_nil(info.role) and is_nil(extra), do: ArchiveForms.finished(f)
+
+            if finished do
+              {kind, label} = finished
+              or_by_hand(role(f, kind, label))
+            else
+              {kind, label} = extra || {info.role, info.label}
+              role(f, kind, recipe_label(kind, label, name, text))
+            end
         end
     end
   end
+
+  # Outside the bounds it is still a food to log by hand.
+  defp or_by_hand({:form, _}), do: {:form, :no_role}
+  defp or_by_hand(found), do: found
 
   # A generic family name can hide a different nut or legume in the recipe.
   defp recipe_label(:nut_spread, label, "all natural almond butter", _), do: label
@@ -854,14 +867,10 @@ defmodule Dispensa.Discovery.ArchiveCatalog do
 
   defp simple_recipe?(_, _), do: true
 
-  @solid ~w(pasta fresh_pasta rice dry_grain slow_grain buckwheat couscous polenta dry_lentils
-    split_lentils dry_split_pulses dry_beans chickpea_flour strips tofu smoked_tofu tempeh seeds nuts
-    savory_nuts pistachios cashews oats cereal puffed cakes crackers rusks cookies bread pan_bread cocoa
-    sweet_bread dried_fruit dates frozen_vegetable frozen_spinach fresh_vegetable salad carrot
-    nut_spread peanut chestnuts frozen_mushrooms potatoes textured_protein yeast frisella
-    hummus fresh_fruit tomato puree flatbread legume avocado falafel)a
+  # With no unit on the page the table is read as grams, unless the name is
+  # that of something to drink.
   defp unit_supported?(role, %{"unit_inferred" => true} = f) do
-    (role in @solid or role == :oil) and
+    f["unit"] == "ml" or role in [:oil, :shake] or
       not Regex.match?(
         ~r/\b(bevanda|drink|succo|solubile|liquido|da bere|ml|litri)\b/iu,
         f["name"]
@@ -974,11 +983,12 @@ defmodule Dispensa.Discovery.ArchiveCatalog do
         f["drained_g"] != nil and k >= 85 and k <= 250 and fat >= 8
 
       :strips ->
-        f["gluten"] == true and String.downcase(f["name"]) =~ @seitan and
-          p >= 15 and k >= 100 and k <= 270
+        p >= 15 and k >= 100 and k <= 270 and
+          ((f["gluten"] == true and String.downcase(f["name"]) =~ @seitan) or
+             f["name"] =~ ~r/^(?:straccetti|scaglie|super muscolo)\b/iu)
 
-      r when r in [:tofu, :smoked_tofu, :tempeh] ->
-        k >= 70 and k <= 270 and p >= 8
+      r when r in [:tofu, :smoked_tofu, :herb_tofu, :tempeh] ->
+        k >= 70 and k <= 300 and p >= 8
 
       :hummus ->
         k >= 100 and k <= 400 and fat >= 5
@@ -1010,7 +1020,7 @@ defmodule Dispensa.Discovery.ArchiveCatalog do
 
       :savory_spread ->
         k >= 100 and k <= 450 and fat >= 8 and
-          f["name"] =~ ~r/^pat[èé] (?:di )?(?:olive|carciofi)\b/iu
+          f["name"] =~ ~r/^(?:pat[èé]|crema) (?:di )?(?:olive|carciof[oi])\b/iu
 
       :soup_mix ->
         k >= 20 and k <= 90 and (f["salt"] || 0) <= 1.2 and
@@ -1039,7 +1049,26 @@ defmodule Dispensa.Discovery.ArchiveCatalog do
         k >= 300 and k <= 520 and is_number(f["pack"]) and f["pack"] >= 25 and f["pack"] <= 60
 
       :plant_dessert ->
-        k >= 45 and k <= 150 and f["name"] =~ ~r/^dessert fermentato/iu
+        k >= 45 and k <= 240 and carbs >= 5 and (f["salt"] || 0) <= 0.5 and
+          f["name"] =~ ~r/\b(?:dessert|budino|tiramisù)\b/iu
+
+      :ice_cream ->
+        k >= 60 and k <= 330 and carbs >= 12 and (f["salt"] || 0) <= 0.6
+
+      :pastry ->
+        k >= 250 and k <= 480 and carbs >= 20 and (f["salt"] || 0) <= 1.3
+
+      :candy ->
+        k >= 200 and k <= 430 and carbs >= 70
+
+      :shake ->
+        k >= 290 and k <= 420 and p >= 20
+
+      :wrap ->
+        k >= 210 and k <= 390 and carbs >= 30 and fat <= 16
+
+      :gnocchi ->
+        k >= 110 and k <= 200 and carbs >= 20 and fat <= 4
 
       :tomato ->
         k >= 12 and k <= 35 and fat <= 1 and
@@ -1056,12 +1085,13 @@ defmodule Dispensa.Discovery.ArchiveCatalog do
 
       r when r in [:ready_soup, :soup] ->
         (k >= 25 or (k == 16 and f["barcode"] == "8030582509570")) and k <= 130 and
-          f["ingredients"] =~ ~r/\bacqua\b/iu and
+          (f["ingredients"] == "" or f["ingredients"] =~ ~r/\bacqua\b/iu) and
           (f["salt"] || 0) <= 1.2
 
       :patty ->
-        k >= 130 and k <= 310 and p >= 7 and is_number(f["pack"]) and f["pack"] >= 150 and
-          f["pack"] <= 300
+        # Without the weight of the pack the serving comes from the dose.
+        k >= 120 and k <= 310 and p >= 7 and carbs <= 30 and
+          (is_nil(f["pack"]) or (f["pack"] >= 75 and f["pack"] <= 400))
 
       :savory_nuts ->
         fat >= 35 and p >= 12

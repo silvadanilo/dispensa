@@ -167,7 +167,14 @@ defmodule Dispensa.MenuTest do
       |> put_in(["ratings", never], 1)
       |> put_in(["ratings", also], 1)
 
-    ids = products(dishes(c, compose(c, body)))
+    # A short search does not always find room for a taste: one of three weeks does.
+    weeks =
+      for seed <- 1..3 do
+        body = put_in(body, ["weeks", @week], %{"meals" => %{}, "modes" => %{}, "seed" => seed})
+        products(dishes(c, compose(c, body)))
+      end
+
+    ids = weeks |> Enum.concat() |> Enum.uniq()
     refute never in ids
     refute also in ids
     for id <- ids, do: refute(Stores.outside?(c.foods[id], ["Lidl"]))
