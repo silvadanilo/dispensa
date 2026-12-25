@@ -393,6 +393,23 @@ defmodule Dispensa.RulesTest do
       assert first not in ids.(refused)
       assert plain -- ids.(refused) == [first]
       assert first in ids.(rule(menu(), "dish:quello", "less", dish))
+
+      # «Mai più» about a dish at every meal is its vote.
+      voted = fn vote, slots ->
+        recipe = %{
+          "id" => "quello",
+          "slots" => slots,
+          "items" => Map.new(dish["foods"], &{&1, 9})
+        }
+
+        menu()
+        |> put_in(["recipes", "quello"], recipe)
+        |> put_in(["recipe_ratings", "quello"], vote)
+      end
+
+      assert plain -- ids.(voted.(1, ["lunch", "dinner"])) == [first]
+      assert first in ids.(voted.(2, ["lunch", "dinner"]))
+      assert first in ids.(voted.(1, ["snack"]))
     end
 
     test "the pantry search puts last what is wanted less often", %{foods: foods} do

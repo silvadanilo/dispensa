@@ -278,8 +278,8 @@ defmodule DispensaWeb.TodayLive do
     a = socket.assigns
     ids = Enum.map(current.pieces, & &1.id)
     stock = (a.home or a.body["stores"]["strict"] == true) and a.pantry
-    rules = {Map.take(a.body, ~w(ratings stores foods plan rules)), current.time, a.home, stock}
-    rules = :erlang.phash2(rules)
+    choices = Map.take(a.body, ~w(ratings recipe_ratings stores foods plan rules))
+    rules = :erlang.phash2({choices, current.time, a.home, stock})
     same = {a.date, current.slot, rules}
 
     if a.tracks[:for] == same and a.tracks[:ids] == ids do
