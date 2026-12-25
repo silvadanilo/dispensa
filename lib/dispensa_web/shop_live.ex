@@ -447,13 +447,13 @@ defmodule DispensaWeb.ShopLive do
     price = a.cost.prices[row.id]
 
     [
-      row.food["brand"],
       if(row.food["weight_basis"] == "drained" || row.food["drained_g"], do: "peso sgocciolato"),
       if(row.food["weight_basis"] == "pulp", do: "peso della polpa"),
       if(length(a.shops) > 1 and is_nil(a.shop) and not anywhere?(row), do: shop_name(row.shop)),
       if(price, do: Costs.euro(Costs.total(price, row.take)))
     ]
-    |> Enum.reject(&(&1 in [nil, "", "Generico"]))
+    |> then(&(brand_and_shops(row.food["brand"], []) ++ &1))
+    |> Enum.reject(&is_nil/1)
     |> Enum.uniq()
     |> Enum.join(", ")
   end

@@ -1,7 +1,7 @@
 defmodule Dispensa.KitchenTest do
   use ExUnit.Case, async: true
 
-  alias Dispensa.{Dishes, Kitchen, Repo}
+  alias Dispensa.{Dishes, Extras, Kitchen, Repo}
   alias Ecto.Adapters.SQL.Sandbox
 
   @week "2026-12-14"
@@ -258,6 +258,52 @@ defmodule Dispensa.KitchenTest do
     changed = Kitchen.put_meal(logged, monday, "dinner", other, @recipes)
     assert Kitchen.meals(changed, @week)["0-dinner"] == other
     assert Kitchen.meals(changed, @week)["1-lunch"] == Kitchen.meals(logged, @week)["1-lunch"]
+  end
+
+  test "a second portion follows its dinner, and goes when nobody cooks it" do
+    monday = ~D[2026-12-14]
+    lunch = Map.put(@meal, "items", %{"beans" => 50})
+    body = with_meals(%{"0-dinner" => @meal, "1-lunch" => lunch})
+    {:ok, doubled} = Kitchen.double(body, monday, "dinner", @recipes, true)
+    follow = &Kitchen.follow_doubles(&1, @recipes, monday)
+    meals = &Kitchen.meals(&1, @week)
+    assert follow.(doubled) == doubled
+
+    # Out for dinner, or a pizza in its place: the lunch gets its dish back.
+    out = update_in(doubled, ["weeks", @week, "meals"], &Map.delete(&1, "0-dinner"))
+    pizza = Extras.add(doubled, monday, [%{"name" => "Pizza", "kcal" => 900}], "dinner")
+    for body <- [out, pizza], do: assert(meals.(follow.(body))["1-lunch"] == lunch)
+
+    # Another dish for dinner is another dish for lunch.
+    other = %{"id" => "stew", "items" => %{"rice" => 90}}
+    changed = put_in(doubled, ["weeks", @week, "meals", "0-dinner"], other)
+    assert %{"id" => "stew", "ready" => _} = second = meals.(follow.(changed))["1-lunch"]
+    assert second["items"] == other["items"]
+
+    # A plan that cooks twice leaves nothing behind: the lunch is composed again.
+    planned = put_in(out, ["weeks", @week, "meals", "1-lunch"], Map.delete(second, "was"))
+    refute is_map_key(meals.(follow.(planned)), "1-lunch")
+
+    # What was eaten, or belongs to a day gone by, stays as it was.
+    eaten = put_in(out, ["weeks", @week, "meals", "1-lunch", "done"], true)
+    assert follow.(eaten) == eaten
+    assert Kitchen.follow_doubles(out, @recipes, Date.add(monday, 2)) == out
+  end
+
+  test "a week done again keeps a second portion only with the meal it is cooked with" do
+    monday = ~D[2026-12-14]
+    body = with_meals(%{"0-dinner" => @meal, "1-lunch" => @meal})
+    {:ok, doubled} = Kitchen.double(body, monday, "dinner", @recipes, true)
+    keys = &(&1 |> Kitchen.meals(@week) |> Map.keys())
+
+    assert keys.(Kitchen.restart(doubled, monday)) == []
+    assert keys.(Kitchen.restart(doubled, monday, "2026-12-21")) == ["0-dinner", "1-lunch"]
+
+    for change <- [%{"pin" => true}, %{"done" => true}] do
+      path = ["weeks", @week, "meals", "0-dinner"]
+      kept = update_in(doubled, path, &Map.merge(&1, change))
+      assert keys.(Kitchen.restart(kept, monday)) == ["0-dinner", "1-lunch"]
+    end
   end
 
   test "undo restores only the amounts deducted, retaining later purchases" do

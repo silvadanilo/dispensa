@@ -57,6 +57,16 @@ defmodule Dispensa.PlatesTest do
     refute Bands.name(food, info) =~ "100"
   end
 
+  test "a plant drink is never called like the cereal it is made of", %{foods: foods} do
+    names =
+      for {_, food} <- foods, info = Bands.info(food), info.role == :drink, uniq: true do
+        String.downcase(Bands.name(food, info))
+      end
+
+    assert "bevanda di avena" in names
+    refute Enum.any?(names, &(&1 in ~w(avena riso soia mandorla mandorle cocco nocciola)))
+  end
+
   test "no step names a food that is not in the dish, whatever the product", %{foods: foods} do
     # Alone and beside each kind of base, because the closing sentence depends on it.
     beside = [nil, "ld-minestrone", "ld-filone", "ld-piadina", "ld-pinsa", "sedanini", "riso"]

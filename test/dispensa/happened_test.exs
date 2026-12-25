@@ -312,4 +312,100 @@ defmodule Dispensa.HappenedTest do
     assert [%{type: :unknown, clause: clause}, _] = read("2 zurkaburka e una birra", ctx)
     assert Happened.serving(clause, %{"unit" => "g", "pack" => 33}) == 66
   end
+
+  test "a weekday is the next one for a plan and the last one for what already happened", %{
+    ctx: ctx
+  } do
+    # The eleventh of January 2027 is a Monday.
+    for {line, days} <- [
+          {"sabato mangio fuori", 5},
+          {"sabato sera pizza", 5},
+          {"sabato ho mangiato fuori", -2},
+          {"domenica ho saltato la cena", -1},
+          {"mercoledì scorso a pranzo pizza", -5},
+          {"lunedì a cena mangio fuori", 0},
+          {"lunedì prossimo a cena mangio fuori", 7},
+          {"l'altro ieri a cena pizza", -2},
+          {"dopodomani a pranzo mangio fuori", 2}
+        ] do
+      assert %{date: date, items: [_]} = Happened.read(line, ctx), line
+      assert Date.diff(date, @today) == days, line
+    end
+  end
+
+  test "what was not eaten is never logged as food", %{ctx: ctx} do
+    for {line, slot} <- [
+          {"non ho fatto colazione", "breakfast"},
+          {"stasera non mangio", "dinner"},
+          {"oggi non pranzo", "lunch"},
+          {"non ceno", "dinner"}
+        ],
+        do: assert([%{type: :skip, slot: ^slot}] = read(line, ctx), line)
+
+    assert [%{type: :unknown}] = read("non ho mangiato il pane", ctx)
+    assert [%{type: :unknown}] = read("non mangio", ctx)
+  end
+
+  test "a part is not the whole, of a meal, of a pizza or of what is at home", %{ctx: ctx} do
+    assert [%{type: :eaten, slot: "lunch", part: 0.5}] = read("mangiato metà del pranzo", ctx)
+    assert [%{type: :eaten, part: 0.25}] = read("ho mangiato un quarto della cena", ctx)
+    assert [%{type: :eaten, part: 1}] = read("mangiato il pranzo", ctx)
+    assert [%{name: "Pizza margherita", factor: 0.25}] = read("un quarto di pizza", ctx)
+    assert [%{type: :time, minutes: 15}] = read("stasera ho un quarto d'ora", ctx)
+    assert [%{name: "Gelato", factor: two}] = read("un gelato due palline", ctx)
+    assert [%{name: "Gelato", factor: three}] = read("gelato tre palline", ctx)
+    assert {two, three} == {1, 1.5}
+
+    ctx = put_in(ctx.body["stock"], %{"tempeh" => 300, "ceci" => 530, "funghi" => 400})
+
+    for {line, id, left} <- [
+          {"finito il tempeh", "tempeh", 0},
+          {"buttato metà del tempeh", "tempeh", 150},
+          {"finito un pacco di tempeh", "tempeh", 150},
+          {"finito 2 tempeh", "tempeh", 0},
+          {"buttati 100 g di funghi", "funghi", 300},
+          {"scaduti i funghi", "funghi", 0},
+          {"buttati 900 g di funghi", "funghi", 0}
+        ] do
+      assert [%{type: :gone, food: ^id, left: ^left} = item] = read(line, ctx), line
+      at = %{date: @today, slot: nil, today: @today, foods: ctx.foods, recipes: %{}}
+      assert {:ok, %{"stock" => %{^id => ^left}}, _} = Happened.apply(ctx.body, [item], at)
+    end
+  end
+
+  test "yesterday's meal can be told as skipped, and half a lunch counts for half", %{ctx: ctx} do
+    sunday = Date.add(@today, -1)
+    meal = %{"id" => "x", "items" => %{"tempeh" => 150, "riso" => 80}}
+
+    body =
+      Map.merge(ctx.body, %{
+        "stock" => %{"tempeh" => 150},
+        "weeks" => %{
+          "2027-01-04" => %{
+            "modes" => %{},
+            "seed" => 1,
+            "meals" => %{"6-lunch" => meal, "6-dinner" => Map.put(meal, "done", true)}
+          }
+        }
+      })
+
+    at = %{date: sunday, slot: nil, today: @today, foods: ctx.foods, recipes: %{}}
+
+    [half] = read("ieri ho mangiato metà del pranzo", ctx)
+    assert {:ok, next, _} = Happened.apply(body, [half], at)
+    assert %{"done" => true, "items" => items} = Kitchen.meals(next, "2027-01-04")["6-lunch"]
+    assert items == %{"tempeh" => 75, "riso" => 40}
+    assert next["stock"]["tempeh"] == 75
+
+    [skip] = read("ieri ho saltato il pranzo", ctx)
+    assert {:ok, next, _} = Happened.apply(body, [skip], at)
+    refute is_map_key(Kitchen.meals(next, "2027-01-04"), "6-lunch")
+    assert Kitchen.meal_mode(next, "2027-01-04", {6, "lunch"}) == "skip"
+    assert next["stock"] == body["stock"]
+
+    # What was logged stays, and says why.
+    [skip] = read("ieri ho saltato la cena", ctx)
+    assert {:error, message} = Happened.apply(body, [skip], at)
+    assert message =~ "già segnato"
+  end
 end
