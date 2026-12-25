@@ -105,7 +105,7 @@ Aromi, aceto e spezie non sono fra le scorte. La ricetta li elenca in **Ti servo
 
 Una verdura può avere delle sostitute in `or`. Ognuna porta le parole per il nome e i passaggi: `called`, `the` e `do`, che nel testo stanno al posto di `{called}`, `{the}` e `{do}`. A parità di scorte, negozi, stagione e voti la verdura cambia da un menù all’altro. Il gusto di una persona passa dai suoi voti e dagli alimenti da evitare, mai dal libro, che è di tutti.
 
-Le idee da 5 minuti si assemblano: cereali, legumi e verdure già cotti, tofu che si mangia freddo, al più il microonde o il tostapane. Quelle con `hands` si cuociono quasi da sole, senza verdure da pulire: `minutes` sono i minuti sull’orologio, `hands` quelli che contano.
+Le idee da 5 minuti si assemblano: cereali, legumi e verdure già cotti, tofu che si mangia freddo, al più il microonde o il tostapane. Quelle con `hands` si cuociono quasi da sole, senza verdure da pulire: `minutes` sono i minuti sull’orologio, `hands` quelli che contano. Un sostituto più lento, come la polenta tradizionale al posto di quella istantanea, allunga i minuti dell’idea.
 
 La ricetta salvata ha per `template` l’idea e un codice che dipende dai prodotti. Cambiare marca in **Oggi** crea un’altra ricetta della stessa idea; un alimento diverso la trasforma in un piatto a pezzi. Per aggiungere un’idea basta una riga nel file: [ideas_test.exs](../test/dispensa/ideas_test.exs) controlla prodotti, energia e parole.
 

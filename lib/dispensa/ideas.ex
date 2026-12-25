@@ -110,7 +110,7 @@ defmodule Dispensa.Ideas do
   @doc """
   The other products that keep the idea when they take the place of `id`: first
   one of each vegetable that can stand there, then the other brands. One with a
-  known shop comes before one without.
+  known shop comes before one without. `opts.minutes` is the time of the meal.
   """
   def alternatives(recipe, items, id, body, foods, opts, count \\ 6) do
     with true <- idea?(recipe),
@@ -121,6 +121,7 @@ defmodule Dispensa.Ideas do
       wanted
       |> options(kitchen)
       |> Enum.reject(&is_map_key(items, &1.id))
+      |> Enum.filter(&in_time?(idea, items, id, &1.id, foods, opts[:minutes]))
       |> Enum.sort_by(&{not &1.found, rank(&1)})
       |> others_first(choice(wanted, foods[id]))
       |> Enum.take(count)
@@ -128,6 +129,15 @@ defmodule Dispensa.Ideas do
     else
       _ -> []
     end
+  end
+
+  # A dish already longer than the meal must not get any longer.
+  defp in_time?(_, _, _, _, _, nil), do: true
+
+  defp in_time?(idea, items, old, new, foods, limit) do
+    {_, now} = time(idea, items, foods)
+    {_, then} = time(idea, items |> Map.delete(old) |> Map.put(new, items[old]), foods)
+    then <= max(limit, now)
   end
 
   defp others_first(options, now) do
@@ -352,7 +362,7 @@ defmodule Dispensa.Ideas do
   defp recipe(idea, items, foods) do
     say = say(idea, items, foods)
     digest = :crypto.hash(:sha256, items |> Map.keys() |> Enum.sort() |> Enum.join("|"))
-    minutes = idea["minutes"]
+    {minutes, hands} = time(idea, items, foods)
 
     %{
       "id" => "#{idea["id"]}-" <> Base.url_encode64(binary_part(digest, 0, 6), padding: false),
@@ -372,6 +382,30 @@ defmodule Dispensa.Ideas do
       ]
     }
     # What almost cooks itself, see Components.hands/1.
-    |> Map.merge(Map.take(idea, ["hands"]))
+    |> Map.merge(if hands < minutes, do: %{"hands" => hands}, else: %{})
+  end
+
+  # The minutes of the book are for its products. Traditional polenta in the
+  # place of the instant one makes the dish longer.
+  defp time(idea, items, foods) do
+    book = Kitchen.catalog("catalog")
+
+    for {id, _} <- items,
+        food = foods[id],
+        choice = Enum.find_value(idea["items"], &choice(&1, food)),
+        slower = slower(food, book[choice["id"]]),
+        reduce: {idea["minutes"], idea["hands"] || idea["minutes"]} do
+      {minutes, hands} -> {max(minutes, slower.minutes), max(hands, Plates.hands([slower]))}
+    end
+  end
+
+  defp slower(food, reference) do
+    [now, before] = for f <- [food, reference], do: timing(f)
+    if now && before && now.minutes > before.minutes, do: now
+  end
+
+  defp timing(food) do
+    info = Bands.info(food)
+    if Plates.role?(info.role), do: Plates.timing(food, info)
   end
 end

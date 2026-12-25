@@ -302,6 +302,29 @@ defmodule Dispensa.IdeasTest do
     assert Times.easy?(sedanini)
   end
 
+  test "a slower product in the place of another makes the idea longer", %{foods: foods} do
+    id = "idea-polenta-lenticchie-funghi-trifolati"
+    {ideas, _} = ideas(body(), foods)
+    assert ideas[id]["total"] == 15
+
+    slow = "kr-polenta-bio-2-kg"
+    {ideas, _} = ideas(body(%{"stock" => %{slow => 500}}), foods, %{stock: %{slow => 500}})
+    assert is_map_key(ideas[id]["items"], slow)
+    assert Times.needed(ideas[id]) == 50 and ideas[id]["total"] == 50
+
+    # The arrows do not offer it when the meal leaves fifteen minutes.
+    {ideas, _} = ideas(body(), foods)
+    items = ideas[id]["items"]
+    now = Enum.find(Map.keys(items), &(Bands.info(foods[&1]).role == :polenta))
+    opts = %{stock: %{slow => 500}, month: 1, home: true}
+    other = &Ideas.alternatives(ideas[id], items, now, body(), foods, Map.put(opts, :minutes, &1))
+    assert slow in other.(nil)
+    refute slow in other.(15)
+
+    # Every idea of the week tells the time of its slowest substitute.
+    for {_, recipe} <- ideas, do: assert(Times.needed(recipe) <= recipe["total"])
+  end
+
   test "a favourite idea with two brands is one favourite", %{foods: foods} = ctx do
     # The brand voted some weeks ago and the one proposed today.
     {ideas, _} = ideas(body(), foods)

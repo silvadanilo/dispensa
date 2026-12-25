@@ -268,7 +268,8 @@ defmodule DispensaWeb.TodayLive do
   # In a dish of the book of ideas the other brands come first: they keep the
   # name and the steps. Nil when there is none, and for every other dish.
   defp brands(a, current, id) do
-    opts = %{stock: a.pantry, home: a.home, month: a.date.month}
+    limit = Times.limit(current.time)
+    opts = %{stock: a.pantry, home: a.home, month: a.date.month, minutes: limit}
 
     case Ideas.alternatives(current.recipe, current.items, id, a.body, a.foods, opts) do
       [] -> nil
