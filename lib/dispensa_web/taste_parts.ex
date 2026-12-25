@@ -11,8 +11,8 @@ defmodule DispensaWeb.TasteParts do
   alias DispensaWeb.Board
 
   @times [
-    {"14", "Non per 2 settimane"},
-    {"30", "Non per un mese"},
+    {"14", "Pausa 2 settimane"},
+    {"30", "Pausa un mese"},
     {"less", "Meno spesso"},
     {"never", "Mai più"}
   ]

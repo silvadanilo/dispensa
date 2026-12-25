@@ -669,8 +669,9 @@ defmodule Dispensa.Rules do
     end
   end
 
-  @doc "The name of a form alone, for a choice: a cubetti, vellutato, cotta."
-  def form_name(about, form), do: about |> said(form) |> String.replace_prefix("#{about} ", "")
+  @doc "The name of a form alone, for a choice: A cubetti, Vellutato, Cotta."
+  def form_name(about, form),
+    do: about |> said(form) |> String.replace_prefix("#{about} ", "") |> capital()
 
   @doc "What the person feels, in words."
   def feeling(%{"feel" => "never"}), do: "Mai"

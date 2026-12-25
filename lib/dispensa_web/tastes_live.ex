@@ -23,8 +23,8 @@ defmodule DispensaWeb.TastesLive do
     {"less", "Meno spesso"},
     {"more", "Più spesso"},
     {"curious", "Mi incuriosisce"},
-    {"14", "Non per 2 settimane"},
-    {"30", "Non per un mese"}
+    {"14", "Pausa 2 settimane"},
+    {"30", "Pausa un mese"}
   ]
 
   @days [
@@ -105,7 +105,8 @@ defmodule DispensaWeb.TastesLive do
         _ -> a.draft["about"]
       end
 
-    draft = params |> Map.take(~w(form slot)) |> Map.put("about", about)
+    # An input called "form" would hide the property of the page that LiveView reads.
+    draft = %{"about" => about, "form" => params["shape"], "slot" => params["slot"]}
     form? = draft["form"] in Rules.forms(about)
     assign(s, draft: if(form?, do: draft, else: Map.delete(draft, "form")))
   end

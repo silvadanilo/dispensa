@@ -40,7 +40,7 @@ defmodule DispensaWeb.TastesLiveTest do
     pick = &(view |> form("#nuovo-gusto") |> render_change(&1))
     pick.(%{"_target" => ["about"], "about" => "tofu"})
     assert has_element?(view, "legend", "Fatto come?")
-    pick.(%{"_target" => ["form"], "about" => "tofu", "form" => "cubetti", "slot" => "lunch"})
+    pick.(%{"_target" => ["shape"], "about" => "tofu", "shape" => "cubetti", "slot" => "lunch"})
     view |> form("#nuovo-gusto") |> render_submit(%{"feel" => "less"})
 
     assert [%{"about" => "tofu", "form" => "cubetti", "slot" => "lunch", "feel" => "less"}] =
