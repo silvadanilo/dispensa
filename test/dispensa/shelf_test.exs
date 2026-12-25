@@ -168,6 +168,22 @@ defmodule Dispensa.ShelfTest do
       end
     end
 
+    test "only a serving with much of the salt of a day gets a warning", c do
+      kitchen = %{body: c.body, foods: c.foods}
+
+      warned? = fn salt ->
+        food = tofu(c, "a", %{"salt" => salt})
+        result = Shelf.judge(food, kitchen, "Lidl")
+        {Enum.any?(result.points.notes, &match?({:care, :salt, _}, &1)), result.points.portion}
+      end
+
+      {_, portion} = warned?.(1.0)
+      grams = if is_map(portion), do: portion.grams, else: portion
+      # Of the 5 g of reference.
+      refute grams |> then(&(0.3 * 5 / &1 * 100)) |> warned?.() |> elem(0)
+      assert grams |> then(&(0.5 * 5 / &1 * 100)) |> warned?.() |> elem(0)
+    end
+
     test "a personal product is read, unless the catalogue has the same one", c do
       mine = Kitchens.food("my-1", %{"ingredients" => "Latte, sale"})
       body = %{"foods" => %{"my-1" => mine}}

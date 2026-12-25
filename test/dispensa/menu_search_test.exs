@@ -142,10 +142,10 @@ defmodule Dispensa.MenuSearchTest do
         )
       end
 
-    # Salt is a preference of the search and not a limit: a draw can go over it
-    # by a pinch, most of them stay within.
-    assert Enum.max(salts) <= 5.5
-    assert Enum.count(salts, &(Float.round(&1, 1) <= 5.0)) * 2 > length(salts)
+    # Salt is a soft limit: a day can go over the reference of 5 g, up to a third
+    # at no cost. Most days stay there, and none goes far beyond.
+    assert Enum.max(salts) <= 7.5
+    assert Enum.count(salts, &(&1 <= 6.5)) * 2 > length(salts)
 
     for {day, portions} <- servings do
       totals = Enum.map(portions, &Planner.totals(c.foods, &1))

@@ -11,6 +11,8 @@ Descrive il motore dei menù introdotto il 23 dicembre 2026. [Uso](../README.md#
 | [Plates](../lib/dispensa/plates.ex) | Le dosi di ogni pezzo, i minuti, il nome del piatto, il procedimento. |
 | [Pairings](../lib/dispensa/pairings.ex) | Che cosa sta bene con che cosa, da −3 a 3, e 90 piatti che funzionano come insieme. |
 | [Ideas](../lib/dispensa/ideas.ex) | Il libro delle idee ([ideas.json](../priv/ideas.json)): piatti interi scritti a mano, riempiti con i prodotti che la persona può trovare. |
+| [Functions](../lib/dispensa/functions.ex) | Le schede: che cosa può fare ogni ruolo in un piatto (sugo, proteina saporita, verdura cotta o cruda, crema, nota croccante, base) e con quanti grammi. |
+| [Schemes](../lib/dispensa/schemes.ex) | I piatti descritti per funzione ([schemes.json](../priv/schemes.json)), combinati con gli alimenti del catalogo che stanno bene insieme. |
 | [Breakfasts](../lib/dispensa/breakfasts.ex) | 35 combinazioni di colazione e spuntino, riempite con pochi prodotti per settimana. |
 | [Season](../lib/dispensa/season.ex) | I mesi della frutta e della verdura fresca. |
 | [Menu](../lib/dispensa/menu.ex) | La ricerca della settimana intera, di un pasto, di altri piatti. |
@@ -59,14 +61,15 @@ Tutto è nella stessa unità. Un prodotto in più da comprare vale 10 punti.
 |---|---|
 | Energia | Scarto di ogni giorno su una tolleranza del 5,5% e della settimana sul 2,5%. |
 | Proteine | Pesa più restare sotto che andare sopra: 10% e 20% nel giorno, 5% e 12% nella settimana. |
-| Carboidrati, grassi, sale, fibre | Tolleranze più larghe. Le fibre contano solo sotto l’obiettivo. Per `e` grammi di sale dichiarato oltre l’obiettivo del giorno si contano `3 × e²` punti, più `10 × e` quando si compone più di un pasto. |
+| Carboidrati, grassi, sale, fibre | Tolleranze più larghe. Le fibre contano solo sotto l’obiettivo. Il sale è un limite morbido: un giorno può superare il riferimento del 30% senza costo, poi `3 × e²` punti per `e` grammi in più. La settimana guarda la media: a composizione intera `24 × m²` punti per `m` grammi al giorno sopra il riferimento. |
 | Verdura e frutta | Solo sotto i 400 g al giorno indicati dall’OMS. |
 | Confezioni | Prodotti diversi, confezioni, prezzo se il piano ha un budget, deperibili che restano aperti, scadenze vicine. |
 | Gusto | Abbinamenti, voti ai prodotti e ai piatti, gusti detti nella consulenza. Ogni gusto trovato nei negozi arriva in tavola almeno una volta. Una delle 90 combinazioni note vale 6 punti in più dei suoi abbinamenti. |
 | Prodotti simili a quelli votati | Un prodotto senza voto guadagna o perde fino a 3 punti secondo la media dei voti dati alla sua famiglia, per esempio i falafel. Un solo voto vale al massimo la metà. Un voto diretto «Spesso» ne vale 7 e sostituisce questa stima. |
-| Prodotti preferiti | Oltre al voto normale, la prima presenza di un prodotto con voto 5 vale fino a 48 punti. Altri due preferiti possono valere 16 punti ciascuno. Le ripetizioni mantengono il peso ordinario. |
+| Prodotti preferiti | Oltre al voto normale, la prima presenza di un prodotto con voto 5 vale fino a 54 punti. Altri due preferiti possono valere 16 punti ciascuno. Le ripetizioni mantengono il peso ordinario. |
 | Piatti preferiti | La settimana che dimentica un piatto votato «Preferito» paga 60 punti, circa quanto due prodotti comprati fuori dai negozi preferiti. Con più preferiti il seme ne sceglie tre: il primo vale 60 punti, gli altri 16. Un piatto «Spesso» ne vale 9. Il condimento può cambiare. Valgono anche i piatti di **Inventa un piatto**: quelli salvati e non ancora votati contano come «Spesso». Restano interi, con le dosi scelte fra quelle sensate per ogni prodotto ([Plates](../lib/dispensa/plates.ex)). |
 | Idee | Ogni idea che manca alle tre della settimana costa 30 punti, il prezzo dei due o tre prodotti che servono solo a lei. Un terzo del libro, scelto dal seme, vale 15 punti in più, altrimenti tornerebbero sempre le idee con meno prodotti. La stessa idea due volte in una settimana costa 40 punti. |
+| Piatti per funzione | Ogni piatto che manca ai due della settimana costa 30 punti, con lo stesso turno e la stessa regola sulle ripetizioni delle idee. |
 | Varietà | Stessa proteina, verdura o base in due pasti vicini, stesso piatto due volte, quante volte torna una famiglia. Il piano sceglie tra bassa, media e alta. |
 | Stagione | I prodotti freschi fuori stagione restano possibili, ma vengono dopo. |
 | Tempo e verdura | A pranzo e a cena, fino a 15 minuti una verdura fresca da comprare costa 12 punti: viene prima quella già pronta, come insalata in busta, ratatouille, surgelata o in barattolo. Con più tempo costa 4 punti quella già pronta, quindi vince spesso la fresca. Quello che è in casa non paga niente. Le categorie sono in [Greens](../lib/dispensa/greens.ex). |
@@ -116,6 +119,32 @@ Medie su 16 settimane per riga, 25 dicembre 2026, con lo stesso catalogo (15.928
 | 2.450 kcal, Esselunga e Tigros | 24,9 → 28,0 | 31,8 → 33,6 | 123 → 229 g | 13,1 → 13,6 | 0,4% → 0,6% | 2,9% → 2,5% | 90% → 89% |
 | 2.100 kcal, Esselunga e Tigros | 25,1 → 27,7 | 29,4 → 32,1 | 82 → 349 g | 12,6 → 13,4 | 0,4% → 0,7% | 3,2% → 2,4% | 88% → 89% |
 | 2.450 kcal, solo Lidl | 25,4 → 29,3 | 34,2 → 34,6 | 112 → 309 g | 12,9 → 13,7 | 0,6% → 0,7% | 3,1% → 2,9% | 88% → 83% |
+
+## Piatti per funzione
+
+Il libro nomina i prodotti. Un piatto per funzione nomina quello che serve: «una base, un sugo pronto, una proteina saporita, qualcosa di fresco». Così i ceci al curry, che come proteina danno 7 g a porzione e non venivano mai scelti, diventano il sugo di un riso con tofu affumicato, e un sugo pronto arrivato ieri entra negli stessi piatti senza scrivere niente.
+
+- Una **scheda** appartiene al ruolo, non al prodotto: `vegetable_stew` può essere un sugo da 185 g, `corn` una nota croccante da 90 g. Un alimento può avere più funzioni.
+- Uno **schema** di [schemes.json](../priv/schemes.json) elenca i posti (`slots`) e la funzione che li occupa (`take`). `families`, `not` e `roles` restringono la scelta, `doses` cambia i grammi. I posti con `each` danno un piatto diverso per ogni alimento, gli altri restano aperti e girano.
+- Due alimenti con un abbinamento sotto zero in [pairings.json](../priv/pairings.json), della stessa famiglia o di due cucine diverse non si incontrano mai. Vale anche per i posti aperti.
+- Nome, passaggi e minuti vengono dai prodotti nel piatto. Voti, cambi di marca, negozi, esclusioni e scorte funzionano come per le idee.
+- `brief` dà allo schema una seconda versione, senza la verdura cruda da lavare e tagliare: un riso con ceci al curry e tofu resta un piatto anche quando il tempo è poco.
+- Lavare e tagliare la verdura cruda conta nei minuti: 15 per cavolo cappuccio e verza, 10 per le carote, 6 per i cetrioli. Tofu e tempeh a cubetti restano veloci.
+- Ogni menù vede al massimo due piatti per schema, su alimenti che cambiano con il seme, più quelli graditi.
+
+Quando il catalogo cresce, questo comando elenca gli alimenti che nessun menù usa e i ruoli senza scheda. Non usa database, rete o modelli:
+
+```bash
+MIX_ENV=test mix run --no-start scripts/unused_foods.exs --weeks 24 --shops Esselunga,Tigros
+```
+
+Con Esselunga, KoRo, Lidl e Tigros, 2.450 kcal e casa vuota, in 24 settimane simulate i tipi di alimento usati a pranzo e cena passano **da 47 a 57 su 69**. Il sale medio dichiarato passa da 4,0 a 4,8 g al giorno, con una settimana massima di 5,4 g; molte etichette non lo dichiarano, quindi è un minimo. Medie di `verify_menu.exs` su 16 settimane, prima e dopo:
+
+| Profilo | Prodotti diversi | Confezioni | Deperibili aperti |
+|---|---|---|---|
+| 2.450 kcal, Esselunga e Tigros | 28,1 → 28,3 | 33,9 → 35,8 | 225 → 392 g |
+| 2.100 kcal, Esselunga e Tigros | 27,7 → 29,7 | 32,1 → 33,6 | 349 → 392 g |
+| 2.450 kcal, solo Lidl | 29,3 → 28,5 | 34,6 → 34,3 | 309 → 315 g |
 
 ## Scegli un altro piatto
 
@@ -196,7 +225,7 @@ Con questi quattro negozi preferiti e un solo voto 5 alla volta, i falafel Vemon
 
 In un piano da **1.800 kcal** e 95 g di proteine, Tigros ed Esselunga, il gazpacho con voto 5 è entrato in 12 settimane su 16, senza voto in nessuna. Si serve freddo con legumi, eventualmente pane, friselle o focaccia, senza un altro condimento. Le dosi da 100 e 150 g apportano 1,8 e 2,7 g di sale.
 
-Nelle 23 giornate con gazpacho preferito, il sale dichiarato è stato in media 4,60 g, con 3 giornate sopra i 5 g e un massimo di 5,43 g. Nelle 45 giornate con falafel preferiti la media è stata 4,47 g, con una giornata sopra i 5 g e un massimo di 5,05 g. In tutte queste giornate manca almeno un dato sul sale: **il totale è un minimo**. Le prove usano dati sintetici e semi da 1 a 16, senza garanzie di frequenza o di rispetto degli obiettivi in una cucina reale.
+Misure precedenti al 25 dicembre 2026, quando il sale pesava di più nella ricerca. Nelle 23 giornate con gazpacho preferito, il sale dichiarato è stato in media 4,60 g, con 3 giornate sopra i 5 g e un massimo di 5,43 g. Nelle 45 giornate con falafel preferiti la media è stata 4,47 g, con una giornata sopra i 5 g e un massimo di 5,05 g. In tutte queste giornate manca almeno un dato sul sale: **il totale è un minimo**. Le prove usano dati sintetici e semi da 1 a 16, senza garanzie di frequenza o di rispetto degli obiettivi in una cucina reale.
 
 ### Seconda lettura delle schede escluse
 

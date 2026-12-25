@@ -33,6 +33,7 @@ defmodule Dispensa.Menu do
     Planner,
     Plates,
     Portions,
+    Schemes,
     Season,
     Stock,
     Taste,
@@ -99,12 +100,43 @@ defmodule Dispensa.Menu do
   # How often a product may come back in the main meals of a week, how many
   # different proteins, vegetables and bases are expected.
   @variety %{
-    "bassa" => %{max: 4, p: 4, v: 4, b: 3, breakfast: 1, snack: 1, recipes: 1, ideas: 2},
-    "media" => %{max: 3, p: 5, v: 5, b: 4, breakfast: 3, snack: 2, recipes: 2, ideas: 3},
-    "alta" => %{max: 2, p: 7, v: 7, b: 5, breakfast: 4, snack: 3, recipes: 3, ideas: 4}
+    "bassa" => %{
+      max: 4,
+      p: 4,
+      v: 4,
+      b: 3,
+      breakfast: 1,
+      snack: 1,
+      recipes: 1,
+      ideas: 2,
+      functions: 1
+    },
+    "media" => %{
+      max: 3,
+      p: 5,
+      v: 5,
+      b: 4,
+      breakfast: 3,
+      snack: 2,
+      recipes: 2,
+      ideas: 3,
+      functions: 2
+    },
+    "alta" => %{
+      max: 2,
+      p: 7,
+      v: 7,
+      b: 5,
+      breakfast: 4,
+      snack: 3,
+      recipes: 3,
+      ideas: 4,
+      functions: 3
+    }
   }
 
-  # What a week without one of its dishes from the book of ideas misses: enough
+  # `ideas` are the dishes of the book, `functions` those written by function.
+  # What a week without one of them misses: enough
   # for the two or three products that only that dish needs.
   @idea 30.0
 
@@ -337,7 +369,7 @@ defmodule Dispensa.Menu do
   # an extra stop (10 to buy, 22 outside the usual shops, 18 for the stop).
   # Two more can join it when they fit. Scale down for a partial week and
   # leave individual changes and the list of alternatives alone.
-  @product_turns [48.0, 16.0, 16.0]
+  @product_turns [54.0, 16.0, 16.0]
   defp favourite_products(ctx, free) do
     days = free |> Enum.map(&div(&1, 4)) |> Enum.uniq() |> length()
     ids = for {id, 5} <- ctx.opts.ratings, buyable?(ctx, id), do: id
@@ -878,7 +910,8 @@ defmodule Dispensa.Menu do
         uniq: true do
       idea
     end
-    |> length()
+    |> Enum.split_with(&Schemes.scheme?/1)
+    |> then(fn {functions, book} -> %{functions: length(functions), book: length(book)} end)
   end
 
   # The families that stand for the dish when comparing it with its neighbours.
@@ -1108,6 +1141,7 @@ defmodule Dispensa.Menu do
       days: days,
       active: Map.new(active, &{&1, true}),
       week: week,
+      week_salt: active |> Enum.map(&days[&1].salt) |> Enum.sum(),
       week_weight: 6.0 * tuple_size(ctx.free) / 28,
       mains: mains
     })
@@ -1586,6 +1620,7 @@ defmodule Dispensa.Menu do
   defp keeping(%{role: role}) when role in ~w(tomato carrot potatoes fruit banana)a, do: {7, 1.5}
   defp keeping(_), do: {3, 9.0}
 
+  @salty_day 1.3
   defp day_cost(ctx, day, {k, p, c, f, salt, fiber, greens}, meals) do
     d = Map.fetch!(ctx.days, day)
     {tk, tp, tc, tf} = d.target
@@ -1608,19 +1643,20 @@ defmodule Dispensa.Menu do
           d.meals
         )
 
-      # When several meals can move, even a small excess should cost more
-      # than finishing a salty pack. Keep the single-meal search unchanged.
-      excess = max(salt - d.salt, 0.0)
+      # Salt is a soft limit. A day above the reference is fine, above all for
+      # who trains and sweats: only a very salty one costs something here, and
+      # the week judges the average.
+      excess = max(salt - @salty_day * d.salt, 0.0)
 
       1.5 * square((k - tk) / (tk * 0.055)) + protein(p, tp, 0.10, 0.20) +
         square((c - tc) / max(tc * 0.23, 1)) + square((f - tf) / max(tf * 0.27, 1)) +
-        3.0 * square(excess) + if(tuple_size(ctx.free) > 1, do: 10.0 * excess, else: 0.0) +
+        3.0 * square(excess) +
         0.8 * square(max(d.fiber - fiber, 0.0) / 6) +
         square(max(d.greens - greens, 0.0) / 120) + sizes
     end
   end
 
-  defp week_cost(ctx, {k, p, c, f, _, _, _}) do
+  defp week_cost(ctx, {k, p, c, f, salt, _, _}) do
     {tk, tp, tc, tf} = ctx.week
 
     if tk <= 0 do
@@ -1628,7 +1664,8 @@ defmodule Dispensa.Menu do
     else
       ctx.week_weight *
         (square((k - tk) / (tk * 0.025)) + protein(p, tp, 0.05, 0.12) +
-           square((c - tc) / max(tc * 0.10, 1)) + square((f - tf) / max(tf * 0.10, 1)))
+           square((c - tc) / max(tc * 0.10, 1)) + square((f - tf) / max(tf * 0.10, 1)) +
+           4.0 * square(max(salt - ctx.week_salt, 0.0) / max(map_size(ctx.active), 1)))
     end
   end
 
@@ -1667,7 +1704,7 @@ defmodule Dispensa.Menu do
 
     once = if ctx.mirror == %{}, do: 1, else: 2
 
-    {repeated, b_count, s_count, ideas} =
+    {repeated, b_count, s_count, {ideas, functions}} =
       :maps.fold(
         fn
           # An invented dish, or an idea, is one precise dish: once a week, or one dinner that is
@@ -1675,8 +1712,11 @@ defmodule Dispensa.Menu do
           {:main, "my-" <> _}, n, {rep, bc, sc, is} when n > once ->
             {rep + 40.0 * (n - once), bc, sc, is}
 
-          {:main, "idea-" <> _}, n, {rep, bc, sc, is} ->
-            {rep + 40.0 * max(n - once, 0), bc, sc, is + 1}
+          {:main, "idea-f-" <> _}, n, {rep, bc, sc, {is, fs}} ->
+            {rep + 40.0 * max(n - once, 0), bc, sc, {is, fs + 1}}
+
+          {:main, "idea-" <> _}, n, {rep, bc, sc, {is, fs}} ->
+            {rep + 40.0 * max(n - once, 0), bc, sc, {is + 1, fs}}
 
           {:main, _}, n, {rep, bc, sc, is} ->
             {if(n > 1, do: rep + 6.0 * (n - 1) * (n - 1), else: rep), bc, sc, is}
@@ -1690,7 +1730,7 @@ defmodule Dispensa.Menu do
           _, n, {rep, bc, sc, is} ->
             {if(n > often, do: rep + 2.0 * (n - often) * (n - often), else: rep), bc, sc, is}
         end,
-        {0.0, 0, 0, 0},
+        {0.0, 0, 0, {0, 0}},
         dishes
       )
 
@@ -1701,7 +1741,8 @@ defmodule Dispensa.Menu do
           5.0 * max(rules.v * part - map_size(fam.v), 0) +
           4.0 * max(rules.b * part - map_size(fam.b), 0) +
           12.0 * max(rules.recipes * part - wholes, 0) +
-          @idea * max(min(rules.ideas, ctx.ideas) * part - ideas, 0) +
+          @idea * max(min(rules.ideas, ctx.ideas.book) * part - ideas, 0) +
+          @idea * max(min(rules.functions, ctx.ideas.functions) * part - functions, 0) +
           part * forgotten(ctx.favourites, dishes) +
           14.0 * max(rules.breakfast * part - max(b_count, 1), 0) +
           14.0 * max(rules.snack * part - max(s_count, 1), 0)
