@@ -19,3 +19,5 @@ Punti da rispettare:
 - la regola vegana e i controlli sui valori valgono anche per gli admin.
 
 Da dove partire: [accounts.ex](../lib/dispensa/accounts.ex), [added.ex](../lib/dispensa/discovery/added.ex), [products_live.ex](../lib/dispensa_web/products_live.ex).
+
+valuta anche se esistono già librerie elixir affidabili per la gestione di utenti ruoli e permessi
