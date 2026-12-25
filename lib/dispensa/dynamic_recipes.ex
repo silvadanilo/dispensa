@@ -4,7 +4,7 @@ defmodule Dispensa.DynamicRecipes do
   archives only selected variants. Retired variants remain readable for
   history and ratings but never re-enter the planner through the archive.
   """
-  alias Dispensa.{Costs, Planner, Portions, Stock, Stores}
+  alias Dispensa.{Costs, Equivalents, Planner, Portions, Stock, Stores}
   alias Dispensa.DynamicRecipes.{Composer, Ingredients, Pantry, Remainders, Templates}
 
   @per_role 4
@@ -96,7 +96,9 @@ defmodule Dispensa.DynamicRecipes do
       end
 
     groups = Ingredients.group(products, body["foods"], stock_only)
-    context = Map.put(context, :use_roles, roles_for(groups, context.use_food))
+
+    context =
+      Map.merge(context, %{foods: products, use_roles: roles_for(groups, context.use_food)})
 
     for base <- templates,
         relevant?(base, requested, opts),
@@ -179,6 +181,7 @@ defmodule Dispensa.DynamicRecipes do
   # Templates name these ingredients by role. Keep the highest ranked
   # suitable product when the only difference would be the package.
   defp same_food(%{role: role}) when role in [:soy_sauce, :oil, :oats, :tomato, :olives], do: role
+  defp same_food(%{role: :hummus} = part), do: part.variant
   defp same_food(part), do: part.label
 
   defp already_shown?(_, nil), do: false
@@ -216,6 +219,8 @@ defmodule Dispensa.DynamicRecipes do
       seed: opts[:seed],
       day: day,
       prices: opts[:prices] || %{},
+      unit_prices: opts[:unit_prices] || opts[:prices] || %{},
+      familiar: opts[:familiar] || MapSet.new(),
       remaining: opts[:remaining],
       expiries: opts[:expiries] || %{},
       avoid: opts[:avoid] || %{},
@@ -309,7 +314,7 @@ defmodule Dispensa.DynamicRecipes do
     Pantry.options(template, groups, role, amount, context)
     |> Enum.map(fn {food, label} -> option(role, food, label, amount, context) end)
     |> Enum.reject(&(context.stock_only and &1.unavailable))
-    |> Enum.sort_by(& &1.rank)
+    |> Equivalents.order(context.foods, context, :recipe)
   end
 
   defp distinct_products?(parts), do: length(Enum.uniq_by(parts, & &1.id)) == length(parts)
@@ -348,7 +353,7 @@ defmodule Dispensa.DynamicRecipes do
         group
         |> Enum.chunk_by(&{&1.unavailable, &1.vote == 1, &1.vote == 2})
         |> Enum.flat_map(fn tier ->
-          distinct = Enum.uniq_by(tier, & &1.label)
+          distinct = Enum.uniq_by(tier, & &1.variant)
           Enum.uniq_by(distinct ++ tier, & &1.id)
         end)
         |> Enum.take(limit)
@@ -356,7 +361,7 @@ defmodule Dispensa.DynamicRecipes do
       |> Enum.sort_by(& &1.rank)
       |> Enum.with_index(&Map.put(&1, :index, &2))
 
-    if alternatives?, do: ranked, else: Enum.uniq_by(ranked, &{&1.flavour, &1.label})
+    if alternatives?, do: ranked, else: Enum.uniq_by(ranked, &{&1.flavour, &1.variant})
   end
 
   # Only the highest-ranked ready topping may double a bowl candidate.
@@ -438,22 +443,27 @@ defmodule Dispensa.DynamicRecipes do
         nil -> 0.0
       end
 
-    rank =
+    priority =
       {id != context.use_food, unavailable, vote == 1, vote == 2, not urgent, stock < amount,
-       stock == 0, outside, -(vote || 0), cost, gap, turn(f, context), id}
+       stock == 0, -(vote || 3), outside, cost, gap}
+
+    flavour = Templates.flavour(role, f)
+    variant = Equivalents.variant(role, label, f)
 
     %{
       id: id,
       second: second,
       role: role,
-      label: label,
+      label: Equivalents.hummus_label(variant, label),
       name: Map.fetch!(f, "name"),
       minutes: Map.get(f, "minutes"),
-      flavour: Templates.flavour(role, f),
+      flavour: flavour,
+      variant: {variant, flavour},
+      priority: priority,
       amount: amount,
       vote: vote,
       unavailable: unavailable,
-      rank: rank
+      rank: {priority, turn(f, context), id}
     }
   end
 
