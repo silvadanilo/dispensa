@@ -170,7 +170,7 @@ defmodule Dispensa.Discovery.Screen do
   def single?(_), do: false
 
   def unlisted?(food) do
-    single?(food) or (food["evidence"] == "label" and ArchiveForms.certified(food) != nil)
+    single?(food) or (food["evidence"] == "label" and ArchiveForms.labelled(food) != nil)
   end
 
   def admit(f), do: admit(f, if(unlisted?(f), do: f["evidence"], else: "ingredients"))
@@ -182,9 +182,10 @@ defmodule Dispensa.Discovery.Screen do
       is_nil(f["barcode"]) and f["source"] == "https://it.openfoodfacts.org/product/" <> code
 
     evidence =
-      if f["vegan_label"] == true and f["ingredients"] == "" and is_binary(f["vegan_mark"]),
-        do: "label",
-        else: if(unlisted?(f), do: f["evidence"], else: "ingredients")
+      if f["vegan_label"] == true and f["ingredients"] == "" and
+           (is_binary(f["vegan_mark"]) or is_binary(f["vegan_claim"])),
+         do: "label",
+         else: if(unlisted?(f), do: f["evidence"], else: "ingredients")
 
     admit(f, evidence, reference)
   end
