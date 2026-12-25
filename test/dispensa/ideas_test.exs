@@ -73,6 +73,19 @@ defmodule Dispensa.IdeasTest do
     assert none == %{}
   end
 
+  test "the roles written in the book admit their products", %{foods: foods} do
+    frozen = "es-602101"
+    {ideas, _} = ideas(body(%{"ratings" => %{frozen => 1}}), foods)
+
+    items = ideas["idea-polenta-lenticchie-funghi-trifolati"]["items"]
+    assert [other] = for({id, _} <- items, Bands.info(foods[id]).family == "funghi", do: id)
+    refute other == frozen
+
+    for idea <- Ideas.all(), %{"roles" => roles} = item <- idea["items"] do
+      assert to_string(Bands.info(foods[item["id"]]).role) in roles
+    end
+  end
+
   test "a vote belongs to the idea, whatever the brands", %{foods: foods} do
     {ideas, _} = ideas(body(), foods)
     recipe = ideas["idea-kebab-vegetale-piadina"]

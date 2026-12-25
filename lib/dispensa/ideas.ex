@@ -209,7 +209,8 @@ defmodule Dispensa.Ideas do
     model = Bands.info(book)
 
     food["id"] == wanted["id"] or
-      (info.family == model.family and info.role in (wanted["roles"] || [model.role]) and
+      (info.family == model.family and
+         to_string(info.role) in (wanted["roles"] || [to_string(model.role)]) and
          (is_nil(wanted["like"]) or
             Regex.match?(Regex.compile!(wanted["like"]), Finder.plain(food["name"]))))
   end

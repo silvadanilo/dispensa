@@ -231,7 +231,8 @@ defmodule Dispensa.OffersTest do
   end
 
   test "votes and foods to avoid hold here too, and a favourite comes first", c do
-    dish = Enum.at(find(c, body(@pantry)).home, 5).recipe
+    name = "Sedanini di lenticchie rosse con tofu affumicato e funghi"
+    dish = Enum.find(find(c, body(@pantry)).home, &(&1.recipe["name"] == name)).recipe
     remember = &Dispensa.DynamicRecipes.remember(&1, dish)
     vote = fn n -> &put_in(remember.(&1), [Access.key("recipe_ratings", %{}), dish["id"]], n) end
 
