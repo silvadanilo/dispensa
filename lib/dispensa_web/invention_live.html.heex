@@ -19,7 +19,7 @@
     </button>
   </header>
 
-  <h1 class="sr-only">Inventa un piatto</h1>
+  <h1 class="sr-only">{title(@slot)}</h1>
   <div :if={!open?(assigns)} class="block">
     <p>Questo pasto è già segnato o non lo fai a casa: non c’è un piatto da scegliere.</p>
     <.link navigate={TodayLive.path(@date, @slot, @today)} class="secondary">
@@ -52,7 +52,7 @@
     phx-submit="start"
     class="block"
   >
-    <h2>Inventiamo un piatto</h2>
+    <h2>{words(@slot).begin}</h2>
     <p>
       Mi dici quanto tempo hai e ricevi subito tre proposte, poi le correggi a parole. Tengo conto di quello che hai in casa, di quello che hai già mangiato e degli altri pasti.
     </p>
@@ -80,12 +80,14 @@
     phx-hook="Chat"
   >
     <li :if={open?(assigns) or time(assigns)} id="m-tempo" class="theirs">
-      <p>Quanto tempo hai per {if @slot == "lunch", do: "il pranzo", else: "la cena"}?</p>
+      <p>Quanto tempo hai per {words(@slot).the}?</p>
       <.time_options :if={is_nil(time(assigns))} />
     </li>
     <li :if={time(assigns)} id="m-inizio" class="theirs">
       <p>
-        Da cosa partiamo? Scrivi un ingrediente o una voglia, oppure tocca un suggerimento. Ti propongo subito tre piatti.
+        Da cosa partiamo? Scrivi un ingrediente o una voglia, oppure tocca un suggerimento. Ti propongo subito {words(
+          @slot
+        ).ideas}.
       </p>
     </li>
     <li
@@ -118,6 +120,12 @@
       <button :if={Talk.waiting?(@chat)} type="button" class="secondary small" phx-click="retry">
         Riprova
       </button>
+      <.link
+        navigate={TodayLive.dishes_path(@date, @slot)}
+        class="secondary small"
+      >
+        Scegli un altro piatto
+      </.link>
     </li>
   </ol>
 
@@ -154,9 +162,7 @@
         rows="1"
         maxlength="2000"
         aria-label="Il tuo messaggio"
-        placeholder={
-          if @chat["messages"] == [], do: "Per esempio: parto dal tofu", else: "Che cosa cambio?"
-        }
+        placeholder={if @chat["messages"] == [], do: words(@slot).hint, else: "Che cosa cambio?"}
         required
         phx-debounce="250"
         disabled={@busy != nil}
@@ -186,11 +192,12 @@
         open={open?(assigns)}
         obstacle={obstacle(assigns, dish)}
         busy={@busy != nil}
+        for={destination(dish)}
         saved
       />
     </.sheet>
 
-    <.sheet :if={@sheet == "options"} id="opzioni" title="Inventa un piatto">
+    <.sheet :if={@sheet == "options"} id="opzioni" title={title(@slot)}>
       <.home_switch on={@home} />
       <p>
         Le calorie e le proteine vengono dalle etichette, non dal modello. Dosi e tempi sono indicativi. Se hai allergie controlla sempre gli ingredienti sulla confezione.

@@ -184,7 +184,7 @@ defmodule DispensaWeb.InventionLiveTest do
     assert has_element?(view, ".theirs", "Eccomi.")
   end
 
-  test "a logged meal is safe, and only main meals to come are invented", %{
+  test "a logged meal is safe, and only meals to come are invented", %{
     conn: conn,
     tomorrow: day
   } do
@@ -212,8 +212,145 @@ defmodule DispensaWeb.InventionLiveTest do
     assert {:error, {:live_redirect, %{to: "/inventa" <> _}}} =
              live(conn, "/inventa?giorno=#{Date.add(day, -5)}&pasto=cena")
 
-    {:ok, view, _} = live(conn, "/?giorno=#{day}&pasto=colazione")
-    refute has_element?(view, "a", "Inventa un piatto")
+    {:ok, view, _} = live(conn, "/?giorno=#{Date.add(day, -2)}&pasto=colazione")
+    refute has_element?(view, "a[href^='/inventa']")
+  end
+
+  defp cream(name, style) do
+    invented(%{
+      "nome" => name,
+      "stile" => style,
+      "ingredienti" => [
+        %{"codice" => "silken", "quantita" => 170},
+        %{"codice" => "cacao", "quantita" => 8}
+      ],
+      "aromi" => ["cannella"],
+      "passi" => ["Frulla il tofu vellutato con il cacao."],
+      "minuti" => 5
+    })
+  end
+
+  test "a breakfast is invented, chosen, and saved for the next ones", %{
+    conn: conn,
+    tomorrow: day
+  } do
+    names = [{"Crema al cacao", "dolce"}, {"Crema salata", "salato"}, {"Crema ricca", "proteico"}]
+    simulate(invents(for {name, style} <- names, do: cream(name, style)))
+    ready(%{"silken" => 400, "cacao" => 100})
+    {:ok, today, _} = live(conn, "/?giorno=#{day}&pasto=colazione")
+    link = "a[href='/inventa?giorno=#{day}&pasto=colazione']"
+    assert has_element?(today, link, "Inventa una colazione")
+
+    view = open(conn, day, "colazione")
+    assert has_element?(view, "h1", "Inventa una colazione")
+    assert has_element?(view, "#consenso h2", "Inventiamo una colazione")
+    start(view, "5")
+    assert has_element?(view, "#m-tempo", "Quanto tempo hai per la colazione?")
+    assert has_element?(view, ".chip", "Qualcosa di salato")
+    view |> element(".composer .chip", "Proponimi tre colazioni") |> render_click()
+    render_async(view, 5_000)
+    assert length(Regex.scan(~r/class="dish"/, render(view))) == 3
+    assert %{"pasto" => "colazione", "minuti" => 5} = facts()
+
+    # A double tap saves once and changes no meal.
+    before = body()["weeks"]
+    dish = id("Crema al cacao")
+    render_click(view, "save", %{"id" => dish})
+    render_click(view, "save", %{"id" => dish})
+    assert has_element?(view, "[role=status]", "scegli una colazione")
+    assert map_size(saved()) == 1
+    assert body()["weeks"] == before
+
+    # Choosing twice, or from a page left open, writes the same meal.
+    render_click(view, "choose", %{"id" => dish})
+    {path, _} = assert_redirect(view)
+    assert path == "/?giorno=#{day}&pasto=colazione"
+    meal = Kitchens.meal(body(), day, "breakfast")
+    assert %{"id" => ^dish, "items" => %{"silken" => 170}, "pin" => true} = meal
+    stale = open(conn, day, "colazione")
+    render_click(stale, "choose", %{"id" => dish})
+    assert Kitchens.meal(body(), day, "breakfast") == meal
+
+    # It is found among the breakfasts, without a request.
+    simulate({:error, :none})
+    next = Date.add(day, 1)
+    {:ok, today, _} = live(conn, "/?giorno=#{next}&pasto=colazione")
+    today |> element("button[phx-value-name=ideas]") |> render_click()
+    render_async(today, 20_000)
+    assert has_element?(today, "#piatti-saved .idea", "Crema al cacao")
+
+    # For a dinner the list says what it is for, and does not offer it.
+    view = open(conn, next)
+    view |> element(".saved-link", "Piatti salvati (1)") |> render_click()
+    assert has_element?(view, "#salvati .dish header", "per colazione")
+    refute has_element?(view, "#salvati button[phx-click=choose]")
+    before = body()
+    render_click(view, "choose", %{"id" => dish})
+    assert body() == before
+  end
+
+  test "a snack can be a sweet for after dinner", %{conn: conn, tomorrow: day} do
+    simulate(invents([cream("Coppa al cacao", "goloso")]))
+    ready(%{"silken" => 400, "cacao" => 100})
+    view = conn |> open(day, "merenda") |> start("5")
+    assert has_element?(view, "h1", "Inventa una merenda")
+    view |> element(".composer .chip", "Un dolce per dopo cena") |> render_click()
+    render_async(view, 5_000)
+    assert has_element?(view, ".dish h2", "Coppa al cacao")
+    assert facts()["pasto"] == "merenda"
+    # The conversation is about one meal: dinner starts another one.
+    refute has_element?(open(conn, day), ".dish")
+    refute has_element?(open(conn, day), ".saved-link")
+  end
+
+  test "a dish composed by the app is among the saved ones", %{conn: conn, tomorrow: day} do
+    doc = ready(%{"silken" => 400, "cacao" => 100})
+
+    recipe = %{
+      "id" => "pezzi-prova",
+      "template" => "spuntino-prova",
+      "name" => "Tofu vellutato al cacao",
+      "slots" => ["snack"],
+      "items" => %{"silken" => 170, "cacao" => 8},
+      "total" => 5,
+      "hands" => 5,
+      "steps" => ["Frulla tutto."]
+    }
+
+    doc = Kitchen.load(:home) || doc
+    {:ok, saved} = Invention.save_recipe(doc.body, recipe, "È cremoso.", day)
+    {:ok, _} = Kitchen.save(doc, saved)
+
+    view = open(conn, day, "merenda")
+    view |> element(".saved-link") |> render_click()
+    assert has_element?(view, "#salvati .dish header", "Per merenda o dopo cena")
+    view |> element("#salvati button[phx-click=choose]") |> render_click()
+    assert_redirect(view)
+
+    assert %{"id" => "pezzi-prova", "items" => %{"silken" => 170, "cacao" => 8}} =
+             Kitchens.meal(body(), day, "snack")
+  end
+
+  test "when no dish is good the page says why, and leads to those of the app", %{
+    conn: conn,
+    tomorrow: day
+  } do
+    simulate(invents())
+    ready()
+    view = conn |> open(day) |> start("5")
+    say(view, "Tre idee")
+    assert has_element?(view, "#m-errore", "5 minuti che hai")
+    refute has_element?(view, ".dish")
+    # Two requests: the count and the answer. Another one only when it is asked for.
+    assert_received {:request, _, _, _, _}
+    assert_received {:request, _, _, _, _}
+    refute_received {:request, _, _, _, _}
+
+    href = "/?giorno=#{day}&pasto=cena&piatti=tutti"
+    assert has_element?(view, "#m-errore a[href='#{href}']", "Scegli un altro piatto")
+    {:ok, today, _} = live(conn, href)
+    assert has_element?(today, "#idee")
+    render_async(today, 20_000)
   end
 
   test "an old proposal follows the choices of now", %{conn: conn, tomorrow: day} do
@@ -277,6 +414,8 @@ defmodule DispensaWeb.InventionLiveTest do
     refute has_element?(view, "#composer")
     refute_received {:request, _, _, _, _}
 
+    quick = for name <- ~w(Uno Due Tre), do: invented(%{"nome" => name, "minuti" => 5})
+    simulate(invents(quick))
     view |> element("#m-tempo button", "Assemblo o scaldo") |> render_click()
     assert has_element?(view, "#composer .chip", "Ho 5 minuti")
     say(view, "Tre idee")

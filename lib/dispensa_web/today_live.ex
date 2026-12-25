@@ -29,7 +29,7 @@ defmodule DispensaWeb.TodayLive do
     Times
   }
 
-  alias DispensaWeb.{Board, DishSheet, ProductParts, Reasons}
+  alias DispensaWeb.{Board, DishSheet, InventionLive, ProductParts, Reasons}
 
   @first_products 8
   @max_products 20
@@ -103,6 +103,20 @@ defmodule DispensaWeb.TodayLive do
       else: socket
   end
 
+  # «Inventa un piatto» leads here with the setting of the person.
+  defp arrive(%{assigns: %{current: current}} = socket, %{"piatti" => "tutti"}) do
+    %{date: date, slot: slot, today: today} = socket.assigns
+
+    cond do
+      not connected?(socket) -> socket
+      current == nil or current.state not in [:planned, :empty] -> socket
+      true -> push_patch(assign(socket, coming: :all), to: path(date, slot, today), replace: true)
+    end
+  end
+
+  defp arrive(%{assigns: %{coming: :all}} = socket, _),
+    do: socket |> assign(coming: nil) |> choose_among()
+
   defp arrive(%{assigns: %{coming: id, current: current}} = socket, _) when is_binary(id) do
     socket = assign(socket, coming: nil)
 
@@ -132,6 +146,16 @@ defmodule DispensaWeb.TodayLive do
 
     "/?" <> URI.encode_query(query)
   end
+
+  @doc "Where the dishes that the app composes for a meal are already open."
+  def dishes_path(date, slot),
+    do:
+      "/?" <>
+        URI.encode_query(
+          giorno: Date.to_iso8601(date),
+          pasto: @paths[slot],
+          piatti: "tutti"
+        )
 
   @doc "The date and the slot of that meal."
   def next_main(a) do
@@ -824,7 +848,7 @@ defmodule DispensaWeb.TodayLive do
 
   # --------------------------------------------------------------- template
 
-  # A conversation with a model: only for the main meals still to come.
+  # A conversation with a model: only for the meals still to come.
   defp invent?(%{current: current} = a) do
     current.slot in Invention.slots() and current.state in [:planned, :empty] and
       not a.waiting and Date.compare(a.date, a.today) != :lt and Invention.available?()

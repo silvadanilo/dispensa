@@ -1,8 +1,9 @@
 defmodule DispensaWeb.InventionLive do
   @moduledoc """
-  «Inventa un piatto»: how long the person has, three dishes at the first
-  answer, then corrections in words. A dish can also be saved for another meal. The figures of a dish are read from the labels each time it is shown,
-  and what has to be bought from the pantry of that moment.
+  «Inventa un piatto», for each of the four meals: how long the person has, three
+  dishes at the first answer, then corrections in words. A dish can also be saved
+  for another meal of the same kind. The figures of a dish are read from the labels
+  each time it is shown, and what has to be bought from the pantry of that moment.
   """
   use Phoenix.LiveView
   @behaviour DispensaWeb.Board
@@ -28,7 +29,42 @@ defmodule DispensaWeb.InventionLive do
 
   @elsewhere "La conversazione è cambiata in un’altra scheda. Riprova."
   @late "La risposta non è arrivata. Il tuo messaggio è salvo."
-  @first "Proponimi tre piatti"
+
+  # The words of each meal: the page, the first suggestions, the empty message box.
+  @words %{
+    "breakfast" => %{
+      title: "Inventa una colazione",
+      begin: "Inventiamo una colazione",
+      the: "la colazione",
+      ideas: "tre colazioni",
+      chips: ["Proponimi tre colazioni", "Qualcosa di dolce", "Qualcosa di salato"],
+      hint: "Per esempio: parto dall’avena",
+      saved: "una colazione"
+    },
+    "snack" => %{
+      title: "Inventa una merenda",
+      begin: "Inventiamo una merenda",
+      the: "la merenda o il dolce dopo cena",
+      ideas: "tre idee",
+      chips: ["Proponimi tre merende", "Un dolce per dopo cena", "Qualcosa di salato"],
+      hint: "Per esempio: parto dal cacao",
+      saved: "una merenda"
+    },
+    "lunch" => %{the: "il pranzo"},
+    "dinner" => %{the: "la cena"}
+  }
+  @main_words %{
+    title: "Inventa un piatto",
+    begin: "Inventiamo un piatto",
+    ideas: "tre piatti",
+    chips: ["Proponimi tre piatti", "Ho voglia di qualcosa di goloso"],
+    hint: "Per esempio: parto dal tofu",
+    saved: "un pranzo o una cena"
+  }
+
+  @doc "What the page is called for a meal, also on the button that leads here."
+  def title(slot), do: words(slot).title
+  defp words(slot), do: Map.merge(@main_words, @words[slot])
 
   @impl true
   def mount(_params, _session, socket) do
@@ -56,7 +92,11 @@ defmodule DispensaWeb.InventionLive do
     slot = TodayLive.slot(params["pasto"])
 
     if slot in Invention.slots() and Date.compare(date, a.today) != :lt do
-      {:noreply, socket |> assign(date: date, slot: slot) |> Board.reload() |> resume()}
+      {:noreply,
+       socket
+       |> assign(date: date, slot: slot, page_title: title(slot))
+       |> Board.reload()
+       |> resume()}
     else
       {date, slot} = TodayLive.next_main(a)
       to = TodayLive.path(date, slot, a.today, "/inventa")
@@ -76,9 +116,15 @@ defmodule DispensaWeb.InventionLive do
       current: Enum.find(day.meals, &(&1.slot == a.slot)),
       stock: Stock.with_staples(available),
       home: a.body["home_only"] == true,
-      saved: Invention.saved_dishes(a.body),
+      saved: saved_first(Invention.saved_dishes(a.body), a.slot),
       chat: Invention.about(a.talk.body, a.date, a.slot)
     )
+  end
+
+  # The dishes for this meal come before the others.
+  defp saved_first(dishes, slot) do
+    {here, others} = Enum.split_with(dishes, &(slot in &1["slots"]))
+    here ++ others
   end
 
   # The page may have been closed while the answer was being written.
@@ -109,7 +155,7 @@ defmodule DispensaWeb.InventionLive do
   defp act("save", %{"id" => id}, s, a) do
     with %{} = dish <- Invention.dish(a.chat, id),
          {:ok, body} <- Invention.save(a.body, dish, a.today) do
-      Board.save(s, body, message: "Salvato. Lo ritrovi quando scegli un pranzo o una cena.")
+      Board.save(s, body, message: "Salvato. Lo ritrovi quando scegli #{words(a.slot).saved}.")
     else
       nil -> put_flash(s, :error, "Piatto non più disponibile.")
       {:error, message} -> put_flash(s, :error, message)
@@ -202,14 +248,26 @@ defmodule DispensaWeb.InventionLive do
     do: state in [:planned, :empty] and Date.compare(a.date, a.today) != :lt
 
   defp obstacle(a, dish) do
-    case Invention.obstacle(dish, a) do
+    here? = a.slot in (dish["slots"] || [a.slot])
+
+    case if(here?, do: Invention.obstacle(dish, a), else: :elsewhere) do
       nil -> nil
+      :elsewhere -> "È tra le idee per #{destination(dish)}: lo trovi lì."
       :never -> "Hai votato «Mai» per questo piatto."
       :gone -> "Un prodotto di questo piatto non è più nel catalogo."
       :refused -> "Questo piatto usa un prodotto che hai escluso."
       :shopping -> "Per questo piatto manca qualcosa in casa."
     end
   end
+
+  # The meals a dish was made for.
+  @meals %{
+    "breakfast" => "colazione",
+    "lunch" => "pranzo",
+    "snack" => "merenda o dopo cena",
+    "dinner" => "cena"
+  }
+  defp destination(dish), do: Enum.map_join(dish["slots"] || [], " o ", &@meals[&1])
 
   # How long the person said they have. A conversation begun before the question
   # existed goes on with the time of the meal.
@@ -305,11 +363,15 @@ defmodule DispensaWeb.InventionLive do
     left = Invention.opened(a.body, a.foods, a.today) ++ Map.keys(Board.soon(a))
 
     starts =
-      for id <- Enum.uniq(left), (a.stock[id] || 0) > 0, food = a.foods[id] do
+      for id <- Enum.uniq(left),
+          (a.stock[id] || 0) > 0,
+          food = a.foods[id],
+          Invention.suits?(food, a.slot) do
         "Finiamo: #{food |> label(Bands.info(food)) |> String.downcase()}"
       end
 
-    [@first | Enum.take(starts, 2)] ++ ["Ho voglia di qualcosa di goloso", "Usa quello che ho"]
+    [first | others] = words(a.slot).chips
+    [first | Enum.take(starts, 2)] ++ others ++ ["Usa quello che ho"]
   end
 
   defp chips(a) do
@@ -357,6 +419,7 @@ defmodule DispensaWeb.InventionLive do
   attr :busy, :boolean, required: true
   attr :saved, :boolean, required: true
   attr :id, :string, default: "piatto", doc: "a saved dish may be on the page twice"
+  attr :for, :string, default: nil, doc: "the meals it is for, among the saved ones"
 
   defp dish_card(%{dish: dish, foods: foods, stock: stock} = assigns) do
     items = Map.take(dish["items"], Map.keys(foods))
@@ -383,7 +446,12 @@ defmodule DispensaWeb.InventionLive do
       <header>
         <.plate pieces={@pieces} size={64} rim={false} />
         <div>
-          <small :if={@dish["style"]}>{String.capitalize(@dish["style"])}</small>
+          <small :if={@dish["style"] || @for}>
+            {[@dish["style"], @for && "per #{@for}"]
+            |> Enum.filter(& &1)
+            |> Enum.join(", ")
+            |> String.capitalize()}
+          </small>
           <h2 id={"#{@id}-nome-#{@dish["id"]}"}>{@dish["name"]}</h2>
         </div>
       </header>

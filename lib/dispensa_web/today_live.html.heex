@@ -174,7 +174,7 @@
         navigate={path(@date, @current.slot, @today, "/inventa")}
         class="secondary wide"
       >
-        <.icon name="star" size={20} />Inventa un piatto
+        <.icon name="star" size={20} />{InventionLive.title(@current.slot)}
       </.link>
       <div class="chips line">
         <button type="button" class="chip" phx-click="sheet" phx-value-name="time">
