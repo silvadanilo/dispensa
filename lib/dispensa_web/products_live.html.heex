@@ -128,7 +128,7 @@
     >
       <span class="text">
         <b>{row["name"]}</b>
-        <small>{origin(row["brand"], [row["store"]])}</small>
+        <small>{Enum.join(brand_and_shops(row["brand"], [row["store"]]), ", ")}</small>
       </span>
       <.icon name="search" size={20} />
     </button>
@@ -239,7 +239,7 @@
     <div :for={{asin, row} <- Enum.take(@amazon.others, @limit)} class="block stack">
       <b>{row["name"]}</b>
       <small>
-        {origin(row["brand"], [shop_name(Amazon.store(row))])} · {asin} · {Calendar.strftime(
+        {Enum.join(brand_and_shops(row["brand"], [shop_name(Amazon.store(row))]), ", ")} · {asin} · {Calendar.strftime(
           Date.from_iso8601!(row["date"]),
           "%d/%m/%Y"
         )}
@@ -305,7 +305,7 @@
     >
       <span class="text">
         <b>{if item["name"] in [nil, ""], do: "Senza nome", else: item["name"]}</b>
-        <small>{origin(item["brand"], item["shops"] || [])}</small>
+        <small>{Enum.join(brand_and_shops(item["brand"], item["shops"] || []), ", ")}</small>
         <small :if={item["verified_catalog"]}>
           Negozio verificato dal catalogo · {item["verified_catalog"]}
         </small>

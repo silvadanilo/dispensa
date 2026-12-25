@@ -48,7 +48,7 @@ Con **Solo quello che ho in casa** l’elenco e le frecce usano soltanto le scor
 
 Con **Solo questi negozi**, le alternative di **Oggi** e **Inventa un piatto** usano prodotti di altri negozi solo se le scorte bastano. Tengono da parte le quantità previste per gli altri pasti dei prossimi 14 giorni e contano anche il pranzo collegato a una cena doppia. In **Spesa**, per sostituire un prodotto in più piatti, le scorte devono bastare per tutte le porzioni della lista, tenendo conto delle scadenze confermate.
 
-**Cucino doppio** mette la stessa cena nel pranzo del giorno dopo. **Mangiato** segna il pasto nel diario e scala le scorte.
+**Cucino doppio** mette la stessa cena nel pranzo del giorno dopo. Se poi cambi la cena, cambia anche quel pranzo. Se la togli perché mangi fuori o la salti, torna il pranzo di prima. **Mangiato** segna il pasto nel diario e scala le scorte.
 
 **Ho 15 minuti** dice quanto tempo c’è davvero: 5, 15 o 30 minuti, nessun limite, **Fuori** o **Salto**. Vale solo per quel giorno, per ogni settimana in quel giorno o sempre. Se il piatto non ci sta, ne arriva un altro. Se niente rispetta quel tempo, il pasto resta vuoto e la schermata lo spiega.
 
@@ -59,6 +59,10 @@ Dopo un extra o un pasto lasciato a metà, l’app può proporre di alleggerire 
 ## Il pulsante +
 
 In **+ → Cosa è successo?** puoi scrivere o dettare anche più cose insieme. [Happened](lib/dispensa/happened.ex) riconosce cibi fuori menù, prodotti finiti o comprati, peso, pasti saltati o mangiati fuori e cose da comprare. Mentre scrivi mostra un’anteprima basata sul catalogo e su una [tabella di porzioni comuni](priv/common_foods.json). Il riconoscimento del testo è locale. Le porzioni comuni sono stime.
+
+- **Giorni.** «Sabato mangio fuori» vale per il prossimo sabato, «sabato ho mangiato fuori» per l’ultimo. Vanno bene anche «dopodomani», «l’altro ieri», «lunedì scorso» e «lunedì prossimo». La frase intera vale per un solo giorno.
+- **Quello che non hai mangiato.** «Non ho fatto colazione» e «stasera non mangio» segnano il pasto come saltato. «Ieri ho saltato la cena» e «ieri a pranzo ho mangiato fuori» correggono un giorno passato, se quel pasto non è già registrato. Le altre frasi con «non» restano da chiarire: l’app non registra cibo.
+- **Parti.** «Ho mangiato metà del pranzo» registra e toglie da casa metà delle quantità. «Buttato metà del tempeh», «finito un pacco di riso» e «buttati 100 g di funghi» tolgono solo quella parte. «Finito il tempeh» porta la scorta a zero.
 
 Se un cibo confezionato manca o viene scambiato per uno generico, tocca **Cerca con il codice a barre** sotto la voce, oppure scrivi il codice nella frase («2 x 80417927»). Il prodotto si cerca prima nel catalogo e poi su Open Food Facts, a cui arriva solo il codice. Dopo la tua conferma resta tra i tuoi prodotti e la volta dopo basta il nome: «focaccelle» indica quelle che hai salvato e non più un trancio di focaccia.
 

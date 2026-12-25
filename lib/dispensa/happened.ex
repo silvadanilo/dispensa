@@ -80,7 +80,12 @@ defmodule Dispensa.Happened do
     {~r/\b(cena|stasera|stanotte|ieri sera)\b/, "dinner"}
   ]
   @away ~r/\bfuori\b(?![-\s]*men[uù]\b)|ristorante|trattoria|invitat/
+  @before ~r/\b(saltat[oi]|non\s+(ho|abbiamo)\s+(mangiat|bevut|cenat|pranzat|fatt)[oaie])\b/
   @consumed ~r/\b(mangiat[oaie]|bevut[oaie]|cenato|pranzato)\b/
+  # «Stasera non mangio», «non ho fatto colazione»: a meal that is not there, or a
+  # food that was not eaten. Never something to log.
+  @refused ~r/\bnon\s+(?:(?:ho|abbiamo|ha)\s+)?(?:mangi|cen(?:o|a|iamo)|pranz|fatto|facci|bev)\p{L}*/u
+  @weekdays ~w(lunedi martedi mercoledi giovedi venerdi sabato domenica)
   # A whole pack, when the person names its container.
   @containers ~r/\b(vasett[oi]|confezion[ei]|pacc(o|hi|hetto|hetti)|barattol[oi]|scatol(a|e|etta|ette)|panett[oi]|lattin[ae]|bust(a|e|ina|ine))\b/
   @noise ~w(tazza tazze tazzina ciotola manciata cucchiaio cucchiai cucchiaino cucchiaini scatola
@@ -91,9 +96,11 @@ defmodule Dispensa.Happened do
     tutti tutte finito finita finiti finite buttato buttata comprato comprata comprati comprate
     confezione confezioni pacco pacchi pacchetto pacchetti barattolo barattoli vasetto vasetti busta
     buste lattina lattine bicchiere bicchieri porzione porzioni piatto fetta fette pezzo pezzi e ed
-    mi ci si sera casa x manca mancano serve servono comprare aggiungi lista spesa devo ho)
+    mi ci si sera casa x manca mancano serve servono comprare aggiungi lista spesa devo ho
+    buttati buttate scaduto scaduta scaduti scadute terminato terminata terminati terminate
+    altroieri dopodomani scorso scorsa prossimo prossima)
 
-  @noise @noise ++ Map.keys(@numbers) ++ Map.keys(@measures)
+  @noise @noise ++ @weekdays ++ Map.keys(@numbers) ++ Map.keys(@measures)
 
   def common, do: @common
   def max_length, do: @longest
@@ -124,7 +131,8 @@ defmodule Dispensa.Happened do
     with {id, qty} <- (swaps || %{})[n], %{} = food <- ctx.foods[id] do
       case item[:mode] || item.type do
         :bought -> %{type: :bought, food: id, name: name(food), qty: qty}
-        type when type in [:list, :gone] -> %{type: type, food: id, name: name(food)}
+        :gone -> item |> Map.get(:clause, "") |> removed(food, ctx)
+        :list -> %{type: :list, food: id, name: name(food)}
         _ -> food |> from_label(nil, qty) |> outside_home(ctx)
       end
       |> Map.merge(Map.take(item, [:n, :clause]))
@@ -152,6 +160,9 @@ defmodule Dispensa.Happened do
   defp tidy(line) do
     line
     |> String.replace("’", "'")
+    |> String.replace(~r/\b(l'\s*)?altro ?ieri\b/u, "altroieri")
+    |> String.replace(~r/\bun quarto (?=d['eia])(?!d[i'] ?ora)/u, "1/4 ")
+    |> String.replace(~r/\btre quarti (?=d['eia])(?!d[i'] ?ora)/u, "3/4 ")
     |> String.replace(~r/(?<!\p{L})[x×*]\s*(?=\d)|(?<=\d)\s*[x×*](?!\p{L})/u, " x ")
     |> halves(~r/(?<![\p{L}\d.,\/])(\d+|#{@said})([\s']+or[ae])\s+e\s+mezz[oa]\b/u)
     |> halves(
@@ -175,9 +186,28 @@ defmodule Dispensa.Happened do
 
   defp date(text, today) do
     cond do
+      text =~ ~r/\baltroieri\b/ -> Date.add(today, -2)
       text =~ ~r/\bieri\b/ -> Date.add(today, -1)
+      text =~ ~r/\bdopodomani\b/ -> Date.add(today, 2)
       text =~ ~r/\bdomani\b/ -> Date.add(today, 1)
-      true -> today
+      true -> weekday(text, today)
+    end
+  end
+
+  # «Sabato mangio fuori» is the next Saturday, «sabato ho mangiato fuori» the last.
+  defp weekday(text, today) do
+    with [name] <- Regex.run(~r/\b(?:#{Enum.join(@weekdays, "|")})\b/, text) do
+      ahead = Enum.find_index(@weekdays, &(&1 == name)) + 1 - Date.day_of_week(today)
+      ahead = Integer.mod(ahead, 7)
+
+      cond do
+        text =~ ~r/\bscors[oa]\b/ -> Date.add(today, ahead - 7)
+        text =~ ~r/\bprossim[oa]\b/ -> Date.add(today, if(ahead == 0, do: 7, else: ahead))
+        ahead > 0 and (text =~ @consumed or text =~ @before) -> Date.add(today, ahead - 7)
+        true -> Date.add(today, ahead)
+      end
+    else
+      nil -> today
     end
   end
 
@@ -240,6 +270,11 @@ defmodule Dispensa.Happened do
         kg = weight(clause) ->
           %{type: :weight, kg: kg}
 
+        clause =~ @refused ->
+          if slot && words(String.replace(clause, @refused, "")) == [],
+            do: %{type: :skip, slot: slot},
+            else: %{type: :unknown, text: String.trim(clause), refused: true}
+
         clause =~ @away ->
           outside(clause, ctx, slot)
 
@@ -254,7 +289,7 @@ defmodule Dispensa.Happened do
           # explicit action in «ho mangiato la cena, poi un gelato».
           if slot && mode in [:eaten, :gone] &&
                (ctx.single or clause =~ @consumed or clause =~ ~r/\bfinit[oaie]\b/) do
-            %{type: :eaten, slot: slot}
+            %{type: :eaten, slot: slot, part: part(clause)}
           end
 
         mode == :list ->
@@ -266,6 +301,14 @@ defmodule Dispensa.Happened do
 
     # A product chosen later for this entry starts from its own amount.
     {item && Map.put(item, :clause, clause), mode}
+  end
+
+  # «Metà del pranzo», «un quarto della cena». Nothing written is all of it.
+  defp part(clause) do
+    case quantity(clause) do
+      {part, nil, _} when is_number(part) and part > 0 and part < 1 -> part
+      _ -> 1
+    end
   end
 
   # «Ho mangiato fuori una pizza» also names the food, without a comma.
@@ -369,7 +412,7 @@ defmodule Dispensa.Happened do
 
   defp thing(clause, :gone, ctx) do
     if food = product(clause, ctx, :any),
-      do: %{type: :gone, food: food["id"], name: name(food)},
+      do: removed(clause, food, ctx),
       else: clause |> unknown() |> Map.put(:mode, :gone)
   end
 
@@ -387,6 +430,34 @@ defmodule Dispensa.Happened do
       clause |> unknown() |> Map.put(:mode, :bought)
     end
   end
+
+  # `left` is for the preview. A sentence can touch the same product twice, so
+  # what is taken away is measured again on the shelf when it is applied.
+  defp removed(clause, food, ctx) do
+    taken = taken(clause, food)
+    left = left(ctx.body["stock"][food["id"]] || 0, taken)
+    %{type: :gone, food: food["id"], name: name(food), taken: taken, left: left}
+  end
+
+  # «Buttato metà del tempeh», «finito un pacco di riso» and «buttati 100 g di
+  # funghi» do not empty the shelf.
+  defp taken(clause, food) do
+    {count, grams, _} = clause |> without_code() |> quantity(packed?(food))
+    pack = is_number(food["pack"]) && food["pack"]
+
+    cond do
+      grams -> {:qty, grams}
+      is_nil(count) -> :all
+      pack && clause =~ @containers -> {:qty, count * pack}
+      count < 1 -> {:share, count}
+      clause =~ ~r/\b(buttat|scadut)/ -> {:qty, count * (pack || portion(food))}
+      true -> :all
+    end
+  end
+
+  defp left(_, :all), do: 0
+  defp left(stock, {:qty, qty}), do: Product.round_qty(max(stock - qty, 0))
+  defp left(stock, {:share, share}), do: Product.round_qty(stock * (1 - share))
 
   # A dry pulse on the shopping list cannot stand for drained beans.
   @drained ~r/\bsgocciolat[ioae]\b/u
@@ -506,13 +577,14 @@ defmodule Dispensa.Happened do
     line |> String.downcase() |> tidy() |> Finder.plain() |> bought(food)
   end
 
-  # The weight of the pulp is what all the pieces weigh together.
   defp bought(clause, food) do
-    packed =
-      is_number(food["pack"]) or (is_binary(food["barcode"]) and food["weight_basis"] != "pulp")
-
-    {count, grams, _} = clause |> without_code() |> quantity(packed)
+    {count, grams, _} = clause |> without_code() |> quantity(packed?(food))
     Product.round_qty(grams || (food["pack"] && (count || 1) * food["pack"]))
+  end
+
+  # The weight of the pulp is what all the pieces weigh together.
+  defp packed?(food) do
+    is_number(food["pack"]) or (is_binary(food["barcode"]) and food["weight_basis"] != "pulp")
   end
 
   @doc "How much one eats of a product, from the amounts in the sentence."
@@ -604,8 +676,10 @@ defmodule Dispensa.Happened do
     end
   end
 
-  defp pieces?(%{"pieces" => n, "serving" => serving}, clause) when is_number(n),
-    do: String.contains?(clause, serving |> String.split() |> List.last() |> String.slice(0, 5))
+  defp pieces?(%{"pieces" => n, "serving" => serving} = entry, clause) when is_number(n) do
+    piece = serving |> String.split() |> List.last() |> String.slice(0, 5)
+    String.contains?(clause, [piece | entry["also"] || []])
+  end
 
   defp pieces?(_, _), do: false
 
@@ -834,12 +908,14 @@ defmodule Dispensa.Happened do
   end
 
   defp change(body, %{type: :gone} = item, _) do
-    body =
-      body
-      |> put_in(["stock", item.food], 0)
-      |> Map.update("use_soon", %{}, &Map.delete(&1, item.food))
+    left = left(body["stock"][item.food] || 0, item[:taken] || :all)
+    body = put_in(body, ["stock", item.food], left)
 
-    {:ok, body, "#{item.name}: finito."}
+    if left > 0,
+      do: {:ok, body, "#{item.name}: scorta aggiornata."},
+      else:
+        {:ok, Map.update(body, "use_soon", %{}, &Map.delete(&1, item.food)),
+         "#{item.name}: finito."}
   end
 
   defp change(_, %{type: :bought, qty: nil} = item, _),
@@ -855,16 +931,35 @@ defmodule Dispensa.Happened do
     {:ok, Map.put(body, "list", (body["list"] || []) ++ [entry]), "#{item.name}: in lista."}
   end
 
-  defp change(body, %{type: :eaten, slot: slot}, ctx) do
+  defp change(body, %{type: :eaten, slot: slot} = item, ctx) do
     week = Kitchen.week_id(ctx.date)
     key = Kitchen.key({Date.day_of_week(ctx.date) - 1, slot})
     meal = Kitchen.meals(body, week)[key]
 
     cond do
-      Date.after?(ctx.date, ctx.today) -> {:error, "Un pasto si segna quando è stato mangiato."}
-      is_nil(meal) -> {:error, "Quel pasto non ha un piatto da segnare."}
-      meal["done"] -> {:ok, body, "Era già segnato."}
-      true -> {:ok, Kitchen.toggle_done(body, week, key, ctx.recipes), "Pasto segnato."}
+      Date.after?(ctx.date, ctx.today) ->
+        {:error, "Un pasto si segna quando è stato mangiato."}
+
+      is_nil(meal) ->
+        {:error, "Quel pasto non ha un piatto da segnare."}
+
+      meal["done"] ->
+        {:ok, body, "Era già segnato."}
+
+      true ->
+        body =
+          if (part = item[:part] || 1) == 1 do
+            body
+          else
+            items =
+              for {id, qty} <- Kitchen.items(meal, ctx.recipes),
+                  into: %{},
+                  do: {id, Product.round_qty(qty * part)}
+
+            put_in(body, ["weeks", week, "meals", key, "items"], items)
+          end
+
+        {:ok, Kitchen.toggle_done(body, week, key, ctx.recipes), "Pasto segnato."}
     end
   end
 
@@ -880,7 +975,11 @@ defmodule Dispensa.Happened do
     week = Kitchen.week_id(ctx.date)
 
     if Date.before?(ctx.date, ctx.today) do
-      {:error, "Il tempo dei giorni passati non si cambia."}
+      case type != :time && Kitchen.missed(body, ctx.date, slot, value) do
+        {:ok, body} -> {:ok, body, "#{Times.label(value)}: segnato."}
+        {:error, message} -> {:error, message}
+        false -> {:error, "Il tempo dei giorni passati non si cambia."}
+      end
     else
       case Kitchen.schedule(body, week, ctx.foods, ctx.recipes, %{}, %{key => value}, ctx.today) do
         {:ok, body} -> {:ok, body, "#{Times.label(value)}: segnato."}

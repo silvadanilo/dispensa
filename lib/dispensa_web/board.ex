@@ -89,6 +89,13 @@ defmodule DispensaWeb.Board do
   def save(socket, body, opts \\ []) do
     before = socket.assigns.body
 
+    body =
+      Kitchen.follow_doubles(
+        body,
+        Map.merge(socket.assigns.recipes, body["recipes"]),
+        socket.assigns.today
+      )
+
     case Kitchen.save(socket.assigns.doc, body) do
       {:ok, doc} ->
         undo =
