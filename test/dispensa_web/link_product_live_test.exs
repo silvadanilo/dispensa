@@ -171,6 +171,15 @@ defmodule DispensaWeb.LinkProductLiveTest do
                claim: true
              )
 
+    for change <- [
+          %{"pack" => 50_000},
+          %{"fiber" => 30},
+          %{"store" => "Tigros"},
+          %{"brand" => "Altra"},
+          %{"gluten" => true}
+        ],
+        do: assert({:personal, _} = Added.put(Map.merge(@read, change), @read, owner: false))
+
     assert {:ok, _} = Added.put(Map.put(@read, "fat", 14.12), @read, owner: false)
   end
 

@@ -222,6 +222,13 @@ defmodule Dispensa.Links do
           do: {found["verdict"], found["reason"]},
           else: {verdict, reason}
 
+      {verdict, reason} =
+        if verdict == "compatible" and draft["cut"],
+          do:
+            {"review",
+             "La lista degli ingredienti potrebbe continuare. Controllala sulla confezione."},
+          else: {verdict, reason}
+
       missing = missing(draft)
       # Its licence asks for the name of the source beside the data.
       draft = if found == %{}, do: draft, else: Map.put(draft, "off_source", found["source"])
@@ -246,6 +253,14 @@ defmodule Dispensa.Links do
           |> Map.merge(%{"off_source" => found["source"], "closed" => true})
           |> Map.drop(["source", "store"]),
         else: found
+
+    # Another barcode is another product, and the values come from one source.
+    before =
+      cond do
+        before["barcode"] not in [nil, found["barcode"]] -> Map.take(before, ~w(link store))
+        found["kcal"] -> Map.drop(before, @macros ++ Nutrients.keys() ++ ["unit"])
+        true -> before
+      end
 
     draft = before |> Map.delete("partial") |> Map.merge(found)
     Map.put(draft, "missing", missing(draft))
@@ -274,7 +289,8 @@ defmodule Dispensa.Links do
     label = nutrition(text)
     name = tidy(title)
 
-    declared? = product != %{} or label != %{} or ingredients(text) != nil
+    {list, whole?} = ingredients(text)
+    declared? = product != %{} or label != %{} or list != nil
 
     if declared? do
       %{
@@ -283,7 +299,8 @@ defmodule Dispensa.Links do
         "barcode" => code(product, html, url),
         "store" => store(url),
         "pack" => pack([product["weight"], name, heading(html), title(html)]),
-        "ingredients" => ingredients(text)
+        "ingredients" => list,
+        "cut" => if(not whole?, do: true)
       }
       |> Map.merge(label)
       |> gluten()
@@ -413,42 +430,54 @@ defmodule Dispensa.Links do
 
   # ------------------------------------------------------------------ text
 
-  @stop ~r/\A(?:valori nutrizionali|dichiarazione nutrizionale|informazioni|tabella nutrizionale|valori medi|allergeni|modalit[àa] d|conservazione|modo d|istruzioni|preparazione|produttore|prodotto da|avvertenze|descrizione|recensioni|condizioni|origine|peso netto|dettagli|caratteristiche|denominazione|consigli|numero di prodotto)/iu
+  @stop ~r/\A(?:valori nutrizionali|dichiarazione nutrizionale|informazioni|tabella nutrizionale|valori medi|allergeni|contaminazione|pu[oò] contenere|modalit[àa] d|conservazione|modo d|istruzioni|preparazione|produttore|prodotto da|avvertenze|descrizione|recensioni|condizioni|origine|peso netto|dettagli|caratteristiche|denominazione|consigli|numero di prodotto)/iu
 
   # The heading stands alone or before a colon: «Ingredienti per ricette» is a
-  # menu entry. The list goes on only while the sentence is open.
+  # menu entry. The answer says also if the end of the list was recognised: a
+  # list that may be cut never proves that a product is vegan.
   @doc false
   def ingredients(text) do
     text
     |> String.split("\n")
     |> lists([])
-    |> Enum.filter(&(String.length(&1) in 3..3000 and Regex.match?(~r/\p{L}{3}/u, &1)))
-    |> Enum.max_by(&min(length(String.split(&1, ",")), 60), fn -> nil end)
+    |> Enum.filter(fn {list, _} ->
+      String.length(list) in 3..3000 and Regex.match?(~r/\p{L}{3}/u, list)
+    end)
+    |> Enum.max_by(fn {list, _} -> min(length(String.split(list, ",")), 60) end, fn ->
+      {nil, true}
+    end)
   end
 
   defp lists([], found), do: Enum.reverse(found)
 
   defp lists([line | rest], found) do
-    case Regex.run(~r/\A\s*(?:lista |elenco )?(?:degli )?ingredienti\s*(?::\s*(.*))?\z/isu, line) do
+    heading = ~r/\A\s*(?:lista |elenco )?(?:degli )?ingredienti\s*(?::\s*(.*))?\z/isu
+    # Inside a list of links «Ingredienti» alone is a menu entry.
+    inline = String.replace(line, ~r/\A•\s*(?=.*:\s*\S)/u, "")
+
+    case Regex.run(heading, inline) do
       nil -> lists(rest, found)
       [_, list] when list != "" -> lists(rest, [follow(list, rest) | found])
       _ -> lists(rest, [follow("", rest) | found])
     end
   end
 
+  defp follow(list, []), do: {list, true}
+
   defp follow(list, [next | rest]) do
     next = String.trim(next)
+    item = String.replace(next, ~r/\A•\s*/u, "")
 
     cond do
-      next == "" -> follow(list, rest)
-      Regex.match?(@stop, next) or String.length(list) > 3000 -> list
-      list == "" -> follow(next, rest)
-      open?(list) or next =~ ~r/\A[,;().]/ -> follow(list <> " " <> next, rest)
-      true -> list
+      item == "" -> follow(list, rest)
+      Regex.match?(@stop, item) -> {list, true}
+      String.length(list) > 3000 -> {list, false}
+      list == "" -> follow(item, rest)
+      open?(list) or item =~ ~r/\A(?:[,;().]|contiene\b)/iu -> follow(list <> " " <> item, rest)
+      item != next -> follow(list <> ", " <> item, rest)
+      true -> {list, false}
     end
   end
-
-  defp follow(list, []), do: list
 
   defp open?(list) do
     list =~ ~r/[,;:(]\s*\z/ or
@@ -528,7 +557,10 @@ defmodule Dispensa.Links do
   # A label, then the first number in grams, on the same line or the next ones.
   defp rows(text) do
     lines =
-      text |> String.split(~r/\n|\t|\|/u) |> Enum.map(&String.trim/1) |> Enum.reject(&(&1 == ""))
+      text
+      |> String.split(~r/\n|\t|\|/u)
+      |> Enum.map(&String.replace(&1, ~r/\A[•\s]+|\s+\z/u, ""))
+      |> Enum.reject(&(&1 == ""))
 
     lines
     |> Enum.with_index()
@@ -593,12 +625,13 @@ defmodule Dispensa.Links do
     |> String.replace(~r/[ \t\r\n]+/, " ")
     |> String.replace(
       ~r{<br\s*/?>|</?(?:p|div|li|ul|ol|tr|td|th|table|h[1-6]|dt|dd|dl|section|article|summary|details|button|a|header|footer)\b[^>]*>}i,
-      "\n"
+      &if(&1 =~ ~r/\A<li\b/i, do: "\n• ", else: "\n")
     )
     |> String.replace(~r/<[^>]*>/, "")
     |> entities()
     |> String.replace(~r/[^\S\n]+/u, " ")
     |> String.replace(~r/ ?\n[ \n]*/, "\n")
+    |> String.replace(~r/•\s+/u, "• ")
   end
 
   @entities %{

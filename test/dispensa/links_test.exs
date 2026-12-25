@@ -28,6 +28,8 @@ defmodule Dispensa.LinksTest do
   </body></html>
   """
 
+  @row "<tr><td>Ingredienti</td><td><span>Mandorle, sale</span></td></tr>"
+
   defp nothing(_), do: {:error, "assente"}
   defp page(html), do: fn url -> {:ok, html, url} end
 
@@ -63,6 +65,38 @@ defmodule Dispensa.LinksTest do
            } = draft
 
     refute draft["off_source"]
+  end
+
+  test "a list of separate elements is read whole, or left uncertain" do
+    read = fn html ->
+      {:ok, draft} = Links.lookup(@url, page(String.replace(@page, @row, html)), &nothing/1)
+      draft
+    end
+
+    items = "<ul><li>Farina di frumento</li><li>Latte</li><li>Zucchero</li></ul>"
+    draft = read.("</table><h2>Ingredienti</h2>#{items}<table>")
+    assert draft["ingredients"] == "Farina di frumento, Latte, Zucchero"
+    assert draft["verdict"] == "blocked"
+
+    for tag <- ~w(p div) do
+      items = for name <- ~w(Mandorle Latte Zucchero), do: "<#{tag}>#{name}</#{tag}>"
+      draft = read.("</table><h2>Ingredienti</h2>#{items}<table>")
+      assert draft["ingredients"] == "Mandorle"
+      assert draft["verdict"] == "review"
+    end
+
+    # A menu is not a list, whatever it holds.
+    assert {nil, _} =
+             Links.ingredients(
+               Links.text("<ul><li><a>Ingredienti</a></li><li><a>Semi, farine</a></li></ul>")
+             )
+  end
+
+  test "a later barcode never mixes two products" do
+    before = %{"link" => @url, "barcode" => "1", "name" => "A", "fiber" => 9, "store" => "Lidl"}
+    found = %{"barcode" => "2", "name" => "B", "kcal" => 100}
+    assert %{"name" => "B", "store" => "Lidl"} = draft = Links.merge(before, found)
+    refute draft["fiber"]
   end
 
   test "values that do not agree with the energy are not read" do

@@ -9,7 +9,7 @@ defmodule Dispensa.Discovery.Added do
   A product with incoherent values, or with no way to check them, stays usable by
   hand and out of the automatic meals.
   """
-  alias Dispensa.{Barcode, Discovery, Kitchen, Repo}
+  alias Dispensa.{Barcode, Discovery, Kitchen, Nutrients, Repo}
   alias Dispensa.Discovery.Screen
   import Ecto.Query
 
@@ -54,13 +54,22 @@ defmodule Dispensa.Discovery.Added do
     end
   end
 
-  # A form rounds to two decimals.
+  # Every field that is saved must be the one of the page. Its page may not
+  # know the shop: then nobody can name one for everybody. A form rounds to two
+  # decimals.
   defp same?(food, draft) do
-    Enum.all?(@macros, fn key ->
-      is_number(draft[key]) and abs(draft[key] - food[key]) <= 0.006
-    end) and food["unit"] == (draft["unit"] || "g") and food["name"] == draft["name"] and
+    Enum.all?(@macros, &is_number(draft[&1])) and
+      Enum.all?(["pack" | @macros] ++ Nutrients.keys(), &near?(food[&1], draft[&1])) and
+      food["store"] == (draft["store"] || "Altro") and
+      (food["brand"] || "") == String.trim(draft["brand"] || "") and
+      food["barcode"] == draft["barcode"] and
+      food["gluten"] == true == (draft["gluten"] == true) and
+      food["unit"] == (draft["unit"] || "g") and food["name"] == draft["name"] and
       food["ingredients"] == String.trim(draft["ingredients"] || "")
   end
+
+  defp near?(a, b) when is_number(a) and is_number(b), do: abs(a - b) <= 0.006
+  defp near?(a, b), do: is_nil(a) and is_nil(b)
 
   defp entry(food, claim, draft) do
     food =
