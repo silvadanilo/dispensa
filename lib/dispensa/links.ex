@@ -225,7 +225,7 @@ defmodule Dispensa.Links do
         if verdict == "compatible" and draft["cut"],
           do:
             {"review",
-             "La lista degli ingredienti potrebbe continuare. Controllala sulla confezione."},
+             "La lista degli ingredienti potrebbe non essere quella giusta o completa. Controllala sulla confezione."},
           else: {verdict, reason}
 
       missing = missing(draft)
@@ -468,9 +468,13 @@ defmodule Dispensa.Links do
     |> Enum.filter(fn {list, _} ->
       String.length(list) in 3..3000 and Regex.match?(~r/\p{L}{3}/u, list)
     end)
-    |> Enum.max_by(fn {list, _} -> min(length(String.split(list, ",")), 60) end, fn ->
-      {nil, true}
-    end)
+    |> Enum.uniq_by(fn {list, _} -> list |> String.downcase() |> String.trim_trailing(".") end)
+    |> case do
+      [] -> {nil, true}
+      [only] -> only
+      # A second list can belong to a suggested product.
+      [{list, _} | _] -> {list, false}
+    end
   end
 
   defp lists([], found), do: Enum.reverse(found)
@@ -528,7 +532,7 @@ defmodule Dispensa.Links do
     ~r/\b(?:per|su|x)?\s*100\s*(g|gr|grammi|ml|millilitri)\b/iu
     |> Regex.scan(text, return: :index)
     |> Enum.take(12)
-    |> Enum.find_value(%{}, fn [{start, size}, {at, length}] ->
+    |> Enum.map(fn [{start, size}, {at, length}] ->
       unit = text |> binary_part(at, length) |> String.downcase()
       before = binary_part(text, 0, start)
       after_heading = binary_part(text, start + size, byte_size(text) - start - size)
@@ -538,6 +542,13 @@ defmodule Dispensa.Links do
       if not serving_first?(before) and heading?(before, after_heading),
         do: table(after_heading, unit)
     end)
+    |> Enum.reject(&is_nil/1)
+    |> Enum.uniq_by(&Map.take(&1, @macros))
+    |> case do
+      [only] -> only
+      # No table, or also the one of another product.
+      _ -> %{}
+    end
   end
 
   defp table(text, unit) do
@@ -560,7 +571,21 @@ defmodule Dispensa.Links do
 
   @serving ~r/porzion|\bserving\b|(?:\A|\n)\s*(?:per\s*)?(?!100\b)\d{1,3}\s*(?:g|gr|ml)\s*(?=\n|\z)/iu
 
-  defp serving_first?(before), do: before |> String.slice(-120, 120) |> serving?()
+  # Just before the heading: the rows of an earlier table also hold weights.
+  defp serving_first?(before) do
+    before
+    |> String.slice(-120, 120)
+    |> String.split("\n")
+    |> Enum.take(-4)
+    |> Enum.join("\n")
+    |> then(
+      &Regex.match?(
+        ~r/porzion|\bserving\b|(?:\A|\n)\s*(?:per\s*)?\d{1,3}\s*(?:g|gr|ml)\s*\z/iu,
+        &1
+      )
+    )
+  end
+
   defp serving?(text), do: Regex.match?(@serving, text)
 
   # The heading must be the one of the numbers: the last «100 g» before the

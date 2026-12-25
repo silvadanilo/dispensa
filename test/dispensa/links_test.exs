@@ -92,6 +92,27 @@ defmodule Dispensa.LinksTest do
              )
   end
 
+  test "a suggested product never lends its label" do
+    page = String.replace(@page, "Mandorle, sale", "Latte, zucchero")
+    other = "<h2>Consigliato</h2><p>Ingredienti: Ceci, acqua, sesamo, sale</p>"
+    {:ok, draft} = Links.lookup(@url, page(page <> other), &nothing/1)
+    assert %{"ingredients" => "Latte, zucchero", "verdict" => "blocked"} = draft
+
+    {:ok, draft} = Links.lookup(@url, page(@page <> other), &nothing/1)
+    assert %{"ingredients" => "Mandorle, sale", "verdict" => "review"} = draft
+
+    {:ok, draft} =
+      Links.lookup(@url, page(@page <> "<p>Ingredienti: mandorle, sale.</p>"), &nothing/1)
+
+    assert draft["verdict"] == "compatible"
+
+    table =
+      "<p>Per 100 g</p><p>120 kcal</p><p>Grassi 4 g</p><p>Carboidrati 11 g</p><p>Proteine 10 g</p>"
+
+    {:ok, draft} = Links.lookup(@url, page(@page <> table), &nothing/1)
+    refute draft["kcal"]
+  end
+
   test "a later barcode never mixes two products" do
     draft = %{
       "link" => @url,
