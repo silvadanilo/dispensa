@@ -1,14 +1,16 @@
 defmodule DispensaWeb.HappenedLive do
   @moduledoc """
   The plus button: «Cosa è successo?». One line, written or dictated, shown back
-  as the changes it will make. Nothing is saved before «Aggiungi».
+  as the changes it will make. Nothing is saved before «Aggiungi», except a
+  product looked up by its barcode when the person says it is the right one.
   """
   use Phoenix.LiveView
   @behaviour DispensaWeb.Board
 
   import DispensaWeb.Display
   import DispensaWeb.Parts
-  alias Dispensa.{AiAccess, Bands, Consultation, Extras, Happened, Kitchen}
+  alias Dispensa.{AiAccess, Bands, Barcode, Consultation, Extras, Happened, Kitchen}
+  alias Dispensa.{LookupWorker, Nutrients, Product}
   alias DispensaWeb.{Auth, Board, TodayLive}
 
   @examples [
@@ -41,6 +43,9 @@ defmodule DispensaWeb.HappenedLive do
        estimate: nil,
        preview: :local,
        form: nil,
+       # The barcode form: its row, the lookup under way and the card found.
+       scan: nil,
+       swaps: %{},
        busy: nil,
        ai: ai,
        # The voice needs the same consent as the consultation.
@@ -87,7 +92,7 @@ defmodule DispensaWeb.HappenedLive do
     listed = for row <- Board.basket(a).rows, do: row.id
     ctx = %{foods: a.foods, body: a.body, today: a.today, hour: hour(), listed: listed}
     estimate = if a.preview == :ai, do: a.estimate
-    read = Happened.read(a.text, ctx, known: a.known, estimate: estimate)
+    read = Happened.read(a.text, ctx, known: a.known, estimate: estimate, swaps: a.swaps)
     items = Enum.map(read.items, &scale(&1, a))
     date = if read.date == a.today, do: a.day || a.today, else: read.date
     open = Happened.open_slots(a.body, date, a.recipes)
@@ -142,6 +147,8 @@ defmodule DispensaWeb.HappenedLive do
         preview: :local,
         factors: %{},
         form: nil,
+        scan: nil,
+        swaps: %{},
         busy: if(match?({:audio, _}, a.busy), do: a.busy)
       )
     end
@@ -182,6 +189,73 @@ defmodule DispensaWeb.HappenedLive do
 
       {:error, message} ->
         put_flash(s, :error, message)
+    end
+  end
+
+  # -------------------------------------------------------- the exact product
+
+  defp act("scan", %{"row" => row}, s, %{busy: nil} = a) do
+    if item = Enum.find(a.items, &(to_string(&1.n) == row and swappable?(&1))),
+      do: assign(s, scan: %{n: item.n, code: item[:code], topic: nil, draft: nil}, form: nil),
+      else: s
+  end
+
+  defp act("scan-close", _, s, _), do: assign(s, scan: nil)
+
+  defp act("scan-code", %{"code" => raw}, s, %{scan: %{topic: nil} = scan} = a) do
+    code = Barcode.normalize(raw)
+    food = code && Happened.by_code(a.foods, code)
+
+    cond do
+      is_nil(code) ->
+        put_flash(s, :error, "Controlla le cifre del codice a barre.")
+
+      food ->
+        use_product(s, food["id"], amount(a, scan.n, food))
+
+      true ->
+        topic = Product.uid()
+        Phoenix.PubSub.subscribe(Dispensa.PubSub, topic)
+
+        case Oban.insert(LookupWorker.new(%{"code" => code, "topic" => topic})) do
+          {:ok, _} ->
+            late = {:error, "Open Food Facts non risponde. Puoi scrivere tu le calorie."}
+            Process.send_after(self(), {:preview, topic, late}, 15_000)
+            assign(s, scan: %{scan | code: code, topic: topic, draft: nil})
+
+          _ ->
+            Phoenix.PubSub.unsubscribe(Dispensa.PubSub, topic)
+            put_flash(s, :error, "La ricerca non è disponibile ora. Puoi scrivere tu le calorie.")
+        end
+    end
+  end
+
+  defp act("scan-use", params, s, %{scan: %{topic: nil, draft: %{} = draft}} = a) do
+    qty = Product.number(params["qty"], 1, 5000)
+
+    form =
+      draft
+      |> Map.take(~w(name brand ingredients pack kcal protein carbs fat) ++ Nutrients.keys())
+      |> Map.new(fn {key, value} -> {key, written(value)} end)
+      |> Map.merge(%{
+        "name" => String.slice(draft["name"], 0, 90),
+        "brand" => String.slice(draft["brand"], 0, 80),
+        "unit" => params["unit"],
+        "store" => "Altro",
+        "gluten" => if(draft["gluten"], do: "yes")
+      })
+
+    with {:qty, true} <- {:qty, is_number(qty)},
+         {:ok, food} <- Product.from_form(form, draft) do
+      food = Map.merge(food, Map.take(draft, ~w(allergens traces reason)))
+
+      Board.save(s, Map.update(a.body, "foods", %{}, & &1) |> put_in(["foods", food["id"]], food),
+        message: "Salvato tra i tuoi prodotti.",
+        assign: [scan: nil, form: nil, swaps: Map.put(a.swaps, a.scan.n, {food["id"], qty})]
+      )
+    else
+      {:qty, _} -> put_flash(s, :error, "Scrivi quanto ne hai mangiato.")
+      {:error, message} -> put_flash(s, :error, message)
     end
   end
 
@@ -252,6 +326,26 @@ defmodule DispensaWeb.HappenedLive do
   end
 
   defp act(_, _, s, _), do: s
+
+  defp use_product(s, id, qty) do
+    a = s.assigns
+    s |> assign(scan: nil, swaps: Map.put(a.swaps, a.scan.n, {id, qty})) |> Board.reload()
+  end
+
+  # What the row already says («33 g», «2 × …») or the usual serving.
+  defp amount(a, n, food) do
+    line = if match?([_], a.items), do: a.text, else: ""
+    row = Enum.find(a.items, &(&1.n == n))
+    count = if line == "" and row[:amount], do: row.amount, else: line
+    Happened.serving(count, food)
+  end
+
+  defp written(nil), do: nil
+
+  defp written(value) when is_float(value),
+    do: value |> :erlang.float_to_binary([:compact, decimals: 6])
+
+  defp written(value), do: to_string(value)
 
   # The page that shows the result: shopping for the list, home for the packs.
   defp back(a, items) do
@@ -326,7 +420,42 @@ defmodule DispensaWeb.HappenedLive do
     {:noreply, s}
   end
 
+  @impl true
+  def handle_info({:preview, topic, result}, %{assigns: %{scan: %{topic: topic}}} = s) do
+    Phoenix.PubSub.unsubscribe(Dispensa.PubSub, topic)
+    scan = %{s.assigns.scan | topic: nil}
+
+    s =
+      case result do
+        {:ok, %{"name" => name} = draft} ->
+          if String.length(name) > 1 and Enum.all?(~w(kcal protein carbs fat), &draft[&1]),
+            do: assign(s, scan: %{scan | draft: draft}),
+            else:
+              s
+              |> assign(scan: scan)
+              |> put_flash(:error, "La scheda trovata è incompleta. Puoi scrivere tu le calorie.")
+
+        {:error, message} ->
+          s |> assign(scan: scan) |> put_flash(:error, message)
+      end
+
+    {:noreply, s}
+  end
+
+  def handle_info(_, s), do: {:noreply, s}
+
   # ------------------------------------------------------------------ view
+
+  defp found_note(draft) do
+    unit = draft["unit"] || "g"
+    brand = if draft["brand"] in [nil, ""], do: "", else: "#{draft["brand"]} · "
+    "#{brand}#{n(draft["kcal"])} kcal e #{fmt(draft["protein"])} g di proteine per 100 #{unit}"
+  end
+
+  # A declared label is already exact. A guess or an unknown name is not.
+  defp swappable?(%{type: :unknown}), do: true
+  defp swappable?(%{type: :food, source: "stima"}), do: true
+  defp swappable?(_), do: false
 
   defp examples, do: @examples
 

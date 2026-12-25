@@ -14,6 +14,7 @@ defmodule Dispensa.Happened do
   alias Dispensa.{
     AiClient,
     Bands,
+    Barcode,
     Extras,
     Finder,
     Kitchen,
@@ -104,8 +105,21 @@ defmodule Dispensa.Happened do
     {date, slot} = {date(text, ctx.today), slot(text)}
     items = opts[:estimate] || local_items(line, ctx, slot, opts[:known] || %{})
     items = Enum.with_index(items, fn item, i -> Map.put(item, :n, i) end)
+    items = if opts[:estimate], do: items, else: Enum.map(items, &swap(&1, opts[:swaps], ctx))
 
     %{items: items, date: date, slot: place(items, slot, date, ctx)}
+  end
+
+  # The person has pointed at the exact product for this entry.
+  defp swap(%{n: n} = item, swaps, ctx) do
+    with {id, qty} <- (swaps || %{})[n], %{} = food <- ctx.foods[id] do
+      case item do
+        %{mode: :bought} -> %{type: :bought, food: id, name: name(food), qty: qty, n: n}
+        _ -> food |> from_label(nil, qty) |> Map.put(:n, n)
+      end
+    else
+      _ -> item
+    end
   end
 
   defp local_items(line, ctx, slot, known) do
@@ -212,6 +226,9 @@ defmodule Dispensa.Happened do
 
     item =
       cond do
+        code(clause) ->
+          thing(clause, if(mode == :list, do: :bought, else: mode), ctx)
+
         kg = weight(clause) ->
           %{type: :weight, kg: kg}
 
@@ -328,7 +345,9 @@ defmodule Dispensa.Happened do
 
   # «Preso un caffè» is a coffee, «preso due tempeh» is shopping.
   defp thing(clause, :taken, ctx) do
-    if common_match(clause), do: eaten(clause, ctx), else: thing(clause, :bought, ctx)
+    if common_match(clause) && is_nil(code(clause)),
+      do: eaten(clause, ctx),
+      else: thing(clause, :bought, ctx)
   end
 
   defp thing(clause, :eaten, ctx), do: eaten(clause, ctx)
@@ -346,7 +365,7 @@ defmodule Dispensa.Happened do
       packed =
         is_number(food["pack"]) or (is_binary(food["barcode"]) and food["weight_basis"] != "pulp")
 
-      {count, grams, _} = quantity(clause, packed)
+      {count, grams, _} = clause |> without_code() |> quantity(packed)
       qty = grams || (food["pack"] && (count || 1) * food["pack"])
 
       %{
@@ -356,7 +375,7 @@ defmodule Dispensa.Happened do
         qty: Product.round_qty(qty)
       }
     else
-      unknown(clause)
+      clause |> unknown() |> Map.put(:mode, :bought)
     end
   end
 
@@ -381,14 +400,50 @@ defmodule Dispensa.Happened do
     end
   end
 
-  defp unknown(clause), do: %{type: :unknown, text: clause |> words() |> Enum.join(" ")}
+  defp unknown(clause) do
+    case code(clause) do
+      nil -> %{type: :unknown, text: clause |> words() |> Enum.join(" ")}
+      code -> %{type: :unknown, text: code, code: code}
+    end
+  end
+
+  # A barcode names one product. Its check digit tells it from other numbers.
+  # Some packs print it in groups: «8 001300 610816».
+  defp code(clause) do
+    Enum.find_value([~r/(?<!\d)\d{8,14}(?!\d)/, ~r/(?<!\d)\d(?: ?\d){7,13}(?!\d)/], fn shape ->
+      shape |> Regex.scan(clause) |> Enum.find_value(fn [digits] -> Barcode.normalize(digits) end)
+    end)
+  end
+
+  defp without_code(clause) do
+    case code(clause) do
+      nil -> clause
+      code -> String.replace(clause, ~r/#{code |> String.graphemes() |> Enum.join(" ?")}/, " ")
+    end
+  end
+
+  @doc "The product with this barcode. A code can be stored without its leading zeros."
+  def by_code(foods, code) do
+    bare = &String.trim_leading(&1, "0")
+
+    Enum.find_value(foods, fn {_, food} ->
+      if is_binary(food["barcode"]) and is_nil(food["duplicate_of"]) and
+           bare.(food["barcode"]) == bare.(code),
+         do: food
+    end)
+  end
 
   defp eaten(clause, ctx) do
-    {count, grams, written} = quantity(clause)
+    {count, grams, written} = clause |> without_code() |> quantity()
     common = common_match(clause)
     entry = common && elem(common, 0)
 
     cond do
+      code = code(clause) ->
+        if food = by_code(ctx.foods, code),
+          do: from_label(food, count, grams),
+          else: unknown(clause)
+
       # Something at home named exactly beats a generic serving, whose size
       # still says how much two slices or ten olives are.
       food = !ctx.away && product(clause, ctx, :home) ->
@@ -397,6 +452,10 @@ defmodule Dispensa.Happened do
             do: factor(entry, count, clause) * entry["grams"]
 
         from_label(food, count, grams || usual)
+
+      # «Focaccelle» saved by the person are not a slice of «Focaccia».
+      food = !ctx.away && not generic?(clause, entry) && product(clause, ctx, :mine) ->
+        from_label(food, count, grams)
 
       entry ->
         estimate(entry, grams, written, factor(entry, count, clause))
@@ -408,6 +467,22 @@ defmodule Dispensa.Happened do
       true ->
         unknown(clause)
     end
+  end
+
+  # Every word written belongs to the name of the common serving.
+  defp generic?(_, nil), do: false
+
+  defp generic?(clause, entry) do
+    known = for word <- Finder.words(entry["name"]), do: root(word)
+    Enum.all?(words(clause), &(root(&1) in known))
+  end
+
+  @doc "How much one eats of a product, from the amounts in the sentence."
+  def serving(line, food) do
+    {count, grams, _} =
+      line |> String.downcase() |> tidy() |> Finder.plain() |> without_code() |> quantity()
+
+    grams || Product.round_qty((count || 1) * portion(food))
   end
 
   # -------------------------------------------------------------- quantities
@@ -564,6 +639,10 @@ defmodule Dispensa.Happened do
   # Among many brands of the same thing the person means the one at home or the
   # one on the list. For a purchase the list comes first.
   defp product(clause, ctx, where) do
+    if code = code(clause), do: by_code(ctx.foods, code), else: named(clause, ctx, where)
+  end
+
+  defp named(clause, ctx, where) do
     words = for word <- words(clause), not (word =~ ~r/^\d/), do: root(word)
     stock = ctx.body["stock"] || %{}
     home = fn -> Map.filter(ctx.foods, fn {id, _} -> (stock[id] || 0) > 0 end) end
@@ -573,6 +652,7 @@ defmodule Dispensa.Happened do
     places =
       case where do
         :home -> [home]
+        :mine -> [fn -> Map.take(ctx.foods, Map.keys(ctx.body["foods"] || %{})) end]
         :any -> [home, listed, all]
         :list -> [listed, home, all]
       end

@@ -480,4 +480,98 @@ defmodule DispensaWeb.HappenedLiveTest do
     {:ok, _, _} = add(view, conn)
     assert [%{"slot" => "lunch"}] = Extras.on(body(), day)
   end
+
+  defp scan(view, code) do
+    view |> element("#capito-0 button[phx-click=scan]") |> render_click()
+    view |> form("#codice", code: code) |> render_submit()
+  end
+
+  defp answer(view, result) do
+    [job] = Repo.all(Oban.Job)
+    assert job.args["code"] == "80417927"
+    topic = job.args["topic"]
+    Phoenix.PubSub.broadcast(Dispensa.PubSub, topic, {:preview, topic, result})
+    render(view)
+  end
+
+  test "a packaged food missing from the catalogue is found by its barcode and logged", %{
+    conn: conn,
+    today: today
+  } do
+    ready()
+    view = open(conn)
+    say(view, "2 focaccelle")
+    assert has_element?(view, "#capito-0", "Focaccia")
+    assert scan(view, "80417928") =~ "Controlla le cifre"
+    view |> form("#codice", code: "80417927") |> render_submit()
+
+    draft =
+      Dispensa.Barcode.draft(
+        %{
+          "product_name" => "Focaccelle",
+          "brands" => "Marca di prova",
+          "quantity" => "33 g",
+          "ingredients_text_it" => "farina di grano tenero, emulsionanti",
+          "ingredients_analysis_tags" => ["en:vegan-status-unknown"],
+          "nutriments" => %{
+            "energy-kcal_100g" => 346,
+            "proteins_100g" => 7.5,
+            "carbohydrates_100g" => 40.6,
+            "fat_100g" => 16.2,
+            "salt_100g" => 2.025
+          }
+        },
+        "80417927"
+      )
+
+    answer(view, {:ok, draft})
+    assert has_element?(view, "#trovato", "Origine incerta")
+    assert has_element?(view, "#trovato input[name=qty][value='66']")
+    # Looking it up saves nothing.
+    assert body()["foods"] in [nil, %{}]
+
+    view |> form("#trovato") |> render_submit()
+    assert has_element?(view, "#capito-0", "Focaccelle")
+    assert has_element?(view, "#capito-0", "228 kcal")
+
+    assert [{id, %{"barcode" => "80417927", "manual_only" => true, "salt" => 2.025}}] =
+             Map.to_list(body()["foods"])
+
+    add(view, conn)
+    assert [%{"food" => ^id, "qty" => 66}] = Extras.on(body(), today)
+
+    # From now on its name is enough, and the code opens it without a lookup.
+    view = open(conn)
+    say(view, "una focaccella")
+    say(view, "focaccelle")
+    assert has_element?(view, "#capito-0", "114 kcal")
+    say(view, "80417927")
+    assert has_element?(view, "#capito-0", "Focaccelle")
+  end
+
+  test "a failed or incomplete lookup leaves the other ways open", %{conn: conn} do
+    ready()
+    view = open(conn)
+    say(view, "80417927")
+    assert has_element?(view, "#capito-0 button[phx-click=by-hand]")
+    scan(view, "80417927")
+    assert has_element?(view, "#codice button[disabled]")
+    assert answer(view, {:error, "Prodotto assente su Open Food Facts."}) =~ "Prodotto assente"
+    refute has_element?(view, "#trovato")
+    assert has_element?(view, "#codice button:not([disabled])", "Cerca")
+
+    # A late answer to an old sentence changes nothing.
+    say(view, "pizza")
+    refute answer(view, {:ok, %{"name" => "Altro"}}) =~ "Altro prodotto"
+    refute has_element?(view, "#trovato")
+  end
+
+  test "a code already in the catalogue needs no lookup", %{conn: conn} do
+    ready()
+    view = open(conn)
+    say(view, "seitan sconosciutissimo")
+    scan(view, "8001300610816")
+    assert Repo.all(Oban.Job) == []
+    assert has_element?(view, "#capito-0", "Tofu")
+  end
 end

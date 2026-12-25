@@ -184,4 +184,61 @@ defmodule Dispensa.HappenedTest do
     assert [%{type: type}] = read("comprato pesche 35 pezzi", ctx)
     assert type != :weight
   end
+
+  @focaccelle %{
+    "id" => "my-focaccelle",
+    "manual_only" => true,
+    "name" => "Focaccelle con olio di oliva",
+    "brand" => "Marca di prova",
+    "store" => "Altro",
+    "unit" => "g",
+    "pack" => 33,
+    "ingredients" => "farina",
+    "kcal" => 346,
+    "protein" => 7.5,
+    "carbs" => 40.6,
+    "fat" => 16.2,
+    "barcode" => "80417927"
+  }
+
+  defp with_mine(ctx) do
+    mine = %{@focaccelle["id"] => @focaccelle}
+    %{ctx | foods: Map.merge(ctx.foods, mine), body: Map.put(ctx.body, "foods", mine)}
+  end
+
+  test "a product saved by the person beats a common serving with a similar name", %{ctx: ctx} do
+    assert [%{name: "Focaccia", source: "stima"}] = read("2 focaccelle", ctx)
+    mine = with_mine(ctx)
+
+    for {line, qty} <- [
+          {"2 focaccelle", 66},
+          {"focaccelle", 33},
+          {"ho mangiato 40 g di focaccelle", 40}
+        ] do
+      assert [%{food: "my-focaccelle", qty: ^qty, source: "scheda"}] = read(line, mine), line
+    end
+
+    # The generic name still means the generic food.
+    assert [%{name: "Focaccia", source: "stima"}] = read("focaccia", mine)
+  end
+
+  test "a barcode in the sentence names its product and is never a quantity", %{ctx: ctx} do
+    assert [%{type: :unknown, code: "80417927"}] = read("80417927", ctx)
+    mine = with_mine(ctx)
+    assert [%{food: "my-focaccelle", qty: 33}] = read("80417927", mine)
+    assert [%{food: "my-focaccelle", qty: 66}] = read("2 x 80417927", mine)
+    assert [%{type: :bought, food: "my-focaccelle", qty: 66}] = read("comprato 2 80417927", mine)
+
+    assert [%{type: :food, food: "off-8001300610816"}] = read("8 001300 610816", ctx)
+    # A wrong check digit is not a barcode.
+    assert [] = read("80417928", ctx)
+  end
+
+  test "the product chosen for one entry keeps the others", %{ctx: ctx} do
+    mine = with_mine(ctx)
+    swaps = %{0 => {"my-focaccelle", 66}}
+    read = Happened.read("pizza e una birra", mine, swaps: swaps)
+    assert [%{n: 0, food: "my-focaccelle", qty: 66}, %{n: 1, name: "Birra"}] = read.items
+    assert read.slot == nil
+  end
 end
