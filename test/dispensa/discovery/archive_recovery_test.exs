@@ -224,7 +224,8 @@ defmodule Dispensa.Discovery.ArchiveRecoveryTest do
 
   test "the unit is read, or declared as a deduction, never converted" do
     bare = %{"quantity" => nil, "product_quantity" => nil, "product_quantity_unit" => nil}
-    assert {:ok, food, %{rules: rules, strict: false}} = read(bare)
+    # Rule of the owner, 25/12/2026: with no unit the table is in grams.
+    assert {:ok, food, %{rules: rules, strict: true}} = read(bare)
     assert :unit_deduced in rules
     assert %{"unit" => "g", "unit_inferred" => true, "estimated" => true, "pack" => nil} = food
 
@@ -264,7 +265,7 @@ defmodule Dispensa.Discovery.ArchiveRecoveryTest do
         do: assert(:read_and_refused in refused(%{"code" => code}))
   end
 
-  test "the audit records both readings and a deduction can never reach the menus" do
+  test "the audit records both readings, and only a missing unit can reach the menus" do
     bare =
       Map.merge(@raw, %{
         "quantity" => nil,
@@ -285,10 +286,27 @@ defmodule Dispensa.Discovery.ArchiveRecoveryTest do
 
     code = bare["code"]
     {[food], results} = ArchiveCatalog.audit([item], %{}, %{code => bare}, %{})
-    assert %{"manual_only" => true, "id" => "off-" <> ^code} = food
-    assert %{status: :catalog, second: %{rules: [_ | _], before: [_, _]}} = results[code]
-    refute Bands.info(food).eligible
+    assert %{"unit_inferred" => true, "pack" => nil, "id" => "off-" <> ^code} = food
+    assert %{status: status, second: %{rules: [_ | _], before: [_, _]}} = results[code]
+    assert status != :catalog
+    assert %{role: :patty, eligible: true} = Bands.info(food)
     refute Bands.info(Map.put(food, "manual_only", true)).eligible
+
+    # Any other deduction keeps the food for the diary only.
+    fibre =
+      update_in(
+        bare["nutriments"],
+        &Map.merge(&1, %{
+          "energy-kcal_100g" => 160,
+          "carbohydrates_100g" => 25,
+          "fiber_100g" => 20,
+          "fat_100g" => 8
+        })
+      )
+
+    {[food], _} = ArchiveCatalog.audit([item], %{}, %{code => fibre}, %{})
+    assert %{"manual_only" => true} = food
+    refute Bands.info(food).eligible
 
     milk = Map.put(bare, "ingredients_text", "Ceci, latte")
     {[], results} = ArchiveCatalog.audit([item], %{}, %{code => milk}, %{})
@@ -401,6 +419,69 @@ defmodule Dispensa.Discovery.ArchiveRecoveryTest do
         ] do
       refute form.(%{"name" => name, "kcal" => 450}), name
     end
+  end
+
+  test "a finished food is known by its noun, and its figures confirm it" do
+    form = &ArchiveForms.finished(%{"name" => &1, "unit" => "g"})
+
+    for {name, found} <- [
+          {"Piadina integrale con olio EVO", {:wrap, "piadina integrale"}},
+          {"Gnocchi di patate", {:gnocchi, "gnocchi di patate"}},
+          {"Mini Burger con spinaci", {:patty, "burger vegetale"}},
+          {"Tofu affumicato bio", {:smoked_tofu, "tofu affumicato"}},
+          {"Pistacchio gelato alla soia", {:ice_cream, "gelato al pistacchio"}},
+          {"Croissant all'albicocca", {:pastry, "cornetto all’albicocca"}},
+          {"Bonelle le gelées", {:candy, "caramelle"}},
+          {"Vegan shape shake", {:shake, "shake"}}
+        ],
+        do: assert(form.(name) == found, name)
+
+    for name <- [
+          "Gnocchi al ragù",
+          "Gnocchetti sardi",
+          "Hamburger rolls",
+          "Preparato per gelato",
+          "Tortilla chips",
+          "Torta veg al tofu",
+          "Cornetti di riso",
+          "Topping caramello"
+        ],
+        do: refute(form.(name), name)
+
+    assert ArchiveForms.finished(%{"name" => "Gelato", "unit" => "ml"}) == nil
+  end
+
+  test "what the owner asked for can be proposed, each as what it is" do
+    foods = Dispensa.Kitchen.catalog("catalog")
+
+    for {code, role} <- [
+          {"8056471821011", :wrap},
+          {"4056489529743", :tofu},
+          {"07861301", :tofu},
+          {"8001762011251", :crackers}
+        ],
+        info = Dispensa.Bands.info(foods["off-" <> code]),
+        do: assert(%{role: ^role, eligible: true} = info, code)
+
+    for {name, brand, role} <- [
+          {"Gnocchi di patate", "Ciemme", :gnocchi},
+          {"Burger-Bio Spinaci", "Despar", :patty},
+          {"Pistacchio gelato alla soia", "JoyVeg", :ice_cream},
+          {"Vegan shape shake", "Foodspring", :shake}
+        ] do
+      food =
+        Enum.find_value(foods, fn {_, f} -> f["name"] == name && f["brand"] =~ brand && f end)
+
+      assert %{role: ^role, eligible: true} = Dispensa.Bands.info(food), name
+    end
+
+    # The card had the salt written as sodium: 4.75 g. The package says 1.91.
+    assert %{"salt" => 1.91, "pack" => 300.0} = foods["off-8056471821011"]
+
+    # With no weight on the pack, a burger is served by the dose.
+    burger = Enum.find_value(foods, fn {_, f} -> f["name"] == "Burger-Bio Spinaci" && f end)
+    assert burger["pack"] == nil
+    assert Enum.any?(Dispensa.Plates.sizes(burger, Dispensa.Bands.info(burger)), &(&1 in 70..90))
   end
 
   test "claimed foods in the menus stay out when a plan avoids an ingredient" do

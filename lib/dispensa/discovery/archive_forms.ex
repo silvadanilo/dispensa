@@ -134,19 +134,24 @@ defmodule Dispensa.Discovery.ArchiveForms do
   defp written(%{"archive" => true, "ingredients" => "", "name" => name, "unit" => unit} = f)
        when is_binary(name) do
     if f["vegan_claim"] in ["nome", "confezione"] or f["vegan_mark"] in Map.values(@marks) do
-      n =
-        name
-        |> String.downcase()
-        |> String.replace("’", "'")
-        |> String.replace(@bio, " ")
-        |> String.replace(~r/\s+/u, " ")
-        |> String.trim(" ")
-
+      n = clean(name)
       if unit == "ml", do: poured(n), else: served(n, f)
     end
   end
 
   defp written(_), do: nil
+
+  defp clean(name) do
+    name
+    |> String.downcase()
+    |> String.replace("’", "'")
+    |> String.replace(@bio, " ")
+    |> String.replace(~r/\s+/u, " ")
+    |> String.trim(" ")
+  end
+
+  # Mixes, savoury bakes and crisps that share a noun with the finished food.
+  @unfinished ~r/\b(?:preparat[oi]|mix|impasto|base per|per|rolls?|chips|snack|snak|topping|insalata|crostin[oi]|al tofu|scherzo|migas|farcit[aeo]|slim|polvere)\b/u
 
   @juices %{
     "orangen saft" => "succo di arancia",
@@ -281,9 +286,179 @@ defmodule Dispensa.Discovery.ArchiveForms do
         spread(n)
 
       true ->
+        finished(n)
+    end
+  end
+
+  @doc """
+  A finished food recognised by the noun of its name, whatever its flavour.
+  The limits on its figures decide whether it is really that food: tortilla
+  chips and hummus crisps are not a wrap or a dip.
+  """
+  def finished(%{"name" => name, "unit" => "g"}) when is_binary(name), do: finished(clean(name))
+  def finished(%{}), do: nil
+
+  def finished(n) when is_binary(n) do
+    if not Regex.match?(@unfinished, n), do: main_food(n) || sweet(n)
+  end
+
+  defp main_food(n) do
+    cond do
+      n =~
+          ~r/^(?:mini )?(?:piadin[ae]|tortillas? wrap|(?:corn )?wraps?|wheat flours? tortilla|protein tortillas?)\b/u ->
+        {:wrap, if(n =~ "integral", do: "piadina integrale", else: "piadina")}
+
+      n =~
+          ~r/^(?:il poeta )?(?:gnocchi|gnocchetti)\b(?!.*\b(?:sard[io]|rag[uù]|sugo|pomodoro|ripieni)\b)/u ->
+        {:gnocchi, gnocchi(n)}
+
+      n =~ ~r/burgers?\b/u ->
+        {:patty, "burger vegetale"}
+
+      n =~ ~r/^(?:cotolett[ae]|s[ae]itan alla milanese|(?:vegane )?nuggets)\b/u ->
+        {:patty, "cotolette vegetali"}
+
+      n =~ ~r/^polpett(?:e|ine)\b/u ->
+        {:patty, "polpette vegetali"}
+
+      n =~ ~r/^tofu affumicato\b/u ->
+        {:smoked_tofu, "tofu affumicato"}
+
+      n =~ ~r/^tofu naturale$/u ->
+        {:tofu, "tofu"}
+
+      n =~ ~r/^tofu (?:all[ae]|al|ai|agli|con|caprese)\b/u and String.length(n) <= 34 ->
+        {:herb_tofu, n}
+
+      n =~ ~r/^tempeh\b/u ->
+        {:tempeh, "tempeh"}
+
+      n =~ ~r/^s[ae]itan (?:al )?(?:naturale|fum[eé]|affumicato|grigliato)$/u ->
+        {:strips, "seitan"}
+
+      n =~ ~r/^(?:straccetti|scaglie|super muscolo)\b/u ->
+        {:strips, "straccetti vegetali"}
+
+      n =~ ~r/^falafel\b/u ->
+        {:falafel, "falafel"}
+
+      n =~ ~r/^hummus\b/u ->
+        {:hummus, "hummus"}
+
+      n =~ ~r/^pesto\b/u ->
+        {:pesto, pesto(n)}
+
+      n =~ ~r/^tarall(?!.*\b(?:cioccolato|dolci|zucchero)\b)/u ->
+        {:crackers, "taralli"}
+
+      n =~ ~r/\bgranola\b/u ->
+        {:cereal, "granola"}
+
+      n =~ ~r/^(?:basis )?muesli\b/u ->
+        {:cereal, "muesli"}
+
+      n =~ ~r/^crema (?:di|d') ?arachidi\b/u ->
+        {:peanut, "crema di arachidi"}
+
+      n =~ ~r/^crema di carciof[oi]\b/u ->
+        {:savory_spread, "crema di carciofi"}
+
+      n =~ ~r/^vellutata\b/u ->
+        {:ready_soup, soup(n)}
+
+      true ->
         nil
     end
   end
+
+  defp pesto(n) do
+    cond do
+      n =~ ~r/basilico|genovese/u -> "pesto al basilico"
+      n =~ "rosso" -> "pesto rosso"
+      n =~ "finocchietto" -> "pesto al finocchietto"
+      n =~ ~r/^pesto di noci\b/u -> "pesto di noci"
+      true -> "pesto"
+    end
+  end
+
+  defp soup(n) do
+    case Regex.run(~r/\b(zucca|carciofi|asparagi)\b/u, n) do
+      ["zucca" | _] -> "vellutata di zucca"
+      ["carciofi" | _] -> "vellutata di carciofi"
+      ["asparagi" | _] -> "vellutata di asparagi"
+      nil -> "vellutata di verdure"
+    end
+  end
+
+  defp gnocchi(n) do
+    case Regex.run(~r/\b(?:alla zucca|al cavolfiore)\b/u, n) do
+      [flavour] -> "gnocchi " <> flavour
+      nil -> if n =~ "patat", do: "gnocchi di patate", else: "gnocchi"
+    end
+  end
+
+  # Not a piece of a dish, but fine as a dessert.
+  defp sweet(n) do
+    cond do
+      n =~ ~r/\bsorbetto\b/u ->
+        {:ice_cream, "sorbetto" <> flavour(n)}
+
+      n =~ ~r/\b(?:gelat[oi]|ministecco)\b/u ->
+        {:ice_cream, "gelato" <> flavour(n)}
+
+      n =~ ~r/^ghiaccioli?o?\b/u ->
+        {:ice_cream, "ghiacciolo" <> flavour(n)}
+
+      n =~ ~r/^(?:mini )?(?:brioche|croissant|cornett[oi])\b(?!.*\b(?:style|riso)\b)/u ->
+        {:pastry, "cornetto" <> flavour(n)}
+
+      n =~ ~r/^crostatin[ae]\b/u ->
+        {:pastry, "crostatina" <> flavour(n)}
+
+      n =~ ~r/^(?:crostata|torta)\b/u ->
+        {:pastry, hd(String.split(n)) <> flavour(n)}
+
+      n =~ ~r/^muffins?\b/u ->
+        {:pastry, "muffin" <> flavour(n)}
+
+      n =~ ~r/^(?:le gel[ée]es )?(?:caramelle|gommose|bonelle)\b/u ->
+        {:candy, "caramelle"}
+
+      n =~ ~r/^tiramisù\b/u ->
+        {:plant_dessert, "tiramisù"}
+
+      n =~ ~r/^budino\b/u ->
+        {:plant_dessert, "budino" <> flavour(n)}
+
+      n =~ ~r/\bdessert\b/u ->
+        {:plant_dessert, "dessert" <> flavour(n)}
+
+      n =~ ~r/\bshake\b/u ->
+        {:shake, "shake"}
+
+      true ->
+        nil
+    end
+  end
+
+  @flavours [
+    {~r/cioccolat|cacao|chocolate|fondente/u, " al cioccolato"},
+    {~r/pistacchio/u, " al pistacchio"},
+    {~r/nocciol|gianduia/u, " alla nocciola"},
+    {~r/caramello/u, " al caramello"},
+    {~r/cocco/u, " al cocco"},
+    {~r/vaniglia/u, " alla vaniglia"},
+    {~r/limone/u, " al limone"},
+    {~r/aranci/u, " all’arancia"},
+    {~r/albicocc/u, " all’albicocca"},
+    {~r/fragola/u, " alla fragola"},
+    {~r/mirtill/u, " ai mirtilli"},
+    {~r/frutti di bosco/u, " ai frutti di bosco"},
+    {~r/melagrana/u, " alla melagrana"},
+    {~r/mango/u, " al mango"},
+    {~r/\bmele\b/u, " di mele"}
+  ]
+  defp flavour(n), do: Enum.find_value(@flavours, "", fn {word, label} -> n =~ word && label end)
 
   @flours ~r/\b(lenticchie rosse|lenticchie|piselli|ceci|fave|fagioli neri|mais|sorgo|avena)\b/u
   defp pasta_label(n) do
