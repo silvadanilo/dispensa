@@ -288,6 +288,8 @@ defmodule Dispensa.Invention do
         is_nil(slot) or slot in slots do
       dish = %{
         "id" => id,
+        # A taste about an idea holds for all its brands.
+        "template" => r["template"],
         "name" => r["name"],
         "style" => r["style"],
         "why" => r["why"],

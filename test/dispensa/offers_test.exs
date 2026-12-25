@@ -5,7 +5,8 @@ defmodule Dispensa.OffersTest do
   """
   use ExUnit.Case, async: true
 
-  alias Dispensa.{Bands, Dishes, Invention, Kitchen, Kitchens, Offers, Planner, Stock, Times}
+  alias Dispensa.{Bands, Dishes, Ideas, Invention, Kitchen, Kitchens, Offers}
+  alias Dispensa.{Planner, Rules, Stock, Times}
 
   # A Tuesday: half an hour for dinner, a quarter of an hour for lunch.
   @today ~D[2026-12-22]
@@ -421,6 +422,31 @@ defmodule Dispensa.OffersTest do
     assert offers.shop == [] and offers.home == []
     assert why.(never, "tempeh e riso") == :never
     assert why.(&put_in(&1, ["plan", "avoid"], ["tempeh"]), "tempeh") == :never
+  end
+
+  test "a pause on an idea holds for a saved one with other brands", c do
+    {ideas, _} = Ideas.candidates(body(%{}), c.foods, %{month: 1})
+    template = "idea-polenta-lenticchie-funghi-trifolati"
+    {_, idea} = Enum.find(ideas, fn {_, r} -> r["template"] == template end)
+    old = Enum.find(Map.keys(idea["items"]), &(Bands.info(c.foods[&1]).family == "polenta"))
+    [new | _] = Ideas.alternatives(idea, idea["items"], old, body(%{}), c.foods, %{month: 1})
+    items = idea["items"] |> Map.delete(old) |> Map.put(new, idea["items"][old])
+    other = Ideas.change(idea, idea["items"], items, c.foods)
+
+    {:ok, body} = Invention.save_recipe(body(items), other, nil, @today)
+    saved = fn body -> for(o <- find(c, body, %{}).saved, do: o.recipe["id"]) end
+    assert saved.(body) == [other["id"]]
+
+    topic = %{
+      "about" => "dish:" <> template,
+      "name" => idea["name"],
+      "foods" => Map.keys(idea["items"]),
+      "feel" => "pause",
+      "days" => 14
+    }
+
+    {:ok, paused} = Rules.add(body, topic, @today)
+    assert saved.(paused) == []
   end
 
   test "a saved dish says the minutes it took here", c do
