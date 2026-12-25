@@ -285,7 +285,7 @@ defmodule Dispensa.Shelf do
 
     fiber = if (shares["fiber"] || 0) >= 15, do: {:good, :fiber, shares["fiber"]}
 
-    salt = if (shares["salt"] || 0) >= 25, do: {:care, :salt, shares["salt"]}
+    salt = if (shares["salt"] || 0) >= 40, do: {:care, :salt, shares["salt"]}
     kcal = if (shares["kcal"] || 0) >= 25, do: {:care, :kcal, shares["kcal"]}
 
     %{

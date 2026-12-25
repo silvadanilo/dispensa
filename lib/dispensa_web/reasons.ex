@@ -108,7 +108,7 @@ defmodule DispensaWeb.Reasons do
   defp salty(a, meal) do
     %{value: salt} = Intake.totals(a.foods, meal.items, ["salt"])["salt"]
 
-    if is_number(salt) and salt > 2.5 do
+    if is_number(salt) and salt > 3.5 do
       worst = Enum.max_by(meal.pieces, &((&1.food["salt"] || 0) * &1.qty))
       "Il sale è alto, circa #{d(salt)} g, soprattutto per #{String.downcase(name(worst))}."
     end

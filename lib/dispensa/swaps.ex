@@ -166,7 +166,8 @@ defmodule Dispensa.Swaps do
         do: String.slice(word, 0, 5)
   end
 
-  defp needed?(:salt, averages, _), do: averages["salt"] > 4.6
+  # One salty day is not a reason, a week well above the reference is.
+  defp needed?(:salt, averages, _), do: averages["salt"] > 5.5
   defp needed?(:fiber, averages, _), do: averages["fiber"] < 30
 
   defp needed?(:protein, averages, body),

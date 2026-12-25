@@ -262,7 +262,7 @@ defmodule DispensaWeb.ShelfLive do
     do: "#{d(has)} g di proteine ogni 100 kcal: il tuo piano ne chiede in media #{d(needs)}."
 
   defp note({_, :fiber, share}), do: "Tante fibre: #{percent(share)} di quelle della giornata."
-  defp note({_, :salt, share}), do: "Molto sale: #{percent(share)} del limite della giornata."
+  defp note({_, :salt, share}), do: "Molto sale: #{percent(share)} del riferimento di un giorno."
   defp note({_, :kcal, share}), do: "Molte calorie: #{percent(share)} della giornata."
 
   defp missing(keys) do
