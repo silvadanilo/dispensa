@@ -356,10 +356,16 @@ defmodule Dispensa.DynamicRecipes.Components do
       dose: 70,
       prep: "Lava le foglie di %, se la confezione lo richiede, e asciugale."
     },
-    carrot: %{dose: 90, prep: "Lava e spunta le carote, poi tagliale a nastri o a bastoncini."},
+    carrot: %{
+      dose: 90,
+      total: 10,
+      cut: true,
+      prep: "Lava e spunta le carote, poi tagliale a nastri o a bastoncini."
+    },
     vegetable: %{
       dose: 150,
       total: 5,
+      times: [{~r/\bcarote\b/u, 10}],
       prep: "Scalda la verdura (%) in padella con poca acqua, seguendo la confezione.",
       by_label: %{
         "broccoli" => "Dividi i broccoli già cotti in cimette e scaldali con poca acqua.",
@@ -380,9 +386,12 @@ defmodule Dispensa.DynamicRecipes.Components do
       prep:
         "Se la verdura (%) è fresca, lavala, puliscila e tagliala se serve. Cuocila in padella con poca acqua. Se è surgelata, segui le istruzioni della confezione fino a completa cottura."
     },
+    # Washing and slicing a whole head of cabbage is work, unlike a block of tofu.
     raw_vegetable: %{
       dose: 130,
-      total: 6,
+      total: 10,
+      cut: true,
+      times: [{~r/cappuccio|verza/u, 15}, {~r/cetriol/u, 6}],
       prep: "Lava e affetta sottile la verdura (%), poi condiscila poco prima di servire."
     },
     ready_vegetable: %{

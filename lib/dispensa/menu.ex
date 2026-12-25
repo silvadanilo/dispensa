@@ -369,7 +369,7 @@ defmodule Dispensa.Menu do
   # an extra stop (10 to buy, 22 outside the usual shops, 18 for the stop).
   # Two more can join it when they fit. Scale down for a partial week and
   # leave individual changes and the list of alternatives alone.
-  @product_turns [48.0, 16.0, 16.0]
+  @product_turns [54.0, 16.0, 16.0]
   defp favourite_products(ctx, free) do
     days = free |> Enum.map(&div(&1, 4)) |> Enum.uniq() |> length()
     ids = for {id, 5} <- ctx.opts.ratings, buyable?(ctx, id), do: id
@@ -1650,7 +1650,7 @@ defmodule Dispensa.Menu do
 
       1.5 * square((k - tk) / (tk * 0.055)) + protein(p, tp, 0.10, 0.20) +
         square((c - tc) / max(tc * 0.23, 1)) + square((f - tf) / max(tf * 0.27, 1)) +
-        1.5 * square(excess) +
+        3.0 * square(excess) +
         0.8 * square(max(d.fiber - fiber, 0.0) / 6) +
         square(max(d.greens - greens, 0.0) / 120) + sizes
     end

@@ -9,6 +9,9 @@ defmodule Dispensa.Schemes do
   turns. Only foods that go together are combined: any pair judged below zero in
   `Dispensa.Pairings`, or two strong cuisines, leave the combination out.
 
+  `brief` is the same dish `without` one place, for who has no time to wash and
+  slice: it has its own name and last step.
+
   Nothing here names a product. When the catalogue gains a new kind of ready
   sauce, the dishes with that sauce exist without writing them.
   """
@@ -54,6 +57,7 @@ defmodule Dispensa.Schemes do
         "why" => scheme["why"],
         "seasoning" => scheme["seasoning"],
         "steps" => [scheme["serve"]],
+        "brief" => scheme["brief"],
         "items" => Enum.map(chosen, fn {slot, kind} -> item(slot, [kind]) end) ++ rest
       }
     end

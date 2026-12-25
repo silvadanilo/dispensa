@@ -61,12 +61,12 @@ Tutto è nella stessa unità. Un prodotto in più da comprare vale 10 punti.
 |---|---|
 | Energia | Scarto di ogni giorno su una tolleranza del 5,5% e della settimana sul 2,5%. |
 | Proteine | Pesa più restare sotto che andare sopra: 10% e 20% nel giorno, 5% e 12% nella settimana. |
-| Carboidrati, grassi, sale, fibre | Tolleranze più larghe. Le fibre contano solo sotto l’obiettivo. Il sale è un limite morbido: un giorno può superare il riferimento del 30% senza costo, poi `1,5 × e²` punti per `e` grammi in più. La settimana guarda la media: a composizione intera `24 × m²` punti per `m` grammi al giorno sopra il riferimento. |
+| Carboidrati, grassi, sale, fibre | Tolleranze più larghe. Le fibre contano solo sotto l’obiettivo. Il sale è un limite morbido: un giorno può superare il riferimento del 30% senza costo, poi `3 × e²` punti per `e` grammi in più. La settimana guarda la media: a composizione intera `24 × m²` punti per `m` grammi al giorno sopra il riferimento. |
 | Verdura e frutta | Solo sotto i 400 g al giorno indicati dall’OMS. |
 | Confezioni | Prodotti diversi, confezioni, prezzo se il piano ha un budget, deperibili che restano aperti, scadenze vicine. |
 | Gusto | Abbinamenti, voti ai prodotti e ai piatti, gusti detti nella consulenza. Ogni gusto trovato nei negozi arriva in tavola almeno una volta. Una delle 90 combinazioni note vale 6 punti in più dei suoi abbinamenti. |
 | Prodotti simili a quelli votati | Un prodotto senza voto guadagna o perde fino a 3 punti secondo la media dei voti dati alla sua famiglia, per esempio i falafel. Un solo voto vale al massimo la metà. Un voto diretto «Spesso» ne vale 7 e sostituisce questa stima. |
-| Prodotti preferiti | Oltre al voto normale, la prima presenza di un prodotto con voto 5 vale fino a 48 punti. Altri due preferiti possono valere 16 punti ciascuno. Le ripetizioni mantengono il peso ordinario. |
+| Prodotti preferiti | Oltre al voto normale, la prima presenza di un prodotto con voto 5 vale fino a 54 punti. Altri due preferiti possono valere 16 punti ciascuno. Le ripetizioni mantengono il peso ordinario. |
 | Piatti preferiti | La settimana che dimentica un piatto votato «Preferito» paga 60 punti, circa quanto due prodotti comprati fuori dai negozi preferiti. Con più preferiti il seme ne sceglie tre: il primo vale 60 punti, gli altri 16. Un piatto «Spesso» ne vale 9. Il condimento può cambiare. Valgono anche i piatti di **Inventa un piatto**: quelli salvati e non ancora votati contano come «Spesso». Restano interi, con le dosi scelte fra quelle sensate per ogni prodotto ([Plates](../lib/dispensa/plates.ex)). |
 | Idee | Ogni idea che manca alle tre della settimana costa 30 punti, il prezzo dei due o tre prodotti che servono solo a lei. Un terzo del libro, scelto dal seme, vale 15 punti in più, altrimenti tornerebbero sempre le idee con meno prodotti. La stessa idea due volte in una settimana costa 40 punti. |
 | Piatti per funzione | Ogni piatto che manca ai due della settimana costa 30 punti, con lo stesso turno e la stessa regola sulle ripetizioni delle idee. |
@@ -128,6 +128,8 @@ Il libro nomina i prodotti. Un piatto per funzione nomina quello che serve: «un
 - Uno **schema** di [schemes.json](../priv/schemes.json) elenca i posti (`slots`) e la funzione che li occupa (`take`). `families`, `not` e `roles` restringono la scelta, `doses` cambia i grammi. I posti con `each` danno un piatto diverso per ogni alimento, gli altri restano aperti e girano.
 - Due alimenti con un abbinamento sotto zero in [pairings.json](../priv/pairings.json), della stessa famiglia o di due cucine diverse non si incontrano mai. Vale anche per i posti aperti.
 - Nome, passaggi e minuti vengono dai prodotti nel piatto. Voti, cambi di marca, negozi, esclusioni e scorte funzionano come per le idee.
+- `brief` dà allo schema una seconda versione, senza la verdura cruda da lavare e tagliare: un riso con ceci al curry e tofu resta un piatto anche quando il tempo è poco.
+- Lavare e tagliare la verdura cruda conta nei minuti: 15 per cavolo cappuccio e verza, 10 per le carote, 6 per i cetrioli. Tofu e tempeh a cubetti restano veloci.
 - Ogni menù vede al massimo due piatti per schema, su alimenti che cambiano con il seme, più quelli graditi.
 
 Quando il catalogo cresce, questo comando elenca gli alimenti che nessun menù usa e i ruoli senza scheda. Non usa database, rete o modelli:
@@ -136,13 +138,13 @@ Quando il catalogo cresce, questo comando elenca gli alimenti che nessun menù u
 MIX_ENV=test mix run --no-start scripts/unused_foods.exs --weeks 24 --shops Esselunga,Tigros
 ```
 
-Con Esselunga, KoRo, Lidl e Tigros, 2.450 kcal e casa vuota, in 24 settimane simulate i tipi di alimento usati a pranzo e cena passano **da 47 a 59 su 69**. Il sale medio dichiarato passa da 4,0 a 4,7 g al giorno, con una settimana massima di 5,3 g; molte etichette non lo dichiarano, quindi è un minimo. Medie di `verify_menu.exs` su 16 settimane, prima e dopo:
+Con Esselunga, KoRo, Lidl e Tigros, 2.450 kcal e casa vuota, in 24 settimane simulate i tipi di alimento usati a pranzo e cena passano **da 47 a 57 su 69**. Il sale medio dichiarato passa da 4,0 a 4,8 g al giorno, con una settimana massima di 5,4 g; molte etichette non lo dichiarano, quindi è un minimo. Medie di `verify_menu.exs` su 16 settimane, prima e dopo:
 
 | Profilo | Prodotti diversi | Confezioni | Deperibili aperti |
 |---|---|---|---|
-| 2.450 kcal, Esselunga e Tigros | 28,1 → 28,9 | 33,9 → 34,3 | 225 → 278 g |
-| 2.100 kcal, Esselunga e Tigros | 27,7 → 29,2 | 32,1 → 32,8 | 349 → 379 g |
-| 2.450 kcal, solo Lidl | 29,3 → 28,1 | 34,6 → 36,2 | 309 → 286 g |
+| 2.450 kcal, Esselunga e Tigros | 28,1 → 28,3 | 33,9 → 35,8 | 225 → 392 g |
+| 2.100 kcal, Esselunga e Tigros | 27,7 → 29,7 | 32,1 → 33,6 | 349 → 392 g |
+| 2.450 kcal, solo Lidl | 29,3 → 28,5 | 34,6 → 34,3 | 309 → 315 g |
 
 ## Scegli un altro piatto
 

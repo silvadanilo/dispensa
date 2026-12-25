@@ -98,6 +98,34 @@ defmodule Dispensa.SchemesTest do
     assert dish["total"] <= 25
   end
 
+  test "without time to slice, rice and curry do without the raw vegetable", %{foods: foods} do
+    found =
+      for seed <- 1..12, {dishes, _} = dishes(body(), foods, %{seed: seed}), do: dishes
+
+    bowls =
+      found |> List.flatten() |> Enum.filter(&(&1["template"] =~ "base-sugo-ceci-al-curry-tofu"))
+
+    {full, brief} = Enum.split_with(bowls, &(map_size(&1["items"]) == 4))
+    assert full != [] and brief != []
+
+    for dish <- brief do
+      assert map_size(dish["items"]) == 3
+      refute Enum.join(dish["steps"]) =~ "verdura cruda"
+      assert dish["name"] =~ ~r/ con ceci al curry e tofu/
+    end
+
+    # Washing and slicing a cabbage is not a matter of five minutes.
+    for dish <- full, is_map_key(dish["items"], "fr-cavolo-cappuccio") do
+      assert Times.needed(dish) >= 15
+    end
+
+    assert Enum.any?(brief, &(Times.needed(&1) == 5))
+  end
+
+  test "a breaded cutlet is not served on rice with a sauce" do
+    refute Enum.any?(Map.keys(Schemes.all()), &(&1 =~ "base-sugo" and &1 =~ "impanati"))
+  end
+
   test "a new product of a known role enters without writing anything", %{foods: foods} do
     new = foods["curry"] |> Map.merge(%{"id" => "nuovo", "store" => "Lidl"})
     liked = %{"nuovo" => 5}
@@ -124,8 +152,8 @@ defmodule Dispensa.SchemesTest do
       yes = body(%{"recipes" => recipes, "recipe_ratings" => %{dish["id"] => 5}})
       {found, votes} = dishes(yes, foods, %{seed: seed})
       liked = Enum.filter(found, &(&1["template"] == dish["template"]))
-      assert [%{"id" => id}] = liked
-      assert votes[id] == 5
+      assert liked != []
+      assert Enum.all?(liked, &(votes[&1["id"]] == 5))
     end
   end
 

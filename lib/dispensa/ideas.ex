@@ -128,8 +128,16 @@ defmodule Dispensa.Ideas do
   end
 
   # The open places of two dishes do not turn together.
-  defp fill_scheme(idea, kitchen),
-    do: fillings(idea["items"], %{kitchen | seed: {kitchen.seed, idea["id"]}})
+  defp fill_scheme(idea, kitchen) do
+    kitchen = %{kitchen | seed: {kitchen.seed, idea["id"]}}
+
+    brief =
+      if without = idea["brief"]["without"],
+        do: idea["items"] |> Enum.reject(&(&1["slot"] == without)) |> fillings(kitchen),
+        else: []
+
+    fillings(idea["items"], kitchen) ++ brief
+  end
 
   @doc """
   Whether the person refused the idea of this recipe, with any brands, or avoids
@@ -464,6 +472,23 @@ defmodule Dispensa.Ideas do
     end
   end
 
+  # The brief version costs as much as a product to buy: it is for the meals
+  # without the time for the other one.
+  @brief -12.5
+  defp recipe(%{"brief" => %{"without" => slot} = brief} = idea, items, foods) do
+    left = Enum.find(idea["items"], &(&1["slot"] == slot))
+    idea = Map.delete(idea, "brief")
+
+    if Enum.any?(items, fn {id, _} -> choice(left, foods[id]) end) do
+      recipe(idea, items, foods)
+    else
+      idea
+      |> Map.merge(%{"name" => brief["name"], "steps" => [brief["serve"]]})
+      |> recipe(items, foods)
+      |> Map.put("fit", @brief)
+    end
+  end
+
   defp recipe(idea, items, foods) do
     say = say(idea, items, foods)
     digest = :crypto.hash(:sha256, items |> Map.keys() |> Enum.sort() |> Enum.join("|"))
@@ -510,10 +535,15 @@ defmodule Dispensa.Ideas do
     for {id, _} <- items,
         food = foods[id],
         choice = Enum.find_value(idea["items"], &choice(&1, food)),
-        slower = slower(food, book[choice["id"]]),
+        slower = to_slice(food) || slower(food, book[choice["id"]]),
         reduce: {idea["minutes"], idea["hands"] || idea["minutes"]} do
       {minutes, hands} -> {max(minutes, slower.minutes), max(hands, Plates.hands([slower]))}
     end
+  end
+
+  # A raw vegetable to wash and slice takes its time in any dish.
+  defp to_slice(food) do
+    if Bands.info(food).role == :raw_vegetable, do: timing(food)
   end
 
   defp slower(food, reference) do
