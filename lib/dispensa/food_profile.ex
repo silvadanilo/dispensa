@@ -30,6 +30,9 @@ defmodule Dispensa.FoodProfile do
     oven: {"al forno", 8, 45, 0, 3, ["forno"], 1, 0, false, true},
     pan: {"in padella", 5, 10, 0, 3, ["padella", "spatola"], 1, 1, true, false},
     boil: {"bollire", 5, 15, 0, 3, ["pentola", "colino"], 2, 0, true, false},
+    boil_chestnuts:
+      {"sbucciare e lessare", 12, 45, 0, 3, ["pentola", "colino"], 2, 0, false, true},
+    heat_shells: {"scaldare al forno", 3, 25, 0, 2, ["forno"], 1, 0, true, false},
     rise: {"impastare e lievitare", 18, 110, 0, 4, ["ciotola", "padella"], 1, 0, false, true},
     rise_slow:
       {"impastare e lievitare", 18, 140, 0, 4, ["ciotola", "padella"], 1, 0, false, true},
@@ -51,6 +54,10 @@ defmodule Dispensa.FoodProfile do
     baking_yeast: 1,
     baking_starter: 4,
     rice_paper: 40,
+    taco_shell: 45,
+    citrus_pulp: 12,
+    raw_chestnuts: 80,
+    soffritto: 35,
     erythritol: 5,
     cinnamon: 1,
     pastry: 50,
@@ -152,6 +159,18 @@ defmodule Dispensa.FoodProfile do
 
       role == :rice_paper ->
         :hydrate
+
+      role == :taco_shell ->
+        :heat_shells
+
+      role == :raw_chestnuts ->
+        :boil_chestnuts
+
+      role == :citrus_pulp ->
+        :slice
+
+      role == :soffritto ->
+        :pan
 
       role in [:infusion, :coffee, :soluble] ->
         :brew
@@ -344,6 +363,7 @@ defmodule Dispensa.FoodProfile do
           f["weight_basis"] == "drained" or is_number(f["drained_g"]) -> "sgocciolato"
           f["weight_basis"] == "juice" -> "succo spremuto"
           f["weight_basis"] == "pulp" -> "polpa"
+          f["weight_basis"] == "edible" -> "parte edibile"
           m in [:ready, :heat] -> "pronto"
           true -> "come venduto"
         end,

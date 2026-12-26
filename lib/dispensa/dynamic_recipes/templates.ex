@@ -334,6 +334,7 @@ defmodule Dispensa.DynamicRecipes.Templates do
 
   def accepts?("legumi-sugo", :ready_sauce, label), do: label != "ragù alla bolognese vegan"
   def accepts?("insalata-pesto", :legume, label), do: label not in ["fagioli neri", "piselli"]
+  def accepts?("tacos-croccanti", :legume, label), do: label not in ["piselli", "fave"]
   def accepts?("bowl-kimchi", :grain, grain), do: grain in ["basmati", "quinoa"]
   def accepts?("zuppa", :nuts, nuts), do: nuts in ["mandorle", "nocciole", "noci"]
   def accepts?("pasta-tofu", :tofu, label), do: label == "tofu"

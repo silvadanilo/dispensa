@@ -34,12 +34,12 @@ defmodule Dispensa.Bands do
          ready_vegetable seasoned_vegetable vegetable_stew green_beans artichokes salad leaves
          tomato carrot corn pickled kimchi banana fruit fresh_fruit puree)a,
     "B" =>
-      ~w(lasagne fresh_lasagne cannelloni udon rice_paper konjac noodle_soup pizza_base bun flour batter cornmeal pastry_dough pizza_dough risotto grill_polenta pasta fresh_pasta small_pasta filled_pasta gnocchi rice slow_grain warm_rice curry_rice grain farro
+      ~w(lasagne fresh_lasagne cannelloni udon rice_paper taco_shell konjac noodle_soup pizza_base bun flour batter cornmeal pastry_dough pizza_dough risotto grill_polenta pasta fresh_pasta small_pasta filled_pasta gnocchi rice slow_grain warm_rice curry_rice grain farro
          warm_grain dry_grain buckwheat quinoa_mix couscous polenta mash potatoes warm_potatoes
          oven_potatoes bread sweet_bread pan_bread wrap flatbread frisella oats flakes porridge_mix cereal
          puffed rusks)a,
     "T" =>
-      ~w(sugar baking_yeast baking_starter erythritol cinnamon glaze melting_slice soft_cheese margarine miso broth cold_oil crumbs sandwich_slice ketchup mustard vinegar capers dip syrup meal starch stock_cube salt spice bran yeast oil lemon pesto hummus hummus_powder tahini soy_sauce olives sundried_tomato
+      ~w(sugar baking_yeast baking_starter erythritol cinnamon glaze melting_slice soft_cheese margarine miso broth cold_oil crumbs sandwich_slice ketchup mustard vinegar capers dip syrup meal starch stock_cube salt spice bran yeast oil lemon citrus_pulp pesto hummus hummus_powder tahini soy_sauce olives sundried_tomato
          ready_sauce rich_sauce sauce tomato_paste mayo savory_spread cooking_cream
          dried_mushrooms salsa soffritto seeds savory_seeds nuts cashews pistachios peanut
          nut_spread powder sweet_spread jam compote cocoa maple dates dried_fruit crunchy_fruit
@@ -47,7 +47,7 @@ defmodule Dispensa.Bands do
     "U" =>
       ~w(dry_soup soak_soup ready_soup soup soup_mix gazpacho ready_meal oven_meal spring_rolls sandwich steamed_dumplings marinara)a,
     "C" =>
-      ~w(hot_cocoa coconut popping coffee infusion water beverage soluble yogurt coffee_yogurt drink choc_drink orange_juice fruit_juice chestnuts bar cakes crackers chips trail_mix savory_nuts roasted_chickpeas
+      ~w(hot_cocoa coconut popping coffee infusion water beverage soluble yogurt coffee_yogurt drink choc_drink orange_juice fruit_juice chestnuts raw_chestnuts bar cakes crackers chips trail_mix savory_nuts roasted_chickpeas
          roasted_broad_beans roasted_soy shake)a,
     "D" =>
       ~w(bake_sweet plant_dessert biscuit cookies choc_cakes chocolate mini_cake ice_cream pastry candy)a

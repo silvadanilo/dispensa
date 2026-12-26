@@ -52,6 +52,7 @@ defmodule Dispensa.Portions do
   # should not shrink the entire plate, e.g. tomatoes on pesto pasta.
   @whole [
     :rice_paper,
+    :taco_shell,
     :bun,
     :marinara,
     :soy_burger,
@@ -67,7 +68,7 @@ defmodule Dispensa.Portions do
   def base(:wrap, %{"barcode" => "4056489043034", "pack" => 360}, _), do: 120
 
   def base(role, %{"menu_form" => true} = food, amount)
-      when role in [:udon, :rice_paper, :bun, :wrap, :bar, :patty] do
+      when role in [:udon, :rice_paper, :taco_shell, :bun, :wrap, :bar, :patty] do
     piece = Packs.piece(food)
 
     cond do

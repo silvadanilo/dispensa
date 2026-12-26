@@ -22,7 +22,8 @@ defmodule Dispensa.Invention.Light do
        ~w(oats flakes porridge_mix cereal puffed bran meal batter flour popping baking_yeast baking_starter)a},
     breads: {22, ~w(bread sweet_bread rusks frisella cakes choc_cakes crackers mini_cake)a},
     fresh_fruit: {18, ~w(fruit fresh_fruit banana)a},
-    other_fruit: {12, ~w(puree dates dried_fruit crunchy_fruit chestnuts coconut stew_fruit)a},
+    other_fruit:
+      {12, ~w(puree dates dried_fruit crunchy_fruit chestnuts raw_chestnuts coconut stew_fruit)a},
     spreads: {12, ~w(peanut nut_spread sweet_spread powder)a},
     sweeteners:
       {14, ~w(jam compote maple cocoa chocolate sugar erythritol bake_sweet syrup cinnamon)a},

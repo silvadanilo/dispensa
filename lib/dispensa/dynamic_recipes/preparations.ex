@@ -52,6 +52,20 @@ defmodule Dispensa.DynamicRecipes.Preparations do
        "Pesa la carta di riso in fogli interi. Bagnane uno alla volta secondo la confezione e stendilo su un telo umido.",
        "Metti al centro un po’ di tofu, carota e insalata; ripiega i bordi e arrotola. Ripeti fino a esaurire i fogli e servi con la salsa di soia."
      ]},
+    {"tacos-croccanti", 12, 30,
+     [taco_shell: 45, legume: 120, tofu: 100, tomato: 80, oil: 5, soffritto: 25],
+     "Tacos croccanti con legumi, tofu e pomodoro",
+     [
+       "Pesa i gusci di mais interi e scaldali nel forno già caldo seguendo temperatura e tempo indicati sulla confezione.",
+       "Sgocciola e risciacqua i legumi già cotti. Trita gli ortaggi del soffritto se interi e falli appassire nell’olio. Aggiungi il tofu sbriciolato e fallo dorare. Unisci i legumi e il pomodoro tagliato (lavalo se fresco, oppure usa quello in conserva sgocciolato) e scalda insieme.",
+       "Farcisci i gusci subito prima di servire. Accompagna con il ripieno rimasto e il pomodoro."
+     ]},
+    {"legumi-agrumi", 10, 10, [citrus_pulp: 12, legume: 180, salad: 100, bread: 85, oil: 7],
+     "Insalata di legumi agli agrumi con pane",
+     [
+       "Lava l’agrume, togli buccia, albedo e semi. Pesa la sola polpa edibile, sminuzzala e raccogli il succo che rilascia.",
+       "Sgocciola e risciacqua i legumi già cotti. Lava e asciuga le foglie di insalata, poi mescola con legumi, polpa, succo e olio. Accompagna con il pane."
+     ]},
     {"tofu-balsamico", 10, 15, [glaze: 8, tofu: 140, salad: 100, bread: 85, oil: 6],
      "Insalata di tofu dorato e crostini al balsamico",
      [

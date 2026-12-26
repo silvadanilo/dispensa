@@ -735,6 +735,38 @@ defmodule Dispensa.MenuFormsTest do
     end
   end
 
+  test "taco shells and fresh foods generate meals with their own preparation", c do
+    body =
+      Kitchens.planned(
+        Kitchen.initial(),
+        %{"stores" => ["Carrefour"], "only_stores" => true, "favour" => []},
+        @date
+      )
+
+    id = "cf-7311312008220"
+    assert [idea | _] = offers(%{c | body: body}, id, "dinner")
+    r = idea.recipe
+    items = Kitchen.items(idea.meal, %{r["id"] => r})
+    assert items[id] == 45
+    assert id in r["whole"]
+    assert Dispensa.Stores.outside_items(items, c.foods, ["Carrefour"]) == []
+    assert Enum.any?(Dispensa.Tools.needed(r), &("forno" in &1))
+
+    for {id, slot, range, wording} <- [
+          {"fr-castagne", "snack", 40..130, ~r/lessa.*25–35 minuti/iu},
+          {"fr-cipolle", "dinner", 10..75, ~r/soffritto/iu},
+          {"fr-limoni", "dinner", 3..20, ~r/polpa edibile/iu},
+          {"fr-lime", "dinner", 3..20, ~r/polpa edibile/iu}
+        ] do
+      assert [idea | _] = offers(c, id, slot), id
+      r = idea.recipe
+      items = Kitchen.items(idea.meal, %{r["id"] => r})
+      assert round(items[id]) in range
+      assert Enum.join(r["steps"], " ") =~ wording
+      assert Planner.suggestible?(r, c.foods)
+    end
+  end
+
   test "retailer supplements require labelled quantities and preserve limits", c do
     cards = Jason.decode!(File.read!("priv/products/carrefour_spesaveg.json"))
 
@@ -752,7 +784,11 @@ defmodule Dispensa.MenuFormsTest do
     assert Packs.piece(c.foods["cf-8012666054428"]) == 75
     assert Packs.piece(c.foods["cf-8027890009151"]) == 100
     refute c.foods["cf-8032804430471"]["salt"]
-    assert c.foods["cf-7311312008220"]["manual_only"]
+    tacos = c.foods["cf-7311312008220"]
+    assert %{eligible: true, role: :taco_shell} = Bands.info(tacos)
+    assert Packs.piece(tacos) == 11.25
+    assert tacos["whole_pieces"]
+    assert tacos["cooked_in_recipe"]
   end
 
   test "retailer panels distinguish ready drinks, dry mixes and cooked foods", c do

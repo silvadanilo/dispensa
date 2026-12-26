@@ -459,3 +459,16 @@ Il caffè solubile «per latte» ha un'unica sostanza alimentare nella lista ing
 Sono state rigenerate 23 prove individuali, 18 per i nuovi recuperi e cinque per sughi già utilizzabili la cui forma gastronomica è stata precisata. Le altre 18.686 prove sono state ricontrollate rispetto ai ruoli e ai prodotti idonei. Tutte le 15 prove con supermercato esclusivo sono riuscite e nessun prodotto già idoneo ha perso il ruolo. Le otto simulazioni definitive generano 224 pasti, con 13–14 piatti principali diversi su 14, scostamento energetico settimanale fra 0,0% e 0,8%, massimo giornaliero fra 0,9% e 4,3% e minimo delle proteine giornaliere pari al 90% dell'obiettivo.
 
 I quattro riesami dal quinto all'ottavo hanno recuperato complessivamente 258 prodotti, 231 con prova di catena vincolante. Il controllo di qualità della settimana usa più passi di ricerca per il catalogo ampliato, conservando le soglie nutrizionali e di prodotto acquistato.
+## Integrazione con master
+
+Il 26 dicembre 2026 la revisione è stata integrata con `origin/master` (`ed27de7`). Le 21 nuove voci generiche di frutta e verdura comprendono 17 prodotti con pasto verificato e quattro ancora manuali. Tutte le 258 prove dei recuperi sono state rigenerate sul codice integrato, oltre alle 21 nuove voci e alle 231 prove con supermercato vincolante. Il totale è di 18.726 prodotti con pasto su 21.071 (88,87%), di cui 8.080 su 8.382 con supermercato associato. Nessuno dei prodotti precedentemente utilizzabili ha perso il ruolo.
+
+La suite integrata ha superato 1.369 test Elixir, ripartiti nei 134 file di test (604 + 765), e 15 test Python. Otto simulazioni hanno generato 224 pasti, con 13–14 piatti principali diversi su 14, scostamento energetico settimanale fra 0,1% e 1,1%, massimo giornaliero del 4,5% e minimo delle proteine giornaliere pari al 90% dell’obiettivo.
+
+## Nono riesame del catalogo
+
+Cinque ulteriori esclusioni sono state recuperate il 26 dicembre 2026, portando il totale a 18.731 prodotti con pasto su 21.071 e 8.081 su 8.382 con negozio associato. Quattro riguardano il nuovo fresco generico di master, una la variante Santa Maria [Taco Shells 12 pezzi](https://www.santamariaworld.com/en-mt/all-products/taco-shells-12-pack/) da 135 g, con [scheda tecnica associata all’EAN](https://cdn.metro-group.com/nl/nl_fir_371097001001_nl.pdf). Il generatore usa quattro gusci, 45 g, come base del pasto anche con il solo Carrefour.
+
+La prova delle castagne prevede 95 g di parte edibile da lessare con frutta a guscio, quella della cipolla 44 g nel ragù. Lime e limone usano rispettivamente 15 e 14 g di polpa fresca nella stessa insalata di legumi agli agrumi. La polpa di agrume viene pesata insieme al succo rilasciato, conservando la base nutrizionale CREA o USDA. Il tempo previsto per le castagne include 25–35 minuti di lessatura.
+
+Tutte le cinque prove di sostituzione sono riuscite e la verifica dell’intero catalogo ha riscontrato soltanto i cinque nuovi ruoli, senza perdite di idoneità.

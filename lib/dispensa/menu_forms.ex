@@ -8,9 +8,9 @@ defmodule Dispensa.MenuForms do
   alias Dispensa.DynamicRecipes.Ingredients
   alias Dispensa.{Barcode, FoodIdentity, GenericNutrition, Packs, Vegetables}
 
-  @cooked ~w(squash roasted_squash dried_mushrooms pastry_dough pizza_dough popping lasagne fresh_lasagne cannelloni udon egg_mix plant_mince melting_slice gnocchi pasta fresh_pasta filled_pasta dry_grain slow_grain dry_beans patty dry_soup soak_soup flour batter soup_mix oven_potatoes breaded_vegetable oven_meal spring_rolls steamed_dumplings bake_sweet patty_mix)a
+  @cooked ~w(taco_shell squash roasted_squash dried_mushrooms pastry_dough pizza_dough popping lasagne fresh_lasagne cannelloni udon egg_mix plant_mince melting_slice gnocchi pasta fresh_pasta filled_pasta dry_grain slow_grain dry_beans patty dry_soup soak_soup flour batter soup_mix oven_potatoes breaded_vegetable oven_meal spring_rolls steamed_dumplings bake_sweet patty_mix)a
   @drained ~w(konjac olives pickled capers legume artichokes corn seasoned_vegetable)a
-  @pieces ~w(bun wrap patty bar pastry udon)a
+  @pieces ~w(taco_shell bun wrap patty bar pastry udon)a
 
   def apply_to(%{"id" => "my-" <> _} = f), do: f
   def apply_to(%{"manual_only" => true, "archive" => true} = f), do: extend(f)
@@ -512,6 +512,10 @@ defmodule Dispensa.MenuForms do
 
       f["unit"] == "g" and n =~ ~r/^pumpkin cream/ and t =~ ~r/^pumpkin.*oil/ ->
         [savory_spread: "crema di zucca"]
+
+      n =~ ~r/^taco shells?\b/ and f["unit"] == "g" and
+        t =~ ~r/mais|corn/ and is_integer(f["piece_count"]) and Packs.piece(f) != nil ->
+        [taco_shell: "gusci di mais"]
 
       n =~ ~r/^taco shells?\b/ ->
         []

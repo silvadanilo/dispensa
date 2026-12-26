@@ -62,10 +62,16 @@ defmodule Dispensa.PlatesTest do
     assert Dispensa.DynamicRecipes.Templates.accepts?("padellata", :potatoes, "patate")
   end
 
-  test "fresh foods without a dish are only there to be found and logged", %{foods: foods} do
-    for id <- ~w(fr-castagne fr-cipolle fr-limoni fr-lime) do
-      refute Bands.info(foods[id]).eligible
+  test "fresh produce has a dedicated role and an edible weight", %{foods: foods} do
+    for {id, role} <- [
+          {"fr-castagne", :raw_chestnuts},
+          {"fr-cipolle", :soffritto},
+          {"fr-limoni", :citrus_pulp},
+          {"fr-lime", :citrus_pulp}
+        ] do
+      assert %{eligible: true, role: ^role} = Bands.info(foods[id])
       assert foods[id]["store"] == foods["fr-patate-dolci"]["store"]
+      assert foods[id]["weight_basis"] in ["pulp", "edible"]
     end
   end
 

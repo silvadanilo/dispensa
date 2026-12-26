@@ -53,6 +53,7 @@ defmodule Dispensa.Breakfasts do
     drink: {~w(drink choc_drink)a, 2},
     juice: {~w(fruit_juice orange_juice)a, 1},
     chestnuts: {~w(chestnuts)a, 1},
+    raw_chestnuts: {[:raw_chestnuts], 1},
     cocoa: {~w(cocoa)a, 1},
     fruit: {~w(fruit fresh_fruit)a, 4},
     puree: {[:puree], 1},
@@ -165,6 +166,7 @@ defmodule Dispensa.Breakfasts do
     {"snack", "tostati-frutta", 1, crunchy: 30, fruit: 130},
     {"snack", "energia", 1, nuts: 18, dried: 25},
     {"snack", "castagne", 2, chestnuts: 60, nuts: 12},
+    {"snack", "castagne-da-cuocere", 45, raw_chestnuts: 80, nuts: 12},
     {"snack", "succo", 2, juice: 150, nuts: 18},
     {"snack", "pane-salato", 4, bread: 45, spread: 30, tomato: 80},
     {"snack", "biscotti", 1, cookies: 25, drink: 200},
@@ -515,13 +517,20 @@ defmodule Dispensa.Breakfasts do
       "name" => capitalize(name),
       "slots" => [slot],
       "mode" =>
-        if(pattern in ["tortino-cacao", "pane-lievitato", "pane-pasta-madre"],
+        if(
+          pattern in [
+            "tortino-cacao",
+            "pane-lievitato",
+            "pane-pasta-madre",
+            "castagne-da-cuocere"
+          ],
           do: "cook",
           else: if(total > 5, do: "express", else: "instant")
         ),
       "minutes" =>
         case pattern do
           "tortino-cacao" -> 8
+          "castagne-da-cuocere" -> 12
           pattern when pattern in ["pane-lievitato", "pane-pasta-madre"] -> 18
           _ -> min(total, 5)
         end,
@@ -1128,6 +1137,14 @@ defmodule Dispensa.Breakfasts do
   defp write("verdure-frutta-secca", p),
     do:
       {"#{p.crudites} e #{p.salted}", [prepare_raw(p.crudites), "Servi con #{p.salted} a parte."]}
+
+  defp write("castagne-da-cuocere", p),
+    do:
+      {"Castagne lessate e #{p.nuts}",
+       [
+         "Elimina il guscio e pesa le castagne crude al netto della buccia e della pellicina. Lessa la polpa in acqua per 25–35 minuti, finché ben tenera.",
+         "Scola le castagne e lasciale intiepidire. Servi con #{p.nuts}."
+       ]}
 
   defp write("castagne", p),
     do: {"#{p.chestnuts} e #{p.nuts}", ["Servi le castagne già cotte con #{p.nuts}."]}

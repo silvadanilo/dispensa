@@ -72,6 +72,14 @@ defmodule Dispensa.Invention.Checks do
     needed = cooking_time(food)
 
     cond do
+      info.role == :raw_chestnuts ->
+        dish["style"] != "da assemblare" and dish["minutes"] >= needed and
+          Enum.any?(dish["steps"], &Regex.match?(~r/less|boll/iu, &1))
+
+      info.role == :taco_shell ->
+        dish["style"] != "da assemblare" and dish["minutes"] >= needed and
+          Enum.any?(dish["steps"], &Regex.match?(~r/forno/iu, &1))
+
       Screen.requires_cooking?(food) ->
         dish["style"] != "da assemblare" and dish["minutes"] >= needed
 
@@ -100,6 +108,8 @@ defmodule Dispensa.Invention.Checks do
 
     cond do
       info.role == :mini_cake -> 10
+      info.role == :raw_chestnuts -> 35
+      info.role == :taco_shell -> 15
       Plates.role?(info.role) -> Plates.minutes(food, info)
       true -> 0
     end
@@ -165,6 +175,12 @@ defmodule Dispensa.Invention.Checks do
     cond do
       food["roles"] == [["candy", "caramelle senza zucchero"]] ->
         %{massimo: 8}
+
+      info.role == :citrus_pulp ->
+        %{massimo: 20}
+
+      info.role == :taco_shell and is_number(info.piece) ->
+        %{dosi: Enum.map(2..6, &round(&1 * info.piece))}
 
       cap = Plates.salt_cap(food) ->
         %{massimo: cap}
