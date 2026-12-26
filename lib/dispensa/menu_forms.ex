@@ -1,19 +1,53 @@
 defmodule Dispensa.MenuForms do
   @moduledoc """
-  Forms available to the menu for shipped and newly discovered shared cards.
+  Culinary classification of bundled cards and admitted public discoveries.
   Never applied to receipts or a user's own products.
   The source snapshot and its manual decisions remain reproducible.
   """
   alias Dispensa.Discovery.{ArchiveChoices, ArchiveRecovery, Screen}
   alias Dispensa.DynamicRecipes.Ingredients
   alias Dispensa.{Barcode, Packs}
-  alias Dispensa.Culinary.{Bakery, Drinks, Forms, Pantry, Preserves, Produce, Savoury}
+  alias Dispensa.Culinary.{Bakery, Drinks, Forms, Label, Pantry, Preserves, Produce, Savoury}
 
   @cooked ~w(dry_noodles cooked_edamame bake_bread topped_pizza taco_shell squash roasted_squash dried_mushrooms pastry_dough pizza_dough pizza_base popping lasagne fresh_lasagne cannelloni udon cook_veg soffritto frittata_mix egg_mix plant_mince melting_slice gnocchi pasta fresh_pasta filled_pasta dry_grain slow_grain dry_beans patty dry_soup soak_soup flour batter soup_mix oven_potatoes breaded_vegetable oven_meal spring_rolls steamed_dumplings bake_sweet patty_mix)a
   @drained ~w(konjac olives pickled capers legume artichokes corn seasoned_vegetable)a
   @pieces ~w(taco_shell bun wrap patty bar pastry udon)a
 
   def apply_to(f), do: decision(f).food
+
+  @doc """
+  Classify already admitted public discoveries on read, just like bundled
+  products. Preserve deliberate holds and never re-admit a personal entry.
+  """
+  def discovered(%{"id" => "my-" <> _} = f), do: f
+  def discovered(%{"personal" => true} = f), do: f
+  def discovered(%{"receipt_confirmation" => true} = f), do: f
+  def discovered(%{"manual_only" => true} = f), do: f
+  def discovered(%{"roles" => [_ | _]} = f), do: f
+
+  def discovered(%{"id" => id, "name" => name, "ingredients" => panel, "source" => source} = f)
+      when is_binary(id) and is_binary(name) and is_binary(panel) and is_binary(source) do
+    if (f["discovered"] == true or f["linked"] == true) and is_nil(f["duplicate_of"]) do
+      case decision(
+             Map.merge(f, %{"archive" => true, "public_label" => true, "manual_only" => true})
+           ) do
+        %{stage: :classified, food: classified} ->
+          classified
+
+        %{stage: :barriers, reasons: reasons} ->
+          if :vegan in reasons or :alcohol in reasons,
+            do: Map.put(f, "manual_only", true),
+            else: f
+
+        _ ->
+          f
+      end
+    else
+      f
+    end
+  end
+
+  def discovered(f), do: f
 
   @doc "Run the actual import gates, retaining all failed checks and the attempted roles."
   def decision(%{"id" => "my-" <> _} = f), do: result(f, :personal, [:personal])
@@ -31,12 +65,18 @@ defmodule Dispensa.MenuForms do
     %{food: f, stage: stage, reasons: reasons, route: route, attempted: Keyword.keys(roles)}
   end
 
+  # Normalized public labels can be evaluated without consulting a vendor
+  # archive, even when the barcode also exists in the bundled snapshot.
+  def kind(%{"public_label" => true}), do: nil
   def kind(f), do: get_in(ArchiveChoices.choices(), [f["barcode"], "kind"])
+
+  defp enrich(%{"public_label" => true} = f), do: f
+  defp enrich(f), do: Dispensa.MenuEvidence.enrich(f)
 
   defp extend(f) do
     f =
       f
-      |> Dispensa.MenuEvidence.enrich()
+      |> enrich()
       |> Dispensa.MenuEvidence.prepared_brew()
       |> Dispensa.MenuEvidence.normalized_water()
 
@@ -150,6 +190,9 @@ defmodule Dispensa.MenuForms do
         f
     end
   end
+
+  def confirmed?(%{"public_label" => true, "evidence" => "single"} = f),
+    do: Label.staple(f) != []
 
   def confirmed?(%{"archive" => true, "evidence" => "label"} = f) do
     kind(f) in ~w(brew water salt spice fruit nut) or
@@ -275,7 +318,7 @@ defmodule Dispensa.MenuForms do
   def classify(f), do: elem(classify_with_source(f), 1)
 
   defp classify_with_source(f) do
-    n = f["name"] |> String.downcase() |> String.replace(~r/[_’'–-]/u, " ") |> String.trim()
+    n = Label.name(f["name"])
     t = String.downcase(f["ingredients"] || "")
     tags = MapSet.new(f["off_categories"] || [])
 
@@ -287,7 +330,41 @@ defmodule Dispensa.MenuForms do
     tags = Savoury.frozen_tags(tags)
     usable_panel = not frozen?(n, tags) and not cocoa_butter?(f, n)
 
+    case strategies(f, n, t, tags, usable_panel) do
+      {_, [], nil, []} = miss when usable_panel ->
+        title = Label.title(f)
+        panel = Label.panel(t)
+
+        if (title != n or panel != t) and Label.retry?(f, title, panel) do
+          case strategies(f, title, panel, tags, true) do
+            {_, [], _, _} ->
+              miss
+
+            {_, roles, _, _} ->
+              # Recheck the full unedited description after matching.
+              case Dispensa.MenuEvidence.refine(
+                     check_format(roles, n, t, f["kcal"]),
+                     f,
+                     n,
+                     t,
+                     tags
+                   ) do
+                [] -> {:label, [], :evidence, roles}
+                checked -> {:label, checked, nil, []}
+              end
+          end
+        else
+          miss
+        end
+
+      answer ->
+        answer
+    end
+  end
+
+  defp strategies(f, n, t, tags, usable_panel) do
     strategies = [
+      description: fn -> if usable_panel, do: Label.independent(f), else: [] end,
       name: fn -> classify_named(f, n, t, tags) end,
       panel: fn -> if usable_panel, do: Dispensa.MenuPanel.classify(f, n, tags), else: [] end,
       family: fn ->

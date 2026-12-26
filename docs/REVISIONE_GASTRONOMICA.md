@@ -19,6 +19,30 @@ Nel [CSV](catalogo-da-rivedere.csv) la colonna E contiene i controlli falliti, c
 | `unsound` | La scheda non supera il controllo finale sulla forma |
 | `existing`, `classified` | Un percorso di classificazione è terminato. Restano da verificare idoneità effettiva e pasto |
 
+## Anteprima di una fonte pubblica
+
+Ogni fonte traduce le proprie colonne in una riga JSON per prodotto. Per un archivio nuovo occorre scrivere questa conversione. Le [regole gastronomiche](../lib/dispensa/culinary/label.ex) appartengono a Dispensa e si applicano anche alle schede pubbliche ammesse da archivio, da ricerca e da link del proprietario. Restano specifici della fonte i controlli su identità, traduzioni, qualità e provenienza.
+
+Esempio sintetico per `tmp/prodotti.jsonl`
+
+```json
+{"dataset":"esempio","external_id":"a17","source":"https://example.test/1","barcode":"4006381333931","name":"Zucchero","unit":"g","kcal":400,"protein":0,"carbs":100,"fat":0,"offers":[{"store":"A","collection_date":"2026-12-01","currency":"EUR","price":"1.10"},{"store":"B","collection_date":"2026-12-01","currency":"EUR","price":"1.35"}]}
+```
+
+```sh
+MIX_ENV=test mix run --no-start scripts/preview_catalog.exs --details --trials < tmp/prodotti.jsonl
+```
+
+- [PublicProduct.assess/1](../lib/dispensa/discovery/public_product.ex) restituisce la scheda, l’osservazione pubblica, la fase e i motivi di revisione. Servono `name`, `source` e un `barcode` testuale valido oppure, in assenza del codice, la coppia `dataset` e `external_id`. Quest’ultima consente una prova isolata del pasto (`source_only`). Non genera un codice a barre e non consente abbinamenti fra fonti. Un codice presente ma errato richiede una verifica. Il comando distingue codici già presenti, duplicati nel lotto e identità da verificare.
+- La tabella usa numeri per 100 g o 100 ml del prodotto in vendita. Si possono indicare `nutrition_basis` (`100g` o `100ml`), `unit`, `pack`, nutrienti facoltativi e provenienza. Una base per porzione, per prodotto preparato o incerta va segnalata con `nutrition_issue`. Se manca solo l’unità si presumono grammi, si segnala la stima e si lascia ignota la confezione utilizzabile. Un valore mancante resta sconosciuto.
+- `brand`, `ingredients`, `allergens`, `traces`, `ingredients_n` e `unknown_ingredients_n` permettono di verificare la denominazione. Per gli alimenti semplici riconosciuti bastano il nome intero e una tabella coerente. «Zucchero filato» e «biscotto con zucchero» richiedono altre prove. Una corsia commerciale, una possibile traccia e un ingrediente dichiarato hanno significati distinti.
+- I [dati commerciali](../lib/dispensa/discovery/observation.ex) sono facoltativi. Per un solo prezzo si possono mettere i campi direttamente nella riga. Per più rilevazioni si usa `offers`, con insegna, zona (`geographic_context`), data, valuta, prezzo, prezzo unitario e relativa unità, listino, promozione ed eventuale indisponibilità al momento del controllo. Gli importi decimali possono essere stringhe con punto. Il prezzo zero resta distinto da un dato assente. I prezzi rimangono nel risultato dell’anteprima, separati dai costi degli scontrini e dalle prove di disponibilità.
+- Senza opzioni si ottiene un riepilogo. `--details` aggiunge una riga per osservazione. `--trials` prova i nuovi candidati idonei in memoria con [la stessa verifica](../scripts/culinary_trial.exs) di `verify_off.exs`. Solo `passed` conferma un pasto. L’anteprima non scrive sul catalogo, sulle scorte o sullo storico.
+
+### Verifica delle regole comuni del 26 dicembre 2026
+
+Rispetto a `5563374`, 19.152 prodotti su 21.070 hanno un pasto, compresi 4.644 del lotto OFF e 14.508 degli altri gruppi. La verifica incrementale ha conservato 18.932 prove valide e rigenerato 220 pasti, senza perdite. La farina di carruba Rapunzel entra in un porridge ai frutti di bosco in dose da 14 g. Dieci zuccheri prima trattati come sciroppo hanno ora il ruolo di zucchero. Restano 1.918 schede da rivedere, 1.522 per forma sconosciuta. Le altre cause della terza revisione sono invariate.
+
 ## Terza revisione del 26 dicembre 2026
 
 Il confronto parte da `5d74dd9`. Dei 2.119 esclusi, **199 hanno ora un pasto verificato** (9,39%). Una scheda già esclusa è stata ritirata. Nessun prodotto precedentemente utilizzabile ha perso il pasto.

@@ -2,7 +2,7 @@
 # Run with a separate output file. Existing products and private kitchens stay intact.
 defmodule RecoverRetail do
   alias Dispensa.{Barcode, Kitchen, MenuForms}
-  alias Dispensa.Discovery.{ArchiveRecovery, ArchiveRefusals, Carrefour, Screen}
+  alias Dispensa.Discovery.{ArchiveRecovery, ArchiveRefusals, Carrefour, PublicProduct, Screen}
 
   @fields %{
     "kcal" => "kcal",
@@ -71,7 +71,7 @@ defmodule RecoverRetail do
       (row["stile_di_vita"] || "") =~ ~r/\b(?:adatt[oa] ai vegani|vegano|vegan)\b/iu or
         name =~ ~r/\b(?:vegan[oaei]?|100\s*%\s*vegetale)\b/iu
 
-    analysed = compatible?(panel) or reviewed?(row)
+    analysed = PublicProduct.compatible?(panel) or reviewed?(row)
 
     with ^code <- Barcode.normalize(code),
          {^code, _} <- Carrefour.listing(source),
@@ -82,9 +82,8 @@ defmodule RecoverRetail do
          false <- ArchiveRecovery.animal?(row["ingredienti"] || ""),
          false <-
            Barcode.blocked?(name) or ArchiveRecovery.animal?(panel) or
-             animal_allergen?(row["allergeni"] || ""),
-         true <- claim or analysed,
-         true <- String.length(panel) >= 2 and not Screen.incomplete_ingredients?(panel) do
+             PublicProduct.animal_allergen?(row["allergeni"] || ""),
+         false <- Screen.incomplete_ingredients?(panel) do
       values =
         for {from, to} <- @fields,
             not Map.has_key?(limits, from),
@@ -127,7 +126,29 @@ defmodule RecoverRetail do
       f = if claim, do: Map.put(f, "vegan_claim", "scheda Carrefour"), else: f
       f = if drained, do: Map.put(f, "weight_basis", "drained"), else: f
 
-      case Screen.admit_link(f, "ingredients") do
+      single = Dispensa.Culinary.Label.staple(f) != []
+
+      f =
+        if single and panel == "" and not claim do
+          Map.update!(
+            f,
+            "nutrition_note",
+            &String.replace(
+              &1,
+              "Ingredienti verificati.",
+              "Alimento semplice riconosciuto dal nome. Lista degli ingredienti assente."
+            )
+          )
+        else
+          f
+        end
+
+      checked =
+        if single or ((claim or analysed) and String.length(panel) >= 2),
+          do: Screen.admit_link(f, "ingredients"),
+          else: :review
+
+      case checked do
         {:ok, card} ->
           card =
             if claim,
@@ -162,33 +183,6 @@ defmodule RecoverRetail do
     |> hd()
     |> String.replace(~r/\A\s*ingredienti\s*[:;]?\s*/iu, "")
     |> String.trim()
-  end
-
-  defp animal_allergen?(text) do
-    text
-    |> String.split(";")
-    |> Enum.any?(fn clause ->
-      clause = String.trim(clause)
-      clause =~ ~r/\Acontiene\b/iu and ArchiveRecovery.animal?(clause)
-    end)
-  end
-
-  # Only remove established neutral ingredients when testing vocabulary.
-  # The entire original panel has already been checked for animal content.
-  defp compatible?(text) do
-    reviewed =
-      text
-      |> String.replace(
-        ~r/\b(?:arom[ai](?: naturali?)?|emulsionant[ei]\s*:\s*mono e digliceridi degli acidi grassi)\b/iu,
-        ""
-      )
-      |> String.replace(
-        ~r/\b(?:e[\s-]?(?:300|330|296|202|211|471|472[a-f]?|500|501)|acidificante|correttore di acidità|agente lievitante|antiossidante|emulsionante|stabilizzante)\b/iu,
-        ""
-      )
-      |> String.replace(~r/\b(?:da agricoltura biologica|da coltivazione biologica)\b/iu, "")
-
-    match?({"compatible", _}, Barcode.classify(reviewed))
   end
 
   # Manual review is bound to the exact public URL and full source panel.

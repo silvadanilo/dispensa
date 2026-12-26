@@ -175,6 +175,31 @@ defmodule DispensaWeb.LinkProductLiveTest do
     assert {:personal, _} = Added.put(@read, @read, owner: false, claim: true)
   end
 
+  test "only an unchanged single food from the page can skip a missing ingredient list" do
+    sugar =
+      Map.merge(@read, %{
+        "name" => "Zucchero",
+        "ingredients" => "",
+        "kcal" => 400,
+        "carbs" => 100,
+        "protein" => 0,
+        "fat" => 0,
+        "verdict" => "review"
+      })
+
+    assert {:personal, _} = Added.put(sugar, @read, owner: true)
+    assert {:personal, _} = Added.put(sugar, sugar, owner: false)
+
+    assert {:personal, _} =
+             Added.put(sugar, Map.put(sugar, "allergens", "Contiene latte"), owner: true)
+
+    assert {:ok, id} = Added.put(sugar, sugar, owner: true)
+    assert %{"evidence" => "single", "roles" => [["sugar", _]]} = shared()[id]
+    html = render_component(&DispensaWeb.ProductParts.label_details/1, food: shared()[id])
+    assert html =~ "manca la lista degli ingredienti"
+    refute html =~ "Open Food Facts indica il prodotto come vegano"
+  end
+
   test "values out of balance stay out of the automatic meals" do
     assert {:ok, id} = Added.put(Map.put(@read, "kcal", 600), @read, owner: true)
     refute Planner.suggestible_food?(id, shared()[id])

@@ -9,7 +9,8 @@ defmodule Dispensa.Discovery.Added do
   hand and out of the automatic meals.
   """
   alias Dispensa.{Barcode, Discovery, Kitchen, Repo}
-  alias Dispensa.Discovery.Screen
+  alias Dispensa.Discovery.{PublicProduct, Screen}
+  alias Dispensa.Culinary.Label
   import Ecto.Query
 
   @key "catalog.v1.links"
@@ -24,6 +25,13 @@ defmodule Dispensa.Discovery.Added do
     {verdict, _} = Barcode.classify(food["ingredients"])
     same_list? = food["ingredients"] in ["", String.trim(draft["ingredients"] || "")]
 
+    simple = Label.staple(food)
+
+    from_page =
+      simple != [] and Label.title(food) == Label.title(draft) and simple == Label.staple(draft) and
+        draft["verdict"] != "blocked" and
+        not (is_binary(draft["allergens"]) and PublicProduct.animal_allergen?(draft["allergens"]))
+
     cond do
       opts[:owner] != true ->
         {:personal, "Nel catalogo aggiunge solo il proprietario."}
@@ -32,7 +40,8 @@ defmodule Dispensa.Discovery.Added do
           (same_list? and draft["verdict"] == "blocked") ->
         {:personal, "Nel catalogo entrano solo prodotti vegani."}
 
-      is_nil(claim) and (verdict != "compatible" or draft["verdict"] != "compatible") ->
+      is_nil(claim) and not from_page and
+          (verdict != "compatible" or draft["verdict"] != "compatible") ->
         {:personal, "Gli ingredienti letti non bastano a dire che è vegano."}
 
       true ->
@@ -59,7 +68,13 @@ defmodule Dispensa.Discovery.Added do
       |> Map.delete("manual_only")
       |> then(&if(claim, do: Map.put(&1, "vegan_claim", claim), else: &1))
 
-    evidence = if food["ingredients"] == "", do: "label", else: "ingredients"
+    evidence =
+      cond do
+        Label.staple(food) != [] -> "single"
+        food["ingredients"] == "" -> "label"
+        true -> "ingredients"
+      end
+
     food = Map.put(food, "evidence", evidence)
 
     case Screen.admit_link(food, evidence) do

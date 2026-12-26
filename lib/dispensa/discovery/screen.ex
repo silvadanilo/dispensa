@@ -3,7 +3,8 @@ defmodule Dispensa.Discovery.Screen do
   Only nutritionally complete products with positive vegan evidence reach
   the catalogue. An index entry alone is never sufficient.
   """
-  alias Dispensa.{Barcode, GenericNutrition}
+  alias Dispensa.Barcode
+  alias Dispensa.Culinary.Label
   alias Dispensa.Discovery.{ArchiveForms, ArchiveRecovery, ArchiveRefusals, Client}
   @animals ~w(en:milk en:eggs en:crustaceans en:molluscs en:fish)
   @conflicts ~w(en:non-vegan en:maybe-vegan en:vegan-status-unknown en:non-vegetarian en:maybe-vegetarian en:vegetarian-status-unknown)
@@ -73,14 +74,13 @@ defmodule Dispensa.Discovery.Screen do
       draft["verdict"] == "blocked" ->
         :blocked
 
-      trusted and ArchiveRefusals.reason(code) != nil ->
+      ArchiveRefusals.reason(code) != nil ->
         review(food, ArchiveRefusals.reason(code), issue)
 
-      trusted and
-          Enum.any?(
-            List.wrap(p["categories_tags"]),
-            &(&1 in ~w(en:pet-food en:dog-food en:cat-food en:bee-products en:dietary-supplements en:alcoholic-beverages en:baby-foods en:energy-drinks))
-          ) ->
+      Enum.any?(
+        List.wrap(p["categories_tags"]),
+        &(&1 in ~w(en:pet-food en:dog-food en:cat-food en:bee-products en:dietary-supplements en:alcoholic-beverages en:baby-foods en:energy-drinks))
+      ) ->
         review(food, "Verificare la destinazione d’uso.", issue)
 
       conflicting?(p, trusted) or Barcode.blocked?(record["name"]) ->
@@ -91,6 +91,16 @@ defmodule Dispensa.Discovery.Screen do
 
       trusted ->
         admit_spesaveg(food, record["verdict"])
+
+      Label.staple(food) != [] ->
+        if Label.single_count?(p) and
+             Enum.all?(~w(ingredients_text_it ingredients_text), fn key ->
+               Label.staple(Map.put(food, "ingredients", p[key] || "")) != []
+             end) do
+          admit_off(food, "single")
+        else
+          review(food, "La composizione dichiarata richiede una verifica.", nil)
+        end
 
       # A vegan analysis tag alone is never a label. If the ingredient
       # text is absent, require a matching explicit label in both sources.
@@ -288,8 +298,9 @@ defmodule Dispensa.Discovery.Screen do
   # A precise plant name plus an explicit OFF label. Do not copy the name
   # into the ingredients field: there is no transcribed list to display.
   def single?(%{"archive" => true, "evidence" => "single"} = food),
-    do: ArchiveForms.single(food) != nil
+    do: Label.staple(food) != [] or ArchiveForms.single(food) != nil
 
+  def single?(%{"evidence" => "single"} = f), do: Label.staple(f) != []
   def single?(_), do: false
 
   def unlisted?(%{"menu_form" => true} = f),
@@ -344,12 +355,21 @@ defmodule Dispensa.Discovery.Screen do
   end
 
   defp admit(f, evidence, reference \\ false) do
+    f = if is_nil(f["ingredients"]), do: Map.put(f, "ingredients", ""), else: f
     ingredients = f["ingredients"]
     {verdict, _} = Barcode.classify(ingredients)
+    single = evidence in ["ingredients", "single"] and Label.staple(f) != []
+    evidence = if single, do: "single", else: evidence
 
     cond do
       requires_cooking?(f) ->
         :review
+
+      single and
+          (f["vegan"] == false or f["verdict"] == "blocked" or
+             (is_binary(f["allergens"]) and
+                Dispensa.Discovery.PublicProduct.animal_allergen?(f["allergens"]))) ->
+        :blocked
 
       verdict == "blocked" or Barcode.blocked?(f["name"]) or
           ArchiveRecovery.animal?(ingredients || "") ->
@@ -375,9 +395,9 @@ defmodule Dispensa.Discovery.Screen do
       evidence == "spesaveg" and (not unlisted?(f) or ArchiveRecovery.animal?(ingredients)) ->
         :review
 
-      evidence != "spesaveg" and verdict != "compatible" and f["vegan_label"] != true and
-        f["analysed"] != true and
-          not (evidence == "ingredients" and Dispensa.FoodIdentity.Simple.single_ingredient?(f)) ->
+      not single and evidence != "spesaveg" and verdict != "compatible" and
+        f["vegan_label"] != true and
+          f["analysed"] != true ->
         :review
 
       true ->
@@ -386,7 +406,7 @@ defmodule Dispensa.Discovery.Screen do
           |> Map.drop(["reason", "verdict", "vegan_label", "analysed"])
           |> Map.put("discovered", true)
 
-        {:ok, food}
+        {:ok, if(single, do: Map.put(food, "evidence", "single"), else: food)}
     end
   end
 

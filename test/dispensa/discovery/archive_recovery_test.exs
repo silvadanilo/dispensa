@@ -65,6 +65,31 @@ defmodule Dispensa.Discovery.ArchiveRecoveryTest do
       "labels_tags" => labels
     }
 
+  test "a whole plant staple survives the offline and live checks without a vegan label" do
+    raw = unlisted("Zucchero di canna", [])
+
+    values = %{
+      "energy-kcal_100g" => 400,
+      "carbohydrates_100g" => 100,
+      "fat_100g" => 0,
+      "proteins_100g" => 0,
+      "salt_100g" => 0
+    }
+
+    assert {:ok, %{"ingredients" => "", "evidence" => "single"}, _} = read(raw, values)
+    assert {:error, _} = read(Map.put(raw, "ingredients_n", 2), values)
+    assert {:error, _} = read(Map.put(raw, "ingredients_text_it", "Latte"), values)
+    product = @raw |> Map.merge(raw) |> Map.put("nutriments", values)
+    item = Map.delete(card(product), "shops")
+    assert {[entry], _} = ArchiveCatalog.build([item], %{}, %{product["code"] => product}, %{})
+    assert %{"store" => "Altro", "roles" => [["sugar", _]]} = Dispensa.MenuForms.apply_to(entry)
+    record = %{"barcode" => product["code"], "name" => raw["product_name"], "brand" => "Prova"}
+    body = Jason.encode!(%{"status" => 1, "product" => product})
+
+    assert {:ok, %{"evidence" => "single", "ingredients" => ""}} =
+             Dispensa.Discovery.Screen.from_off(record, body)
+  end
+
   test "a readable card is accepted with the values of the source" do
     assert {:ok, food, %{rules: [:additives], strict: true}} = read()
 

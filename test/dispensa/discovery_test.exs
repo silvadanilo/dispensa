@@ -162,7 +162,9 @@ defmodule Dispensa.DiscoveryTest do
     assert map_size(data.foods) == map_size(snapshot.foods) + 1
 
     assert %{
-             "pack" => 250.0,
+             "sale_pack" => 250.0,
+             "pack" => nil,
+             "weight_basis" => "drained",
              "name" => "Ceci",
              "discovered" => true,
              "estimated" => false,

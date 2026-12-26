@@ -570,7 +570,12 @@ defmodule DispensaWeb.ProductParts do
             else: "Open Food Facts non elenca gli ingredienti."} Controlla sulla confezione allergeni e ingredienti che vuoi evitare.
         </p>
         <p :if={@food["evidence"] == "single"}>
-          Open Food Facts indica il prodotto come vegano. Dal nome risulta un solo ingrediente, ma manca la lista. Verifica l’etichetta e gli allergeni.
+          La denominazione indica un solo ingrediente. Verifica l’etichetta e gli allergeni.
+          <span>
+            {if @food["ingredients"] in [nil, ""],
+              do: "Nella scheda manca la lista degli ingredienti.",
+              else: @food["ingredients"]}
+          </span>
         </p>
         <p :if={@food["evidence"] not in ["label", "single"]}>
           {if @food["ingredients"] in [nil, ""],

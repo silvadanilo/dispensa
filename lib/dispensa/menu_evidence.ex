@@ -215,7 +215,8 @@ defmodule Dispensa.MenuEvidence do
 
   # OFF hierarchies include broad parents (e.g. dough under pastries).
   # Recheck the specific form before offering a ready-to-eat serving.
-  def refine(roles, %{"off_vegan_tag" => _} = f, n, t, tags) do
+  def refine(roles, f, n, t, tags)
+      when is_map_key(f, "off_vegan_tag") or is_map_key(f, "public_label") do
     role =
       case roles do
         [{r, _} | _] -> r

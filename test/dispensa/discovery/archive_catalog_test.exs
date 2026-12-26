@@ -391,9 +391,9 @@ defmodule Dispensa.Discovery.ArchiveCatalogTest do
     end
   end
 
-  test "missing ingredients need a precise single plant and explicit vegan evidence" do
+  test "a precise staple can stand alone without a vegan badge, but contradictory evidence still wins" do
     card = %{@card | "name" => "Farina di ceci", "ingredients" => ""}
-    assert :ingredients = ArchiveCatalog.select(card, raw(card))
+    assert {:ok, %{"evidence" => "single"}} = ArchiveCatalog.select(card, raw(card))
     source = Map.put(raw(card), "labels_tags", ["en:vegan"])
     assert {:ok, food} = ArchiveCatalog.select(card, source)
     assert Screen.single?(food)

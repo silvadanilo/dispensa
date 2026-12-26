@@ -1,0 +1,256 @@
+defmodule Dispensa.Discovery.PublicProductTest do
+  use ExUnit.Case, async: true
+  alias Dispensa.{Bands, Kitchen, Kitchens, MenuForms}
+  alias Dispensa.Discovery.PublicProduct
+
+  defp sample(overrides \\ %{}) do
+    Map.merge(
+      %{
+        "barcode" => "4006381333931",
+        "brand" => "Orto Luna",
+        "name" => "Orto Luna Cavatelli di semola di grano duro 500 g",
+        "source" => "https://example.test/1",
+        "unit" => "g",
+        "pack" => 500,
+        "ingredients" => "Semola di grano duro, acqua. Può contenere latte.",
+        "protein" => 10,
+        "carbs" => 53,
+        "fat" => 1,
+        "kcal" => 266
+      },
+      overrides
+    )
+  end
+
+  defp sugar do
+    sample(%{
+      "name" => "Orto Luna Zucchero di canna 1 kg",
+      "ingredients" => "",
+      "kcal" => 400,
+      "carbs" => 100,
+      "fat" => 0,
+      "protein" => 0,
+      "pack" => 1000
+    })
+  end
+
+  test "a simple food requires neither a shop, tag nor transcribed ingredients in any channel" do
+    alias Dispensa.Discovery.Screen
+
+    for name <- ["Zucchero", "Zucchero semolato", sugar()["name"]] do
+      row = Map.put(sugar(), "name", name)
+
+      assert %{
+               stage: :classified,
+               food: %{"evidence" => "single", "ingredients" => "", "roles" => [["sugar", _]]}
+             } = PublicProduct.assess(Map.delete(row, "ingredients"))
+
+      assert {:ok, %{"evidence" => "single"}} = Screen.admit(row)
+
+      assert {:ok, %{"evidence" => "single"}} =
+               Screen.admit_link(Map.delete(row, "barcode"), "ingredients")
+    end
+
+    for change <- [
+          %{"name" => "Zucchero filato"},
+          %{"ingredients_n" => 2},
+          %{"name" => "Biscotto con zucchero"},
+          %{"ingredients" => "Zucchero, latte"},
+          %{"allergens" => "Contiene uova"},
+          %{"ingredients" => ["latte"]},
+          %{"protein" => nil},
+          %{"nutrition_basis" => "serving"},
+          %{"nutrition_basis" => "100ml"},
+          %{"receipt_confirmation" => true}
+        ] do
+      assert PublicProduct.assess(Map.merge(sugar(), change)).stage == :review
+    end
+  end
+
+  test "source-only identities stay distinct and never substitute for a malformed GTIN" do
+    row = Map.merge(sugar(), %{"barcode" => nil, "external_id" => 42, "dataset" => "one"})
+    assert %{stage: :classified, food: first} = PublicProduct.assess(row)
+
+    assert %{stage: :classified, food: second} =
+             PublicProduct.assess(Map.put(row, "dataset", "two"))
+
+    assert first["barcode"] == nil
+    assert first["id"] != second["id"]
+    assert first["roles"] == second["roles"]
+    assert :identity in PublicProduct.assess(Map.put(row, "barcode", "12345671")).reasons
+    assert :identity in PublicProduct.assess(Map.delete(row, "dataset")).reasons
+  end
+
+  test "a missing nutrition panel does not turn a single food into an unknown ingredient" do
+    row = Map.drop(sugar(), ~w(kcal carbs fat protein))
+    assert %{stage: :review, reasons: [:nutrition], food: food} = PublicProduct.assess(row)
+    assert food["evidence"] == "single"
+    assert is_nil(food["fat"])
+  end
+
+  test "offers keep provenance, precision and the distinction between absent, free and unavailable" do
+    one = PublicProduct.assess(sugar())
+    assert one.observation["offers"] == []
+
+    offers = [
+      %{
+        "store" => "A",
+        "geographic_context" => "Nord",
+        "collection_date" => "2026-01-10",
+        "price" => "1.20",
+        "unit_price" => "2.405",
+        "price_unit" => "kg",
+        "out_of_stock" => false
+      },
+      %{"store" => "B", "price" => 0, "list_price" => 2, "promotion" => "omaggio"},
+      %{"store" => "A", "price" => -1, "out_of_stock" => true}
+    ]
+
+    many =
+      PublicProduct.assess(
+        Map.merge(sugar(), %{
+          "offers" => offers,
+          "currency" => "EUR",
+          "external_id" => "x1",
+          "dataset" => "A",
+          "private_note" => "ignore"
+        })
+      )
+
+    assert many.food == one.food
+    assert %{"external_id" => "x1", "offers" => [a, b, c]} = many.observation
+    assert a == Map.put(hd(offers), "currency", "EUR")
+    assert b["price"] == "0" and b["list_price"] == "2"
+    assert c["out_of_stock"] and not Map.has_key?(c, "price")
+    refute Map.has_key?(many.observation, "private_note")
+
+    assert [%{"price" => "1.49"}] =
+             PublicProduct.assess(Map.put(sugar(), "price", 1.49)).observation["offers"]
+  end
+
+  test "an unseen branded public label and a second source give the same culinary decision and a real dish" do
+    first = sample()
+
+    second =
+      sample(%{
+        "name" => "Cavatelli di semola di grano duro",
+        "brand" => "",
+        "source" => "https://other.example.test/pasta",
+        "barcode" => "12345670"
+      })
+
+    for f <- [first, second] do
+      assert %{stage: :classified, food: food} = PublicProduct.assess(f)
+      assert food["name"] == f["name"]
+      assert food["ingredients"] == f["ingredients"]
+      refute Map.has_key?(food, "off_categories")
+      assert %{eligible: true, role: :fresh_pasta} = Bands.info(food)
+      assert MenuForms.apply_to(food) == food
+      id = food["id"]
+      day = ~D[2027-01-11]
+      foods = Map.put(Kitchen.catalog("catalog"), id, food)
+      kitchen = Kitchens.planned(Kitchen.initial(), %{"stores" => [], "favour" => []}, day)
+
+      ideas =
+        Kitchen.ideas(kitchen, "2027-01-11", "0-dinner", foods, Kitchen.catalog("recipes"), day,
+          with: [MapSet.new([id])],
+          same: true,
+          minutes: :any,
+          count: 10
+        )
+
+      assert Enum.any?(ideas, fn idea ->
+               q = Kitchen.items(idea.meal, %{idea.recipe["id"] => idea.recipe})[id]
+               is_number(q) and q > 0 and idea.recipe["steps"] != []
+             end)
+
+      refute Map.has_key?(Kitchen.catalog("catalog"), id)
+    end
+  end
+
+  test "only an unambiguous whole title and matching composition establish a single ingredient" do
+    f =
+      sample(%{
+        "name" => "Orto Luna Farina di grano tenero tipo 00 1 kg",
+        "ingredients" => "Può contenere latte",
+        "kcal" => 345,
+        "carbs" => 73
+      })
+
+    assert %{
+             stage: :classified,
+             food: %{"evidence" => "single", "roles" => [["flour", _]]} = food
+           } = PublicProduct.assess(f)
+
+    assert food["ingredients"] == f["ingredients"]
+
+    for change <- [
+          %{"name" => "Preparato con farina di grano tenero"},
+          %{"ingredients" => "Farina e ingrediente misterioso"},
+          %{"kcal" => 60, "carbs" => 3}
+        ] do
+      assert PublicProduct.assess(Map.merge(f, change)).stage == :review
+    end
+  end
+
+  test "aisle, incoming roles, nutrition or a claim cannot override evidence or manual holds" do
+    for {fields, reason} <- [
+          {%{
+             "menus" => ["vegetariano-e-vegano"],
+             "ingredients" => "ingrediente sconosciuto",
+             "roles" => [["tofu", "tofu"]]
+           }, :ingredients},
+          {%{"name" => "Pasta vegana", "ingredients" => "Semola di grano duro, uovo"}, :animal},
+          {%{"allergens" => "Potrebbe contenere: Soia; Contiene: Latte"}, :animal},
+          {%{"allergens" => "Contiene : Uova Potrebbe contenere : Soia"}, :animal},
+          {%{"barcode" => "12345671"}, :identity},
+          {%{"nutrition_issue" => "prepared_basis"}, :nutrition},
+          {%{"name" => "Omogeneizzato di piselli"}, :destination},
+          {%{"fat" => nil}, :nutrition},
+          {%{"id" => "my-a"}, :protected},
+          {%{"manual_only" => true}, :protected}
+        ] do
+      assert %{stage: :review, reasons: reasons, food: f} = PublicProduct.assess(sample(fields))
+      assert reason in reasons
+      assert MenuForms.apply_to(f)["manual_only"]
+    end
+
+    refute PublicProduct.animal_allergen?(
+             "Contiene : Soia Potrebbe contenere : Latte Non contiene : Uova"
+           )
+
+    assert PublicProduct.compatible?(
+             "Ceci, acqua, sale, aromi naturali, E471. Può contenere latte"
+           )
+
+    refute PublicProduct.compatible?("Ceci, acqua, sale, aromi naturali, E471, latte")
+  end
+
+  test "unknown basis is not a missing unit. Gram fallback remains an estimate" do
+    f = sample(%{"unit" => nil})
+    result = PublicProduct.assess(f)
+    assert result.food["estimated"] and result.food["unit"] == "g"
+    refute result.food["pack"]
+
+    assert :nutrition in PublicProduct.assess(Map.put(f, "nutrition_issue", "unknown_basis")).reasons
+  end
+
+  test "an admitted discovery keeps its identity and classification on repeated reads" do
+    f = sample(%{"id" => "source-25", "discovered" => true})
+
+    assert %{"id" => "source-25", "roles" => [["fresh_pasta", _]]} =
+             found = MenuForms.discovered(f)
+
+    assert MenuForms.discovered(found) == found
+
+    for change <- [
+          %{"id" => "my-25"},
+          %{"manual_only" => true},
+          %{"duplicate_of" => "other"},
+          %{"discovered" => false}
+        ] do
+      protected = Map.merge(f, change)
+      assert MenuForms.discovered(protected) == protected
+    end
+  end
+end

@@ -38,7 +38,9 @@ defmodule Dispensa.Discovery.ArchiveRecovery do
     measured = if match?({:ok, _, _}, nutrition), do: elem(nutrition, 1), else: %{}
     unit = photo_unit(photo_unit, label) || unit(raw, label, measured, name || "", text)
     photo = ArchivePhotos.claim(item["code"], raw["last_modified_t"])
-    vegan = vegan(name || "", item["brand"] || label["brand"], texts, raw, words, photo, opts)
+    brand = item["brand"] || label["brand"]
+    vegan = vegan(name || "", brand, texts, raw, words, photo, opts)
+    vegan = single_food(vegan, name, brand, raw, measured, unit)
 
     form =
       if Keyword.get(opts, :form, true),
@@ -94,6 +96,37 @@ defmodule Dispensa.Discovery.ArchiveRecovery do
       {:error, obstacles}
     end
   end
+
+  # A missing panel may be resolved from the full denomination. Never
+  # reinterpret an animal conflict, damaged panel or conflicting translation.
+  defp single_food({:error, reason} = error, name, brand, raw, measured, {:ok, unit, _, _, _})
+       when reason in [:no_ingredients, :only_vegan_tag] and is_binary(name) do
+    card =
+      Map.merge(measured, %{"name" => name, "brand" => brand, "unit" => unit, "ingredients" => ""})
+
+    form = Dispensa.Culinary.Label.staple(card)
+    names = Enum.reject([raw["product_name"], raw["product_name_it"]], &(&1 in [nil, ""]))
+
+    if form != [] and Dispensa.Culinary.Label.single_count?(raw) and
+         not Enum.any?(
+           List.wrap(raw["alerts"]) ++ List.wrap(raw["categories_tags"]),
+           &(&1 in ~w(en:pet-food en:dog-food en:cat-food en:bee-products en:dietary-supplements en:baby-foods en:energy-drinks))
+         ) and
+         not Enum.any?(List.wrap(raw["labels_tags"]), &(&1 in ~w(en:non-vegan en:non-vegetarian))) and
+         Enum.all?(~w(ingredients_text_it ingredients_text), fn key ->
+           Dispensa.Culinary.Label.panel(raw[key] || "") == ""
+         end) and
+         Enum.all?(names, fn n ->
+           Dispensa.Culinary.Label.staple(%{card | "name" => n}) == form
+         end) do
+      {:ok, %{"evidence" => "single"}, [:named_plant],
+       ["Alimento semplice riconosciuto dalla denominazione. " <> no_list()]}
+    else
+      error
+    end
+  end
+
+  defp single_food(result, _, _, _, _, _), do: result
 
   # These rules read or tidy the source. Every other rule keeps the card out
   # of the menus, because part of it is a deduction or an unlisted recipe.
@@ -683,6 +716,7 @@ defmodule Dispensa.Discovery.ArchiveRecovery do
         {:ok, %{"evidence" => "label", "vegan_mark" => mark}, [:vegan_mark], [no_list()]}
 
       (claimed or panels(raw) == []) and names != [""] and
+        Dispensa.Culinary.Label.single_count?(raw) and
           Enum.all?(Enum.reject(names, &(&1 == "")), &ArchivePlants.alone?/1) ->
         {:ok, %{"evidence" => "label"}, [:named_plant],
          ["Alimento di un solo vegetale, riconosciuto dal nome. Lista degli ingredienti assente."]}

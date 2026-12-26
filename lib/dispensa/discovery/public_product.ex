@@ -1,0 +1,183 @@
+defmodule Dispensa.Discovery.PublicProduct do
+  @moduledoc """
+  Common boundary for normalized public observations. Adapters only decode
+  source fields. A listing is neither a declaration of suitability nor a meal.
+  No writes, fuzzy identity matches, or access to personal kitchens.
+  """
+  alias Dispensa.{Barcode, MenuForms}
+  alias Dispensa.Culinary.Label
+  alias Dispensa.Discovery.{ArchiveRecovery, ArchiveRefusals, Observation, Screen}
+
+  @fields ~w(name brand source ingredients allergens unit kcal protein carbs fat store pack requires_cooking unit_inferred estimated nutrition_note)
+  @claim ~r/\b(?:vegan[oaie]?|100\s*%\s*vegetal[ei])\b/iu
+  @negative ~r/\b(?:non|no|not)\s+(?:adatt\w*\s+(?:ai\s+)?)?vegan\w*\b/iu
+  @not_food ~r/\b(?:integrator\w*|supplement\w*|per (?:cani|gatti)|cosmetic\w*|mangim\w*|energy drink|bevanda energetica|prima infanzia|omogeneizzat\w*)\b/iu
+
+  def assess(row) do
+    row |> decide() |> Map.put(:observation, Observation.from(row))
+  end
+
+  defp decide(row) do
+    code = Barcode.normalize(row["barcode"])
+    id = identity(row, code)
+    name = text(row["name"])
+    ingredients = text(row["ingredients"])
+    category = text(row["category"])
+    claim = name =~ @claim and not Regex.match?(@negative, name)
+    source = text(row["source"])
+
+    item =
+      row
+      |> Map.take(@fields)
+      |> Map.merge(Dispensa.Nutrients.personal(row))
+      |> Map.merge(%{
+        "id" => id,
+        "name" => name,
+        "ingredients" => ingredients,
+        "brand" => text(row["brand"]),
+        "source" => source,
+        "barcode" => code,
+        "retail_category" => category,
+        "archive" => true,
+        "manual_only" => true,
+        "public_label" => true,
+        "evidence" => if(claim and ingredients == "", do: "label", else: "ingredients")
+      })
+
+    item = if claim, do: Map.put(item, "vegan_claim", "nome"), else: item
+
+    item =
+      case {item["unit"], row["nutrition_basis"]} do
+        {nil, "100" <> unit} when unit in ["g", "ml"] -> Map.put(item, "unit", unit)
+        _ -> item
+      end
+
+    item =
+      if item["unit"] in [nil, ""] and is_nil(row["nutrition_issue"]) do
+        Map.merge(item, %{
+          "unit" => "g",
+          "unit_inferred" => true,
+          "estimated" => true,
+          "pack" => nil,
+          "nutrition_note" => "Unità della tabella assente, base di 100 g presunta."
+        })
+      else
+        item
+      end
+
+    simple = Label.denomination(item) != nil
+    single = simple and Label.staple(item) != []
+    item = if simple, do: Map.put(item, "evidence", "single"), else: item
+
+    # A name, aisle, merchant or matching GTIN never overrides a contrary panel.
+    issues =
+      for {reason, true} <- [
+            protected:
+              row["receipt_confirmation"] == true or row["manual_only"] == true or
+                row["personal"] == true or
+                String.starts_with?(text(row["id"]), "my-") or row["duplicate_of"] != nil,
+            identity:
+              id == nil or source == "" or name == "" or
+                not is_nil(ArchiveRefusals.reason(code)),
+            destination: name =~ @not_food or category =~ @not_food,
+            animal:
+              row["vegan"] == false or row["verdict"] in ["review", "blocked"] or
+                name =~ @negative or ArchiveRecovery.animal?(ingredients) or
+                Barcode.blocked_name?(item) or
+                animal_allergen?(text(row["allergens"])),
+            ingredients:
+              (simple and not Label.single_count?(row)) or
+                (not is_nil(row["ingredients"]) and not is_binary(row["ingredients"])) or
+                (not is_nil(row["allergens"]) and not is_binary(row["allergens"])) or
+                row["ingredients_checked"] == false or Screen.incomplete_ingredients?(ingredients) or
+                (not simple and not claim and not compatible?(ingredients)),
+            nutrition:
+              (simple and not single) or row["nutrition_issue"] != nil or
+                row["nutrition_checked"] == false or
+                row["nutrition_basis"] not in [nil, "100g", "100ml"] or
+                (row["nutrition_basis"] != nil and
+                   {row["nutrition_basis"], item["unit"]} not in [{"100g", "g"}, {"100ml", "ml"}]) or
+                not (Screen.valid_macros?(item) or MenuForms.resolved_macros?(item)),
+            unit: item["unit"] not in ["g", "ml"],
+            pack: not (is_nil(item["pack"]) or (is_number(item["pack"]) and item["pack"] > 0))
+          ],
+          do: reason
+
+    if issues == [] do
+      MenuForms.decision(item)
+    else
+      # Keep failed observations outside the automatic archive path, even if
+      # the caller subsequently asks for a second classification.
+      %{
+        food: Map.drop(item, ~w(archive public_label)),
+        stage: :review,
+        reasons: issues,
+        route: nil,
+        attempted: []
+      }
+    end
+  end
+
+  # Supplier IDs belong to one dataset. Only an absent GTIN may use this
+  # local reference. A supplied but invalid barcode needs review.
+  defp identity(_row, code) when is_binary(code), do: "public-" <> code
+
+  defp identity(row, nil) do
+    dataset = text(row["dataset"])
+    ref = row["external_id"]
+
+    if row["barcode"] in [nil, ""] and dataset != "" and
+         (is_integer(ref) or text(ref) != "") do
+      "public-ref-" <> Base.url_encode64(Jason.encode!([dataset, to_string(ref)]), padding: false)
+    end
+  end
+
+  defp text(v) when is_binary(v), do: String.trim(v)
+  defp text(_), do: ""
+
+  def animal_allergen?(text) do
+    text
+    |> String.replace(
+      ~r/\b(contiene|potrebbe contenere|può contenere|puo contenere|possono contenere|non contiene|senza|tracce di)\b\s*:?/iu,
+      ";\\1 "
+    )
+    |> String.split(~r/[;\n]/u, trim: true)
+    |> Enum.any?(fn clause ->
+      not Regex.match?(
+        ~r/^\s*(?:potrebbe|può|puo|possono|non contiene|senza|tracce di)\b/iu,
+        clause
+      ) and
+        ArchiveRecovery.animal?(clause)
+    end)
+  end
+
+  def compatible?(text) do
+    not ArchiveRecovery.animal?(text) and compatible_words?(Label.panel(text))
+  end
+
+  # Only remove established neutral ingredients when testing vocabulary.
+  # The entire original panel has already been checked for animal content.
+  defp compatible_words?(text) do
+    reviewed =
+      text
+      |> String.replace(
+        ~r/\b(?:senza glutine|sale marino|acid[oi] (?:ascorbico|citrico)|ascorbato di sodio|cloruro di (?:calcio|magnesio)|solfato di calcio|nigari|coagulant[ei]|lecitin[ae] di (?:soia|girasole)|carbonato di calcio|fosfato tricalcico|gomma di (?:guar|xantano)|stabilizzant[ei]|correttor[ei] di acidità|antiossidant[ei]|agenti lievitanti|emulsionanti|agente coagulante|agente di coagulazione)\b/iu,
+        " "
+      )
+      |> String.replace(
+        ~r/\b(?:italian[oaie]|biologic[oaie]|rimacinat[oa]|semolino|macinat[ao]|tipo|manitoba|decorticata|integrali|fermenti vegetali|fiocchi|fiocco|granella|purea|succo|polpa|fibre? (?:di )?(?:pisello|avena|agrumi)|crusca|glutine di frumento)\b/iu,
+        " "
+      )
+      |> String.replace(
+        ~r/\b(?:arom[ai](?: natural[ei])?|emulsionant[ei]\s*:\s*mono e digliceridi degli acidi grassi)\b/iu,
+        ""
+      )
+      |> String.replace(
+        ~r/\b(?:e[\s-]?(?:300|330|296|202|211|471|472[a-f]?|500|501)|acidificante|correttore di acidità|agente lievitante|antiossidante|emulsionante|stabilizzante)\b/iu,
+        ""
+      )
+      |> String.replace(~r/\b(?:da agricoltura biologica|da coltivazione biologica)\b/iu, "")
+
+    match?({"compatible", _}, Barcode.classify(reviewed))
+  end
+end

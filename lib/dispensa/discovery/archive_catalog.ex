@@ -38,7 +38,12 @@ defmodule Dispensa.Discovery.ArchiveCatalog do
         if Map.has_key?(results, code), do: raise(ArgumentError, "Codice OFF ripetuto: #{code}")
         raw = Map.fetch!(reviews, code)
         shops = Enum.uniq(List.wrap(item["shops"]) ++ Enum.sort(Map.get(stores, code, [])))
-        shops = if length(shops) > 1, do: shops -- ["Altro"], else: shops
+
+        shops =
+          case Enum.reject(shops, &(&1 == "Altro")) do
+            [] -> ["Altro"]
+            found -> found
+          end
 
         result =
           if code in known or ("https://it.openfoodfacts.org/product/" <> code) in known or
@@ -443,10 +448,10 @@ defmodule Dispensa.Discovery.ArchiveCatalog do
     ingredients = item["ingredients"] || ""
 
     unlisted =
-      ingredients == "" and raw["ingredients_n"] in [nil, 1] and
-        raw["unknown_ingredients_n"] in [nil, 0] and
+      ingredients == "" and Dispensa.Culinary.Label.single_count?(raw) and
         raw["ingredients_text"] in [nil, ""] and
-        raw["ingredients_text_it"] in [nil, ""] and "en:vegan" in List.wrap(raw["labels_tags"]) and
+        raw["ingredients_text_it"] in [nil, ""] and
+        ("en:vegan" in List.wrap(raw["labels_tags"]) or Dispensa.Culinary.Label.staple(item) != []) and
         Enum.all?([raw["product_name"], raw["product_name_it"]], &(&1 in [nil, "", item["name"]]))
 
     food =
@@ -476,11 +481,12 @@ defmodule Dispensa.Discovery.ArchiveCatalog do
     declared = "en:vegan" in List.wrap(raw["labels_tags"])
 
     analysed =
-      (Screen.analysed?(raw, ingredients) or reviewed_recipe?(raw, ingredients) or
-         (declared and ingredients != "" and is_integer(raw["ingredients_n"]) and
-            is_integer(raw["unknown_ingredients_n"]) and
-            raw["unknown_ingredients_n"] >= 0 and
-            raw["unknown_ingredients_n"] < raw["ingredients_n"])) and
+      ingredients != "" and
+        (Screen.analysed?(raw, ingredients) or reviewed_recipe?(raw, ingredients) or
+           (declared and ingredients != "" and is_integer(raw["ingredients_n"]) and
+              is_integer(raw["unknown_ingredients_n"]) and
+              raw["unknown_ingredients_n"] >= 0 and
+              raw["unknown_ingredients_n"] < raw["ingredients_n"])) and
         not Regex.match?(
           ~r/^(?:pu[oò] contenere|potrebbe contenere|tracce di|may contain|gluten$|glutine$)|\b(?:valori nutrizionali|nutritional values|dichiarazione nutrizionale|non adatto al consumo a freddo|deve essere (?:accuratamente )?cotto)\b/iu,
           ingredients
@@ -682,7 +688,7 @@ defmodule Dispensa.Discovery.ArchiveCatalog do
 
   defp evidence(f, true, raw) do
     cond do
-      ArchiveForms.single(f) != nil ->
+      ArchiveForms.single(f) != nil or Dispensa.Culinary.Label.staple(f) != [] ->
         Map.put(f, "evidence", "single")
 
       mark = ArchiveForms.mark(raw["labels_tags"]) ->
@@ -810,8 +816,16 @@ defmodule Dispensa.Discovery.ArchiveCatalog do
             role(f, role, label)
 
           nil ->
-            {role, label} = ArchiveForms.labelled(f)
-            or_by_hand(role(f, role, label))
+            case ArchiveForms.labelled(f) do
+              {role, label} ->
+                or_by_hand(role(f, role, label))
+
+              nil ->
+                case Dispensa.MenuForms.decision(Map.put(f, "manual_only", true)) do
+                  %{stage: :classified, food: food} -> {:ok, food}
+                  _ -> {:form, :no_role}
+                end
+            end
         end
 
       text == "" ->
