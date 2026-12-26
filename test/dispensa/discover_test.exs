@@ -430,7 +430,9 @@ defmodule Dispensa.DiscoverTest do
 
       foods =
         c.foods
-        |> Map.filter(fn {id, food} -> food["store"] == "Base" or id in ids end)
+        |> Map.filter(fn {id, food} ->
+          (food["store"] == "Base" and food["archive"] != true) or id in ids
+        end)
         |> Map.new(fn
           {id, %{"store" => "Base"} = food} -> {id, food}
           {id, food} -> {id, Map.merge(food, %{"store" => "Lidl", "also_at" => %{}})}
