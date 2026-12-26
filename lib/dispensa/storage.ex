@@ -16,6 +16,8 @@ defmodule Dispensa.Storage do
   }
 
   @frozen ~r/(?<!non )\b(surgelat\w*|congelat\w*|surgel[ée]\w*)/iu
+  @sold_frozen ~r/(?<!non )\bsurgel(at|é)\w*/iu
+  @possible ~r/\b(può|puo'|possono|possibile|potete|puoi|adatt[oiae])\b/iu
   @containers ~r/\bfuori[\s_-]frigo\b|\bin[\s_-](lattina|vetro|scatola)\b|\blattine\b|\bbarattolo\b|\bvaso[\s_-]vetro\b|\bpouch\b/iu
   # A jar of yogurt or a fresh product in glass waits in the fridge.
   @chilled_name ~r/yogurt|\btofu\b|\bfresc[oaie]\b|gelato/iu
@@ -118,10 +120,23 @@ defmodule Dispensa.Storage do
   defp agree(_, _), do: nil
 
   defp named_frozen?(food) do
-    Enum.any?(~w(name nutrition_note label_instructions), fn key ->
-      Regex.match?(@frozen, to_string(food[key]))
-    end) and not Regex.match?(@not_frozen, to_string(food["name"]))
+    name = to_string(food["name"])
+
+    (Regex.match?(@frozen, name) or sold_frozen?(food)) and not Regex.match?(@not_frozen, name)
   end
+
+  # In a note only «surgelato» speaks of the product as it is sold: «può essere
+  # congelato» is for later, and a pack kept in the fridge is not frozen.
+  defp sold_frozen?(food) do
+    text = Enum.map_join(~w(nutrition_note label_instructions), "\n", &to_string(food[&1]))
+
+    statement(text) != :fridge and
+      Enum.any?(sentences(text), fn sentence ->
+        Regex.match?(@sold_frozen, sentence) and not Regex.match?(@possible, sentence)
+      end)
+  end
+
+  defp sentences(text), do: String.split(text, ~r/\.(?!\d)|[;!\n]/u)
 
   defp said(food) do
     value =
@@ -136,7 +151,7 @@ defmodule Dispensa.Storage do
   # A conservation text. "Room temperature or fridge" is a shelf product.
   defp statement(text) do
     found =
-      for sentence <- String.split(text, ~r/\.(?!\d)|[;!\n]/u),
+      for sentence <- sentences(text),
           Regex.match?(@keeping, sentence),
           not Regex.match?(@afterwards, sentence) do
         cond do

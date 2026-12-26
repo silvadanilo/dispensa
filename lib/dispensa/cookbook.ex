@@ -317,7 +317,8 @@ defmodule Dispensa.Cookbook do
     listed = for %{"food" => id} <- body["list"] || [], into: %{}, do: {id, @plenty}
     stock = Map.merge(stock, listed)
     kitchen = kitchen(body, foods, stock)
-    choices = choices(body, foods, stock)
+    # What a taste rules out at every meal is not worth buying.
+    choices = choices(body, foods, stock, Rules.barred(body, foods, {today, nil}))
     shelf = Shelf.index(foods, stored().needs)
 
     all()

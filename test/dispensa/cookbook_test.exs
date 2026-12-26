@@ -367,6 +367,9 @@ defmodule Dispensa.CookbookTest do
 
     avoid = %{"plan" => %{"avoid" => ["funghi"]}}
     refute Map.has_key?(opened(unlocks(c, stock, avoid)), "funghi")
+
+    {:ok, tastes} = Dispensa.Rules.add(%{}, %{"about" => "legumi", "feel" => "never"}, @today)
+    assert Map.keys(opened(unlocks(c, stock, tastes))) == ["funghi"]
   end
 
   test "recipes with more to check weigh less, and three foods at most", c do

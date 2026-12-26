@@ -28,6 +28,15 @@ defmodule Dispensa.StorageTest do
     assert Storage.of(food("Sugo", %{"ingredients" => shelf})) == :ambient
   end
 
+  test "what can be frozen later is not sold frozen" do
+    of = &Storage.of(food("Pane fresco", %{"label_instructions" => &1}))
+
+    assert of.("Conservare in frigorifero. Il prodotto può essere congelato.") == :fridge
+    assert of.("Il prodotto può essere surgelato in casa.") == nil
+    assert of.("Conservare in frigorifero. Ottimo anche surgelato.") == :fridge
+    assert of.("Prodotto surgelato, 5 minuti in padella.") == :frozen
+  end
+
   test "categories count only where they have one reading and agree with the card" do
     tags = fn name, list -> Storage.of(food(name, %{"off_categories" => list})) end
 

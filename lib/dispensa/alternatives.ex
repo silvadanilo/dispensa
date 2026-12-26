@@ -19,7 +19,7 @@ defmodule Dispensa.Alternatives do
   An answered product is not offered again for half a year: `body["alternatives"]`.
   """
   alias Dispensa.{Bands, Equivalents, Finder, Functions, Kitchen, Plan, Planner}
-  alias Dispensa.{Shelf, Storage, Stores, Swaps}
+  alias Dispensa.{Rules, Shelf, Storage, Stores, Swaps}
   alias Dispensa.Discovery.{Ranking, Screen}
 
   @window 42
@@ -214,7 +214,11 @@ defmodule Dispensa.Alternatives do
             Enum.map(rows, & &1.id) ++
             for(%{"food" => id} <- body["list"] || [], do: id)
         ),
-      avoided: Plan.containing(foods, body["plan"]["avoid"]),
+      avoided:
+        MapSet.union(
+          MapSet.new(Plan.containing(foods, body["plan"]["avoid"])),
+          Rules.barred(body, foods, {today, nil})
+        ),
       by_role: Enum.group_by(index, fn {_, info} -> role(info) end, &elem(&1, 0))
     }
   end

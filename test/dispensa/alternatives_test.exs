@@ -135,6 +135,20 @@ defmodule Dispensa.AlternativesTest do
     refute offer.(kitchen_body(%{"list" => [%{"food" => "ceci"}]}), foods)
   end
 
+  test "a food refused or paused in the tastes is not offered", c do
+    old = "tg-valfrutta-ceci-al-vapore-tre-lattine"
+    foods = Map.new([old, "ceci"], &{&1, Map.put(c.foods[&1], "storage", "ambient")})
+    rule = &Dispensa.Rules.add(eaten(kitchen_body(), [old]), &1, @today)
+
+    for attrs <- [%{"feel" => "never"}, %{"feel" => "pause", "days" => 14}] do
+      {:ok, body} = rule.(Map.put(attrs, "about", "legumi"))
+      assert weekly(body, foods) == nil
+    end
+
+    {:ok, only_lunch} = rule.(%{"about" => "legumi", "feel" => "never", "slot" => "lunch"})
+    assert weekly(only_lunch, foods)
+  end
+
   test "a protein food that loses much protein is not better", c do
     weak = update_in(c.foods["ceci"], &Map.merge(&1, %{"protein" => 4.0, "fiber" => 12}))
     old = "tg-valfrutta-ceci-al-vapore-tre-lattine"
