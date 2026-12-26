@@ -5,7 +5,7 @@ defmodule Dispensa.Bands do
   pieces by band, the pantry and the shopping list are grouped the same way.
 
   Everything is derived from the culinary role of the product, so a new
-  catalogue entry needs no extra data. Personal foods without a recognised
+  catalogue entry needs no extra data. Foods without a recognised
   role fall back to their name and macros: this only decides where they are
   shown, never whether they can be suggested.
   """
@@ -73,6 +73,14 @@ defmodule Dispensa.Bands do
   @fruit ~w(banana fruit fresh_fruit puree)a
 
   @names [
+    # Match the product itself, not just a flavour ("pane all'aglio",
+    # "proteine al caffè"). Dry powder macros rarely reflect a serving.
+    {~r/^(?:crema (?:di |all['’])?)?aglio\b/iu, "T"},
+    {~r/^cacao(?:$|\s+(?:zuccherato|amaro|magro|solubile|in polvere|in scaglie|crudo|100)\b)/iu,
+     "T"},
+    {~r/^(?:orzo (?:e|&) )?(?:caff[eèé]|coffee|kaffee)\b/iu, "C"},
+    {~r/^(?:lotus )?biscoff (?:creamy|crunchy|spread)\b/iu, "T"},
+    {~r/^(?:lotus )?biscoff\b/iu, "C"},
     {~r/\b(latte|yogurt|kefir|budino|birra|vino|succo|bibita|gelato|biscott|merend|cornett|snack|barrett|cracker)/iu,
      "C"},
     {~r/\b(pollo|tacchino|manzo|vitello|maiale|prosciutto|bresaola|tonno|salmone|merluzzo|pesce|gamber|uov[ao]|formaggi|mozzarella|ricotta|parmigiano|grana|skyr)/iu,

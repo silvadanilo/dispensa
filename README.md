@@ -120,6 +120,8 @@ Guardare un prodotto non cambia nulla. **Lo prendo** lo mette nel carrello della
 
 ## Prodotti e voti
 
+Per le schede senza un ruolo in ricetta, Dispensa prova a riconoscere il prodotto dal nome prima di usare i valori per 100 g. Aglio, cacao in polvere e crema Biscoff rientrano nei **Tocchi**, caffè solubile e biscotti Biscoff in **Colazione e spuntini**. Il raggruppamento non abilita le proposte automatiche.
+
 **Quale marca scegliere.** Per proporre un piatto, Dispensa distingue la variante in cucina dalla confezione. Per esempio, confronta tra loro gli hummus classici, tenendo separati quelli alla barbabietola, piccanti o con avocado. Anche il tofu naturale e quello affumicato sono distinti. La classificazione usa ruolo, dicitura culinaria, unità e, per alcune varianti, il nome. Può non riconoscere una ricetta particolare riportata solo negli ingredienti.
 
 Tra alternative compatibili contano prima scorte, scadenze, voti, negozi e vincoli del piano. Anche senza budget, quando ci sono scontrini collegati la scelta considera il prezzo medio pagato al kg o al litro, sconti inclusi. Il prezzo ignoto non vale zero. Con un budget resta importante la spesa per confezioni intere. La settimana precedente indica un'abitudine, senza assegnare un voto: a parità di priorità il prodotto abituale può cedere il posto a uno che costa almeno il 15% in meno o ha almeno il 15% di kcal in meno per 100 g/ml senza un rincaro noto. Il 15% è una soglia iniziale, non un obiettivo nutrizionale. Quando entrambi hanno una stima di Sol si richiedono anche appetibilità e praticità almeno pari. Un cambio esplicito, un piatto votato o le quantità disponibili possono richiedere un'altra confezione.
