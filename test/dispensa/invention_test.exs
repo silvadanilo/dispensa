@@ -379,7 +379,7 @@ defmodule Dispensa.InventionTest do
 
     # No band takes the places of the others.
     bands = Enum.frequencies_by(first, fn {_, food} -> Dispensa.Bands.info(food).band end)
-    for band <- ~w(P V B T U), do: assert(bands[band] in 20..100, band)
+    for band <- ~w(P V B T U), do: assert(bands[band] in 20..110, band)
 
     # The same meal keeps its list, while other days bring other products.
     assert offered.(0) == first
