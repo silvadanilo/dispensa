@@ -541,9 +541,9 @@ defmodule Dispensa.Plates do
       case by["B"] do
         base
         when not is_map_key(by, "U") and is_tuple(protein) and elem(touch, 0) == "avocado" and
-               elem(greens, 0) in ["insalata", "pomodorini"] ->
+               is_tuple(greens) ->
           if first && side_role?(elem(first, 1).role) do
-            tomato = if elem(greens, 0) == "pomodorini", do: name(greens)
+            tomato = if elem(greens, 0) != "insalata", do: name(greens)
             salad = join([name(protein), "avocado", tomato] ++ others)
             with_side("insalata di " <> salad, [name(base)])
           else

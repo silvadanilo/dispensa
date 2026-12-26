@@ -127,6 +127,7 @@ defmodule Dispensa.Breakfasts do
     {"breakfast", "gallette", 4, cakes: 30, cream: 20, jam: 20, yogurt: 125},
     {"breakfast", "pane-salato", 5, bread: 80, hummus: 60, tomato: 120},
     {"breakfast", "pane-avocado", 5, bread: 80, avocado: 65, tomato: 100},
+    {"breakfast", "avocado-toast", 5, bread: 80, avocado: 65, banana_pulp: 100, drink: 200},
     {"breakfast", "mini-cake", 12, mini_cake: 75, drink: 200},
     {"snack", "frutta-secca", 1, fruit: 150, nuts: 20},
     {"snack", "purea", 1, puree: 100, nuts: 20},
@@ -957,6 +958,16 @@ defmodule Dispensa.Breakfasts do
        "Tosta il pane. Lava l’avocado e i pomodori.",
        "Apri l’avocado, togli il nocciolo e pesa la polpa. Schiacciala con una forchetta.",
        "Spalma la polpa sul pane e aggiungi i pomodori a fettine."
+     ]}
+  end
+
+  defp write("avocado-toast", p) do
+    {"avocado toast con banana",
+     [
+       "Tosta il pane.",
+       "Apri l’avocado, togli il nocciolo e pesa la polpa. Schiacciala con una forchetta e qualche goccia di limone.",
+       "Spalma la polpa sul pane e copri con la banana a fettine. Se ti piace, aggiungi un pizzico di cannella.",
+       "Accompagna con un bicchiere di #{p.drink}."
      ]}
   end
 

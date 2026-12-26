@@ -926,7 +926,7 @@ defmodule Dispensa.Discovery.ArchiveCatalogTest do
     assert toast.recipe["items"][avo] == 65
     assert Enum.join(toast.recipe["steps"]) =~ "pesa la polpa"
     ideas = Offers.find(body, day, "lunch", foods, recipes, day, %{ask | with: [avo, beans]})
-    assert salad = Enum.find(ideas.shop, &(&1.recipe["name"] =~ "Insalata di ceci e avocado"))
+    assert salad = Enum.find(ideas.shop, &(&1.recipe["name"] =~ ~r"Insalata di ceci.* avocado"))
     assert salad.meal["items"][avo] in 50..80
     assert Enum.join(salad.recipe["steps"]) =~ "Sgocciola"
     meals = %{"0-lunch" => salad.meal}

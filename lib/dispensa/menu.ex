@@ -1076,9 +1076,13 @@ defmodule Dispensa.Menu do
   # Most people have a sweet breakfast here. A savoury one, such as scrambled
   # tofu, is proposed often only to those who asked for it.
   @savoury ~w(tofu smoked_tofu herb_tofu ready_tofu tempeh slices hummus legume pulse edamame
-              tomato salad leaves savory_spread pesto olives sundried_tomato avocado)a
+              tomato salad leaves savory_spread pesto olives sundried_tomato)a
   defp out_of_style?(ctx, r) do
-    savoury = Enum.any?(r["items"], fn {id, _} -> ctx.info[id].role in @savoury end)
+    roles = for {id, _} <- r["items"], do: ctx.info[id].role
+    # An avocado goes both ways: with a banana on the toast it is a sweet breakfast.
+    savoury =
+      Enum.any?(roles, &(&1 in @savoury)) or
+        (:avocado in roles and not Enum.any?(roles, &(&1 in [:banana, :fruit, :fresh_fruit])))
 
     r["slots"] == ["breakfast"] and
       ((ctx.opts.breakfast == "dolce" and savoury) or

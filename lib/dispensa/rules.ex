@@ -365,10 +365,12 @@ defmodule Dispensa.Rules do
           do: m
   end
 
+  # With another brand on the plate it is still the dish that was refused.
   defp dish?(%{"about" => "dish:" <> id} = rule, recipe, items) do
     template = recipe["original_id"] || recipe["id"]
 
-    (is_binary(template) and Habits.dish(recipe, template) == id) or
+    (is_binary(rule["name"]) and rule["name"] == recipe["name"]) or
+      (is_binary(template) and Habits.dish(recipe, template) == id) or
       foods?(rule, Map.keys(items))
   end
 

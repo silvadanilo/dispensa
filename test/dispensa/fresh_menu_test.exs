@@ -28,6 +28,21 @@ defmodule Dispensa.FreshMenuTest do
     assert length(found) >= 2
   end
 
+  test "avocado toast is a sweet breakfast with a banana, a savoury one with tomatoes", c do
+    asked = %{
+      must: [MapSet.new(["fr-avocado"])],
+      requested: [{0, "breakfast"}],
+      stores: %{"preferred" => ["Esselunga"], "strict" => true}
+    }
+
+    found = Dispensa.Breakfasts.complete(%{}, c.foods, asked)
+    names = for {_, %{"template" => "colazione-avocado-toast"} = r} <- found, do: r["name"]
+    assert "Avocado toast con banana" in names
+
+    toast = Enum.find(Dispensa.Ideas.all(), &(&1["id"] =~ "avocado-toast-pomodorini-tofu"))
+    assert "pomodorini" in Enum.map(toast["items"], & &1["id"])
+  end
+
   test "what is sold loose is told from packs, tins and frozen food", c do
     loose = fn id -> Season.loose?(c.foods[id], Bands.info(c.foods[id])) end
 
