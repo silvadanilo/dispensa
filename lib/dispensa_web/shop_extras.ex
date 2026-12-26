@@ -36,7 +36,7 @@ defmodule DispensaWeb.ShopExtras do
         <p :if={@offer.losses != []}>
           In cambio: {changes(@offer.losses, @foods[@offer.new]["unit"])}.
         </p>
-        <p :if={@offer.dish}>Puoi usarla in: {@offer.dish}.</p>
+        <p :if={@offer.dish}>Per esempio in: {@offer.dish}.</p>
       <% else %>
         <p><b>Lo scambio della settimana</b></p>
         <h2>{swap_title(@offer, @foods)}</h2>
@@ -115,9 +115,12 @@ defmodule DispensaWeb.ShopExtras do
   defp origin(food, preferred) do
     shop = Stores.shop(food, preferred)
     shops = if shop in [nil, "Altro"], do: [], else: [shop_name(shop)]
-    frozen = if Dispensa.Storage.of(food) == :frozen, do: ["surgelato"], else: []
-    Enum.join(brand_and_shops(food["brand"], shops) ++ frozen, ", ")
+    Enum.join(brand_and_shops(food["brand"], shops) ++ kept(Dispensa.Storage.of(food)), ", ")
   end
+
+  defp kept(:frozen), do: ["surgelato"]
+  defp kept(:fridge), do: ["si conserva in frigo"]
+  defp kept(_), do: []
 
   # «Sale da 0,61 a 0,37 g, fibre da 0,7 a 3 g per 100 g.»
   defp sentence(values, unit) do

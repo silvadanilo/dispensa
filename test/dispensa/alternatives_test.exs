@@ -88,11 +88,11 @@ defmodule Dispensa.AlternativesTest do
 
   # ----------------------------------------------------------------- rules
 
-  test "without a known and equal way of keeping there is no substitution", c do
+  test "frozen never replaces ready, a carton and a fresh soup are alike", c do
     old = "tg-valfrutta-vellutata-zucca"
     new = "off-8002330030766"
-    assert pair(c, old, new, nil) == nil
-    assert pair(c, old, new, "fridge", "ambient") == nil
+    assert pair(c, old, new, "ambient", "frozen") == nil
+    assert %{kind: :better} = pair(c, old, new, "ambient", "fridge")
   end
 
   test "dressed and plain, cream and pieces, much salt: not the same", c do
@@ -139,6 +139,39 @@ defmodule Dispensa.AlternativesTest do
     weak = update_in(c.foods["ceci"], &Map.merge(&1, %{"protein" => 4.0, "fiber" => 12}))
     old = "tg-valfrutta-ceci-al-vapore-tre-lattine"
     assert pair(weak, old, "ceci", "ambient") == nil
+  end
+
+  test "fiber is kept, and fewer calories alone are not a gain", c do
+    old = "tg-valfrutta-ceci-al-vapore-tre-lattine"
+
+    for change <- [%{"fiber" => 3.0, "protein" => 14}, %{"kcal" => 60, "fiber" => 5.5}] do
+      other = Map.merge(c.foods["ceci"], Map.merge(%{"salt" => 0.9, "protein" => 7}, change))
+      assert pair(put_in(c.foods["ceci"], other), old, "ceci", "ambient") == nil
+    end
+  end
+
+  test "a light soup is not changed for a whole meal", c do
+    old = "tg-valfrutta-vellutata-zucca"
+    new = "off-8002330030766"
+    assert pair(c, old, new, "fridge")
+    rich = put_in(c.foods[new]["kcal"], 120)
+    assert pair(rich, old, new, "fridge") == nil
+  end
+
+  test "chocolate, nuts and flours have no better label", c do
+    index = Dispensa.Bands.index(c.foods)
+    shops = Map.filter(c.foods, fn {_, f} -> Dispensa.Stores.preferred?(f, @shops) end)
+
+    for role <- ~w(chocolate nuts flour rice)a do
+      ids = for {id, _} <- shops, index[id].role == role, do: id
+      assert ids != []
+      assert weekly(eaten(kitchen_body(), Enum.take(Enum.sort(ids), 3)), shops) == nil
+    end
+  end
+
+  test "peas are no change for a vegetable", c do
+    foods = Map.take(c.foods, ["tg-ortonuovo-carciofi-trifolati", "off-20009816"])
+    assert weekly(eaten(kitchen_body(), ["tg-ortonuovo-carciofi-trifolati"]), foods) == nil
   end
 
   test "who only eats fresh vegetables gets no ready one", c do

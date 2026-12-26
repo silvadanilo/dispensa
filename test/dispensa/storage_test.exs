@@ -44,6 +44,18 @@ defmodule Dispensa.StorageTest do
     assert tags.("Lenticchie surgelate", ["en:canned-foods"]) == :frozen
   end
 
+  test "the role says it only where the card is silent" do
+    assert Storage.of(food("Spaghetti"), :pasta) == :ambient
+    assert Storage.of(food("Pasta fresca"), :pasta) == nil
+    assert Storage.of(food("Ceci"), :legume) == nil
+    assert Storage.of(food("Ceci, sgocciolati"), :legume) == :ambient
+    assert Storage.of(food("Ceci surgelati", %{"drained_g" => 240}), :legume) == :frozen
+    assert Storage.of(food("Vellutata"), :ready_soup) == nil
+
+    assert Storage.label(food("Spaghetti"), :pasta) ==
+             Storage.label(food("Lenticchie in lattina"))
+  end
+
   test "one response of Open Food Facts" do
     assert Storage.from_off(%{"categories_tags" => ["en:frozen-foods"]}) == "frozen"
     assert Storage.from_off(%{"packaging_tags" => ["en:can"]}) == "ambient"

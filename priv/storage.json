@@ -814,17 +814,58 @@
     "8032804432024": "ambient",
     "8032817246526": "ambient",
     "8032817247042": "ambient",
+    "8032974016727": "ambient",
+    "8033256001417": "frozen",
+    "80333494": "ambient",
     "8033406261623": "ambient",
     "8033520501810": "ambient",
+    "8033520528015": "fridge",
     "8033520532777": "ambient",
+    "8033520553918": "fridge",
     "8033757110168": "ambient",
+    "8033837720027": "ambient",
+    "8033866855417": "ambient",
+    "8033874028889": "ambient",
+    "8033874813331": "ambient",
+    "8033954556790": "frozen",
+    "8034105512054": "frozen",
+    "8050515302016": "frozen",
+    "8050515302344": "frozen",
+    "8051770851745": "ambient",
+    "8052575092029": "ambient",
+    "8052789530393": "frozen",
+    "8052789530430": "frozen",
+    "8052789530553": "frozen",
+    "8052789530775": "frozen",
+    "8052789530973": "frozen",
+    "8052789531659": "frozen",
+    "8052789531901": "frozen",
+    "8052789531949": "frozen",
+    "8052789532304": "frozen",
+    "8053178700298": "ambient",
     "8053288070014": "ambient",
+    "8055118480949": "fridge",
+    "8055118486125": "fridge",
+    "8056151920157": "frozen",
+    "8056324086390": "ambient",
+    "8056324087182": "frozen",
+    "8056446330005": "fridge",
+    "8057018222650": "frozen",
+    "8057018223589": "frozen",
     "8057018225637": "frozen",
+    "8057733610039": "ambient",
+    "8057733610770": "ambient",
     "8057829684401": "ambient",
     "8058269192136": "ambient",
+    "8058269583880": "fridge",
+    "8058341340042": "ambient",
     "8059020861346": "ambient",
     "80607090": "ambient",
     "80679387": "ambient",
+    "8068080645056": "ambient",
+    "8076800315264": "ambient",
+    "8076800315479": "ambient",
+    "8076809579667": "ambient",
     "80785385": "ambient",
     "80850724": "ambient",
     "80850762": "ambient",
@@ -832,16 +873,791 @@
     "80854821": "ambient",
     "80943945": "ambient",
     "80969990": "ambient",
+    "8410100084954": "ambient",
+    "8410525257315": "ambient",
     "8606018610969": "frozen",
+    "8699073293284": "ambient",
+    "8710147568630": "fridge",
     "8710438127294": "frozen",
     "8711200317080": "ambient",
     "9001442223560": "frozen"
   },
   "reviewed": {
-    "tg-dimmidisi-zuppa-alla-toscana-monoporzione": {"source":"https://www.dimmidisi.it/faq/","storage":"fridge"},
-    "tg-valfrutta-fagioli-bianchi-di-spagna": {"source":"https://www.valfrutta.it/en/prodotti/prodotti-confezionati/verdure-legumi/classici/","storage":"ambient"},
-    "tg-zerbinati-pasta-e-fagioli": {"source":"https://ilfattoalimentare.it/zuppe-fresche-italia-analisi-prezzi-ingredienti-valori-nutrizionali.html","storage":"fridge"},
-    "tg-zerbinati-pasta-e-lenticchie": {"source":"https://ilfattoalimentare.it/zuppe-fresche-italia-analisi-prezzi-ingredienti-valori-nutrizionali.html","storage":"fridge"},
-    "zuppa-lenticchie": {"source":"https://ilfattoalimentare.it/zuppe-fresche-italia-analisi-prezzi-ingredienti-valori-nutrizionali.html","storage":"fridge"}
+    "ceci-pronti": {
+      "storage": "ambient",
+      "source": "https://www-qas.cosicomodo.it/emisfero/vicenza/Pure-e-altri-preparati/pedon-I-Pronti-Ceci-250-g/p/8008703157948"
+    },
+    "cf-8005110000188": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/8005110000188"
+    },
+    "cf-8005110172052": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/8005110172052"
+    },
+    "cf-8005110172182": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/8005110172182"
+    },
+    "cf-8015944009554": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8015944009554"
+    },
+    "es-109188": {
+      "storage": "ambient",
+      "source": "https://www-qas.cosicomodo.it/emisfero/vicenza/Pure-e-altri-preparati/pedon-I-Pronti-Ceci-250-g/p/8008703157948"
+    },
+    "es-403043": {
+      "storage": "ambient",
+      "source": "https://www-qas.cosicomodo.it/emisfero/vicenza/Pure-e-altri-preparati/pedon-I-Pronti-Ceci-250-g/p/8008703157948"
+    },
+    "es-755628": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330003937"
+    },
+    "es-755633": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330030773"
+    },
+    "es-755638": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330003845"
+    },
+    "es-755669": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330003920"
+    },
+    "ld-crema-ceci": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/20849085"
+    },
+    "ld-insalata-nero": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/4056489730200"
+    },
+    "ld-lenticchie-couscous": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/4056489730200"
+    },
+    "ld-zuppa-cannellini": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/4056489099192"
+    },
+    "ld-zuppa-con-lenticchie": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/4056489099130"
+    },
+    "ld-zuppa-orzo": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/20849085"
+    },
+    "lenticchie": {
+      "storage": "ambient",
+      "source": "https://www-qas.cosicomodo.it/emisfero/vicenza/Pure-e-altri-preparati/pedon-I-Pronti-Ceci-250-g/p/8008703157948"
+    },
+    "off-01581454": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/01581454"
+    },
+    "off-0520000295676": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/0520000295676"
+    },
+    "off-13508654": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/13508654"
+    },
+    "off-17752275": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/17752275"
+    },
+    "off-20009809": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/20009809"
+    },
+    "off-20047368": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/20047368"
+    },
+    "off-20047412": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/20047412"
+    },
+    "off-20047436": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/20047436"
+    },
+    "off-20047467": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/20047467"
+    },
+    "off-20047504": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/20047504"
+    },
+    "off-20300623": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/20300623"
+    },
+    "off-20810405": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/20810405"
+    },
+    "off-20848927": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/20848927"
+    },
+    "off-20849085": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/20849085"
+    },
+    "off-2086360001787": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/2086360001787"
+    },
+    "off-20968946": {
+      "storage": "frozen",
+      "source": "https://it.openfoodfacts.org/product/20968946"
+    },
+    "off-4056289451893": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/4056289451893"
+    },
+    "off-4056489068198": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/4056489068198"
+    },
+    "off-4056489068204": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/4056489068204"
+    },
+    "off-4056489099130": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/4056489099130"
+    },
+    "off-4056489099192": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/4056489099192"
+    },
+    "off-4056489172390": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/4056489172390"
+    },
+    "off-4056489230403": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/4056489230403"
+    },
+    "off-4056489441281": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/4056489441281"
+    },
+    "off-4056489469070": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/4056489469070"
+    },
+    "off-4056489469506": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/4056489469506"
+    },
+    "off-4056489471158": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/4056489471158"
+    },
+    "off-4056489490814": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/4056489490814"
+    },
+    "off-4056489524199": {
+      "storage": "frozen",
+      "source": "https://it.openfoodfacts.org/product/4056489524199"
+    },
+    "off-4056489529743": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/4056489529743"
+    },
+    "off-4056489545798": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/4056489545798"
+    },
+    "off-4056489550389": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/4056489550389"
+    },
+    "off-4056489720492": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/4056489720492"
+    },
+    "off-4056489730200": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/4056489730200"
+    },
+    "off-4058094300564": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/4058094300564"
+    },
+    "off-4335619028708": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/4335619028708"
+    },
+    "off-4335619087378": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/4335619087378"
+    },
+    "off-4335619111950": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/4335619111950"
+    },
+    "off-4335619145306": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/4335619145306"
+    },
+    "off-4335619145313": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/4335619145313"
+    },
+    "off-4335619145337": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/4335619145337"
+    },
+    "off-4335619145887": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/4335619145887"
+    },
+    "off-4335619146693": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/4335619146693"
+    },
+    "off-4335619450745": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/4335619450745"
+    },
+    "off-4335619450776": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/4335619450776"
+    },
+    "off-4335619451780": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/4335619451780"
+    },
+    "off-5043648172390": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/5043648172390"
+    },
+    "off-7018792957702": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/7018792957702"
+    },
+    "off-8001440001383": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/8001440001383"
+    },
+    "off-8001440010019": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/8001440010019"
+    },
+    "off-8002170406202": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/8002170406202"
+    },
+    "off-8002330003289": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330003289"
+    },
+    "off-8002330003432": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330003432"
+    },
+    "off-8002330003814": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330003814"
+    },
+    "off-8002330003821": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330003821"
+    },
+    "off-8002330003838": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330003838"
+    },
+    "off-8002330003845": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330003845"
+    },
+    "off-8002330003852": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330003852"
+    },
+    "off-8002330003869": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330003869"
+    },
+    "off-8002330003883": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330003883"
+    },
+    "off-8002330003890": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330003890"
+    },
+    "off-8002330003913": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330003913"
+    },
+    "off-8002330003920": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330003920"
+    },
+    "off-8002330003937": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330003937"
+    },
+    "off-8002330005719": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330005719"
+    },
+    "off-8002330005733": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330005733"
+    },
+    "off-8002330005764": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330005764"
+    },
+    "off-8002330006211": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/8002330006211"
+    },
+    "off-8002330006235": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/8002330006235"
+    },
+    "off-8002330006266": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/8002330006266"
+    },
+    "off-8002330007553": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/8002330007553"
+    },
+    "off-8002330011512": {
+      "storage": "frozen",
+      "source": "https://it.openfoodfacts.org/product/8002330011512"
+    },
+    "off-8002330011536": {
+      "storage": "frozen",
+      "source": "https://it.openfoodfacts.org/product/8002330011536"
+    },
+    "off-8002330013356": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330013356"
+    },
+    "off-8002330014315": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330014315"
+    },
+    "off-8002330014322": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330014322"
+    },
+    "off-8002330014339": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330014339"
+    },
+    "off-8002330014889": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330014889"
+    },
+    "off-8002330016883": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330016883"
+    },
+    "off-8002330016906": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330016906"
+    },
+    "off-8002330017460": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/8002330017460"
+    },
+    "off-8002330019952": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330019952"
+    },
+    "off-8002330019969": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330019969"
+    },
+    "off-8002330019976": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330019976"
+    },
+    "off-8002330020156": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/8002330020156"
+    },
+    "off-8002330020873": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/8002330020873"
+    },
+    "off-8002330021702": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330021702"
+    },
+    "off-8002330022846": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330022846"
+    },
+    "off-8002330029821": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330029821"
+    },
+    "off-8002330030735": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330030735"
+    },
+    "off-8002330030742": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330030742"
+    },
+    "off-8002330030759": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330030759"
+    },
+    "off-8002330030766": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330030766"
+    },
+    "off-8002330030773": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330030773"
+    },
+    "off-8002330030780": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330030780"
+    },
+    "off-8002330030810": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330030810"
+    },
+    "off-8002330031961": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330031961"
+    },
+    "off-8002330031978": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330031978"
+    },
+    "off-8002330032753": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330032753"
+    },
+    "off-8002330032784": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330032784"
+    },
+    "off-8002330032814": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330032814"
+    },
+    "off-8002330033217": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330033217"
+    },
+    "off-8002330034849": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/8002330034849"
+    },
+    "off-8002330036591": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330036591"
+    },
+    "off-8002330058579": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/8002330058579"
+    },
+    "off-8002330058616": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/8002330058616"
+    },
+    "off-8002330058692": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/8002330058692"
+    },
+    "off-8002330111670": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/8002330111670"
+    },
+    "off-8002330111700": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/8002330111700"
+    },
+    "off-8002330115074": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/8002330115074"
+    },
+    "off-8002330116309": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/8002330116309"
+    },
+    "off-8002330129491": {
+      "storage": "frozen",
+      "source": "https://it.openfoodfacts.org/product/8002330129491"
+    },
+    "off-8002330129514": {
+      "storage": "frozen",
+      "source": "https://it.openfoodfacts.org/product/8002330129514"
+    },
+    "off-8002426190428": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/8002426190428"
+    },
+    "off-8002426200219": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/8002426200219"
+    },
+    "off-8003496080053": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/8003496080053"
+    },
+    "off-8003496080077": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/8003496080077"
+    },
+    "off-8003561252064": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8003561252064"
+    },
+    "off-8005110000096": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/8005110000096"
+    },
+    "off-8005110512032": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/8005110512032"
+    },
+    "off-8005360003472": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/8005360003472"
+    },
+    "off-8005360004912": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/8005360004912"
+    },
+    "off-8009004814295": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/8009004814295"
+    },
+    "off-8009320038658": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/8009320038658"
+    },
+    "off-8015944001312": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8015944001312"
+    },
+    "off-8015944001336": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8015944001336"
+    },
+    "off-8015944006423": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8015944006423"
+    },
+    "off-8018708957702": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8018708957702"
+    },
+    "off-8018708958730": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8018708958730"
+    },
+    "off-8023788050564": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8023788050564"
+    },
+    "off-8029175939009": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8029175939009"
+    },
+    "off-8030582018812": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/8030582018812"
+    },
+    "off-8030582502748": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8030582502748"
+    },
+    "off-8030582506814": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8030582506814"
+    },
+    "off-8030582506821": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8030582506821"
+    },
+    "off-8030582506845": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8030582506845"
+    },
+    "off-8030582506890": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8030582506890"
+    },
+    "off-8030582506906": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8030582506906"
+    },
+    "off-8030582507002": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8030582507002"
+    },
+    "off-8030582507224": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8030582507224"
+    },
+    "off-8030582509570": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8030582509570"
+    },
+    "off-8030582509594": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8030582509594"
+    },
+    "off-8030582700380": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/8030582700380"
+    },
+    "off-8030582702193": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8030582702193"
+    },
+    "off-8030582702216": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8030582702216"
+    },
+    "off-8030582702421": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8030582702421"
+    },
+    "off-80513971": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/80513971"
+    },
+    "off-8053800002271": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8053800002271"
+    },
+    "off-8054934420306": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8054934420306"
+    },
+    "off-8054934420313": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8054934420313"
+    },
+    "off-8054934420320": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8054934420320"
+    },
+    "off-8055118488006": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8055118488006"
+    },
+    "off-8056459025400": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8056459025400"
+    },
+    "off-8056737780694": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/8056737780694"
+    },
+    "off-8076809513395": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/8076809513395"
+    },
+    "off-8076809575119": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/8076809575119"
+    },
+    "off-8437017044963": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8437017044963"
+    },
+    "off-8712100376818": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/8712100376818"
+    },
+    "off-8712566203338": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/8712566203338"
+    },
+    "off-8779578632785": {
+      "storage": "frozen",
+      "source": "https://it.openfoodfacts.org/product/8779578632785"
+    },
+    "off-94538649": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/94538649"
+    },
+    "pasta-fagioli": {
+      "storage": "ambient",
+      "source": "https://www-qas.cosicomodo.it/emisfero/vicenza/Pure-e-altri-preparati/pedon-I-Pronti-Ceci-250-g/p/8008703157948"
+    },
+    "tg-dimmidisi-zuppa-alla-toscana-monoporzione": {
+      "source": "https://www.dimmidisi.it/faq/",
+      "storage": "fridge"
+    },
+    "tg-pedon-i-pronti-insalata-di-couscous-di-mais-e-ceci": {
+      "storage": "ambient",
+      "source": "https://www-qas.cosicomodo.it/emisfero/vicenza/Pure-e-altri-preparati/pedon-I-Pronti-Ceci-250-g/p/8008703157948"
+    },
+    "tg-tigros-minestrone-di-verdure-e-legumi": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8030582506814"
+    },
+    "tg-tigros-minestrone-senza-patate": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8030582509570"
+    },
+    "tg-tigros-pasta-e-fagioli": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8030582506906"
+    },
+    "tg-tigros-pasta-e-lenticchie": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8030582507224"
+    },
+    "tg-tigros-zuppa-di-farro-e-verdure": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8030582506890"
+    },
+    "tg-tigros-zuppa-orzo-e-farro": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8030582507224"
+    },
+    "tg-valfrutta-fagioli-bianchi-di-spagna": {
+      "source": "https://www.valfrutta.it/en/prodotti/prodotti-confezionati/verdure-legumi/classici/",
+      "storage": "ambient"
+    },
+    "tg-valfrutta-vellutata-zucca": {
+      "storage": "ambient",
+      "source": "https://www.beverfood.com/passati-verdure-vapore-valfrutta-naturali-nutrizionali/amp"
+    },
+    "tg-valfrutta-zuppa-ceci": {
+      "storage": "ambient",
+      "source": "https://www.beverfood.com/passati-verdure-vapore-valfrutta-naturali-nutrizionali/amp"
+    },
+    "tg-zerbinati-pasta-e-fagioli": {
+      "source": "https://ilfattoalimentare.it/zuppe-fresche-italia-analisi-prezzi-ingredienti-valori-nutrizionali.html",
+      "storage": "fridge"
+    },
+    "tg-zerbinati-pasta-e-lenticchie": {
+      "source": "https://ilfattoalimentare.it/zuppe-fresche-italia-analisi-prezzi-ingredienti-valori-nutrizionali.html",
+      "storage": "fridge"
+    },
+    "zuppa-lenticchie": {
+      "source": "https://ilfattoalimentare.it/zuppe-fresche-italia-analisi-prezzi-ingredienti-valori-nutrizionali.html",
+      "storage": "fridge"
+    }
   }
 }

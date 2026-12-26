@@ -103,7 +103,7 @@ defmodule DispensaWeb.ShopExtrasLiveTest do
     assert has_element?(view, ".swap p", "Da provare al posto di")
     assert has_element?(view, ".swap p", "Sale da 1,2 a 0,4 g per 100 g.")
     assert has_element?(view, ".swap p", "In cambio: proteine da 16 a 15 g per 100 g.")
-    assert has_element?(view, ".swap p", "Puoi usarla in: Cena di prova.")
+    assert has_element?(view, ".swap p", "Per esempio in: Cena di prova.")
 
     view |> element(".swap button[phx-value-answer=yes]") |> render_click()
     assert body(scope)["list"] in [nil, []]

@@ -41,7 +41,37 @@ defmodule Dispensa.Storage do
   @dish_name ~r/\bzupp|minestr|vellutat|\bpassato\b|crema di verdur|burger|polpett|spinacios/iu
 
   @not_frozen ~r/\bpurea (di )?(mel|per|frutt)|essiccat|concentrat|concentré|passata|\bpolpa\b|pelati|\bsucco\b|bevanda|^olio\b|sott.?olio|congeler|da congelare|da gelare/iu
-  @not_shelf ~r/\bfresc[ohi]|gelato|sorbetto|ghiacciol|yogurt|\btofu\b|tempeh|seitan|\bgnocchi\b|burger|^insalata\b|farinata/iu
+  @not_shelf ~r/\bfresc[aohi]|gelato|sorbetto|ghiacciol|yogurt|\btofu\b|tempeh|seitan|\bgnocchi\b|burger|^insalata\b|farinata/iu
+
+  # Dry, salted, roasted or bottled by what they are, whoever makes them.
+  @dry ~w(pasta small_pasta crackers chips trail_mix nuts cashews pistachios savory_nuts seeds
+    savory_seeds chocolate cocoa coffee soluble infusion dried_fruit crunchy_fruit dates cereal
+    flakes oats bran puffed rusks cookies bar rice slow_grain dry_grain couscous buckwheat
+    dry_beans dry_lentils split_lentils dry_split_pulses textured_protein dry_chunks flour
+    chickpea_flour cornmeal starch crumbs oil cold_oil vinegar soy_sauce spice salt powder
+    protein_powder dry_soup soak_soup jam syrup maple peanut nut_spread tahini sauce tomato_paste
+    candy fruit_powder dried_mushrooms sundried_tomato roasted_soy roasted_chickpeas
+    roasted_broad_beans)a
+  # Drained of the liquid of a tin or a jar.
+  @drained ~w(legume pulse corn)a
+
+  @doc """
+  Like `of/1`, and where the card says nothing the culinary role of
+  `Dispensa.Bands` can: dry pasta is on the shelf whatever its label leaves out.
+  """
+  def of(food, role) do
+    cond do
+      value = of(food) -> value
+      role in @dry and not Regex.match?(@not_shelf, to_string(food["name"])) -> :ambient
+      role in @drained and drained?(food) -> :ambient
+      true -> nil
+    end
+  end
+
+  defp drained?(food),
+    do:
+      food["weight_basis"] == "drained" or is_number(food["drained_g"]) or
+        to_string(food["name"]) =~ ~r/sgocciolat/iu
 
   @doc "`:frozen`, `:fridge`, `:ambient`, or nil when nobody says."
   def of(food) do
@@ -53,7 +83,7 @@ defmodule Dispensa.Storage do
   end
 
   @doc "The line for the product sheet, nil when unknown."
-  def label(food), do: @labels[of(food)]
+  def label(food, role \\ nil), do: @labels[of(food, role)]
 
   @doc "What one response of Open Food Facts says, as written on a card."
   def from_off(product) when is_map(product) do

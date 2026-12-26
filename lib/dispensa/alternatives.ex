@@ -4,8 +4,8 @@ defmodule Dispensa.Alternatives do
   eats by habit, or nothing at all.
 
   A `:better` product can take the place of the usual one: same kind of food,
-  kept in the same way, prepared and seasoned to the same degree, and not less
-  inviting. A `:change` is only offered now and then, beside a ready cooked
+  frozen only if the usual one is, prepared and seasoned to the same degree, and
+  not less inviting. A `:change` is only offered now and then, beside a ready cooked
   vegetable, legume or sauce: another food that goes on the same part of the
   plate, never said to be a replacement. It is looked for only when nothing is
   better.
@@ -29,10 +29,20 @@ defmodule Dispensa.Alternatives do
   # Energy this close and the label is compared gram by gram.
   @close 0.25
   @forget 26 * 7
+  # A light soup is not changed for one that is a whole meal.
+  @heavier 2.5
+  # Dry staples and nuts: the same food under another brand: the labels differ, the food does not.
+  @raw ~w(nuts savory_nuts cashews pistachios seeds dry_beans dry_lentils split_lentils dry_split_pulses
+          dry_grain slow_grain rice flour chickpea_flour cornmeal dates dried_fruit
+          crunchy_fruit puffed oil cold_oil spice salt textured_protein)a
+  # Nobody eats these for their values.
+  @treats ~w(chocolate chips candy cookies cakes choc_cakes pastry ice_cream)a
+  # On the plate they are not a vegetable.
+  @starchy ~r/\bpisell|\bmais\b/
   # From this much salt per 100 g, a product is only better with less of it.
   @salty 1.5
   # A protein food that loses more than this share of it is not better.
-  @keep_protein 0.75
+  @keep 0.75
 
   @soups ~w(ready_soup soup dry_soup soak_soup soup_mix gazpacho)a
   # Dressed, cooked or made of many foods by what they are.
@@ -43,6 +53,8 @@ defmodule Dispensa.Alternatives do
   @cooked ~r/al vapore|grigliat|griglia|\bcott|contorno/
   @loose ~w(fresh_vegetable raw_vegetable salad leaves tomato carrot banana fruit fresh_fruit)a
   @changeable ~w(cooked pulse sauce)
+  # Nothing but another sauce of its kind does its work.
+  @tomato ~w(ready_sauce sauce rich_sauce pesto)a
 
   @dressed ~r/pomodor|\bsugo\b|trifolat|rosmarin|\bcurry\b|condit|marinat|alle erbe|aromatich|arrost|grigliat|griglia|fritt|piccant|speziat|\bspezie\b|\bpesto\b|\baglio\b|\bolio\b|\bpepe\b|basilico|affumicat|teriyaki|\bsalsa\b|zenzero|peperoncino|\bbasil\b|curcuma|paprika|salvia|origano|\btimo\b|prezzemolo|soffritt|gratinat|caramell|agrodolce|\baceto\b|senape/
   @plain ~r/al naturale|al vapore|lessat/
@@ -215,7 +227,7 @@ defmodule Dispensa.Alternatives do
     pairs =
       for %{id: old, days: days} <- habits,
           x = card(context, old),
-          x.info.role != nil,
+          x.info.role != nil and x.info.role not in @raw and x.info.role not in @treats,
           kind == :better or changeable?(x),
           new <- candidates(x, context, kind),
           y = card(context, new),
@@ -227,7 +239,9 @@ defmodule Dispensa.Alternatives do
           score >= @margin,
           gains = gains(x, y),
           worth_saying?(x, gains),
-          keeps_protein?(x, y) do
+          keeps_protein?(x, y),
+          keeps_fiber?(x.food, y.food),
+          not heavier?(x, y) do
         %{
           kind: kind,
           old: old,
@@ -261,7 +275,8 @@ defmodule Dispensa.Alternatives do
   defp functions(%{role: :vegetable_stew}), do: ["cooked", "sauce"]
   defp functions(info), do: Enum.filter(Functions.of(info), &(&1 in @changeable))
 
-  defp changeable?(x), do: functions(x.info) != [] and not fresh?(x)
+  defp changeable?(x),
+    do: functions(x.info) != [] and x.info.role not in @tomato and not fresh?(x)
 
   # Sold loose, raw or still to cook from scratch.
   defp fresh?(%{food: food, info: info}) do
@@ -285,7 +300,7 @@ defmodule Dispensa.Alternatives do
 
   defp fits?(:better, x, y) do
     x.id != y.id and x.food["unit"] == y.food["unit"] and x.info.family == y.info.family and
-      kept_alike?(x.food, y.food) and fresh?(x) == fresh?(y) and
+      kept_alike?(x, y) and fresh?(x) == fresh?(y) and
       Screen.requires_cooking?(x.food) == Screen.requires_cooking?(y.food) and
       same_seasoning?(x, y) and same_flavour?(x, y) and not less_inviting?(x, y) and
       not Shelf.twin?(x.food, y.food)
@@ -294,7 +309,8 @@ defmodule Dispensa.Alternatives do
   # Another food, so that nothing is said to be replaced. What was eaten dressed
   # is not changed for something still to dress.
   defp fits?(:change, x, y) do
-    x.info.family != y.info.family and not fresh?(y) and ready?(y) and
+    x.info.family != y.info.family and x.info.band == y.info.band and not fresh?(y) and ready?(y) and
+      (x.info.band != "V" or not Regex.match?(@starchy, Finder.plain(y.food["name"]))) and
       (seasoned?(x) != true or seasoned?(y) == true) and not Shelf.twin?(x.food, y.food)
   end
 
@@ -316,7 +332,13 @@ defmodule Dispensa.Alternatives do
 
   defp saltier?(_, _), do: false
 
-  defp kept_alike?(a, b), do: Storage.of(a) != nil and Storage.of(a) == Storage.of(b)
+  # Known for both. A frozen product does not replace a ready one, while a carton
+  # of soup and a fresh one are opened and warmed in the same way.
+  defp kept_alike?(x, y) do
+    a = Storage.of(x.food, x.info.role)
+    b = Storage.of(y.food, y.info.role)
+    a != nil and b != nil and a == :frozen == (b == :frozen)
+  end
 
   defp same_seasoning?(x, y) do
     a = seasoned?(x)
@@ -432,17 +454,29 @@ defmodule Dispensa.Alternatives do
 
   # Protein alone says nothing of a vegetable.
   defp worth_saying?(%{info: %{band: "V"}}, gains),
-    do: Enum.any?(gains, &(elem(&1, 0) != "protein"))
+    do: Enum.any?(gains, &(elem(&1, 0) in ~w(fiber salt)))
 
-  defp worth_saying?(_, gains), do: gains != []
+  # Fewer calories alone may only be more water in the tin.
+  defp worth_saying?(_, gains), do: Enum.any?(gains, &(elem(&1, 0) != "kcal"))
 
   # Legumes, tofu and burgers, and the soups that carry a meal.
   defp keeps_protein?(%{info: %{band: band}, food: a}, %{food: b}) do
     protein? = band == "P" or (band == "U" and (a["protein"] || 0) >= 4)
 
     not protein? or not is_number(a["protein"]) or
-      (is_number(b["protein"]) and b["protein"] >= a["protein"] * @keep_protein)
+      (is_number(b["protein"]) and b["protein"] >= a["protein"] * @keep)
   end
+
+  defp keeps_fiber?(%{"fiber" => a}, y) when is_number(a) and a >= 3,
+    do: is_number(y["fiber"]) and y["fiber"] >= a * @keep
+
+  defp keeps_fiber?(_, _), do: true
+
+  defp heavier?(%{info: %{band: "U"}, food: %{"kcal" => a}}, %{food: %{"kcal" => b}})
+       when is_number(a) and is_number(b),
+       do: b > a * @heavier
+
+  defp heavier?(_, _), do: false
 
   # -------------------------------------------------------------- the card
 
