@@ -108,6 +108,34 @@ defmodule Dispensa.CoverageTest do
     assert "broccoli" in ids.(Map.put(plate, "carote", 200), "W")
   end
 
+  test "another product in the place of the first vegetable keeps its serving", c do
+    kitchen = %{body: Dispensa.Kitchens.planned(Kitchen.initial()), foods: c.foods, month: 7}
+    # A hundred grams of lettuce are a plateful, half a pack of tomatoes is not.
+    items = %{"tofu-affumicato" => 180, "fr-lattuga" => 100, "pomodorini" => 125, "riso" => 80}
+
+    salads =
+      for o <- Pieces.alternatives(kitchen, items, "fr-lattuga"), o.info.role == :salad, do: o.qty
+
+    assert salads != []
+    assert Enum.all?(salads, &(&1 >= 75)), inspect(salads)
+  end
+
+  test "looking for what is enough only as a second vegetable finds a dish", c do
+    left = %{"tofu-affumicato" => 180, "carote" => 200, "riso" => 160, "broccoli" => 100}
+    body = Dispensa.Kitchens.planned(Kitchen.initial()) |> Map.put("stock", left)
+    today = ~D[2026-12-21]
+
+    offers =
+      Dispensa.Offers.find(body, today, "dinner", c.foods, Kitchen.catalog("recipes"), today, %{
+        home: true,
+        with: ["broccoli"],
+        query: ""
+      })
+
+    dishes = for list <- [offers.home, offers.longer], o <- list, do: o.meal["items"]
+    assert Enum.any?(dishes, &(&1["broccoli"] && &1["carote"])), inspect(dishes)
+  end
+
   test "ordinary bread and plain seeds have a place at breakfast", c do
     role = &Bands.info(c.foods[&1]).role
     plain = Map.reject(c.foods, fn {id, _} -> role.(id) in [:sweet_bread, :rusks] end)

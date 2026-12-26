@@ -346,8 +346,17 @@ defmodule Dispensa.Plates do
 
   # Half of the usual vegetables: the two together make a full portion.
   defp second_dose(info) do
-    {low, high} = if info.label == "carote", do: @doses.carrot, else: @doses[info.role]
+    {low, high} = vegetable_dose(info)
     {low / 2, high / 2}
+  end
+
+  defp vegetable_dose(%{label: "carote"}), do: @doses.carrot
+  defp vegetable_dose(info), do: Map.get(@doses, info.role, {50, 150})
+
+  @doc "How much of its usual serving a vegetable has on a plate: 1 is the middle one."
+  def share(info, qty) do
+    {low, high} = vegetable_dose(info)
+    2 * qty / (low + high)
   end
 
   # Breads come soft or dry. Half a pack of carasau has the energy of two

@@ -2945,7 +2945,13 @@ defmodule Dispensa.Menu do
     options = for {_, {p, _}} <- merged, do: p
     cuisines = for %{cuisine: c} when not is_nil(c) <- options, uniq: true, do: c
 
-    side_fits?(merged) and second_fits?(ctx, merged) and length(cuisines) < 2 and
+    # The first vegetable can still come: `plates_around/5` looks for it.
+    second? =
+      if is_map_key(merged, "V") or is_map_key(merged, "U"),
+        do: second_fits?(ctx, merged),
+        else: true
+
+    side_fits?(merged) and second? and length(cuisines) < 2 and
       Plates.accompaniments_fit?(merged) and
       is_number(pairs(ctx.table, options, nil))
   end

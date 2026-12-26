@@ -198,18 +198,26 @@ defmodule Dispensa.Pieces do
 
   # Legumes beside another protein come in the serving of a side. So does any
   # second protein that is added, unless it joins only legumes: it leads then.
-  # Of two vegetables the smaller one stays the smaller when it changes.
+  # Of two vegetables the one with less of its usual serving is the second, and stays
+  # it when it changes: 100 g of salad are a full serving, 125 g of tomatoes are not.
   defp portion_info(kitchen, others, %{band: "V"} = info, old) do
-    largest =
+    shares =
       for {id, qty} <- others,
           food = kitchen.foods[id],
-          is_number(qty) and Bands.info(food).band == "V",
-          reduce: nil,
-          do: (most -> max(most || 0, qty))
+          is_number(qty),
+          other = Bands.info(food),
+          other.band == "V",
+          do: Plates.share(other, qty)
 
     second? =
-      largest != nil and Plates.second_role?(info.role) and
-        (old == nil or (is_number(elem(old, 1)) and elem(old, 1) <= largest))
+      shares != [] and Plates.second_role?(info.role) and
+        case old do
+          {food, qty} when is_number(qty) ->
+            Plates.share(Bands.info(food), qty) < Enum.max(shares)
+
+          _ ->
+            old == nil
+        end
 
     if second?, do: Map.put(info, :second, true), else: info
   end
