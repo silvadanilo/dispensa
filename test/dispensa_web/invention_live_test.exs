@@ -48,7 +48,13 @@ defmodule DispensaWeb.InventionLiveTest do
     simulate(invents())
     ready()
     {:ok, today, _} = live(conn, "/?giorno=#{day}&pasto=cena")
-    assert has_element?(today, "a[href='/inventa?giorno=#{day}&pasto=cena']", "Inventa un piatto")
+    today |> element(".tools button", "Cambia piatto") |> render_click()
+
+    assert has_element?(
+             today,
+             "#idee a[href='/inventa?giorno=#{day}&pasto=cena']",
+             "Inventa un piatto"
+           )
 
     view = open(conn, day)
     # Nothing leaves before the consent.
@@ -244,7 +250,8 @@ defmodule DispensaWeb.InventionLiveTest do
     ready(%{"silken" => 400, "cacao" => 100})
     {:ok, today, _} = live(conn, "/?giorno=#{day}&pasto=colazione")
     link = "a[href='/inventa?giorno=#{day}&pasto=colazione']"
-    assert has_element?(today, link, "Inventa una colazione")
+    today |> element(".tools button", "Cambia piatto") |> render_click()
+    assert has_element?(today, "#idee " <> link, "Inventa una colazione")
 
     view = open(conn, day, "colazione")
     assert has_element?(view, "h1", "Inventa una colazione")
@@ -356,7 +363,7 @@ defmodule DispensaWeb.InventionLiveTest do
     refute_received {:request, _, _, _, _}
 
     href = "/?giorno=#{day}&pasto=cena&piatti=tutti"
-    assert has_element?(view, "#m-errore a[href='#{href}']", "Scegli un altro piatto")
+    assert has_element?(view, "#m-errore a[href='#{href}']", "Cambia piatto")
     {:ok, today, _} = live(conn, href)
     assert has_element?(today, "#idee")
     render_async(today, 20_000)

@@ -483,12 +483,6 @@ defmodule DispensaWeb.ShopLive do
       else: known ++ [{a.days, "Fino a #{said(a.until, a.today)}"}]
   end
 
-  # At most this many drawings on the shelf: the point is the colours.
-  defp shelf(rows) do
-    for({_, rows} <- groups(rows), row <- rows, _ <- 1..min(row.packs || 1, 3), do: row)
-    |> Enum.take(26)
-  end
-
   defp amount(row, format \\ :short) do
     pack = row.food["pack"]
     quantity = pack || row.take

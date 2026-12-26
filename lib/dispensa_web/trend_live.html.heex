@@ -1,11 +1,7 @@
-<.shell active="andamento" flash={@flash} undo={@undo && "undo"}>
+<.shell active="tu" flash={@flash} undo={@undo && "undo"}>
   <header class="trend-head">
-    <div class="title-line">
-      <h1>{headline(@trend, @goal, @weights)}</h1>
-      <.link navigate="/impostazioni" class="round" aria-label="Impostazioni">
-        <.icon name="settings" />
-      </.link>
-    </div>
+    <.link navigate="/tu" class="back"><.icon name="back" size={20} />Tu</.link>
+    <h1>{headline(@trend, @goal, @weights)}</h1>
     <p :if={@trend}>
       Peso di fondo <b>{d(@trend.now)} kg</b>, {pace(@trend)}.
     </p>

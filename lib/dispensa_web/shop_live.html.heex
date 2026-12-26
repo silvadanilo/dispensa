@@ -1,4 +1,5 @@
-<.shell active="spesa" flash={@flash} undo={@undo && "undo"}>
+<.shell active="casa" flash={@flash} undo={@undo && "undo"}>
+  <.places group="casa" at="/spesa" shelf={shelf_path(@shop)} />
   <%= if @stored do %>
     <section class="closed stored" data-band="V">
       <h1>
@@ -26,17 +27,7 @@
     </div>
   <% else %>
     <header class="shop-head" data-keep-awake={@count > 0}>
-      <div class="shop-title">
-        <h1>Spesa</h1>
-        <button
-          :if={@rows != [] or @list != []}
-          type="button"
-          class="text-btn"
-          data-share={text(assigns)}
-        >
-          Condividi
-        </button>
-      </div>
+      <h1 class="sr-only">Spesa</h1>
       <nav class="chips line" aria-label="Per quanti giorni">
         <.link
           :for={{days, text} <- periods(assigns)}
@@ -47,30 +38,17 @@
           {text}
         </.link>
       </nav>
-      <div :if={@rows != []} class="shelf" aria-hidden="true">
-        <span :for={row <- shelf(@rows)} class={row.ticked && "ticked"}>
-          <.pack info={row.info} />
-        </span>
-      </div>
-      <div :if={@rows != []} class="shop-total">
-        <span class="big">{@packs.count}</span>
-        <p>
+      <div :if={@rows != [] or @list != []} class="shop-total">
+        <span :if={@rows != []} class="big">{@packs.count}</span>
+        <p :if={@rows != []}>
           confezioni{if @packs.loose > 0, do: " + #{@packs.loose} a peso"} fino a {said(
             @until,
             @today
           )}<span :if={@cost.needed.cents}>, circa {Costs.euro(@cost.needed.cents)}{if @cost.needed.missing > 0, do: " per i prodotti con un prezzo"}</span>
         </p>
+        <button type="button" class="text-btn" data-share={text(assigns)}>Condividi</button>
       </div>
     </header>
-
-    <.link navigate={shelf_path(@shop)} class="row inspire-link">
-      <.icon name="barcode" size={28} />
-      <span class="text">
-        <b>Lo compro?</b>
-        <small>Inquadra un codice a barre: vegano, adatto a te, c’è di meglio</small>
-      </span>
-      <.icon name="next" size={20} />
-    </.link>
 
     <div :if={@waiting} class="block" role="status">
       <p>Sto componendo i menù che mancano. La lista si completa tra un momento.</p>

@@ -1,10 +1,7 @@
-<.shell active="casa" flash={@flash} undo={@undo && "undo"}>
+<.shell active="ricette" flash={@flash} undo={@undo && "undo"}>
   <header class="shop-head">
-    <h1>Ricette vere</h1>
-    <p>
-      Da siti di cucina vegana, partendo da quello che hai in casa. Le dosi le propone Dispensa.
-    </p>
-    <div class="toggle full" role="group" aria-label="Che ricette cerchi?">
+    <h1>Ricette</h1>
+    <div :if={@home} class="toggle full" role="group" aria-label="Che ricette cerchi?">
       <button
         :for={{name, group, text} <- groups()}
         type="button"
@@ -15,7 +12,7 @@
         {text}
       </button>
     </div>
-    <form id="cerca-ricetta" phx-change="find" phx-submit="find" role="search">
+    <form :if={@home} id="cerca-ricetta" phx-change="find" phx-submit="find" role="search">
       <span class="search-box">
         <input
           type="search"
@@ -41,7 +38,32 @@
     </form>
   </header>
 
-  <div :if={@empty and @query == ""} class="block">
+  <nav :if={@query == ""} class="menu" aria-label="Idee di Dispensa">
+    <.menu_row
+      navigate={TodayLive.cook_path(assigns)}
+      title="Cosa posso cucinare adesso"
+      icon="pot"
+    >
+      Piatti di Dispensa con quello che hai
+    </.menu_row>
+    <.menu_row
+      :if={Invention.available?()}
+      navigate={invent_path(assigns)}
+      title="Inventa un piatto"
+      icon="star"
+    >
+      Tre idee su misura con l’AI
+    </.menu_row>
+  </nav>
+
+  <p :if={!@home} class="block muted">
+    Qui si sfogliano anche le ricette dei siti di cucina, quando c’è un elenco caricato.
+    <.link :if={@scope == :home} navigate="/impostazioni" class="text-btn">
+      Caricalo in Impostazioni
+    </.link>
+  </p>
+
+  <div :if={@home != nil and @empty and @query == ""} class="block">
     <p>In casa non risulta ancora niente: segna quello che hai e le ricette partono da lì.</p>
     <.link navigate="/casa" class="secondary">Segna quello che hai in casa</.link>
   </div>
@@ -84,7 +106,7 @@
       Nessuna ricetta con «{String.trim(@query)}» qui. Prova un’altra parola o un altro gruppo.
     </p>
   </div>
-  <div :if={@sections == [] and @query == "" and !@empty} class="block">
+  <div :if={@home != nil and @sections == [] and @query == "" and !@empty} class="block">
     <p>Con quello che hai non trovo ricette vicine. Cerca un titolo o un ingrediente.</p>
   </div>
 
