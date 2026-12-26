@@ -370,6 +370,13 @@ defmodule Dispensa.CookbookTest do
 
     {:ok, tastes} = Dispensa.Rules.add(%{}, %{"about" => "legumi", "feel" => "never"}, @today)
     assert Map.keys(opened(unlocks(c, stock, tastes))) == ["funghi"]
+
+    # A food at home that is refused opens nothing with what is missing.
+    [id | _] = Dispensa.Cookbook.Shelf.index(c.foods, [{"tofu", nil}])[{"tofu", nil}]
+    tofu = %{id => 500}
+    assert "tofu-broccoli" in List.flatten(Map.values(opened(unlocks(c, tofu))))
+    {:ok, tastes} = Dispensa.Rules.add(%{}, %{"about" => "tofu", "feel" => "never"}, @today)
+    refute "tofu-broccoli" in List.flatten(Map.values(opened(unlocks(c, tofu, tastes))))
   end
 
   test "recipes with more to check weigh less, and three foods at most", c do

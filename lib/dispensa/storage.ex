@@ -64,11 +64,16 @@ defmodule Dispensa.Storage do
   def of(food, role) do
     cond do
       value = of(food) -> value
+      not silent?(food) -> nil
       role in @dry and not Regex.match?(@not_shelf, to_string(food["name"])) -> :ambient
       role in @drained and drained?(food) -> :ambient
       true -> nil
     end
   end
+
+  # Two sources that disagree are not a card that says nothing.
+  defp silent?(food),
+    do: is_nil(said(food)) and is_nil(container(food)) and is_nil(categorised(food))
 
   defp drained?(food),
     do:

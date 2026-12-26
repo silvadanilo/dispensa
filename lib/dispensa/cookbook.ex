@@ -202,11 +202,12 @@ defmodule Dispensa.Cookbook do
   @doc """
   What a search needs to know of a kitchen, computed once for all its groups and
   words: `stock` is what is at home, without what expired. The staples of
-  `Dispensa.Stock` are taken for granted, and nothing else.
+  `Dispensa.Stock` are taken for granted, and nothing else. The `barred` products
+  are as good as avoided, at home too.
   """
-  def kitchen(body, foods, stock) do
+  def kitchen(body, foods, stock, barred \\ MapSet.new()) do
     shelf = Shelf.index(foods, stored().needs)
-    choices = choices(body, foods, stock)
+    choices = choices(body, foods, stock, barred)
     needs = stored().needs
     at_hand = for {id, _} <- choices.stock, home?(choices, id), into: MapSet.new(), do: id
 
@@ -247,7 +248,7 @@ defmodule Dispensa.Cookbook do
       else: for(r <- all(), Plan.mentions?([r.text], avoid), into: never, do: r.id)
   end
 
-  defp choices(body, foods, stock, barred \\ MapSet.new()) do
+  defp choices(body, foods, stock, barred) do
     %{
       foods: foods,
       stock: Stock.with_staples(stock),
@@ -316,9 +317,10 @@ defmodule Dispensa.Cookbook do
   def unlocks(body, foods, stock, today, limit \\ 3) do
     listed = for %{"food" => id} <- body["list"] || [], into: %{}, do: {id, @plenty}
     stock = Map.merge(stock, listed)
-    kitchen = kitchen(body, foods, stock)
-    # What a taste rules out at every meal is not worth buying.
-    choices = choices(body, foods, stock, Rules.barred(body, foods, {today, nil}))
+    # What a taste rules out at every meal is not worth buying, nor cooking.
+    barred = Rules.barred(body, foods, {today, nil})
+    kitchen = kitchen(body, foods, stock, barred)
+    choices = choices(body, foods, stock, barred)
     shelf = Shelf.index(foods, stored().needs)
 
     all()

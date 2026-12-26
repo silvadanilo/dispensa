@@ -61,6 +61,14 @@ defmodule Dispensa.StorageTest do
     assert Storage.of(food("Ceci surgelati", %{"drained_g" => 240}), :legume) == :frozen
     assert Storage.of(food("Vellutata"), :ready_soup) == nil
 
+    # Sources that disagree stay unknown.
+    disagree = %{
+      "label_instructions" => "Conservare in frigorifero.",
+      "off_categories" => ["en:dry-pastas"]
+    }
+
+    assert Storage.of(food("Spaghetti", disagree), :pasta) == nil
+
     assert Storage.label(food("Spaghetti"), :pasta) ==
              Storage.label(food("Lenticchie in lattina"))
   end
