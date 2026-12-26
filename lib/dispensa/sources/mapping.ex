@@ -15,6 +15,7 @@ defmodule Dispensa.Sources.Mapping do
     panna(?!\s+(?:vegetale|di\s+soia)) |
     (?:almond|oat|rice|coconut|corn|flax)\s+(?:flour|meal) |
     farina(?!\s+di\s+ceci) | flour(?<!chickpea\sflour)(?<!gram\sflour) |
+    malto | crema\s+(?:spalmabile|d[i']\s*(?:cacao|nocciol\w*)|al\s+cacao) | (?:chocolate|hazelnut)\s+spread |
     (?:vegan\s+)?butter(?<!peanut\sbutter)(?<!almond\sbutter)(?<!cashew\sbutter) |
     burro(?!\s+di\s+(?:arachidi|mandorl|anacardi|nocciol)) | cocoa\s+butter |
     sweet\s+potato(?:es)? | patat[ae]\s+(?:dolc[ei]|american[ae]) | white\s+chocolate |
@@ -28,7 +29,10 @@ defmodule Dispensa.Sources.Mapping do
   @ignored_first ~r/\b(
     extract | estratto | vinegar | aceto | broth | stock | brodo | \w*starch | amido | fecola |
     arrowroot | agar | zest | scorza | seasoning | pie\s+spice | lemon\s+pepper |
-    frullatore | mixer | frusta | coppapasta | teglia | stampo | tritatutto | placca |
+    frullatore | mixer | tortier[ae] | mortaio | matterello | pentol[ae] | ciotole | pellicola |
+    tappetino | sac\s+[àa]\s+poche | stampi | stampin[oi] | bicchierin[oi] | schiacciapatate |
+    riga[\s-]*gnocchi | ragno\s+per |
+    semi\s+di\s+(?:cardamomo|finocchio|cumino|coriandolo|senape) | frusta | coppapasta | teglia | stampo | tritatutto | placca |
     i\s+use\s+this | lime | mustard | senape | sriracha | sambal | hot\s+sauce | xanthan |
     gochujang | curry\s+paste | miso
   )\b/iux
@@ -63,11 +67,12 @@ defmodule Dispensa.Sources.Mapping do
     {"bevanda di avena", ~r/oat\s*milk|(?:latte|bevanda)\s+(?:vegetale\s+)?d[i']\s*avena/iu},
     {"bevanda di mandorla", ~r/almond\s*milk|(?:latte|bevanda)\s+di\s+mandorl/iu},
     {"bevanda di riso", ~r/rice\s*milk|(?:latte|bevanda)\s+di\s+riso/iu},
-    {"soia fermentata bianca", ~r/\bso[yi]a?\b[\w -]*yogh?urt|yogurt\s+(?:di\s+soia|soy)/iu},
+    {"soia fermentata bianca",
+     ~r/\bso[yi]a?\b[\w -]*yogh?urt|yogurt\s+(?:(?:bianco|naturale)\s+)?(?:di\s+soia|soy)/iu},
     {"crema di arachidi", ~r/peanut\s+butter|(?:burro|crema)\s+d[i']\s*arachidi/iu},
     {"crema di mandorle", ~r/almond\s+butter|(?:burro|crema)\s+di\s+mandorl/iu},
     {"crema di anacardi", ~r/cashew\s+butter|(?:burro|crema)\s+di\s+anacardi/iu},
-    {"tahina", ~r/tahin[ia]/iu},
+    {"tahina", ~r/tahin(?:[ia]|\b)/iu},
     {"cacao amaro", ~r/\b(?:cocoa|cacao)\b/iu},
     {"cioccolato fondente",
      ~r/(?:dark|semi[- ]?sweet|bittersweet|vegan)\s+chocolate|chocolate\s+(?:chips|chunks)|cioccolato\s+fondente|gocce\s+di\s+cioccolato/iu},
@@ -87,6 +92,8 @@ defmodule Dispensa.Sources.Mapping do
     {"frutta secca",
      ~r/\b(?:walnuts?|almonds?|hazelnuts?|pecans?|pine\s+nuts?|pistachios?|mandorle|nocciole|noci|pinoli|nuts)\b/iu},
     {"anacardi", ~r/cashews?|anacardi/iu},
+    {"olio",
+     ~r/\bolio\s+di\s+semi|(?:sunflower|sesame|flax\w*|hemp|pumpkin)[\s-]+(?:seed[\s-]+)?oil/iu},
     {"semi",
      ~r/\b(?:chia|flax\w*|hemp|sesame\s+seeds|pumpkin\s+seeds|sunflower\s+seeds|semi)\b/iu},
     {"olio", ~r/\b(?:olive|sesame|vegetable|canola|avocado|coconut|neutral)?\s*oil\b|\bolio\b/iu},

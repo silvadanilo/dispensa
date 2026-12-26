@@ -225,6 +225,21 @@ defmodule Dispensa.SourcesTest do
     assert facts["names"] == ["smoked tofu"]
   end
 
+  test "tools are no food, and look-alikes keep their own name" do
+    line = &Mapping.line/1
+
+    for tool <- ["Tortiera x cm", "mortaio", "Schiacciapatate", "Riga gnocchi", "stampini"] do
+      assert line.(tool) == :ignore
+    end
+
+    assert line.("di tahin") == "tahina"
+    assert line.("yogurt bianco di soia") == "soia fermentata bianca"
+    assert line.("olio di semi di girasole") == "olio"
+    assert line.("semi di cardamomo") == :ignore
+    assert line.("malto di riso") == :unknown
+    assert line.("crema di cacao e nocciole") == :unknown
+  end
+
   test "removing a source removes its entries" do
     registry = %{"sources" => [@source, %{"id" => "gone", "status" => "removed"}]}
     records = [%{"source" => "demo"}, %{"source" => "gone"}, %{"source" => "unknown"}]
