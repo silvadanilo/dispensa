@@ -61,6 +61,8 @@ defmodule Dispensa.Extras do
 
       true ->
         closed = %{"id" => @free, "items" => %{}, "done" => true, "used" => %{}, "was" => meal}
+        # What was eaten instead of a snack after dinner was eaten after dinner.
+        closed = Map.merge(closed, Map.take(meal || %{}, ["after_dinner"]))
         put_in(body, ["weeks", week, "meals", key], closed)
     end
   end

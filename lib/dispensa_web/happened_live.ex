@@ -481,9 +481,14 @@ defmodule DispensaWeb.HappenedLive do
     end
   end
 
-  defp placement(nil), do: "In più"
-  defp placement("lunch"), do: "Al posto del pranzo"
-  defp placement(slot), do: "Al posto della #{String.downcase(slotname(slot))}"
+  defp placement(nil, _), do: "In più"
+  defp placement("lunch", _), do: "Al posto del pranzo"
+
+  defp placement(slot, a) do
+    meal = Board.meal(a, a.date, slot)
+    the = if meal.after_dinner, do: "dello spuntino", else: "della"
+    "Al posto #{the} #{String.downcase(meal.title)}"
+  end
 
   defp title(%{type: :food} = item, _), do: join(item.name, item.amount)
   defp title(%{type: :weight, kg: kg}, _), do: "Peso: #{fmt(kg)} kg"
@@ -511,7 +516,9 @@ defmodule DispensaWeb.HappenedLive do
 
   defp join(name, amount) when amount in [nil, ""], do: name
   defp join(name, amount), do: "#{name}, #{amount}"
-  defp meal(slot, a), do: "#{String.downcase(slotname(slot))} di #{said(a.date, a.today)}"
+
+  defp meal(slot, a),
+    do: "#{String.downcase(Board.meal(a, a.date, slot).title)} di #{said(a.date, a.today)}"
 
   defp note(%{type: :food} = item, a) do
     v = Happened.values(item)

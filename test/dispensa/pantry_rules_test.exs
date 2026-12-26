@@ -1,19 +1,34 @@
 defmodule Dispensa.PantryRulesTest do
   use ExUnit.Case, async: true
 
-  alias Dispensa.{DynamicRecipes, Kitchen, Planner, Portions}
+  alias Dispensa.{Corpus, DynamicRecipes, Kitchen, Planner, Portions}
   alias Dispensa.DynamicRecipes.{Composer, Ingredients, Pantry, Templates}
 
   setup_all do
     %{foods: Kitchen.catalog("catalog")}
   end
 
-  defp dishes(foods, stock, family) do
+  defp dishes(foods, stock, family, opts \\ %{}) do
     kitchen = Map.put(Kitchen.initial(), "stock", stock)
 
-    for {_, r} <- DynamicRecipes.candidates(foods, kitchen, true),
+    for {_, r} <- DynamicRecipes.candidates(foods, kitchen, true, opts),
         r["template"] == family,
         do: r
+  end
+
+  # A cream of another tofu needs an approved recipe: here is one for the test.
+  defp creams do
+    sources =
+      for {form, i} <- Enum.with_index(["tofu affumicato", "tofu alle erbe"]) do
+        %{
+          "id" => "ext:#{i}",
+          "taste" => "savoury",
+          "ingredients" => [form, "pasta"],
+          "blended" => [form]
+        }
+      end
+
+    %{corpus: Corpus.build(%{"version" => "test", "sources" => sources})}
   end
 
   test "a fruit base can bind a crunchy breakfast without yogurt or a drink", %{foods: f} do
@@ -71,7 +86,8 @@ defmodule Dispensa.PantryRulesTest do
 
     for id <- ~w(tofu-affumicato ld-tofu-basilico) do
       stock = %{"pasta" => 95, id => 90}
-      [meal] = dishes(f, stock, "pasta-tofu")
+      assert dishes(f, stock, "pasta-tofu") == []
+      [meal] = dishes(f, stock, "pasta-tofu", creams())
       steps = Enum.join(meal["steps"], " ")
       assert steps =~ "cottura"
       refute steps =~ ~r/pesto|olive|lievito|granella/
@@ -112,7 +128,7 @@ defmodule Dispensa.PantryRulesTest do
         |> put_in(["ratings", "ld-olive-verdi"], 2)
 
       sauces = fn b ->
-        for {_, r} <- DynamicRecipes.candidates(f, b, true),
+        for {_, r} <- DynamicRecipes.candidates(f, b, true, creams()),
             r["template"] == "pasta-tofu",
             do: Map.has_key?(r["items"], "ld-olive-verdi")
       end

@@ -52,6 +52,7 @@ defmodule DispensaWeb.Router do
       live "/ispira", InspireLive, :index
       live "/andamento", TrendLive, :index
       live "/registra", HappenedLive, :index
+      live "/gusti", TastesLive, :index
       live "/inventa", InventionLive, :index
     end
 

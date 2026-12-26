@@ -110,8 +110,7 @@ defmodule DispensaWeb.ShopLive do
       # Undo restores the previous trolley and must also reopen the list.
       stored: if(a.stored && a.stored.version == a.doc.version, do: a.stored),
       groups: groups(todo_rows),
-      cart_rows:
-        Enum.sort_by(cart_rows, &{Bands.order(&1.info.band), Bands.name(&1.food, &1.info)}),
+      cart_rows: Enum.sort_by(cart_rows, &{Bands.order(&1.info.band), label(&1.food, &1.info)}),
       shops: Enum.sort_by(shops, fn {name, count} -> {name in ["Base", "Altro"], -count} end),
       shop: shop,
       list: list,
@@ -149,7 +148,7 @@ defmodule DispensaWeb.ShopLive do
     |> Enum.group_by(& &1.info.band)
     |> Enum.sort_by(fn {band, _} -> Bands.order(band) end)
     |> Enum.map(fn {band, rows} ->
-      {band, Enum.sort_by(rows, &{&1.shop, Bands.name(&1.food, &1.info)})}
+      {band, Enum.sort_by(rows, &{&1.shop, label(&1.food, &1.info)})}
     end)
   end
 

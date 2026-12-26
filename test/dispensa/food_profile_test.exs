@@ -87,9 +87,9 @@ defmodule Dispensa.FoodProfileTest do
 
   test "all reviewed products retain their source and menu boundary" do
     for {_, %{"reviewed_off" => true} = f} <- Kitchen.catalog("catalog") do
-      assert f["source"] =~ "openfoodfacts.org/product/"
+      assert f["source"] =~ ~r"(openfoodfacts\.org/product/|carrefour\.it/p/)"
       refute ArchiveRecovery.animal?(f["ingredients"])
-      assert f["evidence"] == "ingredients"
+      assert f["evidence"] in ["ingredients", "label"]
       assert Bands.info(f).eligible == (f["manual_only"] != true)
       assert Enum.all?(~w(kcal protein carbs fat), &is_number(f[&1]))
       refute Map.has_key?(f, "b12")

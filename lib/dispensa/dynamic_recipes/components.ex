@@ -87,7 +87,7 @@ defmodule Dispensa.DynamicRecipes.Components do
       dose: 200,
       total: 8,
       taste: 2,
-      prep: "Togli l’involucro ai burger e scaldali al microonde secondo la confezione."
+      prep: "Togli l’involucro ai burger e cuocili al microonde secondo la confezione."
     },
     patty: %{
       dose: 100,

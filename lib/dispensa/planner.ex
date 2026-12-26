@@ -11,7 +11,7 @@ defmodule Dispensa.Planner do
   across the whole week. The result is a suggestion, not an exact optimum.
   """
 
-  alias Dispensa.{Barcode, Intake, MealKind, Portions, Stock, Stores, Taste}
+  alias Dispensa.{Barcode, Intake, MealKind, Portions, Rules, Stock, Stores, Taste}
 
   @zero %{kcal: 0.0, protein: 0.0, carbs: 0.0, fat: 0.0}
   @shares %{"breakfast" => 0.25, "lunch" => 0.31, "snack" => 0.14, "dinner" => 0.30}
@@ -29,6 +29,8 @@ defmodule Dispensa.Planner do
     recipe_ratings: %{},
     use_whole: %{},
     taste: Taste.none(),
+    # The rules of `Dispensa.Rules` that hold at the meal of the search.
+    tastes: [],
     modes: %{},
     locks: %{},
     requested: @slots,
@@ -235,7 +237,10 @@ defmodule Dispensa.Planner do
       macros: totals(foods, r["items"]),
       nutrients: Intake.totals(foods, r["items"], ~w(salt fiber)),
       excluded: 1 in [recipe_vote | votes],
-      fallback: 2 in [recipe_vote | votes],
+      # «Meno spesso» waits like «Solo se serve»: after every other dish.
+      fallback:
+        2 in [recipe_vote | votes] or
+          Rules.points(Rules.matches(opts.tastes, r, r["items"], foods)) > 0,
       elsewhere: elsewhere,
       available: opts.stock_only or not opts.stores["strict"] or elsewhere == [],
       preference:

@@ -2,7 +2,7 @@ defmodule Dispensa.Offers do
   @moduledoc """
   The dishes a person can choose for one meal, in five lists:
 
-  * `saved`: the invented dishes that they saved for another meal;
+  * `saved`: the dishes that they saved for a meal like this, invented or composed;
   * `home`: everything is at home now, in the quantity that the dish needs;
   * `longer`: the same, but it takes more than the time of the meal;
   * `shop`: something has to be bought;
@@ -19,14 +19,17 @@ defmodule Dispensa.Offers do
     Breakfasts,
     Costs,
     Finder,
+    Ideas,
     Invention,
     Kitchen,
     Plan,
     Planner,
     Plates,
+    Rules,
     Stock,
     Stores,
-    Times
+    Times,
+    Trials
   }
 
   @main ~w(lunch dinner)
@@ -103,18 +106,43 @@ defmodule Dispensa.Offers do
     ready = Map.new(offers.home, &{&1.recipe["name"], &1.recipe["total"]})
     again? = &(is_map_key(ready, &1["name"]) and ready[&1["name"]] <= &1["total"])
     offers = %{offers | shop: Enum.reject(offers.shop, &again?.(&1.recipe))}
-    kitchen = %{body: body, foods: foods, stock: stock, home: ask.home}
+    kitchen = %{body: body, foods: foods, stock: stock, home: ask.home, date: date, slot: slot}
     parts = &%{name: &1["name"], parts: Map.to_list(&1["items"])}
 
+    # As on the page, with the minutes they took here.
+    own = Invention.saved(body)
+    own = own |> Map.merge(Map.take(recipes, Map.keys(own))) |> Trials.timed(body)
+
     saved =
-      for dish <- if(slot in @main, do: Invention.saved_dishes(body), else: []),
+      for dish <- Invention.saved_dishes(body, slot),
           asked?.(parts.(dish)),
           is_nil(Invention.obstacle(dish, kitchen)),
-          do: %{meal: %{"id" => dish["id"]}, recipe: body["recipes"][dish["id"]]}
+          recipe = own[dish["id"]],
+          not Ideas.refused?(body, recipe),
+          do: %{meal: saved_meal(dish, recipe), recipe: recipe}
 
-    # A saved dish is among the proposals too: it stays in its own list.
-    ids = MapSet.new(saved, & &1.recipe["id"])
-    offers = Map.new(offers, fn {k, l} -> {k, Enum.reject(l, &(&1.recipe["id"] in ids))} end)
+    # A saved dish is among the proposals too: it stays in its own list, unless
+    # only a smaller serving can be made now. The same name with other products is
+    # that dish when it has to be bought, and another one when it is at home.
+    ready =
+      for %{recipe: r, meal: meal} <- saved,
+          stocked?(meal["items"] || r["items"], stock),
+          key <- [r["id"], named(r)],
+          into: MapSet.new(),
+          do: key
+
+    kept = for %{recipe: r} <- saved, key <- [r["id"], r["name"]], into: MapSet.new(), do: key
+
+    offers =
+      Map.new(offers, fn {list, dishes} ->
+        same? =
+          if list in [:home, :longer],
+            do: &(&1["id"] in ready or named(&1) in ready),
+            else: &(&1["id"] in kept or &1["name"] in kept)
+
+        {list, Enum.reject(dishes, &same?.(&1.recipe))}
+      end)
+
     offers = Map.put(offers, :saved, saved)
 
     if words == [] do
@@ -127,7 +155,7 @@ defmodule Dispensa.Offers do
             # A saved dish has its own list, with stricter rules.
             is_nil(recipe["saved"]),
             recipe["name"] not in known,
-            servable?(recipe, %{body | "stock" => stock}, slot, foods),
+            servable?(recipe, %{body | "stock" => stock}, {date, slot}, foods),
             asked?.(parts.(recipe)),
             not ask.home or stocked?(recipe["items"], stock),
             do: %{meal: %{"id" => id}, recipe: recipe}
@@ -138,13 +166,22 @@ defmodule Dispensa.Offers do
     end
   end
 
+  # A composed dish keeps in the calendar the servings it had when it was saved.
+  defp saved_meal(dish, %{"template" => name}) when is_binary(name),
+    do: %{"id" => dish["id"], "items" => dish["items"]}
+
+  defp saved_meal(dish, _), do: %{"id" => dish["id"]}
+
+  defp named(recipe), do: {recipe["name"], recipe["items"] |> Map.keys() |> Enum.sort()}
+
   # The rules of the proposals hold for the recipes the person looks for. Their
   # own dishes are free.
-  defp servable?(%{"items" => items} = recipe, body, slot, foods) when map_size(items) > 0 do
+  defp servable?(%{"items" => items} = recipe, body, {_, slot} = place, foods)
+       when map_size(items) > 0 do
     Enum.all?(items, fn {food, _} -> is_map_key(foods, food) end) and
       (recipe["mode"] == "manual" or
          (slot in (recipe["slots"] || []) and Planner.suggestible?(recipe, foods))) and
-      Kitchen.available?(body, recipe, foods)
+      Kitchen.available?(body, recipe, foods, place)
   end
 
   defp servable?(_, _, _, _), do: false
@@ -300,15 +337,17 @@ defmodule Dispensa.Offers do
 
   @doc """
   The choice of the person that keeps the words of a search out of every dish:
-  `:never` for a food they refused, `{:shops, names}` for one sold only outside
+  `:never` for a food they refused, also with a taste of that meal when there is a
+  `place`, `{:shops, names}` for one sold only outside
   the shops they allow. Nil when there is no such reason.
   """
-  def barred(body, foods, query) do
-    if words(query) != [], do: barring(body, foods, query, said(foods))
+  def barred(body, foods, query, place \\ nil) do
+    if words(query) != [], do: barring(body, foods, query, said(foods), place)
   end
 
-  defp barring(body, foods, query, says) do
+  defp barring(body, foods, query, says, place) do
     avoided = Plan.containing(foods, body["plan"]["avoid"])
+    avoided = if place, do: MapSet.union(avoided, Rules.barred(body, foods, place)), else: avoided
     shops = if body["stores"]["strict"] == true, do: body["stores"]["preferred"], else: []
 
     # A shop cannot explain an empty search when another word is unknown.

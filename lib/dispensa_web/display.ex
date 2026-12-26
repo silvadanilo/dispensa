@@ -1,7 +1,7 @@
 defmodule DispensaWeb.Display do
   @moduledoc "Words, dates and numbers written the same way on every screen."
   use Phoenix.Component
-  alias Dispensa.Packs
+  alias Dispensa.{Kitchen, Packs}
 
   @days ~w(Lunedì Martedì Mercoledì Giovedì Venerdì Sabato Domenica)
   @months ~w(gennaio febbraio marzo aprile maggio giugno luglio agosto settembre ottobre novembre dicembre)
@@ -175,13 +175,34 @@ defmodule DispensaWeb.Display do
     |> Enum.uniq_by(&String.downcase/1)
   end
 
-  @doc "A short name for a product, without the commercial details."
-  defdelegate label(food, info), to: Dispensa.Bands, as: :name
+  @pack_suffix ~r/(?:,\s*|\s*\(\s*)(?:\d+\s*[×x]\s*)?\d+(?:[.,]\d+)?\s*(?:g|kg|ml|cl|l|pz|pezzi)(?:\s+sgocciolat[io])?\s*\)?$/iu
+
+  @doc "The product's own name without trailing pack-size details; falls back to Bands.name."
+  def label(%{"name" => raw} = food, info) when is_binary(raw) do
+    cleaned =
+      raw
+      |> String.trim()
+      |> String.replace(@pack_suffix, "")
+      |> String.trim()
+
+    if cleaned == "", do: Dispensa.Bands.name(food, info), else: cleaned
+  end
+
+  def label(food, info), do: Dispensa.Bands.name(food, info)
 
   def dayname(date), do: Enum.at(@days, Date.day_of_week(date) - 1)
   def short(date), do: String.slice(dayname(date), 0, 3)
   def datelabel(date), do: "#{date.day} #{Enum.at(@months, date.month - 1)}"
   def slotname(slot), do: @slots[slot]
+
+  @doc "The name of a meal of the calendar: a snack can be for after dinner."
+  def mealname(slot, meal),
+    do: if(Kitchen.after_dinner?(meal), do: "Dopo cena", else: slotname(slot))
+
+  @doc "What to do with an opened pack: an advice, because the catalogue has no date for it."
+  def leftover_advice,
+    do: "Se riesci usa il resto entro due giorni e controlla sulla confezione quanto dura."
+
   def fmt(v) when is_number(v) and v == round(v), do: round(v)
   def fmt(v) when is_float(v), do: Float.round(v, 2) |> to_string() |> String.replace(".", ",")
   def fmt(_), do: ""

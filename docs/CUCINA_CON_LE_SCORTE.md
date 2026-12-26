@@ -144,8 +144,8 @@ Tra le tecniche comuni, nel porridge si possono usare 35 g di datteri denocciola
 | `frutta-yogurt` | Zero cucina | Base di soia 150, frutta 110 e frutta secca facoltativa. | 3 / 3 |
 | `mix-frutta` | Zero cucina | Frutta a guscio 22 o soia tostata salata 30, con frutta essiccata 25 o cioccolato 15. | 2 / 2 |
 | `spuntino-croccante` | Zero cucina | Almeno due tra legumi tostati (soia 32, fave 30 o ceci 35), frutta a guscio 17 e spremuta o succo d’arancia al 100% 180 ml. | 2 / 2 |
-| `crema-cacao` | Con calma | Tofu vellutato 170, cacao 8, sciroppo d’acero 14. Facoltativi 85 di banana o lamponi freschi. Riposo in frigorifero. | 7 / 35 |
-| `crema-fondente` | Con calma | Tofu vellutato 180, cioccolato fondente 24 e riposo in frigorifero. | 8 / 40 |
+| `crema-cacao` | Con calma | Tofu vellutato 170, cacao 8, sciroppo d’acero 14. Facoltativi 85 di banana o lamponi freschi. Riposo in frigorifero. | 10 / 35 |
+| `crema-fondente` | Con calma | Tofu vellutato 180, cioccolato fondente 24 e riposo in frigorifero. | 10 / 40 |
 
 ## Misure reali e stime
 

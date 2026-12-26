@@ -82,7 +82,7 @@
         </button>
       </div>
       <small :if={foods?(@items)} role="status">
-        <b>{n(kcal(@items))} kcal</b> · {placement(@slot)} · {said(@date, @today)}
+        <b>{n(kcal(@items))} kcal</b> · {placement(@slot, assigns)} · {said(@date, @today)}
       </small>
     </div>
 
@@ -302,7 +302,7 @@
         phx-value-slot={slot}
         aria-pressed={to_string(@slot == slot)}
       >
-        {placement(slot)}
+        {placement(slot, assigns)}
       </button>
     </div>
     <p :if={name = replaced(assigns)} class="muted">

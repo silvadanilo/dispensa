@@ -40,11 +40,31 @@ In 16 settimane simulate con un piano da 2.450 kcal, senza niente in casa e con 
 
 Le frecce su ogni pezzo propongono un’alternativa che tiene conto di quello che hai in casa e della spesa, con una quantità che conserva l’energia del pasto. **Un tocco** aggiunge un condimento, la × toglie un pezzo.
 
+In un piatto scritto (ricetta, idea, tecnica) un altro tipo di tofu al posto di quello previsto porta **abbinamento da verificare** se nessuna [ricetta approvata](docs/MENU.md#quando-uno-scambio-è-provato) lo mette con gli stessi ingredienti: resta una scelta tua, da provare. Lo stesso vale per i sostituti in **Spesa**. L’app non lo fa da sola.
+
 In **Quantità → Aggiungi un prodotto** puoi cercare per marca, nome nel menù, nome commerciale o codice completo (anche il riferimento OFF). Se il prodotto è **Già nel pasto**, toccalo per modificare direttamente la quantità. Fra i prodotti da aggiungere vedi prima quelli in casa. Dopo i primi otto, **Mostra altri** permette di scorrere gli altri risultati senza cambiare ricerca. Sotto ogni nome trovi la marca o il negozio e, per distinguere prodotti uguali, il formato e il codice quando disponibili.
 
 **Mostra altri** è disponibile anche in **In casa** e **Spesa → Altro**. Qui e in **Prodotti** puoi usare gli stessi nomi. Per esempio, «bevanda di soia al cacao», «Alpro cacao» e «Alpro Plant Protein Chocolate» trovano la stessa bevanda da 1 litro. Il campo facoltativo `search_name` aggiunge la dicitura della confezione alla sola ricerca ([EasyCoop](https://www.easycoop.com/alpro-alpro-plant-protein-50-g-per-pack-chocolate-flavour-1-l-4933323.html), consultato il 24 dicembre 2026). In tutte queste schermate e nell’archivio, «cotoletta» trova anche «Cotolette».
 
 **Scegli un altro piatto** apre l’elenco di quello che si può mangiare a quel pasto: prima i piatti per cui hai già tutto, poi quelli con qualcosa da comprare, con scritto che cosa. Si parte da un prodotto che hai in casa oppure si scrivono il nome di un piatto o qualche ingrediente. I piatti votati «Preferito» sono i primi.
+
+In cima allo stesso foglio, per tutti e quattro i pasti, tre scelte mostrano una proposta alla volta, senza AI:
+
+- **Vai sul sicuro**: un piatto che hai votato bene o mangiato, oppure uno preparato allo stesso modo con cibi che conosci;
+- **Fammi scoprire**: un passo più in là, cioè un altro ingrediente principale o un altro modo di prepararlo, con qualcosa di familiare. Da uno yogurt al cacao si arriva alla crema di tofu vellutato al cacao;
+- **Sorprendimi**: qualcosa di più lontano da quello che mangi.
+
+La scheda dice perché te lo propone, con fatti presi solo dai voti e dai pasti della tua cucina. Se non ce ne sono lo ammette e invita a votare. Mostra dosi, valori, minuti di lavoro e di attesa (**in frigorifero** o **di cottura**), che cosa comprare e in quale negozio. Un piatto più lungo del tempo del pasto è segnalato. Quando una confezione resta aperta, la scheda dice quanto avanza e, se esiste davvero, un piatto dei due giorni dopo che può usarlo. Quel piatto è un suggerimento, non entra nel menù. Quanto dura una confezione aperta non lo sappiamo: vale l’etichetta.
+
+**Un’altra idea** passa alla successiva. **Salva per dopo** mette il piatto fra i salvati senza toccare il menù. **Scegli per questo pasto** ricontrolla tutto e lo fissa, con **Annulla**. Se nel frattempo la cucina è cambiata, la ricerca riparte e lo dice. Chiudere il foglio non cambia niente.
+
+**Attrezzatura.** Se un piatto chiede uno strumento di cui non hai mai parlato, la scheda domanda per esempio «Ti serve il frullatore. Ce l’hai?». La risposta resta in **Impostazioni → Attrezzatura**, dove frullatore, forno, microonde e friggitrice ad aria hanno tre stati: **Ce l’ho**, **Non ce l’ho**, **Non so**. La friggitrice ad aria vale anche come forno, perché le dosi sono piccole. Senza uno strumento, i piatti che lo richiedono non vengono più proposti e quelli ancora da mangiare cambiano, come dopo un voto «Mai». Restano i pasti fissati, segnati o passati. Con il frullatore, le creme di tofu vellutato e la pasta con la sua crema entrano anche nei menù della settimana.
+
+**Dopo cena.** Una merenda da mangiare si può spostare con **Sposta dopo cena** e riportare con **Riporta a merenda**. È sempre la stessa porzione: conta una volta nei totali, nella spesa e nel diario, e **Oggi** e **Settimana** la mostrano dopo la cena. Il posto è del giorno: resta se cambi piatto, se scambi due merende o se salti il pasto e poi lo riprendi. Una merenda segnata o fissata con «Fissa» non si sposta.
+
+**Non mi va così**, sotto il piatto e sotto ogni proposta, chiede che cosa non va (il piatto o un suo cibo, anche solo in quella forma, come il tofu a cubetti), se vale solo a quel pasto e per quanto: due settimane, un mese, **Meno spesso** o **Mai più**. Con una pausa o un «Mai» cambiano anche i piatti già previsti, tranne quelli fissati, segnati o passati, e le frecce non rifanno un piatto rifiutato. La risposta si ritrova in [I tuoi gusti](#i-tuoi-gusti). «Meno spesso» e «Mai più» su tutto il piatto, a ogni pasto, diventano invece il suo voto.
+
+**Com’è venuto?** compare dopo **Mangiato**, anche per i piatti veloci. Non compare per un solo prodotto pronto in cinque minuti, come un frutto. Basta un tocco, oppure niente. **Aggiungi qualcosa** apre consistenza, minuti veri, quantità, «Lo rifaresti?» e una nota che resta nella tua cucina. Quando il piatto torna, la scheda riporta com’era andata e **Come l’altra volta** rimette le dosi di allora. Se ci hai messo di più, da lì in poi contano i tuoi minuti, anche nei menù. Un piatto non riuscito non viene escluso: l’app offre una volta il voto. Dopo tre domande di fila senza risposta smette di chiedere. Si riaccende o si spegne in **Impostazioni → Chiedimi com’è venuto**.
 
 Con **Solo quello che ho in casa** l’elenco e le frecce usano soltanto le scorte, nelle quantità che ci sono, e cambiano insieme alle scorte. La pagina dice che cosa manca per il piatto già in programma, che resta finché non ne scegli un altro. L’interruttore resta come lo lasci. L’olio si considera in casa finché non lo conti tu.
 
@@ -78,7 +98,7 @@ Dopo ogni modifica un avviso offre per qualche secondo **Annulla**, che riporta 
 
 ## Spesa e In casa
 
-La lista parte da oggi e arriva a quattro giorni, a sette o a domenica. Un prodotto venduto in più catene si compra in un solo negozio. Toccare il cerchio lo sposta in **Nel carrello** in fondo alla lista, lasciando in evidenza ciò che manca. **Spesa fatta** porta il carrello in casa. Se un prodotto non c’è, il menu accanto mostra anche la scorta attuale **In casa** (regolabile al volo) e lo sostituisce in tutti i piatti che lo usano. Una volta alla settimana l’app può proporre uno scambio motivato, per esempio verso un prodotto con più proteine.
+La lista parte da oggi e arriva a quattro giorni, a sette o a domenica. Un prodotto venduto in più catene si compra in un solo negozio. Toccare il cerchio lo sposta in **Nel carrello** in fondo alla lista, lasciando in evidenza ciò che manca. **Spesa fatta** porta il carrello in casa. Se un prodotto non c’è, il menu accanto mostra anche la scorta attuale **In casa** (regolabile al volo) e lo sostituisce in tutti i piatti che lo usano. Una volta alla settimana l’app può proporre uno scambio motivato, per esempio verso un prodotto con più proteine. In un piatto scritto, se cambia il tipo di alimento, lo propone solo quando una ricetta approvata mette il nuovo con gli stessi ingredienti.
 
 **Spesa** e **Settimana** contano separatamente le confezioni e i prodotti a peso. Quando manca il formato o la resa, la lista indica la quantità utile che manca. Per esempio, se il piatto richiede 155 g di ceci sgocciolati e ne hai 32 g, la lista chiede 123 g sgocciolati, anche nel testo condiviso. Per i prodotti senza formato aggiunti in **Altro**, inserisci le quantità prima di confermare l’intero carrello, anche con **Ho già comprato tutto**. Con **Annulla** ritrovi le spunte e le quantità precedenti.
 
@@ -101,6 +121,8 @@ La risposta dice:
 Guardare un prodotto non cambia nulla. **Lo prendo** lo mette nel carrello della lista, che entra in casa con «Spesa fatta». Il codice è in [shelf.ex](lib/dispensa/shelf.ex).
 
 ## Prodotti e voti
+
+Per le schede senza un ruolo in ricetta, Dispensa prova a riconoscere il prodotto dal nome prima di usare i valori per 100 g. Aglio, cacao in polvere e crema Biscoff rientrano nei **Tocchi**, caffè solubile e biscotti Biscoff in **Colazione e spuntini**. Il raggruppamento non abilita le proposte automatiche.
 
 **Quale marca scegliere.** Per proporre un piatto, Dispensa distingue la variante in cucina dalla confezione. Per esempio, confronta tra loro gli hummus classici, tenendo separati quelli alla barbabietola, piccanti o con avocado. Anche il tofu naturale e quello affumicato sono distinti. La classificazione usa ruolo, dicitura culinaria, unità e, per alcune varianti, il nome. Può non riconoscere una ricetta particolare riportata solo negli ingredienti.
 
@@ -130,6 +152,17 @@ Nel catalogo entra solo ciò che è vegano: lista di ingredienti di Open Food Fa
 Se fibre o sale mancano, quel criterio vale zero. Le schede stimate ricevono l’80% dei punti nutrizionali. I pesi sono una scelta di Dispensa e non una valutazione medica. Il codice è in [ranking.ex](lib/dispensa/discovery/ranking.ex).
 
 In **Impostazioni → Dove fai la spesa** si scelgono i negozi preferiti. **Solo questi negozi** ammette soltanto i loro prodotti e gli alimenti di base, come frutta e verdura sfuse, e può lasciare qualche pasto vuoto. Un cambio di negozi o di abitudini non tocca i menù già pronti finché non scegli **Rifai i prossimi pasti**.
+
+### I tuoi gusti
+
+In **Impostazioni → I tuoi gusti** ci sono le preferenze che un voto non sa dire. Sono tutte facoltative: senza, i menù restano quelli di sempre.
+
+- **Che cosa ti va.** Un cibo, la sua forma e il pasto: «Tofu a cubetti a pranzo, meno spesso». Le risposte sono **Mai**, **Meno spesso**, **Più spesso**, **Mi incuriosisce** o una pausa. «Mai» e le pause escludono, le altre spostano soltanto le scelte. Per togliere un gusto toccalo e scegli **Togli questo gusto**: smette di valere subito, e i pasti già pronti cambiano solo con **Rifai i prossimi pasti**. Una pausa finisce da sola.
+- **Le domande.** Se voti, pasti e risposte dopo la cucina vanno nella stessa direzione, l’app chiede per esempio «Tofu a cubetti: ti piace meno?» e dice perché. Senza un sì non cambia niente. Un no resta, finché non scegli **Dimentica il no**.
+- **Un dolce durante la settimana.** Quanti giorni, a merenda o dopo cena, anche confezionati o fatti in casa. Conta come dolce la merenda con un dessert, un gelato, biscotti, barrette, tortine, caramelle, cioccolato, cacao, una crema dolce o un prodotto solido al cacao, come una granola. Bevande al cacao, frutta, yogurt e pane con marmellata no. È un desiderio: il menù si avvicina, senza garantirlo.
+- **Quante novità.** Ogni livello mette un limite ai piatti lontani da quelli che voti bene o segni. Chi vuole provare di più lascia **Come viene**. Serve almeno un voto alto o un pasto segnato.
+
+Per le allergie non bastano: usa **Da evitare** nel piano. [Regole e limiti](docs/MENU.md#gusti-dolci-e-novità).
 
 ### Scoperte su Amazon
 
@@ -286,12 +319,12 @@ Un dato assente su un'etichetta resta sconosciuto. Il conteggio esclude il sale 
 
 ## Intelligenza artificiale
 
-L'AI serve per la consulenza, per **Inventa un piatto**, i vocali, la rilettura delle foto, le stime dei cibi richieste con un tocco e, di notte, per collocare i prodotti nuovi. Menù, spesa e scorte non la usano. Senza chiave l'app funziona per intero con il piano compilato a mano.
+L'AI serve per la consulenza, per **Inventa un piatto**, i vocali, la rilettura delle foto, le stime dei cibi richieste con un tocco e, di notte, per collocare i prodotti nuovi. Menù, spesa, scorte e le tre scelte di **Oggi** non la usano. Senza chiave l'app funziona per intero con il piano compilato a mano.
 
 | Che cosa | Modello predefinito | Che cosa parte |
 |---|---|---|
 | Consulenza | `gpt-6.3-astra` | La conversazione, età, altezza, peso, attività, il piano in uso, l’andamento del peso, le medie dei pasti segnati e i voti ai prodotti. Serve il consenso, chiesto prima del primo messaggio. |
-| Inventa un piatto | `gpt-6.2-sol` | I messaggi, gli obiettivi del piano, i pasti dei giorni vicini, le scorte e i gusti. Serve un consenso a parte, chiesto prima del primo messaggio. |
+| Inventa un piatto | `gpt-6.2-sol` | I messaggi, gli obiettivi del piano, i pasti dei giorni vicini, le scorte, i gusti, quelli di **I tuoi gusti** che valgono a quel pasto e gli strumenti che hai detto di non avere. Le risposte a **Com’è venuto?** no. Serve un consenso a parte, chiesto prima del primo messaggio. |
 | Vocali | `gpt-transcribe` | L’audio, poi scartato. Si può correggere il testo prima di inviarlo. |
 | Foto di scontrini e ripiani | `gpt-5.4-mini` | Il ritaglio, solo su richiesta. |
 | Stima fuori menù | `gpt-5.4-mini` | Solo su richiesta. Dal pulsante sotto il testo parte l’intera frase, da quello accanto a un cibo sconosciuto solo le parole di quella voce. |
@@ -299,11 +332,11 @@ L'AI serve per la consulenza, per **Inventa un piatto**, i vocali, la rilettura 
 
 ### Inventa un piatto
 
-Da un pranzo o una cena ancora da mangiare si apre una chat breve. Prima chiede **quanto tempo hai**: 5, 15 o 30 minuti, oppure senza limite. La risposta vale per quella conversazione, non cambia il tempo del pasto e si corregge dal pulsante con l’orologio. La prima risposta porta sempre tre piatti: uno goloso, uno da assemblare, uno cucinato. Poi si corregge a parole. **Scelgo questo** mette il piatto nel pasto, fissato, e si può annullare. Il piatto diventa una ricetta personale con i suoi passaggi: si ritrova nella ricerca e si vota. Con «Spesso» o «Preferito», o se lo hai salvato per un altro pasto, entra anche nei menù della settimana, a pranzo e a cena, con dosi adattate alla giornata. Per toglierlo basta un voto più basso. I menù già composti cambiano solo con **Rifai la settimana**. Non entrano da soli i piatti composti a mano, né quelli con prodotti personali.
+Da ogni pasto ancora da mangiare si apre una chat breve. A colazione e a merenda le idee sono dolci, salate o proteiche e usano solo prodotti adatti a quel pasto. La merenda può essere un dolce per dopo cena. Prima chiede **quanto tempo hai**: 5, 15 o 30 minuti, oppure senza limite. La risposta vale per quella conversazione, non cambia il tempo del pasto e si corregge dal pulsante con l’orologio. La prima risposta porta sempre tre piatti: a pranzo e a cena uno goloso, uno da assemblare, uno cucinato. Poi si corregge a parole. **Scelgo questo** mette il piatto nel pasto, fissato, e si può annullare. Il piatto diventa una ricetta personale con i suoi passaggi: si ritrova nella ricerca e si vota. Con «Spesso» o «Preferito», o se lo hai salvato per un altro pasto, entra anche nei menù della settimana, nei pasti per cui è nato, con dosi adattate alla giornata. Un pranzo vale anche per la cena. Per toglierlo basta un voto più basso. I menù già composti cambiano solo con **Rifai la settimana**. Non entrano da soli i piatti composti a mano, né quelli con prodotti personali.
 
 - [Invention](lib/dispensa/invention.ex) decide i prodotti che il modello può usare, al massimo 240. Prima vengono quelli in casa, quelli nominati nei messaggi, i prodotti votati «Spesso» o «Preferito» e la linea Vemondo. I posti rimasti sono divisi fra proteine e legumi, verdure, basi, piatti pronti e tocchi: prima un prodotto per ogni famiglia presente nei negozi scelti, poi altri tipi, poi altre marche. Le marche cambiano da un pasto all’altro, così anche i prodotti meno comuni hanno il loro turno. Un ingrediente nominato si cerca in tutti i negozi, salvo con **Solo questi negozi**. Valgono sempre i voti e i cibi da evitare. Con **Solo quello che ho in casa** restano le scorte.
 - Il tempo sceglie anche i prodotti. Fino a 15 minuti la verdura da comprare è solo già pronta: insalata in busta, grigliata, cotta, surgelata, in barattolo. Con più tempo viene prima quella fresca di stagione, e quella pronta resta possibile. La verdura fresca che è in casa c’è sempre, ma con poco tempo il modello la usa solo se la chiedi o se non c’è altro.
-- **Salva per un altro pasto** tiene un piatto tra le ricette della cucina, anche dopo avere eliminato la conversazione, al massimo 60. I piatti salvati si aprono dalla pagina e sono il primo elenco di **Scegli un altro piatto**, a pranzo e a cena. Sceglierli non usa l’AI e non richiede il consenso. Un piatto con un prodotto escluso, o con qualcosa che manca quando vuoi solo le scorte, non compare in quell’elenco.
+- **Salva per un altro pasto** tiene un piatto tra le ricette della cucina, anche dopo avere eliminato la conversazione, al massimo 60. I piatti salvati si aprono dalla pagina e sono il primo elenco di **Scegli un altro piatto**, nei pasti per cui sono nati. Tra i salvati ci sono anche i piatti composti dall’app che hai tenuto con **Salva per dopo**. Sceglierli non usa l’AI e non richiede il consenso. Un piatto con un prodotto escluso, che chiede uno strumento che non hai, o con qualcosa che manca quando vuoi solo le scorte, non compare in quell’elenco.
 - Un prodotto inserito a mano può entrare solo se è in casa, ha gli ingredienti scritti e nessuno risulta animale.
 - **Inventa un piatto** indica al modello quando il peso si riferisce alla polpa o al prodotto sgocciolato. Controlla le porzioni intere, le dosi di gazpacho e grattugiato e il limite dei falafel Vemondo, anche se la risposta ripete un ingrediente. Per i prodotti con cottura obbligatoria scarta le idee «da assemblare» e quelle con tempi incompatibili. La scheda mostra le istruzioni dell’etichetta anche se il modello le omette.
 - Calorie, proteine e «da comprare» vengono da etichette e scorte, mai dal modello. Un piatto con un prodotto fuori elenco o una parola di origine animale viene scartato, quindi una risposta può averne meno di tre.

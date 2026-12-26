@@ -451,4 +451,25 @@ defmodule Dispensa.HappenedTest do
     assert {:error, message} = Happened.apply(body, [skip], at)
     assert message =~ "già segnato"
   end
+
+  test "after dinner is the snack of that day, and never the dinner", %{ctx: ctx} do
+    week = Kitchen.week_id(@today)
+    meals = %{"0-snack" => %{"id" => "yogurt-cacao", "after_dinner" => true}}
+    late = put_in(ctx.body, ["weeks", week], %{"meals" => meals, "modes" => %{}})
+
+    for line <- [
+          "dopo cena ho mangiato un gelato",
+          "stasera dopo cena una pizza",
+          "Dopo cena: gelato"
+        ] do
+      assert %{slot: "snack", items: [%{type: :food}]} = Happened.read(line, %{ctx | body: late}),
+             line
+
+      # A snack of the afternoon is another one, and nothing takes the place of the dinner.
+      assert %{slot: nil} = Happened.read(line, ctx), line
+    end
+
+    assert %{slot: "dinner"} = Happened.read("a cena pizza e dopo cena un gelato", ctx)
+    assert %{slot: nil} = Happened.read("a merenda un gelato", %{ctx | body: late})
+  end
 end

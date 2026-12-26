@@ -192,7 +192,7 @@ defmodule DispensaWeb.ProductsLiveTest do
         ] do
       view = open(conn, "?cerca=#{query}")
       view |> element(".row[phx-value-id='#{id}']", "150 ml") |> render_click()
-      assert has_element?(view, "#prodotto .product-id", Discovery.current().foods[id]["name"])
+      assert has_element?(view, "#prodotto", Discovery.current().foods[id]["name"])
       refute has_element?(view, "#prodotto input[phx-click=whole]")
       before = Kitchen.load(:home)
       render_click(view, "whole", %{"id" => id})
@@ -633,5 +633,17 @@ defmodule DispensaWeb.ProductsLiveTest do
     view |> form("#nuovo form.stack") |> render_submit()
     assert render(view) =~ "altro dispositivo"
     assert Kitchen.load(:home) == saved
+  end
+
+  test "products list and sheet show the product's own name instead of the generic kind", %{
+    conn: conn
+  } do
+    ready()
+    view = open(conn, "?cerca=ceci+vapore")
+    assert has_element?(view, ".row[phx-value-id=ceci] b", "Ceci al vapore, sgocciolati")
+    view |> element(".row[phx-value-id=ceci]") |> render_click()
+    assert has_element?(view, "#prodotto h1", "Ceci al vapore, sgocciolati")
+    refute has_element?(view, "#prodotto .product-id p:not(.muted)")
+    assert has_element?(view, "#prodotto .kind", "ceci")
   end
 end

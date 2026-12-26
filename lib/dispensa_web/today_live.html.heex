@@ -14,6 +14,8 @@
     </.link>
   </nav>
 
+  <TrialParts.trial_question :if={@asking} asking={@asking} body={@body} />
+
   <%= if @current do %>
     <div class="hero">
       <button
@@ -31,7 +33,7 @@
       </div>
       <div class="hero-text">
         <div class="hero-title">
-          <h1>{slotname(@current.slot)}</h1>
+          <h1>{@current.title}</h1>
           <span>{said(@date, @today)}</span>
         </div>
         <div :if={@current.pieces != []} class="figures">
@@ -41,6 +43,9 @@
           </div>
           <div><span class="big">{minutes(@current.minutes)}</span><small>minuti</small></div>
         </div>
+        <p :if={stated = @current.recipe["stated"]} class="whole-day">
+          Il tempo è quello che hai segnato tu. La ricetta dice {minutes(stated)} minuti.
+        </p>
         <p :if={@current.easy} class="whole-day">Poco lavoro, il resto è cottura.</p>
         <p :if={text = whole_day(assigns)} class="whole-day">{text}</p>
       </div>
@@ -174,7 +179,7 @@
         navigate={path(@date, @current.slot, @today, "/inventa")}
         class="secondary wide"
       >
-        <.icon name="star" size={20} />Inventa un piatto
+        <.icon name="star" size={20} />{InventionLive.title(@current.slot)}
       </.link>
       <div class="chips line">
         <button type="button" class="chip" phx-click="sheet" phx-value-name="time">
@@ -190,6 +195,14 @@
           aria-pressed={to_string(@doubled)}
         >
           Cucino doppio
+        </button>
+        <button
+          :if={after_dinner?(assigns)}
+          type="button"
+          class="chip"
+          phx-click="after-dinner"
+        >
+          {if @current.after_dinner, do: "Riporta a merenda", else: "Sposta dopo cena"}
         </button>
         <button
           :if={@current.state == :planned}
@@ -214,7 +227,24 @@
       <div :if={@current.state == :planned} class="why">
         <button type="button" phx-click="sheet" phx-value-name="recipe">{@current.name}</button>
         <p>{Enum.join(reasons(assigns), " ")}</p>
+        <p :if={@tried.last && TrialParts.sentence(@tried.last) != ""}>
+          <b>L’altra volta:</b> {TrialParts.sentence(@tried.last)}
+        </p>
       </div>
+      <div :if={@current.state == :planned and @tried.doses}>
+        <button type="button" class="secondary small" phx-click="trial-doses">
+          Come l’altra volta
+        </button>
+      </div>
+      <button
+        :if={@current.state == :planned}
+        type="button"
+        class="text-btn not-this"
+        phx-click="sheet"
+        phx-value-name="dislike"
+      >
+        Non mi va così
+      </button>
 
       <%= case @current.state do %>
         <% :empty -> %>
@@ -236,6 +266,7 @@
           </p>
         <% :done -> %>
           <p>Segnato come mangiato.</p>
+          <TrialParts.trial_line tried={@tried} />
           <button
             type="button"
             class="secondary"
@@ -305,7 +336,7 @@
       <.link patch={path(@date, m.slot, @today)} class="meal-link">
         <.plate pieces={m.pieces} size={44} rim={false} />
         <span class="text">
-          <b>{slotname(m.slot)}</b>
+          <b>{m.title}</b>
           <small>{meal_text(m)}</small>
         </span>
         <span :if={m.totals.kcal > 0} class="kcal">{n(m.totals.kcal)}</span>
@@ -317,7 +348,7 @@
         phx-click="done"
         phx-value-slot={m.slot}
         aria-pressed={to_string(m.state in [:done, :free])}
-        aria-label={"#{slotname(m.slot)}: #{if m.state in [:done, :free], do: "segnato, annulla", else: "segna come mangiato"}"}
+        aria-label={"#{m.title}: #{if m.state in [:done, :free], do: "segnato, annulla", else: "segna come mangiato"}"}
       >
         <span class="tick"><.icon name="done" size={18} /></span>
       </button>
@@ -369,8 +400,21 @@
       shown={@shown}
       starters={starters(assigns)}
       none={Offers.why_none(on_that_day(assigns), @foods, @current.slot)}
-      barred={Offers.barred(on_that_day(assigns), @foods, @ask.query)}
-    />
+      barred={Offers.barred(on_that_day(assigns), @foods, @ask.query, {@date, @current.slot})}
+      late={@current.after_dinner}
+      discover={Date.compare(@date, @today) != :lt}
+      found={@found}
+    >
+      <:proposal :if={@found}>
+        <DiscoverSheet.proposal
+          found={@found}
+          body={@body}
+          foods={@foods}
+          today={@today}
+          current={@current}
+        />
+      </:proposal>
+    </.dish_sheet>
 
     <.sheet :if={@sheet == "amounts" and @draft} id="quantita" title="Quantità">
       <form id="quantita-form" phx-change="draft" phx-submit="draft-save" class="stack">
@@ -498,7 +542,15 @@
     </.sheet>
 
     <.sheet :if={@sheet == "recipe" and @current.recipe} id="ricetta" title={@current.name}>
+      <TrialParts.last_time
+        tried={@tried}
+        recipe={@current.recipe}
+        pieces={@current.pieces}
+        foods={@foods}
+        today={@today}
+      />
       <.cooking_notes :if={@current.recipe["mode"] == "manual"} pieces={@current.pieces} />
+      <p :if={proven = proven_by(@current)} class="muted">{proven}</p>
       <ol :if={@current.recipe["steps"] not in [nil, []]} class="steps">
         <li :for={step <- @current.recipe["steps"]}>{step}</li>
       </ol>
@@ -542,6 +594,7 @@
           @current.totals.carbs
         )} g di carboidrati, {n(@current.totals.fat)} g di grassi
       </p>
+      <TrialParts.trial_line :if={@current.state == :done} tried={@tried} />
       <h2>Quanto spesso lo vuoi?</h2>
       <.votes
         field="recipe_ratings"
@@ -559,8 +612,35 @@
           do: "Fissato in questo giorno",
           else: "Fissa in questo giorno"}
       </button>
+      <TrialParts.origin body={@body} recipe={@current.recipe} today={@today} />
       <p class="muted">Dosi e tempi sono indicativi. Per la cottura vale sempre la confezione.</p>
     </.sheet>
+
+    <.sheet
+      :if={(@sheet == "dislike" and @current) && @current.state == :planned}
+      id="non-va"
+      title="Non mi va così"
+    >
+      <TasteParts.dislike
+        recipe={@current.recipe}
+        items={@current.items}
+        foods={@foods}
+        slot={@current.slot}
+      />
+    </.sheet>
+
+    <TrialParts.trial_sheet
+      :if={@sheet == "trial" and @trial_form}
+      form={@trial_form}
+      body={@body}
+      today={@today}
+    />
+    <TrialParts.vote_sheet
+      :if={@sheet == "trial-vote" and @trial_form}
+      form={@trial_form}
+      body={@body}
+      recipes={@recipes}
+    />
 
     <.sheet :if={@sheet == "plate" and @current} id="piatto" title="Il tuo piatto">
       <div class="plate-preview">

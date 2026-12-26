@@ -7,7 +7,9 @@ defmodule DispensaWeb.DishSheet do
   import DispensaWeb.Display
   import DispensaWeb.Parts
   import DispensaWeb.MealParts, only: [home_switch: 1]
-  alias Dispensa.{Bands, Ideas, Offers, Pieces, Planner, Times}
+  import DispensaWeb.DiscoverSheet, only: [intents: 1]
+  alias Dispensa.{Bands, Ideas, Offers, Pieces, Planner, Times, Trials}
+  alias DispensaWeb.TrialParts
 
   @first %{saved: 3, home: 6, longer: 3, shop: 6, book: 6}
   @more 12
@@ -25,6 +27,8 @@ defmodule DispensaWeb.DishSheet do
   name of the dish that the meal already has.
   """
   def rows(offers, body, foods, stock, now) do
+    tried = Trials.latest(body)
+
     Map.new(offers, fn {list, ideas} ->
       {list,
        for %{meal: meal, recipe: recipe} <- ideas do
@@ -40,6 +44,8 @@ defmodule DispensaWeb.DishSheet do
            minutes: recipe["total"],
            hands: Times.needed(recipe),
            easy: Times.easy?(recipe),
+           stated: recipe["stated"],
+           last: with(%{} = trial <- tried[recipe["id"]], do: TrialParts.summary(trial)),
            now: recipe["name"] == now,
            buy: for(id <- Offers.lacking(items, stock), do: product(foods[id])),
            vote: vote(Ideas.vote(body, recipe))
@@ -63,6 +69,10 @@ defmodule DispensaWeb.DishSheet do
   attr :starters, :list, required: true, doc: "products at home, `{id, name}`"
   attr :none, :atom, required: true, doc: "from Dispensa.Offers.why_none/3"
   attr :barred, :any, default: nil, doc: "from Dispensa.Offers.barred/3"
+  attr :late, :boolean, default: false, doc: "a snack for after dinner"
+  attr :discover, :boolean, default: true, doc: "whether the meal is still to come"
+  attr :found, :map, default: nil, doc: "a proposal on the page, instead of the lists"
+  slot :proposal
 
   def dish_sheet(assigns) do
     assigns =
@@ -73,9 +83,14 @@ defmodule DispensaWeb.DishSheet do
       )
 
     ~H"""
-    <.sheet id="idee" title={"Scegli #{the(@slot)}#{if @day != "oggi", do: " di #{@day}"}"}>
+    <.sheet
+      id="idee"
+      title={"Scegli #{if @late, do: "per dopo cena", else: the(@slot)}#{if @day != "oggi", do: " di #{@day}"}"}
+    >
       <.home_switch on={@ask.home} />
-      <form id="cerca-piatto" phx-change="find" phx-submit="find" role="search">
+      <.intents :if={@discover} found={@found} />
+      {render_slot(@proposal)}
+      <form :if={!@found} id="cerca-piatto" phx-change="find" phx-submit="find" role="search">
         <span class="search-box">
           <input
             type="search"
@@ -99,8 +114,15 @@ defmodule DispensaWeb.DishSheet do
           </button>
         </span>
       </form>
-      <p :if={@starters != []} id="con-cosa" class="muted">Parti da qualcosa che hai in casa</p>
-      <div :if={@starters != []} class="chips line" role="group" aria-labelledby="con-cosa">
+      <p :if={!@found and @starters != []} id="con-cosa" class="muted">
+        Parti da qualcosa che hai in casa
+      </p>
+      <div
+        :if={!@found and @starters != []}
+        class="chips line"
+        role="group"
+        aria-labelledby="con-cosa"
+      >
         <button
           :for={{id, name} <- @starters}
           type="button"
@@ -113,8 +135,12 @@ defmodule DispensaWeb.DishSheet do
         </button>
       </div>
 
-      <p :if={is_nil(@offers)} class="wait" role="status">Guardo cosa si può fare…</p>
-      <div :if={@offers} class={["offers", @looking && "looking"]} aria-busy={to_string(@looking)}>
+      <p :if={!@found and is_nil(@offers)} class="wait" role="status">Guardo cosa si può fare…</p>
+      <div
+        :if={!@found and @offers != nil}
+        class={["offers", @looking && "looking"]}
+        aria-busy={to_string(@looking)}
+      >
         <div :if={@ask.home and @offers.home == [] and !@looking} class="stack none">
           <p>{none(@none, @asked)}</p>
           <.link :if={@none == :empty} navigate="/casa" class="secondary">
@@ -138,11 +164,13 @@ defmodule DispensaWeb.DishSheet do
             class="row idea"
             phx-click="choose"
             phx-value-id={row.id}
+            phx-value-list={list}
           >
             <.plate pieces={row.pieces} size={52} rim={false} />
             <span class="text">
               <b>{row.name}</b>
               <small>{detail(row, if(list != :longer, do: @limit))}</small>
+              <small :if={row.last not in [nil, ""]}>L’altra volta: {row.last}</small>
               <small :if={row.buy != []} class="buy">Da comprare: {Enum.join(row.buy, ", ")}</small>
             </span>
           </button>
@@ -182,6 +210,7 @@ defmodule DispensaWeb.DishSheet do
       cond do
         is_nil(row.minutes) -> nil
         limit && row.hands > limit -> "#{minutes(row.minutes)} min e ne hai #{limit}"
+        row.stated -> "#{minutes(row.minutes)} min come l’altra volta"
         row.easy -> "#{minutes(row.minutes)} min, quasi tutti di cottura"
         true -> "#{minutes(row.minutes)} min"
       end
