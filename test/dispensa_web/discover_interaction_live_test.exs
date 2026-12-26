@@ -62,7 +62,7 @@ defmodule DispensaWeb.DiscoverInteractionLiveTest do
   end
 
   defp sheet(view) do
-    view |> element("button[phx-value-name=ideas]") |> render_click()
+    view |> element(".tools button[phx-value-name=ideas]") |> render_click()
     view
   end
 

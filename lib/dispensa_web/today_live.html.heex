@@ -65,8 +65,8 @@
     </section>
 
     <% gone = gone(assigns) %>
-    <div :if={@current.state in [:planned, :empty] and !@waiting} class="home-only">
-      <.home_switch on={@home} />
+    <div :if={@home and @current.state in [:planned, :empty] and !@waiting} class="home-only">
+      <p class="home-note">Uso solo quello che hai in casa.</p>
       <div :if={gone != []} class="stack">
         <p>
           Per questo piatto ti {if match?([_], gone), do: "manca", else: "mancano"} {listed(gone)}.
@@ -152,104 +152,25 @@
           </button>
         </div>
       </section>
-      <div :if={open_bands(assigns) != []} class="add-bands">
-        <button
-          :for={band <- open_bands(assigns)}
-          type="button"
-          class="chip quiet"
-          phx-click="add-band"
-          phx-value-band={band}
-        >
-          <.icon name="plus" size={18} />{add_label(band)}
-        </button>
-      </div>
     </div>
 
-    <div class="block">
-      <button
-        :if={@current.state == :planned and gone == []}
-        type="button"
-        class="secondary wide"
-        phx-click="sheet"
-        phx-value-name="ideas"
-      >
-        {if @home,
-          do: "Cosa posso fare con quello che ho",
-          else: "Scegli un altro piatto"}
+    <div :if={@current.state == :planned} class="chips tools">
+      <button type="button" class="chip" phx-click="sheet" phx-value-name="ideas">
+        Cambia piatto
       </button>
-      <.link
-        :if={invent?(assigns)}
-        navigate={path(@date, @current.slot, @today, "/inventa")}
-        class="secondary wide"
-      >
-        <.icon name="star" size={20} />{InventionLive.title(@current.slot)}
-      </.link>
-      <div class="chips line">
-        <button type="button" class="chip" phx-click="sheet" phx-value-name="time">
-          <.icon name="clock" size={18} />{time_text(@current.time)}
-        </button>
-        <button
-          :if={
-            @current.state == :planned and @current.slot in ~w(lunch dinner) and !@current.ready
-          }
-          type="button"
-          class="chip"
-          phx-click="double"
-          aria-pressed={to_string(@doubled)}
-        >
-          Cucino doppio
-        </button>
-        <button
-          :if={after_dinner?(assigns)}
-          type="button"
-          class="chip"
-          phx-click="after-dinner"
-        >
-          {if @current.after_dinner, do: "Riporta a merenda", else: "Sposta dopo cena"}
-        </button>
-        <button
-          :if={@current.state == :planned}
-          type="button"
-          class="chip"
-          phx-click="sheet"
-          phx-value-name="amounts"
-        >
-          Quantità
-        </button>
-        <button
-          :if={@current.recipe}
-          type="button"
-          class="chip"
-          phx-click="sheet"
-          phx-value-name="recipe"
-        >
-          Come si fa
-        </button>
-      </div>
-
-      <div :if={@current.state == :planned} class="why">
-        <button type="button" phx-click="sheet" phx-value-name="recipe">{@current.name}</button>
-        <.original recipe={@current.recipe} />
-        <p>{Enum.join(reasons(assigns), " ")}</p>
-        <p :if={@tried.last && TrialParts.sentence(@tried.last) != ""}>
-          <b>L’altra volta:</b> {TrialParts.sentence(@tried.last)}
-        </p>
-      </div>
-      <div :if={@current.state == :planned and @tried.doses}>
-        <button type="button" class="secondary small" phx-click="trial-doses">
-          Come l’altra volta
-        </button>
-      </div>
       <button
-        :if={@current.state == :planned}
+        :if={@current.recipe}
         type="button"
-        class="text-btn not-this"
+        class="chip"
         phx-click="sheet"
-        phx-value-name="dislike"
+        phx-value-name="recipe"
       >
-        Non mi va così
+        Come si fa
       </button>
+      <button type="button" class="chip" phx-click="sheet" phx-value-name="more">Altro</button>
+    </div>
 
+    <div :if={@current.state != :planned} class="block">
       <%= case @current.state do %>
         <% :empty -> %>
           <p :if={@waiting} role="status">Sto preparando la settimana. Ci vuole un momento.</p>
@@ -298,6 +219,28 @@
           </button>
         <% _ -> %>
       <% end %>
+      <div class="chips">
+        <button type="button" class="chip" phx-click="sheet" phx-value-name="time">
+          <.icon name="clock" size={18} />{time_text(@current.time)}
+        </button>
+        <button
+          :if={after_dinner?(assigns)}
+          type="button"
+          class="chip"
+          phx-click="after-dinner"
+        >
+          {if @current.after_dinner, do: "Riporta a merenda", else: "Sposta dopo cena"}
+        </button>
+        <button
+          :if={@current.recipe}
+          type="button"
+          class="chip"
+          phx-click="sheet"
+          phx-value-name="recipe"
+        >
+          Come si fa
+        </button>
+      </div>
     </div>
 
     <div
@@ -313,6 +256,29 @@
       >
         Mangiato
       </button>
+    </div>
+
+    <div :if={@current.state == :planned} class="after">
+      <div class="why">
+        <button type="button" phx-click="sheet" phx-value-name="recipe">{@current.name}</button>
+        <.original recipe={@current.recipe} />
+        <p>{Enum.join(reasons(assigns), " ")}</p>
+        <p :if={@tried.last && TrialParts.sentence(@tried.last) != ""}>
+          <b>L’altra volta:</b> {TrialParts.sentence(@tried.last)}
+        </p>
+      </div>
+      <div :if={open_bands(assigns) != []} class="add-bands">
+        <span>Aggiungi</span>
+        <button
+          :for={band <- open_bands(assigns)}
+          type="button"
+          class="text-btn"
+          phx-click="add-band"
+          phx-value-band={band}
+        >
+          <.icon name="plus" size={16} />{add_label(band)}
+        </button>
+      </div>
     </div>
   <% else %>
     <div class="closed" data-band="V">
@@ -409,6 +375,9 @@
       discover={Date.compare(@date, @today) != :lt}
       found={@found}
       recipes={real_recipes(assigns)}
+      invent={invent?(assigns) && path(@date, @current.slot, @today, "/inventa")}
+      invent_title={InventionLive.title(@current.slot)}
+      current={@current.state == :planned && @current.name}
     >
       <:proposal :if={@found}>
         <DiscoverSheet.proposal
@@ -420,6 +389,66 @@
         />
       </:proposal>
     </.dish_sheet>
+
+    <.sheet :if={@sheet == "more"} id="altro" title="Altro">
+      <div class="more bleed">
+        <button type="button" class="row" phx-click="sheet" phx-value-name="time">
+          <span class="text">
+            <b>Tempo per questo pasto</b>
+            <small>{time_text(@current.time)}</small>
+          </span>
+          <.icon name="next" />
+        </button>
+        <button
+          :if={@current.state == :planned}
+          type="button"
+          class="row"
+          phx-click="sheet"
+          phx-value-name="amounts"
+        >
+          <span class="text">
+            <b>Quantità</b>
+            <small>Cambia le dosi o i prodotti</small>
+          </span>
+          <.icon name="next" />
+        </button>
+        <button
+          :if={
+            @current.state == :planned and @current.slot in ~w(lunch dinner) and !@current.ready
+          }
+          type="button"
+          class="row"
+          phx-click="double"
+          aria-pressed={to_string(@doubled)}
+        >
+          <span class="text">
+            <b>Cucino doppio</b>
+            <small>
+              {if @doubled,
+                do: "Attivo: domani a pranzo c’è lo stesso piatto",
+                else: "Ne prepari anche per il pranzo di domani"}
+            </small>
+          </span>
+          <span class="tick"><.icon name="done" size={18} /></span>
+        </button>
+        <button :if={after_dinner?(assigns)} type="button" class="row" phx-click="after-dinner">
+          <span class="text">
+            <b>{if @current.after_dinner, do: "Riporta a merenda", else: "Sposta dopo cena"}</b>
+          </span>
+        </button>
+        <button
+          :if={@current.state == :planned and @tried.doses}
+          type="button"
+          class="row"
+          phx-click="trial-doses"
+        >
+          <span class="text">
+            <b>Come l’altra volta</b>
+            <small>Rimette le dosi di allora</small>
+          </span>
+        </button>
+      </div>
+    </.sheet>
 
     <.sheet :if={@sheet == "amounts" and @draft} id="quantita" title="Quantità">
       <form id="quantita-form" phx-change="draft" phx-submit="draft-save" class="stack">

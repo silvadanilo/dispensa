@@ -528,10 +528,10 @@ defmodule DispensaWeb.TodayLive do
             do: "Cucini una porzione sola.",
             else: "Cucini per due: domani a pranzo c’è già «#{m.name}»."
 
-        Board.save(s, body, message: message, undo: true)
+        Board.save(s, body, message: message, undo: true, assign: [sheet: nil])
 
       {:error, reason} ->
-        put_flash(s, :error, reason)
+        s |> assign(sheet: nil) |> put_flash(:error, reason)
     end
   end
 
@@ -548,8 +548,12 @@ defmodule DispensaWeb.TodayLive do
         product_limit: @first_products
       )
 
-  defp act("sheet", %{"name" => name}, s, _) when name in ~w(recipe plate dislike),
+  defp act("sheet", %{"name" => name}, s, _) when name in ~w(recipe plate more),
     do: assign(s, sheet: name)
+
+  # Asked from the dishes to choose: the search and a proposal are over.
+  defp act("sheet", %{"name" => "dislike"}, s, _),
+    do: s |> DiscoverSheet.close() |> assign(sheet: "dislike")
 
   defp act("time-scope", %{"scope" => scope}, s, _) when scope in ~w(once weekday always),
     do: assign(s, scope_time: scope)
@@ -628,7 +632,7 @@ defmodule DispensaWeb.TodayLive do
           else: s
 
       {:error, reason} ->
-        put_flash(s, :error, reason)
+        s |> assign(sheet: nil) |> put_flash(:error, reason)
     end
   end
 
@@ -703,8 +707,11 @@ defmodule DispensaWeb.TodayLive do
   defp act("dislike", params, s, %{current: %{state: :planned} = m}),
     do: TasteParts.answer(s, params, Map.take(m, [:recipe, :items, :slot, :date, :pin]))
 
-  defp act("trial-doses", _, s, %{tried: %{doses: %{} = items}, current: m}),
-    do: save_items(s, m, items, message: "Dosi dell’altra volta.")
+  # From «Altro» the sheet closes; the recipe stays open.
+  defp act("trial-doses", _, s, %{tried: %{doses: %{} = items}, current: m} = a) do
+    closed = if a.sheet == "more", do: [assign: [sheet: nil]], else: []
+    save_items(s, m, items, [message: "Dosi dell’altra volta."] ++ closed)
+  end
 
   defp act("trial" <> _ = event, params, s, a), do: TrialParts.act(event, params, s, a)
 
@@ -1058,7 +1065,7 @@ defmodule DispensaWeb.TodayLive do
   defp listed([one]), do: one
   defp listed(names), do: Enum.join(Enum.drop(names, -1), ", ") <> " e " <> List.last(names)
 
-  # Said beside the switch, with a way out.
+  # Said on the page while only what is at home counts, with a way out.
   defp gone(%{home: true, current: %{state: :planned} = meal} = a), do: Reasons.gone(a, meal)
   defp gone(_), do: []
 

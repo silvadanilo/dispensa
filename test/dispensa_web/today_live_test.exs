@@ -18,6 +18,18 @@ defmodule DispensaWeb.TodayLiveTest do
   defp ready(scope, change \\ & &1),
     do: Kitchens.ready(scope, &(&1 |> Kitchens.with_menu() |> change.()))
 
+  defp altro(view), do: view |> element(".tools button", "Altro") |> render_click()
+
+  defp amounts(view) do
+    altro(view)
+    view |> element("#altro button[phx-value-name=amounts]") |> render_click()
+  end
+
+  defp double(view) do
+    altro(view)
+    view |> element("#altro button[phx-click=double]") |> render_click()
+  end
+
   defp open(conn, slot) do
     names = %{"breakfast" => "colazione", "lunch" => "pranzo", "dinner" => "cena"}
     {:ok, view, _} = live(conn, "/?pasto=#{names[slot]}")
@@ -467,7 +479,14 @@ defmodule DispensaWeb.TodayLiveTest do
         )
 
       view = open(conn, "dinner")
-      view |> element("button[phx-value-name=time]") |> render_click()
+      # Once out, the time stays on the page; a planned meal keeps it in «Altro».
+      if has_element?(view, ".tools") do
+        altro(view)
+        view |> element("#altro button[phx-value-name=time]") |> render_click()
+      else
+        view |> element(".block button[phx-value-name=time]") |> render_click()
+      end
+
       render_click(view, "time-scope", %{"scope" => time_scope})
       view |> element("#tempo button[phx-value-time=out]") |> render_click()
 
@@ -669,7 +688,7 @@ defmodule DispensaWeb.TodayLiveTest do
   } do
     ready(scope)
     view = open(conn, "lunch")
-    view |> element("button[phx-value-name=amounts]") |> render_click()
+    amounts(view)
 
     view
     |> form("#quantita-form", %{"qty" => %{"sedanini" => "71"}})
@@ -687,7 +706,7 @@ defmodule DispensaWeb.TodayLiveTest do
     assert items["lievito"] > 0
 
     # An empty dish is not a dish.
-    view |> element("button[phx-value-name=amounts]") |> render_click()
+    amounts(view)
     for {id, _} <- items, do: render_click(view, "draft-remove", %{"id" => id})
     render_submit(view, "draft-save", %{})
     assert render(view) =~ "Il piatto è vuoto"
@@ -698,7 +717,7 @@ defmodule DispensaWeb.TodayLiveTest do
        %{scope: scope, conn: conn, today: today} do
     ready(scope)
     view = open(conn, "lunch")
-    view |> element("button[phx-value-name=amounts]") |> render_click()
+    amounts(view)
     before = body(scope)
     search = fn q -> view |> form("#quantita-form", query: q) |> render_change() end
     add = "#quantita [phx-click=draft-add][phx-value-id=alpro-cacao]"
@@ -752,7 +771,7 @@ defmodule DispensaWeb.TodayLiveTest do
        %{scope: scope, conn: conn} do
     ready(scope, &put_in(&1, ["stock", "alpro-cacao"], 1000))
     view = open(conn, "lunch")
-    view |> element("button[phx-value-name=amounts]") |> render_click()
+    amounts(view)
     search = fn q -> view |> form("#quantita-form", query: q) |> render_change() end
     add = "#quantita [phx-click=draft-add][phx-value-id=alpro-cacao]"
     search.("nessunacorrispondenza")
@@ -781,7 +800,7 @@ defmodule DispensaWeb.TodayLiveTest do
     end)
 
     view = open(conn, "lunch")
-    view |> element("button[phx-value-name=amounts]") |> render_click()
+    amounts(view)
     before = body(scope)
     for i <- 1..17, do: render_click(view, "draft-add", %{"id" => "sample-#{i}"})
     view |> form("#quantita-form", query: "alpro cacao") |> render_change()
@@ -801,7 +820,7 @@ defmodule DispensaWeb.TodayLiveTest do
   } do
     ready(scope)
     view = open(conn, "lunch")
-    view |> element("button[phx-value-name=amounts]") |> render_click()
+    amounts(view)
     before = body(scope)
     search = fn q -> render_change(view, "draft", %{"_target" => ["query"], "query" => q}) end
     button = fn id -> "#quantita [phx-click=draft-add][phx-value-id=off-#{id}]" end
@@ -858,7 +877,7 @@ defmodule DispensaWeb.TodayLiveTest do
     end)
 
     view = open(conn, "lunch")
-    view |> element("button[phx-value-name=amounts]") |> render_click()
+    amounts(view)
     assert has_element?(view, "#q-off-2017360001682 small", "grammi di polpa")
     assert has_element?(view, "#q-off-8019730009469 small", "grammi sgocciolati")
     render_click(view, "close")
@@ -870,7 +889,7 @@ defmodule DispensaWeb.TodayLiveTest do
   test "a hand-made breakfast still shows the mandatory cooking step", %{scope: scope, conn: conn} do
     ready(scope)
     view = open(conn, "breakfast")
-    view |> element("button[phx-value-name=amounts]") |> render_click()
+    amounts(view)
     render_click(view, "draft-add", %{"id" => "off-4335619023314"})
     assert has_element?(view, "#q-off-4335619023314 input[value='75']")
     view |> form("#quantita-form") |> render_submit()
@@ -891,7 +910,7 @@ defmodule DispensaWeb.TodayLiveTest do
     for {path, slot} <- [{"/?pasto=pranzo", "lunch"}, {"/", "breakfast"}] do
       ready(scope, &Map.put(&1, "stock", stock))
       {:ok, view, _} = live(conn, path)
-      view |> element("button[phx-value-name=amounts]") |> render_click()
+      amounts(view)
 
       [id | _] =
         Map.keys(Kitchen.items(meal(scope, today, slot), Kitchen.catalog("recipes")) || %{})
@@ -944,7 +963,7 @@ defmodule DispensaWeb.TodayLiveTest do
     {:ok, view, _} = live(conn, "/")
     Mimic.allow(Offers, self(), view.pid)
     assert has_element?(view, "h1", "Colazione")
-    view |> element("button[phx-value-name=ideas]") |> render_click()
+    view |> element(".tools button[phx-value-name=ideas]") |> render_click()
     [choice] = ids(render_async(view, 20_000), "#idee .idea")
     assert_receive :breakfast_offers, 5_000
 
@@ -1014,12 +1033,14 @@ defmodule DispensaWeb.TodayLiveTest do
     ready(scope)
     tomorrow = Date.add(today, 1)
     view = open(conn, "dinner")
-    view |> element("button[phx-click=double]") |> render_click()
+    double(view)
     %{"id" => id} = meal(scope, today, "dinner")
     assert %{"id" => ^id, "ready" => from} = meal(scope, tomorrow, "lunch")
     assert from == "#{Kitchen.week_id(today)}/#{key(today, "dinner")}"
-    assert has_element?(view, "button[phx-click=double][aria-pressed=true]")
-    view |> element("button[phx-click=double]") |> render_click()
+    altro(view)
+    assert has_element?(view, "#altro button[phx-click=double][aria-pressed=true]")
+    render_click(view, "close", %{})
+    double(view)
     refute meal(scope, tomorrow, "lunch")["ready"]
   end
 
@@ -1044,14 +1065,14 @@ defmodule DispensaWeb.TodayLiveTest do
     assert dish["name"]
 
     view = open(conn, "dinner")
-    view |> element("button[phx-click=double]") |> render_click()
+    double(view)
     assert meal(scope, tomorrow, "lunch")["was"]["id"] == id
 
     # Any later change of the menu tidies up the dishes nobody uses.
     doc = Kitchen.load(scope)
     {:ok, _} = Kitchen.save(doc, Kitchen.prune_dynamic_recipes(doc.body))
     view = open(conn, "dinner")
-    view |> element("button[phx-click=double]") |> render_click()
+    double(view)
     assert meal(scope, tomorrow, "lunch") == lunch
     assert body(scope)["recipes"][id] == dish
   end
@@ -1180,6 +1201,80 @@ defmodule DispensaWeb.TodayLiveTest do
 
     assert Enum.map(TodayLive.recipe_timers(%{"steps" => ["Mescola bene."]}, []), & &1.seconds) ==
              [300, 600, 900]
+  end
+
+  @tag :curated_catalog
+  test "the meal has three buttons, the rest is in «Altro»", %{scope: scope, conn: conn} do
+    ready(scope)
+    view = open(conn, "dinner")
+
+    for text <- ["Cambia piatto", "Come si fa", "Altro"],
+        do: assert(has_element?(view, ".tools button", text))
+
+    for event <- ~w(double after-dinner trial-doses),
+        do: refute(has_element?(view, "main button[phx-click=#{event}]"))
+
+    for name <- ~w(time amounts dislike),
+        do: refute(has_element?(view, "main button[phx-value-name=#{name}]"))
+
+    refute has_element?(view, "main [role=switch]")
+    refute has_element?(view, ".home-only")
+
+    altro(view)
+    assert has_element?(view, "#altro .row", "Tempo per questo pasto")
+    assert has_element?(view, "#altro .row", "Ho ")
+    assert has_element?(view, "#altro .row", "Quantità")
+    assert has_element?(view, "#altro .row[aria-pressed=false]", "Cucino doppio")
+    refute has_element?(view, "#altro .row", "dopo cena")
+    refute has_element?(view, "#altro .row", "Come l’altra volta")
+    render_click(view, "close", %{})
+    refute has_element?(view, "#altro")
+
+    # Cooking for two closes the sheet, which then says that it is on.
+    double(view)
+    refute has_element?(view, "#altro")
+    altro(view)
+    assert has_element?(view, "#altro .row[aria-pressed=true]", "domani a pranzo")
+
+    view = open(conn, "breakfast")
+    altro(view)
+    refute has_element?(view, "#altro .row", "Cucino doppio")
+  end
+
+  @tag :curated_catalog
+  test "the dishes to choose hold the switch, what is made up and «Non mi va così»", %{
+    scope: scope,
+    conn: conn
+  } do
+    Dispensa.TestOptions.put(Dispensa.AiClient, api_key: "test")
+    ready(scope)
+    view = open(conn, "lunch")
+    view |> element(".tools button", "Cambia piatto") |> render_click()
+    assert has_element?(view, "#idee .now", "Adesso:")
+    assert has_element?(view, "#idee a[href='/inventa?pasto=pranzo']")
+
+    # What counts at home only is still said on the page, in one line.
+    view |> element("#idee [role=switch]") |> render_click()
+    assert has_element?(view, ".home-only", "Uso solo quello che hai in casa.")
+
+    view |> element("#idee button", "Non mi va così") |> render_click()
+    refute has_element?(view, "#idee")
+    assert has_element?(view, "#non-va form.dislike")
+  end
+
+  @tag :curated_catalog
+  test "a meal that is not eaten here keeps its time in sight", %{scope: scope, conn: conn} do
+    ready(scope)
+    view = open(conn, "dinner")
+    altro(view)
+    view |> element("#altro button[phx-value-name=time]") |> render_click()
+    view |> element("#tempo button[phx-value-time=out]") |> render_click()
+    refute has_element?(view, ".tools")
+    refute has_element?(view, ".act")
+    assert has_element?(view, ".block button[phx-value-name=time]", "Mangio fuori")
+    assert has_element?(view, "a", "Ho mangiato altro")
+    view |> element(".block button[phx-value-name=time]") |> render_click()
+    assert has_element?(view, "#tempo")
   end
 
   test "addresses are read with care", %{today: today} do
