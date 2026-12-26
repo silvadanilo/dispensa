@@ -197,7 +197,7 @@ defmodule Dispensa.PlanTest do
           foods,
           Enum.filter(
             Plan.named(foods, ["gnocchi"]),
-            &Dispensa.Stores.preferred?(foods[&1], ["Lidl"])
+            &(not Dispensa.Stores.outside?(foods[&1], ["Lidl"]))
           )
         )
 

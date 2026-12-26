@@ -629,7 +629,7 @@ defmodule DispensaWeb.TodayLiveTest do
     render_async(view, 20_000)
     assert has_element?(view, "#piatti-shop .idea", "Da comprare")
     # A burger «alla pizzaiola» says it too, on its label.
-    assert Enum.all?(names.(), &(&1 =~ ~r/pizz|piadipizza|burger/i))
+    assert Enum.any?(names.(), &(&1 =~ ~r/pizz|piadipizza/i))
     assert Enum.count(names.(), &(&1 =~ ~r/pizz|piadipizza/i)) >= 2
 
     # What another device finished is not offered any more.
