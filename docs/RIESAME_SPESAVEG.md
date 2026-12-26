@@ -55,6 +55,10 @@ FoodFactor ha restituito 23 pagine per codice e nome, di cui 14 con quattro valo
   - **`+27`** nuove schede SpesaVeg da tabelle Carrefour `qualita == "ok"` (esclusi energy drink `5000232626141`, alimento per l'infanzia `8017619400369` e i due codici con `<0,5` su foto `8006862002154` e `8012666057610`). Totale [spesaveg_confermati.json](../priv/products/spesaveg_confermati.json): **`186`**.
   - **`+29`** nuove schede dall'archivio OFF in [off_recuperati.json](../priv/products/off_recuperati.json) (solo prodotti che superano integralmente `Barcode.classify == "compatible"`, assenza di allergeni animali e `MenuForms.barriers == []`).
 - **Scansione raw `senza_foto`**: sui 46 EAN SpesaVeg classificati `senza_foto`, `--tutte-le-foto` ha individuato 41 schede con foto grezze non etichettate (135 riferimenti) e 4 `tabella_completa` nel Parquet; l'OCR sulle 124 immagini grezze ha estratto valori solo parziali (nessuna tabella completa automatica).
+- **Recupero sistematico Carrefour e archivio OFF (26 dicembre 2026, secondo giro)**:
+  - Corretto in `~/Downloads/dispensa/esporta.py` e `dispensa-prodotti.js` il troncamento della sezione ingredienti su `Stili di vita` (plurale), `Additivi` e `Reclami nutrizionali`, con estrazione dei claim vegani espliciti `"Adatto ai vegani"` prima nascosti dentro `ingredienti`.
+  - Ampliato il vocabolario inequivocabilmente vegetale e gli aggettivi di stato/agricoltura in [barcode.ex](../lib/dispensa/barcode.ex) (senza aggiungere additivi ambigui né alcolici come `birra`/`vino`).
+  - Aggiunte **`+720`** nuove schede in [carrefour_recuperati.json](../priv/products/carrefour_recuperati.json) (`574` con ruolo `eligible`, `146` `manual_only`, zero limiti `<` sui macro principali) ed esteso [off_recuperati.json](../priv/products/off_recuperati.json) da `29` a **`92`** schede (`67` `eligible`, `25` `manual_only`). Totale catalogo locale `priv/`: **`17.169` schede**.
 
 ## Dal verdetto al pasto
 

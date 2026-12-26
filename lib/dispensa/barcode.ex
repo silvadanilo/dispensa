@@ -282,19 +282,45 @@ defmodule Dispensa.Barcode do
   # Only simple, recognised ingredient lists get the positive hint. A single
   # plant token in a recipe cannot vouch for the other ingredients.
   @plants ~w(
-    ceci soia riso lenticchie fagioli fagiolini piselli borlotti fave legumi lupini edamame tofu seitan
-    grano frumento avena mais orzo farro quinoa basmati semola saraceno segale tapioca patate
-    mela mele limone banana arance arancia pompelmo lamponi mirtilli cocco uvetta pomodoro pomodori pomodorini
-    verdure ortaggi carote sedano aglio cipolla cipolle melanzane cavolo zucchine carciofi
-    spinaci broccoli zucca funghi porcini insalata olive oliva peperone peperoncino
-    chia sesamo mandorle nocciole anacardi arachidi girasole semi cacao caffè zucchero olio oli
-    farina lievito sale acqua spezie erbe origano pepe salvia cannella curcuma vaniglia
+    ceci cece soia riso lenticchie lenticchia fagioli fagiolo fagiolini piselli pisello borlotti fave fava legumi lupini edamame tofu seitan tempeh
+    grano frumento avena mais orzo farro quinoa basmati semola saraceno segale miglio amaranto kamut sorgo tapioca patate patata
+    mela mele pera pere banana banane arance arancia limone limoni pompelmo lime cedro pesca pesche albicocca albicocche
+    ciliegia ciliegie prugna prugne fragola fragole lamponi lampone mirtilli mirtillo ribes mora more fichi fico datteri dattero
+    kiwi mango ananas cocco uvetta uva melograno papaya
+    pomodoro pomodori pomodorini verdure ortaggi carote carota sedano aglio cipolla cipolle scalogno porro porri melanzane melanzana
+    cavolo cavoli cavolfiore verza zucchine zucchina carciofi carciofo spinaci spinacio broccoli broccolo zucca asparagi
+    bietole cicoria radicchio rucola lattuga valeriana indivia finocchio finocchi rape rapa barbabietola cetriolo cetrioli
+    funghi porcini insalata olive oliva peperone peperoni peperoncino zenzero capperi
+    chia sesamo lino canapa papavero mandorle mandorla nocciole nocciola noci noce anacardi anacardio arachidi arachide
+    pistacchi pistacchio castagne castagna pinoli semi colza cacao caffè zucchero olio oli
+    farina fecola lievito sale acqua spezie erbe origano pepe salvia cannella curcuma vaniglia
+    basilico rosmarino prezzemolo timo alloro menta maggiorana coriandolo cumino paprika zafferano
   )
   @known MapSet.new(@plants ++ ~w(
-    ingredienti a al con da di d e in l la senza bio biologica agricoltura naturale vegetale vegetali
-    integrale extra vergine extravergine duro rosse rossi neri nero cotto cotta cotti cottura vapore
-    essiccati secchi tostato tostate marino iodato fermentata inattivo amaro polvere canna crusca lino germe macinati fibre rosse rossa bionda puro concentrato
-    proteine amido amidi salsa passata succo aceto cloruro magnesio calcio carbonato sodio
+    ingredienti a al alla alle ai con da dal dalla di d e ed in l la le il lo i gli dei degli delle del dello senza
+    bio biologico biologica biologici biologiche agricoltura sostenibile sostenibili naturale naturali
+    vegetale vegetali integrale integrali extra vergine extravergine duro dura tenero tenera tipo
+    malto maltato maltata alto oleico variabile proporzione
+    rosso rossa rossi rosse nero nera neri nere verde verdi bianco bianca bianchi bianche giallo gialla gialli gialle
+    cotto cotta cotti cotte precotto precotta precotti cottura vapore
+    essiccato essiccata essiccati essiccate secco secca secchi secche
+    disidratato disidratata disidratati disidratate
+    tostato tostata tostate tostati affumicato affumicata
+    sgusciato sgusciata sgusciati sgusciate decorticato decorticata decorticati decorticate
+    pelato pelata pelati pelate tritato tritata tritati tritate tagliato tagliata tagliati tagliate
+    surgelato surgelata surgelati surgelate fresco fresca freschi fresche
+    candito candita canditi salato salata salati dolce dolci
+    marino iodato fermentato fermentata inattivo amaro amara polvere
+    canna crusca germe macinato macinata macinati macinate fibra fibre psillio
+    biondo bionda puro pura puri pure grezzo grezza grezzi grezze fino fina fini
+    misto mista misti miste italiano italiana italiani italiane ue
+    concentrato concentrati concentrata passata polpa purea fiocchi soffiato soffiata granella
+    proteine amido amidi salsa succo aceto balsamico
+    cloruro magnesio calcio carbonato bicarbonato sodio potassio
+    madre pasta acido citrico ascorbico malico tartarico
+    correttore correttori acidità antiossidante antiossidanti
+    gelificante pectina agar gellano xantano guar carrube
+    glutine venere palma girasole mais
     coadiuvante tecnologico
   ))
 
