@@ -1026,7 +1026,8 @@ defmodule Dispensa.Menu do
   defp finish_packs(_, %{"pizza" => true}, items), do: items
 
   defp finish_packs(_, %{"template" => t}, items)
-       when t in ~w(colazione-tortino-cacao spuntino-tortino-cacao), do: items
+       when t in ~w(colazione-tortino-cacao spuntino-tortino-cacao),
+       do: items
 
   defp finish_packs(ctx, r, items) do
     fixed = r["whole"] || []
