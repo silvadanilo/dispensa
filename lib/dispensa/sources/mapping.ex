@@ -23,8 +23,8 @@ defmodule Dispensa.Sources.Mapping do
     latte\s+(?:condensato|in\s+polvere) | (?:chocolate|cacao|cocoa)\s+(?:[\w-]+\s+)?milk |
     (?:almond|oat|rice|coconut|corn|flax)\s+(?:flour|meal) | pulp |
     farina(?!\s+di\s+ceci) | flour(?<!chickpea\sflour)(?<!gram\sflour)(?!\s+tortilla) |
-    (?:latte|bevanda)(?:\s+(?:vegetale|di\s+\w+))?\s+(?:al(?:la\s+|l['’]\s*|\s+)|gusto\s+|aromatizzat\w\s+(?:al(?:la)?\s+)?)(?:cacao|cioccolato|vaniglia|caff\w+|nocciol\w+) |
-    vanilla\s+(?:[\w-]+\s+){0,2}(?:milk|yogh?urt) | malto | crema\s+(?:spalmabile|d[i']\s*(?:cacao|nocciol\w*)|al\s+cacao) | (?:chocolate|hazelnut)\s+spread |
+    (?:latte|bevanda|yogh?urt)(?:\s+(?:vegetale|bianco|di\s+\w+))*\s+(?:al(?!\s+naturale)|alla|alle|agli|ai|all['’]|gusto|aromatizzat\w+) |
+    (?:vanilla|strawberry|blueberry|raspberry|berry|peach|cherry|mango|lemon(?!\s+juice)|fruit|coffee|flavou?red)\s+(?:[\w-]+\s+){0,2}(?:milk|yogh?urt) | malto | crema\s+(?:spalmabile|d[i']\s*(?:cacao|nocciol\w*)|al\s+cacao) | (?:chocolate|hazelnut)\s+spread |
     butter(?<!vegan\sbutter)(?<!based\sbutter)(?<!dairy.free\sbutter)(?<!non.dairy\sbutter)(?<!peanut\sbutter)(?<!almond\sbutter)(?<!cashew\sbutter)(?<!\bnut\sbutter)(?<!\bseed\sbutter)(?<!hazelnut\sbutter)(?!\s+(?:beans?|lettuce)) |
     burro(?!\s+(?:vegetale|(?:di\s+)?(?:arachidi|mandorl|anacardi|nocciol|frutta\s+secca))) | cocoa\s+butter |
     sweet\s+potato(?:es)? | patat[ae]\s+(?:dolc[ei]|american[ae]) | white\s+chocolate |
@@ -303,7 +303,11 @@ defmodule Dispensa.Sources.Mapping do
   end
 
   @drink "(?:soy|soia|oat|avena|almond|mandorl[ae]|rice|riso|hazelnut|nocciol[ae])"
-  @either "\\b#{@drink}(?:\\s+milk)?(?:\\s*,\\s*#{@drink})*,?\\s+(?:or|o|oppure)\\s+(?:di\\s+)?#{@drink}\\b"
+  # The noun is shared («almond or soy milk») or said twice: «soy milk or
+  # almond butter» names one drink only.
+  @english "\\b#{@drink}(?:\\s+milk)?(?:\\s*,\\s*#{@drink})*,?\\s+or\\s+#{@drink}\\s+milk\\b"
+  @italian "\\b(?:latte|bevanda)\\s+(?:vegetale\\s+)?di\\s+#{@drink}\\s+(?:o|oppure)\\s+(?:di\\s+)?#{@drink}(?=\\s*(?:$|[,;.]|q\\.?b))"
+  @either "(?:#{@english}|#{@italian})"
   @drinks [
     {"bevanda di soia", ~r/soy|soia/iu},
     {"bevanda di avena", ~r/oat|avena/iu},

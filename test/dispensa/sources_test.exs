@@ -323,6 +323,24 @@ defmodule Dispensa.SourcesTest do
     assert Mapping.line("latte di soia al naturale") == "bevanda di soia"
   end
 
+  test "another food after «or» names no second drink, a flavoured yogurt is not plain" do
+    forms = &Mapping.lines([&1]).forms
+
+    assert forms.("soy milk or almond butter") == ["bevanda di soia"]
+    assert forms.("latte di soia o mandorle tritate") == ["bevanda di soia"]
+    assert forms.("soy milk or almond milk") == ["bevanda di mandorla", "bevanda di soia"]
+
+    for line <- [
+          "yogurt vegetale alla fragola",
+          "yogurt di soia ai mirtilli",
+          "blueberry soy yogurt"
+        ] do
+      assert Mapping.line(line) == :unknown
+    end
+
+    assert Mapping.line("yogurt di soia al naturale") == "soia fermentata bianca"
+  end
+
   test "removing a source removes its entries" do
     registry = %{"sources" => [@source, %{"id" => "gone", "status" => "removed"}]}
     records = [%{"source" => "demo"}, %{"source" => "gone"}, %{"source" => "unknown"}]
