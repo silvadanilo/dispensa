@@ -112,7 +112,8 @@ defmodule Dispensa.SourcesTest do
           {"sale e pepe", :ignore},
           {"15 oz can coconut milk", :unknown},
           {"1 cup oat flour", :unknown},
-          {"vegan butter", :unknown},
+          {"vegan butter", "margarina vegetale"},
+          {"butter", :unknown},
           {"apple juice", :unknown},
           {"rice syrup", :unknown},
           {"16 oz silken soft tofu", "tofu vellutato"},
@@ -122,12 +123,55 @@ defmodule Dispensa.SourcesTest do
           {"soft tofu", :unknown},
           {"chickpea tofu", :unknown},
           {"1 cup soy yogurt", "soia fermentata bianca"},
-          {"1 cup vegan yogurt", :unknown},
+          {"1 cup vegan yogurt", "generico:yogurt vegetale"},
           {"coconut yogurt", :unknown},
           {"cacao nibs", :unknown},
           {"1/2 cup peanuts", :unknown},
           {"panna di soia da cucina", "panna vegetale"},
           {"panna da montare", :unknown},
+          {"latte vegetale", "generico:bevanda vegetale"},
+          {"latte vegetale a scelta", "generico:bevanda vegetale"},
+          {"latte vegetale di soia", "bevanda di soia"},
+          {"latte vegetale di cocco", :unknown},
+          {"1 cup non-dairy milk", "generico:bevanda vegetale"},
+          {"plant milk such as soy", "generico:bevanda vegetale"},
+          {"almond or soy milk", "bevanda di mandorla"},
+          {"vegan condensed milk", :unknown},
+          {"vegan chocolate milk", :unknown},
+          {"yogurt vegetale", "generico:yogurt vegetale"},
+          {"panna vegetale", "generico:panna vegetale"},
+          {"vegan sour cream", :unknown},
+          {"vegan whipped cream", :unknown},
+          {"vegan ice cream", :unknown},
+          {"mixed nuts", "generico:frutta secca"},
+          {"chopped walnuts", "frutta secca"},
+          {"nut butter", "generico:crema di frutta secca"},
+          {"legumi a scelta", "generico:legumi"},
+          {"leafy greens", "generico:verdura a foglia"},
+          {"green onions", :ignore},
+          {"all-purpose flour", "farina"},
+          {"farina tipo", "farina"},
+          {"farina di riso", :unknown},
+          {"gluten-free flour mix", :unknown},
+          {"flour tortillas", "piadina"},
+          {"corn or flour tortillas", "piadina"},
+          {"pasta sfoglia", :unknown},
+          {"reserved pasta water", :ignore},
+          {"recipe chickpea flour tofu", :unknown},
+          {"pumpkin spice", :ignore},
+          {"pumpkin or sunflower seeds", "semi"},
+          {"strawberry jam", "confettura"},
+          {"apple cider", :unknown},
+          {"unsweetened applesauce", "purea di mela"},
+          {"di fiocchi d’avena", "avena"},
+          {"Brussels sprouts", "cavolini"},
+          {"mezzo porro", "porri"},
+          {"pesca noce", "pesca"},
+          {"- cans white beans including the liquid brine from one", "fagioli"},
+          {"tamarind paste", :unknown},
+          {"fette biscottate di farro", :unknown},
+          {"tahina o altro burro di frutta secca", "tahina"},
+          {"succo di mezzo limone", "limone"},
           {"2 tbsp lime juice", :ignore},
           {"1 tbsp dijon mustard", :ignore}
         ] do
@@ -137,7 +181,13 @@ defmodule Dispensa.SourcesTest do
 
   test "every form of the mapping is one of a product of the catalogue" do
     forms = MapSet.new(Kitchen.catalog("catalog"), fn {_, food} -> Corpus.form(food) end)
-    assert Enum.reject(Mapping.forms(), &MapSet.member?(forms, &1)) == []
+    generics = Corpus.generics()
+    assert Enum.reject(Mapping.forms() -- Map.keys(generics), &MapSet.member?(forms, &1)) == []
+
+    # «crema di noci» and the like are kinds the catalogue may hold under another name.
+    for {generic, members} <- generics do
+      assert Enum.any?(members, &MapSet.member?(forms, &1)), generic
+    end
   end
 
   test "only facts are kept, to be reviewed, and a recipe mostly unknown is dropped" do
@@ -156,7 +206,7 @@ defmodule Dispensa.SourcesTest do
              "url" => "https://www.demo.test/mousse/"
            } = record
 
-    unknown = recipe(%{"recipeIngredient" => ["tofu", "rice", "vegan butter", "yuzu"]})
+    unknown = recipe(%{"recipeIngredient" => ["tofu", "rice", "coconut milk", "yuzu"]})
     assert {nil, %{unknown: 2}} = Record.build(unknown, @source, "u", "2026-12-26")
 
     savoury = recipe(%{"name" => "Tofu scramble", "recipeIngredient" => ["tofu", "olive oil"]})

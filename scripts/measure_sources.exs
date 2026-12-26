@@ -86,11 +86,11 @@ proof = fn swap, corpus, mode ->
 
   corpus.sources
   |> Enum.flat_map(& &1.variants)
-  |> Enum.filter(&(swap.form in &1))
+  |> Enum.filter(&Corpus.covers?(&1, swap.form))
   |> Enum.flat_map(fn variant ->
     found =
       for {role, by_form} <- swap.others,
-          {_, id} <- [Enum.find(by_form, fn {form, _} -> form in variant end)],
+          {_, id} <- [Enum.find(by_form, fn {form, _} -> Corpus.covers?(variant, form) end)],
           do: %{id: id, role: role}
 
     case mode do

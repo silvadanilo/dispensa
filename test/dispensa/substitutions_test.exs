@@ -92,6 +92,63 @@ defmodule Dispensa.SubstitutionsTest do
     assert Corpus.check(savoury, @smoked).status == :confirmed
   end
 
+  test "a generic name proves each product of its kind, a precise one only itself" do
+    corpus = fn forms, blended ->
+      Corpus.build(%{
+        "version" => "test",
+        "sources" => [
+          %{
+            "id" => "ext:0",
+            "revision" => "r",
+            "taste" => "sweet",
+            "ingredients" => forms,
+            "blended" => blended
+          }
+        ]
+      })
+    end
+
+    shake = %{with: ["banana"], taste: :sweet, blended: true}
+    status = fn form, recipe -> Corpus.check(shake, form, recipe).status end
+    generic = "generico:bevanda vegetale"
+    any = corpus.(["banana", generic], ["banana", generic])
+
+    for drink <- ["bevanda di soia", "bevanda di avena", "bevanda di riso", "bevanda di mandorla"] do
+      assert status.(drink, any) == :confirmed
+    end
+
+    for other <- ["bevanda di cocco", "soia fermentata bianca", "tofu vellutato"] do
+      assert status.(other, any) == :untested
+    end
+
+    soy = corpus.(["banana", "bevanda di soia"], ["banana", "bevanda di soia"])
+    assert status.("bevanda di soia", soy) == :confirmed
+    assert status.("bevanda di avena", soy) == :untested
+
+    # Beside the candidate too.
+    beside = %{with: ["bevanda di riso"], taste: :sweet, blended: true}
+    assert Corpus.check(beside, "banana", any).status == :confirmed
+  end
+
+  test "two catalogue names of one food are one" do
+    corpus =
+      Corpus.build(%{
+        "version" => "test",
+        "sources" => [
+          %{
+            "id" => "ext:0",
+            "revision" => "r",
+            "taste" => "sweet",
+            "ingredients" => ["banana", "soia fermentata bianca"]
+          }
+        ]
+      })
+
+    context = %{with: ["banana"], taste: :sweet, blended: false}
+    assert Corpus.check(context, "yogurt di soia bianco", corpus).status == :confirmed
+    assert Corpus.check(context, "yogurt di soia alla vaniglia", corpus).status == :untested
+  end
+
   test "every recipe of the repository is a source, as it was read" do
     ids = Enum.map(Corpus.manifest()["sources"], & &1["id"])
     assert Enum.sort(ids) == Enum.sort(Map.keys(Corpus.recipes()))

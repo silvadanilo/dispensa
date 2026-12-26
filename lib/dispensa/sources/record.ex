@@ -31,7 +31,10 @@ defmodule Dispensa.Sources.Record do
       "bevanda di soia",
       "bevanda di avena",
       "bevanda di mandorla",
-      "bevanda di riso"
+      "bevanda di riso",
+      "bevanda di nocciola",
+      "bevanda di farro",
+      "generico:bevanda vegetale"
     ]
   }
 
