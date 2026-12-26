@@ -24,6 +24,8 @@ defmodule Dispensa.Breakfasts do
     baking_yeast: {[:baking_yeast], 1},
     baking_starter: {[:baking_starter], 1},
     cinnamon: {[:cinnamon], 1},
+    vanilla: {[:vanilla], 1},
+    corn_starch: {[:starch], 1},
     banana_pulp: {[:fruit], 1},
     bake: {[:bake_sweet], 1},
     granules: {[:coconut], 1},
@@ -103,6 +105,9 @@ defmodule Dispensa.Breakfasts do
      baking_flour: 55, banana_pulp: 110, cocoa: 8, erythritol: 5, drink: 70},
     {"snack", "tortino-cacao", 30,
      baking_flour: 35, banana_pulp: 75, cocoa: 5, erythritol: 4, drink: 45},
+    {"snack", "crema-vaniglia", 15, drink: 180, corn_starch: 12, vanilla: 1, sugar: 8},
+    {"snack", "crema-cacao", 15, drink: 180, corn_starch: 10, cocoa: 6, sugar: 10},
+    {"breakfast", "porridge-vaniglia", 12, oats: 50, drink: 210, vanilla: 1, banana_pulp: 100},
     {"breakfast", "porridge-cannella", 10, oats: 50, banana_pulp: 100, cinnamon: 1, drink: 200},
     {"snack", "dolce-cotto", 60, bake: 75, drink: 150},
     {"snack", "mais-scoppiato", 10, popping: 25, oil: 4},
@@ -189,11 +194,17 @@ defmodule Dispensa.Breakfasts do
   @doc "Roles that can be a piece of a breakfast or a snack."
   def roles, do: for({_, {roles, _}} <- @pieces, role <- roles, uniq: true, do: role)
 
-  def uses(role) do
+  def uses(role, food \\ nil) do
     for {slot, id, _, parts} <- @patterns,
         {key, amount} <- parts,
         role in elem(Map.fetch!(@pieces, key), 0),
+        key != :corn_starch or is_nil(food) or corn_starch?(food),
         do: {"#{if slot == "snack", do: "spuntino", else: "colazione"}-#{id}", amount}
+  end
+
+  defp corn_starch?(food) do
+    food["name"] =~ ~r/\bamido di mais\b/iu or
+      (food["ingredients"] || "") =~ ~r/^amido di mais\b/iu
   end
 
   @most (for {_, _, _, parts} <- @patterns, {piece, grams} <- parts, reduce: %{} do
@@ -319,6 +330,9 @@ defmodule Dispensa.Breakfasts do
 
       choices =
         case piece do
+          :corn_starch ->
+            Enum.filter(options, &corn_starch?(&1.food))
+
           :banana_pulp ->
             Enum.filter(options, &(&1.word == "banana"))
 
@@ -522,6 +536,8 @@ defmodule Dispensa.Breakfasts do
       "mode" =>
         if(
           pattern in [
+            "crema-vaniglia",
+            "crema-cacao",
             "tortino-cacao",
             "pane-lievitato",
             "pane-pasta-madre",
@@ -532,6 +548,7 @@ defmodule Dispensa.Breakfasts do
         ),
       "minutes" =>
         case pattern do
+          pattern when pattern in ["crema-vaniglia", "crema-cacao"] -> 9
           "tortino-cacao" -> 8
           "castagne-da-cuocere" -> 12
           pattern when pattern in ["pane-lievitato", "pane-pasta-madre"] -> 18
@@ -787,6 +804,27 @@ defmodule Dispensa.Breakfasts do
        "Preriscalda il forno a 180 °C. Sbuccia una banana matura, pesa la polpa e schiacciala con una forchetta.",
        "Stempera l’eritritolo nella #{p.drink}. Mescola con la banana, la farina e il cacao setacciati fino a ottenere una pastella densa.",
        "Versa in uno stampino basso di silicone. Cuoci per circa 20 minuti, finché il centro è cotto e lo stecchino esce senza impasto crudo. Lascia intiepidire."
+     ]}
+  end
+
+  defp write(pattern, p) when pattern in ["crema-vaniglia", "crema-cacao"] do
+    {flavour, extra} =
+      if pattern == "crema-cacao",
+        do: {"al cacao", "il cacao setacciato"},
+        else: {"alla vaniglia", p.vanilla}
+
+    {"Crema tiepida #{flavour}",
+     [
+       "Mescola in un pentolino l’amido di mais, lo zucchero e #{extra}. Stempera con poca #{p.drink} fredda e incorpora il resto a filo, mescolando con una frusta.",
+       "Scalda a fuoco dolce continuando a mescolare. Dal primo bollore cuoci ancora un minuto, finché la crema si addensa. Versala in una coppetta e lasciala intiepidire."
+     ]}
+  end
+
+  defp write("porridge-vaniglia", p) do
+    {"Porridge alla vaniglia e banana",
+     [
+       "Mescola i fiocchi di avena con la #{p.drink} e la dose di #{p.vanilla}. Porta a leggero bollore e cuoci mescolando finché i fiocchi sono morbidi.",
+       "Sbuccia la banana e pesa la polpa. Schiacciane metà nel porridge e servi con il resto a rondelle."
      ]}
   end
 
@@ -1211,6 +1249,11 @@ defmodule Dispensa.Breakfasts do
     do:
       {"#{p.crunchy} e #{p.fruit}",
        [PantryInstructions.fruit(p.fruit), "Servi con #{p.crunchy}."]}
+
+  defp write("energia", %{dried: "datteri"} = p),
+    do:
+      {"#{p.nuts} e datteri",
+       ["Apri i datteri, elimina gli eventuali noccioli e pesa la polpa. Servi con #{p.nuts}."]}
 
   defp write("energia", p),
     do: {"#{p.nuts} e #{p.dried}", ["Mescola #{p.nuts} e #{p.dried} in una ciotolina."]}

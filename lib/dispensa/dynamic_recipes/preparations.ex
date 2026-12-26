@@ -72,6 +72,13 @@ defmodule Dispensa.DynamicRecipes.Preparations do
        "Lava e asciuga l’insalata. Tosta il pane a dadini. Rosola il tofu a cubetti nell’olio fino a doratura.",
        "Riunisci tofu, crostini e insalata e completa con un filo di crema di balsamico."
      ]},
+    {"frittata-miscela-ceci", 10, 20, [frittata_mix: 60, bread: 70, salad: 100, oil: 15],
+     "Frittata di ceci in padella con insalata e pane",
+     [
+       "Mescola il preparato a secco prima di pesarlo. Stempera con acqua nella proporzione in etichetta (75 ml per 60 g se indica 150 ml per 120 g). Incorpora quasi tutto l’olio.",
+       "Ungi una padella antiaderente piccola con l’olio rimasto. Versa la pastella, copri e cuoci senza mescolare circa quattro minuti per lato o più a lungo se richiesto in etichetta, fino a completa cottura al centro.",
+       "Lava e asciuga l’insalata e servila con la frittata e il pane tostato."
+     ]},
     {"strapazzato-vegetale", 9, 15, [egg_mix: 30, bread: 80, tomato: 140, oil: 7],
      "Strapazzato di lenticchie con pane e pomodori",
      [
@@ -113,6 +120,13 @@ defmodule Dispensa.DynamicRecipes.Preparations do
      [
        "Lava, pela e taglia le patate, poi lessale finché tenere. Tieni da parte un po’ di acqua di cottura.",
        "Schiacciale con la margarina vegetale e poca acqua calda. Scola, risciacqua e scalda i legumi già cotti e servili sulle patate."
+     ]},
+    {"riso-fagioli-soffritto", 12, 35, [rice: 80, legume: 145, broth: 300, soffritto: 35, oil: 7],
+     "Riso e legumi al brodo vegetale",
+     [
+       "Scalda il brodo vegetale pronto. Pesa il riso secco e scola e sciacqua i legumi già cotti.",
+       "Trita gli ortaggi del soffritto se interi. Falli appassire nell’olio in casseruola, rispettando le indicazioni della confezione per i surgelati.",
+       "Aggiungi il riso e cuocilo versando il brodo caldo poco alla volta. Se necessario prosegui con acqua calda per il tempo richiesto dal riso. Unisci i legumi negli ultimi minuti e servi caldo."
      ]},
     {"brodo-vegetale", 8, 25, [broth: 300, small_pasta: 60, legume: 150, oil: 5],
      "Pastina in brodo vegetale con legumi",

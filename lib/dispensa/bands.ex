@@ -25,7 +25,7 @@ defmodule Dispensa.Bands do
 
   @roles %{
     "P" =>
-      ~w(egg_mix plant_mince patty_mix tofu smoked_tofu herb_tofu ready_tofu tempeh strips patty soy_burger microwave_burger
+      ~w(frittata_mix egg_mix plant_mince patty_mix tofu smoked_tofu herb_tofu ready_tofu tempeh strips patty soy_burger microwave_burger
          falafel slices dry_ragu textured_protein dry_chunks legume pulse edamame lupini
          stewed_legume curry split_lentils dry_lentils dry_split_pulses dry_beans chickpea_flour silken protein_powder
          crispies)a,
@@ -39,7 +39,7 @@ defmodule Dispensa.Bands do
          oven_potatoes bread sweet_bread pan_bread wrap flatbread frisella oats flakes porridge_mix cereal
          puffed rusks)a,
     "T" =>
-      ~w(sugar sweetener_blend crispy_onion baking_yeast baking_starter erythritol cinnamon glaze melting_slice soft_cheese margarine miso broth cold_oil crumbs sandwich_slice ketchup mustard vinegar capers dip syrup meal starch stock_cube salt spice bran yeast oil lemon citrus_pulp pesto hummus hummus_powder tahini soy_sauce olives sundried_tomato
+      ~w(sugar sweetener_blend crispy_onion baking_yeast baking_starter erythritol cinnamon vanilla glaze melting_slice soft_cheese margarine miso broth cold_oil crumbs sandwich_slice ketchup mustard vinegar capers dip syrup meal starch stock_cube salt spice bran yeast oil lemon citrus_pulp pesto hummus hummus_powder tahini soy_sauce olives sundried_tomato
          ready_sauce rich_sauce sauce tomato_paste mayo savory_spread cooking_cream
          dried_mushrooms salsa soffritto seeds savory_seeds nuts cashews pistachios peanut
          nut_spread powder sweet_spread jam compote cocoa maple dates dried_fruit crunchy_fruit
@@ -102,6 +102,7 @@ defmodule Dispensa.Bands do
   def many(band), do: List.keyfind(@bands, band, 0, {nil, nil, "Altro"}) |> elem(2)
 
   @doc "A role as written in the product files, nil when there is no such role."
+  def roles, do: Map.keys(@spelled) |> Enum.sort()
   def role(name), do: @spelled[name]
 
   @doc "The word shown above a piece. Fruit is a vegetable only in the kitchen's drawers."

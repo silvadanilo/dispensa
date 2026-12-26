@@ -982,8 +982,9 @@ defmodule Dispensa.Discovery.ArchiveCatalogTest do
              Bands.info(foods["off-4056489496298"])
 
     refute Portions.whole_pack(foods["off-4056489230892"])
-    assert foods["off-8003440136744"]["manual_only"]
-    refute Dispensa.Planner.suggestible_food?("off-8003440136744", foods["off-8003440136744"])
+    assert %{role: :candy, eligible: true} = Bands.info(foods["off-8003440136744"])
+    assert Dispensa.Packs.piece(foods["off-8003440136744"]) == 4
+    assert Dispensa.Planner.suggestible_food?("off-8003440136744", foods["off-8003440136744"])
 
     assert %{"name" => "Nocciole sgusciate", "store" => "MD"} = foods["off-8019730052212"]
     assert %{"brand" => "Jordans", "barcode" => nil} = foods["off-11994211"]
@@ -1402,8 +1403,14 @@ defmodule Dispensa.Discovery.ArchiveCatalogTest do
       assert {if(role == :cocoa, do: "colazione-", else: "spuntino-") <> pattern, size} in portions
 
       for {template, q} <- portions do
-        assert q ==
-                 if(role == :cocoa and template == "colazione-tortino-cacao", do: 8, else: size)
+        expected =
+          case {role, template} do
+            {:cocoa, "colazione-tortino-cacao"} -> 8
+            {:cocoa, "spuntino-crema-cacao"} -> 6
+            _ -> size
+          end
+
+        assert q == expected
       end
     end
   end

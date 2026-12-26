@@ -108,11 +108,13 @@ defmodule Dispensa.CoverageTest do
 
   test "every kind of food with ten products or more has a place, or a reason", c do
     light = Breakfasts.roles()
+    recipes = Dispensa.DynamicRecipes.Preparations.all() |> Enum.flat_map(&Keyword.keys(&1.roles))
 
     gaps =
       for {role, count} <- Enum.frequencies_by(c.usable, & &1.role),
           count >= 10,
-          not Plates.role?(role) and role not in light and role not in @no_place,
+          not Plates.role?(role) and role not in light and role not in recipes and
+            role not in @no_place,
           do: {role, count}
 
     assert gaps == []

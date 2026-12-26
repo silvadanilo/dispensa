@@ -632,6 +632,8 @@ defmodule Dispensa.DynamicRecipes.Components do
       prep: "Ammorbidisci la % con poca acqua e usala come condimento.",
       by_label: %{
         "guacamole" => "Aggiungi il guacamole a cucchiaiate.",
+        "legumi e ortaggi sott’olio" =>
+          "Mescola i legumi e gli ortaggi con il condimento della confezione e distribuiscili sul piatto.",
         "funghi conservati sott’olio" =>
           "Distribuisci i funghi conservati e parte del loro olio come condimento.",
         "olive sott’olio" =>
@@ -681,6 +683,16 @@ defmodule Dispensa.DynamicRecipes.Components do
     },
     soy_sauce: %{dose: 10, taste: 2, cuisine: :asian, prep: "Condisci con un filo di %."},
     lemon: %{dose: 10, taste: 1, prep: "Completa con il succo di limone."},
+    soffritto: %{
+      dose: 35,
+      taste: 1,
+      effort: 1,
+      total: 12,
+      cut: true,
+      cuisine: :mediterranean,
+      prep:
+        "Taglia finemente gli ortaggi del soffritto se interi. Falli appassire in padella con poca acqua, aggiungendone altra se serve. Cuoci fino a renderli teneri, rispettando le istruzioni della confezione anche se surgelati. Uniscili alla base calda."
+    },
     oil: %{dose: 8, taste: 1, prep: "Condisci con l’olio."},
     yeast: %{dose: 8, taste: 1, prep: "Cospargi con il lievito alimentare in scaglie."},
     olives: %{

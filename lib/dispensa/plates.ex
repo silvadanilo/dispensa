@@ -93,6 +93,7 @@ defmodule Dispensa.Plates do
     yeast: {5, 10},
     grated: {5, 10},
     avocado: {50, 80},
+    soffritto: {25, 45},
     oil: {5, 10},
     lemon: {10, 15},
     pesto: {20, 30},
@@ -484,6 +485,30 @@ defmodule Dispensa.Plates do
   def accompaniments_fit?(pieces) do
     seasoning_fits?(pieces) and
       base_fits?(pieces["U"] && elem(pieces["U"], 0), pieces["B"] && elem(pieces["B"], 0))
+  end
+
+  defp seasoning_fits?(%{"T" => {%{role: :soffritto}, _}} = pieces) do
+    not is_map_key(pieces, "U") and
+      match?(
+        {%{role: role}, _}
+        when role in [
+               :legume,
+               :pulse,
+               :dry_lentils,
+               :split_lentils,
+               :dry_beans,
+               :tofu,
+               :tempeh,
+               :textured_protein,
+               :dry_chunks
+             ],
+        pieces["P"]
+      ) and
+      match?(
+        {%{role: role}, _}
+        when role in [:pasta, :rice, :dry_grain, :potatoes, :slow_grain, :gnocchi],
+        pieces["B"]
+      )
   end
 
   defp seasoning_fits?(%{"U" => {%{role: role}, _}} = pieces)

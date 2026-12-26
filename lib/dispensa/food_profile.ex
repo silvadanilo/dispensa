@@ -63,6 +63,7 @@ defmodule Dispensa.FoodProfile do
     soffritto: 35,
     erythritol: 5,
     cinnamon: 1,
+    vanilla: 1,
     pastry: 50,
     silken: 150,
     powder: 20,
@@ -219,6 +220,7 @@ defmodule Dispensa.FoodProfile do
 
       role in [
         :plant_mince,
+        :frittata_mix,
         :egg_mix,
         :tempeh,
         :soy_burger,
@@ -262,7 +264,7 @@ defmodule Dispensa.FoodProfile do
 
       true ->
         @snacks[info.role] || Enum.find_value(Templates.all(), & &1.roles[info.role]) ||
-          Enum.find_value(Breakfasts.uses(info.role), &elem(&1, 1))
+          Enum.find_value(Breakfasts.uses(info.role, f), &elem(&1, 1))
     end
   end
 
@@ -347,7 +349,7 @@ defmodule Dispensa.FoodProfile do
           uniq: true,
           do: r.id
 
-    recipes = recipes ++ for {id, _} <- Breakfasts.uses(info.role), do: id
+    recipes = recipes ++ for {id, _} <- Breakfasts.uses(info.role, f), do: id
 
     matches =
       for {{a, b}, n} <- Pairings.table(%{}),
@@ -362,7 +364,7 @@ defmodule Dispensa.FoodProfile do
       per_energy: if(is_number(f["kcal"]) and f["kcal"] > 0, do: scale(f, 10000 / f["kcal"])),
       basis:
         cond do
-          info.role in @dry -> "a secco"
+          info.role in [:frittata_mix, :egg_mix, :starch] or info.role in @dry -> "a secco"
           f["weight_basis"] == "drained" or is_number(f["drained_g"]) -> "sgocciolato"
           f["weight_basis"] == "juice" -> "succo spremuto"
           f["weight_basis"] == "pulp" -> "polpa"

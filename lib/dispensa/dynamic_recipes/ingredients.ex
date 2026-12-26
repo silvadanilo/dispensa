@@ -192,6 +192,12 @@ defmodule Dispensa.DynamicRecipes.Ingredients do
 
   defp compute_eligible?(f), do: sound_form?(f) and Planner.suggestible_food?(f["id"], f)
 
+  @doc "Explicit cooking requirement, also present on older unflagged cards."
+  def cooking_label?(food) do
+    Regex.match?(@unsuitable, food["name"] || "") or
+      Regex.match?(@unsuitable, food["ingredients"] || "")
+  end
+
   def sound_form?(%{"id" => id, "name" => name, "ingredients" => ingredients} = food)
       when is_binary(id) and is_binary(name) and is_binary(ingredients) do
     !food["duplicate_of"] and food["unit"] in ["g", "ml"] and
@@ -204,7 +210,7 @@ defmodule Dispensa.DynamicRecipes.Ingredients do
       (is_nil(food["pack"]) or (is_number(food["pack"]) and food["pack"] > 0)) and
       not Screen.incomplete_ingredients?(food["ingredients"]) and
       ((food["menu_form"] == true and food["cooked_in_recipe"] == true) or
-         (not Regex.match?(@unsuitable, name) and not Regex.match?(@unsuitable, ingredients))) and
+         not cooking_label?(food)) and
       (Screen.valid_macros?(food) or
          (food["menu_form"] == true and Dispensa.MenuForms.resolved_macros?(food)))
   end

@@ -234,7 +234,7 @@ defmodule Dispensa.MenuEvidence do
       role not in [:lasagne, :fresh_lasagne] and
         not (role == :pastry_dough and
                n =~
-                 ~r/pasta sfoglia|sfoglia rettangolare|sfoglia rotonda|pâte feuilletée|puff pastry|pasta bris/ and
+                 ~r/pasta sfoglia|sfoglia rettangolare|sfoglia rotonda|pâte feuilletée|puff pastry|pasta bris|^bris[èé]e rotonda/ and
                t =~ ~r/farin|flour|farine/ and t =~ ~r/acqua|water|eau/) and
         not (role == :pizza_dough and
                n =~ ~r/base per pizza|impasto per pizza|pasta per pizza|pizza dough|pâte à pizza/ and

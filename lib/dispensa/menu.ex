@@ -495,32 +495,19 @@ defmodule Dispensa.Menu do
             do: 2 * @fresh_turn,
             else: @fresh_turn
 
-        Map.put_new(acc, id, weight * days / 7)
-      end)
-    end
-  end
+        case Enum.find(rest ++ before, &candidate?(ctx, places, &1)) do
+          nil ->
+            turns
 
-  defp in_turn(ctx, ids, turn, places) do
-    ids = Enum.sort_by(ids, &{:erlang.phash2(&1), &1})
-    {before, rest} = Enum.split(ids, Integer.mod(turn, length(ids)))
-    Enum.find(rest ++ before, &candidate?(ctx, places, &1))
-  end
+          id ->
+            # A less usual loose base already pays a variety penalty on
+            # every plate. Compensate once, only on its seasonal turn.
+            reward =
+              if group == :rich and ctx.info[id].role == :potatoes and
+                   Plates.usual(ctx.info[id].family) > 0, do: 16.0, else: @fresh_turn
 
-  # Many brands of one vegetable are a single turn, taken by the first. The kinds go
-  # round in the same order whatever the shops have, and two of them, far apart, have
-  # their turn in the same week: they are about twenty.
-  defp packed_turns(ctx, ids, turn, places) do
-    kinds = Enum.group_by(ids, &ctx.info[&1].family)
-
-    ring =
-      for({_, i} <- ctx.info, fresh_group(i.role) == :packed, uniq: true, do: i.family)
-      |> Enum.sort_by(&{:erlang.phash2(&1), &1})
-
-    for start <- [turn, turn + div(length(ring), 2)] do
-      {before, rest} = Enum.split(ring, Integer.mod(start, length(ring)))
-
-      Enum.find_value(rest ++ before, fn kind ->
-        kinds |> Map.get(kind, []) |> Enum.sort() |> Enum.find(&candidate?(ctx, places, &1))
+            Map.put_new(turns, id, reward * days / 7)
+        end
       end)
     end
   end
@@ -1195,7 +1182,7 @@ defmodule Dispensa.Menu do
   defp finish_packs(_, %{"pizza" => true}, items), do: items
 
   defp finish_packs(_, %{"template" => t}, items)
-       when t in ~w(colazione-tortino-cacao spuntino-tortino-cacao),
+       when t in ~w(colazione-tortino-cacao spuntino-tortino-cacao spuntino-crema-vaniglia spuntino-crema-cacao colazione-porridge-vaniglia frittata-miscela-ceci riso-fagioli-soffritto),
        do: items
 
   defp finish_packs(ctx, r, items) do

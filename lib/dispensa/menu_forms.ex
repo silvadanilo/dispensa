@@ -8,43 +8,26 @@ defmodule Dispensa.MenuForms do
   alias Dispensa.DynamicRecipes.Ingredients
   alias Dispensa.{Barcode, FoodIdentity, GenericNutrition, Packs, Vegetables}
 
-  @cooked ~w(taco_shell squash roasted_squash dried_mushrooms pastry_dough pizza_dough popping lasagne fresh_lasagne cannelloni udon egg_mix plant_mince melting_slice gnocchi pasta fresh_pasta filled_pasta dry_grain slow_grain dry_beans patty dry_soup soak_soup flour batter soup_mix oven_potatoes breaded_vegetable oven_meal spring_rolls steamed_dumplings bake_sweet patty_mix)a
+  @cooked ~w(taco_shell squash roasted_squash dried_mushrooms pastry_dough pizza_dough pizza_base popping lasagne fresh_lasagne cannelloni udon cook_veg soffritto frittata_mix egg_mix plant_mince melting_slice gnocchi pasta fresh_pasta filled_pasta dry_grain slow_grain dry_beans patty dry_soup soak_soup flour batter soup_mix oven_potatoes breaded_vegetable oven_meal spring_rolls steamed_dumplings bake_sweet patty_mix)a
   @drained ~w(konjac olives pickled capers legume artichokes corn seasoned_vegetable)a
   @pieces ~w(taco_shell bun wrap patty bar pastry udon)a
 
-  def apply_to(%{"id" => "my-" <> _} = f), do: f
-  def apply_to(%{"manual_only" => true, "archive" => true} = f), do: extend(f)
-  def apply_to(%{"manual_only" => true} = f), do: f
+  def apply_to(f), do: decision(f).food
 
-  def apply_to(f) do
-    f = GenericNutrition.for_recipes(f)
+  @doc "Run the actual import gates, retaining all failed checks and the attempted roles."
+  def decision(%{"id" => "my-" <> _} = f), do: result(f, :personal, [:personal])
+  def decision(%{"manual_only" => true, "archive" => true} = f), do: extend(f)
+  def decision(%{"manual_only" => true} = f), do: result(f, :manual, [:manual])
+  def decision(%{"roles" => [_ | _]} = f), do: result(f, :existing, [])
 
-    cond do
-      match?([_ | _], f["roles"]) ->
-        f
-
-      Packs.piece(f) != nil and match?([{:patty, _} | _], FoodIdentity.roles(f)) ->
-        Map.put(f, "whole_pieces", true)
-
-      Ingredients.recognized?(f) and Ingredients.sound_form?(f) ->
-        f
-
-      true ->
-        extend(f)
-    end
+  def decision(f) do
+    if Ingredients.recognized?(f) and Ingredients.sound_form?(f),
+      do: result(f, :existing, []),
+      else: extend(f)
   end
 
-  # A stored discovery may already be in somebody's pantry. A later
-  # classification must not reinterpret that stock as pulp or drained weight.
-  def discovered(%{"manual_only" => true} = f), do: f
-  def discovered(%{"requires_cooking" => true} = f), do: f
-
-  def discovered(f) do
-    candidate = apply_to(f)
-
-    if candidate["weight_basis"] == f["weight_basis"] and candidate["pack"] == f["pack"],
-      do: candidate,
-      else: f
+  defp result(f, stage, reasons, route \\ nil, roles \\ []) do
+    %{food: f, stage: stage, reasons: reasons, route: route, attempted: Keyword.keys(roles)}
   end
 
   def kind(f), do: get_in(ArchiveChoices.choices(), [f["barcode"], "kind"])
@@ -56,19 +39,34 @@ defmodule Dispensa.MenuForms do
       |> Dispensa.MenuEvidence.prepared_brew()
       |> Dispensa.MenuEvidence.normalized_water()
 
-    with [] <- barriers(f),
-         [{role, _} | _] = roles <- classify(f),
-         true <- role in @cooked or not Screen.requires_cooking?(f),
-         candidate =
-           f
-           |> Map.drop(~w(manual_only band))
-           |> Map.put("menu_form", true)
-           |> Map.put("roles", Enum.map(roles, fn {r, w} -> [Atom.to_string(r), w] end))
-           |> prepare(role),
-         true <- Ingredients.sound_form?(candidate) do
-      candidate
+    case barriers(f) do
+      [] -> decide_form(f, classify_with_source(f))
+      reasons -> result(f, :barriers, reasons)
+    end
+  end
+
+  defp decide_form(f, {route, [], reason, proposed}) do
+    stage = reason || :unrecognized
+    result(f, stage, [stage], route, proposed)
+  end
+
+  defp decide_form(f, {route, [{role, _} | _] = roles, _, _}) do
+    needs_heat = Screen.requires_cooking?(f) or Ingredients.cooking_label?(f)
+
+    if not needs_heat or Enum.all?(roles, fn {r, _} -> r in @cooked end) do
+      candidate =
+        if(needs_heat, do: Map.put(f, "requires_cooking", true), else: f)
+        |> Map.drop(~w(manual_only band))
+        |> Map.put("menu_form", true)
+        |> Map.put("roles", Enum.map(roles, fn {r, w} -> [Atom.to_string(r), w] end))
+        |> Dispensa.Culinary.Forms.prepare(role)
+        |> prepare(role)
+
+      if Ingredients.sound_form?(candidate),
+        do: result(candidate, :classified, [], route, roles),
+        else: result(f, :unsound, [:unsound], route, roles)
     else
-      _ -> f
+      result(f, :cooking, [:cooking], route, roles)
     end
   end
 
@@ -96,7 +94,7 @@ defmodule Dispensa.MenuForms do
 
       role in [:nuts, :fruit, :dried_fruit] and f["weight_basis"] != "as_sold" and
           f["name"] =~
-            ~r/in guscio|con guscio|datter|dates|banana|ananas|mango|melagrana|kiwi|mandarin/iu ->
+            ~r/in guscio|con guscio|datter|dattes|dates|banana|ananas|mango|melagrana|kiwi|mandarin/iu ->
         Map.merge(f, %{"pack" => nil, "weight_basis" => "pulp", "sale_pack" => f["pack"]})
 
       true ->
@@ -126,6 +124,8 @@ defmodule Dispensa.MenuForms do
               f["name"] =~ ~r/^\s*(?:ne pas utiliser|do not use|non utilizzare|caricamento)\b/iu,
           alcohol:
             kind(f) in ~w(beer wine spirit) or
+              (f["name"] =~ ~r/\blager\b/iu and text =~ ~r/luppolo|hops/iu and
+                 not (f["name"] =~ ~r/analcolic|alcohol.free|\b0[,.]0\s*%/iu)) or
               "en:alcoholic-beverages" in (f["off_categories"] || []) or
               (f["name"] =~ ~r/\b(birra|vino (?:rosso|bianco)|liquore|prosecco|vodka|whisky)\b/iu and
                  not (f["name"] =~ ~r/aceto|lievito/iu)),
@@ -221,23 +221,9 @@ defmodule Dispensa.MenuForms do
          Enum.all?(~w(kcal protein carbs fat), &(f[&1] == 0)))
   end
 
-  def classify(f) do
-    # Only shared products going through the menu checks can inherit a
-    # cooking role. A nutrition lookup alone never makes raw leaves ready.
-    FoodIdentity.roles(f) || produce_roles(f) || other_forms(f)
-  end
+  def classify(f), do: elem(classify_with_source(f), 1)
 
-  defp produce_roles(%{"manual_only" => true}), do: nil
-  defp produce_roles(%{"ingredients" => ""}), do: nil
-
-  defp produce_roles(f) do
-    case FoodIdentity.Simple.identity(f) do
-      :peppers -> [fresh_vegetable: "peperoni"]
-      key -> FoodIdentity.Table.roles(key)
-    end
-  end
-
-  defp other_forms(f) do
+  defp classify_with_source(f) do
     n = f["name"] |> String.downcase() |> String.replace(~r/[_’'–-]/u, " ") |> String.trim()
     t = String.downcase(f["ingredients"] || "")
     tags = MapSet.new(f["off_categories"] || [])
@@ -247,20 +233,32 @@ defmodule Dispensa.MenuForms do
         do: MapSet.put(tags, "en:frozen-foods"),
         else: tags
 
-    roles =
-      f
-      |> classify_named(n, t, tags)
-      |> check_format(n, t, f["kcal"])
-      |> Dispensa.MenuEvidence.refine(f, n, t, tags)
+    usable_panel = not frozen?(n, tags) and not cocoa_butter?(f, n)
 
-    if roles == [] and not frozen?(n, tags) and not cocoa_butter?(f, n) do
-      f
-      |> Dispensa.MenuPanel.classify(n, tags)
-      |> check_format(n, t, f["kcal"])
-      |> Dispensa.MenuEvidence.refine(f, n, t, tags)
-    else
-      roles
-    end
+    strategies = [
+      name: fn -> classify_named(f, n, t, tags) end,
+      panel: fn -> if usable_panel, do: Dispensa.MenuPanel.classify(f, n, tags), else: [] end,
+      family: fn ->
+        if usable_panel, do: Dispensa.Culinary.Forms.classify(f, n, t, tags), else: []
+      end
+    ]
+
+    Enum.reduce_while(strategies, {:none, [], nil, []}, fn {source, fun}, failed ->
+      proposed = fun.()
+      formatted = check_format(proposed, n, t, f["kcal"])
+
+      refined =
+        if source != :name and proposed == [],
+          do: [],
+          else: Dispensa.MenuEvidence.refine(formatted, f, n, t, tags)
+
+      cond do
+        refined != [] -> {:halt, {source, refined, nil, []}}
+        proposed == [] -> {:cont, failed}
+        formatted == [] -> {:cont, {source, [], :format, proposed}}
+        true -> {:cont, {source, [], :evidence, proposed}}
+      end
+    end)
   end
 
   # Wafers can describe the shape of pure cocoa butter, which must be
@@ -278,6 +276,13 @@ defmodule Dispensa.MenuForms do
         else: []
 
     cond do
+      f["unit"] == "g" and n =~ ~r/\bsoffritto\b/u and
+        t =~ ~r/\bcipoll[ae]\b/u and t =~ ~r/\bcarot[ae]\b/u and
+        t =~ ~r/\b(?:sedano|porro)\b/u and f["kcal"] < 100 and
+        not (n =~ ~r/brodo|salsa|sugo|risotto|dado|disidrat|essiccat|granular|in polvere/u) and
+          vegetable_mix?(t) ->
+        [soffritto: "soffritto"]
+
       f["prepared_brew"] == true ->
         [coffee: "orzo"]
 
@@ -568,6 +573,25 @@ defmodule Dispensa.MenuForms do
 
       n =~ ~r/^(?:pasta )?ditalini\b/ and t =~ ~r/semola/ and f["kcal"] >= 300 ->
         [small_pasta: "ditalini"]
+
+      f["unit"] == "g" and n =~ ~r/\bfrittata\b/u and
+        t =~ ~r/^farina di ceci\*?\s*[5-9]\d\s*%/u and
+        t =~ ~r/amido di mais/u and t =~ ~r/agenti lievitanti/u and
+        f["kcal"] >= 280 and f["protein"] >= 10 ->
+        [frittata_mix: "preparato per frittata di ceci"]
+
+      f["unit"] == "g" and n =~ ~r/\bvaniglia\b/u and
+          t =~
+            ~r/^(?:vaniglia (?:bourbon )?(?:in polvere|macinata)|bourbon.vanille.?\s*gemahlen)/u ->
+        [vanilla: "vaniglia macinata"]
+
+      f["unit"] == "g" and n =~ ~r/\b(?:polvere aromatizzante|pasta con estratto)\b.*vaniglia/u and
+          t =~ ~r/^zucchero, estratto di (?:bacca di )?vaniglia\b/u ->
+        [vanilla: "aroma alla vaniglia"]
+
+      f["unit"] == "g" and n =~ ~r/^vanill(?:in|e)zucker\b/u and
+          t =~ ~r/^zucchero, arom[ia]\b/u ->
+        [vanilla: "zucchero vanigliato"]
 
       pure_erythritol?(f) ->
         [erythritol: "eritritolo"]
@@ -1000,6 +1024,18 @@ defmodule Dispensa.MenuForms do
     end
   end
 
+  # Positive evidence for a chopped vegetable base, even without frozen tags.
+  defp vegetable_mix?(panel) do
+    panel
+    |> ArchiveRecovery.without_traces()
+    |> String.replace(~r/(?:ortaggi )?in proporzion[ei] variabil[ei]/u, "")
+    |> String.replace(
+      ~r/\b(?:carot[ae]|cipoll[ae]|sedano|porro|pomodor[oi]|aglio|prezzemolo)\b/u,
+      ""
+    )
+    |> String.match?(~r/^[\s.,:;*()%0-9]*$/u)
+  end
+
   defp liquid(n, t, tags, k, e) do
     cond do
       n =~ ~r/ketchup|ketch up/ ->
@@ -1019,6 +1055,13 @@ defmodule Dispensa.MenuForms do
 
       n =~ ~r/granita|ghiacciol/ ->
         [ice_cream: "granita"]
+
+      n =~ ~r/\bbrodo\b/u and t =~ ~r/^acqua\b/u and t =~ ~r/cipolla|sedano|carota/u and
+        e < 30 and not (n =~ ~r/concentrato|granulare/u) ->
+        [broth: "brodo vegetale"]
+
+      n =~ ~r/\bbrodo\b/u and n =~ ~r/concentrato|granulare/u ->
+        []
 
       n =~ ~r/^brodo (?:pronto|vegetale)|brodo (?:di verdur|vegetale)/ ->
         [broth: "brodo vegetale"]

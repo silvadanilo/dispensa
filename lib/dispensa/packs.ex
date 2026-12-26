@@ -14,7 +14,7 @@ defmodule Dispensa.Packs do
       when is_number(pack) and pack > 0 and is_integer(count) and count > 1,
       do: pack / count
 
-  def piece(%{"pack" => pack, "name" => name}) when is_number(pack) and pack > 0 do
+  def piece(%{"pack" => pack, "name" => name} = food) when is_number(pack) and pack > 0 do
     with [_, count, size] <- Regex.run(@multipack, name),
          {count, size} = {String.to_integer(count), String.to_integer(size)},
          true <- count > 1 and count * size == pack do
@@ -23,12 +23,18 @@ defmodule Dispensa.Packs do
       _ ->
         case Regex.run(@cans, name) do
           [_, word] -> pack / @numbers[String.downcase(word)]
-          nil -> nil
+          nil -> declared_piece(food)
         end
     end
   end
 
-  def piece(_), do: nil
+  def piece(food), do: declared_piece(food)
+
+  defp declared_piece(%{"whole_pieces" => true, "serving_g" => size})
+       when is_number(size) and size > 0,
+       do: size
+
+  defp declared_piece(_), do: nil
 
   @doc "Unit of the edible quantity, including the basis when the pack contains waste or liquid."
   def weight_unit(food, format \\ :short)

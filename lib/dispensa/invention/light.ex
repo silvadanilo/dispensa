@@ -27,7 +27,7 @@ defmodule Dispensa.Invention.Light do
     spreads: {12, ~w(peanut nut_spread sweet_spread powder)a},
     sweeteners:
       {14,
-       ~w(jam compote maple cocoa chocolate sugar sweetener_blend erythritol bake_sweet syrup cinnamon)a},
+       ~w(jam compote maple cocoa chocolate sugar sweetener_blend erythritol bake_sweet syrup cinnamon vanilla)a},
     nuts: {14, ~w(nuts cashews pistachios trail_mix savory_nuts)a},
     protein: {8, ~w(protein_powder crispies)a},
     savoury:
@@ -45,7 +45,7 @@ defmodule Dispensa.Invention.Light do
 
   # Worth using when they are already at home: scrambled tofu, a chickpea cream.
   @at_home ~w(tofu smoked_tofu herb_tofu ready_tofu legume pulse salad leaves wrap flatbread
-              pan_bread seeds savory_seeds tahini olives oil lemon cooking_cream pesto
+              pan_bread starch seeds savory_seeds tahini olives oil lemon cooking_cream pesto
               hummus_powder fruit_powder)a
 
   @doc "Whether a product is worth buying for this meal, from its `Bands.info/1`."
