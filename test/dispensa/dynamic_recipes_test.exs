@@ -33,6 +33,28 @@ defmodule Dispensa.DynamicRecipesTest do
     %{foods: Map.new(foods, &{&1["id"], &1}), b: Kitchen.initial()}
   end
 
+  test "compact groups restore cards in order and exclude personal overrides in both modes" do
+    alias Dispensa.DynamicRecipes.Ingredients
+    foods = Kitchen.catalog("catalog")
+
+    for pantry <- [false, true] do
+      groups = Ingredients.group(foods, %{}, pantry)
+      {_, [{food, _} | _]} = Enum.at(groups, 0)
+      id = food["id"]
+
+      expected =
+        for {role, list} <- groups,
+            rest = Enum.reject(list, fn {f, _} -> f["id"] == id end),
+            rest != [],
+            into: %{},
+            do: {role, rest}
+
+      assert Ingredients.group(foods, %{id => food}, pantry) === expected
+      assert Ingredients.group(Map.put(foods, id, %{}), %{id => food}, pantry) === expected
+      for {_, entries} <- groups, {f, _} <- entries, do: assert(foods[f["id"]] === f)
+    end
+  end
+
   test "a new verified product unlocks a breakfast with actual macros and stable identity", %{
     b: b,
     foods: foods

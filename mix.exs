@@ -5,6 +5,7 @@ defmodule Dispensa.MixProject do
     [
       app: :dispensa,
       version: "0.1.0",
+      releases: [dispensa: [steps: [:assemble, &bundle_catalog/1]]],
       elixir: "~> 1.17",
       start_permanent: Mix.env() == :prod,
       elixirc_paths: if(Mix.env() == :test, do: ["lib", "test/support"], else: ["lib"]),
@@ -16,6 +17,13 @@ defmodule Dispensa.MixProject do
         test: ["ecto.create --quiet", "ecto.migrate --quiet", "dispensa.assets", "test"]
       ]
     ]
+  end
+
+  # Write only inside the assembled release, never into priv/ or the build cache.
+  defp bundle_catalog(release) do
+    priv = Path.join([release.path, "lib", "dispensa-#{release.version}", "priv"])
+    Dispensa.Catalog.write!(priv)
+    release
   end
 
   def application do
