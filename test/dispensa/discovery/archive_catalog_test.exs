@@ -918,8 +918,13 @@ defmodule Dispensa.Discovery.ArchiveCatalogTest do
     assert foods["off-8019730106243"]["store"] == "Altro"
     assert Bands.info(foods["off-3083680012836"]).role == :legume
     assert Bands.info(foods["off-3560070334940"]).role == :ready_vegetable
-    assert %{"manual_only" => true, "pack" => 250.0} = foods["off-8008703157962"]
-    refute foods["off-8008703157962"]["weight_basis"]
+    # Pedon I Pronti: ready-to-eat pouch, declared per 100 g as sold,
+    # with a confirmed net usable pack (not canned beans to drain).
+    for id <- ~w(off-8008703157962 off-8008703157948) do
+      assert %{"weight_basis" => "as_sold", "pack" => 250.0} = foods[id]
+      assert %{eligible: true, role: :stewed_legume} = info = Bands.info(foods[id])
+      assert Display.serving(foods[id], info, 160) == "160 g"
+    end
 
     ask = %{query: "", with: [avo], home: false}
     assert [toast | _] = Offers.find(body, day, "breakfast", foods, recipes, day, ask).shop

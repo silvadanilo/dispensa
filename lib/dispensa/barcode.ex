@@ -310,16 +310,21 @@ defmodule Dispensa.Barcode do
     plant_protein =
       panel =~ ~r/soia|pisell|glutine|frumento|proteine vegetali|wheat|pea protein|tofu|seitan/iu
 
-    if alternative and ((safe_panel and plant_protein) or (panel == "" and labelled)) do
-      name
-      |> String.replace(
-        ~r/\b(?:salsicc(?:ia|e)|w[üu]rstel|pollo|tacchino|salame|bresaola|prosciutto|speck|mortadella|chicken|sausage|ham|bacon|tonno|salmone|pesce|fish|salmon|pancetta)\b/iu,
-        ""
-      )
-      |> String.replace(~r/\bcheese style\b/iu, "")
-      |> blocked?()
-    else
-      blocked?(name)
+    cond do
+      labelled and name =~ ~r/\blatte senza latte\b/iu ->
+        blocked?(String.replace(name, ~r/\blatte senza latte\b/iu, ""))
+
+      alternative and ((safe_panel and plant_protein) or (panel == "" and labelled)) ->
+        name
+        |> String.replace(
+          ~r/\b(?:salsicc(?:ia|e)|w[üu]rstel|pollo|tacchino|salame|bresaola|prosciutto|speck|mortadella|chicken|sausage|ham|bacon|tonno|salmone|pesce|fish|salmon|pancetta)\b/iu,
+          ""
+        )
+        |> String.replace(~r/\bcheese style\b/iu, "")
+        |> blocked?()
+
+      true ->
+        blocked?(name)
     end
   end
 

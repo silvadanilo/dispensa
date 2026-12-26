@@ -51,6 +51,7 @@ defmodule Dispensa.FoodProfile do
     maple: 10,
     coffee: 40,
     infusion: 220,
+    soluble: 5,
     water: 250,
     beverage: 150,
     fruit_juice: 150,

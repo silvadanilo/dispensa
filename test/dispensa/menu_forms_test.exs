@@ -170,6 +170,70 @@ defmodule Dispensa.MenuFormsTest do
     refute Bands.info(c.foods["off-8017596013408"]).eligible
   end
 
+  test "the random review recovers known vegan forms in genuine meal replacements", c do
+    for {id, role, slot, range} <- [
+          {"off-8009149000195", :cornmeal, "dinner", 40..150},
+          {"off-8413122709225", :jam, "breakfast", 5..60},
+          {"off-8004151000010", :coffee, "breakfast", 10..120},
+          {"off-8009750901751", :dried_fruit, "snack", 5..80},
+          {"off-8057733610077", :stock_cube, "dinner", 1..6},
+          {"off-8002622031082", :savory_spread, "dinner", 5..70},
+          {"off-8032853504543", :sweet_spread, "breakfast", 5..60},
+          {"off-8000047101236", :wrap, "dinner", 40..200},
+          {"off-8006040485007", :drink, "breakfast", 80..350},
+          {"off-8055118488068", :ready_soup, "dinner", 100..500},
+          {"off-8009550000074", :starch, "dinner", 2..30},
+          {"off-4640071950192", :cooking_cream, "dinner", 10..120},
+          {"cf-8004690610008", :pasta, "dinner", 35..180},
+          {"off-8009004800137", :coffee, "breakfast", 10..120},
+          {"cf-8014601011565", :flour, "dinner", 30..150},
+          {"cf-3560070449392", :seasoned_vegetable, "dinner", 20..200}
+        ] do
+      food = c.foods[id]
+      assert %{eligible: true, role: ^role} = Bands.info(food), id
+      assert Planner.suggestible_food?(id, food)
+      assert [idea | _] = offers(c, id, slot), id
+      recipe = idea.recipe
+      items = Kitchen.items(idea.meal, %{recipe["id"] => recipe})
+      assert round(items[id]) in range, id
+      assert map_size(items) > 1
+      assert Planner.suggestible?(recipe, c.foods)
+      assert recipe["steps"] != []
+    end
+
+    for id <- ~w(off-8004151000010 off-8009004800137) do
+      food = c.foods[id]
+      assert food["unit"] == "ml"
+      assert food["estimated"] == true
+      assert food["as_sold_nutrition"]["unit"] == "g"
+      assert food["as_sold_nutrition"]["kcal"] > 300
+      assert food["nutrition_source"] =~ "174139"
+      assert food["pack"] == nil
+    end
+
+    for id <-
+          ~w(off-0810104622370 off-8005493004308 off-8017596005427 off-8034139270913 off-8001551020167) do
+      refute Bands.info(c.foods[id]).eligible, id
+    end
+
+    cream = c.foods["off-8032853504543"]
+    refute Barcode.blocked_name?(cream)
+    contradictory = Map.merge(cream, %{"ingredients" => "Latte vaccino", "manual_only" => true})
+    assert MenuForms.apply_to(contradictory)["manual_only"]
+  end
+
+  test "soluble herbal tea is prepared with water using the packet's dry amount", c do
+    id = "cf-8001840326376"
+    food = c.foods[id]
+    assert %{eligible: true, role: :soluble} = Bands.info(food)
+    assert food["unit"] == "g"
+    assert [idea | _] = offers(c, id, "snack")
+    recipe = idea.recipe
+    items = Kitchen.items(idea.meal, %{recipe["id"] => recipe})
+    assert round(items[id]) in 3..10
+    assert Enum.join(recipe["steps"]) =~ "acqua"
+  end
+
   test "the rejected animal products are absent from the shared catalogue", c do
     codes = ~w(80475941 8012666073146 8001186033204 8012666073139 8051827390845
       8002202004185 3560070823765 8001115177207 8711239049471)

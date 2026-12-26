@@ -186,3 +186,31 @@ Le otto simulazioni di `scripts/verify_menu.exs --seeds 2` hanno prodotto 224 pa
 
 
 Sul codice definitivo sono passati 1.299 test Elixir su 109 file, ripartiti in due database PostgreSQL di test isolati (676 + 623), e 15 test Python con fixture locali. Sono passati anche il controllo di formattazione e `git diff --check`. Le verifiche non hanno eseguito la valutazione del catalogo tramite modelli né richieste a pagamento.
+
+
+## Riesame iterativo del campione
+
+Il punto di partenza è il CSV delle 3.109 schede ancora da rivedere. Il campione casuale di 20 prodotti (seed 3034422577) indica 13 casi con forma e prova già sufficienti, 5 utilizzabili dopo aver chiarito preparazione o base nutrizionale e 2 da mantenere manuali (integratore e vino). Dopo il primo passaggio, ulteriori campioni senza barriere preliminari di 35 e 28 righe (seed 26122603 e 26122604) guidano l'estensione delle regole. I conteggi intermedi delle schede potenzialmente recuperate sono 66, 165, 210 e 287. Il controllo finale comprende 288 recuperi effettivi e 4 schede già utilizzabili con ruolo o descrizione corretti.
+
+| Gruppo | Schede | Prima con pasto | Dopo con pasto | Recuperi |
+| --- | ---: | ---: | ---: | ---: |
+| Catalogo fuori dal lotto OFF valutato | 16.211 | 13.481 | 13.735 | 254 |
+| Lotto OFF valutato | 4.839 | 4.460 | 4.494 | 34 |
+| Totale | 21.050 | 17.941 | 18.229 | 288 |
+
+I recuperi corrispondono al 9,26% delle 3.109 esclusioni di partenza. Sono 125 schede Carrefour e 163 schede OFF. Per i prodotti con denominazione inequivocabile, ad esempio amido di mais, marmellata, crema tartufata o piadina, una prova vegana verificabile permette di recuperare la forma anche quando manca la lista trascritta. Il riconoscimento da pannello completo si estende alle farine, ai legumi già pronti, ai germogli in conserva, ai funghi secchi, alle zuppe e alle bevande. La categoria degli integratori e le indicazioni di possibili ingredienti animali restano soggette ai controlli esistenti.
+
+- Per il [Rigacuore integrale n.1000 La Molisana](https://www.lamolisana.it/pasta/n-1000-rigacuore-integrale/) è registrata la semola integrale di grano duro indicata dal produttore.
+- La [scheda tecnica Pedon dei ceci pronti](https://raja.scene7.com/is/content/Raja/PDF/oit5605867FA.pdf) e la [scheda dei fagioli rossi](https://emigross.it/prodotto/pedon-i-pronti-fagioli-rossi-250-g/) confermano il consumo del prodotto in busta senza resa da calcolare. I codici 8008703157948 e 8008703157962 sono proposti come legumi pronti, mantenendo la confezione di 250 g.
+- Per l'[orzo da moka Alce Nero](https://www.alcenero.com/products/orzo-moka-tostato-e-macinato-biologico-or672) e gli altri prodotti con forma di orzo da filtrare, la [tabella USDA del surrogato di caffè ai cereali preparato](https://fdc.nal.usda.gov/food-details/174139/nutrients), già presente nei riferimenti del catalogo, fornisce la stima per la bevanda. Il tè e le tisane preparati seguono gli stessi riferimenti USDA esistenti. I dati della polvere restano distinti e la resa in tazze del pacco rimane sconosciuta.
+- L'infuso solubile ha una ricetta di merenda con acqua secondo etichetta, biscotti e frutta secca, usando il ruolo esistente del preparato solubile e le dosi asciutte. La preferenza per una precisa composizione di ingredienti comprende il condimento votato e resta subordinata ai tempi effettivi, al negozio e agli altri vincoli del menù.
+
+Sono effettivamente utilizzabili 16 dei 20 prodotti del campione iniziale. I funghi trifolati (8017596005427, olio 25% e grassi 34 g/100 g) e i peperoncini sott'olio (8034139270913, olio 34% e grassi 5,5 g/100 g) rimangono in attesa di chiarimento sulla tabella o sul peso sgocciolato. La piadina 8001551020167, individuata tra le altre schede, conserva una nota sul possibile errore OCR «strutta» e richiede una lista leggibile prima dell'abilitazione.
+
+La valutazione di idoneità rimane separata dai costi per varietà, nutrizione e desiderabilità. Il confronto non propone nuovi alimenti con pannelli animali e non perde prodotti precedentemente abilitati.
+
+La verifica individuale ha generato un pasto con dose positiva per tutte le 292 schede riesaminate (288 recuperi e 4 correzioni di prodotti già utilizzabili). Le 17.937 prove precedenti riutilizzate sono state ricontrollate rispetto ai ruoli attuali e all'idoneità di tutti i loro ingredienti. Il CSV delle esclusioni comprende 2.821 schede, con causa prioritaria, eventuali cause sovrapposte, evidenze e soluzione proposta. Le cause principali sono funzione gastronomica (752), porzione o resa (461), denominazione senza evidenze sufficienti (359), bevanda o diluizione (277), base o cottura (220), alcol (211), condimento (164), formula (125) e spuntino o dolce (83). Nessuna precedente prova è stata sospesa in questo passaggio.
+
+Le otto simulazioni finali di `scripts/verify_menu.exs --seeds 2` hanno generato 224 pasti, con 13–14 piatti principali diversi su 14 in ogni settimana. Lo scostamento energetico settimanale è compreso fra 0,2% e 0,8%, quello del giorno più distante fra 1,5% e 4,6%; il minimo giornaliero delle proteine osservato è l'83% dell'obiettivo. Le simulazioni comprendono 2.100 e 2.450 kcal, Esselunga e Tigros, il solo Lidl e il limite di 15 minuti per ogni pasto, con verifica delle quantità acquistate e delle confezioni.
+
+Sul codice definitivo sono passati tutti i 1.312 test Elixir (685 + 627) con due database PostgreSQL isolati, i 15 test Python con fixture locali, il controllo di formattazione e `git diff --check`. La verifica non ha eseguito valutazioni del catalogo tramite modelli o chiamate OpenAI a pagamento.

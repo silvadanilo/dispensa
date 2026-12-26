@@ -8,7 +8,7 @@ defmodule Dispensa.MenuForms do
   alias Dispensa.DynamicRecipes.Ingredients
   alias Dispensa.{Barcode, FoodIdentity, GenericNutrition, Packs, Vegetables}
 
-  @cooked ~w(squash roasted_squash lasagne fresh_lasagne cannelloni udon egg_mix plant_mince melting_slice gnocchi pasta fresh_pasta dry_beans patty dry_soup soak_soup flour batter soup_mix oven_potatoes breaded_vegetable oven_meal spring_rolls steamed_dumplings bake_sweet patty_mix)a
+  @cooked ~w(squash roasted_squash dried_mushrooms pastry_dough pizza_dough lasagne fresh_lasagne cannelloni udon egg_mix plant_mince melting_slice gnocchi pasta fresh_pasta dry_beans patty dry_soup soak_soup flour batter soup_mix oven_potatoes breaded_vegetable oven_meal spring_rolls steamed_dumplings bake_sweet patty_mix)a
   @drained ~w(konjac olives pickled capers legume artichokes corn seasoned_vegetable)a
   @pieces ~w(bun wrap patty bar pastry)a
 
@@ -50,7 +50,11 @@ defmodule Dispensa.MenuForms do
   def kind(f), do: get_in(ArchiveChoices.choices(), [f["barcode"], "kind"])
 
   defp extend(f) do
-    f = Dispensa.MenuEvidence.enrich(f)
+    f =
+      f
+      |> Dispensa.MenuEvidence.enrich()
+      |> Dispensa.MenuEvidence.prepared_brew()
+      |> Dispensa.MenuEvidence.normalized_water()
 
     with [] <- barriers(f),
          [{role, _} | _] = roles <- classify(f),
@@ -81,7 +85,8 @@ defmodule Dispensa.MenuForms do
         # A jar's net mass isn't a serving or a dependable usable pack.
         Map.merge(f, %{"weight_basis" => "drained", "pack" => nil, "sale_pack" => f["pack"]})
 
-      role in @pieces and Packs.piece(f) != nil ->
+      (role in @pieces or f["roles"] == [["soluble", "infuso solubile"]]) and
+          Packs.piece(f) != nil ->
         Map.put(f, "whole_pieces", true)
 
       role in [:nuts, :fruit, :dried_fruit] and
@@ -174,7 +179,7 @@ defmodule Dispensa.MenuForms do
 
   defp zero?(f) do
     pure_erythritol?(f) or
-      (kind(f) in ~w(water zero_drink salt) and
+      ((kind(f) in ~w(water zero_drink salt) or f["pure_water"] == true) and
          Enum.all?(~w(kcal protein carbs fat), &(f[&1] == 0)))
   end
 
@@ -230,8 +235,22 @@ defmodule Dispensa.MenuForms do
         else: []
 
     cond do
-      found = named(f, n, t) ->
-        found
+      f["prepared_brew"] == true ->
+        [coffee: "orzo"]
+
+      f["prepared_brew"] == "infusion" ->
+        [infusion: "infuso"]
+
+      f["pure_water"] == true ->
+        [water: "acqua minerale"]
+
+      f["weight_basis"] == "as_sold" and f["unit"] == "g" and f["kcal"] < 190 and
+        t =~ ~r/^(?:acqua[, ]+)?(?:ceci|fagiol\w*|lenticchi\w*)\b/u and t =~ ~r/olio|oil/u ->
+        cond do
+          t =~ ~r/\bceci\b/u -> [stewed_legume: "ceci pronti"]
+          t =~ ~r/\blenticchi\w*\b/u -> [stewed_legume: "lenticchie pronte"]
+          true -> [stewed_legume: "fagioli pronti"]
+        end
 
       n =~
           ~r/\b(?:chewing gum|gomme? da masticare|gomma da masticare|bubble gum|spearmint|brucia grassi|lassativ\w*|integratore)\b/ ->
@@ -610,7 +629,7 @@ defmodule Dispensa.MenuForms do
       n =~ ~r/minestron|zupp[ae]|passato di verdure|vellutata/ and e < 180 ->
         [soup_mix: "minestra da cuocere"]
 
-      n =~ ~r/\bpatatine\b/ and t =~ ~r/^patate/ and e < 250 ->
+      n =~ ~r/\b(?:patatine|rösti|rosti)\b/ and t =~ ~r/^patate/ and e < 250 ->
         [oven_potatoes: "patate da forno"]
 
       n =~

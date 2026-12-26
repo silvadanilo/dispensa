@@ -32,6 +32,7 @@ defmodule Dispensa.Breakfasts do
     water: {[:water], 1},
     beverage: {[:beverage], 1},
     soluble: {[:soluble], 1},
+    soluble_tea: {[:soluble], 1},
     flakes: {[:flakes, :porridge_mix], 2},
     bran: {[:bran], 1},
     topping: {[:crunchy_fruit, :fruit_powder], 1},
@@ -111,6 +112,7 @@ defmodule Dispensa.Breakfasts do
     {"snack", "yogurt-mix", 2, trail: 22, yogurt: 150},
     {"snack", "acqua", 2, water: 250, trail: 30},
     {"snack", "bibita", 2, beverage: 150, crackers: 25},
+    {"snack", "infuso-solubile", 4, soluble_tea: 5, cookies: 30, nuts: 15},
     {"snack", "frutta-croccante", 2, topping: 8, yogurt: 170, cereal: 20},
     {"snack", "gallette-fondenti", 1, choc_cakes: 25, drink: 150},
     {"breakfast", "ciotola", 3, yogurt: 200, cereal: 45, fruit: 130},
@@ -299,6 +301,12 @@ defmodule Dispensa.Breakfasts do
         case piece do
           :banana_pulp ->
             Enum.filter(options, &(&1.word == "banana"))
+
+          :soluble_tea ->
+            Enum.filter(options, &(&1.word == "infuso solubile"))
+
+          :soluble ->
+            Enum.reject(options, &(&1.word == "infuso solubile"))
 
           :baking_flour ->
             Enum.filter(options, fn o ->
@@ -618,8 +626,9 @@ defmodule Dispensa.Breakfasts do
   }
 
   # Oat and soy drinks have no flavour of their own; a cocoa one does.
-  defp tags(role, _) when role in [:coffee, :infusion, :water, :beverage, :fruit_juice, :chips],
-    do: []
+  defp tags(role, _)
+       when role in [:coffee, :infusion, :water, :beverage, :fruit_juice, :chips],
+       do: []
 
   defp tags(:drink, text), do: if(text =~ ~r/cocco/iu, do: [:cocco], else: [])
   defp tags(role, _) when role in ~w(oats bread cakes crackers hummus)a, do: []
@@ -747,6 +756,13 @@ defmodule Dispensa.Breakfasts do
          "Fai sobbollire l’avena in #{p.drink} fino a ottenere una crema. Aggiungi la frutta cotta."
        ]}
 
+  defp write("tazzina", %{coffee: "orzo"} = p),
+    do:
+      {"Orzo e #{p.toast} con #{p.jam}",
+       [
+         "Prepara l’orzo filtrato con la moka o la tecnica indicata sulla confezione e misura la bevanda pronta. Spalma la confettura sul pane e servi con #{p.nuts}."
+       ]}
+
   defp write("tazzina", p),
     do:
       {"Caffè e #{p.toast} con #{p.jam}",
@@ -759,6 +775,13 @@ defmodule Dispensa.Breakfasts do
       {"Infuso e #{p.cookies}",
        [
          "Lascia in infusione in acqua calda per il tempo indicato. Misura la bevanda filtrata e servi con #{p.cookies} e #{p.nuts}."
+       ]}
+
+  defp write("infuso-solubile", p),
+    do:
+      {"Infuso solubile e #{p.cookies}",
+       [
+         "Sciogli la dose di preparato in acqua secondo la diluizione indicata sulla confezione. Servi la bevanda con #{p.cookies} e #{p.nuts}."
        ]}
 
   defp write("solubile", p),

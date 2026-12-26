@@ -341,14 +341,16 @@ defmodule Dispensa.Bands do
   def family(:seasoned_vegetable, "verdure condite"), do: "verdure miste"
 
   def family(:seasoned_vegetable, label) do
-    Enum.find(~w(carciofi zucchine melanzane peperoni funghi), "verdure miste", &(label =~ &1))
+    Enum.find(
+      ~w(carciofi zucchine melanzane peperoni funghi germogli taccole),
+      "verdure miste",
+      &(label =~ &1)
+    )
   end
 
-  # Sweet: they go with other foods than the potatoes do.
-  def family(:potatoes, "patate dolci"), do: "patate dolci"
-
-  # Fresh, with its own words in the directions, and the same fruit.
-  def family(:fruit, "ananas fresco"), do: "ananas"
+  def family(:stewed_legume, "ceci pronti"), do: "ceci"
+  def family(:stewed_legume, "fagioli pronti"), do: "fagioli"
+  def family(:stewed_legume, "lenticchie pronte"), do: "lenticchie"
 
   def family(:savory_spread, label) do
     if label =~ "mango", do: "crema al curry", else: "crema salata"

@@ -18,6 +18,123 @@ defmodule Dispensa.MenuEvidence do
 
   def enrich(f), do: f
 
+  # As in ArchiveChoices, a filtered drink is measured after preparation.
+  # The dry label is retained on the card; the prepared estimate uses the
+  # existing, explicitly identified USDA reference for cereal coffee substitutes.
+  def prepared_brew(%{"archive" => true, "unit" => "g", "kcal" => kcal} = f)
+      when kcal > 200 do
+    name = String.downcase(f["name"])
+    text = String.downcase(f["ingredients"] || "")
+
+    if name =~ ~r/\borzo\b.*(?:moka|tostat\w* (?:e macinat\w*|a legna))/u and
+         not (name =~ ~r/solubil|istantane|instant|cacao|zucchero/) and
+         text =~
+           ~r/^(?:prodotto ottenuto con solo )?orzo(?: mondo)?(?: puro| biologico| tostato| e macinato)*[., ]*(?:(?:il prodotto )?contiene glutine[. ,]*)?(?:non contiene coloranti e aromi artificiali[. ]*)?$/u do
+      ref = Dispensa.Discovery.ArchiveChoices.references()["usda:174139"]
+      dry = Map.take(f, ~w(kcal protein carbs fat fiber salt sugars saturated pack unit))
+
+      f
+      |> Map.drop(~w(kcal protein carbs fat fiber salt sugars saturated off_micro))
+      |> Map.merge(ref["values"])
+      |> Map.merge(%{
+        "unit" => "ml",
+        "pack" => nil,
+        "as_sold_nutrition" => dry,
+        "estimated" => true,
+        "nutrition_source" => ref["url"],
+        "nutrition_note" =>
+          String.trim(
+            (f["nutrition_note"] || "") <>
+              " Stima della bevanda d’orzo filtrata, senza aggiunte, dalla tabella USDA per il surrogato di caffè ai cereali. La tabella originale del prodotto secco resta conservata. Misurare i ml della bevanda; la resa della confezione non è dichiarata."
+          ),
+        "prepared_brew" => true
+      })
+    else
+      f
+    end
+  end
+
+  # Dry packages of herbs occasionally carry the table of the infused cup,
+  # but have grams recorded as the consumption unit. Use the existing
+  # reference for herbal tea and leave the unknown dry-to-liquid yield open.
+  def prepared_brew(%{"archive" => true, "unit" => "g", "kcal" => kcal} = f)
+      when kcal >= 0 and kcal <= 10 do
+    name = String.downcase(f["name"])
+    text = String.downcase(f["ingredients"] || "")
+
+    if ((text =~ ~r/^(?:infuso naturale|infuso bio|miscela per infuso|tisana|miscela di erbe)/u and
+           text =~ ~r/ibisco|camomilla|rooibos|foglie|erbe|fiori|scorza/u) or
+          (text =~ ~r/^t[eèé] (?:nero|verde|bianco)\b/u and
+             name =~ ~r/t[eèé]|earl grey|filtri|bustine/u)) and
+         not (name =~ ~r/freddo|pront|solubil|bevanda|istantane|sciropp/ or
+                text =~ ~r/zucchero|sciroppo|succo|acqua come primo ingrediente/) do
+      key =
+        cond do
+          text =~ ~r/^t[eèé] nero/ -> "usda:173227"
+          text =~ ~r/^t[eèé] verde/ -> "usda:171917"
+          true -> "usda:173232"
+        end
+
+      ref = Dispensa.Discovery.ArchiveChoices.references()[key]
+      dry = Map.take(f, ~w(kcal protein carbs fat fiber salt sugars saturated pack unit))
+
+      f
+      |> Map.drop(~w(kcal protein carbs fat fiber salt sugars saturated off_micro))
+      |> Map.merge(ref["values"])
+      |> Map.merge(%{
+        "unit" => "ml",
+        "pack" => nil,
+        "as_sold_nutrition" => dry,
+        "estimated" => true,
+        "nutrition_source" => ref["url"],
+        "nutrition_note" =>
+          String.trim(
+            (f["nutrition_note"] || "") <>
+              " Stima USDA per la bevanda filtrata senza aggiunte. Registrare i ml della bevanda, la resa del prodotto secco resta sconosciuta."
+          ),
+        "prepared_brew" => "infusion"
+      })
+    else
+      f
+    end
+  end
+
+  def prepared_brew(f), do: f
+
+  # Only an exact mineral-water panel and recorded zero macronutrients
+  # justify reconciling an inconsistent energy value. Salt stays as recorded.
+  def normalized_water(%{"archive" => true, "unit" => "ml"} = f) do
+    panel = String.downcase(f["ingredients"] || "")
+
+    if Enum.all?(~w(protein carbs fat), &(f[&1] == 0)) and
+         panel =~
+           ~r/^acqua (?:minerale|oligominerale)(?: naturale| oligominerale| minerale| frizzante| gassata)*(?:[., ]+(?:anidride carbonica|anidride carbonica aggiunta|co2))?[. ]*$/u do
+      if f["kcal"] == 0 do
+        Map.put(f, "pure_water", true)
+      else
+        f
+        |> Map.put(
+          "as_sold_nutrition",
+          Map.take(f, ~w(kcal protein carbs fat salt fiber sugars saturated))
+        )
+        |> Map.put("kcal", 0)
+        |> Map.put("estimated", true)
+        |> Map.put("pure_water", true)
+        |> Map.put(
+          "nutrition_note",
+          String.trim(
+            (f["nutrition_note"] || "") <>
+              " Energia ricondotta a zero dalla composizione di sola acqua minerale e dai macro dichiarati a zero."
+          )
+        )
+      end
+    else
+      f
+    end
+  end
+
+  def normalized_water(f), do: f
+
   defp tags do
     key = {__MODULE__, :tags}
 
@@ -50,6 +167,17 @@ defmodule Dispensa.MenuEvidence do
         []
 
       role not in [:lasagne, :fresh_lasagne] and
+        not (role == :pastry_dough and
+               n =~
+                 ~r/pasta sfoglia|sfoglia rettangolare|sfoglia rotonda|pâte feuilletée|puff pastry|pasta bris/ and
+               t =~ ~r/farin|flour|farine/ and t =~ ~r/acqua|water|eau/) and
+        not (role == :pizza_dough and
+               n =~ ~r/base per pizza|impasto per pizza|pasta per pizza|pizza dough|pâte à pizza/ and
+                 t =~ ~r/lievito|yeast|levure/) and
+        not (role == :bread and n =~ ~r/\bsaltimbocca\b/u and
+               t =~ ~r/^farina di (?:frumento|grano)/ and t =~ ~r/lievito/) and
+        not (role == :wrap and
+                 (n =~ ~r/\b(?:piadin\w*|piadell\w*|piad[ae])\b/u or has?(tags, ~w(piadina)))) and
           n =~
             ~r/\b(?:bris[eè]|sfoglia\b|sfogliata\b|sfogliatissima|vol au vent|bougatsa|cheescake|pasta fillo|pizza classica|saltimbocca|tigelle)/ ->
         []

@@ -46,6 +46,7 @@ defmodule Dispensa.Habits do
     choc_cakes: "gallette",
     crackers: "cracker",
     mini_cake: "mini cake",
+    batter: "pancake",
     pastry: "dolce da forno",
     oats: "avena",
     flakes: "avena",

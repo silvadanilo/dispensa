@@ -579,8 +579,12 @@ defmodule Dispensa.Menu do
             %{dish: dish.id, pieces: nil, keys: [dish_id(r)]}
 
           # With other brands an idea is still one favourite, not two.
-          pieces != nil and not Ideas.idea?(r) and not Cookbook.real?(r) ->
-            %{dish: nil, pieces: pieces, keys: [id, kind(pieces)]}
+          pieces != nil and not Ideas.idea?(r) ->
+            %{
+              dish: nil,
+              pieces: pieces,
+              keys: [id, {:exact_plate, Enum.sort(Map.keys(r["items"]))}]
+            }
 
           true ->
             nil
@@ -1848,8 +1852,12 @@ defmodule Dispensa.Menu do
 
     # A locked meal does not say how many recipes the new ones should be.
     wholes = if meal.whole and not Map.get(meal, :locked, false), do: wholes + by, else: wholes
-    key = {:main, if(meal.pieces, do: meal.kind, else: meal.dish)}
-    tally_dish(ctx, {fam, dishes, wholes, variety}, key, by)
+    dishes = count(dishes, {:main, if(meal.pieces, do: meal.kind, else: meal.dish)}, by)
+
+    dishes =
+      if meal.pieces, do: count(dishes, {:main, {:exact_plate, meal.dish}}, by), else: dishes
+
+    {fam, dishes, wholes}
   end
 
   # Two breads under the same cream are the same breakfast.
@@ -2144,6 +2152,41 @@ defmodule Dispensa.Menu do
     # A partial request, such as two meals to change, expects less variety.
     part = min(ctx.mains / 14, 1.0)
     rules = ctx.rules
+
+    # The same breakfast every day is dull: from the fourth time on, a week
+    # without variety on purpose excepted, another one is worth a product.
+    often = if ctx.opts.variety == "bassa", do: 6, else: rules.breakfast
+
+    once = if ctx.mirror == %{}, do: 1, else: 2
+
+    {repeated, b_count, s_count, {ideas, functions}} =
+      :maps.fold(
+        fn
+          {:main, {:exact_plate, _}}, _, acc ->
+            acc
+
+          {slot, dish}, n, {rep, bc, sc, {is, fs}} ->
+            idea? = match?("idea-" <> _, dish)
+            function? = match?("idea-f-" <> _, dish)
+            spare = max(n - if(slot == :main, do: once, else: 1), 0)
+
+            # One precise dish comes once a week, or in one dinner that is also the next
+            # lunch, whatever votes and packs left open say.
+            again =
+              cond do
+                is_map_key(ctx.singles, dish) -> 400.0 * spare
+                idea? -> 40.0 * spare
+                slot == :main -> 6.0 * square(n - 1)
+                true -> 2.0 * square(max(n - often, 0))
+              end
+
+            # Slots as in number/1.
+            {rep + again, bc + one(slot == 0), sc + one(slot == 2),
+             {is + one(idea? and not function?), fs + one(function?)}}
+        end,
+        {0.0, 0, 0, {0, 0}},
+        dishes
+      )
 
     missing =
       if ctx.mains >= 6 do
