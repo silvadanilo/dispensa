@@ -11,3 +11,5 @@
 *.log
 .DS_Store
 /tmp/
+# The list of «Ricette vere» is private and is loaded from the app.
+/priv/cookbook.json

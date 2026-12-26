@@ -1,6 +1,6 @@
 defmodule Dispensa.Cookbook do
   @moduledoc """
-  The real recipes of the authorised sites, in `priv/cookbook.json`: a title, a link and
+  The real recipes of the authorised sites, kept by `Dispensa.Cookbook.Store`: a title, a link and
   the foods that were recognised, never a text, a photo or an amount of the source.
 
   `search/3` starts from what is at home and says which recipes can be cooked now
@@ -12,12 +12,13 @@ defmodule Dispensa.Cookbook do
   Garlic, onion, spices, vinegar and the like were left aside when reading, and `more`
   counts the ingredients that nobody recognised: neither is ever said to be at home.
 
-  The file may be missing: then there are no recipes, and nothing else changes.
+  The list may be missing: then there are no recipes, and nothing else changes.
   """
   alias Dispensa.{Bands, Finder, Invention, Kitchen, Offers, Plan, Planner, Plates}
   alias Dispensa.{Rules, Season, Stock, Stores}
-  alias Dispensa.Cookbook.{Doses, Shelf}
+  alias Dispensa.Cookbook.{Doses, Shelf, Store}
 
+  @stored {__MODULE__, :stored}
   @prefix "ricetta-"
   @groups [:main, :breakfast, :sweet]
   @main ~w(lunch dinner)
@@ -26,6 +27,9 @@ defmodule Dispensa.Cookbook do
 
   @fruits ~w(ananas arancia banana fichi fragole kiwi mango mela melagrana mirtilli pera pesca uva) ++
             ["frutti di bosco", "lamponi freschi", "purea di mela"]
+
+  # A glass of wine in the pan is no reason to give up the doses: the site says it.
+  @aside ["vino bianco"]
 
   # Doughs, trays and jars: a serving for one says nothing of how to make them.
   @batch ~r/\b(muffins?|cakes?|cupcakes?|cookies?|biscott\w*|brownies?|blondies?|bread|breads|buns?|rolls?|scones?|bagels?|donuts?|doughnuts?|pie|pies|tarts?|crostat\w*|tort[ae]|tortin\w*|ciambell\w*|plumcake|brioche|cornett\w*|croissants?|galettes?|cobbler|crumble|strudel|quiche|frollin\w*|cheesecakes?|tiramisu|panettone|pandoro|colomba|muffin\w*|pancakes?|waffles?|crepes?|crespelle|focacci\w*|pizz\w*|pinsa|grissini|crackers?|taralli|bars?|barrett\w*|balls?|bites?|truffles?|tartufini|palline|cioccolatin\w*|fudge|bark|cups|granola|gelat\w*|ice cream|popsicles?|ghiacciol\w*|sorbett\w*|milk recipe|(?:oat|almond|hemp|soy|cashew|rice|coconut|nut) milk|latte di \w+|cream cheese(?!.*(?:pasta|alfredo))|formaggio spalmabile|homemade (?:peanut|almond|nut) butter|homemade vegan peanut butter|burro di \w+|nut spread|jam|marmellat\w*|confettur\w*|frosting|glassa|caramel sauce|bevande|fatt[oaei] in casa|homemade|substitut\w*|salsicc\w*|sausages?)\b/
@@ -45,23 +49,40 @@ defmodule Dispensa.Cookbook do
   @doc "The groups of the page: `:main`, `:breakfast` and `:sweet`."
   def groups, do: @groups
 
-  defp stored do
-    key = {__MODULE__, :stored}
-
-    case :persistent_term.get(key, nil) do
-      nil -> tap(read(), &:persistent_term.put(key, &1))
-      stored -> stored
+  @doc "Replace the list with the text of a file: `{:ok, count}` or `{:error, message}`."
+  def replace(text) do
+    with {:ok, count} <- Store.replace(text) do
+      :persistent_term.erase(@stored)
+      {:ok, count}
     end
   end
 
-  defp read do
-    file = Application.get_env(:dispensa, :cookbook, "priv/cookbook.json")
+  # A database that does not answer is asked again: only what was read is kept.
+  defp stored do
+    case :persistent_term.get(@stored, nil) do
+      nil ->
+        case records() do
+          {:ok, records} -> records |> shaped() |> tap(&:persistent_term.put(@stored, &1))
+          :error -> shaped([])
+        end
 
-    recipes =
-      case :dispensa |> Application.app_dir() |> then(&Path.expand(file, &1)) |> File.read() do
-        {:ok, text} -> text |> Jason.decode!() |> build()
-        {:error, :enoent} -> []
-      end
+      stored ->
+        stored
+    end
+  end
+
+  # The tests bring a file of synthetic recipes.
+  defp records do
+    case Application.get_env(:dispensa, :cookbook) do
+      nil -> {:ok, Store.records()}
+      file -> {:ok, file |> File.read!() |> Jason.decode!()}
+    end
+  rescue
+    _ in [DBConnection.ConnectionError, Postgrex.Error] -> :error
+  end
+
+  defp shaped(records) do
+    recipes = build(records)
 
     %{
       recipes: recipes,
@@ -74,6 +95,7 @@ defmodule Dispensa.Cookbook do
   def build(records) do
     for %{"id" => id, "title" => title, "url" => "https://" <> _ = url, "forms" => forms} = r <-
           records,
+        {aside, forms} = Enum.split_with(forms, &(&1 in @aside)),
         forms != [],
         group = group(r) do
       needs = forms |> Enum.map(&Shelf.need(&1, title)) |> Enum.uniq()
@@ -90,7 +112,7 @@ defmodule Dispensa.Cookbook do
         slots: slots(group, savoury),
         forms: forms,
         needs: needs,
-        more: r["more"] || 0,
+        more: (r["more"] || 0) + length(aside),
         meal: not savoury or Enum.any?(forms, &filling?/1),
         text: Finder.plain(Enum.join([title | Enum.map(needs, &Shelf.name/1)], " "))
       }

@@ -108,4 +108,27 @@ defmodule DispensaWeb.SettingsLiveTest do
 
     refute_received {:request, _, _, _, _}
   end
+
+  test "the owner loads the list of the real recipes from a file", %{conn: conn} do
+    Kitchens.ready(:home, & &1)
+    view = open(conn)
+    view |> element("button[phx-value-name=cookbook]") |> render_click()
+
+    load = fn content ->
+      view
+      |> file_input("#cookbook-upload", :cookbook, [
+        %{name: "ricette.json", type: "application/json", content: content}
+      ])
+      |> render_upload("ricette.json")
+
+      render(view)
+    end
+
+    assert load.("[]") =~ "Il file non è un elenco di ricette"
+
+    recipes = File.read!("test/support/cookbook.json") |> Jason.decode!()
+    safe = Enum.filter(recipes, &String.starts_with?(&1["url"], "https://"))
+    assert load.(Jason.encode!(safe)) =~ "Elenco caricato: #{length(safe)} ricette."
+    assert length(Dispensa.Cookbook.Store.records()) == length(safe)
+  end
 end

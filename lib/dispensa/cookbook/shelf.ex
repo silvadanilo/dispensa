@@ -184,13 +184,13 @@ defmodule Dispensa.Cookbook.Shelf do
     |> Enum.uniq()
   end
 
-  # On a salad or a soup nobody expects chia, unless the title says so.
+  # On a salad or a soup nobody expects chia or flax, unless the title says so.
   @doc "How well a product suits the title of a recipe among the plain ones: 0 or 1."
   def rather(title, food) do
     name = said(food)
 
     case Enum.filter(@rather, fn {asked, _} -> Regex.match?(asked, title) end) do
-      [] -> if(name =~ ~r/\bchia\b/, do: 1, else: 0)
+      [] -> if(name =~ ~r/\b(chia|lino)\b/, do: 1, else: 0)
       asked -> if Enum.any?(asked, fn {_, words} -> Regex.match?(words, name) end), do: 0, else: 1
     end
   end
@@ -220,15 +220,23 @@ defmodule Dispensa.Cookbook.Shelf do
 
     for {id, food} <- foods,
         info = Bands.info(food),
-        need <- wanted[info.family] || [],
+        need <- wanted_by(food, info, wanted),
         info.eligible,
         is_nil(food["duplicate_of"]),
-        plain?(food, info),
         kind?(need, food),
         Planner.suggestible_food?(id, food),
         reduce: %{} do
       acc -> Map.update(acc, need, [id], &[id | &1])
     end
+  end
+
+  # Flours and coconut milk share a family with other foods: there the form that the
+  # recipes were read with tells them apart, and their name is not a flavour.
+  defp wanted_by(food, info, wanted) do
+    form = Corpus.form(food)
+    named = if form != info.family, do: wanted[form] || [], else: []
+    plain = if plain?(food, info), do: wanted[info.family] || [], else: []
+    Enum.uniq(named ++ plain)
   end
 
   @doc "Whether a product is the food itself, and not one dressed, flavoured or ready."

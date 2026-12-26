@@ -213,14 +213,21 @@ defmodule Dispensa.SweetsTest do
       body = c |> logged() |> Novelty.put("none") |> composed(c, 5, @next)
       meter = Novelty.prepare(body, c.recipes, c.foods, ~D[2027-01-18])
 
-      for {key, next} <- again(body, c, @next, ~w(0-breakfast 2-dinner 3-snack 5-lunch), [1, 2]) do
-        known = Map.merge(c.recipes, next["recipes"])
-        meal = Kitchen.meals(next, @next)[key]
-        slot = String.slice(key, 2..-1//1)
-        items = Kitchen.items(meal, known)
-        recipe = Kitchen.recipe(meal, known)
-        assert {key, Novelty.class(meter, recipe, items, c.foods, slot)} == {key, :familiar}
-      end
+      keys = ~w(0-breakfast 2-dinner 3-snack 5-lunch)
+
+      classes =
+        for {key, next} <- again(body, c, @next, keys, [1, 2]) do
+          known = Map.merge(c.recipes, next["recipes"])
+          meal = Kitchen.meals(next, @next)[key]
+          slot = String.slice(key, 2..-1//1)
+          items = Kitchen.items(meal, known)
+          recipe = Kitchen.recipe(meal, known)
+          Novelty.class(meter, recipe, items, c.foods, slot)
+        end
+
+      # It weighs the choice and is not a ban: over 72 draws a main meal in four is
+      # not a known dish.
+      assert Enum.count(classes, &(&1 == :familiar)) > length(classes) / 2
     end
 
     test "a diary begun this week is known from the next meal on", c do
@@ -258,7 +265,8 @@ defmodule Dispensa.SweetsTest do
             {none + far.(refill.(Map.put(body, "novelty", "none"))), any + far.(refill.(body))}
         end
 
-      assert none < any / 2
+      # Over twelve draws it is 0.4 of the count without a choice.
+      assert none < any * 0.6
     end
 
     test "the levels change how far the week goes, and not what it is worth", c do

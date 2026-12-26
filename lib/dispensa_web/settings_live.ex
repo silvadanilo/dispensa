@@ -9,9 +9,9 @@ defmodule DispensaWeb.SettingsLive do
 
   import DispensaWeb.Display, only: [n: 1, budget: 1]
   import DispensaWeb.Parts
-  alias Dispensa.{AiAccess, AiClient, Discovery, Kitchen, Pairings, Plan, Stores}
+  alias Dispensa.{AiAccess, AiClient, Cookbook, Discovery, Kitchen, Pairings, Plan, Stores}
   alias Dispensa.Discovery.Roles
-  alias DispensaWeb.{Board, ToolParts, TrialParts}
+  alias DispensaWeb.{Auth, Board, ToolParts, TrialParts}
 
   @impl true
   def mount(_params, _session, socket) do
@@ -24,7 +24,15 @@ defmodule DispensaWeb.SettingsLive do
        ai: AiClient.available?(),
        waiting: [],
        judging: false,
-       env_key: AiAccess.environment?()
+       env_key: AiAccess.environment?(),
+       real: length(Cookbook.all())
+     )
+     |> allow_upload(:cookbook,
+       accept: ~w(.json),
+       auto_upload: true,
+       max_entries: 1,
+       max_file_size: 4_000_000,
+       progress: &upload/3
      )}
   end
 
@@ -121,10 +129,46 @@ defmodule DispensaWeb.SettingsLive do
     s |> assign(judging: true) |> start_async(:judge, &Pairings.Refresh.catch_up/0)
   end
 
+  defp act("sheet", %{"name" => "cookbook"}, s, %{scope: :home}),
+    do: assign(s, sheet: "cookbook")
+
+  defp act("cookbook", _, s, a) do
+    wrong =
+      Enum.filter(a.uploads.cookbook.entries, &(upload_errors(a.uploads.cookbook, &1) != []))
+
+    Enum.reduce(wrong, s, fn entry, s ->
+      s
+      |> cancel_upload(:cookbook, entry.ref)
+      |> put_flash(:error, "Scegli un file .json di massimo 4 MB.")
+    end)
+  end
+
   defp act("sheet", %{"name" => name}, s, _) when name in ~w(dishes how key),
     do: assign(s, sheet: name)
 
   defp act(_, _, s, _), do: s
+
+  # The list is shared by all the kitchens: only the owner changes it.
+  defp upload(:cookbook, %{done?: false}, s), do: {:noreply, s}
+
+  defp upload(:cookbook, entry, s) do
+    if s.assigns.scope == :home and Auth.session_alive?(s.assigns.auth) do
+      text = consume_uploaded_entry(s, entry, fn %{path: path} -> {:ok, File.read!(path)} end)
+
+      case Cookbook.replace(text) do
+        {:ok, count} ->
+          {:noreply,
+           s
+           |> assign(real: length(Cookbook.all()), sheet: nil)
+           |> put_flash(:info, "Elenco caricato: #{count(count, "ricetta", "ricette")}.")}
+
+        {:error, message} ->
+          {:noreply, put_flash(s, :error, message)}
+      end
+    else
+      {:noreply, cancel_upload(s, :cookbook, entry.ref)}
+    end
+  end
 
   @impl true
   def handle_async(:judge, result, s) do

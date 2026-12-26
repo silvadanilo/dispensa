@@ -134,6 +134,26 @@ defmodule Dispensa.CookbookTest do
     refute Enum.any?(names, &(&1 =~ ~r/affumicat|basilico|olive/))
   end
 
+  test "coconut milk is a food, not the flavour of a cream, and wine stays on the site", c do
+    milk = "off-8018699020850"
+    shelf = Shelf.index(c.foods, [{"latte di cocco", nil}, {"crema vegetale", nil}])
+    assert milk in shelf[{"latte di cocco", nil}]
+    assert milk not in shelf[{"crema vegetale", nil}]
+
+    record = %{
+      "id" => "x",
+      "title" => "Risotto",
+      "url" => "https://ricette.example/x",
+      "site" => "ricette.example",
+      "kind" => "piatto",
+      "taste" => "savoury",
+      "forms" => ["riso", "funghi", "vino bianco"],
+      "more" => 1
+    }
+
+    assert [%{forms: ["riso", "funghi"], more: 2}] = Cookbook.build([record])
+  end
+
   # ----------------------------------------------------------------- doses
 
   test "pasta e ceci: more energy is more pasta, more proteins are more chickpeas", c do

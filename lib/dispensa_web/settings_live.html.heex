@@ -174,6 +174,21 @@
       </span>
       <.icon name="next" size={20} />
     </a>
+    <button
+      :if={@scope == :home}
+      type="button"
+      class="row"
+      phx-click="sheet"
+      phx-value-name="cookbook"
+    >
+      <span class="text">
+        <b>Elenco delle ricette vere</b>
+        <small>
+          {if @real > 0, do: count(@real, "ricetta", "ricette"), else: "Da caricare con un file"}
+        </small>
+      </span>
+      <.icon name="next" size={20} />
+    </button>
     <button type="button" class="row" phx-click="sheet" phx-value-name="key">
       <span class="text">
         <b>Intelligenza artificiale</b>
@@ -225,6 +240,28 @@
       <button type="button" class="secondary" phx-click="sheet" phx-value-name="dishes">
         Tutti i piatti votati
       </button>
+    </.sheet>
+
+    <.sheet
+      :if={@sheet == "cookbook" and @scope == :home}
+      id="elenco-ricette"
+      title="Elenco delle ricette vere"
+    >
+      <p>
+        Contiene titoli, ingredienti e link delle ricette dei siti. Resta solo in questa Dispensa: lo vedono le persone invitate, non è pubblico.
+      </p>
+      <p :if={@real > 0}>
+        Un file nuovo prende il posto dell’elenco di adesso.
+        <.link navigate="/ricette">Apri «Ricette vere»</.link>
+      </p>
+      <form id="cookbook-upload" class="stack" phx-change="cookbook" phx-submit="cookbook">
+        <label>
+          File delle ricette (.json) <.live_file_input upload={@uploads.cookbook} />
+        </label>
+        <p :for={entry <- @uploads.cookbook.entries} role="status">
+          Carico il file: {entry.progress}%
+        </p>
+      </form>
     </.sheet>
 
     <.sheet :if={@sheet == "key"} id="ai" title="Intelligenza artificiale">
