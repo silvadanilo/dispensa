@@ -1,4 +1,6 @@
 # MIX_ENV=test mix run --no-start scripts/culinary_review.exs tmp/culinary [--meals FILE] [--responses FILE]
+Code.require_file("culinary_csv.exs", __DIR__)
+
 defmodule CulinaryReview do
   alias Dispensa.{Bands, Catalog, Culinary, Kitchen}
   alias Dispensa.Culinary.{Neighbors, Semantic}
@@ -96,6 +98,7 @@ defmodule CulinaryReview do
       |> Enum.sort_by(&{-&1.stores, -&1.count, &1.group})
 
     codes = for p <- review, code = Culinary.nutrition_code(p), uniq: true, do: code
+    File.write!(Path.join(dir, "priorita.csv"), CulinaryCSV.priorities(review, foods, meals))
     File.write!(Path.join(dir, "prompt.txt"), Semantic.prompt())
     File.write!(Path.join(dir, "nutrition.txt"), Enum.map(codes, &[&1, "\n"]))
 

@@ -1,6 +1,9 @@
 # Compare two --all runs including an optional new lot. The CSV
 # contains the first failing gate, independent overlaps and suggested work.
+Code.require_file("culinary_csv.exs", __DIR__)
+
 defmodule MenuReport do
+  import CulinaryCSV, only: [line: 1]
   alias Dispensa.{Culinary, Kitchen, MenuForms}
   alias Dispensa.Discovery.{ArchiveRefusals, Screen}
 
@@ -185,14 +188,6 @@ defmodule MenuReport do
       ]
     }
   end
-
-  defp escaped(value) do
-    text = to_string(value) |> String.replace(~r/[\r\n]+/, " ") |> String.replace("\"", "\"\"")
-    prefix = if text =~ ~r/^\s*[=+@-]/, do: "'", else: ""
-    "\"" <> prefix <> text <> "\""
-  end
-
-  defp line(values), do: [Enum.map_join(values, ";", &escaped/1), "\n"]
 
   defp export(path, rows) do
     File.open!(path, [:write], fn out ->
