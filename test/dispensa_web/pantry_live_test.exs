@@ -75,7 +75,7 @@ defmodule DispensaWeb.PantryLiveTest do
     assert has_element?(view, "#casa-tempeh")
     refute has_element?(view, "#casa-riso")
 
-    view |> form("#cerca-casa", query: "lievito alimentare") |> render_change()
+    view |> form("#cerca-casa", query: "lievito koro") |> render_change()
     view |> element("button[phx-click=add][phx-value-id=lievito]") |> render_click()
     assert body()["stock"]["lievito"] == Discovery.current().foods["lievito"]["pack"]
     assert has_element?(view, "#casa-lievito")

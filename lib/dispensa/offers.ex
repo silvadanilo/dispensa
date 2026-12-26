@@ -207,19 +207,9 @@ defmodule Dispensa.Offers do
   end
 
   defp base_said do
-    key = {__MODULE__, :base_said}
-
-    case :persistent_term.get(key, nil) do
-      nil ->
-        foods = Kitchen.catalog("catalog")
-        said = Map.new(foods, fn {id, food} -> {id, text(food)} end)
-        pair = {foods, said}
-        :persistent_term.put(key, pair)
-        pair
-
-      pair ->
-        pair
-    end
+    Dispensa.Kitchen.catalog_index({__MODULE__, :base_said}, fn foods ->
+      Map.new(foods, fn {id, food} -> {id, text(food)} end)
+    end)
   end
 
   defp plain(text), do: Finder.plain(text || "")

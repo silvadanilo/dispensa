@@ -155,19 +155,9 @@ defmodule Dispensa.Bands do
   end
 
   defp base_index do
-    key = {__MODULE__, :base_index}
-
-    case :persistent_term.get(key, nil) do
-      nil ->
-        foods = Dispensa.Kitchen.catalog("catalog")
-        idx = Map.new(foods, fn {id, food} -> {id, build(food)} end)
-        pair = {foods, idx}
-        :persistent_term.put(key, pair)
-        pair
-
-      pair ->
-        pair
-    end
+    Dispensa.Kitchen.catalog_index({__MODULE__, :base_index}, fn foods ->
+      Map.new(foods, fn {id, food} -> {id, build(food)} end)
+    end)
   end
 
   # Created by the application. Scripts and unit tests can do without it.

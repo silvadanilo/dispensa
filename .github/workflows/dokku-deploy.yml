@@ -28,7 +28,7 @@ jobs:
         partition: [1, 2, 3, 4]
     env:
       MIX_ENV: test
-      MIX_TEST_PARTITION: ${{ matrix.partition }}
+      TEST_PARTITION: ${{ matrix.partition }}
     steps:
       - name: Avvia PostgreSQL durante la preparazione del runner
         run: |
@@ -90,7 +90,11 @@ jobs:
           cat "$RUNNER_TEMP/postgres.log"
           docker logs dispensa-postgres
           exit 1
-      - run: mix test --partitions ${{ strategy.job-total }}
+      - name: Esegui la partizione bilanciata dei test
+        run: |
+          files=$(python3 scripts/test_partitions.py split "$TEST_PARTITION" ${{ strategy.job-total }})
+          mapfile -t test_files <<< "$files"
+          mix test "${test_files[@]}"
 
   deploy:
     if: github.event_name == 'push' && github.ref == 'refs/heads/master'

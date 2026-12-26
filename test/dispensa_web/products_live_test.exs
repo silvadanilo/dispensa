@@ -425,8 +425,8 @@ defmodule DispensaWeb.ProductsLiveTest do
       Map.split_with(foods, fn {_, food} -> food["evidence"] == "spesaveg" end)
 
     assert Stores.counts(earlier)["MD"] == 135
-    assert Stores.counts(supplement)["MD"] == 11
-    assert Stores.counts(foods)["MD"] == 146
+    assert Stores.counts(supplement)["MD"] == 20
+    assert Stores.counts(foods)["MD"] == 155
 
     assert [%{"barcode" => "4058094300502"} = food] =
              Enum.filter(Map.values(foods), &(&1["barcode"] == "4058094300502"))

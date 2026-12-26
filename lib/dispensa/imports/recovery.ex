@@ -56,28 +56,24 @@ defmodule Dispensa.Imports.Recovery do
   end
 
   def identities(snapshot, foods) do
-    base = base_identities()
+    base = Dispensa.Discovery.base_snapshot_data()
 
     if foods === base.foods and snapshot.candidates === base.candidates do
-      base.identities
+      base_identities(base)
     else
       build_identities(snapshot, foods)
     end
   end
 
-  defp base_identities do
+  defp base_identities(base) do
     key = {__MODULE__, :base_identities}
 
     case :persistent_term.get(key, nil) do
       nil ->
-        snap = Dispensa.Discovery.base_snapshot_data()
-        ids = build_identities(snap, snap.foods)
-        data = %{foods: snap.foods, candidates: snap.candidates, identities: ids}
-        :persistent_term.put(key, data)
-        data
+        tap(build_identities(base, base.foods), &:persistent_term.put(key, &1))
 
-      data ->
-        data
+      ids ->
+        ids
     end
   end
 

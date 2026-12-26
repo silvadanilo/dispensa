@@ -1,0 +1,95 @@
+#!/usr/bin/env python3
+"""Balance all ExUnit test files using durations from a complete serial run."""
+
+import argparse
+import json
+import re
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
+TIMINGS = ROOT / "scripts/test_partition_times.json"
+
+
+def test_files():
+    return sorted(path.relative_to(ROOT).as_posix() for path in (ROOT / "test").rglob("*_test.exs"))
+
+
+def asynchronous(path):
+    # Files with mixed modules or an implicit async setting count as synchronous.
+    cases = re.findall(r"^\s*use ExUnit\.Case\b[^\n]*", (ROOT / path).read_text(), re.M)
+    return bool(cases) and all(re.search(r"\basync:\s*true\b", case) for case in cases)
+
+
+def partitions(files, timings, count):
+    groups = [[] for _ in range(count)]
+    total_weights = [0.0] * count
+    weights = {path: max(0.05, timings.get(path, 1.0)) for path in files}
+
+    # Async modules overlap on a runner. Balance them independently from the
+    # synchronous modules, whose elapsed times are largely additive.
+    sync = [path for path in files if not asynchronous(path)]
+    async_files = [path for path in files if path not in sync]
+
+    for category in (sync, async_files):
+        category_weights = [0.0] * count
+        for path in sorted(category, key=lambda path: (-weights[path], path)):
+            index = min(range(count), key=lambda i: (category_weights[i], total_weights[i], i))
+            groups[index].append(path)
+            category_weights[index] += weights[path]
+            total_weights[index] += weights[path]
+
+    return [sorted(group) for group in groups]
+
+
+def record(trace, files):
+    """Refresh estimates from `mix test --seed 0 --trace` with zero failures."""
+    totals = {}
+    current = None
+    completed = 0
+    text = trace.read_text()
+    summary = re.search(r"^([0-9]+) tests?, 0 failures\s*$", text, re.M)
+
+    for line in text.splitlines():
+        module = re.fullmatch(r"\S+ \[(test/.+_test\.exs)\]", line)
+        if module:
+            current = module[1]
+            totals.setdefault(current, 0.0)
+
+        test = re.fullmatch(r"\s*\* test .+ \(([\d.]+)ms\) \[L#\d+\]", line)
+        if test and current:
+            totals[current] += float(test[1]) / 1000
+            completed += 1
+
+    if not summary or completed != int(summary[1]) or set(totals) != set(files):
+        raise SystemExit("Expected a complete successful serial ExUnit trace of all test files")
+
+    timings = {path: round(totals[path], 3) for path in files}
+    TIMINGS.write_text(json.dumps(timings, indent=2, sort_keys=True) + "\n")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="command", required=True)
+    split = commands.add_parser("split", help="Print the test paths assigned to one runner")
+    split.add_argument("partition", type=int)
+    split.add_argument("count", type=int)
+    update = commands.add_parser("record", help="Refresh the measured durations")
+    update.add_argument("trace", type=Path)
+    args = parser.parse_args()
+    files = test_files()
+
+    if args.command == "record":
+        record(args.trace, files)
+    else:
+        if not 1 <= args.partition <= args.count <= len(files):
+            parser.error("Require 1 <= partition <= count <= number of test files")
+        timings = json.loads(TIMINGS.read_text())
+        group = partitions(files, timings, args.count)[args.partition - 1]
+        if not group:
+            parser.error("Empty partition")
+        print("\n".join(group))
+
+
+if __name__ == "__main__":
+    main()

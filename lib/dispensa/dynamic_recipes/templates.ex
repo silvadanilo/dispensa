@@ -273,26 +273,14 @@ defmodule Dispensa.DynamicRecipes.Templates do
   def flavour(_, _), do: :plain
 
   defp base_flavours do
-    key = {__MODULE__, :base_flavours}
+    Dispensa.Kitchen.catalog_index({__MODULE__, :base_flavours}, fn foods ->
+      groups = Dispensa.DynamicRecipes.Ingredients.group(foods, %{}, true)
 
-    case :persistent_term.get(key, nil) do
-      nil ->
-        foods = Dispensa.Kitchen.catalog("catalog")
-        groups = Dispensa.DynamicRecipes.Ingredients.group(foods, %{}, true)
-
-        flavours =
-          for role <- @flavour_roles,
-              {f, _} <- Map.get(groups, role, []),
-              into: %{},
-              do: {{role, f["id"]}, compute_flavour(role, f)}
-
-        pair = {foods, flavours}
-        :persistent_term.put(key, pair)
-        pair
-
-      pair ->
-        pair
-    end
+      for role <- @flavour_roles,
+          {f, _} <- Map.get(groups, role, []),
+          into: %{},
+          do: {{role, f["id"]}, compute_flavour(role, f)}
+    end)
   end
 
   defp compute_flavour(:yogurt, f) do

@@ -20,6 +20,17 @@ defmodule Dispensa.KitchenTest do
   @recipes %{"bowl" => @bowl}
   @meal %{"id" => "bowl"}
 
+  test "catalogue indexes persist only the derived data and reuse it across lookups" do
+    key = {__MODULE__, make_ref()}
+    on_exit(fn -> :persistent_term.erase(key) end)
+    foods = Kitchen.catalog("catalog")
+    count = map_size(foods)
+
+    assert {^foods, ^count} = Kitchen.catalog_index(key, &map_size/1)
+    assert :persistent_term.get(key) == count
+    assert {^foods, ^count} = Kitchen.catalog_index(key, fn _ -> flunk("rebuilt index") end)
+  end
+
   defp with_meals(meals) do
     put_in(Kitchen.initial(), ["weeks", @week], %{"meals" => meals, "seed" => 1, "modes" => %{}})
   end

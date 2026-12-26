@@ -6,7 +6,7 @@ defmodule Dispensa.MenuSearchTest do
   """
   use ExUnit.Case, async: false
 
-  alias Dispensa.{Bands, Greens, Kitchen, Kitchens, Menu, Planner, Stores, Times}
+  alias Dispensa.{Bands, Greens, Kitchen, Kitchens, Menu, Planner, Plates, Stores, Times}
 
   # A future Monday: every day of the week is still to eat.
   @today ~D[2027-01-11]
@@ -16,7 +16,8 @@ defmodule Dispensa.MenuSearchTest do
     short = Application.get_env(:dispensa, Menu)
     Application.put_env(:dispensa, Menu, [])
     on_exit(fn -> Application.put_env(:dispensa, Menu, short) end)
-    %{foods: Kitchen.catalog("catalog"), recipes: Kitchen.catalog("recipes")}
+    c = %{foods: Kitchen.catalog("catalog"), recipes: Kitchen.catalog("recipes")}
+    Map.put(c, :empty_weeks, for(seed <- 1..3, do: week(c, %{}, seed)))
   end
 
   # What is eaten at each meal of a week for a person who has accepted a plan.
@@ -72,16 +73,18 @@ defmodule Dispensa.MenuSearchTest do
 
   # A preference gives a product a turn, not a place in every redraw.
   defp redraws(c, body, count) do
-    for seed <- 1..count do
-      week =
-        body
-        |> put_in(["weeks", @week], %{"meals" => %{}, "modes" => %{}, "seed" => seed})
-        |> Kitchen.fill_missing(@week, c.foods, c.recipes, @today)
+    for seed <- 1..count, do: redraw(c, body, seed)
+  end
 
-      meals = Kitchen.meals(week, @week)
-      assert map_size(meals) == 28
-      {meals, Map.merge(c.recipes, week["recipes"])}
-    end
+  defp redraw(c, body, seed) do
+    week =
+      body
+      |> put_in(["weeks", @week], %{"meals" => %{}, "modes" => %{}, "seed" => seed})
+      |> Kitchen.fill_missing(@week, c.foods, c.recipes, @today)
+
+    meals = Kitchen.meals(week, @week)
+    assert map_size(meals) == 28
+    {meals, Map.merge(c.recipes, week["recipes"])}
   end
 
   test "the labelled falafel can be picked before a first vote at a preferred shop", c do
@@ -89,15 +92,20 @@ defmodule Dispensa.MenuSearchTest do
     shops = Stores.defaults(:home)["preferred"]
     body = Kitchens.planned(Kitchen.initial(), %{"stores" => shops}, @today)
     refute body["ratings"][id]
+    food = c.foods[id]
+    assert Enum.all?(Plates.sizes(food, Bands.info(food)), &(&1 in 90..150))
 
-    # About two weeks in five have it: the book of ideas takes other turns.
+    # About two weeks in five have it: keep the original search limit, but
+    # stop once an unvoted falafel is actually chosen. The voted-product test
+    # above also checks the portions across several weeks.
     portions =
-      for {meals, known} <- redraws(c, body, 12),
-          {_, meal} <- meals,
-          q = Kitchen.items(meal, known)[id],
-          do: q
+      Enum.find_value(1..12, fn seed ->
+        {meals, known} = redraw(c, body, seed)
+        found = for {_, meal} <- meals, q = Kitchen.items(meal, known)[id], do: q
+        if found != [], do: found
+      end)
 
-    assert portions != []
+    assert [_ | _] = portions
     assert Enum.all?(portions, &(&1 in 90..150))
   end
 
@@ -163,8 +171,8 @@ defmodule Dispensa.MenuSearchTest do
 
     # One plate more or less can decide a single week: look at three.
     kinds =
-      for seed <- 1..3,
-          {key, items} <- week(c, %{}, seed),
+      for week <- c.empty_weeks,
+          {key, items} <- week,
           [day, slot] = String.split(key, "-"),
           slot in ~w(lunch dinner),
           time = Kitchen.meal_mode(body, @week, {String.to_integer(day), slot}),
@@ -184,7 +192,7 @@ defmodule Dispensa.MenuSearchTest do
 
   test "lunches and dinners hardly ever repeat in a week, and never on the same day", c do
     meals =
-      Map.new(week(c, %{}), fn {key, items} -> {key, items |> Map.keys() |> Enum.sort()} end)
+      Map.new(hd(c.empty_weeks), fn {key, items} -> {key, items |> Map.keys() |> Enum.sort()} end)
 
     days = for day <- 0..6, do: {meals["#{day}-lunch"], meals["#{day}-dinner"]}
     for {lunch, dinner} <- days, do: assert(lunch != dinner)

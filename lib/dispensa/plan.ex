@@ -587,7 +587,7 @@ defmodule Dispensa.Plan do
 
   def containing(foods, words) do
     patterns = Enum.map(words, &pattern(&1, "\\b"))
-    {base_foods, base_texts, base_label_only} = base_containing()
+    {base_foods, {base_texts, base_label_only}} = base_containing()
 
     if foods === base_foods do
       for {id, text} <- base_texts,
@@ -634,30 +634,21 @@ defmodule Dispensa.Plan do
   end
 
   defp base_containing do
-    key = {__MODULE__, :base_containing}
+    Dispensa.Kitchen.catalog_index({__MODULE__, :base_containing}, fn foods ->
+      index = Bands.index(foods)
 
-    case :persistent_term.get(key, nil) do
-      nil ->
-        foods = Dispensa.Kitchen.catalog("catalog")
-        index = Bands.index(foods)
+      texts =
+        Map.new(foods, fn {id, food} ->
+          {id, containing_text(food, Map.fetch!(index, id))}
+        end)
 
-        texts =
-          Map.new(foods, fn {id, food} ->
-            {id, containing_text(food, Map.fetch!(index, id))}
-          end)
+      label_only =
+        for {id, %{"evidence" => "label", "ingredients" => ""}} <- foods,
+            into: MapSet.new(),
+            do: id
 
-        label_only =
-          for {id, %{"evidence" => "label", "ingredients" => ""}} <- foods,
-              into: MapSet.new(),
-              do: id
-
-        tuple = {foods, texts, label_only}
-        :persistent_term.put(key, tuple)
-        tuple
-
-      tuple ->
-        tuple
-    end
+      {texts, label_only}
+    end)
   end
 
   # Alternative spellings on the OFF panels. Use them only for exclusions:

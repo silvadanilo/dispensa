@@ -389,6 +389,17 @@ git push origin master
 
 Il [workflow di GitHub Actions](https://github.com/silvadanilo/dispensa/actions/workflows/dokku-deploy.yml) controlla la formattazione e avvia l’intera suite di `mix test` in quattro partizioni parallele. Ogni runner avvia PostgreSQL 18 mentre prepara Elixir. Una nuova revisione della stessa pull request annulla l’esecuzione precedente.
 
+Le partizioni sono bilanciate con [i tempi misurati dei file di test](scripts/test_partition_times.json), distinguendo i moduli asincroni da quelli sincroni. Lo [script](scripts/test_partitions.py) assegna sempre tutti i file `*_test.exs` una sola volta, inclusi quelli nuovi, ai quali attribuisce inizialmente una stima di un secondo. Per aggiornare queste stime dopo una modifica importante alla suite, esegui questi comandi con il database locale di test.
+
+```sh
+mix test --seed 0 --trace > /tmp/dispensa-test-timings.log
+python3 scripts/test_partitions.py record /tmp/dispensa-test-timings.log
+```
+
+La misurazione seriale costituisce una stima del carico dei singoli file, mentre la durata in CI dipende anche dal parallelismo e dal runner. Il 26 dicembre 2026 la suite locale (`--seed 0 --slowest 30`, Elixir 1.19.4, OTP 27.3.4, PostgreSQL 17.7) è passata da 428,6 secondi su `c53c590` (1.226 test) a 336,5 secondi (1.227 test), senza errori in entrambe le esecuzioni. Le misure di ogni file dopo l'ottimizzazione costituiscono la base delle stime delle quattro partizioni. Dopo l’integrazione di `c9f04aa` sono state aggiornate anche le stime dei test delle sostituzioni, delle scorte, delle proposte e dei menù.
+
+I test delle regole usano fixture limitate quando l'insieme dei prodotti non è rilevante. I controlli di copertura, qualità dei menù, archivi e integrazione continuano a usare il catalogo reale.
+
 La CI conserva separatamente le dipendenze compilate e la compilazione di Dispensa. La chiave comprende piattaforma, versioni di Erlang ed Elixir, `mix.exs`, `mix.lock` e configurazione. Mix verifica il lockfile e ricompila i moduli interessati dalle modifiche. A cache vuota ricostruisce tutto.
 
 Su push o merge verso `master`, dopo il successo delle quattro partizioni, GitHub invia il commit verificato a Dokku e controlla che `/health` risponda `ok` via HTTPS. I push che modificano solo `README.md`, `AGENTS.md` o file Markdown in `docs/` saltano il workflow. Le pull request verso `master` eseguono sempre i controlli. Per correggere una versione già pubblicata, crea un commit di revert e fai push normalmente.
@@ -459,7 +470,11 @@ Da questa cartella, `python3 scripts/sol.py check` controlla copertura, identifi
 
 Per riprendere, `python3 scripts/sol.py prepare` stampa i soli numeri di lotto da valutare e prepara in `tmp/sol/` gruppi fino a 50 schede. Per ciascun numero N, fornire al sottoagente `openai/gpt-6.2-sol` le istruzioni v1 e il file `tmp/sol/NNNN.txt` corrispondente; `python3 scripts/sol.py save N` legge le righe dalla tastiera o da un file via stdin e salva il lotto intero senza sovrascrivere risultati diversi. Conservare in Git i JSON in `priv/sol/`, non i file temporanei. Una modifica agli input rilevanti invalida solo la scheda interessata; cambiare istruzioni o modello invalida l'intera serie per l'esportazione. Gli script non chiamano servizi esterni.
 
-[Prodotti originari](priv/catalog.json), [schede per negozio](priv/products/) e [ricette](priv/recipes.json) sono inclusi nella release. Il catalogo ha 11.085 schede, di cui 3.791 hanno un ruolo culinario idoneo. Trentatré sono voci generiche di frutta e verdura fresca, con valori [CREA](https://www.alimentinutrizione.it/). È parziale, contiene anche stime e non rileva la disponibilità nei punti vendita. Confronta ingredienti e valori per 100 g o 100 ml con la confezione. Il controllo automatico degli ingredienti non certifica l'idoneità vegana né esclude allergeni.
+[Prodotti originari](priv/catalog.json), [schede per negozio](priv/products/) e [ricette](priv/recipes.json) sono inclusi nella release. Al 26 dicembre 2026 il catalogo incluso ha 15.928 schede, di cui 5.888 idonee con almeno un ruolo culinario secondo [Bands](lib/dispensa/bands.ex). Trentatré sono voci generiche di frutta e verdura fresca, con valori [CREA](https://www.alimentinutrizione.it/). È parziale, contiene anche stime e non rileva la disponibilità nei punti vendita. Confronta ingredienti e valori per 100 g o 100 ml con la confezione. Il controllo automatico degli ingredienti non certifica l'idoneità vegana né esclude allergeni.
+
+Gli indici del menù, della ricerca e degli scontrini riutilizzano il catalogo statico condiviso. Quando una scheda cambia, il solo ID non basta per riutilizzare i risultati calcolati sulla scheda originale.
+
+Per misurare la memoria degli indici esegui `MIX_ENV=test mix run --no-start scripts/measure_catalog.exs` in un processo nuovo. Lo [script](scripts/measure_catalog.exs) usa una cucina sintetica e i dati inclusi nella release. Dopo ogni fase stampa il totale cumulativo di `:persistent_term` nella macchina virtuale, che rappresenta solo una parte della memoria del container. Non richiede connessioni al database o a servizi esterni.
 
 Per ripetere la selezione dell’[archivio](#archivio-open-food-facts), esegui localmente `mix run --no-start scripts/promote_off.exs /percorso/examples.jsonl`. Serve l’estratto originale del 22 dicembre con `barcode` e `raw` per ogni codice. Senza opzioni stampa i conteggi. `--audit tmp/esiti.jsonl` salva un esito per codice con i campi mancanti nella fonte e le eventuali letture della confezione. `--check` confronta il risultato con il catalogo generato e `--write` lo sostituisce, fermandosi se scomparirebbero identificativi già presenti. La procedura usa solo file locali, senza accesso alle cucine. Sul server basta il catalogo incluso nella release.
 

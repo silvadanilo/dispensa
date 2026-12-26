@@ -130,7 +130,7 @@ defmodule Dispensa.CookingTest do
 
   # Genera 20 settimane intere: sui runner di CI supera i 60 secondi di default.
   @tag timeout: 180_000
-  test "a single well-stocked retailer plus base staples can cover every time setting", %{
+  test "a single well-stocked retailer covers every time setting with varied mains", %{
     foods: foods
   } do
     recipes = Kitchen.catalog("recipes")
@@ -151,24 +151,20 @@ defmodule Dispensa.CookingTest do
         assert Times.needed(r) <= (Times.limit(mode) || 999)
         assert Planner.suggestible?(r, foods)
       end
+
+      # Reuse the same week for the narrow-shop variety check.
+      if retailer == "Bennet" and mode == "free" do
+        for day <- 0..6 do
+          [lunch, dinner] =
+            for slot <- ~w(lunch dinner), do: meals[Kitchen.key({day, slot})]["id"]
+
+          assert lunch != dinner
+        end
+
+        assert Stores.outside_items(Kitchen.sum(meals, planned["recipes"]), foods, ["Bennet"]) ==
+                 []
+      end
     end
-  end
-
-  test "a narrow shop selection does not serve the same dish twice in a day", %{
-    foods: foods
-  } do
-    recipes = Kitchen.catalog("recipes")
-    prefs = %{"strict" => true, "preferred" => ["Bennet"]}
-    b = Map.put(Kitchen.initial(), "stores", prefs)
-    {:ok, planned} = Kitchen.generate(b, @week, foods, recipes, {:week, "free"}, @monday)
-    meals = Kitchen.meals(planned, @week)
-
-    for day <- 0..6 do
-      [lunch, dinner] = for slot <- ~w(lunch dinner), do: meals[Kitchen.key({day, slot})]["id"]
-      assert lunch != dinner
-    end
-
-    assert Stores.outside_items(Kitchen.sum(meals, planned["recipes"]), foods, ["Bennet"]) == []
   end
 
   test "a verified burger remains whole even if the product ID changes", %{foods: foods} do

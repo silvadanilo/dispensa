@@ -802,7 +802,7 @@ defmodule DispensaWeb.TodayLiveTest do
     |> render_change(%{"_target" => ["qty", "sedanini"]})
 
     render_click(view, "draft-step", %{"id" => "tofu-affumicato", "dir" => "down"})
-    render_change(view, "draft", %{"_target" => ["query"], "query" => "lievito"})
+    render_change(view, "draft", %{"_target" => ["query"], "query" => "lievito koro"})
     view |> element("#quantita [phx-value-id=lievito][phx-click=draft-add]") |> render_click()
     assert meal(today, "lunch")["items"] == Kitchens.plate("lunch")
     view |> form("#quantita-form") |> render_submit()

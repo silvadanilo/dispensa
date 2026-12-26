@@ -36,6 +36,29 @@ defmodule Dispensa.Imports.ReceiptMatchingTest do
     "sauce" => %{@can | "id" => "sauce", "name" => "Borlotti al sugo in scatola"}
   }
 
+  test "the static receipt index includes additions and respects changed or removed cards" do
+    base = Dispensa.Discovery.base_snapshot_data().foods
+    label = "XQZCATALOGOTEST"
+    id = "test-index-card"
+    card = %{"id" => id, "name" => label, "store" => "Lidl", "unit" => "g", "pack" => 250}
+
+    for catalogue <- [base, Dispensa.Kitchen.catalog("catalog")] do
+      assert %{match: :uncertain, candidates: [^id]} =
+               review(label, Map.put(catalogue, id, card), %{}, "Lidl")
+    end
+
+    assert %{match: :none, candidates: []} = review(label, base, %{}, "Lidl")
+
+    # A changed bundled card must be reindexed, including its store.
+    assert Map.has_key?(base, "silken")
+    changed = Map.put(base, "silken", %{card | "id" => "silken", "store" => "Coop"})
+    assert %{match: :uncertain, candidates: ["silken"]} = review(label, changed, %{}, "Coop")
+    assert %{match: :none, candidates: []} = review(label, changed, %{}, "Lidl")
+
+    assert %{match: :none, candidates: []} =
+             review(label, Map.delete(changed, "silken"), %{}, "Coop")
+  end
+
   test "a canned variety with supporting ingredients always requires a choice" do
     raw = "FAGIOLI BORLOTTI BIO"
     row = review(raw, @cans, %{}, "Lidl")

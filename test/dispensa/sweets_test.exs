@@ -9,7 +9,8 @@ defmodule Dispensa.SweetsTest do
   @next "2027-01-18"
 
   setup_all do
-    %{foods: Kitchen.catalog("catalog"), recipes: Kitchen.catalog("recipes")}
+    c = %{foods: Kitchen.catalog("catalog"), recipes: Kitchen.catalog("recipes")}
+    Map.put(c, :usual_week, composed(kitchen(), c))
   end
 
   setup do: Ecto.Adapters.SQL.Sandbox.checkout(Dispensa.Repo)
@@ -119,7 +120,7 @@ defmodule Dispensa.SweetsTest do
   end
 
   test "a single meal to fill counts the sweets that stay", c do
-    body = composed(kitchen(), c)
+    body = c.usual_week
     days = for day <- 0..6, do: "#{day}-snack"
     none = again(Map.put(body, "sweets", %{"days" => "0"}), c, @week, days, [1])
     for {key, next} <- none, do: refute(List.keyfind(snacks(next, c), key, 0) |> elem(2))
@@ -178,7 +179,7 @@ defmodule Dispensa.SweetsTest do
 
   describe "novelty" do
     defp logged(c) do
-      body = composed(kitchen(), c)
+      body = c.usual_week
 
       Enum.reduce(Map.keys(Kitchen.meals(body, @week)), body, fn key, body ->
         Kitchen.toggle_done(body, @week, key, Map.merge(c.recipes, body["recipes"]))
@@ -203,7 +204,7 @@ defmodule Dispensa.SweetsTest do
       assert Novelty.prepare(kitchen(), c.recipes, c.foods, @today) == nil
       new = kitchen(%{"novelty" => "usual"})
       assert Novelty.prepare(new, c.recipes, c.foods, @today) == nil
-      assert composed(new, c)["weeks"] == composed(kitchen(), c)["weeks"]
+      assert composed(new, c)["weeks"] == c.usual_week["weeks"]
       assert Novelty.get(%{"novelty" => "tanto"}) == nil
       assert Novelty.put(%{"novelty" => "few"}, "") == %{}
     end
@@ -227,7 +228,7 @@ defmodule Dispensa.SweetsTest do
       known = &Map.merge(c.recipes, &1["recipes"])
 
       body =
-        for day <- 0..2, slot <- Kitchen.slots(), reduce: composed(kitchen(), c) do
+        for day <- 0..2, slot <- Kitchen.slots(), reduce: c.usual_week do
           body -> Kitchen.toggle_done(body, @week, "#{day}-#{slot}", known.(body))
         end
 

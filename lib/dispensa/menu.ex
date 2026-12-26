@@ -700,7 +700,8 @@ defmodule Dispensa.Menu do
 
     options =
       if ctx.foods === base_foods do
-        for {id, f, places_list} <- base_entries,
+        for {id, places_list} <- base_entries,
+            f = Map.fetch!(base_foods, id),
             Map.get(opts.ratings, id) != 1,
             not MapSet.member?(opts.avoid_ids, id),
             available?(ctx, id, f),
@@ -797,28 +798,16 @@ defmodule Dispensa.Menu do
   defp put_tastes(meal, tastes), do: Map.put(meal, :tastes, tastes)
 
   defp base_plates do
-    key = {__MODULE__, :base_plates}
+    Dispensa.Kitchen.catalog_index({__MODULE__, :base_plates}, fn foods ->
+      info = Bands.index(foods)
 
-    case :persistent_term.get(key, nil) do
-      nil ->
-        foods = Dispensa.Kitchen.catalog("catalog")
-        info = Bands.index(foods)
-
-        entries =
-          for {id, f} <- foods,
-              i = Map.fetch!(info, id),
-              i.band in ~w(P V B T U),
-              i.eligible and Plates.role?(i.role),
-              Planner.suggestible_food?(id, f),
-              do: {id, f, places(i)}
-
-        pair = {foods, entries}
-        :persistent_term.put(key, pair)
-        pair
-
-      pair ->
-        pair
-    end
+      for {id, f} <- foods,
+          i = Map.fetch!(info, id),
+          i.band in ~w(P V B T U),
+          i.eligible and Plates.role?(i.role),
+          Planner.suggestible_food?(id, f),
+          do: {id, places(i)}
+    end)
   end
 
   # Legumes are a protein, and can also be the side of another one.

@@ -6,7 +6,7 @@ defmodule Dispensa.Imports.Review do
   """
 
   alias Dispensa.Imports.{Document, ReceiptLabels}
-  alias Dispensa.Stores
+  alias Dispensa.{Discovery, Kitchen, Stores}
 
   defdelegate parse(bytes), to: Document
 
@@ -129,17 +129,28 @@ defmodule Dispensa.Imports.Review do
   defp search_term(term), do: term
 
   defp index(foods) do
-    {base_foods, base_idx} = base_index()
+    bundled = Kitchen.catalog("catalog")
 
     cond do
-      foods === base_foods ->
-        base_idx
+      map_size(foods) < map_size(bundled) ->
+        build_index(foods)
 
-      map_size(foods) >= map_size(base_foods) ->
-        patch_index(foods, base_foods, base_idx)
+      foods === bundled ->
+        base_index(:bundled, bundled)
 
       true ->
-        build_index(foods)
+        # Live receipt reviews see the bundled cards with their verified
+        # shops attached. Reuse that index when only new products were added.
+        base_foods = Discovery.base_snapshot_data().foods
+        base_idx = base_index(:snapshot, base_foods)
+
+        if foods === base_foods do
+          base_idx
+        else
+          patch_index(foods, base_foods, base_idx) ||
+            patch_index(foods, bundled, base_index(:bundled, bundled)) ||
+            build_index(foods)
+        end
     end
   end
 
@@ -154,7 +165,7 @@ defmodule Dispensa.Imports.Review do
       end)
 
     if modified? or map_size(foods) - length(added) != map_size(base_foods) do
-      build_index(foods)
+      nil
     else
       Enum.reduce(added, base_idx, fn {id, f}, acc ->
         card = %{food: f, brand: normalize(f["brand"]), words: words(f["name"])}
@@ -187,19 +198,12 @@ defmodule Dispensa.Imports.Review do
     end
   end
 
-  defp base_index do
-    key = {__MODULE__, :base_index}
+  defp base_index(kind, foods) do
+    key = {__MODULE__, :base_index, kind}
 
     case :persistent_term.get(key, nil) do
-      nil ->
-        foods = Dispensa.Kitchen.catalog("catalog")
-        idx = build_index(foods)
-        pair = {foods, idx}
-        :persistent_term.put(key, pair)
-        pair
-
-      pair ->
-        pair
+      nil -> tap(build_index(foods), &:persistent_term.put(key, &1))
+      index -> index
     end
   end
 

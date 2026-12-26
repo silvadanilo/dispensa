@@ -390,7 +390,7 @@ defmodule DispensaWeb.ShopLiveTest do
     view |> form("#altro-form", name: "   ") |> render_submit()
     assert length(body()["list"]) == 1
 
-    view |> form("#altro-form", name: "lievito alim") |> render_change()
+    view |> form("#altro-form", name: "lievito koro") |> render_change()
     view |> element(".found button[phx-value-id=lievito]") |> render_click()
     assert Enum.map(body()["list"], & &1["food"]) == [nil, "lievito"]
 

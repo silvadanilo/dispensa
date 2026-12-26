@@ -14,13 +14,15 @@ defmodule Dispensa.Invention.Light do
   # leaves its places to the others.
   @groups %{
     creamy: {22, ~w(yogurt coffee_yogurt silken plant_dessert)a},
-    drinks: {16, ~w(drink choc_drink fruit_juice orange_juice shake)a},
-    cereals: {20, ~w(oats flakes porridge_mix cereal puffed)a},
+    drinks:
+      {16,
+       ~w(drink choc_drink fruit_juice orange_juice shake coffee beverage infusion hot_cocoa water soluble)a},
+    cereals: {20, ~w(oats flakes porridge_mix cereal puffed bran meal batter flour popping)a},
     breads: {22, ~w(bread sweet_bread rusks frisella cakes choc_cakes crackers mini_cake)a},
     fresh_fruit: {18, ~w(fruit fresh_fruit banana)a},
-    other_fruit: {12, ~w(puree dates dried_fruit crunchy_fruit chestnuts)a},
+    other_fruit: {12, ~w(puree dates dried_fruit crunchy_fruit chestnuts coconut stew_fruit)a},
     spreads: {12, ~w(peanut nut_spread sweet_spread powder)a},
-    sweeteners: {14, ~w(jam compote maple cocoa chocolate)a},
+    sweeteners: {14, ~w(jam compote maple cocoa chocolate erythritol bake_sweet syrup cinnamon)a},
     nuts: {14, ~w(nuts cashews pistachios trail_mix savory_nuts)a},
     protein: {8, ~w(protein_powder crispies)a},
     savoury:
@@ -57,5 +59,5 @@ defmodule Dispensa.Invention.Light do
 
   @doc false
   # For the tests: a new piece of a breakfast has to find its kind.
-  def left_out, do: Breakfasts.roles() -- Map.keys(@group)
+  def left_out, do: Breakfasts.roles() -- (Map.keys(@group) ++ @at_home)
 end

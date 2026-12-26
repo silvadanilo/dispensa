@@ -456,7 +456,12 @@ defmodule Dispensa.MenuTest do
   end
 
   test "a dry bread is served by its flour and not by the weight of a soft one", c do
-    carasau = Enum.find(Map.values(c.foods), &(&1["name"] == "Pane carasau"))
+    carasau =
+      Enum.find(
+        Map.values(c.foods),
+        &(&1["name"] == "Pane carasau" and Bands.info(&1).role == :flatbread)
+      )
+
     soft = Kitchens.food("x", %{"name" => "Focaccia", "kcal" => 270, "pack" => nil})
     info = %{Bands.info(carasau) | piece: nil}
     assert info.role == :flatbread

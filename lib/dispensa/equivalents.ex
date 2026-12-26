@@ -140,53 +140,43 @@ defmodule Dispensa.Equivalents do
   def estimate(food, mode), do: profile(food)[mode]
 
   defp profile(food) do
-    case Map.get(index(), food["id"]) do
-      {^food, scores} -> scores
+    {foods, scores} = index()
+    id = food["id"]
+
+    case Map.fetch(foods, id) do
+      {:ok, ^food} -> Map.get(scores, id)
       _ -> nil
     end
   end
 
   defp index do
-    key = {__MODULE__, :scores}
+    Dispensa.Kitchen.catalog_index({__MODULE__, :scores}, fn foods ->
+      for file <- Path.wildcard(Application.app_dir(:dispensa, "priv/sol/*.json")),
+          batch = Jason.decode!(File.read!(file)),
+          batch["model"] == "openai/gpt-6.2-sol" and batch["prompt"] == @prompt_v1,
+          row <- batch["rows"],
+          row["confidenza"] != "bassa",
+          id = row["id"],
+          food = foods[id],
+          input = Jason.encode!([id, Enum.map(@fields, &food[&1])]),
+          Base.encode16(:crypto.hash(:sha256, input), case: :lower) == row["input"],
+          into: %{} do
+        direct =
+          40 * row["invitante"] + 25 * row["praticita"] + 20 * row["salute"] +
+            15 * row["nutrizione"]
 
-    case :persistent_term.get(key, nil) do
-      nil ->
-        foods = Dispensa.Kitchen.catalog("catalog")
+        recipe =
+          35 * row["potenziale"] + 20 * row["salute"] + 20 * row["nutrizione"] +
+            15 * row["versatilita"] + 10 * row["praticita"]
 
-        scores =
-          for file <- Path.wildcard(Application.app_dir(:dispensa, "priv/sol/*.json")),
-              batch = Jason.decode!(File.read!(file)),
-              batch["model"] == "openai/gpt-6.2-sol" and batch["prompt"] == @prompt_v1,
-              row <- batch["rows"],
-              row["confidenza"] != "bassa",
-              id = row["id"],
-              food = foods[id],
-              input = Jason.encode!([id, Enum.map(@fields, &food[&1])]),
-              Base.encode16(:crypto.hash(:sha256, input), case: :lower) == row["input"],
-              into: %{} do
-            direct =
-              40 * row["invitante"] + 25 * row["praticita"] + 20 * row["salute"] +
-                15 * row["nutrizione"]
-
-            recipe =
-              35 * row["potenziale"] + 20 * row["salute"] + 20 * row["nutrizione"] +
-                15 * row["versatilita"] + 10 * row["praticita"]
-
-            {id,
-             {food,
-              %{
-                direct: direct / 100,
-                recipe: recipe / 100,
-                appeal: row["invitante"],
-                ease: row["praticita"]
-              }}}
-          end
-
-        :persistent_term.put(key, scores)
-        scores
-
-      scores ->
-        scores
-    end
+        {id,
+         %{
+           direct: direct / 100,
+           recipe: recipe / 100,
+           appeal: row["invitante"],
+           ease: row["praticita"]
+         }}
+      end
+    end)
   end
 end
