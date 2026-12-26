@@ -126,7 +126,7 @@ defmodule Dispensa.SourcesTest do
           {"1 cup vegan yogurt", "generico:yogurt vegetale"},
           {"coconut yogurt", :unknown},
           {"cacao nibs", :unknown},
-          {"1/2 cup peanuts", :unknown},
+          {"1/2 cup peanuts", "frutta secca"},
           {"panna di soia da cucina", "panna vegetale"},
           {"panna da montare", :unknown},
           {"latte vegetale", "generico:bevanda vegetale"},
