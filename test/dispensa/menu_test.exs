@@ -24,8 +24,8 @@ defmodule Dispensa.MenuTest do
   setup_all do: context() |> with_week()
 
   test "a week follows the plan with a short shopping list", c do
-    # Assess nutritional quality with enough search steps for the full catalogue.
-    Dispensa.TestOptions.put(Dispensa.Menu, steps: 15_000)
+    # Use the production search budget for a complete 28-meal week.
+    Dispensa.TestOptions.put(Dispensa.Menu, steps: 45_000)
     dishes = dishes(c, compose(c, c.body))
     assert length(dishes) == 28
     goal = c.body["targets"]["kcal"]
@@ -35,7 +35,6 @@ defmodule Dispensa.MenuTest do
     for {day, i} <- Enum.with_index(days) do
       wanted = Enum.at(c.body["plan"]["days"], i)
       assert_in_delta day.kcal, wanted, 0.08 * wanted
-      # The tests search less than the app does: a single day can lag behind.
       assert day.protein > 0.75 * c.body["targets"]["protein"]
     end
 

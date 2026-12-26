@@ -22,6 +22,87 @@ defmodule Dispensa.Discovery.PublicProductTest do
     )
   end
 
+  test "precise denominations without a panel still need a consistent table and no conflicting evidence" do
+    for {name, role, e, p, c, f} <- [
+          {"Gallette di farro", "cakes", 347, 11, 67, 2.5},
+          {"Pasta di semola di grano duro", "pasta", 350, 12, 72, 1.5},
+          {"Passata di pomodoro", "sauce", 28, 1, 5, 0.2}
+        ] do
+      row =
+        sample(%{
+          "name" => name,
+          "ingredients" => "",
+          "kcal" => e,
+          "protein" => p,
+          "carbs" => c,
+          "fat" => f
+        })
+
+      assert %{stage: :classified, food: %{"roles" => [[^role, _] | _]}} =
+               PublicProduct.assess(row)
+
+      for change <- [
+            %{"name" => name <> " con uova"},
+            %{"ingredients" => "latte"},
+            %{"allergens" => "latte"},
+            %{"protein" => nil},
+            %{"ingredients_n" => 4},
+            %{"personal" => true}
+          ] do
+        assert PublicProduct.assess(Map.merge(row, change)).stage == :review
+      end
+    end
+  end
+
+  test "dried tomato panel identifies the preparation behind a generic title" do
+    row =
+      sample(%{
+        "name" => "Pomodori del sole",
+        "ingredients" => "Pomodori secchi, sale, E330",
+        "kcal" => 171,
+        "protein" => 10.7,
+        "carbs" => 30,
+        "fat" => 0.9,
+        "salt" => 22.7
+      })
+
+    assert %{stage: :classified, food: %{"roles" => [["sundried_tomato", _] | _]}} =
+             PublicProduct.assess(row)
+
+    assert PublicProduct.assess(Map.put(row, "ingredients", "Pomodori secchi, acciughe")).stage ==
+             :review
+  end
+
+  test "a French bakery panel stays intact and animal ingredients still block it" do
+    panel =
+      "Farine de blé, huile d'olive 12,8%, huile de palme, lévure de bière, ciboulette 2,2%, sel, farine de blé malté. Peut contenir graines de sesame, soja"
+
+    assert PublicProduct.compatible?(panel)
+    refute PublicProduct.compatible?("Farine de blé, beurre, sel")
+    refute PublicProduct.compatible?("Farine de blé, lait, sel")
+  end
+
+  test "salted tomatoes use a small garnish in both engines" do
+    food = %{"salt" => 22.7}
+    assert Dispensa.Portions.base(:sundried_tomato, food, 25) == 8
+
+    refute Dispensa.Portions.whole_pack(%{
+             "menu_form" => true,
+             "roles" => [["sundried_tomato", "pomodori secchi"]],
+             "pack" => 250,
+             "kcal" => 171
+           })
+
+    assert Dispensa.Plates.sizes(food, %{
+             role: :sundried_tomato,
+             label: "pomodori secchi",
+             piece: nil,
+             band: "U"
+           }) == [8]
+
+    assert Dispensa.Portions.base(:sundried_tomato, %{}, 25) == 25
+  end
+
   defp sugar do
     sample(%{
       "name" => "Orto Luna Zucchero di canna 1 kg",

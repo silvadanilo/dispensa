@@ -278,6 +278,36 @@ I valori derivano dai prodotti e dalle quantità selezionate. I tempi sono indic
 
 ## Archivio Open Food Facts
 
+### Riesame completo del Parquet italiano, 27 dicembre 2026
+
+Il [lotto italiano](priv/products/off_italia.json) aggiunge 5.959 GTIN al catalogo condiviso del ramo, da 21.070 a 27.029 prodotti. La fonte sono i [contributori di Open Food Facts](https://world.openfoodfacts.org/data), licenza [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Il Parquet locale usato il 26–27 dicembre restituisce 267.792 codici italiani attivi, con 98 codici in più e 6 in meno rispetto al CSV del 22 dicembre. L'estrazione sceglie l'ultima revisione italiana attiva di ciascun codice. Non dipende dai giudizi del vecchio CSV.
+
+Il 27 dicembre la prova senza vincolo di negozio ha trovato un pasto con dose positiva e istruzioni per tutti i 5.959 prodotti. La verifica finale ha convalidato 5.907 pasti già generati e ricalcolato 52 richieste. Ogni ricerca richiede esplicitamente il prodotto. Questa prova misura la possibilità di usarlo in un pasto, senza stimare la frequenza con cui comparirà nella settimana.
+
+Per 5.880 delle aggiunte il vecchio CSV indicava un nuovo prodotto senza ingredienti. La scheda può essere riconosciuta dalla denominazione precisa e da una tabella coerente. Il testo degli ingredienti resta vuoto se manca. I nomi italiani salvati in campi di altre lingue tornano disponibili. Il controllo cerca conflitti anche nelle altre traduzioni, negli allergeni e nelle categorie. Restano separati i casi con prove insufficienti, compresi i prodotti complessi che hanno soltanto un tag automatico. Gli aromi generici e gli additivi ammessi seguono le regole comuni. Le tabelle già lette su foto valgono solo per la stessa revisione e sostituiscono per intero quella di OFF.
+
+Ci sono 516 prodotti con almeno un'insegna riconosciuta in OFF. È un'associazione al prodotto, senza garanzia di disponibilità locale. Gli altri entrano come **Altro** e restano fuori dalla spesa con negozi vincolanti. Per 4.335 schede manca l'unità della tabella. Dispensa assume grammi, segnala la stima e lascia il formato sconosciuto. I pomodori secchi molto salati hanno una porzione da guarnizione di 8 g e non vengono proposti a confezione intera.
+
+Il campo `storage` si riferisce alla confezione chiusa. Il Parquet non contiene istruzioni di conservazione dedicate. Le deduzioni da categoria OFF, nome o forma culinaria riportano `storage_source` e `storage_estimated: true`. In questo lotto 5.402 sono in dispensa (`pantry`), 4 surgelati (`frozen`), nessuno ha prove sufficienti per il frigo (`fridge`) e 553 restano sconosciuti (`unknown`). La durata dopo l'apertura resta sconosciuta. Per gli avanzi vale l'etichetta.
+
+Per riprodurre la revisione usa una directory nuova. Gli script scrivono file locali, senza aggiornare PostgreSQL o invocare modelli. Il confronto esclude dal catalogo di partenza il solo file `off_italia.json` per poter ripetere la verifica. Il CSV riporta il primo filtro applicabile e i motivi multipli quando la scheda arriva alla valutazione comune.
+
+```sh
+dir=$(mktemp -d)
+uv run scripts/off_italia.py "$parquet" "$dir/italia.parquet" "$dir/italia.jsonl"
+MIX_ENV=test mix run --no-start scripts/review_off.exs "$dir/italia.jsonl" "$dir/esiti.jsonl"
+python3 scripts/select_off.py "$dir/esiti.jsonl" "$dir/lotto.json" "$dir/ids.json"
+cmp "$dir/lotto.json" priv/products/off_italia.json
+```
+
+Dopo aver confrontato il lotto e verificato che il catalogo locale contenga gli stessi prodotti, prova le sostituzioni con il motore reale. Per l'aggiornamento incrementale puoi aggiungere `--refresh precedente.jsonl cambiati.json` prima di `--ids`. Indica tutti gli ID modificati che possono cambiare il pasto. La verifica ricontrolla anche gli ingredienti degli abbinamenti conservati.
+
+```sh
+MIX_ENV=test mix run --no-start scripts/verify_off.exs "$dir/pasti.jsonl" --ids "$dir/ids.json"
+python3 scripts/report_off.py "$dir/esiti.jsonl" "$dir/lotto.json" "$dir/pasti.jsonl" "$dir/italia.jsonl" "$dir/riesame.csv"
+uv run --with duckdb==1.4.5 scripts/test_off_italia.py
+```
+
 ### Selezione italiana del 25 dicembre 2026
 
 La [selezione aggiuntiva](priv/products/off_valutati.json) usa il Parquet di Open Food Facts del 22 dicembre e il CSV italiano revisionato. Su 9.146 candidati compatibili, 14 codici erano già presenti. All’import iniziale (`27c1e04`) 1.414 avevano un ruolo nei menù, 3.425 erano per uso manuale e 4.293 restavano fuori. La [verifica del catalogo completo](docs/COPERTURA_MENU.md) misura la copertura successiva. Le 3.112 schede nuove senza catena riconosciuta restano disponibili con «Altro». Le segnalazioni di negozio e le 123 pagine associate dalla sitemap Carrefour del 24 dicembre non garantiscono la disponibilità in negozio.

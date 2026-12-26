@@ -165,9 +165,22 @@ defmodule Dispensa.Discovery.PublicProduct do
 
   # Only remove established neutral ingredients when testing vocabulary.
   # The entire original panel has already been checked for animal content.
+  # Translate a closed vocabulary only for classification. Keep the original
+  # panel on the product, including any trace notice.
+  defp french_bakery(text) do
+    text
+    |> String.replace(~r/\bfarine de blé(?: malté)?\b/iu, "farina di frumento")
+    |> String.replace(~r/\bhuile d['’ ]olive\b/iu, "olio di oliva")
+    |> String.replace(~r/\bhuile de palme\b/iu, "olio")
+    |> String.replace(~r/\bl[eé]vure de bière\b/iu, "lievito")
+    |> String.replace(~r/\bciboulette\b/iu, "erbe")
+    |> String.replace(~r/\bsel\b/iu, "sale")
+    |> String.replace(~r/\bpeut contenir (?:des )?graines de s[ée]same,? soja\.?$/iu, "")
+  end
+
   defp compatible_words?(text) do
     reviewed =
-      text
+      french_bakery(text)
       |> String.replace(
         ~r/\b(?:senza glutine|sale marino|acid[oi] (?:ascorbico|citrico)|ascorbato di sodio|cloruro di (?:calcio|magnesio)|solfato di calcio|nigari|coagulant[ei]|lecitin[ae] di (?:soia|girasole)|carbonato di calcio|fosfato tricalcico|gomma di (?:guar|xantano)|stabilizzant[ei]|correttor[ei] di acidità|antiossidant[ei]|agenti lievitanti|emulsionanti|agente coagulante|agente di coagulazione)\b/iu,
         " "

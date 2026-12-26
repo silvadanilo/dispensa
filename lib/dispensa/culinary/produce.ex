@@ -173,7 +173,8 @@ defmodule Dispensa.Culinary.Produce do
         [sauce: "pomodoro"]
 
       kcal >= 100 and kcal <= 360 and fat < 5 and
-        name =~ ~r/\b(?:pomodor\w*|ciliegin\w*)\b.*secc(?:h[ie]|[ao])\b/u and
+        (name =~ ~r/\b(?:pomodor\w*|ciliegin\w*)\b.*secc(?:h[ie]|[ao])\b/u or
+           (name =~ ~r/^pomodori\b/u and panel =~ ~r/^pomodori secchi,\s*sale(?:,\s*e330)?\.?$/u)) and
         panel =~ ~r/^pomodor\w*\b.*\bsale\b/u and
           not (panel =~ ~r/olio|oil|huile|zucchero|sciroppo|salsa|farina/u) ->
         [sundried_tomato: "pomodori secchi"]

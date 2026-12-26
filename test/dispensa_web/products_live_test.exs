@@ -14,8 +14,9 @@ defmodule DispensaWeb.ProductsLiveTest do
   end
 
   test "products never tried are ranked with their reasons, gaps included", %{conn: conn} do
+    # Keep the synthetic candidates on the first page independently of new Crai listings.
     base = %{
-      "store" => "Crai",
+      "store" => "Amazon Fresh",
       "unit" => "g",
       "pack" => 200,
       "kcal" => 110,
@@ -48,7 +49,7 @@ defmodule DispensaWeb.ProductsLiveTest do
     ready(
       :home,
       &(&1
-        |> Map.put("stores", %{"preferred" => ["Crai"], "strict" => false})
+        |> Map.put("stores", %{"preferred" => ["Amazon Fresh"], "strict" => false})
         |> put_in(["ratings", "off-votato"], 5))
     )
 

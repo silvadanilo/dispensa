@@ -10,6 +10,18 @@ defmodule Dispensa.Culinary.Staples do
     n = String.replace(n, ~r/^(?:bio|organic|organico) | (?:bio|biologic[oaie]|organic)$/u, "")
 
     cond do
+      n =~
+          ~r/^(?:passata|polpa) di pomodor[oi](?: italian[oi]| bio| finissima| rustica| a pezzi)*$|^pomodori pelati(?: italiani)?$/u ->
+        {:sauce, "pomodoro"}
+
+      n =~
+          ~r/^gallette di (?:riso|mais|farro|grano saraceno)(?: integrale| integrali| senza sale)*$/u ->
+        {:cakes, "gallette di cereali"}
+
+      n =~
+          ~r/^(?:pasta|penne(?: rigate)?|spaghetti|fusilli|rigatoni|tortiglioni|maccheroni|mezze penne|linguine)(?: integrale| integrali)? di semola(?: integrale)? di grano duro(?: italiano| integrale)?$/u ->
+        {:pasta, "pasta di semola di grano duro"}
+
       n =~ @dry ->
         {:dry_beans, "legumi secchi"}
 
@@ -68,12 +80,32 @@ defmodule Dispensa.Culinary.Staples do
   def checked(form, %{"kcal" => e, "protein" => p, "fat" => fat, "carbs" => c})
       when is_number(p) do
     case form do
-      {:dry_beans, _} when e >= 260 and e <= 410 and p >= 14 and fat < 10 -> [form]
-      {:legume, _} when e >= 40 and e <= 190 and p >= 3 and fat < 6 -> [form]
-      {:flakes, _} when e >= 280 and e <= 430 and c >= 50 and fat < 12 -> [form]
-      {:coconut, _} when e >= 500 and e <= 760 and fat >= 45 -> [form]
-      {:soluble, _} when e >= 180 and e <= 400 and fat < 5 -> [form]
-      _ -> []
+      {:sauce, _} when e >= 10 and e <= 55 and fat < 1 and p < 4 and c < 12 ->
+        [form]
+
+      {:cakes, _} when e >= 300 and e <= 420 and c >= 55 and fat < 6 ->
+        [form]
+
+      {:pasta, _} when e >= 300 and e <= 390 and p >= 8 and p <= 19 and c >= 55 and fat < 5 ->
+        [form]
+
+      {:dry_beans, _} when e >= 260 and e <= 410 and p >= 14 and fat < 10 ->
+        [form]
+
+      {:legume, _} when e >= 40 and e <= 190 and p >= 3 and fat < 6 ->
+        [form]
+
+      {:flakes, _} when e >= 280 and e <= 430 and c >= 50 and fat < 12 ->
+        [form]
+
+      {:coconut, _} when e >= 500 and e <= 760 and fat >= 45 ->
+        [form]
+
+      {:soluble, _} when e >= 180 and e <= 400 and fat < 5 ->
+        [form]
+
+      _ ->
+        []
     end
   end
 

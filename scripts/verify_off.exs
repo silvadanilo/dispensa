@@ -1,4 +1,4 @@
-# MIX_ENV=test mix run --no-start scripts/verify_off.exs tmp/off-meals.jsonl [--valutati | --all | --spesaveg | --ids FILE | --refresh PRIOR IDS] [--strict-store]
+# MIX_ENV=test mix run --no-start scripts/verify_off.exs tmp/off-meals.jsonl [--valutati | --all | --spesaveg | --ids FILE | --refresh PRIOR CHANGED [--ids FILE]] [--strict-store]
 # The same replacement request for each product. No user data, Repo or network.
 Code.require_file("culinary_trial.exs", __DIR__)
 
@@ -13,13 +13,16 @@ defmodule VerifyOff do
 
     {prior, forced, opts} =
       case opts do
-        ["--refresh", previous, changed] when not strict_store ->
+        ["--refresh", previous, changed | scope] when not strict_store ->
+          true = scope == [] or match?(["--ids", _], scope)
           true = Path.expand(path) != Path.expand(previous)
           rows = File.stream!(previous) |> Enum.map(&Jason.decode!/1)
           true = Enum.all?(rows, &(&1["strict_store"] == nil and Map.has_key?(&1, "dish")))
           by_id = Map.new(rows, &{&1["id"], &1})
           true = map_size(by_id) == length(rows)
-          {by_id, MapSet.new(Jason.decode!(File.read!(changed))), ["--all"]}
+
+          {by_id, MapSet.new(Jason.decode!(File.read!(changed))),
+           if(scope == [], do: ["--all"], else: scope)}
 
         _ ->
           {nil, MapSet.new(), opts}

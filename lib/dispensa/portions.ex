@@ -86,6 +86,11 @@ defmodule Dispensa.Portions do
     end
   end
 
+  # Use a small garnish for salt-preserved tomatoes. Count the declared salt
+  # even when the cook rinses the tomatoes before serving.
+  def base(:sundried_tomato, %{"salt" => salt}, amount) when is_number(salt) and salt >= 10,
+    do: min(amount, 8)
+
   # Rich salads in an emulsion are a smaller accompaniment than dressed leaves.
   def base(:dressed_salad, %{"fat" => fat}, _) when is_number(fat) and fat >= 20, do: 75
 
@@ -153,7 +158,7 @@ defmodule Dispensa.Portions do
   Smaller pieces, such as two 90 g slices of tofu, count as a single pack.
   """
   def whole_pack(%{"menu_form" => true, "roles" => [[role, _]]})
-      when role in ~w(sugar sweetener_blend crispy_onion baking_yeast baking_starter erythritol cinnamon vanilla glaze chips ketchup mustard salt saffron oil_preserve drained_preserve hot_relish spice jam capers coffee soluble dip soy_sauce stock_cube oil syrup vinegar cold_oil olives seeds nuts savory_nuts candy chocolate),
+      when role in ~w(sugar sweetener_blend crispy_onion baking_yeast baking_starter erythritol cinnamon vanilla glaze chips ketchup mustard salt saffron oil_preserve drained_preserve hot_relish spice jam capers coffee soluble dip soy_sauce stock_cube oil syrup vinegar cold_oil olives sundried_tomato seeds nuts savory_nuts candy chocolate),
       do: nil
 
   def whole_pack(%{"manual_only" => true, "archive" => true}), do: nil

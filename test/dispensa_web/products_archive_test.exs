@@ -57,9 +57,13 @@ defmodule DispensaWeb.ProductsArchiveTest do
     {supplement, earlier} =
       Map.split_with(foods, fn {_, food} -> food["evidence"] == "spesaveg" end)
 
-    assert Stores.counts(earlier)["MD"] == 135
-    assert Stores.counts(supplement)["MD"] == 20
-    assert Stores.counts(foods)["MD"] == 155
+    ids = File.read!("priv/products/off_italia.json") |> Jason.decode!() |> Enum.map(& &1["id"])
+    {italy, previous} = Map.split(earlier, ids)
+    assert Stores.counts(previous)["MD"] == 135
+    assert Stores.counts(italy)["MD"] == 38
+    assert Stores.counts(supplement)["MD"] == 21
+    assert Stores.counts(foods)["MD"] == 194
+    assert Stores.shop(foods["off-8019730009506"], ["MD"]) == "MD"
 
     assert [%{"barcode" => "4058094300502"} = food] =
              Enum.filter(Map.values(foods), &(&1["barcode"] == "4058094300502"))
