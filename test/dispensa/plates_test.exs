@@ -132,6 +132,7 @@ defmodule Dispensa.PlatesTest do
         # Rocket or lettuce is a salad, and champignons are mushrooms.
         said = ~w(tofu insalata) ++ words("#{food["name"]} #{food["ingredients"]}")
         said = if Enum.any?(said, &same?("champignon", &1)), do: ["funghi" | said], else: said
+        said = if "verdi" in said and "fagioli" in said, do: ["fagiolini" | said], else: said
 
         for word <- words(name),
             word in named,

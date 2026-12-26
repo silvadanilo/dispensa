@@ -625,7 +625,7 @@ defmodule Dispensa.MenuForms do
           (n =~ ~r/cocco|coconut/ and e > 100) ->
         [cooking_cream: "crema vegetale"]
 
-      n =~ ~r/gelat|sorbett|ice cream/ ->
+      n =~ ~r/\b(?:gelat|sorbett|ice cream)/u ->
         [ice_cream: "gelato"]
 
       e > 160 ->
@@ -965,7 +965,8 @@ defmodule Dispensa.MenuForms do
           ~r/preparato|miscela per|mix per|impasto|sfoglia|lievito|in polvere|^farin[ae] |^semol|^amido|^fecola/ ->
         powder(n, t, e)
 
-      n =~ ~r/gelat[oi]|ghiacciol|chiacciol|sorbett|ice cream|stecc[oh]|cono |granita/ or
+      n =~
+        ~r/\b(?:gelat[oi]|ghiacciol|chiacciol|sorbett|ice cream|(?:mini ?|gran)?stecc(?:o|hi)|con[oi]\b|granita)/u or
           "en:frozen-desserts" in tags ->
         [ice_cream: "gelato"]
 
@@ -1486,6 +1487,11 @@ defmodule Dispensa.MenuForms do
           not (n =~ ~r/sciropp|succo|nettare|purea|bevanda/) ->
         [stew_fruit: "frutti di bosco"]
 
+      # The name of a frozen bag can start with the brand.
+      e < 70 and n =~ ~r/surgel|congel/ and
+        n =~ ~r/mirtill|lampon|fragol|frutt[ai] (?:di )?bosco/ and not (t =~ ~r/zucchero/) ->
+        [stew_fruit: "frutti di bosco"]
+
       e < 130 and t =~ ~r/^(?:acqua|water|wasser)/ and t =~ ~r/fermenti|cultures/ ->
         [yogurt: "yogurt vegetale"]
 
@@ -1501,7 +1507,7 @@ defmodule Dispensa.MenuForms do
         [salad: "insalata"]
 
       n =~
-        ~r/fungh|champign|carciof|zucchin|broccol|carot|spinac|cavolfior|bieta|cavolo|peperon[ie]|fagiolin|melanzan|asparag|friariell|verdure|contorno|ortolan|caponata|ratatouille/ and
+        ~r/fungh|champign|carciof|zucchin|broccol|carot|spinac|cavolfior|bieta|cavolo|peperon[ie]|fagiolin|melanzan|asparag|friariell|verdure|contorno|ortolan|caponata|ratatouille|cicori|romanesc/ and
           e < 240 ->
         cond do
           n =~ ~r/fungh|champign/ and ("en:frozen-foods" in tags or n =~ ~r/surgel/) ->
