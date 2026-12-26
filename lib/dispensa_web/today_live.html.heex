@@ -550,6 +550,7 @@
         today={@today}
       />
       <.cooking_notes :if={@current.recipe["mode"] == "manual"} pieces={@current.pieces} />
+      <p :if={proven = proven_by(@current)} class="muted">{proven}</p>
       <ol :if={@current.recipe["steps"] not in [nil, []]} class="steps">
         <li :for={step <- @current.recipe["steps"]}>{step}</li>
       </ol>

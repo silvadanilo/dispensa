@@ -126,10 +126,15 @@ defmodule Dispensa.DynamicRecipes do
         relevant?(base, requested, opts),
         {id, template, parts} <- family(base, groups, context),
         into: %{} do
+      proof = if template[:proof], do: %{"proof" => template.proof}, else: %{}
+
       case body["recipes"][id] do
-        nil -> {id, Templates.build(template, id, parts)}
+        nil ->
+          {id, Map.merge(Templates.build(template, id, parts), proof)}
+
         # Saved before the recipes said which tools and how much work they need.
-        saved -> {id, Map.merge(Templates.details(template), saved)}
+        saved ->
+          {id, template |> Templates.details() |> Map.merge(proof) |> Map.merge(saved)}
       end
     end
   end
@@ -191,7 +196,7 @@ defmodule Dispensa.DynamicRecipes do
         not already_shown?(parts, context.seen),
         is_nil(context.use_food) or Enum.any?(parts, &(&1.id == context.use_food)),
         id = candidate_id(template, parts, context),
-        proven?(id, template, parts, context) do
+        template <- proven(template, parts, context) do
       {id, template, parts}
     end
     |> Enum.sort_by(fn {id, _, parts} ->
@@ -216,14 +221,17 @@ defmodule Dispensa.DynamicRecipes do
   defp already_shown?(parts, seen),
     do: MapSet.member?(seen, Enum.sort(Enum.flat_map(parts, &Remainders.ids/1)))
 
-  # A swap without an approved recipe behind it is not proposed. What the
-  # kitchen already saved stays as it was.
-  defp proven?(id, %{swapped: [_ | _] = swapped} = template, parts, context),
-    do:
-      is_map_key(context.saved, id) or
-        is_nil(Substitutions.technique(template, parts, swapped, context))
+  # A swap without an approved recipe behind it is not proposed, saved or not.
+  # The saved recipe stays in the archive, for the meals that have it.
+  defp proven(%{swapped: [_ | _] = swapped} = template, parts, context) do
+    results = Substitutions.technique(template, parts, swapped, context)
 
-  defp proven?(_, _, _, _), do: true
+    if Substitutions.confirmed?(results),
+      do: [Map.put(template, :proof, Substitutions.proof(results))],
+      else: []
+  end
+
+  defp proven(template, _, _), do: [template]
 
   defp avoided?(id, context), do: Enum.any?(context.avoid, fn {_, ids} -> id in ids end)
 
@@ -247,7 +255,6 @@ defmodule Dispensa.DynamicRecipes do
     %{
       stock: Stock.on_day(body["stock"], day, opts),
       stock_only: stock_only,
-      saved: body["recipes"] || %{},
       corpus: opts[:corpus],
       # For shopping requests too, shortlist the exact pack before grouping
       # identical labels. The planner still checks votes, shops and exclusions.

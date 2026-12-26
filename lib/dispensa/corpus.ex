@@ -6,8 +6,8 @@ defmodule Dispensa.Corpus do
   each with its id, revision and permission. Nothing made by a model, imported
   or voted by a person is ever a source.
 
-  An internal source holds a digest of its ingredients and steps: a recipe that
-  changes stops counting until somebody reads it again. A source in `withdrawn`
+  An internal source holds a digest of its ingredients, amounts and steps: a
+  recipe that changes stops counting until somebody reads it again. A source in `withdrawn`
   stops counting too. An external one carries its `ingredients` in the manifest
   instead. Past meals never depend on any of this.
 
@@ -41,6 +41,35 @@ defmodule Dispensa.Corpus do
 
     if withdrawn == [], do: corpus, else: withdraw(corpus, withdrawn)
   end
+
+  @doc """
+  What the editor wrote of a source, even one that no longer counts as proof:
+  its `taste` and the forms `blended` in it. Nil for a recipe nobody read.
+  """
+  def dish(id) do
+    key = {__MODULE__, :dishes}
+
+    dishes =
+      case :persistent_term.get(key, nil) do
+        nil -> tap(dishes(manifest()), &:persistent_term.put(key, &1))
+        dishes -> dishes
+      end
+
+    dishes[id]
+  end
+
+  defp dishes(manifest) do
+    for s <- manifest["sources"], into: %{} do
+      taste = if s["taste"] == "sweet", do: :sweet, else: :savoury
+      {s["id"], %{taste: taste, blended: MapSet.new(s["blended"] || [])}}
+    end
+  end
+
+  @doc """
+  The form of a product. One that nothing classifies is a form of its own: only a
+  recipe with that very product speaks of it.
+  """
+  def form(food), do: Bands.info(food).family || "id:#{food["id"]}"
 
   @doc "A corpus without some sources."
   def withdraw(corpus, ids),
@@ -136,7 +165,7 @@ defmodule Dispensa.Corpus do
 
   @doc "The digest of a recipe of this repository, as the manifest keeps it."
   def digest(recipe) do
-    data = [items(recipe), recipe["steps"]]
+    data = [amounts(recipe), recipe["steps"]]
 
     :crypto.hash(:sha256, Jason.encode!(data))
     |> binary_part(0, 9)
@@ -151,9 +180,17 @@ defmodule Dispensa.Corpus do
         do: {"#{collection}:#{recipe["id"]}", recipe}
   end
 
-  defp items(%{"items" => %{} = items}), do: items |> Map.keys() |> Enum.sort()
+  defp amounts(%{"items" => %{} = items}),
+    do: items |> Enum.sort() |> Enum.map(&Tuple.to_list/1)
 
-  defp items(%{"items" => items}),
+  defp amounts(%{"items" => items}),
+    do: for(i <- items, do: for(o <- [i | i["or"] || []], do: [o["id"], o["g"]]))
+
+  # The products of each place of a recipe: the one written and its stand-ins.
+  defp places(%{"items" => %{} = items}),
+    do: items |> Map.keys() |> Enum.sort() |> Enum.map(&[&1])
+
+  defp places(%{"items" => items}),
     do: for(i <- items, do: [i["id"] | for(o <- i["or"] || [], do: o["id"])])
 
   defp variants(%{"ingredients" => forms}, _), do: [Enum.map(forms, &kind/1)]
@@ -163,7 +200,7 @@ defmodule Dispensa.Corpus do
   # the others as they are. Two of them are never in the same dish.
   defp variants(%{"digest" => digest}, recipe) do
     if digest(recipe) == digest do
-      places = Enum.map(items(recipe), &List.wrap/1)
+      places = places(recipe)
       base = Enum.map(places, &hd/1)
 
       versions =
@@ -171,13 +208,13 @@ defmodule Dispensa.Corpus do
             other <- others,
             do: List.replace_at(base, i, other)
 
-      for ids <- [base | versions], do: Enum.map(ids, &form/1)
+      for ids <- [base | versions], do: Enum.map(ids, &catalogued/1)
     end
   end
 
   defp variants(_, _), do: nil
 
-  defp form(id), do: kind(Bands.info(Kitchen.catalog("catalog")[id]).family)
+  defp catalogued(id), do: kind(form(Kitchen.catalog("catalog")[id] || %{"id" => id}))
 
   defp read(file),
     do: :dispensa |> Application.app_dir("priv/#{file}") |> File.read!() |> Jason.decode!()

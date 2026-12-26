@@ -57,6 +57,19 @@ defmodule DispensaWeb.TodayLiveTest do
            )
   end
 
+  test "a dish with a proven swap says on how many recipes", %{conn: conn, today: today} do
+    ready(fn body ->
+      recipes = Kitchen.catalog("recipes")
+      proof = [%{"id" => "tofu-affumicato", "sources" => ["recipes:a", "recipes:b"]}]
+      meal = %{"id" => "tofu-forno", "proof" => proof}
+      Kitchen.put_meal(body, today, "lunch", meal, recipes)
+    end)
+
+    view = open(conn, "lunch")
+    view |> element(".why button") |> render_click()
+    assert has_element?(view, "#ricetta p", "Scambio provato da 2 ricette approvate.")
+  end
+
   test "a dish that almost cooks itself fits five minutes and says so", %{
     conn: conn,
     today: today

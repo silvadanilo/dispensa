@@ -7,6 +7,7 @@ defmodule Dispensa.SubstitutionsTest do
   @smoked "tofu affumicato"
   # The crema al cacao with its yogurt taken out: cocoa gives it its character.
   @cream %{with: ["cacao amaro"], taste: :sweet, blended: true}
+  @today ~D[2026-12-21]
 
   defp corpus(ingredients) do
     Corpus.build(%{
@@ -154,9 +155,187 @@ defmodule Dispensa.SubstitutionsTest do
     assert is_map_key(recipe["items"], "tofu-affumicato")
     assert pantry(stock, %{}, %{corpus: Corpus.withdraw(proof, ["ext:0"])}) == []
 
-    # What the kitchen already saved stays as it was.
-    saved = %{"recipes" => %{id => recipe}}
-    assert [_ | _] = pantry(stock, saved, %{corpus: Corpus.withdraw(proof, ["ext:0"])})
+    # Saved and voted, it is no new proposal without its proof, and stays readable.
+    saved = %{"recipes" => %{id => recipe}, "recipe_ratings" => %{id => 5}}
+    gone = Corpus.withdraw(proof, ["ext:0"])
+    assert pantry(stock, saved, %{corpus: gone}) == []
+
+    body = Map.merge(Kitchen.initial(), Map.put(saved, "stock", stock))
+    foods = Kitchen.catalog("catalog")
+    all = DynamicRecipes.expand(%{}, foods, body, true, %{corpus: gone})
+    assert all[id] == %{recipe | "slots" => []}
+
+    refute Substitutions.still_proven?(recipe, foods, gone)
+    assert Substitutions.still_proven?(recipe, foods, proof)
+  end
+
+  # The pasta with smoked tofu, saved as when a recipe proved it.
+  defp saved_swap do
+    proof = corpus([{"savoury", [@smoked, "pasta di legumi"], [@smoked]}])
+    stock = Map.merge(@stock, %{"tofu-affumicato" => 400})
+    [{id, recipe} | _] = pantry(stock, %{}, %{corpus: proof})
+    {id, recipe, stock}
+  end
+
+  test "a vote does not bring a saved swap back in a menu, and a kept meal stays" do
+    {id, recipe, stock} = saved_swap()
+    foods = Kitchen.catalog("catalog")
+    recipes = Kitchen.catalog("recipes")
+    recipe = Map.merge(recipe, %{"saved" => "2026-12-01", "mode" => "cook"})
+
+    body =
+      Map.merge(Kitchen.initial(), %{
+        "stock" => stock,
+        "tools" => %{"frullatore" => true},
+        "recipes" => %{id => recipe},
+        "recipe_ratings" => %{id => 5}
+      })
+
+    {:ok, next} = Kitchen.generate(body, "2026-12-21", foods, recipes, :all, @today)
+    meals = next["weeks"]["2026-12-21"]["meals"]
+    refute Enum.any?(meals, fn {_, meal} -> meal["id"] == id end)
+    assert next["recipes"][id] == recipe
+
+    kept = put_in(body["weeks"], %{"2026-12-21" => %{"seed" => 1, "meals" => %{}}})
+    kept = put_in(kept, ["weeks", "2026-12-21", "meals", "0-dinner"], %{"id" => id})
+    filled = Kitchen.fill_missing(kept, "2026-12-21", foods, recipes, @today)
+    assert filled["weeks"]["2026-12-21"]["meals"]["0-dinner"] == %{"id" => id}
+  end
+
+  test "a proven swap stays written with the variant, with its sources" do
+    {_, recipe, _} = saved_swap()
+
+    assert recipe["proof"] == [
+             %{
+               "id" => "tofu-affumicato",
+               "containing" => 1,
+               "pertinent" => 1,
+               "confirming" => 1,
+               "sources" => ["ext:0"],
+               "version" => "test"
+             }
+           ]
+  end
+
+  test "a swap proven in a dish stays written with the meal" do
+    foods = Kitchen.catalog("catalog")
+    recipes = Kitchen.catalog("recipes")
+    body = put_in(Kitchen.initial()["weeks"], %{"2026-12-21" => %{"meals" => %{}}})
+    body = Kitchen.put_meal(body, @today, "snack", %{"id" => "banana-arachidi"}, recipes)
+    items = recipes["banana-arachidi"]["items"]
+    {qty, items} = Map.pop!(items, "arachidi")
+    items = Map.put(items, "mandorle", qty)
+    body = Dispensa.Dishes.put(body, @today, "snack", items, foods, recipes)
+
+    meal = body["weeks"]["2026-12-21"]["meals"]["0-snack"]
+    assert [%{"id" => "mandorle", "sources" => [_ | _], "version" => version}] = meal["proof"]
+    assert version == Corpus.manifest()["version"]
+  end
+
+  test "an approved dish says itself whether the swapped food is creamed, and if it is sweet" do
+    foods = Kitchen.catalog("catalog")
+    recipes = Kitchen.catalog("recipes")
+    family = &Bands.info(foods[&1]).family
+
+    # The mousse of the corpus blends its tofu, whatever its technique.
+    mousse = recipes["mousse"]
+    others = for id <- ~w(cacao fondente lamponi), do: family.(id)
+    cream = corpus([{"sweet", [@smoked | others], [@smoked]}])
+
+    assert %{status: :confirmed} =
+             Substitutions.in_dish(
+               mousse,
+               mousse["items"],
+               "silken",
+               "tofu-affumicato",
+               foods,
+               "snack",
+               cream
+             )
+
+    # Bread, hummus and broad beans are savoury, though eaten as a snack.
+    snack = recipes["pane-fave"]
+    savoury = corpus([{"savoury", [@smoked, family.("pane"), family.("fave")], []}])
+
+    assert %{status: :confirmed} =
+             Substitutions.in_dish(
+               snack,
+               snack["items"],
+               "hummus",
+               "tofu-affumicato",
+               foods,
+               "snack",
+               savoury
+             )
+
+    # So is a technique for a light meal that the corpus never read.
+    spread = %{"id" => "auto-crema-legumi-x", "template" => "crema-legumi"}
+    savoury = corpus([{"savoury", [@smoked, family.("pane")], [@smoked]}])
+    items = %{"ceci" => 125, "pane" => 45}
+
+    assert %{status: :confirmed} =
+             Substitutions.in_dish(
+               spread,
+               items,
+               "ceci",
+               "tofu-affumicato",
+               foods,
+               "snack",
+               savoury
+             )
+  end
+
+  test "the tempeh dish without potatoes can still be proven" do
+    foods = Kitchen.catalog("catalog")
+    plain = "off-4056489529743"
+    stock = %{plain => 400, "fagiolini" => 400, "limone" => 100}
+    body = Map.put(Kitchen.initial(), "stock", stock)
+    proof = corpus([{"savoury", [Bands.info(foods[plain]).family, "fagiolini"], []}])
+    opts = %{requested: [{0, "dinner"}], modes: %{{0, "dinner"} => "any"}, corpus: proof}
+
+    assert Enum.any?(DynamicRecipes.candidates(foods, body, true, opts), fn {_, r} ->
+             r["template"] == "tempeh-contorno"
+           end)
+  end
+
+  test "a product nothing classifies is a form of its own" do
+    foods = Kitchen.catalog("catalog")
+    mine = &%{"id" => &1, "name" => &1, "manual_only" => true, "archive" => true}
+    foods = Map.merge(foods, %{"a" => mine.("a"), "b" => mine.("b")})
+    assert Bands.info(foods["a"]).family == nil
+    recipe = Kitchen.catalog("recipes")["tofu-forno"]
+    items = %{"a" => 10, "patate" => 300}
+
+    assert %{status: :untested} =
+             Substitutions.in_dish(recipe, items, "a", "b", foods, "dinner", corpus([]))
+
+    # With it in the dish, only a recipe with that very product proves a swap.
+    proves = fn forms ->
+      proof = corpus([{"savoury", forms, []}])
+      items = %{"a" => 10, "tofu-affumicato" => 100}
+      plain = "off-4056489529743"
+
+      Substitutions.in_dish(recipe, items, "tofu-affumicato", plain, foods, "dinner", proof).status
+    end
+
+    plain = Bands.info(foods["off-4056489529743"]).family
+    assert proves.([plain, "id:a"]) == :confirmed
+    assert proves.([plain, "id:b"]) == :untested
+    assert proves.([plain]) == :untested
+  end
+
+  test "a changed dose waits to be read again" do
+    idea = Enum.find(Corpus.recipes(), fn {id, _} -> String.starts_with?(id, "ideas:") end)
+
+    for recipe <- [Corpus.recipes()["recipes:mousse"], elem(idea, 1)] do
+      changed =
+        case recipe["items"] do
+          %{} = items -> Map.new(items, fn {food, g} -> {food, g + 1} end)
+          [first | rest] -> [Map.update!(first, "g", &(&1 + 1)) | rest]
+        end
+
+      assert Corpus.digest(%{recipe | "items" => changed}) != Corpus.digest(recipe)
+    end
   end
 
   test "the doses of the swap stay its own, however much or little the plan asks" do
@@ -211,8 +390,6 @@ defmodule Dispensa.SubstitutionsTest do
   end
 
   # ----------------------------------------------------- swaps of the week
-
-  @today ~D[2026-12-21]
 
   # Two dinners of smoked tofu from the oven, and a protein target far away.
   defp week(changes) do

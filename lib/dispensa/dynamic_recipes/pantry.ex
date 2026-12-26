@@ -175,89 +175,6 @@ defmodule Dispensa.DynamicRecipes.Pantry do
     "pasta-tofu" => %{tools: ["frullatore"]}
   }
 
-  def extras do
-    for {id, slots, mode, minutes, total, roles, required} <- @extras do
-      Map.merge(
-        %{
-          id: id,
-          slots: slots,
-          mode: mode,
-          minutes: minutes,
-          total: total,
-          roles: roles,
-          required: required
-        },
-        Map.get(@details, id, %{})
-      )
-    end
-  end
-
-  # Techniques of silken tofu that can also start from the shop, each with the
-  # foods it cannot do without and then with one more. The pasta gives the
-  # rest of the pack something to do.
-  @to_buy [
-    {"crema-cacao", [silken: 170, cocoa: 8, maple: 14]},
-    {"crema-cacao", [silken: 170, cocoa: 8, maple: 14, fruit: 85]},
-    {"crema-fondente", [silken: 180, chocolate: 24]},
-    {"crema-fondente", [silken: 180, chocolate: 24, fruit: 80]},
-    {"pasta-tofu", [pasta: 95, silken: 135, olives: 25]},
-    {"pasta-tofu", [pasta: 95, silken: 135, pesto: 25]}
-  ]
-  @to_buy_ids @to_buy |> Enum.map(&elem(&1, 0)) |> Enum.uniq()
-
-  @doc "Whether a technique is written with this role, to buy, with its own doses."
-  def written?(id, role),
-    do: Enum.any?(@to_buy, fn {other, roles} -> other == id and Keyword.has_key?(roles, role) end)
-
-  @doc """
-  The techniques to propose with something to buy, for a kitchen with a blender.
-  `:ask` also takes one that never said if it has it, for a search that can ask.
-  """
-  def to_buy(body, ask? \\ false) do
-    known = Map.new(extras(), &{&1.id, &1})
-
-    for {id, roles} <- @to_buy,
-        extra = known[id],
-        recipe = %{"tools" => extra.tools},
-        Tools.missing(body, recipe) == [],
-        ask? or Tools.unknown(body, recipe) == [],
-        do: Map.merge(extra, %{roles: roles, flexible: true, to_buy: true})
-  end
-
-  @doc "Whether the main foods of a recipe keep their proportions when its pack is finished."
-  def tied?(%{"template" => id}), do: id in @to_buy_ids
-  def tied?(_), do: false
-
-  @plain_chocolate ~r/nocciol|mandorl|pistacch|granella|goji|scorz|aranc|ripien|menta|peperoncin|sale\b|salat|caff|lampon|senza zucchero|\b(?:9\d|100) ?%/iu
-  @with_chocolate ["banana", "fragole", "mirtilli", "lamponi freschi", "pera", "pere"] ++
-                    ["arancia", "ciliegie"]
-
-  # At home one makes do with the chocolate that is there. To buy, one that melts
-  # and brings its own sugar, and a fruit that everybody has with chocolate.
-  defp worth_buying?("crema-fondente", :chocolate, food, _),
-    do: not Regex.match?(@plain_chocolate, food["name"])
-
-  defp worth_buying?("crema-fondente", :fruit, _, label), do: label in @with_chocolate
-  defp worth_buying?(_, _, _, _), do: true
-
-  # Techniques that also belong in the menu with shopping. They need only
-  # staples sold everywhere, so they keep a week possible in a retailer with
-  # few catalogued products. The dish is the same one offered from the pantry.
-  @weekly %{
-    "pasta-pomodoro" => [:pasta, :sauce, :oil],
-    "pasta-ragu-secco" => [:pasta, :dry_ragu, :sauce, :soffritto, :oil],
-    "zuppa" => [:soup, :bread],
-    "frutta-crema" => [:fruit, :peanut, :nuts]
-  }
-
-  def weekly do
-    for %{id: id} = extra <- extras(), kept = @weekly[id] do
-      extra
-      |> Map.update!(:roles, &Keyword.take(&1, kept))
-      |> Map.put(:flexible, true)
-    end
-  end
-
   # Alternative roles carry their own dose and preparation. A spread
   # cannot replace an equal weight of whole fruit, nor fresh tomatoes
   # an identical amount of concentrated sauce.
@@ -346,6 +263,106 @@ defmodule Dispensa.DynamicRecipes.Pantry do
     {"riso-tofu", :peanut} => [tahini: 20]
   }
 
+  @doc "The technique of the catalogue with this id, or nil."
+  def technique(id), do: Enum.find(Templates.all() ++ extras(), &(&1.id == id))
+
+  @doc "The roles a technique can have: its own and then the alternatives."
+  def roles(%{id: id, roles: roles}) do
+    others =
+      for {{^id, _}, options} <- @alternatives, {role, _} <- options, do: role
+
+    Enum.uniq(Keyword.keys(roles) ++ others)
+  end
+
+  @doc "Whether this role takes the place of another in `template` and asks for proof."
+  def swapped?(template, role) do
+    Substitutions.guarded?(role) and not Keyword.has_key?(template.roles, role) and
+      not written?(template.id, role)
+  end
+
+  def extras do
+    for {id, slots, mode, minutes, total, roles, required} <- @extras do
+      Map.merge(
+        %{
+          id: id,
+          slots: slots,
+          mode: mode,
+          minutes: minutes,
+          total: total,
+          roles: roles,
+          required: required
+        },
+        Map.get(@details, id, %{})
+      )
+    end
+  end
+
+  # Techniques of silken tofu that can also start from the shop, each with the
+  # foods it cannot do without and then with one more. The pasta gives the
+  # rest of the pack something to do.
+  @to_buy [
+    {"crema-cacao", [silken: 170, cocoa: 8, maple: 14]},
+    {"crema-cacao", [silken: 170, cocoa: 8, maple: 14, fruit: 85]},
+    {"crema-fondente", [silken: 180, chocolate: 24]},
+    {"crema-fondente", [silken: 180, chocolate: 24, fruit: 80]},
+    {"pasta-tofu", [pasta: 95, silken: 135, olives: 25]},
+    {"pasta-tofu", [pasta: 95, silken: 135, pesto: 25]}
+  ]
+  @to_buy_ids @to_buy |> Enum.map(&elem(&1, 0)) |> Enum.uniq()
+
+  @doc "Whether a technique is written with this role, to buy, with its own doses."
+  def written?(id, role),
+    do: Enum.any?(@to_buy, fn {other, roles} -> other == id and Keyword.has_key?(roles, role) end)
+
+  @doc """
+  The techniques to propose with something to buy, for a kitchen with a blender.
+  `:ask` also takes one that never said if it has it, for a search that can ask.
+  """
+  def to_buy(body, ask? \\ false) do
+    known = Map.new(extras(), &{&1.id, &1})
+
+    for {id, roles} <- @to_buy,
+        extra = known[id],
+        recipe = %{"tools" => extra.tools},
+        Tools.missing(body, recipe) == [],
+        ask? or Tools.unknown(body, recipe) == [],
+        do: Map.merge(extra, %{roles: roles, flexible: true, to_buy: true})
+  end
+
+  @doc "Whether the main foods of a recipe keep their proportions when its pack is finished."
+  def tied?(%{"template" => id}), do: id in @to_buy_ids
+  def tied?(_), do: false
+
+  @plain_chocolate ~r/nocciol|mandorl|pistacch|granella|goji|scorz|aranc|ripien|menta|peperoncin|sale\b|salat|caff|lampon|senza zucchero|\b(?:9\d|100) ?%/iu
+  @with_chocolate ["banana", "fragole", "mirtilli", "lamponi freschi", "pera", "pere"] ++
+                    ["arancia", "ciliegie"]
+
+  # At home one makes do with the chocolate that is there. To buy, one that melts
+  # and brings its own sugar, and a fruit that everybody has with chocolate.
+  defp worth_buying?("crema-fondente", :chocolate, food, _),
+    do: not Regex.match?(@plain_chocolate, food["name"])
+
+  defp worth_buying?("crema-fondente", :fruit, _, label), do: label in @with_chocolate
+  defp worth_buying?(_, _, _, _), do: true
+
+  # Techniques that also belong in the menu with shopping. They need only
+  # staples sold everywhere, so they keep a week possible in a retailer with
+  # few catalogued products. The dish is the same one offered from the pantry.
+  @weekly %{
+    "pasta-pomodoro" => [:pasta, :sauce, :oil],
+    "pasta-ragu-secco" => [:pasta, :dry_ragu, :sauce, :soffritto, :oil],
+    "zuppa" => [:soup, :bread],
+    "frutta-crema" => [:fruit, :peanut, :nuts]
+  }
+
+  def weekly do
+    for %{id: id} = extra <- extras(), kept = @weekly[id] do
+      extra
+      |> Map.update!(:roles, &Keyword.take(&1, kept))
+      |> Map.put(:flexible, true)
+    end
+  end
+
   @requirements %{
     "riso-mais" => [:warm_rice, :legume],
     "gallette" => [[:cakes, :rusks], [:peanut, :nut_spread, :jam, :compote]],
@@ -430,13 +447,8 @@ defmodule Dispensa.DynamicRecipes.Pantry do
   end
 
   # The roles that took the place of another and ask for proof.
-  defp swapped(template, roles) do
-    for {role, _} <- roles,
-        not Keyword.has_key?(template.roles, role),
-        Substitutions.guarded?(role),
-        not written?(template.id, role),
-        do: role
-  end
+  defp swapped(template, roles),
+    do: for({role, _} <- roles, swapped?(template, role), do: role)
 
   defp choose_roles(choices, requirements) do
     for {{role, _}, true} <- choices, reduce: Enum.map(choices, &elem(&1, 0)) do

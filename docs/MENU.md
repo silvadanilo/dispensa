@@ -248,9 +248,11 @@ I minuti detti contano solo se superano quelli della ricetta e finché i passagg
 
 ## Quando uno scambio è provato
 
-Le fonti sono le ricette scritte a mano di [recipes.json](../priv/recipes.json) e [ideas.json](../priv/ideas.json), elencate in [corpus.json](../priv/corpus.json) con id, revisione, permesso, dolce o salato, forme frullate e impronta di ingredienti e passaggi. Una ricetta modificata smette di contare finché qualcuno la rilegge: il test [substitutions_test.exs](../test/dispensa/substitutions_test.exs) indica la nuova impronta. Per ritirarne una si aggiunge il suo id in `withdrawn`; i pasti salvati restano come sono. I piatti di un modello, importati o votati non contano. Per una fonte esterna si scrivono nel file anche gli `ingredients`.
+Le fonti sono le ricette scritte a mano di [recipes.json](../priv/recipes.json) e [ideas.json](../priv/ideas.json), elencate in [corpus.json](../priv/corpus.json) con id, revisione, permesso, dolce o salato, forme frullate e impronta di ingredienti, dosi e passaggi. Una ricetta modificata smette di contare finché qualcuno la rilegge: il test [substitutions_test.exs](../test/dispensa/substitutions_test.exs) indica la nuova impronta. Per ritirarne una si aggiunge il suo id in `withdrawn`; i pasti salvati restano come sono. I piatti di un modello, importati o votati non contano. Per una fonte esterna si scrivono nel file anche gli `ingredients`.
 
-Uno scambio è provato se in una stessa ricetta compaiono il nuovo alimento e quelli che caratterizzano il piatto, con lo stesso dolce o salato e lo stesso uso, frullato o no. Il tofu vellutato, compatto, affumicato e alle erbe sono forme diverse. Un’altra marca della stessa forma non è uno scambio. Senza prova il motivo è **abbinamento da verificare**, e il prodotto non viene escluso da nient’altro.
+Uno scambio è provato se in una stessa ricetta compaiono il nuovo alimento e quelli che caratterizzano il piatto, con lo stesso dolce o salato e lo stesso uso, frullato o no. Dolce o salato e frullato o no li dice il piatto, non il pasto in cui si mangia. Il tofu vellutato, compatto, affumicato e alle erbe sono forme diverse; un prodotto senza categoria è una forma a sé. Un’altra marca della stessa forma non è uno scambio. Senza prova il motivo è **abbinamento da verificare**, e il prodotto non viene escluso da nient’altro.
+
+Una variante salvata con uno scambio si ricontrolla prima di tornare fra le proposte, anche se votata; i pasti già in calendario e la ricetta salvata restano. Con la variante, o con il pasto, restano conteggi, fonti e versione del corpus, e la scheda del piatto dice su quante ricette approvate si basa lo scambio.
 
 La prova si chiede:
 
