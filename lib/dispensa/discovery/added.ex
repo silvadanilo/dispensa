@@ -54,7 +54,7 @@ defmodule Dispensa.Discovery.Added do
   defp entry(food, claim, draft) do
     food =
       food
-      |> Map.merge(Map.take(draft, ~w(allergens traces off_source)))
+      |> Map.merge(Map.take(draft, ~w(allergens traces off_source storage)))
       |> Map.merge(%{"id" => draft["id"] || id(food), "linked" => true})
       |> Map.delete("manual_only")
       |> then(&if(claim, do: Map.put(&1, "vegan_claim", claim), else: &1))

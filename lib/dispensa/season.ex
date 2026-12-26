@@ -33,8 +33,9 @@ defmodule Dispensa.Season do
     {~r/asparag/iu, 4..6}
   ]
 
-  @doc "Whether the name says that it is frozen, dried, tinned or already cooked."
-  def kept?(food), do: Regex.match?(@kept, to_string(food["name"]))
+  @doc "Whether it is frozen, or the name says dried, tinned or already cooked."
+  def kept?(food),
+    do: Regex.match?(@kept, to_string(food["name"])) or Dispensa.Storage.of(food) == :frozen
 
   @doc """
   Fruit, vegetables, potatoes and avocado sold loose. They have no label, so values

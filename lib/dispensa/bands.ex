@@ -201,7 +201,7 @@ defmodule Dispensa.Bands do
           roles: roles,
           family: family(role, label),
           eligible: Ingredients.eligible?(food),
-          perishable: role in @perishable and not frozen,
+          perishable: role in @perishable and not frozen and Dispensa.Storage.of(food) != :frozen,
           piece: piece(food)
         }
     end
