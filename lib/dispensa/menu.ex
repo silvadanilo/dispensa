@@ -1520,6 +1520,7 @@ defmodule Dispensa.Menu do
       adj: 0.0,
       fam: %{p: %{}, l: %{}, v: %{}, b: %{}},
       dishes: %{},
+      variety: {0.0, 0, 0, 0, 0},
       wholes: 0,
       ccost: 0.0,
       wanted: @wanted,
@@ -1551,8 +1552,10 @@ defmodule Dispensa.Menu do
   end
 
   defp best_change(ctx, state, n, options) do
-    states = for meal <- options, meal, next = change(ctx, state, [{n, meal}]), do: next
-    Enum.min_by(states, & &1.total, fn -> nil end)
+    # Keep only the best trial state. A tie still favours the first option.
+    for meal <- options, meal, next = change(ctx, state, [{n, meal}]), reduce: nil do
+      best -> if is_nil(best) or next.total < best.total, do: next, else: best
+    end
   end
 
   # What was eaten outside the menu: a pizza, a beer.
@@ -1679,19 +1682,22 @@ defmodule Dispensa.Menu do
         end
       end)
 
-    {fam, dishes, wholes, wanted, ccost, adj} =
+    {fam, dishes, wholes, variety, wanted, ccost, adj} =
       if same do
-        {state.fam, state.dishes, state.wholes, state.wanted, state.ccost, state.adj}
+        {state.fam, state.dishes, state.wholes, state.variety, state.wanted, state.ccost,
+         state.adj}
       else
-        {fam, dishes, wholes} =
-          Enum.reduce(changes, {state.fam, state.dishes, state.wholes}, fn {n, meal}, acc ->
-            acc |> tally(Map.get(state_meals, n), n, -1) |> tally(meal, n, 1)
+        {fam, dishes, wholes, variety} =
+          Enum.reduce(changes, {state.fam, state.dishes, state.wholes, state.variety}, fn {n,
+                                                                                           meal},
+                                                                                          acc ->
+            acc |> tally(Map.get(state_meals, n), n, -1, ctx) |> tally(meal, n, 1, ctx)
           end)
 
         wanted = count_wanted(ctx, state.wanted, changes, state_meals)
 
-        {fam, dishes, wholes, wanted,
-         counts_cost(ctx, fam, dishes, wholes) + wanted_cost(ctx.quota, wanted),
+        {fam, dishes, wholes, variety, wanted,
+         counts_cost(ctx, fam, dishes, wholes, variety) + wanted_cost(ctx.quota, wanted),
          state.adj + near(changes, state_meals, meals)}
       end
 
@@ -1715,6 +1721,7 @@ defmodule Dispensa.Menu do
       adj: adj,
       fam: fam,
       dishes: dishes,
+      variety: variety,
       wholes: wholes,
       ccost: ccost,
       wanted: wanted,
@@ -1781,9 +1788,9 @@ defmodule Dispensa.Menu do
     end
   end
 
-  defp tally(acc, nil, _, _), do: acc
+  defp tally(acc, nil, _, _, _), do: acc
 
-  defp tally({fam, dishes, wholes}, meal, n, by) when rem(n, 2) == 1 do
+  defp tally({fam, dishes, wholes, variety}, meal, n, by, ctx) when rem(n, 2) == 1 do
     # Sides are counted apart: they are limited, and do not pass for variety.
     fam = %{
       p: count(fam.p, meal.p, by),
@@ -1794,12 +1801,47 @@ defmodule Dispensa.Menu do
 
     # A locked meal does not say how many recipes the new ones should be.
     wholes = if meal.whole and not Map.get(meal, :locked, false), do: wholes + by, else: wholes
-    {fam, count(dishes, {:main, if(meal.pieces, do: meal.kind, else: meal.dish)}, by), wholes}
+    key = {:main, if(meal.pieces, do: meal.kind, else: meal.dish)}
+    tally_dish(ctx, {fam, dishes, wholes, variety}, key, by)
   end
 
   # Two breads under the same cream are the same breakfast.
-  defp tally({fam, dishes, wholes}, meal, n, by),
-    do: {fam, count(dishes, {rem(n, 4), meal.kind || meal.dish}, by), wholes}
+  defp tally(acc, meal, n, by, ctx),
+    do: tally_dish(ctx, acc, {rem(n, 4), meal.kind || meal.dish}, by)
+
+  # Only the changed dish can affect its repetition penalty. Distinct counts
+  # change only when the first serving enters or the last serving leaves.
+  defp tally_dish(ctx, {fam, dishes, wholes, stats}, {slot, dish} = key, by) do
+    {repeated, breakfasts, snacks, ideas, functions} = stats
+    old = Map.get(dishes, key, 0)
+    new = old + by
+    distinct = if old == 0 or new == 0, do: by, else: 0
+    idea = match?("idea-" <> _, dish)
+    function = match?("idea-f-" <> _, dish)
+
+    penalty =
+      cond do
+        idea or is_map_key(ctx.singles, dish) ->
+          limit = if slot == :main and ctx.mirror != %{}, do: 2, else: 1
+          400.0 * (max(new - limit, 0) - max(old - limit, 0))
+
+        slot == :main ->
+          6.0 * (square(max(new - 1, 0)) - square(max(old - 1, 0)))
+
+        true ->
+          limit = if ctx.opts.variety == "bassa", do: 6, else: ctx.rules.breakfast
+          2.0 * (square(max(new - limit, 0)) - square(max(old - limit, 0)))
+      end
+
+    stats =
+      {repeated + penalty, breakfasts + if(slot == 0, do: distinct, else: 0),
+       snacks + if(slot == 2, do: distinct, else: 0),
+       ideas + if(idea and not function, do: distinct, else: 0),
+       functions + if(function, do: distinct, else: 0)}
+
+    dishes = if new == 0, do: Map.delete(dishes, key), else: Map.put(dishes, key, new)
+    {fam, dishes, wholes, stats}
+  end
 
   # ------------------------------------------------------------------ costs
 
@@ -2046,41 +2088,10 @@ defmodule Dispensa.Menu do
          if(a.b != nil and a.b == b.b, do: 1.2, else: 0.0))
   end
 
-  defp counts_cost(ctx, fam, dishes, wholes) do
+  defp counts_cost(ctx, fam, dishes, wholes, {repeated, b_count, s_count, ideas, functions}) do
     # A partial request, such as two meals to change, expects less variety.
     part = min(ctx.mains / 14, 1.0)
     rules = ctx.rules
-
-    # The same breakfast every day is dull: from the fourth time on, a week
-    # without variety on purpose excepted, another one is worth a product.
-    often = if ctx.opts.variety == "bassa", do: 6, else: rules.breakfast
-
-    once = if ctx.mirror == %{}, do: 1, else: 2
-
-    {repeated, b_count, s_count, {ideas, functions}} =
-      :maps.fold(
-        fn {slot, dish}, n, {rep, bc, sc, {is, fs}} ->
-          idea? = match?("idea-" <> _, dish)
-          function? = match?("idea-f-" <> _, dish)
-          spare = max(n - if(slot == :main, do: once, else: 1), 0)
-
-          # One precise dish comes once a week, or in one dinner that is also the next
-          # lunch, whatever votes and packs left open say.
-          again =
-            cond do
-              is_map_key(ctx.singles, dish) -> 400.0 * spare
-              idea? -> 400.0 * spare
-              slot == :main -> 6.0 * square(n - 1)
-              true -> 2.0 * square(max(n - often, 0))
-            end
-
-          # Slots as in number/1.
-          {rep + again, bc + one(slot == 0), sc + one(slot == 2),
-           {is + one(idea? and not function?), fs + one(function?)}}
-        end,
-        {0.0, 0, 0, {0, 0}},
-        dishes
-      )
 
     missing =
       if ctx.mains >= 6 do
@@ -2113,9 +2124,6 @@ defmodule Dispensa.Menu do
 
     missing + crowd + repeated
   end
-
-  defp one(true), do: 1
-  defp one(false), do: 0
 
   defp forgotten({}, _), do: 0.0
 

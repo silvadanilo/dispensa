@@ -28,7 +28,7 @@ defmodule DispensaWeb.Auth do
 
     with true <- is_nil(expires_at) or (is_integer(expires_at) and expires_at > now),
          {:ok, scope} <- verify(id, token),
-         false <- Accounts.revoked?(id) do
+         true <- Accounts.session_active?(scope, id) do
       {:ok,
        %Session{
          scope: scope,
@@ -46,17 +46,31 @@ defmodule DispensaWeb.Auth do
   def session_alive?(%Session{scope: scope, id: id, expires_at: expires_at, salt_digest: digest}) do
     now = System.system_time(:second)
 
-    now < expires_at and not Accounts.revoked?(id) and
+    now < expires_at and Accounts.session_active?(scope, id) and
       case scope do
         :home -> is_binary(digest) and Plug.Crypto.secure_compare(digest, salt_digest())
-        {:user, user_id} -> Accounts.active?(user_id)
+        {:user, _} -> true
       end
   end
 
   def session_alive?(_), do: false
 
   def on_mount(:require_kitchen, _params, session, socket) do
-    case verify_session(session) do
+    # The HTTP plug has verified this request. A socket connection, including
+    # every reconnect, always authenticates against the current database.
+    result =
+      if Phoenix.LiveView.connected?(socket) do
+        verify_session(session)
+      else
+        static =
+          Phoenix.Component.assign_new(socket, :verified_session, fn ->
+            verify_session(session)
+          end)
+
+        static.assigns.verified_session
+      end
+
+    case result do
       {:ok, %Session{scope: scope} = auth} ->
         socket =
           socket
@@ -130,7 +144,7 @@ defmodule DispensaWeb.Auth do
     else
       case Phoenix.Token.verify(Endpoint, @member_salt, token, opts) do
         {:ok, {^id, user_id}} when is_integer(user_id) and user_id > 0 ->
-          if Accounts.active?(user_id), do: {:ok, {:user, user_id}}, else: :error
+          {:ok, {:user, user_id}}
 
         _ ->
           :error

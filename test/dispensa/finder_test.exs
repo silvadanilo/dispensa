@@ -41,6 +41,20 @@ defmodule Dispensa.FinderTest do
     assert Finder.search(foods, "500 fiocchi", exact_codes: true) == [item]
   end
 
+  test "store-only updates use the public search text and return the current product" do
+    id = "alpro-cacao"
+    food = Kitchen.catalog("catalog")[id] |> Map.put("store", "Test")
+    foods = %{id => food}
+    prepared = Finder.prepare(foods)
+    assert prepared.extra == %{}
+    assert Finder.search(foods, "alpro cacao", prepared: prepared) == [food]
+    assert Finder.search(foods, "alpro cacao") == [food]
+
+    changed = put_in(foods, [id, "search_name"], "Zucchero sintetico")
+    assert Map.has_key?(Finder.prepare(changed).extra, id)
+    assert Finder.search(changed, "sintetico") == [changed[id]]
+  end
+
   test "indexed results include private overrides only in their kitchen and keep exact totals" do
     base = Kitchen.catalog("catalog")
     private = %{"id" => "mine", "name" => "Cotolette speciali", "barcode" => "00990077"}

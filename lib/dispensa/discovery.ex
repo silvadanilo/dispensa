@@ -233,10 +233,11 @@ defmodule Dispensa.Discovery do
       Map.merge(foods, personal_foods)
     else
       foods
-      |> Map.new(fn {id, food} ->
+      |> Enum.reduce(foods, fn {id, food}, acc ->
+        # Preserve the shared map branches for all unaffected products.
         case personal[food["barcode"]] do
-          nil -> {id, food}
-          other -> {id, Map.put(food, "duplicate_of", other)}
+          nil -> acc
+          other -> Map.put(acc, id, Map.put(food, "duplicate_of", other))
         end
       end)
       |> Map.merge(personal_foods)

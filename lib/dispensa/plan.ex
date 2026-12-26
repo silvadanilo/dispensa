@@ -9,7 +9,7 @@ defmodule Dispensa.Plan do
   by `Dispensa.Wellness` for the same person, derives carbohydrates and fat, and
   says what it had to correct. Nothing changes until the person accepts.
   """
-  alias Dispensa.{Bands, Costs, Menu, Product, Stores, Times, Wellness}
+  alias Dispensa.{Bands, Costs, ExclusionIndex, Menu, Product, Stores, Times, Wellness}
 
   @slots ~w(breakfast lunch snack dinner)
   @variety ~w(bassa media alta)
@@ -585,27 +585,54 @@ defmodule Dispensa.Plan do
   """
   def containing(_, words) when words in [nil, []], do: MapSet.new()
 
+  # One label, a plate or a small pantry should not load the public index.
+  def containing(foods, words) when map_size(foods) <= 32 do
+    direct(foods, Enum.map(words, &pattern(&1, "\\b")))
+  end
+
   def containing(foods, words) do
-    patterns = Enum.map(words, &pattern(&1, "\\b"))
-    {base_foods, {base_texts, base_label_only}} = base_containing()
+    queries =
+      Enum.map(words, fn word ->
+        parts = stems(word)
+        {parts, expression(parts, "\\b")}
+      end)
 
-    if foods === base_foods do
-      for {id, text} <- base_texts,
-          Enum.any?(patterns, &Regex.match?(&1, text)),
-          into: base_label_only,
-          do: id
+    {base, {index, label_only}} = base_containing()
+
+    excluded =
+      Enum.reduce(queries, label_only, fn
+        {[], pattern}, ids ->
+          MapSet.union(ids, direct(base, [pattern]))
+
+        {parts, pattern}, ids ->
+          MapSet.union(ids, ExclusionIndex.matches(index, parts, &Regex.match?(pattern, &1)))
+      end)
+
+    if foods === base do
+      excluded
     else
-      excluded =
-        for {id, food} <- foods,
-            text = cached_containing_text(id, food, base_foods, base_texts),
-            Enum.any?(patterns, &Regex.match?(&1, text)),
-            into: MapSet.new(),
-            do: id
+      present = MapSet.filter(excluded, &is_map_key(foods, &1))
+      patterns = Enum.map(queries, &elem(&1, 1))
 
-      # A vegan mark does not tell us whether a mixed recipe contains an
-      # ingredient the person explicitly avoids.
-      for {id, %{"evidence" => "label", "ingredients" => ""}} <- foods, into: excluded, do: id
+      for {id, food} <- foods,
+          not Dispensa.Catalog.same_label?(food, base[id]),
+          reduce: present do
+        ids ->
+          if matches?(food, patterns), do: MapSet.put(ids, id), else: MapSet.delete(ids, id)
+      end
     end
+  end
+
+  defp direct(foods, patterns) do
+    for {id, food} <- foods, matches?(food, patterns), into: MapSet.new(), do: id
+  end
+
+  # A vegan mark alone cannot rule out an explicitly avoided ingredient.
+  defp matches?(%{"evidence" => "label", "ingredients" => ""}, _), do: true
+
+  defp matches?(food, patterns) do
+    text = containing_text(food, Bands.info(food))
+    Enum.any?(patterns, &Regex.match?(&1, text))
   end
 
   @doc "Whether some directions mention one of the words to avoid, such as a spice that is no product."
@@ -614,12 +641,6 @@ defmodule Dispensa.Plan do
   def mentions?(texts, words) do
     text = plain(Enum.join(texts, " "))
     Enum.any?(words, &Regex.match?(pattern(&1, "\\b"), text))
-  end
-
-  defp cached_containing_text(id, food, base_foods, base_texts) do
-    if Dispensa.Catalog.same_label?(food, base_foods[id]),
-      do: Map.fetch!(base_texts, id),
-      else: containing_text(food, Bands.info(food))
   end
 
   defp containing_text(food, info) do
@@ -632,7 +653,8 @@ defmodule Dispensa.Plan do
     )
   end
 
-  defp base_containing do
+  @doc false
+  def base_containing do
     Dispensa.Kitchen.catalog_index({__MODULE__, :base_containing}, fn foods ->
       index = Bands.index(foods)
 
@@ -646,7 +668,7 @@ defmodule Dispensa.Plan do
             into: MapSet.new(),
             do: id
 
-      {texts, label_only}
+      {ExclusionIndex.build(texts), label_only}
     end)
   end
 
@@ -825,15 +847,21 @@ defmodule Dispensa.Plan do
   defp spoken(words), do: Enum.map_join(words, " o ", fn {word, _} -> "«#{word}»" end)
 
   # Singular and plural share the beginning of the word: fungo and funghi.
-  defp pattern(words, from) do
+  defp stems(words) do
+    words
+    |> plain()
+    |> String.split(~r/[^a-z0-9]+/, trim: true)
+    |> Enum.map(fn word ->
+      if byte_size(word) > 4, do: binary_part(word, 0, byte_size(word) - 1), else: word
+    end)
+  end
+
+  defp pattern(words, from), do: expression(stems(words), from)
+
+  defp expression(parts, from) do
     source =
-      words
-      |> plain()
-      |> String.split(~r/[^a-z0-9]+/, trim: true)
-      |> Enum.map_join("[^a-z0-9]+(?:[a-z]{1,4}[^a-z0-9]+)?", fn word ->
-        stem = if String.length(word) > 4, do: String.slice(word, 0..-2//1), else: word
-        Regex.escape(stem) <> "[a-z]{0,2}"
-      end)
+      parts
+      |> Enum.map_join("[^a-z0-9]+(?:[a-z]{1,4}[^a-z0-9]+)?", &(Regex.escape(&1) <> "[a-z]{0,2}"))
 
     Regex.compile!(from <> "(?:" <> source <> ")\\b")
   end

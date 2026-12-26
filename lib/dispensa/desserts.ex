@@ -8,6 +8,8 @@ defmodule Dispensa.Desserts do
   @doses [pastry: 35, chocolate: 12, dessert: 100, ice_cream: 60, cookies: 20]
   @roles ~w(pastry chocolate plant_dessert ice_cream cookies biscuit)a
 
+  def pieces, do: Keyword.keys(@doses)
+
   def requested?(foods, groups) do
     Enum.any?(groups, fn group ->
       Enum.any?(group, fn id -> foods[id] && Bands.info(foods[id]).role in @roles end)

@@ -4,7 +4,7 @@ defmodule Dispensa.Finder do
   plural, by name, brand, kind or barcode. The simplest and nearest product
   comes first.
   """
-  alias Dispensa.{Bands, Stores}
+  alias Dispensa.{Bands, Catalog, Stores}
 
   @doc "Lowercase words without accents and punctuation."
   def words(text) do
@@ -105,7 +105,10 @@ defmodule Dispensa.Finder do
       if foods === base do
         %{}
       else
-        for {id, food} <- foods, base[id] !== food, into: %{}, do: {id, entry(food)}
+        for {id, food} <- foods,
+            not Catalog.same_label?(food, base[id]),
+            into: %{},
+            do: {id, entry(food)}
       end
 
     %{foods: foods, extra: extra}
@@ -144,7 +147,7 @@ defmodule Dispensa.Finder do
               {Map.take(foods, ids), %{}}
 
             _ ->
-              changed = for {id, food} <- foods, base[id] !== food, do: id
+              changed = for {id, food} <- foods, not Catalog.same_label?(food, base[id]), do: id
               {Map.take(foods, ids ++ changed), %{}}
           end
       end
@@ -189,10 +192,9 @@ defmodule Dispensa.Finder do
   end
 
   defp cached_entry(id, food, base_foods, base_entries) do
-    case Map.fetch(base_foods, id) do
-      {:ok, ^food} -> Map.fetch!(base_entries, id)
-      _ -> entry(food)
-    end
+    if Catalog.same_label?(food, base_foods[id]),
+      do: Map.fetch!(base_entries, id),
+      else: entry(food)
   end
 
   defp base_index do

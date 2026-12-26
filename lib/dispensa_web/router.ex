@@ -73,10 +73,9 @@ defmodule DispensaWeb.Router do
   end
 
   defp require_login(conn, _opts) do
-    if DispensaWeb.Auth.valid?(get_session(conn)) do
-      conn
-    else
-      conn |> redirect(to: "/login") |> halt()
+    case DispensaWeb.Auth.verify_session(get_session(conn)) do
+      {:ok, _} = verified -> assign(conn, :verified_session, verified)
+      :error -> conn |> redirect(to: "/login") |> halt()
     end
   end
 end

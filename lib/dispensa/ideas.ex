@@ -68,11 +68,23 @@ defmodule Dispensa.Ideas do
     kitchen = kitchen(body, foods, opts)
     votes = votes(body)
 
-    book =
-      for idea <- all(), allowed?(idea, votes, body), do: {idea, fillings(idea["items"], kitchen)}
+    ideas = Enum.filter(all(), &allowed?(&1, votes, body))
+    schemes = for {_, idea} <- Schemes.all(), allowed?(idea, votes, body), do: idea
+
+    # Matching products depend on the model, roles and name filter. Portions
+    # and turns belong to the individual ingredient, even for the same model.
+    models =
+      for idea <- ideas ++ schemes,
+          item <- idea["items"],
+          c <- choices(item),
+          uniq: true,
+          do: model(c)
+
+    kitchen = Map.put(kitchen, :shelf, Map.new(models, &{&1, offered(&1, kitchen)}))
+    book = for idea <- ideas, do: {idea, fillings(idea["items"], kitchen)}
 
     recipes =
-      for {idea, fillings} <- book ++ by_function(votes, body, kitchen),
+      for {idea, fillings} <- book ++ by_function(votes, schemes, kitchen),
           items <- fillings,
           do: {idea |> recipe(items, foods) |> at_home(kitchen), votes[idea["id"]]}
 
@@ -86,21 +98,10 @@ defmodule Dispensa.Ideas do
   # a few, about different foods, among those that these shops can fill: which
   # ones changes with the menu. The dishes the person likes always come.
   @per_scheme 2
-  defp by_function(votes, body, kitchen) do
-    usable = for {_, idea} <- Schemes.all(), allowed?(idea, votes, body), do: idea
+  defp by_function(votes, usable, kitchen) do
     {liked, others} = Enum.split_with(usable, &(votes[&1["id"]] in [4, 5]))
 
-    choices =
-      for idea <- usable,
-          i <- idea["items"],
-          c <- choices(i),
-          uniq: true,
-          do: Map.delete(c, "slot")
-
-    kitchen =
-      kitchen
-      |> Map.put(:table, Pairings.table())
-      |> Map.put(:shelf, Map.new(choices, &{&1, offered(&1, kitchen)}))
+    kitchen = Map.put(kitchen, :table, Pairings.table())
 
     turns =
       others
@@ -374,22 +375,20 @@ defmodule Dispensa.Ideas do
   defp options(ingredient, kitchen) do
     several = is_list(ingredient["or"])
 
-    for choice <- choices(ingredient), o <- on_shelf(choice, kitchen) do
-      # Among vegetables equally good the turn changes with the menu.
-      turn = if several, do: :erlang.phash2({kitchen.seed, choice["id"]}), else: 0
-      # What is left of a product from elsewhere may be out of this turn.
+    for choice <- choices(ingredient),
+        turn = if(several, do: :erlang.phash2({kitchen.seed, choice["id"]}), else: 0),
+        o <- on_shelf(choice, kitchen),
+        (kitchen.stock[o.id] || 0) > 0 or
+          (not kitchen.home and not Stores.stock_only?(o.food, kitchen.stores)) do
       home = (kitchen.stock[o.id] || 0) > 0
-      %{o | turn: turn, home: home, found: home or o.food["store"] != @unknown}
+      %{o | choice: choice, turn: turn, home: home, found: home or o.food["store"] != @unknown}
     end
-    |> Enum.filter(
-      &(&1.home or (not kitchen.home and not Stores.stock_only?(&1.food, kitchen.stores)))
-    )
   end
 
-  # The same sauces and vegetables come back in many dishes written by function:
-  # their products are looked up once.
-  defp on_shelf(choice, kitchen),
-    do: get_in(kitchen, [:shelf, Map.delete(choice, "slot")]) || offered(choice, kitchen)
+  defp model(choice), do: Map.take(choice, ~w(id roles like))
+
+  defp on_shelf(choice, %{shelf: shelf}), do: Map.fetch!(shelf, model(choice))
+  defp on_shelf(choice, kitchen), do: offered(choice, kitchen)
 
   defp offered(choice, kitchen) do
     model = Bands.info(Kitchen.catalog("catalog")[choice["id"]])
