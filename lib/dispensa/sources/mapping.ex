@@ -162,7 +162,7 @@ defmodule Dispensa.Sources.Mapping do
     {"crema di riso da cucina",
      ~r/panna\s+(?:vegetale\s+)?di\s+riso|\brice\s+cream\b(?!\s+cheese)/iu},
     {"generico:panna vegetale",
-     ~r/panna\s+(?:da\s+cucina\s+)?vegetale|(?:vegan|plant(?:[- ]based)?|non[- ]?dairy|dairy[- ]free|vegetable)\s+(?:(?:cooking|heavy|single|double|pouring)\s+)?cream\b(?!\s+(?:cheese|of))/iu},
+     ~r/panna\s+(?:da\s+cucina\s+)?vegetale(?!\s+(?:da\s+cucina\s+)?(?:di\b|d['’]|a\s+base|al(?:la)?\b))|(?:vegan|plant(?:[- ]based)?|non[- ]?dairy|dairy[- ]free|vegetable)\s+(?:(?:cooking|heavy|single|double|pouring)\s+)?cream\b(?!\s+(?:cheese|of))/iu},
     {"limone", ~r/\b(?:lemons?|limon[ei])\b/iu},
     {"pasta di legumi",
      ~r/(?:chickpea|lentil|bean)\s+pasta|pasta\s+di\s+(?:ceci|lenticchie|legumi|piselli)/iu},

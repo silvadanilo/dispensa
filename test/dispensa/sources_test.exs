@@ -398,6 +398,15 @@ defmodule Dispensa.SourcesTest do
     assert status.(["banana", "bevanda di soia"], "bevanda di mandorla") == :untested
   end
 
+  test "a cream of a named base is not the one the cook picks" do
+    for line <- ["panna vegetale di cocco", "panna vegetale a base di avena"] do
+      refute Mapping.line(line) == "generico:panna vegetale"
+    end
+
+    assert Mapping.line("panna vegetale") == "generico:panna vegetale"
+    assert Mapping.line("panna vegetale di soia") == "panna vegetale"
+  end
+
   test "removing a source removes its entries" do
     registry = %{"sources" => [@source, %{"id" => "gone", "status" => "removed"}]}
     records = [%{"source" => "demo"}, %{"source" => "gone"}, %{"source" => "unknown"}]
