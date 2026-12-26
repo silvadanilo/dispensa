@@ -214,7 +214,10 @@ defmodule Dispensa.DynamicRecipes.Components do
     grain: %{
       dose: 200,
       total: 4,
-      prep: "Sgrana il cereale già cotto (%) e, se la confezione lo richiede, scaldalo."
+      prep: "Sgrana il cereale già cotto (%) e, se la confezione lo richiede, scaldalo.",
+      by_label: %{
+        "quinoa sgocciolata" => "Scola la quinoa dal liquido di governo, pesala e sgranala."
+      }
     },
     farro: %{dose: 200, prep: "Sgrana il farro già cotto con una forchetta."},
     warm_rice: %{
@@ -551,7 +554,11 @@ defmodule Dispensa.DynamicRecipes.Components do
       dose: 220,
       total: 4,
       taste: 2,
-      prep: "Apri il piatto pronto (%). Mescolalo e, se la confezione lo prevede, scaldalo."
+      prep: "Apri il piatto pronto (%). Mescolalo e, se la confezione lo prevede, scaldalo.",
+      by_label: %{
+        "lasagne al ragù vegetale" =>
+          "Scalda le lasagne al microonde seguendo le istruzioni della confezione, lasciale riposare e servi."
+      }
     },
     sandwich: %{
       dose: 150,

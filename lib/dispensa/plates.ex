@@ -502,7 +502,8 @@ defmodule Dispensa.Plates do
                 "tabulè mediterraneo",
                 "spaghetti di soia con verdure",
                 "cereali e legumi pronti",
-                "pasta pronta da scaldare"
+                "pasta pronta da scaldare",
+                "lasagne al ragù vegetale"
               ] do
     case pieces["T"] do
       nil ->
@@ -519,7 +520,9 @@ defmodule Dispensa.Plates do
           :savory_seeds,
           :olives,
           :capers
-        ] or (label == "pasta pronta da scaldare" and condiment == :grated) or
+        ] or
+          (label in ["pasta pronta da scaldare", "lasagne al ragù vegetale"] and
+             condiment == :grated) or
           (label == "spaghetti di soia con verdure" and condiment == :soy_sauce)
     end
   end

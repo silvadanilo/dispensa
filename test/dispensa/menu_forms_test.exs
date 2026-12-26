@@ -754,4 +754,33 @@ defmodule Dispensa.MenuFormsTest do
     refute c.foods["cf-8032804430471"]["salt"]
     assert c.foods["cf-7311312008220"]["manual_only"]
   end
+
+  test "retailer panels distinguish ready drinks, dry mixes and cooked foods", c do
+    for {id, role} <- [
+          {"cf-8001440137006", :beverage},
+          {"cf-5449000164124", :beverage},
+          {"cf-8000340571019", :fruit_juice},
+          {"cf-0000080682059", :vinegar},
+          {"off-8017596015631", :spice},
+          {"off-20535179", :stew_fruit},
+          {"cf-8012666053070", :slow_grain},
+          {"cf-8008703002606", :dry_soup},
+          {"cf-8008703002637", :risotto},
+          {"cf-8008481809824", :ready_meal},
+          {"off-8049033280012", :oven_meal},
+          {"off-8025916303306", :oven_potatoes},
+          {"off-8002785008402", :grain}
+        ] do
+      assert %{eligible: true, role: ^role} = Bands.info(c.foods[id]), id
+    end
+
+    quinoa = c.foods["off-8002785008402"]
+    assert quinoa["weight_basis"] == "drained"
+    assert quinoa["pack"] == 240 and quinoa["sale_pack"] == 400
+    assert quinoa["kcal"] == 42
+    assert c.foods["off-8025916303306"]["cooked_in_recipe"]
+    assert c.foods["off-8049033280012"]["cooked_in_recipe"]
+    refute Bands.info(c.foods["off-5060335632685"]).eligible
+    refute Bands.info(c.foods["cf-5410228235927"]).eligible
+  end
 end

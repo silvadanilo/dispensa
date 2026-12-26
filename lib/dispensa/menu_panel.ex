@@ -12,7 +12,7 @@ defmodule Dispensa.MenuPanel do
   @pulses ~w(ceci cece fagioli fagiolo lenticchie lenticchia piselli pisello borlotti cannellini corona rossi red kidney fave fava lupini lupino soia edamame legumi cicerchie azuki adzuki chickpeas beans lentils soja pois haricots lentilles)
   @nuts ~w(arachidi arachide mandorle mandorla noci noce nocciole nocciola anacardi anacardo pistacchi pistacchio pecan macadamia pinoli brasile cashew cashews peanuts almonds hazelnuts walnuts pistachios)
   @dried_fruits ~w(uvetta uva sultanina thompson datteri dattero fichi fico albicocche albicocca prugne prugna mirtilli cranberries cranberry goji cocco raisins dates papaya mango thompson cranberries goldberries physalis zenzero)
-  @fruit ~r/\b(?:frutta|mel[ae]|per[ae]|pesc(?:a|he)|albicocch\w*|prugn\w*|ciliegi\w*|amarin\w*|fragol\w*|fragolin\w*|lampon\w*|mirtill\w*|ribes|more|aranc\w*|anguria|melone|ananas|mang[oa]|kiwi|frutti di bosco|raspberr\w*|strawberr\w*|blueberr\w*|pomme\w*|apricot\w*|fraise\w*)\b/u
+  @fruit ~r/\b(?:frutta|limon[ei]|uv[ae]|melogran\w*|mel[ae]|per[ae]|pesc(?:a|he)|albicocch\w*|prugn\w*|ciliegi\w*|amarin\w*|fragol\w*|fragolin\w*|lampon\w*|mirtill\w*|ribes|more|aranc\w*|anguria|melone|ananas|mang[oa]|kiwi|frutti di bosco|raspberr\w*|strawberr\w*|blueberr\w*|pomme\w*|apricot\w*|fraise\w*)\b/u
   @grain ~r/\b(?:farina (?:integrale )?di (?:grano|frumento|riso|mais|avena|segale|farro)|semola|semoule|wheat flour|fiocchi di|cereal\w*|riso|frumento|avena|mais)\b/u
   @qualifiers ~w(ingredienti ingrediente ingredient ingredienten ingredients bio biologic biologico biologica biologici biologiche agricoltura biologico biologicamente coltivazione da di del della dei delle degli de du d e ed in con al a la il le i gli and et of the mix misto mista miste misti ortaggi verdure vegetali composizione alla julienne fondo insalata insalate proporzione proporzioni variabile variabili variabili red green rosso rossa rossi rosse verde verdi bianco bianca bianche bianchi giallo gialla tondo tonda riccia riccio gentile baby romana romano da taglio piccole piccolo grandi grande fresca fresche freschi fresco foglie pan di zucchero italiana italiano italiane italia piana sele i g p igp dop netto prodotto per cento g gr kg)
   @legume_qualifiers ~w(cotti cotte cotto cotta reidratati reidratate reidratato reidratata secchi secche secco secca acqua water eau sale salt sel iodato marino zucchero antiossidante antiossidanti acidificante acidificanti acido citrico ascorbico correttore acidità e cloruro calcio rassodante agente e naturale vapore lessati lessate sgocciolati sgocciolate conservante)
@@ -272,6 +272,51 @@ defmodule Dispensa.MenuPanel do
         "en:canned-foods" in tags
 
     cond do
+      e >= 300 and e <= 410 and n =~ ~r/\b(?:risi|riso)\b/u and
+        t =~ ~r/^riso\b/u and t =~ ~r/\briso.*integrale/u and
+          not (t =~ ~r/acqua|olio|zucchero|farina|riso cotto|arom[ai]/) ->
+        [slow_grain: "riso integrale"]
+
+      e >= 300 and e <= 410 and n =~ ~r/\b(?:mix di chicchi|legumi e miglio)\b/u and
+        t =~ ~r/^(?:cereali|legumi)\s*\d/u and
+        t =~ ~r/orzo|farro|miglio/u and t =~ ~r/lenticchi|piselli/u and
+          not (t =~ ~r/acqua|olio|zucchero|arom[ai]/) ->
+        if(n =~ ~r/legumi e miglio/u,
+          do: [dry_soup: "zuppa di legumi e miglio"],
+          else: [risotto: "cereali e legumi per risotto"]
+        )
+
+      e < 225 and f["weight_basis"] == "drained" and
+        n =~ ~r/\bquinoa\b.*\b(?:lessata|cotta|al naturale)\b/u and
+        t =~ ~r/\bquinoa\b/u and only?(words, ~w(acqua quinoa sale water salt eau sel)) ->
+        [grain: "quinoa sgocciolata"]
+
+      e < 100 and n =~ ~r/\bmacedonia\b/u and
+        t =~ ~r/^frutta in proporzione variabile/u and t =~ @fruit and
+          not (t =~ ~r/acqua|sciroppo|zucchero|olio|gelific|bevanda/) ->
+        [fruit: "frutta fresca"]
+
+      e < 90 and n =~ ~r/\b(?:polpa|passata|pelati|datterini)\b/u and
+        t =~ ~r/^(?:pomodor\w*|polpa di pomodor\w*)\b/u and
+          not (t =~ ~r/olio|zucchero|farina|amido|salsa|verdure|cipolla/) ->
+        [sauce: "sugo di pomodoro"]
+
+      e < 250 and n =~ ~r/\brag[uù]\b.*\bvegetale\b/u and
+        t =~ ~r/pomodor/u and t =~ ~r/proteine di (?:pisell|soia)|lenticchi|tofu/u and
+          not (n =~ ~r/lasagn|pasta pronta|pizza|raviol/) ->
+        [ready_sauce: "ragù vegetale"]
+
+      e < 340 and n =~ ~r/\blasagn\w*\b.*\brag[uù]\b.*\bvegetale\b/u and
+        category =~ ~r/gastronomia|piatti pronti/u and
+        t =~ ~r/besciamella/u and t =~ ~r/sfoglia di pasta|pasta cotta/u ->
+        [ready_meal: "lasagne al ragù vegetale"]
+
+      n =~ ~r/\b(?:spaghettata|condimento per pasta|insaporitore)\b/u and
+        t =~ ~r/^(?:cipoll\w*|aglio|peperoncin\w*|prezzemolo)\s+essiccat/u and
+        t =~ ~r/peperoncin|prezzemolo|basilico|origano/u and
+          not (t =~ ~r/olio|zucchero|farina|amido|acqua/) ->
+        [spice: "spezie"]
+
       e < 180 and
         Enum.any?(
           ~w(en:non-dairy-yogurts en:soy-milk-yogurts en:coconut-yogurts en:coconutmilk-yogurts),
@@ -823,6 +868,43 @@ defmodule Dispensa.MenuPanel do
 
   defp liquid(f, n, t, category, tags) do
     cond do
+      f["kcal"] <= 65 and f["fat"] < 2 and is_number(f["pack"]) and
+        f["pack"] >= 100 and n =~ ~r/\b(?:gatorade|powerade|energade|isotonic\w*|isotonica)\b/u and
+        t =~ ~r/^(?:acqua|water|eau)\b/u and
+        t =~
+          ~r/sali minerali|cloruro di sodio|sodio cloruro|citrato (?:di sodio|trisodico)|sodio citrato/u and
+          not (t =~ ~r/caffeina|taurina|guaran[àa]|alcool|alcol etilico|etanolo/ or
+                   n =~ ~r/polvere|concentrat|diluire|gel\b/) ->
+        [beverage: "bibita isotonica"]
+
+      f["kcal"] <= 120 and f["fat"] < 4 and is_number(f["pack"]) and
+        f["pack"] >= 100 and f["pack"] <= 3000 and
+        t =~ ~r/^(?:acqua|water|eau|frutta|succo|purea|polpa)\b/u and
+        t =~ @fruit and t =~ ~r/\b(?:succo|succhi|purea|puree|juice|jus)\b/u and
+          not (t =~
+                 ~r/aceto|vinaigre|vinegar|shrub|distillats|salsa|sale|peperon|luppolo|malto|alcool|alcol etilico|etanolo|caffeina|taurina|guaran[àa]/ or
+                   n =~
+                     ~r/sciroppo|diluire|concentrat|aromatizzante|gocce|condimento|integrator|energy|baby|detox|preparato|estratto da/) ->
+        if(t =~ ~r/^(?:frutta|succo|purea|polpa)/u,
+          do: [fruit_juice: "succo di frutta"],
+          else: [beverage: "bibita alla frutta"]
+        )
+
+      f["kcal"] <= 180 and f["fat"] < 2 and
+        t =~ ~r/^(?:aceto|vinaigre|vinegar)\b/u and
+        t =~ ~r/mosto|succo|zucchero|mostarda/u and
+          not (t =~ ~r/olio|maionese|amido|gelific/) ->
+        [vinegar: "condimento agrodolce"]
+
+      f["kcal"] < 250 and n =~ ~r/\b(?:senape|mustard|senf)\b/u and
+        t =~ ~r/semi di senape|mustard seeds|senfkörner/u and
+          t =~ ~r/aceto|vinegar|essig/u ->
+        [mustard: "senape"]
+
+      f["kcal"] < 120 and n =~ ~r/\b(?:piri piri|piri-piri|tabasco)\b/u and
+        t =~ ~r/peperoncino|chili/u and t =~ ~r/aceto|acido acetico|vinegar/u ->
+        [spice: "peperoncino piccante"]
+
       f["kcal"] < 120 and
         Enum.any?(
           ~w(en:milk-substitutes en:plant-based-milk-alternatives en:plant-based-beverages en:nut-based-drinks en:walnut-based-drinks en:soy-based-drinks),
@@ -842,7 +924,7 @@ defmodule Dispensa.MenuPanel do
       f["kcal"] >= 700 and f["fat"] >= 85 and
         n =~ ~r/\b(?:condimento|olio aromatizzato)\b/u and
         t =~ ~r/olio (?:extra vergine|extravergine|d.oliva)|huile d.olive/u and
-          t =~ ~r/tartufo|peperoncino|aroma|infuso/u ->
+          t =~ ~r/tartufo|truffe|peperoncino|aroma|arôme|infuso/u ->
         [cold_oil: "olio aromatizzato"]
 
       f["kcal"] < 100 and f["fat"] < 4 and

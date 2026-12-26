@@ -295,12 +295,18 @@ defmodule Dispensa.DiscoverTest do
 
       # Both portions of a doubled dinner are gone.
       {:ok, twice} = Kitchen.double(body, @friday, "dinner", c.recipes, true)
-      dinner = reuse(kitchen(c, twice), "dinner", %{"silken" => 130})
-      {food, qty} = lasting.(dinner)
+      preview = reuse(kitchen(c, twice), "dinner", %{"silken" => 130})
+      {food, qty} = lasting.(preview)
 
-      # This part checks stock deduction for a specific product. Other
-      # compatible brands can legitimately win the search when stock changes.
-      foods = Map.take(c.foods, ["silken" | Map.keys(items(dinner))])
+      # Isolate the ingredients of the chosen recipe so an equally valid
+      # alternative product cannot hide the shortage being tested.
+      allowed = Map.keys(items(preview))
+
+      foods =
+        Map.new(c.foods, fn {id, card} ->
+          {id, if(id in allowed, do: card, else: Map.put(card, "manual_only", true))}
+        end)
+
       c = %{c | foods: foods}
       stock = %{food => 2.5 * qty}
       items = %{"silken" => 130, food => qty}

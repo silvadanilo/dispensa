@@ -294,3 +294,37 @@ Le otto simulazioni settimanali hanno prodotto 224 pasti, con 13–14 piatti pri
 Fra le 580 esclusioni con catena associata, le cause prioritarie più frequenti sono funzione gastronomica (128), stato o resa (98), bevanda o diluizione (91), bevanda alcolica (72), condimento (67), base o cottura (39) e preparato senza formula (37).
 
 Sul codice definitivo sono passati tutti i 1.317 test Elixir (685 + 632) con database PostgreSQL isolati, i 15 test Python con fixture locali, il controllo di formattazione e `git diff --check`. Non sono state eseguite valutazioni del catalogo tramite modelli o chiamate OpenAI a pagamento.
+
+## Quarto riesame del catalogo
+
+Il 26 dicembre 2026 è stato riesaminato un campione di 25 schede fra le 580 escluse con supermercato associato, seguito dall’applicazione delle regole generali alle 21.050 schede. Le prove precedenti e quelle della revisione usano la stessa versione dei dati, con tre correzioni documentate alle schede esistenti.
+
+| Gruppo | Schede | Prima | Dopo | Recuperate |
+| --- | ---: | ---: | ---: | ---: |
+| Con supermercato associato | 8.382 | 7.802 | 7.849 | 47 |
+| Altre schede | 12.668 | 10.593 | 10.602 | 9 |
+| Totale | 21.050 | 18.395 | 18.451 | 56 |
+
+Il recupero riguarda l’8,10% delle esclusioni con catena associata e il 2,11% delle esclusioni complessive. Delle 47 prove con supermercato vincolante, 37 riguardano Carrefour, quattro Lidl, due Coop e una ciascuna Conad, Eurospin, Pam e Todis. Le 56 schede comprendono 34 prodotti del lotto Carrefour, 16 del catalogo precedente e sei del lotto nuovo. Restano 2.599 esclusioni, di cui 533 associate a una catena.
+
+Le bevande pronte con succhi o puree di frutta e le bibite isotoniche con elettroliti ricevono una funzione gastronomica quando confezione e composizione indicano una bevanda da servire. Restano applicati i controlli su alcol, stimolanti, supplementi, ingredienti animali e dati nutrizionali. La miscela secca per [zuppa di legumi e miglio](https://www.pedon.it/prodotti/legumi-e-miglio/) e quella per [risotto di cereali con semi di zucca](https://www.pedon.it/prodotti/mix-di-chicchi/) usano preparazioni differenti. Le [lasagne Golfera da 250 g](https://www.carrefour.it/p/golfera-ben-fatto-lasagne-al-ragu-vegetale-250-g/8008481809824.html) si scaldano al microonde secondo etichetta e possono essere accompagnate da verdure e tofu. La [farinata Zanini](https://www.zaninialimentare.com/prodotto/farinata-surgelata-in-teglia/) è un piatto surgelato da scaldare in forno. La trascrizione OFF delle patate Todis riportava anche istruzioni di cottura e riciclo; la lista ingredienti è stata isolata dal testo. Per la quinoa D’Amico si conservano i 42 kcal per 100 g sgocciolati e la confezione netta da 400 g, con 240 g utilizzabili, in base alla [scheda nutrizionale del rivenditore](https://www.spesasicura.com/product/details/42796?provenienza=fromReparto) e al [catalogo D’Amico, p. 47](https://naturalifood.com/wp-content/uploads/2020/01/DAMICO_catalogo_retail.pdf#page=47).
+
+| Prodotto | Supermercato | Pasto verificato | Dose |
+| --- | --- | --- | ---: |
+| Yoga Zero Multi Frutti Rossi | Carrefour | Cracker salati e bibita | 180 ml |
+| Ponti DolceAgro il Delicato | Carrefour | Insalata di legumi con vinaigrette | 6 ml |
+| Spaghettata Italiana | Eurospin | Legumi speziati su pane caldo | 1 g |
+| Erdbeeren | Lidl | Dolce lievitato con crema di yogurt e frutti di bosco | 110 g |
+| Pedon Legumi e Miglio | Carrefour | Zuppa con crostini dorati | 90 g |
+| Pedon Mix di Chicchi | Carrefour | Risotto con legumi mantecati | 100 g |
+| Golfera Lasagne al Ragù Vegetale | Carrefour | Lasagne al ragù vegetale, tofu e cavolo cappuccio | 250 g |
+| Zanini Farinata della Spezia | Coop | Farinata di ceci, tofu e cavolo cappuccio | 160 g |
+| Quinoa D’Amico | Pam | Tofu con cavolo nero, legumi cotti e quinoa sgocciolata | 240 g |
+| Patate a spicchi con buccia | Todis | Ragù di legumi con verdure miste e patate da forno | 305 g |
+| Fantasia di Risi per Insalate | Carrefour | Tofu con broccoli e riso integrale | 70 g |
+
+La verifica individuale ha generato pasti per tutte le 56 schede recuperate e rigenerato le 22 prove con descrizioni delle bibite più precise. Le altre 18.373 prove precedenti sono state ricontrollate rispetto ai ruoli e ai prodotti idonei. Per 47 recuperi è stata generata una prova con il supermercato vincolante, controllando tutti gli ingredienti. Nessun prodotto precedentemente idoneo ha perso il ruolo utilizzabile. Le otto simulazioni settimanali hanno prodotto 224 pasti, con 13–14 piatti principali diversi su 14, scostamento energetico settimanale fra 0,2% e 1,1%, massimo giornaliero fra 1,4% e 3,6% e minimo proteico giornaliero del 91% dell’obiettivo.
+
+Fra le 533 esclusioni associate a una catena, le cause prioritarie più frequenti sono funzione gastronomica (121), stato o resa (96), bevanda alcolica (72), condimento (67), bevanda o diluizione (60), preparato senza formula (36) e base o cottura (35). Ogni scheda conserva la motivazione e la possibile soluzione nel CSV di riesame.
+
+La suite Elixir ha eseguito 1.318 test in due partizioni (685 + 633). Sono emerse due asserzioni: il peso sgocciolato documentato e il riuso che poteva scegliere un alimento equivalente nel catalogo ampliato. Le due verifiche sono state corrette e ripetute con esito positivo. La suite mirata alle ricette, agli schemi e alle forme è passata (58 test) anche dopo la correzione delle istruzioni per i piatti pronti. I 15 test Python utilizzano fixture locali. Nessuna valutazione Qwen o chiamata OpenAI a pagamento è stata eseguita.

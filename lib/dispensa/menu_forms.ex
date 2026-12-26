@@ -697,6 +697,15 @@ defmodule Dispensa.MenuForms do
       n =~ ~r/(?:aglio|basilico) tritat|prezzemolo|erbe aromatiche/ ->
         [spice: "aromi da cuocere"]
 
+      e < 120 and
+          (("en:frozen-blueberries" in tags and
+              t =~ ~r/^(?:100\s*%\s*)?(?:arándanos|blueberries|heidelbeeren|mirtilli)\.?$/u) or
+             ("en:frozen-strawberries" in tags and
+                t =~ ~r/^(?:100\s*%\s*)?(?:fraises|strawberries|erdbeeren|fragole)\.?$/u) or
+             ("en:frozen-raspberries" in tags and
+                t =~ ~r/^(?:100\s*%\s*)?(?:framboises|raspberries|himbeeren|lamponi)\.?$/u)) ->
+        [stew_fruit: "frutti di bosco da cuocere"]
+
       n =~ ~r/frutt[ai](?: di)? bosco|mirtilli|lamponi|fragole|snack di frutta/ and e < 120 ->
         [stew_fruit: "frutti di bosco da cuocere"]
 
