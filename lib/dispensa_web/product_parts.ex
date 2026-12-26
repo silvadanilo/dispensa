@@ -585,6 +585,11 @@ defmodule DispensaWeb.ProductParts do
         </p>
         <p :if={@food["gluten"]}>Contiene o può contenere glutine.</p>
         <p :if={@food["nutrition_note"]} class="note">{@food["nutrition_note"]}</p>
+        <p :if={is_map(@food["limits"]) and map_size(@food["limits"]) > 0} class="muted">
+          Limiti dichiarati in etichetta: {Enum.map_join(@food["limits"], ", ", fn {k, v} ->
+            "#{k} #{v}"
+          end)}
+        </p>
         <p :if={@food["net_g"]}>
           Peso netto {fmt(@food["net_g"])} g, sgocciolato {fmt(@food["drained_g"])} g.
         </p>
