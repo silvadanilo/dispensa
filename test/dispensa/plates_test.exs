@@ -48,6 +48,27 @@ defmodule Dispensa.PlatesTest do
     assert Plates.minutes(Map.delete(food, "minutes"), info) == 15
   end
 
+  test "sweet potatoes are a base of their own, never called potatoes", %{foods: foods} do
+    info = Bands.info(foods["fr-patate-dolci"])
+    assert {info.band, info.role, info.family} == {"B", :potatoes, "patate dolci"}
+
+    recipe = plate(foods, [{"fr-patate-dolci", 300}, {"fr-spinaci", 200}, {"lenticchie", 200}])
+    text = Enum.join([recipe["name"] | recipe["steps"]], " ")
+    assert text =~ "patate dolci"
+    refute text =~ ~r/patate(?! dolci)/iu
+    # They cook slowly, and the written directions for potatoes are not theirs.
+    assert recipe["total"] == 40
+    refute Dispensa.DynamicRecipes.Templates.accepts?("padellata", :potatoes, "patate dolci")
+    assert Dispensa.DynamicRecipes.Templates.accepts?("padellata", :potatoes, "patate")
+  end
+
+  test "fresh foods without a dish are only there to be found and logged", %{foods: foods} do
+    for id <- ~w(fr-castagne fr-cipolle fr-limoni fr-lime) do
+      refute Bands.info(foods[id]).eligible
+      assert foods[id]["store"] == foods["fr-patate-dolci"]["store"]
+    end
+  end
+
   test "cutlets of a known weight are served whole", %{foods: foods} do
     food = foods["cotolette-vemondo"]
     info = Bands.info(food)

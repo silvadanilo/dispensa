@@ -66,6 +66,18 @@ defmodule Dispensa.DynamicRecipes.PantryInstructions do
   def fruit("uva"), do: "Lava l’uva e taglia a metà gli acini più grandi."
   def fruit("ananas"), do: "Sgocciola l’ananas e taglialo a pezzetti."
 
+  def fruit("ananas fresco"),
+    do: "Sbuccia l’ananas, elimina la parte centrale dura e taglia la polpa a pezzetti."
+
+  def fruit("mango"), do: "Sbuccia il mango e taglia a dadini la polpa intorno al nocciolo."
+
+  def fruit("melagrana"),
+    do: "Taglia a metà la melagrana e sgranala, senza la pellicina bianca."
+
+  def fruit("anguria"), do: "Elimina la scorza e i semi dell’anguria e tagliala a cubetti."
+  def fruit("fichi"), do: "Lava i fichi, elimina il picciolo e tagliali a spicchi."
+  def fruit("pompelmo"), do: "Sbuccia il pompelmo, elimina la parte bianca e taglialo a pezzi."
+
   def fruit(label) when label in @berries,
     do:
       "Pesa #{article(label)}. Se la frutta è surgelata, lasciala ammorbidire qualche minuto o scaldala brevemente in un pentolino."

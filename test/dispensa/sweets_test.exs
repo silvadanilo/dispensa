@@ -227,16 +227,13 @@ defmodule Dispensa.SweetsTest do
       thursday = ~D[2027-01-14]
       known = &Map.merge(c.recipes, &1["recipes"])
 
-      base =
-        composed(
-          kitchen(%{"stores" => %{"preferred" => ["Lidl", "Esselunga"], "strict" => true}}),
-          c
-        )
+      shops = %{"stores" => %{"preferred" => ["Lidl", "Esselunga"], "strict" => true}}
 
-      body =
-        for day <- 0..2, slot <- Kitchen.slots(), reduce: base do
+      begun = fn seed ->
+        for day <- 0..2, slot <- Kitchen.slots(), reduce: composed(kitchen(shops), c, seed) do
           body -> Kitchen.toggle_done(body, @week, "#{day}-#{slot}", known.(body))
         end
+      end
 
       refill = fn body ->
         body
@@ -254,7 +251,14 @@ defmodule Dispensa.SweetsTest do
         |> Enum.count(&(&1 != :familiar))
       end
 
-      assert far.(refill.(Map.put(body, "novelty", "none"))) < far.(refill.(body)) / 2
+      # One week alone says little: the count moves with every food added.
+      {none, any} =
+        for seed <- 1..3, body = begun.(seed), reduce: {0, 0} do
+          {none, any} ->
+            {none + far.(refill.(Map.put(body, "novelty", "none"))), any + far.(refill.(body))}
+        end
+
+      assert none < any / 2
     end
 
     test "the levels change how far the week goes, and not what it is worth", c do

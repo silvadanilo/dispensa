@@ -311,8 +311,12 @@ defmodule Dispensa.Bands do
       label in ["verdure miste grigliate", "verdure grigliate con patate"] ->
         "verdure miste"
 
-      label in ["cavolo nero", "cime di rapa", "cavolo cappuccio"] ->
+      label in ["cavolo nero", "cime di rapa", "sedano rapa"] ->
         label
+
+      # White or red, it goes in the same dishes.
+      label =~ ~r/^cavolo cappuccio/u ->
+        "cavolo cappuccio"
 
       label =~ ~r/^(verdure miste|piselli e carote)/u ->
         label
@@ -327,6 +331,12 @@ defmodule Dispensa.Bands do
   def family(:seasoned_vegetable, label) do
     Enum.find(~w(carciofi zucchine melanzane peperoni funghi), "verdure miste", &(label =~ &1))
   end
+
+  # Sweet: they go with other foods than the potatoes do.
+  def family(:potatoes, "patate dolci"), do: "patate dolci"
+
+  # Fresh, with its own words in the directions, and the same fruit.
+  def family(:fruit, "ananas fresco"), do: "ananas"
 
   def family(:savory_spread, label) do
     if label =~ "mango", do: "crema al curry", else: "crema salata"

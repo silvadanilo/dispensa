@@ -338,7 +338,10 @@ defmodule Dispensa.DynamicRecipes.Templates do
   def accepts?("zuppa", :nuts, nuts), do: nuts in ["mandorle", "nocciole", "noci"]
   def accepts?("pasta-tofu", :tofu, label), do: label == "tofu"
   def accepts?("pane-pomodoro", :bread, bread), do: not String.contains?(bread, "morbido")
-  def accepts?("porridge", :fruit, fruit), do: fruit not in ["uva", "ananas", "kiwi"]
+
+  def accepts?("porridge", :fruit, fruit),
+    do: fruit not in ["uva", "ananas", "ananas fresco", "kiwi", "anguria"]
+
   def accepts?("mele-calde", :fruit, fruit), do: fruit == "mela"
   def accepts?("pane-caldo", :fruit, fruit), do: fruit in ["mela", "banana", "pere"]
 
@@ -355,6 +358,8 @@ defmodule Dispensa.DynamicRecipes.Templates do
            ],
       do: label == "broccoli"
 
+  # Their directions speak of potatoes, and sweet ones want other company.
+  def accepts?(_, :potatoes, label), do: label != "patate dolci"
   def accepts?("crema-legumi", :legume, pulse), do: pulse in ["ceci", "cannellini"]
   def accepts?("french-toast", :sweet_bread, bread), do: not String.contains?(bread, "morbido")
   def accepts?(_, _, _), do: true
