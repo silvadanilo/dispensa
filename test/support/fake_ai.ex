@@ -11,18 +11,9 @@ defmodule Dispensa.FakeAi do
   comes first, `:key` the credential.
   """
   def simulate(response, opts \\ []) do
-    previous = Application.fetch_env(:dispensa, AiClient)
-
-    ExUnit.Callbacks.on_exit(fn ->
-      case previous do
-        {:ok, config} -> Application.put_env(:dispensa, AiClient, config)
-        :error -> Application.delete_env(:dispensa, AiClient)
-      end
-    end)
-
     test = self()
 
-    Application.put_env(:dispensa, AiClient,
+    Dispensa.TestOptions.put(AiClient,
       api_key: Keyword.get(opts, :key, "test"),
       transport: fn url, headers, type, payload ->
         send(test, {:request, url, headers, type, payload})

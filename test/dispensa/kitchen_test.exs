@@ -1,5 +1,5 @@
 defmodule Dispensa.KitchenTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case, async: true, group: :owner_ai
 
   alias Dispensa.{Dishes, Extras, Kitchen, Repo}
   alias Ecto.Adapters.SQL.Sandbox

@@ -1,5 +1,5 @@
 defmodule Dispensa.Imports.VisionTest do
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true, group: :owner_ai
 
   alias Dispensa.{AiAccess, AiClient, Kitchen, Repo}
   alias Dispensa.Imports.{Jpeg, Review, Scan, Vision}
@@ -20,16 +20,10 @@ defmodule Dispensa.Imports.VisionTest do
   @shelf %{lines: [%{name: "Riso", brand: "Marca Uno", count: 2, barcode: "4006381333931"}]}
 
   setup do
-    owner = Sandbox.start_owner!(Repo, shared: true)
-    previous = Application.fetch_env(:dispensa, AiClient)
+    owner = Sandbox.start_owner!(Repo, shared: false)
 
     on_exit(fn ->
       Sandbox.stop_owner(owner)
-
-      case previous do
-        {:ok, config} -> Application.put_env(:dispensa, AiClient, config)
-        :error -> Application.delete_env(:dispensa, AiClient)
-      end
     end)
 
     :ok
@@ -49,7 +43,7 @@ defmodule Dispensa.Imports.VisionTest do
   end
 
   defp mock(reply, key \\ "test") do
-    Application.put_env(:dispensa, AiClient,
+    Dispensa.TestOptions.put(AiClient,
       api_key: key,
       transport: fn url, _, _, raw ->
         send(self(), {:api, url, Jason.decode!(raw)})

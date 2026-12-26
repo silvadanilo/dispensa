@@ -1,5 +1,5 @@
 defmodule Dispensa.TrialsTest do
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true, group: :owner_ai
 
   alias Dispensa.{
     Consultation,
@@ -21,7 +21,7 @@ defmodule Dispensa.TrialsTest do
   @lunch Kitchens.plate("lunch")
 
   setup do
-    owner = Sandbox.start_owner!(Repo, shared: true)
+    owner = Sandbox.start_owner!(Repo, shared: false)
     on_exit(fn -> Sandbox.stop_owner(owner) end)
   end
 

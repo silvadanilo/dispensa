@@ -29,6 +29,11 @@ else
   config :dispensa, Dispensa.Repo,
     url: System.get_env(var, "ecto://postgres:postgres@localhost/" <> db)
 
+  if test do
+    # Each concurrent database test can reserve a connection for its lifetime.
+    config :dispensa, Dispensa.Repo, pool_size: min(max(5, System.schedulers_online() * 2), 32)
+  end
+
   config :dispensa, DispensaWeb.Endpoint,
     http: [ip: {127, 0, 0, 1}, port: String.to_integer(System.get_env("PORT", "4000"))]
 

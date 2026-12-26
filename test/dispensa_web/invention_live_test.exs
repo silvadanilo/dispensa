@@ -1,5 +1,5 @@
 defmodule DispensaWeb.InventionLiveTest do
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true, group: :owner_ai
   import Dispensa.FakeAi
   import Phoenix.ConnTest
   import Phoenix.LiveViewTest
@@ -9,7 +9,7 @@ defmodule DispensaWeb.InventionLiveTest do
   @endpoint DispensaWeb.Endpoint
 
   setup do
-    owner = Sandbox.start_owner!(Repo, shared: true)
+    owner = Sandbox.start_owner!(Repo, shared: false)
     on_exit(fn -> Sandbox.stop_owner(owner) end)
     %{conn: Kitchens.sign_in(), tomorrow: Date.add(Display.today_in_rome(), 1)}
   end

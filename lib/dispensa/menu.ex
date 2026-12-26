@@ -2216,7 +2216,7 @@ defmodule Dispensa.Menu do
   end
 
   # Tests only check the rules: they do not need the best menu.
-  defp setting(key), do: Application.get_env(:dispensa, __MODULE__, [])[key]
+  defp setting(key), do: Dispensa.RuntimeOptions.get(__MODULE__, key)
 
   defp walk(_, _, best, _, _, _, 0), do: best
 

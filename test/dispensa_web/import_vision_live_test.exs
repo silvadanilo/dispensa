@@ -1,5 +1,5 @@
 defmodule DispensaWeb.ImportVisionLiveTest do
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true, group: :owner_ai
   import Phoenix.ConnTest
   import Phoenix.LiveViewTest
 
@@ -14,16 +14,10 @@ defmodule DispensaWeb.ImportVisionLiveTest do
         )
 
   setup do
-    owner = Sandbox.start_owner!(Repo, shared: true)
-    previous = Application.fetch_env(:dispensa, AiClient)
+    owner = Sandbox.start_owner!(Repo, shared: false)
 
     on_exit(fn ->
       Sandbox.stop_owner(owner)
-
-      case previous do
-        {:ok, config} -> Application.put_env(:dispensa, AiClient, config)
-        :error -> Application.delete_env(:dispensa, AiClient)
-      end
     end)
 
     pid = self()
@@ -46,7 +40,7 @@ defmodule DispensaWeb.ImportVisionLiveTest do
        })}
     end
 
-    Application.put_env(:dispensa, AiClient, api_key: "test", transport: transport)
+    Dispensa.TestOptions.put(AiClient, api_key: "test", transport: transport)
 
     conn =
       post(build_conn(), "/login", %{"password" => Application.fetch_env!(:dispensa, :password)})

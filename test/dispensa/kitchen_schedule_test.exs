@@ -1,5 +1,5 @@
 defmodule Dispensa.KitchenScheduleTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case, async: true, group: :owner_ai
   alias Dispensa.Kitchen
 
   @week "2026-12-21"

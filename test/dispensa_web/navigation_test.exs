@@ -1,21 +1,16 @@
 defmodule DispensaWeb.NavigationTest do
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
   import Phoenix.ConnTest
   import Phoenix.LiveViewTest
 
-  alias Dispensa.{Kitchens, Repo}
-  alias Ecto.Adapters.SQL.Sandbox
+  alias Dispensa.Kitchens
   @endpoint DispensaWeb.Endpoint
   @tabs ~w(/ /spesa /registra /casa /andamento)
 
-  setup do
-    owner = Sandbox.start_owner!(Repo, shared: true)
-    on_exit(fn -> Sandbox.stop_owner(owner) end)
-    %{conn: Kitchens.sign_in()}
-  end
+  setup do: Kitchens.isolated_live()
 
-  test "every page has the same five tabs and says where it is", %{conn: conn} do
-    Kitchens.ready(:home, &Kitchens.with_menu/1)
+  test "every page has the same five tabs and says where it is", %{scope: scope, conn: conn} do
+    Kitchens.ready(scope, &Kitchens.with_menu/1)
 
     for {path, active} <- [
           {"/", "/"},
@@ -51,8 +46,8 @@ defmodule DispensaWeb.NavigationTest do
     refute has_element?(view, "nav.tabs")
   end
 
-  test "leaving asks for confirmation only while a draft is open", %{conn: conn} do
-    Kitchens.ready()
+  test "leaving asks for confirmation only while a draft is open", %{scope: scope, conn: conn} do
+    Kitchens.ready(scope)
     {:ok, view, _} = live(conn, "/importa")
     view |> form("#transcription", %{"text" => "Riso 2,00"}) |> render_change()
     assert has_element?(view, "nav.tabs a[data-confirm]")

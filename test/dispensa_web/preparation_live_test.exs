@@ -1,23 +1,17 @@
 defmodule DispensaWeb.PreparationLiveTest do
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
   import Phoenix.ConnTest
   import Phoenix.LiveViewTest
 
-  alias Dispensa.{Kitchen, Repo}
-  alias Ecto.Adapters.SQL.Sandbox
+  alias Dispensa.{Kitchen, Kitchens}
   @endpoint DispensaWeb.Endpoint
 
   setup do
-    owner = Sandbox.start_owner!(Repo, shared: true)
-    on_exit(fn -> Sandbox.stop_owner(owner) end)
-    doc = Kitchen.load(:home)
+    %{conn: conn, scope: scope} = Kitchens.isolated_live()
+    doc = Kitchen.load(scope)
     {:ok, doc} = Kitchen.save(doc, put_in(doc.body, ["stock", "piselli"], 500))
-
-    conn =
-      post(build_conn(), "/login", %{"password" => Application.fetch_env!(:dispensa, :password)})
-
-    {:ok, view, _} = live(recycle(conn), "/preparazioni")
-    %{view: view, doc: doc}
+    {:ok, view, _} = live(conn, "/preparazioni")
+    %{view: view, doc: doc, scope: scope}
   end
 
   defp preview(view) do
@@ -30,31 +24,37 @@ defmodule DispensaWeb.PreparationLiveTest do
     assert has_element?(view, "#preview", "Vellutata")
   end
 
-  test "review before saving, session isolation and reversible portion", %{view: view, doc: doc} do
+  test "review before saving, session isolation and reversible portion", %{
+    scope: scope,
+    view: view,
+    doc: doc
+  } do
     assert redirected_to(get(build_conn(), "/preparazioni")) == "/login"
     preview(view)
-    assert Kitchen.load(:home).version == doc.version
+    assert Kitchen.load(scope).version == doc.version
     render_click(view, "save")
     render_click(view, "save")
-    saved = Kitchen.load(:home)
+    saved = Kitchen.load(scope)
     [{id, food}] = Map.to_list(saved.body["foods"])
     assert food["manual_only"]
     assert saved.body["stock"] == %{"piselli" => 230, id => 350}
     assert saved.body["weeks"] == doc.body["weeks"]
-    refute Kitchen.load({:user, 99}).body["foods"][id]
+    %{scope: other_scope} = Kitchens.member()
+    refute Kitchen.load(other_scope).body["foods"][id]
     view |> form("#portion-#{id}", %{"grams" => "130"}) |> render_submit()
     assert has_element?(view, "#batch-#{id}", "Ne resterebbero 220")
-    assert Kitchen.load(:home).version == saved.version
+    assert Kitchen.load(scope).version == saved.version
     render_click(view, "withdraw", %{"id" => id})
     render_click(view, "withdraw", %{"id" => id})
-    assert Kitchen.load(:home).body["stock"][id] == 220
+    assert Kitchen.load(scope).body["stock"][id] == 220
     view |> element("button[phx-click=restore]") |> render_click()
-    assert Kitchen.load(:home).body == saved.body
+    assert Kitchen.load(scope).body == saved.body
     view |> element("button[phx-click=undo]") |> render_click()
-    assert Kitchen.load(:home).body == doc.body
+    assert Kitchen.load(scope).body == doc.body
   end
 
   test "a stale preview requires rechecking, and cannot overwrite a concurrent stock edit", %{
+    scope: scope,
     view: view,
     doc: doc
   } do
@@ -63,6 +63,6 @@ defmodule DispensaWeb.PreparationLiveTest do
     render_click(view, "save")
     refute has_element?(view, "#preview")
     assert has_element?(view, "[role=alert]", "Scorte cambiate")
-    assert Kitchen.load(:home).body == newer.body
+    assert Kitchen.load(scope).body == newer.body
   end
 end
