@@ -427,3 +427,35 @@ Sono state rigenerate 43 prove individuali, 41 nuove più due con la dose della 
 La regressione sui voti è stata corretta impedendo di riproporre un piatto composto votato una stella aggiungendo semplicemente un contorno o una guarnizione. Resta valida la preferenza positiva più specifica su un piatto modificato. La prova della pausa verifica anche la ricerca dello stesso ortaggio prima e dopo la scadenza, quando la scelta del piano settimanale dipende da altri fattori. Le otto simulazioni definitive generano 224 pasti, con 13–14 piatti principali diversi su 14, scostamento energetico settimanale fra 0,3% e 1,3%, massimo giornaliero fra 1,1% e 3,9%, minimo delle proteine giornaliere pari all'88% dell'obiettivo.
 
 La suite Elixir ha eseguito 1.321 test (685 + 636). Dopo le correzioni sono passati tutti i 685 della prima partizione e i test mirati relativi alla pausa, dopo aver verificato la sua effettiva scadenza nella ricerca del pasto. I 15 test Python con fixture locali sono passati. Nessuna valutazione Qwen o chiamata OpenAI a pagamento.
+
+## Ottavo riesame del catalogo
+
+Il 26 dicembre 2026 sono state recuperate altre 18 delle 2.359 esclusioni residue.
+
+| Gruppo | Schede | Prima | Dopo | Recuperate |
+| --- | ---: | ---: | ---: | ---: |
+| Con supermercato associato | 8.382 | 8.065 | 8.080 | 15 |
+| Altre schede | 12.668 | 10.626 | 10.629 | 3 |
+| Totale | 21.050 | 18.691 | 18.709 | 18 |
+
+I recuperi sono due del lotto Carrefour, 13 del catalogo precedente e tre del lotto nuovo. Le 15 prove con catena esclusiva riguardano Esselunga (4), Lidl (3), Carrefour (3), Coop, Crai, Conad, Despar e Tigros (una ciascuna). Restano 2.341 esclusioni, di cui 302 con catena associata. Sono 72 le bevande alcoliche con o senza un problema nutrizionale, 53 i casi con stato o resa ancora da verificare, 53 quelli con funzione gastronomica da definire, 33 i condimenti, 31 le bevande o diluizioni e 23 i preparati senza formula.
+
+Per le [patatine San Carlo 1936](https://www.carrefour.it/p/san-carlo-1936-150-g/8003130142260.html), il pannello del rivenditore conferma la composizione e la porzione da 25 g. Per il [sugo al basilico Barilla](https://agatrade.pl/en/barilla-tomato-sauce-with-basil-400-g/) il codice, la lista ingredienti e i valori coincidono con la scheda del distributore. Il [Tostarelli Boscopan](https://www.foodfactor.net/produits/8005480214406/tostarelli.php) recupera la lista italiana. Il mango fresco già preparato viene verificato tramite la [scheda del rivenditore Fresco Senso](https://www.spesaonline.unes.it/u2/Frutta-e-verdura/Frutta-fresca/Altra-frutta/Frescosenso-Mango-a-Listarelle-e-Lime-150-g/p/83769). Si traduce la denominazione delle banane essiccate e delle [patatine Limopepe](https://www.primo-prezzo.it/drogheria-alimentare/fuori-pasto-salati/ortaggi/salati-preziosi-patatina-limopepe-gr-110.html), conservando la trascrizione originale. L’olio di cocco [SPAR Natur*pur](https://www.spar.at/produktwelt/spar-natur-pur-bio-kokosoel-nativ-p2020001462278) ha la quantità di vendita e la tabella espresse in millilitri; la revisione OFF precedente e la fonte dell'unità rimangono documentate. La [salsa Kikkoman con sale ridotto](https://www.kikkoman.it/prodotti/detail/salsa-di-soia-a-fermentazione-naturale-a-tasso-ridotto-di-sale) usa ora il pannello attuale del produttore con marchio V, mantenendo quello precedentemente registrato dal rivenditore.
+
+Il caffè solubile «per latte» ha un'unica sostanza alimentare nella lista ingredienti e può essere sciolto nella bevanda vegetale. Le caramelle senza zuccheri con isomalto o maltitolo ricevono una dose di riferimento di 4 g e un massimo di 8 g nelle ricette inventate. La verifica energetica utilizza il fattore per i polioli previsto dall'allegato XIV del regolamento UE 1169/2011 senza registrare i grammi di polioli quando non sono dichiarati. Le preparazioni conservano le avvertenze del prodotto relative a un consumo eccessivo.
+
+| Prodotto | Supermercato | Pasto verificato | Dose |
+| --- | --- | --- | ---: |
+| San Carlo Patatine 1936 | Coop | Lupini e snack croccante | 25 g |
+| Barilla Sugo Basilico | Esselunga | Tempeh con verdure miste, purè e sugo al basilico | 133 g |
+| Caramelle ripiene agli agrumi | Crai | Banana e caramelle senza zucchero | 3 g |
+| Caramelle Golia alle erbe | Conad | Banana e caramelle senza zucchero | 3 g |
+| Mango pronto a listarelle | Carrefour | Frullato di mango con avena e proteine vegetali | 150 g |
+| Vemondo Dip di ceci e pomodori | Lidl | Patate al forno con tofu e salsa a parte | 13 g |
+| Esselunga Caffè solubile per latte | Esselunga | Tazza calda con biscotti | 5 g |
+| SPAR Olio di cocco | Despar | Legumi cotti e cavolo nero con pane integrale | 10 ml |
+| Kikkoman Salsa di soia con sale ridotto | Tigros | Tofu con piselli e basmati | 10 ml |
+
+Sono state rigenerate 23 prove individuali, 18 per i nuovi recuperi e cinque per sughi già utilizzabili la cui forma gastronomica è stata precisata. Le altre 18.686 prove sono state ricontrollate rispetto ai ruoli e ai prodotti idonei. Tutte le 15 prove con supermercato esclusivo sono riuscite e nessun prodotto già idoneo ha perso il ruolo. Le otto simulazioni definitive generano 224 pasti, con 13–14 piatti principali diversi su 14, scostamento energetico settimanale fra 0,0% e 0,8%, massimo giornaliero fra 0,9% e 4,3% e minimo delle proteine giornaliere pari al 90% dell'obiettivo.
+
+I quattro riesami dal quinto all'ottavo hanno recuperato complessivamente 258 prodotti, 231 con prova di catena vincolante. Il controllo di qualità della settimana usa più passi di ricerca per il catalogo ampliato, conservando le soglie nutrizionali e di prodotto acquistato.

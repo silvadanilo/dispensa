@@ -24,7 +24,9 @@ defmodule Dispensa.MenuTest do
   setup_all do: context() |> with_week()
 
   test "a week follows the plan with a short shopping list", c do
-    dishes = dishes(c, c.week)
+    # Assess nutritional quality with enough search steps for the full catalogue.
+    Dispensa.TestOptions.put(Dispensa.Menu, steps: 15_000)
+    dishes = dishes(c, compose(c, c.body))
     assert length(dishes) == 28
     goal = c.body["targets"]["kcal"]
 

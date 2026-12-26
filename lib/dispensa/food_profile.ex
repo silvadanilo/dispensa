@@ -31,6 +31,8 @@ defmodule Dispensa.FoodProfile do
     pan: {"in padella", 5, 10, 0, 3, ["padella", "spatola"], 1, 1, true, false},
     boil: {"bollire", 5, 15, 0, 3, ["pentola", "colino"], 2, 0, true, false},
     rise: {"impastare e lievitare", 18, 110, 0, 4, ["ciotola", "padella"], 1, 0, false, true},
+    rise_slow:
+      {"impastare e lievitare", 18, 140, 0, 4, ["ciotola", "padella"], 1, 0, false, true},
     hydrate: {"ammorbidire in acqua", 5, 5, 0, 2, ["ciotola"], 0, 0, true, false},
     soak:
       {"ammollo e cottura", 6, 810, 12, 4, ["ciotola", "pentola", "colino"], 1, 0, false, true}
@@ -47,7 +49,7 @@ defmodule Dispensa.FoodProfile do
   @snacks %{
     sugar: 5,
     baking_yeast: 1,
-    baking_starter: 5,
+    baking_starter: 4,
     rice_paper: 40,
     erythritol: 5,
     cinnamon: 1,
@@ -142,7 +144,10 @@ defmodule Dispensa.FoodProfile do
 
   defp method(role) do
     cond do
-      role in [:baking_yeast, :baking_starter] ->
+      role == :baking_starter ->
+        :rise_slow
+
+      role == :baking_yeast ->
         :rise
 
       role == :rice_paper ->
@@ -217,6 +222,9 @@ defmodule Dispensa.FoodProfile do
 
   defp serving(f, info) do
     cond do
+      f["roles"] == [["candy", "caramelle senza zucchero"]] ->
+        4
+
       f["roles"] == [["soluble", "concentrato per bibita"]] ->
         15
 

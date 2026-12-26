@@ -163,6 +163,9 @@ defmodule Dispensa.Invention.Checks do
     info = Bands.info(food)
 
     cond do
+      food["roles"] == [["candy", "caramelle senza zucchero"]] ->
+        %{massimo: 8}
+
       cap = Plates.salt_cap(food) ->
         %{massimo: cap}
 

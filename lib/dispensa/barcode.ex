@@ -247,10 +247,25 @@ defmodule Dispensa.Barcode do
   # vegan claim. No match alone is insufficient to admit a new product.
   # Positive evidence can qualify a sales name. It never sanitises an
   # ingredient panel, a negative claim or an unresolved vegan verdict.
-  def blocked_name?(
-        %{"archive" => true, "off_vegan_tag" => true, "name" => name, "ingredients" => panel} = f
-      )
-      when is_binary(panel) and byte_size(panel) > 0 do
+  # "Per latte" is an instruction for pure soluble coffee, not a component
+  # of the powder. The ingredient panel must identify coffee alone.
+  def blocked_name?(%{"archive" => true, "name" => name, "ingredients" => panel} = f)
+      when is_binary(name) and is_binary(panel) do
+    if name =~ ~r/^caff[eè] solubile per latte$/iu and
+         panel =~ ~r/^(?:100\s*%\s*)?caff[eè] solubile[. ]*(?:senza glutine[. ]*)?$/iu do
+      false
+    else
+      blocked_archive_name?(f)
+    end
+  end
+
+  def blocked_name?(%{"archive" => true} = food), do: blocked_archive_name?(food)
+  def blocked_name?(food), do: blocked?(food["name"])
+
+  defp blocked_archive_name?(
+         %{"archive" => true, "off_vegan_tag" => true, "name" => name, "ingredients" => panel} = f
+       )
+       when is_binary(panel) and byte_size(panel) > 0 do
     tags = f["off_categories"] || []
     name = String.downcase(name)
 
@@ -284,22 +299,22 @@ defmodule Dispensa.Barcode do
   # "Spigole" is also a bakery snack name. The exact OFF category, a
   # certified mark and a cereal-like nutrition table resolve that homonym.
   # The animal word is still screened in every actual ingredient panel.
-  def blocked_name?(%{
-        "archive" => true,
-        "off_vegan_tag" => true,
-        "vegan_mark" => mark,
-        "off_categories" => tags,
-        "name" => name,
-        "carbs" => carbs
-      })
-      when mark in ["VEGANOK", "V-Label Vegan", "The Vegan Society", "ICEA Bio Vegan"] and
-             is_number(carbs) and carbs >= 55 do
+  defp blocked_archive_name?(%{
+         "archive" => true,
+         "off_vegan_tag" => true,
+         "vegan_mark" => mark,
+         "off_categories" => tags,
+         "name" => name,
+         "carbs" => carbs
+       })
+       when mark in ["VEGANOK", "V-Label Vegan", "The Vegan Society", "ICEA Bio Vegan"] and
+              is_number(carbs) and carbs >= 55 do
     if "en:salty-snacks" in tags,
       do: blocked?(String.replace(name, ~r/^spigole\b/iu, "")),
       else: blocked?(name)
   end
 
-  def blocked_name?(%{"archive" => true, "name" => name} = food) do
+  defp blocked_archive_name?(%{"archive" => true, "name" => name} = food) do
     panel = food["ingredients"] || ""
     safe_panel = panel != "" and not Dispensa.Discovery.ArchiveRecovery.animal?(panel)
     labelled = Dispensa.MenuForms.confirmed?(food) or Dispensa.Discovery.Screen.unlisted?(food)
@@ -328,7 +343,7 @@ defmodule Dispensa.Barcode do
     end
   end
 
-  def blocked_name?(food), do: blocked?(food["name"])
+  defp blocked_archive_name?(food), do: blocked?(food["name"])
 
   def blocked?(value) when value in [nil, ""], do: false
 

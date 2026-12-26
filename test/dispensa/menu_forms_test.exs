@@ -924,4 +924,52 @@ defmodule Dispensa.MenuFormsTest do
       assert idea.recipe["steps"] != []
     end
   end
+
+  test "soluble coffee instructions and sugar-free candy panels do not create false exclusions",
+       c do
+    for id <- ~w(off-8002330025731 off-8007100050296) do
+      food = c.foods[id]
+      assert %{eligible: true, role: :soluble} = Bands.info(food)
+      refute Barcode.blocked_name?(food)
+
+      assert Barcode.blocked_name?(
+               Map.put(food, "ingredients", "Caffè solubile, latte in polvere")
+             )
+    end
+
+    for id <- ~w(off-8002895081647 off-80852773) do
+      food = c.foods[id]
+      assert %{eligible: true, role: :candy} = info = Bands.info(food)
+      assert MenuForms.polyol_candy?(food)
+      assert food["polyols"] == nil
+      assert FoodProfile.describe(food, info).portion == 4
+      assert Dispensa.Invention.Checks.portion(food) == %{massimo: 8}
+      refute MenuForms.polyol_candy?(Map.put(food, "sugars", nil))
+      assert [idea | _] = offers(c, id, "snack")
+      items = Kitchen.items(idea.meal, %{idea.recipe["id"] => idea.recipe})
+      assert items[id] in 2..8
+      assert Enum.join(idea.recipe["steps"]) =~ "polioli"
+    end
+
+    for {id, role} <- [
+          {"cf-8003130142260", :chips},
+          {"cf-8076809513456", :ready_sauce},
+          {"off-4056489658917", :dip},
+          {"off-4335619378612", :sandwich_slice},
+          {"off-4335619057555", :dried_fruit},
+          {"off-8010250315122", :fruit},
+          {"off-9100000804262", :oil},
+          {"tg-kikkoman-salsa-di-soia-con-il-43-di-sale-in-meno", :soy_sauce}
+        ] do
+      assert %{eligible: true, role: ^role} = Bands.info(c.foods[id]), id
+    end
+
+    assert c.foods["off-4335619057555"]["pack"] == 80
+    assert c.foods["off-9100000804262"]["unit"] == "ml"
+    assert c.foods["off-9100000804262"]["previous_unit"] == "g"
+
+    assert c.foods["tg-kikkoman-salsa-di-soia-con-il-43-di-sale-in-meno"]["previous_nutrition"][
+             "kcal"
+           ] == 107.0
+  end
 end

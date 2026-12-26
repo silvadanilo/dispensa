@@ -66,6 +66,10 @@ defmodule Dispensa.DynamicRecipes.PantryInstructions do
   def fruit("uva"), do: "Lava l’uva e taglia a metà gli acini più grandi."
   def fruit("ananas"), do: "Sgocciola l’ananas e taglialo a pezzetti."
 
+  def fruit("mango pronto"),
+    do:
+      "Pesa il mango già lavato e tagliato. Se la confezione include lime, spremilo sulla frutta."
+
   def fruit("frutta allo sciroppo"),
     do:
       "Pesa la frutta con il suo sciroppo nelle proporzioni della confezione, elimina eventuali noccioli e tagliala se serve."

@@ -157,6 +157,37 @@ defmodule Dispensa.MenuForms do
   # Energy attributed to fibre is absent from the simple 4/4/9 check.
   # Use only a recorded amount, never an assumed zero for a missing value.
   def resolved_macros?(f) do
+    if polyol_candy?(f), do: true, else: resolved_energy?(f)
+  end
+
+  # Other polyols contribute 2.4 kcal/g (EU 1169/2011 annex XIV).
+  # A zero-sugar candy labelled with these sweeteners can have energy
+  # compatible with that factor. Keep the printed carbohydrate total and
+  # energy; do not infer the grams of any specific polyol.
+  def polyol_candy?(
+        %{
+          "unit" => "g",
+          "kcal" => kcal,
+          "carbs" => carbs,
+          "sugars" => sugars,
+          "protein" => protein,
+          "fat" => fat
+        } = f
+      )
+      when is_number(kcal) and is_number(carbs) and carbs > 0 and carbs <= 100 and
+             sugars == 0 and protein == 0 and fat == 0 do
+    panel = String.downcase(f["ingredients"] || "")
+
+    f["name"] =~ ~r/\bcaramell[ae]\b/iu and
+      panel =~ ~r/^edulco(?:lo)?ranti/u and
+      panel =~ ~r/isomalto|maltitolo|xilitolo|sorbitolo|mannitolo/u and
+      not (panel =~ ~r/eritritolo|gomma base|chewing gum/u) and
+      abs(kcal - 2.4 * carbs) <= max(5, kcal * 0.05)
+  end
+
+  def polyol_candy?(_), do: false
+
+  defp resolved_energy?(f) do
     case f do
       %{"fiber" => fiber, "kcal" => kcal}
       when is_number(fiber) and fiber > 0 and fiber <= 100 and is_number(kcal) and kcal > 0 ->
@@ -255,6 +286,15 @@ defmodule Dispensa.MenuForms do
 
       f["pure_water"] == true ->
         [water: "acqua minerale"]
+
+      polyol_candy?(f) ->
+        [candy: "caramelle senza zucchero"]
+
+      f["unit"] == "g" and f["kcal"] < 160 and
+        n =~ ~r/\bsugo.*basilico\b/u and t =~ ~r/^polpa di pomodoro/u and
+        t =~ ~r/concentrato di pomodoro/u and t =~ ~r/cipolla/u and
+        t =~ ~r/olio/u and t =~ ~r/basilico/u ->
+        [ready_sauce: "sugo al basilico"]
 
       f["unit"] == "g" and f["kcal"] >= 300 and f["kcal"] <= 410 and
         n =~ ~r/\briso integrale\b/u and t =~ ~r/^riso ribe semigreggio/u ->

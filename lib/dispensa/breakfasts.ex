@@ -84,6 +84,7 @@ defmodule Dispensa.Breakfasts do
     ice_cream: {~w(ice_cream)a, 2},
     pastry: {~w(pastry)a, 2},
     candy: {~w(candy)a, 1},
+    polyol_candy: {[:candy], 1},
     shake: {~w(shake)a, 1}
   }
 
@@ -171,6 +172,7 @@ defmodule Dispensa.Breakfasts do
     {"snack", "gelato", 2, ice_cream: 90, fruit: 110},
     {"snack", "dolce-forno", 1, pastry: 50, fruit: 130},
     {"snack", "caramelle", 1, fruit: 150, candy: 10},
+    {"snack", "caramelle-senza-zucchero", 1, fruit: 150, polyol_candy: 4},
     {"snack", "shake", 2, drink: 250, shake: 30}
   ]
   @per_pattern 10
@@ -320,6 +322,12 @@ defmodule Dispensa.Breakfasts do
 
           :drink_concentrate ->
             Enum.filter(options, &(&1.word == "concentrato per bibita"))
+
+          :candy ->
+            Enum.reject(options, &(&1.word == "caramelle senza zucchero"))
+
+          :polyol_candy ->
+            Enum.filter(options, &(&1.word == "caramelle senza zucchero"))
 
           :sweet_cocoa ->
             Enum.filter(options, &(&1.word in ["cacao solubile", "orzo solubile al cacao"]))
@@ -1239,6 +1247,15 @@ defmodule Dispensa.Breakfasts do
   defp write("dolce-forno", p) do
     {"#{p.pastry} e #{p.fruit}",
      [PantryInstructions.fruit(p.fruit), "Servi con una porzione di #{p.pastry}.", @after_dinner]}
+  end
+
+  defp write("caramelle-senza-zucchero", p) do
+    {"#{p.fruit} e caramelle senza zucchero",
+     [
+       PantryInstructions.fruit(p.fruit),
+       "Servi una piccola porzione di caramelle senza zucchero. Rispetta le avvertenze in etichetta sui polioli.",
+       @after_dinner
+     ]}
   end
 
   defp write("caramelle", p) do

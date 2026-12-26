@@ -116,6 +116,12 @@ defmodule Dispensa.MenuPanel do
       n =~ ~r/\b(?:preparat\w*|impasto|mix per|da cuocere|polvere|concentrat\w*)\b/u ->
         []
 
+      e <= 300 and n =~ ~r/\bvegan dip with (?:chickpeas|beans|vegetables)\b/u ->
+        [dip: "crema vegetale da accompagnamento"]
+
+      e >= 60 and e <= 300 and n =~ ~r/\bvegan cold (?:cuts?|cute)\b/u ->
+        [sandwich_slice: "affettato vegetale"]
+
       n =~ ~r/\b(?:marmellat\w*|confettur\w*|marmalade|fruit spread|jam)\b/u and
         fat <= 6 and e <= 400 ->
         [jam: "confettura"]
@@ -292,6 +298,25 @@ defmodule Dispensa.MenuPanel do
         "en:canned-foods" in tags
 
     cond do
+      e < 120 and n =~ ~r/\bkiwi\b/u and t =~ ~r/^kiwi verde[. ]*$/u ->
+        [fruit: "kiwi"]
+
+      e < 120 and n =~ ~r/\bmango a (?:listarelle|fette)\b/u and
+          t =~ ~r/^(?:mango(?:[, ]+lime)?|frutta in proporzione variabile \(mango, lime\))[. ]*$/u ->
+        [fruit: "mango pronto"]
+
+      e >= 90 and e <= 300 and n =~ ~r/\bcocco e mango\b/u and
+          t =~ ~r/^cocco \d+%[, ]+mango \d+%[. ]*$/u ->
+        [fruit: "cocco e mango"]
+
+      e >= 220 and e <= 390 and n =~ ~r/\bbanan\w*\b.*essiccat/u and
+          t =~ ~r/^banane essiccate[. ]*$/u ->
+        [dried_fruit: "banane essiccate"]
+
+      e >= 330 and e <= 510 and n =~ ~r/\btostarelli\b/u and
+        t =~ ~r/^farina di grano khorasan/u and t =~ ~r/olio di girasole/u and t =~ ~r/lievito/u ->
+        [crackers: "salatini"]
+
       e >= 350 and e <= 560 and n =~ ~r/\bedamame\b/u and
         (n =~ ~r/roasted|tostat/u or t =~ ~r/^soia edamame tostata/u) and
         t =~ ~r/fagioli di soia edamame|soia edamame/u and t =~ @salted ->
@@ -1375,7 +1400,7 @@ defmodule Dispensa.MenuPanel do
 
       f["kcal"] >= 700 and f["fat"] >= 85 and
         t =~
-          ~r/^(?:olio (?:extra vergine|extravergine|di oliva|di semi di (?:girasole|mais|arachidi))|huile d.olive|extra virgin olive oil)\b/u and
+          ~r/^(?:olio (?:extra vergine|extravergine|di oliva|di semi di (?:girasole|mais|arachidi)|di cocco vergine)|huile d.olive|extra virgin olive oil)\b/u and
           not (n =~ ~r/spray|aromatizz|tartufo|piccante/) ->
         [oil: "olio"]
 
