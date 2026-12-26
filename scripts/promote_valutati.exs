@@ -110,6 +110,7 @@ case action do
 
     File.write!(path <> ".tmp", ["[\n", Enum.map_join(foods, ",\n", &Jason.encode!/1), "\n]\n"])
     File.rename!(path <> ".tmp", path)
+    Dispensa.Culinary.audit_batch!(path)
 
   "--check" ->
     true = Jason.decode!(File.read!(path)) == foods

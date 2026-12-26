@@ -1,16 +1,25 @@
 # Compare two --all runs including an optional new lot. The CSV
 # contains the first failing gate, independent overlaps and suggested work.
 defmodule MenuReport do
-  alias Dispensa.{Kitchen, MenuForms}
+  alias Dispensa.{Culinary, Kitchen, MenuForms}
   alias Dispensa.Discovery.{ArchiveRefusals, Screen}
 
   @fix %{
-    cocoa_butter:
-      {"Grasso da fondere in preparazione dolce",
-       "Aggiungere una ricetta di cioccolato o un dolce che preveda una dose di burro di cacao fuso."},
-    taco:
-      {"Guscio da farcire",
-       "Verificare il peso per pezzo e aggiungere un ripieno di legumi e ortaggi con istruzioni per scaldare i gusci."},
+    manual:
+      {"Scheda con blocco manuale esplicito",
+       "Verificare la decisione originale e le istruzioni della scheda."},
+    unrecognized:
+      {"Nessuna forma gastronomica riconosciuta",
+       "Confrontare la denominazione, la composizione e lo stato con i prodotti simili. Verificare porzione e tecnica."},
+    format:
+      {"Ruolo scartato dal controllo sul formato",
+       "Controllare la forma proposta e distinguere preparato e prodotto pronto sulla confezione."},
+    evidence:
+      {"Ruolo respinto dal confronto con le evidenze",
+       "Verificare categoria, destinazione e coerenza degli ingredienti con il ruolo proposto."},
+    unsound:
+      {"Scheda respinta dal controllo finale della forma",
+       "Controllare fonte, formato, completezza del testo e istruzioni di cottura."},
     confirmation:
       {"Identità o variante da confermare",
        "Verificare codice e variante sulla confezione prima di proporre il prodotto."},
@@ -35,103 +44,41 @@ defmodule MenuReport do
     eligibility:
       {"Forma riconosciuta ma controlli non superati",
        "Verificare fonte, formato, testo e coerenza tra nome e ingredienti prima dell’abilitazione."},
-    formula:
-      {"Preparato senza ricetta verificata",
-       "Verificare dosi di acqua e altri ingredienti, resa e tempi. Aggiungere una ricetta completa."},
-    drink:
-      {"Uso della bevanda o del liquido incerto",
-       "Distinguere bevanda pronta, estratto e concentrato. Verificare unità e diluizione."},
-    serving:
-      {"Stato o resa non identificati",
-       "Verificare se secco, cotto o in conserva e indicare peso edibile e trattamento."},
-    snack:
-      {"Formato di spuntino non identificato",
-       "Verificare porzione, dolce o salato e consumo diretto prima di abbinarlo."},
-    flavour:
-      {"Condimento da caratterizzare",
-       "Verificare se salsa, crema o aroma e stabilire una dose compatibile con il piatto."},
-    staple:
-      {"Base o tecnica di cottura incerta",
-       "Verificare formato, tempi e peso di partenza e aggiungere la relativa preparazione."},
-    label_only:
-      {"Denominazione insufficiente senza lista degli ingredienti",
-       "Cercare sull’etichetta la denominazione di vendita e le istruzioni della variante. Il solo marchio vegano non indica come usarla."},
-    supplement:
-      {"Integratore o funzione diversa da un alimento per il pasto",
-       "Controllare la destinazione d’uso. Lasciare manuale se si tratta di un integratore o di un prodotto con dosaggio specifico."},
-    chewing:
-      {"Prodotto da masticare",
-       "Mantenere manuale se gomma da masticare. Verificare che non sia una caramella prima di proporre un dessert."},
-    alternative:
-      {"Consistenza o impiego del sostituto vegetale da verificare",
-       "Verificare base e consistenza e distinguere prodotto da affettare, spalmare, fondere o cuocere."},
-    other:
-      {"Funzione gastronomica non riconosciuta",
-       "Verificare la denominazione di vendita e l’uso in etichetta. Aggiungere un sinonimo o una tecnica solo se confermati."},
     no_meal:
       {"Nessuna proposta valida",
        "Rivedere dosi, abbinamenti e disponibilità del ruolo nelle quattro occasioni."}
   }
 
-  # These hints only organise review of unrecognised products. They are
-  # never used as evidence that a food is edible, ready, or vegan.
-  defp review(f) do
-    n = String.downcase(f["name"])
-
+  # A suggested next step is not a gate. Never infer the failure from the name.
+  defp next_step(%{"name" => name} = f, :unrecognized, fallback) do
     cond do
-      f["fat"] >= 95 and n =~ ~r/cacao butter|cocoa butter|burro di cacao/ ->
-        :cocoa_butter
-
-      n =~ ~r/^taco shells?\b/ ->
-        :taco
-
       Screen.requires_cooking?(f) ->
-        :cooking
+        elem(@fix.cooking, 1)
 
-      MenuForms.classify(f) != [] ->
-        :eligibility
+      name =~ ~r/chewing|da masticare|bubble gum/iu ->
+        "Controllare la destinazione. Le gomme da masticare restano manuali."
 
-      n =~ ~r/chewing|da masticare|bubble gum|spearmint/ ->
-        :chewing
+      name =~ ~r/preparat|miscela|budino|crème|crema pasticcera|mix per|impasto/iu ->
+        "Verificare se i valori si riferiscono al preparato o al piatto finito. Documentare ingredienti aggiunti, dosi e resa."
 
-      n =~
-          ~r/integratore|brucia grassi|lassativ|energy drink|isotonic|oxyshred|inulina|energy gel/ ->
-        :supplement
+      name =~ ~r/kit|taco|fajita/iu ->
+        "Verificare dosi e pesi dei componenti del kit e gli ingredienti da aggiungere."
 
-      n =~
-          ~r/filante|vegg?arella|gondino|formagg|spalmabil|mozz[ae]|cheese|affettat|macinat[oa] veg|alternativa (al|vege)|burger|cotolett/ ->
-        :alternative
+      name =~ ~r/surgelat|fiammifero/iu ->
+        "Verificare le tecniche di cottura ammesse, eventuali grassi e resa."
 
-      n =~
-          ~r/preparat|impast|mix per|lievito|in polvere|farina|granular|addensant|powder|proteine?\\b|glutin[ei]|amido|spray|pectina|kuzu/ ->
-        :formula
+      f["unit"] == "ml" ->
+        "Verificare se pronto, da diluire o da dosare e la quantità prevista per l’uso."
 
-      f["unit"] == "ml" or n =~ ~r/caff[eè]|drink|succo|sciropp|tisan|bevanda|infuso|estratto/ ->
-        :drink
-
-      n =~
-          ~r/crema|salsa|oli[ov]|piccant|spezi|tartuf|pepe|dolcific|zenzero|burro|pat[eèé]|aroma|tabasc|spalm|zafferano|margarina|tahini|miso|cannella|curcuma|vaniglia|origano|sale |menta |basilic|paprika|mix per/ ->
-        :flavour
-
-      n =~
-          ~r/frutt|mel[ae]|mirtill|castagn|ananas|mandorl|mango|fave|ceci|legum|pisell|fagiol|verdur|ortagg|carciof|mais|cuori|insalata|pomodor|cocco|semi|secc[ho]|zucca|barbabietol|limon|mandarin|pisell|radicchio|anacard|noc[ie]|pistacchi|aranc|cilieg|cipoll|germogl|fung[oh]|olive|melanzan|carot|pomodor|fragol|fagiol|nocciol|legum|nuts?|fruit|seeds?|berry|cranberr|berries|edamam|spinac|prugn|albicocc|pesche|kaki|pere |cherry|strawberr|mandorl|kiwi/ ->
-        :serving
-
-      n =~
-          ~r/grano|pasta|riso|cereali|orzo|avena|quinoa|pane|noodle|fiocchi|pizza|lenticch|pur[eè]|soia|tofu|patat|farro|basmati|riso|r[yi]ce|bulgur|oat|lentil|grain|mais|zuppa|cous|focacc|bread|tramezz|risveglio|polent|fresell|gran[oi]|brodo|sfogli|burger|lievit|polpett|broth|soup/ ->
-        :staple
-
-      n =~
-          ~r/snack|sweet|dolc|bisc|choc|cioc|cacao|caram|liquiriz|gum\b|croccant|barrett|tort|gelat|granola|cake|wafer|fruit.tella|gomm|gelee|gummy|mint\b|patatin|tarall|crack|cookie|croissant|chips|pop ?corn|candy|toffee|puff|muffin|gomme|bites|cacao|caram|liquoric|crostat|pop |crocchi|crostin|waffle/ ->
-        :snack
-
-      f["ingredients"] in [nil, ""] ->
-        :label_only
+      f["ingredients"] in ["", nil] ->
+        "Cercare la denominazione di vendita e le istruzioni per distinguere stato, uso e porzione."
 
       true ->
-        :other
+        fallback
     end
   end
+
+  defp next_step(_, _, fallback), do: fallback
 
   defp read(path, foods, removed \\ MapSet.new()) do
     rows =
@@ -160,17 +107,10 @@ defmodule MenuReport do
   defp row(f, b, a) do
     true = b["new"] == a["new"]
     old = previous(f, b)
-    barriers = if a["dish"], do: [], else: MenuForms.barriers(f)
-
-    why =
-      cond do
-        a["dish"] -> []
-        a["eligible"] -> [:no_meal]
-        barriers == [] -> [review(f)]
-        true -> barriers
-      end
-
-    {reason, fix} = Map.get(@fix, List.first(why), {"", ""})
+    decision = if !a["dish"], do: MenuForms.decision(f)
+    why = if decision, do: Culinary.reasons(decision, a["eligible"], :failed), else: []
+    {reason, fix} = if why == [], do: {"", ""}, else: Map.fetch!(@fix, hd(why))
+    fix = next_step(f, List.first(why), fix)
 
     flags =
       for {flag, true} <- [
@@ -238,7 +178,10 @@ defmodule MenuReport do
         end,
         f["ingredients"],
         f["pack"],
-        f["weight_basis"]
+        f["weight_basis"],
+        decision && decision.stage,
+        decision && decision.route,
+        decision && Enum.join(decision.attempted, " | ")
       ]
     }
   end
@@ -256,7 +199,7 @@ defmodule MenuReport do
       IO.binwrite(out, [
         "\uFEFF",
         line(
-          ~w(catalogo prima indicatori dopo cause id ean prodotto marca negozio unita fonte evidenza note ruolo occasione piatto dose motivo soluzione commento categorie_off tag_vegano_off ingredienti formato_utilizzabile base_peso)
+          ~w(catalogo prima indicatori dopo cause id ean prodotto marca negozio unita fonte evidenza note ruolo occasione piatto dose motivo soluzione commento categorie_off tag_vegano_off ingredienti formato_utilizzabile base_peso fase percorso ruoli_tentati)
         )
       ])
 

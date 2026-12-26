@@ -204,9 +204,28 @@ def lookup(code, name=None, catalogs=(), fetch=download, index=None, offline=Fal
     return dict(ean=code, fonti=results)
 
 
+def lookup_queue(lines, catalogs=(), index=None):
+    """Only address explicit nutrition gaps, once per EAN, with local sources."""
+    seen = set()
+    for line in lines:
+        row = json.loads(line)
+        if "nutrition" not in row["reasons"] or not row.get("code"):
+            continue
+        code = row["code"]
+        if code in seen:
+            continue
+        seen.add(code)
+        try:
+            yield lookup(code, row.get("name"), catalogs, index=index, offline=True)
+        except argparse.ArgumentTypeError as error:
+            yield dict(ean=code, errore=str(error), fonti=[])
+
+
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("ean", type=barcode)
+    target = cli.add_mutually_exclusive_group(required=True)
+    target.add_argument("ean", nargs="?", type=barcode)
+    target.add_argument("--coda", type=Path, help="queue.jsonl del riesame gastronomico, solo fonti locali")
     cli.add_argument("--nome", help="Nome del prodotto se mancante o diverso in OFF")
     cli.add_argument("--catalogo", action="append", type=Path, default=[],
                      help="Export CSV del negozio, ripetibile")
@@ -214,5 +233,10 @@ if __name__ == "__main__":
     cli.add_argument("--offline", action="store_true", help="Consulta esclusivamente i dati locali")
     args = cli.parse_args()
     index = json.loads(args.indice.read_text()) if args.indice else None
-    print(json.dumps(lookup(args.ean, args.nome, args.catalogo, index=index,
-                            offline=args.offline), ensure_ascii=False, indent=2))
+    if args.coda:
+        with args.coda.open(encoding="utf-8") as lines:
+            for result in lookup_queue(lines, args.catalogo, index):
+                print(json.dumps(result, ensure_ascii=False))
+    else:
+        print(json.dumps(lookup(args.ean, args.nome, args.catalogo, index=index,
+                                offline=args.offline), ensure_ascii=False, indent=2))

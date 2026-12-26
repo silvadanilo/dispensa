@@ -93,18 +93,21 @@ defmodule Dispensa.Catalog do
 
   defp decode(bytes), do: :erlang.binary_to_term(bytes, [:safe])
 
-  defp from_json do
+  @doc "Raw shared cards and source filenames, for reproducible import diagnostics."
+  def source_cards do
     paths = [
       Application.app_dir(:dispensa, "priv/catalog.json")
       | Path.wildcard(Application.app_dir(:dispensa, "priv/products/*.json"))
     ]
 
-    storage =
-      Application.app_dir(:dispensa, "priv/storage.json") |> File.read!() |> Jason.decode!()
+    Stream.flat_map(paths, fn path ->
+      Enum.map(Jason.decode!(File.read!(path)), &{path, &1})
+    end)
+  end
 
-    for path <- paths,
-        raw <- Jason.decode!(File.read!(path)),
-        f = raw |> with_storage(storage) |> Dispensa.MenuForms.apply_to(),
+  defp from_json do
+    for {path, raw} <- source_cards(),
+        f = Dispensa.MenuForms.apply_to(raw),
         into: %{} do
       if Path.basename(path) == "catalog.json" do
         {f["id"], f}

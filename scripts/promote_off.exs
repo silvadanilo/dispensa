@@ -57,6 +57,7 @@ case opts do
 
     File.write!(path <> ".tmp", output)
     File.rename!(path <> ".tmp", path)
+    Dispensa.Culinary.audit_batch!(path)
 
   ["--check"] ->
     if Jason.decode!(File.read!(path)) != foods, do: raise("Catalogo da rigenerare")

@@ -1,4 +1,4 @@
-# MIX_ENV=test mix run --no-start scripts/verify_off.exs tmp/off-meals.jsonl [--valutati | --all | --spesaveg | --ids FILE] [--strict-store]
+# MIX_ENV=test mix run --no-start scripts/verify_off.exs tmp/off-meals.jsonl [--valutati | --all | --spesaveg | --ids FILE | --refresh PRIOR IDS] [--strict-store]
 # The same replacement request for each product. No user data, Repo or network.
 defmodule VerifyOff do
   alias Dispensa.{Bands, Breakfasts, Kitchen, Kitchens, Menu, MenuForms, Planner, Plates, Stores}
@@ -9,6 +9,20 @@ defmodule VerifyOff do
   def run([path | opts]) do
     strict_store = "--strict-store" in opts
     opts = List.delete(opts, "--strict-store")
+
+    {prior, forced, opts} =
+      case opts do
+        ["--refresh", previous, changed] when not strict_store ->
+          true = Path.expand(path) != Path.expand(previous)
+          rows = File.stream!(previous) |> Enum.map(&Jason.decode!/1)
+          true = Enum.all?(rows, &(&1["strict_store"] == nil and Map.has_key?(&1, "dish")))
+          by_id = Map.new(rows, &{&1["id"], &1})
+          true = map_size(by_id) == length(rows)
+          {by_id, MapSet.new(Jason.decode!(File.read!(changed))), ["--all"]}
+
+        _ ->
+          {nil, MapSet.new(), opts}
+      end
 
     selection =
       case opts do
@@ -102,6 +116,46 @@ defmodule VerifyOff do
         ids
       end
 
+    # Explicit incremental run only. Include dependencies, not just the
+    # product that the previous kitchen request was required to contain.
+    changed =
+      if prior do
+        true = MapSet.subset?(forced, MapSet.new(Map.keys(foods)))
+
+        for {id, code} <- ids,
+            f = foods[id],
+            i = index[id],
+            row = prior[id] || %{},
+            row["code"] != code or row["manual"] != (f["manual_only"] == true) or
+              row["eligible"] != i.eligible or row["role"] != if(i.role, do: to_string(i.role)) or
+              (i.eligible and is_nil(row["dish"])) or
+              row["extended"] != (f["menu_form"] == true),
+            into: forced,
+            do: id
+      else
+        MapSet.new()
+      end
+
+    retained =
+      if prior do
+        for {id, _} <- ids,
+            id not in changed,
+            dish = prior[id]["dish"],
+            is_number(dish["items"][id]) and dish["items"][id] > 0,
+            Enum.all?(dish["items"], fn {item, q} ->
+              item not in changed and Map.has_key?(foods, item) and
+                Planner.suggestible_food?(item, foods[item]) and is_number(q) and
+                sensible?(foods[item], q)
+            end),
+            totals = Planner.totals(foods, dish["items"]),
+            totals.kcal == dish["kcal"] and totals.protein == dish["protein"],
+            into: %{},
+            do: {id, dish}
+      else
+        %{}
+      end
+
+    if prior, do: IO.inspect(map_size(retained), label: "Prove conservate")
     IO.inspect(length(ids), label: "Schede")
     # Keep a pool of workers alive instead of copying the entire catalogue
     # and its index to a new process for each single query.
@@ -119,8 +173,16 @@ defmodule VerifyOff do
             chosen_base = if strict_store, do: store_bases[shop], else: base
 
             dish =
-              if chosen_base && Planner.suggestible_food?(id, f),
-                do: trial(chosen_base, foods, recipes, id, i, shop)
+              cond do
+                retained[id] ->
+                  retained[id]
+
+                chosen_base && Planner.suggestible_food?(id, f) ->
+                  trial(chosen_base, foods, recipes, id, i, shop)
+
+                true ->
+                  nil
+              end
 
             %{
               id: id,
@@ -133,6 +195,7 @@ defmodule VerifyOff do
               role_without_flag: if(i.eligible, do: i.role, else: Bands.info(raw).role),
               ingredients_pass: i.eligible or Dispensa.DynamicRecipes.Ingredients.eligible?(raw),
               dish: dish,
+              reused: Map.has_key?(retained, id),
               extended: f["menu_form"] == true,
               strict_store: shop
             }
@@ -259,6 +322,10 @@ defmodule VerifyOff do
     raw_chestnuts: {40, 130},
     erythritol: {2, 8},
     cinnamon: {1, 2},
+    vanilla: {1, 3},
+    soffritto: {15, 65},
+    broth: {180, 450},
+    frittata_mix: {40, 85},
     glaze: {4, 14},
     lasagne: {45, 120},
     fresh_lasagne: {80, 180},

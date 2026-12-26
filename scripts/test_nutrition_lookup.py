@@ -20,6 +20,16 @@ class LookupTest(unittest.TestCase):
         self.assertEqual(dry["dati"]["proteine"], 12)
         self.assertIn("/800/130/040/1407/", dry["fonte"])
 
+    def test_review_uses_only_local_records_for_distinct_nutrition_gaps(self):
+        rows = [dict(code="8012666009893", reasons=["nutrition", "panel"]),
+                dict(code="8012666009893", reasons=["nutrition"]),
+                dict(code="wrong", reasons=["nutrition"]),
+                dict(code="8001300401407", reasons=["panel"])]
+        results = list(n.lookup_queue(map(json.dumps, rows)))
+        self.assertEqual(len(results), 2)
+        self.assertEqual(results[0]["fonti"][0]["dati"]["kcal"], 409)
+        self.assertIn("errore", results[1])
+
     def test_exact_code(self):
         for code in ("4006381333930", "00000000", "un codice"):
             with self.assertRaises(n.argparse.ArgumentTypeError):

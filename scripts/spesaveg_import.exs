@@ -124,6 +124,7 @@ defmodule SpesaVegImport do
         Enum.map_join(rows, "", fn row -> Enum.map_join(row, ";", &escape/1) <> "\n" end)
 
     export("docs/spesaveg-mancanti.csv", report, action)
+    if action == "--write", do: Dispensa.Culinary.audit_batch!(path)
   end
 
   defp export(path, data, "--write"), do: File.write!(path, data)
