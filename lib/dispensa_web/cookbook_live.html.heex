@@ -1,0 +1,105 @@
+<.shell active="casa" flash={@flash} undo={@undo && "undo"}>
+  <header class="shop-head">
+    <h1>Ricette vere</h1>
+    <p>
+      Da siti di cucina vegana, partendo da quello che hai in casa. Le dosi le propone Dispensa.
+    </p>
+    <div class="toggle full" role="group" aria-label="Che ricette cerchi?">
+      <button
+        :for={{name, group, text} <- groups()}
+        type="button"
+        phx-click="group"
+        phx-value-name={name}
+        aria-pressed={to_string(@group == group)}
+      >
+        {text}
+      </button>
+    </div>
+    <form id="cerca-ricetta" phx-change="find" phx-submit="find" role="search">
+      <span class="search-box">
+        <input
+          type="search"
+          name="query"
+          value={@query}
+          maxlength="80"
+          autocomplete="off"
+          enterkeyhint="search"
+          placeholder="Titolo o ingrediente"
+          aria-label="Cerca una ricetta o un ingrediente"
+          phx-debounce="250"
+        />
+        <button
+          :if={@query != ""}
+          type="button"
+          class="search-clear"
+          phx-click="clear"
+          aria-label="Pulisci ricerca"
+        >
+          <.icon name="close" size={18} />
+        </button>
+      </span>
+    </form>
+  </header>
+
+  <div :if={@empty and @query == ""} class="block">
+    <p>In casa non risulta ancora niente: segna quello che hai e le ricette partono da lì.</p>
+    <.link navigate="/casa" class="secondary">Segna quello che hai in casa</.link>
+  </div>
+
+  <section
+    :for={{missing, title, rows} <- @sections}
+    id={"ricette-#{missing}"}
+    aria-label={title}
+  >
+    <h2 class="section-title plain">{title} ({length(rows)})</h2>
+    <button
+      :for={row <- Enum.take(rows, @shown[missing])}
+      type="button"
+      class="row recipe"
+      phx-click="open"
+      phx-value-id={row.recipe.id}
+    >
+      <span class="text">
+        <b>{row.recipe.title}</b>
+        <small>{row.recipe.site}</small>
+        <small :if={row.missing != []} class="buy">
+          {if match?([_], row.missing), do: "Manca", else: "Mancano"}: {Enum.join(
+            row.missing,
+            ", "
+          )}
+        </small>
+        <small :if={row.recipe.more > 0}>{to_check(row.recipe.more)}</small>
+      </span>
+      <.icon name="next" size={20} />
+    </button>
+    <div :if={length(rows) > @shown[missing]} class="pad">
+      <button type="button" class="text-btn" phx-click="more" phx-value-missing={missing}>
+        Mostra altre<span class="sr-only"> in «{title}»</span>
+      </button>
+    </div>
+  </section>
+
+  <div :if={@sections == [] and @query != ""} class="block" role="status">
+    <p>
+      Nessuna ricetta con «{String.trim(@query)}» qui. Prova un’altra parola o un altro gruppo.
+    </p>
+  </div>
+  <div :if={@sections == [] and @query == "" and !@empty} class="block">
+    <p>Con quello che hai non trovo ricette vicine. Cerca un titolo o un ingrediente.</p>
+  </div>
+
+  <p :if={@sections != []} class="block muted">
+    Aglio, cipolla, spezie e aceto non li conto: controllali sul sito della ricetta.
+  </p>
+
+  <:over>
+    <.recipe_sheet
+      :if={@sheet == "ricetta" and @open}
+      open={@open}
+      today={@today}
+      foods={@foods}
+      avoid={(@body["plan"]["avoid"] || []) != []}
+      saved={match?({:ok, _}, @open.dish) and saved?(assigns)}
+    />
+  </:over>
+</.shell>

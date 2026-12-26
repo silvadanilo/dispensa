@@ -9,7 +9,7 @@ Descrive il motore dei menù introdotto il 23 dicembre 2026. [Uso](../README.md#
 | [Plan](../lib/dispensa/plan.ex) | Il piano: energia, macro, divisione dei pasti, tempi, gusti, negozi. Traduce tutto in richieste per il motore. |
 | [Bands](../lib/dispensa/bands.ex) | Che pezzo è un prodotto: proteina, verdura, base, tocco, piatto già completo. Ruolo, nome di tutti i giorni, famiglia per gli abbinamenti, idoneità. |
 | [Plates](../lib/dispensa/plates.ex) | Le dosi di ogni pezzo, i minuti, il nome del piatto, il procedimento. |
-| [Pairings](../lib/dispensa/pairings.ex) | Che cosa sta bene con che cosa, da −3 a 3, e 90 piatti che funzionano come insieme. |
+| [Pairings](../lib/dispensa/pairings.ex) | Che cosa sta bene con che cosa, da −3 a 3, e 95 piatti che funzionano come insieme. |
 | [Ideas](../lib/dispensa/ideas.ex) | Il libro delle idee ([ideas.json](../priv/ideas.json)): piatti interi scritti a mano, riempiti con i prodotti che la persona può trovare. |
 | [Functions](../lib/dispensa/functions.ex) | Le schede: che cosa può fare ogni ruolo in un piatto (sugo, proteina saporita, verdura cotta o cruda, crema, nota croccante, base) e con quanti grammi. |
 | [Schemes](../lib/dispensa/schemes.ex) | I piatti descritti per funzione ([schemes.json](../priv/schemes.json)), combinati con gli alimenti del catalogo che stanno bene insieme. |
@@ -260,6 +260,12 @@ La prova si chiede:
 - allo scambio che **Spesa** propone da sola, per ogni cambio di forma in una ricetta, un’idea, una tecnica o un piatto inventato.
 
 Frecce ed elenco in **Spesa** mostrano il motivo accanto ai tofu non provati. I piatti composti pezzo per pezzo, le colazioni e i piatti per funzione nascono dagli abbinamenti e non sono scambi.
+
+## Ricette vere
+
+[Cookbook](../lib/dispensa/cookbook.ex) tiene le ricette dei siti e le ordina per quello che manca in casa. [Shelf](../lib/dispensa/cookbook/shelf.ex) sceglie quali prodotti valgono per un ingrediente: solo quelli semplici, mai uno condito o aromatizzato al posto di quello naturale. [Doses](../lib/dispensa/cookbook/doses.ex) prova le porzioni sensate di ogni prodotto, due prodotti alla volta, e tiene la combinazione più vicina a calorie e proteine del pasto: più energia vuol dire più pasta, più proteine vuol dire più ceci. Dove i prodotti sono poco proteici il piatto resta sotto l’obiettivo, e la scheda lo mostra. [Store](../lib/dispensa/cookbook/store.ex) conserva l’elenco nel database.
+
+Gli abbinamenti che tornano spesso in quelle ricette e che la tabella non conosceva, come avocado e mais o carote e sedano, sono stati aggiunti a [pairings.json](../priv/pairings.json) dopo una rilettura. L’effetto sui menù è piccolo, perché un piatto a pezzi ha di solito una sola verdura: su 112 pranzi e cene simulati, prima e dopo, calorie e proteine medie non cambiano e i tipi di alimento passano da 53 a 56.
 
 ## Misure
 

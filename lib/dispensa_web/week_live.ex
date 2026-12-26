@@ -265,7 +265,7 @@ defmodule DispensaWeb.WeekLive do
         {if @waiting and @meal.state == :empty, do: "In arrivo…", else: meal_text(@meal)}
       </b>
       <small :if={@meal.state == :planned and @meal.minutes} class="cooking">
-        {minutes(@meal.minutes)} min, {n(@meal.totals.kcal)} kcal
+        {if at_least?(@meal), do: "almeno "}{minutes(@meal.minutes)} min, {n(@meal.totals.kcal)} kcal
       </small>
     </span>
     """

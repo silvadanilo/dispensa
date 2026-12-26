@@ -15,7 +15,7 @@ defmodule Dispensa.Trials do
 
   No answer excludes a dish: that is what the votes are for.
   """
-  alias Dispensa.{Bands, Extras, Habits, Ideas, Invention, Kitchen, Rules}
+  alias Dispensa.{Bands, Cookbook, Extras, Habits, Ideas, Invention, Kitchen, Rules}
 
   @keep 200
   @text 200
@@ -359,6 +359,18 @@ defmodule Dispensa.Trials do
 
         Map.put(recipes, id, longer)
     end
+    |> told(body)
+  end
+
+  # Nobody wrote how long a porridge of a site takes: what the person says is all
+  # that is known, and `"told"` keeps that it is not the number of the recipe.
+  defp told(recipes, body) do
+    for {id, %{"minutes" => minutes, "steps" => steps}} <- times(body),
+        recipe = recipes[id],
+        Cookbook.real?(recipe) and is_nil(recipe["total"]) and steps in versions(recipe),
+        reduce: recipes do
+      recipes -> Map.put(recipes, id, Map.merge(recipe, %{"total" => minutes, "told" => true}))
+    end
   end
 
   # Only the seasoning of an idea changes when nothing is bought for it.
@@ -378,9 +390,11 @@ defmodule Dispensa.Trials do
       else: recipe
   end
 
+  def untimed(%{"told" => true} = recipe), do: Map.drop(recipe, ~w(total told))
   def untimed(recipe), do: recipe
 
   @doc "The minutes written in the recipe."
+  def stated(%{"told" => true}), do: nil
   def stated(recipe), do: recipe["stated"] || recipe["total"]
 
   # -------------------------------------------------------------- the origin
@@ -388,10 +402,12 @@ defmodule Dispensa.Trials do
   @doc """
   Who wrote a dish: `:book`, the recipes and the ideas written for the app; `:app`,
   a technique of the app with the products of the moment; `:ai`, invented by the
-  assistant; `:own`, put together by the person.
+  assistant; `:own`, put together by the person; `:site`, a real recipe of a site with the
+  doses of the app.
   """
   def origin(recipe) do
     cond do
+      Cookbook.real?(recipe) -> :site
       Invention.invented?(recipe) -> :ai
       recipe["mode"] == "manual" -> :own
       is_nil(recipe["template"]) -> :book

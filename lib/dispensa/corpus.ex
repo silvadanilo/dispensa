@@ -69,6 +69,43 @@ defmodule Dispensa.Corpus do
     "bevanda di mandorle" => "bevanda di mandorla"
   }
 
+  # Families that hold different foods: coconut milk and soy cream, rice flour and
+  # wheat flour. The name of the product tells them apart, by role; nil is the role
+  # of what no menu uses, and a recipe can name all the same.
+  @named %{
+    cooking_cream: [
+      {"crema di cocco", ~r/(?:crema|panna) di cocco|coconut cream/iu},
+      {"latte di cocco", ~r/latte di cocco|coconut milk/iu}
+    ],
+    flour: [
+      {"farina di avena", ~r/^farina\b.*\bavena\b(?!.*gusto)/iu},
+      {"farina di riso", ~r/^farina di riso\b/iu},
+      {"farina di grano saraceno", ~r/^farina\b.*\bsaraceno\b/iu},
+      {"farina di farro", ~r/^farina\b.*\bfarro\b/iu}
+    ],
+    meal: [{"farina di mandorle", ~r/farina di mandorl/iu}],
+    nuts: [{"farina di mandorle", ~r/farina di mandorl/iu}],
+    coconut: [{"cocco grattugiato", ~r/^cocco\b/iu}],
+    dried_fruit: [{"mirtilli rossi essiccati", ~r/^mirtill\w* ross/iu}],
+    dip: [
+      {"salsa barbecue", ~r/\b(?:barbecue|bbq)\b/iu},
+      {"guacamole", ~r/guacamole/iu}
+    ],
+    soluble: [{"caffè solubile", ~r/^caff[eèé] sol/iu}],
+    kimchi: [{"kimchi", ~r/kimchi/iu}],
+    pickled: [{"kimchi", ~r/kimchi/iu}],
+    chestnuts: [{"castagne", ~r/^castagn/iu}],
+    pastry_dough: [
+      {"pasta brisée", ~r/bris[eéè]/iu},
+      {"pasta sfoglia", ~r/^(?:pasta )?sfoglia\b/iu}
+    ],
+    nil: [
+      {"castagne", ~r/^castagne crude$/iu},
+      {"panna da montare", ~r/\bda montare\b/iu},
+      {"vino bianco", ~r/^vino bianco\b/iu}
+    ]
+  }
+
   # The other way round, looked up once for every ingredient a swap is judged on.
   @generic_of (for {generic, forms} <- @generics, form <- forms, reduce: %{} do
                  acc -> Map.update(acc, form, [generic], &[generic | &1])
@@ -133,10 +170,21 @@ defmodule Dispensa.Corpus do
   end
 
   @doc """
-  The form of a product. One that nothing classifies is a form of its own: only a
+  The form of a product: its family, or its own name where the family is broader
+  than what a recipe says. One that nothing classifies is a form of its own: only a
   recipe with that very product speaks of it.
   """
-  def form(food), do: Bands.info(food).family || "id:#{food["id"]}"
+  def form(food) do
+    info = Bands.info(food)
+    named(@named[info.role], food["name"]) || info.family || "id:#{food["id"]}"
+  end
+
+  defp named(nil, _), do: nil
+
+  defp named(names, name) do
+    name = to_string(name)
+    Enum.find_value(names, fn {form, words} -> name =~ words && form end)
+  end
 
   @doc "A corpus without some sources."
   def withdraw(corpus, ids),

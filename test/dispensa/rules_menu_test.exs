@@ -147,7 +147,9 @@ defmodule Dispensa.RulesMenuTest do
 
   test "the minutes a plate really took keep it out of a shorter meal", ctx do
     %{foods: foods, recipes: recipes} = ctx
-    body = composed(kitchen(), foods, recipes)
+    # A dish voted 5 does not come back in every draw: with this one it does.
+    seed = 5
+    body = composed(kitchen(), foods, recipes, seed)
 
     # A plate put together by the search, for a lunch with little time.
     {_, recipe, items} =
@@ -177,7 +179,7 @@ defmodule Dispensa.RulesMenuTest do
       )
 
     lunches = fn body ->
-      for {key, _, items} <- body |> composed(foods, recipes) |> dishes(recipes),
+      for {key, _, items} <- body |> composed(foods, recipes, seed) |> dishes(recipes),
           key =~ "lunch",
           do: items |> Map.keys() |> Enum.sort()
     end

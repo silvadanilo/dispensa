@@ -151,6 +151,8 @@ defmodule Dispensa.MenuTest do
 
     before =
       c.week
+      # About one draw in sixteen leaves the favourite out: this one does not.
+      |> put_in(["weeks", @week, "seed"], 1)
       |> put_in(["weeks", @week, "meals", "0-lunch", "pin"], true)
       |> Kitchen.toggle_done(@week, "0-dinner", known)
 

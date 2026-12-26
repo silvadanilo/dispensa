@@ -95,4 +95,11 @@ defmodule DispensaWeb.SettingsLiveTest do
     view |> element(".votes button[aria-pressed=true]") |> render_click()
     assert body(scope)["recipe_ratings"] == %{}
   end
+
+  test "who is invited does not see the list of the real recipes", %{conn: conn} do
+    view = open(conn)
+    refute has_element?(view, "button[phx-value-name=cookbook]")
+    render_click(view, "sheet", %{"name" => "cookbook"})
+    refute has_element?(view, "#cookbook-upload")
+  end
 end

@@ -112,6 +112,14 @@ La lista parte da oggi e arriva a quattro giorni, a sette o a domenica. Un prodo
 
 Nella scheda di un prodotto ci sono i valori, il voto e **Usa per intero**. Con la spunta, quando il prodotto entra in un piatto si finisce tutta la confezione. È spenta in partenza e non compare per prodotti personali, confezioni senza peso noto, troppo grandi o incompatibili con la dose del piatto. Per esempio, il menù usa 10 ml di salsa di soia anche se la bottiglia è da 150 ml. [Regole e limiti](docs/CUCINA_CON_LE_SCORTE.md#usa-per-intero).
 
+### Ricette vere
+
+Da **In casa** o dalle idee di un pasto in **Oggi** si apre l’elenco delle ricette dei siti ammessi: prima quelle che si fanno con quello che c’è, poi quelle a cui mancano una o due cose. La ricerca per titolo o ingrediente trova anche le altre. La scheda porta alla ricetta originale e, dove si può, propone un prodotto e i grammi per ogni ingrediente: li calcola Dispensa dalle calorie e dalle proteine del pasto, non vengono dal sito. Impasti, torte, contorni e ingredienti che non si sanno pesare restano senza dosi, con il solo link. **Mettila a cena** la mette nel pasto scelto e quello che manca compare in **Spesa**. Una ricetta salvata, o votata 4 o 5, può tornare nei menù al massimo una volta a settimana.
+
+Aglio, cipolla, spezie e aceto non sono contati, e la riga dice quanti altri ingredienti sono da controllare sul sito. I minuti sono un minimo.
+
+L’elenco è privato e non sta nel repository: contiene solo titoli, ingredienti e link. `mix dispensa.sources --cookbook FILE` lo scrive dalla cache dei siti; chi gestisce Dispensa lo carica in **Impostazioni → Elenco delle ricette vere**, dove sostituisce quello di prima. Resta nel database e lo vedono tutte le persone invitate. Senza elenco la pagina non è collegata da nessuna parte.
+
 ### Lo compro?
 
 In **Spesa → Lo compro?** inquadri il codice a barre di un prodotto davanti allo scaffale, oppure scrivi le cifre. La lettura avviene sul telefono: nessuna immagine viene salvata o inviata. Dove il browser non ha un lettore proprio, per esempio su iPhone, i codici EAN e UPC si decodificano in [scan.js](priv/static/scan.js).

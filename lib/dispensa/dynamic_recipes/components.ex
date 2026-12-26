@@ -269,7 +269,11 @@ defmodule Dispensa.DynamicRecipes.Components do
       total: 40,
       cut: true,
       prep:
-        "Lava le patate, tagliale a pezzi regolari e lessale o cuocile in forno finché sono tenere."
+        "Lava le patate, tagliale a pezzi regolari e lessale o cuocile in forno finché sono tenere.",
+      by_label: %{
+        "patate dolci" =>
+          "Lava e sbuccia le patate dolci, tagliale a cubetti regolari e lessale o cuocile in forno finché sono tenere."
+      }
     },
     rice: %{
       dose: 85,
@@ -387,19 +391,30 @@ defmodule Dispensa.DynamicRecipes.Components do
       total: 20,
       cut: true,
       times: [
+        {~r/barbabietole crude/u, 50},
+        {~r/carciofi freschi/u, 30},
+        {~r/sedano rapa/u, 25},
         {~r/melanzan|peperon|carot|cavol|fagiolini|\b(zucca|verza|cime|finocchi\w*)\b/u, 20},
         {~r/\b(zucchin\w*|funghi|champignon|asparagi|biet\w*|porri|broccoli)\b/u, 15},
         {~r/spinaci|germogli/u, 10}
       ],
       prep:
-        "Se la verdura (%) è fresca, lavala, puliscila e tagliala se serve. Cuocila in padella con poca acqua. Se è surgelata, segui le istruzioni della confezione fino a completa cottura."
+        "Se la verdura (%) è fresca, lavala, puliscila e tagliala se serve. Cuocila in padella con poca acqua. Se è surgelata, segui le istruzioni della confezione fino a completa cottura.",
+      by_label: %{
+        "barbabietole crude" =>
+          "Lava le barbabietole senza tagliarle e lessale finché una lama entra senza sforzo, circa 40 minuti. Falle intiepidire, sbucciale e tagliale a spicchi.",
+        "carciofi freschi" =>
+          "Elimina le foglie esterne, le punte e la barba interna dei carciofi. Tagliali a spicchi e cuocili in padella coperta con poca acqua finché sono teneri.",
+        "sedano rapa" =>
+          "Sbuccia il sedano rapa, taglialo a cubetti e cuocilo in padella coperta con poca acqua finché è tenero."
+      }
     },
     # Washing and slicing a whole head of cabbage is work, unlike a block of tofu.
     raw_vegetable: %{
       dose: 130,
       total: 10,
       cut: true,
-      times: [{~r/cappuccio|verza/u, 15}, {~r/cetriol/u, 6}],
+      times: [{~r/cappuccio|verza/u, 15}, {~r/cetriol|sedano|ravanell/u, 6}],
       prep: "Lava e affetta sottile la verdura (%), poi condiscila poco prima di servire."
     },
     ready_vegetable: %{
@@ -687,7 +702,13 @@ defmodule Dispensa.DynamicRecipes.Components do
       prep: "Sciogli le proteine in polvere poco alla volta, mescolando per evitare i grumi."
     },
     bar: %{dose: 50, prep: "Taglia la barretta a pezzetti."},
-    fruit: %{dose: 120, prep: "Prepara la frutta (%): lavala o sbucciala e tagliala a pezzi."},
+    fruit: %{
+      dose: 120,
+      prep: "Prepara la frutta (%): lavala o sbucciala e tagliala a pezzi.",
+      by_label: %{
+        "melagrana" => "Taglia a metà la melagrana e sgranala, senza la pellicina bianca."
+      }
+    },
     fresh_fruit: %{
       dose: 130,
       prep: "Prepara la frutta (%): lavala o sbucciala e tagliala a pezzi."

@@ -9,6 +9,79 @@ defmodule Dispensa.Sources.Mapping do
   forms of `Dispensa.Corpus.generics/0`: the cook chooses the product.
   """
 
+  # Read before the expressions below, which leave out the kinds these name: a form,
+  # its words and, where they are needed, the words of the foods that are not it.
+  @named [
+    {"crema di cocco", ~r/\bcoconut\s+cream\b/iu, ~r/whip|yogh?urt|cheese|powder|\bice\b/iu},
+    # The tin for cooking, not the drink in a carton.
+    {"latte di cocco", ~r/\bcoconut\s+milk\b|\blatte\s+di\s+cocco\b/iu,
+     ~r/condensed|evaporated|(?<!un)sweetened|carton|beverage|drink|powder|polvere|vanilla|chocolate|yogh?urt|whip|\bice\b|bevanda|\bnon[- ]?dairy\s+milk/iu},
+    {"cocco grattugiato",
+     ~r/\b(?:shredded|desiccated|flaked|grated)\b[\w\s-]*\bcoconut\b|\bcoconut\s+flakes?\b|\bcocco\s+(?:grattugiato|rap[eéè]|disidratato)|(?:scaglie|fiocchi)\s+di\s+cocco/iu,
+     ~r/(?<!un)sweetened|\bmilk|cream|\boil\b|sugar|flour|yogh?urt|chocolate|\bcacao\b/iu},
+    {"farina di mandorle", ~r/\balmond\s+(?:flour|meal)\b|\bfarina\s+di\s+mandorle/iu,
+     ~r/tortilla|cracker/iu},
+    {"farina di avena", ~r/\boats?\s+flour\b|\bfarina\s+(?:integrale\s+)?d(?:i\s+|'\s*)avena/iu,
+     nil},
+    {"farina di riso", ~r/\brice\s+flour\b|\bfarina\s+(?:integrale\s+)?di\s+riso\b/iu,
+     ~r/noodle|glutin(?:ous|oso)|\bsweet\s+rice|sticky|tortilla|paper|wrapper|cracker/iu},
+    {"farina di grano saraceno",
+     ~r/\bbuckwheat\s+flour\b|\bfarina\s+(?:integrale\s+)?di\s+(?:grano\s+)?saraceno/iu,
+     ~r/noodle/iu},
+    {"farina di farro", ~r/\bspelt\s+flour\b|\bfarina\s+(?:integrale\s+)?di\s+farro/iu, nil},
+    {"farina di mais", ~r/\bcornmeal\b|\bfarina\s+di\s+mais\b/iu, ~r/tortilla/iu},
+    # Potatoes first when either will do.
+    {"patate",
+     ~r/\b(?:russet|yukon|gold|white|red|yellow|regular)(?:\s+potato(?:es)?)?\s+(?:or|and)\s+sweet\s+potato/iu,
+     nil},
+    {"patate dolci",
+     ~r/\bsweet\s+potato(?:es)?\b|\bpatat[ae]\s+(?:dolc[ei]|american[ae])|\bbatat[ae]\b/iu,
+     ~r/fries|wedges|noodle|vermicelli|starch|chips?\b|flour|glass|leaves|bread|\bfor\s+(?:the\s+)?sweet|serving|gnocchi|vine/iu},
+    {"grattugiato vegetale",
+     ~r/\b(?:vegan|plant[- ]based|dairy[- ]free)\s+(?:grated\s+)?parm(?:esan)?\b|\bgrattugiato\s+(?:di\s+)?veg|\b(?:formaggio|parmigiano)\s+(?:grattugiato\s+)?veg\w+\s+grattugiat|formaggio\s+grattugiato\s+veg/iu,
+     nil},
+    {"filante vegetale",
+     ~r/\bvegan\s+(?:shredded\s+)?mozzarella|mozzarell[ae][- ](?:style\s+vegan|veg\w+)|(?:shredded|grated)\s+vegan\s+mozzarella|formaggio\s+veg\w+\s+filante|(?:shredded|slices)\s+vegan\s+cheese|vegan\s+(?:shredded\s+cheese|cheese\s+(?:shreds|slices))/iu,
+     ~r/sauce|parmesan/iu},
+    {"panna da montare",
+     ~r/\bpanna\s+(?:vegetale\s+)?(?:da\s+montare|montata)|\b(?:vegan|non[- ]?dairy|dairy[- ]free|plant[- ]based)\s+whipp(?:ed|ing)\s+cream\b/iu,
+     ~r/coconut|cocco|\briso\b|gelato|ice\s+cream|topping/iu},
+    {"germogli", ~r/\bbean\s*sprouts\b|\bgermogli\s+di\s+soia/iu, nil},
+    {"ketchup", ~r/\bketchup\b/iu, nil},
+    {"salsa barbecue", ~r/\b(?:bbq|barbe(?:cue|que))[\s-]*sauce\b|\bsalsa\s+(?:barbecue|bbq)\b/iu,
+     nil},
+    {"guacamole", ~r/\bguacamole\b/iu, ~r/dressing/iu},
+    {"kimchi", ~r/\bkimchi\b/iu, ~r/juice|brine|sauce/iu},
+    {"pesto rosso", ~r/\bpesto\s+rosso\b|\bred\s+pesto\b/iu, nil},
+    {"pesto verde",
+     ~r/\b(?:basil|green)\s+pesto\b|\bpesto\s+(?:vegano\s+)?(?:al|di)\s+(?:basilico|pistacch)/iu,
+     nil},
+    {"vino bianco", ~r/\bwhite\s+wine\b|\bvino\s+bianco\b/iu, nil},
+    {"caffè solubile",
+     ~r/\binstant\s+(?:ground\s+)?(?:espresso|coffee)|\bespresso\s+powder|\bcaff[eè]\s+(?:\w+\s+)?solubile/iu,
+     nil},
+    {"caffè",
+     ~r/\bespresso\b|\b(?:brewed|strong|hot|cooled|ground)\s+coffee\b|^\W*coffee\W*$|(?<!da\s)\bcaff[eè](?!\w)/iu,
+     ~r/beans?\b|chicchi|liqu|chocolate|syrup|\bmilk\b|cream\b|yogh?urt|\borzo\b|frosting|gelato/iu},
+    {"mirtilli rossi essiccati",
+     ~r/\bdried\s+(?:sweetened\s+)?cranberr|\bmirtilli\s+rossi\s+(?:essiccati|secchi|disidratati)/iu,
+     nil},
+    {"anacardi", ~r/\bgranella\s+di\s+anacardi/iu, nil},
+    {"generico:frutta secca", ~r/\bgranella\s+di\s+frutta\s+secca/iu, nil},
+    {"frutta secca", ~r/\bgranella\s+di\s+(?:mandorl|nocciol|pistacch|noci\b)/iu, nil},
+    {"sciroppo di riso", ~r/\brice\s+syrup\b|\b(?:malto|sciroppo)\s+di\s+riso\b/iu, nil},
+    {"pasta sfoglia", ~r/\bpuff\s+pastry\b|\bpasta\s+sfoglia\b/iu, nil},
+    {"pasta brisée", ~r/\bpasta\s+bris[eéè]/iu, nil},
+    {"limone",
+     ~r/\bjuice\s+(?:of|from)\s+(?:[^\w\s]*\s*\w*\s+){0,3}lemons?\b|\bsucco\s+di\s+(?:\w+\s+){1,3}limon[ei]\b/iu,
+     ~r/\blimes?\b/iu},
+    {"succo di mela", ~r/\bapple\s+juice\b|\bsucco\s+di\s+mel[ae]\b/iu, ~r/pineapple/iu},
+    {"succo di arancia", ~r/\bsucco\s+d(?:i\s+(?:\w+\s+){0,2}|'\s*)aranc/iu, nil},
+    {"biscotti",
+     ~r/^\W*(?:di\s+)?(?:biscotti|frollini)(?:\W+(?:secchi|vegan\w*|veg|a\s+scelta|da\s+sbriciolare|senza\s+glutine))*\W*$/iu,
+     nil}
+  ]
+
   # Read before the forms: foods that carry the name of another one.
   @not_a_form ~r/\b(
     coconut\s+(?:milk|cream|yogurt|oil\s+spray) |
@@ -28,18 +101,19 @@ defmodule Dispensa.Sources.Mapping do
     (?:almond|oat|cashew|rice|hemp|pea|hazelnut)(?:[\s-]+milk)?\s+yogh?urt |
     yogurt\s+(?:vegetale\s+)?(?:(?:di|a\s+base\s+di)\s+|d['’]\s*)(?:cocco|mandorl\w*|avena|anacardi|riso) | malto | crema\s+(?:spalmabile|d[i']\s*(?:cacao|nocciol\w*)|al\s+cacao) | (?:chocolate|hazelnut)\s+spread |
     butter(?<!vegan\sbutter)(?<!based\sbutter)(?<!dairy.free\sbutter)(?<!non.dairy\sbutter)(?<!peanut\sbutter)(?<!almond\sbutter)(?<!cashew\sbutter)(?<!\bnut\sbutter)(?<!\bseed\sbutter)(?<!hazelnut\sbutter)(?!\s+(?:beans?|lettuce)) |
-    burro(?!\s+(?:vegetale|(?:di\s+)?(?:arachidi|mandorl|anacardi|nocciol|frutta\s+secca))) | cocoa\s+butter |
+    burro(?!\s+(?:vegetale|(?:d[i']\s*)?(?:arachidi|mandorl|anacardi|nocciol|frutta\s+secca))) | cocoa\s+butter |
     sweet\s+potato(?:es)? | patat[ae]\s+(?:dolc[ei]|american[ae]) | white\s+chocolate |
     cioccolato\s+bianco | rice\s+paper | carta\s+di\s+riso | butternut | lemongrass |
     (?:cashew|hemp|flax|quinoa)\s+milk | (?<!maple\s)(?<!agave\s)syrup |
-    sciroppo(?!\s+(?:d[\W_]*)?(?:acero|agave)) |
+    sciroppo(?!\s+(?:d[i\W_]*)?(?:acero|agave)) |
     juice(?<!lemon\sjuice)(?<!orange\sjuice)(?<!lime\sjuice) | succo(?!\s+(?:di\s+)?(?:mezz[oa]\s+)?(?:limone|arancia)) | ketchup | (?<!brussels\s)(?<!brussel\s)sprouts | germogli |
     vanilla\s+beans? | coffee\s+beans? | cream\s+cheese | pesto | frozen\s+dessert | cashew\s+sauce |
     pasta\s+(?:sfoglia|frolla|brise|bris[èé]|fillo|phyllo|madre) | tortilla\s+chips | mirtilli\s+rossi |
     (?:chocolate|cioccolato)[\w\s-]*(?:cookies|biscott\w*) | black\s+bean[\w\s]*sauce |
     beet(?:\s*root)?\s+powder | barbabietol\w+\s+in\s+polvere | chocolate\s+hazelnut |
     chutney | fette\s+biscottate | arance\s+candite | candied\s+orange | crema\s+(?:al|alla|di)\s+(?:nocciol|pistacch)\w* |
-    panna\s+(?:vegetale\s+)?d[i']\s*(?:avena|mandorl\w*) | cheese | formaggio | mozzarella | sausage | salsiccia
+    panna\s+(?:vegetale\s+)?d[i']\s*(?:avena|mandorl\w*) | cheese | formaggio | mozzarella | sausage | salsiccia |
+    pickled\s+(?:\w+\s+)?onions?
   )\b/iux
 
   # Read before the forms: a seasoning, a thickener or a tool named after a food.
@@ -57,7 +131,8 @@ defmodule Dispensa.Sources.Mapping do
     riga[\s-]*gnocchi | ragno\s+per |
     semi\s+di\s+(?:cardamomo|finocchio|cumino|coriandolo|senape) | frusta | coppapasta | teglia | stampo | tritatutto | placca |
     i\s+use\s+this | lime | mustard | senape | sriracha | sambal | hot\s+sauce | xanthan |
-    gochujang | curry\s+paste | miso
+    gochujang | curry\s+paste | miso | limes |
+    celery\s+(?:seeds?|salt) | (?:pizzico|bustina)\s+di\s+lievito(?!\s+(?:alimentare|in\s+scaglie))
   )\b/iux
 
   # Read after the forms: «tofu al basilico» is tofu, «basilico» alone a herb.
@@ -69,14 +144,17 @@ defmodule Dispensa.Sources.Mapping do
     basil | basilico | parsley | prezzemolo | rosemary | rosmarino | thyme | timo | sage |
     salvia | mint | menta | cilantro | coriander | coriandolo | dill | aneto | nutmeg |
     noce\s+moscata | ginger | zenzero | chil[il]i?\s+(?:powder|flakes) | peperoncino |
-    garlic | aglio | onion | cipoll[ae] | scallions? | shallots? | scalogno | sugar | zucchero |
+    garlic | aglio | onions? | cipoll[ae] | scallions? | shallots? | scalogn[oi] | sugar | zucchero |
     sweetener | dolcificante | masala | curry\s+powder | ice\s+cubes | ghiaccio | kala\s+namak |
     liquid\s+smoke | cloves? | chiodi | cayenne | allspice | marjoram | maggiorana | alloro |
     zafferano | saffron | sumac | za.atar | fenugreek | as[ao]f[oe]+tida | cream\s+(?:of\s+)?tartar |
     herbs? | curry | chill?(?:i|e)(?:s|es)? | jalape\w+ | serrano | gochugaru | matcha |
     lievito\s+in\s+polvere | molasses | melassa | cardamom | cardamomo | fennel\s+seeds |
-    bay\s+lea(?:f|ves) | chives | erba\s+cipollina | green\s+onions? | cipollotto | capers |
-    capperi | bouillon | agave | (?:eritrit|xilit|stevi)\w*
+    bay\s+lea(?:f|ves) | chives | erba\s+cipollina | green\s+onions? | cipollott[oi] | capers |
+    capperi | bouillon | agave | (?:er[iy]thrit|eritrit|x[iy]lit|stevi)\w* |
+    aromi | maizena | peppercorns? | (?:quick[\s-]rise|rapid[\s-]rise|active)\s+yeast |
+    lievito\s+per\s+torte | tarr?agon | star\s+anise | anise\s+seeds? | anice\s+stellato |
+    herbes | chiodo | wasabi | horseradish | cooking\s+spray
   )\b/iux
 
   # The first expression that matches gives the form, so the narrow come first.
@@ -122,7 +200,7 @@ defmodule Dispensa.Sources.Mapping do
     {"cacao amaro", ~r/\b(?:cocoa|cacao)\b/iu},
     {"cioccolato fondente",
      ~r/(?:dark|semi[- ]?sweet|bittersweet|vegan)\s+chocolate|chocolate\s+(?:chips|chunks)|cioccolato\s+fondente|gocce\s+di\s+cioccolato/iu},
-    {"sciroppo d’acero", ~r/maple\s+syrup|sciroppo\s+d[\W_]*acero/iu},
+    {"sciroppo d’acero", ~r/maple\s+syrup|sciroppo\s+d[i\W_]*acero/iu},
     {"lievito", ~r/nutritional\s+yeast|lievito\s+(?:alimentare|in\s+scaglie)/iu},
     {"salsa di soia", ~r/soy\s*sauce|tamari\b|salsa\s+di\s+soia/iu},
     {"farina di ceci", ~r/chickpea\s+flour|gram\s+flour|besan|farina\s+di\s+ceci/iu},
@@ -134,6 +212,7 @@ defmodule Dispensa.Sources.Mapping do
     {"granola", ~r/\b(?:granola|muesli)\b/iu},
     {"banana", ~r/\bbanan[ae]s?\b/iu},
     {"uva", ~r/\buva\s+fragola|\bgrapes\b|\buva\b(?!\s+(?:passa|sultanina))/iu},
+    {"mandarini", ~r/\bmandarin[oi]\b|\bmandarin\s+oranges?\b/iu},
     {"fragole", ~r/strawberr|fragol/iu},
     {"mirtilli", ~r/blueberr|mirtill/iu},
     {"lamponi freschi", ~r/raspberr|lampon/iu},
@@ -148,13 +227,16 @@ defmodule Dispensa.Sources.Mapping do
      ~r/\bolio\s+di\s+semi|(?:sunflower|sesame|flax\w*|hemp|pumpkin)[\s-]+(?:seed[\s-]+)?oil/iu},
     {"semi",
      ~r/\b(?:chia|flax\w*|hemp|sesame\s+seeds|pumpkin\s+seeds|sunflower\s+seeds|squash\s+seeds|poppy\s+seeds|pepitas|semi)\b/iu},
-    {"olio", ~r/\b(?:olive|sesame|vegetable|canola|avocado|coconut|neutral)?\s*oil\b|\bolio\b/iu},
+    {"olio",
+     ~r/\b(?:olive|sesame|vegetable|canola|avocado|coconut|neutral)?\s*oil\b|\bolio\b|\bevoo\b/iu},
+    {"semi", ~r/\bsesamo\b|\bsesame\s+seed\b|\bpepita\b|\bsunflower\s+kernels\b/iu},
     {"succo di arancia", ~r/orange\s+juice|succo\s+d[i']\s*arancia/iu},
     {"uvetta", ~r/raisins|uvetta|uva\s+passa/iu},
     {"cetrioli", ~r/cucumbers?|cetriol/iu},
     {"porri", ~r/\bleeks?\b|\bporr[oi]\b/iu},
     {"cavolo nero", ~r/\bkale\b|cavolo\s+nero/iu},
-    {"cavolo cappuccio", ~r/cabbage|cavolo\s+cappuccio/iu},
+    {"verza", ~r/\bsavoy\b|\bverza\b/iu},
+    {"cavolo cappuccio", ~r/cabbage|cavolo\s+(?:cappuccio|viola|rosso)/iu},
     {"asparagi", ~r/asparag/iu},
     {"maionese", ~r/mayo(?:nnaise)?\b|maionese/iu},
     {"panna vegetale",
@@ -166,8 +248,9 @@ defmodule Dispensa.Sources.Mapping do
     {"limone", ~r/\b(?:lemons?|limon[ei])\b/iu},
     {"pasta di legumi",
      ~r/(?:chickpea|lentil|bean)\s+pasta|pasta\s+di\s+(?:ceci|lenticchie|legumi|piselli)/iu},
+    {"pasta ripiena", ~r/\b(?:ravioli|tortellini|tortelli)\b/iu},
     {"pasta",
-     ~r/\b(?:pasta|spaghetti|penne|fusilli|linguine|rigatoni|fettuccine|noodles|tagliatelle|orecchiette|farfalle|macaroni|maccheroni|rotini|paccheri|conchiglie|vermicelli|soba|lasagn[ae])\b(?!\s+(?:sauce|di\s+(?:curry|miso)))/iu},
+     ~r/\b(?:pasta|spaghetti|penne|pennette|bucatini|tortiglioni|pipe\s+rigate|fusilli|linguine|rigatoni|fettuccine|noodles|tagliatelle|orecchiette|farfalle|macaroni|maccheroni|rotini|paccheri|conchiglie|vermicelli|soba|lasagn[ae])\b(?!\s+(?:sauce|di\s+(?:curry|miso)))/iu},
     {"gnocchi", ~r/gnocchi/iu},
     {"cous cous", ~r/couscous|cous\s+cous/iu},
     {"riso", ~r/\b(?:rice|riso|basmati)\b/iu},
@@ -182,50 +265,78 @@ defmodule Dispensa.Sources.Mapping do
      ~r/beans\s+of\s+(?:your\s+)?choice|\bany\s+beans\b|fagioli\s+a\s+scelta/iu},
     {"fagioli", ~r/\bbeans?\b|cannellini|borlotti|fagioli/iu},
     {"generico:legumi", ~r/\blegumes?\b|\blegumi\b/iu},
+    {"taccole", ~r/\b(?:snow|snap)\s*peas?\b|\btaccol[ae]\b/iu},
     {"piselli", ~r/\bpeas\b|pisell/iu},
     {"hummus", ~r/hummus/iu},
     {"sugo",
      ~r/passata|marinara|pasta\s+sauce|tomato\s+(?:paste|sauce|puree)|(?:crushed|diced|canned|peeled)\s+tomato|sugo|concentrato\s+di\s+pomodoro|polpa\s+di\s+pomodoro|pelati/iu},
     {"pomodorini", ~r/tomato|pomodor/iu},
     {"spinaci", ~r/spinach|spinaci/iu},
+    {"cime di rapa", ~r/\brapini\b|broccoli\s+(?:rabe|raab)|cime\s+di\s+rapa/iu},
+    {"friarielli", ~r/\bfriariell[io]\b/iu},
     {"broccoli", ~r/broccol[oi]/iu},
-    {"cavolfiore", ~r/cauliflower|cavolfiore/iu},
+    {"cavolfiore", ~r/cauliflower|cavolfior[ei]/iu},
     {"carote", ~r/carrots?|carot[ae]/iu},
     {"zucchine", ~r/zucchin|courgette/iu},
     {"zucca", ~r/pumpkin|\bsquash\b|\bzucca\b/iu},
     {"melanzane", ~r/eggplant|aubergine|melanzan/iu},
     {"peperoni", ~r/bell\s+peppers?|peperon[ei]\b/iu},
-    {"funghi", ~r/mushrooms?|funghi/iu},
+    {"funghi secchi",
+     ~r/\bdried\s+[\w\s]*(?:mushrooms?|porcini|shiitake)|\b(?:funghi|porcini)\b[\w\s]*\bsecchi\b/iu},
+    {"funghi",
+     ~r/mushrooms?|funghi|\bchampignons?\b|\bcr[ie]mini\b|\bbaby\s+bella|\bshiitake\b/iu},
     {"carciofi", ~r/artichoke|carciof/iu},
     {"avocado", ~r/avocado/iu},
     {"mais", ~r/\b(?:sweet\s*corn|corn|mais)\b(?!\s*(?:starch|tortilla))/iu},
     {"olive", ~r/\bolives?\b/iu},
     {"insalata",
-     ~r/lettuce|arugula|rocket|insalata|rucola|salad\s+greens|radicchio|misticanza/iu},
+     ~r/lettuce|\blattug|\bromaine\b|\bspring\s+(?:salad\s+)?mix\b|\bfield\s+greens\b|\bvalerian|\btrevisana\b|\brughetta\b|arugula|rocket|insalata|rucola|salad\s+greens|radicchio|misticanza/iu},
     {"bieta", ~r/\bchard\b|\bbiet(?:a|e|ol[ae])\b/iu},
     {"generico:verdura a foglia",
      ~r/(?:leafy|mixed(?:\s+baby)?|baby)\s+greens|greens\s+(?:of\s+)?(?:your\s+)?choice|^\W*(?:(?:fresh|handful|of)\W+)*greens\W*$|verdur[ae]\s+a\s+foglia/iu},
     {"cavolini", ~r/brussels?\s+sprouts|cavol(?:ini|etti)\s+di\s+bruxelles/iu},
     {"finocchi", ~r/\bfennel\b(?!\s*(?:seeds?|powder|pollen))|\bfinocch(?:io|i)\b/iu},
-    {"barbabietole", ~r/\bbeets?\b|beetroot|barbabietol/iu},
+    {"barbabietole", ~r/\bbeets?\b|beetroot|barbabietol|\brap[ae]\s+ross[ae]/iu},
+    {"sedano rapa", ~r/\bceleriac\b|\bcelery\s+root\b|\bsedano\s+rapa\b/iu},
+    {"sedano", ~r/^(?!.*\bcelery\s+(?:powder|juice|ranch)).*(?:\bcelery\b|\bsedano\b)/iu},
+    {"ravanelli", ~r/(?<!daikon\s)(?<!watermelon\s)\bradish(?:es)?\b|\bra[vp]anell[oi]\b/iu},
     {"patate", ~r/potato|patat/iu},
     {"arancia",
      ~r/\boranges?\b(?!\s+(?:blossom|flower|liqueur|or\s+\w+\s+bell))|\baranc(?:ia|e)\b/iu},
     {"pera", ~r/\bpears?\b|\bper[ae]\b/iu},
     {"pesca", ~r/\bpeach(?:es)?\b|\bpesc(?:a|he)\b/iu},
-    {"mango", ~r/\bmango\b/iu},
+    {"mango", ~r/\bmango(?:e?s)?\b/iu},
     {"ananas", ~r/pineapple|\bananas\b/iu},
     {"kiwi", ~r/\bkiwis?\b/iu},
-    {"melagrana", ~r/pomegranate\s+(?:seeds|arils)|melagran|melograno/iu},
+    {"melagrana",
+     ~r/\bpomegranate\b(?!\s+(?:molasses|syrup|powder|dressing))|melagran|melograno/iu},
     {"fichi secchi", ~r/dried\s+figs?|fichi\s+secchi/iu},
-    {"fichi", ~r/\bfigs?\b|\bfichi\b/iu},
-    {"frutti di bosco", ~r/(?:mixed|frozen)\s+berries|^\W*berries|frutti\s+(?:di\s+)?bosco/iu},
+    {"fichi freschi", ~r/\bfigs?\b|\bfichi\b/iu},
+    {"ciliegie",
+     ~r/^(?!.*\b(?:dried|maraschino|candied|secche|candite|tomato\w*)\b).*\b(?:cherry|cherries|cilieg[ie]e?)\b/iu},
+    {"prugne secche",
+     ~r/\bprunes?\b|\bdried\s+plums?\b|\bprugne\s+(?:secche|disidratate|essiccate)/iu},
+    {"prugne", ~r/^(?!.*\bplum\s+(?:sauce|vinegar|wine)).*\b(?:plums?|prugn[ae])\b/iu},
+    {"melone", ~r/\bcantaloupe\b|\bhoneydew\b|\bmelon[ei]?\b/iu},
+    {"anguria", ~r/\bwatermelon\b(?!\s+radish)|\banguria\b|\bcocomero\b/iu},
+    {"cachi", ~r/\bpersimmons?\b|\bcachi\b/iu},
+    {"pompelmo", ~r/\bgrapefruits?\b|\bpompelm[oi]\b/iu},
+    {"castagne",
+     ~r/^(?!.*\b(?:flour|farina|crema|pur[ée]e|water\s+chestnuts?)\b).*\b(?:chestnuts?|castagne)\b/iu},
+    {"polenta", ~r/\bpolenta\b/iu},
+    {"falafel", ~r/\bfalafel\b/iu},
+    {"ragù", ~r/\bTVP\b|\btextured\s+(?:soy|vegetable)\s+protein|\bgranulare\s+di\s+soia/iu},
+    {"bocconcini", ~r/\bbocconcini\s+di\s+soia/iu},
+    {"proteine vegetali",
+     ~r/^(?!.*(?:chocolate|vanilla|vaniglia|cacao)).*(?:\bprotein\s+powder|\bproteine\s+(?:isolate|in\s+polvere|di\s+(?:soia|piselli)))/iu},
+    {"frutti di bosco",
+     ~r/(?:mixed|frozen|fresh)\s+berries|^\W*berries|frutti\s+(?:di\s+)?bosco/iu},
     {"pane", ~r/\b(?:bread(?!\s*crumbs)|pane(?!\s*grattugiato)|baguette|toast)\b/iu},
     {"piadina", ~r/tortillas?|\bwraps?\b|piadin/iu}
   ]
 
   @doc "The forms a line can be mapped to."
-  def forms, do: @forms |> Enum.map(&elem(&1, 0)) |> Enum.uniq()
+  def forms, do: (@named ++ @forms) |> Enum.map(&elem(&1, 0)) |> Enum.uniq()
 
   # «almond or soy milk», «peanut or almond butter»: the noun belongs to both, so
   # the first is read with it and not as almonds or peanuts.
@@ -237,22 +348,33 @@ defmodule Dispensa.Sources.Mapping do
             "iu"
           )
 
+  # «All-purpose or spelt flour»: the first flour, and not the second.
+  @flours ~r/\b(all[- ]purpose|whole[- ]wheat|spelt|oat|buckwheat)\s+or\s+(?:[a-z]+[- ]){1,3}flour\b/iu
+  # Coconut milk «or any milk» is a drink, unless it comes from a tin.
+  @any_milk ~r/\bcoconut\s+milk\b\W+or\b.*\bmilk/iu
+  @tin ~r/\b(?:cans?|canned|tins?|full|lite|light|thick)\b/iu
+
   # Flour of wheat, the only one that says nothing more than «farina».
   @wheat ~r/^\W*(?:(?:all[- ]purpose|all|purpose|plain|wheat|whole|whole[- ]wheat|bread|pastry|self[- ]rising|unbleached|white|regular|organic|sifted)\W+)*flour\b(?!\s*tortilla)|^\W*(?:di\s+)?farina(?:\s+(?:di\s+)?(?:grano|tenero|tipo|o|integrale|bianca|manitoba|semintegrale|q\.?b\.?))*\W*$/iu
 
   @doc "A form, `:ignore` or `:unknown`. Alternatives after «or» are left aside."
   def line(text) do
+    any_milk? = text =~ @any_milk and not (text =~ @tin)
+
     text =
       text
       |> unbracket()
       |> String.replace("’", "'")
       |> String.replace(~r/[*()]/u, " ")
       |> String.replace(@shared, "\\1 \\2")
+      |> String.replace(@flours, "\\1 flour")
+      |> String.replace(~r/\bcherry\s+or\s+(?=grape\s+tomato)/iu, "")
 
     first = text |> String.split(~r/\s(?:or|oppure|o\s+altr[oaie])\s/iu) |> hd()
 
     case classify(first) do
       :unknown -> classify(text)
+      "latte di cocco" when any_milk? -> :unknown
       found -> found
     end
   end
@@ -284,12 +406,19 @@ defmodule Dispensa.Sources.Mapping do
   defp classify(text) do
     cond do
       Regex.match?(@ignored_first, text) -> :ignore
+      found = named(text) -> found
       Regex.match?(@wheat, text) -> "farina"
       Regex.match?(@not_a_form, text) -> :unknown
       found = form(text) -> found
       Regex.match?(@ignored, text) -> :ignore
       true -> :unknown
     end
+  end
+
+  defp named(text) do
+    Enum.find_value(@named, fn {form, words, others} ->
+      (text =~ words and not (others != nil and text =~ others)) && form
+    end)
   end
 
   defp form(text), do: Enum.find_value(@forms, fn {form, words} -> text =~ words && form end)
