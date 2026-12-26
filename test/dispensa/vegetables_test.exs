@@ -143,9 +143,13 @@ defmodule Dispensa.VegetablesTest do
           "Ghiaccioli misti"
         ],
         do: assert({:ice_cream, _} = role.(name, "acqua, zucchero", 5.0))
+
+    # An empty cone is a wafer, a filled one says so in its list.
+    assert {:ice_cream, _} = role.("Cono variegato", "gelato 85%, cialda", 15.0)
+    refute match?({:ice_cream, _}, role.("Coni in cialda", "farina, zucchero", 4.0))
   end
 
-  test "fish is never proposed, whatever the name of the product" do
+  test "fish is recognised, and is not in the catalogue" do
     for text <- ["Totano atlantico 89%, acqua, sale", "Filetto di branzino, patate", "Orata 60%"],
         do: assert(Dispensa.Barcode.blocked?(text), text)
 
@@ -153,10 +157,11 @@ defmodule Dispensa.VegetablesTest do
     for text <- ["Farina, olio, crosta dorata", "tofu con doratura"],
         do: refute(Dispensa.Barcode.blocked?(text), text)
 
-    foods = Kitchen.catalog("catalog")
+    # Eight of them had come in with a shop's list. The archive's own rule reads them all.
+    animal? = &Dispensa.Discovery.ArchiveRecovery.animal?/1
 
-    for id <- ~w(cf-3560070823765 cf-8012666073139 cf-8012666073146 cf-8001186033204),
-        do: refute(Planner.suggestible_food?(id, foods[id]), id)
+    for {id, %{"archive" => true} = food} <- Kitchen.catalog("catalog"),
+        do: refute(animal?.(food["ingredients"]), id)
   end
 
   test "little is left without a role of its own" do

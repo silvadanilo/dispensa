@@ -966,7 +966,8 @@ defmodule Dispensa.MenuForms do
         powder(n, t, e)
 
       n =~
-        ~r/\b(?:gelat[oi]|ghiacciol|chiacciol|sorbett|ice cream|(?:mini ?|gran)?stecc(?:o|hi)|con[oi]\b|granita)/u or
+        ~r/\b(?:gelat[oi]|ghiacciol|chiacciol|sorbett|ice cream|(?:mini ?|gran)?stecc(?:o|hi)|granita)/u or
+        (n =~ ~r/\bcon[oi]\b/u and t =~ ~r/\bgelato\b/u) or
           "en:frozen-desserts" in tags ->
         [ice_cream: "gelato"]
 
