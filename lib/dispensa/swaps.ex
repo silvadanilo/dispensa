@@ -4,7 +4,7 @@ defmodule Dispensa.Swaps do
   it. Asked for at the shop, when something is missing, or suggested once a
   week when it brings the averages closer to the plan.
   """
-  alias Dispensa.{Bands, Dishes, Kitchen, Pieces, Planner, Stores, Times}
+  alias Dispensa.{Bands, Dishes, Kitchen, Pieces, Planner, Stores, Substitutions, Times}
 
   @doc "The dishes still to eat that use a product, as `{date, slot, meal}`."
   def uses(body, recipes, today, days, id) do
@@ -48,6 +48,7 @@ defmodule Dispensa.Swaps do
         end
         |> Enum.sort_by(&{-&1.score, &1.id})
         |> Enum.take(limit)
+        |> Enum.map(&Map.put(&1, :note, note(kitchen, recipes, today, days, id, &1.id)))
     end
   end
 
@@ -73,6 +74,30 @@ defmodule Dispensa.Swaps do
       true
     end
   end
+
+  @doc "«abbinamento da verificare» when a swap puts an untried tofu in a dish, else nil."
+  def note(kitchen, recipes, today, days, old, new) do
+    Enum.find_value(uses(kitchen.body, recipes, today, days, old), fn {_, slot, meal} ->
+      items = Kitchen.items(meal, recipes)
+      recipe = dish(kitchen.body, recipes, meal)
+      Substitutions.note(recipe, items, old, new, kitchen.foods, slot)
+    end)
+  end
+
+  # A swap nobody asked for needs an approved recipe in every dish it changes.
+  defp proven?(kitchen, recipes, today, days, old, new) do
+    Enum.all?(uses(kitchen.body, recipes, today, days, old), fn {_, slot, meal} ->
+      items = Kitchen.items(meal, recipes)
+      recipe = dish(kitchen.body, recipes, meal)
+
+      case Substitutions.in_dish(recipe, items, old, new, kitchen.foods, slot, kitchen[:corpus]) do
+        nil -> true
+        result -> result.status == :confirmed
+      end
+    end)
+  end
+
+  defp dish(body, recipes, meal), do: body["recipes"][meal["id"]] || recipes[meal["id"]]
 
   defp time(body, date, slot),
     do: Kitchen.meal_mode(body, Kitchen.week_id(date), {Date.day_of_week(date) - 1, slot})
@@ -122,6 +147,7 @@ defmodule Dispensa.Swaps do
           Bands.info(food).band in ~w(P V B U),
           option <- options(kitchen, recipes, today, days, id, 12),
           option.score > 0,
+          proven?(kitchen, recipes, today, days, id, option.id),
           uses = uses(kitchen.body, recipes, today, days, id),
           gain = gain(kitchen, recipes, days, id, option.id, uses, averages),
           do:

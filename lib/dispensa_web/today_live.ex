@@ -26,6 +26,7 @@ defmodule DispensaWeb.TodayLive do
     Plates,
     Product,
     Stock,
+    Substitutions,
     Times,
     Tools
   }
@@ -350,7 +351,7 @@ defmodule DispensaWeb.TodayLive do
             info: info,
             qty: items[id],
             current: same,
-            note: note(a, id, items[id])
+            note: note(a, piece.id, id, items[id])
           }
         end
 
@@ -363,7 +364,31 @@ defmodule DispensaWeb.TodayLive do
 
   defp on_that_day(a), do: %{a.body | "stock" => a.pantry}
 
-  defp note(a, id, qty) do
+  # On how many approved recipes the swaps of this dish rest, or nil.
+  defp proven_by(%{meal: meal, recipe: recipe}) do
+    case meal["proof"] || recipe["proof"] do
+      [_ | _] = proof ->
+        case proof |> Enum.flat_map(& &1["sources"]) |> Enum.uniq() |> length() do
+          1 -> "Scambio provato da 1 ricetta approvata."
+          n -> "Scambio provato da #{n} ricette approvate."
+        end
+
+      _ ->
+        nil
+    end
+  end
+
+  # Where the food is, and whether putting it in this dish is still to try.
+  defp note(%{current: m} = a, old, id, qty) do
+    proof = Substitutions.note(m.recipe, m.items, old, id, a.foods, m.slot)
+
+    case Enum.reject([where(a, id, qty), proof], &is_nil/1) do
+      [] -> nil
+      notes -> Enum.join(notes, " · ")
+    end
+  end
+
+  defp where(a, id, qty) do
     stock = a.pantry[id] || 0
 
     cond do

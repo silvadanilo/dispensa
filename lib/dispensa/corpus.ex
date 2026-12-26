@@ -1,0 +1,221 @@
+defmodule Dispensa.Corpus do
+  @moduledoc """
+  The approved recipes that can prove a substitution, listed in
+  `priv/corpus.json`. A source is one version of one recipe: the dishes written
+  by hand in `priv/recipes.json` and `priv/ideas.json`, and later external ones,
+  each with its id, revision and permission. Nothing made by a model, imported
+  or voted by a person is ever a source.
+
+  An internal source holds a digest of its ingredients, amounts and steps: a
+  recipe that changes stops counting until somebody reads it again. A source in `withdrawn`
+  stops counting too. An external one carries its `ingredients` in the manifest
+  instead. Past meals never depend on any of this.
+
+  The editor writes two things the files do not say: `taste`, sweet or savoury,
+  and `blended`, the forms that are blended into a cream in that recipe. Under
+  `incompatible` go the documented clashes, as `{candidate, with, taste}`.
+  """
+  alias Dispensa.{Bands, Kitchen}
+
+  @reason "abbinamento da verificare"
+
+  @doc "What to say of a swap without proof."
+  def reason, do: @reason
+
+  @doc "The manifest as written."
+  def manifest, do: read("corpus.json")
+
+  @doc """
+  The corpus to check against: the version and the sources that count, each with
+  its `variants`, lists of forms that stand together in the recipe. `withdrawn`
+  adds ids to those of the manifest.
+  """
+  def current(withdrawn \\ []) do
+    key = {__MODULE__, :current}
+
+    corpus =
+      case :persistent_term.get(key, nil) do
+        nil -> tap(build(manifest()), &:persistent_term.put(key, &1))
+        corpus -> corpus
+      end
+
+    if withdrawn == [], do: corpus, else: withdraw(corpus, withdrawn)
+  end
+
+  @doc """
+  What the editor wrote of a source, even one that no longer counts as proof:
+  its `taste` and the forms `blended` in it. Nil for a recipe nobody read.
+  """
+  def dish(id) do
+    key = {__MODULE__, :dishes}
+
+    dishes =
+      case :persistent_term.get(key, nil) do
+        nil -> tap(dishes(manifest()), &:persistent_term.put(key, &1))
+        dishes -> dishes
+      end
+
+    dishes[id]
+  end
+
+  defp dishes(manifest) do
+    for s <- manifest["sources"], into: %{} do
+      taste = if s["taste"] == "sweet", do: :sweet, else: :savoury
+      {s["id"], %{taste: taste, blended: MapSet.new(s["blended"] || [])}}
+    end
+  end
+
+  @doc """
+  The form of a product. One that nothing classifies is a form of its own: only a
+  recipe with that very product speaks of it.
+  """
+  def form(food), do: Bands.info(food).family || "id:#{food["id"]}"
+
+  @doc "A corpus without some sources."
+  def withdraw(corpus, ids),
+    do: %{corpus | sources: Enum.reject(corpus.sources, &(&1.id in ids))}
+
+  @doc "The corpus of a manifest."
+  def build(manifest) do
+    recipes = recipes()
+    withdrawn = manifest["withdrawn"] || []
+
+    sources =
+      for s <- manifest["sources"],
+          s["id"] not in withdrawn,
+          variants = variants(s, recipes[s["id"]]),
+          do: %{
+            id: s["id"],
+            revision: s["revision"],
+            taste: s["taste"],
+            blended: MapSet.new(s["blended"] || []),
+            variants: variants
+          }
+
+    %{
+      version: manifest["version"],
+      sources: sources,
+      incompatible: manifest["incompatible"] || []
+    }
+  end
+
+  @doc """
+  Whether `candidate`, a form such as "tofu vellutato", may take a place in a
+  dish. `context` holds `:with`, the forms that characterise the dish, `:taste`
+  and `:blended`. A recipe confirms when the candidate and all of `:with` stand
+  together in it, with the same taste and the candidate used the same way. Pairs
+  found in different recipes do not count, and a dish with nothing that
+  characterises it cannot be confirmed.
+
+  The answer counts the distinct sources with the candidate (`containing`), the
+  pertinent ones and those that confirm, whose ids are in `sources`. `status` is
+  `:confirmed`, `:untested` or `:excluded`.
+  """
+  def check(context, candidate, corpus \\ nil) do
+    corpus = corpus || current()
+    wanted = Enum.map(context.with, &kind/1) |> Enum.uniq()
+    candidate = kind(candidate)
+    taste = to_string(context.taste)
+
+    containing = Enum.filter(corpus.sources, &with_all(&1, [candidate]))
+
+    pertinent =
+      Enum.filter(
+        containing,
+        &(&1.taste == taste and MapSet.member?(&1.blended, candidate) == context.blended)
+      )
+
+    confirming =
+      if wanted == [],
+        do: [],
+        else: Enum.filter(pertinent, &with_all(&1, [candidate | wanted]))
+
+    status =
+      cond do
+        clash?(corpus, candidate, wanted, taste) -> :excluded
+        confirming != [] -> :confirmed
+        true -> :untested
+      end
+
+    %{
+      status: status,
+      reason: if(status != :confirmed, do: @reason),
+      containing: length(containing),
+      pertinent: length(pertinent),
+      confirming: length(confirming),
+      sources: confirming |> Enum.map(& &1.id) |> Enum.sort(),
+      version: corpus.version
+    }
+  end
+
+  defp with_all(source, forms),
+    do: Enum.any?(source.variants, fn variant -> Enum.all?(forms, &(&1 in variant)) end)
+
+  defp clash?(corpus, candidate, wanted, taste) do
+    Enum.any?(corpus.incompatible, fn c ->
+      c["candidate"] == candidate and c["with"] in wanted and c["taste"] == taste
+    end)
+  end
+
+  # Wheat pasta or pasta of pulses, a dish of pasta is one. Forms of tofu are not.
+  defp kind("pasta" <> _), do: "pasta"
+  defp kind(form), do: form
+
+  # --------------------------------------------------------------- sources
+
+  @doc "The digest of a recipe of this repository, as the manifest keeps it."
+  def digest(recipe) do
+    data = [amounts(recipe), recipe["steps"]]
+
+    :crypto.hash(:sha256, Jason.encode!(data))
+    |> binary_part(0, 9)
+    |> Base.url_encode64()
+  end
+
+  @doc "The recipes of this repository by source id."
+  def recipes do
+    for {collection, file} <- [{"recipes", "recipes.json"}, {"ideas", "ideas.json"}],
+        recipe <- read(file),
+        into: %{},
+        do: {"#{collection}:#{recipe["id"]}", recipe}
+  end
+
+  defp amounts(%{"items" => %{} = items}),
+    do: items |> Enum.sort() |> Enum.map(&Tuple.to_list/1)
+
+  defp amounts(%{"items" => items}),
+    do: for(i <- items, do: for(o <- [i | i["or"] || []], do: [o["id"], o["g"]]))
+
+  # The products of each place of a recipe: the one written and its stand-ins.
+  defp places(%{"items" => %{} = items}),
+    do: items |> Map.keys() |> Enum.sort() |> Enum.map(&[&1])
+
+  defp places(%{"items" => items}),
+    do: for(i <- items, do: [i["id"] | for(o <- i["or"] || [], do: o["id"])])
+
+  defp variants(%{"ingredients" => forms}, _), do: [Enum.map(forms, &kind/1)]
+  defp variants(_, nil), do: nil
+
+  # Each vegetable that can stand in an idea makes one more version of it, with
+  # the others as they are. Two of them are never in the same dish.
+  defp variants(%{"digest" => digest}, recipe) do
+    if digest(recipe) == digest do
+      places = places(recipe)
+      base = Enum.map(places, &hd/1)
+
+      versions =
+        for {[_ | others], i} <- Enum.with_index(places),
+            other <- others,
+            do: List.replace_at(base, i, other)
+
+      for ids <- [base | versions], do: Enum.map(ids, &catalogued/1)
+    end
+  end
+
+  defp variants(_, _), do: nil
+
+  defp catalogued(id), do: kind(form(Kitchen.catalog("catalog")[id] || %{"id" => id}))
+
+  defp read(file),
+    do: :dispensa |> Application.app_dir("priv/#{file}") |> File.read!() |> Jason.decode!()
+end

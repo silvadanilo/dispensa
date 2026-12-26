@@ -4,7 +4,7 @@ defmodule Dispensa.DynamicRecipes do
   archives only selected variants. Retired variants remain readable for
   history and ratings but never re-enter the planner through the archive.
   """
-  alias Dispensa.{Costs, Equivalents, Planner, Portions, Stock, Stores, Trials}
+  alias Dispensa.{Costs, Equivalents, Planner, Portions, Stock, Stores, Substitutions, Trials}
   alias Dispensa.DynamicRecipes.{Composer, Ingredients, Pantry, Remainders, Templates}
 
   @per_role 4
@@ -126,10 +126,16 @@ defmodule Dispensa.DynamicRecipes do
         relevant?(base, requested, opts),
         {id, template, parts} <- family(base, groups, context),
         into: %{} do
+      proof = if template[:proof], do: %{"proof" => template.proof}, else: %{}
+
       case body["recipes"][id] do
-        nil -> {id, Templates.build(template, id, parts)}
+        nil ->
+          {id, Map.merge(Templates.build(template, id, parts), proof)}
+
         # Saved before the recipes said which tools and how much work they need.
-        saved -> {id, Map.merge(Templates.details(template), saved)}
+        saved ->
+          # The proof is the one found now, not the one saved with the recipe.
+          {id, template |> Templates.details() |> Map.merge(saved) |> Map.merge(proof)}
       end
     end
   end
@@ -190,7 +196,8 @@ defmodule Dispensa.DynamicRecipes do
         Planner.fits_total?(Templates.total(template, parts), context.max_total),
         not already_shown?(parts, context.seen),
         is_nil(context.use_food) or Enum.any?(parts, &(&1.id == context.use_food)),
-        id = candidate_id(template, parts, context) do
+        id = candidate_id(template, parts, context),
+        template <- proven(template, parts, context) do
       {id, template, parts}
     end
     |> Enum.sort_by(fn {id, _, parts} ->
@@ -215,6 +222,18 @@ defmodule Dispensa.DynamicRecipes do
   defp already_shown?(parts, seen),
     do: MapSet.member?(seen, Enum.sort(Enum.flat_map(parts, &Remainders.ids/1)))
 
+  # A swap without an approved recipe behind it is not proposed, saved or not.
+  # The saved recipe stays in the archive, for the meals that have it.
+  defp proven(%{swapped: [_ | _] = swapped} = template, parts, context) do
+    results = Substitutions.technique(template, parts, swapped, context)
+
+    if Substitutions.confirmed?(results),
+      do: [Map.put(template, :proof, Substitutions.proof(results))],
+      else: []
+  end
+
+  defp proven(template, _, _), do: [template]
+
   defp avoided?(id, context), do: Enum.any?(context.avoid, fn {_, ids} -> id in ids end)
 
   # Previews include all modes. During planning skip the families that
@@ -237,6 +256,7 @@ defmodule Dispensa.DynamicRecipes do
     %{
       stock: Stock.on_day(body["stock"], day, opts),
       stock_only: stock_only,
+      corpus: opts[:corpus],
       # For shopping requests too, shortlist the exact pack before grouping
       # identical labels. The planner still checks votes, shops and exclusions.
       use_food: opts[:use_food],

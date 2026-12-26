@@ -27,7 +27,8 @@ defmodule Dispensa.Kitchen do
     Taste,
     Times,
     Tools,
-    Trials
+    Trials,
+    Substitutions
   }
 
   @primary_key {:key, :string, autogenerate: false}
@@ -960,6 +961,10 @@ defmodule Dispensa.Kitchen do
 
     # The dishes invented with the assistant that the person wants again.
     {invented, votes} = Invention.liked(body)
+    # A vote is no proof: a saved swap is checked again before it comes back.
+    invented =
+      Map.filter(invented, fn {_, r} -> Substitutions.still_proven?(r, foods, opts[:corpus]) end)
+
     {ideas, idea_votes} = Ideas.candidates(body, usable, opts)
     votes = Map.merge(votes, idea_votes)
 
@@ -1004,6 +1009,7 @@ defmodule Dispensa.Kitchen do
         do: %{"id" => serving.id},
         else: %{"id" => serving.id, "items" => serving.items}
 
+    meal = Map.merge(meal, Map.take(recipe, ["proof"]))
     override = recipe["pantry"]
 
     if stock_only && is_map(override) && map_size(override) > 0,
@@ -1310,7 +1316,10 @@ defmodule Dispensa.Kitchen do
         body
         |> put_in(["weeks", week, "meals", k], meal)
         |> update_in(["weeks", next_week, "meals", next], fn lunch ->
-          Map.merge(lunch, %{"id" => meal["id"], "items" => items(meal, recipes)})
+          lunch
+          |> Map.delete("proof")
+          |> Map.merge(Map.take(meal, ["proof"]))
+          |> Map.merge(%{"id" => meal["id"], "items" => items(meal, recipes)})
         end)
 
       true ->

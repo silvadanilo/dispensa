@@ -4,7 +4,8 @@ defmodule Dispensa.Dishes do
   quantity corrected, something added. The same products keep the same dish;
   other products make another one, with its own name, time and votes.
   """
-  alias Dispensa.{Bands, DynamicRecipes, Ideas, Kitchen, Planner, Plates, Product, Trials}
+  alias Dispensa.{Bands, DynamicRecipes, Ideas, Kitchen, Planner, Plates, Product}
+  alias Dispensa.{Substitutions, Trials}
 
   @doc """
   Save `items` as the dish of a slot. It stays there unless `pin: false`. A
@@ -34,10 +35,23 @@ defmodule Dispensa.Dishes do
         body = keep(body, recipe)
         kept = if idea && meal["pantry"], do: %{"pantry" => Ideas.pantry(idea)}, else: %{}
         meal = Map.merge(kept, %{"id" => recipe["id"], "items" => items, "pin" => pin})
+        meal = Map.merge(meal, proof(base, before, items, foods, slot))
 
         body
         |> Kitchen.put_meal(date, slot, meal, Map.put(recipes, recipe["id"], recipe))
         |> Kitchen.prune_dynamic_recipes()
+    end
+  end
+
+  # One product in the place of another that an approved recipe proves.
+  defp proof(recipe, before, items, foods, slot) do
+    with [old] <- Map.keys(before) -- Map.keys(items),
+         [new] <- Map.keys(items) -- Map.keys(before),
+         %{status: :confirmed} = result <-
+           Substitutions.in_dish(recipe, before, old, new, foods, slot) do
+      %{"proof" => Substitutions.proof([{new, result}])}
+    else
+      _ -> %{}
     end
   end
 

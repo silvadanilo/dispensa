@@ -470,7 +470,8 @@
                     do: "già in lista",
                     else: shop_name(Dispensa.Stores.shop(o.food, @body["stores"]["preferred"]))
                   )
-              )
+              ),
+              o.note
             ]
             |> Enum.reject(&(&1 in [nil, "", "Generico"]))
             |> Enum.uniq()
