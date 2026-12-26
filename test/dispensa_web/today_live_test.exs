@@ -1,23 +1,18 @@
 defmodule DispensaWeb.TodayLiveTest do
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
   import Phoenix.ConnTest
   import Phoenix.LiveViewTest
-  alias Dispensa.{Bands, Dishes, Extras, Ideas, Kitchen, Kitchens, Repo}
+  alias Dispensa.{Bands, Dishes, Extras, Ideas, Kitchen, Kitchens}
   alias DispensaWeb.{Display, TodayLive}
-  alias Ecto.Adapters.SQL.Sandbox
   @endpoint DispensaWeb.Endpoint
 
-  setup do
-    owner = Sandbox.start_owner!(Repo, shared: true)
-    on_exit(fn -> Sandbox.stop_owner(owner) end)
-    %{conn: Kitchens.sign_in(), today: Display.today_in_rome()}
-  end
+  setup do: Kitchens.isolated_live()
 
-  defp body, do: Kitchen.load(:home).body
-  defp meal(date, slot), do: Kitchens.meal(body(), date, slot)
+  defp body(scope), do: Kitchen.load(scope).body
+  defp meal(scope, date, slot), do: Kitchens.meal(body(scope), date, slot)
 
-  defp ready(change \\ & &1),
-    do: Kitchens.ready(:home, &(&1 |> Kitchens.with_menu() |> change.()))
+  defp ready(scope, change \\ & &1),
+    do: Kitchens.ready(scope, &(&1 |> Kitchens.with_menu() |> change.()))
 
   defp open(conn, slot) do
     names = %{"breakfast" => "colazione", "lunch" => "pranzo", "dinner" => "cena"}
@@ -25,8 +20,11 @@ defmodule DispensaWeb.TodayLiveTest do
     view
   end
 
-  test "the next meal is shown as pieces with its values, and the day below", %{conn: conn} do
-    ready()
+  test "the next meal is shown as pieces with its values, and the day below", %{
+    scope: scope,
+    conn: conn
+  } do
+    ready(scope)
     {:ok, view, _} = live(conn, "/")
     assert has_element?(view, "h1", "Colazione")
     assert has_element?(view, ".strip a", "")
@@ -41,8 +39,12 @@ defmodule DispensaWeb.TodayLiveTest do
     assert has_element?(view, "button", "Mangiato")
   end
 
-  test "another tofu in a written dish is marked as still to try", %{conn: conn, today: today} do
-    ready(fn body ->
+  test "another tofu in a written dish is marked as still to try", %{
+    scope: scope,
+    conn: conn,
+    today: today
+  } do
+    ready(scope, fn body ->
       recipes = Kitchen.catalog("recipes")
       Kitchen.put_meal(body, today, "lunch", %{"id" => "tofu-forno"}, recipes)
     end)
@@ -57,8 +59,12 @@ defmodule DispensaWeb.TodayLiveTest do
            )
   end
 
-  test "a dish with a proven swap says on how many recipes", %{conn: conn, today: today} do
-    ready(fn body ->
+  test "a dish with a proven swap says on how many recipes", %{
+    scope: scope,
+    conn: conn,
+    today: today
+  } do
+    ready(scope, fn body ->
       recipes = Kitchen.catalog("recipes")
       proof = [%{"id" => "tofu-affumicato", "sources" => ["recipes:a", "recipes:b"]}]
       meal = %{"id" => "tofu-forno", "proof" => proof}
@@ -71,12 +77,13 @@ defmodule DispensaWeb.TodayLiveTest do
   end
 
   test "a dish that almost cooks itself fits five minutes and says so", %{
+    scope: scope,
     conn: conn,
     today: today
   } do
     heated = %{"sedanini" => 80, "tg-bonduelle-ratatouille" => 250, "tofu-affumicato" => 90}
 
-    ready(fn body ->
+    ready(scope, fn body ->
       foods = Kitchen.catalog("catalog")
       Dishes.put(body, today, "lunch", heated, foods, Kitchen.catalog("recipes"))
     end)
@@ -86,10 +93,14 @@ defmodule DispensaWeb.TodayLiveTest do
     assert has_element?(view, ".hero-text p", "Poco lavoro")
   end
 
-  test "a dish saved with the words of another food reads right", %{conn: conn, today: today} do
+  test "a dish saved with the words of another food reads right", %{
+    scope: scope,
+    conn: conn,
+    today: today
+  } do
     items = %{"edamame" => 130, "carote" => 150, "riso" => 60}
 
-    ready(fn body ->
+    ready(scope, fn body ->
       recipes = Kitchen.catalog("recipes")
       foods = Kitchen.catalog("catalog")
       body = Dishes.put(body, today, "lunch", items, foods, recipes)
@@ -105,36 +116,38 @@ defmodule DispensaWeb.TodayLiveTest do
   end
 
   test "logging moves the stock once, goes on to the next meal and can be undone", %{
+    scope: scope,
     conn: conn,
     today: today
   } do
     stock = %{"tofu-affumicato" => 400, "sedanini" => 60}
-    ready(&Map.put(&1, "stock", stock))
+    ready(scope, &Map.put(&1, "stock", stock))
     view = open(conn, "lunch")
     view |> element(".act button", "Mangiato") |> render_click()
-    assert meal(today, "lunch")["done"]
-    assert body()["stock"]["tofu-affumicato"] == 220
-    assert body()["stock"]["sedanini"] == 0
+    assert meal(scope, today, "lunch")["done"]
+    assert body(scope)["stock"]["tofu-affumicato"] == 220
+    assert body(scope)["stock"]["sedanini"] == 0
     assert has_element?(view, "[role=status], .toast, .notice", "In casa hai finito")
     assert has_element?(view, "h1", "Colazione")
 
     # A second tap from a page that did not notice takes it back, never twice.
     view |> element("button[phx-click=undo]") |> render_click()
-    refute meal(today, "lunch")["done"]
-    assert body()["stock"] == stock
+    refute meal(scope, today, "lunch")["done"]
+    assert body(scope)["stock"] == stock
   end
 
   test "a meal of any past day can be logged, one of the next days cannot", %{
+    scope: scope,
     conn: conn,
     today: today
   } do
-    ready()
+    ready(scope)
     past = Date.add(today, -1)
     {:ok, view, _} = live(conn, "/?giorno=#{past}")
 
     for slot <- Kitchen.slots() do
       view |> element(".meal-row button[phx-value-slot=#{slot}]") |> render_click()
-      assert meal(past, slot)["done"]
+      assert meal(scope, past, slot)["done"]
     end
 
     assert has_element?(view, "h1", "Giornata chiusa")
@@ -144,14 +157,18 @@ defmodule DispensaWeb.TodayLiveTest do
     refute has_element?(view, ".meal-row button[phx-click=done]")
     refute has_element?(view, ".act")
     render_click(view, "done", %{"slot" => "lunch"})
-    refute meal(Date.add(today, 1), "lunch")["done"]
+    refute meal(scope, Date.add(today, 1), "lunch")["done"]
   end
 
-  test "another brand keeps the name and the steps of an idea", %{conn: conn, today: today} do
+  test "another brand keeps the name and the steps of an idea", %{
+    scope: scope,
+    conn: conn,
+    today: today
+  } do
     foods = Kitchen.catalog("catalog")
     polenta = "off-8002330008833"
 
-    ready(fn body ->
+    ready(scope, fn body ->
       {ideas, _} = Ideas.candidates(body, foods, %{month: today.month})
       template = "idea-polenta-lenticchie-funghi-trifolati"
       {id, recipe} = Enum.find(ideas, fn {_, r} -> r["template"] == template end)
@@ -174,7 +191,7 @@ defmodule DispensaWeb.TodayLiveTest do
     assert Bands.info(foods[new]).family == "polenta"
 
     render_click(view, "piece", %{"from" => polenta, "to" => new})
-    recipe = body()["recipes"][meal(today, "lunch")["id"]]
+    recipe = body(scope)["recipes"][meal(scope, today, "lunch")["id"]]
     assert is_map_key(recipe["items"], new)
     assert recipe["name"] == "Polenta con lenticchie e funghi trifolati"
     assert render(view) =~ "Polenta con lenticchie e funghi trifolati"
@@ -183,35 +200,39 @@ defmodule DispensaWeb.TodayLiveTest do
   defp polenta?(food, id, wanted),
     do: if(Bands.info(food).family == "polenta", do: wanted, else: id)
 
-  test "one piece changes, the others and the other days stay", %{conn: conn, today: today} do
-    ready()
+  test "one piece changes, the others and the other days stay", %{
+    scope: scope,
+    conn: conn,
+    today: today
+  } do
+    ready(scope)
     view = open(conn, "lunch")
-    before = meal(today, "lunch")
-    others = Map.delete(Kitchen.meals(body(), Kitchen.week_id(today)), key(today, "lunch"))
+    before = meal(scope, today, "lunch")
+    others = Map.delete(Kitchen.meals(body(scope), Kitchen.week_id(today)), key(today, "lunch"))
 
     [new | _] = alternatives(view, "P")
     render_click(view, "piece", %{"from" => "tofu-affumicato", "to" => new})
-    after_ = meal(today, "lunch")
+    after_ = meal(scope, today, "lunch")
     assert after_["items"][new] > 0
     refute after_["items"]["tofu-affumicato"]
     assert after_["items"]["sedanini"]
     assert after_["pin"]
     assert after_["id"] != before["id"]
-    assert body()["recipes"][after_["id"]]["items"] == after_["items"]
+    assert body(scope)["recipes"][after_["id"]]["items"] == after_["items"]
 
-    assert Map.delete(Kitchen.meals(body(), Kitchen.week_id(today)), key(today, "lunch")) ==
+    assert Map.delete(Kitchen.meals(body(scope), Kitchen.week_id(today)), key(today, "lunch")) ==
              others
 
     # Going back is the same gesture: what was there stays among the choices.
     assert "tofu-affumicato" in alternatives(view, "P")
     render_click(view, "piece", %{"from" => new, "to" => "tofu-affumicato"})
-    assert meal(today, "lunch")["items"] |> Map.keys() == Map.keys(Kitchens.plate("lunch"))
-    assert meal(today, "lunch")["id"] == before["id"]
+    assert meal(scope, today, "lunch")["items"] |> Map.keys() == Map.keys(Kitchens.plate("lunch"))
+    assert meal(scope, today, "lunch")["id"] == before["id"]
 
     # A product that was not among the choices is ignored.
-    saved = Kitchen.load(:home)
+    saved = Kitchen.load(scope)
     render_click(view, "piece", %{"from" => "tofu-affumicato", "to" => "latte-avena"})
-    assert Kitchen.load(:home) == saved
+    assert Kitchen.load(scope) == saved
   end
 
   defp key(date, slot), do: Kitchen.key({Date.day_of_week(date) - 1, slot})
@@ -225,28 +246,30 @@ defmodule DispensaWeb.TodayLiveTest do
   end
 
   test "a product refused on another device is not accepted at the second try", %{
+    scope: scope,
     conn: conn,
     today: today
   } do
-    ready()
+    ready(scope)
     view = open(conn, "lunch")
     [new | _] = alternatives(view, "P")
-    doc = Kitchen.load(:home)
+    doc = Kitchen.load(scope)
     {:ok, _} = Kitchen.save(doc, put_in(doc.body, [Access.key("ratings", %{}), new], 1))
-    before = meal(today, "lunch")
+    before = meal(scope, today, "lunch")
 
     render_click(view, "piece", %{"from" => "tofu-affumicato", "to" => new})
     assert has_element?(view, "[data-toast=error]", "altro dispositivo")
     refute new in alternatives(view, "P")
     render_click(view, "piece", %{"from" => "tofu-affumicato", "to" => new})
-    assert meal(today, "lunch") == before
+    assert meal(scope, today, "lunch") == before
   end
 
   test "what clashes with the new protein is no longer offered beside it", %{
+    scope: scope,
     conn: conn,
     today: today
   } do
-    ready()
+    ready(scope)
     view = open(conn, "lunch")
     foods = Dispensa.Discovery.current().foods
     table = Dispensa.Pairings.table()
@@ -263,20 +286,21 @@ defmodule DispensaWeb.TodayLiveTest do
       end)
 
     render_click(view, "piece", %{"from" => "tofu-affumicato", "to" => protein})
-    changed = meal(today, "lunch")
+    changed = meal(scope, today, "lunch")
     assert changed["items"][protein]
     bases = alternatives(view, "B")
     assert bases != []
     refute base in bases
     render_click(view, "piece", %{"from" => "sedanini", "to" => base})
-    assert meal(today, "lunch") == changed
+    assert meal(scope, today, "lunch") == changed
   end
 
   test "a band keeps its place on the page and shares it with no other", %{
+    scope: scope,
     conn: conn,
     today: today
   } do
-    ready()
+    ready(scope)
     view = open(conn, "lunch")
     names = fn -> view |> render() |> ids(".track", "id") end
     before = names.()
@@ -287,7 +311,7 @@ defmodule DispensaWeb.TodayLiveTest do
     assert has_element?(view, "##{protein}[data-from='#{new}']")
 
     # The first product comes back from another device, beside the new one.
-    doc = Kitchen.load(:home)
+    doc = Kitchen.load(scope)
     path = ["weeks", Kitchen.week_id(today), "meals", key(today, "lunch"), "items"]
     {:ok, _} = Kitchen.save(doc, put_in(doc.body, path ++ ["tofu-affumicato"], 90))
     [base | _] = alternatives(view, "B")
@@ -298,16 +322,16 @@ defmodule DispensaWeb.TodayLiveTest do
     assert has_element?(view, "##{protein}[data-from='#{new}']")
   end
 
-  test "the alternatives respect votes and shops", %{conn: conn} do
-    ready()
+  test "the alternatives respect votes and shops", %{scope: scope, conn: conn} do
+    ready(scope)
     [first, second | _] = alternatives(open(conn, "lunch"), "P")
-    doc = Kitchen.load(:home)
+    doc = Kitchen.load(scope)
     {:ok, _} = Kitchen.save(doc, put_in(doc.body, ["ratings", first], 1))
     left = alternatives(open(conn, "lunch"), "P")
     refute first in left
     assert second in left
 
-    doc = Kitchen.load(:home)
+    doc = Kitchen.load(scope)
 
     {:ok, _} =
       Kitchen.save(doc, Map.put(doc.body, "stores", %{"preferred" => ["Lidl"], "strict" => true}))
@@ -320,12 +344,13 @@ defmodule DispensaWeb.TodayLiveTest do
   end
 
   test "a strict shop alternative disappears when another device uses the stock", %{
+    scope: scope,
     conn: conn,
     today: today
   } do
     id = "cotolette-vemondo"
 
-    ready(fn body ->
+    ready(scope, fn body ->
       body
       |> put_in(["stores", "strict"], true)
       |> put_in(["stock", id], 100)
@@ -338,46 +363,47 @@ defmodule DispensaWeb.TodayLiveTest do
     refute id in alternatives(view, "P")
     render_click(view, "double", %{})
     assert id in alternatives(view, "P")
-    doc = Kitchen.load(:home)
+    doc = Kitchen.load(scope)
     {:ok, other} = Kitchen.save(doc, put_in(doc.body, ["stock", id], 50))
     render_click(view, "piece", %{"from" => "tempeh", "to" => id})
     assert has_element?(view, "[data-toast=error]", "altro dispositivo")
     refute id in alternatives(view, "P")
     render_click(view, "piece", %{"from" => "tempeh", "to" => id})
-    assert Kitchen.load(:home) == other
-    assert meal(today, "dinner")["items"] == Kitchens.plate("dinner")
+    assert Kitchen.load(scope) == other
+    assert meal(scope, today, "dinner")["items"] == Kitchens.plate("dinner")
   end
 
-  test "a change made elsewhere is never overwritten", %{conn: conn, today: today} do
-    ready()
+  test "a change made elsewhere is never overwritten", %{scope: scope, conn: conn, today: today} do
+    ready(scope)
     view = open(conn, "lunch")
     [new | _] = alternatives(view, "P")
-    doc = Kitchen.load(:home)
+    doc = Kitchen.load(scope)
     {:ok, other} = Kitchen.save(doc, put_in(doc.body, ["stock", "riso"], 100))
     render_click(view, "piece", %{"from" => "tofu-affumicato", "to" => new})
     assert render(view) =~ "altro dispositivo"
-    assert Kitchen.load(:home) == other
+    assert Kitchen.load(scope) == other
     # The page has caught up: the same gesture works now.
     render_click(view, "piece", %{"from" => "tofu-affumicato", "to" => new})
-    assert meal(today, "lunch")["items"][new]
-    assert body()["stock"]["riso"] == 100
+    assert meal(scope, today, "lunch")["items"][new]
+    assert body(scope)["stock"]["riso"] == 100
   end
 
   test "the time belongs to this meal, to every such weekday or to every day", %{
+    scope: scope,
     conn: conn,
     today: today
   } do
-    ready()
+    ready(scope)
     week = Kitchen.week_id(today)
     day = Date.day_of_week(today) - 1
 
-    for {scope, exceptions, same_day, others} <- [
+    for {time_scope, exceptions, same_day, others} <- [
           {"once", 1, false, false},
           {"weekday", 0, true, false},
           # The days of this week already gone keep the time they had.
           {"always", day, true, true}
         ] do
-      doc = Kitchen.load(:home)
+      doc = Kitchen.load(scope)
 
       {:ok, _} =
         Kitchen.save(
@@ -387,48 +413,63 @@ defmodule DispensaWeb.TodayLiveTest do
 
       view = open(conn, "dinner")
       view |> element("button[phx-value-name=time]") |> render_click()
-      render_click(view, "time-scope", %{"scope" => scope})
+      render_click(view, "time-scope", %{"scope" => time_scope})
       view |> element("#tempo button[phx-value-time=out]") |> render_click()
 
-      assert map_size(Kitchen.exceptions(body(), week)) == exceptions
-      assert Kitchen.meal_mode(body(), week, {day, "dinner"}) == "out"
-      assert Kitchen.weekly_modes(body())[{day, "dinner"}] == "out" == same_day
+      assert map_size(Kitchen.exceptions(body(scope), week)) == exceptions
+      assert Kitchen.meal_mode(body(scope), week, {day, "dinner"}) == "out"
+      assert Kitchen.weekly_modes(body(scope))[{day, "dinner"}] == "out" == same_day
 
-      assert Kitchen.weekly_modes(body())[{rem(day + 1, 7), "dinner"}] == "out" == others
-      refute meal(today, "dinner")
+      assert Kitchen.weekly_modes(body(scope))[{rem(day + 1, 7), "dinner"}] == "out" == others
+      refute meal(scope, today, "dinner")
       assert render(view) =~ "Mangi fuori"
       # Eating out keeps the plan of the other days.
-      assert meal(Date.add(today, 1), "lunch")
+      assert meal(scope, Date.add(today, 1), "lunch")
     end
   end
 
-  test "a time changed while the menu is being composed wins", %{conn: conn, today: today} do
-    week = Kitchen.week_id(today)
-    dinner = key(today, "dinner")
-    ready(&update_in(&1, ["weeks", week, "meals"], fn meals -> Map.delete(meals, dinner) end))
-    view = open(conn, "dinner")
-    render_click(view, "sheet", %{"name" => "time"})
-    render_click(view, "time", %{"time" => "out"})
-    render_async(view, 30_000)
-    refute meal(today, "dinner")
-    assert Kitchen.meal_mode(body(), week, {Date.day_of_week(today) - 1, "dinner"}) == "out"
-  end
-
-  test "a menu composed while another device saves is completed, without an error", %{
+  test "a time changed while the menu is being composed wins", %{
+    scope: scope,
     conn: conn,
     today: today
   } do
     week = Kitchen.week_id(today)
     dinner = key(today, "dinner")
-    ready(&update_in(&1, ["weeks", week, "meals"], fn meals -> Map.delete(meals, dinner) end))
+
+    ready(
+      scope,
+      &update_in(&1, ["weeks", week, "meals"], fn meals -> Map.delete(meals, dinner) end)
+    )
+
     view = open(conn, "dinner")
-    doc = Kitchen.load(:home)
+    render_click(view, "sheet", %{"name" => "time"})
+    render_click(view, "time", %{"time" => "out"})
+    render_async(view, 30_000)
+    refute meal(scope, today, "dinner")
+    assert Kitchen.meal_mode(body(scope), week, {Date.day_of_week(today) - 1, "dinner"}) == "out"
+  end
+
+  test "a menu composed while another device saves is completed, without an error", %{
+    scope: scope,
+    conn: conn,
+    today: today
+  } do
+    week = Kitchen.week_id(today)
+    dinner = key(today, "dinner")
+
+    ready(
+      scope,
+      &update_in(&1, ["weeks", week, "meals"], fn meals -> Map.delete(meals, dinner) end)
+    )
+
+    view = open(conn, "dinner")
+    doc = Kitchen.load(scope)
     {:ok, _} = Kitchen.save(doc, put_in(doc.body, ["stock", "riso"], 500))
 
     for _ <- 1..2, do: render_async(view, 30_000)
     refute has_element?(view, "[data-toast=error]")
-    assert meal(today, "dinner")["id"]
-    assert body()["stock"]["riso"] == 500
+    assert meal(scope, today, "dinner")["id"]
+    assert body(scope)["stock"]["riso"] == 500
     assert has_element?(view, ".band")
   end
 
@@ -450,10 +491,10 @@ defmodule DispensaWeb.TodayLiveTest do
     render_async(view, 20_000)
   end
 
-  test "other dishes are proposed, searched and chosen", %{conn: conn, today: today} do
-    ready(&Map.put(&1, "stock", @stock))
+  test "other dishes are proposed, searched and chosen", %{scope: scope, conn: conn, today: today} do
+    ready(scope, &Map.put(&1, "stock", @stock))
     view = open(conn, "lunch")
-    previous = meal(today, "lunch")["id"]
+    previous = meal(scope, today, "lunch")["id"]
     view |> element("button", "Scegli un altro piatto") |> render_click()
     assert has_element?(view, "#idee", "Guardo cosa si può fare")
     render_async(view, 20_000)
@@ -472,8 +513,8 @@ defmodule DispensaWeb.TodayLiveTest do
 
     [choice | _] = shop
     view |> element("#idee [phx-value-id='#{choice}']") |> render_click()
-    assert %{"id" => ^choice, "pin" => true} = meal(today, "lunch")
-    assert body()["recipes"][choice] || Kitchen.catalog("recipes")[choice]
+    assert %{"id" => ^choice, "pin" => true} = meal(scope, today, "lunch")
+    assert body(scope)["recipes"][choice] || Kitchen.catalog("recipes")[choice]
     assert has_element?(view, "[data-toast]", "Nella spesa")
     refute has_element?(view, "#idee")
 
@@ -485,19 +526,20 @@ defmodule DispensaWeb.TodayLiveTest do
     search(view, " CECI ")
     assert [found | _] = view |> render() |> ids("#idee .idea")
     render_click(view, "choose", %{"id" => found})
-    assert meal(today, "lunch")["id"] == found
+    assert meal(scope, today, "lunch")["id"] == found
 
-    saved = Kitchen.load(:home)
+    saved = Kitchen.load(scope)
     render_click(view, "choose", %{"id" => "non-esiste"})
-    assert Kitchen.load(:home) == saved
+    assert Kitchen.load(scope) == saved
   end
 
   test "a search finds the dish of now, and says when a choice of the person hides one", %{
+    scope: scope,
     conn: conn
   } do
     shops = %{"preferred" => ["Tigros"], "strict" => true}
     stock = Map.delete(@stock, "sedanini")
-    ready(&Map.merge(&1, %{"stock" => stock, "stores" => shops}))
+    ready(scope, &Map.merge(&1, %{"stock" => stock, "stores" => shops}))
     view = open(conn, "dinner")
     [now] = texts(view, ".why button")
     view |> element("button[phx-value-name=ideas]") |> render_click()
@@ -515,11 +557,12 @@ defmodule DispensaWeb.TodayLiveTest do
   end
 
   test "with only what is at home, the dish says what is missing and the list has the rest", %{
+    scope: scope,
     conn: conn,
     today: today
   } do
     stock = Map.drop(@stock, ["tofu-affumicato", "tg-bonduelle-ratatouille"])
-    ready(&Map.put(&1, "stock", stock))
+    ready(scope, &Map.put(&1, "stock", stock))
     view = open(conn, "lunch")
 
     assert has_element?(
@@ -529,8 +572,8 @@ defmodule DispensaWeb.TodayLiveTest do
            )
 
     view |> element(".home-only [role=switch][aria-checked=false]") |> render_click()
-    assert body()["home_only"]
-    assert meal(today, "lunch")["items"] == Kitchens.plate("lunch")
+    assert body(scope)["home_only"]
+    assert meal(scope, today, "lunch")["items"] == Kitchens.plate("lunch")
 
     missing =
       "Per questo piatto ti mancano tofu affumicato bio e ratatouille con melanzane, zucchine e peperoni (olio evo 1,5%)."
@@ -548,7 +591,7 @@ defmodule DispensaWeb.TodayLiveTest do
     refute has_element?(view, "#piatti-shop")
     [first | _] = dishes(view, "home") ++ dishes(view, "longer")
     view |> element("#idee [phx-value-id='#{first}']") |> render_click()
-    items = meal(today, "lunch")["items"]
+    items = meal(scope, today, "lunch")["items"]
     for {id, qty} <- items, id != "olio", do: assert(qty <= stock[id])
     refute has_element?(view, ".home-only", "manca")
     assert has_element?(view, ".why", "Hai già tutto in casa.")
@@ -556,18 +599,19 @@ defmodule DispensaWeb.TodayLiveTest do
     # It is a setting of the person, for every meal, until it is switched off.
     view = open(conn, "dinner")
     view |> element(".home-only [role=switch][aria-checked=true]") |> render_click()
-    refute body()["home_only"]
+    refute body(scope)["home_only"]
     assert has_element?(view, ".home-only [role=switch][aria-checked=false]")
   end
 
   test "what expires before a meal is not at home for it, wherever the page says so", %{
+    scope: scope,
     conn: conn,
     today: today
   } do
     change = %{"after" => 300, "unit" => "g", "expiry" => Date.to_iso8601(today)}
     dated = %{"sample" => %{"changes" => %{"tempeh" => change}}}
     stock = Map.put(@stock, "tempeh", 300)
-    ready(&Map.merge(&1, %{"stock" => stock, "imports" => dated, "home_only" => true}))
+    ready(scope, &Map.merge(&1, %{"stock" => stock, "imports" => dated, "home_only" => true}))
 
     view = open(conn, "dinner")
     assert has_element?(view, ".band[data-band=P] .stop:not([aria-hidden]) em", "in casa")
@@ -591,9 +635,10 @@ defmodule DispensaWeb.TodayLiveTest do
     refute has_element?(view, "#piatti-home .idea", ~r/tempeh/i)
   end
 
-  test "the open list follows the kitchen and what is asked", %{conn: conn} do
+  test "the open list follows the kitchen and what is asked", %{scope: scope, conn: conn} do
     # With the blender told, a creamy pasta is chosen without a question first.
     ready(
+      scope,
       &Map.merge(&1, %{
         "stock" => @stock,
         "home_only" => true,
@@ -635,19 +680,19 @@ defmodule DispensaWeb.TodayLiveTest do
     # What another device finished is not offered any more.
     search(view, "tofu affumicato")
     [id | _] = dishes(view, "home")
-    doc = Kitchen.load(:home)
+    doc = Kitchen.load(scope)
     {:ok, other} = Kitchen.save(doc, put_in(doc.body, ["stock", "tofu-affumicato"], 0))
     render_click(view, "choose", %{"id" => id})
     assert has_element?(view, "[data-toast=error]", "altro dispositivo")
-    assert Kitchen.load(:home) == other
+    assert Kitchen.load(scope) == other
     view |> element("button[phx-value-name=ideas]") |> render_click()
     render_async(view, 20_000)
     refute has_element?(view, "#idee button[phx-value-id=tofu-affumicato]")
     refute has_element?(view, "#piatti-home .idea", "ofu affumicato")
   end
 
-  test "an empty pantry says so instead of an empty list", %{conn: conn} do
-    ready(&(&1 |> Map.put("stock", %{}) |> Map.put("home_only", true)))
+  test "an empty pantry says so instead of an empty list", %{scope: scope, conn: conn} do
+    ready(scope, &(&1 |> Map.put("stock", %{}) |> Map.put("home_only", true)))
     view = open(conn, "dinner")
     view |> element(".home-only button", "Cosa posso fare") |> render_click()
     render_async(view, 20_000)
@@ -656,10 +701,11 @@ defmodule DispensaWeb.TodayLiveTest do
   end
 
   test "the pantry leads to the dishes for a meal, for this visit alone", %{
+    scope: scope,
     conn: conn,
     today: today
   } do
-    ready(&Map.put(&1, "stock", @stock))
+    ready(scope, &Map.put(&1, "stock", @stock))
     address = "/?giorno=#{today}&pasto=cena&piatti=casa"
     {:ok, view, _} = live(conn, address <> "&con=tempeh")
     render_async(view, 20_000)
@@ -668,7 +714,7 @@ defmodule DispensaWeb.TodayLiveTest do
     # What the person came with opens the row, where it can be taken away.
     assert ["tempeh" | _] = view |> render() |> ids("#idee button[phx-click=with]")
     assert [_ | _] = texts(view, "#piatti-home .idea b")
-    refute body()["home_only"]
+    refute body(scope)["home_only"]
     view |> element(".rest .meal-row a", "Colazione") |> render_click()
     assert has_element?(view, ".home-only [role=switch][aria-checked=false]")
     refute has_element?(view, "#idee")
@@ -684,8 +730,11 @@ defmodule DispensaWeb.TodayLiveTest do
     refute has_element?(view, "#idee")
   end
 
-  test "«cosa posso cucinare» is about the next lunch or dinner still to eat", %{today: today} do
-    doc = ready()
+  test "«cosa posso cucinare» is about the next lunch or dinner still to eat", %{
+    scope: scope,
+    today: today
+  } do
+    doc = ready(scope)
     at = fn body -> TodayLive.cook_path(%{today: today, body: body}) end
     assert at.(doc.body) =~ ~r"giorno=#{today}&pasto=(pranzo|cena)&piatti=casa$"
     assert TodayLive.cook_path(%{today: today, body: doc.body}, "tempeh") =~ "&con=tempeh"
@@ -702,12 +751,13 @@ defmodule DispensaWeb.TodayLiveTest do
   end
 
   test "a touch, or any other piece, can be taken off the plate and put back", %{
+    scope: scope,
     conn: conn,
     today: today
   } do
-    ready()
+    ready(scope)
     view = open(conn, "lunch")
-    items = fn -> meal(today, "lunch")["items"] end
+    items = fn -> meal(scope, today, "lunch")["items"] end
     before = items.()
     view |> element("button[phx-click=add-band][phx-value-band=T]") |> render_click()
     assert has_element?(view, "[data-toast]", "Aggiunto: ")
@@ -733,22 +783,23 @@ defmodule DispensaWeb.TodayLiveTest do
   end
 
   test "the numbers of the meal and those of the day are apart, and bars match them", %{
+    scope: scope,
     conn: conn,
     today: today
   } do
     foods = Dispensa.Discovery.current().foods
 
-    ready(fn body ->
+    ready(scope, fn body ->
       recipes = Map.merge(Kitchen.catalog("recipes"), body["recipes"])
       Kitchen.toggle_done(body, Kitchen.week_id(today), key(today, "breakfast"), recipes)
     end)
 
     view = open(conn, "lunch")
-    recipes = Map.merge(Kitchen.catalog("recipes"), body()["recipes"])
+    recipes = Map.merge(Kitchen.catalog("recipes"), body(scope)["recipes"])
 
     totals =
       Map.new(Kitchen.slots(), fn slot ->
-        {slot, Dispensa.Planner.totals(foods, Kitchen.items(meal(today, slot), recipes))}
+        {slot, Dispensa.Planner.totals(foods, Kitchen.items(meal(scope, today, slot), recipes))}
       end)
 
     # Above, the meal; a sentence and the bars, the whole day.
@@ -757,7 +808,7 @@ defmodule DispensaWeb.TodayLiveTest do
 
     for {row, unit, key} <- [{1, "kcal", :kcal}, {2, "g", :protein}] do
       total = Enum.sum(for {_, t} <- totals, do: t[key])
-      goal = body()["targets"][Atom.to_string(key)]
+      goal = body(scope)["targets"][Atom.to_string(key)]
       bar = ".rest .meter:nth-of-type(#{row})"
       assert has_element?(view, bar, "#{Display.n(total)} su #{Display.n(goal)} #{unit}")
       [eaten, planned, line] = for part <- ~w(eaten planned goal), do: share(view, bar, part)
@@ -792,8 +843,12 @@ defmodule DispensaWeb.TodayLiveTest do
     |> LazyHTML.attribute(name)
   end
 
-  test "quantities can be corrected and a product added or removed", %{conn: conn, today: today} do
-    ready()
+  test "quantities can be corrected and a product added or removed", %{
+    scope: scope,
+    conn: conn,
+    today: today
+  } do
+    ready(scope)
     view = open(conn, "lunch")
     view |> element("button[phx-value-name=amounts]") |> render_click()
 
@@ -804,10 +859,10 @@ defmodule DispensaWeb.TodayLiveTest do
     render_click(view, "draft-step", %{"id" => "tofu-affumicato", "dir" => "down"})
     render_change(view, "draft", %{"_target" => ["query"], "query" => "lievito koro"})
     view |> element("#quantita [phx-value-id=lievito][phx-click=draft-add]") |> render_click()
-    assert meal(today, "lunch")["items"] == Kitchens.plate("lunch")
+    assert meal(scope, today, "lunch")["items"] == Kitchens.plate("lunch")
     view |> form("#quantita-form") |> render_submit()
 
-    items = meal(today, "lunch")["items"]
+    items = meal(scope, today, "lunch")["items"]
     assert items["sedanini"] == 71
     assert items["tofu-affumicato"] < 180
     assert items["lievito"] > 0
@@ -817,18 +872,15 @@ defmodule DispensaWeb.TodayLiveTest do
     for {id, _} <- items, do: render_click(view, "draft-remove", %{"id" => id})
     render_submit(view, "draft-save", %{})
     assert render(view) =~ "Il piatto è vuoto"
-    assert meal(today, "lunch")["items"] == items
+    assert meal(scope, today, "lunch")["items"] == items
   end
 
   test "meal search finds the displayed name and lets you revisit a portion without adding it twice",
-       %{
-         conn: conn,
-         today: today
-       } do
-    ready()
+       %{scope: scope, conn: conn, today: today} do
+    ready(scope)
     view = open(conn, "lunch")
     view |> element("button[phx-value-name=amounts]") |> render_click()
-    before = body()
+    before = body(scope)
     search = fn q -> view |> form("#quantita-form", query: q) |> render_change() end
     add = "#quantita [phx-click=draft-add][phx-value-id=alpro-cacao]"
     more = "#quantita [phx-click=more-products]"
@@ -870,15 +922,15 @@ defmodule DispensaWeb.TodayLiveTest do
     refute has_element?(view, "#quantita", "Nessun prodotto")
     render_click(view, "draft-add", %{"id" => "alpro-cacao"})
     assert has_element?(view, "#q-alpro-cacao input[value='237']")
-    assert body() == before
+    assert body(scope) == before
     view |> form("#quantita-form") |> render_submit()
-    assert meal(today, "lunch")["items"]["alpro-cacao"] == 237
-    assert body()["stock"] == before["stock"]
+    assert meal(scope, today, "lunch")["items"]["alpro-cacao"] == 237
+    assert body(scope)["stock"] == before["stock"]
   end
 
   test "clearing a failed search resets results and removing a portion makes it available again",
-       %{conn: conn} do
-    ready(&put_in(&1, ["stock", "alpro-cacao"], 1000))
+       %{scope: scope, conn: conn} do
+    ready(scope, &put_in(&1, ["stock", "alpro-cacao"], 1000))
     view = open(conn, "lunch")
     view |> element("button[phx-value-name=amounts]") |> render_click()
     search = fn q -> view |> form("#quantita-form", query: q) |> render_change() end
@@ -895,20 +947,21 @@ defmodule DispensaWeb.TodayLiveTest do
     view |> element("#q-alpro-cacao [phx-click=draft-remove]") |> render_click()
     assert has_element?(view, add)
     refute has_element?(view, "#quantita .in-meal")
-    assert body()["stock"]["alpro-cacao"] == 1000
+    assert body(scope)["stock"]["alpro-cacao"] == 1000
   end
 
   test "a full draft keeps its portions editable and explains how to add another product", %{
+    scope: scope,
     conn: conn
   } do
-    ready(fn body ->
+    ready(scope, fn body ->
       personal = Map.new(1..17, fn i -> {"sample-#{i}", Kitchens.food("sample-#{i}")} end)
       Map.put(body, "foods", personal)
     end)
 
     view = open(conn, "lunch")
     view |> element("button[phx-value-name=amounts]") |> render_click()
-    before = body()
+    before = body(scope)
     for i <- 1..17, do: render_click(view, "draft-add", %{"id" => "sample-#{i}"})
     view |> form("#quantita-form", query: "alpro cacao") |> render_change()
     assert has_element?(view, "#quantita [role=status]", "limite di 20 prodotti")
@@ -917,17 +970,18 @@ defmodule DispensaWeb.TodayLiveTest do
     assert has_element?(view, "#quantita .in-meal", "Già nel pasto")
     view |> element("#q-sedanini [phx-click=draft-remove]") |> render_click()
     assert has_element?(view, "#quantita [phx-click=draft-add][phx-value-id=sedanini]")
-    assert body() == before
+    assert body(scope) == before
   end
 
   test "the manual search distinguishes equal packs and saves a snack without changing stock", %{
+    scope: scope,
     conn: conn,
     today: today
   } do
-    ready()
+    ready(scope)
     view = open(conn, "lunch")
     view |> element("button[phx-value-name=amounts]") |> render_click()
-    before = body()
+    before = body(scope)
     search = fn q -> render_change(view, "draft", %{"_target" => ["query"], "query" => q}) end
     button = fn id -> "#quantita [phx-click=draft-add][phx-value-id=off-#{id}]" end
 
@@ -955,20 +1009,21 @@ defmodule DispensaWeb.TodayLiveTest do
     end
 
     assert has_element?(view, "#q-off-8003440136744 input[value='4']")
-    assert body() == before
+    assert body(scope) == before
     view |> form("#quantita-form") |> render_submit()
-    saved = meal(today, "lunch")
+    saved = meal(scope, today, "lunch")
     assert saved["items"]["off-8003440136744"] == 4
     assert saved["items"]["off-4056489230892"] > 0
-    assert body()["recipes"][saved["id"]]["mode"] == "manual"
-    assert body()["stock"] == before["stock"]
+    assert body(scope)["recipes"][saved["id"]]["mode"] == "manual"
+    assert body(scope)["stock"] == before["stock"]
   end
 
   test "useful weights are visible both while editing a salad and in its recipe", %{
+    scope: scope,
     conn: conn,
     today: today
   } do
-    ready(fn body ->
+    ready(scope, fn body ->
       items = %{"off-2017360001682" => 65, "off-8019730009469" => 155, "insalata" => 80}
 
       Dishes.put(
@@ -991,8 +1046,8 @@ defmodule DispensaWeb.TodayLiveTest do
     assert has_element?(view, "#ricetta .ingredients b", "155 g sgocciolati")
   end
 
-  test "a hand-made breakfast still shows the mandatory cooking step", %{conn: conn} do
-    ready()
+  test "a hand-made breakfast still shows the mandatory cooking step", %{scope: scope, conn: conn} do
+    ready(scope)
     view = open(conn, "breakfast")
     view |> element("button[phx-value-name=amounts]") |> render_click()
     render_click(view, "draft-add", %{"id" => "off-4335619023314"})
@@ -1003,6 +1058,7 @@ defmodule DispensaWeb.TodayLiveTest do
   end
 
   test "quantities corrected here do not touch a meal logged elsewhere", %{
+    scope: scope,
     conn: conn,
     today: today
   } do
@@ -1011,13 +1067,16 @@ defmodule DispensaWeb.TodayLiveTest do
 
     # On the lunch itself, and on the page that shows the next meal.
     for {path, slot} <- [{"/?pasto=pranzo", "lunch"}, {"/", "breakfast"}] do
-      ready(&Map.put(&1, "stock", stock))
+      ready(scope, &Map.put(&1, "stock", stock))
       {:ok, view, _} = live(conn, path)
       view |> element("button[phx-value-name=amounts]") |> render_click()
-      [id | _] = Map.keys(Kitchen.items(meal(today, slot), Kitchen.catalog("recipes")) || %{})
+
+      [id | _] =
+        Map.keys(Kitchen.items(meal(scope, today, slot), Kitchen.catalog("recipes")) || %{})
+
       render_click(view, "draft-step", %{"id" => id, "dir" => "up"})
 
-      doc = Kitchen.load(:home)
+      doc = Kitchen.load(scope)
       recipes = Map.merge(Kitchen.catalog("recipes"), doc.body["recipes"])
       eaten = Kitchen.toggle_done(doc.body, week, key(today, slot), recipes)
       {:ok, other} = Kitchen.save(doc, eaten)
@@ -1027,18 +1086,22 @@ defmodule DispensaWeb.TodayLiveTest do
       refute has_element?(view, "#quantita")
       render_click(view, "draft-remove", %{"id" => id})
       render_submit(view, "draft-save", %{})
-      assert Kitchen.load(:home) == other
+      assert Kitchen.load(scope) == other
     end
   end
 
-  test "a dish proposed for a meal does not go to the next one", %{conn: conn, today: today} do
-    ready()
+  test "a dish proposed for a meal does not go to the next one", %{
+    scope: scope,
+    conn: conn,
+    today: today
+  } do
+    ready(scope)
     {:ok, view, _} = live(conn, "/")
     assert has_element?(view, "h1", "Colazione")
     view |> element("button[phx-value-name=ideas]") |> render_click()
     [choice | _] = ids(render_async(view, 20_000), "#idee .idea")
 
-    doc = Kitchen.load(:home)
+    doc = Kitchen.load(scope)
     recipes = Map.merge(Kitchen.catalog("recipes"), doc.body["recipes"])
     week = Kitchen.week_id(today)
     eaten = Kitchen.toggle_done(doc.body, week, key(today, "breakfast"), recipes)
@@ -1047,36 +1110,41 @@ defmodule DispensaWeb.TodayLiveTest do
     for _ <- 1..2, do: render_click(view, "choose", %{"id" => choice})
     assert has_element?(view, "h1", "Pranzo")
     refute has_element?(view, "#idee")
-    assert Kitchen.load(:home) == other
+    assert Kitchen.load(scope) == other
   end
 
-  test "a vote of Mai removes the dish and keeps it away", %{conn: conn, today: today} do
-    ready()
+  test "a vote of Mai removes the dish and keeps it away", %{
+    scope: scope,
+    conn: conn,
+    today: today
+  } do
+    ready(scope)
     view = open(conn, "lunch")
-    %{"id" => id} = meal(today, "lunch")
+    %{"id" => id} = meal(scope, today, "lunch")
     view |> element(".why button") |> render_click()
     assert has_element?(view, "#ricetta .steps li")
     view |> element("#ricetta button[phx-click=rate][phx-value-vote='1']") |> render_click()
-    assert body()["recipe_ratings"][id] == 1
+    assert body(scope)["recipe_ratings"][id] == 1
     render_async(view, 30_000)
     week = Kitchen.week_id(today)
 
-    refute Enum.any?(Kitchen.meals(body(), week), fn {key, m} ->
+    refute Enum.any?(Kitchen.meals(body(scope), week), fn {key, m} ->
              m["id"] == id and String.to_integer(String.first(key)) >= Date.day_of_week(today) - 1
            end)
   end
 
   test "after a vote of Preferito the page says what happens to the menus", %{
+    scope: scope,
     conn: conn,
     today: today
   } do
-    ready()
+    ready(scope)
     view = open(conn, "lunch")
 
     vote = fn ->
       view |> element(".why button") |> render_click()
       view |> element("#ricetta button[phx-click=rate][phx-value-vote='5']") |> render_click()
-      assert body()["recipe_ratings"][meal(today, "lunch")["id"]] == 5
+      assert body(scope)["recipe_ratings"][meal(scope, today, "lunch")["id"]] == 5
       view |> element("[data-toast]") |> render()
     end
 
@@ -1088,48 +1156,57 @@ defmodule DispensaWeb.TodayLiveTest do
     assert vote.() =~ "Quello della settimana prossima c’è già"
   end
 
-  test "cooking twice as much leaves tomorrow's lunch ready", %{conn: conn, today: today} do
-    ready()
+  test "cooking twice as much leaves tomorrow's lunch ready", %{
+    scope: scope,
+    conn: conn,
+    today: today
+  } do
+    ready(scope)
     tomorrow = Date.add(today, 1)
     view = open(conn, "dinner")
     view |> element("button[phx-click=double]") |> render_click()
-    %{"id" => id} = meal(today, "dinner")
-    assert %{"id" => ^id, "ready" => from} = meal(tomorrow, "lunch")
+    %{"id" => id} = meal(scope, today, "dinner")
+    assert %{"id" => ^id, "ready" => from} = meal(scope, tomorrow, "lunch")
     assert from == "#{Kitchen.week_id(today)}/#{key(today, "dinner")}"
     assert has_element?(view, "button[phx-click=double][aria-pressed=true]")
     view |> element("button[phx-click=double]") |> render_click()
-    refute meal(tomorrow, "lunch")["ready"]
+    refute meal(scope, tomorrow, "lunch")["ready"]
   end
 
-  test "the lunch replaced by cooking twice comes back with its dish", %{conn: conn, today: today} do
+  test "the lunch replaced by cooking twice comes back with its dish", %{
+    scope: scope,
+    conn: conn,
+    today: today
+  } do
     tomorrow = Date.add(today, 1)
     foods = Dispensa.Discovery.current().foods
     items = %{"tofu-affumicato" => 125, "carote" => 200, "pane" => 70}
 
     # Nobody else in the calendar has this dish.
-    ready(fn body ->
+    ready(scope, fn body ->
       recipes = Map.merge(Kitchen.catalog("recipes"), body["recipes"])
       Dispensa.Dishes.put(body, tomorrow, "lunch", items, foods, recipes, pin: false)
     end)
 
-    %{"id" => id} = lunch = meal(tomorrow, "lunch")
-    dish = body()["recipes"][id]
+    %{"id" => id} = lunch = meal(scope, tomorrow, "lunch")
+    dish = body(scope)["recipes"][id]
     assert dish["name"]
 
     view = open(conn, "dinner")
     view |> element("button[phx-click=double]") |> render_click()
-    assert meal(tomorrow, "lunch")["was"]["id"] == id
+    assert meal(scope, tomorrow, "lunch")["was"]["id"] == id
 
     # Any later change of the menu tidies up the dishes nobody uses.
-    doc = Kitchen.load(:home)
+    doc = Kitchen.load(scope)
     {:ok, _} = Kitchen.save(doc, Kitchen.prune_dynamic_recipes(doc.body))
     view = open(conn, "dinner")
     view |> element("button[phx-click=double]") |> render_click()
-    assert meal(tomorrow, "lunch") == lunch
-    assert body()["recipes"][id] == dish
+    assert meal(scope, tomorrow, "lunch") == lunch
+    assert body(scope)["recipes"][id] == dish
   end
 
   test "what was eaten outside the menu counts, and the rest of the day can make up for it", %{
+    scope: scope,
     conn: conn,
     today: today
   } do
@@ -1143,31 +1220,31 @@ defmodule DispensaWeb.TodayLiveTest do
       "source" => "stima"
     }
 
-    ready(&Extras.add(&1, today, [pizza]))
+    ready(scope, &Extras.add(&1, today, [pizza]))
     {:ok, view, _} = live(conn, "/")
     assert has_element?(view, ".shift", "fuori menù")
     assert has_element?(view, ".rest .row", "Pizza")
-    before = Kitchen.meals(body(), Kitchen.week_id(today))
+    before = Kitchen.meals(body(scope), Kitchen.week_id(today))
 
     view |> element("button[phx-click=settle]") |> render_click()
     refute has_element?(view, ".shift")
-    assert Kitchen.meals(body(), Kitchen.week_id(today)) == before
+    assert Kitchen.meals(body(scope), Kitchen.week_id(today)) == before
 
     {:ok, view, _} = live(conn, "/")
     view |> element("button[phx-click=adjust]") |> render_click()
     assert has_element?(view, "button[phx-click=adjust][disabled]")
     render_async(view, 20_000)
     refute has_element?(view, ".shift button[phx-click=adjust]")
-    assert Extras.on(body(), today) != []
+    assert Extras.on(body(scope), today) != []
 
     # Only the meals still to eat today moved.
     for {key, meal} <- before, not String.starts_with?(key, "#{Date.day_of_week(today) - 1}-") do
-      assert Kitchen.meals(body(), Kitchen.week_id(today))[key] == meal
+      assert Kitchen.meals(body(scope), Kitchen.week_id(today))[key] == meal
     end
 
-    [%{"id" => id}] = Extras.on(body(), today)
+    [%{"id" => id}] = Extras.on(body(scope), today)
     view |> element("button[phx-click=extra-remove][phx-value-id='#{id}']") |> render_click()
-    assert Extras.on(body(), today) == []
+    assert Extras.on(body(scope), today) == []
   end
 
   test "a kitchen without a plan starts from the consultation", %{conn: conn} do
@@ -1176,45 +1253,50 @@ defmodule DispensaWeb.TodayLiveTest do
   end
 
   test "the first visit composes the week beside the page and saves it once", %{
+    scope: scope,
     conn: conn,
     today: today
   } do
-    Kitchens.ready()
+    Kitchens.ready(scope)
     {:ok, view, html} = live(conn, "/")
     assert html =~ "Sto preparando la settimana" or html =~ "Preparo"
     render_async(view, 40_000)
     week = Kitchen.week_id(today)
     first = Date.day_of_week(today) - 1
-    meals = Kitchen.meals(body(), week)
+    meals = Kitchen.meals(body(scope), week)
     assert map_size(meals) == 4 * (7 - first)
     assert has_element?(view, ".band")
-    version = Kitchen.load(:home).version
+    version = Kitchen.load(scope).version
     {:ok, view, _} = live(conn, "/")
     render_async(view, 1000)
-    assert Kitchen.load(:home).version == version
+    assert Kitchen.load(scope).version == version
   end
 
   test "dismissing an undo notice hides it without undoing the change", %{
+    scope: scope,
     conn: conn,
     today: today
   } do
-    ready()
+    ready(scope)
     {:ok, view, _} = live(conn, "/")
     week = Kitchen.week_id(today)
     key = "#{Date.day_of_week(today) - 1}-breakfast"
 
     view |> element("button.primary[phx-click=done]") |> render_click()
-    assert Kitchen.meals(body(), week)[key]["done"]
+    assert Kitchen.meals(body(scope), week)[key]["done"]
     assert has_element?(view, "[data-toast=info]")
     assert has_element?(view, "[data-toast=info] button[phx-click=undo]")
 
     render_hook(view, "dismiss", %{"kind" => "info"})
     refute has_element?(view, "[data-toast=info]")
-    assert Kitchen.meals(body(), week)[key]["done"]
+    assert Kitchen.meals(body(scope), week)[key]["done"]
   end
 
-  test "plate legend, product sheet from Oggi, and recipe timers work", %{conn: conn} do
-    ready()
+  test "plate legend, product sheet from Oggi, and recipe timers work", %{
+    scope: scope,
+    conn: conn
+  } do
+    ready(scope)
     view = open(conn, "lunch")
 
     # Tapping the plate opens the legend sheet.

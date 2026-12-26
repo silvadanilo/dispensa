@@ -400,6 +400,10 @@ La misurazione seriale costituisce una stima del carico dei singoli file, mentre
 
 I test delle regole usano fixture limitate quando l'insieme dei prodotti non è rilevante. I controlli di copertura, qualità dei menù, archivi e integrazione continuano a usare il catalogo reale.
 
+I test LiveView di **Oggi**, **Scopri**, **Spesa** e del caricamento in blocco degli scontrini usano una [fixture autenticata isolata](test/support/kitchens.ex) con account sintetico e indirizzo di accesso distinti per ogni test. Con `Sandbox.start_owner!(Repo, shared: false)`, LiveViewTest e i suoi task accedono alla transazione del test tramite il tracciamento dei processi chiamanti. La cache delle scoperte dinamiche resta disabilitata nei test. I moduli che modificano configurazioni globali o simulano l'AI continuano a essere sincroni.
+
+Il 26 dicembre 2026, partendo da `d4a1a6c`, i 102 test di questi quattro moduli sono passati da 99,4 a 58,5 secondi in locale (quattro scheduler, seed 0, `--max-cases 4`, Elixir 1.19.4, PostgreSQL 17.7), senza errori in entrambe le esecuzioni. Il bilanciamento della CI rileva automaticamente la nuova modalità asincrona dei moduli. Le durate effettive su GitHub dipendono anche dalle risorse del runner e dalla composizione delle partizioni.
+
 La CI conserva separatamente le dipendenze compilate e la compilazione di Dispensa. La chiave comprende piattaforma, versioni di Erlang ed Elixir, `mix.exs`, `mix.lock` e configurazione. Mix verifica il lockfile e ricompila i moduli interessati dalle modifiche. A cache vuota ricostruisce tutto.
 
 Su push o merge verso `master`, dopo il successo delle quattro partizioni, GitHub invia il commit verificato a Dokku e controlla che `/health` risponda `ok` via HTTPS. I push che modificano solo `README.md`, `AGENTS.md` o file Markdown in `docs/` saltano il workflow. Le pull request verso `master` eseguono sempre i controlli. Per correggere una versione già pubblicata, crea un commit di revert e fai push normalmente.
