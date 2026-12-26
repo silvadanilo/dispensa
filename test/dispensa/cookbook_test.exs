@@ -299,4 +299,29 @@ defmodule Dispensa.CookbookTest do
 
     assert [%{"link" => "https://" <> _, "at_least" => true}] = Invention.saved_dishes(saved)
   end
+
+  test "the minutes told for a breakfast without a time keep it out of a shorter meal", c do
+    place = {~D[2026-12-28], "breakfast"}
+    recipe = dish!("porridge", c.body, c.foods, place).recipe
+    id = recipe["id"]
+    refute recipe["total"]
+    assert Cookbook.unhurried(recipe)["hands"] == 10
+
+    meal = %{"id" => id, "items" => recipe["items"]}
+    past = "2026-12-21"
+
+    body =
+      c.body
+      |> Map.put("recipes", %{id => recipe})
+      |> Map.put("weeks", %{past => %{"meals" => %{"0-breakfast" => meal}, "modes" => %{}}})
+      |> Kitchen.toggle_done(past, "0-breakfast", %{id => recipe})
+
+    answers = %{"time" => "more", "minutes" => 25}
+    {:ok, body} = Trials.put(body, ~D[2026-12-21], "breakfast", answers, body["recipes"])
+
+    timed = Trials.timed(body["recipes"], body)[id]
+    assert timed["total"] == 25 and Trials.stated(timed) == nil
+    assert Cookbook.unhurried(timed)["hands"] == 25
+    assert Trials.untimed(timed) == body["recipes"][id]
+  end
 end

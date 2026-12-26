@@ -521,7 +521,9 @@ defmodule Dispensa.Cookbook do
               do: Plates.word(food, info)
 
         recipe
-        |> Map.drop(~w(saved serving minutes total hands at_least stated why fit proposed proof))
+        |> Map.drop(
+          ~w(saved serving minutes total hands at_least stated told why fit proposed proof)
+        )
         |> Map.put("name", titled(recipe["title"], added))
         |> served(items, foods)
       end
