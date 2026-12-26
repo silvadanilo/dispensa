@@ -147,7 +147,7 @@ defmodule Dispensa.Sources.Mapping do
   def line(text) do
     text =
       text
-      |> String.replace(~r/\([^()]*\)/u, " ")
+      |> unbracket()
       |> String.replace(~r/[*()]/u, " ")
 
     first = text |> String.split(~r/\s(?:or|oppure)\s/iu) |> hd()
@@ -156,6 +156,30 @@ defmodule Dispensa.Sources.Mapping do
       :unknown -> classify(text)
       found -> found
     end
+  end
+
+  @kind_of_tofu ~r/silken|smoked|affumicat|vellutat|\bseta\b/iu
+  @unsure ~r/\b(?:not|non|no|or|oppure)\b/iu
+
+  @doc """
+  A line without its notes in brackets. A note that says which tofu it is
+  stays, before the word it names; one that leaves a choice does not.
+  """
+  def unbracket(text) do
+    kinds =
+      ~r/\(([^()]*)\)/u
+      |> Regex.scan(text, capture: :all_but_first)
+      |> List.flatten()
+      |> Enum.filter(&(&1 =~ @kind_of_tofu and not (&1 =~ @unsure)))
+
+    text = String.replace(text, ~r/\([^()]*\)/u, " ")
+
+    if kinds != [] and text =~ ~r/\btofu\b/iu,
+      do:
+        String.replace(text, ~r/\btofu\b/iu, fn tofu -> Enum.join(kinds ++ [tofu], " ") end,
+          global: false
+        ),
+      else: text
   end
 
   defp classify(text) do

@@ -213,6 +213,18 @@ defmodule Dispensa.SourcesTest do
     end
   end
 
+  test "a note in brackets that says which tofu it is stays" do
+    forms = &Mapping.lines([&1]).forms
+
+    assert forms.("300 g tofu (silken)") == ["tofu vellutato"]
+    assert forms.("300 g tofu (smoked)") == ["tofu affumicato"]
+    assert forms.("300 g tofu (not silken)") == ["tofu"]
+    assert forms.("300 g tofu (silken or firm)") == ["tofu"]
+
+    facts = Record.facts(recipe(%{"recipeIngredient" => ["300 g tofu (smoked)"]}), "u")
+    assert facts["names"] == ["smoked tofu"]
+  end
+
   test "removing a source removes its entries" do
     registry = %{"sources" => [@source, %{"id" => "gone", "status" => "removed"}]}
     records = [%{"source" => "demo"}, %{"source" => "gone"}, %{"source" => "unknown"}]

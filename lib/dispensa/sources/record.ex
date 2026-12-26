@@ -63,7 +63,7 @@ defmodule Dispensa.Sources.Record do
 
   # The food of a line: no amounts, no notes in brackets or after a comma.
   defp name(line) do
-    [head | rest] = line |> String.replace(~r/\([^()]*\)/u, " ") |> String.split(",")
+    [head | rest] = line |> Mapping.unbracket() |> String.split(",")
 
     [head | Enum.filter(rest, &(&1 =~ @says))]
     |> Enum.join(",")
