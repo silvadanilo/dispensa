@@ -199,8 +199,18 @@ defmodule Dispensa.SourcesTest do
     assert %{stopped: true, records: []} = run(pages)
     assert Enum.count(seen(:get), &(&1 in urls)) == 1
 
+    busy = %{"https://www.demo.test/sitemap_index.xml" => {429, []}}
+    assert %{records: [], errors: ["asked to slow down" <> _]} = run(busy)
+    refute "https://www.demo.test/sitemap.xml" in seen(:get)
+
     failing = %{"https://www.demo.test/robots.txt" => {500, []}}
     assert %{errors: ["robots.txt: " <> _]} = run(failing)
+  end
+
+  test "a plant milk that is not named is not taken for soy" do
+    for line <- ["1 cup plant milk", "vegan milk", "non-dairy milk", "latte vegetale"] do
+      refute "bevanda di soia" in Mapping.lines([line]).forms
+    end
   end
 
   test "removing a source removes its entries" do

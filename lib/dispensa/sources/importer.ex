@@ -115,6 +115,9 @@ defmodule Dispensa.Sources.Importer do
             crawl(queue, state, urls ++ found, left - 1, source)
         end
 
+      {{:status, status}, _} when status in [429, 503] ->
+        {:error, "asked to slow down (#{status}) at #{map}"}
+
       {_, state} ->
         crawl(queue, state, urls, left - 1, source)
     end

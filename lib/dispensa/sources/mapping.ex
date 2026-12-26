@@ -63,8 +63,6 @@ defmodule Dispensa.Sources.Mapping do
     {"bevanda di avena", ~r/oat\s*milk|(?:latte|bevanda)\s+(?:vegetale\s+)?d[i']\s*avena/iu},
     {"bevanda di mandorla", ~r/almond\s*milk|(?:latte|bevanda)\s+di\s+mandorl/iu},
     {"bevanda di riso", ~r/rice\s*milk|(?:latte|bevanda)\s+di\s+riso/iu},
-    {"bevanda di soia",
-     ~r/(?:non[- ]?dairy|plant(?:[- ]based)?|vegan)\s+milk|(?:latte|bevanda)\s+vegetale/iu},
     {"soia fermentata bianca", ~r/\bso[yi]a?\b[\w -]*yogh?urt|yogurt\s+(?:di\s+soia|soy)/iu},
     {"crema di arachidi", ~r/peanut\s+butter|(?:burro|crema)\s+d[i']\s*arachidi/iu},
     {"crema di mandorle", ~r/almond\s+butter|(?:burro|crema)\s+di\s+mandorl/iu},
