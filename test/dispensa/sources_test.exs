@@ -1,0 +1,291 @@
+defmodule Dispensa.SourcesTest do
+  @moduledoc "Synthetic sites and recipes only: no test reaches the network."
+  use ExUnit.Case, async: true
+
+  alias Dispensa.{Corpus, Kitchen, Sources}
+  alias Dispensa.Sources.{Importer, Mapping, Page, Record, Robots}
+
+  @source %{"id" => "demo", "url" => "https://www.demo.test/", "status" => "allowed"}
+
+  defp recipe(fields) do
+    Map.merge(
+      %{
+        "@type" => "Recipe",
+        "name" => "Chocolate tofu mousse",
+        "recipeIngredient" => ["300 g silken tofu", "2 tbsp cocoa powder", "a pinch of salt"],
+        "recipeInstructions" => [%{"@type" => "HowToStep", "text" => "Blend it all."}]
+      },
+      fields
+    )
+  end
+
+  defp html(data),
+    do: ~s(<html><script type="application/ld+json">#{Jason.encode!(data)}</script></html>)
+
+  # A site as a map of URL to answer, telling the test what was asked and waited.
+  defp run(pages, opts \\ []) do
+    test = self()
+
+    get = fn url ->
+      send(test, {:get, url})
+
+      case Map.get(pages, url) do
+        nil -> {:ok, 404, [], ""}
+        {status, headers} -> {:ok, status, headers, ""}
+        body -> {:ok, 200, [], body}
+      end
+    end
+
+    sleep = &send(test, {:sleep, &1})
+    Importer.run(@source, [get: get, sleep: sleep, date: "2026-12-26"] ++ opts)
+  end
+
+  defp seen(kind, acc \\ []) do
+    receive do
+      {^kind, value} -> seen(kind, [value | acc])
+    after
+      0 -> Enum.reverse(acc)
+    end
+  end
+
+  defp site(robots, urls, pages) do
+    locs = Enum.map_join(urls, &"<url><loc>#{&1}</loc></url>")
+
+    Map.merge(
+      %{
+        "https://www.demo.test/robots.txt" => robots,
+        "https://www.demo.test/sitemap_index.xml" =>
+          "<sitemapindex><sitemap><loc>https://www.demo.test/post-sitemap.xml</loc></sitemap></sitemapindex>",
+        "https://www.demo.test/post-sitemap.xml" => "<urlset>#{locs}</urlset>"
+      },
+      pages
+    )
+  end
+
+  test "robots rules: our group, the longest rule, crawl delay and AI crawlers" do
+    text = """
+    User-agent: *
+    Crawl-delay: 7
+    Disallow: /private/
+    Allow: /private/open/
+    Disallow: /*?s=
+    Sitemap: https://www.demo.test/map.xml
+    """
+
+    robots = Robots.parse(text, "DispensaRecipeBot")
+    assert robots.delay == 7.0
+    assert robots.sitemaps == ["https://www.demo.test/map.xml"]
+    refute robots.ai_closed
+    refute Robots.allowed?(robots, "https://www.demo.test/private/a")
+    assert Robots.allowed?(robots, "https://www.demo.test/private/open/a")
+    refute Robots.allowed?(robots, "https://www.demo.test/x?s=tofu")
+
+    named = "User-agent: *\nDisallow:\n\nUser-agent: DispensaRecipeBot\nDisallow: /"
+    refute Robots.allowed?(Robots.parse(named, "DispensaRecipeBot"), "https://www.demo.test/a")
+
+    shut = "User-agent: GPTBot\nUser-agent: CCBot\nDisallow: /"
+    assert Robots.parse(shut, "DispensaRecipeBot").ai_closed
+  end
+
+  test "the recipe of a page is found in its JSON-LD graph, and only there" do
+    assert %{"name" => "Chocolate tofu mousse"} =
+             Page.recipe(html(%{"@graph" => [%{"@type" => "WebPage"}, recipe(%{})]}))
+
+    assert Page.recipe("<ul class=\"recipeIngredient\"><li>tofu</li></ul>") == nil
+    assert Page.unescape("Mum&#8217;s &amp; Dad&#x27;s") == "Mum’s & Dad's"
+  end
+
+  test "lines in two languages become forms, and doubts stay unknown" do
+    for {line, form} <- [
+          {"1 block (14 oz) extra firm tofu", "tofu"},
+          {"200 g di tofu vellutato", "tofu vellutato"},
+          {"150 g tofu affumicato", "tofu affumicato"},
+          {"1 cup unsweetened soy milk or any plant milk", "bevanda di soia"},
+          {"2 cucchiai di sciroppo d'acero", "sciroppo d’acero"},
+          {"3 tbsp peanut butter", "crema di arachidi"},
+          {"1 tbsp peanut oil", "olio"},
+          {"sun-dried tomatoes in oil", "pomodori secchi"},
+          {"cacao amaro in polvere", "cacao amaro"},
+          {"1 tsp garlic powder", :ignore},
+          {"apple cider vinegar", :ignore},
+          {"1 tsp almond extract", :ignore},
+          {"sale e pepe", :ignore},
+          {"15 oz can coconut milk", :unknown},
+          {"1 cup oat flour", :unknown},
+          {"vegan butter", :unknown},
+          {"apple juice", :unknown},
+          {"rice syrup", :unknown},
+          {"16 oz silken soft tofu", "tofu vellutato"},
+          {"firm silken tofu", "tofu vellutato"},
+          {"smoked firm tofu", "tofu affumicato"},
+          {"firm or silken tofu", "tofu"},
+          {"soft tofu", :unknown},
+          {"chickpea tofu", :unknown},
+          {"1 cup soy yogurt", "soia fermentata bianca"},
+          {"1 cup vegan yogurt", :unknown},
+          {"coconut yogurt", :unknown},
+          {"cacao nibs", :unknown},
+          {"1/2 cup peanuts", :unknown},
+          {"panna di soia da cucina", "panna vegetale"},
+          {"panna da montare", :unknown},
+          {"2 tbsp lime juice", :ignore},
+          {"1 tbsp dijon mustard", :ignore}
+        ] do
+      assert {line, Mapping.line(line)} == {line, form}
+    end
+  end
+
+  test "every form of the mapping is one of a product of the catalogue" do
+    forms = MapSet.new(Kitchen.catalog("catalog"), fn {_, food} -> Corpus.form(food) end)
+    assert Enum.reject(Mapping.forms(), &MapSet.member?(forms, &1)) == []
+  end
+
+  test "only facts are kept, to be reviewed, and a recipe mostly unknown is dropped" do
+    {record, _} =
+      Record.build(recipe(%{}), @source, "https://www.demo.test/mousse/", "2026-12-26")
+
+    assert Enum.sort(Map.keys(record)) ==
+             Enum.sort(~w(id source url title kind taste forms blended revision date status))
+
+    assert %{
+             "kind" => "crema dolce",
+             "taste" => "sweet",
+             "forms" => ["cacao amaro", "tofu vellutato"],
+             "blended" => ["tofu vellutato"],
+             "status" => "da rivedere",
+             "url" => "https://www.demo.test/mousse/"
+           } = record
+
+    unknown = recipe(%{"recipeIngredient" => ["tofu", "rice", "vegan butter", "yuzu"]})
+    assert {nil, %{unknown: 2}} = Record.build(unknown, @source, "u", "2026-12-26")
+
+    savoury = recipe(%{"name" => "Tofu scramble", "recipeIngredient" => ["tofu", "olive oil"]})
+
+    assert {%{"taste" => "savoury", "blended" => []}, _} =
+             Record.build(savoury, @source, "u", "d")
+  end
+
+  test "one request at a time, two seconds apart or the crawl delay, on its own host" do
+    url = "https://www.demo.test/tofu-mousse/"
+    away = "https://elsewhere.test/tofu/"
+    moved = "https://www.demo.test/tofu-moved/"
+    hidden = "https://www.demo.test/private/tofu/"
+
+    pages =
+      site("User-agent: *\nDisallow: /private/", [url, away, moved, hidden], %{
+        url => html(recipe(%{})),
+        moved => {301, [{"location", away}]}
+      })
+
+    stats = run(pages)
+    assert [%{"url" => ^url}] = stats.records
+    asked = seen(:get)
+    refute Enum.any?(asked, &(&1 in [away, hidden]))
+    waits = seen(:sleep)
+    assert length(waits) == length(asked) - 1
+    assert Enum.all?(waits, &(&1 >= 2000))
+
+    run(site("User-agent: *\nCrawl-delay: 10", [url], %{url => html(recipe(%{}))}))
+    assert Enum.all?(seen(:sleep), &(&1 == 10_000))
+  end
+
+  test "a site closed to AI crawlers, or one asking to slow down, is left alone" do
+    closed = %{"https://www.demo.test/robots.txt" => "User-agent: ClaudeBot\nDisallow: /"}
+    assert %{records: [], errors: ["closed to AI crawlers"]} = run(closed)
+    assert seen(:get) == ["https://www.demo.test/robots.txt"]
+
+    urls = for i <- 1..5, do: "https://www.demo.test/tofu-#{i}/"
+    pages = site("", urls, Map.new(urls, &{&1, {429, []}}))
+    assert %{stopped: true, records: []} = run(pages)
+    assert Enum.count(seen(:get), &(&1 in urls)) == 1
+
+    failing = %{"https://www.demo.test/robots.txt" => {500, []}}
+    assert %{errors: ["robots.txt: " <> _]} = run(failing)
+  end
+
+  test "removing a source removes its entries" do
+    registry = %{"sources" => [@source, %{"id" => "gone", "status" => "removed"}]}
+    records = [%{"source" => "demo"}, %{"source" => "gone"}, %{"source" => "unknown"}]
+    assert Sources.records(records, registry) == [%{"source" => "demo"}]
+  end
+
+  test "a site the owner included is read, and our own rules still hold" do
+    url = "https://www.demo.test/tofu-mousse/"
+    hidden = "https://www.demo.test/private/tofu/"
+    robots = "User-agent: GPTBot\nDisallow: /\n\nUser-agent: *\nDisallow: /private/"
+    pages = site(robots, [url, hidden], %{url => html(recipe(%{}))})
+    test = self()
+
+    get = fn asked ->
+      send(test, {:get, asked})
+      if body = pages[asked], do: {:ok, 200, [], body}, else: {:ok, 404, [], ""}
+    end
+
+    source = Map.put(@source, "included_by_owner", "said so")
+    stats = Importer.run(source, get: get, sleep: fn _ -> :ok end, date: "d")
+
+    assert [%{"url" => ^url}] = stats.records
+    refute hidden in seen(:get)
+  end
+
+  test "what is cached of a page has no amounts, notes or instructions, and is not fetched again" do
+    lines = ["2 1/2 cups silken tofu, at room temperature", "30 g cacao amaro (sifted)"]
+    facts = Record.facts(recipe(%{"recipeIngredient" => lines}), "u")
+
+    assert facts["names"] == ["silken tofu", "cacao amaro"]
+    assert facts["blends"]
+    refute Jason.encode!(facts) =~ "Blend it all"
+
+    url = "https://www.demo.test/tofu-mousse/"
+    test = self()
+    pages = site("", [url], %{url => html(recipe(%{}))})
+
+    keep = fn url, facts -> send(test, {:kept, {url, facts}}) end
+    assert [_] = run(pages, keep: keep).records
+    assert [{^url, %{"title" => "Chocolate tofu mousse"} = kept}] = seen(:kept)
+
+    seen(:get)
+    assert [_] = run(pages, known: %{url => kept}, keep: keep).records
+    refute url in seen(:get)
+    assert seen(:kept) == []
+  end
+
+  test "only the approved records prove a swap, and only they have a link" do
+    records = [
+      %{"id" => "ext:demo:a", "source" => "demo", "status" => "da rivedere"},
+      %{
+        "id" => "ext:demo:b",
+        "source" => "demo",
+        "status" => "approvata",
+        "url" => "https://www.demo.test/b/",
+        "title" => "B"
+      }
+    ]
+
+    registry = %{"sources" => [Map.put(@source, "site", "Demo")]}
+    approved = Sources.approved(records)
+    assert Enum.map(approved, & &1["id"]) == ["ext:demo:b"]
+
+    assert Sources.links(["ext:demo:a", "ext:demo:b", "recipes:x"], approved, registry) ==
+             [%{url: "https://www.demo.test/b/", title: "B", site: "Demo"}]
+  end
+
+  test "two sites stay held, and the repository holds only reviewed records" do
+    registry = Sources.registry()
+    allowed = Map.new(Sources.allowed(registry), &{&1["id"], URI.parse(&1["url"]).host})
+
+    for id <- ~w(veggiesdontbite lovingitvegan), do: refute(Map.has_key?(allowed, id))
+
+    records = Sources.read(Sources.records_path())
+    ids = MapSet.new(Corpus.current().sources, & &1.id)
+
+    for record <- records do
+      assert %{"status" => "approvata", "reviewer" => "Claude", "reviewed" => "2" <> _} = record
+      assert MapSet.member?(ids, record["id"])
+      host = allowed[record["source"]]
+
+      assert String.replace_prefix(URI.parse(record["url"]).host, "www.", "") ==
+               String.replace_prefix(host, "www.", "")
+    end
+  end
+end

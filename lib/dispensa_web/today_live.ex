@@ -25,6 +25,7 @@ defmodule DispensaWeb.TodayLive do
     Planner,
     Plates,
     Product,
+    Sources,
     Stock,
     Substitutions,
     Times,
@@ -364,14 +365,20 @@ defmodule DispensaWeb.TodayLive do
 
   defp on_that_day(a), do: %{a.body | "stock" => a.pantry}
 
-  # On how many approved recipes the swaps of this dish rest, or nil.
+  # On how many approved recipes the swaps of this dish rest, with the links of
+  # those of other sites, or nil.
   defp proven_by(%{meal: meal, recipe: recipe}) do
     case meal["proof"] || recipe["proof"] do
       [_ | _] = proof ->
-        case proof |> Enum.flat_map(& &1["sources"]) |> Enum.uniq() |> length() do
-          1 -> "Scambio provato da 1 ricetta approvata."
-          n -> "Scambio provato da #{n} ricette approvate."
-        end
+        ids = proof |> Enum.flat_map(& &1["sources"]) |> Enum.uniq()
+
+        text =
+          case length(ids) do
+            1 -> "Scambio provato da 1 ricetta approvata."
+            n -> "Scambio provato da #{n} ricette approvate."
+          end
+
+        %{text: text, links: Sources.links(ids)}
 
       _ ->
         nil

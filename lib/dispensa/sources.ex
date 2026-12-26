@@ -1,0 +1,96 @@
+defmodule Dispensa.Sources do
+  @moduledoc """
+  The registry of external recipe sites (`priv/sources.json`) and the facts
+  imported from them (`priv/imported_recipes.json`). The permission is the
+  owner's statement; the original link of each recipe is always kept.
+
+  What is read of the sites stays in a cache outside the repository, and proves
+  nothing. The records of `priv/imported_recipes.json` are those somebody
+  compared with the page: only an `approvata` one is a source of
+  `Dispensa.Corpus`, and its forms are those that have their function in it.
+  """
+
+  @fields ~w(id source url title kind taste forms blended revision date status reviewed reviewer)
+
+  @doc "The registry as written."
+  def registry, do: read(registry_path())
+
+  def registry_path, do: Application.app_dir(:dispensa, "priv/sources.json")
+  def records_path, do: Application.app_dir(:dispensa, "priv/imported_recipes.json")
+
+  @doc "The sources that may be fetched."
+  def allowed(registry), do: Enum.filter(registry["sources"], &(&1["status"] == "allowed"))
+
+  @doc "The imported records whose source is still allowed."
+  def records(records \\ read(records_path()), registry \\ registry()),
+    do: prune(records, registry)
+
+  @doc "The approved ones, the only records that prove a swap."
+  def approved(records \\ records()), do: Enum.filter(records, &(&1["status"] == "approvata"))
+
+  @doc """
+  `%{url, title, site}` of the approved records among these source ids, to show
+  the recipes a swap rests on. A recipe written in this repository has no link.
+  """
+  def links(ids, records \\ approved(), registry \\ registry()) do
+    sites = Map.new(registry["sources"], &{&1["id"], &1["site"]})
+
+    for r <- records,
+        r["id"] in ids,
+        do: %{url: r["url"], title: r["title"], site: sites[r["source"]]}
+  end
+
+  @doc "Records without those of a source that is removed, held or unknown."
+  def prune(records, registry) do
+    ids = MapSet.new(allowed(registry), & &1["id"])
+    Enum.filter(records, &MapSet.member?(ids, &1["source"]))
+  end
+
+  @doc "Writes records, one per line and in a stable order, only the known fields."
+  def write(records, path) do
+    lines =
+      records
+      |> Enum.sort_by(&{&1["source"], &1["url"]})
+      |> Enum.map(fn record ->
+        fields = for key <- @fields, do: [Jason.encode!(key), ":", Jason.encode!(record[key])]
+        ["{", Enum.intersperse(fields, ","), "}"]
+      end)
+
+    File.write!(path, ["[\n", Enum.intersperse(lines, ",\n"), "\n]\n"])
+  end
+
+  @doc "Records as external sources of a corpus manifest."
+  def manifest_entries(records) do
+    for r <- records do
+      %{
+        "id" => r["id"],
+        "revision" => r["revision"],
+        "taste" => r["taste"],
+        "ingredients" => r["forms"],
+        "blended" => r["blended"]
+      }
+    end
+  end
+
+  @doc "Where the facts read of the sources are cached, outside the repository."
+  def cache_dir,
+    do: System.get_env("DISPENSA_SOURCES_CACHE") || Path.expand("~/.cache/dispensa_sources")
+
+  def cache_path(id), do: Path.join(cache_dir(), "#{id}.jsonl")
+
+  @doc "The cached facts of a source by URL, nil for a page without a recipe."
+  def cached(id) do
+    case File.read(cache_path(id)) do
+      {:ok, text} ->
+        for line <- String.split(text, "\n", trim: true),
+            {:ok, %{"url" => url, "facts" => facts}} <- [Jason.decode(line)],
+            into: %{},
+            do: {url, facts}
+
+      {:error, _} ->
+        %{}
+    end
+  end
+
+  def read(path), do: path |> File.read!() |> Jason.decode!()
+end

@@ -105,7 +105,9 @@ defmodule Dispensa.SubstitutionsTest do
           do: {s["id"], digest}
 
     assert changed == []
-    assert length(Corpus.current().sources) == length(ids)
+    # Beside them, only the recipes of other sites that were approved.
+    assert length(Corpus.current().sources) ==
+             length(ids) + length(Dispensa.Sources.approved())
   end
 
   test "a recipe that changed stops counting" do
@@ -384,8 +386,8 @@ defmodule Dispensa.SubstitutionsTest do
     foods = Kitchen.catalog("catalog")
     recipe = Kitchen.catalog("recipes")["tofu-forno"]
     items = recipe["items"]
-    plain = "off-4056489529743"
-    assert Bands.info(foods[plain]).family == "tofu"
+    herbs = "off-8022822201863"
+    assert Bands.info(foods[herbs]).family == "tofu alle erbe"
 
     assert Substitutions.in_dish(
              recipe,
@@ -397,17 +399,28 @@ defmodule Dispensa.SubstitutionsTest do
            ) == nil
 
     assert %{status: :untested} =
-             Substitutions.in_dish(recipe, items, "tofu-affumicato", plain, foods, "dinner")
+             Substitutions.in_dish(recipe, items, "tofu-affumicato", herbs, foods, "dinner")
 
-    assert Substitutions.note(recipe, items, "tofu-affumicato", plain, foods, "dinner") ==
+    assert Substitutions.note(recipe, items, "tofu-affumicato", herbs, foods, "dinner") ==
              "abbinamento da verificare"
+
+    # Approved recipes of this very dish prove the plain one.
+    assert %{status: :confirmed, sources: ["ext:" <> _ | _]} =
+             Substitutions.in_dish(
+               recipe,
+               items,
+               "tofu-affumicato",
+               "off-4056489529743",
+               foods,
+               "dinner"
+             )
 
     # A plate of pieces is not a written dish.
     assert Substitutions.note(
              %{"id" => "piatto-x"},
              items,
              "tofu-affumicato",
-             plain,
+             herbs,
              foods,
              "dinner"
            ) == nil
@@ -478,17 +491,17 @@ defmodule Dispensa.SubstitutionsTest do
 
   test "what another meal takes is not there for the swap" do
     foods = Kitchen.catalog("catalog")
-    plain = "off-4056489529743"
+    herbs = "off-8022822201863"
     # Sold only where this kitchen does not go: what is at home is all there is.
     shops = %{"preferred" => ["Lidl"], "strict" => true}
-    foods = Map.update!(foods, plain, &Map.merge(&1, %{"store" => "Esselunga", "stores" => []}))
+    foods = Map.update!(foods, herbs, &Map.merge(&1, %{"store" => "Esselunga", "stores" => []}))
     recipes = Kitchen.catalog("recipes")
 
     options = fn grams ->
-      %{body: body} = week(%{"stores" => shops, "stock" => %{plain => grams}})
+      %{body: body} = week(%{"stores" => shops, "stock" => %{herbs => grams}})
 
       Swaps.options(%{body: body, foods: foods}, recipes, @today, 2, "tofu-affumicato", 100)
-      |> Enum.find(&(&1.id == plain))
+      |> Enum.find(&(&1.id == herbs))
     end
 
     assert %{note: "abbinamento da verificare"} = options.(1000)
