@@ -225,6 +225,28 @@ defmodule DispensaWeb.AuthTest do
     assert Auth.client_ip(direct) == {198, 51, 100, 7}
   end
 
+  test "a member revoked after the HTTP response cannot connect or reuse that response" do
+    import Phoenix.LiveViewTest
+    %{conn: conn} = Dispensa.Kitchens.member()
+    response = get(conn, "/impostazioni")
+    assert response.status == 200
+    session = get_session(response)
+    {:ok, auth} = Auth.verify_session(session)
+    Dispensa.Accounts.revoke_session(session["live_socket_id"])
+    refute Auth.session_alive?(auth)
+    assert {:error, {:redirect, %{to: "/login"}}} = live(response)
+    assert redirected_to(get(recycle(response), "/impostazioni")) == "/login"
+  end
+
+  test "a removed member cannot continue using a connected session" do
+    import Phoenix.LiveViewTest
+    %{conn: conn, scope: {:user, id}} = Dispensa.Kitchens.member()
+    {:ok, view, _} = live(conn, "/impostazioni")
+    Dispensa.Repo.delete!(Dispensa.Repo.get!(Dispensa.Accounts, id))
+    assert {:error, {:redirect, %{to: "/login"}}} = render_click(view, "only-shops")
+    assert redirected_to(get(conn, "/impostazioni")) == "/login"
+  end
+
   test "revoked sessions are blocked on LiveView handle_event and tokens stay out of assigns" do
     import Phoenix.LiveViewTest
 

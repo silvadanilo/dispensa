@@ -53,6 +53,14 @@ defmodule DispensaWeb.CookbookLiveTest do
     assert has_element?(view, "#ricette-0 button", "Porridge alla banana")
   end
 
+  test "the requested group is ready at mount and follows URL changes", c do
+    view = page(c, "?pasto=colazione")
+    assert has_element?(view, "button.recipe", "Porridge alla banana")
+    render_patch(view, "/ricette?pasto=pranzo")
+    assert has_element?(view, "button.recipe", "Pasta e ceci")
+    refute has_element?(view, "button.recipe", "Porridge alla banana")
+  end
+
   test "an empty kitchen is told where to start", c do
     change(c, &Map.put(&1, "stock", %{}))
     assert has_element?(page(c), "a.secondary[href='/casa']", "Segna quello che hai in casa")

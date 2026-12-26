@@ -35,11 +35,11 @@ defmodule DispensaWeb.CookbookLive do
   def path(date, slot, today), do: TodayLive.path(date, slot, today, "/ricette")
 
   @impl true
-  def mount(_params, _session, socket) do
+  def mount(params, _session, socket) do
     {:ok,
      Board.open(socket,
        page_title: "Ricette vere",
-       group: :main,
+       group: group(TodayLive.slot(params["pasto"])),
        query: "",
        shown: @first,
        wanted: nil,
@@ -60,7 +60,8 @@ defmodule DispensaWeb.CookbookLive do
         do: assign(socket, group: group(slot), wanted: {date, slot}),
         else: socket
 
-    {:noreply, s |> list()}
+    # Board.open already populated the requested group during mount.
+    {:noreply, if(s.assigns.group == socket.assigns.group, do: s, else: list(s))}
   end
 
   defp group("breakfast"), do: :breakfast
@@ -75,14 +76,18 @@ defmodule DispensaWeb.CookbookLive do
   def load(%{assigns: a} = socket) do
     stock = Offers.counted(a.body, a.foods, a.today, a.today)
 
+    home = if Cookbook.all() != [], do: Cookbook.kitchen(a.body, a.foods, stock)
+
     socket
-    |> assign(home: Cookbook.kitchen(a.body, a.foods, stock), empty: map_size(stock) == 0)
+    |> assign(home: home, empty: map_size(stock) == 0)
     |> list()
     |> compute()
   end
 
   @impl true
   def start_over(socket), do: socket
+
+  defp list(%{assigns: %{home: nil}} = socket), do: assign(socket, sections: [])
 
   defp list(%{assigns: a} = socket) do
     found = Cookbook.search(a.home, a.group, a.query)

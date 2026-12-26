@@ -157,6 +157,20 @@ defmodule Dispensa.Accounts do
 
   def active?(id), do: Repo.exists?(from u in __MODULE__, where: u.id == ^id)
 
+  # Membership and revocation must refer to the same database snapshot.
+  def session_active?(:home, session_id), do: not revoked?(session_id)
+
+  def session_active?({:user, id}, session_id) do
+    hashed = digest(session_id)
+
+    Repo.exists?(
+      from u in __MODULE__,
+        where:
+          u.id == ^id and
+            not exists(from r in "revoked_sessions", where: r.digest == ^hashed, select: 1)
+    )
+  end
+
   # Store only hashes of server-generated IDs, including older owner sessions.
   def revoke_session(id) do
     now = now()

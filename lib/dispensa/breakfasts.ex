@@ -234,11 +234,13 @@ defmodule Dispensa.Breakfasts do
         stock: Stock.on_day(opts.stock, first, opts)
     }
 
-    pools = pools(foods, opts)
+    patterns = Enum.filter(@patterns, &(elem(&1, 0) in slots))
+    sweets = if finish, do: Dispensa.Desserts.pieces(), else: []
+    needed = for {_, _, _, parts} <- patterns, {piece, _} <- parts, do: piece
+    pools = pools(foods, opts, Map.take(@pieces, sweets ++ needed))
     mains = if finish, do: Dispensa.Desserts.expand(mains, pools, opts), else: mains
 
-    for {slot, id, total, parts} <- @patterns,
-        slot in slots,
+    for {slot, id, total, parts} <- patterns,
         recipe <- dishes(slot, id, total, parts, pools, opts.seed),
         into: mains,
         do: {recipe["id"], recipe}
@@ -248,7 +250,8 @@ defmodule Dispensa.Breakfasts do
 
   # --------------------------------------------------------------- products
 
-  defp pools(foods, opts) do
+  defp pools(foods, opts, pieces) do
+    wanted = for {_, {roles, _}} <- pieces, role <- roles, into: MapSet.new(), do: role
     preferred = opts.stores["preferred"] || []
     strict = opts.stores["strict"] == true
     {base_foods, {base_entries, base_by_id}} = base_pool()
@@ -258,7 +261,7 @@ defmodule Dispensa.Breakfasts do
         Enum.reduce(base_entries, %{}, fn {id, info, role, word, tags}, acc ->
           food = Map.fetch!(foods, id)
 
-          if allowed?(id, food, preferred, strict, opts) do
+          if role in wanted and allowed?(id, food, preferred, strict, opts) do
             shop = Menu.shop(food, preferred)
             put_option(acc, role, id, food, info, word, tags, shop, opts)
           else
@@ -267,56 +270,24 @@ defmodule Dispensa.Breakfasts do
         end)
       else
         Enum.reduce(foods, %{}, fn {id, food}, acc ->
-          case Map.fetch(base_foods, id) do
-            {:ok, ^food} ->
-              case Map.get(base_by_id, id) do
-                nil ->
-                  acc
+          entries =
+            if Dispensa.Catalog.same_label?(food, base_foods[id]),
+              do: Map.get(base_by_id, id, []),
+              else: entries(id, food, Bands.info(food))
 
-                entries ->
-                  if allowed?(id, food, preferred, strict, opts) do
-                    shop = Menu.shop(food, preferred)
+          if entries != [] and allowed?(id, food, preferred, strict, opts) do
+            shop = Menu.shop(food, preferred)
 
-                    Enum.reduce(entries, acc, fn {info, role, word, tags}, acc ->
-                      put_option(acc, role, id, food, info, word, tags, shop, opts)
-                    end)
-                  else
-                    acc
-                  end
-              end
-
-            _ ->
-              info = Bands.info(food)
-
-              if info.eligible and Planner.suggestible_food?(id, food) and
-                   allowed?(id, food, preferred, strict, opts) do
-                shop = Menu.shop(food, preferred)
-
-                Enum.reduce(info.roles, acc, fn {role, label}, acc ->
-                  if MapSet.member?(@role_set, role) do
-                    put_option(
-                      acc,
-                      role,
-                      id,
-                      food,
-                      info,
-                      word(role, label),
-                      tags(role, "#{label} #{food["name"]}"),
-                      shop,
-                      opts
-                    )
-                  else
-                    acc
-                  end
-                end)
-              else
-                acc
-              end
+            for {info, role, word, tags} <- entries, role in wanted, reduce: acc do
+              acc -> put_option(acc, role, id, food, info, word, tags, shop, opts)
+            end
+          else
+            acc
           end
         end)
       end
 
-    Map.new(@pieces, fn {piece, {roles, count}} ->
+    Map.new(pieces, fn {piece, {roles, count}} ->
       options =
         roles |> Enum.flat_map(&(by_role[&1] || [])) |> Equivalents.order(foods, opts, :direct)
 
@@ -383,27 +354,26 @@ defmodule Dispensa.Breakfasts do
       index = Bands.index(foods)
 
       Enum.reduce(foods, {[], %{}}, fn {id, food}, {entries, by_id} ->
-        info = Map.fetch!(index, id)
-
-        if info.eligible and Planner.suggestible_food?(id, food) do
-          role_entries =
-            for {role, label} <- info.roles, MapSet.member?(@role_set, role) do
-              {info, role, word(role, label), tags(role, "#{label} #{food["name"]}")}
-            end
-
-          if role_entries == [] do
+        case entries(id, food, Map.fetch!(index, id)) do
+          [] ->
             {entries, by_id}
-          else
-            flat =
-              Enum.map(role_entries, fn {i, r, w, t} -> {id, i, r, w, t} end) ++ entries
 
+          role_entries ->
+            flat = Enum.map(role_entries, fn {i, r, w, t} -> {id, i, r, w, t} end) ++ entries
             {flat, Map.put(by_id, id, role_entries)}
-          end
-        else
-          {entries, by_id}
         end
       end)
     end)
+  end
+
+  defp entries(id, food, info) do
+    if info.eligible and Planner.suggestible_food?(id, food) do
+      for {role, label} <- info.roles, role in @role_set do
+        {info, role, word(role, label), tags(role, "#{label} #{food["name"]}")}
+      end
+    else
+      []
+    end
   end
 
   # At home first, above all what will not wait. Then votes, shops, season, fresh
@@ -429,9 +399,11 @@ defmodule Dispensa.Breakfasts do
   # One product for each word: two brands of oat flakes are the same breakfast.
   # A cocoa muesli and a plain one are not: only the second goes with a mango.
   defp few(options, piece, count) do
+    # Equivalents.order already sorted by rank. Preserve that order in both groups.
+    {asked, other} = Enum.split_with(options, & &1.asked)
+
     distinct =
-      options
-      |> Enum.sort_by(&{not &1.asked, &1.rank})
+      (asked ++ other)
       |> Enum.uniq_by(fn
         %{role: :hummus} = o -> o.variant
         o -> {kind(piece, o.word), o.tags}

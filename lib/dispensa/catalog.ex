@@ -13,7 +13,8 @@ defmodule Dispensa.Catalog do
     {Ingredients, :base_cache} => "ingredients.etf",
     {Planner, :base_suggestible} => "suggestible.etf",
     {Equivalents, :scores} => "scores.etf",
-    {Finder, :base_index} => "search.etf"
+    {Finder, :base_index} => "search.etf",
+    {Dispensa.Plan, :base_containing} => "exclusions.etf"
   }
 
   def index_keys, do: Map.keys(@indexes)
@@ -39,6 +40,7 @@ defmodule Dispensa.Catalog do
     Bands.index(foods)
     Equivalents.estimate(sample, :direct)
     Finder.prepare(foods)
+    Dispensa.Plan.base_containing()
 
     for {key, file} <- @indexes do
       write_term!(priv, file, :persistent_term.get(key))

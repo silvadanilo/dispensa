@@ -43,7 +43,6 @@ defmodule Dispensa.Performance do
       {Kitchen, :catalog, "catalog"},
       {Kitchen, :catalog, "recipes"},
       {Dispensa.Menu, :base_plates},
-      {Dispensa.Plan, :base_containing},
       {Dispensa.Breakfasts, :base_pool},
       {Dispensa.DynamicRecipes.Templates, :base_flavours},
       {Dispensa.Functions, :table},
