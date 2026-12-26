@@ -14,10 +14,14 @@ defmodule Dispensa.DeckTest do
 
   # The first cards, voting each one.
   defp vote(c, body, count, vote) do
-    Enum.reduce(1..count, {[], body}, fn _, {seen, body} ->
-      [id | _] = fill(c, body)
-      {[id | seen], put_in(body, ["ratings", id], vote.(c.foods[id]))}
-    end)
+    {seen, body, _queue} =
+      Enum.reduce(1..count, {[], body, []}, fn _, {seen, body, queue} ->
+        [id | rest] = fill(c, body, queue)
+        body = put_in(body, ["ratings", id], vote.(c.foods[id]))
+        {[id | seen], body, rest}
+      end)
+
+    {seen, body}
   end
 
   defp family(c, id), do: Bands.info(c.foods[id]).family
@@ -72,25 +76,28 @@ defmodule Dispensa.DeckTest do
   end
 
   test "goes through different kinds first, and votes move the kinds", c do
-    kinds = fill(c, c.body) |> Enum.map(&family(c, &1))
+    [id | _] = queue = fill(c, c.body)
+    kinds = Enum.map(queue, &family(c, &1))
     assert kinds == Enum.uniq(kinds)
 
-    [id | _] = fill(c, c.body)
     kind = family(c, id)
     wait = fn vote -> c |> next(id, vote) |> Enum.find_index(&(family(c, &1) == kind)) end
-    assert wait.(5) < wait.(3)
-    assert wait.(3) < wait.(1)
+    [liked, neutral, refused] = Enum.map([5, 3, 1], wait)
+    assert is_integer(liked) and is_integer(neutral)
+    assert liked < neutral
+    assert is_nil(refused) or neutral < refused
   end
 
   # The cards after one vote on the first; the others are left aside.
   defp next(c, id, vote) do
     start = put_in(c.body, ["ratings", id], vote)
 
-    Enum.reduce(1..80, {[], start}, fn _, {seen, body} ->
+    Stream.unfold(start, fn body ->
       ids = fill(c, body)
-      {seen ++ ids, Enum.reduce(ids, body, &Deck.skip(&2, &1, @today))}
+      {ids, Enum.reduce(ids, body, &Deck.skip(&2, &1, @today))}
     end)
-    |> elem(0)
+    |> Stream.take(80)
+    |> Stream.concat()
   end
 
   test "the queue keeps its order while it is long enough", c do

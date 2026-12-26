@@ -21,22 +21,32 @@ defmodule Dispensa.FreshMenuTest do
   test "avocado and the potatoes come to the table, a different one each week", c do
     Dispensa.TestOptions.put(Dispensa.Menu, steps: 15_000)
     # The seed of the week after is seven more.
-    weeks = for seed <- [0, 7, 14, 21], do: kitchen() |> composed(c, seed) |> used(c)
-    found = for id <- @rich, Enum.any?(weeks, &(id in &1)), do: id
-
-    assert "fr-avocado" in found
-    assert length(found) >= 2
+    rich = MapSet.new(@rich)
 
     # What is sold ready or frozen takes turns too, a kind at a time.
     packed = ~w(ready_vegetable frozen_vegetable frozen_spinach frozen_mushrooms green_beans
                 artichokes)a
 
-    kinds =
-      for week <- weeks, id <- week, i = Bands.info(c.foods[id]), i.role in packed, uniq: true do
-        i.family
-      end
+    {found, kinds} =
+      Enum.reduce_while([0, 7, 14, 21], {MapSet.new(), MapSet.new()}, fn seed, {found, kinds} ->
+        served = kitchen() |> composed(c, seed) |> used(c)
+        found = MapSet.union(found, MapSet.intersection(served, rich))
 
-    assert length(kinds) >= 9, inspect(kinds)
+        kinds =
+          for id <- served, i = Bands.info(c.foods[id]), i.role in packed, into: kinds do
+            i.family
+          end
+
+        result = {found, kinds}
+
+        if "fr-avocado" in found and MapSet.size(found) >= 2 and MapSet.size(kinds) >= 9,
+          do: {:halt, result},
+          else: {:cont, result}
+      end)
+
+    assert "fr-avocado" in found
+    assert MapSet.size(found) >= 2
+    assert MapSet.size(kinds) >= 9, inspect(kinds)
   end
 
   test "avocado toast is a sweet breakfast with a banana, a savoury one with tomatoes", c do

@@ -52,9 +52,9 @@ defmodule Dispensa.CoverageTest do
 
     missing =
       for [a, b] <- pairs,
-          held =
-            for(x <- kinds[a] || [], y <- kinds[b] || [], do: Plates.together?(x, y, c.table)),
-          true not in held,
+          not Enum.any?(kinds[a] || [], fn x ->
+            Enum.any?(kinds[b] || [], &Plates.together?(x, &1, c.table))
+          end),
           do: {a, b}
 
     assert missing == []
