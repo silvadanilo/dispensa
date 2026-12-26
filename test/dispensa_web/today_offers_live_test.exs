@@ -76,7 +76,7 @@ defmodule DispensaWeb.TodayOffersLiveTest do
     ready(scope, &Map.put(&1, "stock", @stock))
     view = open(conn, "lunch")
     previous = meal(scope, today, "lunch")["id"]
-    view |> element("button", "Scegli un altro piatto") |> render_click()
+    view |> element(".tools button", "Cambia piatto") |> render_click()
     assert has_element?(view, "#idee", "Guardo cosa si può fare")
     render_async(view, 20_000)
 
@@ -100,7 +100,7 @@ defmodule DispensaWeb.TodayOffersLiveTest do
     refute has_element?(view, "#idee")
 
     # Any dish can be found by its words, and nothing is forced in.
-    view |> element("button[phx-value-name=ideas]") |> render_click()
+    view |> element(".tools button[phx-value-name=ideas]") |> render_click()
     render_async(view, 20_000)
     search(view, "inesistente")
     assert has_element?(view, "#idee", "Nessun piatto con «inesistente»")
@@ -123,7 +123,7 @@ defmodule DispensaWeb.TodayOffersLiveTest do
     ready(scope, &Map.merge(&1, %{"stock" => stock, "stores" => shops}))
     view = open(conn, "dinner")
     [now] = texts(view, ".why button")
-    view |> element("button[phx-value-name=ideas]") |> render_click()
+    view |> element(".tools button[phx-value-name=ideas]") |> render_click()
     render_async(view, 20_000)
     refute has_element?(view, "#idee .idea", "già in programma")
     search(view, "tempeh funghi")
@@ -152,8 +152,12 @@ defmodule DispensaWeb.TodayOffersLiveTest do
              "Ti mancano: tofu affumicato bio e ratatouille con melanzane, zucchine e peperoni (olio evo 1,5%)."
            )
 
-    view |> element(".home-only [role=switch][aria-checked=false]") |> render_click()
+    refute has_element?(view, ".home-only")
+    view |> element(".tools button[phx-value-name=ideas]") |> render_click()
+    view |> element("#idee [role=switch][aria-checked=false]") |> render_click()
+    render_click(view, "close", %{})
     assert body(scope)["home_only"]
+    assert has_element?(view, ".home-only", "Uso solo quello che hai in casa.")
     assert meal(scope, today, "lunch")["items"] == Kitchens.plate("lunch")
 
     missing =
@@ -179,9 +183,12 @@ defmodule DispensaWeb.TodayOffersLiveTest do
 
     # It is a setting of the person, for every meal, until it is switched off.
     view = open(conn, "dinner")
-    view |> element(".home-only [role=switch][aria-checked=true]") |> render_click()
+    assert has_element?(view, ".home-only", "Uso solo quello che hai in casa.")
+    view |> element(".tools button[phx-value-name=ideas]") |> render_click()
+    view |> element("#idee [role=switch][aria-checked=true]") |> render_click()
     refute body(scope)["home_only"]
-    assert has_element?(view, ".home-only [role=switch][aria-checked=false]")
+    assert has_element?(view, "#idee [role=switch][aria-checked=false]")
+    refute has_element?(view, ".home-only")
   end
 
   test "what expires before a meal is not at home for it, wherever the page says so", %{
@@ -228,7 +235,7 @@ defmodule DispensaWeb.TodayOffersLiveTest do
     )
 
     view = open(conn, "dinner")
-    view |> element("button[phx-value-name=ideas]") |> render_click()
+    view |> element(".tools button[phx-value-name=ideas]") |> render_click()
     render_async(view, 20_000)
     names = fn -> texts(view, "#idee .idea b") end
     all = names.()
@@ -266,7 +273,7 @@ defmodule DispensaWeb.TodayOffersLiveTest do
     render_click(view, "choose", %{"id" => id})
     assert has_element?(view, "[data-toast=error]", "altro dispositivo")
     assert Kitchen.load(scope) == other
-    view |> element("button[phx-value-name=ideas]") |> render_click()
+    view |> element(".tools button[phx-value-name=ideas]") |> render_click()
     render_async(view, 20_000)
     refute has_element?(view, "#idee button[phx-value-id=tofu-affumicato]")
     refute has_element?(view, "#piatti-home .idea", "ofu affumicato")
@@ -297,7 +304,7 @@ defmodule DispensaWeb.TodayOffersLiveTest do
     assert [_ | _] = texts(view, "#piatti-home .idea b")
     refute body(scope)["home_only"]
     view |> element(".rest .meal-row a", "Colazione") |> render_click()
-    assert has_element?(view, ".home-only [role=switch][aria-checked=false]")
+    refute has_element?(view, ".home-only")
     refute has_element?(view, "#idee")
 
     # Something that is not at home cannot be asked for, and a meal already

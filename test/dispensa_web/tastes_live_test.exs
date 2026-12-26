@@ -24,8 +24,14 @@ defmodule DispensaWeb.TastesLiveTest do
 
   defp open(conn, date, name), do: page(conn, "/?giorno=#{date}&pasto=#{name}")
 
+  # «Non mi va così» is with the dishes to choose.
+  defp ask_not_this(view) do
+    view |> element("button", "Cambia piatto") |> render_click()
+    view |> element("#idee button", "Non mi va così") |> render_click()
+  end
+
   defp not_this(view, what, feel, more \\ %{}) do
-    view |> element("button", "Non mi va così") |> render_click()
+    ask_not_this(view)
     view |> form(".dislike", Map.put(more, "what", what)) |> render_submit(%{"feel" => feel})
   end
 
@@ -206,7 +212,7 @@ defmodule DispensaWeb.TastesLiveTest do
   } do
     first = "form.dislike > button[hidden]:not([name]):not([disabled]):first-child"
     view = open(conn, date, "pranzo")
-    view |> element("button", "Non mi va così") |> render_click()
+    ask_not_this(view)
     assert has_element?(view, first)
     view |> form(".dislike", %{"what" => "0"}) |> render_submit()
     assert has_element?(view, ".dislike")
@@ -240,7 +246,7 @@ defmodule DispensaWeb.TastesLiveTest do
 
     view = open(conn, date, "cena")
     Mimic.allow(Offers, self(), view.pid)
-    view |> element("button", "Scegli un altro piatto") |> render_click()
+    view |> element("button", "Cambia piatto") |> render_click()
     render_async(view, 60_000)
     assert_receive :dinner_offers, 5_000
     view |> element("button", "Fammi scoprire") |> render_click()
