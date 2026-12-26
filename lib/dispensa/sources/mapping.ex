@@ -23,7 +23,8 @@ defmodule Dispensa.Sources.Mapping do
     latte\s+(?:condensato|in\s+polvere) | (?:chocolate|cacao|cocoa)\s+(?:[\w-]+\s+)?milk |
     (?:almond|oat|rice|coconut|corn|flax)\s+(?:flour|meal) | pulp |
     farina(?!\s+di\s+ceci) | flour(?<!chickpea\sflour)(?<!gram\sflour)(?!\s+tortilla) |
-    malto | crema\s+(?:spalmabile|d[i']\s*(?:cacao|nocciol\w*)|al\s+cacao) | (?:chocolate|hazelnut)\s+spread |
+    (?:latte|bevanda)(?:\s+(?:vegetale|di\s+\w+))?\s+(?:al(?:la\s+|l['’]\s*|\s+)|gusto\s+|aromatizzat\w\s+(?:al(?:la)?\s+)?)(?:cacao|cioccolato|vaniglia|caff\w+|nocciol\w+) |
+    vanilla\s+(?:[\w-]+\s+){0,2}(?:milk|yogh?urt) | malto | crema\s+(?:spalmabile|d[i']\s*(?:cacao|nocciol\w*)|al\s+cacao) | (?:chocolate|hazelnut)\s+spread |
     butter(?<!vegan\sbutter)(?<!based\sbutter)(?<!dairy.free\sbutter)(?<!non.dairy\sbutter)(?<!peanut\sbutter)(?<!almond\sbutter)(?<!cashew\sbutter)(?<!\bnut\sbutter)(?<!\bseed\sbutter)(?<!hazelnut\sbutter)(?!\s+(?:beans?|lettuce)) |
     burro(?!\s+(?:vegetale|(?:di\s+)?(?:arachidi|mandorl|anacardi|nocciol|frutta\s+secca))) | cocoa\s+butter |
     sweet\s+potato(?:es)? | patat[ae]\s+(?:dolc[ei]|american[ae]) | white\s+chocolate |

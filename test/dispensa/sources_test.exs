@@ -309,6 +309,20 @@ defmodule Dispensa.SourcesTest do
     assert Mapping.line("peanut oil") != "frutta secca"
   end
 
+  test "a flavoured drink is not the plain one, generic or named" do
+    for line <- [
+          "latte vegetale al cacao",
+          "latte vegetale alla vaniglia",
+          "bevanda di soia al cioccolato",
+          "vanilla plant milk"
+        ] do
+      assert Mapping.line(line) == :unknown
+    end
+
+    assert Mapping.line("latte vegetale a scelta") == "generico:bevanda vegetale"
+    assert Mapping.line("latte di soia al naturale") == "bevanda di soia"
+  end
+
   test "removing a source removes its entries" do
     registry = %{"sources" => [@source, %{"id" => "gone", "status" => "removed"}]}
     records = [%{"source" => "demo"}, %{"source" => "gone"}, %{"source" => "unknown"}]
