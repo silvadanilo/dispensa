@@ -109,7 +109,7 @@ defmodule Dispensa.Kitchen do
 
     index =
       case :persistent_term.get(key, nil) do
-        nil -> tap(build.(foods), &:persistent_term.put(key, &1))
+        nil -> tap(Dispensa.Catalog.index(key, foods, build), &:persistent_term.put(key, &1))
         cached -> cached
       end
 
@@ -820,6 +820,12 @@ defmodule Dispensa.Kitchen do
   end
 
   defp plan(body, week, foods, recipes, change, today, filters \\ []) do
+    Dispensa.Performance.measure(:menu, fn ->
+      do_menu(body, week, foods, recipes, change, today, filters)
+    end)
+  end
+
+  defp do_menu(body, week, foods, recipes, change, today, filters) do
     request = request(body, week, foods, recipes, change, today, filters)
     %{opts: opts, prev: prev, modes: modes, locked: locked, stock_only: stock_only} = request
 

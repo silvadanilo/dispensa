@@ -10,6 +10,10 @@ defmodule Dispensa.Discovery.Archive do
   @size 24
 
   def search(text, store, preferred, page \\ 0) do
+    Dispensa.Performance.measure(:archive, fn -> do_archive(text, store, preferred, page) end)
+  end
+
+  defp do_archive(text, store, preferred, page) do
     shops =
       case store do
         "" -> []
@@ -98,7 +102,7 @@ defmodule Dispensa.Discovery.Archive do
   # The word as typed or, as a whole word, its singular or plural.
   defp matching(query, word) do
     case Finder.stem(word) do
-      nil ->
+      s when is_nil(s) or s == word ->
         where(query, [p], fragment("strpos(?, ?) > 0", p.search, ^word))
 
       stem ->
@@ -107,7 +111,15 @@ defmodule Dispensa.Discovery.Archive do
         where(
           query,
           [p],
-          fragment("(strpos(?, ?) > 0 or ? ~ ?)", p.search, ^word, p.search, ^pattern)
+          fragment(
+            "strpos(?, ?) > 0 AND (strpos(?, ?) > 0 OR ? ~ ?)",
+            p.search,
+            ^stem,
+            p.search,
+            ^word,
+            p.search,
+            ^pattern
+          )
         )
     end
   end

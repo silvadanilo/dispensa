@@ -22,7 +22,7 @@ defmodule Dispensa.MixProject do
   # Write only inside the assembled release, never into priv/ or the build cache.
   defp bundle_catalog(release) do
     priv = Path.join([release.path, "lib", "dispensa-#{release.version}", "priv"])
-    Dispensa.Catalog.write!(priv)
+    Dispensa.Catalog.bundle!(priv)
     release
   end
 

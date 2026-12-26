@@ -86,10 +86,10 @@
   <section :if={@found != []} aria-label="Risultati">
     <h2 class={["section-title", !@band && "plain"]} data-band={@band}>
       {if @band, do: Bands.many(@band), else: "Nel catalogo"}
-      <span class="how-many">{length(@found)}</span>
+      <span class="how-many">{@total}</span>
     </h2>
     <button
-      :for={food <- Enum.take(@found, @limit)}
+      :for={food <- @found}
       type="button"
       class="row"
       phx-click="product"
@@ -102,7 +102,7 @@
       </span>
       <span class="kcal-100">{n(food["protein"])} g<small>proteine</small></span>
     </button>
-    <div :if={length(@found) > @limit} class="block">
+    <div :if={@total > @limit} class="block">
       <button type="button" class="secondary wide" phx-click="more">Mostra altri</button>
     </div>
   </section>

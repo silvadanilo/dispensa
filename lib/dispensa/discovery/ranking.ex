@@ -57,9 +57,18 @@ defmodule Dispensa.Discovery.Ranking do
         {name, MapSet.new(words(name)), (vote - 3) / 2}
       end
 
+    # A non-zero similarity requires a common word. Keep the original
+    # position to count each vote once, in exactly the same summation order.
+    by_word =
+      for {item, i} <- Enum.with_index(voted), word <- elem(item, 1), reduce: %{} do
+        acc -> Map.update(acc, word, [{i, item}], &[{i, item} | &1])
+      end
+
+    weights = weights(targets)
+
     pairs
-    |> Enum.map(fn {food, recipe} -> evaluate(food, recipe, targets, goal, voted) end)
-    |> Enum.filter(&useful?(&1.food))
+    |> Enum.filter(fn {f, _} -> useful?(f) end)
+    |> Enum.map(fn {food, recipe} -> evaluate(food, recipe, weights, goal, by_word) end)
     |> Enum.sort_by(
       &{-&1.score, -Dispensa.FoodProfile.bonus(&1.food, nil), String.downcase(&1.food["name"]),
        &1.food["id"]}
@@ -93,7 +102,7 @@ defmodule Dispensa.Discovery.Ranking do
     end
   end
 
-  defp evaluate(food, recipe, targets, goal, voted) do
+  defp evaluate(food, recipe, weights, goal, voted) do
     {taste, liked} = taste(food, voted)
 
     parts = %{
@@ -108,7 +117,7 @@ defmodule Dispensa.Discovery.Ranking do
     %{
       food: food,
       recipe: recipe,
-      score: score(parts, weights(targets), food["estimated"] == true),
+      score: score(parts, weights, food["estimated"] == true),
       reasons: reasons(food, goal, liked),
       cautions: cautions(food)
     }
@@ -177,11 +186,19 @@ defmodule Dispensa.Discovery.Ranking do
 
   # Only close names count, e.g. "Tofu" and "Tofu affumicato". A brand says
   # little about taste, because one shop brand covers unrelated products.
-  defp taste(food, voted) do
+  defp taste(_, idx) when map_size(idx) == 0, do: {0.5, nil}
+
+  defp taste(food, idx) do
     own = MapSet.new(words(food["name"]))
 
+    voted =
+      own
+      |> Enum.flat_map(&Map.get(idx, &1, []))
+      |> Enum.uniq_by(&elem(&1, 0))
+      |> Enum.sort_by(&elem(&1, 0))
+
     similar =
-      for {name, words, value} <- voted,
+      for {_, {name, words, value}} <- voted,
           s = similarity(own, words),
           s >= 0.5,
           do: {s, value, name}

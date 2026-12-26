@@ -13,7 +13,7 @@ defmodule DispensaWeb.ImportLive do
   def mount(_params, _session, s) do
     if connected?(s), do: Discovery.subscribe()
     scope = s.assigns.scope
-    snapshot = Discovery.snapshot()
+    snapshot = Discovery.current()
 
     s =
       s
@@ -1019,14 +1019,19 @@ defmodule DispensaWeb.ImportLive do
   def handle_info({:next_search, tag}, s), do: {:noreply, ReceiptSearch.resume(s, tag)}
 
   def handle_info(:catalog_changed, s) do
-    snapshot = Discovery.snapshot()
+    snapshot = Discovery.current()
+    previous = s.assigns.catalog
 
-    s =
-      s
-      |> assign(catalog: snapshot, public_index: Recovery.index(snapshot))
-      |> reload(s.assigns.doc)
+    if snapshot.foods === previous.foods and snapshot.candidates === previous.candidates do
+      {:noreply, assign(s, catalog: snapshot)}
+    else
+      s =
+        s
+        |> assign(catalog: snapshot, public_index: Recovery.index(snapshot))
+        |> reload(s.assigns.doc)
 
-    {:noreply, if(s.assigns.file, do: reconcile(s), else: s)}
+      {:noreply, if(s.assigns.file, do: reconcile(s), else: s)}
+    end
   end
 
   defp transcription(s, text) do

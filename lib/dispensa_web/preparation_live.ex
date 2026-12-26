@@ -16,7 +16,7 @@ defmodule DispensaWeb.PreparationLive do
      socket
      |> assign(
        page_title: "Preparazioni e avanzi",
-       catalog: Discovery.snapshot().foods,
+       catalog: Discovery.current().foods,
        draft: @empty
      )
      |> reload(Kitchen.load(socket.assigns.scope))}
@@ -144,8 +144,14 @@ defmodule DispensaWeb.PreparationLive do
 
   @impl true
   def handle_info(:catalog_changed, socket) do
-    foods = Discovery.for_kitchen(Discovery.snapshot().foods, socket.assigns.doc.body)
-    {:noreply, assign(socket, catalog: Discovery.snapshot().foods, foods: foods)}
+    catalog = Discovery.current().foods
+
+    if catalog === socket.assigns.catalog do
+      {:noreply, socket}
+    else
+      foods = Discovery.for_kitchen(catalog, socket.assigns.doc.body)
+      {:noreply, assign(socket, catalog: catalog, foods: foods)}
+    end
   end
 
   defp persist(s, result, msg, reset \\ false)

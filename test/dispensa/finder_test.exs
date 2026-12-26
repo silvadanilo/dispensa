@@ -40,4 +40,31 @@ defmodule Dispensa.FinderTest do
     assert Finder.search(foods, "11994211", exact_codes: true) == [item]
     assert Finder.search(foods, "500 fiocchi", exact_codes: true) == [item]
   end
+
+  test "indexed results include private overrides only in their kitchen and keep exact totals" do
+    base = Kitchen.catalog("catalog")
+    private = %{"id" => "mine", "name" => "Cotolette speciali", "barcode" => "00990077"}
+
+    foods =
+      base |> Map.put("mine", private) |> put_in(["alpro-cacao", "name"], "Cotoletta speciale")
+
+    prepared = Finder.prepare(foods)
+
+    for query <- ["cotoletta", "speciale cotoletta", "00990077", "zzzzzzzz"] do
+      words = Finder.words(query)
+
+      total =
+        Enum.count(foods, fn {_, food} ->
+          is_nil(food["duplicate_of"]) and Finder.fits?(food, words)
+        end)
+
+      {rows, count} = Finder.page(foods, query, prepared: prepared, limit: 3)
+      assert count == total
+      assert length(rows) == min(total, 3)
+      assert rows == Enum.take(Finder.search(foods, query, limit: map_size(foods)), 3)
+    end
+
+    assert Finder.page(foods, "00990", prepared: prepared, exact_codes: true) == {[], 0}
+    assert Finder.page(base, "00990077", prepared: prepared) == {[], 0}
+  end
 end

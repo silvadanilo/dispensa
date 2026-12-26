@@ -5,6 +5,59 @@ defmodule Dispensa.Catalog do
   """
   @filename "catalog.etf"
 
+  alias Dispensa.{Bands, Equivalents, Finder, Kitchen, Planner}
+  alias Dispensa.DynamicRecipes.Ingredients
+
+  @indexes %{
+    {Bands, :base_index} => "bands.etf",
+    {Ingredients, :base_cache} => "ingredients.etf",
+    {Planner, :base_suggestible} => "suggestible.etf",
+    {Equivalents, :scores} => "scores.etf",
+    {Finder, :base_index} => "search.etf"
+  }
+
+  def index_keys, do: Map.keys(@indexes)
+
+  # Always run inside the release build. Only the public, immutable indexes
+  # below may be bundled. Each is decoded on demand in a fresh node.
+  def bundle!(priv) do
+    foods = Kitchen.catalog("catalog")
+    write!(priv, foods)
+    {id, sample} = Enum.at(foods, 0)
+    Planner.suggestible_food?(id, sample)
+    Ingredients.eligible?(sample)
+    Bands.index(foods)
+    Equivalents.estimate(sample, :direct)
+    Finder.prepare(foods)
+
+    for {key, file} <- @indexes do
+      write_term!(priv, file, :persistent_term.get(key))
+    end
+
+    :ok
+  end
+
+  def index(key, foods, build) do
+    with file when is_binary(file) <- @indexes[key],
+         {:ok, bytes} <- File.read(Application.app_dir(:dispensa, "priv/" <> file)) do
+      # Safe ETF decoding requires the fixed vocabulary of culinary roles.
+      Code.ensure_loaded!(elem(key, 0))
+
+      if key in [{Ingredients, :base_cache}, {Bands, :base_index}] do
+        Code.ensure_loaded!(Bands)
+        Code.ensure_loaded!(Ingredients)
+        Code.ensure_loaded!(Dispensa.DynamicRecipes.Forms)
+        Code.ensure_loaded!(Dispensa.DynamicRecipes.PantryIngredients)
+      end
+
+      decode(bytes)
+    else
+      nil -> build.(foods)
+      {:error, :enoent} -> build.(foods)
+      {:error, reason} -> raise File.Error, reason: reason, action: "read", path: @indexes[key]
+    end
+  end
+
   def load(priv \\ Application.app_dir(:dispensa, "priv")) do
     path = Path.join(priv, @filename)
 
@@ -16,9 +69,13 @@ defmodule Dispensa.Catalog do
   end
 
   def write!(priv, foods \\ from_json()) do
+    write_term!(priv, @filename, foods)
+  end
+
+  defp write_term!(priv, file, foods) do
     bytes = :erlang.term_to_binary(foods, [:compressed])
     ^foods = decode(bytes)
-    File.write!(Path.join(priv, @filename), bytes)
+    File.write!(Path.join(priv, file), bytes)
   end
 
   defp decode(bytes), do: :erlang.binary_to_term(bytes, [:safe])

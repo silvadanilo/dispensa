@@ -93,30 +93,99 @@ defmodule Dispensa.Finder do
 
   @doc "The products that match, best first. Without a word there is nothing to look for."
   def search(foods, query, opts \\ []) do
-    case words(query) do
-      [] ->
-        []
+    {items, _} = page(foods, query, opts)
+    items
+  end
 
-      words ->
-        preferred = opts[:preferred] || []
-        stock = opts[:stock] || %{}
-        exact_codes = Keyword.get(opts, :exact_codes, false)
-        word_stems = Enum.map(words, &{&1, stem(&1)})
-        {base_foods, base_entries} = base_index()
+  @doc "Keep only per-kitchen differences locally for successive keystrokes."
+  def prepare(foods) do
+    {base, _} = base_index()
 
-        for {id, food} <- foods,
-            is_nil(food["duplicate_of"]),
-            fits_stemmed?(
-              cached_entry(id, food, base_foods, base_entries),
-              word_stems,
-              exact_codes
-            ) do
-          {rank(food, words, preferred, (stock[id] || 0) > 0), id, food}
-        end
-        |> Enum.sort()
-        |> Enum.map(&elem(&1, 2))
-        |> Enum.take(opts[:limit] || 12)
+    extra =
+      if foods === base do
+        %{}
+      else
+        for {id, food} <- foods, base[id] !== food, into: %{}, do: {id, entry(food)}
+      end
+
+    %{foods: foods, extra: extra}
+  end
+
+  def page(foods, query, opts) do
+    Dispensa.Performance.measure(:search, fn ->
+      case words(query) do
+        [] -> {[], 0}
+        words -> matches(foods, words, opts)
+      end
+    end)
+  end
+
+  defp matches(foods, words, opts) do
+    preferred = opts[:preferred] || []
+    stock = opts[:stock] || %{}
+    exact = Keyword.get(opts, :exact_codes, false)
+    stems = Enum.map(words, &{&1, stem(&1)})
+    {base, {entries, index}} = base_index()
+    limit = opts[:limit] || 12
+
+    {candidates, extra} =
+      case Dispensa.FinderIndex.candidates(index, stems) do
+        :all ->
+          {foods, %{}}
+
+        ids ->
+          # Other screens perform one-off searches without a prepared socket.
+          # Include every added or changed card, even if its old name did not match.
+          case opts[:prepared] do
+            %{foods: ^foods, extra: extra} ->
+              {Map.take(foods, ids ++ Map.keys(extra)), extra}
+
+            _ when foods === base ->
+              {Map.take(foods, ids), %{}}
+
+            _ ->
+              changed = for {id, food} <- foods, base[id] !== food, do: id
+              {Map.take(foods, ids ++ changed), %{}}
+          end
+      end
+
+    for {id, food} <- candidates,
+        is_nil(food["duplicate_of"]),
+        fits_stemmed?(extra[id] || cached_entry(id, food, base, entries), stems, exact),
+        reduce: new_page() do
+      acc -> keep(acc, {rank(food, words, preferred, (stock[id] || 0) > 0), id}, limit)
     end
+    |> finish(foods)
+  end
+
+  # Keep the best visible rows and the exact total. Do not retain or sort
+  # all matching cards in the LiveView just to show the first page.
+  def first(foods, limit, key) do
+    Enum.reduce(foods, new_page(), fn {id, food}, acc -> keep(acc, {key.(food), id}, limit) end)
+    |> finish(foods)
+  end
+
+  defp new_page, do: {:gb_sets.empty(), 0}
+
+  defp keep({set, count}, item, limit) do
+    next =
+      cond do
+        count < limit ->
+          :gb_sets.add(item, set)
+
+        limit == 0 or item >= :gb_sets.largest(set) ->
+          set
+
+        true ->
+          {_, smaller} = :gb_sets.take_largest(set)
+          :gb_sets.add(item, smaller)
+      end
+
+    {next, count + 1}
+  end
+
+  defp finish({set, count}, foods) do
+    {Enum.map(:gb_sets.to_list(set), fn {_, id} -> Map.fetch!(foods, id) end), count}
   end
 
   defp cached_entry(id, food, base_foods, base_entries) do
@@ -128,7 +197,8 @@ defmodule Dispensa.Finder do
 
   defp base_index do
     Dispensa.Kitchen.catalog_index({__MODULE__, :base_index}, fn foods ->
-      Map.new(foods, fn {id, food} -> {id, entry(food)} end)
+      entries = Map.new(foods, fn {id, food} -> {id, entry(food)} end)
+      {entries, Dispensa.FinderIndex.build(entries)}
     end)
   end
 

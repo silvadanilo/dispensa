@@ -646,4 +646,19 @@ defmodule DispensaWeb.ProductsLiveTest do
     refute has_element?(view, "#prodotto .product-id p:not(.muted)")
     assert has_element?(view, "#prodotto .kind", "ceci")
   end
+
+  test "search retains only the visible page and resets on a new query", %{conn: conn} do
+    ready()
+    view = open(conn, "?cerca=tofu")
+    first = :sys.get_state(view.pid).socket.assigns
+    assert first.total > 60
+    assert length(first.found) == 30
+    view |> element("button[phx-click=more]") |> render_click()
+    next = :sys.get_state(view.pid).socket.assigns
+    assert next.total == first.total
+    assert Enum.take(next.found, 30) == first.found
+    assert length(next.found) == 60
+    search(view, "zzzzzzzzzzzz")
+    assert %{found: [], limit: 30, total: 0} = :sys.get_state(view.pid).socket.assigns
+  end
 end

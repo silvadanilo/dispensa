@@ -61,7 +61,7 @@ defmodule DispensaWeb.ImportBatchLiveTest do
     foods = Map.new([@cereal, @juice, plain, pepper, @can], &{&1["id"], &1})
     Mimic.verify_on_exit!()
 
-    Mimic.stub(Discovery, :snapshot, fn ->
+    Mimic.stub(Discovery, :current, fn ->
       %{foods: foods, candidates: %{}, status: %{}, enrichment: %{}, amazon: []}
     end)
 
@@ -73,7 +73,7 @@ defmodule DispensaWeb.ImportBatchLiveTest do
   defp open(conn) do
     {:ok, view, _} = live(conn, "/importa")
     # Both the static and the connected mount must see this test's catalogue.
-    assert length(Mimic.calls(Discovery, :snapshot, 0)) >= 2
+    assert length(Mimic.calls(Discovery, :current, 0)) >= 2
     Mimic.allow(Discovery, self(), view.pid)
     view
   end

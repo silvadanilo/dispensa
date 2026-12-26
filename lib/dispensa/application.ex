@@ -5,6 +5,7 @@ defmodule Dispensa.Application do
     Dispensa.Bands.start()
 
     children = [
+      Dispensa.Performance,
       Dispensa.Repo,
       {Dispensa.Discovery.NameSearch, name: Dispensa.Discovery.NameSearch},
       {Phoenix.PubSub, name: Dispensa.PubSub},

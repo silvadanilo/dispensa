@@ -753,9 +753,42 @@ defmodule Dispensa.Plan do
   a drink or a cake of rice: kinds that begin with those words come first, names
   that contain them only when there is no such kind.
   """
+  def named(_, words) when words in [nil, []], do: MapSet.new()
+
   def named(foods, words) do
-    for word <- words || [], reduce: MapSet.new() do
-      found -> MapSet.union(found, meant(foods, word, @groups[plain(word)]))
+    # Group the actual kitchen (including changed cards) only once. All
+    # members of a family match the same anchored expression.
+    index = Bands.index(foods)
+    families = Enum.group_by(index, fn {_, info} -> info.family end, &elem(&1, 0))
+
+    for word <- words, reduce: MapSet.new() do
+      found ->
+        case @groups[plain(word)] do
+          nil -> MapSet.union(found, by_family(foods, index, families, word))
+          roles -> for {id, info} <- index, info.role in roles, into: found, do: id
+        end
+    end
+  end
+
+  defp by_family(foods, index, families, word) do
+    prefix = pattern(word, "\\A")
+
+    kinds =
+      for {family, ids} <- families,
+          Regex.match?(prefix, plain(to_string(family))),
+          id <- ids,
+          into: MapSet.new(),
+          do: id
+
+    if MapSet.size(kinds) > 0 do
+      kinds
+    else
+      expression = pattern(word, "\\b")
+
+      for {id, food} <- foods,
+          Regex.match?(expression, plain("#{food["name"]} #{index[id].label}")),
+          into: MapSet.new(),
+          do: id
     end
   end
 
@@ -788,30 +821,6 @@ defmodule Dispensa.Plan do
   end
 
   defp spoken(words), do: Enum.map_join(words, " o ", fn {word, _} -> "«#{word}»" end)
-
-  defp meant(foods, word, nil) do
-    kinds = matching(foods, [word], fn _, info -> to_string(info.family) end, "\\A")
-
-    if MapSet.size(kinds) > 0,
-      do: kinds,
-      else: matching(foods, [word], fn food, info -> "#{food["name"]} #{info.label}" end)
-  end
-
-  defp meant(foods, _, roles),
-    do: for({id, food} <- foods, Bands.info(food).role in roles, into: MapSet.new(), do: id)
-
-  defp matching(foods, words, text, from \\ "\\b")
-  defp matching(_, words, _, _) when words in [nil, []], do: MapSet.new()
-
-  defp matching(foods, words, text, from) do
-    patterns = Enum.map(words, &pattern(&1, from))
-
-    for {id, food} <- foods,
-        text = plain(text.(food, Bands.info(food))),
-        Enum.any?(patterns, &Regex.match?(&1, text)),
-        into: MapSet.new(),
-        do: id
-  end
 
   # Singular and plural share the beginning of the word: fungo and funghi.
   defp pattern(words, from) do

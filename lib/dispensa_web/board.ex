@@ -293,7 +293,14 @@ defmodule DispensaWeb.Board do
   defp midnight(socket, today), do: socket |> assign(today: today) |> reload()
 
   defp info(:catalog_changed, socket) do
-    {:halt, socket |> assign(base_foods: Discovery.current().foods) |> reload()}
+    foods = Discovery.current().foods
+    # Products also displays pending labels and Amazon status. Other views
+    # only consume foods, so skip status-only discovery notifications.
+    if foods === socket.assigns.base_foods and socket.view != DispensaWeb.ProductsLive do
+      {:halt, socket}
+    else
+      {:halt, socket |> assign(base_foods: foods) |> reload()}
+    end
   end
 
   defp info(_, socket), do: {:cont, socket}

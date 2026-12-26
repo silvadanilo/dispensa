@@ -52,6 +52,8 @@ defmodule DispensaWeb.ProductsLive do
        band: nil,
        limit: @page,
        found: nil,
+       finder: nil,
+       total: 0,
        archive: nil,
        pending: [],
        product: nil,
@@ -77,7 +79,7 @@ defmodule DispensaWeb.ProductsLive do
     {:noreply,
      socket
      |> assign(view: view, band: band, query: query, shop: shop, limit: @page, found: [])
-     |> Board.reload()
+     |> load()
      |> archive(0)
      |> shared(params)
      |> start_draft(params["nuovo"])}
@@ -112,12 +114,13 @@ defmodule DispensaWeb.ProductsLive do
 
   def load(socket) do
     a = socket.assigns
-    list = list(a)
+    browse = browsing?(a)
 
-    assign(socket,
-      found: list,
-      best: if(browsing?(a), do: best(a), else: []),
-      counts: if(browsing?(a), do: counts(a.foods), else: %{}),
+    socket
+    |> results()
+    |> assign(
+      best: if(browse, do: best(a), else: []),
+      counts: if(browse, do: counts(a.foods), else: %{}),
       amazon: amazon(a),
       pending: pending(a)
     )
@@ -125,41 +128,64 @@ defmodule DispensaWeb.ProductsLive do
 
   defp browsing?(a), do: is_nil(a.view) and is_nil(a.band) and Finder.words(a.query) == []
 
-  defp list(%{view: view}) when view in ["archivio", "amazon"], do: []
-
-  defp list(a) do
-    votes = a.body["ratings"]
-
-    pool =
-      case a.view do
-        "preferiti" -> Map.filter(a.foods, fn {id, _} -> votes[id] in [4, 5] end)
-        "esclusi" -> Map.filter(a.foods, fn {id, _} -> votes[id] == 1 end)
-        "miei" -> Map.take(a.foods, Map.keys(a.body["foods"] || %{}))
-        _ -> Map.reject(a.foods, fn {_, food} -> food["duplicate_of"] end)
-      end
-
-    pool =
-      if a.band, do: Map.filter(pool, fn {_, f} -> Bands.info(f).band == a.band end), else: pool
+  defp results(socket) do
+    a = socket.assigns
 
     cond do
-      browsing?(a) ->
-        []
+      a.view in ["archivio", "amazon"] or browsing?(a) ->
+        assign(socket, found: [], total: 0, finder: nil)
 
       Finder.words(a.query) == [] ->
         preferred = a.body["stores"]["preferred"]
 
-        Enum.sort_by(Map.values(pool), fn food ->
-          {Dispensa.Stores.outside?(food, preferred), String.downcase(ProductParts.name(food)),
-           food["id"]}
-        end)
+        {rows, count} =
+          Finder.first(pool(a), a.limit, fn food ->
+            {Stores.outside?(food, preferred), String.downcase(ProductParts.name(food))}
+          end)
+
+        assign(socket, found: rows, total: count, finder: nil)
 
       true ->
-        Finder.search(pool, a.query,
-          preferred: a.body["stores"]["preferred"],
-          stock: a.body["stock"],
-          limit: map_size(pool)
-        )
+        foods = pool(a)
+
+        finder =
+          if a.finder && a.finder.foods === foods, do: a.finder, else: Finder.prepare(foods)
+
+        {rows, count} =
+          Finder.page(foods, a.query,
+            prepared: finder,
+            preferred: a.body["stores"]["preferred"],
+            stock: a.body["stock"],
+            limit: a.limit
+          )
+
+        assign(socket, found: rows, total: count, finder: finder)
     end
+  end
+
+  defp pool(a) do
+    votes = a.body["ratings"]
+
+    pool =
+      case a.view do
+        "preferiti" ->
+          Map.filter(a.foods, fn {id, _} -> votes[id] in [4, 5] end)
+
+        "esclusi" ->
+          Map.filter(a.foods, fn {id, _} -> votes[id] == 1 end)
+
+        "miei" ->
+          Map.take(a.foods, Map.keys(a.body["foods"] || %{}))
+
+        _ ->
+          if Finder.words(a.query) == [] do
+            Map.reject(a.foods, fn {_, food} -> food["duplicate_of"] end)
+          else
+            a.foods
+          end
+      end
+
+    if a.band, do: Map.filter(pool, fn {_, f} -> Bands.info(f).band == a.band end), else: pool
   end
 
   defp counts(foods) do
@@ -304,7 +330,7 @@ defmodule DispensaWeb.ProductsLive do
        when is_binary(shop) and view in ["archivio", "amazon"],
        do: push_patch(s, to: path(a, shop: shop))
 
-  defp act("more", _, s, a), do: assign(s, limit: a.limit + @page)
+  defp act("more", _, s, a), do: s |> assign(limit: a.limit + @page) |> results()
 
   defp act("page", %{"dir" => dir}, s, %{archive: %{page: page}}),
     do: archive(s, if(dir == "next", do: page + 1, else: page - 1))

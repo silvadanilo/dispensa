@@ -282,19 +282,25 @@ defmodule DispensaWeb.TodayLive do
     stock = (a.home or a.body["stores"]["strict"] == true) and a.pantry
     choices = Map.take(a.body, ~w(ratings recipe_ratings stores foods plan rules))
     rules = :erlang.phash2({choices, current.time, a.home, stock})
-    same = {a.date, current.slot, rules}
+    same = {a.date, current.slot, rules, a.base_foods}
 
     if a.tracks[:for] == same and a.tracks[:ids] == ids do
       socket
     else
-      kitchen = kitchen(a, current)
+      # The static response shows the actual portion. Sliding only becomes
+      # interactive once the connected LiveView has built the alternatives.
+      kitchen = if connected?(socket), do: kitchen(a, current)
       turn = if a.tracks[:for] == same, do: a.tracks.turn + 1, else: 0
       last = if turn > 0, do: a.tracks.lists, else: %{}
 
       lists =
         for id <- ids, into: %{} do
-          {name, known} = last[id] || {"#{id}-#{turn}", brands(a, current, id)}
-          {id, {name, Pieces.choices(kitchen, current.items, id, known)}}
+          if kitchen do
+            {name, known} = last[id] || {"#{id}-#{turn}", brands(a, current, id)}
+            {id, {name, Pieces.choices(kitchen, current.items, id, known)}}
+          else
+            {id, {"#{id}-0", [id]}}
+          end
         end
 
       assign(socket, tracks: %{for: same, ids: ids, lists: lists, turn: turn})

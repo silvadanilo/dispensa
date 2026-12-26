@@ -1115,4 +1115,20 @@ defmodule DispensaWeb.TodayLiveTest do
     assert TodayLive.path(today, nil, today) == "/"
     assert TodayLive.path(today, "dinner", today) == "/?pasto=cena"
   end
+
+  @tag :curated_catalog
+  test "the static page serves the meal and the connected page adds alternatives", %{
+    scope: scope,
+    conn: conn
+  } do
+    ready(scope)
+    response = get(conn, "/?pasto=pranzo")
+    html = html_response(response, 200) |> LazyHTML.from_document()
+
+    assert ["tofu-affumicato"] ==
+             html |> LazyHTML.query(".band[data-band=P] .stop") |> LazyHTML.attribute("data-id")
+
+    {:ok, view, _} = live(response)
+    assert has_element?(view, ".band[data-band=P] .stop:not([data-id=tofu-affumicato])")
+  end
 end
