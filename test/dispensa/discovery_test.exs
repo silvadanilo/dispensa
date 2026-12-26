@@ -96,6 +96,37 @@ defmodule Dispensa.DiscoveryTest do
     for {_, r} <- Kitchen.catalog("recipes"), {id, _} <- r["items"], do: assert(foods[id])
   end
 
+  test "cached discoveries restore bundled cards and refresh added ones on notification" do
+    original = Application.fetch_env!(:dispensa, Discovery)
+
+    on_exit(fn ->
+      Application.put_env(:dispensa, Discovery, original)
+      Discovery.notify()
+    end)
+
+    Discovery.notify()
+    Application.put_env(:dispensa, Discovery, cache: true)
+    bundled = Kitchen.catalog("catalog")
+    initial = Discovery.current()
+    assert initial === Discovery.base_snapshot_data()
+    assert Discovery.current() === initial
+    assert map_size(initial.foods) == map_size(bundled)
+
+    id = "test-discovered"
+    card = %{"id" => id, "name" => "Ceci di prova", "store" => "Lidl"}
+    Repo.insert!(%Kitchen{key: "catalog.v1.barcode", body: %{"added" => %{id => card}}})
+    assert Discovery.current() === initial
+    Discovery.notify()
+    expected = Discovery.snapshot()
+    assert expected.foods[id] == card
+    assert Discovery.current() === expected
+    assert Discovery.current() === expected
+    {cached, _} = :persistent_term.get(Discovery)
+    assert cached.foods[id] == card
+    assert map_size(cached.foods) < map_size(bundled)
+    refute Map.has_key?(Kitchen.catalog("catalog"), id)
+  end
+
   test "an uncached snapshot does not publish the transaction's catalogue globally" do
     id = "test-uncached"
     card = %{"id" => id, "name" => "Ceci di prova", "store" => "Lidl"}

@@ -45,8 +45,8 @@ defmodule Dispensa.Discovery do
       now = System.monotonic_time(:second)
 
       case :persistent_term.get(__MODULE__, nil) do
-        {data, stamp} when now - stamp < @fresh -> data
-        _ -> tap(snapshot(), &:persistent_term.put(__MODULE__, {&1, now}))
+        {data, stamp} when now - stamp < @fresh -> expand(data)
+        _ -> tap(snapshot(), &:persistent_term.put(__MODULE__, {compact(&1), now}))
       end
     end
   end
@@ -59,7 +59,19 @@ defmodule Dispensa.Discovery do
   end
 
   @doc false
-  def base_snapshot_data, do: base_snapshot().snapshot
+  def base_snapshot_data, do: expand(base_snapshot().snapshot)
+
+  # Discoveries add or annotate cards. The bundled IDs always remain available
+  # for old meals. Never keep another complete catalogue in a persistent term.
+  defp changes(foods) do
+    bundled = Kitchen.catalog("catalog")
+    for {id, food} <- foods, bundled[id] !== food, into: %{}, do: {id, food}
+  end
+
+  defp restore(changes), do: Map.merge(Kitchen.catalog("catalog"), changes)
+
+  defp compact(snapshot), do: Map.update!(snapshot, :foods, &changes/1)
+  defp expand(snapshot), do: Map.update!(snapshot, :foods, &restore/1)
 
   defp base_snapshot do
     key = {__MODULE__, :base_snapshot}
@@ -80,13 +92,17 @@ defmodule Dispensa.Discovery do
         status = Map.new(@sources, &{&1, %{}})
 
         base = %{
-          foods: foods,
+          brand_changes: changes(foods),
           barcodes: barcodes,
           seen: seen,
           index: index,
           candidates: candidates,
           snapshot: %{
-            foods: foods |> Index.add_stores(barcodes, index) |> Carrefour.apply_to(barcodes),
+            foods:
+              foods
+              |> Index.add_stores(barcodes, index)
+              |> Carrefour.apply_to(barcodes)
+              |> changes(),
             candidates: candidates,
             status: status,
             enrichment: %{},
@@ -107,7 +123,7 @@ defmodule Dispensa.Discovery do
     base = base_snapshot()
 
     if state == %{} do
-      base.snapshot
+      expand(base.snapshot)
     else
       enrichment = state["barcode"]["enrichment"] || %{}
       barcode_added = get_in(state, ["barcode", "added"]) || %{}
@@ -118,7 +134,7 @@ defmodule Dispensa.Discovery do
       index = get_in(state, ["index", "entries"])
 
       {foods, barcodes} =
-        {base.foods, base.barcodes}
+        {restore(base.brand_changes), base.barcodes}
         |> add_discovered(barcode_added)
         |> add_discovered(koro_added)
         |> add_discovered(links_added)

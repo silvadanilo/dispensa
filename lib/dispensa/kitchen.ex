@@ -89,23 +89,7 @@ defmodule Dispensa.Kitchen do
 
   # Never rewrite the historic recipe IDs when the product index grows.
   def catalog("catalog") do
-    cached_catalog("catalog", fn ->
-      paths = [
-        Application.app_dir(:dispensa, "priv/catalog.json")
-        | Path.wildcard(Application.app_dir(:dispensa, "priv/products/*.json"))
-      ]
-
-      for path <- paths,
-          raw <- Jason.decode!(File.read!(path)),
-          f = Dispensa.MenuForms.apply_to(raw),
-          into: %{} do
-        if Path.basename(path) == "catalog.json" do
-          {f["id"], f}
-        else
-          {f["id"], Map.put_new(f, "added_at", DateTime.to_unix(~U[2026-12-19 00:00:00Z]))}
-        end
-      end
-    end)
+    cached_catalog("catalog", &Dispensa.Catalog.load/0)
   end
 
   def catalog("recipes" = name) do
