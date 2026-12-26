@@ -30,7 +30,13 @@ defmodule Dispensa.OffersTest do
   }
 
   setup_all do
-    %{foods: Kitchen.catalog("catalog"), recipes: Kitchen.catalog("recipes")}
+    c = %{foods: Kitchen.catalog("catalog"), recipes: Kitchen.catalog("recipes")}
+    kitchen = body(@pantry)
+
+    Map.merge(c, %{
+      pantry_dinner: find(c, kitchen),
+      pantry_lunch: find(c, kitchen, %{slot: "lunch"})
+    })
   end
 
   defp body(stock, change \\ & &1) do
@@ -139,8 +145,9 @@ defmodule Dispensa.OffersTest do
   test "every dish is made with what is at home, in the quantity that is there", c do
     body = body(@pantry)
 
-    for {date, slot} <- [{@today, "dinner"}, {@today, "lunch"}, {Date.add(@today, 4), "lunch"}] do
-      offers = find(c, body, %{slot: slot, date: date})
+    later = find(c, body, %{slot: "lunch", date: Date.add(@today, 4)})
+
+    for offers <- [c.pantry_dinner, c.pantry_lunch, later] do
       assert length(offers.home) >= 8
       assert offers.shop == [] and offers.book == []
 
@@ -203,7 +210,7 @@ defmodule Dispensa.OffersTest do
   end
 
   test "what takes longer than the meal allows is apart, and says so", c do
-    offers = find(c, body(@pantry), %{slot: "lunch"})
+    offers = c.pantry_lunch
     assert Times.limit("15") == 15
     assert offers.longer != []
     for o <- offers.home, do: assert(Times.needed(o.recipe) <= 15)
@@ -238,7 +245,7 @@ defmodule Dispensa.OffersTest do
 
   test "votes and foods to avoid hold here too, and a favourite comes first", c do
     name = "Sedanini di lenticchie rosse con tofu affumicato e funghi"
-    dish = Enum.find(find(c, body(@pantry)).home, &(&1.recipe["name"] == name)).recipe
+    dish = Enum.find(c.pantry_dinner.home, &(&1.recipe["name"] == name)).recipe
     remember = &Dispensa.DynamicRecipes.remember(&1, dish)
     vote = fn n -> &put_in(remember.(&1), [Access.key("recipe_ratings", %{}), dish["id"]], n) end
 
@@ -259,11 +266,15 @@ defmodule Dispensa.OffersTest do
 
     saved = Map.put(offer.recipe, "name", "Cena speciale")
     c = %{c | recipes: Map.put(c.recipes, saved["id"], saved)}
-    assert [_] = find(c, kitchen, %{query: "cena speciale"}).book
+
+    # The book lookup concerns this saved recipe and the products it uses.
+    ids = Map.keys(Stock.with_staples(kitchen["stock"])) ++ Map.keys(saved["items"])
+    book = %{c | foods: Map.take(c.foods, ids)}
+    assert [_] = find(book, kitchen, %{query: "cena speciale"}).book
 
     excluded = put_in(kitchen, ["plan", "avoid"], ["sesamo"])
     refute tofu in Offers.starters(excluded, c.foods, "dinner")
-    assert find(c, excluded, %{query: "cena speciale", home: false}).book == []
+    assert find(book, excluded, %{query: "cena speciale", home: false}).book == []
 
     assert find(c, excluded, %{with: [tofu], home: false}) == %{
              saved: [],
@@ -349,14 +360,15 @@ defmodule Dispensa.OffersTest do
     }
 
     recipes = Map.put(c.recipes, "mia-1", mine)
+    foods = Map.take(c.foods, Map.keys(Stock.with_staples(@pantry)))
+    book = %{c | recipes: recipes, foods: foods}
     query = %{query: "insalatona nonna"}
 
-    assert ["Insalatona della nonna"] =
-             names(find(%{c | recipes: recipes}, body(@pantry), query).book)
+    assert ["Insalatona della nonna"] = names(find(book, body(@pantry), query).book)
 
     short = body(%{@pantry | "carote" => 50})
-    assert find(%{c | recipes: recipes}, short, query).book == []
-    assert [_] = find(%{c | recipes: recipes}, short, Map.put(query, :home, false)).book
+    assert find(book, short, query).book == []
+    assert [_] = find(book, short, Map.put(query, :home, false)).book
   end
 
   test "oil is in every kitchen until the person counts it", c do

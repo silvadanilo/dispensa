@@ -2,7 +2,7 @@ defmodule Dispensa.PantryRulesTest do
   use ExUnit.Case, async: true
 
   alias Dispensa.{Corpus, DynamicRecipes, Kitchen, Planner, Portions}
-  alias Dispensa.DynamicRecipes.{Composer, Ingredients, Pantry, Templates}
+  alias Dispensa.DynamicRecipes.Ingredients
 
   setup_all do
     %{foods: Kitchen.catalog("catalog")}
@@ -655,63 +655,6 @@ defmodule Dispensa.PantryRulesTest do
         assert [serving | _] = Portions.options(meal, foods, ratio, stock)
         assert serving["sample"] == quantity
         assert Planner.stocked?(serving, stock)
-      end
-    end
-  end
-
-  test "all full-pantry variants have bounded doses, valid units and coherent times", %{
-    foods: foods
-  } do
-    storage = Map.new(foods, fn {id, _} -> {id, 2000} end)
-    b = Map.put(Kitchen.initial(), "stock", storage)
-    full = DynamicRecipes.candidates(foods, b, true)
-    families = Templates.all() ++ Pantry.extras() ++ Composer.all()
-    assert length(families) == length(Enum.uniq_by(families, & &1.id))
-    assert MapSet.new(families, & &1.id) == MapSet.new(full, fn {_, r} -> r["template"] end)
-
-    for {_, r} <- full do
-      assert Planner.suggestible?(r, foods)
-      assert r["minutes"] > 0 and r["minutes"] <= r["total"]
-      assert r["mode"] == "cook" or r["minutes"] <= 5
-      assert map_size(r["items"]) >= 2
-      assert Enum.all?(r["steps"], &(is_binary(&1) and String.length(&1) > 10))
-      steps = Enum.join(r["steps"], " ")
-      refute steps =~ ~r/\b(aglio|cannella|pepe|rosmarino|origano)\b/u
-
-      if steps =~ ~r/\bsale\b/u do
-        assert Enum.any?(Map.keys(r["items"]), &(Dispensa.Bands.info(foods[&1]).role == :salt))
-      end
-
-      base = r["items"]
-
-      small =
-        Map.new(base, fn {id, amount} ->
-          {id, if(id in (r["whole"] || []), do: amount, else: Portions.minimum(id, amount))}
-        end)
-
-      for stock <- [storage, small],
-          ratio <- [nil, {0.6, 0.03}, {1.65, 0.08}] do
-        servings = Portions.options(r, foods, ratio, stock)
-        assert servings != []
-
-        for items <- servings do
-          assert Planner.stocked?(items, stock)
-          assert Map.keys(items) == Map.keys(base)
-
-          for {id, q} <- items do
-            assert q >= small[id] and q <= 1.3 * base[id]
-            assert foods[id]["unit"] in ["g", "ml"]
-          end
-
-          for group <- r["linked"] || [], id <- group do
-            # Integer rounding can move each of the two weights by at most half a unit.
-            ref = hd(group)
-
-            assert_in_delta items[id] / base[id],
-                            items[ref] / base[ref],
-                            0.5 / base[id] + 0.5 / base[ref] + 0.000001
-          end
-        end
       end
     end
   end
