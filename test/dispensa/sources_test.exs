@@ -375,6 +375,29 @@ defmodule Dispensa.SourcesTest do
     assert status.(["banana", "bevanda di soia"], "bevanda di mandorla") == :untested
   end
 
+  test "one generic drink is one drink, never two in the same dish" do
+    corpus =
+      Corpus.build(%{
+        "version" => "test",
+        "sources" => [
+          %{
+            "id" => "ext:generic",
+            "revision" => 1,
+            "taste" => "sweet",
+            "ingredients" => ["banana", "generico:bevanda vegetale"],
+            "blended" => []
+          }
+        ]
+      })
+
+    status = fn with, candidate ->
+      Corpus.check(%{with: with, taste: "sweet", blended: false}, candidate, corpus).status
+    end
+
+    assert status.(["banana"], "bevanda di mandorla") == :confirmed
+    assert status.(["banana", "bevanda di soia"], "bevanda di mandorla") == :untested
+  end
+
   test "removing a source removes its entries" do
     registry = %{"sources" => [@source, %{"id" => "gone", "status" => "removed"}]}
     records = [%{"source" => "demo"}, %{"source" => "gone"}, %{"source" => "unknown"}]

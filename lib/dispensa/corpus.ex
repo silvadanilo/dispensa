@@ -211,7 +211,14 @@ defmodule Dispensa.Corpus do
   end
 
   defp with_all(source, forms),
-    do: Enum.any?(source.variants, fn variant -> Enum.all?(forms, &covers?(variant, &1)) end)
+    do: Enum.any?(source.variants, &apart?(Enum.uniq(forms), &1))
+
+  # Each form takes an ingredient of its own: one «latte vegetale» is one drink,
+  # not the soy one and the almond one together.
+  defp apart?([], _), do: true
+
+  defp apart?([form | rest], variant),
+    do: Enum.any?(variant, &(covers?([&1], form) and apart?(rest, List.delete(variant, &1))))
 
   defp clash?(corpus, candidate, wanted, taste) do
     Enum.any?(corpus.incompatible, fn c ->
