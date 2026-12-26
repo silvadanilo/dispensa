@@ -490,12 +490,8 @@ defmodule DispensaWeb.Board do
     }
   end
 
-  @doc "The energy and protein the plan sets for a day, which can differ from the average."
-  def target(body, date) do
-    t = body["targets"]
-    kcal = Enum.at(body["plan"]["days"] || [], Date.day_of_week(date) - 1) || t["kcal"]
-    %{kcal: kcal, protein: t["protein"], salt: t["salt"] || 5, fiber: t["fiber"] || 25}
-  end
+  @doc "See `Dispensa.Plan.target/2`."
+  defdelegate target(body, date), to: Dispensa.Plan
 
   def plus(a, b) do
     Map.new(~w(kcal protein carbs fat)a, &{&1, a[&1] + b[&1]})

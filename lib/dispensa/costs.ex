@@ -98,24 +98,35 @@ defmodule Dispensa.Costs do
     prices
   end
 
+  @doc "What was paid for oneself in the week of a Monday, or nil without a dated receipt."
+  def spent(body, %Date{} = monday) do
+    receipts = receipts(body, Date.add(monday, 6))
+    start = Date.to_iso8601(monday)
+
+    if Enum.any?(receipts, fn {_, r} -> is_binary(r["date"]) and r["date"] >= start end),
+      do: paid(receipts, start)
+  end
+
   defp history(body, foods, start, monday) do
-    finish = Date.to_iso8601(Date.add(monday, 6))
+    receipts = receipts(body, Date.add(monday, 6))
+    {receipts, paid(receipts, start), prices(receipts, foods)}
+  end
 
-    receipts =
-      for {_, entry} <- Imports.history(body),
-          %{"currency" => "EUR"} = receipt <- [entry["receipt"]],
-          is_nil(receipt["date"]) or receipt["date"] <= finish,
-          do: {entry, receipt}
+  defp receipts(body, finish) do
+    finish = Date.to_iso8601(finish)
 
-    spent =
-      for {entry, %{"date" => date} = receipt} <- receipts,
-          is_binary(date) and date >= start,
-          reduce: 0 do
-        total -> total + personal_cents(receipt, entry["for_others"])
-      end
+    for {_, entry} <- Imports.history(body),
+        %{"currency" => "EUR"} = receipt <- [entry["receipt"]],
+        is_nil(receipt["date"]) or receipt["date"] <= finish,
+        do: {entry, receipt}
+  end
 
-    prices = prices(receipts, foods)
-    {receipts, spent, prices}
+  defp paid(receipts, start) do
+    for {entry, %{"date" => date} = receipt} <- receipts,
+        is_binary(date) and date >= start,
+        reduce: 0 do
+      total -> total + personal_cents(receipt, entry["for_others"])
+    end
   end
 
   @doc "Read-only hints for planning and shopping, anchored to the local day."

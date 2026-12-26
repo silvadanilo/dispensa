@@ -197,6 +197,8 @@ Il peso di un giorno può spostarsi di uno o due chili per acqua e sale. [Balanc
 
 Più in basso ci sono le medie degli ultimi sette giorni e i piatti che tornano più spesso, da votare.
 
+**La tua settimana** (`/riepilogo`, da «Tu») racconta una settimana per volta partendo solo dal diario, senza AI: per ogni giorno l’energia mangiata accanto a quella del piano, le medie dei giorni segnati per intero, quanti giorni sono entro il 10% del piano, il peso di fondo se le misure bastano, i piatti diversi, gli extra e la spesa degli scontrini. I pasti senza segno si completano da lì. In fondo c’è al massimo un consiglio, scelto con regole fisse (proteine, fibre, un pasto spesso senza segno o fuori casa, un piatto votato bene) e solo quando c’è un motivo; il sale è un limite morbido e non genera consigli. I calcoli sono in [Recap](lib/dispensa/recap.ex) e usano le stesse regole di Oggi e Andamento. Gli obiettivi sono quelli del piano attuale, anche per le settimane passate.
+
 ## Proposte vegane e inserimenti manuali
 
 Per tutti gli account, i menù, le sostituzioni automatiche, i prodotti consigliati e la consulenza seguono la stessa regola vegana. Voti, scorte e preferenze di negozio non possono disattivarla. Le importazioni condivise verificano anche le indicazioni discordanti sul nome del prodotto e sull’origine degli ingredienti. Questi controlli dipendono dai dati disponibili e non certificano la ricetta reale.

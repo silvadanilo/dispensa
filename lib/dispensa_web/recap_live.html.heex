@@ -1,0 +1,94 @@
+<.shell active="tu" flash={@flash} undo={@undo && "undo"}>
+  <header class="recap-head">
+    <.link navigate="/tu" class="back"><.icon name="back" />Tu</.link>
+    <h1>La tua settimana</h1>
+    <nav class="week-head recap-nav" aria-label="Settimane">
+      <.link
+        :if={@previous?}
+        patch={path(Date.add(@recap.monday, -7))}
+        class="round"
+        aria-label="Settimana precedente"
+      >
+        <.icon name="back" />
+      </.link>
+      <span :if={!@previous?} class="round" aria-hidden="true"></span>
+      <p>
+        <b>{range(@recap.monday, @today)}</b>
+        <span>{full_text(@recap.full)}</span>
+      </p>
+      <.link
+        :if={!@recap.current?}
+        patch={path(Date.add(@recap.monday, 7))}
+        class="round"
+        aria-label="Settimana successiva"
+      >
+        <.icon name="next" />
+      </.link>
+      <span :if={@recap.current?} class="round" aria-hidden="true"></span>
+    </nav>
+  </header>
+
+  <p :if={@recap.current?} class="pad muted">La settimana è ancora in corso.</p>
+
+  <%= if @recap.logged? do %>
+    <section class="recap-figure" aria-labelledby="piano-titolo">
+      <h2 id="piano-titolo" class="pad">{near_title(@recap)}</h2>
+      <.chart recap={@recap} />
+    </section>
+
+    <section class="block" aria-label="I numeri">
+      <div>
+        <div :for={{value, text} <- stats(@recap)} class="stat">
+          <b>{value}</b><span>{text}</span>
+        </div>
+      </div>
+      <p :if={@recap.best}>
+        Tra i piatti della settimana, il voto più alto è di <b>{@recap.best.name}</b>: {vote_name(
+          @recap.best.vote
+        )}.
+      </p>
+      <p :if={@recap.average} class="muted">
+        Le medie contano solo i giorni segnati per intero. Per gli extra non conosco fibre e sale.
+      </p>
+    </section>
+
+    <section :if={@gaps != []} class="recap-gaps" aria-labelledby="completare">
+      <h2 id="completare" class="pad">Da completare</h2>
+      <div :for={day <- @gaps} class="recap-gap">
+        <h3>{dayname(day.date)} {day.date.day}</h3>
+        <div class="chips">
+          <.link
+            :for={gap <- day.missing}
+            navigate={TodayLive.path(day.date, gap.slot, @today)}
+            class="chip"
+            aria-label={"#{meal_text(gap)} di #{String.downcase(dayname(day.date))} #{datelabel(day.date)}"}
+          >
+            {meal_text(gap)}
+          </.link>
+        </div>
+      </div>
+    </section>
+
+    <section :if={advice(@recap)} class="block tinted" aria-labelledby="prossima">
+      <h2 id="prossima">Per la prossima</h2>
+      <p>{advice_text(advice(@recap))}</p>
+      <.link
+        :if={match?({:meal, _}, advice(@recap))}
+        navigate={"/settimana?vista=tempi&giorno=#{Date.to_iso8601(Date.add(Date.beginning_of_week(@today), 7))}"}
+        class="secondary small"
+      >
+        Apri i Tempi
+      </.link>
+    </section>
+  <% else %>
+    <section class="block tinted">
+      <h2>Qui non c’è ancora niente</h2>
+      <p>
+        {if @recap.current?,
+          do: "Segna i pasti in Oggi con un tocco: il riepilogo si compila da solo.",
+          else: "Di questa settimana il diario non ha pasti né extra."}
+      </p>
+      <.link navigate="/" class="secondary small">Vai a Oggi</.link>
+    </section>
+  <% end %>
+</.shell>
