@@ -25,7 +25,7 @@ defmodule DispensaWeb.TrialParts do
   def asking(%{trial_ask: {date, slot}, date: date} = a, day) do
     meal = Enum.find(day.meals, &(&1.slot == slot))
 
-    if meal && Trials.prepared?(meal.meal, meal.recipe) do
+    if meal && Trials.open?(meal.meal, meal.recipe) do
       trial = Trials.get(a.body, date, slot)
       %{meal: meal, trial: trial, vote: Trials.unhappy?(trial) and votable?(a.body, a, meal)}
     end
@@ -53,9 +53,9 @@ defmodule DispensaWeb.TrialParts do
   def log(s, meal, assigns) do
     a = s.assigns
     recent? = Date.diff(a.today, meal.date) in 0..1
-    cooked? = Trials.prepared?(Map.put(meal.meal, "done", true), meal.recipe)
+    dish? = Trials.open?(Map.put(meal.meal, "done", true), meal.recipe)
 
-    if recent? and cooked? and Trials.ask?(a.body, meal.date, meal.slot),
+    if recent? and dish? and Trials.ask?(a.body, meal.date, meal.slot),
       do:
         Board.toggle_done(
           s,
