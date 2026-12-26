@@ -65,4 +65,30 @@ with [file | _] <- System.argv() do
   missing = Enum.filter(rows, &elem(&1, 3))
   IO.puts("\nCommon pairs: #{length(rows)}, without a place: #{length(missing)}")
   for {n, a, b, why} <- Enum.sort(missing, :desc), do: IO.puts("  #{n} #{a} + #{b}: #{why}")
+
+  # What chance alone would give, from how often each food is in a recipe.
+  expected = fn a, b -> Map.get(alone, a, 0) * Map.get(alone, b, 0) / length(dishes) end
+  cooked = Enum.frequencies(pairs)
+
+  judged =
+    for {{a, b}, score} <- Enum.sort(table),
+        is_map_key(alone, a) and is_map_key(alone, b),
+        do: {a, b, expected.(a, b), Map.get(cooked, {a, b}, 0), score}
+
+  show = fn title, rows ->
+    IO.puts("\n#{title}: #{length(rows)}")
+
+    for {a, b, e, o, score} <- Enum.sort_by(rows, &(-elem(&1, 2))),
+        do: IO.puts("  #{a} + #{b}: expected #{Float.round(e, 1)}, observed #{o}, score #{score}")
+  end
+
+  show.(
+    "Pairs that the scores favour and hardly anybody cooks",
+    for({_, _, e, o, score} = row <- judged, score >= 1, e >= 6, o <= 0.3 * e, do: row)
+  )
+
+  show.(
+    "Pairs that the scores avoid and people cook",
+    for({_, _, e, o, score} = row <- judged, score <= -1, o >= 8, o >= e, do: row)
+  )
 end

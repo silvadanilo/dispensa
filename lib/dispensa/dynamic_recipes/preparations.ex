@@ -162,7 +162,7 @@ defmodule Dispensa.DynamicRecipes.Preparations do
        "Pesa il preparato secco, aggiungi l’acqua indicata in etichetta e cuoci mescolando come da confezione.",
        "Scola e sciacqua i legumi già cotti, schiacciane metà e scaldali nel risotto. Manteca con l’olio."
      ]},
-    {"crostoni-orto", 12, 40, [cook_veg: 200, bread: 100, legume: 140, oil: 8],
+    {"crostoni-orto", 12, 40, [fresh_vegetable: 200, bread: 100, legume: 140, oil: 8],
      "Crostoni con crema di legumi e ortaggi in padella",
      [
        "Pulisci gli ortaggi, pesali al netto degli scarti e tagliali. Cuocili a fondo con metà olio e poca acqua, rispettando la confezione.",

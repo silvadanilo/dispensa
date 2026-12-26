@@ -454,6 +454,8 @@ defmodule Dispensa.Menu do
   # Loose vegetables, potatoes and avocado in season take turns, one of each kind a
   # week. On cost alone the same few that fit everywhere would always win, and an
   # avocado, good for one or two plates, would never be worth its place in the list.
+  # The same goes for the vegetables sold ready or frozen: two kinds a week, so that
+  # green beans and champignons get their chance beside the usual ones.
   # Who asks for nothing new keeps the foods already known.
   @fresh_turn 12.0
   defp fresh_turns(turns, %{opts: %{novelty: %{level: "none"}}}, _), do: turns
@@ -474,15 +476,37 @@ defmodule Dispensa.Menu do
       |> Map.keys()
       |> Enum.filter(&fresh_turn?(ctx, &1))
       |> Enum.group_by(&fresh_group(ctx.info[&1].role))
-      |> Enum.reduce(turns, fn {group, ids}, turns ->
-        places = if group == :rich, do: free, else: calm
-        ids = Enum.sort_by(ids, &{:erlang.phash2(&1), &1})
-        {before, rest} = Enum.split(ids, Integer.mod(turn, length(ids)))
+      |> Enum.flat_map(fn
+        {:packed, ids} -> packed_turns(ctx, ids, turn, free)
+        {:rich, ids} -> [in_turn(ctx, ids, turn, free)]
+        {_, ids} -> [in_turn(ctx, ids, turn, calm)]
+      end)
+      |> Enum.reject(&is_nil/1)
+      |> Enum.reduce(turns, &Map.put_new(&2, &1, @fresh_turn * days / 7))
+    end
+  end
 
-        case Enum.find(rest ++ before, &candidate?(ctx, places, &1)) do
-          nil -> turns
-          id -> Map.put_new(turns, id, @fresh_turn * days / 7)
-        end
+  defp in_turn(ctx, ids, turn, places) do
+    ids = Enum.sort_by(ids, &{:erlang.phash2(&1), &1})
+    {before, rest} = Enum.split(ids, Integer.mod(turn, length(ids)))
+    Enum.find(rest ++ before, &candidate?(ctx, places, &1))
+  end
+
+  # Many brands of one vegetable are a single turn, taken by the first. The kinds go
+  # round in the same order whatever the shops have, and two of them, far apart, have
+  # their turn in the same week: they are about twenty.
+  defp packed_turns(ctx, ids, turn, places) do
+    kinds = Enum.group_by(ids, &ctx.info[&1].family)
+
+    ring =
+      for({_, i} <- ctx.info, fresh_group(i.role) == :packed, uniq: true, do: i.family)
+      |> Enum.sort_by(&{:erlang.phash2(&1), &1})
+
+    for start <- [turn, turn + div(length(ring), 2)] do
+      {before, rest} = Enum.split(ring, Integer.mod(start, length(ring)))
+
+      Enum.find_value(rest ++ before, fn kind ->
+        kinds |> Map.get(kind, []) |> Enum.sort() |> Enum.find(&candidate?(ctx, places, &1))
       end)
     end
   end
@@ -491,7 +515,9 @@ defmodule Dispensa.Menu do
     food = ctx.foods[id]
     info = ctx.info[id]
 
-    fresh_group(info.role) != nil and Season.loose?(food, info) and
+    group = fresh_group(info.role)
+
+    group != nil and (group == :packed or Season.loose?(food, info)) and
       Season.in_season?(food, info, ctx.opts.month) and buyable?(ctx, id) and
       vote(ctx.opts, id) in [nil, 3]
   end
@@ -499,6 +525,12 @@ defmodule Dispensa.Menu do
   defp fresh_group(role) when role in [:avocado, :potatoes], do: :rich
   defp fresh_group(:fresh_vegetable), do: :cooked
   defp fresh_group(role) when role in [:raw_vegetable, :salad, :vegetable, :carrot], do: :raw
+
+  defp fresh_group(role)
+       when role in ~w(ready_vegetable frozen_vegetable frozen_spinach frozen_mushrooms
+                       green_beans artichokes)a,
+       do: :packed
+
   defp fresh_group(_), do: nil
 
   # Only pieces and recipes already admitted for a free meal can take a turn.

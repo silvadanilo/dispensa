@@ -59,7 +59,11 @@ defmodule Dispensa.IdeasTest do
   end
 
   test "votes, strict shops and an empty pantry are respected", %{foods: foods} do
-    never = %{"cotolette-vemondo" => 1, "fr-cavolo-cappuccio" => 1, "fr-cavolo-rosso" => 1}
+    # Every cabbage: the loose ones and the one in a bag.
+    never =
+      ~w(cotolette-vemondo fr-cavolo-cappuccio fr-cavolo-rosso cf-8018708942951)
+      |> Map.new(&{&1, 1})
+
     {ideas, _} = ideas(body(%{"ratings" => never}), foods)
     for {_, r} <- ideas, {id, _} <- r["items"], do: refute(is_map_key(never, id))
     # Nothing else is a cabbage: the idea stays out.

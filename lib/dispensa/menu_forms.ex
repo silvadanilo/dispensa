@@ -6,7 +6,7 @@ defmodule Dispensa.MenuForms do
   """
   alias Dispensa.Discovery.{ArchiveChoices, ArchiveRecovery, Screen}
   alias Dispensa.DynamicRecipes.Ingredients
-  alias Dispensa.{Barcode, Packs}
+  alias Dispensa.{Barcode, Packs, Vegetables}
 
   @cooked ~w(squash roasted_squash lasagne fresh_lasagne cannelloni udon egg_mix plant_mince melting_slice gnocchi pasta fresh_pasta dry_beans patty dry_soup soak_soup flour batter soup_mix oven_potatoes bake_sweet patty_mix)a
   @drained ~w(konjac olives pickled capers legume artichokes corn seasoned_vegetable)a
@@ -48,7 +48,8 @@ defmodule Dispensa.MenuForms do
         else: f
 
     cond do
-      (role in @drained or f["roles"] == [["fruit", "frutta sgocciolata"]]) and
+      (role in @drained or f["roles"] == [["fruit", "frutta sgocciolata"]] or
+         (role in [:ready_vegetable, :green_beans] and Vegetables.in_water?(f))) and
         not is_number(f["drained_g"]) and f["weight_basis"] != "drained" ->
         # A jar's net mass isn't a serving or a dependable usable pack.
         Map.merge(f, %{"weight_basis" => "drained", "pack" => nil, "sale_pack" => f["pack"]})
@@ -391,6 +392,7 @@ defmodule Dispensa.MenuForms do
     end
     |> check_format(n, t, f["kcal"])
     |> Dispensa.MenuEvidence.refine(f, n, t, tags)
+    |> Vegetables.refine(f, n, t)
   end
 
   # A regional name can describe sheets too. Check the actual recipe

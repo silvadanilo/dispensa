@@ -21,6 +21,7 @@ carote + edamame
 carote + frutta secca
 carote + lenticchie
 carote + maionese
+carote + pasta
 carote + peperoni
 carote + piselli
 carote + riso
@@ -36,6 +37,7 @@ cavolo cappuccio + cetrioli
 cavolo cappuccio + edamame
 cavolo cappuccio + frutta secca
 cavolo cappuccio + insalata
+cavolo cappuccio + pasta
 cavolo cappuccio + peperoni
 cavolo cappuccio + riso
 cavolo cappuccio + salsa di soia

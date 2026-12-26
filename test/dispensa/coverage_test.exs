@@ -9,6 +9,8 @@ defmodule Dispensa.CoverageTest do
 
   # Ingredients of a recipe, and what the menu leaves to the person. A kind that is not
   # here and that no dish can use is a gap: give it a place, or say here that it has none.
+  # `cook_veg` is what `Dispensa.Vegetables` could not tell: mostly onions, never a
+  # plate by themselves, and packs that do not say what state they are in.
   @no_place ~w(cook_veg dip spice soak_soup pizza_base sandwich_slice pastry_dough cornmeal
                crumbs small_pasta risotto cold_oil dry_soup tomato_paste salt cooking_cream
                stock_cube dried_mushrooms pizza_dough starch lasagne konjac melting_slice)a

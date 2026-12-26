@@ -200,15 +200,15 @@ defmodule Dispensa.PiecesTest do
       pieces |> Plates.recipe() |> Times.needed()
     end
 
-    # Three pans are cooking. With a vegetable to slice beside the tempeh, five
+    # Two pans are cooking. With a vegetable to clean beside the tempeh, five
     # minutes more.
-    items = %{"tempeh" => 150, "funghi" => 180, "sedanini" => 80}
+    items = %{"tempeh" => 150, "broccoli" => 200, "riso" => 80}
     assert needed.(items) == 15
-    greens = Pieces.choices(kitchen, items, "funghi")
+    greens = Pieces.choices(kitchen, items, "broccoli")
     assert length(greens) > 5
-    for id <- greens, do: assert(needed.(Pieces.replace(kitchen, items, "funghi", id)) <= 15)
-    slower = Pieces.choices(c.kitchen, items, "funghi")
-    assert Enum.any?(slower, &(needed.(Pieces.replace(c.kitchen, items, "funghi", &1)) > 15))
+    for id <- greens, do: assert(needed.(Pieces.replace(kitchen, items, "broccoli", id)) <= 15)
+    slower = Pieces.choices(c.kitchen, items, "broccoli")
+    assert Enum.any?(slower, &(needed.(Pieces.replace(c.kitchen, items, "broccoli", &1)) > 15))
 
     # A plate that already takes longer still has choices, none of them slower.
     items = %{"tempeh" => 150, "fr-funghi" => 180, "sedanini" => 80}
