@@ -165,7 +165,11 @@ defmodule DispensaWeb.DishSheet do
         </div>
         <div :if={!@ask.home and @lists == [] and !@looking} class="stack none">
           <p>{nothing(@asked, @barred)}</p>
-          <.link :if={match?({:shops, _}, @barred)} navigate="/impostazioni" class="secondary">
+          <.link
+            :if={match?({:shops, _}, @barred)}
+            navigate="/impostazioni?apri=negozi"
+            class="secondary"
+          >
             Cambia i tuoi negozi
           </.link>
         </div>

@@ -154,7 +154,7 @@ defmodule DispensaWeb.DiscoverInteractionLiveTest do
 
     view = conn |> open(today) |> sheet() |> discover()
     assert has_element?(view, ".proposal", "Senza frullatore")
-    assert has_element?(view, ".proposal a[href='/impostazioni#attrezzatura']")
+    assert has_element?(view, ".proposal a[href='/impostazioni?apri=cucina']")
 
     view = conn |> open(Date.add(today, -3)) |> sheet()
     refute has_element?(view, ".intents")

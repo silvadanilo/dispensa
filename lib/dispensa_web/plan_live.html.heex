@@ -1,10 +1,10 @@
-<.shell active="andamento" flash={@flash} undo={@undo && "undo"} bare={!@ready}>
+<.shell active="tu" flash={@flash} undo={@undo && "undo"} bare={!@ready}>
   <header class="head">
     <%= if @edit && @ready do %>
       <.link patch="/piano" class="back"><.icon name="back" size={20} />Il piano</.link>
     <% else %>
-      <.link navigate={if @ready, do: "/andamento", else: "/consulenza"} class="back">
-        <.icon name="back" size={20} />{if @ready, do: "Andamento", else: "Consulenza"}
+      <.link navigate={if @ready, do: "/tu", else: "/consulenza"} class="back">
+        <.icon name="back" size={20} />{if @ready, do: "Tu", else: "Consulenza"}
       </.link>
     <% end %>
   </header>
