@@ -9,6 +9,8 @@ defmodule Dispensa.MenuGazpachoSearchTest do
   setup_all do: %{foods: Kitchen.catalog("catalog"), recipes: Kitchen.catalog("recipes")}
   setup do: Dispensa.TestOptions.put(Menu, [])
 
+  # Twelve production-budget redraws can take over one minute on a shared runner.
+  @tag timeout: 120_000
   test "a cold gazpacho with pulses can be chosen in a 1,800 kcal week", c do
     id = "off-8055118488006"
     fields = %{Kitchens.fields() | "sex" => "female", "weight" => 65, "height" => 160}
