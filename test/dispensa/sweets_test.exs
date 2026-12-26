@@ -227,8 +227,14 @@ defmodule Dispensa.SweetsTest do
       thursday = ~D[2027-01-14]
       known = &Map.merge(c.recipes, &1["recipes"])
 
+      base =
+        composed(
+          kitchen(%{"stores" => %{"preferred" => ["Lidl", "Esselunga"], "strict" => true}}),
+          c
+        )
+
       body =
-        for day <- 0..2, slot <- Kitchen.slots(), reduce: c.usual_week do
+        for day <- 0..2, slot <- Kitchen.slots(), reduce: base do
           body -> Kitchen.toggle_done(body, @week, "#{day}-#{slot}", known.(body))
         end
 
