@@ -58,7 +58,7 @@ defmodule Dispensa.MenuEvidence do
         []
 
       role == :ice_cream and
-          not (n =~ ~r/gelat|helado|sorbett|ice cream|ghiacciol/ or
+          not (n =~ ~r/\bgelat|helado|sorbett|ice cream|ghiacciol/ or
                    has?(tags, ~w(ice-creams sorbets ice-pops))) ->
         []
 

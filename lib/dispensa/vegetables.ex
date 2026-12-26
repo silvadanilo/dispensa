@@ -21,7 +21,7 @@ defmodule Dispensa.Vegetables do
     {"cavolo cappuccio", ~r/cappuccio/u},
     {"cavolfiore", ~r/cavolfior/u},
     {"broccoli", ~r/bro(?:c|cc)ol/u},
-    {"fagiolini", ~r/fagiolin|haricots? verts?|green beans/u},
+    {"fagiolini", ~r/fagiolin|fagioli verdi|haricots? verts?|green beans/u},
     {"funghi", ~r/fungh|champign|prataiol|portobello|porcin/u},
     {"spinaci", ~r/spinac/u},
     {"carciofi", ~r/carciof|artichok/u},
@@ -31,6 +31,7 @@ defmodule Dispensa.Vegetables do
     {"melanzane", ~r/melanzan/u},
     {"peperoni", ~r/\bpeperon[ei]/u},
     {"zucchine", ~r/zucchin/u},
+    {"cicoria", ~r/cicori|catalogna/u},
     {"piselli", ~r/\bpis(?:ell\w*)?\b/u},
     # Only told apart from the others: their presence makes a mix.
     {"patate", ~r/patat/u},
@@ -48,12 +49,13 @@ defmodule Dispensa.Vegetables do
     # Pasta, rice and other dishes that only mention their vegetables.
     ~r/gnocch|girasoli|fregola|paella|saikebon|noodle|\brisi\b|\briso\b|\bpasta|couscous|lasagn/u,
     # Shaped, breaded or minced, cold cuts, sauces, mash and porridge.
-    ~r/margherite|formine|b(?:u|ur)ger|polpett|tempura|panzerott|coccole|tondino|salsi ?amo|\bsalsa\b|\bsauce\b|\bsauve\b|\bpur[eèé]\b|porr?idge|porrige/u
+    ~r/margherite|formine|burge|fritt[eio]\b|gyoza|raviol|buger|polpett|pastell|panat[aei]\b|tempura|panzerott|coccole|tondino|salsi ?amo|\bsalsa\b|\bsauce\b|\bsauve\b|\bpur[eèé]\b|porr?idge|porrige/u
   ]
 
   # Dishes of their own that a list of vegetables cannot describe.
   @dish ~r/chili|chakchouka|messican|tex mex|marrakech|mediterranea\b/u
   @legumes ~r/\bceci\b|fagioli (?:rossi|di soia|secchi)/u
+  @beans ~r/borlott|cannellin|\bceci\b|\bfave\b|edamame/u
   @mix ~r/\b(?:mix|misto|mista|miste|contorno|fantasia|ortolan[ao]|macedonia|verdure)\b/u
   @frozen ~r/surgel|congel|frozen/u
   @cooked ~r/al vapore|vapeur|\bcott[aeio]\b|lessat|arrostit|al forno/u
@@ -68,6 +70,15 @@ defmodule Dispensa.Vegetables do
   def refine([{:cook_veg, _} | _] = generic, f, n, t) do
     case classify(f, n, t) do
       :unsure -> generic
+      roles -> roles
+    end
+  end
+
+  # Everything frozen used to be a mix, peas and spinach too. A mix is still the
+  # answer when nothing else is clear, but not for beans or fried food.
+  def refine([frozen_vegetable: "verdure miste"] = mix, f, n, t) do
+    case classify(f, n, t) do
+      :unsure -> if n =~ @beans or (f["fat"] || 0) > 12, do: [], else: mix
       roles -> roles
     end
   end
@@ -203,8 +214,9 @@ defmodule Dispensa.Vegetables do
       fat >= 3 and kind == "funghi" ->
         [seasoned_mushrooms: "funghi conditi"]
 
+      # Frozen with a little oil: cooked in the pan like the plain one.
       fat >= 3 ->
-        :unsure
+        frozen(kind, words)
 
       t =~ @vinegar ->
         [pickled: "verdure in conserva"]

@@ -105,6 +105,65 @@ defmodule Dispensa.VegetablesTest do
     assert jar["pack"] == nil and jar["weight_basis"] == "drained"
   end
 
+  test "frozen food is not ice cream, and neither is what only sounds like it" do
+    role = fn name, text, fat ->
+      case MenuForms.classify(food({name, text, 0.1, fat})) do
+        [{role, label}] -> {role, Bands.family(role, label)}
+        [] -> nil
+      end
+    end
+
+    assert role.("Marca Bio Piselli fini surgelati 450 g", "piselli", 0.8) ==
+             {:frozen_vegetable, "piselli"}
+
+    assert role.("Marca Spinaci in foglie surgelati", "spinaci", 0.5) ==
+             {:frozen_spinach, "spinaci"}
+
+    assert role.("Funghi champignon congelati", "funghi", 0.3) == {:frozen_mushrooms, "funghi"}
+
+    assert role.("Contorno leggero surgelato", "carote, fagiolini, broccoli", 0.3) ==
+             {:frozen_vegetable, "verdure miste"}
+
+    assert {:stew_fruit, _} = role.("Marca Mirtilli surgelati 300 g", "mirtilli", 0.8)
+    assert {:soup_mix, _} = role.("Marca Minestrone surgelato", "patate, carote, piselli", 0.3)
+
+    # Beans, fried food and a chopped base are not a side dish.
+    for {name, text} <- [
+          {"Fagioli borlotti surgelati", "fagioli borlotti"},
+          {"Verdure pastellate surgelate", "verdure, farina, olio"},
+          {"Misto per soffritto surgelato", "carote, sedano, cipolla"},
+          {"Bistecche di soia", "farina di soia"}
+        ],
+        do: assert(role.(name, text, 1.0) == nil, name)
+
+    for name <- [
+          "Gelato alla soia",
+          "Coni gelato soia",
+          "Ministecco al cocco",
+          "Ghiaccioli misti"
+        ],
+        do: assert({:ice_cream, _} = role.(name, "acqua, zucchero", 5.0))
+
+    # An empty cone is a wafer, a filled one says so in its list.
+    assert {:ice_cream, _} = role.("Cono variegato", "gelato 85%, cialda", 15.0)
+    refute match?({:ice_cream, _}, role.("Coni in cialda", "farina, zucchero", 4.0))
+  end
+
+  test "fish is recognised, and is not in the catalogue" do
+    for text <- ["Totano atlantico 89%, acqua, sale", "Filetto di branzino, patate", "Orata 60%"],
+        do: assert(Dispensa.Barcode.blocked?(text), text)
+
+    # A golden crust is not a fish.
+    for text <- ["Farina, olio, crosta dorata", "tofu con doratura"],
+        do: refute(Dispensa.Barcode.blocked?(text), text)
+
+    # Eight of them had come in with a shop's list. The archive's own rule reads them all.
+    animal? = &Dispensa.Discovery.ArchiveRecovery.animal?/1
+
+    for {id, %{"archive" => true} = food} <- Kitchen.catalog("catalog"),
+        do: refute(animal?.(food["ingredients"]), id)
+  end
+
   test "little is left without a role of its own" do
     foods = Kitchen.catalog("catalog")
 
