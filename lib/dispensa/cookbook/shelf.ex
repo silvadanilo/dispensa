@@ -208,7 +208,9 @@ defmodule Dispensa.Cookbook.Shelf do
       changed = for {id, food} <- foods, base[id] !== food, into: %{}, do: {id, food}
       gone = Map.keys(changed)
 
-      Map.merge(table, group(changed, needs), fn _, known, new -> (known -- gone) ++ new end)
+      # A product that changed may not be there any more, or be another food.
+      kept = Map.new(table, fn {need, ids} -> {need, ids -- gone} end)
+      Map.merge(kept, group(changed, needs), fn _, known, new -> known ++ new end)
     end
   end
 

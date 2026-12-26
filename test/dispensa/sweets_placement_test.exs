@@ -16,8 +16,9 @@ defmodule Dispensa.SweetsPlacementTest do
     none = again(Map.put(body, "sweets", %{"days" => "0"}), c, @week, days, [1])
     for {key, next} <- none, do: refute(List.keyfind(snacks(next, c), key, 0) |> elem(2))
 
-    # The most of a week is there already: the next one is something else.
-    full = kitchen(%{"sweets" => %{"days" => "1-2"}}) |> composed(c)
+    # The most of a week is there already: the next one is something else. A draw in
+    # ten or so has no sweet at all: this one has them.
+    full = kitchen(%{"sweets" => %{"days" => "1-2"}}) |> composed(c, 4)
     assert count(full, c) in 1..2
     plain = for {key, _, nil} <- snacks(full, c), do: key
     for {_, next} <- again(full, c, @week, plain, [1]), do: assert(count(next, c) <= 2)

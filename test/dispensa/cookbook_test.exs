@@ -134,6 +134,13 @@ defmodule Dispensa.CookbookTest do
     refute Enum.any?(names, &(&1 =~ ~r/affumicat|basilico|olive/))
   end
 
+  test "a product that the kitchen changed leaves the ingredient it was for", c do
+    needs = [{"ceci", nil}]
+    assert @chickpeas in Shelf.index(c.foods, needs)[{"ceci", nil}]
+    foods = put_in(c.foods, [@chickpeas, "duplicate_of"], "mio")
+    refute @chickpeas in Shelf.index(foods, needs)[{"ceci", nil}]
+  end
+
   test "coconut milk is a food, not the flavour of a cream, and wine stays on the site", c do
     milk = "off-8018699020850"
     shelf = Shelf.index(c.foods, [{"latte di cocco", nil}, {"crema vegetale", nil}])
