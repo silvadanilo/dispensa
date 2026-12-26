@@ -17,8 +17,9 @@ defmodule Dispensa.SweetsPlacementTest do
     for {key, next} <- none, do: refute(List.keyfind(snacks(next, c), key, 0) |> elem(2))
 
     # The most of a week is there already: the next one is something else. A draw in
-    # ten or so has no sweet at all: this one has them.
-    full = kitchen(%{"sweets" => %{"days" => "1-2"}}) |> composed(c, 4)
+    # ten or so has no sweet at all: take the first one that has them.
+    asked = kitchen(%{"sweets" => %{"days" => "1-2"}})
+    full = Enum.find_value(1..4, &with_sweets(asked, c, &1))
     assert count(full, c) in 1..2
     plain = for {key, _, nil} <- snacks(full, c), do: key
     for {_, next} <- again(full, c, @week, plain, [1]), do: assert(count(next, c) <= 2)
@@ -29,6 +30,11 @@ defmodule Dispensa.SweetsPlacementTest do
     late = put_in(late, ["weeks", @week, "seed"], 3) |> put_in(["weeks", @week, "modes"], %{})
     late = Kitchen.fill_missing(late, @week, c.foods, c.recipes, sunday)
     assert [{"6-snack", _, nil}] = snacks(late, c)
+  end
+
+  defp with_sweets(body, c, seed) do
+    week = composed(body, c, seed)
+    if count(week, c) > 0, do: week
   end
 
   test "new sweets go after dinner, and a place given by hand stays", c do

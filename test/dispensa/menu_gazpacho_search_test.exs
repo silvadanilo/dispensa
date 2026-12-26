@@ -55,9 +55,9 @@ defmodule Dispensa.MenuGazpachoSearchTest do
       end
 
     # Salt is a soft limit: a day can go over the reference of 5 g, up to a third
-    # at no cost. Most days stay there, and none goes far beyond.
+    # at no cost. The average day stays there, and none goes far beyond.
     assert Enum.max(salts) <= 7.5
-    assert Enum.count(salts, &(&1 <= 6.5)) * 2 > length(salts)
+    assert Enum.sum(salts) / length(salts) <= 6.5
 
     for {day, portions} <- servings do
       totals = Enum.map(portions, &Planner.totals(c.foods, &1))

@@ -320,14 +320,21 @@ defmodule Dispensa.DiscoverTest do
       known = Map.merge(c.recipes, body["recipes"])
 
       planned =
-        for {_, meal} <- Kitchen.meals(body, @week), {id, _} <- Kitchen.items(meal, known), do: id
+        for {_, meal} <- Kitchen.meals(body, @week),
+            {id, q} <- Kitchen.items(meal, known),
+            reduce: %{} do
+          acc -> Map.update(acc, id, q, &(&1 + q))
+        end
 
-      ids = MapSet.new(planned ++ Map.keys(items) ++ Map.keys(items(use)))
+      ids = MapSet.new(Map.keys(planned) ++ Map.keys(items) ++ Map.keys(items(use)))
+      role = Dispensa.Bands.info(c.foods[food]).role
 
       foods =
         c.foods
         |> Map.filter(fn {id, food} ->
-          (food["store"] == "Base" and food["archive"] != true) or id in ids
+          # No staple of the same kind can take the place of that food.
+          (food["store"] == "Base" and food["archive"] != true and
+             Dispensa.Bands.info(food).role != role) or id in ids
         end)
         |> Map.new(fn
           {id, %{"store" => "Base"} = food} -> {id, food}
@@ -337,6 +344,9 @@ defmodule Dispensa.DiscoverTest do
       stores = %{"preferred" => ["Coop"], "strict" => true}
       first = Map.put(items, food, qty)
       plenty = first |> Map.merge(items(use), fn _, a, b -> a + b end) |> Map.new(&double/1)
+      # What the other meals of the week already count on stays theirs.
+      kept = Map.get(planned, food, 0)
+      plenty = Map.new(plenty, fn {id, q} -> {id, q + Map.get(planned, id, 0)} end)
       # One pack of tofu, as before.
       plenty = Map.put(plenty, "silken", 400)
 
@@ -349,7 +359,7 @@ defmodule Dispensa.DiscoverTest do
       assert is_map_key(items(both), food)
       assert both.missing == []
       # Enough for one dish only: the second cannot count on it.
-      alone = again.(Map.put(plenty, food, qty))
+      alone = again.(Map.put(plenty, food, kept + qty))
       refute alone && is_map_key(items(alone), food)
     end
 

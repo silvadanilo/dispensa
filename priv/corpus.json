@@ -1,8 +1,10 @@
 {
-  "version": "2026-12-26.3",
+  "version": "2026-12-26.4",
   "withdrawn": [],
   "incompatible": [],
   "sources": [
+    {"id": "ideas:idea-avocado-toast-pomodorini-ceci", "revision": 1, "permission": "interna", "taste": "savoury", "digest": "wP5E2YxHYsLn"},
+    {"id": "ideas:idea-avocado-toast-pomodorini-tofu", "revision": 1, "permission": "interna", "taste": "savoury", "digest": "NTVzqXBwK9sY"},
     {"id": "ideas:idea-bowl-bulgur-quinoa-edamame-tahina", "revision": 1, "permission": "interna", "taste": "savoury", "digest": "IIQdZkQgs1kx"},
     {"id": "ideas:idea-bowl-fagioli-neri-mais-avocado", "revision": 1, "permission": "interna", "taste": "savoury", "digest": "6qIBENZq54ux"},
     {"id": "ideas:idea-bruschette-hummus-edamame", "revision": 1, "permission": "interna", "taste": "savoury", "digest": "3w_GK8Qt3Oh3"},

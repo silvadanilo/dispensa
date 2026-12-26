@@ -368,7 +368,7 @@ defmodule Dispensa.Menu do
 
     followers = Map.new(mirror, fn {_, to} -> {to, true} end)
     free = Enum.reject(free, &is_map_key(followers, &1))
-    turns = favourite_products(ctx, free) |> falafel_turn(ctx, free)
+    turns = favourite_products(ctx, free) |> falafel_turn(ctx, free) |> fresh_turns(ctx, free)
     multiple = match?([_, _ | _], free)
 
     fact_ids =
@@ -439,6 +439,56 @@ defmodule Dispensa.Menu do
       _ -> turns
     end
   end
+
+  # Loose vegetables, potatoes and avocado in season take turns, one of each kind a
+  # week. On cost alone the same few that fit everywhere would always win, and an
+  # avocado, good for one or two plates, would never be worth its place in the list.
+  # Who asks for nothing new keeps the foods already known.
+  @fresh_turn 12.0
+  defp fresh_turns(turns, %{opts: %{novelty: %{level: "none"}}}, _), do: turns
+
+  defp fresh_turns(turns, ctx, free) do
+    days = free |> Enum.map(&div(&1, 4)) |> Enum.uniq() |> length()
+
+    if days < 3 do
+      turns
+    else
+      # The seed grows by seven from one week to the next, and by one on a redraw.
+      seed = ctx.opts.seed || 0
+      turn = Integer.floor_div(seed, 7) + Integer.mod(seed, 7)
+      # Nobody cleans vegetables in the minutes of a quick meal.
+      calm = Enum.reject(free, &Greens.hurry?(ctx.limits[&1]))
+
+      ctx.by_id
+      |> Map.keys()
+      |> Enum.filter(&fresh_turn?(ctx, &1))
+      |> Enum.group_by(&fresh_group(ctx.info[&1].role))
+      |> Enum.reduce(turns, fn {group, ids}, turns ->
+        places = if group == :rich, do: free, else: calm
+        ids = Enum.sort_by(ids, &{:erlang.phash2(&1), &1})
+        {before, rest} = Enum.split(ids, Integer.mod(turn, length(ids)))
+
+        case Enum.find(rest ++ before, &candidate?(ctx, places, &1)) do
+          nil -> turns
+          id -> Map.put_new(turns, id, @fresh_turn * days / 7)
+        end
+      end)
+    end
+  end
+
+  defp fresh_turn?(ctx, id) do
+    food = ctx.foods[id]
+    info = ctx.info[id]
+
+    fresh_group(info.role) != nil and Season.loose?(food, info) and
+      Season.in_season?(food, info, ctx.opts.month) and buyable?(ctx, id) and
+      vote(ctx.opts, id) in [nil, 3]
+  end
+
+  defp fresh_group(role) when role in [:avocado, :potatoes], do: :rich
+  defp fresh_group(:fresh_vegetable), do: :cooked
+  defp fresh_group(role) when role in [:raw_vegetable, :salad, :vegetable, :carrot], do: :raw
+  defp fresh_group(_), do: nil
 
   # Only pieces and recipes already admitted for a free meal can take a turn.
   defp candidate?(ctx, free, id) do
@@ -903,10 +953,13 @@ defmodule Dispensa.Menu do
       gluten: f["gluten"] == true,
       keep: home or vote in [4, 5],
       rank:
-        {priority, id not in ctx.opts.familiar, Costs.rank(f, ctx.opts), f["estimated"] == true,
+        {priority, id not in ctx.opts.familiar, Costs.rank(f, ctx.opts), estimated?(f, i),
          :erlang.phash2({ctx.opts.seed, id})}
     }
   end
+
+  # A label is better than an average, but what is sold loose has no label.
+  defp estimated?(food, info), do: food["estimated"] == true and not Season.loose?(food, info)
 
   defp pool(pieces, limit) do
     Map.new(~w(P L V B T U), fn band ->
@@ -1023,9 +1076,13 @@ defmodule Dispensa.Menu do
   # Most people have a sweet breakfast here. A savoury one, such as scrambled
   # tofu, is proposed often only to those who asked for it.
   @savoury ~w(tofu smoked_tofu herb_tofu ready_tofu tempeh slices hummus legume pulse edamame
-              tomato salad leaves savory_spread pesto olives sundried_tomato avocado)a
+              tomato salad leaves savory_spread pesto olives sundried_tomato)a
   defp out_of_style?(ctx, r) do
-    savoury = Enum.any?(r["items"], fn {id, _} -> ctx.info[id].role in @savoury end)
+    roles = for {id, _} <- r["items"], do: ctx.info[id].role
+    # An avocado goes both ways: with a banana on the toast it is a sweet breakfast.
+    savoury =
+      Enum.any?(roles, &(&1 in @savoury)) or
+        (:avocado in roles and not Enum.any?(roles, &(&1 in [:banana, :fruit, :fresh_fruit])))
 
     r["slots"] == ["breakfast"] and
       ((ctx.opts.breakfast == "dolce" and savoury) or
@@ -1718,7 +1775,7 @@ defmodule Dispensa.Menu do
         if(MapSet.member?(opts.familiar, id), do: 7.0, else: 10.0) +
           if(turn == 0 and match?(%{alternative: true}, ctx.by_id[id]), do: 3.5, else: 0.0) +
           if(how == :out, do: 22.0, else: 0.0) +
-          if(ctx.foods[id]["estimated"], do: 1.5, else: 0.0) -
+          if(estimated?(food, i), do: 1.5, else: 0.0) -
           Dispensa.FoodProfile.bonus(food, i.role) +
           if(Season.in_season?(ctx.foods[id], i, opts.month), do: 0.0, else: 5.0),
       price: opts.prices[id],

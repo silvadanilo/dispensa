@@ -6,6 +6,7 @@ defmodule Dispensa.Season do
   """
   @fresh ~w(fresh_fruit fruit tomato salad leaves carrot vegetable fresh_vegetable raw_vegetable)a
   @kept ~r/\b(surgelat\w*|congelat\w*|essiccat\w*|croccant\w*|purea|polvere|lattina|vetro|cott[oaie]|grigliat\w*|sgocciolat\w*)\b/iu
+  @preserved ~r/sgocciolat|sciropp|\bsucco\b|\ba fette\b/iu
 
   @months [
     {~r/lampon|mirtill|ribes|more\b/iu, 6..9},
@@ -34,6 +35,19 @@ defmodule Dispensa.Season do
 
   @doc "Whether the name says that it is frozen, dried, tinned or already cooked."
   def kept?(food), do: Regex.match?(@kept, to_string(food["name"]))
+
+  @doc """
+  Fruit, vegetables, potatoes and avocado sold loose. They have no label, so values
+  from the food tables are the best there are and not a weakness of the card.
+  """
+  def loose?(food, info) do
+    (info.role in @fresh or info.role in [:potatoes, :avocado]) and food["store"] == "Base" and
+      is_nil(food["pack"]) and not kept?(food) and not preserved?(food)
+  end
+
+  @doc "Whether the fruit comes from a tin or a jar, in its juice or in syrup."
+  def preserved?(food),
+    do: Regex.match?(@preserved, "#{food["name"]} #{inspect(food["roles"])}")
 
   @doc "False only for a fresh product that is clearly out of season in `month`."
   def in_season?(food, info, month) do
