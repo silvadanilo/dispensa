@@ -26,6 +26,7 @@ Descrive il motore dei menù introdotto il 23 dicembre 2026. [Uso](../README.md#
 | [Novelty](../lib/dispensa/novelty.ex) | Quanto un piatto è lontano da quelli noti e quanti ne ammette ogni livello. |
 | [Trials](../lib/dispensa/trials.ex) | **Com’è venuto?**: le risposte, i minuti veri, quando chiedere e quando smettere. |
 | [Pieces](../lib/dispensa/pieces.ex) | Che cosa può prendere il posto di un pezzo, e in che quantità. |
+| [Substitutions](../lib/dispensa/substitutions.ex), [Corpus](../lib/dispensa/corpus.ex) | Quando uno scambio è nuovo e quali ricette approvate lo provano. |
 | [Kitchen](../lib/dispensa/kitchen.ex) | Che cosa si può cambiare e che cosa resta fermo. Salva il risultato. |
 
 ## I minuti di un piatto
@@ -244,6 +245,19 @@ Ogni livello quindi riduce le novità. Nessuno ne porta più di adesso. La pagin
 **Com’è venuto?** Si chiede per un pasto di oggi o di ieri fatto di più prodotti, anche veloce, o che ha richiesto più di cinque minuti, una volta sola, mai per una seconda porzione o un pasto fuori. Tre domande di fila senza risposta mettono in pausa, e la terza lo annuncia. Una risposta azzera il conto, un pasto riportato a «da mangiare» senza risposta non conta. L’interruttore in **Impostazioni** riaccende. Con ogni risposta restano prodotti, dosi e passaggi di quel giorno: riportare il pasto a «da mangiare» la mette da parte, segnare lo stesso piatto la ritrova. Si tengono le ultime 200.
 
 I minuti detti contano solo se superano quelli della ricetta e finché i passaggi sono gli stessi. Si sommano al lavoro, quindi un piatto può uscire da un pasto breve. Nei menù valgono anche per il piatto a pezzi con gli stessi prodotti.
+
+## Quando uno scambio è provato
+
+Le fonti sono le ricette scritte a mano di [recipes.json](../priv/recipes.json) e [ideas.json](../priv/ideas.json), elencate in [corpus.json](../priv/corpus.json) con id, revisione, permesso, dolce o salato, forme frullate e impronta di ingredienti e passaggi. Una ricetta modificata smette di contare finché qualcuno la rilegge: il test [substitutions_test.exs](../test/dispensa/substitutions_test.exs) indica la nuova impronta. Per ritirarne una si aggiunge il suo id in `withdrawn`; i pasti salvati restano come sono. I piatti di un modello, importati o votati non contano. Per una fonte esterna si scrivono nel file anche gli `ingredients`.
+
+Uno scambio è provato se in una stessa ricetta compaiono il nuovo alimento e quelli che caratterizzano il piatto, con lo stesso dolce o salato e lo stesso uso, frullato o no. Il tofu vellutato, compatto, affumicato e alle erbe sono forme diverse. Un’altra marca della stessa forma non è uno scambio. Senza prova il motivo è **abbinamento da verificare**, e il prodotto non viene escluso da nient’altro.
+
+La prova si chiede:
+
+- alle tecniche con le scorte che mettono un tipo di tofu al posto di un altro alimento. Le creme con il vellutato scritte con le loro dosi (compresa la pasta) restano, come le altre alternative riviste a mano (frutta, cereali, sughi);
+- allo scambio che **Spesa** propone da sola, per ogni cambio di forma in una ricetta, un’idea, una tecnica o un piatto inventato.
+
+Frecce ed elenco in **Spesa** mostrano il motivo accanto ai tofu non provati. I piatti composti pezzo per pezzo, le colazioni e i piatti per funzione nascono dagli abbinamenti e non sono scambi.
 
 ## Misure
 
