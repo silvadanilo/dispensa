@@ -391,17 +391,24 @@ defmodule Dispensa.Breakfasts do
     end)
   end
 
-  # At home first, above all what will not wait. Then votes, shops, season
-  # and what is known to cost less, when there is a budget. The rest in turns.
+  # At home first, above all what will not wait. Then votes, shops, season, fresh
+  # fruit before the one in a tin, and what is known to cost less, when there is a budget. The rest in turns.
   defp rank(id, food, info, shop, opts) do
     vote = opts.ratings[id] || if(id in opts.likes, do: 4, else: 3)
     home = (opts.stock[id] || 0) > 0
     day = opts.expiries[id]
     soon = is_map_key(opts.use_soon, id) or (is_integer(day) and (day - opts.first_day) in 0..6)
 
-    {not home, not (home and soon), -vote, match?({:out, _}, shop),
-     not Season.in_season?(food, info, opts.month), Costs.rank(food, opts),
-     id not in opts.familiar, :erlang.phash2({opts.seed, id})}
+    {not home, not (home and soon), -vote, match?({:out, _}, shop), tier(food, info, opts.month),
+     Costs.rank(food, opts), id not in opts.familiar, :erlang.phash2({opts.seed, id})}
+  end
+
+  defp tier(food, info, month) do
+    cond do
+      not Season.in_season?(food, info, month) -> 2
+      info.role in [:fruit, :fresh_fruit] and Season.preserved?(food) -> 1
+      true -> 0
+    end
   end
 
   # One product for each word: two brands of oat flakes are the same breakfast.

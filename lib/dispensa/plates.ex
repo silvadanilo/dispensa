@@ -363,7 +363,10 @@ defmodule Dispensa.Plates do
 
   defp seasoning_fits?(%{"T" => {%{role: :avocado}, _}} = pieces) do
     not is_map_key(pieces, "U") and
-      match?({%{role: r}, _} when r in [:tomato, :leaves, :salad], pieces["V"]) and
+      match?(
+        {%{role: r}, _} when r in [:tomato, :leaves, :salad, :raw_vegetable, :corn],
+        pieces["V"]
+      ) and
       (not is_map_key(pieces, "B") or
          elem(pieces["B"], 0).family in [
            "pane",
