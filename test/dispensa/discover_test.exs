@@ -10,7 +10,26 @@ defmodule Dispensa.DiscoverTest do
   @week "2027-01-11"
   @friday ~D[2027-01-15]
 
-  setup_all do: context()
+  setup_all do
+    c = context()
+    {:ok, %{dishes: new_dishes} = new_result} = find(c, c.liked, :new)
+    ready = Tools.put(c.liked, "frullatore", true)
+
+    # Keep one real search with the default eager reuse, as well as the lazy path.
+    {:ok, %{dishes: ready_dishes}} =
+      Discover.find(ready, @friday, "snack", c.foods, c.recipes, @today, :new)
+
+    first_reuse = reuse(kitchen(c, ready), "snack", %{"silken" => 170, "cacao" => 8})
+
+    Map.merge(c, %{
+      new_result: new_result,
+      new_dishes: new_dishes,
+      cream: cream(new_dishes),
+      ready: ready,
+      ready_dishes: ready_dishes,
+      first_reuse: first_reuse
+    })
+  end
 
   defp cream(dishes), do: Enum.find(dishes, &(&1.recipe["template"] == "crema-cacao"))
 
@@ -23,8 +42,8 @@ defmodule Dispensa.DiscoverTest do
 
   describe "find/8" do
     test "from yogurt with cocoa to the cream of silken tofu, never bought", c do
-      dishes = dishes(c, c.liked, :new)
-      cream = cream(dishes)
+      dishes = c.new_dishes
+      cream = c.cream
       assert Enum.find_index(dishes, &(&1 == cream)) < 6
       assert "silken" in cream.missing
       assert c.foods["silken"]["store"] == "Esselunga"
@@ -93,7 +112,7 @@ defmodule Dispensa.DiscoverTest do
         for dish <- dishes, do: refute(dish.why =~ ~r/Hai (votato|mangiato|già)/)
       end
 
-      assert {:ok, %{history: true}} = find(c, c.liked, :new)
+      assert c.new_result.history == true
     end
 
     test "another brand and another dose are the same dish", c do
@@ -106,7 +125,7 @@ defmodule Dispensa.DiscoverTest do
 
     test "votes, avoided foods, shops and tools exclude", c do
       silken? = fn body -> Enum.any?(dishes(c, body, :new), &is_map_key(items(&1), "silken")) end
-      assert silken?.(c.liked)
+      assert Enum.any?(c.new_dishes, &is_map_key(items(&1), "silken"))
       refute silken?.(put_in(c.liked, ["ratings", "silken"], 1))
       refute silken?.(put_in(c.liked, ["plan", "avoid"], ["tofu vellutato"]))
       refute silken?.(Tools.put(c.liked, "frullatore", false))
@@ -146,7 +165,7 @@ defmodule Dispensa.DiscoverTest do
       catalog = c |> Map.take([:foods, :recipes]) |> Map.put(:today, @today)
       later = cream(dishes(c, body, :new, reuse: false))
       refute is_map_key(later, :reuse)
-      now = cream(dishes(c, body, :new))
+      now = cream(c.ready_dishes)
       assert Map.delete(now, :reuse) == later
       use = Discover.reuse(body, {@friday, "snack"}, later, catalog)
       assert use.qty <= hd(later.leftovers).free
@@ -157,7 +176,7 @@ defmodule Dispensa.DiscoverTest do
     end
 
     test "what was seen can be skipped, and a search writes nothing", c do
-      [first | _] = dishes(c, c.liked, :new)
+      [first | _] = c.new_dishes
       again = dishes(c, c.liked, :new, skip: [first.recipe["id"]])
       refute first.recipe["id"] in Enum.map(again, & &1.recipe["id"])
     end
@@ -267,7 +286,7 @@ defmodule Dispensa.DiscoverTest do
         end)
       end
 
-      use = reuse(kitchen(c, body), "snack", items)
+      use = c.first_reuse
       {food, qty} = lasting.(use)
       # Bought for the first dish, that food is still to buy for the second.
       both = reuse(kitchen(c, body), "snack", Map.put(items, food, qty))
@@ -289,7 +308,7 @@ defmodule Dispensa.DiscoverTest do
     test "a food of a shop left out must be enough for both dishes", c do
       body = Tools.put(c.liked, "frullatore", true)
       items = %{"silken" => 170, "cacao" => 8}
-      use = reuse(kitchen(c, body), "snack", items)
+      use = c.first_reuse
 
       {food, qty} =
         Enum.find(items(use), fn {id, _} ->
@@ -357,7 +376,7 @@ defmodule Dispensa.DiscoverTest do
 
     test "the second dish is a real one of the next two days, and nothing is written", c do
       body = Tools.put(c.liked, "frullatore", true)
-      %{reuse: use, leftovers: [%{free: free}]} = cream(dishes(c, body, :new))
+      %{reuse: use, leftovers: [%{free: free}]} = cream(c.ready_dishes)
       assert use.id == "silken"
       assert use.qty <= free
       assert use.slot in ~w(lunch dinner)
@@ -372,15 +391,12 @@ defmodule Dispensa.DiscoverTest do
           body -> put_in(body, ["weeks", @week, "meals", key, "pin"], true)
         end
 
-      assert %{reuse: nil, leftovers: [%{id: "silken"}]} = cream(dishes(c, kept, :new))
+      assert %{reuse: nil, leftovers: [%{id: "silken"}]} =
+               cream(dishes(c, kept, :new, reuse: true))
     end
   end
 
   describe "choose/5" do
-    setup c do
-      %{cream: cream(dishes(c, c.liked, :new)), ready: Tools.put(c.liked, "frullatore", true)}
-    end
-
     test "writes the portion that was shown", c do
       assert {:ok, body} = choose(c, c.ready, c.cream, after_dinner: true)
       meal = Kitchen.meals(body, @week)["4-snack"]

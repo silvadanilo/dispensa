@@ -7,7 +7,11 @@ defmodule DispensaWeb.TrialLiveTest do
   alias DispensaWeb.Display
   @endpoint DispensaWeb.Endpoint
 
-  setup do: Kitchens.isolated_live()
+  setup do
+    browser = Kitchens.isolated_live()
+    Kitchens.curated_catalog()
+    browser
+  end
 
   defp body(scope), do: Kitchen.load(scope).body
   defp trials(scope), do: body(scope)["trials"]

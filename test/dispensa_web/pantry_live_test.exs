@@ -15,7 +15,11 @@ defmodule DispensaWeb.PantryLiveTest do
     "olio" => 400
   }
 
-  setup do: Kitchens.isolated_live()
+  setup context do
+    browser = Kitchens.isolated_live()
+    if context[:curated_catalog], do: Kitchens.curated_catalog()
+    browser
+  end
 
   defp body(scope), do: Kitchen.load(scope).body
 
@@ -31,6 +35,7 @@ defmodule DispensaWeb.PantryLiveTest do
     view
   end
 
+  @tag :curated_catalog
   test "an empty pantry explains how it fills up", %{scope: scope, conn: conn} do
     ready(scope, &Map.put(&1, "stock", %{}))
     view = open(conn)
@@ -39,6 +44,7 @@ defmodule DispensaWeb.PantryLiveTest do
     assert has_element?(view, "a", "Scontrino, foto o codice a barre")
   end
 
+  @tag :curated_catalog
   test "products are counted in packs, by kind, with the dishes that need them", %{
     scope: scope,
     conn: conn
@@ -137,6 +143,7 @@ defmodule DispensaWeb.PantryLiveTest do
     |> LazyHTML.attribute("phx-value-id")
   end
 
+  @tag :curated_catalog
   test "the pantry alone makes a dish, which is saved only when chosen", %{
     scope: scope,
     conn: conn,
@@ -171,6 +178,7 @@ defmodule DispensaWeb.PantryLiveTest do
     assert body(scope)["weeks"] == saved.body["weeks"]
   end
 
+  @tag :curated_catalog
   test "what should be finished comes first and can be cooked", %{
     scope: scope,
     conn: conn,
@@ -205,6 +213,7 @@ defmodule DispensaWeb.PantryLiveTest do
     refute has_element?(view, "a", "Cosa ci faccio?")
   end
 
+  @tag :curated_catalog
   test "a pantry that makes no dish says what is missing", %{scope: scope, conn: conn} do
     ready(scope, &Map.put(&1, "stock", %{"riso" => 500}))
     view = follow(open(conn), conn, "header a", "Cosa posso cucinare adesso")
@@ -215,6 +224,7 @@ defmodule DispensaWeb.PantryLiveTest do
     assert has_element?(view, "#piatti-shop .idea", "Da comprare")
   end
 
+  @tag :curated_catalog
   test "a product has its own sheet, votes included, and a veto changes the dishes", %{
     scope: scope,
     conn: conn,
@@ -242,6 +252,7 @@ defmodule DispensaWeb.PantryLiveTest do
     assert Kitchens.meal(body(scope), Date.add(today, -7), "lunch")["items"]["tofu-affumicato"]
   end
 
+  @tag :curated_catalog
   test "quick band filters and search clear button work in In casa", %{scope: scope, conn: conn} do
     ready(scope, &Map.put(&1, "stock", %{"tofu-affumicato" => 200, "riso" => 500}))
     view = open(conn)

@@ -70,7 +70,7 @@ defmodule Dispensa.RulesSearchTest do
       catalog = %{foods: foods, recipes: recipes, today: @today}
 
       {:ok, %{dishes: dishes}} =
-        Discover.find(menu, date, "dinner", foods, recipes, @today, :new)
+        Discover.find(menu, date, "dinner", foods, recipes, @today, :new, reuse: false)
 
       dish = Map.put(hd(dishes), :version, 1)
       choose = &Discover.choose(%{body: &1, version: 1}, dish, {date, "dinner"}, catalog)
@@ -84,7 +84,12 @@ defmodule Dispensa.RulesSearchTest do
 
     test "what makes curious comes before in «Fammi scoprire»", ctx do
       %{curated: foods, recipes: recipes} = ctx
-      find = &Discover.find(&1, ~D[2027-01-13], "dinner", foods, recipes, @today, :new, count: 40)
+
+      find =
+        &Discover.find(&1, ~D[2027-01-13], "dinner", foods, recipes, @today, :new,
+          count: 40,
+          reuse: false
+        )
 
       place = fn {:ok, %{dishes: dishes}} ->
         Enum.find_index(dishes, fn dish ->
