@@ -205,6 +205,9 @@ defmodule Dispensa.FoodProfile do
 
   defp serving(f, info) do
     cond do
+      f["roles"] == [["soluble", "concentrato per bibita"]] ->
+        15
+
       f["whole_pieces"] && Packs.piece(f) ->
         Packs.piece(f)
 

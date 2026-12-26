@@ -238,11 +238,19 @@ defmodule Dispensa.MenuForms do
       f["prepared_brew"] == true ->
         [coffee: "orzo"]
 
+      f["prepared_brew"] == "chicory" ->
+        [coffee: "cicoria"]
+
       f["prepared_brew"] == "infusion" ->
         [infusion: "infuso"]
 
       f["pure_water"] == true ->
         [water: "acqua minerale"]
+
+      f["weight_basis"] == "as_sold" and f["kcal"] >= 100 and
+        n =~ ~r/\bconcentrato per (?:la )?(?:preparazione di )?(?:bevand[ae]|bibit[ae])/u and
+        t =~ ~r/^(?:zucchero|acqua)\b/u and t =~ ~r/acido citrico|acidificante/u ->
+        [soluble: "concentrato per bibita"]
 
       f["weight_basis"] == "as_sold" and f["unit"] == "g" and f["kcal"] < 190 and
         t =~ ~r/^(?:acqua[, ]+)?(?:ceci|fagiol\w*|lenticchi\w*)\b/u and t =~ ~r/olio|oil/u ->

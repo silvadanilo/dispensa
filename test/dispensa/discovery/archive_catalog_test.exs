@@ -592,7 +592,14 @@ defmodule Dispensa.Discovery.ArchiveCatalogTest do
             ~w(kcal protein fat carbs salt sugars saturated fiber allergens traces) -- changed,
           do: assert(food[key] == card[key])
 
-      assert food["name"] == (card["name"] || card["ingredients"])
+      if food["original_name"] do
+        assert food["original_name"] == (card["name"] || card["ingredients"])
+        assert %URI{scheme: "https", host: host} = URI.parse(food["name_source"])
+        assert is_binary(host) and host != ""
+      else
+        assert food["name"] == (card["name"] || card["ingredients"])
+      end
+
       unless "brand" in changed, do: assert(food["brand"] == (card["brand"] || ""))
       assert food["id"] == "off-" <> card["code"]
       if card["gluten"], do: assert(food["gluten"])

@@ -98,6 +98,10 @@ defmodule Dispensa.MenuPanel do
         [starch: "amido"]
 
       e >= 250 and e <= 410 and fat <= 8 and
+          n =~ ~r/^(?:bio )?farina integrale(?: bio(?:logica)?)?$/u ->
+        [flour: "farina integrale"]
+
+      e >= 250 and e <= 410 and fat <= 8 and
           n =~
             ~r/\b(?:farina (?:di |integrale di )?(?:grano|frumento|farro|avena|riso|segale|mais|grano saraceno|ceci)|semola (?:integrale |rimacinata |per pizza )?di grano)\b/u ->
         flour_role(n)
@@ -270,6 +274,18 @@ defmodule Dispensa.MenuPanel do
           not (t =~ ~r/cioccol|cacao|farina|amido|biscott/) ->
         [dried_fruit: "frutta essiccata"]
 
+      e < 100 and "en:canned-fruits" in tags and
+        n =~ ~r/\b(?:al naturale|in succo|a fette|a pezzi)\b/u and
+          t =~
+            ~r/^(?:ananas|pere?|pesche?|albicocche|mango)(?:\s*\.?|[, ]+(?:acqua|succo|zucchero).*)$/u ->
+        [fruit: "frutta sgocciolata"]
+
+      e >= 170 and e <= 420 and
+        ("it:frutta-disidratata" in tags or "en:dried-fruits" in tags) and
+        t =~ ~r/^(?:n?gredienti: ?)?(?:mela|pera|ananas|mango)\b/u and
+        t =~ ~r/\b(?:erbe aromatiche|origano|rosmarino|paprika|aglio)\b/u and t =~ @salted ->
+        [chips: "snack croccante"]
+
       e < 85 and ready and
           t =~
             ~r/^(?:acqua[, ]+)?(?:germogli di (?:soia|fagiolo mungo|bamb[uù]|bamboo)|bamboo shoot)/u ->
@@ -412,12 +428,37 @@ defmodule Dispensa.MenuPanel do
         [pastry_dough: "sfoglia da cuocere"]
 
       e >= 170 and e <= 360 and
-        n =~
-          ~r/\b(?:impasto per pizza|pasta per pizza|base per pizza|pizza dough|pâte à pizza)\b/u and
+        (n =~
+           ~r/\b(?:impasto per pizza|pasta per pizza|base per pizza|pizza dough|pâte à pizza)\b/u or
+           ("en:pizza-dough" in tags and "en:raw-doughs" in tags)) and
         t =~ ~r/farin|flour|semol/u and t =~ ~r/acqua|water|eau/u and
         t =~ ~r/lievito|yeast|levure/u and
           not (n =~ ~r/farcit|marinara|margherita|pronta con|con pomodoro|mix|farina per/) ->
         [pizza_dough: "impasto per pizza"]
+
+      n =~ ~r/\b(?:crema|creme|cream|glaze|glaçage)\b/u and
+        (n =~ ~r/balsam/u or "en:glazes-with-vinegar" in tags) and
+        t =~ ~r/aceto|vinaigre|vinegar|wijnazijn/u and
+          t =~ ~r/mosto|moût|mout|druivenmost|grape must/u ->
+        [glaze: "crema di balsamico"]
+
+      "it:formaggio-vegano" in tags and n =~ ~r/\bgratta\b|grattugiat|grattugiabil/u and
+        t =~ ~r/lievito alimentare|nutritional yeast/u and t =~ ~r/lenticchi|fecola|anacard/u ->
+        [grated: "grattugiato vegetale"]
+
+      "en:cinnamon-powder" in tags and
+          t =~ ~r/^(?:canela molida|cannella in polvere|ground cinnamon|cannelle moulue)\.?$/u ->
+        [cinnamon: "cannella"]
+
+      e >= 300 and e <= 600 and n =~ ~r/\b(?:palmiers?|palmine)\b/u and
+        t =~ ~r/pasta sfoglia|pâte feuilletée|puff pastry/u and t =~ ~r/zucchero|sugar|sucre/u and
+          t =~ ~r/farin|flour/u ->
+        [cookies: "biscotti"]
+
+      e >= 160 and e <= 390 and n =~ ~r/\bcrescia\b/u and
+        t =~ ~r/farin/u and t =~ ~r/acqua/u and t =~ ~r/lievito/u and
+          not (n =~ ~r/impasto|cruda|da cuocere|ripien|farcit/ or "en:raw-doughs" in tags) ->
+        [flatbread: "focaccia"]
 
       n =~
         ~r/\b(?:curry|miscela di spezie|cumino|curcuma|paprika|coriandolo|pepe nero|zenzero in polvere)\b/u and
@@ -459,6 +500,13 @@ defmodule Dispensa.MenuPanel do
         "en:verdure congelate" in tags and t =~ ~r/biet|erbette|cicoria|spinaci/u and
           not (t =~ ~r/olio|panna|crema|patate|impanat/) ->
         [frozen_vegetable: "verdure da cuocere"]
+
+      e <= 100 and f["fat"] < 2 and n =~ @ready_liquid and
+        t =~ ~r/^(?:acqua|water|eau)\b/u and t =~ @fruit and
+        t =~ ~r/pure[ae]|succo|juice|jus/u and
+          not (n =~ ~r/concentrat|diluire|sciropp|frullato|dessert|gelatin/ or
+                   t =~ ~r/pectina|gelific|amido|aceto|malto|luppolo/) ->
+        [beverage: "bibita"]
 
       e <= 110 and t =~ ~r/^(?:acqua|water|eau|infuso)\b/u and
         t =~ ~r/anidride carbonica|carbon dioxide|carbonated|acqua gassata/u and

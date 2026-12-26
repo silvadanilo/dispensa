@@ -592,6 +592,73 @@ defmodule Dispensa.MenuFormsTest do
     assert Bands.info(c.foods["off-8020340481828"]).role == :pasta
   end
 
+  test "catalogue variants with misleading or incomplete names use the verified culinary form",
+       c do
+    for {id, role} <- [
+          {"off-8022780020513", :fruit},
+          {"off-8013455900094", :chips},
+          {"cf-8000605820388", :crackers},
+          {"off-7613035382923", :pizza_dough},
+          {"off-8002885008340", :cakes},
+          {"off-8033210891702", :glaze},
+          {"off-3831001845652", :cookies},
+          {"off-8054144880129", :grated},
+          {"off-7000334774182", :beverage},
+          {"off-8002885001945", :flour},
+          {"off-4056489487364", :cinnamon},
+          {"off-8001840340396", :infusion},
+          {"off-8010247011204", :cookies},
+          {"off-2003020035364", :glaze},
+          {"off-8055687420063", :flatbread}
+        ] do
+      assert %{eligible: true, role: ^role} = Bands.info(c.foods[id]), id
+    end
+
+    pineapple = c.foods["off-8022780020513"]
+    assert pineapple["weight_basis"] == "drained"
+    assert [idea | _] = offers(c, pineapple["id"], "breakfast")
+    assert Enum.join(idea.recipe["steps"], " ") =~ "Sgocciola la frutta"
+
+    bar = c.foods["off-8016225365703"]
+    assert Bands.info(bar).role == :bar
+    assert [idea | _] = offers(c, bar["id"], "snack")
+    assert idea.recipe["items"][bar["id"]] == 25
+    assert bar["id"] in idea.recipe["whole"]
+
+    cola = c.foods["off-8019730010670"]
+    assert cola["name"] == "Casado Cola"
+    assert cola["unit"] == "ml" and cola["pack"] == 2_000
+    assert cola["kcal"] == 16 and cola["sugars"] == 3.8
+    assert Bands.info(cola).role == :beverage
+
+    chicory = c.foods["off-8025658022213"]
+    assert %{eligible: true, role: :coffee} = Bands.info(chicory)
+    assert chicory["unit"] == "ml" and chicory["estimated"]
+    assert chicory["as_sold_nutrition"]["kcal"] == 335
+    assert chicory["as_sold_nutrition"]["pack"] == 250
+    refute chicory["pack"]
+    assert [idea | _] = offers(c, chicory["id"], "breakfast")
+    assert Enum.join(idea.recipe["steps"], " ") =~ "moka"
+  end
+
+  test "concentrated drinks are measured before dilution and have an actual snack", c do
+    for {id, unit, kcal} <- [
+          {"off-8006063902901", "g", 200},
+          {"off-8718692610729", "ml", 280}
+        ] do
+      food = c.foods[id]
+      assert %{eligible: true, role: :soluble} = info = Bands.info(food)
+      assert food["weight_basis"] == "as_sold" and food["unit"] == unit
+      assert food["kcal"] == kcal
+      assert FoodProfile.describe(food, info).portion == 15
+      refute Portions.whole_pack(food)
+      assert [idea | _] = offers(c, id, "snack")
+      assert idea.recipe["items"][id] > 0
+      assert Enum.join(idea.recipe["steps"], " ") =~ "diluizione"
+      assert [] == MenuForms.classify(Map.delete(food, "weight_basis"))
+    end
+  end
+
   test "retailer supplements require labelled quantities and preserve limits", c do
     cards = Jason.decode!(File.read!("priv/products/carrefour_spesaveg.json"))
 

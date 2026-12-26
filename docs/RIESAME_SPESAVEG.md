@@ -214,3 +214,39 @@ La verifica individuale ha generato un pasto con dose positiva per tutte le 292 
 Le otto simulazioni finali di `scripts/verify_menu.exs --seeds 2` hanno generato 224 pasti, con 13–14 piatti principali diversi su 14 in ogni settimana. Lo scostamento energetico settimanale è compreso fra 0,2% e 0,8%, quello del giorno più distante fra 1,5% e 4,6%; il minimo giornaliero delle proteine osservato è l'83% dell'obiettivo. Le simulazioni comprendono 2.100 e 2.450 kcal, Esselunga e Tigros, il solo Lidl e il limite di 15 minuti per ogni pasto, con verifica delle quantità acquistate e delle confezioni.
 
 Sul codice definitivo sono passati tutti i 1.312 test Elixir (685 + 627) con due database PostgreSQL isolati, i 15 test Python con fixture locali, il controllo di formattazione e `git diff --check`. La verifica non ha eseguito valutazioni del catalogo tramite modelli o chiamate OpenAI a pagamento.
+
+
+## Secondo campione casuale
+
+Il 26 dicembre 2026 si estraggono 20 schede dalle 2.821 esclusioni del riesame precedente con `random.Random(1529794289).sample(rows, 20)` sul CSV, senza filtri. Tutte superano le barriere preliminari di idoneità, ma la classificazione non identifica la forma. La combinazione di categorie specifiche, composizione e denominazioni lette da fonti pubbliche, applicata all'intero catalogo, permette di recuperare le 20 schede e altre sette simili. Il totale passa da 18.229 a 18.256 prodotti con pasto reale su 21.050 (86,73%), con 2.794 esclusioni residue e nessuna nuova sospensione. Tre nuovi prodotti appartengono al ruolo della frutta in conserva, tre alle bevande, due ciascuno ai biscotti, alle creme di balsamico, agli infusi, alle focacce, ai concentrati per bibita, alle alternative da grattugiare e agli impasti per pizza. Le restanti sette schede comprendono una barretta, cracker, gallette, cannella, farina, cicoria per moka e snack salato.
+
+La denominazione e la confezione sono comprovate dalla [scheda Fiorentini delle mini gallette](https://irp.cdn-website.com/a4d2b345/files/uploaded/COD.8384%20SNICK%20SNACK%20VEGGIE%20MIX%2020g%20FIORENTINI_IT-EN_Rev.2%2011.02.2021.pdf), dalla [scheda Doriano per EAN](https://www.bell-italia.com/en/doria/doriano-crackers-salati-700gr-t00841701) e dal [catalogo Mlinotest](https://www.mlinotest.si/wp-content/uploads/2022/10/katalog-brez-glutena-slo.pdf#page=7). Le foto OFF permettono di identificare [Casado Cola](https://images.openfoodfacts.org/images/products/801/973/001/0670/front_fr.11.400.jpg), [SNACTION](https://images.openfoodfacts.org/images/products/801/622/536/5703/front_it.3.400.jpg), [farina integrale Fiorentini](https://images.openfoodfacts.org/images/products/800/288/500/1945/nutrition_it.7.400.jpg), [Gratta Zero](https://images.openfoodfacts.org/images/products/805/414/488/0129/front_it.3.400.jpg) e [cicoria Salomoni per moka](https://images.openfoodfacts.org/images/products/802/565/802/2213/front_it.24.400.jpg). Le denominazioni originali e le fonti della correzione sono registrate sulle schede. Le tre tabelle di Casado Cola, SNACTION e farina integrale sono registrate con la revisione OFF corrispondente. L'avviso di ingredienti assenti di SNACTION resta visibile; la confezione dichiara la compatibilità vegana e la porzione da 25 g. Il motore usa una barretta intera.
+
+Il concentrato SodaStream ha una tabella per 100 ml tal quale da 280 kcal e 70 g di carboidrati, confermata per il codice specifico [8718692610729](https://www.e.leclerc/fp/concentre-saveur-citron-500ml-8718692610729). La precedente tabella OFF resta conservata sulla scheda. I concentrati con base tal quale esplicita possono entrare in uno spuntino con una dose misurata e acqua secondo la diluizione indicata sulla confezione. Per la cicoria Salomoni la foto conferma la macinatura per moka; la stima della bevanda usa il [riferimento USDA FNDDS Chicory beverage 2710487](https://fdc.nal.usda.gov/food-details/2710487/nutrients), espresso per 100 g della bevanda e approssimato a 100 ml. La tabella secca da 335 kcal/100 g e il peso della confezione di 250 g sono conservati. La resa rimane sconosciuta.
+
+| Prodotto | EAN | Pasto verificato | Dose |
+| --- | --- | --- | ---: |
+| Ananas a fette al naturale | 8022780020513 | Dolce con bevanda di soia e frutta sgocciolata | 100 g |
+| Fruit e Veg | 8013455900094 | Edamame e snack croccante | 20 g |
+| Doria Doriano crackers con sale iodato - sacco 700 g Gardaland | 8000605820388 | Edamame e salatini | 25 g |
+| Gran Pizza | 7613035382923 | Pizza al pomodoro e olive | 220 g |
+| Preparato concentrato per bevanda al gusto limone | 8006063902901 | Bibita da diluire e gallette | 18 g |
+| Veggie mix – mini gallette di patate con verdure | 8002885008340 | Gallette e bibita | 30 g |
+| Crema all aceton balsamico Di Modena ijp | 8033210891702 | Insalata di tofu dorato e crostini al balsamico | 9 g |
+| Casado Cola | 8019730010670 | Gallette e bibita | 180 ml |
+| Concentrato per la preparazione di bibite al gusto Limone | 8718692610729 | Bibita da diluire e gallette | 18 ml |
+| Mlinotest Glutenfree – biscotti doppi ripieni al limone | 3831001845652 | Biscotti e bevanda di soia | 32 g |
+| Gratta Zero | 8054144880129 | Minestra di verdure con focaccia e grattugiato vegetale | 10 g |
+| Skipper bevanda frutti di bosco zero | 7000334774182 | Gallette e bibita | 180 g |
+| SNACTION – barretta di frolla al cacao farcita con cioccolato | 8016225365703 | Barretta e frutta fresca | 25 g |
+| Bio farina integrale di grano tenero | 8002885001945 | Tortino morbido alla banana e cacao con eritritolo | 64 g |
+| Canela molida | 4056489487364 | Porridge alla banana e cannella | 1 g |
+| The | 8001840340396 | Infuso e biscotti | 260 ml |
+| Palmiers | 8010247011204 | Biscotti e bevanda di soia | 32 g |
+| Cicoria biologica macinata per moka | 8025658022213 | Cicoria e fette biscottate con confettura | 52 ml |
+| Balsamoco creme | 2003020035364 | Insalata di tofu dorato e crostini al balsamico | 9 g |
+| Crescia con rosmarino | 8055687420063 | Focaccia con burger vegetale e porri | 75 g |
+
+Sono stati generati 49 pasti reali, 27 per nuovi recuperi e 22 per prodotti già utilizzabili che hanno ora le istruzioni di sgocciolamento corrette. Le altre 18.207 prove esistenti sono state ricontrollate rispetto ai ruoli e ai prodotti idonei. Le otto simulazioni settimanali hanno prodotto 224 pasti e 14 piatti principali diversi su 14 in ogni settimana, uno scostamento energetico settimanale fra 0,1% e 0,9%, uno scostamento del giorno più distante fra 2,1% e 3,5% e un minimo giornaliero delle proteine pari all'88% dell'obiettivo.
+
+Sul codice e sulle schede definitive sono passati tutti i 1.314 test Elixir (685 + 629) con database PostgreSQL distinti, i 15 test Python con fixture locali, il controllo di formattazione e `git diff --check`. Nessuna valutazione del catalogo tramite modelli o chiamata OpenAI a pagamento è stata eseguita.

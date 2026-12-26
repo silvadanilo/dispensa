@@ -33,6 +33,7 @@ defmodule Dispensa.Breakfasts do
     beverage: {[:beverage], 1},
     soluble: {[:soluble], 1},
     soluble_tea: {[:soluble], 1},
+    drink_concentrate: {[:soluble], 1},
     flakes: {[:flakes, :porridge_mix], 2},
     bran: {[:bran], 1},
     topping: {[:crunchy_fruit, :fruit_powder], 1},
@@ -113,6 +114,7 @@ defmodule Dispensa.Breakfasts do
     {"snack", "acqua", 2, water: 250, trail: 30},
     {"snack", "bibita", 2, beverage: 150, crackers: 25},
     {"snack", "infuso-solubile", 4, soluble_tea: 5, cookies: 30, nuts: 15},
+    {"snack", "bibita-diluita", 2, drink_concentrate: 15, crackers: 25, nuts: 15},
     {"snack", "frutta-croccante", 2, topping: 8, yogurt: 170, cereal: 20},
     {"snack", "gallette-fondenti", 1, choc_cakes: 25, drink: 150},
     {"breakfast", "ciotola", 3, yogurt: 200, cereal: 45, fruit: 130},
@@ -305,8 +307,11 @@ defmodule Dispensa.Breakfasts do
           :soluble_tea ->
             Enum.filter(options, &(&1.word == "infuso solubile"))
 
+          :drink_concentrate ->
+            Enum.filter(options, &(&1.word == "concentrato per bibita"))
+
           :soluble ->
-            Enum.reject(options, &(&1.word == "infuso solubile"))
+            Enum.reject(options, &(&1.word in ["infuso solubile", "concentrato per bibita"]))
 
           :baking_flour ->
             Enum.filter(options, fn o ->
@@ -756,11 +761,11 @@ defmodule Dispensa.Breakfasts do
          "Fai sobbollire l’avena in #{p.drink} fino a ottenere una crema. Aggiungi la frutta cotta."
        ]}
 
-  defp write("tazzina", %{coffee: "orzo"} = p),
+  defp write("tazzina", %{coffee: coffee} = p) when coffee in ["orzo", "cicoria"],
     do:
-      {"Orzo e #{p.toast} con #{p.jam}",
+      {"#{String.capitalize(coffee)} e #{p.toast} con #{p.jam}",
        [
-         "Prepara l’orzo filtrato con la moka o la tecnica indicata sulla confezione e misura la bevanda pronta. Spalma la confettura sul pane e servi con #{p.nuts}."
+         "Prepara la bevanda di #{coffee} filtrata con la moka o la tecnica indicata sulla confezione e misura la bevanda pronta. Spalma la confettura sul pane e servi con #{p.nuts}."
        ]}
 
   defp write("tazzina", p),
@@ -782,6 +787,13 @@ defmodule Dispensa.Breakfasts do
       {"Infuso solubile e #{p.cookies}",
        [
          "Sciogli la dose di preparato in acqua secondo la diluizione indicata sulla confezione. Servi la bevanda con #{p.cookies} e #{p.nuts}."
+       ]}
+
+  defp write("bibita-diluita", p),
+    do:
+      {"Bibita da diluire e #{p.crackers}",
+       [
+         "Misura la dose del concentrato e aggiungi acqua fresca, naturale o gassata secondo l’etichetta, rispettando la diluizione indicata. Servi con #{p.crackers} e #{p.nuts}."
        ]}
 
   defp write("solubile", p),

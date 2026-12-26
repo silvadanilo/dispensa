@@ -26,31 +26,46 @@ defmodule Dispensa.MenuEvidence do
     name = String.downcase(f["name"])
     text = String.downcase(f["ingredients"] || "")
 
-    if name =~ ~r/\borzo\b.*(?:moka|tostat\w* (?:e macinat\w*|a legna))/u and
-         not (name =~ ~r/solubil|istantane|instant|cacao|zucchero/) and
-         text =~
-           ~r/^(?:prodotto ottenuto con solo )?orzo(?: mondo)?(?: puro| biologico| tostato| e macinato)*[., ]*(?:(?:il prodotto )?contiene glutine[. ,]*)?(?:non contiene coloranti e aromi artificiali[. ]*)?$/u do
-      ref = Dispensa.Discovery.ArchiveChoices.references()["usda:174139"]
-      dry = Map.take(f, ~w(kcal protein carbs fat fiber salt sugars saturated pack unit))
+    cond do
+      name =~ ~r/\bcicoria\b.*\bmoka\b/u and
+        not (name =~ ~r/solubil|istantane|instant/) and
+          text =~ ~r/^(?:radic[ei] di )?cicoria(?: biologica| tostata| macinata)*[. ]*$/u ->
+        # USDA FNDDS Chicory beverage (2710487), 240 g per cup of 8 fl oz.
+        # For a water-based brew use the reference per 100 g as an approximate
+        # 100 ml. The package yield still needs evidence.
+        prepared_coffee(
+          f,
+          %{
+            "values" => %{
+              "kcal" => 7,
+              "protein" => 0.22,
+              "carbs" => 1.42,
+              "fat" => 0,
+              "fiber" => 0,
+              "sugars" => 0,
+              "salt" => 0.01
+            },
+            "url" => "https://fdc.nal.usda.gov/food-details/2710487/nutrients"
+          },
+          "chicory",
+          " Stima della bevanda di cicoria filtrata senza aggiunte, USDA FNDDS 2710487 (100 g approssimati a 100 ml)."
+        )
 
-      f
-      |> Map.drop(~w(kcal protein carbs fat fiber salt sugars saturated off_micro))
-      |> Map.merge(ref["values"])
-      |> Map.merge(%{
-        "unit" => "ml",
-        "pack" => nil,
-        "as_sold_nutrition" => dry,
-        "estimated" => true,
-        "nutrition_source" => ref["url"],
-        "nutrition_note" =>
-          String.trim(
-            (f["nutrition_note"] || "") <>
-              " Stima della bevanda d’orzo filtrata, senza aggiunte, dalla tabella USDA per il surrogato di caffè ai cereali. La tabella originale del prodotto secco resta conservata. Misurare i ml della bevanda; la resa della confezione non è dichiarata."
-          ),
-        "prepared_brew" => true
-      })
-    else
-      f
+      name =~ ~r/\borzo\b.*(?:moka|tostat\w* (?:e macinat\w*|a legna))/u and
+        not (name =~ ~r/solubil|istantane|instant|cacao|zucchero/) and
+          text =~
+            ~r/^(?:prodotto ottenuto con solo )?orzo(?: mondo)?(?: puro| biologico| tostato| e macinato)*[., ]*(?:(?:il prodotto )?contiene glutine[. ,]*)?(?:non contiene coloranti e aromi artificiali[. ]*)?$/u ->
+        ref = Dispensa.Discovery.ArchiveChoices.references()["usda:174139"]
+
+        prepared_coffee(
+          f,
+          ref,
+          true,
+          " Stima della bevanda d’orzo filtrata, senza aggiunte, dalla tabella USDA per il surrogato di caffè ai cereali."
+        )
+
+      true ->
+        f
     end
   end
 
@@ -65,7 +80,7 @@ defmodule Dispensa.MenuEvidence do
     if ((text =~ ~r/^(?:infuso naturale|infuso bio|miscela per infuso|tisana|miscela di erbe)/u and
            text =~ ~r/ibisco|camomilla|rooibos|foglie|erbe|fiori|scorza/u) or
           (text =~ ~r/^t[eèé] (?:nero|verde|bianco)\b/u and
-             name =~ ~r/t[eèé]|earl grey|filtri|bustine/u)) and
+             name =~ ~r/\b(?:t[eèé]|th[eèé])\b|earl grey|filtri|bustine/u)) and
          not (name =~ ~r/freddo|pront|solubil|bevanda|istantane|sciropp/ or
                 text =~ ~r/zucchero|sciroppo|succo|acqua come primo ingrediente/) do
       key =
@@ -100,6 +115,28 @@ defmodule Dispensa.MenuEvidence do
   end
 
   def prepared_brew(f), do: f
+
+  defp prepared_coffee(f, ref, kind, note) do
+    dry = Map.take(f, ~w(kcal protein carbs fat fiber salt sugars saturated pack unit))
+
+    f
+    |> Map.drop(~w(kcal protein carbs fat fiber salt sugars saturated off_micro))
+    |> Map.merge(ref["values"])
+    |> Map.merge(%{
+      "unit" => "ml",
+      "pack" => nil,
+      "as_sold_nutrition" => dry,
+      "estimated" => true,
+      "nutrition_source" => ref["url"],
+      "nutrition_note" =>
+        String.trim(
+          (f["nutrition_note"] || "") <>
+            note <>
+            " La tabella originale del prodotto secco resta conservata. Misurare i ml della bevanda; la resa della confezione non è dichiarata."
+        ),
+      "prepared_brew" => kind
+    })
+  end
 
   # Only an exact mineral-water panel and recorded zero macronutrients
   # justify reconciling an inconsistent energy value. Salt stays as recorded.
