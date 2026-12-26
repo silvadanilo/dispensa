@@ -114,14 +114,28 @@ defmodule Dispensa.Kitchen do
     end)
   end
 
+  # A separate persistent term copies the catalogue. Store only the derived
+  # index and pair it with the original at read time for exact card comparisons.
+  @doc false
+  def catalog_index(key, build) do
+    foods = catalog("catalog")
+
+    index =
+      case :persistent_term.get(key, nil) do
+        nil -> tap(build.(foods), &:persistent_term.put(key, &1))
+        cached -> cached
+      end
+
+    {foods, index}
+  end
+
   defp cached_catalog(name, loader) do
     key = {__MODULE__, :catalog, name}
 
     case :persistent_term.get(key, nil) do
       nil ->
-        data = loader.()
-        :persistent_term.put(key, data)
-        data
+        :persistent_term.put(key, loader.())
+        :persistent_term.get(key)
 
       data ->
         data

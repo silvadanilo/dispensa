@@ -134,25 +134,12 @@ defmodule Dispensa.Planner do
   end
 
   defp base_suggestible do
-    key = {__MODULE__, :base_suggestible}
-
-    case :persistent_term.get(key, nil) do
-      nil ->
-        foods = Dispensa.Kitchen.catalog("catalog")
-
-        suggestible =
-          for {id, item} <- foods,
-              compute_suggestible_food?(id, item),
-              into: MapSet.new(),
-              do: id
-
-        pair = {foods, suggestible}
-        :persistent_term.put(key, pair)
-        pair
-
-      pair ->
-        pair
-    end
+    Dispensa.Kitchen.catalog_index({__MODULE__, :base_suggestible}, fn foods ->
+      for {id, item} <- foods,
+          compute_suggestible_food?(id, item),
+          into: MapSet.new(),
+          do: id
+    end)
   end
 
   defp personal?("my-" <> _), do: true

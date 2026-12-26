@@ -127,19 +127,9 @@ defmodule Dispensa.Finder do
   end
 
   defp base_index do
-    key = {__MODULE__, :base_index}
-
-    case :persistent_term.get(key, nil) do
-      nil ->
-        foods = Dispensa.Kitchen.catalog("catalog")
-        entries = Map.new(foods, fn {id, food} -> {id, entry(food)} end)
-        pair = {foods, entries}
-        :persistent_term.put(key, pair)
-        pair
-
-      pair ->
-        pair
-    end
+    Dispensa.Kitchen.catalog_index({__MODULE__, :base_index}, fn foods ->
+      Map.new(foods, fn {id, food} -> {id, entry(food)} end)
+    end)
   end
 
   # A search for «funghi» means mushrooms before the risotto that has some.

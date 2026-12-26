@@ -34,41 +34,18 @@ defmodule Dispensa.Imports.Identities do
   end
 
   defp targets(foods) do
-    {base_foods, base_targets} = base_targets()
+    {base_foods, base_targets} =
+      Dispensa.Kitchen.catalog_index({__MODULE__, :base_targets}, &build_targets/1)
 
-    if foods === base_foods do
-      base_targets
-    else
-      for {id, food} <- foods,
-          !food["duplicate_of"],
-          key = Recovery.identity_id(food),
-          reduce: %{} do
-        acc -> Map.update(acc, key, id, fn _ -> nil end)
-      end
-    end
+    if foods === base_foods, do: base_targets, else: build_targets(foods)
   end
 
-  defp base_targets do
-    key = {__MODULE__, :base_targets}
-
-    case :persistent_term.get(key, nil) do
-      nil ->
-        foods = Dispensa.Kitchen.catalog("catalog")
-
-        targets =
-          for {id, food} <- foods,
-              !food["duplicate_of"],
-              k = Recovery.identity_id(food),
-              reduce: %{} do
-            acc -> Map.update(acc, k, id, fn _ -> nil end)
-          end
-
-        pair = {foods, targets}
-        :persistent_term.put(key, pair)
-        pair
-
-      pair ->
-        pair
+  defp build_targets(foods) do
+    for {id, food} <- foods,
+        !food["duplicate_of"],
+        key = Recovery.identity_id(food),
+        reduce: %{} do
+      acc -> Map.update(acc, key, id, fn _ -> nil end)
     end
   end
 

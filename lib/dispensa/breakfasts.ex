@@ -174,11 +174,13 @@ defmodule Dispensa.Breakfasts do
   defp pools(foods, opts) do
     preferred = opts.stores["preferred"] || []
     strict = opts.stores["strict"] == true
-    {base_foods, base_entries, base_by_id} = base_pool()
+    {base_foods, {base_entries, base_by_id}} = base_pool()
 
     by_role =
       if foods === base_foods do
-        Enum.reduce(base_entries, %{}, fn {id, food, info, role, word, tags}, acc ->
+        Enum.reduce(base_entries, %{}, fn {id, info, role, word, tags}, acc ->
+          food = Map.fetch!(foods, id)
+
           if allowed?(id, food, preferred, strict, opts) do
             shop = Menu.shop(food, preferred)
             put_option(acc, role, id, food, info, word, tags, shop, opts)
@@ -271,43 +273,31 @@ defmodule Dispensa.Breakfasts do
   end
 
   defp base_pool do
-    key = {__MODULE__, :base_pool}
+    Dispensa.Kitchen.catalog_index({__MODULE__, :base_pool}, fn foods ->
+      index = Bands.index(foods)
 
-    case :persistent_term.get(key, nil) do
-      nil ->
-        foods = Dispensa.Kitchen.catalog("catalog")
-        index = Bands.index(foods)
+      Enum.reduce(foods, {[], %{}}, fn {id, food}, {entries, by_id} ->
+        info = Map.fetch!(index, id)
 
-        {entries, by_id} =
-          Enum.reduce(foods, {[], %{}}, fn {id, food}, {entries, by_id} ->
-            info = Map.fetch!(index, id)
-
-            if info.eligible and Planner.suggestible_food?(id, food) do
-              role_entries =
-                for {role, label} <- info.roles, MapSet.member?(@role_set, role) do
-                  {info, role, word(role, label), tags(role, "#{label} #{food["name"]}")}
-                end
-
-              if role_entries == [] do
-                {entries, by_id}
-              else
-                flat =
-                  Enum.map(role_entries, fn {i, r, w, t} -> {id, food, i, r, w, t} end) ++ entries
-
-                {flat, Map.put(by_id, id, role_entries)}
-              end
-            else
-              {entries, by_id}
+        if info.eligible and Planner.suggestible_food?(id, food) do
+          role_entries =
+            for {role, label} <- info.roles, MapSet.member?(@role_set, role) do
+              {info, role, word(role, label), tags(role, "#{label} #{food["name"]}")}
             end
-          end)
 
-        tuple = {foods, entries, by_id}
-        :persistent_term.put(key, tuple)
-        tuple
+          if role_entries == [] do
+            {entries, by_id}
+          else
+            flat =
+              Enum.map(role_entries, fn {i, r, w, t} -> {id, i, r, w, t} end) ++ entries
 
-      tuple ->
-        tuple
-    end
+            {flat, Map.put(by_id, id, role_entries)}
+          end
+        else
+          {entries, by_id}
+        end
+      end)
+    end)
   end
 
   # At home first, above all what will not wait. Then votes, shops, season

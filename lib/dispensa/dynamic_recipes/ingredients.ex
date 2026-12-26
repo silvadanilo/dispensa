@@ -34,13 +34,13 @@ defmodule Dispensa.DynamicRecipes.Ingredients do
   @ready_pulse ~r/^(?:i pronti, )?(ceci|lenticchie|cannellini|piselli|fagioli (?:borlotti|cannellini|rossi|neri))(?: (?:bio|kidney|bianchi|marroni|medi|piccoli|fini|al naturale))*,? (?:al vapore|in lattina|in scatola|in vetro|lessat[ie]|cott[ie](?: al vapore)?|pront[ei] all'uso(?: in barattolo)?|sgocciolati|(?:in )?tre lattine)(?: bio)?(?:, (?:tre lattine|(?:[\d ×]+ g (?:netti e \d+ g )?)?sgocciolati))?(?: \([\d ×]+ g\))?$/u
 
   def group(foods, personal, pantry \\ false) do
-    base = base_cache()
+    {base_foods, base} = base_cache()
 
     cond do
-      foods === base.foods and map_size(personal) == 0 ->
+      foods === base_foods and map_size(personal) == 0 ->
         if pantry, do: base.pantry_groups, else: base.weekly_groups
 
-      foods === base.foods ->
+      foods === base_foods ->
         groups = if pantry, do: base.pantry_groups, else: base.weekly_groups
 
         for {role, list} <- groups,
@@ -51,7 +51,6 @@ defmodule Dispensa.DynamicRecipes.Ingredients do
 
       true ->
         by_id = if pantry, do: base.pantry_by_id, else: base.weekly_by_id
-        base_foods = base.foods
 
         for {id, food} <- foods,
             not Map.has_key?(personal, id),
@@ -83,29 +82,18 @@ defmodule Dispensa.DynamicRecipes.Ingredients do
   end
 
   defp base_cache do
-    key = {__MODULE__, :base_cache}
+    Dispensa.Kitchen.catalog_index({__MODULE__, :base_cache}, fn foods ->
+      {weekly_groups, weekly_by_id, eligible} = compute_base(foods, false)
+      {pantry_groups, pantry_by_id, _} = compute_base(foods, true)
 
-    case :persistent_term.get(key, nil) do
-      nil ->
-        foods = Dispensa.Kitchen.catalog("catalog")
-        {weekly_groups, weekly_by_id, eligible} = compute_base(foods, false)
-        {pantry_groups, pantry_by_id, _} = compute_base(foods, true)
-
-        cache = %{
-          foods: foods,
-          eligible: eligible,
-          weekly_groups: weekly_groups,
-          pantry_groups: pantry_groups,
-          weekly_by_id: weekly_by_id,
-          pantry_by_id: pantry_by_id
-        }
-
-        :persistent_term.put(key, cache)
-        cache
-
-      cache ->
-        cache
-    end
+      %{
+        eligible: eligible,
+        weekly_groups: weekly_groups,
+        pantry_groups: pantry_groups,
+        weekly_by_id: weekly_by_id,
+        pantry_by_id: pantry_by_id
+      }
+    end)
   end
 
   defp compute_base(foods, pantry) do
@@ -175,9 +163,9 @@ defmodule Dispensa.DynamicRecipes.Ingredients do
   end
 
   def eligible?(%{"id" => id} = food) when is_binary(id) do
-    base = base_cache()
+    {base_foods, base} = base_cache()
 
-    case Map.fetch(base.foods, id) do
+    case Map.fetch(base_foods, id) do
       {:ok, ^food} ->
         if MapSet.member?(base.eligible, id), do: true, else: compute_eligible?(food)
 
