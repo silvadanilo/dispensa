@@ -1,10 +1,9 @@
 defmodule DispensaWeb.ShelfLiveTest do
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
   use Oban.Testing, repo: Dispensa.Repo
   import Phoenix.LiveViewTest
   import Phoenix.ConnTest
-  alias Dispensa.{Discovery, Kitchen, Kitchens, LookupWorker, Repo}
-  alias Ecto.Adapters.SQL.Sandbox
+  alias Dispensa.{Discovery, Kitchen, Kitchens, LookupWorker}
   @endpoint DispensaWeb.Endpoint
 
   # The breaded cutlets sold by Lidl, and a code that nobody has.
@@ -12,13 +11,12 @@ defmodule DispensaWeb.ShelfLiveTest do
   @unknown "8000000000019"
 
   setup do
-    owner = Sandbox.start_owner!(Repo, shared: true)
-    on_exit(fn -> Sandbox.stop_owner(owner) end)
-    Kitchens.ready(:home, &Kitchens.with_menu/1)
-    %{conn: Kitchens.sign_in()}
+    %{scope: scope} = browser = Kitchens.isolated_live()
+    Kitchens.ready(scope, &Kitchens.with_menu/1)
+    browser
   end
 
-  defp body, do: Kitchen.load(:home).body
+  defp body(scope), do: Kitchen.load(scope).body
 
   defp open(conn, query \\ "") do
     {:ok, view, _} = live(conn, "/compro" <> query)
@@ -39,8 +37,11 @@ defmodule DispensaWeb.ShelfLiveTest do
     assert has_element?(view, "a[href='/compro']", "Lo compro?")
   end
 
-  test "a product of the catalogue is answered at once and nothing changes", %{conn: conn} do
-    before = body()
+  test "a product of the catalogue is answered at once and nothing changes", %{
+    scope: scope,
+    conn: conn
+  } do
+    before = body(scope)
     view = open(conn)
     scan(view, @cutlets)
     assert_patch(view, "/compro?codice=#{@cutlets}")
@@ -48,7 +49,7 @@ defmodule DispensaWeb.ShelfLiveTest do
     assert has_element?(view, "#risposta dt", "Vegano")
     assert has_element?(view, "#risposta", "della tua giornata")
     assert all_enqueued(worker: LookupWorker) == []
-    assert body() == before
+    assert body(scope) == before
 
     # The page opened again on the same address gives the same answer.
     assert open(conn, "?codice=#{@cutlets}") |> has_element?("#risposta h2")
@@ -68,34 +69,34 @@ defmodule DispensaWeb.ShelfLiveTest do
     assert html =~ "Non so quali altri prodotti di questo tipo venda Prix"
   end
 
-  test "the product goes in the trolley once and can be undone", %{conn: conn} do
+  test "the product goes in the trolley once and can be undone", %{scope: scope, conn: conn} do
     view = open(conn, "?codice=#{@cutlets}")
 
     food =
       Enum.find_value(Discovery.current().foods, fn {_, f} -> f["barcode"] == @cutlets && f end)
 
     view |> element("button", "Lo prendo") |> render_click()
-    assert body()["cart"] == %{food["id"] => food["pack"]}
+    assert body(scope)["cart"] == %{food["id"] => food["pack"]}
     assert has_element?(view, "button[disabled]", "Nel carrello")
     render_click(view, "undo")
-    assert (body()["cart"] || %{}) == %{}
+    assert (body(scope)["cart"] || %{}) == %{}
     assert has_element?(view, "button:not([disabled])", "Lo prendo")
   end
 
-  test "the same product written in the list is one purchase", %{conn: conn} do
+  test "the same product written in the list is one purchase", %{scope: scope, conn: conn} do
     food =
       Enum.find_value(Discovery.current().foods, fn {_, f} -> f["barcode"] == @cutlets && f end)
 
-    doc = Kitchen.load(:home)
+    doc = Kitchen.load(scope)
     item = %{"id" => "voce", "name" => "Cotolette", "food" => food["id"], "done" => false}
     {:ok, _} = Kitchen.save(doc, Map.put(doc.body, "list", [item]))
 
     conn |> open("?codice=#{@cutlets}") |> element("button", "Lo prendo") |> render_click()
-    assert body()["list"] == []
+    assert body(scope)["list"] == []
 
     {:ok, shop, _} = live(conn, "/spesa")
     render_click(shop, "finish", %{"all" => "yes"})
-    assert body()["stock"][food["id"]] == food["pack"]
+    assert body(scope)["stock"][food["id"]] == food["pack"]
   end
 
   test "a product seen in one shop is not on the shelf of another", %{conn: conn} do

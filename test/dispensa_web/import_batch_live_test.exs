@@ -2,7 +2,7 @@ defmodule DispensaWeb.ImportBatchLiveTest do
   use ExUnit.Case, async: true
   import Phoenix.ConnTest
   import Phoenix.LiveViewTest
-  alias Dispensa.{Imports, Kitchen, Kitchens, Repo}
+  alias Dispensa.{Discovery, Imports, Kitchen, Kitchens}
   @endpoint DispensaWeb.Endpoint
 
   @receipt """
@@ -58,23 +58,24 @@ defmodule DispensaWeb.ImportBatchLiveTest do
 
     pepper = %{plain | "id" => "pepper", "name" => "Spirali di farro al pepe"}
 
-    Repo.insert!(%Kitchen{
-      key: "catalog.v1.barcode",
-      body: %{
-        "added" => %{
-          "cereal" => @cereal,
-          "juice" => @juice,
-          "plain" => plain,
-          "pepper" => pepper,
-          "can-lumeria" => @can
-        }
-      }
-    })
+    foods = Map.new([@cereal, @juice, plain, pepper, @can], &{&1["id"], &1})
+    Mimic.verify_on_exit!()
+
+    Mimic.stub(Discovery, :snapshot, fn ->
+      %{foods: foods, candidates: %{}, status: %{}, enrichment: %{}, amazon: []}
+    end)
 
     initial = Kitchen.load(scope)
     {:ok, before} = Kitchen.save(initial, put_in(initial.body, ["stock", "cereal"], 45))
+    %{view: open(conn), conn: conn, before: before, scope: scope}
+  end
+
+  defp open(conn) do
     {:ok, view, _} = live(conn, "/importa")
-    %{view: view, conn: conn, before: before, scope: scope}
+    # Both the static and the connected mount must see this test's catalogue.
+    assert length(Mimic.calls(Discovery, :snapshot, 0)) >= 2
+    Mimic.allow(Discovery, self(), view.pid)
+    view
   end
 
   defp review_receipt(view) do
@@ -296,7 +297,7 @@ defmodule DispensaWeb.ImportBatchLiveTest do
     assert Imports.aliases(body(scope)) == %{}
     assert body(scope)["stock"] == %{"cereal" => 45, "juice" => 200}
 
-    {:ok, restored, _} = live(recycle(conn), "/importa")
+    restored = open(recycle(conn))
     render_click(restored, "resume", %{"ref" => ref})
     refute has_element?(restored, "#variant-p1")
     refute has_element?(restored, @second)
@@ -432,7 +433,7 @@ defmodule DispensaWeb.ImportBatchLiveTest do
         update_in(saved.body, ["imports", ref], &Map.delete(&1, "receipt_scan"))
       )
 
-    {:ok, restored, _} = live(recycle(conn), "/importa")
+    restored = open(recycle(conn))
     assert has_element?(restored, "#history [phx-click=resume]")
     restored |> element("#latest-receipt [phx-click=resume]") |> render_click()
     assert has_element?(restored, @first)
@@ -557,7 +558,7 @@ defmodule DispensaWeb.ImportBatchLiveTest do
     owner = Kitchen.load(scope)
     %{conn: conn, scope: other_scope} = Kitchens.member()
     refute scope == other_scope
-    {:ok, other, _} = live(conn, "/importa")
+    other = open(conn)
     initial = Kitchen.load(other_scope)
     render_click(other, "resume", %{"ref" => ref, "scope" => owner.key})
     refute has_element?(other, "#preview")

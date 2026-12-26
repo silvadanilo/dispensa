@@ -1,27 +1,22 @@
 defmodule DispensaWeb.TrialLiveTest do
   @moduledoc "«Com’è venuto?» after a dish somebody cooked, and what it says the next time."
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
   import Phoenix.ConnTest
   import Phoenix.LiveViewTest
-  alias Dispensa.{Dishes, Kitchen, Kitchens, Repo, Rules, Trials}
+  alias Dispensa.{Dishes, Kitchen, Kitchens, Rules, Trials}
   alias DispensaWeb.Display
-  alias Ecto.Adapters.SQL.Sandbox
   @endpoint DispensaWeb.Endpoint
 
-  setup do
-    owner = Sandbox.start_owner!(Repo, shared: true)
-    on_exit(fn -> Sandbox.stop_owner(owner) end)
-    %{conn: Kitchens.sign_in(), today: Display.today_in_rome()}
-  end
+  setup do: Kitchens.isolated_live()
 
-  defp body, do: Kitchen.load(:home).body
-  defp trials, do: body()["trials"]
+  defp body(scope), do: Kitchen.load(scope).body
+  defp trials(scope), do: body(scope)["trials"]
 
-  defp ready(change \\ & &1),
-    do: Kitchens.ready(:home, &(&1 |> Kitchens.with_menu() |> change.()))
+  defp ready(scope, change \\ & &1),
+    do: Kitchens.ready(scope, &(&1 |> Kitchens.with_menu() |> change.()))
 
-  defp elsewhere(change) do
-    doc = Kitchen.load(:home)
+  defp elsewhere(scope, change) do
+    doc = Kitchen.load(scope)
     {:ok, _} = Kitchen.save(doc, change.(doc.body))
   end
 
@@ -51,34 +46,41 @@ defmodule DispensaWeb.TrialLiveTest do
   defp more(view),
     do: view |> element(".trial-ask button", "Aggiungi qualcosa") |> render_click()
 
-  test "one tap answers after a dish somebody cooked, and can be taken back", %{conn: conn} do
-    ready()
+  test "one tap answers after a dish somebody cooked, and can be taken back", %{
+    scope: scope,
+    conn: conn
+  } do
+    ready(scope)
     view = conn |> open() |> eat()
     assert has_element?(view, ".trial-ask h2", "Com’è venuto?")
     # The page went on, and the question does not stand in the way.
     assert has_element?(view, ".hero h1", "Colazione")
     refute has_element?(view, ".sheet")
-    refute trials()
+    refute trials(scope)
 
     quick(view, "Così così")
-    assert [%{"result" => "soso"} = trial] = trials()
+    assert [%{"result" => "soso"} = trial] = trials(scope)
     assert trial["items"] == Kitchens.plate("lunch")
     assert has_element?(view, ".trial-ask .chip[aria-pressed=true]", "Così così")
     assert has_element?(view, ".toast", "Segnato: così così.")
 
     # A second tap on the same answer is the same answer.
-    version = Kitchen.load(:home).version
+    version = Kitchen.load(scope).version
     quick(view, "Così così")
-    assert Kitchen.load(:home).version == version
+    assert Kitchen.load(scope).version == version
 
     quick(view, "Venuto bene")
-    assert [%{"result" => "good"}] = trials()
+    assert [%{"result" => "good"}] = trials(scope)
     view |> element("button[phx-click=undo]") |> render_click()
-    assert [%{"result" => "soso"}] = trials()
+    assert [%{"result" => "soso"}] = trials(scope)
   end
 
-  test "a quick snack is asked about, a single product is not", %{conn: conn, today: today} do
-    ready()
+  test "a quick snack is asked about, a single product is not", %{
+    scope: scope,
+    conn: conn,
+    today: today
+  } do
+    ready(scope)
     view = conn |> open("merenda") |> eat()
     assert has_element?(view, ".trial-ask")
 
@@ -87,7 +89,7 @@ defmodule DispensaWeb.TrialLiveTest do
     fruit =
       Map.merge(fruit, %{"items" => %{"banana" => 120}, "slots" => ["snack"], "steps" => []})
 
-    elsewhere(fn body ->
+    elsewhere(scope, fn body ->
       day = "#{Date.day_of_week(today) - 1}-snack"
       meal = %{"id" => "frutto", "items" => fruit["items"]}
 
@@ -99,18 +101,19 @@ defmodule DispensaWeb.TrialLiveTest do
 
     view = conn |> open("merenda") |> eat()
     refute has_element?(view, ".trial-ask")
-    refute body()["trial_prompts"]
+    refute body(scope)["trial_prompts"]
   end
 
   test "nothing is asked after a meal of last week or a second question", %{
+    scope: scope,
     conn: conn,
     today: today
   } do
-    ready()
+    ready(scope)
 
     view = conn |> open("pranzo", Date.add(today, -3)) |> eat()
     refute has_element?(view, ".trial-ask")
-    refute body()["trial_prompts"]
+    refute body(scope)["trial_prompts"]
 
     view = conn |> open() |> eat()
     assert has_element?(view, ".trial-ask")
@@ -121,23 +124,26 @@ defmodule DispensaWeb.TrialLiveTest do
     for _ <- 1..2,
         do: view |> element(".meal-row button[phx-value-slot=lunch]") |> render_click()
 
-    assert Kitchens.meal(body(), today, "lunch")["done"]
+    assert Kitchens.meal(body(scope), today, "lunch")["done"]
     refute has_element?(view, ".trial-ask")
   end
 
-  test "the question goes when the meal is taken back", %{conn: conn, today: today} do
-    ready()
+  test "the question goes when the meal is taken back", %{scope: scope, conn: conn, today: today} do
+    ready(scope)
     view = conn |> open() |> eat()
     view |> element("button[phx-click=undo]") |> render_click()
-    refute Kitchens.meal(body(), today, "lunch")["done"]
+    refute Kitchens.meal(body(scope), today, "lunch")["done"]
     refute has_element?(view, ".trial-ask")
     render_click(view, "trial-quick", %{"answer" => "good"})
-    refute trials()
-    refute body()["trial_prompts"]
+    refute trials(scope)
+    refute body(scope)["trial_prompts"]
   end
 
-  test "after three questions without an answer it stops, and says so before", %{conn: conn} do
-    ready(&Map.put(&1, "trial_prompts", %{"ignored" => 2}))
+  test "after three questions without an answer it stops, and says so before", %{
+    scope: scope,
+    conn: conn
+  } do
+    ready(scope, &Map.put(&1, "trial_prompts", %{"ignored" => 2}))
     view = conn |> open() |> eat()
     assert has_element?(view, ".trial-ask", "Se non rispondi, non lo chiedo più.")
     # Who logged the meal from the bottom of the page is taken to the question.
@@ -151,15 +157,16 @@ defmodule DispensaWeb.TrialLiveTest do
     assert has_element?(view, "#prova .switch[aria-checked=false]", "In pausa")
     view |> element("#prova .switch") |> render_click()
     assert has_element?(view, "#prova .switch[aria-checked=true]")
-    assert Trials.asking(body()) == :on
+    assert Trials.asking(body(scope)) == :on
     view |> element("#prova .switch") |> render_click()
-    assert Trials.asking(body()) == :off
+    assert Trials.asking(body(scope)) == :off
   end
 
   test "the details are optional and are found again in the meal and in its recipe", %{
+    scope: scope,
     conn: conn
   } do
-    ready()
+    ready(scope)
     view = conn |> open() |> eat()
     quick(view, "Così così")
     more(view)
@@ -177,7 +184,7 @@ defmodule DispensaWeb.TrialLiveTest do
     render_submit(form, %{"trial" => %{"minutes" => "35", "changes" => "meno acqua"}})
     refute has_element?(view, "#prova")
 
-    assert [%{"minutes" => 35, "texture" => "wet", "again" => "changed"} = trial] = trials()
+    assert [%{"minutes" => 35, "texture" => "wet", "again" => "changed"} = trial] = trials(scope)
     assert trial["changes"] == "meno acqua"
 
     view = open(conn)
@@ -193,29 +200,38 @@ defmodule DispensaWeb.TrialLiveTest do
     assert has_element?(view, "#ricetta", "Provato da te una volta, oggi.")
     view |> element("#ricetta button[phx-click=trial-open]") |> render_click()
     press(view, "Togli queste risposte")
-    refute trials()
+    refute trials(scope)
   end
 
-  test "«Lo rifaresti? No» offers the vote and decides nothing", %{conn: conn, today: today} do
-    ready(&cooked(&1, today, %{"result" => "bad"}))
+  test "«Lo rifaresti? No» offers the vote and decides nothing", %{
+    scope: scope,
+    conn: conn,
+    today: today
+  } do
+    ready(scope, &cooked(&1, today, %{"result" => "bad"}))
     view = open(conn)
     view |> element("button[phx-click=trial-open]") |> render_click()
     view |> element("#prova [aria-label='Lo rifaresti?'] .chip", "No") |> render_click()
     view |> element("#prova-form") |> render_submit(%{"trial" => %{"changes" => ""}})
     assert has_element?(view, "#prova-voto .votes")
-    assert body()["recipe_ratings"] == %{}
+    assert body(scope)["recipe_ratings"] == %{}
     view |> element("#prova-voto .votes button", "Solo se serve") |> render_click()
-    assert body()["recipe_ratings"] == %{Kitchens.meal(body(), today, "lunch")["id"] => 2}
+
+    assert body(scope)["recipe_ratings"] == %{
+             Kitchens.meal(body(scope), today, "lunch")["id"] => 2
+           }
+
     refute has_element?(view, ".sheet")
   end
 
   test "the dish that comes back says how it went, with its minutes and its doses", %{
+    scope: scope,
     conn: conn,
     today: today
   } do
     items = %{Kitchens.plate("lunch") | "sedanini" => 85}
 
-    ready(fn body ->
+    ready(scope, fn body ->
       body
       |> cooked(Date.add(today, -1), %{
         "result" => "good",
@@ -242,16 +258,16 @@ defmodule DispensaWeb.TrialLiveTest do
            )
 
     view |> element("#ricetta button", "Come l’altra volta") |> render_click()
-    assert Kitchens.meal(body(), today, "lunch")["items"] == Kitchens.plate("lunch")
+    assert Kitchens.meal(body(scope), today, "lunch")["items"] == Kitchens.plate("lunch")
     refute has_element?(view, "button", "Come l’altra volta")
 
     # Late taps do nothing.
     render_click(view, "trial-doses", %{})
-    assert length(trials()) == 1
+    assert length(trials(scope)) == 1
   end
 
-  test "a dish that failed offers the vote once", %{conn: conn, today: today} do
-    ready()
+  test "a dish that failed offers the vote once", %{scope: scope, conn: conn, today: today} do
+    ready(scope)
     view = conn |> open() |> eat()
     refute has_element?(view, "button[phx-click=trial-vote]")
     render_click(view, "trial-vote", %{})
@@ -272,11 +288,11 @@ defmodule DispensaWeb.TrialLiveTest do
     view |> element("#prova-voto .votes button", "Solo se serve") |> render_click()
     refute has_element?(view, ".sheet")
     refute has_element?(view, "button[phx-click=trial-vote]")
-    assert Kitchens.meal(body(), today, "lunch")["done"]
+    assert Kitchens.meal(body(scope), today, "lunch")["done"]
   end
 
-  test "who said «Non mi va così» of a dish is not offered the vote", %{conn: conn} do
-    ready(fn body ->
+  test "who said «Non mi va così» of a dish is not offered the vote", %{scope: scope, conn: conn} do
+    ready(scope, fn body ->
       recipe = known(body)[Kitchens.meal(body, Display.today_in_rome(), "lunch")["id"]]
       dish = Rules.dish(recipe, Kitchens.plate("lunch"))
       attrs = Map.merge(dish, %{"feel" => "less", "slot" => "lunch"})
@@ -289,8 +305,8 @@ defmodule DispensaWeb.TrialLiveTest do
     refute has_element?(view, "button[phx-click=trial-vote]")
   end
 
-  test "the question can be turned off and on in the settings", %{conn: conn} do
-    ready()
+  test "the question can be turned off and on in the settings", %{scope: scope, conn: conn} do
+    ready(scope)
     {:ok, settings, _} = live(conn, "/impostazioni")
     settings |> element("button[role=switch]", "Chiedimi com’è venuto") |> render_click()
     assert has_element?(settings, "button[phx-click=trial-prompts][aria-checked=false]")
@@ -299,27 +315,28 @@ defmodule DispensaWeb.TrialLiveTest do
     {:ok, settings, _} = live(conn, "/impostazioni")
     settings |> element("button[phx-click=trial-prompts][aria-checked=false]") |> render_click()
     assert has_element?(settings, "button[phx-click=trial-prompts][aria-checked=true]")
-    refute body()["trial_prompts"]["off"]
+    refute body(scope)["trial_prompts"]["off"]
   end
 
   test "an answer on a kitchen changed elsewhere is not written over it", %{
+    scope: scope,
     conn: conn,
     today: today
   } do
-    ready()
+    ready(scope)
     view = conn |> open() |> eat()
     more(view)
     press(view, "Troppo densa")
-    elsewhere(&Map.put(&1, "home_only", true))
+    elsewhere(scope, &Map.put(&1, "home_only", true))
     view |> element("#prova-form") |> render_submit(%{"trial" => %{"changes" => ""}})
     assert has_element?(view, ".toast.error", "altro dispositivo")
-    refute trials()
+    refute trials(scope)
     refute has_element?(view, "#prova")
     quick(view, "Venuto bene")
-    assert length(trials()) == 1
+    assert length(trials(scope)) == 1
 
     # Taken back on the other device: there is nothing to answer about.
-    elsewhere(fn body ->
+    elsewhere(scope, fn body ->
       key = Kitchen.key({Date.day_of_week(today) - 1, "lunch"})
       Kitchen.toggle_done(body, Kitchen.week_id(today), key, known(body))
     end)
@@ -329,8 +346,8 @@ defmodule DispensaWeb.TrialLiveTest do
     refute has_element?(view, ".trial-ask")
   end
 
-  test "what comes from the page is not trusted", %{conn: conn} do
-    ready()
+  test "what comes from the page is not trusted", %{scope: scope, conn: conn} do
+    ready(scope)
     view = open(conn)
 
     for {event, params} <- [
@@ -344,7 +361,7 @@ defmodule DispensaWeb.TrialLiveTest do
           {"trial-doses", %{}}
         ] do
       render_click(view, event, params)
-      refute trials()
+      refute trials(scope)
     end
 
     eat(view)
@@ -355,15 +372,15 @@ defmodule DispensaWeb.TrialLiveTest do
     render_click(view, "trial-type", %{"trial" => %{"changes" => %{}, "minutes" => ["5"]}})
     render_click(view, "trial-type", %{"trial" => "x"})
     view |> element("#prova-form") |> render_submit(%{})
-    refute trials()
+    refute trials(scope)
     render_click(view, "trial-save", %{"trial" => "x"})
-    refute trials()
+    refute trials(scope)
   end
 
-  test "a damaged kitchen still opens", %{conn: conn, today: today} do
+  test "a damaged kitchen still opens", %{scope: scope, conn: conn, today: today} do
     dish = %{"id" => "a", "on" => true, "about" => "dish:x", "feel" => "never"}
 
-    ready(fn body ->
+    ready(scope, fn body ->
       [trial] = cooked(body, today, %{"result" => "good"})["trials"]
       body = cooked(body, today, %{"result" => "good"})
 
@@ -383,6 +400,6 @@ defmodule DispensaWeb.TrialLiveTest do
 
     {:ok, view, _} = live(conn, "/gusti")
     view |> element("button", "3-4 giorni") |> render_click()
-    assert body()["sweets"]["days"] == "3-4"
+    assert body(scope)["sweets"]["days"] == "3-4"
   end
 end

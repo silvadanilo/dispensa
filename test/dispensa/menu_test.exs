@@ -3,7 +3,7 @@ defmodule Dispensa.MenuTest do
   Whole weeks composed with the real catalogue for a made-up person who has
   accepted a plan. One week is shared by the checks that only read it.
   """
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias Dispensa.{
     Bands,
@@ -185,9 +185,7 @@ defmodule Dispensa.MenuTest do
   test "two favourite products can take turns according to last week's meals", c do
     # Exercise the production search budget. The shortened test search
     # can stop before it resolves the competition between favourite meals.
-    settings = Application.fetch_env!(:dispensa, Dispensa.Menu)
-    on_exit(fn -> Application.put_env(:dispensa, Dispensa.Menu, settings) end)
-    Application.put_env(:dispensa, Dispensa.Menu, [])
+    Dispensa.TestOptions.put(Dispensa.Menu, [])
 
     cutlet = "cotolette-vemondo"
     seitan = "off-8012666072514"

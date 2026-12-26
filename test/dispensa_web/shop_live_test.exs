@@ -2,7 +2,7 @@ defmodule DispensaWeb.ShopLiveTest do
   use ExUnit.Case, async: true
   import Phoenix.LiveViewTest
   import Phoenix.ConnTest
-  alias Dispensa.{Discovery, Kitchen, Kitchens, Stores}
+  alias Dispensa.{Discovery, Kitchen, Kitchens, Stores, Swaps}
   alias DispensaWeb.Display
   @endpoint DispensaWeb.Endpoint
 
@@ -369,27 +369,54 @@ defmodule DispensaWeb.ShopLiveTest do
     refute new in options
   end
 
+  defp swap(new), do: %{old: "tofu-affumicato", new: new, kind: :new}
+
   test "the change of the week is looked for again when another device refuses it", %{
     scope: scope,
     conn: conn,
     today: today
   } do
     ready(scope)
+    test = self()
+    refused = "tofu-rosso"
+    next = "ld-tofu-classico"
+    Mimic.verify_on_exit!()
+
+    Mimic.expect(Swaps, :suggestion, fn kitchen, _, ^today, 7, ids ->
+      assert "tofu-affumicato" in ids
+      refute kitchen.body["ratings"][refused]
+      swap(refused)
+    end)
+
+    Mimic.expect(Swaps, :suggestion, fn kitchen, _, ^today, 7, _ ->
+      assert kitchen.body["ratings"][refused] == 1
+      send(test, {:new_suggestion, self()})
+
+      receive do
+        :finish -> swap(next)
+      end
+    end)
+
     view = open(conn)
     render_async(view, 20_000)
-    new = :sys.get_state(view.pid).socket.assigns.swap.new
+    assert has_element?(view, ".swap h2", "al posto di")
     doc = Kitchen.load(scope)
-    {:ok, _} = Kitchen.save(doc, put_in(doc.body, [Access.key("ratings", %{}), new], 1))
+    {:ok, other} = Kitchen.save(doc, put_in(doc.body, [Access.key("ratings", %{}), refused], 1))
 
     view |> element(".swap button[phx-value-answer=yes]") |> render_click()
+    assert_receive {:new_suggestion, task}, 5_000
     render_click(view, "swap", %{"answer" => "yes"})
+    assert Kitchen.load(scope) == other
     refute body(scope)["swaps"][Kitchen.week_id(today)]
-    refute new in Enum.map(basket(scope, 7).rows, & &1.id)
+    refute refused in Enum.map(basket(scope, 7).rows, & &1.id)
 
+    send(task, :finish)
     render_async(view, 20_000)
     view |> element(".swap button[phx-value-answer=yes]") |> render_click()
     assert body(scope)["swaps"][Kitchen.week_id(today)] == "yes"
-    refute new in Enum.map(basket(scope, 7).rows, & &1.id)
+    now = Enum.map(basket(scope, 7).rows, & &1.id)
+    refute refused in now
+    assert next in now
   end
 
   defp offered(html) do
@@ -451,6 +478,8 @@ defmodule DispensaWeb.ShopLiveTest do
 
   test "no answers leave the list as it is", %{scope: scope, conn: conn, today: today} do
     ready(scope)
+    Mimic.verify_on_exit!()
+    Mimic.expect(Swaps, :suggestion, fn _, _, ^today, 7, _ -> swap("tofu-rosso") end)
     view = open(conn)
     render_async(view, 20_000)
     before = body(scope)["weeks"]

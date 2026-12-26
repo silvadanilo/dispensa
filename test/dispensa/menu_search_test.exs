@@ -2,9 +2,9 @@ defmodule Dispensa.MenuSearchTest do
   @moduledoc """
   What depends on how long the menu is searched. The other tests search much less
   than the app, enough to check the rules but not how good a week is: these use
-  the search of the app, and run alone because that setting is shared.
+  the search of the app with settings isolated to each test.
   """
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias Dispensa.{Bands, Greens, Kitchen, Kitchens, Menu, Planner, Plates, Stores, Times}
 
@@ -13,12 +13,12 @@ defmodule Dispensa.MenuSearchTest do
   @week "2027-01-11"
 
   setup_all do
-    short = Application.get_env(:dispensa, Menu)
-    Application.put_env(:dispensa, Menu, [])
-    on_exit(fn -> Application.put_env(:dispensa, Menu, short) end)
+    Dispensa.TestOptions.put(Menu, [])
     c = %{foods: Kitchen.catalog("catalog"), recipes: Kitchen.catalog("recipes")}
     Map.put(c, :empty_weeks, for(seed <- 1..3, do: week(c, %{}, seed)))
   end
+
+  setup do: Dispensa.TestOptions.put(Menu, [])
 
   # What is eaten at each meal of a week for a person who has accepted a plan.
   defp week(c, stock, seed \\ 1) do

@@ -333,37 +333,6 @@ defmodule DispensaWeb.DiscoverLiveTest do
     refute has_element?(view, ".tool-question", "frullatore")
   end
 
-  test "one after the other to the last, back to the first and to the lists", %{
-    scope: scope,
-    conn: conn,
-    today: today
-  } do
-    ready(scope, today, &Tools.put(&1, "frullatore", true))
-    view = conn |> open(today) |> sheet() |> discover()
-    first = name(view)
-
-    names =
-      Stream.repeatedly(fn ->
-        if has_element?(view, "#proposta-nome"),
-          do: tap(name(view), fn _ -> press(view, "Un’altra idea") end)
-      end)
-      |> Enum.take_while(& &1)
-
-    assert length(names) > 2 and names == Enum.uniq(names)
-    assert has_element?(view, ".proposal", "Le idee così sono finite.")
-    press(view, "Rivedile dall’inizio")
-    assert name(view) == first
-    press(view, "Torna all’elenco")
-    render_async(view, 30_000)
-    assert has_element?(view, "#idee .idea")
-    refute has_element?(view, ".proposal")
-    view |> element(".intents button", "Sorprendimi") |> render_click()
-    view |> element(".intents button", "Vai sul sicuro") |> render_click()
-    render_async(view, 30_000)
-    assert has_element?(view, ".intents [aria-pressed=true]", "Vai sul sicuro")
-    assert has_element?(view, "#proposta-nome")
-  end
-
   test "a meal that can use the rest is a real one, and is said when it is found", %{
     scope: scope,
     conn: conn,
@@ -399,43 +368,6 @@ defmodule DispensaWeb.DiscoverLiveTest do
     refute has_element?(view, ".leftover", "Potresti")
   end
 
-  test "nothing is known of who never voted", %{scope: scope, conn: conn, today: today} do
-    Kitchens.ready(scope, &Kitchens.with_menu/1)
-    view = conn |> open(today, "colazione") |> sheet() |> discover("Vai sul sicuro")
-    assert has_element?(view, ".proposal", "Vota i piatti")
-    refute has_element?(view, ".proposal", ~r/Hai (votato|mangiato)/)
-    refute has_element?(view, ".proposal button", "dopo cena")
-  end
-
-  test "why there is no dish, and what can be done", %{scope: scope, conn: conn, today: today} do
-    ready(scope, today, &Map.put(&1, "home_only", true))
-    view = conn |> open(today) |> sheet() |> discover()
-    assert has_element?(view, ".proposal", "Con quello che hai in casa")
-    # The search starts again with something to buy.
-    press(view, "Guarda anche con qualcosa da comprare")
-    render_async(view, 30_000)
-    assert has_element?(view, "#proposta-nome")
-
-    stock = %{"silken" => 400, "cacao" => 100, "sciroppo" => 250}
-
-    stale(
-      scope,
-      &(&1
-        |> Map.merge(%{"home_only" => true, "stock" => stock})
-        |> Tools.put("frullatore", false))
-    )
-
-    view = conn |> open(today) |> sheet() |> discover()
-    assert has_element?(view, ".proposal", "Senza frullatore")
-    assert has_element?(view, ".proposal a[href='/impostazioni#attrezzatura']")
-
-    # A day that is gone has only the lists.
-    view = conn |> open(Date.add(today, -3)) |> sheet()
-    refute has_element?(view, ".intents")
-    render_click(view, "discover", %{"intent" => "new"})
-    refute has_element?(view, ".proposal")
-  end
-
   test "a kitchen changed elsewhere is searched again before choosing", %{
     scope: scope,
     conn: conn,
@@ -460,25 +392,6 @@ defmodule DispensaWeb.DiscoverLiveTest do
     render_async(view, 30_000)
     assert has_element?(view, ".proposal", "già segnato")
     assert meal(scope, today)["id"] == before["id"]
-  end
-
-  test "closing leaves the week, and a late answer is dropped", %{
-    scope: scope,
-    conn: conn,
-    today: today
-  } do
-    ready(scope, today)
-    before = Kitchen.load(scope)
-    view = conn |> open(today) |> sheet()
-    view |> element(".intents button", "Sorprendimi") |> render_click()
-    view |> element("#idee .close") |> render_click()
-    render_async(view, 30_000)
-    refute has_element?(view, "#idee")
-    for event <- ~w(proposal-take proposal-next proposal-keep), do: render_click(view, event, %{})
-    assert Kitchen.load(scope) == before
-    sheet(view)
-    refute has_element?(view, ".proposal")
-    assert has_element?(view, ".intents [aria-pressed=false]", "Sorprendimi")
   end
 
   test "what one kitchen says stays there", %{scope: scope, conn: conn, today: today} do

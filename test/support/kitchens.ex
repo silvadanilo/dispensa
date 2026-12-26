@@ -115,6 +115,22 @@ defmodule Dispensa.Kitchens do
     Kitchen.meals(body, Kitchen.week_id(date))[key]
   end
 
+  @doc "The curated catalogue for tests of page interactions, with the archived products left out."
+  def curated_catalog do
+    snapshot = Discovery.current()
+    foods = Map.reject(snapshot.foods, fn {_, food} -> food["archive"] == true end)
+    fixture = %{snapshot | foods: foods, candidates: %{}}
+    owner = self()
+    Mimic.verify_on_exit!()
+
+    Mimic.stub(Discovery, :current, fn ->
+      send(owner, {:curated_catalog, self()})
+      fixture
+    end)
+
+    :ok
+  end
+
   @doc "The browser of the owner, already signed in."
   def sign_in do
     password = Application.fetch_env!(:dispensa, :password)

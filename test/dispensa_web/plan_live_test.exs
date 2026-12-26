@@ -1,19 +1,13 @@
 defmodule DispensaWeb.PlanLiveTest do
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
   import Phoenix.LiveViewTest
   import Phoenix.ConnTest
-  alias Dispensa.{Consultation, Kitchen, Kitchens, Plan, Repo}
-  alias DispensaWeb.Display
-  alias Ecto.Adapters.SQL.Sandbox
+  alias Dispensa.{Consultation, Kitchen, Kitchens, Plan}
   @endpoint DispensaWeb.Endpoint
 
-  setup do
-    owner = Sandbox.start_owner!(Repo, shared: true)
-    on_exit(fn -> Sandbox.stop_owner(owner) end)
-    %{conn: Kitchens.sign_in(), today: Display.today_in_rome()}
-  end
+  setup do: Kitchens.isolated_live()
 
-  defp body, do: Kitchen.load(:home).body
+  defp body(scope), do: Kitchen.load(scope).body
 
   defp open(conn, query \\ "") do
     {:ok, view, _} = live(conn, "/piano" <> query)
@@ -35,13 +29,14 @@ defmodule DispensaWeb.PlanLiveTest do
   }
 
   test "a plan by hand starts from a cautious estimate and is shown before it counts", %{
+    scope: scope,
     conn: conn
   } do
     view = open(conn)
     assert has_element?(view, "h1", "Il tuo piano, a mano")
     view |> form("#piano-form", fields()) |> render_submit()
     assert has_element?(view, "h1", "Ecco il piano")
-    assert body()["plan"] == nil
+    assert body(scope)["plan"] == nil
     view |> element("button[phx-click=back-to-form]") |> render_click()
     # What was typed is still there.
     assert has_element?(view, "#piano-form input[name=age][value='38']")
@@ -51,30 +46,36 @@ defmodule DispensaWeb.PlanLiveTest do
              view |> element("button[phx-click=accept]") |> render_click()
 
     {:ok, limits} = Plan.limits(Kitchens.fields())
-    assert body()["plan"]["kcal"] == limits["punto_di_partenza"]["kcal"]
-    assert body()["plan"]["source"] == "manuale"
+    assert body(scope)["plan"]["kcal"] == limits["punto_di_partenza"]["kcal"]
+    assert body(scope)["plan"]["source"] == "manuale"
     # No model was asked and no conversation was opened.
-    refute Consultation.load(:home).body["consent_on"]
+    refute Consultation.load(scope).body["consent_on"]
   end
 
-  test "people outside the estimate are sent to a professional, not given a number", %{conn: conn} do
+  test "people outside the estimate are sent to a professional, not given a number", %{
+    scope: scope,
+    conn: conn
+  } do
     for changes <- [%{"age" => 17}, %{"age" => 65}, %{"age" => "18,9"}, %{"weight" => 48}] do
       view = open(conn)
       view |> form("#piano-form", fields(changes)) |> render_submit()
       refute has_element?(view, "h1", "Ecco il piano")
       assert has_element?(view, "[data-toast=error]")
       render_click(view, "accept")
-      assert body()["plan"] == nil
+      assert body(scope)["plan"] == nil
     end
   end
 
-  defp caution do
-    talk = Consultation.load(:home)
+  defp caution(scope) do
+    talk = Consultation.load(scope)
     {:ok, _} = Consultation.save(talk, Map.put(talk.body, "caution", true))
   end
 
-  test "after a caution only the values agreed with a professional are left", %{conn: conn} do
-    caution()
+  test "after a caution only the values agreed with a professional are left", %{
+    scope: scope,
+    conn: conn
+  } do
+    caution(scope)
 
     for query <- ["", "?modifica=mano", "?modifica=concordati"] do
       view = open(conn, query)
@@ -88,26 +89,29 @@ defmodule DispensaWeb.PlanLiveTest do
     view = open(conn)
     view |> form("#piano-form", @agreed) |> render_submit()
     view |> element("button[phx-click=accept]") |> render_click()
-    assert body()["plan"]["source"] == "concordato"
+    assert body(scope)["plan"]["source"] == "concordato"
 
     view = open(conn)
     assert has_element?(view, "h1", "Il piano")
     refute has_element?(view, "a[href='/piano?modifica=mano']")
   end
 
-  test "an estimate on the screen is worth nothing after a caution", %{conn: conn} do
+  test "an estimate on the screen is worth nothing after a caution", %{scope: scope, conn: conn} do
     view = open(conn)
     view |> form("#piano-form", fields()) |> render_submit()
     assert has_element?(view, "h1", "Ecco il piano")
-    caution()
+    caution(scope)
     view |> element("button[phx-click=accept]") |> render_click()
-    assert body()["plan"] == nil
+    assert body(scope)["plan"] == nil
     assert has_element?(view, "h1", "Valori concordati")
     render_click(view, "accept")
-    assert body()["plan"] == nil
+    assert body(scope)["plan"] == nil
   end
 
-  test "values agreed elsewhere are used as they are, when they add up", %{conn: conn} do
+  test "values agreed elsewhere are used as they are, when they add up", %{
+    scope: scope,
+    conn: conn
+  } do
     view = open(conn, "?modifica=concordati")
 
     for {changes, message} <- [
@@ -125,11 +129,12 @@ defmodule DispensaWeb.PlanLiveTest do
     render_submit(view, "draft-plan", @agreed)
     assert has_element?(view, "h1", "Ecco il piano")
     view |> element("button[phx-click=accept]") |> render_click()
-    assert %{"kcal" => 2000, "protein" => 100, "source" => "concordato"} = body()["plan"]
-    assert body()["targets"]["fat"] == 66
+    assert %{"kcal" => 2000, "protein" => 100, "source" => "concordato"} = body(scope)["plan"]
+    assert body(scope)["targets"]["fat"] == 66
   end
 
   test "changing one habit keeps the rest of the plan and the meals already logged", %{
+    scope: scope,
     conn: conn,
     today: today
   } do
@@ -137,11 +142,11 @@ defmodule DispensaWeb.PlanLiveTest do
     week = Kitchen.week_id(today)
 
     Kitchens.ready(
-      :home,
+      scope,
       &(&1 |> Kitchens.with_menu() |> put_in(["weeks", week, "meals", key, "done"], true))
     )
 
-    before = body()
+    before = body(scope)
     view = open(conn)
     assert has_element?(view, "h1", "Il piano")
     assert render(view) =~ "Deciso con il consulente"
@@ -152,42 +157,43 @@ defmodule DispensaWeb.PlanLiveTest do
     |> render_submit()
 
     view |> element("button[phx-click=accept]") |> render_click()
-    assert body()["plan"]["weekday_times"]["dinner"] == "15"
-    assert body()["plan"]["stores"] == before["plan"]["stores"]
-    assert Kitchens.meal(body(), today, "lunch") == Kitchens.meal(before, today, "lunch")
+    assert body(scope)["plan"]["weekday_times"]["dinner"] == "15"
+    assert body(scope)["plan"]["stores"] == before["plan"]["stores"]
+    assert Kitchens.meal(body(scope), today, "lunch") == Kitchens.meal(before, today, "lunch")
 
     past = Kitchen.week_id(Date.add(today, -7))
-    assert Kitchen.meals(body(), past) == Kitchen.meals(before, past)
+    assert Kitchen.meals(body(scope), past) == Kitchen.meals(before, past)
     assert has_element?(open(conn), "section", "Piani precedenti")
   end
 
-  test "a plan is not saved over a change made elsewhere", %{conn: conn} do
-    Kitchens.ready()
+  test "a plan is not saved over a change made elsewhere", %{scope: scope, conn: conn} do
+    Kitchens.ready(scope)
     view = open(conn, "?modifica=mano")
     view |> form("#piano-form") |> render_submit()
-    doc = Kitchen.load(:home)
+    doc = Kitchen.load(scope)
     {:ok, other} = Kitchen.save(doc, put_in(doc.body, ["stock", "riso"], 100))
     view |> element("button[phx-click=accept]") |> render_click()
     assert render(view) =~ "altro dispositivo"
-    assert Kitchen.load(:home) == other
+    assert Kitchen.load(scope) == other
   end
 
   test "erasing personal data keeps the plan, the diary and the pantry", %{
+    scope: scope,
     conn: conn,
     today: today
   } do
-    Kitchens.ready(:home, fn body ->
+    Kitchens.ready(scope, fn body ->
       body
       |> Kitchens.with_menu()
       |> Map.put("stock", %{"riso" => 500})
       |> Map.put("progress", %{Date.to_iso8601(today) => %{"weight" => 78.4}})
     end)
 
-    before = body()
+    before = body(scope)
     view = open(conn)
     view |> element("button[phx-value-name=erase]") |> render_click()
     view |> element("#elimina button[phx-click=erase]") |> render_click()
-    now = body()
+    now = body(scope)
     refute now["profile"]
     refute now["progress"]
     assert now["plan"]["kcal"] == before["plan"]["kcal"]

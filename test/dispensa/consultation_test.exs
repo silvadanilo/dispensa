@@ -1,5 +1,5 @@
 defmodule Dispensa.ConsultationTest do
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true, group: :owner_ai
   import Dispensa.FakeAi
   alias Dispensa.{AiAccess, Consultation, Kitchen, Kitchens, Plan, Repo}
   alias Ecto.Adapters.SQL.Sandbox
@@ -8,7 +8,7 @@ defmodule Dispensa.ConsultationTest do
   @url "https://api.openai.com/v1/responses"
 
   setup do
-    owner = Sandbox.start_owner!(Repo, shared: true)
+    owner = Sandbox.start_owner!(Repo, shared: false)
     on_exit(fn -> Sandbox.stop_owner(owner) end)
     :ok
   end

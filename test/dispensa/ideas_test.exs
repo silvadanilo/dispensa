@@ -1,5 +1,5 @@
 defmodule Dispensa.IdeasTest do
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias Dispensa.{
     Bands,
@@ -211,9 +211,7 @@ defmodule Dispensa.IdeasTest do
   end
 
   test "an idea already on the table is the same one with other brands", ctx do
-    settings = Application.fetch_env!(:dispensa, Dispensa.Menu)
-    on_exit(fn -> Application.put_env(:dispensa, Dispensa.Menu, settings) end)
-    Application.put_env(:dispensa, Dispensa.Menu, [])
+    Dispensa.TestOptions.put(Dispensa.Menu, [])
 
     {ideas, _} = ideas(body(), ctx.foods)
     recipe = ideas["idea-polenta-lenticchie-funghi-trifolati"]
@@ -271,9 +269,7 @@ defmodule Dispensa.IdeasTest do
     body = body(%{"weekly_modes" => modes})
     week = %{"meals" => %{}, "modes" => %{}, "seed" => 1}
     body = put_in(body, ["weeks", @week], week)
-    settings = Application.fetch_env!(:dispensa, Dispensa.Menu)
-    on_exit(fn -> Application.put_env(:dispensa, Dispensa.Menu, settings) end)
-    Application.put_env(:dispensa, Dispensa.Menu, [])
+    Dispensa.TestOptions.put(Dispensa.Menu, [])
     body = Kitchen.fill_missing(body, @week, foods, ctx.recipes, @today)
 
     ideas =
@@ -451,10 +447,8 @@ defmodule Dispensa.IdeasTest do
 
   test "a week has some ideas, each of them once, and keeps its recipes", ctx do
     body = put_in(body(), ["weeks", @week], %{"meals" => %{}, "modes" => %{}, "seed" => 1})
-    settings = Application.fetch_env!(:dispensa, Dispensa.Menu)
-    on_exit(fn -> Application.put_env(:dispensa, Dispensa.Menu, settings) end)
     # The search of the app: the short one of the tests depends on chance.
-    Application.put_env(:dispensa, Dispensa.Menu, [])
+    Dispensa.TestOptions.put(Dispensa.Menu, [])
 
     body = Kitchen.fill_missing(body, @week, ctx.foods, ctx.recipes, @today)
 

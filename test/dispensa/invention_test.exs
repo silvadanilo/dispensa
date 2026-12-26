@@ -1,5 +1,5 @@
 defmodule Dispensa.InventionTest do
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true, group: :owner_ai
   import Dispensa.FakeAi
 
   alias Dispensa.{
@@ -21,7 +21,7 @@ defmodule Dispensa.InventionTest do
   @url "https://api.openai.com/v1/responses"
 
   setup do
-    owner = Sandbox.start_owner!(Repo, shared: true)
+    owner = Sandbox.start_owner!(Repo, shared: false)
     on_exit(fn -> Sandbox.stop_owner(owner) end)
     :ok
   end
@@ -417,9 +417,7 @@ defmodule Dispensa.InventionTest do
     {:ok, chat} = Invention.reply(:home, asked(), meal)
     # Exercise the production search budget. The shortened test search
     # can stop before it resolves the competition between favourite meals.
-    settings = Application.fetch_env!(:dispensa, Dispensa.Menu)
-    on_exit(fn -> Application.put_env(:dispensa, Dispensa.Menu, settings) end)
-    Application.put_env(:dispensa, Dispensa.Menu, [])
+    Dispensa.TestOptions.put(Dispensa.Menu, [])
 
     dish = Map.put(hd(last(chat)["dishes"]), "id", "my-golosa")
     chosen = Invention.remember(meal.body, dish)
@@ -665,9 +663,7 @@ defmodule Dispensa.InventionTest do
   end
 
   test "an invented breakfast comes back in the menus at breakfast only, once a week" do
-    settings = Application.fetch_env!(:dispensa, Dispensa.Menu)
-    on_exit(fn -> Application.put_env(:dispensa, Dispensa.Menu, settings) end)
-    Application.put_env(:dispensa, Dispensa.Menu, steps: 15_000)
+    Dispensa.TestOptions.put(Dispensa.Menu, steps: 15_000)
     week = "2027-01-11"
 
     for {slot, style} <- [{"breakfast", "dolce"}, {"snack", "goloso"}] do
@@ -809,9 +805,7 @@ defmodule Dispensa.InventionTest do
   end
 
   test "a saved dish of the generator is never twice in a week of menus" do
-    settings = Application.fetch_env!(:dispensa, Dispensa.Menu)
-    on_exit(fn -> Application.put_env(:dispensa, Dispensa.Menu, settings) end)
-    Application.put_env(:dispensa, Dispensa.Menu, steps: 15_000)
+    Dispensa.TestOptions.put(Dispensa.Menu, steps: 15_000)
     week = "2027-01-11"
 
     for slot <- ~w(dinner snack) do
@@ -837,9 +831,7 @@ defmodule Dispensa.InventionTest do
   end
 
   test "a cream comes back in the week with a blender and enough time, once" do
-    settings = Application.fetch_env!(:dispensa, Dispensa.Menu)
-    on_exit(fn -> Application.put_env(:dispensa, Dispensa.Menu, settings) end)
-    Application.put_env(:dispensa, Dispensa.Menu, steps: 15_000)
+    Dispensa.TestOptions.put(Dispensa.Menu, steps: 15_000)
     week = "2027-01-11"
     monday = ~D[2027-01-11]
     recipes = Kitchen.catalog("recipes")
@@ -881,9 +873,7 @@ defmodule Dispensa.InventionTest do
   end
 
   test "a saved idea is not three dinners of a week" do
-    settings = Application.fetch_env!(:dispensa, Dispensa.Menu)
-    on_exit(fn -> Application.put_env(:dispensa, Dispensa.Menu, settings) end)
-    Application.put_env(:dispensa, Dispensa.Menu, steps: 15_000)
+    Dispensa.TestOptions.put(Dispensa.Menu, steps: 15_000)
     {week, monday} = {"2027-01-11", ~D[2027-01-11]}
     recipes = Kitchen.catalog("recipes")
     meal = meal(%{"stock" => %{}}, "dinner")

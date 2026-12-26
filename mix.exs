@@ -48,7 +48,8 @@ defmodule Dispensa.MixProject do
       {:bandit, "~> 1.6"},
       {:mint, "~> 1.12"},
       {:oban, "~> 2.19"},
-      {:lazy_html, ">= 0.1.0", only: :test}
+      {:lazy_html, ">= 0.1.0", only: :test},
+      {:mimic, "~> 2.3.1", only: :test}
     ]
   end
 end

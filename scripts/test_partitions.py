@@ -15,10 +15,16 @@ def test_files():
     return sorted(path.relative_to(ROOT).as_posix() for path in (ROOT / "test").rglob("*_test.exs"))
 
 
-def asynchronous(path):
-    # Files with mixed modules or an implicit async setting count as synchronous.
+def category(path):
+    # A file is the unit of assignment, even when it contains several modules.
     cases = re.findall(r"^\s*use ExUnit\.Case\b[^\n]*", (ROOT / path).read_text(), re.M)
-    return bool(cases) and all(re.search(r"\basync:\s*true\b", case) for case in cases)
+    if not cases or not all(re.search(r"\basync:\s*true\b", case) for case in cases):
+        return (0, "sync")
+    names = {next(iter(re.findall(r"\bgroup:\s*:([a-zA-Z0-9_]+)", case)), None) for case in cases}
+    if len(names) != 1:
+        return (0, "sync")
+    name = names.pop()
+    return (1, name) if name else (2, "async")
 
 
 def partitions(files, timings, count):
@@ -26,15 +32,18 @@ def partitions(files, timings, count):
     total_weights = [0.0] * count
     weights = {path: max(0.05, timings.get(path, 1.0)) for path in files}
 
-    # Async modules overlap on a runner. Balance them independently from the
-    # synchronous modules, whose elapsed times are largely additive.
-    sync = [path for path in files if not asynchronous(path)]
-    async_files = [path for path in files if path not in sync]
+    # Sync modules and members of the same ExUnit group have additive costs.
+    # Balance those first, then use unrestricted asynchronous modules to
+    # equalize the total estimated work across runners.
+    categories = {}
+    for path in files:
+        categories.setdefault(category(path), []).append(path)
 
-    for category in (sync, async_files):
+    for key in sorted(categories):
         category_weights = [0.0] * count
-        for path in sorted(category, key=lambda path: (-weights[path], path)):
-            index = min(range(count), key=lambda i: (category_weights[i], total_weights[i], i))
+        primary_weights = total_weights if key == (2, "async") else category_weights
+        for path in sorted(categories[key], key=lambda path: (-weights[path], path)):
+            index = min(range(count), key=lambda i: (primary_weights[i], total_weights[i], i))
             groups[index].append(path)
             category_weights[index] += weights[path]
             total_weights[index] += weights[path]

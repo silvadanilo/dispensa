@@ -1,5 +1,5 @@
 defmodule Dispensa.SchemesTest do
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias Dispensa.{Bands, Barcode, Functions, Ideas, Kitchen, Kitchens, Pairings}
   alias Dispensa.{Planner, Schemes, Times}

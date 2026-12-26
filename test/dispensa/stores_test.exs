@@ -1,5 +1,5 @@
 defmodule Dispensa.StoresTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case, async: true, group: :owner_ai
   alias Dispensa.{Kitchen, Planner, Repo, Stores, Times}
   alias Ecto.Adapters.SQL.Sandbox
 
