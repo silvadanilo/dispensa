@@ -148,7 +148,7 @@ defmodule Dispensa.RulesMenuTest do
   test "the minutes a plate really took keep it out of a shorter meal", ctx do
     %{foods: foods, recipes: recipes} = ctx
     # A dish voted 5 does not come back in every draw: with this one it does.
-    seed = 1
+    seed = 2
     body = composed(kitchen(), foods, recipes, seed)
 
     # A plate put together by the search, for a lunch with little time.

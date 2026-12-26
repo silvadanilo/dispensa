@@ -488,7 +488,11 @@ defmodule Dispensa.DynamicRecipes.Components do
       taste: 2,
       cuisine: :mediterranean,
       prep:
-        "Versa i funghi già conditi ancora surgelati in padella e cuocili completamente secondo la confezione."
+        "Versa i funghi già conditi ancora surgelati in padella e cuocili completamente secondo la confezione.",
+      by_label: %{
+        "funghi trifolati" =>
+          "Sgocciola i funghi trifolati dal condimento in eccesso e scaldali in padella."
+      }
     },
 
     # Soups and ready meals

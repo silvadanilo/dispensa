@@ -26,6 +26,17 @@ defmodule Dispensa.FreshMenuTest do
 
     assert "fr-avocado" in found
     assert length(found) >= 2
+
+    # What is sold ready or frozen takes turns too, a kind at a time.
+    packed = ~w(ready_vegetable frozen_vegetable frozen_spinach frozen_mushrooms green_beans
+                artichokes)a
+
+    kinds =
+      for week <- weeks, id <- week, i = Bands.info(c.foods[id]), i.role in packed, uniq: true do
+        i.family
+      end
+
+    assert length(kinds) >= 9, inspect(kinds)
   end
 
   test "avocado toast is a sweet breakfast with a banana, a savoury one with tomatoes", c do

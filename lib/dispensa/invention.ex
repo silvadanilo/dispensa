@@ -755,11 +755,25 @@ defmodule Dispensa.Invention do
   defp share(info, slot) when slot in @main, do: {info.band, @share[info.band]}
   defp share(info, _), do: Light.group(info)
 
-  # All the fresh vegetables of the month, which nobody finds in a hurry. Then one
-  # product for each family before a second one, one for each kind before a brand.
+  # All the fresh vegetables of the month, which nobody finds in a hurry: the loose
+  # ones, or one bag of those that are only sold packed. Then one product for each
+  # family before a second one, one for each kind before a brand.
   defp varied(products, turn) do
     {fresh, others} =
       Enum.split_with(products, fn {_, food, info, _} -> Greens.kind(food, info) == :fresh end)
+
+    {loose, bags} = Enum.split_with(fresh, fn {_, food, info, _} -> Season.loose?(food, info) end)
+    family = fn {_, _, info, _} -> info.family end
+    known = MapSet.new(loose, family)
+
+    only =
+      bags
+      |> Enum.reject(&(family.(&1) in known))
+      |> Enum.sort_by(fn {id, food, _, _} -> {food["estimated"] == true, turn.(id)} end)
+      |> Enum.uniq_by(family)
+
+    fresh = loose ++ only
+    others = (bags -- only) ++ others
 
     others =
       others

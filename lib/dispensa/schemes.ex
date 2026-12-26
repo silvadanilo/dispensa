@@ -73,11 +73,19 @@ defmodule Dispensa.Schemes do
 
   # nil when nothing can take one of the places.
   defp open_places(slots, chosen, table) do
+    found =
+      for slot <- slots,
+          do: {slot["slot"], Enum.filter(kinds(slot), &together?(&1, chosen, table))}
+
+    # What is the only choice of its place decides the alternatives of the others:
+    # beside lettuce the grain is not rice.
+    only = for {slot, [kind]} <- found, do: {slot, kind}
+
     items =
-      for slot <- slots do
-        case Enum.filter(kinds(slot), &together?(&1, chosen, table)) do
+      for {slot, kinds} <- found do
+        case Enum.filter(kinds, &together?(&1, List.keydelete(only, slot, 0), table)) do
           [] -> nil
-          kinds -> item(slot["slot"], kinds)
+          kinds -> item(slot, kinds)
         end
       end
 
