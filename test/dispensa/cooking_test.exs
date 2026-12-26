@@ -42,12 +42,18 @@ defmodule Dispensa.CookingTest do
         assert r["minutes"] > 0 and r["total"] >= r["minutes"]
         assert length(r["steps"]) >= 2
 
-        if family in @cook or (family in new and r["minutes"] > 5) do
-          assert r["mode"] == "cook"
-          assert r["minutes"] > 5
-          assert r["total"] > r["minutes"]
-        else
-          assert r["minutes"] <= 5
+        cond do
+          family == "legumi-agrumi" ->
+            assert r["mode"] == "express"
+            assert r["total"] == r["minutes"]
+
+          family in @cook or (family in new and r["minutes"] > 5) ->
+            assert r["mode"] == "cook"
+            assert r["minutes"] > 5
+            assert r["total"] > r["minutes"]
+
+          true ->
+            assert r["minutes"] <= 5
         end
 
         for ratio <- [{0.6, 0.03}, {1.0, 0.06}, {1.65, 0.08}],

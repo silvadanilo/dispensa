@@ -65,7 +65,7 @@ defmodule Dispensa.MenuFormsTest do
 
       case role do
         :ketchup ->
-          assert r["template"] == "bun-burger"
+          assert r["template"] in ["bun-burger", "burger-cipolle-croccanti"]
           assert steps =~ "ketchup" and steps =~ "burger"
 
         :dry_soup ->
@@ -765,6 +765,34 @@ defmodule Dispensa.MenuFormsTest do
       assert Enum.join(r["steps"], " ") =~ wording
       assert Planner.suggestible?(r, c.foods)
     end
+  end
+
+  test "verified food forms and translated names produce real meals", c do
+    for {id, role, slot, range} <- [
+          {"cf-3560070582730", :cereal, "breakfast", 25..95},
+          {"cf-8000121800024", :sweetener_blend, "breakfast", 1..5},
+          {"cf-8021581110492", :cakes, "snack", 10..75},
+          {"cf-8033971233230", :crackers, "snack", 10..70},
+          {"off-0202017353074", :crispy_onion, "dinner", 3..15},
+          {"off-8001010078074", :glaze, "dinner", 3..20},
+          {"off-8002330008895", :puree, "snack", 40..150},
+          {"off-8003170017030", :citrus_pulp, "dinner", 3..20},
+          {"off-8005110004018", :ready_soup, "dinner", 130..620},
+          {"off-8008705009108", :roasted_pulses, "snack", 10..60},
+          {"off-8024985010528", :puree, "snack", 40..150}
+        ] do
+      assert %{eligible: true, role: ^role} = Bands.info(c.foods[id])
+      assert [idea | _] = offers(c, id, slot), id
+      r = idea.recipe
+      items = Kitchen.items(idea.meal, %{r["id"] => r})
+      assert round(items[id]) in range, id
+      assert Planner.suggestible?(r, c.foods)
+    end
+
+    assert c.foods["off-8003170017030"]["pack"] == nil
+    assert c.foods["off-8003170017030"]["sale_pack"] == 500
+    assert c.foods["off-8003170017030"]["weight_basis"] == "pulp"
+    assert Dispensa.Invention.Checks.portion(c.foods["cf-8000121800024"]) == %{massimo: 5}
   end
 
   test "retailer supplements require labelled quantities and preserve limits", c do

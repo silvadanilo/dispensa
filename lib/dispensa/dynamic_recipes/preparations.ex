@@ -150,6 +150,13 @@ defmodule Dispensa.DynamicRecipes.Preparations do
        "Cuoci il burger su entrambi i lati come indicato sulla confezione. Lava il pomodoro e affettalo.",
        "Apri il panino, tosta i lati tagliati e farcisci con burger, pomodoro e ketchup."
      ]},
+    {"burger-cipolle-croccanti", 10, 20,
+     [bun: 85, patty: 110, tomato: 90, ketchup: 12, crispy_onion: 8],
+     "Burger vegetale con pomodoro e cipolle croccanti",
+     [
+       "Cuoci il burger su entrambi i lati come indicato sulla confezione. Se il pomodoro è fresco lavalo e affettalo, altrimenti scaldalo e scolalo.",
+       "Tosta il panino aperto. Farcisci con il burger, il pomodoro, il ketchup e le cipolle fritte croccanti aggiunte alla fine."
+     ]},
     {"bun-tofu", 10, 20, [bun: 85, tofu: 130, tomato: 80, mustard: 10, oil: 5],
      "Panino con tofu dorato alla senape",
      [
@@ -307,7 +314,7 @@ defmodule Dispensa.DynamicRecipes.Preparations do
         minutes: minutes,
         total: total,
         slots: ~w(lunch dinner),
-        mode: if(minutes <= 5, do: "express", else: "cook"),
+        mode: if(minutes <= 5 or id == "legumi-agrumi", do: "express", else: "cook"),
         directions: {title, steps}
       }
     end

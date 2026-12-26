@@ -82,7 +82,7 @@ Le 23 righe originarie sulla destinazione e le sei sulla resa restano da decider
 
 Il controllo puntuale ha riguardato anche 89 schede precedenti interessate dalle regole gastronomiche. Tutte le 86 che avevano già un pasto lo conservano. Il pane guttiau 0020926000588 e l’olio 8002470029941 ne acquistano uno. Sommando la verifica precedente e quelle mirate si passa da 14.086 su 16.171 a 14.177 su 16.273. La prova misura una sostituzione possibile con spesa e tempo libero, non la frequenza in una settimana. I conteggi non comprendono modifiche concorrenti su master.
 
-Il [CSV delle 2.096 esclusioni attuali](catalogo-da-rivedere.csv) conserva la colonna U per i commenti. Le 705 candidature SpesaVeg ancora senza scheda sono un insieme distinto. Una parte può riferirsi a prodotti già censiti con un altro identificativo.
+La rilevazione aveva 2.096 esclusioni. Il [CSV delle esclusioni](catalogo-da-rivedere.csv) segue il perimetro più recente e conserva la colonna U per i commenti. Le 705 candidature SpesaVeg ancora senza scheda sono un insieme distinto. Una parte può riferirsi a prodotti già censiti con un altro identificativo.
 
 ### Prova delle settimane
 
@@ -472,3 +472,50 @@ Cinque ulteriori esclusioni sono state recuperate il 26 dicembre 2026, portando 
 La prova delle castagne prevede 95 g di parte edibile da lessare con frutta a guscio, quella della cipolla 44 g nel ragù. Lime e limone usano rispettivamente 15 e 14 g di polpa fresca nella stessa insalata di legumi agli agrumi. La polpa di agrume viene pesata insieme al succo rilasciato, conservando la base nutrizionale CREA o USDA. Il tempo previsto per le castagne include 25–35 minuti di lessatura.
 
 Tutte le cinque prove di sostituzione sono riuscite e la verifica dell’intero catalogo ha riscontrato soltanto i cinque nuovi ruoli, senza perdite di idoneità.
+
+## Decimo riesame del catalogo
+
+Il 26 dicembre 2026 la ricerca delle denominazioni di vendita e l’estensione delle regole di classificazione hanno recuperato altre 13 schede, 11 con prova limitata allo stesso supermercato. Per le [gallette Matt](https://www.matt.it/collections/offerte/products/le-mais-protein) il produttore conferma il codice e la composizione. Il [catalogo Carrefour](https://static.carrefour.fr/static/cfr/Carte-Carrefour/5-pourcent/2013/05_mai/mai_juin_market.pdf) identifica i cereali Stylesse ai frutti rossi come petali di riso e frumento; [Figulì](https://shop.figuli.it/products/nello-snack-bio-70g) identifica lo snack di piselli e lenticchie. [Eridania](https://eridania.it/prodotti/tropical/tropical-e-stevia/) conferma il potere dolcificante doppio, con dose di riferimento intorno a 2,5 g. Il motore dosa la miscela in grammi come ingrediente di un porridge senza assumere la proporzione di altri dolcificanti.
+
+Il [produttore della pappa al pomodoro](https://mutti-parma.com/it/i-nostri-prodotti/pappa-al-pomodoro/) indica che è una zuppa pronta da scaldare. Le puree [Frullà](https://www.frutta-frullata.com/prodotto/frulla-bio-mela-cocco-ananas/) e [CheJoy](https://www.mammachetest.com/allattamento-e-pappa/alimentari/biscotti-e-merende/chejoy-frutta-frullata/) recuperano la denominazione a partire dalla forma della linea e dagli ingredienti specifici delle varianti. La crema di balsamico in francese e le cipolle fritte in inglese sono riconosciute dalla combinazione di nome e ingredienti. Tre schede di limoni interi hanno ora una preparazione con polpa edibile.
+
+| Prodotto | Supermercato | Pasto verificato | Dose |
+| --- | --- | --- | ---: |
+| Matt gallette lenticchie e mais | Carrefour | Gallette con crema dolce e banana | 26 g |
+| Eridania Tropical e Stevia | Carrefour | Porridge alla frutta | 3 g |
+| Cipolle fritte croccanti | Lidl | Burger vegetale con pomodoro e cipolle croccanti | 9 g |
+| Pappa al pomodoro Mutti | Bennet | Pappa al pomodoro con pane integrale e hummus | 366 g |
+| Legumi-to-go | Coop | Legumi tostati e banana | 35 g |
+
+### Bilancio dei sei passaggi
+
+| Gruppo | Schede | Prima | Dopo | Recuperate |
+| --- | ---: | ---: | ---: | ---: |
+| Lotto Carrefour | 2.587 | 2.387 | 2.502 | 115 |
+| Lotto OFF nuovo | 4.839 | 4.523 | 4.573 | 50 |
+| Catalogo precedente, incluso fresco di master | 13.645 | 11.558 | 11.669 | 111 |
+| Totale sul perimetro integrato | 21.071 | 18.468 | 18.744 | 276 |
+| Con supermercato associato | 8.382 | 7.849 | 8.092 | 243 |
+
+Prima dell’integrazione le schede erano 21.050, di cui 18.451 utilizzabili. Le 17 nuove voci già utilizzabili introdotte da master sono conteggiate nel perimetro iniziale integrato. I recuperi ed effettive prove di pasto effettuati dal quinto al decimo riesame rappresentano il 10,60% delle 2.603 esclusioni iniziali e il 45,59% delle 533 esclusioni con supermercato associato. Tutti i 243 prodotti del secondo gruppo hanno prodotto un pasto con la sola catena associata abilitata.
+
+Restano 2.327 schede escluse, fra cui 290 con supermercato associato. Fra queste, 72 hanno un riferimento alcolico (18 anche con problemi nutrizionali), 49 una funzione gastronomica da definire, 46 uno stato o una resa incerti, 33 un condimento da caratterizzare, 31 una bevanda da identificare, 23 una formula mancante e 12 una base o tecnica incerta. I restanti 24 casi comprendono problemi di composizione, tabella, ingredienti, dosaggio e destinazione d’uso. Il CSV individuale include le cause sovrapposte e le possibili soluzioni.
+
+### Prova finale dei dieci prodotti di riferimento
+
+| Prodotto | EAN | Pasto verificato | Dose |
+| --- | --- | --- | ---: |
+| Tofu Vemondo | `0520000295676` | Tofu dorato con zucca calda e pane tostato | 150 g |
+| Piadina integrale Prix | `8032974016123` | Piadina con ragù di legumi | 100 g |
+| Zuppa farro e legumi Coop | `8001120931580` | Zuppa con crostini dorati | 95 g |
+| Gnocchi Carrefour | `8012666059683` | Gnocchi con lenticchie e cavolo nero | 190 g |
+| Olive taggiasche Il Viaggiator Goloso | `8000633054588` | Cotolette vegetali con piselli con olive come condimento | 25 g |
+| Cioccolato fondente Penny | `4388860692440` | Frutta fresca e cioccolato | 18 g |
+| Patatine pepe e lime Snack Day | `4056489230915` | Edamame e snack croccante | 25 g |
+| Ketchup Le Gusto | `4061459516852` | Burger vegetale con pomodoro e cipolle croccanti | 14 g |
+| Succo e polpa di pesca Solevita | `20068714` | Succo di frutta e frutta a guscio | 180 ml |
+| Burger Buns Prime Burger | `20836573` | Burger vegetale con pomodoro e cipolle croccanti | 85 g |
+
+Le otto simulazioni definitive hanno prodotto 224 pasti, con 12–14 piatti principali diversi su 14, scostamento energetico settimanale fra 0,0% e 1,4%, massimo giornaliero del 4,0% e minimo delle proteine giornaliere pari all’87% dell’obiettivo. I due profili nutrizionali, il vincolo al solo Lidl e i 15 minuti per pasto sono stati verificati con due semi ciascuno.
+
+La suite finale sul branch integrato comprende 1.371 test Elixir, con 604 e 767 test nelle due partizioni, zero errori dopo la correzione delle regressioni sulle denominazioni, sui tempi di assemblaggio e sulle nuove ricette burger. Sono passati anche tutti i 15 test Python con fixture locali, il controllo `mix format --check-formatted`, la verifica dei dieci prodotti e le 18 prove dei due passaggi finali (12 anche a catena vincolante). Il registro versionato [delle 2.327 esclusioni](catalogo-da-rivedere.csv) include ora l'intero perimetro di 21.071 schede e mantiene la colonna U. Nessuna valutazione Qwen o chiamata OpenAI a pagamento.

@@ -51,6 +51,9 @@ defmodule Dispensa.FoodProfile do
   @dry ~w(lasagne cannelloni soak_soup dry_soup risotto cornmeal dry_beans dry_grain pasta rice dry_lentils split_lentils dry_split_pulses)a
   @snacks %{
     sugar: 5,
+    sweetener_blend: 3,
+    crispy_onion: 8,
+    roasted_pulses: 30,
     baking_yeast: 1,
     baking_starter: 4,
     rice_paper: 40,

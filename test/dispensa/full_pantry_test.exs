@@ -85,7 +85,13 @@ defmodule Dispensa.FullPantryTest do
     for {_, r} <- full do
       assert Planner.suggestible?(r, foods)
       assert r["minutes"] > 0 and r["minutes"] <= r["total"]
-      assert r["mode"] == "cook" or r["minutes"] <= 5
+
+      case r["mode"] do
+        "instant" -> assert r["minutes"] <= 5
+        "express" -> assert r["minutes"] <= 5 or r["total"] <= 15
+        "cook" -> :ok
+      end
+
       assert map_size(r["items"]) >= 2
       assert Enum.all?(r["steps"], &(is_binary(&1) and String.length(&1) > 10))
       steps = Enum.join(r["steps"], " ")

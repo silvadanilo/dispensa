@@ -91,6 +91,9 @@ defmodule Dispensa.MenuForms do
           Packs.piece(f) != nil ->
         Map.put(f, "whole_pieces", true)
 
+      role == :citrus_pulp and f["weight_basis"] != "pulp" ->
+        Map.merge(f, %{"weight_basis" => "pulp", "pack" => nil, "sale_pack" => f["pack"]})
+
       role in [:nuts, :fruit, :dried_fruit] and f["weight_basis"] != "as_sold" and
           f["name"] =~
             ~r/in guscio|con guscio|datter|dates|banana|ananas|mango|melagrana|kiwi|mandarin/iu ->
@@ -286,6 +289,35 @@ defmodule Dispensa.MenuForms do
 
       f["pure_water"] == true ->
         [water: "acqua minerale"]
+
+      f["unit"] == "g" and f["kcal"] >= 300 and
+        n =~ ~r/\b(?:cipolle fritte croccanti|crispy (?:fried|friend) onions)\b/u and
+        t =~ ~r/^cipoll[ae]|^onions/ and t =~ ~r/olio|oil/ ->
+        [crispy_onion: "cipolle croccanti"]
+
+      f["unit"] == "g" and f["kcal"] >= 300 and n =~ ~r/\bstevia\b/u and
+        t =~ ~r/^zucchero di canna\b/u and t =~ ~r/glicosidi steviolici.*0[,.]5\s*%/u ->
+        [sweetener_blend: "zucchero e stevia"]
+
+      f["unit"] == "g" and f["kcal"] < 50 and n =~ ~r/^limon[ei]\b/u and
+          t =~ ~r/^limon[ei][. ]*$/u ->
+        [citrus_pulp: "limone"]
+
+      f["unit"] == "g" and f["kcal"] < 150 and n =~ ~r/\bpappa al pomodoro\b/u and
+        t =~ ~r/^acqua/u and t =~ ~r/passata di pomodoro/u and t =~ ~r/crostini|pane/u ->
+        [ready_soup: "pappa al pomodoro"]
+
+      f["unit"] == "g" and f["kcal"] >= 300 and t =~ ~r/^legumi tostati\b/u and
+        t =~ ~r/piselli.*ceci|ceci.*piselli/u and n =~ ~r/legumi.to.go|snack/u ->
+        [roasted_pulses: "legumi tostati"]
+
+      f["unit"] == "g" and f["kcal"] >= 250 and n =~ ~r/snack.*(?:pisell|lenticch)/u and
+        t =~ ~r/^piselli.*lenticchie/u and f["fat"] < 10 ->
+        [crackers: "snack di legumi"]
+
+      f["unit"] == "g" and n =~ ~r/cr[eèé]me.*vinaigre balsamique/u and
+        t =~ ~r/vinaigre de vin/u and t =~ ~r/amidon|gomme xanthane/u ->
+        [glaze: "crema di balsamico"]
 
       polyol_candy?(f) ->
         [candy: "caramelle senza zucchero"]

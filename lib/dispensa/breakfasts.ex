@@ -20,6 +20,7 @@ defmodule Dispensa.Breakfasts do
     baking_flour: {[:flour], 2},
     erythritol: {[:erythritol], 1},
     sugar: {[:sugar], 1},
+    sweetener_blend: {[:sweetener_blend], 1},
     baking_yeast: {[:baking_yeast], 1},
     baking_starter: {[:baking_starter], 1},
     cinnamon: {[:cinnamon], 1},
@@ -75,7 +76,7 @@ defmodule Dispensa.Breakfasts do
     tomato: {~w(tomato)a, 1},
     crudites: {~w(carrot tomato)a, 2},
     beans: {~w(edamame lupini)a, 2},
-    crunchy: {~w(roasted_chickpeas roasted_broad_beans roasted_soy)a, 2},
+    crunchy: {~w(roasted_chickpeas roasted_broad_beans roasted_soy roasted_pulses)a, 2},
     dried: {~w(dates dried_fruit)a, 2},
     chocolate: {~w(chocolate)a, 1},
     powder: {~w(protein_powder)a, 1},
@@ -92,6 +93,8 @@ defmodule Dispensa.Breakfasts do
   # Grams or millilitres for an adult who eats about 2,400 kcal a day.
   @patterns [
     {"breakfast", "porridge-zucchero", 10, oats: 45, drink: 220, fruit: 100, sugar: 5, nuts: 12},
+    {"breakfast", "porridge-dolcificante", 10,
+     oats: 45, drink: 220, fruit: 100, sweetener_blend: 3, nuts: 12},
     {"breakfast", "pane-lievitato", 110,
      baking_flour: 75, baking_yeast: 1, sugar: 2, oil: 5, hummus: 50, tomato: 100},
     {"breakfast", "pane-pasta-madre", 140,
@@ -744,6 +747,14 @@ defmodule Dispensa.Breakfasts do
 
   defp word(:fruit, label), do: String.replace_suffix(label, " freschi", "")
   defp word(_, label), do: label
+
+  defp write("porridge-dolcificante", p) do
+    {"Porridge alla frutta con #{p.sweetener_blend}",
+     [
+       "Cuoci i fiocchi di avena nella #{p.drink} a fuoco dolce, mescolando.",
+       "Sciogli la dose del dolcificante, seguendo la proporzione indicata sulla confezione. Prepara la frutta, uniscila al porridge e completa con la frutta a guscio."
+     ]}
+  end
 
   defp write("porridge-zucchero", p) do
     {"Porridge alla frutta con #{p.sugar}",

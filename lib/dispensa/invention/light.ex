@@ -26,12 +26,13 @@ defmodule Dispensa.Invention.Light do
       {12, ~w(puree dates dried_fruit crunchy_fruit chestnuts raw_chestnuts coconut stew_fruit)a},
     spreads: {12, ~w(peanut nut_spread sweet_spread powder)a},
     sweeteners:
-      {14, ~w(jam compote maple cocoa chocolate sugar erythritol bake_sweet syrup cinnamon)a},
+      {14,
+       ~w(jam compote maple cocoa chocolate sugar sweetener_blend erythritol bake_sweet syrup cinnamon)a},
     nuts: {14, ~w(nuts cashews pistachios trail_mix savory_nuts)a},
     protein: {8, ~w(protein_powder crispies)a},
     savoury:
       {22, ~w(hummus savory_spread avocado tomato carrot edamame lupini slices chickpea_flour
-          roasted_chickpeas roasted_broad_beans roasted_soy chips)a},
+          roasted_chickpeas roasted_broad_beans roasted_soy roasted_pulses chips)a},
     treats: {12, ~w(cookies biscuit bar pastry ice_cream candy)a}
   }
   @group for {group, {share, roles}} <- @groups,
