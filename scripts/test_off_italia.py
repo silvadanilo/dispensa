@@ -1,11 +1,29 @@
 """Run in the DuckDB environment of off_italia.py."""
 import unittest
 from off_italia import normalize
-from select_off import storage, concern
+from select_off import storage, concern, label_concern
+from off_retail import nutrition
 from report_off import safe
 
 
 class ImportTest(unittest.TestCase):
+    def test_retail_table_needs_one_explicit_basis_and_complete_macros(self):
+        table = [["", "per 100 g", "per porzione"], ["Energia", "418 kJ / 100 kcal", "20 kcal"],
+                 ["Grassi", "0 g"], ["Carboidrati", "22,5 g"], ["Proteine", "2 g"]]
+        unit, values = nutrition([table])
+        self.assertEqual(unit, "g")
+        self.assertEqual(values["fat_100g"], 0)
+        self.assertEqual(values["carbohydrates_100g"], 22.5)
+        self.assertNotIn("salt_100g", values)
+        self.assertIsNone(nutrition([table, table]))
+        self.assertIsNone(nutrition([table[:-1]]))
+        table[0][1] = "100 g preparati"
+        self.assertIsNone(nutrition([table]))
+
+    def test_ingredient_in_the_name_does_not_prove_the_form(self):
+        for name, role in [("Snack di ceci", "pasta"), ("Salsa per cous cous", "warm_grain")]:
+            self.assertTrue(label_concern(dict(name=name, roles=[[role]])))
+
     def row(self):
         return dict(
             lang="fr", product_name=[dict(lang="fr", text="Farina")],

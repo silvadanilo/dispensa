@@ -78,13 +78,32 @@ def concern(f):
             return "forma o destinazione da verificare"
 
 
-def select(source, output, ids):
+def label_concern(food):
+    role = food["roles"][0][0]
+    name = food["name"].casefold()
+    if role in {"flakes", "crackers", "batter", "pastry"} and food["kcal"] < 240:
+        return "verificare la base della tabella, secca o preparata"
+    if (role == "pasta" and "snack" in name
+            or role == "pickled" and "cremos" in name
+            or role == "warm_grain" and re.match("sauce|salsa|sugo", name)
+            or role == "chocolate" and "con gocce" in name
+            or role == "oven_potatoes" and "fagiolini" in name
+            or role == "stew_fruit" and not food["ingredients"]):
+        return "verificare la forma e la preparazione"
+
+
+def select(source, output, ids, mode=None):
+    if mode not in (None, "--labels"):
+        raise ValueError(mode)
     with open(source) as stream:
         foods = []
         for row in map(json.loads, stream):
             if "food" in row:
                 food = row["food"]
-                food.update(storage(food, row["categories"]))
+                if mode and label_concern(food):
+                    continue
+                if "storage" not in food:
+                    food.update(storage(food, row["categories"]))
                 foods.append(food)
     counts = collections.Counter(f["barcode"].lstrip("0") for f in foods)
     accepted = [f for f in foods if counts[f["barcode"].lstrip("0")] == 1 and not concern(f)]

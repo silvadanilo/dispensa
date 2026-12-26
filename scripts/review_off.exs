@@ -1,13 +1,14 @@
 defmodule ReviewOff do
   alias Dispensa.{Barcode, Catalog}
-  alias Dispensa.Discovery.{ArchivePhotos, ArchiveRecovery, PublicProduct}
+  alias Dispensa.Discovery.{ArchivePhotos, ArchiveRecovery, OffProof, PublicProduct}
   alias Dispensa.Culinary.Label
 
-  def run(input, output) do
+  def run(input, output, labels) do
     known =
       MapSet.new(
         for {path, f} <- Catalog.source_cards(),
-            Path.basename(path) != "off_italia.json",
+            Path.basename(path) != "off_etichette.json",
+            labels or Path.basename(path) != "off_italia.json",
             code <- [f["barcode"], String.replace_prefix(f["id"], "off-", "")],
             code,
             do: key(code)
@@ -26,7 +27,7 @@ defmodule ReviewOff do
               cond do
                 !is_binary(code) or Barcode.normalize(code) != code -> %{status: :invalid}
                 key(code) in known -> %{status: :known}
-                true -> assess(p)
+                true -> assess(p, labels)
               end
 
             Jason.encode!(
@@ -42,7 +43,8 @@ defmodule ReviewOff do
 
   defp key(c), do: String.trim_leading(c, "0")
 
-  def assess(p) do
+  def assess(p, labels) do
+    p = if labels, do: OffProof.correct_panel(p), else: p
     name = p["product_name"]
     panel = p["ingredients_text"]
     cats = p["categories_tags"] || []
@@ -74,7 +76,8 @@ defmodule ReviewOff do
           ) ->
         %{status: :category_conflict}
 
-      panel == "" and not Regex.match?(~r/\b(?:vegan[oaie]?|100\s*%\s*vegetal[ei])\b/iu, name) and
+      panel == "" and not labels and
+        not Regex.match?(~r/\b(?:vegan[oaie]?|100\s*%\s*vegetal[ei])\b/iu, name) and
           is_nil(
             Label.denomination(%{
               "name" => name,
@@ -92,12 +95,81 @@ defmodule ReviewOff do
         %{status: :animal}
 
       true ->
-        evaluate(p)
+        evaluate(p, labels)
     end
   end
 
-  defp evaluate(p) do
-    {p, photo} = ArchivePhotos.with_table(p, p["code"])
+  defp evaluate(%{"retail" => [seller | _] = sellers} = p, true) do
+    # Keep one whole retailer table, never fill individual OFF cells.
+    original = p["nutriments"]
+
+    compatible =
+      Enum.all?(sellers, fn s ->
+        s["unit"] == seller["unit"] and
+          not PublicProduct.animal_allergen?(s["allergens"]) and
+          not ArchiveRecovery.animal?(s["ingredients"]) and not Barcode.blocked?(s["name"]) and
+          Enum.all?(~w(energy-kcal_100g proteins_100g fat_100g carbohydrates_100g), fn k ->
+            s["nutriments"][k] == seller["nutriments"][k] and
+              (is_nil(original[k]) or abs(original[k] - s["nutriments"][k]) <= 0.1)
+          end)
+      end)
+
+    if compatible and not Map.has_key?(ArchivePhotos.tables(), p["code"]) and
+         (p["ingredients_text"] == "" or PublicProduct.compatible?(p["ingredients_text"])) and
+         Enum.all?(sellers, &PublicProduct.compatible?(&1["ingredients"])) do
+      shops = Enum.uniq(Enum.map(sellers, & &1["shop"]) ++ p["shops"])
+
+      observed =
+        Map.merge(p, %{
+          "shops" => shops,
+          "ingredients_text" => seller["ingredients"],
+          "nutriments" => seller["nutriments"],
+          "data_quality_errors_tags" => [],
+          "product_quantity_unit" => seller["unit"]
+        })
+
+      case evaluate(Map.delete(observed, "retail"), true) do
+        %{food: f} = result ->
+          links = Map.new(sellers, &{&1["shop"], &1["url"]})
+          also = Map.merge(f["also_at"], Map.delete(links, seller["shop"]))
+
+          food =
+            Map.merge(f, %{
+              "source" => seller["url"],
+              "also_at" => also,
+              "off_source" => f["source"],
+              "nutrition_note" =>
+                "Tabella e ingredienti da " <>
+                  seller["shop"] <> " per 100 " <> seller["unit"] <> "."
+            })
+
+          food =
+            case String.downcase(seller["storage"]) do
+              "conservare in frigorifero" <> _ ->
+                Map.merge(food, %{
+                  "storage" => "fridge",
+                  "storage_source" => seller["url"],
+                  "storage_estimated" => false
+                })
+
+              _ ->
+                food
+            end
+
+          %{result | food: food}
+
+        result ->
+          result
+      end
+    else
+      %{status: :retail_review}
+    end
+  end
+
+  defp evaluate(p, labels) do
+    reading = if labels, do: OffProof.reading(p)
+    tables = if reading, do: OffProof.tables(), else: ArchivePhotos.tables()
+    {p, photo} = ArchivePhotos.with_table(p, p["code"], tables)
     f = Barcode.draft(p, p["code"])
 
     f =
@@ -143,7 +215,7 @@ defmodule ReviewOff do
         "category" => Enum.join(p["categories_tags"] || [], " ")
       })
 
-    d = PublicProduct.assess(row)
+    d = if labels, do: PublicProduct.assess_off(row, p), else: PublicProduct.assess(row)
 
     if d.stage == :classified do
       food =
@@ -153,10 +225,31 @@ defmodule ReviewOff do
           "id" => "off-" <> p["code"],
           "also_at" => Map.new(Enum.drop(p["shops"], 1), &{&1, f["source"]}),
           "gluten" => f["gluten"],
-          "added_at" => 1_798_243_200
+          "added_at" => if(labels, do: 1_798_329_600, else: 1_798_243_200)
         })
 
-      food = if photo, do: Map.put(food, "nutrition_revision", p["last_modified_t"]), else: food
+      food =
+        if photo && labels do
+          url = ArchivePhotos.url(p["code"], tables)
+
+          food =
+            Map.merge(food, %{
+              "nutrition_revision" => p["last_modified_t"],
+              "nutrition_photo" => url
+            })
+
+          if reading && reading["storage"],
+            do:
+              Map.merge(food, %{
+                "storage" => reading["storage"],
+                "storage_source" => url,
+                "storage_estimated" => false
+              }),
+            else: food
+        else
+          if photo, do: Map.put(food, "nutrition_revision", p["last_modified_t"]), else: food
+        end
+
       food = if food["ingredients"] != "", do: Map.delete(food, "vegan_claim"), else: food
       %{status: :classified, food: food, categories: p["categories_tags"] || []}
     else
@@ -165,4 +258,5 @@ defmodule ReviewOff do
   end
 end
 
-ReviewOff.run(hd(System.argv()), List.last(System.argv()))
+{options, [input, output]} = OptionParser.parse!(System.argv(), strict: [labels: :boolean])
+ReviewOff.run(input, output, options[:labels] == true)

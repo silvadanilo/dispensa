@@ -1,0 +1,13 @@
+{
+  "5060751080114": {
+    "revision": 1783532268, "image": "nutrition_it.8.full.jpg",
+    "ingredients": "100% pesca", "sales_name": "Croccanti pezzi di pesca crioessiccata",
+    "storage": "pantry", "unit": "g", "pack": 18, "kj": 1091,
+    "values": {"kcal": 259, "fat": 0.8, "saturated": 0, "carbs": 49, "sugars": 49, "fiber": 16, "protein": 5.9, "salt": 0.06}
+  },
+  "8053259606792": {
+    "revision": 1774899249, "image": "nutrition_it.5.full.jpg",
+    "unit": "g", "kj": 1893,
+    "values": {"kcal": 453, "fat": 14, "saturated": 1.8, "carbs": 70.2, "sugars": 3.1, "protein": 11.5, "salt": 1.9}
+  }
+}

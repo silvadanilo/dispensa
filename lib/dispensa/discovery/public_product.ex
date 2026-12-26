@@ -17,7 +17,22 @@ defmodule Dispensa.Discovery.PublicProduct do
     row |> decide() |> Map.put(:observation, Observation.from(row))
   end
 
-  defp decide(row) do
+  # Only the offline adapter supplies the original OFF record. Never take
+  # proof fields from a personal draft or an arbitrary normalized row.
+  def assess_off(row, raw) do
+    proof = Dispensa.Discovery.OffProof.label(raw)
+
+    if row["barcode"] == raw["code"] and row["name"] == raw["product_name"] and
+         row["ingredients"] == "" and proof != nil do
+      decide(row, proof)
+    else
+      assess(row)
+    end
+  end
+
+  defp decide(row), do: decide(row, nil)
+
+  defp decide(row, proof) do
     code = Barcode.normalize(row["barcode"])
     id = identity(row, code)
     name = text(row["name"])
@@ -66,6 +81,29 @@ defmodule Dispensa.Discovery.PublicProduct do
         item
       end
 
+    item =
+      if proof do
+        note =
+          Enum.join(
+            Enum.reject(
+              [
+                item["nutrition_note"],
+                proof["note"],
+                "Lista ingredienti assente. Controlla gli allergeni in etichetta."
+              ],
+              &is_nil/1
+            ),
+            " "
+          )
+
+        item
+        |> Map.merge(Map.delete(proof, "note"))
+        |> Map.put("evidence", "label")
+        |> Map.put("nutrition_note", note)
+      else
+        item
+      end
+
     simple = Label.denomination(item) != nil
     single = simple and Label.staple(item) != []
     item = if simple, do: Map.put(item, "evidence", "single"), else: item
@@ -92,7 +130,7 @@ defmodule Dispensa.Discovery.PublicProduct do
                 (not is_nil(row["ingredients"]) and not is_binary(row["ingredients"])) or
                 (not is_nil(row["allergens"]) and not is_binary(row["allergens"])) or
                 row["ingredients_checked"] == false or Screen.incomplete_ingredients?(ingredients) or
-                (not simple and not claim and not compatible?(ingredients)),
+                (not simple and not claim and is_nil(proof) and not compatible?(ingredients)),
             nutrition:
               (simple and not single) or row["nutrition_issue"] != nil or
                 row["nutrition_checked"] == false or

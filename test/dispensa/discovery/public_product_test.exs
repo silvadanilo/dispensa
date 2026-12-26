@@ -22,6 +22,61 @@ defmodule Dispensa.Discovery.PublicProductTest do
     )
   end
 
+  test "OFF needs a specific mark, matching identity and no conflicts without a panel" do
+    row =
+      sample(%{
+        "name" => "Medaglioni ai legumi",
+        "ingredients" => "",
+        "kcal" => 248,
+        "protein" => 6.3,
+        "fat" => 8.3,
+        "carbs" => 35
+      })
+
+    raw = %{
+      "code" => row["barcode"],
+      "product_name" => row["name"],
+      "ingredients_text" => "",
+      "last_modified_t" => 123,
+      "labels_tags" => ["en:vegan", "en:veganok"],
+      "ingredients_analysis_tags" => ["en:vegan"]
+    }
+
+    assert %{stage: :classified, food: %{"vegan_mark" => "VEGANOK", "evidence" => "label"}} =
+             PublicProduct.assess_off(row, raw)
+
+    assert :review == PublicProduct.assess(Map.put(row, "vegan_mark", "VEGANOK")).stage
+
+    for changes <- [
+          %{"code" => "20685812"},
+          %{"product_name" => "Altro"},
+          %{"labels_tags" => ["en:vegan"]},
+          %{"allergens_tags" => ["en:milk"]},
+          %{"ingredients_text_all" => ["uova"]},
+          %{"ingredients_analysis_tags" => ["en:non-vegan"]}
+        ] do
+      assert :review == PublicProduct.assess_off(row, Map.merge(raw, changes)).stage
+    end
+
+    assert :review == PublicProduct.assess_off(Map.put(row, "protein", nil), raw).stage
+  end
+
+  test "a reviewed photo corrects only the OCR panel for its exact revision" do
+    alias Dispensa.Discovery.OffProof
+    text = "100% pesca. 100 g AR* suggerimento con latte"
+
+    raw = %{
+      "code" => "5060751080114",
+      "last_modified_t" => 1_783_532_268,
+      "ingredients_text" => text,
+      "ingredients_text_all" => [text, "uova"]
+    }
+
+    assert OffProof.correct_panel(raw)["ingredients_text_all"] == ["100% pesca", "uova"]
+    later = Map.update!(raw, "last_modified_t", &(&1 + 1))
+    assert OffProof.correct_panel(later) == later
+  end
+
   test "precise denominations without a panel still need a consistent table and no conflicting evidence" do
     for {name, role, e, p, c, f} <- [
           {"Gallette di farro", "cakes", 347, 11, 67, 2.5},

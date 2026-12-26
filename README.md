@@ -308,6 +308,23 @@ python3 scripts/report_off.py "$dir/esiti.jsonl" "$dir/lotto.json" "$dir/pasti.j
 uv run --with duckdb==1.4.5 scripts/test_off_italia.py
 ```
 
+### Secondo passaggio su etichette e cataloghi, 27 dicembre 2026
+
+Il [lotto aggiuntivo](priv/products/off_etichette.json) porta il totale del ramo a 27.070 prodotti. Su 1.252 schede italiane con esito iniziale `no_evidence` e tag `en:vegan`, 35 hanno superato anche la prova del pasto. Per le schede senza ingredienti, 20 riportano una dicitura letta sulla foto e 15 un marchio specifico registrato da OFF. Si richiedono anche analisi OFF concorde, revisione, assenza di conflitti e forma culinaria riconoscibile. Il solo tag non basta. La lista mancante rimane visibile come tale e i filtri di esclusione degli ingredienti restano attivi.
+
+Si aggiungono la pesca crioessiccata Opi e cinque prodotti con tabella e ingredienti dai cataloghi pubblici di [Tigros](https://www.tigros.it/) e [Carrefour](https://www.carrefour.it/). Le [letture delle fotografie](priv/discovery/off-photo-readings-20261227.json) valgono solo per la revisione indicata. Correggono un suggerimento di consumo scambiato per ingredienti e una trascrizione dei carboidrati dei taralli. Le tabelle sostituiscono per intero quelle OFF, senza completare singole celle. Per i negozi servono GTIN uguale, intestazione per 100 g o ml e concordanza dei macro già presenti entro 0,1. La conservazione a confezione chiusa è documentata per due prodotti, stimata per nove e sconosciuta per trenta.
+
+Riparti dai file della revisione precedente. Passa come `carrefour_db` e `tigros_db` i percorsi degli archivi SQLite locali delle schede, aperti in sola lettura. I cataloghi cambiano durante la raccolta. Conserva gli stessi estratti per ripetere il confronto byte per byte.
+
+```sh
+python3 scripts/off_retail.py "$dir/italia.jsonl" "$dir/esiti.jsonl" "$carrefour_db" "$tigros_db" "$dir/fonti.jsonl"
+MIX_ENV=test mix run --no-start scripts/review_off.exs --labels "$dir/fonti.jsonl" "$dir/verdetti.jsonl"
+python3 scripts/select_off.py "$dir/verdetti.jsonl" "$dir/etichette.json" "$dir/id-etichette.json" --labels
+cmp "$dir/etichette.json" priv/products/off_etichette.json
+MIX_ENV=test mix run --no-start scripts/verify_off.exs "$dir/prove.jsonl" --ids "$dir/id-etichette.json"
+python3 scripts/report_off.py "$dir/verdetti.jsonl" "$dir/etichette.json" "$dir/prove.jsonl" "$dir/fonti.jsonl" "$dir/etichette.csv" --labels
+```
+
 ### Selezione italiana del 25 dicembre 2026
 
 La [selezione aggiuntiva](priv/products/off_valutati.json) usa il Parquet di Open Food Facts del 22 dicembre e il CSV italiano revisionato. Su 9.146 candidati compatibili, 14 codici erano già presenti. All’import iniziale (`27c1e04`) 1.414 avevano un ruolo nei menù, 3.425 erano per uso manuale e 4.293 restavano fuori. La [verifica del catalogo completo](docs/COPERTURA_MENU.md) misura la copertura successiva. Le 3.112 schede nuove senza catena riconosciuta restano disponibili con «Altro». Le segnalazioni di negozio e le 123 pagine associate dalla sitemap Carrefour del 24 dicembre non garantiscono la disponibilità in negozio.

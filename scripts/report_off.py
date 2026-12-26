@@ -3,7 +3,7 @@ import csv
 import json
 from itertools import zip_longest
 import sys
-from select_off import concern
+from select_off import concern, label_concern
 
 REASONS = {
     "known": "già presente",
@@ -31,7 +31,7 @@ def missing(row):
                      if row["nutriments"].get(key + "_100g") is None)
 
 
-def report(audit, batch, meals, normalized, path):
+def report(audit, batch, meals, normalized, path, mode=None):
     with open(batch) as stream:
         foods = {f["barcode"]: f for f in json.load(stream)}
     with open(meals) as stream:
@@ -54,7 +54,7 @@ def report(audit, batch, meals, normalized, path):
                 status = "pasto verificato" if dish else "senza pasto"
                 detail = food["evidence"]
             elif "food" in row:
-                status = concern(row["food"]) or "GTIN duplicato"
+                status = concern(row["food"]) or (mode == "--labels" and label_concern(row["food"])) or "GTIN duplicato"
             writer.writerow(map(safe, [
                 code, row["name"], " | ".join(row["shops"]), status, detail,
                 trial.get("role") or "", dish.get("name", ""), dish.get("amount", ""),

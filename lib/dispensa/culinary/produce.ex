@@ -51,6 +51,11 @@ defmodule Dispensa.Culinary.Produce do
       Screen.requires_cooking?(food) ->
         []
 
+      kcal >= 160 and kcal <= 410 and fat < 5 and
+        String.downcase(food["sales_name"] || name) =~ ~r/\b(?:crioessiccat|liofilizzat)[oaie]\b/u and
+        panel =~ ~r/^100\s*%\s*\p{L}+\.?$/u and panel =~ @fruit_names ->
+        [dried_fruit: "frutta essiccata"]
+
       # Dried dates are identifiable from a whole fruit panel and form words.
       kcal >= 220 and kcal <= 350 and fat < 4 and
         name =~ ~r/\b(?:dates|d[áa]tiles)\b/u and
