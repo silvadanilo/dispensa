@@ -65,6 +65,8 @@ defmodule Dispensa.NoveltySearchTest do
     end
 
     test "a diary begun this week is known from the next meal on", c do
+      # The search of the app: the short one of the tests depends on chance.
+      Dispensa.TestOptions.put(Dispensa.Menu, steps: 15_000)
       thursday = ~D[2027-01-14]
       known = &Map.merge(c.recipes, &1["recipes"])
 
@@ -99,8 +101,8 @@ defmodule Dispensa.NoveltySearchTest do
             {none + far.(refill.(Map.put(body, "novelty", "none"))), any + far.(refill.(body))}
         end
 
-      # Over twelve draws it is 0.4 of the count without a choice.
-      assert none < any * 0.6
+      # Over twelve draws it is less than 0.2 of the count without a choice.
+      assert none < any * 0.4
     end
 
     test "the levels change how far the week goes, and not what it is worth", c do

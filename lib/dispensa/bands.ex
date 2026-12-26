@@ -72,7 +72,7 @@ defmodule Dispensa.Bands do
                  fresh_pasta filled_pasta bread sweet_bread wrap flatbread ready_soup soup ready_meal sandwich steamed_dumplings
                  ready_sauce sauce pesto hummus savory_spread cooking_cream salsa banana fruit
                  fresh_fruit puree yogurt coffee_yogurt drink choc_drink orange_juice fruit_juice chestnuts
-                  plant_dessert avocado gazpacho grated mini_cake)a
+                  plant_dessert avocado gazpacho grated mini_cake grill_polenta)a
   @frozen ~r/\b(surgelat\w*|congelat\w*)\b/iu
   @fruit ~w(banana fruit fresh_fruit puree)a
 
@@ -384,6 +384,7 @@ defmodule Dispensa.Bands do
     quinoa_mix: "cereali",
     couscous: "cous cous",
     polenta: "polenta",
+    grill_polenta: "polenta",
     mash: "purè",
     potatoes: "patate",
     warm_potatoes: "patate",

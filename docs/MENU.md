@@ -159,9 +159,11 @@ Con Esselunga, KoRo, Lidl e Tigros, 2.450 kcal e casa vuota, in 24 settimane sim
 | 2.100 kcal, Esselunga e Tigros | 27,7 → 29,7 | 32,1 → 33,6 | 349 → 392 g |
 | 2.450 kcal, solo Lidl | 29,3 → 28,5 | 34,6 → 34,3 | 309 → 315 g |
 
-## Due verdure, pane e semi
+## Due verdure, due condimenti, pane e semi
 
 - **Una seconda verdura.** Un piatto può averne due, come pomodorini e cetrioli o funghi e spinaci, se [pairings.json](../priv/pairings.json) dà alla coppia almeno 1. La seconda è mezza porzione (posto `W` in `Dispensa.Menu`) e i suoi minuti contano. Sughi, stufati di verdure e sottaceti restano da soli. In «Oggi» il pulsante è «Un’altra verdura».
+- **Un secondo condimento.** Salsa di soia e semi, tahina e limone, avocado e semi: a pranzo e a cena il condimento può avere un seguito (posto `S`), se la coppia vale almeno 1. Il secondo può essere limone, semi, lievito, olive (in mezza dose), capperi, senape, ketchup o aceto. Gli ultimi quattro non sono mai l’unico condimento di un piatto composto. Il nome del piatto cita solo il primo, i passi entrambi. In «Oggi» il pulsante è «Un altro condimento».
+- **Polenta pronta.** Quella in panetto è una base come le altre, da 120 a 200 g: si taglia a fette e si dora in padella o in friggitrice ad aria per circa 10 minuti.
 - **Pane e semi a colazione.** Il pane comune entra dove c'erano solo pan bauletto e fette biscottate, tranne quello con olive, pomodoro o cipolla. I semi stanno nello stesso posto della frutta secca, in porridge, yogurt e avena.
 
 Le lacune si vedono così, senza database, rete o modelli:
@@ -172,7 +174,7 @@ MIX_ENV=test mix run --no-start scripts/coverage.exs [ricette-vere.json]
 
 Senza file elenca i tipi di alimento che nessun piatto composto può usare. Con l'elenco delle ricette vere, che resta fuori dal repository, aggiunge le coppie comuni che nessun piatto può contenere e il motivo. `coverage_test.exs` ferma la pubblicazione se un tipo con almeno dieci prodotti non ha un posto né una spiegazione, o se una coppia comune già coperta (`test/fixtures/common_pairs.txt`, solo nomi di alimenti) smette di esserlo.
 
-In 26 settimane simulate con Esselunga, Lidl e Tigros i piatti con due verdure passano da 7 a 126 su 364, gli usi di prodotti freschi sfusi da 13,3 a 16,6 a settimana, la verdura da 589 a 652 g al giorno. Restano uguali energia e proteine, il sale passa da 4,82 a 4,87 g, i prodotti diversi da 31,0 a 31,8 a settimana. Restano scoperte 15 coppie comuni su 146: quasi tutte sono due condimenti insieme, come salsa di soia e semi.
+Con la seconda verdura, in 26 settimane simulate con Esselunga, Lidl e Tigros, i piatti con due verdure passano da 7 a 126 su 364, gli usi di prodotti freschi sfusi da 13,3 a 16,6 a settimana, la verdura da 589 a 652 g al giorno. Con il secondo condimento 119 piatti su 364 ne hanno due. In media su quattro serie da 26 settimane calorie, proteine e sale restano uguali, la verdura passa da 647 a 636 g al giorno e i prodotti diversi sono circa 32 a settimana. Restano scoperte 5 coppie comuni su 147: carote e cavolo cappuccio con la pasta, che in [pairings.json](../priv/pairings.json) stonano, e avocado con sugo, ketchup con olio, grattugiato vegetale con lievito.
 
 ## Scegli un altro piatto
 

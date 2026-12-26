@@ -4,7 +4,8 @@ defmodule Dispensa.Menu do
 
   A lunch or a dinner is a plate of pieces (`Dispensa.Plates`) or one of the
   reviewed recipes. Beside a protein and a vegetable a plate can have a small
-  serving of legumes, kept under the band "L". Breakfasts and snacks are whole
+  serving of legumes, kept under the band "L", a second vegetable ("W") and,
+  after its condiment, a second one ("S"). Breakfasts and snacks are whole
   dishes. The search moves one piece at a time and weighs, in the same unit of
   measure:
 
@@ -341,9 +342,12 @@ defmodule Dispensa.Menu do
     whole_by_id =
       Map.new(whole, fn {n, ds} -> {n, Map.new(Tuple.to_list(ds), &{&1.id, &1})} end)
 
-    by_id = for({band, all} <- pieces, band not in ["L", "W"], o <- all, into: %{}, do: {o.id, o})
-    # The pieces that go beside another one of their kind: legumes, a second vegetable.
-    sides = Map.new((pieces["L"] || []) ++ (pieces["W"] || []), &{&1.id, &1})
+    by_id =
+      for({band, all} <- pieces, band not in ~w(L W S), o <- all, into: %{}, do: {o.id, o})
+
+    # The pieces that go beside another one of their kind: legumes, a second vegetable
+    # or condiment.
+    sides = Map.new(Enum.flat_map(~w(L W S), &(pieces[&1] || [])), &{&1.id, &1})
 
     ctx =
       Map.merge(ctx, %{
@@ -520,7 +524,8 @@ defmodule Dispensa.Menu do
         vote in [4, 5],
         r = ctx.recipes[id],
         not light?(r) do
-      options = Enum.map(Map.keys(r["items"]), &ctx.by_id[&1])
+      # Ketchup and the like have only their place as a second condiment.
+      options = Enum.map(Map.keys(r["items"]), &(ctx.by_id[&1] || ctx.sides[&1]))
       pieces = if Enum.all?(options), do: on_plate(options, ctx.sides)
 
       found =
@@ -576,12 +581,12 @@ defmodule Dispensa.Menu do
 
   # The pieces of a known dish in their places, each in its usual serving, or nil
   # when two of them want the same place. Of two proteins, the legumes that can
-  # be a side take the side's place.
+  # be a side take the side's place, and of two condiments the one that finishes.
   defp on_plate(options, sides) do
     beside =
-      for band <- ~w(P V),
+      for band <- ~w(P V T),
           [_, _ | _] = same <- [Enum.filter(options, &(&1.band == band))],
-          side = same |> Enum.reverse() |> Enum.find(&is_map_key(sides, &1.id)),
+          side = same |> last_first(band) |> Enum.find(&is_map_key(sides, &1.id)),
           into: MapSet.new(),
           do: side.id
 
@@ -590,8 +595,11 @@ defmodule Dispensa.Menu do
     if map_size(pieces) == length(options), do: pieces
   end
 
-  # What a plate is, whatever the finishing touch.
-  defp kind(pieces), do: for({band, {o, _}} <- pieces, band != "T", do: o.id)
+  defp last_first(same, "T"), do: Enum.sort_by(same, &Plates.touch_rank/1, :desc)
+  defp last_first(same, _), do: Enum.reverse(same)
+
+  # What a plate is, whatever the finishing touches.
+  defp kind(pieces), do: for({band, {o, _}} <- pieces, band not in ~w(T S), do: o.id)
 
   # Each thing the person said they like, as the kinds of pieces that grant it.
   defp wished(wishes, pieces) do
@@ -754,7 +762,7 @@ defmodule Dispensa.Menu do
   # ---------------------------------------------------------------- products
 
   # Reserve room for different flavours ahead of duplicate packs.
-  @per_family %{"P" => 3, "L" => 2, "V" => 3, "W" => 2, "B" => 3, "T" => 2, "U" => 3}
+  @per_family %{"P" => 3, "L" => 2, "V" => 3, "W" => 2, "B" => 3, "T" => 2, "S" => 2, "U" => 3}
 
   defp pieces(ctx) do
     opts = ctx.opts
@@ -885,6 +893,15 @@ defmodule Dispensa.Menu do
   defp places(%{band: "V"} = i),
     do: if(Plates.second_role?(i.role), do: [i, Map.put(i, :second, true)], else: [i])
 
+  # Some condiments can follow another one, a few only do that.
+  defp places(%{band: "T"} = i) do
+    cond do
+      Plates.finish_only?(i.role) -> [Map.put(i, :finish, true)]
+      Plates.finish_role?(i.role) -> [i, Map.put(i, :finish, true)]
+      true -> [i]
+    end
+  end
+
   defp places(i), do: [i]
 
   # The best products among those that answer to one request.
@@ -972,13 +989,14 @@ defmodule Dispensa.Menu do
 
   defp place(%{side: true}), do: "L"
   defp place(%{second: true}), do: "W"
+  defp place(%{finish: true}), do: "S"
   defp place(info), do: info.band
 
   # A label is better than an average, but what is sold loose has no label.
   defp estimated?(food, info), do: food["estimated"] == true and not Season.loose?(food, info)
 
   defp pool(pieces, limit) do
-    Map.new(~w(P L V W B T U), fn band ->
+    Map.new(~w(P L V W B T S U), fn band ->
       fitting = for o <- pieces[band] || [], o.hands <= limit, do: o
       # Sorted, so that the same request always walks the same path.
       {band, fitting |> Enum.sort_by(& &1.id) |> List.to_tuple()}
@@ -1256,7 +1274,7 @@ defmodule Dispensa.Menu do
     cuisines = for %{cuisine: c} when not is_nil(c) <- options, uniq: true, do: c
 
     with true <- (is_map_key(pieces, "P") or is_map_key(pieces, "U")) and length(list) > 1,
-         true <- side_fits?(pieces) and second_fits?(ctx, pieces),
+         true <- side_fits?(pieces) and second_fits?(ctx, pieces) and finish_fits?(ctx, pieces),
          true <- length(cuisines) < 2,
          true <- Plates.accompaniments_fit?(pieces),
          ids = options |> Enum.map(& &1.id) |> Enum.sort(),
@@ -1266,7 +1284,7 @@ defmodule Dispensa.Menu do
          true <- vote != 1 and not avoided_plate?(ctx, n, ids),
          tastes when is_list(tastes) <- plate_tastes(ctx, n, options, ids),
          pairs when is_number(pairs) <- pairs(ctx.table, options, vote) do
-      families = for %{family: f, band: b} <- options, b not in ~w(T L W), do: f
+      families = for %{family: f, band: b} <- options, b not in ~w(T S L W), do: f
       all = Enum.map(options, & &1.family)
       classic = Pairings.dish?(all) or Pairings.dish?(families)
       taste = options |> Enum.map(& &1.taste) |> Enum.sum()
@@ -1274,6 +1292,7 @@ defmodule Dispensa.Menu do
       score =
         pairs + if(classic, do: -@classic, else: 0.0) + reward(vote) +
           if(is_map_key(pieces, "T"), do: 1.5, else: 0.0) +
+          if(is_map_key(pieces, "S"), do: 1.5, else: 0.0) +
           if(is_map_key(pieces, "L"), do: @side, else: 0.0) +
           case taste do
             0 -> 9.0
@@ -1332,6 +1351,22 @@ defmodule Dispensa.Menu do
   defp second_fits?(_, %{"W" => _}), do: false
   defp second_fits?(_, _), do: true
 
+  # A second condiment only after a first one that it goes with.
+  defp finish_fits?(ctx, %{"S" => {second, _}, "T" => {first, _}} = pieces),
+    do:
+      not is_map_key(pieces, "U") and Plates.finish_of?(second, first, ctx.table) and
+        Plates.finish_suits?(second, rest_of(pieces), ctx.table)
+
+  defp finish_fits?(_, %{"S" => _}), do: false
+  defp finish_fits?(_, _), do: true
+
+  defp rest_of(pieces),
+    do: for({band, {o, _}} <- pieces, band not in ~w(T S), do: o.family)
+
+  # The second condiment goes with the first.
+  defp without_piece(pieces, "T"), do: Map.drop(pieces, ~w(T S))
+  defp without_piece(pieces, band), do: Map.delete(pieces, band)
+
   defp family(nil), do: nil
   defp family({o, _}), do: o.family
 
@@ -1370,7 +1405,7 @@ defmodule Dispensa.Menu do
       nil
     else
       # A side, like a touch, weighs less than the pieces that make the dish.
-      light? = a.band in ["T", "L", "W"] or b.band in ["T", "L", "W"]
+      light? = a.band in ~w(T S L W) or b.band in ~w(T S L W)
       weight = if light?, do: @weights.touch, else: @weights.main
       against(a, rest, table, liked, total - weight * score)
     end
@@ -2034,7 +2069,7 @@ defmodule Dispensa.Menu do
           again =
             cond do
               is_map_key(ctx.singles, dish) -> 400.0 * spare
-              idea? -> 40.0 * spare
+              idea? -> 400.0 * spare
               slot == :main -> 6.0 * square(n - 1)
               true -> 2.0 * square(max(n - often, 0))
             end
@@ -2222,7 +2257,7 @@ defmodule Dispensa.Menu do
 
     {lead, others} =
       pieces
-      |> Map.drop(["T"])
+      |> Map.drop(["T", "S"])
       |> Enum.sort_by(fn {band, _} -> Map.fetch!(@leading, band) end)
       |> List.pop_at(0)
 
@@ -2446,6 +2481,14 @@ defmodule Dispensa.Menu do
         {bands, rng}
       end
 
+    {bands, rng} =
+      if pool["S"] != {} and "T" in bands do
+        {roll, rng} = :rand.uniform_s(100, rng)
+        {if(roll <= 20, do: bands ++ ["S"], else: bands), rng}
+      else
+        {bands, rng}
+      end
+
     {pieces, rng} =
       Enum.reduce(bands, {%{}, rng}, fn band, {acc, rng} ->
         case option(pool[band], rng) do
@@ -2547,6 +2590,11 @@ defmodule Dispensa.Menu do
         true -> {lead, "V", "B", "T"}
       end
 
+    bands =
+      if pool["S"] != {} and is_map_key(meal.pieces, "T"),
+        do: Tuple.insert_at(bands, tuple_size(bands), "S"),
+        else: bands
+
     {band, rng} = pick(bands, rng)
     {roll, rng} = :rand.uniform_s(100, rng)
 
@@ -2581,11 +2629,11 @@ defmodule Dispensa.Menu do
   end
 
   defp drop_piece(ctx, n, meal, rng) do
-    optional = @optional ++ for(band <- ~w(L W), is_map_key(meal.pieces, band), do: band)
+    optional = @optional ++ for(band <- ~w(L W S), is_map_key(meal.pieces, band), do: band)
     {band, rng} = pick(List.to_tuple(optional), rng)
 
     if is_map_key(meal.pieces, band),
-      do: {plate(ctx, n, Map.delete(meal.pieces, band)), rng},
+      do: {plate(ctx, n, without_piece(meal.pieces, band)), rng},
       else: {nil, rng}
   end
 
@@ -2703,8 +2751,8 @@ defmodule Dispensa.Menu do
           end
 
         dropped =
-          if band in ["L", "W" | @optional],
-            do: [plate(ctx, n, Map.delete(pieces, band))],
+          if band in ["L", "W", "S" | @optional],
+            do: [plate(ctx, n, without_piece(pieces, band))],
             else: []
 
         Enum.reject(swapped ++ dropped, &is_nil/1)
@@ -2789,11 +2837,12 @@ defmodule Dispensa.Menu do
         Map.put(pieces, band, {o, j})
       end
 
-    fewer = for band <- ~w(B T L W), is_map_key(pieces, band), do: Map.delete(pieces, band)
+    fewer = for band <- ~w(B T L W S), is_map_key(pieces, band), do: without_piece(pieces, band)
 
     more =
-      for band <- ~w(V W B T L),
+      for band <- ~w(V W B T S L),
           not is_map_key(pieces, band),
+          band != "S" or is_map_key(pieces, "T"),
           o <- Tuple.to_list(ctx.pools[ctx.limits[n]][band]),
           do: Map.put(pieces, band, {o, 0})
 
@@ -2818,7 +2867,7 @@ defmodule Dispensa.Menu do
   # Try cold soup alongside pulses even without another soup to swap out.
   defp swap_base(%{"P" => {%{role: role}, _}} = pieces, %{role: :gazpacho})
        when not is_map_key(pieces, "U"),
-       do: if(Plates.cold_pulse?(role), do: Map.drop(pieces, ~w(T L)))
+       do: if(Plates.cold_pulse?(role), do: Map.drop(pieces, ~w(T S L)))
 
   defp swap_base(pieces, %{band: band, id: id}) do
     case pieces[band] do
@@ -2861,11 +2910,11 @@ defmodule Dispensa.Menu do
   # to work, each with the products that suit this week best.
   defp known(ctx, pool) do
     options =
-      for {band, all} <- pool, band not in ["L", "W"], o <- Tuple.to_list(all), do: {band, o}
+      for {band, all} <- pool, band not in ~w(L W S), o <- Tuple.to_list(all), do: {band, o}
 
     usual = fn {band, o} -> {band, {o, div(tuple_size(o.sizes), 2)}} end
     by_id = Map.new(options, fn {_, o} -> {o.id, o} end)
-    sides = Map.new(Tuple.to_list(pool["L"]) ++ Tuple.to_list(pool["W"]), &{&1.id, &1})
+    sides = Map.new(Enum.flat_map(~w(L W S), &Tuple.to_list(pool[&1])), &{&1.id, &1})
 
     by_family =
       options
@@ -2875,7 +2924,7 @@ defmodule Dispensa.Menu do
     liked =
       for {ids, vote} <- ctx.votes,
           vote in [4, 5],
-          found = Enum.map(ids, &by_id[&1]),
+          found = Enum.map(ids, &(by_id[&1] || sides[&1])),
           Enum.all?(found),
           pieces = on_plate(found, sides),
           pieces != nil,
@@ -2951,7 +3000,15 @@ defmodule Dispensa.Menu do
         do: second_fits?(ctx, merged),
         else: true
 
-    side_fits?(merged) and second? and length(cuisines) < 2 and
+    # The same for the first condiment, and for the food that the second one suits.
+    finish? =
+      case merged do
+        %{"S" => _, "U" => _} -> false
+        %{"S" => {second, _}, "T" => {first, _}} -> Plates.finish_of?(second, first, ctx.table)
+        _ -> true
+      end
+
+    side_fits?(merged) and second? and finish? and length(cuisines) < 2 and
       Plates.accompaniments_fit?(merged) and
       is_number(pairs(ctx.table, options, nil))
   end
@@ -2962,9 +3019,12 @@ defmodule Dispensa.Menu do
     if there?(pieces, group) do
       [pieces]
     else
+      # Who looks for ketchup finds the dishes written with it, not any plate with a
+      # spoonful beside.
       for {band, options} <- pool,
           not is_map_key(pieces, band),
           o <- asked(Tuple.to_list(options), group),
+          not Plates.finish_only?(o.role),
           do: Map.put(pieces, band, {o, 0})
     end
   end
@@ -2988,7 +3048,7 @@ defmodule Dispensa.Menu do
         _ -> {"P", ["V"]}
       end
 
-    bands = side ++ ["B", "T", lead] ++ side ++ ["W", "L", "B", "T"]
+    bands = side ++ ["B", "T", lead] ++ side ++ ["W", "L", "B", "T", "S"]
     pieces = Enum.reduce(bands, pieces, fn band, pieces -> elem(best.(pieces, band), 2) end)
 
     several = fn band ->
@@ -3002,19 +3062,21 @@ defmodule Dispensa.Menu do
 
     vegetables = if "V" in side, do: several.("V"), else: [nil]
 
-    # The same plate with and without its side, or its second vegetable, are two
-    # dishes to choose from.
+    # The same plate with and without its side, its second vegetable or condiment,
+    # are two dishes to choose from.
     with_and_without =
       &if(pieces[&1] && &1 not in fixed, do: [pieces[&1], nil], else: [pieces[&1]])
 
     for v <- vegetables,
         b <- several.("B"),
         l <- with_and_without.("L"),
-        w <- with_and_without.("W") do
-      for {band, piece} <- [{"V", v}, {"B", b}, {"L", l}, {"W", w}], reduce: pieces do
+        w <- with_and_without.("W"),
+        s <- with_and_without.("S") do
+      for {band, piece} <- [{"V", v}, {"B", b}, {"L", l}, {"W", w}, {"S", s}], reduce: pieces do
         pieces -> if piece, do: Map.put(pieces, band, piece), else: Map.delete(pieces, band)
       end
       |> then(&if(second_fits?(ctx, &1), do: &1, else: Map.delete(&1, "W")))
+      |> then(&if(finish_fits?(ctx, &1), do: &1, else: Map.delete(&1, "S")))
     end
     |> ranked(ctx, n, cost)
     |> Enum.map(fn {cost, meal, _} -> {cost, meal} end)

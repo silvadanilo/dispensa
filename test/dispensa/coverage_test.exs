@@ -9,10 +9,9 @@ defmodule Dispensa.CoverageTest do
 
   # Ingredients of a recipe, and what the menu leaves to the person. A kind that is not
   # here and that no dish can use is a gap: give it a place, or say here that it has none.
-  @no_place ~w(cook_veg dip spice soak_soup vinegar ketchup pizza_base sandwich_slice
-               pastry_dough cornmeal crumbs small_pasta risotto mustard cold_oil capers dry_soup
-               tomato_paste salt cooking_cream stock_cube grill_polenta dried_mushrooms
-               pizza_dough starch lasagne konjac melting_slice)a
+  @no_place ~w(cook_veg dip spice soak_soup pizza_base sandwich_slice pastry_dough cornmeal
+               crumbs small_pasta risotto cold_oil dry_soup tomato_paste salt cooking_cream
+               stock_cube dried_mushrooms pizza_dough starch lasagne konjac melting_slice)a
 
   setup_all do
     foods = Kitchen.catalog("catalog")
@@ -134,6 +133,117 @@ defmodule Dispensa.CoverageTest do
 
     dishes = for list <- [offers.home, offers.longer], o <- list, do: o.meal["items"]
     assert Enum.any?(dishes, &(&1["broccoli"] && &1["carote"])), inspect(dishes)
+  end
+
+  test "a plate can have two condiments, and only two that go together", c do
+    kitchen = %{body: Dispensa.Kitchens.planned(Kitchen.initial()), foods: c.foods, month: 7}
+    soy = of_role(c, :soy_sauce)
+    items = %{"tofu-affumicato" => 180, "broccoli" => 200, "riso" => 80, soy => 10}
+    first = Bands.info(c.foods[soy])
+
+    assert "S" in Pieces.open_bands(items, c.foods)
+    options = Pieces.additions(kitchen, items, "S")
+    assert Enum.any?(options, &(&1.info.family == "semi"))
+    assert Enum.all?(options, &Plates.finish_of?(&1.info, first, c.table))
+
+    seeds = Enum.find(options, &(&1.info.family == "semi"))
+    both = Pieces.add(kitchen, items, seeds.id)
+    refute "S" in Pieces.open_bands(both, c.foods)
+    assert Pieces.additions(kitchen, both, "S") == []
+
+    # A condiment that changes still goes with the other one.
+    for id <- [soy, seeds.id], option <- Pieces.alternatives(kitchen, both, id) do
+      other = Bands.info(c.foods[hd([soy, seeds.id] -- [id])])
+
+      assert Plates.finish_of?(option.info, other, c.table) or
+               Plates.finish_of?(other, option.info, c.table),
+             option.id
+    end
+
+    # The second one stays out of the name, both are in the steps.
+    recipe = recipe(c, both)
+    assert recipe["name"] == recipe(c, items)["name"]
+    assert Enum.any?(recipe["steps"], &(&1 =~ "salsa di soia"))
+    assert Enum.any?(recipe["steps"], &(&1 =~ "semi"))
+  end
+
+  test "ketchup, mustard, capers and vinegar are never the only condiment", c do
+    kitchen = %{body: Dispensa.Kitchens.planned(Kitchen.initial()), foods: c.foods, month: 7}
+    plate = %{"tofu-affumicato" => 180, "pomodorini" => 200, "patate" => 250}
+    only = [:capers, :mustard, :ketchup, :vinegar]
+
+    offered = fn items, band ->
+      for o <- Pieces.additions(kitchen, items, band), do: o.info.role
+    end
+
+    assert offered.(plate, "T") != []
+    refute Enum.any?(offered.(plate, "T"), &(&1 in only))
+
+    mayo = of_role(c, :mayo)
+    assert :ketchup in offered.(Map.put(plate, mayo, 15), "S")
+
+    # On friselle nobody wants it.
+    friselle = of_role(c, :frisella)
+    refute :ketchup in offered.(%{"tofu-affumicato" => 180, friselle => 60, mayo => 15}, "S")
+
+    for o <- Pieces.alternatives(kitchen, Map.put(plate, mayo, 15), mayo),
+        do: refute(o.info.role in only)
+  end
+
+  test "what is at home makes a plate with two compatible condiments", c do
+    for {first, second, fits?} <- [{:soy_sauce, :seeds, true}, {:soy_sauce, :ketchup, false}] do
+      one = of_role(c, first)
+      two = of_role(c, second)
+
+      stock = %{
+        "tofu-affumicato" => 180,
+        "broccoli" => 200,
+        "riso" => 80,
+        one => 100,
+        two => 100
+      }
+
+      body = Dispensa.Kitchens.planned(Kitchen.initial()) |> Map.put("stock", stock)
+      today = ~D[2026-12-21]
+
+      offers =
+        Dispensa.Offers.find(body, today, "dinner", c.foods, Kitchen.catalog("recipes"), today, %{
+          home: true,
+          with: [one, two],
+          query: ""
+        })
+
+      dishes = for list <- [offers.home, offers.longer], o <- list, do: o.meal["items"]
+      assert Enum.any?(dishes, &(&1[one] && &1[two])) == fits?, inspect(dishes)
+    end
+  end
+
+  test "ready polenta is a base, browned in slices", c do
+    plate = %{"tofu-affumicato" => 180, "broccoli" => 200}
+    stock = Map.put(plate, of_role(c, :grill_polenta), 500)
+    body = Dispensa.Kitchens.planned(Kitchen.initial()) |> Map.put("stock", stock)
+    kitchen = %{body: body, foods: c.foods, month: 1, home: true}
+
+    assert [polenta] = Pieces.additions(kitchen, plate, "B")
+
+    assert polenta.qty in 120..200
+    recipe = recipe(c, Map.put(plate, polenta.id, polenta.qty))
+    assert Enum.any?(recipe["steps"], &(&1 =~ "polenta pronta a fette"))
+  end
+
+  defp recipe(c, items),
+    do: Plates.recipe(for({id, q} <- items, do: {c.foods[id], Bands.info(c.foods[id]), q}))
+
+  # The same product every time, the first of its role.
+  defp of_role(c, role) do
+    Enum.min(
+      for {id, food} <- c.foods,
+          info = Bands.info(food),
+          info.role == role,
+          info.eligible,
+          Planner.suggestible_food?(id, food),
+          do: id
+    )
   end
 
   test "ordinary bread and plain seeds have a place at breakfast", c do

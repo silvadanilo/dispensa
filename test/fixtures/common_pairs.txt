@@ -6,6 +6,7 @@ avocado + mais
 avocado + peperoni
 avocado + piadina
 avocado + pomodorini
+avocado + semi
 avocado + spinaci
 broccoli + carote
 broccoli + peperoni
@@ -96,11 +97,17 @@ insalata + piadina
 insalata + pomodorini
 insalata + tahina
 lenticchie + sugo
+lievito + limone
+lievito + maionese
 lievito + pasta
 lievito + patate
 lievito + spinaci
+limone + maionese
+limone + olive
 limone + piselli
+limone + pomodori secchi
 limone + pomodorini
+limone + tahina
 limone + zucca
 limone + zucchine
 maionese + pane
@@ -112,7 +119,9 @@ mais + pomodorini
 mais + sugo
 olive + pasta
 olive + peperoni
+olive + pomodori secchi
 olive + pomodorini
+olive + sugo
 pane + pomodorini
 pasta + piselli
 pasta + pomodori secchi
@@ -134,7 +143,9 @@ pomodorini + zucchine
 riso + salsa di soia
 riso + semi
 riso + tofu
+salsa di soia + semi
 salsa di soia + tempeh
 salsa di soia + tofu
+semi + tahina
 semi + tempeh
 spinaci + sugo

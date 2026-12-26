@@ -133,7 +133,11 @@ defmodule Dispensa.DynamicRecipes.Composer do
     :savory_seeds,
     :savory_nuts,
     :mayo,
-    :salsa
+    :salsa,
+    :mustard,
+    :ketchup,
+    :vinegar,
+    :capers
   ]
   @with_soy_sauce @grains ++ @tofu ++ [:edamame, :strips, :textured_protein]
   @nuts [:nuts, :cashews, :pistachios]
