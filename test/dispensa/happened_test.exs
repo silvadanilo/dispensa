@@ -18,6 +18,18 @@ defmodule Dispensa.HappenedTest do
 
   defp read(text, ctx), do: Happened.read(text, ctx).items
 
+  # The products actually selected by the full catalogue for the generic purchases.
+  defp purchase_context(ctx) do
+    foods =
+      Map.take(
+        ctx.foods,
+        ~w(off-8001420010749 off-3017046007907 fr-zucchine off-8002411501581 off-31193153)
+      )
+
+    assert map_size(foods) == 5
+    %{ctx | foods: foods}
+  end
+
   test "an aperitivo described as dinner takes the place of dinner, even with small foods", %{
     ctx: ctx
   } do
@@ -52,7 +64,9 @@ defmodule Dispensa.HappenedTest do
     {:ok, item} = Happened.by_hand("Prova", %{"kcal" => "130"})
 
     assert %{slot: "dinner", date: date, items: [%{type: :food, name: "Prova"}]} =
-             Happened.read("ieri a cena fuori, zurkaburka", ctx, known: %{"zurkaburka" => item})
+             Happened.read("ieri a cena fuori, zurkaburka", %{ctx | foods: %{}},
+               known: %{"zurkaburka" => item}
+             )
 
     assert date == Date.add(@today, -1)
   end
@@ -74,6 +88,8 @@ defmodule Dispensa.HappenedTest do
   end
 
   test "a purchase adds every pack at the size that is written", %{ctx: ctx} do
+    ctx = purchase_context(ctx)
+
     for {text, name, qty} <- [
           {"comprato 2 confezioni di riso da 500 g", "Riso", 1000},
           {"comprato due pacchi di riso da mezzo chilo", "Riso", 1000},
@@ -152,6 +168,7 @@ defmodule Dispensa.HappenedTest do
   end
 
   test "more servings with their size count all together", %{ctx: ctx} do
+    ctx = purchase_context(ctx)
     kcal = fn text -> read(text, ctx) |> hd() |> Happened.values() |> Map.fetch!("kcal") end
     assert_in_delta kcal.("due birre da 33 cl"), 2 * kcal.("una birra da 33 cl"), 1
     assert_in_delta kcal.("due birre 33 cl"), kcal.("una birra da 66 cl"), 1
@@ -251,7 +268,7 @@ defmodule Dispensa.HappenedTest do
   end
 
   test "a chosen product keeps what was done with it", %{ctx: ctx} do
-    mine = with_mine(ctx)
+    mine = with_mine(%{ctx | foods: %{}})
     swaps = %{0 => {"my-focaccelle", 66}}
     item = &hd(Happened.read(&1, &2, swaps: swaps).items)
 
@@ -293,10 +310,11 @@ defmodule Dispensa.HappenedTest do
 
   test "a product chosen for a meal out replaces its description", %{ctx: ctx} do
     swaps = %{1 => {"off-8001300610816", 100}}
-    read = &Happened.read("ieri a cena fuori, zurkaburka", ctx, &1)
+    line = "ieri a cena fuori, zurkaburka"
+    assert [%{type: :out}, %{type: :unknown}] = Happened.read(line, ctx).items
 
-    assert [%{type: :out}, %{type: :unknown}] = read.([]).items
-    assert [%{type: :food, n: 1, food: nil}] = read.(swaps: swaps).items
+    ctx = %{ctx | foods: Map.take(ctx.foods, ["off-8001300610816"])}
+    assert [%{type: :food, n: 1, food: nil}] = Happened.read(line, ctx, swaps: swaps).items
 
     # The first product, once saved, is known by its name. The second stays.
     saved = %{"name" => "Zurkaburka", "unit" => "g", "kcal" => 200, "protein" => 5}
@@ -309,14 +327,18 @@ defmodule Dispensa.HappenedTest do
   end
 
   test "every entry keeps its own amount", %{ctx: ctx} do
-    assert [%{type: :unknown, clause: clause}, _] = read("2 zurkaburka e una birra", ctx)
+    assert [%{type: :unknown, clause: clause}, _] =
+             read("2 zurkaburka e una birra", %{ctx | foods: %{}})
+
     assert Happened.serving(clause, %{"unit" => "g", "pack" => 33}) == 66
   end
 
   test "a weekday is the next one for a plan and the last one for what already happened", %{
     ctx: ctx
   } do
-    # The eleventh of January 2027 is a Monday.
+    # The eleventh of January 2027 is a Monday. The pizza is a common portion.
+    ctx = %{ctx | foods: %{}}
+
     for {line, days} <- [
           {"sabato mangio fuori", 5},
           {"sabato sera pizza", 5},
@@ -391,6 +413,7 @@ defmodule Dispensa.HappenedTest do
   end
 
   test "a product pointed at by its code loses only the part that was written", %{ctx: ctx} do
+    ctx = %{ctx | foods: Map.take(ctx.foods, ["tempeh"])}
     ctx = put_in(ctx.body["stock"], %{"tempeh" => 600})
     swaps = [swaps: %{0 => {"tempeh", nil}}]
 

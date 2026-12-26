@@ -3,12 +3,16 @@ defmodule DispensaWeb.DiscoverLiveTest do
   use ExUnit.Case, async: true
   import Phoenix.ConnTest
   import Phoenix.LiveViewTest
-  alias Dispensa.{Invention, Kitchen, Kitchens, Tools}
+  alias Dispensa.{Invention, Kitchen, Kitchens, Offers, Tools}
   @endpoint DispensaWeb.Endpoint
 
   @cream "Crema di tofu vellutato al cacao"
 
-  setup do: Kitchens.isolated_live()
+  setup context do
+    browser = Kitchens.isolated_live()
+    if context[:curated_catalog], do: Kitchens.curated_catalog()
+    browser
+  end
 
   defp body(scope), do: Kitchen.load(scope).body
   defp meal(scope, date, slot \\ "snack"), do: Kitchens.meal(body(scope), date, slot)
@@ -32,6 +36,17 @@ defmodule DispensaWeb.DiscoverLiveTest do
 
   defp open(conn, date, name \\ "merenda") do
     {:ok, view, _} = live(conn, "/?giorno=#{date}&pasto=#{name}")
+    view
+  end
+
+  # These flows inspect a discovery proposal, not the initial list of offers.
+  defp open_for_discovery(conn, date) do
+    Mimic.stub(Offers, :find, fn _, _, _, _, _, _, _ ->
+      %{saved: [], home: [], longer: [], book: [], shop: []}
+    end)
+
+    view = open(conn, date)
+    Mimic.allow(Offers, self(), view.pid)
     view
   end
 
@@ -181,7 +196,7 @@ defmodule DispensaWeb.DiscoverLiveTest do
     today: today
   } do
     ready(scope, today, &Tools.put(&1, "frullatore", true))
-    view = conn |> open(today) |> sheet() |> discover() |> reach(@cream)
+    view = conn |> open_for_discovery(today) |> sheet() |> discover() |> reach(@cream)
     grams = tofu(view)
     refute has_element?(view, ".proposal", "L’altra volta")
     press(view, "Scegli per questo pasto")
@@ -203,7 +218,7 @@ defmodule DispensaWeb.DiscoverLiveTest do
       body
     end)
 
-    view = conn |> open(today) |> sheet()
+    view = conn |> open_for_discovery(today) |> sheet()
 
     view |> element(".intents button", "Vai sul sicuro") |> render_click()
     render_async(view, 30_000)
@@ -224,6 +239,7 @@ defmodule DispensaWeb.DiscoverLiveTest do
     |> List.flatten()
   end
 
+  @tag :curated_catalog
   test "a dish for after dinner at once, and a way back", %{
     scope: scope,
     conn: conn,
@@ -232,7 +248,7 @@ defmodule DispensaWeb.DiscoverLiveTest do
     day = Date.add(today, 1)
     ready(scope, today, &Tools.put(&1, "frullatore", true))
     before = body(scope)
-    view = conn |> open(day) |> sheet() |> discover()
+    view = conn |> open_for_discovery(day) |> sheet() |> discover()
     press(view, "Scegli per dopo cena")
     assert Kitchen.after_dinner?(meal(scope, day))
     assert has_element?(view, "[data-toast]", "Dopo cena: ")
@@ -240,7 +256,7 @@ defmodule DispensaWeb.DiscoverLiveTest do
     assert meal(scope, day) == Kitchens.meal(before, day, "snack")
 
     # Another dish leaves the snack where the person put it.
-    view = open(conn, day)
+    view = open_for_discovery(conn, day)
     view |> element("button", "Sposta dopo cena") |> render_click()
     view |> sheet() |> discover()
     assert has_element?(view, "#idee h1", "Scegli per dopo cena")
@@ -249,6 +265,7 @@ defmodule DispensaWeb.DiscoverLiveTest do
     assert Kitchen.after_dinner?(meal(scope, day))
   end
 
+  @tag :curated_catalog
   test "a kept snack does not move", %{scope: scope, conn: conn, today: today} do
     ready(scope, today, &put_meal(&1, today, %{"id" => "yogurt-cacao", "pin" => true}))
     view = open(conn, today)
@@ -319,13 +336,14 @@ defmodule DispensaWeb.DiscoverLiveTest do
   defp tool(view, id, has),
     do: view |> element("button[phx-value-id=#{id}][phx-value-has=#{has}]") |> render_click()
 
+  @tag :curated_catalog
   test "without the tool the next dish comes, and none needs it", %{
     scope: scope,
     conn: conn,
     today: today
   } do
     ready(scope, today)
-    view = conn |> open(today) |> sheet() |> discover() |> reach(@cream)
+    view = conn |> open_for_discovery(today) |> sheet() |> discover() |> reach(@cream)
     press(view, "No")
     assert Tools.get(body(scope)) == %{"frullatore" => false}
     assert has_element?(view, ".proposal .note", "niente frullatore")
@@ -339,7 +357,7 @@ defmodule DispensaWeb.DiscoverLiveTest do
     today: today
   } do
     ready(scope, today, &Tools.put(&1, "frullatore", true))
-    view = conn |> open(today) |> sheet() |> discover() |> reach(@cream)
+    view = conn |> open_for_discovery(today) |> sheet() |> discover() |> reach(@cream)
     assert has_element?(view, ".leftover", "Restano #{400 - tofu(view)} g di tofu vellutato bio")
     render_async(view, 30_000)
 
@@ -363,7 +381,7 @@ defmodule DispensaWeb.DiscoverLiveTest do
       end)
     end)
 
-    view = conn |> open(today) |> sheet() |> discover() |> reach(@cream)
+    view = conn |> open_for_discovery(today) |> sheet() |> discover() |> reach(@cream)
     render_async(view, 30_000)
     refute has_element?(view, ".leftover", "Potresti")
   end
@@ -374,7 +392,7 @@ defmodule DispensaWeb.DiscoverLiveTest do
     today: today
   } do
     ready(scope, today, &Tools.put(&1, "frullatore", true))
-    view = conn |> open(today) |> sheet() |> discover() |> reach(@cream)
+    view = conn |> open_for_discovery(today) |> sheet() |> discover() |> reach(@cream)
     before = meal(scope, today)
 
     # What does not touch the proposals is no conflict.
@@ -394,16 +412,19 @@ defmodule DispensaWeb.DiscoverLiveTest do
     assert meal(scope, today)["id"] == before["id"]
   end
 
+  @tag :curated_catalog
   test "what one kitchen says stays there", %{scope: scope, conn: conn, today: today} do
     ready(scope, today)
     %{scope: guest_scope} = Kitchens.member()
     guest = Kitchens.ready(guest_scope, &Kitchens.with_menu/1)
-    view = conn |> open(today) |> sheet() |> discover() |> reach(@cream)
+    view = conn |> open_for_discovery(today) |> sheet() |> discover() |> reach(@cream)
     press(view, "Salva per dopo")
     press(view, "Sì")
+    assert [%{"name" => @cream}] = Invention.saved_dishes(body(scope), "snack")
     assert body(guest_scope) == guest.body
   end
 
+  @tag :curated_catalog
   test "the tools are said in the settings, and the menus follow", %{
     scope: scope,
     conn: conn,

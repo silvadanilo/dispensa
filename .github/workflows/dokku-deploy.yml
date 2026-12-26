@@ -94,7 +94,7 @@ jobs:
           exit 1
       - name: Esegui la partizione bilanciata dei test
         run: |
-          files=$(python3 scripts/test_partitions.py split "$TEST_PARTITION" ${{ strategy.job-total }})
+          files=$(python3 scripts/test_partitions.py split "$TEST_PARTITION" ${{ strategy.job-total }} --first-capacity 0.65)
           mapfile -t test_files <<< "$files"
           mix test "${test_files[@]}" --max-cases 4 --formatter ExUnit.CLIFormatter --formatter Dispensa.PartitionTimings
 

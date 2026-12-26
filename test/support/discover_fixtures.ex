@@ -26,6 +26,8 @@ defmodule Dispensa.DiscoverFixtures do
   def find(c, body, intent, options \\ []) do
     {slot, options} = Keyword.pop(options, :slot, "snack")
     {date, options} = Keyword.pop(options, :date, @friday)
+    # The proposal sheet searches for reuse separately, only for the dish on screen.
+    options = Keyword.put_new(options, :reuse, false)
     Discover.find(body, date, slot, c.foods, c.recipes, @today, intent, options)
   end
 
