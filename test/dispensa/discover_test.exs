@@ -238,13 +238,34 @@ defmodule Dispensa.DiscoverTest do
     # Many searches, on a machine that runs other tests too.
     @tag timeout: 180_000
     test "every reason is a fact, in words that agree with any food", c do
-      kitchens = [c.empty, c.liked, votes(c, "mousse", 4)]
+      # Keep the whole catalogue for one history. The other scenarios test
+      # the wording, with reviewed staples and the products in their recipes.
+      known = Map.merge(c.recipes, c.liked["recipes"])
+      used = for {_, recipe} <- known, {id, _} <- recipe["items"], into: MapSet.new(), do: id
 
-      for body <- kitchens, slot <- Kitchen.slots(), intent <- Discover.intents() do
+      foods =
+        Map.reject(c.foods, fn {id, food} ->
+          food["archive"] == true and food["discovered"] == true and id not in used
+        end)
+
+      kitchens = [
+        {c.empty, %{c | foods: foods}},
+        {c.liked, c},
+        {votes(c, "mousse", 4), %{c | foods: foods}}
+      ]
+
+      for {body, c} <- kitchens, slot <- Kitchen.slots() do
         habits = Habits.build(body, c.recipes, c.foods, slot, @today)
 
-        for {:ok, %{dishes: dishes}} <- [find(c, body, intent, slot: slot, reuse: false)],
-            %{why: why} = dish <- dishes do
+        dishes =
+          for intent <- Discover.intents(),
+              {:ok, %{dishes: dishes}} <- [find(c, body, intent, slot: slot, reuse: false)],
+              dish <- dishes,
+              do: dish
+
+        assert dishes != [], slot
+
+        for %{why: why} = dish <- dishes do
           refute why =~ ~r/c’è|preparat|questo è|la base è| in un[ao]? (?!minuto)|  /, why
           assert why =~ ~r/\A\p{Lu}.*\.\z/u, why
           traits = Habits.traits(dish.recipe, items(dish), c.foods, slot)
@@ -398,11 +419,21 @@ defmodule Dispensa.DiscoverTest do
           id != "olio" and not Dispensa.Bands.info(c.foods[id]).perishable
         end)
 
-      # Nothing can be bought: every food is of a shop that is not chosen.
+      # Keep the existing plan, both dishes and the base staples. The other
+      # products cannot be bought or used from stock in this scenario.
+      known = Map.merge(c.recipes, body["recipes"])
+
+      planned =
+        for {_, meal} <- Kitchen.meals(body, @week), {id, _} <- Kitchen.items(meal, known), do: id
+
+      ids = MapSet.new(planned ++ Map.keys(items) ++ Map.keys(items(use)))
+
       foods =
-        Map.new(c.foods, fn
+        c.foods
+        |> Map.filter(fn {id, food} -> food["store"] == "Base" or id in ids end)
+        |> Map.new(fn
           {id, %{"store" => "Base"} = food} -> {id, food}
-          {id, food} -> {id, Map.merge(food, %{"store" => "Lidl", "stores" => []})}
+          {id, food} -> {id, Map.merge(food, %{"store" => "Lidl", "also_at" => %{}})}
         end)
 
       stores = %{"preferred" => ["Coop"], "strict" => true}

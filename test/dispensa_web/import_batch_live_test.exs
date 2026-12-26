@@ -80,9 +80,12 @@ defmodule DispensaWeb.ImportBatchLiveTest do
     initial = Kitchen.load(:home)
     {:ok, before} = Kitchen.save(initial, put_in(initial.body, ["stock", "cereal"], 45))
     {:ok, view, _} = live(recycle(conn), "/importa")
+    %{view: view, conn: conn, before: before}
+  end
+
+  defp review_receipt(view) do
     render_submit(view, "analyze", %{"text" => @receipt})
     render_change(view, "receipt", @details)
-    %{view: view, conn: conn, before: before}
   end
 
   defp body, do: Kitchen.load(:home).body
@@ -106,8 +109,6 @@ defmodule DispensaWeb.ImportBatchLiveTest do
   end
 
   defp review_variants(view) do
-    render_click(view, "reset")
-
     render_submit(view, "analyze", %{
       "text" => "2x SPIRALI FARRO LUMERIA 3,30\nSUCCO MELA LUMERIA 2,10\nTOTALE 5,40"
     })
@@ -127,7 +128,6 @@ defmodule DispensaWeb.ImportBatchLiveTest do
   test "the recognised store is editable and an ingredient suggestion must be chosen", %{
     view: view
   } do
-    render_click(view, "reset")
     render_change(view, "text", %{"text" => @digital})
     assert has_element?(view, "#detected-store", "Lidl")
     render_submit(view, "analyze", %{"text" => @digital})
@@ -151,7 +151,6 @@ defmodule DispensaWeb.ImportBatchLiveTest do
   test "remembering a chosen can is optional and proposes it only on a later receipt", %{
     view: view
   } do
-    render_click(view, "reset")
     render_submit(view, "analyze", %{"text" => @digital})
     refute has_element?(view, "#variant-p1 input[type=checkbox]")
     view |> element("#variant-p1 [phx-value-id=can-lumeria]") |> render_click()
@@ -185,7 +184,6 @@ defmodule DispensaWeb.ImportBatchLiveTest do
   end
 
   test "a manual store choice survives correcting a detected receipt", %{view: view} do
-    render_click(view, "reset")
     render_submit(view, "analyze", %{"text" => @digital})
     view |> form("#receipt-details", store: "Coop") |> render_change()
     assert has_element?(view, "#receipt-details option[value=Coop][selected]")
@@ -200,6 +198,7 @@ defmodule DispensaWeb.ImportBatchLiveTest do
   test "changing retailer removes other stores' packs and search expands only on request", %{
     view: view
   } do
+    review_receipt(view)
     assert has_element?(view, "#pack-p1", "Fiocchi di farro")
     view |> form("#receipt-details", store: "Lidl") |> render_change()
     refute has_element?(view, "#pack-p1")
@@ -219,7 +218,6 @@ defmodule DispensaWeb.ImportBatchLiveTest do
   test "fill in a missing store on a saved receipt, find the can and remember it privately", %{
     view: view
   } do
-    render_click(view, "reset")
     render_submit(view, "analyze", %{"text" => @beans})
     view |> form("#record") |> put_submitter("#record button[value=history]") |> render_submit()
     [{ref, original}] = Map.to_list(Imports.history(body()))
@@ -246,8 +244,6 @@ defmodule DispensaWeb.ImportBatchLiveTest do
   test "a digital multi-pack adds the purchased count, keeping non-food only in the bill", %{
     view: view
   } do
-    render_click(view, "reset")
-
     render_submit(view, "analyze", %{
       "text" => """
       FIOCCHI FARRO LUMERIA 4% 6,36
@@ -275,7 +271,6 @@ defmodule DispensaWeb.ImportBatchLiveTest do
     view: view,
     before: before
   } do
-    render_click(view, "reset")
     render_submit(view, "analyze", %{"text" => "SPIRALI FARRO LUMERIA 1,65\nTOTALE 1,65"})
     assert has_element?(view, "#variant-p1")
     link_pepper(view)
@@ -380,6 +375,7 @@ defmodule DispensaWeb.ImportBatchLiveTest do
 
   test "one confirmation adds precomputed counts to existing stock and rejects a double submit",
        %{view: view, before: before} do
+    review_receipt(view)
     assert has_element?(view, @first <> "[checked]")
     assert has_element?(view, @second <> "[checked]")
     assert has_element?(view, "#record button[name=action][value=batch]")
@@ -402,6 +398,7 @@ defmodule DispensaWeb.ImportBatchLiveTest do
 
   test "the form submits only the checked products and retains the others for later",
        %{view: view} do
+    review_receipt(view)
     render_change(view, "receipt", batch(view, ["p2"]))
     refute has_element?(view, @first <> "[checked]")
     assert has_element?(view, @second <> "[checked]")
@@ -418,6 +415,7 @@ defmodule DispensaWeb.ImportBatchLiveTest do
 
   test "an old history-only purchase can be completed in stages under the same reference",
        %{view: view, conn: conn, before: before} do
+    review_receipt(view)
     {ref, original} = recorded(view)
     assert body()["stock"] == before.body["stock"]
     # Simulate the original release, which saved no scan marker.
@@ -452,6 +450,7 @@ defmodule DispensaWeb.ImportBatchLiveTest do
 
   test "expense-only persists across reopening and cannot be bypassed with a submitted key",
        %{view: view, before: before} do
+    review_receipt(view)
     render_click(view, "expense", %{"key" => "p1"})
     refute has_element?(view, @first)
     assert Kitchen.load(:home) == before
@@ -472,6 +471,7 @@ defmodule DispensaWeb.ImportBatchLiveTest do
 
   test "unchecking a product excludes every occurrence and its discounts from personal spending",
        %{view: view, before: before} do
+    review_receipt(view)
     old = batch(view, ["p1", "p2"])
     assert has_element?(view, "#mine-p1[aria-checked=true]")
     view |> element("#mine-p1") |> render_click()
@@ -509,7 +509,6 @@ defmodule DispensaWeb.ImportBatchLiveTest do
 
   test "items without a catalog match can be assigned to someone else on this receipt only",
        %{view: view} do
-    render_click(view, "reset")
     render_submit(view, "analyze", %{"text" => "REGALO XQZ 1,70\nSCONTO -0,20\nTOTALE 1,50"})
     refute has_element?(view, "#quick-stock")
     assert has_element?(view, "#row-p1")
@@ -532,6 +531,7 @@ defmodule DispensaWeb.ImportBatchLiveTest do
     view: view,
     before: before
   } do
+    review_receipt(view)
     params = batch(view, ["p1"])
     {:ok, other} = Kitchen.save(before, put_in(before.body, ["stock", "cereal"], 80))
     assert render_submit(view, "record", params) =~ "altro dispositivo"
@@ -542,6 +542,7 @@ defmodule DispensaWeb.ImportBatchLiveTest do
   end
 
   test "another account cannot reopen the receipt or reuse its confirmation", %{view: view} do
+    review_receipt(view)
     params = batch(view, ["p1"])
     {ref, _} = recorded(view)
     owner = Kitchen.load(:home)

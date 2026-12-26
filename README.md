@@ -377,6 +377,17 @@ git push origin master
 
 Il [workflow di GitHub Actions](https://github.com/silvadanilo/dispensa/actions/workflows/dokku-deploy.yml) controlla la formattazione e avvia l’intera suite di `mix test` in quattro partizioni parallele. Ogni runner avvia PostgreSQL 18 mentre prepara Elixir. Una nuova revisione della stessa pull request annulla l’esecuzione precedente.
 
+Le partizioni sono bilanciate con [i tempi misurati dei file di test](scripts/test_partition_times.json), distinguendo i moduli asincroni da quelli sincroni. Lo [script](scripts/test_partitions.py) assegna sempre tutti i file `*_test.exs` una sola volta, inclusi quelli nuovi, ai quali attribuisce inizialmente una stima di un secondo. Per aggiornare queste stime dopo una modifica importante alla suite, esegui questi comandi con il database locale di test.
+
+```sh
+mix test --seed 0 --trace > /tmp/dispensa-test-timings.log
+python3 scripts/test_partitions.py record /tmp/dispensa-test-timings.log
+```
+
+La misurazione seriale costituisce una stima del carico dei singoli file, mentre la durata in CI dipende anche dal parallelismo e dal runner. Il 26 dicembre 2026 la suite locale (`--seed 0 --slowest 30`, Elixir 1.19.4, OTP 27.3.4, PostgreSQL 17.7) è passata da 428,6 secondi su `c53c590` (1.226 test) a 336,5 secondi (1.227 test), senza errori in entrambe le esecuzioni. Le misure di ogni file dopo l'ottimizzazione costituiscono la base delle stime delle quattro partizioni. Dopo l’integrazione di `c9f04aa` sono state aggiornate anche le stime dei test delle sostituzioni, delle scorte, delle proposte e dei menù.
+
+I test delle regole usano fixture limitate quando l'insieme dei prodotti non è rilevante. I controlli di copertura, qualità dei menù, archivi e integrazione continuano a usare il catalogo reale.
+
 La CI conserva separatamente le dipendenze compilate e la compilazione di Dispensa. La chiave comprende piattaforma, versioni di Erlang ed Elixir, `mix.exs`, `mix.lock` e configurazione. Mix verifica il lockfile e ricompila i moduli interessati dalle modifiche. A cache vuota ricostruisce tutto.
 
 Su push o merge verso `master`, dopo il successo delle quattro partizioni, GitHub invia il commit verificato a Dokku e controlla che `/health` risponda `ok` via HTTPS. I push che modificano solo `README.md`, `AGENTS.md` o file Markdown in `docs/` saltano il workflow. Le pull request verso `master` eseguono sempre i controlli. Per correggere una versione già pubblicata, crea un commit di revert e fai push normalmente.

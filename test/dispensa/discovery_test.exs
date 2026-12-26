@@ -89,6 +89,16 @@ defmodule Dispensa.DiscoveryTest do
     for {_, r} <- Kitchen.catalog("recipes"), {id, _} <- r["items"], do: assert(foods[id])
   end
 
+  test "an uncached snapshot does not publish the transaction's catalogue globally" do
+    id = "test-uncached"
+    card = %{"id" => id, "name" => "Ceci di prova", "store" => "Lidl"}
+    Discovery.notify()
+
+    Repo.insert!(%Kitchen{key: "catalog.v1.barcode", body: %{"added" => %{id => card}}})
+    assert Discovery.current().foods[id] == card
+    assert :persistent_term.get(Discovery, nil) == nil
+  end
+
   test "an unlabelled plant product is promoted just once and never writes a personal kitchen" do
     one_candidate()
     before = Kitchen.load(:home)

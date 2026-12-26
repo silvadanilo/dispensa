@@ -39,13 +39,15 @@ defmodule Dispensa.Discovery do
   overlapping release can write to the same database.
   """
   def current do
-    now = System.monotonic_time(:second)
-
-    with true <- Application.get_env(:dispensa, __MODULE__, [])[:cache] != false,
-         {data, stamp} when now - stamp < @fresh <- :persistent_term.get(__MODULE__, nil) do
-      data
+    if Application.get_env(:dispensa, __MODULE__, [])[:cache] == false do
+      snapshot()
     else
-      _ -> tap(snapshot(), &:persistent_term.put(__MODULE__, {&1, now}))
+      now = System.monotonic_time(:second)
+
+      case :persistent_term.get(__MODULE__, nil) do
+        {data, stamp} when now - stamp < @fresh -> data
+        _ -> tap(snapshot(), &:persistent_term.put(__MODULE__, {&1, now}))
+      end
     end
   end
 
