@@ -1,6 +1,6 @@
 defmodule DispensaWeb.CookbookLive do
   @moduledoc """
-  «Ricette vere»: the recipes of the authorised sites, first the ones that can be
+  «Ricette»: the recipes of the authorised sites, first the ones that can be
   cooked with what is at home. A recipe opens with the products and the grams that
   `Dispensa.Cookbook` chooses for one meal, and with the link to the page that says how
   to make it. From here it goes in a meal of the next days, or among the saved dishes.
@@ -38,7 +38,7 @@ defmodule DispensaWeb.CookbookLive do
   def mount(params, _session, socket) do
     {:ok,
      Board.open(socket,
-       page_title: "Ricette vere",
+       page_title: "Ricette",
        group: group(TodayLive.slot(params["pasto"])),
        query: "",
        shown: @first,
@@ -220,7 +220,7 @@ defmodule DispensaWeb.CookbookLive do
   defp words({:taste, rule}), do: "Tra i tuoi gusti hai escluso: #{Rules.name(rule)}."
 
   defp words({kind, tools}) when kind in [:tools, :ask],
-    do: "Ti manca: #{Tools.names(tools)}. Si cambia in Impostazioni."
+    do: "Ti manca: #{Tools.names(tools)}. Si cambia in Tu, La tua cucina."
 
   defp words(_), do: @changed
 
@@ -274,6 +274,11 @@ defmodule DispensaWeb.CookbookLive do
     do: is_map_key(Invention.saved(a.body), recipe["id"])
 
   # --------------------------------------------------------------- template
+
+  defp invent_path(a) do
+    {date, slot} = TodayLive.next_main(a)
+    TodayLive.path(date, slot, a.today, "/inventa")
+  end
 
   defp groups, do: @groups
   defp days(today), do: for(i <- 0..@days, do: Date.add(today, i))

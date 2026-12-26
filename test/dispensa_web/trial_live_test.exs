@@ -311,12 +311,12 @@ defmodule DispensaWeb.TrialLiveTest do
 
   test "the question can be turned off and on in the settings", %{scope: scope, conn: conn} do
     ready(scope)
-    {:ok, settings, _} = live(conn, "/impostazioni")
+    {:ok, settings, _} = live(conn, "/impostazioni?apri=cucina")
     settings |> element("button[role=switch]", "Chiedimi com’è venuto") |> render_click()
     assert has_element?(settings, "button[phx-click=trial-prompts][aria-checked=false]")
     refute conn |> open() |> eat() |> has_element?(".trial-ask")
 
-    {:ok, settings, _} = live(conn, "/impostazioni")
+    {:ok, settings, _} = live(conn, "/impostazioni?apri=cucina")
     settings |> element("button[phx-click=trial-prompts][aria-checked=false]") |> render_click()
     assert has_element?(settings, "button[phx-click=trial-prompts][aria-checked=true]")
     refute body(scope)["trial_prompts"]["off"]

@@ -120,7 +120,8 @@ defmodule Dispensa.Balance do
 
       for {:eaten, meal} <- states, not Extras.free?(meal), reduce: start do
         acc ->
-          items = Map.take(Kitchen.items(meal, recipes), Map.keys(foods))
+          items =
+            Map.filter(Kitchen.items(meal, recipes), fn {id, _} -> is_map_key(foods, id) end)
 
           foods
           |> Planner.totals(items)

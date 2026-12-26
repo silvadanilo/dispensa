@@ -1,43 +1,35 @@
-<.shell active="andamento" flash={@flash} undo={@undo && "undo"} bare={!@ready}>
+<.shell active="tu" flash={@flash} undo={@undo && "undo"} bare={!@ready}>
   <header class="head">
-    <.link navigate={if @ready, do: "/andamento", else: "/consulenza"} class="back">
-      <.icon name="back" size={20} />{if @ready, do: "Andamento", else: "Consulenza"}
-    </.link>
+    <%= cond do %>
+      <% @ready -> %>
+        <.link navigate="/tu" class="back"><.icon name="back" size={20} />Tu</.link>
+      <% @view -> %>
+        <.link navigate="/impostazioni" class="back">
+          <.icon name="back" size={20} />Impostazioni
+        </.link>
+      <% true -> %>
+        <.link navigate="/consulenza" class="back">
+          <.icon name="back" size={20} />Consulenza
+        </.link>
+    <% end %>
   </header>
-  <h1 class="pad">Impostazioni</h1>
+  <h1 class="pad">{@page_title}</h1>
 
-  <nav class="menu" aria-label="Piano e consulenza">
-    <.link navigate="/piano" class="row">
-      <span class="text">
-        <b>Il piano</b>
-        <small>{plan_line(@body)}</small>
-      </span>
-      <.icon name="next" size={20} />
-    </.link>
-    <.link navigate="/consulenza" class="row">
-      <span class="text">
-        <b>Consulenza</b>
-        <small>Riparlane quando cambia qualcosa</small>
-      </span>
-      <.icon name="next" size={20} />
-    </.link>
-    <.link :if={@ready} navigate="/gusti" class="row">
-      <span class="text">
-        <b>I tuoi gusti</b>
-        <small>Che cosa ti va, i dolci, quante novità</small>
-      </span>
-      <.icon name="next" size={20} />
-    </.link>
-    <.link :if={@ready} navigate="/prodotti" class="row">
-      <span class="text">
-        <b>Prodotti</b>
-        <small>Cerca, vota, escludi o aggiungi i tuoi</small>
-      </span>
-      <.icon name="next" size={20} />
-    </.link>
+  <%!-- Without a plan there is no «Tu»: everything is reached from here. --%>
+  <nav :if={!@ready and !@view} class="menu" aria-label="Piano e consulenza">
+    <.menu_row navigate="/piano" title="Il piano">{MeLive.plan_line(@body)}</.menu_row>
+    <.menu_row navigate="/consulenza" title="Consulenza">
+      Riparlane quando cambia qualcosa
+    </.menu_row>
+    <.menu_row navigate="/impostazioni?apri=negozi" title="I tuoi negozi">
+      Dove fai la spesa
+    </.menu_row>
+    <.menu_row navigate="/impostazioni?apri=cucina" title="La tua cucina">
+      Attrezzatura e abitudini
+    </.menu_row>
   </nav>
 
-  <section class="block" aria-labelledby="negozi">
+  <section :if={@view == "negozi"} class="block" aria-labelledby="negozi">
     <h2 id="negozi">Dove fai la spesa</h2>
     <p class="muted">
       I menù partono dai prodotti di questi negozi. Il numero dice quanti ne conosco.
@@ -82,7 +74,7 @@
     </button>
   </section>
 
-  <section class="block" aria-labelledby="abitudini">
+  <section :if={@view == "cucina"} class="block" aria-labelledby="abitudini">
     <h2 id="abitudini">Abitudini</h2>
     <button
       type="button"
@@ -114,16 +106,16 @@
     <TrialParts.prompt_switch :if={@ready} body={@body} />
   </section>
 
-  <ToolParts.tool_settings body={@body} />
+  <ToolParts.tool_settings :if={@view == "cucina"} body={@body} />
 
-  <div :if={@changed} class="block colour" data-band="B" role="status">
+  <div :if={@view && @changed} class="block colour" data-band="B" role="status">
     <p><b>I menù già pronti non sono cambiati.</b> Vuoi rifarli con queste scelte?</p>
     <button type="button" class="primary" phx-click="compose" phx-disable-with="Un momento…">
       Rifai i prossimi pasti
     </button>
   </div>
 
-  <section class="block" aria-label="Aspetto">
+  <section :if={!@view} class="block" aria-label="Aspetto">
     <h2>Aspetto</h2>
     <div
       class="toggle full"
@@ -139,9 +131,9 @@
     </div>
   </section>
 
-  <nav class="menu spaced" aria-label="Altro">
+  <nav :if={!@view} class="menu spaced" aria-label="Altro">
     <button
-      :if={@judged != []}
+      :if={!@ready and @judged != []}
       type="button"
       class="row"
       phx-click="sheet"
@@ -153,20 +145,12 @@
       </span>
       <.icon name="next" size={20} />
     </button>
-    <.link navigate="/importa" class="row">
-      <span class="text">
-        <b>Scontrini, foto e codici a barre</b>
-        <small>Metti in casa la spesa con i prezzi</small>
-      </span>
-      <.icon name="next" size={20} />
-    </.link>
-    <.link navigate="/preparazioni" class="row">
-      <span class="text">
-        <b>Preparazioni e avanzi</b>
-        <small>Un ragù per quattro volte, con i suoi valori</small>
-      </span>
-      <.icon name="next" size={20} />
-    </.link>
+    <.menu_row :if={!@ready} navigate="/importa" title="Scontrini, foto e codici a barre">
+      Metti in casa la spesa con i prezzi
+    </.menu_row>
+    <.menu_row :if={!@ready} navigate="/preparazioni" title="Preparazioni e avanzi">
+      Un ragù per quattro volte, con i suoi valori
+    </.menu_row>
     <a :if={@scope == :home} href="/inviti" class="row">
       <span class="text">
         <b>Inviti</b>
@@ -209,7 +193,7 @@
     </button>
   </nav>
 
-  <form method="post" action="/logout" class="block">
+  <form :if={!@view} method="post" action="/logout" class="block">
     <input type="hidden" name="_csrf_token" value={Plug.CSRFProtection.get_csrf_token()} />
     <button class="secondary">Esci da Dispensa</button>
   </form>
@@ -252,7 +236,7 @@
       </p>
       <p :if={@real > 0}>
         Un file nuovo prende il posto dell’elenco di adesso.
-        <.link navigate="/ricette">Apri «Ricette vere»</.link>
+        <.link navigate="/ricette">Apri «Ricette»</.link>
       </p>
       <form id="cookbook-upload" class="stack" phx-change="cookbook" phx-submit="cookbook">
         <label>

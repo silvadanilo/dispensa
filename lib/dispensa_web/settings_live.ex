@@ -7,17 +7,19 @@ defmodule DispensaWeb.SettingsLive do
   use Phoenix.LiveView
   @behaviour DispensaWeb.Board
 
-  import DispensaWeb.Display, only: [n: 1, budget: 1]
+  import DispensaWeb.Display, only: [budget: 1]
   import DispensaWeb.Parts
   alias Dispensa.{AiAccess, AiClient, Cookbook, Discovery, Kitchen, Pairings, Plan, Stores}
   alias Dispensa.Discovery.Roles
-  alias DispensaWeb.{Auth, Board, ToolParts, TrialParts}
+  alias DispensaWeb.{Auth, Board, MeLive, ToolParts, TrialParts}
 
   @impl true
   def mount(_params, _session, socket) do
     {:ok,
      Board.open(socket,
        page_title: "Impostazioni",
+       view: nil,
+       first_shops: nil,
        all_shops: false,
        changed: false,
        dish: nil,
@@ -37,10 +39,20 @@ defmodule DispensaWeb.SettingsLive do
   end
 
   @impl true
-  def handle_params(%{"apri" => "piatti"}, _uri, socket),
-    do: {:noreply, assign(socket, sheet: if(socket.assigns.judged != [], do: "dishes"))}
+  def handle_params(params, _uri, socket) do
+    view = if params["apri"] in ~w(negozi cucina), do: params["apri"]
+    socket = assign(socket, view: view, page_title: title(view))
 
-  def handle_params(_params, _uri, socket), do: {:noreply, socket}
+    {:noreply,
+     if(params["apri"] == "piatti",
+       do: assign(socket, sheet: if(socket.assigns.judged != [], do: "dishes")),
+       else: socket
+     )}
+  end
+
+  defp title("negozi"), do: "I tuoi negozi"
+  defp title("cucina"), do: "La tua cucina"
+  defp title(_), do: "Impostazioni"
 
   # ------------------------------------------------------------------ load
 
@@ -54,6 +66,11 @@ defmodule DispensaWeb.SettingsLive do
     {known, other} =
       Enum.split_with(Stores.retailers(), &(is_map_key(counts, &1) or &1 in prefs["preferred"]))
 
+    # The chosen shops come first. The order is the one of the arrival, so that
+    # a chip does not jump away under the finger.
+    first = a[:first_shops] || prefs["preferred"]
+    known = Enum.sort_by(known, &(&1 not in first))
+
     judged =
       for {id, vote} <- a.body["recipe_ratings"], recipe = a.recipes[id] do
         %{id: id, name: recipe["name"], vote: vote}
@@ -62,6 +79,7 @@ defmodule DispensaWeb.SettingsLive do
     assign(socket,
       ready: Plan.ready?(a.body),
       prefs: prefs,
+      first_shops: first,
       counts: counts,
       known: known,
       other: other,
@@ -234,11 +252,6 @@ defmodule DispensaWeb.SettingsLive do
 
   defp habit?(body, "gluten"), do: Map.get(body["targets"], "gluten", true) == true
   defp habit?(body, name), do: body["targets"][name] == true
-
-  defp plan_line(%{"plan" => %{"kcal" => kcal, "protein" => protein}}),
-    do: "#{n(kcal)} kcal e #{n(protein)} g di proteine al giorno"
-
-  defp plan_line(_), do: "Ancora da decidere"
 
   defp count(1, one, _), do: "1 #{one}"
   defp count(n, _, many), do: "#{n} #{many}"

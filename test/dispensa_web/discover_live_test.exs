@@ -314,7 +314,7 @@ defmodule DispensaWeb.DiscoverLiveTest do
     assert meal(scope, day)["items"] == dish["items"]
 
     # Without a blender it is not offered, there and in «Inventa».
-    {:ok, settings, _} = live(conn, "/impostazioni")
+    {:ok, settings, _} = live(conn, "/impostazioni?apri=cucina")
     tool(settings, "frullatore", "no")
     view = conn |> open(Date.add(day, 1)) |> sheet()
     render_async(view, 30_000)
@@ -452,7 +452,7 @@ defmodule DispensaWeb.DiscoverLiveTest do
     end)
 
     before = body(scope)
-    {:ok, view, _} = live(conn, "/impostazioni")
+    {:ok, view, _} = live(conn, "/impostazioni?apri=cucina")
     assert has_element?(view, "#tool-frullatore + .toggle [aria-pressed=true]", "Non so")
     tool(view, "forno", "yes")
     tool(view, "forno", "no")

@@ -9,7 +9,7 @@ defmodule DispensaWeb.PantryLive do
   import DispensaWeb.Display
   import DispensaWeb.Parts
   import DispensaWeb.ProductParts, only: [product_sheet: 1, stepper: 1]
-  alias Dispensa.{Bands, Cookbook, Finder, Kitchen, Offers, Packs}
+  alias Dispensa.{Bands, Finder, Kitchen, Offers, Packs}
   alias DispensaWeb.{Board, ProductParts, TodayLive}
 
   @first_products 8

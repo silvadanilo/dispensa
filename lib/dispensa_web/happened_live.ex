@@ -538,7 +538,7 @@ defmodule DispensaWeb.HappenedLive do
     |> Enum.join(", ")
   end
 
-  defp note(%{type: :weight}, _), do: "Va in Andamento"
+  defp note(%{type: :weight}, _), do: "Va in Peso e andamento"
   defp note(%{type: :gone, left: left}, _) when left > 0, do: "Tolgo da casa solo questa parte"
   defp note(%{type: :gone}, _), do: "Lo tolgo da casa. Se serve, torna in lista da solo"
 

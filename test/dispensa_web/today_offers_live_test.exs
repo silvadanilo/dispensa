@@ -131,10 +131,10 @@ defmodule DispensaWeb.TodayOffersLiveTest do
 
     search(view, "sedanini di lenticchie")
     assert has_element?(view, "#idee", "Nessun piatto con «sedanini di lenticchie»: si trova da")
-    assert has_element?(view, "#idee a[href='/impostazioni']", "Cambia i tuoi negozi")
+    assert has_element?(view, "#idee a[href='/impostazioni?apri=negozi']", "Cambia i tuoi negozi")
     search(view, "seitan inesistente")
     assert has_element?(view, "#idee", "Nessun piatto con «seitan inesistente».")
-    refute has_element?(view, "#idee a[href='/impostazioni']")
+    refute has_element?(view, "#idee a[href='/impostazioni?apri=negozi']")
   end
 
   test "with only what is at home, the dish says what is missing and the list has the rest", %{

@@ -1,20 +1,11 @@
-<.shell active="casa" flash={@flash} undo={@undo && "undo"}>
+<.shell active="spesa" flash={@flash} undo={@undo && "undo"}>
+  <.places group="spesa" at="/casa" />
   <header class="shop-head">
-    <h1>In casa</h1>
-    <%= if @rows == [] do %>
-      <p>
-        Qui trovi quello che hai, in confezioni o a peso. Si aggiorna da sola quando segni un pasto o
-        finisci la spesa.
-      </p>
-    <% else %>
-      <p>Si aggiorna da sola quando segni un pasto o finisci la spesa.</p>
-      <.link navigate={TodayLive.cook_path(assigns)} class="primary wide">
-        Cosa posso cucinare adesso
-      </.link>
-      <.link :if={Cookbook.all() != []} navigate="/ricette" class="secondary wide">
-        Ricette vere con quello che hai
-      </.link>
-    <% end %>
+    <h1 class="sr-only">In casa</h1>
+    <p :if={@rows == []}>
+      Qui trovi quello che hai, in confezioni o a peso. Si aggiorna da sola quando segni un pasto o
+      finisci la spesa.
+    </p>
     <form id="cerca-casa" phx-change="find" phx-submit="find" role="search">
       <span class="search-box">
         <input
@@ -154,7 +145,6 @@
       <.icon name="camera" size={22} /> Scontrino, foto o codice a barre
     </.link>
     <div class="links">
-      <.link navigate="/prodotti" class="text-btn">Tutti i prodotti</.link>
       <.link navigate="/preparazioni" class="text-btn">Pronti che fai tu</.link>
     </div>
   </div>

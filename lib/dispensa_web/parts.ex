@@ -7,7 +7,10 @@ defmodule DispensaWeb.Parts do
 
   # ------------------------------------------------------------------ icons
 
+  @pot "M4 10h16M6 10v6.500a3 3 0 0 0 3 3h6a3 3 0 0 0 3-3V10M10 3.500l-1 3M15 3.500l-1 3"
+  @person "M12 4a4 4 0 1 0 0 8a4 4 0 0 0 0-8M5 20.500c.800-4 3.500-5.500 7-5.500s6.200 1.500 7 5.500"
   @icons %{
+    "pot" => @pot,
     "back" => "M15 5l-7 7 7 7",
     "next" => "M9 5l7 7-7 7",
     "plus" => "M12 5v14M5 12h14",
@@ -17,15 +20,12 @@ defmodule DispensaWeb.Parts do
     "pin" => "M9 3.5h6l-1 6 3.5 4h-11l3.5-4zM12 13.500V21",
     "swap" => "M4 8h14l-4-4M20 16H6l4 4",
     "clock" => "M12 3.500a8.500 8.500 0 1 0 0 17a8.500 8.500 0 0 0 0-17M12 7.500V12l3 2",
-    "week" => "M4 6.500h16V20H4zM4 11h16M8.500 3.500v4M15.500 3.500v4",
     "search" => "M10.500 4a6.500 6.500 0 1 0 0 13a6.500 6.500 0 0 0 0-13M15.500 15.500L20 20",
     "more" => "M5 12h.01M12 12h.01M19 12h.01",
     "mic" =>
       "M12 3.500a3 3 0 0 1 3 3V11a3 3 0 0 1-6 0V6.500a3 3 0 0 1 3-3M6 11a6 6 0 0 0 12 0M12 17v3.500",
     "barcode" => "M4 5v14M8 5v14M11.500 5v14M16 5v14M20 5v14",
     "camera" => "M4 8h3.500L9 5.500h6L16.500 8H20v11H4zM12 10.500a3 3 0 1 0 0 6a3 3 0 0 0 0-6",
-    "settings" =>
-      "M4 7h9M17 7h3M4 17h3M11 17h9M15 5a2 2 0 1 0 0 4a2 2 0 0 0 0-4M9 15a2 2 0 1 0 0 4a2 2 0 0 0 0-4",
     "send" => "M12 19V5M6 11l6-6 6 6",
     "star" => "M12 4l2.500 5.200 5.500.800-4 4 1 5.700-5-2.700-5 2.700 1-5.700-4-4 5.500-.800z"
   }
@@ -82,6 +82,8 @@ defmodule DispensaWeb.Parts do
   attr :confirm, :string, default: nil
 
   def tabs(assigns) do
+    assigns = assign(assigns, pot: @pot, person: @person)
+
     ~H"""
     <nav class="tabs" aria-label="Sezioni">
       <.link navigate="/" data-confirm={@confirm} aria-current={@active == "oggi" && "page"}>
@@ -91,8 +93,12 @@ defmodule DispensaWeb.Parts do
         </svg>
         Oggi
       </.link>
-      <.link navigate="/spesa" data-confirm={@confirm} aria-current={@active == "spesa" && "page"}>
-        <.line d="M3 10h18l-2 10H5zM8 10l3-6M16 10l-3-6" /> Spesa
+      <.link
+        navigate="/ricette"
+        data-confirm={@confirm}
+        aria-current={@active == "ricette" && "page"}
+      >
+        <.line d={@pot} /> Ricette
       </.link>
       <.link
         navigate="/registra"
@@ -110,18 +116,75 @@ defmodule DispensaWeb.Parts do
           />
         </svg>
       </.link>
-      <.link navigate="/casa" data-confirm={@confirm} aria-current={@active == "casa" && "page"}>
-        <.line d="M3 11.500h18M3 21h18M5.500 11.500V5h5v6.500M13.500 11.500V7h5v4.500M6 21v-5h4.500v5M14 21v-6.500h4.500V21" />
-        In casa
+      <.link navigate="/spesa" data-confirm={@confirm} aria-current={@active == "spesa" && "page"}>
+        <.line d="M3 10h18l-2 10H5zM8 10l3-6M16 10l-3-6" /> Spesa
       </.link>
-      <.link
-        navigate="/andamento"
-        data-confirm={@confirm}
-        aria-current={@active == "andamento" && "page"}
-      >
-        <.line d="M3 6l6 5 4-2.500 8 8.500M21 12v5h-5" /> Andamento
+      <.link navigate="/tu" data-confirm={@confirm} aria-current={@active == "tu" && "page"}>
+        <.line d={@person} /> Tu
       </.link>
     </nav>
+    """
+  end
+
+  attr :group, :string, required: true, values: ~w(oggi spesa)
+  attr :at, :string, required: true, doc: "address of the page on screen"
+  attr :date, :any, default: nil, doc: "day being looked at, kept when moving to the week"
+  attr :shelf, :string, default: "/compro"
+  attr :confirm, :string, default: nil
+  slot :end
+
+  @doc "The pages inside a section, at the top of each of them."
+  def places(assigns) do
+    ~H"""
+    <div class="places">
+      <nav aria-label={"Pagine di #{if @group == "oggi", do: "Oggi", else: "Spesa"}"}>
+        <.link
+          :for={{path, href, name} <- pages(@group, @date)}
+          navigate={href}
+          data-confirm={@confirm}
+          aria-current={@at == path && "page"}
+        >
+          {name}
+        </.link>
+      </nav>
+      <.link :if={@group == "spesa"} navigate={@shelf} data-confirm={@confirm} class="places-scan">
+        <.icon name="barcode" size={26} />
+        <small>Lo compro?</small>
+      </.link>
+      {render_slot(assigns[:end])}
+    </div>
+    """
+  end
+
+  defp pages("oggi", date),
+    do: [
+      {"/", "/", "Giorno"},
+      {"/settimana", "/settimana" <> if(date, do: "?giorno=#{date}", else: ""), "Settimana"}
+    ]
+
+  defp pages("spesa", _),
+    do:
+      for(
+        {path, name} <- [{"/spesa", "Lista"}, {"/casa", "In casa"}, {"/prodotti", "Prodotti"}],
+        do: {path, path, name}
+      )
+
+  attr :navigate, :string, required: true
+  attr :title, :string, required: true
+  attr :icon, :string, default: nil
+  slot :inner_block, required: true, doc: "the line under the title"
+
+  @doc "A row that leads to another page."
+  def menu_row(assigns) do
+    ~H"""
+    <.link navigate={@navigate} class="row">
+      <.icon :if={@icon} name={@icon} size={28} />
+      <span class="text">
+        <b>{@title}</b>
+        <small>{render_slot(@inner_block)}</small>
+      </span>
+      <.icon name="next" size={20} />
+    </.link>
     """
   end
 

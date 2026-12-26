@@ -33,3 +33,17 @@
   .gate-top .plate{width:360px;height:360px;margin:34px 0 0}
   .gate:not(.plain) form{align-self:center}
 }
+
+/* The pages inside a section. Always first on the page: it keeps the notch. */
+.places{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:env(safe-area-inset-top,0px) 16px 0 20px;border-bottom:1px solid var(--line)}
+.places nav{display:flex;gap:clamp(14px,6vw,28px)}
+.places nav a{min-width:44px;min-height:56px;display:inline-flex;align-items:center;justify-content:center;border-block:4px solid transparent;color:var(--muted);font-size:17px;font-weight:700;font-stretch:90%;white-space:nowrap;text-decoration:none}
+.places nav a[aria-current=page]{color:var(--ink);border-bottom-color:var(--ink)}
+.places-scan{min-width:56px;min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-decoration:none}
+.places-scan small{font-size:12px;line-height:1.1;font-weight:600;font-stretch:88%;white-space:nowrap}
+.places~.strip{padding-top:8px}
+.places~.shop-head{padding-top:14px}
+.places~.week-head{padding-top:10px}
+@media(min-width:900px){
+  .places{margin:0 20px;padding-inline:0}
+}

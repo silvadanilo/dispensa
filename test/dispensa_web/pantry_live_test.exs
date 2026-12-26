@@ -152,7 +152,7 @@ defmodule DispensaWeb.PantryLiveTest do
     # With the blender told, a creamy pasta is chosen without a question first.
     ready(scope, &Map.put(&1, "tools", %{"frullatore" => true}))
     saved = Kitchen.load(scope)
-    view = follow(open(conn), conn, "header a", "Cosa posso cucinare adesso")
+    view = follow(open(conn, "/ricette"), conn, "nav.menu a", "Cosa posso cucinare adesso")
     assert has_element?(view, "#idee h1, #idee h2", "Scegli")
     assert [_, second | _] = offered(view)
     assert Kitchen.load(scope) == saved
@@ -216,7 +216,7 @@ defmodule DispensaWeb.PantryLiveTest do
   @tag :curated_catalog
   test "a pantry that makes no dish says what is missing", %{scope: scope, conn: conn} do
     ready(scope, &Map.put(&1, "stock", %{"riso" => 500}))
-    view = follow(open(conn), conn, "header a", "Cosa posso cucinare adesso")
+    view = follow(open(conn, "/ricette"), conn, "nav.menu a", "Cosa posso cucinare adesso")
     assert offered(view) == []
     assert has_element?(view, "#idee", "In casa manca una proteina")
     view |> element("#idee button", "Guarda anche con qualcosa da comprare") |> render_click()

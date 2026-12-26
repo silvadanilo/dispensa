@@ -255,7 +255,7 @@ defmodule DispensaWeb.TastesLiveTest do
   end
 
   test "the settings and the page point to each other", %{scope: scope, conn: conn} do
-    assert has_element?(page(conn, "/impostazioni"), "a[href='/gusti']")
+    assert has_element?(page(conn, "/tu"), "a[href='/gusti']")
     view = page(conn, "/gusti")
 
     for path <- ~w(/piano /prodotti?vista=esclusi /impostazioni?apri=piatti),

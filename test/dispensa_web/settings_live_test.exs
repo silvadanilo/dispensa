@@ -9,8 +9,8 @@ defmodule DispensaWeb.SettingsLiveTest do
 
   defp body(scope), do: Kitchen.load(scope).body
 
-  defp open(conn) do
-    {:ok, view, _} = live(conn, "/impostazioni")
+  defp open(conn, path \\ "/impostazioni") do
+    {:ok, view, _} = live(conn, path)
     view
   end
 
@@ -21,7 +21,7 @@ defmodule DispensaWeb.SettingsLiveTest do
   } do
     Kitchens.ready(scope, &Kitchens.with_menu/1)
     before = body(scope)
-    view = open(conn)
+    view = open(conn, "/impostazioni?apri=negozi")
     refute has_element?(view, "button[phx-click=compose]")
     view |> element("button[phx-click=shop][phx-value-name=Esselunga]") |> render_click()
     view |> element("button[phx-click=shop][phx-value-name=Tigros]") |> render_click()
@@ -54,7 +54,7 @@ defmodule DispensaWeb.SettingsLiveTest do
   } do
     Kitchens.ready(scope)
     before = body(scope)
-    view = open(conn)
+    view = open(conn, "/impostazioni?apri=negozi")
 
     for shop <- ["Decò", "Dpiù", "Il Gigante", "Todis", "Tosano"] do
       view |> element(~s(button[phx-click=shop][phx-value-name="#{shop}"])) |> render_click()
@@ -66,7 +66,7 @@ defmodule DispensaWeb.SettingsLiveTest do
 
   test "a shop that does not exist is refused", %{scope: scope, conn: conn} do
     Kitchens.ready(scope)
-    view = open(conn)
+    view = open(conn, "/impostazioni?apri=negozi")
     saved = Kitchen.load(scope)
     render_click(view, "shop", %{"name" => "Bottega inventata"})
     assert Kitchen.load(scope) == saved
@@ -78,7 +78,7 @@ defmodule DispensaWeb.SettingsLiveTest do
       &(&1 |> Kitchens.with_menu() |> put_in(["recipe_ratings", "avena-arachidi"], 1))
     )
 
-    view = open(conn)
+    view = open(conn, "/impostazioni?apri=cucina")
 
     for habit <- ~w(gluten pizza) do
       refute body(scope)["targets"][habit]
@@ -89,11 +89,42 @@ defmodule DispensaWeb.SettingsLiveTest do
     # A new plan does not forget them.
     assert %{"gluten" => true, "pizza" => true} = Kitchens.planned(body(scope))["targets"]
 
-    # A dish refused by mistake can come back.
-    view |> element("button[phx-value-name=dishes]") |> render_click()
+    # A dish refused by mistake can come back, from «I tuoi gusti».
+    view = open(conn, "/impostazioni?apri=piatti")
     view |> element("[phx-click=dish][phx-value-id=avena-arachidi]") |> render_click()
     view |> element(".votes button[aria-pressed=true]") |> render_click()
     assert body(scope)["recipe_ratings"] == %{}
+  end
+
+  test "each view shows its own part and leads back to «Tu»", %{scope: scope, conn: conn} do
+    Kitchens.ready(scope)
+
+    views = %{
+      "/impostazioni?apri=negozi" => {"I tuoi negozi", ~w(#negozi)},
+      "/impostazioni?apri=cucina" => {"La tua cucina", ~w(#abitudini #attrezzatura)},
+      "/impostazioni" => {"Impostazioni", ~w(#tema-scelta button[phx-value-name=key])}
+    }
+
+    all = views |> Map.values() |> Enum.flat_map(&elem(&1, 1))
+
+    for {path, {title, shown}} <- views do
+      view = open(conn, path)
+      assert has_element?(view, "h1", title)
+      assert page_title(view) =~ title
+      assert has_element?(view, "a.back[href='/tu']", "Tu")
+      for selector <- shown, do: assert(has_element?(view, selector), "#{path} #{selector}")
+
+      for selector <- all -- shown,
+          do: refute(has_element?(view, selector), "#{path} #{selector}")
+
+      assert has_element?(view, "form[action='/logout']") == (path == "/impostazioni")
+    end
+  end
+
+  test "the chosen shops come first", %{scope: scope, conn: conn} do
+    Kitchens.ready(scope, &put_in(&1, ["stores"], %{"preferred" => ["Lidl"], "strict" => false}))
+    view = open(conn, "/impostazioni?apri=negozi")
+    assert has_element?(view, "#negozi ~ .chips button:first-child[phx-value-name=Lidl]")
   end
 
   test "who is invited does not see the list of the real recipes", %{conn: conn} do

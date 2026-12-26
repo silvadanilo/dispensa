@@ -1,4 +1,5 @@
 <.shell active="oggi" flash={@flash} undo={@undo && "undo"}>
+  <.places group="oggi" at="/" date={if @date != @today, do: @date} />
   <nav class="strip" aria-label="Giorni">
     <.link
       :for={d <- @strip}
@@ -8,9 +9,6 @@
       class={[d.date == @today && "today", d.done == 4 && "full"]}
     >
       <small>{String.first(dayname(d.date))}</small><b>{d.date.day}</b>
-    </.link>
-    <.link navigate={"/settimana?giorno=#{@date}"} class="round" aria-label="Tutta la settimana">
-      <.icon name="week" size={26} />
     </.link>
   </nav>
 

@@ -66,9 +66,17 @@ defmodule DispensaWeb.CookbookLiveTest do
     assert has_element?(page(c), "a.secondary[href='/casa']", "Segna quello che hai in casa")
   end
 
-  test "the pantry and the dishes of a meal lead here", c do
+  test "the ideas of Dispensa leave the room to a search", c do
+    view = page(c)
+    assert has_element?(view, "h1", "Ricette")
+    assert has_element?(view, "nav.menu a", "Cosa posso cucinare adesso")
+    view |> form("#cerca-ricetta", %{"query" => "ceci"}) |> render_change()
+    refute has_element?(view, "nav.menu")
+  end
+
+  test "the tab and the dishes of a meal lead here", c do
     {:ok, pantry, _} = live(c.conn, "/casa")
-    assert has_element?(pantry, "a[href='/ricette']", "Ricette vere")
+    assert has_element?(pantry, "nav.tabs a[href='/ricette']", "Ricette")
     {:ok, today, _} = live(c.conn, "/?giorno=#{c.day}&pasto=cena")
     render_click(today, "sheet", %{"name" => "ideas"})
     assert has_element?(today, "a[href='/ricette?giorno=#{c.day}&pasto=cena']")
