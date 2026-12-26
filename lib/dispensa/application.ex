@@ -6,6 +6,7 @@ defmodule Dispensa.Application do
 
     children = [
       Dispensa.Performance,
+      Dispensa.MenuRuns,
       Dispensa.Repo,
       {Dispensa.Discovery.NameSearch, name: Dispensa.Discovery.NameSearch},
       {Phoenix.PubSub, name: Dispensa.PubSub},

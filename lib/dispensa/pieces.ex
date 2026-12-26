@@ -98,24 +98,47 @@ defmodule Dispensa.Pieces do
             (not is_map_key(rest, new) and suits?(context, new, food, Bands.info(food))),
           do: new
 
-    # Another brand of something already in the list is no news.
-    kinds = if known, do: Enum.map(kept, &kind(kitchen.foods[&1])), else: []
+    if length(kept) >= @limit + 1 or is_nil(kitchen.foods[id]) do
+      kept
+    else
+      # Another brand of something already in the list is no news.
+      kinds = if known, do: Enum.map(kept, &kind(kitchen.foods[&1])), else: []
+      old = kitchen.foods[id]
 
-    more =
-      for option <- alternatives(context, items, id),
-          option.id not in kept,
-          option.home or option.basket or kind(option.food) not in kinds,
-          do: option.id
+      more =
+        for option <- options(context, rest, Bands.info(old), old["id"]),
+            option.id not in kept,
+            option.home or option.basket or kind(option.food) not in kinds,
+            do: option.id
 
-    kept ++ Enum.take(more, max(@limit + 1 - length(kept), 0))
+      kept ++ Enum.take(more, @limit + 1 - length(kept))
+    end
+  end
+
+  @doc "Group the current kitchen once for all the sliding pieces of one meal."
+  def prepare_tracks(%{foods: foods, body: body} = kitchen) do
+    index = Bands.index(foods)
+    likes = Plan.named(foods, body["plan"]["favour"], index)
+
+    # Keep this index local to the calculation. Personal and changed cards
+    # are classified from this kitchen, never added to shared data.
+    groups =
+      for {id, info} <- index, info.eligible, reduce: %{} do
+        acc -> Map.update(acc, {info.band, info.role}, [id], &[id | &1])
+      end
+
+    kitchen |> prepare(likes) |> Map.put(:track_groups, groups)
   end
 
   @doc "What all the choices of a kitchen share: read once, it serves many pieces."
-  def prepare(%{body: body, foods: foods} = kitchen) do
+  def prepare(%{body: body, foods: foods} = kitchen),
+    do: prepare(kitchen, Plan.named(foods, body["plan"]["favour"]))
+
+  defp prepare(%{body: body, foods: foods} = kitchen, likes) do
     Map.merge(kitchen, %{
       table: kitchen[:pairings] || Pairings.table(),
       avoid: Plan.containing(foods, body["plan"]["avoid"]),
-      likes: Plan.named(foods, body["plan"]["favour"]),
+      likes: likes,
       unit_prices: Costs.unit_prices(body, foods, kitchen[:today] || Date.utc_today()),
       basket: kitchen[:basket] || MapSet.new(),
       stores: body["stores"],
@@ -190,17 +213,36 @@ defmodule Dispensa.Pieces do
 
   defp ranked(kitchen, rest, wanted, old) do
     context = context(kitchen, rest)
-    # Beside a main protein, legumes are the first second protein to offer.
-    legumes_first? = wanted.band == "L" and main_protein?(proteins(kitchen, rest))
+    old_id = if old, do: elem(old, 0)["id"]
 
-    for {id, food} <- kitchen.foods,
+    for option <- options(context, rest, wanted, old_id) do
+      info = portion_info(kitchen, rest, option.info, old == nil)
+      Map.put(option, :qty, quantity(kitchen, option.food, info, old))
+    end
+  end
+
+  defp candidates(%{track_groups: groups, foods: foods}, wanted) do
+    for {{band, role}, ids} <- groups,
+        same_place?(%{band: band, role: role}, wanted),
+        id <- ids,
+        do: {id, Map.fetch!(foods, id)}
+  end
+
+  defp candidates(kitchen, _), do: kitchen.foods
+
+  # Ranking does not depend on quantity. Only calculate servings for rows
+  # actually returned to a caller that needs them.
+  defp options(context, rest, wanted, old_id) do
+    legumes_first? = wanted.band == "L" and main_protein?(proteins(context, rest))
+
+    for {id, food} <- candidates(context, wanted),
         not is_map_key(rest, id),
-        old == nil or id != elem(old, 0)["id"],
+        id != old_id,
         info = Bands.info(food),
-        same_place?(info, wanted),
+        is_map_key(context, :track_groups) or same_place?(info, wanted),
         wanted.band != "L" or info.family not in context.others,
         suits?(context, id, food, info) do
-      home = (kitchen.body["stock"][id] || 0) > 0
+      home = (context.body["stock"][id] || 0) > 0
       score = score(context, id, food, info)
       priority = {legumes_first? and not Plates.side_role?(info.role), -score}
 
@@ -208,24 +250,34 @@ defmodule Dispensa.Pieces do
         id: id,
         food: food,
         info: info,
-        qty: quantity(kitchen, food, portion_info(kitchen, rest, info, old == nil), old),
         home: home,
         basket: id in context.basket,
         score: score,
         priority: priority,
-        rank: {priority, id},
-        variant: Equivalents.variant(info.role, info.label, food)
+        rank: {priority, id}
       }
     end
-    |> Equivalents.order(kitchen.foods, context, :direct)
-    |> distinct()
-    |> Enum.take(kitchen[:limit] || @limit)
+    # Equivalents only reorders packs within a priority. Once a tier
+    # fills the list, no lower tier needs a variant or a price comparison.
+    |> Enum.group_by(& &1.priority)
+    |> Enum.sort_by(&elem(&1, 0))
+    |> Stream.flat_map(fn {_, tier} ->
+      tier
+      |> Enum.map(fn %{info: info, food: food} = option ->
+        Map.put(option, :variant, Equivalents.variant(info.role, info.label, food))
+      end)
+      |> Equivalents.order(context.foods, context, :direct)
+    end)
+    |> distinct(context[:limit] || @limit)
   end
 
   # What a choice depends on: the kitchen and the other pieces of the dish.
   defp context(kitchen, rest) do
     kitchen = if is_map_key(kitchen, :likes), do: kitchen, else: prepare(kitchen)
     others = for {id, _} <- rest, food = kitchen.foods[id], do: {food, Bands.info(food)}
+
+    timing = for {food, info} <- others, Plates.role?(info.role), do: Plates.timing(food, info)
+    limit = if is_integer(kitchen[:minutes]), do: max(kitchen.minutes, Plates.hands(timing))
 
     Map.merge(kitchen, %{
       tastes: Rules.at(kitchen.body, kitchen[:place]),
@@ -234,7 +286,8 @@ defmodule Dispensa.Pieces do
       rest: Map.keys(rest),
       others: for({_, info} <- others, do: info.family),
       pieces: Map.new(others, fn {_, info} -> {info.band, {info, nil}} end),
-      timing: for({food, info} <- others, Plates.role?(info.role), do: Plates.timing(food, info))
+      timing: timing,
+      hands_limit: limit
     })
   end
 
@@ -253,7 +306,7 @@ defmodule Dispensa.Pieces do
     pieces = Map.put(context.pieces, info.band, {info, nil})
 
     Plates.accompaniments_fit?(pieces) and
-      allowed?(context, id, food) and fits_time?(context, food, info) and
+      allowed?(context, id, food, info) and fits_time?(context, food, info) and
       not Enum.any?(pairs(context, info), &(&1 <= -2))
   end
 
@@ -277,25 +330,23 @@ defmodule Dispensa.Pieces do
     end
   end
 
-  defp allowed?(context, id, food) do
+  defp allowed?(context, id, food, info) do
     body = context.body
 
-    Planner.suggestible_food?(id, food) and Bands.info(food).eligible and
+    info.eligible and Planner.suggestible_food?(id, food) and
       body["ratings"][id] != 1 and id not in context.avoid and
-      Bands.info(food).role not in context.unusable and
-      not unwanted?(context, id, food) and
+      info.role not in context.unusable and
+      not unwanted?(context, id, food, info) and
       Rules.plate(context.refused, [id | context.rest]) == [] and
       (context.never == [] or Enum.sort([id | context.rest]) not in context.never) and
-      (not stock_only?(context, food) or enough?(context, food))
+      (not stock_only?(context, food) or enough?(context, food, info))
   end
 
   # Another brand in a dish of the book of ideas leaves its steps: smoked tofu cut
   # for a wrap is not the diced one of a plate.
-  defp unwanted?(%{tastes: []}, _, _), do: false
+  defp unwanted?(%{tastes: []}, _, _, _), do: false
 
-  defp unwanted?(%{tastes: tastes, foods: foods} = context, id, food) do
-    info = Bands.info(food)
-
+  defp unwanted?(%{tastes: tastes, foods: foods} = context, id, food, info) do
     case Rules.about?(tastes, food, info) && idea(context, id) do
       %{} = recipe ->
         rules = Enum.filter(tastes, &(&1["about"] in Rules.kinds(info, food)))
@@ -324,8 +375,7 @@ defmodule Dispensa.Pieces do
   defp at_home(body, food), do: Stock.with_staples(body["stock"])[food["id"]] || 0
 
   # At home, and enough for a serving.
-  defp enough?(%{body: body}, food) do
-    info = Bands.info(food)
+  defp enough?(%{body: body}, food, info) do
     stock = at_home(body, food)
 
     if Plates.role?(info.role),
@@ -334,9 +384,9 @@ defmodule Dispensa.Pieces do
   end
 
   # A plate already longer than the time of the meal must not get any longer.
-  defp fits_time?(%{minutes: limit, timing: others}, food, info) when is_integer(limit) do
+  defp fits_time?(%{hands_limit: limit, timing: others}, food, info) when is_integer(limit) do
     not Plates.role?(info.role) or
-      Plates.hands([Plates.timing(food, info) | others]) <= max(limit, Plates.hands(others))
+      Plates.hands([Plates.timing(food, info) | others]) <= limit
   end
 
   defp fits_time?(_, _, _), do: true
@@ -357,27 +407,26 @@ defmodule Dispensa.Pieces do
       Rules.weight(context.tastes, food, info)
   end
 
+  @variant_roles [:hummus, :tofu, :ready_tofu, :herb_tofu, :falafel]
   defp kind(food) do
     info = Bands.info(food)
 
-    if info.role in [:hummus, :tofu, :ready_tofu, :herb_tofu, :falafel],
+    if info.role in @variant_roles,
       do: Equivalents.variant(info.role, info.label, food),
       else: info.family
   end
 
   # Two brands of the same thing are one choice, unless both are at hand.
-  defp distinct(options) do
-    {kept, _} =
-      Enum.reduce(options, {[], %{}}, fn option, {kept, seen} ->
-        key = kind(option.food)
-        count = Map.get(seen, key, 0)
+  defp distinct(options, limit) do
+    options
+    |> Stream.transform(MapSet.new(), fn option, seen ->
+      key = if option.info.role in @variant_roles, do: option.variant, else: option.info.family
 
-        if count == 0 or option.home or option.basket,
-          do: {[option | kept], Map.put(seen, key, count + 1)},
-          else: {kept, seen}
-      end)
-
-    Enum.reverse(kept)
+      if key in seen and not (option.home or option.basket),
+        do: {[], seen},
+        else: {[option], MapSet.put(seen, key)}
+    end)
+    |> Enum.take(limit)
   end
 
   # ------------------------------------------------------------- quantity

@@ -935,9 +935,12 @@ defmodule Dispensa.Kitchen do
     # What was eaten since Monday is known as well.
     now = if today && Date.after?(today, monday), do: today, else: monday
 
+    index = Dispensa.Bands.index(foods)
+
     opts =
       opts
-      |> Map.merge(Plan.options(body, foods))
+      |> Map.merge(Plan.options(body, foods, index))
+      |> Map.put(:food_index, index)
       |> Map.merge(%{
         minutes: Map.new(times, fn {k, time} -> {k, Times.limit(time)} end),
         modes: Map.new(@keys, &{&1, "any"}),

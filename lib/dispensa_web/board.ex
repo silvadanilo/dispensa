@@ -172,11 +172,12 @@ defmodule DispensaWeb.Board do
     else
       %{body: body, foods: foods, recipes: recipes, today: today} = a
       tried = tried(a)
+      document = {a.doc.key, a.doc.version}
 
       socket
       |> assign(planning: MapSet.union(a.planning, MapSet.new(weeks)))
       |> start_async({:menu, weeks}, fn ->
-        {Enum.reduce(weeks, body, &Kitchen.compose(&2, &1, foods, recipes, today)), tried}
+        {Dispensa.MenuRuns.compose(document, weeks, body, foods, recipes, today), tried}
       end)
     end
   end

@@ -64,20 +64,18 @@ defmodule Dispensa.DynamicRecipes.Ingredients do
   end
 
   defp cached_roles(id, food, pantry, base_foods, by_id) do
-    case Map.fetch(base_foods, id) do
-      {:ok, ^food} ->
-        Map.get(by_id, id, [])
+    if Dispensa.Catalog.same_label?(food, base_foods[id]) do
+      Map.get(by_id, id, [])
+    else
+      case food do
+        %{"id" => ^id, "name" => name, "ingredients" => ingredients}
+        when is_binary(name) and is_binary(ingredients) ->
+          found = roles(normalize(name), normalize(ingredients), food, pantry)
+          if found != [] and compute_eligible?(food), do: found, else: []
 
-      _ ->
-        case food do
-          %{"id" => ^id, "name" => name, "ingredients" => ingredients}
-          when is_binary(name) and is_binary(ingredients) ->
-            found = roles(normalize(name), normalize(ingredients), food, pantry)
-            if found != [] and compute_eligible?(food), do: found, else: []
-
-          _ ->
-            []
-        end
+        _ ->
+          []
+      end
     end
   end
 

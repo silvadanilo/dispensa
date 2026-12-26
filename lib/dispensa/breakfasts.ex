@@ -422,11 +422,11 @@ defmodule Dispensa.Breakfasts do
         # Bananas go with almost everything and are always in season.
         piece == :fruit -> Enum.filter(distinct, &(&1.word == "banana"))
         # The plain one goes with any flavour.
-        true -> Enum.take(Enum.filter(distinct, &(&1.tags == [])), 1)
+        true -> List.wrap(Enum.find(distinct, &(&1.tags == [])))
       end
 
     # Some plans ask for a lot of protein: one of the choices always helps.
-    strong = if piece in @proteins, do: options |> Enum.sort_by(&protein/1) |> Enum.take(1)
+    strong = if piece in @proteins, do: List.wrap(Enum.min_by(options, &protein/1, fn -> nil end))
     Enum.uniq(kept ++ also ++ (strong || []))
   end
 
