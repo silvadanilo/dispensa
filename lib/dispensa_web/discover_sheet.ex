@@ -474,8 +474,8 @@ defmodule DispensaWeb.DiscoverSheet do
         <div><span class="big">{n(@dish.totals.kcal)}</span><small>kcal</small></div>
         <div><span class="big">{n(@dish.totals.protein)} g</span><small>proteine</small></div>
         <div :if={@dish.minutes || !Cookbook.real?(@dish.recipe)}>
-          <span class="big">{minutes(@dish.minutes)}</span>
-          <small>{if at_least?(@dish), do: "minuti almeno", else: "minuti"}</small>
+          <span class="big">{minutes(@dish.minutes)}{if at_least?(@dish), do: "+"}</span>
+          <small>minuti</small>
         </div>
       </div>
       <p :if={text = time_line(@dish)}>{text}</p>

@@ -351,7 +351,7 @@ defmodule DispensaWeb.CookbookLive do
         <li :for={i <- @dish.ingredients}>
           <span>
             {i.name}<em :if={i.missing}>{if @dosed, do: "da comprare", else: "manca"}</em>
-            <small :if={i.food}>{i.food["name"]}</small>
+            <small :if={i.food && String.downcase(i.food["name"]) != i.name}>{i.food["name"]}</small>
           </span>
           <b :if={i.qty}>{serving(i.food, Bands.info(i.food), i.qty)}</b>
         </li>

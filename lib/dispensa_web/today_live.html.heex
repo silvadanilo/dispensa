@@ -42,8 +42,8 @@
             <span class="big">{n(@current.totals.protein)} g</span><small>proteine</small>
           </div>
           <div :if={@current.minutes || !Cookbook.real?(@current.recipe)}>
-            <span class="big">{minutes(@current.minutes)}</span>
-            <small>{if at_least?(@current), do: "minuti almeno", else: "minuti"}</small>
+            <span class="big">{minutes(@current.minutes)}{if at_least?(@current), do: "+"}</span>
+            <small>minuti</small>
           </div>
         </div>
         <p :if={stated = @current.recipe["stated"]} class="whole-day">

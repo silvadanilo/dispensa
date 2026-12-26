@@ -472,8 +472,8 @@ defmodule DispensaWeb.InventionLive do
         <div><span class="big">{n(@totals.kcal)}</span><small>kcal</small></div>
         <div><span class="big">{n(@totals.protein)} g</span><small>proteine</small></div>
         <div :if={@dish["minutes"] || !@dish["link"]}>
-          <span class="big">{minutes(@dish["minutes"])}</span>
-          <small>{if @dish["at_least"], do: "minuti almeno", else: "minuti"}</small>
+          <span class="big">{minutes(@dish["minutes"])}{if @dish["at_least"], do: "+"}</span>
+          <small>minuti</small>
         </div>
       </div>
       <p :if={@dish["why"] not in [nil, ""]}>{@dish["why"]}</p>

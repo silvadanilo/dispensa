@@ -91,7 +91,7 @@ defmodule DispensaWeb.CookbookLiveTest do
 
     {:ok, today, _} = live(c.conn, path)
     assert has_element?(today, ".original #{link}", "ricette.example")
-    assert has_element?(today, ".figures", "minuti almeno")
+    assert has_element?(today, ".figures .big", "+")
     render_click(today, "sheet", %{"name" => "recipe"})
     assert has_element?(today, "#ricetta .original #{link}")
     assert has_element?(today, "#ricetta", "Ricetta di ricette.example, con le dosi di Dispensa.")

@@ -82,6 +82,7 @@ defmodule Dispensa.Cookbook.Shelf do
     "lamponi freschi" => [{~r//, ~r/lampon/, "lamponi"}]
   }
   @rather [
+    {~r/integral|whole ?wheat|brown rice/, ~r/integral/},
     {~r/risott/, ~r/arborio|carnaroli|vialone|risott|\broma\b/},
     {~r/basmati|biryani|pilaf|curry/, ~r/basmati/},
     {~r/cannellini|white bean|fagioli bianchi/, ~r/cannellini/},
