@@ -24,7 +24,9 @@ defmodule Dispensa.Sources.Mapping do
     (?:almond|oat|rice|coconut|corn|flax)\s+(?:flour|meal) | pulp |
     farina(?!\s+di\s+ceci) | flour(?<!chickpea\sflour)(?<!gram\sflour)(?!\s+tortilla) |
     (?:latte|bevanda|yogh?urt)(?:\s+(?:vegetale|bianco|di\s+\w+))*\s+(?:al(?!\s+naturale)|alla|alle|agli|ai|all['’]|gusto|aromatizzat\w+) |
-    (?:vanilla|strawberry|blueberry|raspberry|berry|peach|cherry|mango|lemon(?!\s+juice)|fruit|coffee|flavou?red)\s+(?:[\w-]+\s+){0,2}(?:milk|yogh?urt) | malto | crema\s+(?:spalmabile|d[i']\s*(?:cacao|nocciol\w*)|al\s+cacao) | (?:chocolate|hazelnut)\s+spread |
+    (?:vanilla|strawberry|blueberry|raspberry|berry|peach|cherry|mango|lemon(?!\s+juice)|fruit|coffee|flavou?red)\s+(?:[\w-]+\s+){0,2}(?:milk|yogh?urt) |
+    (?:almond|oat|cashew|rice|hemp|pea|hazelnut)(?:[\s-]+milk)?\s+yogh?urt |
+    yogurt\s+(?:vegetale\s+)?(?:(?:di|a\s+base\s+di)\s+|d['’]\s*)(?:cocco|mandorl\w*|avena|anacardi|riso) | malto | crema\s+(?:spalmabile|d[i']\s*(?:cacao|nocciol\w*)|al\s+cacao) | (?:chocolate|hazelnut)\s+spread |
     butter(?<!vegan\sbutter)(?<!based\sbutter)(?<!dairy.free\sbutter)(?<!non.dairy\sbutter)(?<!peanut\sbutter)(?<!almond\sbutter)(?<!cashew\sbutter)(?<!\bnut\sbutter)(?<!\bseed\sbutter)(?<!hazelnut\sbutter)(?!\s+(?:beans?|lettuce)) |
     burro(?!\s+(?:vegetale|(?:di\s+)?(?:arachidi|mandorl|anacardi|nocciol|frutta\s+secca))) | cocoa\s+butter |
     sweet\s+potato(?:es)? | patat[ae]\s+(?:dolc[ei]|american[ae]) | white\s+chocolate |
@@ -101,11 +103,11 @@ defmodule Dispensa.Sources.Mapping do
     {"bevanda di nocciola", ~r/hazelnut\s*milk|(?:latte|bevanda)\s+di\s+nocciol/iu},
     {"bevanda di farro", ~r/(?:latte|bevanda)\s+di\s+farro/iu},
     {"generico:bevanda vegetale",
-     ~r/(?:plant(?:[- ]based)?|non[- ]?dairy|dairy[- ]free|vegan)\s+(?:\w+\s+)?(?:cream\/)?milk\b|\bmilk\s+of\s+(?:your\s+)?choice|\b(?:any|favou?rite)\s+(?:\w+\s+)?milk\b|latte\s+(?:vegetale|a\s+(?:scelta|piacere))|bevanda\s+vegetale|plant[- ]based\s+cream\/milk/iu},
+     ~r/(?:plant(?:[- ]based)?|non[- ]?dairy|dairy[- ]free|vegan)\s+(?:(?:plain|unsweetened|natural|dairy[- ]free)[\s,]+){0,2}(?:cream\/)?milk\b|\bmilk\s+of\s+(?:your\s+)?choice|\b(?:any|favou?rite)\s+(?:\w+\s+)?milk\b|latte\s+(?:vegetale(?!\s+(?:di\b|d['’]|a\s+base))|a\s+(?:scelta|piacere))|bevanda\s+vegetale(?!\s+(?:di\b|d['’]|a\s+base))|plant[- ]based\s+cream\/milk/iu},
     {"soia fermentata bianca",
-     ~r/\bso[yi]a?\b[\w -]*yogh?urt|yogurt\s+(?:(?:bianco|naturale)\s+)?(?:di\s+soia|soy)/iu},
+     ~r/\bso[yi]a?\b[\w -]*yogh?urt|yogurt\s+(?:(?:vegetale|bianco|naturale)\s+){0,2}(?:di\s+soia|soy)/iu},
     {"generico:yogurt vegetale",
-     ~r/(?:(?:plant(?:[- ]based)?|non[- ]?dairy|dairy[- ]free|vegan)\s+(?:\w+[\s-]+)?|\bplain\s+(?:unsweetened\s+)?)yogh?urt(?![\s-]*(?:sauce|dressing|covered|starter|culture))|yogurt\s+vegetale/iu},
+     ~r/(?:(?:plant(?:[- ]based)?|non[- ]?dairy|dairy[- ]free|vegan)\s+(?:(?:plain|unsweetened|natural|thick|dairy[- ]free)[\s,-]+){0,2}|\bplain\s+(?:unsweetened\s+)?)yogh?urt(?![\s-]*(?:sauce|dressing|covered|starter|culture))|yogurt\s+vegetale(?!\s+(?:di\b|d['’]|a\s+base))/iu},
     {"crema di arachidi", ~r/peanut\s+butter|(?:burro|crema)\s+d[i']\s*arachidi/iu},
     {"crema di mandorle", ~r/almond\s+butter|(?:burro|crema)\s+di\s+mandorl/iu},
     {"crema di anacardi", ~r/cashew\s+butter|(?:burro|crema)\s+di\s+anacardi/iu},
@@ -292,10 +294,12 @@ defmodule Dispensa.Sources.Mapping do
   def lines(lines) do
     read = Enum.map(lines, &line/1)
     found = Enum.filter(read, &is_binary/1)
-    either = lines |> Enum.zip(read) |> Enum.flat_map(fn {text, form} -> other(text, form) end)
+
+    chosen =
+      for {text, form} <- Enum.zip(lines, read), is_binary(form), do: choice(text, form)
 
     %{
-      forms: (found ++ either) |> Enum.uniq() |> Enum.sort(),
+      forms: chosen |> Enum.uniq() |> Enum.sort(),
       mapped: length(found),
       unknown: Enum.count(read, &(&1 == :unknown)),
       ignored: Enum.count(read, &(&1 == :ignore))
@@ -316,13 +320,14 @@ defmodule Dispensa.Sources.Mapping do
     {"bevanda di nocciola", ~r/hazelnut|nocciol/iu}
   ]
 
-  # «Almond or soy milk»: whoever cooks picks, so each drink named is there.
-  defp other(text, form) do
+  # «Almond or soy milk»: one ingredient, the drink whoever cooks picks, never
+  # both in the same dish. Written as the drinks with `|` between them.
+  defp choice(text, form) do
     with true <- List.keymember?(@drinks, form, 0),
          [named] <- Regex.run(Regex.compile!(@either, "iu"), text) do
-      for {drink, words} <- @drinks, named =~ words, do: drink
+      for({drink, words} <- @drinks, named =~ words, do: drink) |> Enum.join("|")
     else
-      _ -> []
+      _ -> form
     end
   end
 

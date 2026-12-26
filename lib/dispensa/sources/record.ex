@@ -124,7 +124,11 @@ defmodule Dispensa.Sources.Record do
 
   defp blended(kind, forms, blends?) do
     if blends?,
-      do: Enum.filter(forms, &(&1 in Map.get(@creamed, kind, []))),
+      do:
+        forms
+        |> Enum.flat_map(&String.split(&1, "|"))
+        |> Enum.uniq()
+        |> Enum.filter(&(&1 in Map.get(@creamed, kind, []))),
       else: []
   end
 

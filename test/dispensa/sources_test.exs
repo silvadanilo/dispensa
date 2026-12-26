@@ -294,7 +294,7 @@ defmodule Dispensa.SourcesTest do
     forms = &Mapping.lines([&1]).forms
 
     for line <- ["1 cup almond or soy milk", "latte di soia o di mandorla"] do
-      assert forms.(line) == ["bevanda di mandorla", "bevanda di soia"]
+      assert forms.(line) == ["bevanda di soia|bevanda di mandorla"]
     end
 
     assert forms.("soy milk or water") == ["bevanda di soia"]
@@ -328,7 +328,7 @@ defmodule Dispensa.SourcesTest do
 
     assert forms.("soy milk or almond butter") == ["bevanda di soia"]
     assert forms.("latte di soia o mandorle tritate") == ["bevanda di soia"]
-    assert forms.("soy milk or almond milk") == ["bevanda di mandorla", "bevanda di soia"]
+    assert forms.("soy milk or almond milk") == ["bevanda di soia|bevanda di mandorla"]
 
     for line <- [
           "yogurt vegetale alla fragola",
@@ -339,6 +339,40 @@ defmodule Dispensa.SourcesTest do
     end
 
     assert Mapping.line("yogurt di soia al naturale") == "soia fermentata bianca"
+  end
+
+  test "a yogurt or a drink of another base is not left to the cook" do
+    for line <- ["vegan almond yogurt", "plant-based oat yogurt", "yogurt vegetale di cocco"] do
+      assert Mapping.line(line) == :unknown
+    end
+
+    assert Mapping.line("yogurt vegetale di soia") == "soia fermentata bianca"
+    assert Mapping.line("vegan unsweetened yogurt") == "generico:yogurt vegetale"
+  end
+
+  test "a choice of drinks proves either one, never one beside the other" do
+    corpus =
+      Corpus.build(%{
+        "version" => "test",
+        "sources" => [
+          %{
+            "id" => "ext:either",
+            "revision" => 1,
+            "taste" => "sweet",
+            "ingredients" => ["banana", "bevanda di soia|bevanda di mandorla"],
+            "blended" => []
+          }
+        ]
+      })
+
+    status = fn with, candidate ->
+      context = %{with: with, taste: "sweet", blended: false}
+      Corpus.check(context, candidate, corpus).status
+    end
+
+    assert status.(["banana"], "bevanda di soia") == :confirmed
+    assert status.(["banana"], "bevanda di mandorla") == :confirmed
+    assert status.(["banana", "bevanda di soia"], "bevanda di mandorla") == :untested
   end
 
   test "removing a source removes its entries" do

@@ -255,7 +255,13 @@ defmodule Dispensa.Corpus do
   defp places(%{"items" => items}),
     do: for(i <- items, do: [i["id"] | for(o <- i["or"] || [], do: o["id"])])
 
-  defp variants(%{"ingredients" => forms}, _), do: [Enum.map(forms, &kind/1)]
+  # «a|b» is one ingredient the recipe leaves to the cook: one version each.
+  defp variants(%{"ingredients" => forms}, _) do
+    Enum.reduce(forms, [[]], fn form, versions ->
+      for version <- versions, one <- String.split(form, "|"), do: version ++ [kind(one)]
+    end)
+  end
+
   defp variants(_, nil), do: nil
 
   # Each vegetable that can stand in an idea makes one more version of it, with
