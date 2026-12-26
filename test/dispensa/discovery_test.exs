@@ -66,7 +66,8 @@ defmodule Dispensa.DiscoveryTest do
 
     for f <- rows do
       # Loose fruit and vegetables have no label: their source is a table.
-      assert f["source"] =~ if(f["brand"] == "Generico", do: "tabelle CREA", else: "https://")
+      assert f["source"] =~
+               if(f["brand"] == "Generico", do: ~r/tabelle (?:CREA|USDA)/, else: "https://")
 
       if f["manual_only"] && f["ingredients"] == "" do
         assert f["archive"] == true
