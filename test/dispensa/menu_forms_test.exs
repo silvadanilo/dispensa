@@ -783,4 +783,43 @@ defmodule Dispensa.MenuFormsTest do
     refute Bands.info(c.foods["off-5060335632685"]).eligible
     refute Bands.info(c.foods["cf-5410228235927"]).eligible
   end
+
+  test "culinary forms preserve drained portions, individual sheets and dough ingredients", c do
+    for {id, role} <- [
+          {"cf-8012666011032", :rich_sauce},
+          {"cf-8012666027163", :sundried_tomato},
+          {"cf-4002359021862", :ready_meal},
+          {"cf-8053369401744", :spring_rolls},
+          {"cf-4013200880040", :rice_paper},
+          {"cf-8016225000208", :sugar},
+          {"off-8001120833112", :baking_yeast},
+          {"cf-8003000368103", :baking_starter},
+          {"off-8002330099008", :puree},
+          {"off-3560070259564", :stew_fruit},
+          {"off-8001120713834", :ready_vegetable}
+        ] do
+      assert %{eligible: true, role: ^role} = Bands.info(c.foods[id]), id
+    end
+
+    assert c.foods["cf-8012666027163"]["weight_basis"] == "drained"
+    assert Packs.piece(c.foods["cf-4013200880040"]) == 50 / 9
+    assert Portions.base(:rice_paper, c.foods["cf-4013200880040"], 40) == 39
+    assert Packs.piece(c.foods["cf-4002359021862"]) == 160
+    assert c.foods["cf-8053369401744"]["cooked_in_recipe"]
+
+    for {id, store, slot} <- [
+          {"cf-4013200880040", "Carrefour", "dinner"},
+          {"cf-8016225000208", "Carrefour", "breakfast"},
+          {"off-8001120833112", "Coop", "breakfast"}
+        ] do
+      body =
+        Kitchens.planned(Kitchen.initial(), %{"stores" => [store], "only_stores" => true}, @date)
+
+      assert [idea | _] = offers(%{c | body: body}, id, slot), id
+      items = Kitchen.items(idea.meal, %{idea.recipe["id"] => idea.recipe})
+      assert items[id] > 0
+      assert Dispensa.Stores.outside_items(items, c.foods, [store]) == []
+      assert idea.recipe["steps"] != []
+    end
+  end
 end

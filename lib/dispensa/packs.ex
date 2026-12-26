@@ -10,6 +10,10 @@ defmodule Dispensa.Packs do
   @numbers %{"due" => 2, "tre" => 3, "quattro" => 4}
 
   @doc "The weight of one can or block of a multipack described by its name, or nil."
+  def piece(%{"pack" => pack, "piece_count" => count})
+      when is_number(pack) and pack > 0 and is_integer(count) and count > 1,
+      do: pack / count
+
   def piece(%{"pack" => pack, "name" => name}) when is_number(pack) and pack > 0 do
     with [_, count, size] <- Regex.run(@multipack, name),
          {count, size} = {String.to_integer(count), String.to_integer(size)},

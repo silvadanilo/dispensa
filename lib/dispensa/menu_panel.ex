@@ -80,6 +80,26 @@ defmodule Dispensa.MenuPanel do
 
   def plant_milk?(_, _), do: false
 
+  # Fruit purées in jars can be used as ordinary food irrespective of the
+  # age of the intended customer. Require the actual composition and keep
+  # infant formulas, mixed meals and supplements in their own categories.
+  def plain_fruit_puree?(%{"unit" => "g", "kcal" => e, "fat" => fat} = f, n, t, tags)
+      when e < 120 and fat <= 2 do
+    (n =~ ~r/omogen(?:e)?izzat|purea|mousse di frutta/u or
+       Enum.any?(
+         ["en:baby-fruit-desserts", "it:Mousse di frutta", "it:frutta-omogeneizzata"],
+         &MapSet.member?(tags, &1)
+       )) and
+      t =~ @fruit and
+      t =~ ~r/^(?:mel[ae]|pere?|frutta|purea|polpa|banana|prugn\w*)\b/u and
+      only?(
+        String.split(t, ~r/[^\p{L}]+/u, trim: true),
+        ~w(mela mele pera pere banana banane prugna prugne pesca pesche albicocca albicocche frutta purea polpa succo a bassa acidità da di del della concentrato amido riso antiossidante correttore acido citrico ascorbico biologico biologica agricoltura)
+      ) and is_number(f["protein"])
+  end
+
+  def plain_fruit_puree?(_, _, _, _), do: false
+
   # Positive vegan evidence is already checked by MenuForms. A precise
   # sales denomination can establish the culinary form even without a panel.
   # Generic fantasy names, raw preparations and supplements need more evidence.
@@ -272,6 +292,195 @@ defmodule Dispensa.MenuPanel do
         "en:canned-foods" in tags
 
     cond do
+      e >= 230 and e <= 410 and
+          t =~ ~r/^(?:100\s*%\s*)?caff[eè] solubile[. ]*(?:senza glutine[. ]*)?$/u ->
+        [soluble: "caffè solubile"]
+
+      e >= 300 and e <= 420 and n =~ ~r/\borzo\b.*(?:sol\.|solubile).*cacao/u and
+        t =~ ~r/^orzo/u and t =~ ~r/cacao/u and t =~ ~r/zucchero/u ->
+        [soluble: "orzo solubile al cacao"]
+
+      e >= 340 and e <= 410 and f["carbs"] >= 85 and f["fat"] < 1 and
+          (t =~
+             ~r/^(?:100\s*%\s*)?zucchero(?: (?:integrale|grezzo|bruno|di pura canna|di canna|di barbabietola))*[. ]*$/u or
+             t =~
+               ~r/^succo disidratato della canna da zucchero(?: \(saccharum officinarum l\.\))?(?: biologico)?[. ]*$/u or
+             t =~ ~r/^fruttosio[. ]*$/u) ->
+        if(t =~ ~r/^fruttosio/, do: [sugar: "fruttosio"], else: [sugar: "zucchero"])
+
+      e >= 250 and e <= 430 and n =~ ~r/\b(?:carta di riso|reispapier|rice paper)\b/u and
+        t =~ ~r/^(?:farina di riso|rice flour)\b/u and t =~ ~r/acqua|water/u and
+          is_integer(f["piece_count"]) ->
+        [rice_paper: "carta di riso"]
+
+      e >= 90 and e <= 230 and n =~ ~r/\b(?:udon|ramen|noodles)\b/u and
+        t =~ ~r/^noodles precotti a base di frumento/u and
+        t =~ ~r/acqua/u and t =~ ~r/farina di frumento/u ->
+        if(t =~ ~r/salsa di soia in polvere|spezie|aroma naturale/u,
+          do: [ready_meal: "noodles precotti con salsa"],
+          else: [udon: "noodles precotti"]
+        )
+
+      e >= 120 and e <= 320 and n =~ ~r/\binvoltin\w* veggie\b/u and
+        t =~ ~r/^ripieno/u and t =~ ~r/ortaggi|cavolo/u and t =~ ~r/pasta.*farina/u and
+          f["requires_cooking"] == true ->
+        [spring_rolls: "involtini freschi da scaldare"]
+
+      e >= 250 and e <= 500 and
+        n =~ ~r/\b(?:pasta madre|lievito madre|lievito con pasta madre)\b/u and
+        t =~ ~r/pasta madre di grano tenero disidratata 67%/u and
+          t =~ ~r/lievito disidratato 16%/u ->
+        [baking_starter: "pasta madre con lievito secco"]
+
+      e >= 250 and e <= 500 and n =~ ~r/\blievito di birra\b/u and
+        t =~ ~r/lievito secco attivo|lievito naturale essiccato/u and
+          t =~ ~r/saccharomyces cerevisiae/u ->
+        [baking_yeast: "lievito secco attivo"]
+
+      f["weight_basis"] == "drained" and n =~ ~r/\bolive\b/u and
+        t =~ ~r/^(?:acqua[, ]+)?olive\b/u and e <= 250 and
+          not (t =~ ~r/olio|pasta di olive|ripien|formaggio/u) ->
+        [olives: "olive"]
+
+      f["weight_basis"] == "drained" and t =~ ~r/^pomodor\w* (?:secch\w*|essiccat\w*)/u and
+        e < 400 and t =~ ~r/olio|aceto|salsa/u ->
+        [sundried_tomato: "pomodori secchi sgocciolati"]
+
+      f["weight_basis"] == "drained" and e <= 180 and
+        n =~ ~r/carciof|carcioghiotto|lampascion|misto per toast|gran riso/u and
+        t =~ ~r/^(?:carciof\w*|lampascion\w*|ortaggi misti|ortaggi in proporzione)/u and
+          t =~ ~r/aceto|olio/u ->
+        [pickled: "verdure in conserva"]
+
+      f["weight_basis"] == "drained" and e < 400 and
+        n =~ ~r/funghi|carciof|condimento per pasta/u and
+        t =~ ~r/^(?:funghi|furghi|carciof\w*|ortaggi in proporzione)\b/u and t =~ ~r/olio/u ->
+        [rich_sauce: "verdure conservate sgocciolate"]
+
+      e < 170 and n =~ ~r/\bcaponatin\w*\b/u and
+        t =~ ~r/^melanzan/u and t =~ ~r/pomodor/u and t =~ ~r/olio|aceto/u ->
+        [rich_sauce: "caponata"]
+
+      e < 160 and n =~ ~r/\b(?:purè|purea) (?:con|di) patate\b/u and
+        t =~ ~r/^verdure \d+%.*patate/u and t =~ ~r/acqua/u ->
+        [warm_potatoes: "purè di patate e verdure"]
+
+      e < 225 and n =~ ~r/\bmix al vapore\b/u and
+        t =~ ~r/^acqua/u and t =~ ~r/riso|farro|orzo/u and t =~ ~r/grano|quinoa|miglio/u ->
+        [warm_grain: "cereali cotti"]
+
+      e < 120 and n =~ ~r/\b(?:rape rosse|barbabietol\w*)\b/u and
+          t =~ ~r/^barbabietol\w* ross\w*[,.; ]*$/u ->
+        if(n =~ ~r/presto pronti|cott\w*|al vapore|pelat\w*/u,
+          do: [ready_vegetable: "barbabietole"],
+          else: [fresh_vegetable: "barbabietole"]
+        )
+
+      e < 120 and n =~ ~r/\berbette\b/u and t =~ ~r/^bietola da foglia\.?$/u ->
+        [fresh_vegetable: "bietole"]
+
+      e < 120 and n =~ ~r/\bfinocchi\b/u and n =~ ~r/grigli\w*/u and
+          t =~ ~r/^finocchi\.?$/u ->
+        [ready_vegetable: "finocchi grigliati"]
+
+      e < 55 and n =~ ~r/\bgermogli di bamb[uo]\w*\b/u and
+        t =~ ~r/bamboo shoot|germogli di bamb/u and t =~ ~r/acqua|water|eau/u ->
+        [pickled: "germogli di bambù conservati"]
+
+      e < 190 and n =~ ~r/\b(?:fiselli|piselli) fini\b/u and
+          t =~ ~r/^piselli fini, acqua, zucchero, sale\.?$/u ->
+        [legume: "piselli"]
+
+      e < 80 and n =~ ~r/\bkonjak|konnyaku\b/u and
+        t =~ ~r/konjakmehl|farina di konjac|konjac flour/u and t =~ ~r/acqua|wasser|water/u ->
+        [konjac: "konjac"]
+
+      e < 240 and n =~ ~r/\bstracciatella vegetale\b/u and
+        t =~ ~r/mandorle|anacardi|soia/u and t =~ ~r/acqua/u ->
+        [soft_cheese: "stracciatella vegetale"]
+
+      e < 200 and n =~ ~r/\bvegan cold cuts\b/u and
+        t =~ ~r/proteine|farina|fibre/u and t =~ ~r/acqua|water/u ->
+        [sandwich_slice: "affettato vegetale"]
+
+      e >= 160 and e <= 385 and
+        n =~ ~r/\b(?:pan carr[eèé]|puccia|tigelle|pane biologico|saltimbocca)\b/u and
+        t =~ ~r/farina|fanina|semola/u and t =~ ~r/acqua/u and t =~ ~r/lievito|levito/u and
+          not (n =~ ~r/impasto|ripien|farcit|preparato|da cuocere/u) ->
+        [bread: "pane da farcire"]
+
+      e >= 280 and e <= 560 and
+        (n =~ ~r/\b(?:cracker[s]?|grissin\w*|guttiau|trucioli|bocconcini croccanti)\b/u or
+           category =~ ~r/grissini, cracker e crostini/u or
+           "it:grissini-di-kamut" in tags) and
+        t =~ ~r/farin|semol|pane \d/u and t =~ ~r/sale/u and
+          not (t =~ ~r/ripien|cioccol|cacao|crema dolce|miele/u) ->
+        [crackers: "salatini"]
+
+      e >= 340 and e <= 580 and
+        (n =~ ~r/\b(?:white crisp|tubini .*friabili|quadrotti|sfogliate)\b/u or
+           category =~ ~r/patatine e snack salati/u) and
+        t =~ ~r/^(?:fecola di patat\w*|farina di|lenticchi\w*|piselli|mais)/u and
+        t =~ ~r/olio|oil/u and t =~ ~r/sale/u and
+          not (n =~ ~r/mix per|preparato|farina di|da cuocere/u) ->
+        [chips: "snack croccante"]
+
+      e >= 350 and e <= 720 and n =~ ~r/\b(?:cocktail|oriental mix|mix dorato)\b/u and
+        any?(words, @nuts) and t =~ ~r/^(?:arachidi|nocciole|noci|mandorle|anacardi)/u and
+          not (t =~ ~r/cioccol|cacao|formaggio|miele|yogurt|pasta di/u) ->
+        cond do
+          t =~ @salted -> [savory_nuts: "frutta secca salata"]
+          any?(words, @dried_fruits) -> [trail_mix: "mix di frutta secca"]
+          only?(words, @nuts ++ @qualifiers ++ @nut_qualifiers) -> [nuts: "frutta a guscio"]
+          true -> []
+        end
+
+      e >= 180 and e <= 440 and
+        n =~ ~r/\b(?:papaya a fette|marrons glac[eé]s|scorze .*candit\w*|ciliegie candite)\b/u and
+        t =~ ~r/^(?:papaya disidratat\w*|marroni|scorze di|ciliegie)/u and
+          t =~ ~r/zucchero|sciroppo/u ->
+        [dried_fruit: "frutta candita"]
+
+      e >= 500 and e <= 820 and n =~ ~r/\bcocco\b/u and
+          t =~ ~r/^cocco(?: essiccato in scaglie)?[,.; ]*$/u ->
+        [coconut: "cocco essiccato"]
+
+      e >= 50 and e <= 200 and n =~ ~r/\bcrema di cime di rape?\b/u and
+        t =~ ~r/^cima di rapa/u and t =~ ~r/olio/u ->
+        [savory_spread: "crema di cime di rapa"]
+
+      e <= 250 and n =~ ~r/\bmoutarde\b/u and
+        t =~ ~r/graines de moutarde/u and t =~ ~r/vinaigre/u ->
+        [mustard: "senape"]
+
+      e <= 220 and n =~ ~r/\b(?:chili dip|barbecue|salsa messicana)\b/u and
+        t =~ ~r/pomodor|peperon|tomato/u and t =~ ~r/aceto|succo|acidificante|sale/u ->
+        [dip: "salsa da accompagnamento"]
+
+      e <= 500 and
+        n =~ ~r/\b(?:wasabi|peperoncin\w*.*piccant\w*|fuoco d.amore|aglio.*olio.*peperoncino)\b/u and
+        t =~ ~r/^(?:rafano|peperoncin\w*|aglio)/u and t =~ ~r/wasabi|peperoncin/u ->
+        [spice: "condimento piccante"]
+
+      n =~ ~r/\b(?:aromito|seasoning mix|bratengewürz|erbe e spezie)\b/u and
+        t =~ ~r/rosmarino|paprika|pepe|peperoncin/u and t =~ ~r/salvia|origano|aglio|cumino/u and
+          not (t =~ ~r/acqua|salsa pronta|farina di frumento/u) ->
+        [spice: "spezie"]
+
+      n =~ ~r/\b(?:foglie di alloro|chiodi di garofano|pepe)\b/u and
+          t =~
+            ~r/^(?:foglie di alloro|chiodi di garofano|pepe nero)(?: interi| essiccat\w*| in grani| macinato)*[. ]*$/u ->
+        [spice: "spezie"]
+
+      e >= 300 and e <= 425 and n =~ ~r/\b(?:ciobar|cioccolata calda)\b/u and
+        t =~ ~r/zucchero/u and t =~ ~r/cacao/u and t =~ ~r/amido/u ->
+        [hot_cocoa: "cioccolata calda"]
+
+      e >= 250 and e <= 450 and n =~ ~r/\b(?:mochi|dolcetti di riso glutinoso)\b/u and
+        t =~ ~r/riso glutinoso/u and t =~ ~r/zucchero|maltosio/u and
+          not (n =~ ~r/gelato|surgel|preparato|da cuocere/u) ->
+        [pastry: "mochi dolci"]
+
       e >= 300 and e <= 410 and n =~ ~r/\b(?:risi|riso)\b/u and
         t =~ ~r/^riso\b/u and t =~ ~r/\briso.*integrale/u and
           not (t =~ ~r/acqua|olio|zucchero|farina|riso cotto|arom[ai]/) ->

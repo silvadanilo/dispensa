@@ -10,7 +10,7 @@ defmodule Dispensa.MenuForms do
 
   @cooked ~w(squash roasted_squash dried_mushrooms pastry_dough pizza_dough lasagne fresh_lasagne cannelloni udon egg_mix plant_mince melting_slice gnocchi pasta fresh_pasta dry_beans patty dry_soup soak_soup flour batter soup_mix oven_potatoes breaded_vegetable oven_meal spring_rolls steamed_dumplings bake_sweet patty_mix)a
   @drained ~w(konjac olives pickled capers legume artichokes corn seasoned_vegetable)a
-  @pieces ~w(bun wrap patty bar pastry)a
+  @pieces ~w(bun wrap patty bar pastry udon)a
 
   def apply_to(%{"id" => "my-" <> _} = f), do: f
   def apply_to(%{"manual_only" => true, "archive" => true} = f), do: extend(f)
@@ -85,7 +85,8 @@ defmodule Dispensa.MenuForms do
         # A jar's net mass isn't a serving or a dependable usable pack.
         Map.merge(f, %{"weight_basis" => "drained", "pack" => nil, "sale_pack" => f["pack"]})
 
-      (role in @pieces or f["roles"] == [["soluble", "infuso solubile"]]) and
+      (role in @pieces or (role == :ready_meal and is_integer(f["piece_count"])) or
+         f["roles"] == [["soluble", "infuso solubile"]]) and
           Packs.piece(f) != nil ->
         Map.put(f, "whole_pieces", true)
 
@@ -353,6 +354,9 @@ defmodule Dispensa.MenuForms do
         n =~ ~r/gocce di tartufo|olio.*(?:al tartufo|aromatizzato)/ and
           t =~ ~r/^olio/ ->
         [cold_oil: "olio aromatizzato"]
+
+      Dispensa.MenuPanel.plain_fruit_puree?(f, n, t, tags) ->
+        [puree: "frutta frullata"]
 
       frozen != [] ->
         frozen
@@ -646,7 +650,8 @@ defmodule Dispensa.MenuForms do
 
   defp frozen_name?(n), do: n =~ ~r/\b(?:surgelat\w*|congelat\w*|frozen)\b/
 
-  defp frozen?(n, tags), do: frozen_name?(n) or "en:frozen-foods" in tags
+  defp frozen?(n, tags),
+    do: frozen_name?(n) or "en:frozen-foods" in tags or "en:frozen grilled vegetables" in tags
 
   defp frozen_dessert?(n, tags),
     do:
@@ -657,6 +662,10 @@ defmodule Dispensa.MenuForms do
   # The storage temperature alone cannot establish an edible serving.
   defp frozen_form(n, t, e, tags) do
     cond do
+      e < 180 and "en:frozen grilled vegetables" in tags and
+          t =~ ~r/^ortaggi grigliati/u ->
+        [frozen_vegetable: "verdure miste grigliate"]
+
       e < 180 and
           (n =~ ~r/minestron|zupp[ae]|passato di verdure|vellutata/ or
              ("en:soups" in tags and t =~ ~r/verdure|ortaggi|patat|legumi/ and t =~ ~r/acqua/)) ->
@@ -677,6 +686,10 @@ defmodule Dispensa.MenuForms do
           ~r/\b(?:patate|patatine|potatoes)\b.*(?:fritt|spicchi|forno|grigliat|rustiche|rosmarino)|\b(?:french fries|potato fries|crinkle fries)\b|crocc?h?ette di patate|forno (?:chips|country)/ ->
         [oven_potatoes: "patate da forno"]
 
+      e < 320 and n =~ ~r/\banelli di cipolla\b/u and
+        t =~ ~r/^cipoll/u and t =~ ~r/pangrattato/u ->
+        [breaded_vegetable: "anelli di cipolla panati"]
+
       n =~ ~r/pastell[ae]|tempura|impanat|panat[aeio]|gran fritto/ and
         t =~ ~r/\A(?:ortaggi|verdure|cipolla|zucchin|melanzan|carot|broccol|cavolfior)/ and
           e < 320 ->
@@ -696,6 +709,14 @@ defmodule Dispensa.MenuForms do
 
       n =~ ~r/(?:aglio|basilico) tritat|prezzemolo|erbe aromatiche/ ->
         [spice: "aromi da cuocere"]
+
+      e < 120 and n =~ ~r/\bmango\b/u and "en:frozen-fruits" in tags and
+          t =~ ~r/^(?:100\s*%\s*)?mango\.?$/u ->
+        [stew_fruit: "mango"]
+
+      e < 120 and n =~ ~r/\bciliegie\b/u and "en:frozen-foods" in tags and
+          t =~ ~r/^ciliegie nere\s*100\s*%\.?$/u ->
+        [stew_fruit: "ciliegie"]
 
       e < 120 and
           (("en:frozen-blueberries" in tags and

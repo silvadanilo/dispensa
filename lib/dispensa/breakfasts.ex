@@ -19,6 +19,9 @@ defmodule Dispensa.Breakfasts do
   @pieces %{
     baking_flour: {[:flour], 2},
     erythritol: {[:erythritol], 1},
+    sugar: {[:sugar], 1},
+    baking_yeast: {[:baking_yeast], 1},
+    baking_starter: {[:baking_starter], 1},
     cinnamon: {[:cinnamon], 1},
     banana_pulp: {[:fruit], 1},
     bake: {[:bake_sweet], 1},
@@ -85,6 +88,11 @@ defmodule Dispensa.Breakfasts do
 
   # Grams or millilitres for an adult who eats about 2,400 kcal a day.
   @patterns [
+    {"breakfast", "porridge-zucchero", 10, oats: 45, drink: 220, fruit: 100, sugar: 5, nuts: 12},
+    {"breakfast", "pane-lievitato", 110,
+     baking_flour: 75, baking_yeast: 1, sugar: 2, oil: 5, hummus: 50, tomato: 100},
+    {"breakfast", "pane-pasta-madre", 110,
+     baking_flour: 75, baking_starter: 5, sugar: 2, oil: 5, hummus: 50, tomato: 100},
     {"breakfast", "tortino-cacao", 35,
      baking_flour: 55, banana_pulp: 110, cocoa: 8, erythritol: 5, drink: 70},
     {"snack", "tortino-cacao", 30,
@@ -485,15 +493,15 @@ defmodule Dispensa.Breakfasts do
       "name" => capitalize(name),
       "slots" => [slot],
       "mode" =>
-        if(pattern == "tortino-cacao" or String.starts_with?(pattern, "frullato"),
+        if(pattern in ["tortino-cacao", "pane-lievitato", "pane-pasta-madre"],
           do: "cook",
           else: if(total > 5, do: "express", else: "instant")
         ),
       "minutes" =>
-        cond do
-          pattern == "tortino-cacao" -> 8
-          String.starts_with?(pattern, "frullato") -> total
-          true -> min(total, 5)
+        case pattern do
+          "tortino-cacao" -> 8
+          pattern when pattern in ["pane-lievitato", "pane-pasta-madre"] -> 18
+          _ -> min(total, 5)
         end,
       "total" => total,
       "items" => Map.new(chosen, &serving/1),
@@ -706,6 +714,31 @@ defmodule Dispensa.Breakfasts do
   defp word(:fruit, label), do: String.replace_suffix(label, " freschi", "")
   defp word(_, label), do: label
 
+  defp write("porridge-zucchero", p) do
+    {"Porridge alla frutta con #{p.sugar}",
+     [
+       "Cuoci i fiocchi di avena nella #{p.drink} a fuoco dolce, mescolando.",
+       "Sciogli la dose di #{p.sugar} nella crema calda. Prepara la frutta, uniscila al porridge e completa con la frutta a guscio."
+     ]}
+  end
+
+  defp write(pattern, p) when pattern in ["pane-lievitato", "pane-pasta-madre"] do
+    leavening =
+      if pattern == "pane-lievitato",
+        do:
+          "Sciogli il lievito secco attivo e lo zucchero in poca acqua tiepida. Unisci la farina.",
+        else:
+          "Mescola la pasta madre con lievito secco e la farina, poi aggiungi lo zucchero e l’acqua tiepida."
+
+    {"Focaccina lievitata con #{p.hummus} e pomodoro",
+     [
+       leavening <>
+         " Usa complessivamente circa 45 ml d’acqua per 75 g di farina. Impasta con metà dell’olio fino a ottenere una pasta liscia.",
+       "Copri e lascia lievitare al tiepido fino al raddoppio. Stendi una focaccina sottile, spennellala con il resto dell’olio e cuocila su entrambi i lati in una padella calda fino a completa cottura.",
+       "Lava e affetta il pomodoro. Apri la focaccina, spalma l’hummus e completa con il pomodoro."
+     ]}
+  end
+
   defp write("tortino-cacao", p) do
     {"Tortino morbido alla banana e cacao con eritritolo",
      [
@@ -751,6 +784,14 @@ defmodule Dispensa.Breakfasts do
       {"#{p.yogurt} con cereali e granella",
        [
          "Versa lo yogurt in una ciotola, aggiungi i cereali e cospargi con la granella. Sminuzzala prima se è in pezzi grandi."
+       ]}
+
+  defp write("frutta-cotta", %{stewed: fruit} = p) when fruit in ["mango", "ciliegie"],
+    do:
+      {"Porridge con #{fruit}",
+       [
+         "Cuoci la frutta surgelata in un pentolino con poca acqua. Porta a pieno bollore per almeno due minuti o più a lungo se indicato sulla confezione.",
+         "Fai sobbollire l’avena in #{p.drink} fino a ottenere una crema. Aggiungi la frutta cotta."
        ]}
 
   defp write("frutta-cotta", p),
@@ -1130,6 +1171,14 @@ defmodule Dispensa.Breakfasts do
   defp write("gelato", p) do
     {"#{p.ice_cream} con #{p.fruit}",
      [PantryInstructions.fruit(p.fruit), "Servi il #{p.ice_cream} con la frutta.", @after_dinner]}
+  end
+
+  defp write("dolce-tostato", %{stewed: fruit} = p) when fruit in ["mango", "ciliegie"] do
+    {"#{p.pastry} con crema di yogurt e #{fruit}",
+     [
+       "Porta la frutta surgelata a pieno bollore con poca acqua per almeno due minuti o più a lungo se richiesto in etichetta.",
+       "Scalda il dolce da forno a pezzetti in una padella asciutta a fuoco basso. Lavora lo yogurt a crema e servi con il dolce e la frutta cotta."
+     ]}
   end
 
   defp write("dolce-tostato", p) do

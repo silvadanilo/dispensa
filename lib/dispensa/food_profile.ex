@@ -30,6 +30,8 @@ defmodule Dispensa.FoodProfile do
     oven: {"al forno", 8, 45, 0, 3, ["forno"], 1, 0, false, true},
     pan: {"in padella", 5, 10, 0, 3, ["padella", "spatola"], 1, 1, true, false},
     boil: {"bollire", 5, 15, 0, 3, ["pentola", "colino"], 2, 0, true, false},
+    rise: {"impastare e lievitare", 18, 110, 0, 4, ["ciotola", "padella"], 1, 0, false, true},
+    hydrate: {"ammorbidire in acqua", 5, 5, 0, 2, ["ciotola"], 0, 0, true, false},
     soak:
       {"ammollo e cottura", 6, 810, 12, 4, ["ciotola", "pentola", "colino"], 1, 0, false, true}
   }
@@ -43,6 +45,10 @@ defmodule Dispensa.FoodProfile do
   }
   @dry ~w(lasagne cannelloni soak_soup dry_soup risotto cornmeal dry_beans dry_grain pasta rice dry_lentils split_lentils dry_split_pulses)a
   @snacks %{
+    sugar: 5,
+    baking_yeast: 1,
+    baking_starter: 5,
+    rice_paper: 40,
     erythritol: 5,
     cinnamon: 1,
     pastry: 50,
@@ -136,6 +142,12 @@ defmodule Dispensa.FoodProfile do
 
   defp method(role) do
     cond do
+      role in [:baking_yeast, :baking_starter] ->
+        :rise
+
+      role == :rice_paper ->
+        :hydrate
+
       role in [:infusion, :coffee, :soluble] ->
         :brew
 

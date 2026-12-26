@@ -494,6 +494,16 @@ defmodule Dispensa.Plates do
     end
   end
 
+  defp seasoning_fits?(
+         %{"U" => {%{role: :ready_meal, family: "noodles precotti con salsa"}, _}} = pieces
+       ) do
+    match?(nil, pieces["T"]) or
+      match?(
+        {%{role: role}, _} when role in [:oil, :lemon, :spice, :seeds, :savory_seeds],
+        pieces["T"]
+      )
+  end
+
   # A composed, already seasoned first course can take a side or a small
   # finishing ingredient. Another full pasta sauce changes the dish itself.
   defp seasoning_fits?(%{"U" => {%{role: role, family: label}, _}} = pieces)

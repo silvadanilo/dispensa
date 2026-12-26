@@ -328,3 +328,34 @@ La verifica individuale ha generato pasti per tutte le 56 schede recuperate e ri
 Fra le 533 esclusioni associate a una catena, le cause prioritarie più frequenti sono funzione gastronomica (121), stato o resa (96), bevanda alcolica (72), condimento (67), bevanda o diluizione (60), preparato senza formula (36) e base o cottura (35). Ogni scheda conserva la motivazione e la possibile soluzione nel CSV di riesame.
 
 La suite Elixir ha eseguito 1.318 test in due partizioni (685 + 633). Sono emerse due asserzioni: il peso sgocciolato documentato e il riuso che poteva scegliere un alimento equivalente nel catalogo ampliato. Le due verifiche sono state corrette e ripetute con esito positivo. La suite mirata alle ricette, agli schemi e alle forme è passata (58 test) anche dopo la correzione delle istruzioni per i piatti pronti. I 15 test Python utilizzano fixture locali. Nessuna valutazione Qwen o chiamata OpenAI a pagamento è stata eseguita.
+
+## Quinto riesame del catalogo
+
+Il 26 dicembre 2026 tre passaggi di classificazione, verifica delle etichette e ampliamento delle ricette hanno interessato le 533 schede rimanenti con supermercato associato e i prodotti analoghi di tutto il catalogo.
+
+| Gruppo | Schede | Prima | Dopo | Recuperate |
+| --- | ---: | ---: | ---: | ---: |
+| Con supermercato associato | 8.382 | 7.849 | 7.947 | 98 |
+| Altre schede | 12.668 | 10.602 | 10.614 | 12 |
+| Totale | 21.050 | 18.451 | 18.561 | 110 |
+
+Le prove con catena vincolante comprendono Carrefour (68), Esselunga (9), Lidl (7), Coop (6), Eurospin (3), Conad, Bennet, Todis, Iperal e Prix (una ciascuna). I recuperi comprendono 50 schede del lotto Carrefour, 39 del catalogo precedente e 21 del lotto nuovo. Restano 2.489 esclusioni, di cui 435 con supermercato associato; le cause prioritarie più frequenti sono stato o resa (76), funzione gastronomica (75), bevanda alcolica (72), bevanda o diluizione (60), condimento (49), preparato senza formula (31) e base o cottura (26). Nessuna scheda prima utilizzabile perde l’idoneità. Tre zuccheri prima trattati come sciroppo hanno ricevuto la funzione di zucchero; la ricetta e la dose sono state rigenerate.
+
+Le nuove regole riconoscono olive in salamoia, ortaggi e funghi sott’olio solo con base sgocciolata registrata, mix di frutta a guscio, verdure cotte, snacks di cereali e patate, condimenti piccanti, frutta candita, prodotti di soia e puree di sola frutta. Le puree destinate ai bambini entrano soltanto quando il pannello effettivo è di frutta e ingredienti compatibili con la preparazione, mantenendo esclusi i latti formulati e i pasti infantili. Le verdure cotte sono identificate anche tramite le schede ufficiali [Coop rape rosse](https://coop.it/il-prodotto-coop/coop/verdura/alimenti-freschi/verdura-preparata/rape-rosse-100-italiane-cotte) e [Santambrogio barbabietole](https://www.fllisantambrogiosrl.it/schede/scheda_barbabietole.pdf#page=1).
+
+Il porridge con zucchero e la focaccina lievitata rendono utilizzabili ingredienti in piccola dose, con farina di frumento, zucchero e lievito proporzionati. Il [lievito secco Coop](https://www.coop.it/il-prodotto-coop/dosa/dolci-caramelle-e-pasticceria/alimentari-confezionati/preparati-dolci-33) richiede 10 g per 500–1.000 g di farina e la [pasta madre Paneangeli](https://www.spesasicura.com/product/details/20223) contiene anche lievito disidratato. Le preparazioni in padella rispettano la lievitazione, con 18 minuti attivi e 110 totali. Le [sfoglie di riso Lien Ying](https://www.carrefour.it/p/lien-ying-asia-spirit-reispapier-9-pezzi-50-g/4013200880040.html) si idratano prima di avvolgere il ripieno, con nove fogli per 50 g. Per i [ramen classici Suzi Wan](https://www.carrefour.it/p/suzi-wan-noodles-ramen-classici-2-x-150-g/4002359018855.html) si usa una busta da 150 g; le varianti con salsa hanno porzioni da 160 g. Gli [involtini freschi Mulan](https://www.carrefour.it/p/mulan-mini-involtini-veggie-160-g/8053369401744.html) conservano la richiesta di cottura. Gli abbinamenti manuali per le bietole e gli anelli di cipolla panati sono disponibili anche senza servizio AI. I nuovi ruoli sono inclusi nella generazione di ricette, nelle porzioni e in FoodProfile.
+
+| Prodotto | Supermercato | Pasto verificato | Dose |
+| --- | --- | --- | ---: |
+| Lien Ying Carta di Riso | Carrefour | Involtini freschi di carta di riso con tofu e verdure | 39 g |
+| Suzi Wan Ramen classici | Carrefour | Noodles saltati con tofu e carote | 150 g |
+| Suzi Wan Ramen Curry Giallo | Carrefour | Noodles precotti con salsa e semi di zucca | 160 g |
+| PANEANGELI Pasta madre disidratata con lievito | Carrefour | Focaccina lievitata con hummus e pomodoro | 6 g |
+| Lievito di birra disidratato | Coop | Focaccina lievitata con hummus di ceci alle erbe e pomodoro | 1 g |
+| Omogeneizzato mela | Esselunga | Frutta frullata con frutta a guscio | 120 g |
+| Mango in pezzi | Carrefour | Porridge con mango | 120 g |
+| Cocco Bello Pocket | Carrefour | Yogurt alla frutta con cereali e granella | 12 g |
+
+Sono state rigenerate 118 prove individuali, 110 per i recuperi e otto per prodotti già utilizzabili o ricette con ruoli aggiornati. Le altre 18.443 prove sono state ricontrollate rispetto ai ruoli e ai prodotti idonei. Tutte le 98 schede con supermercato associato hanno una prova di pasto con la catena vincolante. Le otto simulazioni finali generano 224 pasti, con 13–14 piatti principali diversi su 14, scostamento energetico settimanale fra 0,1% e 0,9%, massimo giornaliero fra 1,5% e 4,6% e minimo proteico giornaliero pari al 90% dell’obiettivo.
+
+La suite Elixir ha eseguito 1.319 test (685 + 634). Le cinque regressioni segnalate sono state affrontate completando i nuovi ruoli nella generazione, gli abbinamenti manuali e la fixture che esclude tutti i prodotti di finocchio. Le 36 verifiche mirate sul codice corretto sono passate. Sono passati anche i 15 test Python. Le prove sono eseguite su database locali con risposte AI simulate; nessuna valutazione Qwen o richiesta OpenAI a pagamento.

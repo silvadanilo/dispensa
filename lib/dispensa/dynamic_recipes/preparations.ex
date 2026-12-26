@@ -39,10 +39,18 @@ defmodule Dispensa.DynamicRecipes.Preparations do
        "Taglia a cubetti il tofu, rosolalo in padella con l’olio e servilo con la zucca e il pane tostato."
      ]},
     {"udon-saltati", 12, 20, [udon: 170, tofu: 120, carrot: 100, soy_sauce: 10, oil: 5],
-     "Udon saltati con tofu e carote",
+     "Noodles saltati con tofu e carote",
      [
        "Lava le carote e tagliale a bastoncini. Tampona il tofu, taglialo a cubetti e rosola entrambi nell’olio.",
-       "Prepara gli udon secondo la confezione, scolali se necessario e saltali in padella con le verdure, il tofu e la salsa di soia."
+       "Prepara i noodles secondo la confezione, scolali se necessario e saltali in padella con le verdure, il tofu e la salsa di soia."
+     ]},
+    {"involtini-carta-riso", 18, 25,
+     [rice_paper: 40, tofu: 150, carrot: 100, salad: 60, soy_sauce: 10, oil: 5],
+     "Involtini freschi di carta di riso con tofu e verdure",
+     [
+       "Tampona il tofu, taglialo a bastoncini e rosolalo nell’olio fino a doratura. Lava la carota e l’insalata, asciugale e tagliale a strisce sottili.",
+       "Pesa la carta di riso in fogli interi. Bagnane uno alla volta secondo la confezione e stendilo su un telo umido.",
+       "Metti al centro un po’ di tofu, carota e insalata; ripiega i bordi e arrotola. Ripeti fino a esaurire i fogli e servi con la salsa di soia."
      ]},
     {"tofu-balsamico", 10, 15, [glaze: 8, tofu: 140, salad: 100, bread: 85, oil: 6],
      "Insalata di tofu dorato e crostini al balsamico",

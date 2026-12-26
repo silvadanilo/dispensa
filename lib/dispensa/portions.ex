@@ -46,37 +46,28 @@ defmodule Dispensa.Portions do
     "riso-tofu" => [[:rice, :tofu, :tempeh], [:peanut, :tahini, :soy_sauce, :lemon]]
   }
   @proportional Map.keys(@links) ++
-                  ~w(colazione-tortino-cacao spuntino-tortino-cacao colazione-porridge-cannella)
+                  ~w(colazione-tortino-cacao spuntino-tortino-cacao colazione-porridge-cannella colazione-pane-lievitato colazione-pane-pasta-madre)
 
   # Store the products that must scale together. A smaller garnish
   # should not shrink the entire plate, e.g. tomatoes on pesto pasta.
-  @whole [:bun, :marinara, :soy_burger, :wrap, :patty, :bar, :sandwich, :steamed_dumplings]
+  @whole [
+    :rice_paper,
+    :bun,
+    :marinara,
+    :soy_burger,
+    :wrap,
+    :patty,
+    :bar,
+    :sandwich,
+    :steamed_dumplings
+  ]
 
   # Three wraps to the 360 g pack. The weight is specific to this
   # barcode. Other wraps cannot inherit it from the pack size alone.
   def base(:wrap, %{"barcode" => "4056489043034", "pack" => 360}, _), do: 120
 
-  def base(:patty, %{"id" => id}, _) when is_map_key(@fixed, id), do: @fixed[id]
-  def base(role, food, amount) when role in [:patty, :soy_burger], do: by_piece(food, amount)
-
-  def base(role, %{"menu_form" => true} = food, amount) when role in [:bun, :wrap, :bar],
-    do: by_piece(food, amount)
-
-  # A ready grain can use a single pouch instead of opening a second
-  # for the last few grams. Do not apply this to dry weights or batters.
-  def base(:grain, %{"pack" => size}, amount)
-      when is_number(size) and size < amount and size * 10 >= amount * 9 and size == trunc(size),
-      do: trunc(size)
-
-  # Bars and single-serving meals are eaten as they are sold.
-  def base(:bar, %{"pack" => size}, _) when is_number(size), do: trunc(size)
-
-  def base(:ready_meal, %{"pack" => size}, _) when is_number(size) and size <= 260,
-    do: trunc(size)
-
-  def base(_, _, amount), do: amount
-
-  defp by_piece(food, amount) do
+  def base(role, %{"menu_form" => true} = food, amount)
+      when role in [:udon, :rice_paper, :bun, :wrap, :bar, :patty] do
     piece = Packs.piece(food)
 
     cond do
@@ -90,6 +81,26 @@ defmodule Dispensa.Portions do
         amount
     end
   end
+
+  # A ready grain can use a single pouch instead of opening a second
+  # for the last few grams. Do not apply this to dry weights or batters.
+  def base(:grain, %{"pack" => size}, amount)
+      when is_number(size) and size < amount and size * 10 >= amount * 9 and size == trunc(size),
+      do: trunc(size)
+
+  # Patties are sold in even packs: half a pack is one serving of whole
+  # pieces. Bars and single-serving meals are eaten as they are sold.
+  def base(:patty, %{"pack" => size}, _) when is_number(size), do: ceil(size / 2)
+  def base(:bar, %{"pack" => size}, _) when is_number(size), do: trunc(size)
+
+  def base(:ready_meal, %{"piece_count" => count, "pack" => size}, _)
+      when is_integer(count) and count > 1 and is_number(size),
+      do: round(size / count)
+
+  def base(:ready_meal, %{"pack" => size}, _) when is_number(size) and size <= 260,
+    do: trunc(size)
+
+  def base(_, _, amount), do: amount
 
   # For the two verified microwave packs, keep whole pieces where the
   # piece size is known. A new ID can only use the full 200 g portion.
@@ -134,7 +145,7 @@ defmodule Dispensa.Portions do
   Smaller pieces, such as two 90 g slices of tofu, count as a single pack.
   """
   def whole_pack(%{"menu_form" => true, "roles" => [[role, _]]})
-      when role in ~w(erythritol cinnamon glaze chips ketchup mustard salt spice jam capers coffee soluble dip soy_sauce stock_cube oil syrup vinegar cold_oil olives seeds nuts savory_nuts candy chocolate),
+      when role in ~w(sugar baking_yeast baking_starter erythritol cinnamon glaze chips ketchup mustard salt spice jam capers coffee soluble dip soy_sauce stock_cube oil syrup vinegar cold_oil olives seeds nuts savory_nuts candy chocolate),
       do: nil
 
   def whole_pack(%{"manual_only" => true, "archive" => true}), do: nil

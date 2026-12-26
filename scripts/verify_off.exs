@@ -247,6 +247,10 @@ defmodule VerifyOff do
     spring_rolls: {120, 280},
     candy: {2, 20},
     bar: {10, 90},
+    sugar: {1, 10},
+    baking_yeast: {1, 3},
+    baking_starter: {2, 10},
+    rice_paper: {20, 70},
     erythritol: {2, 8},
     cinnamon: {1, 2},
     glaze: {4, 14},
@@ -267,8 +271,8 @@ defmodule VerifyOff do
   defp sensible?(f, q) do
     role = Bands.info(f).role
     {low, high} = Map.get(@bounds, role, {1, 650})
-    size = f["whole_pieces"] && Dispensa.Packs.piece(f)
-    q >= low and q <= high and (!size or abs(q / size - round(q / size)) < 0.001)
+    size = if f["whole_pieces"] == true or role == :rice_paper, do: Dispensa.Packs.piece(f)
+    q >= low and q <= high and (!size or abs(q - round(q / size) * size) <= 0.5)
   end
 
   defp valid?(r, items, foods, slot) do

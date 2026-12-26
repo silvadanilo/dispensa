@@ -51,7 +51,8 @@ defmodule Dispensa.MenuEvidence do
           " Stima della bevanda di cicoria filtrata senza aggiunte, USDA FNDDS 2710487 (100 g approssimati a 100 ml)."
         )
 
-      name =~ ~r/\borzo\b.*(?:moka|tostat\w* (?:e macinat\w*|a legna))/u and
+      (name =~ ~r/\borzo\b.*(?:moka|tostat\w* (?:e macinat\w*|a legna))/u or
+         (name =~ ~r/\b(?:orzoro|orzo)\b/u and text =~ ~r/^orzo tostato (?:e )?macinato[. ]*$/u)) and
         not (name =~ ~r/solubil|istantane|instant|cacao|zucchero/) and
           text =~
             ~r/^(?:prodotto ottenuto con solo )?orzo(?: mondo)?(?: puro| biologico| tostato| e macinato)*[., ]*(?:(?:il prodotto )?contiene glutine[. ,]*)?(?:non contiene coloranti e aromi artificiali[. ]*)?$/u ->
@@ -79,14 +80,18 @@ defmodule Dispensa.MenuEvidence do
 
     if ((text =~ ~r/^(?:infuso naturale|infuso bio|miscela per infuso|tisana|miscela di erbe)/u and
            text =~ ~r/ibisco|camomilla|rooibos|foglie|erbe|fiori|scorza/u) or
-          (text =~ ~r/^t[eèé] (?:nero|verde|bianco)\b/u and
-             name =~ ~r/\b(?:t[eèé]|th[eèé])\b|earl grey|filtri|bustine/u)) and
+          (text =~ ~r/^th?[eèé] (?:nero|verde|bianco)\b/u and
+             name =~ ~r/\b(?:t[eèé]|th[eèé])\b|earl grey|filtri|bustine/u) or
+          (text =~ ~r/^camomilla \(\d+%\)/u and name =~ ~r/\bcamomilla\b/u and
+             text =~ ~r/rosa canina|scorza/u)) and
          not (name =~ ~r/freddo|pront|solubil|bevanda|istantane|sciropp/ or
-                text =~ ~r/zucchero|sciroppo|succo|acqua come primo ingrediente/) do
+                text =~ ~r/zucchero|sciroppo|acqua come primo ingrediente/ or
+                (text =~ ~r/succo/u and
+                   not (text =~ ~r/succo di \w+ concentrato in polvere \d+%/u))) do
       key =
         cond do
-          text =~ ~r/^t[eèé] nero/ -> "usda:173227"
-          text =~ ~r/^t[eèé] verde/ -> "usda:171917"
+          text =~ ~r/^th?[eèé] nero/ -> "usda:173227"
+          text =~ ~r/^th?[eèé] verde/ -> "usda:171917"
           true -> "usda:173232"
         end
 
@@ -199,7 +204,9 @@ defmodule Dispensa.MenuEvidence do
       end
 
     cond do
-      has?(tags, ~w(baby-foods energy-drinks alcoholic-beverages)) or
+      has?(tags, ~w(energy-drinks alcoholic-beverages)) or
+        (has?(tags, ~w(baby-foods)) and
+           not (role == :puree and Dispensa.MenuPanel.plain_fruit_puree?(f, n, t, tags))) or
         (has?(tags, ~w(dietary-supplements)) and
            not (role in [:drink, :choc_drink] and Dispensa.MenuPanel.plant_milk?(f, tags))) or
           n =~ ~r/\d+ mois|energy drink|monster energy/ ->
@@ -213,8 +220,8 @@ defmodule Dispensa.MenuEvidence do
         not (role == :pizza_dough and
                n =~ ~r/base per pizza|impasto per pizza|pasta per pizza|pizza dough|pâte à pizza/ and
                  t =~ ~r/lievito|yeast|levure/) and
-        not (role == :bread and n =~ ~r/\bsaltimbocca\b/u and
-               t =~ ~r/^farina di (?:frumento|grano)/ and t =~ ~r/lievito/) and
+        not (role == :bread and n =~ ~r/\b(?:saltimbocca|tigelle)\b/u and
+               t =~ ~r/farina|fanina|semola/u and t =~ ~r/acqua/u and t =~ ~r/lievito|levito/u) and
         not (role == :wrap and
                  (n =~ ~r/\b(?:piadin\w*|piadell\w*|piad[ae])\b/u or has?(tags, ~w(piadina)))) and
           n =~

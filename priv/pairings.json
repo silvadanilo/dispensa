@@ -2,9 +2,14 @@
   "version": 1,
   "written": "2026-12-23",
   "author": "Claude Opus 5.6",
-  "additions": "24/12/2026: taccole, barbabietole, avocado, gazpacho, grattugiato vegetale e piatti con falafel; 26/12/2026: contorni di verdure pastellate (regole gastronomiche manuali)",
+  "additions": "24/12/2026: taccole, barbabietole, avocado, gazpacho, grattugiato vegetale e piatti con falafel; 26/12/2026: contorni di verdure pastellate e bietole (regole gastronomiche manuali)",
   "scale": "-3 stona, -2 da evitare, -1 poco adatto, 0 neutro (non scritto), 1 sta bene, 2 molto bene, 3 classico",
   "pairs": {
+    "bietole": {
+      "tofu": 2, "tofu affumicato": 2, "ceci": 3, "fagioli": 3, "lenticchie": 2,
+      "patate": 3, "pasta": 3, "riso": 2, "polenta": 2, "gnocchi": 2, "cereali": 2,
+      "pane": 2, "olio": 3, "limone": 3, "olive": 2, "sugo": 2
+    },
     "verdure pastellate": {
       "tofu": 2, "tofu affumicato": 2, "tempeh": 2, "ceci": 2, "fagioli": 1,
       "burger": 2, "lenticchie": 1, "riso": 1, "cereali": 1, "limone": 3,

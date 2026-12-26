@@ -548,7 +548,11 @@ defmodule Dispensa.DynamicRecipes.Components do
       total: 25,
       cuisine: :asian,
       prep:
-        "Cuoci gli involtini primavera ancora surgelati come indicato sulla confezione, fino a doratura."
+        "Cuoci gli involtini primavera ancora surgelati come indicato sulla confezione, fino a doratura.",
+      by_label: %{
+        "involtini freschi da scaldare" =>
+          "Cuoci gli involtini freschi in forno o friggitrice ad aria secondo la confezione, fino a completa cottura."
+      }
     },
     ready_meal: %{
       dose: 220,
@@ -557,7 +561,9 @@ defmodule Dispensa.DynamicRecipes.Components do
       prep: "Apri il piatto pronto (%). Mescolalo e, se la confezione lo prevede, scaldalo.",
       by_label: %{
         "lasagne al ragù vegetale" =>
-          "Scalda le lasagne al microonde seguendo le istruzioni della confezione, lasciale riposare e servi."
+          "Scalda le lasagne al microonde seguendo le istruzioni della confezione, lasciale riposare e servi.",
+        "noodles precotti con salsa" =>
+          "Separa i noodles nella busta chiusa. Scaldali nel wok con poca acqua e il condimento incluso secondo la confezione."
       }
     },
     sandwich: %{
@@ -644,7 +650,12 @@ defmodule Dispensa.DynamicRecipes.Components do
       taste: 2,
       total: 5,
       cuisine: :mediterranean,
-      prep: "Scalda il % a fuoco dolce."
+      prep: "Scalda il % a fuoco dolce.",
+      by_label: %{
+        "verdure conservate sgocciolate" =>
+          "Sgocciola le verdure conservate, pesa la parte sgocciolata e scaldale brevemente se le servi con una base calda.",
+        "caponata" => "Servi la caponata pronta a temperatura ambiente o leggermente scaldata."
+      }
     },
     sauce: %{
       dose: 130,
@@ -680,7 +691,9 @@ defmodule Dispensa.DynamicRecipes.Components do
         "Se necessario ammorbidisci i pomodori secchi come indicato in etichetta, scolali e tagliali a striscioline.",
       by_label: %{
         "pomodori secchi sott’olio" =>
-          "Taglia a striscioline i pomodori conservati e distribuiscili sul piatto con parte del loro olio."
+          "Taglia a striscioline i pomodori conservati e distribuiscili sul piatto con parte del loro olio.",
+        "pomodori secchi sgocciolati" =>
+          "Sgocciola i pomodori conservati, pesali e tagliali a striscioline."
       }
     },
     capers: %{dose: 8, taste: 2, prep: "Sciacqua o sgocciola i capperi e aggiungili."},
