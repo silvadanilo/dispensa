@@ -794,9 +794,16 @@ defmodule Dispensa.Discovery.ArchiveCatalogTest do
     for code <- ~w(20634629 10558676),
         do: refute(foods["off-" <> code])
 
-    # Kept by the owner on 24/12/2026, by hand and with their own warning.
-    for code <- ~w(8006440013596 8005120226448 8056459024069 8011515953059),
-        do: assert(foods["off-" <> code]["manual_only"])
+    for {code, role} <- [
+          {"8006440013596", :savory_nuts},
+          {"8005120226448", :savory_nuts},
+          {"8056459024069", :puree},
+          {"8011515953059", :dry_beans}
+        ] do
+      food = foods["off-" <> code]
+      assert %{eligible: true, role: ^role} = Bands.info(food)
+      assert is_binary(food["nutrition_note"])
+    end
   end
 
   test "requests respect the new serving sizes, cooking, exclusions, shops and votes" do
@@ -934,18 +941,20 @@ defmodule Dispensa.Discovery.ArchiveCatalogTest do
     end
   end
 
-  test "snacks and British Style are available manually; exact codes keep their own stock and votes" do
+  test "snacks and British Style are accompaniments and keep their own stock and votes" do
     foods = Kitchen.catalog("catalog")
     assert foods["off-4056489496298"]["protein"] == 0
     assert foods["off-8003440136744"]["ingredients"] =~ "farina di frumento"
     assert foods["off-8003440136744"]["traces"] == "senape"
 
-    for id <- ~w(off-4056489230892 off-8003440136744 off-4056489496298) do
-      assert foods[id]["manual_only"]
-      refute Bands.info(foods[id]).eligible
-      refute Dispensa.Planner.suggestible_food?(id, foods[id])
-      refute Portions.whole_pack(foods[id])
-    end
+    assert %{role: :chips, eligible: true} = Bands.info(foods["off-4056489230892"])
+
+    assert %{role: :sandwich_slice, band: "T", eligible: true} =
+             Bands.info(foods["off-4056489496298"])
+
+    refute Portions.whole_pack(foods["off-4056489230892"])
+    assert foods["off-8003440136744"]["manual_only"]
+    refute Dispensa.Planner.suggestible_food?("off-8003440136744", foods["off-8003440136744"])
 
     assert %{"name" => "Nocciole sgusciate", "store" => "MD"} = foods["off-8019730052212"]
     assert %{"brand" => "Jordans", "barcode" => nil} = foods["off-11994211"]
@@ -999,8 +1008,8 @@ defmodule Dispensa.Discovery.ArchiveCatalogTest do
           {"off-4056489695417", "pasta-cremosa", 50, "broccoli"}
         ] do
       ask = %{query: "", with: [id], home: false}
-      assert [idea | _] = Offers.find(body, day, "lunch", foods, recipes, day, ask).shop
-      assert idea.recipe["template"] == template
+      offers = Offers.find(body, day, "lunch", foods, recipes, day, ask)
+      assert idea = Enum.find(offers.shop, &(&1.recipe["template"] == template))
       assert idea.recipe["items"][id] == amount
       assert Enum.join(idea.recipe["steps"]) =~ step
       assert idea.recipe["total"] in [15, 20]
@@ -1041,7 +1050,8 @@ defmodule Dispensa.Discovery.ArchiveCatalogTest do
     assert %{eligible: true, role: :pasta} = info = Bands.info(udon)
     assert hd(Plates.recipe([{udon, info, 90}])["steps"]) =~ "a secco"
 
-    for id <- ~w(off-4056489983507 off-8445290574527), do: refute(Bands.info(foods[id]).eligible)
+    assert %{eligible: true, role: :wrap} = Bands.info(foods["off-4056489983507"])
+    refute Bands.info(foods["off-8445290574527"]).eligible
 
     for id <- ~w(off-8000003042009 off-8017070101027 off-8032077011490),
         do: assert(foods[id]["gluten"])
@@ -1171,7 +1181,9 @@ defmodule Dispensa.Discovery.ArchiveCatalogTest do
       assert %{role: :fresh_fruit} = Bands.info(foods["off-" <> code])
     end
 
-    for code <- ~w(8007213006524 8019730065199 8003170086203),
+    assert %{eligible: true, role: :stew_fruit} = Bands.info(foods["off-8007213006524"])
+
+    for code <- ~w(8019730065199 8003170086203),
         do: refute(Bands.info(foods["off-" <> code]).eligible)
   end
 
@@ -1353,9 +1365,14 @@ defmodule Dispensa.Discovery.ArchiveCatalogTest do
         for recipe <- candidates,
             {id, q} <- recipe["items"],
             Bands.info(foods[id]).role == role,
-            do: q
+            do: {recipe["template"], q}
 
-      assert Enum.uniq(portions) == [size]
+      assert {if(role == :cocoa, do: "colazione-", else: "spuntino-") <> pattern, size} in portions
+
+      for {template, q} <- portions do
+        assert q ==
+                 if(role == :cocoa and template == "colazione-tortino-cacao", do: 8, else: size)
+      end
     end
   end
 
@@ -1433,8 +1450,7 @@ defmodule Dispensa.Discovery.ArchiveCatalogTest do
 
     assert Bands.info(foods["off-8018848017229"]).label == "semi di canapa"
 
-    for code <- ~w(80129226 8058269190323),
-        food = foods["off-" <> code],
-        do: refute(Bands.info(food).eligible)
+    assert %{role: :seeds, eligible: true} = Bands.info(foods["off-80129226"])
+    refute Bands.info(foods["off-8058269190323"]).eligible
   end
 end

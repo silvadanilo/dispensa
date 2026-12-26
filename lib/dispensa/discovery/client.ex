@@ -1,8 +1,12 @@
 defmodule Dispensa.Discovery.Client do
   @moduledoc "Fixed HTTPS sources for the catalogue. No account data or credentials leave the app."
   @index "https://spesaveg.com/api/data/products.csv"
-  @fields ~w(code product_name_it product_name brands product_quantity product_quantity_unit quantity serving_quantity_unit serving_size ingredients_text_it ingredients_text ingredients_analysis_tags ingredients_n unknown_ingredients_n labels_tags allergens_tags data_quality_errors_tags nutriments)
+  @sitemap "https://spesaveg.com/sitemap.xml"
+  @fields ~w(code product_name_it product_name brands product_quantity product_quantity_unit quantity serving_quantity_unit serving_size ingredients_text_it ingredients_text ingredients_analysis_tags ingredients_n unknown_ingredients_n labels_tags allergens_tags categories_tags data_quality_errors_tags nutriments)
   def index_url, do: @index
+
+  def sitemap_url, do: @sitemap
+  def page_url(code), do: "https://spesaveg.com/prodotto/" <> code
 
   def product_url(code) do
     "https://world.openfoodfacts.org/api/v2/product/#{code}.json?fields=#{Enum.join(@fields, ",")}"
@@ -32,8 +36,16 @@ defmodule Dispensa.Discovery.Client do
   def get(url) do
     case URI.parse(url) do
       %URI{scheme: "https", host: host, port: 443, userinfo: nil}
-      when host in ["www.koro-shop.it", "world.openfoodfacts.org"] or url == @index ->
+      when host in ["www.koro-shop.it", "world.openfoodfacts.org"] or url in [@index, @sitemap] ->
         request(url)
+
+      %URI{host: "spesaveg.com"} ->
+        with "https://spesaveg.com/prodotto/" <> code <- url,
+             ^code <- Dispensa.Barcode.normalize(code) do
+          request(url)
+        else
+          _ -> {:error, :unknown_source}
+        end
 
       _ ->
         {:error, :unknown_source}

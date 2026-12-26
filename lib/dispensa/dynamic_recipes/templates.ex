@@ -249,7 +249,7 @@ defmodule Dispensa.DynamicRecipes.Templates do
     }
   ]
 
-  def all, do: @templates
+  def all, do: @templates ++ Dispensa.DynamicRecipes.Preparations.all()
 
   # Compatibility classes are kept separate until after the candidate cap.
   @flavour_roles [:yogurt, :cereal, :trail_mix, :pasta, :grain]
@@ -322,6 +322,10 @@ defmodule Dispensa.DynamicRecipes.Templates do
   end
 
   # Apply constraints on a single role before shortlisting products.
+  def accepts?(id, :cooking_cream, label) when id in ["lasagne-legumi", "lasagne-zucca"],
+    do: not String.contains?(label, "cocco")
+
+  def accepts?("bun-burger", :patty, label), do: label =~ "burger"
   def accepts?("c-" <> _, :vegetable, label), do: label == "broccoli"
   def accepts?("c-" <> _, :tofu, label), do: label == "tofu"
 
@@ -417,11 +421,16 @@ defmodule Dispensa.DynamicRecipes.Templates do
 
   def build(template, id, parts) do
     {name, steps} =
-      if template[:flexible] do
-        labels = Map.new(parts, &{&1.role, &1.label})
-        PantryInstructions.build(template, labels)
-      else
-        instructions(template.id, Enum.map(parts, & &1.label))
+      cond do
+        template[:directions] ->
+          template.directions
+
+        template[:flexible] ->
+          labels = Map.new(parts, &{&1.role, &1.label})
+          PantryInstructions.build(template, labels)
+
+        true ->
+          instructions(template.id, Enum.map(parts, & &1.label))
       end
 
     steps =

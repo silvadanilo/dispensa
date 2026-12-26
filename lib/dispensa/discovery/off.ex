@@ -12,7 +12,7 @@ defmodule Dispensa.Discovery.Off do
   @batch 8
   @spacing 6_000
   @pause 300
-  @version 2
+  @version 3
   @retry_days 30
 
   # Previous versions discarded the draft and scheduled checks a month

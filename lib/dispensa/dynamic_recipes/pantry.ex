@@ -417,6 +417,8 @@ defmodule Dispensa.DynamicRecipes.Pantry do
   # Resolve at most a few compatible role combinations, never the power
   # set of the pantry. A missing or vetoed garnish disappears. If the
   # only choices have two stars, keep them only when the core needs them.
+  def adapt(%{directions: _} = t, _, _), do: [t]
+
   def adapt(template, groups, context) do
     requirements = template[:required] || Map.fetch!(@requirements, template.id)
 

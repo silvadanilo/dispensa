@@ -810,7 +810,12 @@ defmodule Dispensa.Happened do
     text = Finder.words("#{food["name"]} #{food["brand"]} #{info.label}")
 
     heads =
-      for part <- [name(food), info.label, info.family],
+      for part <- [
+            name(food),
+            info.label,
+            info.family,
+            if(food["menu_form"], do: food["name"], else: "")
+          ],
           word <- Enum.take(Finder.words(part), 1),
           do: word
 

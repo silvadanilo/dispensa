@@ -190,7 +190,18 @@ defmodule Dispensa.PlanTest do
       assert unknown =~ "«piatti di mare»"
 
       lidl = Map.merge(plan, %{"stores" => ["Lidl"], "only_stores" => true})
-      assert [_, elsewhere] = Plan.ungranted(lidl, foods)
+      assert [^unknown] = Plan.ungranted(lidl, foods)
+      # Lidl now has gnocchi too. Simulate an assortment without them.
+      limited =
+        Map.drop(
+          foods,
+          Enum.filter(
+            Plan.named(foods, ["gnocchi"]),
+            &(not Dispensa.Stores.outside?(foods[&1], ["Lidl"]))
+          )
+        )
+
+      assert [_, elsewhere] = Plan.ungranted(lidl, limited)
       assert elsewhere =~ "«gnocchi»"
       refute elsewhere =~ "tempeh"
     end

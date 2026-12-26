@@ -4,7 +4,7 @@ defmodule Dispensa.Discovery.Screen do
   the catalogue. An index entry alone is never sufficient.
   """
   alias Dispensa.Barcode
-  alias Dispensa.Discovery.ArchiveForms
+  alias Dispensa.Discovery.{ArchiveForms, ArchiveRecovery, ArchiveRefusals, Client}
   @animals ~w(en:milk en:eggs en:crustaceans en:molluscs en:fish)
   @conflicts ~w(en:non-vegan en:maybe-vegan en:vegan-status-unknown en:non-vegetarian en:maybe-vegetarian en:vegetarian-status-unknown)
   @missing ~r/\b(inserire|unknown|none|null|ingredients|incomplet\w*|non disponibile|da compilare|non indicat\w*)\b/iu
@@ -32,6 +32,10 @@ defmodule Dispensa.Discovery.Screen do
     draft = Barcode.draft(p, code)
     label = "en:vegan" in labels
 
+    trusted =
+      record["verdict"] in ~w(ingredients label) and
+        record["source"] == Client.page_url(code) and Barcode.normalize(code) == code
+
     food =
       Map.merge(draft, %{
         "name" => nonempty(draft["name"], record["name"]),
@@ -44,6 +48,19 @@ defmodule Dispensa.Discovery.Screen do
         "id" => "off-" <> code
       })
 
+    food =
+      if Barcode.missing_unit?(p) do
+        Map.merge(food, %{
+          "estimated" => true,
+          "unit_inferred" => true,
+          "unit" => "g",
+          "pack" => nil,
+          "nutrition_note" => "Unità assente, base di 100 g presunta."
+        })
+      else
+        food
+      end
+
     # Do not require a separate vegan badge for an unambiguous parsed
     # list (e.g. apple puree with vitamin C). Never infer this from an
     # analysis tag alone or from an unknown/ambiguous additive.
@@ -55,11 +72,24 @@ defmodule Dispensa.Discovery.Screen do
       draft["verdict"] == "blocked" ->
         :blocked
 
-      conflicting?(p) or Barcode.blocked?(record["name"]) ->
+      trusted and ArchiveRefusals.reason(code) != nil ->
+        review(food, ArchiveRefusals.reason(code), issue)
+
+      trusted and
+          Enum.any?(
+            List.wrap(p["categories_tags"]),
+            &(&1 in ~w(en:pet-food en:dog-food en:cat-food en:bee-products en:dietary-supplements en:alcoholic-beverages en:baby-foods en:energy-drinks))
+          ) ->
+        review(food, "Verificare la destinazione d’uso.", issue)
+
+      conflicting?(p, trusted) or Barcode.blocked?(record["name"]) ->
         review(food, "Origine vegetale incerta. Controlla ingredienti e allergeni.", issue)
 
       issue != nil ->
         review(food, nil, issue)
+
+      trusted ->
+        admit_spesaveg(food, record["verdict"])
 
       # A vegan analysis tag alone is never a label. If the ingredient
       # text is absent, require a matching explicit label in both sources.
@@ -75,14 +105,52 @@ defmodule Dispensa.Discovery.Screen do
     end
   end
 
-  def conflicting?(p) do
+  # A positive index verdict supplies vegan evidence, never a transcribed
+  # ingredient list. Check all original texts before discarding fragments.
+  defp admit_spesaveg(food, verdict) do
+    text = food["ingredients"]
+    incomplete = incomplete_ingredients?(text) or not String.match?(text, ~r/\p{L}{3}/u)
+
+    note =
+      [
+        food["nutrition_note"],
+        "Idoneità vegana da SpesaVeg.",
+        if(incomplete,
+          do: "Lista ingredienti assente o incompleta. Verifica gli allergeni in etichetta."
+        )
+      ]
+      |> Enum.reject(&is_nil/1)
+      |> Enum.join(" ")
+
+    food
+    |> Map.merge(%{
+      "spesaveg_verdict" => verdict,
+      "evidence" => "spesaveg",
+      "nutrition_note" => note,
+      "ingredients" => if(incomplete, do: "", else: text),
+      "gluten" => if(incomplete and food["gluten"] != true, do: nil, else: food["gluten"])
+    })
+    |> admit_off("spesaveg")
+  end
+
+  def conflicting?(p), do: conflicting?(p, false)
+
+  defp conflicting?(p, trusted) do
     tags = List.wrap(p["ingredients_analysis_tags"]) ++ List.wrap(p["labels_tags"])
 
     Enum.any?(
       ~w(product_name product_name_it ingredients_text ingredients_text_it),
       &Barcode.blocked?(p[&1])
     ) or
-      Enum.any?(tags, &(&1 in @conflicts)) or
+      (trusted and
+         Enum.any?(
+           [p["ingredients_text"], p["ingredients_text_it"] | List.wrap(p["panels"])],
+           &(is_binary(&1) and ArchiveRecovery.animal?(&1))
+         )) or
+      Enum.any?(
+        tags,
+        &(&1 in ~w(en:non-vegan en:non-vegetarian) or (not trusted and &1 in @conflicts))
+      ) or
       Enum.any?(List.wrap(p["allergens_tags"]), &(&1 in @animals))
   end
 
@@ -119,6 +187,9 @@ defmodule Dispensa.Discovery.Screen do
       is_nil(food["unit"]) ->
         "Unità mancante o discordante. Verifica se i valori sono per 100 g o 100 ml."
 
+      not Barcode.serving_matches?(p, food["unit"]) ->
+        "Unità discordanti fra confezione e porzione."
+
       flagged or not valid_macros?(food) ->
         "Valori nutrizionali incoerenti. Confrontali con l’etichetta."
 
@@ -141,7 +212,10 @@ defmodule Dispensa.Discovery.Screen do
     # Only retain the useful public fields, even if OFF sent a long page.
     fields =
       food
-      |> Map.take(~w(kcal protein carbs fat unit pack gluten source) ++ Dispensa.Nutrients.keys())
+      |> Map.take(
+        ~w(kcal protein carbs fat unit pack gluten source unit_inferred estimated nutrition_note) ++
+          Dispensa.Nutrients.keys()
+      )
       |> Map.put("ingredients", String.slice(food["ingredients"], 0, 3000))
       |> Map.put("nutrition_checked", is_nil(issue))
       |> Map.put("reason", Enum.join(Enum.reject([issue, reason], &is_nil/1), " "))
@@ -168,6 +242,20 @@ defmodule Dispensa.Discovery.Screen do
     do: ArchiveForms.single(food) != nil
 
   def single?(_), do: false
+
+  def unlisted?(%{"menu_form" => true} = f),
+    do: Dispensa.MenuForms.confirmed?(f) or unlisted?(Map.delete(f, "menu_form"))
+
+  def unlisted?(%{
+        "evidence" => "spesaveg",
+        "id" => id,
+        "barcode" => code,
+        "spesaveg_verdict" => verdict,
+        "index_source" => source
+      }) do
+    is_binary(code) and id in ["off-" <> code, "cf-" <> code] and verdict in ~w(label ingredients) and
+      source == Client.page_url(code) and Barcode.normalize(code) == code
+  end
 
   def unlisted?(food) do
     single?(food) or (food["evidence"] == "label" and ArchiveForms.labelled(food) != nil)
@@ -226,7 +314,11 @@ defmodule Dispensa.Discovery.Screen do
       not reference and not is_binary(Barcode.normalize(f["barcode"])) ->
         :review
 
-      verdict != "compatible" and f["vegan_label"] != true and f["analysed"] != true ->
+      evidence == "spesaveg" and (not unlisted?(f) or ArchiveRecovery.animal?(ingredients)) ->
+        :review
+
+      evidence != "spesaveg" and verdict != "compatible" and f["vegan_label"] != true and
+          f["analysed"] != true ->
         :review
 
       true ->

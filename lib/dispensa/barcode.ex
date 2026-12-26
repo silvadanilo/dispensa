@@ -164,6 +164,15 @@ defmodule Dispensa.Barcode do
     end
   end
 
+  def missing_unit?(p) do
+    dimensions(p["quantity"], p["product_quantity_unit"]) == [] and
+      dimensions(p["serving_size"], p["serving_quantity_unit"]) == [] and
+      not Regex.match?(
+        ~r/\d\s*(?:oz|lb|fl|dl)\b/iu,
+        text(p["quantity"]) <> " " <> text(p["serving_size"])
+      )
+  end
+
   @doc "An absent serving unit is fine; conflicting serving dimensions are not."
   def serving_matches?(p, unit) do
     dimensions(p["serving_size"], p["serving_quantity_unit"]) in [[], [unit]]
@@ -229,25 +238,89 @@ defmodule Dispensa.Barcode do
 
   # Used for additional names/ingredients that must not contradict a positive
   # vegan claim. No match alone is insufficient to admit a new product.
+  # Positive evidence can qualify a sales name. It never sanitises an
+  # ingredient panel, a negative claim or an unresolved vegan verdict.
+  def blocked_name?(
+        %{"archive" => true, "off_vegan_tag" => true, "name" => name, "ingredients" => panel} = f
+      )
+      when is_binary(panel) and byte_size(panel) > 0 do
+    tags = f["off_categories"] || []
+    name = String.downcase(name)
+
+    meat =
+      "en:meat-alternatives" in tags or
+        name =~ ~r/\b(?:vegetal[ei]|veg(?:an[oaie]?)?|plant[ -]based|chicken.free)\b/
+
+    qualified =
+      name
+      |> String.replace(
+        ~r/^(?:questo non è latte|bevanda avena al gusto latte|lait d.avoine)\b/u,
+        ""
+      )
+      |> String.replace(~r/\buovo plant[ -]based\b|\balternativa all['’]albume\b/u, "")
+      |> String.replace(~r/\b(?:peanut|nut|cashew|almond|hazelnut) butter\b/u, "")
+
+    qualified =
+      if meat and panel =~ ~r/soia|pisell|glutine|frumento|proteine vegetali|wheat|pea protein/iu do
+        String.replace(
+          qualified,
+          ~r/\b(?:prosciutto(?: crudo)?|pollo|speck|salame|bresaola|salsicce?|w[üu]rstel|chicken|bacon|mortadella)\b/u,
+          ""
+        )
+      else
+        qualified
+      end
+
+    blocked?(qualified)
+  end
+
+  def blocked_name?(food), do: blocked?(food["name"])
+
   def blocked?(value) when value in [nil, ""], do: false
   def blocked?(value), do: Regex.match?(@animal, clean(value))
 
   # Only simple, recognised ingredient lists get the positive hint. A single
   # plant token in a recipe cannot vouch for the other ingredients.
   @plants ~w(
-    ceci soia riso lenticchie fagioli fagiolini piselli borlotti fave legumi lupini edamame tofu seitan
-    grano frumento avena mais orzo farro quinoa basmati semola saraceno segale tapioca patate
-    mela mele limone banana arance arancia pompelmo lamponi mirtilli cocco uvetta pomodoro pomodori pomodorini
-    verdure ortaggi carote sedano aglio cipolla cipolle melanzane cavolo zucchine carciofi
-    spinaci broccoli zucca funghi porcini insalata olive oliva peperone peperoncino
-    chia sesamo mandorle nocciole anacardi arachidi girasole semi cacao caffè zucchero olio oli
-    farina lievito sale acqua spezie erbe origano pepe salvia cannella curcuma vaniglia
+    ceci cece soia riso lenticchie lenticchia fagioli fagiolo fagiolini piselli pisello borlotti fave fava legumi lupini edamame tofu seitan tempeh
+    grano frumento avena mais orzo farro quinoa basmati semola saraceno segale miglio amaranto kamut sorgo tapioca patate patata
+    mela mele pera pere banana banane arance arancia limone limoni pompelmo lime cedro pesca pesche albicocca albicocche
+    ciliegia ciliegie prugna prugne fragola fragole lamponi lampone mirtilli mirtillo ribes mora more fichi fico datteri dattero
+    kiwi mango ananas cocco uvetta uva melograno papaya
+    pomodoro pomodori pomodorini verdure ortaggi carote carota sedano aglio cipolla cipolle scalogno porro porri melanzane melanzana
+    cavolo cavoli cavolfiore verza zucchine zucchina carciofi carciofo spinaci spinacio broccoli broccolo zucca asparagi
+    bietole cicoria radicchio rucola lattuga valeriana indivia finocchio finocchi rape rapa barbabietola cetriolo cetrioli
+    funghi porcini insalata olive oliva peperone peperoni peperoncino zenzero capperi
+    chia sesamo lino canapa papavero mandorle mandorla nocciole nocciola noci noce anacardi anacardio arachidi arachide
+    pistacchi pistacchio castagne castagna pinoli semi colza cacao caffè zucchero olio oli
+    farina fecola lievito sale acqua spezie erbe origano pepe salvia cannella curcuma vaniglia
+    basilico rosmarino prezzemolo timo alloro menta maggiorana coriandolo cumino paprika zafferano
   )
   @known MapSet.new(@plants ++ ~w(
-    ingredienti a al con da di d e in l la senza bio biologica agricoltura naturale vegetale vegetali
-    integrale extra vergine extravergine duro rosse rossi neri nero cotto cotta cotti cottura vapore
-    essiccati secchi tostato tostate marino iodato fermentata inattivo amaro polvere canna crusca lino germe macinati fibre rosse rossa bionda puro concentrato
-    proteine amido amidi salsa passata succo aceto cloruro magnesio calcio carbonato sodio
+    ingredienti a al alla alle ai con da dal dalla di d e ed in l la le il lo i gli dei degli delle del dello senza
+    bio biologico biologica biologici biologiche agricoltura sostenibile sostenibili naturale naturali
+    vegetale vegetali integrale integrali extra vergine extravergine duro dura tenero tenera tipo
+    malto maltato maltata alto oleico variabile proporzione
+    rosso rossa rossi rosse nero nera neri nere verde verdi bianco bianca bianchi bianche giallo gialla gialli gialle
+    cotto cotta cotti cotte precotto precotta precotti cottura vapore
+    essiccato essiccata essiccati essiccate secco secca secchi secche
+    disidratato disidratata disidratati disidratate
+    tostato tostata tostate tostati affumicato affumicata
+    sgusciato sgusciata sgusciati sgusciate decorticato decorticata decorticati decorticate
+    pelato pelata pelati pelate tritato tritata tritati tritate tagliato tagliata tagliati tagliate
+    surgelato surgelata surgelati surgelate fresco fresca freschi fresche
+    candito candita canditi salato salata salati dolce dolci
+    marino iodato fermentato fermentata inattivo amaro amara polvere
+    canna crusca germe macinato macinata macinati macinate fibra fibre psillio
+    biondo bionda puro pura puri pure grezzo grezza grezzi grezze fino fina fini
+    misto mista misti miste italiano italiana italiani italiane ue
+    concentrato concentrati concentrata passata polpa purea fiocchi soffiato soffiata granella
+    proteine amido amidi salsa succo aceto balsamico
+    cloruro magnesio calcio carbonato bicarbonato sodio potassio
+    madre pasta acido citrico ascorbico malico tartarico
+    correttore correttori acidità antiossidante antiossidanti
+    gelificante pectina agar gellano xantano guar carrube
+    glutine venere palma girasole mais
     coadiuvante tecnologico
   ))
 
@@ -258,7 +331,7 @@ defmodule Dispensa.Barcode do
     |> String.replace(~r/[_*]+/, " ")
     |> String.replace(~r/[^\S\n]+/u, " ")
     |> String.replace(
-      ~r/\b(?:pu[oò] contenere|potrebbe contenere|tracce di|may contain)\b[^.;\n)]*/u,
+      ~r/\b(?:pu[oò] contenere|potrebbe contenere|tracce di|may contain|peut contenir des traces)\b(?:[^.;\n()]|\([^.;\n()]*\))*/u,
       ""
     )
     |> String.replace(

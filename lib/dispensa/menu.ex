@@ -943,10 +943,12 @@ defmodule Dispensa.Menu do
         }
   end
 
-  # A template can now have a different representative from the one used
-  # during review. Apply the plate's pairing veto to generated mains too.
+  # A template can transform a pairing (e.g. hummus whisked into a pasta
+  # sauce) or have a different representative from review. Keep these
+  # preparations on explicit ingredient searches, and apply the plate's
+  # pairing veto when choosing generated main dishes automatically.
   defp compatible_dish?(ctx, %{"id" => "auto-" <> _ = id, "slots" => slots}, ids) do
-    not Enum.any?(slots, &(&1 in @main)) or
+    ctx.opts.must != [] or not Enum.any?(slots, &(&1 in @main)) or
       not is_nil(pairs(ctx.table, Enum.map(ids, &ctx.info[&1]), ctx.opts.recipe_ratings[id]))
   end
 
@@ -1023,6 +1025,10 @@ defmodule Dispensa.Menu do
   @near [1, 1 / 2, 2 / 3, 1 / 3, 1 / 4, 1 / 5, 1 / 6]
   defp finish_packs(_, %{"pizza" => true}, items), do: items
 
+  defp finish_packs(_, %{"template" => t}, items)
+       when t in ~w(colazione-tortino-cacao spuntino-tortino-cacao),
+       do: items
+
   defp finish_packs(ctx, r, items) do
     fixed = r["whole"] || []
     tied = if Pantry.tied?(r), do: List.flatten(r["linked"] || []), else: []
@@ -1064,7 +1070,10 @@ defmodule Dispensa.Menu do
     learned = if vote, do: 0.0, else: Taste.affinity(ctx.taste, r, ctx.foods)
     gluten = Enum.any?(r["items"], fn {id, _} -> ctx.foods[id]["gluten"] == true end)
 
-    base - 0.8 * (r["fit"] || 0) + reward(vote) - 2 * learned +
+    occasional =
+      Enum.any?(r["items"], fn {id, _} -> ctx.info[id].role in [:chips, :beverage, :candy] end)
+
+    base + if(occasional, do: 2.5, else: 0.0) - 0.8 * (r["fit"] || 0) + reward(vote) - 2 * learned +
       if(gluten and ctx.opts.gluten, do: 0.9, else: 0.0) +
       min(r["total"] || 20, 60) / 25 - turn(ctx, r, main)
   end
@@ -1864,7 +1873,7 @@ defmodule Dispensa.Menu do
       # the week judges the average.
       excess = max(salt - @salty_day * d.salt, 0.0)
 
-      1.5 * square((k - tk) / (tk * 0.055)) + protein(p, tp, 0.10, 0.20) +
+      1.5 * square((k - tk) / (tk * 0.055)) + protein(p, tp, 0.06, 0.20) +
         square((c - tc) / max(tc * 0.23, 1)) + square((f - tf) / max(tf * 0.27, 1)) +
         3.0 * square(excess) +
         0.8 * square(max(d.fiber - fiber, 0.0) / 6) +
@@ -1879,7 +1888,7 @@ defmodule Dispensa.Menu do
       0.0
     else
       ctx.week_weight *
-        (square((k - tk) / (tk * 0.025)) + protein(p, tp, 0.05, 0.12) +
+        (square((k - tk) / (tk * 0.025)) + protein(p, tp, 0.05, 0.09) +
            square((c - tc) / max(tc * 0.10, 1)) + square((f - tf) / max(tf * 0.10, 1)) +
            4.0 * square(max(salt - ctx.week_salt, 0.0) / max(map_size(ctx.active), 1)))
     end
@@ -2730,7 +2739,7 @@ defmodule Dispensa.Menu do
     pool = ctx.pools[ctx.limits[n]]
 
     must = ctx.opts.must
-    starts = if must == [], do: leads(pool, cost, 12), else: starts(pool, must, cost)
+    starts = if must == [], do: leads(pool, cost, 12), else: starts(ctx, pool, must, cost)
 
     known =
       for pieces <- known(ctx, pool),
@@ -2778,9 +2787,12 @@ defmodule Dispensa.Menu do
   end
 
   # A dozen kinds of protein, each with the product that suits this week best.
-  defp leads(pool, cost, count) do
+  defp leads(pool, cost, count, filter \\ fn _ -> true end) do
     options =
-      for band <- ~w(P U), o <- Tuple.to_list(pool[band]), i <- sizes(o) do
+      for band <- ~w(P U),
+          o <- Tuple.to_list(pool[band]),
+          filter.({band, o}),
+          i <- sizes(o) do
         {q, sum} = elem(o.sizes, i)
 
         alone = %{
@@ -2807,7 +2819,7 @@ defmodule Dispensa.Menu do
   # request goes first, so that "tofu" is satisfied by the smoked one of
   # "affumicato". Without a protein among them, some are tried.
   @starts 24
-  defp starts(pool, groups, cost) do
+  defp starts(ctx, pool, groups, cost) do
     {complete, open} =
       groups
       |> Enum.sort_by(&MapSet.size/1)
@@ -2816,8 +2828,19 @@ defmodule Dispensa.Menu do
       end)
       |> Enum.split_with(&(is_map_key(&1, "P") or is_map_key(&1, "U")))
 
-    leads = if open == [], do: [], else: leads(pool, cost, 8)
-    complete ++ for(pieces <- Enum.take(open, 4), lead <- leads, do: Map.merge(lead, pieces))
+    complete ++
+      for pieces <- Enum.take(open, 4),
+          lead <- leads(pool, cost, 8, &lead_fits?(ctx, pieces, &1)),
+          do: Map.merge(lead, pieces)
+  end
+
+  defp lead_fits?(ctx, pieces, {band, o}) do
+    merged = Map.put(pieces, band, {o, 0})
+    options = for {_, {p, _}} <- merged, do: p
+    cuisines = for %{cuisine: c} when not is_nil(c) <- options, uniq: true, do: c
+
+    side_fits?(merged) and length(cuisines) < 2 and Plates.accompaniments_fit?(merged) and
+      is_number(pairs(ctx.table, options, nil))
   end
 
   defp there?(pieces, group), do: Enum.any?(pieces, fn {_, {o, _}} -> o.id in group end)

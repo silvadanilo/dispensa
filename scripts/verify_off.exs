@@ -1,102 +1,234 @@
-# MIX_ENV=test mix run --no-start scripts/verify_off.exs tmp/off-meals.jsonl
-# Try each archive product in the bundled catalogue. Only synthetic data.
-alias Dispensa.{Bands, Kitchen, Kitchens, Menu, Offers, Plates}
+# MIX_ENV=test mix run --no-start scripts/verify_off.exs tmp/off-meals.jsonl [--valutati | --all | --spesaveg]
+# The same replacement request for each product. No user data, Repo or network.
+defmodule VerifyOff do
+  alias Dispensa.{Bands, Breakfasts, Kitchen, Kitchens, Menu, MenuForms, Planner, Plates}
 
-[path | opts] = System.argv()
-true = opts in [[], ["--valutati"]]
-Application.put_env(:dispensa, Menu, [])
-Bands.start()
-foods = Kitchen.catalog("catalog")
-recipes = Kitchen.catalog("recipes")
-today = ~D[2027-01-11]
-base = Kitchens.planned(Kitchen.initial(), %{"stores" => [], "favour" => []}, today)
-index = Bands.index(foods)
+  @today ~D[2027-01-11]
+  @week "2027-01-11"
 
-IO.inspect({map_size(index), Enum.count(index, fn {_, i} -> i.eligible end)},
-  label: "Catalogo e idonei"
-)
+  def run([path | opts]) do
+    true = opts in [[], ["--valutati"], ["--all"], ["--spesaveg"]]
+    supplement = opts == ["--spesaveg"]
+    opts = if supplement, do: ["--all"], else: opts
+    Application.put_env(:dispensa, Menu, [])
+    Bands.start()
+    foods = Kitchen.catalog("catalog")
+    index = Bands.index(foods)
+    recipes = Kitchen.catalog("recipes")
+    base = Kitchens.planned(Kitchen.initial(), %{"stores" => [], "favour" => []}, @today)
+    reviewed = opts == ["--valutati"]
+    file = if reviewed, do: "off_valutati", else: "off_auto"
+    generated = Jason.decode!(File.read!("priv/products/#{file}.json"))
+    new = MapSet.new(Jason.decode!(File.read!("priv/products/off_valutati.json")), & &1["id"])
+    selected = MapSet.new(generated, & &1["id"])
 
-trial = fn id, role, band ->
-  slots =
-    cond do
-      Plates.role?(role) -> ~w(dinner lunch snack breakfast)
-      band == "C" -> ~w(snack breakfast dinner lunch)
-      true -> ~w(breakfast snack dinner lunch)
+    codes =
+      if reviewed do
+        MapSet.new(generated, &String.replace_prefix(&1["id"], "off-", ""))
+      else
+        %{"items" => archive} =
+          "priv/discovery/off-20261222.json.gz"
+          |> File.read!()
+          |> :zlib.gunzip()
+          |> Jason.decode!()
+
+        MapSet.new(archive, & &1["code"])
+      end
+
+    for %{"id" => "off-" <> code = id} = food <- generated do
+      if opts != ["--all"], do: true = MenuForms.apply_to(food) == Map.fetch!(foods, id)
+      barcode = if reviewed and code == "80417927", do: "8076809546478", else: code
+      true = code in codes and food["barcode"] == Dispensa.Barcode.normalize(barcode)
+      true = index[id].eligible == (foods[id]["manual_only"] != true)
     end
 
-  Enum.find_value(slots, fn slot ->
-    offers =
-      Offers.find(base, today, slot, foods, recipes, today, %{
-        query: "",
-        with: [id],
-        home: false
-      })
+    ids =
+      for {id, f} <- foods,
+          code <- [
+            if(id in selected, do: String.replace_prefix(id, "off-", ""), else: f["barcode"])
+          ],
+          opts == ["--all"] or code in codes,
+          do: {id, code}
 
-    Enum.find_value(offers.shop, fn idea ->
-      recipe = idea.recipe
-      items = Kitchen.items(idea.meal, %{recipe["id"] => recipe})
+    if opts == ["--all"], do: true = length(ids) == map_size(foods)
 
-      if is_number(items[id]) and items[id] > 0 do
-        %{
-          slot: slot,
-          name: recipe["name"],
-          amount: items[id],
-          unit: foods[id]["unit"],
-          minutes: recipe["total"]
-        }
-      end
+    ids =
+      if supplement,
+        do: Enum.filter(ids, fn {id, _} -> foods[id]["evidence"] == "spesaveg" end),
+        else: ids
+
+    IO.inspect(length(ids), label: "Schede")
+    # Keep a pool of workers alive instead of copying the entire catalogue
+    # and its index to a new process for each single query.
+    File.open!(path, [:write], fn out ->
+      ids
+      |> Enum.sort()
+      |> Enum.chunk_every(100)
+      |> Task.async_stream(
+        fn chunk ->
+          for {id, code} <- chunk do
+            f = foods[id]
+            i = index[id]
+            raw = Map.delete(f, "manual_only")
+            dish = if Planner.suggestible_food?(id, f), do: trial(base, foods, recipes, id, i)
+
+            %{
+              id: id,
+              code: code,
+              generated: id in selected,
+              new: id in new,
+              eligible: i.eligible,
+              manual: f["manual_only"] == true,
+              role: i.role,
+              role_without_flag: if(i.eligible, do: i.role, else: Bands.info(raw).role),
+              ingredients_pass: i.eligible or Dispensa.DynamicRecipes.Ingredients.eligible?(raw),
+              dish: dish,
+              extended: f["menu_form"] == true
+            }
+          end
+        end,
+        max_concurrency: 6,
+        timeout: :infinity
+      )
+      |> Enum.each(fn {:ok, rows} ->
+        IO.binwrite(out, Enum.map(rows, &[Jason.encode!(&1), "\n"]))
+      end)
     end)
-  end)
+
+    results = File.stream!(path) |> Enum.map(&Jason.decode!/1)
+    true = length(results) == length(ids)
+
+    for {group, rows} <-
+          Enum.group_by(results, & &1[if(opts == ["--all"], do: "new", else: "generated")]) do
+      IO.inspect(
+        {group, length(rows), Enum.count(rows, & &1["eligible"]), Enum.count(rows, & &1["dish"])},
+        label: "Gruppo, prodotti, idonei, con pasto"
+      )
+
+      IO.inspect(Enum.frequencies_by(Enum.reject(rows, & &1["dish"]), & &1["role"]),
+        label: "Senza pasto"
+      )
+    end
+
+    if reviewed, do: true = Enum.all?(results, &(&1["eligible"] == not is_nil(&1["dish"])))
+  end
+
+  defp trial(base, foods, recipes, id, i) do
+    slots =
+      cond do
+        Plates.role?(i.role) -> ~w(dinner lunch snack breakfast)
+        i.role in Breakfasts.roles() and i.band in ~w(C D) -> ~w(snack breakfast dinner lunch)
+        i.role in Breakfasts.roles() -> ~w(breakfast snack dinner lunch)
+        true -> ~w(dinner lunch breakfast snack)
+      end
+
+    Enum.find_value(slots, fn slot ->
+      Kitchen.ideas(base, @week, Kitchen.key({0, slot}), foods, recipes, @today,
+        with: [MapSet.new([id])],
+        same: true,
+        minutes: :any,
+        count: 18
+      )
+      |> Enum.find_value(fn idea ->
+        r = idea.recipe
+        items = Kitchen.items(idea.meal, %{r["id"] => r})
+
+        if is_number(items[id]) and items[id] > 0 and valid?(r, items, foods, slot) do
+          totals = Planner.totals(foods, items)
+
+          %{
+            kcal: totals.kcal,
+            protein: totals.protein,
+            kind: Dispensa.MealKind.of(slot, totals),
+            slot: slot,
+            name: r["name"],
+            amount: items[id],
+            unit: foods[id]["unit"],
+            active: r["minutes"],
+            minutes: r["total"],
+            steps: r["steps"],
+            items: items,
+            template: r["template"]
+          }
+        end
+      end)
+    end)
+  end
+
+  # Sanity bounds cover several uses of a role (e.g. topping or snack),
+  # independently of the quantity the recipe generator suggests.
+  @bounds %{
+    chips: {10, 45},
+    chocolate: {5, 35},
+    ketchup: {5, 25},
+    mustard: {3, 20},
+    dip: {3, 35},
+    oil: {1, 25},
+    cold_oil: {2, 15},
+    vinegar: {2, 20},
+    capers: {2, 20},
+    salt: {0.5, 2},
+    spice: {0.5, 3},
+    stock_cube: {1, 6},
+    tomato_paste: {5, 40},
+    olives: {8, 55},
+    fruit_juice: {60, 260},
+    coffee: {15, 75},
+    infusion: {100, 330},
+    beverage: {60, 250},
+    gnocchi: {100, 330},
+    tofu: {50, 280},
+    bun: {40, 150},
+    wrap: {45, 180},
+    dry_soup: {45, 105},
+    soak_soup: {50, 110},
+    dry_beans: {30, 115},
+    dry_grain: {30, 130},
+    ready_soup: {130, 620},
+    candy: {2, 20},
+    bar: {10, 90},
+    erythritol: {2, 8},
+    cinnamon: {1, 2},
+    glaze: {4, 14},
+    lasagne: {45, 120},
+    fresh_lasagne: {80, 180},
+    cannelloni: {50, 115},
+    udon: {100, 250},
+    squash: {100, 320},
+    roasted_squash: {90, 260},
+    grated: {4, 25},
+    egg_mix: {15, 60},
+    margarine: {3, 25},
+    pastry: {15, 120},
+    melting_slice: {15, 95},
+    miso: {3, 25},
+    popping: {12, 40}
+  }
+  defp sensible?(f, q) do
+    role = Bands.info(f).role
+    {low, high} = Map.get(@bounds, role, {1, 650})
+    size = f["whole_pieces"] && Dispensa.Packs.piece(f)
+    q >= low and q <= high and (!size or abs(q / size - round(q / size)) < 0.001)
+  end
+
+  defp valid?(r, items, foods, slot) do
+    text = Enum.join(r["steps"] || [], " ")
+    totals = Planner.totals(foods, items)
+
+    map_size(items) > 1 and Dispensa.MealKind.enough?(slot, totals) and
+      not Regex.match?(~r/\b(nil|undefined)\b|%\{/u, text) and
+      is_binary(r["name"]) and r["name"] != "" and slot in r["slots"] and
+      is_integer(r["total"]) and r["total"] > 0 and is_integer(r["minutes"]) and
+      r["total"] >= r["minutes"] and match?([_ | _], r["steps"]) and
+      Enum.all?(r["steps"], &(is_binary(&1) and String.trim(&1) != "")) and
+      Enum.all?(items, fn {id, q} ->
+        f = Map.fetch!(foods, id)
+
+        Planner.suggestible_food?(id, f) and is_number(q) and sensible?(f, q) and
+          (not Dispensa.Discovery.Screen.requires_cooking?(f) or
+             text =~ ~r/cuoc|cottura|lessa|bollire|forno/iu)
+      end)
+  end
 end
 
-%{"items" => archive} =
-  "priv/discovery/off-20261222.json.gz" |> File.read!() |> :zlib.gunzip() |> Jason.decode!()
-
-reviewed = opts == ["--valutati"]
-file = if reviewed, do: "off_valutati", else: "off_auto"
-generated = Jason.decode!(File.read!("priv/products/#{file}.json"))
-
-codes =
-  if reviewed,
-    do: MapSet.new(generated, &String.replace_prefix(&1["id"], "off-", "")),
-    else: MapSet.new(archive, & &1["code"])
-
-for %{"id" => "off-" <> code = id} = food <- generated do
-  ^food = Map.fetch!(foods, id)
-  barcode = if reviewed and code == "80417927", do: "8076809546478", else: code
-  true = code in codes and food["barcode"] == Dispensa.Barcode.normalize(barcode)
-  true = index[id].eligible == (food["manual_only"] != true)
-end
-
-selected = MapSet.new(generated, & &1["id"])
-
-products =
-  for {id, food} <- foods,
-      code = if(id in selected, do: String.replace_prefix(id, "off-", ""), else: food["barcode"]),
-      code in codes,
-      do: {code, id}
-
-results =
-  products
-  |> Enum.sort()
-  |> Task.async_stream(
-    fn {code, id} ->
-      %{eligible: eligible, role: role, band: band} = index[id]
-      dish = if eligible, do: trial.(id, role, band)
-      %{code: code, id: id, generated: id in selected, eligible: eligible, role: role, dish: dish}
-    end,
-    max_concurrency: 6,
-    timeout: :infinity
-  )
-  |> Enum.map(fn {:ok, result} -> result end)
-
-for {name, rows} <- Enum.group_by(results, &if(&1.generated, do: :generated, else: :existing)) do
-  IO.inspect({name, length(rows), Enum.count(rows, & &1.eligible), Enum.count(rows, & &1.dish)},
-    label: "Gruppo, prodotti, idonei, con un piatto su richiesta"
-  )
-
-  IO.inspect(Enum.frequencies_by(Enum.reject(rows, & &1.dish), & &1.role), label: "Senza piatto")
-end
-
-File.write!(path, Enum.map(results, &[Jason.encode!(&1), "\n"]))
-if reviewed, do: true = Enum.all?(results, &(&1.eligible == not is_nil(&1.dish)))
+VerifyOff.run(System.argv())

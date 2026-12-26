@@ -1,0 +1,1522 @@
+defmodule Dispensa.MenuForms do
+  @moduledoc """
+  Forms available to the menu in addition to the original import. Applied only
+  while loading shipped cards, never to receipts or a user's own products.
+  The source snapshot and its manual decisions remain reproducible.
+  """
+  alias Dispensa.Discovery.{ArchiveChoices, ArchiveRecovery, Screen}
+  alias Dispensa.DynamicRecipes.Ingredients
+  alias Dispensa.{Barcode, Packs}
+
+  @cooked ~w(squash roasted_squash lasagne fresh_lasagne cannelloni udon egg_mix plant_mince melting_slice gnocchi pasta fresh_pasta dry_beans patty dry_soup soak_soup flour batter soup_mix oven_potatoes bake_sweet patty_mix)a
+  @drained ~w(konjac olives pickled capers legume artichokes corn seasoned_vegetable)a
+  @pieces ~w(bun wrap patty bar pastry)a
+
+  def apply_to(%{"id" => "my-" <> _} = f), do: f
+  def apply_to(%{"manual_only" => true, "archive" => true} = f), do: extend(f)
+  def apply_to(%{"manual_only" => true} = f), do: f
+  def apply_to(%{"roles" => [_ | _]} = f), do: f
+
+  def apply_to(f),
+    do: if(Ingredients.recognized?(f) and Ingredients.sound_form?(f), do: f, else: extend(f))
+
+  def kind(f), do: get_in(ArchiveChoices.choices(), [f["barcode"], "kind"])
+
+  defp extend(f) do
+    f = Dispensa.MenuEvidence.enrich(f)
+
+    with [] <- barriers(f),
+         [{role, _} | _] = roles <- classify(f),
+         true <- role in @cooked or not Screen.requires_cooking?(f),
+         candidate =
+           f
+           |> Map.drop(~w(manual_only band))
+           |> Map.put("menu_form", true)
+           |> Map.put("roles", Enum.map(roles, fn {r, w} -> [Atom.to_string(r), w] end))
+           |> prepare(role),
+         true <- Ingredients.sound_form?(candidate) do
+      candidate
+    else
+      _ -> f
+    end
+  end
+
+  defp prepare(f, role) do
+    f =
+      if role in @cooked and Screen.requires_cooking?(f),
+        do: Map.put(f, "cooked_in_recipe", true),
+        else: f
+
+    cond do
+      (role in @drained or f["roles"] == [["fruit", "frutta sgocciolata"]]) and
+        not is_number(f["drained_g"]) and f["weight_basis"] != "drained" ->
+        # A jar's net mass isn't a serving or a dependable usable pack.
+        Map.merge(f, %{"weight_basis" => "drained", "pack" => nil, "sale_pack" => f["pack"]})
+
+      role in @pieces and Packs.piece(f) != nil ->
+        Map.put(f, "whole_pieces", true)
+
+      role in [:nuts, :fruit, :dried_fruit] and
+          f["name"] =~
+            ~r/in guscio|con guscio|datter|dates|banana|ananas|mango|melagrana|kiwi|mandarin/iu ->
+        Map.merge(f, %{"pack" => nil, "weight_basis" => "pulp", "sale_pack" => f["pack"]})
+
+      true ->
+        f
+    end
+  end
+
+  def confirmed?(%{"archive" => true, "evidence" => "label"} = f) do
+    kind(f) in ~w(brew water salt spice fruit nut) or
+      (kind(f) == "sweetener" and f["off_vegan_tag"] == true and pure_erythritol?(f)) or
+      f["vegan_mark"] in ["V-Label Vegan", "The Vegan Society", "ICEA Bio Vegan", "VEGANOK"] or
+      f["vegan_claim"] in ["nome", "confezione"] or
+      String.contains?(f["nutrition_note"] || "", [
+        "Alimento di un solo vegetale,",
+        "Il produttore dichiara vegana tutta"
+      ])
+  end
+
+  def confirmed?(_), do: false
+
+  def barriers(f) do
+    text = f["ingredients"] || ""
+
+    for {cause, true} <- [
+          confirmation: f["receipt_confirmation"] == true or f["duplicate_of"] != nil,
+          alcohol:
+            kind(f) in ~w(beer wine spirit) or
+              "en:alcoholic-beverages" in (f["off_categories"] || []) or
+              (f["name"] =~ ~r/\b(birra|vino (?:rosso|bianco)|liquore|prosecco|vodka|whisky)\b/iu and
+                 not (f["name"] =~ ~r/aceto|lievito/iu)),
+          vegan:
+            f["vegan"] == false or f["verdict"] in ["blocked", "review"] or
+              Barcode.blocked_name?(f) or Barcode.blocked?(text) or
+              ArchiveRecovery.animal?(text),
+          panel:
+            (text == "" and Screen.incomplete_ingredients?(f["name"])) or
+              Screen.incomplete_ingredients?(text) or
+              (String.trim(text) == "" and not (confirmed?(f) or Screen.unlisted?(f))),
+          nutrition:
+            (not Screen.valid_macros?(f) and not resolved_macros?(f)) or
+              (f["name"] =~ ~r/^(eritritolo|erythritol)( biologico)?$/iu and
+                 not pure_erythritol?(f)) or
+              conflicting_panel?(f, text),
+          unit: f["unit"] not in ["ml", "g"] or f["nutrition_checked"] == false
+        ],
+        do: cause
+  end
+
+  # A panel can add up while describing the wrong product or serving.
+  # A wheat flour dough making up at least half the filling + wrapper
+  # cannot account for only traces of both starch and protein.
+  defp conflicting_panel?(%{"carbs" => c, "protein" => p}, text)
+       when is_number(c) and is_number(p) and c < 5 and p < 1 do
+    text =~ ~r/pasta\s*[5-9]\d\s*%\s*\(\s*(?:farina|semola) di grano/iu
+  end
+
+  defp conflicting_panel?(_, _), do: false
+
+  # Energy attributed to fibre is absent from the simple 4/4/9 check.
+  # Use only a recorded amount, never an assumed zero for a missing value.
+  def resolved_macros?(f) do
+    case f do
+      %{"fiber" => fiber, "kcal" => kcal}
+      when is_number(fiber) and fiber > 0 and fiber <= 100 and is_number(kcal) and kcal > 0 ->
+        Screen.valid_macros?(Map.put(f, "kcal", kcal - 2 * fiber))
+
+      _ ->
+        zero?(f)
+    end
+  end
+
+  # EU 1169/2011, annex XIV. The carbohydrate grams on an erythritol
+  # label are real, but their energy factor is zero. Never infer a missing
+  # value or apply this to a blend or a product sweetened with erythritol.
+  defp pure_erythritol?(f) do
+    f["unit"] == "g" and f["name"] =~ ~r/^(eritritolo|erythritol)( biologico)?$/iu and
+      is_number(f["carbs"]) and f["carbs"] >= 99 and f["carbs"] <= 100 and
+      Enum.all?(~w(kcal fat protein), &(f[&1] == 0)) and
+      ((f["ingredients"] || "") =~ ~r/^\s*(100\s*%\s*)?(eritritolo|erythritol)\.?\s*$/iu or
+         (f["ingredients"] == "" and f["archive"] == true and kind(f) == "sweetener" and
+            f["evidence"] == "label" and f["off_vegan_tag"] == true and
+            Dispensa.Discovery.ArchivePhotos.claim(f["barcode"], f["nutrition_revision"]) ==
+              "VEGAN"))
+  end
+
+  defp zero?(f) do
+    pure_erythritol?(f) or
+      (kind(f) in ~w(water zero_drink salt) and
+         Enum.all?(~w(kcal protein carbs fat), &(f[&1] == 0)))
+  end
+
+  def classify(f) do
+    n = f["name"] |> String.downcase() |> String.replace(~r/[_’'–-]/u, " ") |> String.trim()
+    t = String.downcase(f["ingredients"] || "")
+    tags = MapSet.new(f["off_categories"] || [])
+    k = kind(f)
+
+    cond do
+      n =~
+          ~r/\b(?:chewing gum|gomme? da masticare|gomma da masticare|bubble gum|spearmint|brucia grassi|lassativ\w*|integratore)\b/ ->
+        []
+
+      f["unit"] == "g" and n =~ ~r/pisarei e fagioli/ and t =~ ~r/pisarei/ and f["kcal"] < 150 ->
+        [ready_soup: "pisarei e fagioli"]
+
+      f["unit"] == "g" and n =~ ~r/^(?:la )?(?:mini )?pinsa\b/ and
+          not (n =~ ~r/farcit|con pomodor|preparato/) ->
+        [pizza_base: "base per pinsa"]
+
+      f["unit"] == "g" and n =~ ~r/^(?:pane )?guttiau\b/ and t =~ ~r/semol/ ->
+        [crackers: "pane guttiau"]
+
+      f["unit"] == "g" and n =~ ~r/^cereales?\b/ and t =~ ~r/frumento.*riso.*avena/ ->
+        [cereal: "cereali da colazione"]
+
+      f["unit"] == "ml" and "en:vegetable-oils" in tags and t =~ ~r/^olio di semi/ and
+          f["fat"] >= 85 ->
+        [oil: "olio di semi"]
+
+      f["unit"] == "g" and n =~ ~r/^cipoll[ae] (?:ross[ae] )?caramellat[ae]\b/ ->
+        [dip: "cipolla caramellata"]
+
+      f["unit"] == "g" and
+        n =~ ~r/\b(?:semola rimacinata di grano duro|farina (?:tipo ["“]?0{1,2}\b|w ?\d{3}\b))/u and
+        not (n =~ ~r/\b(?:con|pasta|pane|filone|focaccia|pizza|biscott\w*|preparato|lievit\w*)\b/) and
+          f["kcal"] >= 250 ->
+        [flour: "farina di grano"]
+
+      f["unit"] == "g" and
+          ("en:frozen-potato-fries" in tags or
+             (n =~ ~r/^patate a spicchi/ and t =~ ~r/in forno/)) ->
+        [oven_potatoes: "patate da forno"]
+
+      f["unit"] == "g" and "en:vegan minced meat" in tags and t =~ ~r/sojaprotein/ ->
+        [plant_mince: "macinato vegetale"]
+
+      f["unit_inferred"] == true and f["unit"] == "g" and f["kcal"] < 100 and
+        n =~ ~r/^(?:bio |100% )?(?:nettare |succo (?:di |e polpa ))/ and
+          not (n =~ ~r/(?:limone|lime|concentrato|sciroppo|da diluire|agave|acero)/) ->
+        [fruit_juice: "succo di frutta"]
+
+      n =~ ~r/^infuso|^tisana/ and k == "brew" ->
+        [infusion: "infuso"]
+
+      n =~ ~r/^sorbetto|il sorbetto/ ->
+        [ice_cream: "sorbetto"]
+
+      f["unit"] == "g" and "en:chocolate-cereals" in tags and t =~ ~r/cacao|chocol/ ->
+        [cereal: "cereali al cacao"]
+
+      f["unit"] == "g" and n =~ ~r/biscuits ap[eé]ritifs?\b/u and t =~ ~r/\bsel\b/ ->
+        [crackers: "salatini"]
+
+      f["unit"] == "g" and n =~ ~r/^pumpkin cream/ and t =~ ~r/^pumpkin.*oil/ ->
+        [savory_spread: "crema di zucca"]
+
+      n =~ ~r/^taco shells?\b/ ->
+        []
+
+      f["unit"] == "g" and
+        n =~ ~r/preparazione (?:biologica )?a(?:i|lle) (?:mirtilli|fragole|pesche|albicocche)/ and
+        t =~ ~r/pectina/ and not (t =~ ~r/fermenti|soia|yogurt/) ->
+        [jam: "preparazione di frutta"]
+
+      n =~ ~r/^formelle di frumento/ and t =~ ~r/frumento/ ->
+        [cereal: "formelle integrali"]
+
+      n =~ ~r/soffiat.*\bceci\b/ and t =~ ~r/sale/ ->
+        [chips: "snack di ceci"]
+
+      n =~ ~r/^drink avena$/ and f["unit"] == "ml" and t =~ ~r/avena/ ->
+        [drink: "avena"]
+
+      n =~ ~r/^(?:pasta )?ditalini\b/ and t =~ ~r/semola/ and f["kcal"] >= 300 ->
+        [small_pasta: "ditalini"]
+
+      pure_erythritol?(f) ->
+        [erythritol: "eritritolo"]
+
+      f["unit"] == "g" and n =~ ~r/\b(?:lasagn[ae]s?|cannelloni)\b/u ->
+        sheets(n, t, tags, f)
+
+      f["unit"] == "g" and n =~ ~r/^(?:zucca\b|pumpkin\b|butternut squash)/ and f["kcal"] < 160 and
+        t =~ ~r/^(?:zucca|pumpkin|potimarron|butternut)/ and
+          not (n =~ ~r/semi|snack|tortin|zuppa|mix|vellutat|ripien|farina/) ->
+        if n =~ ~r/grigliat|al forno|arrost|cotta/ or t =~ ~r/grigliat|cotta/,
+          do: [roasted_squash: "zucca già cotta"],
+          else: [squash: "zucca da cuocere"]
+
+      f["unit"] == "g" and n =~ ~r/^udon( noodle[s]?| vegani)?$/ and f["kcal"] < 260 and
+          (t =~ ~r/farin/ or confirmed?(f)) ->
+        [udon: "udon freschi"]
+
+      f["unit"] == "g" and
+        n =~ ~r/^(?:aivar|ajvar|roasted ajvar|green olive tapenade|babaganoush)/ and
+          t =~ ~r/peperon|paprika|melanzan|olive|aubergin/ ->
+        [savory_spread: "crema di verdure"]
+
+      f["unit"] == "g" and n =~ ~r/^crema.*balsamico/ and t =~ ~r/aceto/ ->
+        [glaze: "crema di balsamico"]
+
+      f["unit"] == "g" and n =~ ~r/^cannella/ and not (n =~ ~r/stecc/) and
+          (t =~ ~r/^cannella/ or confirmed?(f)) ->
+        [cinnamon: "cannella"]
+
+      f["unit"] == "g" and
+        n =~
+          ~r/^(?:timo\b|peperoncino (?:cayenna|frantumato|italiano)|italpepe curcuma|curry indiano|prezzemolo\b)/ and
+          t =~ ~r/peperoncino|prezzemolo|timo|curcuma|curry/ ->
+        [spice: "aromi per legumi"]
+
+      f["unit"] == "g" and n =~ ~r/^(dadi (?:da brodo )?vegetal|brodo vegetale|vegetalbrodo)/ and
+        t =~ ~r/sale/ and f["kcal"] > 80 ->
+        [stock_cube: "brodo vegetale concentrato"]
+
+      f["unit"] == "g" and n =~ ~r/^crema (?:di verdure con zucca|con zucca e carote)/ and
+        t =~ ~r/zucca/ and f["kcal"] < 95 and f["pack"] >= 250 and is_number(f["pack"]) ->
+        [ready_soup: "crema di zucca"]
+
+      n =~ ~r/^gondino\b|grattugiat[oa].*vegetal|grattugiabile.*veg|alternativa.*parmigian/ ->
+        [grated: "grattugiato vegetale"]
+
+      n =~ ~r/^(?:uovo plant based|preparato .*alternativ.*uov|alternativa.*uov)/ and
+        t =~ ~r/farina di lenticchia/ and f["unit"] == "g" ->
+        [egg_mix: "preparato per uova vegetali"]
+
+      n =~ ~r/^(?:questo non è latte|bevanda avena al gusto latte|lait d.avoine)/ and
+        f["unit"] == "ml" and t =~ ~r/avena|avoine|oat/ ->
+        [drink: "avena"]
+
+      n =~ ~r/^(?:affettat[oi]|fette di veg|i gustosissimi al|prosciutto vegan|veg.fette)/ and
+          t =~ ~r/glutine|soia|pisell|frumento|legumi/ ->
+        [sandwich_slice: "affettato vegetale"]
+
+      n =~
+        ~r/^(?:salsicc|wurstel|würstel|bastoncini di pollo vegan|plant based like chicken|chicken.free)/ and
+          t =~ ~r/glutine|soia|pisell|frumento|legumi/ ->
+        [patty: "secondo vegetale"]
+
+      n =~
+        ~r/^(?:mozza ?risella|veggarella|filante|gusto mozzarella|fettine filanti|sottilette veg)/ and
+          f["unit"] == "g" ->
+        [melting_slice: "filante vegetale"]
+
+      n =~
+          ~r/^(?:freshicotta|stracchetto|panetto vegano alla greca|cremoso vegetale|spalmabile vegetale)/ ->
+        [soft_cheese: "crema vegetale salata"]
+
+      n =~ ~r/macinato (?:vegan|vegetal)|vegan mince|ground meat substitute/ and f["kcal"] < 280 ->
+        [plant_mince: "macinato vegetale"]
+
+      n =~
+          ~r/\b(?:panettone|pandoro|pandolce|dolce (?:di )?(?:natale|pasqua)|vegan d oro|easter cake|colomba (?:veg|al)|lievitato (?:di |del )?natale)\b/ ->
+        [pastry: "dolce lievitato"]
+
+      n =~ ~r/^margarina/ and f["unit"] == "g" ->
+        [margarine: "margarina vegetale"]
+
+      n =~ ~r/^miso\b/ and f["unit"] == "g" and not (n =~ ~r/zupp|soup|istant/) ->
+        [miso: "miso"]
+
+      f["requires_cooking"] == true and n =~ ~r/^strudel/ ->
+        [bake_sweet: "strudel"]
+
+      f["unit"] == "ml" ->
+        case liquid(n, t, tags, k, f["kcal"]) do
+          [] -> Dispensa.MenuEvidence.classify(f, n, t, tags)
+          roles -> roles
+        end
+
+      f["unit"] != "g" ->
+        []
+
+      String.ends_with?(f["nutrition_source"] || "", "/007120") and n =~ ~r/^mel[ae]/ ->
+        [fruit: "mela"]
+
+      String.ends_with?(f["nutrition_source"] || "", "/006610") and n =~ ~r/^pomodor/ ->
+        [tomato: "pomodoro"]
+
+      k == "salt" ->
+        [salt: "sale"]
+
+      k == "soluble" ->
+        [soluble: "bevanda solubile"]
+
+      k == "jam" ->
+        [jam: "confettura"]
+
+      n =~ ~r/polpa.*pomodor/ ->
+        [sauce: "pomodoro"]
+
+      n =~ ~r/datterino|pomodorino|pomodori freschi/ and k == "fruit" ->
+        [tomato: "pomodoro"]
+
+      n =~ ~r/^limon[ei]/ and k == "fruit" ->
+        []
+
+      n =~ ~r/^(polpa di pomodoro|passata|pelati)/ ->
+        [sauce: "pomodoro"]
+
+      k == "fruit" and n =~ ~r/frullato/ ->
+        [puree: "frutta frullata"]
+
+      k == "fruit" and f["kcal"] < 120 ->
+        [fruit: n]
+
+      k == "nut" and n =~ ~r/^farina/ ->
+        [meal: "farina per dolci"]
+
+      k == "nut" and n =~ ~r/salat|sale/ ->
+        [savory_nuts: "frutta secca salata"]
+
+      k == "nut" ->
+        [nuts: "frutta a guscio"]
+
+      k == "spice" and not (n =~ ~r/zafferano|vanigli|cannella|noce moscata|chiodi/) ->
+        [spice: n]
+
+      true ->
+        case solid(n, t, tags, f["kcal"]) do
+          [] ->
+            case Dispensa.MenuEvidence.classify(f, n, t, tags) do
+              [] -> fallback(n, t, tags, f["kcal"])
+              roles -> roles
+            end
+
+          roles ->
+            roles
+        end
+    end
+    |> check_format(n, t, f["kcal"])
+    |> Dispensa.MenuEvidence.refine(f, n, t, tags)
+  end
+
+  # A regional name can describe sheets too. Check the actual recipe
+  # before distinguishing the dry weight from the weight of fresh pasta.
+  defp sheets(n, t, tags, f) do
+    pasta =
+      t =~ ~r/semol|semoul|grano duro|farina di (?:mais|riso)|durum wheat/ or
+        (t == "" and confirmed?(f) and
+           (n == "lasagne" or "en:dry-pastas" in tags or "en:lasagna-sheets" in tags))
+
+    cond do
+      not pasta or
+          n <> " " <> t =~
+            ~r/rag[uùú]|pront|ripien|besciam|b[eé]chamel|pomodor|spinac|sugo|salsa|tofu|veggie|surgel|olio/ ->
+        []
+
+      "en:prepared-lasagne" in tags or "en:ready-made-meals" in tags ->
+        []
+
+      n =~ ~r/cannelloni/ and f["kcal"] >= 300 ->
+        [cannelloni: "cannelloni secchi"]
+
+      n =~ ~r/cannelloni/ ->
+        []
+
+      "en:fresh-pasta" in tags or n =~ ~r/fresc/ ->
+        [fresh_lasagne: "sfoglia fresca"]
+
+      f["kcal"] >= 300 and f["kcal"] <= 410 ->
+        [lasagne: "sfoglia secca"]
+
+      true ->
+        []
+    end
+  end
+
+  # Disambiguate names that also describe unrelated products. Keep this
+  # after the fallback so ambiguous cards cannot sneak back through a tag.
+  defp check_format([], _, _, _), do: []
+
+  defp check_format([{role, _} | _] = roles, n, t, e) do
+    cond do
+      role in [:coffee, :infusion] and n =~ ~r/tisana|infuso/ ->
+        [infusion: "infuso"]
+
+      role in [:drink, :fruit_juice, :beverage] and t =~ ~r/sauce soja|salsa di soia/ ->
+        [soy_sauce: "salsa di soia"]
+
+      role in [:drink, :fruit_juice, :beverage] and (e > 160 or n =~ ~r/estratto di .*aroma/) ->
+        []
+
+      role == :drink and n =~ ~r/acqua di cocco/ ->
+        [beverage: "acqua di cocco"]
+
+      role == :patty and n =~ ~r/crusca/ ->
+        [cereal: "bastoncini di crusca"]
+
+      role == :patty and n =~ ~r/spinacino/ ->
+        []
+
+      role == :stock_cube and n =~ ~r/dadolata/ ->
+        if(t =~ ~r/pomodor/, do: [sauce: "pomodoro a cubetti"], else: [])
+
+      role == :oven_potatoes and n =~ ~r/chicche/ and t =~ ~r/purea di patate/ ->
+        [gnocchi: "gnocchi"]
+
+      role == :chips and n =~ ~r/kokos|coconut|cocco/ ->
+        [coconut: "cocco in scaglie"]
+
+      role == :bread and n =~ ~r/^crema/ ->
+        [sweet_spread: "crema dolce"]
+
+      role == :bread and (e < 100 or t =~ ~r/rooibos|camomilla/) ->
+        []
+
+      role == :pasta and n =~ ~r/^pasta.*(?:nocciola|pistacchio|mandorle)/ and e > 500 ->
+        [sweet_spread: "crema di frutta a guscio"]
+
+      role == :pasta and n =~ ~r/palmine|fior di fette/ ->
+        []
+
+      role == :candy and n =~ ~r/clementine/ ->
+        [fruit: "clementine"]
+
+      role == :candy and n =~ ~r/avena caramellata/ ->
+        [cereal: "avena croccante"]
+
+      role == :flour and n =~ ~r/carote|carrube|banana|chufa/ ->
+        []
+
+      role == :cook_veg and n =~ ~r/sugo/ ->
+        [sauce: "sugo di verdure"]
+
+      role == :cook_veg and n =~ ~r/quadratoni|involtini|tofu|tortini|mini burge|^crema/ ->
+        []
+
+      role == :sweet_spread and t =~ ~r/^ceci cotti/ ->
+        [savory_spread: "crema di ceci"]
+
+      role == :sweet_spread and t =~ ~r/^ortaggi/ ->
+        []
+
+      role == :sweet_spread and n =~ ~r/^crema di cocco/ and e < 300 ->
+        [cooking_cream: "crema di cocco"]
+
+      role == :sweet_spread and n =~ ~r/cannolo/ ->
+        [pastry: "dolce"]
+
+      role == :dry_grain and n =~ ~r/crusca|del mattino|cereali frutta/ ->
+        [cereal: "cereali"]
+
+      role == :dry_grain and
+          n =~ ~r/farina|soffiett|sofiett|soffion|fior di riso|quadrette|hamburgotto|panchicco/ ->
+        []
+
+      role == :dry_beans and n =~ ~r/tubetti|laccetti/ ->
+        [pasta: "pasta di legumi"]
+
+      role == :dry_beans and n =~ ~r/triangle|bolle di/ ->
+        [chips: "snack di legumi"]
+
+      role == :dry_beans and n =~ ~r/farina.*ceci/ ->
+        [flour: "farina di ceci"]
+
+      role == :dry_beans and n =~ ~r/medaglion|marziani|tortine|specialit/ ->
+        []
+
+      role == :dry_beans and n =~ ~r/cereali|grano|farro|quinoa/ ->
+        if(t =~ ~r/precott|decortic/,
+          do: [dry_soup: "cereali e legumi"],
+          else: [soak_soup: "cereali e legumi"]
+        )
+
+      true ->
+        roles
+    end
+  end
+
+  defp liquid(n, t, tags, k, e) do
+    cond do
+      n =~ ~r/ketchup|ketch up/ ->
+        [ketchup: "ketchup"]
+
+      n =~ ~r/sciropp|syrup/ and n =~ ~r/agave|acero|maple|datter/ ->
+        [syrup: "sciroppo"]
+
+      n =~ ~r/sciropp|syrup|da diluire|energy drink|integratore|sport drink/ ->
+        []
+
+      n =~ ~r/condimento/ and n =~ ~r/olio|aceto|mela/ ->
+        [cold_oil: "condimento a crudo"]
+
+      n =~ ~r/^oli\b|^olio|olive oil/ and e > 650 ->
+        oil(n)
+
+      n =~ ~r/granita|ghiacciol/ ->
+        [ice_cream: "granita"]
+
+      n =~ ~r/^brodo (?:pronto|vegetale)|brodo (?:di verdur|vegetale)/ ->
+        [broth: "brodo vegetale"]
+
+      n =~ ~r/passato.*verdur/ ->
+        [ready_soup: "passato di verdure"]
+
+      n =~ ~r/vinaigre|vinegar/ ->
+        [vinegar: "aceto"]
+
+      n =~ ~r/ma[yi]o/ ->
+        [mayo: "maionese vegetale"]
+
+      n =~ ~r/jus de citron/ ->
+        [lemon: "succo di limone"]
+
+      n =~ ~r/maple syrup/ ->
+        [syrup: "sciroppo d’acero"]
+
+      n =~
+          ~r/^(?:bevanda di castagna|bebida de quinoa|quinoa drink|coco bebida vegetal)|soja sucr|cocodrink/ ->
+        [drink: plant(n)]
+
+      n =~ ~r/^(?:orange|multifruit|red orange)|frutti di bosco/ ->
+        [fruit_juice: "succo di frutta"]
+
+      n =~
+        ~r/te[iì]nat|(?:tea|th[eèé]|té) (al |alla )?(?:limone|pesca)|santhè|bibita analcolica|aloe vera drink/ and
+          k != "brew" ->
+        [beverage: "bibita"]
+
+      n =~ ~r/pomodor/ and e < 95 ->
+        [sauce: "pomodoro"]
+
+      n =~ ~r/teriyaki|sauce|salsa (?:bbq|barbecue)|sandwich spread/ ->
+        [dip: "salsa"]
+
+      n =~ ~r/salsa di pomodoro|passata|^pomodoro$/ ->
+        [sauce: "pomodoro"]
+
+      n =~ ~r/zuppa|vellutata/ ->
+        [ready_soup: "zuppa"]
+
+      n =~ ~r/iced tea|^t[eèé]|^th[eèé]\b|tè |bibita|aranciata|soda|limonata|kombucha/ and
+          k != "brew" ->
+        [beverage: "bibita"]
+
+      k == "water" ->
+        [water: "acqua minerale"]
+
+      k == "brew" and n <> " " <> t =~ ~r/caff[eèé]|coffee|espresso|arabica|kaffee/ ->
+        [coffee: "caffè"]
+
+      k == "brew" ->
+        [infusion: "infuso"]
+
+      e > 650 and n =~ ~r/olio|extra ?vergine|oil|huile|oliv|frigg/ ->
+        oil(n)
+
+      n =~ ~r/aceto|vinegar|balsamic/ ->
+        [vinegar: "aceto"]
+
+      n =~ ~r/salsa di soia|shoyu|tamari|soy sauce/ ->
+        [soy_sauce: "salsa di soia"]
+
+      n =~ ~r/concentrato da diluire/ ->
+        []
+
+      n =~ ~r/limone|lime/ and n =~ ~r/succo (di )?(limon|lime)/ ->
+        [lemon: "succo di limone"]
+
+      n =~ ~r/cucina|cooking|cuisine|besciamella|panna|crema di cocco/ or
+          (n =~ ~r/cocco|coconut/ and e > 100) ->
+        [cooking_cream: "crema vegetale"]
+
+      n =~ ~r/gelat|sorbett|ice cream/ ->
+        [ice_cream: "gelato"]
+
+      e > 160 ->
+        []
+
+      n =~
+        ~r/cashew|amande|mandel|hafer|almendra|bevanda vegetale|coconut drink|so[iy]|avena|mandorl|riso|cocco|oat|almond|hazelnut|noisett|barista|nocciol|farro|cereal|latte|pistacchi/ or
+          "en:plant-milks" in tags ->
+        if n =~ ~r/cacao|ciocc|choco|caff/ do
+          [choc_drink: "bevanda aromatizzata"]
+        else
+          [drink: plant(n <> " " <> t)]
+        end
+
+      k == "fruit" or "en:juices-and-nectars" in tags or
+        n =~
+          ~r/\bace\b|albicocca|džus|tropicale|saft|melograno|pêche|agrumi|arance|pêche|pomme|coconut water/ or
+          n =~
+            ~r/succo|spremut|juice|zumo|nettare|frutta|arancia|pesca|mela|pera\b|mango|ananas|smoothie|centrifuga|frullato|mirtillo|estratto|carota|pompelmo/ ->
+        [fruit_juice: "succo di frutta"]
+
+      e < 100 and
+          (k in ["drink", "zero_drink"] or
+             n =~
+               ~r/cola|\btea\b|aranciata|soda|kombucha|tè |limonata|ginger|bibita|gassosa|chinotto|tonica/ or
+             "en:soft-drinks" in tags) ->
+        [beverage: "bibita"]
+
+      e < 95 and t =~ ~r/^(acqua|water|eau|wasser).{0,30}(?:soia|soja|avena|mandorle|riso)/ ->
+        [drink: plant(n <> " " <> t)]
+
+      true ->
+        []
+    end
+  end
+
+  defp plant(text) do
+    cond do
+      text =~ ~r/so[iyj]/ -> "soia"
+      text =~ ~r/avena|oat|hafer/ -> "avena"
+      text =~ ~r/riso|rice/ -> "riso"
+      text =~ ~r/mandorl|almond|mandel/ -> "mandorla"
+      text =~ ~r/cocco|coconut/ -> "cocco"
+      true -> "origine vegetale"
+    end
+  end
+
+  defp oil(n) do
+    if n =~ ~r/lino|canapa|zucca|noci|sesamo|arachide spremuto/,
+      do: [cold_oil: "olio a crudo"],
+      else: [oil: "olio"]
+  end
+
+  # Specific formats first. A bun is bread even when it says burger on the
+  # front. Ingredients qualify a recognised format, never a free text search.
+  defp solid(n, t, tags, e) do
+    cond do
+      n =~ ~r/^risveglio/ and t =~ ~r/avena|saraceno|semi di chia/ ->
+        [porridge_mix: "preparato per porridge"]
+
+      n =~ ~r/^(?:riccioli di crusca|oat flakes|instant oats|fiocchi d.avena)/ ->
+        [cereal: "cereali"]
+
+      n =~ ~r/^(?:insalatina|songino|radicchio|lattughino)/ and e < 40 and
+          not (n =~ ~r/crema|sugo|grigliato|sott/) ->
+        [salad: "insalata"]
+
+      n =~ ~r/^(?:pop corn|popcorn)/ and t =~ ~r/(?:olio|oil|grasso)/ and
+          not (n =~ ~r/microonde|da cuocere|dolc|caramell/) ->
+        [chips: "popcorn salati"]
+
+      n =~ ~r/^(?:basmati|riso.*parboiled)/ and e > 295 and not (t =~ ~r/olio|zucchero/) ->
+        [dry_grain: "riso"]
+
+      n =~ ~r/^(?:mix|misto).*topping.*(?:frutta|fragola|cocco)/ ->
+        [coconut: "granella"]
+
+      n =~ ~r/^(?:foglie di vite|involtini di vite).*riso/ ->
+        [ready_meal: "involtini di riso"]
+
+      n =~ ~r/^(?:mirtilli|lamponi|fragole|frutti di bosco).*liofilizz/ ->
+        if n =~ ~r/polvere/,
+          do: [fruit_powder: "frutta in polvere"],
+          else: [crunchy_fruit: "frutta liofilizzata"]
+
+      n =~
+          ~r/pasta di tamarindo|pasta cacao|estratto di|per la pasta|sugo.*per pasta|^spaghettata/ ->
+        []
+
+      n =~ ~r/^super colazione/ ->
+        [porridge_mix: "porridge"]
+
+      n =~ ~r/^farina.*(?:carrub|lino|semi di canapa)/ ->
+        [meal: "farina per dolci"]
+
+      n =~ ~r/^(?:strudel|dolce).*mele/ and t =~ ~r/cottura|cuoc|forno/ ->
+        [bake_sweet: "dolce di mele"]
+
+      n =~ ~r/^(?:preparato|mix).*frittat/ ->
+        [patty_mix: "preparato per frittata"]
+
+      n =~ ~r/^(?:lievito (?:in scaglie|alimentare)|nutritional yeast)/ ->
+        [yeast: "lievito alimentare"]
+
+      n =~ ~r/madre|lievito di birra/ and not (n =~ ~r/pane|panin|grissin|cracker|piad|pizza/) ->
+        []
+
+      n =~ ~r/\bkonjac|shirataki/ and e < 65 ->
+        [konjac: "konjac"]
+
+      n =~ ~r/\b(?:ramen|instant noodle|pho\b)/ and e > 240 ->
+        [noodle_soup: "noodles istantanei"]
+
+      n =~ ~r/^(?:patate al vapore|patate precotte|patate novelle)/ ->
+        [oven_potatoes: "patate da forno"]
+
+      n =~ ~r/^(?:pur[eèé]\b|preparato per pur[eèé])/ and e > 225 and t =~ ~r/patat/ ->
+        [mash: "purè"]
+
+      n =~ ~r/^(?:piad[ai]|wrap).*(?:farina|lievito)/ and e < 450 ->
+        [wrap: "piadina"]
+
+      n =~ ~r/^pan(?:e | bauletto).*(?:farina|lievito)/ ->
+        [bread: "pane"]
+
+      n =~ ~r/^pasta.*(?:farina|semola)/ and e > 230 ->
+        if(e < 300, do: [fresh_pasta: "pasta fresca"], else: [pasta: "pasta"])
+
+      n =~ ~r/^pasta pronta per pizza/ ->
+        [pizza_dough: "base per pizza"]
+
+      n =~ ~r/^preparato.*cioccolata/ and t =~ ~r/cacao/ ->
+        [hot_cocoa: "cioccolata calda"]
+
+      n =~ ~r/^(?:fiocchi di segale|fiocchi.*(?:ceci|legumi))|fiocchi.*cereali/ ->
+        [flakes: "fiocchi"]
+
+      n =~ ~r/fiocchi di mais|fiocchi croccanti/ ->
+        [cereal: "fiocchi croccanti"]
+
+      n =~ ~r/(?:cocco.*(?:gratt|scagl)|fiocchi di cocco|fave di cacao|cacao in granella)/ ->
+        [coconut: "granella"]
+
+      n =~ ~r/^(?:frutta gratt|mela gratt|frullato .*frutta|mousse di mela)/ ->
+        [puree: "frutta al cucchiaio"]
+
+      n =~ ~r/^(?:ceci|piselli|soia|fave|legumi).*?(?:sna[c]?k|croccant|tostat)|^green pea snack/ and
+          e >= 300 ->
+        [crackers: "snack di legumi"]
+
+      n =~ ~r/^(?:mais.*per pop ?corn|mais pop ?corn)|^pop ?corn$/ and e < 395 and
+          not (t =~ ~r/zucchero|olio|sale|grasso/) ->
+        [popping: "mais da popcorn"]
+
+      n =~ ~r/^(?:panko|crumble salato)/ ->
+        [crumbs: "pangrattato"]
+
+      n =~ ~r/^farin[ae] (?:de bl|di grano)|^farina$|^farina per pizza|^farina tipo/ and
+          not (n =~ ~r/lievit|preparato|miscela/) ->
+        [flour: "farina"]
+
+      n =~ ~r/^preparato (?:di |a base di )(?:albicocc|fragol|fichi|frutt)/ ->
+        [jam: "confettura"]
+
+      n =~ ~r/^(?:cacao.*(?:nero|amaro)|dark .*cacao)/ and e > 440 ->
+        [chocolate: "cioccolato"]
+
+      n =~ ~r/^(?:tramezzin|sandwich)/ ->
+        []
+
+      n =~ ~r/^(?:tortelli|raviol|raviorisell|tortellon)/ ->
+        [filled_pasta: "pasta ripiena"]
+
+      n =~ ~r/^(orzo|orzo bio|avena|mais pop ?corn|pop ?corn|mais per pop ?corn)$/ and
+          "en:cereal-grains" not in tags ->
+        []
+
+      n =~
+          ~r/fetta alla frutta|peanut butter balls|bisc[oò]ff|canestrelli|mattutini|krum[iì]|schoko.lebkuchen|panforte|dolce di natale/ ->
+        [pastry: "dolce"]
+
+      n =~ ~r/(?:chips|palline|pop ?corn|snack).*(?:mela|banana|cocco|cacao|dolci|caramell)/ and
+          e > 200 ->
+        [trail_mix: "snack dolce"]
+
+      n =~ ~r/^(?:fetta alla frutta|barre bio crue|fruchtriegel|superfoodriegel)/ ->
+        [bar: "barretta"]
+
+      n =~ ~r/(?:pan ?pizza|pizzabrot|pizza base|pizza e focaccia|piada pizza|mignon gusto pizza)/ ->
+        [pizza_base: "base per pizza"]
+
+      n =~ ~r/^(?:pâte pour pizza|impasto.*pizza)|pasta per pizza|pizza dough/ ->
+        [pizza_dough: "base per pizza"]
+
+      n =~ ~r/^(?:salsa per pizza|salsa pizza)/ ->
+        [sauce: "pomodoro"]
+
+      n =~ ~r/^spezzatino.*pizzaiola/ ->
+        [strips: "spezzatino alla pizzaiola"]
+
+      n =~ ~r/^risoni|risoni\b/ ->
+        [small_pasta: "pastina"]
+
+      n =~ ~r/^(?:risette|rice crispies|rice krispies|weetabix|choco rice)/ ->
+        [cereal: "cereali croccanti"]
+
+      n =~ ~r/^(?:barritas|torrone|barres )/ ->
+        [bar: "barretta"]
+
+      n =~ ~r/^orzo moka|^caff[eè]|macinato per|^orzo bimbo|^orzo.*tostat/ and e > 200 and
+          not (n =~ ~r/solubil|solub |istantane/) ->
+        []
+
+      n =~ ~r/^(?:sciroppo di riso|malto di riso)/ ->
+        [syrup: "sciroppo di riso"]
+
+      n =~ ~r/pasta (?:fresca )?(?:bris|fillo|sfoglia)/ ->
+        [pastry_dough: "sfoglia"]
+
+      n =~ ~r/pasta madre|lievito madre|integratore|lassativ|infanzia|neonat|chewing|da masticare/ ->
+        []
+
+      n =~
+        ~r/^(?:latte|bevanda) (di |a base di |vegetale|alla)|\b(?:drink|milk)\b|^succo (?:di |e polpa)|^spremuta/ and
+          e < 95 ->
+        liquid(n, t, tags, nil, e)
+
+      n =~ ~r/pastina|anellini|stelline|tempestina|filini/ and e >= 260 ->
+        [small_pasta: "pastina"]
+
+      n =~ ~r/instant oats|oats instant|haferflocken|oat flakes|avena istantanea/ ->
+        [flakes: "fiocchi di avena"]
+
+      n =~ ~r/panatura|chapelure/ ->
+        [crumbs: "pangrattato"]
+
+      n =~
+          ~r/(?:orzo|caff[eè]|cicoria|coffee|cappuccin).*(?:solub|istant|instant)|(?:instant|solubile).*(?:coffee|caff|orzo)/ ->
+        [soluble: "bevanda solubile"]
+
+      n =~ ~r/^(?:orzo|caff[eè]).*tostat|cialde|capsule/ ->
+        []
+
+      true ->
+        toppings(n, t, tags, e)
+    end
+  end
+
+  defp toppings(n, t, tags, e) do
+    cond do
+      n =~ ~r/^(?:farina|granella|polvere).*?(mandorl|castagn|nocciol|pistacchi|cocco)/ or
+          n =~ ~r/^(?:mandorle|nocciole) in polvere/ ->
+        [meal: "farina per dolci"]
+
+      n =~ ~r/protein.*(?:pisell|zucca|soia|powder|in polvere)|^proteine / ->
+        [protein_powder: "proteine vegetali"]
+
+      n =~ ~r/pan ?grattat|pane gratt|pangrat|pan grat|impanatura/ ->
+        [crumbs: "pangrattato"]
+
+      n =~ ~r/^(?:fiordifrutta|fior di frutta|fruttata|crema di marroni)/ ->
+        [jam: "confettura"]
+
+      n =~ ~r/^(?:succo|sciroppo|concentrato).*?(?:agave|acero|datter)/ ->
+        [syrup: "sciroppo"]
+
+      n =~ ~r/(?:pop ?corn|mais).*(?:microonde|per pop|scoppiare)|mais (?:blu )?per popcorn/ ->
+        []
+
+      n =~ ~r/(?:dolci|cacao|cioccolato)/ and n =~ ~r/si ?& ?no|pop ?corn/ ->
+        [trail_mix: "snack dolce"]
+
+      (n =~
+         ~r/(?:patatina|crisps|nacho|doritos|si ?& ?no|pringles|triangoli|chips|snack salato|salatini|tortilla|pop crock|guttiau snack)/ and
+         e > 385) or ("en:crisps" in tags and e > 370) ->
+        [chips: "snack croccante"]
+
+      n =~
+        ~r/treccine|treccini|rubatà|crostini|bread ?sticks|grissin|schiacciatin|piadina snack|focacci|sfogli[eia].*croccant|snack.*(?:mais|farro|riso|lenticch)|risette|gran pavesi|crack|kräck|scrocch|tartine croccanti/ and
+          e > 350 ->
+        [crackers: "salatini"]
+
+      n =~ ~r/^(?:panpiuma|pan piuma|panfiocco|tigelle|spuntinelle|fette di segale)/ ->
+        [bread: "pane"]
+
+      n =~ ~r/(?:per |condiverde )(?:(?:insalat[ae] (?:di |e )?)?riso\b)|condimento.*riso/ ->
+        [pickled: "verdure in conserva"]
+
+      n =~ ~r/^(?:spalmarisella|chicca di riso|strachicco)/ ->
+        [savory_spread: "crema salata"]
+
+      n =~ ~r/gomasio/ ->
+        [savory_seeds: "sesamo tostato"]
+
+      n =~ ~r/grattaveg|grattug.*veg|^grattugiato$|grattugiabile/ ->
+        [grated: "grattugiato vegetale"]
+
+      n =~ ~r/konjac|shirataki|miso |^miso$/ ->
+        []
+
+      n =~ ~r/(?:frutta e cereali|frutta cereali|cremoso alla soia|soia fermentata)/ and e < 150 ->
+        [plant_dessert: "dessert vegetale"]
+
+      n =~ ~r/(?:mezzelun|raviol|tortellon)/ ->
+        [filled_pasta: "pasta ripiena"]
+
+      n =~ ~r/olive/ and n =~ ~r/pat[eéè]|crema|trito|battuto/ ->
+        [savory_spread: "crema di olive"]
+
+      n =~
+        ~r/^(?:pasta|crema|burro|purea|pura pasta) (?:di |d )?(?:nocciol|mandorl|arachid|pistacch|anacard)/ or
+          (t =~ ~r/burro di cacao/ and n =~ ~r/mandorle|pistacch/) ->
+        [sweet_spread: "crema dolce"]
+
+      n =~ ~r/^(?:pasta di cacao|cioccolato|cioccolatino|cremino|praline)/ ->
+        [chocolate: "cioccolato"]
+
+      n =~ ~r/^(?:pasta di |pasta da |pasta per ).*(?:pizza|pane|zucchero|lievito)/ ->
+        []
+
+      n =~
+        ~r/erba cipollina|^aglio|^origano|^basilico|^rosmarino|^pepe |^paprika|^curcuma|^curry in polvere|^peperoncino.*(?:secco|essiccat|polvere|macinat)/ and
+        n =~ ~r/^[^,]{1,48}$/ and not (n =~ ~r/olio|crema|salsa/) ->
+        [spice: "spezie"]
+
+      n =~ ~r/^(?:pasta e |zuppa |minestrone|vellutata)/ ->
+        soup(n, t, tags, e)
+
+      true ->
+        packaged(n, t, tags, e)
+    end
+  end
+
+  defp packaged(n, t, tags, e) do
+    cond do
+      n =~
+          ~r/preparato|miscela per|mix per|impasto|sfoglia|lievito|in polvere|^farin[ae] |^semol|^amido|^fecola/ ->
+        powder(n, t, e)
+
+      n =~ ~r/gelat[oi]|ghiacciol|chiacciol|sorbett|ice cream|stecc[oh]|cono |granita/ or
+          "en:frozen-desserts" in tags ->
+        [ice_cream: "gelato"]
+
+      n =~
+          ~r/\b(buns?|hamburger buns?|panini? (da |per )?(?:hot dog|burger|hamburger)|burger bread|pane per hamburger)\b/ ->
+        [bun: "panino"]
+
+      n =~ ~r/pizzoccheri/ ->
+        if(e >= 300, do: [pasta: "pizzoccheri"], else: [fresh_pasta: "pizzoccheri"])
+
+      n =~ ~r/gnocch|chicche di patat/ and not (n =~ ~r/sard|romana|fritti/) ->
+        [gnocchi: "gnocchi"]
+
+      n =~ ~r/zupp[ae]|minestr|vellutat|passato di|ribollita|pasta e (?:fag|ceci)/ ->
+        soup(n, t, tags, e)
+
+      n =~ ~r/^(?:risott|riso (?:ai|al|con)|paella)|\brisotto\b/ ->
+        if(e >= 240, do: [risotto: "risotto"], else: [warm_grain: "riso condito"])
+
+      n =~ ~r/olive\b/ and n =~ ~r/^(?:bio |le |gran |mix di )?olive\b|^taggiasch/ and
+          not (n =~ ~r/patè|crema|ascolan|fritt|ripi|impan/) ->
+        [olives: "olive"]
+
+      n =~ ~r/^(?:bio )?(?:olio|extra ?vergine)/ and e > 650 ->
+        oil(n)
+
+      n =~ ~r/^aceto|glassa.*balsamic/ ->
+        [vinegar: "condimento balsamico"]
+
+      n =~ ~r/ketchup|ketch up/ ->
+        [ketchup: "ketchup"]
+
+      n =~ ~r/\bsenape\b|mustard/ and not (n =~ ~r/semi|grissin/) ->
+        [mustard: "senape"]
+
+      n =~ ~r/ma[yi]one|mayo|maio|maionese/ ->
+        [mayo: "maionese vegetale"]
+
+      n =~ ~r/^(salsa (di |alla )?soia|tamari|shoyu)/ ->
+        [soy_sauce: "salsa di soia"]
+
+      n =~ ~r/^(?:bio )?(?:capperi|cucunci)/ ->
+        [capers: "capperi"]
+
+      n =~ ~r/concentrato.*pomodor/ ->
+        [tomato_paste: "concentrato di pomodoro"]
+
+      n =~ ~r/pesto\b/ and not (n =~ ~r/pasta|raviol|tortell|gnocchi|penne|fusill/) ->
+        [pesto: "pesto vegetale"]
+
+      n =~
+          ~r/^(?:il |bio )?(?:sugo|sughi|rag[uù]|ragu|bolognese)|salsa (?:pronta|di pomodoro)|sauce tomate/ ->
+        [ready_sauce: "sugo vegetale"]
+
+      n =~
+          ~r/passata|pelati|polpa (?:fine |di pomodor)|pomodor.*(?:cubett|pezzi|polpa|succo)|salsa di ciliegino/ ->
+        [sauce: "pomodoro"]
+
+      n =~ ~r/humm?us|houmous/ ->
+        [hummus: "hummus"]
+
+      n =~ ~r/tahin/ ->
+        [tahini: "tahina"]
+
+      n =~ ~r/^(?:salsa\b|salse\b|barbecue|bbq|guacamole|dressing|hot sauce)/ ->
+        [dip: "salsa"]
+
+      n =~
+          ~r/^(?:pat[eèé]|crema|battuto|trito|spalmabile|pasta) (?:di |alle? |d |ai |con )?(?:oliv|carciof|peperon|melanz|pomodor|tartuf|fung|basilic|ceci|zucchin|lupin|avocado)/ ->
+        [savory_spread: "crema di verdure"]
+
+      true ->
+        breakfast(n, t, tags, e)
+    end
+  end
+
+  defp breakfast(n, t, tags, e) do
+    cond do
+      n =~ ~r/\b(?:barrett\w*|bars?|rawbar|proteinbar|energybar|cerealbar|snack proteico)\b/ or
+          "en:cereal-bars" in tags ->
+        [bar: "barretta"]
+
+      n =~ ~r/gallette?|galletin|rice cakes?|maisette|cialde di (riso|mais)/ ->
+        if(n =~ ~r/ciocc|fondent|choco/,
+          do: [choc_cakes: "gallette al cioccolato"],
+          else: [cakes: "gallette"]
+        )
+
+      n =~
+        ~r/patatine|chips|nachos|pop ?corn|triangolin|tortillas? (?:gusto|salat)|salatini|sfogliatine salate|snack salat|stick di mais|anelli di mais|palline di mais/ and
+          e > 280 ->
+        [chips: "snack croccante"]
+
+      n =~
+        ~r/cracker|grissin|tarall|crostin|schiacciatin|lingue di|tuc\b|salat[i e] al|knäck|bruschett|croccantell|scrocchiar|sfogliett|panetti croccanti|mini snack salat/ or
+          "en:crackers" in tags ->
+        [crackers: "cracker salati"]
+
+      n =~ ~r/\b(?:piad\w*|wraps?|tortillas?|piada|piadine?)\b/ ->
+        [wrap: "piadina"]
+
+      n =~ ~r/base (?:per )?pizza|pizza bianca|pinsa/ ->
+        [pizza_base: "base per pizza"]
+
+      n =~ ~r/focacc|pita\b|naan\b|schiacciata/ ->
+        [flatbread: "focaccia"]
+
+      n =~ ~r/fette biscott|fette crocc/ ->
+        [rusks: "fette biscottate"]
+
+      n =~
+          ~r/panettone|plum ?cake|muffin|cornett|brioche|croissant|merendin|crostat|ciambell|tort[ae] |pain au|pain chocolat|strudel|brownie|waffle|pancake|krapfen/ ->
+        [pastry: "dolce da forno"]
+
+      n =~
+        ~r/biscott|biscuit|cookie|frollin|wafer|digestive|amarett|sabl[eé]|savoiard|cantucc|froll[ae] |gocciole/ or
+          "en:biscuits" in tags ->
+        [cookies: "biscotti"]
+
+      n =~
+        ~r/muesli|m[uü]sli|granola|corn ?flakes|flakes|cereali (?:da |per )?colaz|choco balls|crunchy.*(?:cereal|avena)|soffiat[oi]|riso soffiato/ or
+          ("en:breakfast-cereals" in tags and not (n =~ ~r/porridge|fiocchi/)) ->
+        [cereal: "cereali croccanti"]
+
+      n =~
+          ~r/porridge|fiocchi.*(?:avena|cereali|orzo|farro|riso|soia)|oat ?flakes|oatmeal|avena.*fiocchi/ ->
+        [flakes: "fiocchi di cereali"]
+
+      n =~ ~r/^crusca|germe di grano/ ->
+        [bran: "crusca"]
+
+      n =~ ~r/confettur|marmellat|composta|(?:extra )?jam\b|frutta da spalmare/ or
+          "en:jams" in tags ->
+        [jam: "confettura"]
+
+      n =~
+          ~r/yog[h]?urt|yog\b|yog[ou]|sojasun|soygurt|yogurt|fermentato di soia|alternativa allo yogurt/ ->
+        [yogurt: "yogurt vegetale"]
+
+      n =~ ~r/budino|dessert|mousse|pudding|creme caramel|créme dessert/ ->
+        [plant_dessert: "dessert vegetale"]
+
+      n =~ ~r/purea|polpa di (?:frutta|mela|pera)|frutta frullata|fruttino|omogeneizzato.*frutta/ or
+          "en:fruit-purees" in tags ->
+        [puree: "purea di frutta"]
+
+      n =~ ~r/burro.*arachid|peanut butter|crema.*arachid/ ->
+        [peanut: "crema di arachidi"]
+
+      n =~
+        ~r/crema.*(?:nocciol|pistacch|cacao|cioccol|mandorl|anacard|giandu|cocco|spalmabile)|spalmabile.*(?:dolce|cacao)|nocciolata|hazelnut spread/ or
+          "en:sweet-spreads" in tags ->
+        [sweet_spread: "crema dolce"]
+
+      n =~ ~r/caramell[ea]|pastigli|liquirizia|gommose|bonbon|mentine/ and
+          not (n =~ ~r/gomma da masticare|chewing/) ->
+        [candy: "caramelle"]
+
+      n =~
+        ~r/cioccolat|chocolate|fondent|cioccolatin|pralin|gianduiott|tavoletta|schokolade|chocolat noir/ or
+          "en:chocolates" in tags ->
+        [chocolate: "cioccolato"]
+
+      true ->
+        savoury(n, t, tags, e)
+    end
+  end
+
+  defp soup(n, t, tags, e) do
+    cond do
+      e > 200 and n <> " " <> t =~ ~r/precott|istantane|disidrat|liofilizz|instant/ ->
+        [dry_soup: "zuppa secca"]
+
+      e > 200 ->
+        [soak_soup: "zuppa di cereali e legumi secchi"]
+
+      "en:frozen-foods" in tags or n =~ ~r/surgel|minestrone|da cuocere|fresch.*cuocere/ ->
+        [soup_mix: "minestra"]
+
+      e < 160 ->
+        [ready_soup: "zuppa"]
+
+      true ->
+        []
+    end
+  end
+
+  defp powder(n, t, e) do
+    cond do
+      n =~ ~r/(?:mix|preparato).*?(?:burger|polpett|falafel|frittat)/ ->
+        [patty_mix: "preparato vegetale"]
+
+      n =~ ~r/(?:mix|preparato).*?(?:waffle|pancake)/ ->
+        [batter: "preparato per pancake"]
+
+      n =~ ~r/farina (?:di )?ceci/ ->
+        [chickpea_flour: "farina di ceci"]
+
+      n =~ ~r/(?:farina|semola).*?(?:mais|granoturco)|polenta/ ->
+        [cornmeal: "farina di mais"]
+
+      n =~ ~r/^farina.*(?:cocco|mandorl|semi|nocciol|lino|castagn|pistacchi|arachid)/ ->
+        [meal: "farina per dolci"]
+
+      n =~ ~r/farina|^semol/ and
+        not (n =~ ~r/per (?:pizza|pane)|autolievitante|lievit|con farina/) and e >= 250 ->
+        [flour: "farina"]
+
+      n =~ ~r/pasta (?:sfoglia|bris)|^sfoglia (?:rettangolare|rotonda|vegetale)/ ->
+        [pastry_dough: "sfoglia"]
+
+      n =~ ~r/pizza/ and not (n =~ ~r/farin|preparat|miscela/) ->
+        [pizza_dough: "base per pizza"]
+
+      n =~ ~r/^amido|^fecola/ ->
+        [starch: "amido"]
+
+      n =~ ~r/cacao/ and t =~ ~r/cacao/ ->
+        [cocoa: "cacao"]
+
+      n =~ ~r/protein/ ->
+        [protein_powder: "proteine vegetali"]
+
+      true ->
+        []
+    end
+  end
+
+  defp savoury(n, t, tags, e) do
+    cond do
+      n =~
+        ~r/\bpan[ei] |^pan[ei]$|panin|^pan |pagnot|baguette|panbauletto|bauletto|ciabatt|tramezzin|toast|brot\b|bread\b|bagel|filone|rosett[ae]/ or
+          "en:breads" in tags ->
+        [bread: "pane"]
+
+      n =~ ~r/^tofu (?:di |a base di )(?:ceci|piselli|lupini)/ ->
+        [strips: "tofu di legumi"]
+
+      n =~ ~r/^tofu|^bio tofu|^natural tofu|^tofu\b|\btofu (?:bio|al naturale|affumicato)/ and
+          not (n =~ ~r/raviol|tortell|burger|bastonc|ragù|crema/) ->
+        if n =~ ~r/affumic|smoked|fum[eé]/,
+          do: [smoked_tofu: "tofu affumicato", tofu: "tofu affumicato"],
+          else: [tofu: "tofu"]
+
+      n =~ ~r/tempeh/ ->
+        [tempeh: "tempeh"]
+
+      n =~ ~r/affettat|fettine vegan|fette veg|slices|fett[eia] (?:gusto|vegetal)/ ->
+        [sandwich_slice: "fette vegetali"]
+
+      n =~
+        ~r/burger|cotolet|polpett|nugget|bastoncini|crocchet|crockett|falafel|schnitzel|cordon bleu|medaglion|spinacin|salsicc|wurstel|würstel|cotolette/ and
+          e < 360 ->
+        [patty: if(n =~ ~r/burger/, do: "burger vegetale", else: "secondo vegetale")]
+
+      n =~ ~r/straccett|bocconcin|seitan|spezzatino|kebab|gyros|strips/ and e < 310 ->
+        [strips: "bocconcini vegetali"]
+
+      n =~ ~r/tortell|raviol|cappellett|mezzelune|agnolott/ ->
+        [filled_pasta: "pasta ripiena"]
+
+      n =~ ~r/lasagn|cannellon|pizza|surgel.*past/ ->
+        []
+
+      n =~
+        ~r/\b(pasta|penne|pennette|fusill\w*|spaghett\w*|rigaton\w*|maccheron\w*|linguine|tagliatelle|farfall\w*|dital\w*|trofie|vermicell\w*|noodles?|tagliolin\w*|pappardell\w*|orecchiett\w*|paccheri|sedani\w*|casarecce|tortiglion\w*|bucatini|fettuccin\w*|pennoni|conchiglie|eliche|strozzapreti|pizzoccheri|garganelli|mezze maniche|capellini)\b/ or
+          "en:pastas" in tags ->
+        if e >= 300,
+          do: [pasta: "pasta"],
+          else: if(e > 190, do: [fresh_pasta: "pasta fresca"], else: [])
+
+      n =~ ~r/cous ?cous|cuscus/ ->
+        if(e > 250, do: [couscous: "cous cous"], else: [warm_grain: "cous cous"])
+
+      n =~ ~r/polenta/ ->
+        if(e > 250, do: [cornmeal: "farina per polenta"], else: [grill_polenta: "polenta pronta"])
+
+      n =~ ~r/funghi.*secch|porcini.*secch/ ->
+        [dried_mushrooms: "funghi secchi"]
+
+      n =~ ~r/^(?:bio |i )?pomodori.*(?:secchi|essiccat)/ ->
+        [sundried_tomato: "pomodori secchi"]
+
+      n =~ ~r/\b(?:semi|sesamo|chia|lino|girasole)\b/ and e >= 400 and
+          not (n =~ ~r/frutt|dolce|cocco|cioccol|mix.*nut/) ->
+        [seeds: "semi"]
+
+      n =~ ~r/frutta secca|frutta a guscio|mix.*(?:frutt|nuts|noci|mandorl|energi)|trail mix/ and
+          e > 300 ->
+        [trail_mix: "mix di frutta secca"]
+
+      n =~
+        ~r/arachid|nocciol|mandorl|anacard|pistacch|\bnoci\b|noce di|pinoli|peanuts?|walnut|cashew|almond|hazelnut/ and
+          e >= 420 ->
+        if(n =~ ~r/salat|sale|pepe|paprik|speziat/,
+          do: [savory_nuts: "frutta secca salata"],
+          else: [nuts: "frutta a guscio"]
+        )
+
+      n =~
+        ~r/datter|uvett|uva sultanina|fichi secchi|disidrat|prugne secche|essiccat|albicocche secche|cocco rapè|cocco gratt|granella di cocco|liofilizz|cranberr|goji|uva passa/ and
+        e > 175 and
+          not (n =~ ~r/funghi|spezie|pepe|aglio|cipoll|pomodor|peperon|verdure|algh|zenzero/) ->
+        [dried_fruit: "frutta essiccata"]
+
+      n =~ ~r/mais.*(?:tostat|croccant)|ceci.*(?:tostat|croccant)|edamame.*tostat/ ->
+        [crackers: "snack tostato"]
+
+      n =~ ~r/^mais\b|^chicchi di mais/ and e < 155 and "en:frozen-foods" not in tags ->
+        [corn: "mais"]
+
+      n =~
+          ~r/cetriol|giardiniera|sottaceto|sott aceto|cipollin|antipasto|sott olio|sottolio|in agrodolce|peperoncin.*ripien/ ->
+        [pickled: "verdure in conserva"]
+
+      n =~ ~r/\b(?:riso|farro|orzo|grano|quinoa|cereali)\b/ and
+        n =~ ~r/legumi|lenticch|fagiol|ceci/ and e < 200 ->
+        [warm_grain: "cereali con legumi"]
+
+      n =~
+          ~r/\b(?:fagiol[io]|legumi|ceci|lenticchi[ae]|cannellini|borlotti|piselli|fave|fagiolata|lupini|soia (?:gialla|nera|verde|bio|rossa)|azuki)\b/ ->
+        pulses(n, t, tags, e)
+
+      n =~
+        ~r/\b(?:orzo|riso|rice|quinoa|grano|avena|bulgur|farro|miglio|segale|amaranto|cereali|sorgo|kamut|grano saraceno)\b/ and
+          not (n =~
+                   ~r/caff|solubil|tostat|orzo bimbo|ciald|espresso|instant|malto|bevanda|dolc|snack/) ->
+        cond do
+          e < 225 and e > 70 and not (n =~ ~r/foglie di vite|pastiera|cuoci e scola/) ->
+            [warm_grain: "cereali cotti"]
+
+          e >= 260 and e < 405 and not (t =~ ~r/olio|zucchero|sciroppo|farina|cacao|estratto/) and
+              not (n =~
+                       ~r/snak|tost|choco|crema|fiocchi|crunch|croccant|olio|cacao|fette|flips|sciroppo|drink|barritas|solub/) ->
+            [dry_grain: "cereali"]
+
+          true ->
+            []
+        end
+
+      n =~ ~r/patat/ and e < 220 and not (n =~ ~r/trecce|crema|purea|purè|insalata/) ->
+        [oven_potatoes: "patate da forno"]
+
+      n =~ ~r/dado|brodo granulare/ ->
+        [stock_cube: "brodo vegetale"]
+
+      n =~ ~r/^(?:bio )?(?:zucchero|sciroppo di agave|sciroppo d acero)/ ->
+        [syrup: "dolcificante"]
+
+      n =~ ~r/^cacao/ ->
+        [cocoa: "cacao"]
+
+      true ->
+        produce(n, t, tags, e)
+    end
+  end
+
+  defp pulses(n, t, tags, e) do
+    cond do
+      e >= 260 and e < 430 and not (n =~ ~r/tostat|snack|croccant|fiocchi|farinata|fette|crema/) and
+          not (t =~ ~r/olio|zucchero|farina|estratto/) ->
+        [dry_beans: "legumi"]
+
+      e >= 230 ->
+        []
+
+      "en:frozen-foods" in tags or n =~ ~r/surgel|congel/ ->
+        [frozen_vegetable: "verdure miste"]
+
+      n =~ ~r/curry/ ->
+        [curry: "legumi al curry"]
+
+      n =~ ~r/umido|stufat|sugo|pomodoro|messican|baked beans|chili|uccelletto|scarola/ ->
+        [stewed_legume: "legumi in umido"]
+
+      n =~ ~r/lupini/ ->
+        [lupini: "lupini"]
+
+      n =~ ~r/insalata/ ->
+        [ready_meal: "insalata di legumi"]
+
+      n =~ ~r/vapore|lessat|scatola|naturale|cott|vetro/ or "en:canned-legumes" in tags or
+          (t =~ ~r/acqua.*sale/ and not (t =~ ~r/olio|zucchero/)) ->
+        [legume: "legumi cotti"]
+
+      true ->
+        []
+    end
+  end
+
+  defp fallback(n, t, tags, e) do
+    cond do
+      n =~
+          ~r/tamarindo|estratto di|spaghettata|^orzo moka|^caff[eè]|macinato per|^orzo bimbo|^orzo.*tostat/ ->
+        []
+
+      n =~ ~r/^(?:orzo|orzo bio|avena|mais pop ?corn|pop ?corn)$|(?:per|da) pop ?corn|microonde/ ->
+        []
+
+      n =~
+          ~r/chewing|masticare|capsul|integratore|fermenti|lievito|in polvere|granulare|sciroppo|carbone|infanzia|lassativ|orzo tostat/ ->
+        []
+
+      "en:dried-fruits" in tags and e >= 170 ->
+        [dried_fruit: "frutta essiccata"]
+
+      "en:nuts" in tags and e > 390 and not (n =~ ~r/crema|fermentin|pasta|farina/) ->
+        [trail_mix: "frutta a guscio"]
+
+      "en:cereal-grains" in tags and e >= 250 and not (n =~ ~r/lievit|farin|tostat|solubil/) ->
+        [dry_grain: "cereali"]
+
+      n =~ ~r/^(?:lievito|impasto|pasta madre|mix per|preparato|caff[eè])/ ->
+        []
+
+      n =~
+          ~r/^(?:sfogliatine di|crakers|legumi cakes|sfoglie multicereali|pancrik|quadrelli|cialde salate)/ ->
+        [crackers: "sfoglie croccanti"]
+
+      n =~ ~r/^(?:biogurt|yofu|sojade|soygurt)/ and e < 160 ->
+        [yogurt: "yogurt vegetale"]
+
+      n =~ ~r/^(?:nocciolata|crema.*(?:marroni|caramello|carruba)|topping caramello)/ ->
+        [sweet_spread: "crema dolce"]
+
+      n =~ ~r/^ajvar|^salsa|^peperoncino.*olio|^tabasco/ ->
+        [dip: "salsa"]
+
+      n =~ ~r/^purée de tomate/ ->
+        [sauce: "pomodoro"]
+
+      n =~ ~r/^mele secche|^prugne denocciolate|^(?:uvetta|ananas|mirtilli).*essiccat/ and e > 150 ->
+        [dried_fruit: "frutta essiccata"]
+
+      n =~ ~r/olive|aceitunas/ and t =~ ~r/^olive/ and e < 380 ->
+        [olives: "olive"]
+
+      n =~ ~r/\bpat[eèé]\b|spalmabile|crema .*verdure|vegan spread/ and
+          not (n =~ ~r/dolc|cacao|choco|nocciol|marroni|pistac|ciocc|caramell/) ->
+        [savory_spread: "crema salata"]
+
+      n =~ ~r/kimchi|crauti/ ->
+        [pickled: "verdure fermentate"]
+
+      n =~
+        ~r/^(?:cipoll[ae]|porr[oi]|bietol|spinacin[oi] fresch|cuori di carciofo|piselli|fagiolini|carotine|cime di rapa|broccoletti)/ and
+          e < 130 ->
+        [cook_veg: "ortaggi"]
+
+      n =~ ~r/^(?:pomodor|datterin|polpa |pomarola|passata|pummar|sugo|salsa di pomodor)/ and
+        t =~ ~r/pomodor/ and e < 90 ->
+        [sauce: "pomodoro"]
+
+      n =~ ~r/^(?:olio|olivo)|coconut oil/ and e > 650 ->
+        oil(n)
+
+      n =~ ~r/(?:salsa|teriyaki|mostarda|sauce|chutney)/ and not (n =~ ~r/pasta|riso/) ->
+        [dip: "salsa"]
+
+      n =~ ~r/mopur|carpaccio veg|bresaola vegetale|affettato|fettine vegetali/ ->
+        [sandwich_slice: "fette vegetali"]
+
+      n =~
+          ~r/involtin.*primavera|arrosto vegan|bocconcini vegetali|würst|vege burger|nuggets|filett.*vege/ ->
+        [patty: "secondo vegetale"]
+
+      n =~ ~r/^(?:piselli|fave)/ and e < 160 and t =~ ~r/acqua/ ->
+        [cook_veg: "ortaggi"]
+
+      n =~ ~r/^(?:protein|vegan|plant) (?:blend|powder)|^proteine / ->
+        [protein_powder: "proteine vegetali"]
+
+      n =~ ~r/^(?:castagne|marroni)/ and n =~ ~r/vapore|cott|pront|arrost/ ->
+        [chestnuts: "castagne"]
+
+      n =~ ~r/^(?:noce |mix.*(?:pelat|tostat)|mandeln|pistacchi|frutta a guscio)/ and e > 470 ->
+        [nuts: "frutta secca"]
+
+      n =~ ~r/^(?:lecca lecca|mint chews|tic tac|golia |pastiglie|toffee)|bonbons/ or
+        "en:candies" in tags or
+          (t =~ ~r/^sucre/ and n =~ ~r/etui|sac |boite|étui|présentoir|coffret/) ->
+        [candy: "caramelle"]
+
+      e > 370 and
+          ((t =~ ~r/^(?:patate|patata|mais|corn |fiocchi di patate)/ and t =~ ~r/olio|oil|grasso/) or
+             "en:salty-snacks" in tags or n =~ ~r/crock|snack.*(?:salato|paprika|patate)|patatin/) ->
+        [chips: "snack croccante"]
+
+      n =~ ~r/gusto pizza/ and e > 350 ->
+        [crackers: "salatini"]
+
+      e > 360 and t =~ ~r/^farin/ and t =~ ~r/olio.*sale/ and
+        not (t =~ ~r/zucchero|cacao|sciroppo|dolcific/) and
+          not (n =~ ~r/preparato|impasto|pasta /) ->
+        [crackers: "salatini"]
+
+      e > 370 and t =~ ~r/^farin/ and t =~ ~r/zucchero/ and
+          not (n =~ ~r/preparato|impasto|miscela|granola/) ->
+        [cookies: "biscotti"]
+
+      e >= 350 and n =~ ~r/krunchy|crunchy|cereali croccanti|granola|crunch.*avena/ ->
+        [cereal: "cereali"]
+
+      e >= 300 and t =~ ~r/^(?:semola|semoule|farina di (?:grano duro|lenticchie))/ and
+        not (t =~ ~r/olio|zucchero|sciroppo/) and
+          not (n =~ ~r/lasagn|cannellon|sfoglia|preparato|cuscus|cous/) ->
+        [pasta: "pasta"]
+
+      e > 380 and t =~ ~r/cacao/ and
+          t =~ ~r/^(?:zucchero|pasta di cacao|burro di cacao|cacao|sugar)/ ->
+        [chocolate: "cioccolato"]
+
+      e < 130 and (t =~ ~r/^(?:purea|polpa|purée|frutta.{0,8}purea)/ or "en:compotes" in tags) and
+          not (t =~ ~r/pomodor|aceto|carota|cipoll|olio|sale|zenzero/) ->
+        [puree: "frutta al cucchiaio"]
+
+      e < 140 and n =~ ~r/^(?:mirtilli|lamponi|frutti di bosco|fragole)/ and
+          not (n =~ ~r/sciropp|succo|nettare|purea|bevanda/) ->
+        [stew_fruit: "frutti di bosco"]
+
+      e < 130 and t =~ ~r/^(?:acqua|water|wasser)/ and t =~ ~r/fermenti|cultures/ ->
+        [yogurt: "yogurt vegetale"]
+
+      true ->
+        []
+    end
+  end
+
+  defp produce(n, t, tags, e) do
+    cond do
+      n =~ ~r/^(?:insalata|lattugh|rucola|misticanza|songino)/ and e < 45 and
+          not (n =~ ~r/insalata (di|per)/) ->
+        [salad: "insalata"]
+
+      n =~
+        ~r/fungh|champign|carciof|zucchin|broccol|carot|spinac|cavolfior|bieta|cavolo|peperon[ie]|fagiolin|melanzan|asparag|friariell|verdure|contorno|ortolan|caponata|ratatouille/ and
+          e < 240 ->
+        cond do
+          n =~ ~r/fungh|champign/ and ("en:frozen-foods" in tags or n =~ ~r/surgel/) ->
+            [frozen_mushrooms: "funghi"]
+
+          "en:frozen-foods" in tags or n =~ ~r/surgel/ ->
+            [frozen_vegetable: "verdure miste"]
+
+          n =~ ~r/marinat|olio/ or t =~ ~r/aceto|acidificante/ ->
+            [seasoned_vegetable: "verdure condite"]
+
+          true ->
+            [cook_veg: "ortaggi"]
+        end
+
+      true ->
+        []
+    end
+  end
+end

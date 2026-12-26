@@ -30,6 +30,8 @@ defmodule Dispensa.Greens do
   end
 
   # Leaves in a bag are washed and cut, a head of lettuce is not.
-  defp bagged?(%{"name" => name, "pack" => pack}),
-    do: name =~ ~r/lavat/i or (is_number(pack) and not (name =~ ~r/lattuga/i))
+  defp bagged?(%{"name" => name} = food) do
+    pack = food["pack"]
+    name =~ ~r/lavat/i or (is_number(pack) and not (name =~ ~r/lattuga/i))
+  end
 end

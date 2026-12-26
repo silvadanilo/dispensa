@@ -86,7 +86,7 @@ defmodule Dispensa.DeckTest do
   defp next(c, id, vote) do
     start = put_in(c.body, ["ratings", id], vote)
 
-    Enum.reduce(1..25, {[], start}, fn _, {seen, body} ->
+    Enum.reduce(1..80, {[], start}, fn _, {seen, body} ->
       ids = fill(c, body)
       {seen ++ ids, Enum.reduce(ids, body, &Deck.skip(&2, &1, @today))}
     end)

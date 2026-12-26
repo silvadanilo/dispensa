@@ -94,7 +94,10 @@ defmodule Dispensa.IdeasTest do
 
     stores = %{"preferred" => ["Lidl"], "strict" => true}
     {ideas, _} = ideas(body(%{"stores" => stores}), foods)
-    for {_, r} <- ideas, {id, _} <- r["items"], do: assert(foods[id]["store"] in ["Lidl", "Base"])
+
+    for {_, r} <- ideas, {id, _} <- r["items"] do
+      assert foods[id]["store"] == "Base" or "Lidl" in Dispensa.Stores.outlets(foods[id])
+    end
 
     assert {none, _} = ideas(body(), foods, %{home: true, stock: %{}})
     assert none == %{}

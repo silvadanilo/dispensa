@@ -122,7 +122,7 @@ defmodule DispensaWeb.PantryLive do
 
   defp act("filter", %{"band" => ""}, s, _), do: assign(s, filter: nil)
 
-  defp act("filter", %{"band" => band}, s, a) when band in ~w(soon P V B T U C),
+  defp act("filter", %{"band" => band}, s, a) when band in ~w(soon P V B T U C D),
     do: assign(s, filter: if(a.filter == band, do: nil, else: band))
 
   defp act("add", %{"id" => id} = params, s, a) do

@@ -1,0 +1,460 @@
+defmodule Dispensa.MenuFormsTest do
+  use ExUnit.Case, async: true
+
+  alias Dispensa.{
+    Bands,
+    Barcode,
+    DynamicRecipes,
+    FoodProfile,
+    Kitchen,
+    Kitchens,
+    MenuForms,
+    Offers,
+    Packs,
+    Planner,
+    Portions,
+    Stock
+  }
+
+  alias DispensaWeb.Display
+
+  @date ~D[2027-01-11]
+  @cases [
+    {"0520000295676", :tofu, "dinner", 60..240},
+    {"8032974016123", :wrap, "dinner", 60..140},
+    {"8001120931580", :dry_soup, "dinner", 50..105},
+    {"8012666059683", :gnocchi, "dinner", 120..330},
+    {"8000633054588", :olives, "dinner", 10..50},
+    {"4388860692440", :chocolate, "snack", 5..35},
+    {"4056489230915", :chips, "snack", 10..45},
+    {"4061459516852", :ketchup, "dinner", 5..25},
+    {"20068714", :fruit_juice, "snack", 80..260},
+    {"20836573", :bun, "dinner", 55..140}
+  ]
+
+  setup_all do
+    body = Kitchens.planned(Kitchen.initial(), %{"stores" => [], "favour" => []}, @date)
+    %{foods: Kitchen.catalog("catalog"), recipes: Kitchen.catalog("recipes"), body: body}
+  end
+
+  defp offers(c, id, slot) do
+    Offers.find(c.body, @date, slot, c.foods, c.recipes, @date, %{
+      query: "",
+      with: [id],
+      home: false
+    }).shop
+  end
+
+  test "all ten barcodes produce real replacements even without a preferred store", c do
+    for {code, role, slot, range} <- @cases do
+      id = "off-" <> code
+      food = c.foods[id]
+      assert %{eligible: true, role: ^role} = info = Bands.info(food)
+      assert food == MenuForms.apply_to(food)
+      assert FoodProfile.describe(food, info).portion > 0
+      assert [idea | _] = offers(c, id, slot), code
+      r = idea.recipe
+      items = Kitchen.items(idea.meal, %{r["id"] => r})
+      assert round(items[id]) in range
+      assert map_size(items) > 1
+      assert slot in r["slots"]
+      assert Planner.suggestible?(r, c.foods)
+      assert r["total"] >= r["minutes"] and r["minutes"] > 0
+      assert r["steps"] != [] and Enum.all?(r["steps"], &(String.length(&1) > 10))
+      steps = Enum.join(r["steps"], " ")
+
+      case role do
+        :ketchup ->
+          assert r["template"] == "bun-burger"
+          assert steps =~ "ketchup" and steps =~ "burger"
+
+        :dry_soup ->
+          assert steps =~ "acqua" and steps =~ "a secco"
+          assert Display.serving(food, info, items[id]) =~ "a secco"
+          assert r["total"] >= 30
+
+        :gnocchi ->
+          assert steps =~ ~r/cuoci|lessa/iu
+
+        :olives ->
+          assert Display.serving(food, info, items[id]) =~ "sgocciolati"
+
+        :bun ->
+          assert id in r["whole"]
+
+        :fruit_juice ->
+          assert food["unit"] == "ml"
+
+        _ ->
+          :ok
+      end
+    end
+  end
+
+  @base %{
+    "id" => "off-synthetic",
+    "name" => "Tofu naturale",
+    "ingredients" => "Soia, acqua, aromi, E471",
+    "unit" => "g",
+    "source" => "https://example.test/label",
+    "store" => "Altro",
+    "archive" => true,
+    "evidence" => "ingredients",
+    "manual_only" => true,
+    "kcal" => 151,
+    "fat" => 9,
+    "carbs" => 2,
+    "protein" => 15
+  }
+
+  test "SpesaVeg photos retain basis, edible packs and distinct product variants" do
+    foods = Kitchen.catalog("catalog")
+
+    assert %{
+             "pack" => 500.0,
+             "unit" => "g",
+             "kcal" => 349,
+             "carbs" => 67,
+             "fat" => 2,
+             "protein" => 12,
+             "nutrition_source" => photo
+           } = foods["off-8001300401407"]
+
+    assert photo =~ "/800/130/040/1407/nutrition_it.7."
+    assert %{"pack" => nil, "unit" => "g", "fat" => 100} = foods["off-8002330061098"]
+    assert %{"drained_g" => 240, "pack" => 240.0} = foods["off-4335619146693"]
+    assert is_nil(foods["off-3041263932575"]["sugars"])
+    assert foods["off-8012666009893"]["kcal"] == 409
+    assert foods["off-8020926003598"]["roles"] == [["pizza_base", "base per pinsa"]]
+    assert foods["off-8005110007248"]["roles"] == [["ready_soup", "pisarei e fagioli"]]
+  end
+
+  test "a sweet onion is a condiment and remilled semolina is flour" do
+    for {name, expected} <- [
+          {"Cipolla rossa caramellata", :dip},
+          {"Semola rimacinata di grano duro", :flour},
+          {"Farina W 170", :flour},
+          {"Farina tipo 00", :flour}
+        ] do
+      assert [{^expected, _}] =
+               MenuForms.classify(Map.merge(@base, %{"name" => name, "kcal" => 340}))
+    end
+  end
+
+  test "a trace with parentheses does not hide an ingredient in another sentence" do
+    trace = "Soia. Può contenere tracce di cereali (grano, orzo) e latte."
+    refute Barcode.blocked?(trace)
+    assert Barcode.blocked?(trace <> " Ingredienti della salsa: latte.")
+
+    for panel <- [trace, @base["ingredients"]] do
+      assert %{role: :tofu, eligible: true} =
+               @base |> Map.put("ingredients", panel) |> MenuForms.apply_to() |> Bands.info()
+    end
+
+    for change <- [
+          %{"ingredients" => "Soia, latte"},
+          %{"ingredients" => "Soia, uova"},
+          %{"ingredients" => ""},
+          %{"protein" => nil},
+          %{"requires_cooking" => true},
+          %{"id" => "my-42"},
+          %{"archive" => false},
+          %{"receipt_confirmation" => true},
+          %{"vegan" => false},
+          %{"verdict" => "review"},
+          %{"name" => "Birra"},
+          %{"duplicate_of" => "other"}
+        ] do
+      source = Map.merge(@base, change)
+      assert source == MenuForms.apply_to(source)
+      refute Planner.suggestible_food?(source["id"], source)
+    end
+  end
+
+  test "a plausible energy sum does not validate a panel inconsistent with the ingredients" do
+    food =
+      Map.merge(@base, %{
+        "name" => "Tortelloni vegetali",
+        "ingredients" => "Pasta 60% (semola di grano duro, acqua), spinaci",
+        "protein" => 0.3,
+        "fat" => 2,
+        "carbs" => 2,
+        "kcal" => 27
+      })
+
+    assert :nutrition in MenuForms.barriers(food)
+    assert MenuForms.apply_to(food) == food
+  end
+
+  test "diced tomato is a sauce and sweet soy sauce is not breakfast milk" do
+    tomato = Map.merge(@base, %{"name" => "Dadolata", "ingredients" => "Pomodori a cubetti"})
+    assert [sauce: _] = MenuForms.classify(tomato)
+
+    soy =
+      Map.merge(@base, %{
+        "name" => "Soja sucrée",
+        "ingredients" => "Sucre, sauce soja",
+        "unit" => "ml",
+        "kcal" => 260
+      })
+
+    assert [soy_sauce: _] = MenuForms.classify(soy)
+  end
+
+  test "formats refer to the product, not an incidental ingredient" do
+    for {name, role} <- [
+          {"Bastoncini di crusca", :cereal},
+          {"Clementine biologiche", :fruit},
+          {"Burger buns integrali", :bun},
+          {"Burger di lenticchie", :patty},
+          {"Zuppa pronta", :ready_soup},
+          {"Patate al vapore", :oven_potatoes},
+          {"Condimento per riso", :pickled},
+          {"Pasta di semola integrale", :fresh_pasta},
+          {"Tofu di ceci", :strips},
+          {"Ketchup", :ketchup}
+        ] do
+      food =
+        Map.merge(@base, %{
+          "name" => name,
+          "unit" => if(role == :ketchup, do: "ml", else: "g"),
+          "kcal" => if(role == :fresh_pasta, do: 280, else: 130)
+        })
+
+      assert [{^role, _} | _] = MenuForms.classify(food)
+    end
+  end
+
+  test "a measured piece cannot be split and packs are rounded only after stock", c do
+    bun = MenuForms.apply_to(Map.merge(@base, %{"name" => "Burger Buns 4 x 75 g", "pack" => 300}))
+    assert Packs.piece(bun) == 75
+    assert Portions.base(:bun, bun, 85) == 75
+    assert Portions.base(:bun, %{bun | "name" => "Burger Buns"}, 85) == 85
+    id = "off-4061459516852"
+    assert [offer | _] = offers(c, id, "lunch")
+    r = offer.recipe
+    items = Kitchen.items(offer.meal, %{r["id"] => r})
+    at_home = put_in(c.body, ["stock"], r["items"])
+
+    assert Enum.any?(DynamicRecipes.candidates(c.foods, at_home, true), fn {_, x} ->
+             x["template"] == "bun-burger" and Map.has_key?(x["items"], id)
+           end)
+
+    assert Kitchen.shopping(%{"0-lunch" => offer.meal}, %{r["id"] => r}, c.foods, items) == []
+    stock = %{id => items[id] - 1}
+    rows = Kitchen.shopping(%{"0-lunch" => offer.meal}, %{r["id"] => r}, c.foods, stock)
+    row = Enum.find(rows, &(&1.id == id))
+    assert row.need == 1 and row.packs == 1 and row.buy == c.foods[id]["pack"]
+    balance = Stock.reserve(Stock.new(%{id => stock[id] + row.buy}), items, 0, %{})
+    assert balance.left[id] == row.buy - 1
+    assert offers(%{c | body: put_in(c.body, ["ratings", id], 1)}, id, "lunch") == []
+  end
+
+  test "a sweet has a breakfast, a snack and separate portions at the end of real meals", c do
+    code = "8002114990026"
+    id = "off-" <> code
+    f = c.foods[id]
+    assert f["source"] == Dispensa.Discovery.Carrefour.snapshot()[code]["url"]
+    assert f["index_source"] == "https://spesaveg.com/prodotto/" <> code
+    assert {f["pack"], f["unit"], f["kcal"], f["protein"]} == {750, "g", 377, 8.1}
+    assert %{eligible: true, role: :pastry, band: "D"} = info = Bands.info(f)
+    assert Bands.shape(info) == :pacco
+    assert Bands.many(info.band) == "Dolci"
+    assert FoodProfile.describe(f, info).portion == 50
+
+    for {slot, range} <- [
+          {"breakfast", 40..95},
+          {"snack", 25..65},
+          {"lunch", 35..35},
+          {"dinner", 35..35}
+        ] do
+      assert [o | _] = offers(c, id, slot)
+      r = o.recipe
+      recipes = %{r["id"] => r}
+      items = Kitchen.items(o.meal, recipes)
+      assert round(items[id]) in range
+      assert map_size(items) > 1
+      assert Planner.suggestible?(r, c.foods)
+
+      if slot in ~w(lunch dinner) do
+        assert r["dessert"] == id
+        assert List.last(r["steps"]) =~ "a parte"
+
+        assert_in_delta Planner.totals(c.foods, items).kcal -
+                          Planner.totals(c.foods, Map.delete(items, id)).kcal,
+                        131.95,
+                        0.001
+
+        assert [] == Kitchen.shopping(%{("0-" <> slot) => o.meal}, recipes, c.foods, items)
+
+        assert [%{need: 35, packs: 1, buy: 750}] =
+                 Kitchen.shopping(
+                   %{("0-" <> slot) => o.meal},
+                   recipes,
+                   c.foods,
+                   Map.delete(items, id)
+                 )
+      end
+    end
+
+    assert offers(%{c | body: put_in(c.body, ["ratings", id], 1)}, id, "dinner") == []
+  end
+
+  test "receipt identity stays separate from a portion, with no guessed drained yield", c do
+    for {id, slot} <- [
+          {"ld-banane-bio", "breakfast"},
+          {"ld-lattughino-bio", "dinner"},
+          {"ld-champignons-terza", "dinner"},
+          {"ld-zuppa-con-lenticchie", "lunch"},
+          {"ld-spremuta-arancia-1l", "snack"}
+        ] do
+      assert c.foods[id]["receipt_confirmation"]
+      assert [o | _] = offers(c, id, slot)
+      assert o.recipe["items"][id] > 0
+    end
+
+    mushrooms = c.foods["ld-champignons-terza"]
+    assert mushrooms["weight_basis"] == "drained"
+    assert is_nil(mushrooms["pack"])
+  end
+
+  test "a plant alternative needs qualifying evidence and a usable panel", c do
+    for {code, role, slot} <-
+          [
+            {"03251331", :drink, "breakfast"},
+            {"8053853072078", :sandwich_slice, "lunch"},
+            {"8054314401420", :egg_mix, "dinner"}
+          ] ++
+            Enum.map(
+              ~w(0701197223356 0701197223417 0701197223431 0701197223455 0701197223486),
+              &{&1, :grated, "dinner"}
+            ) do
+      id = "off-" <> code
+      assert %{role: ^role, eligible: true} = info = Bands.info(c.foods[id])
+      assert FoodProfile.describe(c.foods[id], info).portion > 0
+      assert [o | _] = offers(c, id, slot)
+      steps = Enum.join(o.recipe["steps"], " ")
+      if role == :egg_mix, do: assert(steps =~ "acqua fredda" and steps =~ "cottura")
+      if role == :grated, do: assert(steps =~ "grattugi")
+    end
+
+    f =
+      Map.merge(@base, %{
+        "name" => "Affettato al prosciutto crudo",
+        "off_categories" => ["en:meat-alternatives"]
+      })
+
+    assert :vegan in MenuForms.barriers(f)
+    qualified = Map.put(f, "off_vegan_tag", true)
+    refute :vegan in MenuForms.barriers(qualified)
+
+    for ingredient <- ["Soia, prosciutto crudo", "Soia, latte", "Soia, albume d’uovo"] do
+      unsafe = Map.put(qualified, "ingredients", ingredient)
+      assert :vegan in MenuForms.barriers(unsafe)
+      assert MenuForms.apply_to(unsafe)["manual_only"]
+    end
+  end
+
+  test "OFF parent categories cannot turn raw dough into a snack or fruit into deli slices" do
+    base =
+      Map.merge(@base, %{
+        "off_vegan_tag" => true,
+        "off_categories" => ["en:sweet-pastries-and-pies"],
+        "kcal" => 345
+      })
+
+    assert [] == MenuForms.classify(Map.put(base, "name", "Brisèe rotonda"))
+
+    assert [dried_fruit: _] =
+             MenuForms.classify(
+               Map.merge(base, %{
+                 "name" => "Kiwi dried slices",
+                 "ingredients" => "Kiwi, zucchero",
+                 "off_categories" => ["en:dried-fruits"]
+               })
+             )
+  end
+
+  test "dry sheets, fresh sheets and cooked squash lead to different preparations", c do
+    for {code, role, template} <- [
+          {"8003039016242", :fresh_lasagne, "lasagne-zucca"},
+          {"3560071360757", :lasagne, "lasagne-legumi"},
+          {"8012169001301", :cannelloni, "cannelloni-tofu"},
+          {"3083681141948", :roasted_squash, "zucca-rosolata"}
+        ] do
+      id = "off-" <> code
+      assert %{eligible: true, role: ^role} = Bands.info(c.foods[id])
+      assert [o | _] = offers(c, id, "dinner")
+      assert o.recipe["template"] == template
+      assert o.recipe["items"][id] > 0
+    end
+
+    assert MenuForms.classify(%{
+             @base
+             | "name" => "Lasagne al ragù vegetale",
+               "ingredients" => "Semola, pomodoro, legumi",
+               "kcal" => 340
+           }) == []
+
+    refute Barcode.blocked?("Semoule. Peut contenir des traces d'œufs.")
+    assert Barcode.blocked?("Semola, uova. Peut contenir des traces de soja.")
+  end
+
+  test "pure erythritol is measured in grams and baked in a complete recipe", c do
+    id = "off-8054181989441"
+    f = c.foods[id]
+    assert %{eligible: true, role: :erythritol} = info = Bands.info(f)
+    assert FoodProfile.describe(f, info).portion == 5
+    assert FoodProfile.scale(f, 5)["kcal"] == 0
+    assert FoodProfile.scale(f, 5)["carbs"] > 4
+    refute Portions.whole_pack(f)
+
+    for slot <- ["breakfast", "snack"] do
+      assert [o | _] = offers(c, id, slot)
+      r = o.recipe
+      assert r["name"] =~ "Tortino"
+      assert r["items"][id] in 2..8
+      assert map_size(r["items"]) == 5
+      assert r["total"] >= 30 and r["minutes"] == 8
+      assert Enum.join(r["steps"]) =~ "180 °C"
+    end
+
+    for change <- [
+          %{"kcal" => 400},
+          %{"kcal" => nil},
+          %{"protein" => nil},
+          %{"ingredients" => "Eritritolo, zucchero"}
+        ] do
+      assert :nutrition in MenuForms.barriers(Map.merge(f, change))
+    end
+
+    assert :nutrition in MenuForms.barriers(c.foods["off-8009750251672"])
+  end
+
+  test "the ingredient list and the category distinguish sweet from savoury snacks", c do
+    assert Bands.info(c.foods["off-4099200065878"]).role == :cereal
+    assert Bands.info(c.foods["off-8017977034169"]).role == :crackers
+    assert Bands.info(c.foods["off-8017995101591"]).role == :savory_spread
+    assert Bands.info(c.foods["off-8020340481828"]).role == :pasta
+  end
+
+  test "retailer supplements require labelled quantities and preserve limits", c do
+    cards = Jason.decode!(File.read!("priv/products/carrefour_spesaveg.json"))
+
+    for card <- cards do
+      code = card["barcode"]
+      assert {^code, _} = Dispensa.Discovery.Carrefour.listing(card["source"])
+      assert Barcode.normalize(code) == code
+      assert MenuForms.barriers(card) == []
+      assert card["pack"] > 0 and card["unit"] in ["g", "ml"]
+      assert card["estimated"] == false
+      assert Enum.all?(~w(kcal protein carbs fat), &is_number(card[&1]))
+    end
+
+    assert Bands.info(c.foods["cf-8052575090025"]).role == :jam
+    assert Packs.piece(c.foods["cf-8012666054428"]) == 75
+    assert Packs.piece(c.foods["cf-8027890009151"]) == 100
+    refute c.foods["cf-8032804430471"]["salt"]
+    assert c.foods["cf-7311312008220"]["manual_only"]
+  end
+end

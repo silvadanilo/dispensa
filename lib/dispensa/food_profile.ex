@@ -3,7 +3,7 @@ defmodule Dispensa.FoodProfile do
   Version 1. Public recipe and nutrition estimates are derived from the current
   card. Prices and votes stay in the kitchen.
   """
-  alias Dispensa.{Costs, Nutrients, Packs, Pairings, Plates}
+  alias Dispensa.{Breakfasts, Costs, Nutrients, Packs, Pairings, Plates}
   alias Dispensa.DynamicRecipes.Templates
 
   @weights %{
@@ -25,6 +25,8 @@ defmodule Dispensa.FoodProfile do
     drain: {"sgocciolare", 2, 2, 0, 2, ["colino"], 1, 0, true, false},
     heat: {"riscaldare", 1, 5, 0, 2, ["microonde"], 1, 0, true, false},
     slice: {"tagliare", 3, 3, 0, 2, ["coltello", "tagliere"], 1, 1, true, false},
+    brew: {"infusione", 2, 8, 0, 2, ["bollitore"], 1, 0, true, false},
+    oven: {"al forno", 8, 45, 0, 3, ["forno"], 1, 0, false, true},
     pan: {"in padella", 5, 10, 0, 3, ["padella", "spatola"], 1, 1, true, false},
     boil: {"bollire", 5, 15, 0, 3, ["pentola", "colino"], 2, 0, true, false},
     soak:
@@ -39,8 +41,28 @@ defmodule Dispensa.FoodProfile do
     "off-8017596000613" => {:soak, 70},
     "off-80417927" => {:ready, 33}
   }
-  @dry ~w(dry_beans dry_grain pasta rice dry_lentils split_lentils dry_split_pulses)a
+  @dry ~w(lasagne cannelloni soak_soup dry_soup risotto cornmeal dry_beans dry_grain pasta rice dry_lentils split_lentils dry_split_pulses)a
   @snacks %{
+    erythritol: 5,
+    cinnamon: 1,
+    pastry: 50,
+    silken: 150,
+    powder: 20,
+    maple: 10,
+    coffee: 40,
+    infusion: 220,
+    water: 250,
+    beverage: 150,
+    fruit_juice: 150,
+    trail_mix: 30,
+    ketchup: 15,
+    mustard: 10,
+    dip: 15,
+    vinegar: 8,
+    bun: 85,
+    syrup: 8,
+    capers: 8,
+    sandwich_slice: 40,
     cookies: 30,
     crackers: 30,
     cereal: 40,
@@ -113,13 +135,61 @@ defmodule Dispensa.FoodProfile do
 
   defp method(role) do
     cond do
-      role == :dry_beans -> :soak
-      role in @dry -> :boil
-      role in [:legume, :pulse] -> :drain
-      role in [:ready_soup, :warm_rice] -> :heat
-      role in [:tempeh, :patty, :strips] -> :pan
-      role in [:bread, :fresh_fruit, :tomato] or is_map_key(@snacks, role) -> :ready
-      true -> nil
+      role in [:infusion, :coffee, :soluble] ->
+        :brew
+
+      role in [
+        :lasagne,
+        :fresh_lasagne,
+        :cannelloni,
+        :pizza_base,
+        :pizza_dough,
+        :pastry_dough,
+        :bake_sweet,
+        :oven_potatoes
+      ] ->
+        :oven
+
+      role in [:dry_beans, :soak_soup] ->
+        :soak
+
+      role in [:udon, :squash] ->
+        :boil
+
+      role == :roasted_squash ->
+        :heat
+
+      role == :glaze ->
+        :ready
+
+      role in @dry ->
+        :boil
+
+      role in [:legume, :pulse, :seasoned_vegetable] ->
+        :drain
+
+      role in [:ready_soup, :warm_rice, :melting_slice, :miso] ->
+        :heat
+
+      role in [
+        :plant_mince,
+        :egg_mix,
+        :tempeh,
+        :patty,
+        :strips,
+        :tofu,
+        :flour,
+        :cook_veg,
+        :patty_mix
+      ] ->
+        :pan
+
+      role in [:bread, :fresh_fruit, :tomato, :soft_cheese, :margarine, :grated] or
+          is_map_key(@snacks, role) ->
+        :ready
+
+      true ->
+        nil
     end
   end
 
@@ -133,7 +203,8 @@ defmodule Dispensa.FoodProfile do
         Enum.at(sizes, div(length(sizes), 2))
 
       true ->
-        @snacks[info.role]
+        @snacks[info.role] || Enum.find_value(Templates.all(), & &1.roles[info.role]) ||
+          Enum.find_value(Breakfasts.uses(info.role), &elem(&1, 1))
     end
   end
 
@@ -187,7 +258,8 @@ defmodule Dispensa.FoodProfile do
 
   # Estimate a comparison serving for a few packaged foods even when
   # no recipe accepts them. This never grants a role in the planner.
-  defp comparison(%{"off_categories" => cats, "unit" => unit, "name" => name} = f) do
+  defp comparison(%{"off_categories" => cats, "unit" => unit, "name" => name} = f)
+       when is_list(cats) do
     cond do
       name =~ ~r/surgel|congel|preparat|impasto|crudo|cuocere|polvere|concentrat/iu -> {nil, nil}
       unit == "ml" and "en:juices-and-nectars" in cats -> {nil, 150}
@@ -214,6 +286,8 @@ defmodule Dispensa.FoodProfile do
           Templates.accepts?(r.id, role, label),
           uniq: true,
           do: r.id
+
+    recipes = recipes ++ for {id, _} <- Breakfasts.uses(info.role), do: id
 
     matches =
       for {{a, b}, n} <- Pairings.table(%{}),

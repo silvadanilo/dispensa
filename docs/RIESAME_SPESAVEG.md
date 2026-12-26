@@ -1,0 +1,110 @@
+# Ricerca delle tabelle per EAN · 25 dicembre 2026
+
+[Registro aggiornato degli 850 codici](spesaveg-riesame.csv) · [Confronto delle 56 tabelle](spesaveg-macro.csv) · [Destinazione e resa, con colonna per le decisioni](spesaveg-da-decidere.csv). Aprire gli EAN come testo per conservare gli zeri iniziali.
+
+## Come cercare un prodotto
+
+```sh
+python3 scripts/nutrition_lookup.py 8012666009886
+python3 scripts/nutrition_lookup.py 8001300401407 --nome 'Fusilli integrali' --catalogo integrazioni.csv --catalogo da_verificare.csv
+python3 scripts/test_nutrition_lookup.py
+```
+
+Per un singolo codice pubblico, [lo strumento](../scripts/nutrition_lookup.py) verifica la cifra di controllo e confronta le fonti senza scrivere nel catalogo. Mostra le eventuali trascrizioni locali datate. Interroga Open Food Facts e tenta l’URL di FoodFactor costruito con EAN e nome. Se il nome non è disponibile o il percorso differisce, si può specificare `--nome`. Un errore HTTP non dimostra l’assenza del prodotto. Gli export locali dei negozi sono facoltativi e usano i campi CSV `ean,nome,base,kcal,proteine,carboidrati,grassi,qualita,url` e, se presenti, `limiti` in JSON e `letto`. Ogni fonte conserva la sua tabella. Non usare dati privati.
+
+Per accettare una tabella confrontare prodotto, marca, formato e codice, poi leggere i quattro valori sulla stessa base. Privilegiare l’etichetta leggibile o una scheda ufficiale del produttore o del negozio. Se la foto mostra un codice diverso, isolare la scheda. Se le quantità sono del preparato, distinguere quanta polvere e quanta acqua servono. Una porzione arrotondata può dare soltanto una stima per 100 g o ml. Un limite come «meno di 0,5 g» resta un limite. Il comando segnala eventuali fotografie, senza trascriverle automaticamente.
+
+## Ricerca offline e OCR
+
+Il Parquet OFF del 22 dicembre contiene `images`, comprese le revisioni delle fotografie selezionate e l'ID dell'originale. L'indice conserva il nome e la marca, la revisione della scheda e i riferimenti alle immagini. La scansione usa una query DuckDB sui codici richiesti. Per i lotti viene usato il [bucket pubblico delle immagini OFF](https://openfoodfacts.github.io/openfoodfacts-server/api/aws-images-dataset/). Per un piccolo campione si può scegliere il ritaglio selezionato con `--selezionate`. Il percorso dell'originale segue il codice a 13 cifre con zeri iniziali, mentre quello della selezione conserva il codice OFF.
+
+```sh
+PYTHONDONTWRITEBYTECODE=1 uv run --offline --script scripts/nutrition_photos.py scan \
+  --parquet "$TMPDIR/opencode/dispensa-off-20261222.parquet" \
+  --registro docs/spesaveg-riesame.csv --esito Tabella --esito 'Assente da OFF' \
+  --ean 8001300401407 --output tmp/nutrition-photos/indice.json
+python3 -B scripts/nutrition_photos.py read --indice tmp/nutrition-photos/indice.json \
+  --cache tmp/nutrition-photos/cache --output tmp/nutrition-photos/risultati.json
+python3 -B scripts/nutrition_lookup.py 8001300401407 \
+  --indice tmp/nutrition-photos/indice.json --offline
+```
+
+Per un registro diverso indicare una colonna `ean`, `codice` oppure `code`. È possibile ripetere `--registro`, `--ean` e `--esito`. Il comando `read` accetta anche `--ean` per scegliere singoli codici, `--limit` per limitare il campione e `--offline` per usare le immagini già nella cache. L'OCR usa Vision di macOS tramite un programma Swift compilato localmente. La cache delle letture dipende dal contenuto della foto e dalla versione del programma. Il JSON conserva le righe lette, la posizione, la confidenza, la fonte e una proposta dei valori per 100 g/ml. Le proposte richiedono il confronto con la foto e il controllo dell'identità. Le letture con più colonne, limiti o macro incompleti restano nel risultato per la revisione.
+
+Il 25 dicembre, su 145 candidati SpesaVeg con problemi di tabella, 97 avevano una fotografia nutrizionale selezionata, 46 non ne avevano e due non risultavano nel Parquet. Gli altri 439 codici senza riscontro sono risultati assenti. Il pilota su cinque codici ha restituito due proposte complete e tre letture da rivedere. La seconda esecuzione ha riutilizzato tutte e cinque le immagini e le cinque letture senza rete. Nessuna nuova tabella del pilota è stata ancora importata.
+
+## Riscontri
+
+Dei 121 casi inizialmente classificati come «Tabella», 56 riportavano come unico motivo «Tabella nutrizionale incompleta». Su questi 56 la ricerca ha trovato 27 fotografie nutrizionali in OFF. Diciotto tabelle lette sulle confezioni sono entrate nel [lotto](../priv/products/spesaveg_confermati.json), 17 con un pasto. La pizza alla cipolla resta manuale. Le altre nove foto hanno un problema di identità, leggibilità, destinazione o valori mancanti o espressi come limiti. Le [trascrizioni](../priv/discovery/spesaveg_photos.json) si applicano solo alla revisione dell’estratto usato per il confronto.
+
+FoodFactor ha restituito 23 pagine per codice e nome, di cui 14 con quattro valori per porzione. Le due fonti si sovrappongono. FoodFactor attribuisce i dati ai contributori OFF e può conservare numeri di una versione diversa. Non conta come conferma indipendente. Nessuna stima da FoodFactor è entrata nel catalogo.
+
+- Per i [fusilli integrali Despar](https://images.openfoodfacts.org/images/products/800/130/040/1407/nutrition_it.7.full.jpg) i campi strutturati erano vuoti. La confezione da 500 g riporta 349 kcal, 12 g di proteine, 67 g di carboidrati e 2 g di grassi per 100 g. Il motore ne ha usati 75 g a secco.
+- I [crostini integrali Carrefour](https://www.foodfactor.net/produits/8012666009886/crostini%2Bintegrali.php) riportano 0,2 g di zuccheri per 9 g e 68 g per 100 g. In OFF i dati sono nella sezione del preparato e l’energia è incoerente. Serve una foto della variante integrale. I [crostini classici](https://images.openfoodfacts.org/images/products/801/266/600/9893/nutrition_it.11.full.jpg) hanno un altro EAN e una propria tabella.
+- Per il [nettare di albicocca](https://images.openfoodfacts.org/images/products/356/007/039/2063/nutrition_it.31.400.jpg) la confezione indica meno di 0,5 g di proteine per 200 ml. La [scheda secondaria](https://www.foodfactor.net/produits/3560070392063/nettare%2Balbicocca.php) ne indica 1 g.
+
+## Avanzamento del lotto foto OCR e incrocio fonti · 26 dicembre 2026
+
+- **OCR locale completo** eseguito sull'indice `tmp/nutrition-photos/indice.json` (98 prodotti con foto `nutrition`, 110 riferimenti immagine) senza errori di rete o OCR. Migliorati [nutrition_ocr.swift](../scripts/nutrition_ocr.swift) (rotazioni opzionali `right`/`left`/`down`) e [nutrition_photos.py](../scripts/nutrition_photos.py) (isolamento geometrico colonna 100 g/ml, esclusione piè di pagina `8400 kJ / 2000 kcal`, `%RI`/`%AR`, separatore migliaia `1.632 kJ`, flag `prepared`/`drained` e `--tutte-le-foto`).
+- **Revisione visiva** completata su tutti i 21 fogli di contatto (`sheet_01.png`–`sheet_21.png`):
+  - **60 nuove tabelle** verificate su foto OFF e aggiunte a [spesaveg_photos.json](../priv/discovery/spesaveg_photos.json) (totale **78** dopo aver rimosso `8076809570374`, la cui lista ingredienti su OFF risulta vandalizzata). Risolte due voci storiche di revisione (`8017596120755` carciofi sott'olio: la foto conferma `1,5 g` di proteine e non `15 g`; `8032793921011` olio Tuscus: base confermata `100 g` e non `100 ml`).
+  - **Scartati intenzionalmente**: 5 discrepanze di codice a barre stampato (`0028156008176`, `1044176077847`, `1045190008374`, `2789704003477`, `6276852671406`), 4 tabelle con macro principali espressi come `<` (`3560070392063`, `3760192490641`, `4335619161719`, `4337256833318`), 1 alimento per l'infanzia (`8001040423226`), 1 brodo pronto (`8033520534511`), 2 refusi di etichetta (`8033424030027`, `8033520528596`) e 3 foto non leggibili/incomplete (`8002895033523`, `8019730048765`, `8012666041206`).
+- **Correzione tecnica** in [archive_photos.ex](../lib/dispensa/discovery/archive_photos.ex): quando la tabella nutrizionale viene sostituita da quella verificata su foto, i vecchi `data_quality_errors_tags` di OFF vengono azzerati per evitare falsi rifiuti.
+- **Schede aggiunte al catalogo locale** (totale `priv/`: da `16.273` a **`16.386`**):
+  - **`+57`** nuove schede SpesaVeg da foto OFF verificate in [spesaveg_confermati.json](../priv/products/spesaveg_confermati.json) (`20009816` esclusa per revisione divergente tra `off.jsonl` e Parquet; `8001395001926` per maltitolo; `8003000368004` lievito istantaneo).
+  - **`+27`** nuove schede SpesaVeg da tabelle Carrefour `qualita == "ok"` (esclusi energy drink `5000232626141`, alimento per l'infanzia `8017619400369` e i due codici con `<0,5` su foto `8006862002154` e `8012666057610`). Totale [spesaveg_confermati.json](../priv/products/spesaveg_confermati.json): **`186`**.
+  - **`+29`** nuove schede dall'archivio OFF in [off_recuperati.json](../priv/products/off_recuperati.json) (solo prodotti che superano integralmente `Barcode.classify == "compatible"`, assenza di allergeni animali e `MenuForms.barriers == []`).
+- **Scansione raw `senza_foto`**: sui 46 EAN SpesaVeg classificati `senza_foto`, `--tutte-le-foto` ha individuato 41 schede con foto grezze non etichettate (135 riferimenti) e 4 `tabella_completa` nel Parquet; l'OCR sulle 124 immagini grezze ha estratto valori solo parziali (nessuna tabella completa automatica).
+- **Recupero sistematico Carrefour e archivio OFF (26 dicembre 2026, secondo giro)**:
+  - Corretto in `~/Downloads/dispensa/esporta.py` e `dispensa-prodotti.js` il troncamento della sezione ingredienti su `Stili di vita` (plurale), `Additivi` e `Reclami nutrizionali`, con estrazione dei claim vegani espliciti `"Adatto ai vegani"` prima nascosti dentro `ingredienti`.
+  - Ampliato il vocabolario inequivocabilmente vegetale e gli aggettivi di stato/agricoltura in [barcode.ex](../lib/dispensa/barcode.ex) (senza aggiungere additivi ambigui né alcolici come `birra`/`vino`).
+  - Aggiunte **`+720`** nuove schede in [carrefour_recuperati.json](../priv/products/carrefour_recuperati.json) (`574` con ruolo `eligible`, `146` `manual_only`, zero limiti `<` sui macro principali) ed esteso [off_recuperati.json](../priv/products/off_recuperati.json) da `29` a **`92`** schede (`67` `eligible`, `25` `manual_only`). Totale catalogo locale `priv/`: **`17.169` schede**.
+
+## Dal verdetto al pasto
+
+SpesaVeg serve per l’idoneità vegana e la segnalazione delle catene. Una scheda Carrefour per lo stesso codice può completare la tabella anche quando la segnalazione SpesaVeg riguarda un altro negozio. Fra gli 850 codici del [confronto precedente](RECUPERO_SPESAVEG.md), 43 erano già stati recuperati, 42 con un pasto. Il riesame aggiunge 102 schede, 89 con un pasto e 13 manuali. Fra le 102 ci sono 57 delle 130 classificate sotto «Ingredienti», 21 delle 25 sotto «Unità» e 24 delle 121 sotto «Tabella». Per 44 la base di 100 g è presunta. La confezione resta vuota quando manca il formato.
+
+| Esito aggiornato | Codici |
+|---|---:|
+| Pasto verificato | 131 |
+| A catalogo, solo manuale | 14 |
+| Mancanti dall’estratto OFF e senza tabella della catena | 439 |
+| Tabella da completare o correggere | 145 |
+| Identità o codice | 63 |
+| Destinazione o scarto precedente | 24 |
+| Conflitto su nome, allergene, testo o verdetto OFF | 22 |
+| Unità discordanti | 6 |
+| Resa da chiarire | 6 |
+
+La categoria «Identità» raggruppava 44 codici non validi, 17 segnalazioni respinte dal filtro dell’indice e due nomi senza termini in comune. Una pagina OFF può esistere senza avere un codice a barre valido. Per 36 codici è già presente un identificativo OFF. Un filtro sul nome può anche respingere un’imitazione vegetale. Le clementine essiccate in inglese e in tedesco sembrano lo stesso prodotto. Per «Bio albicocche» va chiarito se si tratta di una preparazione spalmabile.
+
+Le 23 righe originarie sulla destinazione e le sei sulla resa restano da decidere. Si aggiunge una bevanda energetica emersa dal riesame degli ingredienti. Il registro conserva la causa iniziale anche quando è evidente un errore, come «gocce» interpretato come integratore.
+
+Il controllo puntuale ha riguardato anche 89 schede precedenti interessate dalle regole gastronomiche. Tutte le 86 che avevano già un pasto lo conservano. Il pane guttiau 0020926000588 e l’olio 8002470029941 ne acquistano uno. Sommando la verifica precedente e quelle mirate si passa da 14.086 su 16.171 a 14.177 su 16.273. La prova misura una sostituzione possibile con spesa e tempo libero, non la frequenza in una settimana. I conteggi non comprendono modifiche concorrenti su master.
+
+Il [CSV delle 2.096 esclusioni attuali](catalogo-da-rivedere.csv) conserva la colonna U per i commenti. Le 705 candidature SpesaVeg ancora senza scheda sono un insieme distinto. Una parte può riferirsi a prodotti già censiti con un altro identificativo.
+
+### Prova delle settimane
+
+Con `scripts/verify_menu.exs --seeds 4` i quattro profili hanno generato 16 settimane complete, 448 pasti. Medie sui quattro semi di ciascun profilo. L’ultima colonna confronta le proteine del giorno più basso di ogni settimana con il suo obiettivo.
+
+| Profilo | Piatti distinti su 14 | Scarto calorico settimanale assoluto | Confezioni | Proteine |
+|---|---:|---:|---:|---:|
+| 2.450 kcal, Esselunga e Tigros | 13,5 | 0,6% | 31,5 | 94% |
+| 2.100 kcal, Esselunga e Tigros | 13,5 | 0,4% | 27 | 93% |
+| 2.450 kcal, solo Lidl | 13,3 | 0,5% | 34,5 | 93% |
+| 2.450 kcal, 15 minuti per pasto | 13,3 | 0,4% | 32 | 94% |
+
+La prova mostra ancora giornate sotto l’obiettivo proteico. Le simulazioni sui preferiti e sulle ripetizioni dei piatti inventati usano il numero di iterazioni dell’app. La ricerca abbreviata dei test può fermarsi prima di risolvere la rotazione.
+
+## Ripetere il riesame
+
+Usare la stessa cartella dell’importazione storica con `spesaveg.csv`, `extra.csv` e `off.jsonl`. Il [registro di partenza](spesaveg-recupero.csv) identifica il sottoinsieme già vagliato per identità, separando gli scarti e le decisioni aperte. Le [tre tabelle ufficiali](../priv/discovery/spesaveg_tables.json) riportano solo avvertenze sulle tracce. Il riscontro vegano viene dall’indice. Il primo comando scrive in una cartella di lavoro esistente. La verifica dei pasti usa le schede distribuite, dopo il confronto del file.
+
+```sh
+python3 -c 'import json,csv; [print(json.dumps(row)) for row in csv.DictReader(open("docs/spesaveg-recupero.csv",encoding="utf-8-sig"),delimiter=";")]' | MIX_ENV=test mix run --no-start scripts/spesaveg_recheck.exs tmp/dolci tmp/schede.json >tmp/motivi.jsonl
+cmp tmp/schede.json priv/products/spesaveg_confermati.json
+MIX_ENV=test mix run --no-start scripts/verify_off.exs tmp/pasti.jsonl --spesaveg
+```
+
+Dati [SpesaVeg](https://spesaveg.com/), © contributori [Open Food Facts](https://world.openfoodfacts.org/data), [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Le foto rimangono sui server originali.

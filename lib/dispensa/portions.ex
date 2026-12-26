@@ -45,15 +45,32 @@ defmodule Dispensa.Portions do
     "pasta-limone" => [[:pasta, :lemon, :oil, :tahini]],
     "riso-tofu" => [[:rice, :tofu, :tempeh], [:peanut, :tahini, :soy_sauce, :lemon]]
   }
-  @proportional Map.keys(@links)
+  @proportional Map.keys(@links) ++
+                  ~w(colazione-tortino-cacao spuntino-tortino-cacao colazione-porridge-cannella)
 
   # Store the products that must scale together. A smaller garnish
   # should not shrink the entire plate, e.g. tomatoes on pesto pasta.
-  @whole [:marinara, :soy_burger, :wrap, :patty, :bar, :sandwich, :steamed_dumplings]
+  @whole [:bun, :marinara, :soy_burger, :wrap, :patty, :bar, :sandwich, :steamed_dumplings]
 
   # Three wraps to the 360 g pack. The weight is specific to this
   # barcode. Other wraps cannot inherit it from the pack size alone.
   def base(:wrap, %{"barcode" => "4056489043034", "pack" => 360}, _), do: 120
+
+  def base(role, %{"menu_form" => true} = food, amount)
+      when role in [:bun, :wrap, :bar, :patty] do
+    piece = Packs.piece(food)
+
+    cond do
+      is_number(piece) ->
+        round(piece * max(1, round(amount / piece)))
+
+      is_number(food["pack"]) and food["pack"] >= amount * 0.6 and food["pack"] < amount ->
+        round(food["pack"])
+
+      true ->
+        amount
+    end
+  end
 
   # A ready grain can use a single pouch instead of opening a second
   # for the last few grams. Do not apply this to dry weights or batters.
@@ -113,6 +130,10 @@ defmodule Dispensa.Portions do
   multipack of cans or blocks it is one of them, since the others stay sealed.
   Smaller pieces, such as two 90 g slices of tofu, count as a single pack.
   """
+  def whole_pack(%{"menu_form" => true, "roles" => [[role, _]]})
+      when role in ~w(erythritol cinnamon glaze chips ketchup mustard salt spice jam capers coffee dip soy_sauce stock_cube oil syrup vinegar cold_oil olives seeds nuts savory_nuts candy chocolate),
+      do: nil
+
   def whole_pack(%{"manual_only" => true, "archive" => true}), do: nil
   def whole_pack(%{"id" => "off-80417927"}), do: nil
 

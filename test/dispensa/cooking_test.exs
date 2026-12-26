@@ -22,18 +22,27 @@ defmodule Dispensa.CookingTest do
     candidates = DynamicRecipes.candidates(foods, body)
     groups = Enum.group_by(Map.values(candidates), & &1["template"])
     roles = Ingredients.group(foods, %{}, true)
-    assert Enum.sort(Map.keys(groups)) == Enum.sort(@families)
+    formulas = DynamicRecipes.Preparations.all()
+    new = Enum.map(formulas, & &1.id)
+    assert Enum.sort(Map.keys(groups)) == Enum.sort(@families ++ new)
 
     for {family, recipes} <- groups do
-      assert length(recipes) in 2..12
-      assert length(Enum.uniq_by(recipes, & &1["name"])) == length(recipes)
+      # A complete formula can have a single filling. Its title stays
+      # the same when different packages fill exactly the same roles.
+      if family in new do
+        assert length(recipes) in 1..12
+        assert length(Enum.uniq_by(recipes, & &1["items"])) == length(recipes)
+      else
+        assert length(recipes) in 2..12
+        assert length(Enum.uniq_by(recipes, & &1["name"])) == length(recipes)
+      end
 
       for r <- recipes do
         assert Planner.suggestible?(r, foods)
         assert r["minutes"] > 0 and r["total"] >= r["minutes"]
         assert length(r["steps"]) >= 2
 
-        if family in @cook do
+        if family in @cook or (family in new and r["minutes"] > 5) do
           assert r["mode"] == "cook"
           assert r["minutes"] > 5
           assert r["total"] > r["minutes"]

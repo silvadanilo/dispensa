@@ -1,0 +1,51 @@
+[
+  {
+    "barcode": "8000139925214",
+    "name": "Garofalo tutto il Buono della Farina W 170 1 Kg",
+    "pack": 1000,
+    "unit": "g",
+    "gluten": true,
+    "source": "https://www.carrefour.it/p/garofalo-tutto-il-buono-della-farina-w-170-1-kg/8000139925214.html",
+    "nutrition_note": "Carrefour Italia · 2026-12-25 per 100 g. Può contenere soia e senape.",
+    "kcal": 341.0,
+    "protein": 11.0,
+    "carbs": 72.0,
+    "fat": 0.7,
+    "fiber": 2.2,
+    "salt": 0.0,
+    "sugars": 1.7,
+    "saturated": 0.0
+  },
+  {
+    "barcode": "8004690258316",
+    "name": "la Molisana Semola Rimacinata di Grano Duro Decorticato a Pietra 1000 g",
+    "pack": 1000,
+    "unit": "g",
+    "gluten": true,
+    "source": "https://www.carrefour.it/p/la-molisana-semola-rimacinata-di-grano-duro-decorticato-a-pietra-1000-g/8004690258316.html",
+    "nutrition_note": "Carrefour Italia · 2026-12-24 per 100 g. Può contenere tracce di soia e senape.",
+    "kcal": 351.0,
+    "protein": 14.0,
+    "carbs": 70.0,
+    "fat": 1.0,
+    "fiber": 3.0,
+    "salt": 0.02,
+    "sugars": 4.0,
+    "saturated": 0.3
+  },
+  {
+    "barcode": "8076802795019",
+    "name": "Barilla Farina Tipo \"00\" di Grano Tenero 1000 g",
+    "pack": 1000,
+    "unit": "g",
+    "gluten": true,
+    "source": "https://www.carrefour.it/p/barilla-farina-tipo-00-di-grano-tenero-1000-g/8076802795019.html",
+    "nutrition_note": "Carrefour Italia · 2026-12-25 per 100 g. Può contenere tracce di soia e senape.",
+    "kcal": 345.0,
+    "protein": 11.0,
+    "carbs": 71.0,
+    "fat": 1.4,
+    "fiber": 3.0,
+    "saturated": 0.3
+  }
+]

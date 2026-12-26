@@ -143,8 +143,10 @@ defmodule Dispensa.PantryRulesTest do
     potatoes = f["es-755606"]
     assert potatoes["requires_cooking"]
     assert potatoes["label_instructions"] =~ "Cuoci prima"
-    refute Ingredients.eligible?(potatoes)
-    refute Planner.suggestible_food?("es-755606", potatoes)
+    assert Ingredients.eligible?(potatoes)
+    assert %{role: :oven_potatoes} = info = Dispensa.Bands.info(potatoes)
+    assert Enum.join(Dispensa.Plates.recipe([{potatoes, info, 200}])["steps"]) =~ ~r/cuocile/iu
+    refute Planner.suggestible_food?("es-755606", Map.delete(potatoes, "cooked_in_recipe"))
   end
 
   test "cold grain pouches and the three-grain mix use the stated preparation", %{foods: f} do
@@ -673,7 +675,13 @@ defmodule Dispensa.PantryRulesTest do
       assert r["mode"] == "cook" or r["minutes"] <= 5
       assert map_size(r["items"]) >= 2
       assert Enum.all?(r["steps"], &(is_binary(&1) and String.length(&1) > 10))
-      refute Enum.join(r["steps"], " ") =~ ~r/\b(aglio|cannella|sale|pepe|rosmarino|origano)\b/u
+      steps = Enum.join(r["steps"], " ")
+      refute steps =~ ~r/\b(aglio|cannella|pepe|rosmarino|origano)\b/u
+
+      if steps =~ ~r/\bsale\b/u do
+        assert Enum.any?(Map.keys(r["items"]), &(Dispensa.Bands.info(foods[&1]).role == :salt))
+      end
+
       base = r["items"]
 
       small =

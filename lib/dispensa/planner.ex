@@ -130,7 +130,7 @@ defmodule Dispensa.Planner do
     is_map(item) and not personal?(id) and item["manual_only"] != true and
       (not Dispensa.Discovery.Screen.requires_cooking?(item) or item["cooked_in_recipe"] == true) and
       item["vegan"] != false and item["verdict"] not in ["blocked", "review"] and
-      not Barcode.blocked?(item["name"]) and not Barcode.blocked?(item["ingredients"])
+      not Barcode.blocked_name?(item) and not Barcode.blocked?(item["ingredients"])
   end
 
   defp base_suggestible do

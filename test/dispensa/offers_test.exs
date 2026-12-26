@@ -411,7 +411,10 @@ defmodule Dispensa.OffersTest do
     strict = &Map.put(&1, "stores", %{"preferred" => ["Tigros"], "strict" => true})
     assert {:shops, shops} = why.(strict, "sedanini di lenticchie")
     assert "Lidl" in shops and "Tigros" not in shops
-    assert {:shops, ["Carrefour", "Esselunga", "Eurospin"]} = why.(strict, "seitan")
+
+    assert {:shops, ["Carrefour", "Conad", "Coop", "Esselunga", "Eurospin", "Lidl", "Pam"]} =
+             why.(strict, "seitan")
+
     assert why.(strict, "seitan inesistente") == nil
     # What is at home can be cooked, wherever it was bought.
     assert why.(&put_in(strict.(&1), ["stock", "sedanini"], 250), "sedanini") == nil

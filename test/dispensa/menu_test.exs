@@ -3,7 +3,7 @@ defmodule Dispensa.MenuTest do
   Whole weeks composed with the real catalogue for a made-up person who has
   accepted a plan. One week is shared by the checks that only read it.
   """
-  use ExUnit.Case, async: true
+  use ExUnit.Case, async: false
 
   alias Dispensa.{
     Bands,
@@ -183,6 +183,12 @@ defmodule Dispensa.MenuTest do
   end
 
   test "two favourite products can take turns according to last week's meals", c do
+    # Exercise the production search budget. The shortened test search
+    # can stop before it resolves the competition between favourite meals.
+    settings = Application.fetch_env!(:dispensa, Dispensa.Menu)
+    on_exit(fn -> Application.put_env(:dispensa, Dispensa.Menu, settings) end)
+    Application.put_env(:dispensa, Dispensa.Menu, [])
+
     cutlet = "cotolette-vemondo"
     seitan = "off-8012666072514"
     body = put_in(c.body, ["ratings"], %{cutlet => 5, seitan => 5})
@@ -450,7 +456,12 @@ defmodule Dispensa.MenuTest do
   end
 
   test "a dry bread is served by its flour and not by the weight of a soft one", c do
-    carasau = Enum.find(Map.values(c.foods), &(&1["name"] == "Pane carasau"))
+    carasau =
+      Enum.find(
+        Map.values(c.foods),
+        &(&1["name"] == "Pane carasau" and Bands.info(&1).role == :flatbread)
+      )
+
     soft = Kitchens.food("x", %{"name" => "Focaccia", "kcal" => 270, "pack" => nil})
     info = %{Bands.info(carasau) | piece: nil}
     assert info.role == :flatbread

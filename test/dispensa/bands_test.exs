@@ -5,15 +5,17 @@ defmodule Dispensa.BandsTest do
   test "manual products are grouped by use even with concentrated dry macros" do
     foods = Kitchen.catalog("catalog")
 
-    for {band, codes} <- [
-          {"T",
-           ~w(8008956077659 8052462860090 8002330013059 8004263912959 8005476013471 5410126116953)},
-          {"C",
-           ~w(8001120025517 8019730011226 8019730076713 5410126116236 5410126486438 5410126666038 5410126716016)}
-        ],
-        code <- codes do
+    food = Map.fetch!(foods, "off-8052462860090")
+    assert %{band: "T", eligible: false, role: nil} = Bands.info(food)
+
+    for code <- ~w(8001120025517 8019730011226 8019730076713) do
       food = Map.fetch!(foods, "off-" <> code)
-      assert %{band: ^band, eligible: false, role: nil} = Bands.info(food)
+      assert %{band: "C", eligible: true, role: :soluble} = Bands.info(food)
+    end
+
+    for code <- ~w(5410126116236 5410126486438 5410126666038 5410126716016) do
+      food = Map.fetch!(foods, "off-" <> code)
+      assert %{band: "D", eligible: true, role: :pastry} = Bands.info(food)
     end
   end
 

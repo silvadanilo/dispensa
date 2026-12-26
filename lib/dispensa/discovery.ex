@@ -320,19 +320,7 @@ defmodule Dispensa.Discovery do
     end
   end
 
-  defp fetch("index", old, get, _) do
-    with {:ok, csv} <- get.(Client.index_url()),
-         {:ok, entries} <- Index.parse(csv) do
-      previous = old["entries"] || %{}
-      baseline = max(map_size(previous), map_size(Index.snapshot()))
-
-      if map_size(entries) < div(baseline, 2) do
-        {:error, :incomplete}
-      else
-        {:ok, Map.put(old, "entries", entries), map_size(entries)}
-      end
-    end
-  end
+  defp fetch("index", old, get, stamp), do: Dispensa.Discovery.SpesaVeg.refresh(old, get, stamp)
 
   defp fetch("koro", old, get, stamp) do
     with {:ok, items, cursor} <- Koro.scan(old["cursor"] || 0, get) do
