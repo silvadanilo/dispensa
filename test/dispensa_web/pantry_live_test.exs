@@ -94,7 +94,7 @@ defmodule DispensaWeb.PantryLiveTest do
     search.("alpro")
     refute has_element?(view, add)
     view |> element(more) |> render_click()
-    assert has_element?(view, add, "Bevanda di soia al cacao")
+    assert has_element?(view, add, "Soia Protein al cioccolato")
     search.("alpro plant protein chocolate")
     assert has_element?(view, add)
     refute has_element?(view, more)

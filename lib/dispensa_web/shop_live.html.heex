@@ -366,15 +366,20 @@
   <% end %>
 
   <:over>
+    <% product_title = if @product, do: label(@product.food, @product.info) %>
     <.sheet
       :if={@sheet == "product" and @product}
       id="prodotto"
-      title={label(@product.food, @product.info)}
+      title={product_title}
     >
-      <p class="muted">
-        {@product.food["name"]}{if @product.food["brand"] not in [nil, "", "Generico"],
-          do: ", " <> @product.food["brand"]}
-      </p>
+      <% subtitle =
+        [
+          if(@product.food["name"] != product_title, do: @product.food["name"]),
+          if(@product.food["brand"] not in [nil, "", "Generico"], do: @product.food["brand"])
+        ]
+        |> Enum.reject(&is_nil/1)
+        |> Enum.join(", ") %>
+      <p :if={subtitle != ""} class="muted">{subtitle}</p>
       <p :if={@product.food["weight_basis"] || @product.food["drained_g"]} class="note">
         Quantità in {stock_unit("base", nil, @product.food)}.
       </p>

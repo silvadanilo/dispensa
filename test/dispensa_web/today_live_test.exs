@@ -492,12 +492,20 @@ defmodule DispensaWeb.TodayLiveTest do
     stock = Map.drop(@stock, ["tofu-affumicato", "tg-bonduelle-ratatouille"])
     ready(&Map.put(&1, "stock", stock))
     view = open(conn, "lunch")
-    assert has_element?(view, ".why", "Ti mancano: tofu affumicato e ratatouille.")
+
+    assert has_element?(
+             view,
+             ".why",
+             "Ti mancano: tofu affumicato bio e ratatouille con melanzane, zucchine e peperoni (olio evo 1,5%)."
+           )
 
     view |> element(".home-only [role=switch][aria-checked=false]") |> render_click()
     assert body()["home_only"]
     assert meal(today, "lunch")["items"] == Kitchens.plate("lunch")
-    missing = "Per questo piatto ti mancano tofu affumicato e ratatouille."
+
+    missing =
+      "Per questo piatto ti mancano tofu affumicato bio e ratatouille con melanzane, zucchine e peperoni (olio evo 1,5%)."
+
     assert has_element?(view, ".home-only", missing)
     refute has_element?(view, ".why", "manca")
 
@@ -534,7 +542,7 @@ defmodule DispensaWeb.TodayLiveTest do
 
     view = open(conn, "dinner")
     assert has_element?(view, ".band[data-band=P] .stop:not([aria-hidden]) em", "in casa")
-    assert has_element?(view, ".why", "Tempeh: scade oggi.")
+    assert has_element?(view, ".why", "Tempeh di soia bio: scade oggi.")
     refute has_element?(view, ".home-only", "manca")
     assert "tempeh" in alternatives(open(conn, "lunch"), "P")
 
@@ -542,7 +550,7 @@ defmodule DispensaWeb.TodayLiveTest do
     day = "/?giorno=#{Date.add(today, 1)}"
     {:ok, view, _} = live(conn, day <> "&pasto=cena")
     assert has_element?(view, ".band[data-band=P] .stop:not([aria-hidden]) em", "non in casa")
-    assert has_element?(view, ".home-only", "Per questo piatto ti manca tempeh.")
+    assert has_element?(view, ".home-only", "Per questo piatto ti manca tempeh di soia bio.")
     refute has_element?(view, ".why", "scade")
     {:ok, lunch, _} = live(conn, day <> "&pasto=pranzo")
     refute "tempeh" in alternatives(lunch, "P")
