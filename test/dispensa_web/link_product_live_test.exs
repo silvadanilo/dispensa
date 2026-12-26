@@ -193,9 +193,12 @@ defmodule DispensaWeb.LinkProductLiveTest do
     assert {:personal, _} =
              Added.put(sugar, Map.put(sugar, "allergens", "Contiene latte"), owner: true)
 
-    assert {:ok, id} = Added.put(sugar, sugar, owner: true)
+    assert {:ok, id} =
+             Added.put(sugar, Map.put(sugar, "sales_name", "Zucchero semolato"), owner: true)
+
     assert %{"evidence" => "single", "roles" => [["sugar", _]]} = shared()[id]
     html = render_component(&DispensaWeb.ProductParts.label_details/1, food: shared()[id])
+    assert html =~ "Zucchero semolato"
     assert html =~ "manca la lista degli ingredienti"
     refute html =~ "Open Food Facts indica il prodotto come vegano"
   end

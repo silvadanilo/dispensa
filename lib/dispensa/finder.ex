@@ -39,7 +39,14 @@ defmodule Dispensa.Finder do
   end
 
   defp entry(food) do
-    names = [food["name"], food["brand"], Bands.info(food).label, food["search_name"]]
+    names = [
+      food["name"],
+      food["sales_name"],
+      food["brand"],
+      Bands.info(food).label,
+      food["search_name"]
+    ]
+
     raw_codes = [food["asin"], reference(food) | food["article_codes"] || []]
     names_text = join(names)
     codes = for code <- raw_codes, is_binary(code), do: plain(code)

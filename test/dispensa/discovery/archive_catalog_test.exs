@@ -223,7 +223,11 @@ defmodule Dispensa.Discovery.ArchiveCatalogTest do
                ArchiveCatalog.select(card, Map.put(labelled(card), "ingredients_n", 2))
     end
 
-    for name <- ["Farro con verdure", "Orzo", "Orzo solubile", "Riso al curry"] do
+    soluble = %{grain | "name" => "Orzo solubile"}
+    assert {:ok, drink} = ArchiveCatalog.select(soluble, labelled(soluble))
+    assert %{role: :soluble, eligible: true} = Bands.info(drink)
+
+    for name <- ["Farro con verdure", "Orzo", "Riso al curry"] do
       card = %{grain | "name" => name}
       assert :ingredients = ArchiveCatalog.select(card, labelled(card))
     end

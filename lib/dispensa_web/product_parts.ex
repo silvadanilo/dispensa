@@ -564,6 +564,9 @@ defmodule DispensaWeb.ProductParts do
     <details class="label">
       <summary>Ingredienti e fonti</summary>
       <div class="stack">
+        <p :if={@food["sales_name"] not in [nil, "", @food["name"]]}>
+          <strong>Denominazione di vendita</strong> · {@food["sales_name"]}
+        </p>
         <p :if={@food["evidence"] == "label"}>
           {vegan_source(@food)} {if @food["linked"],
             do: "La lista degli ingredienti manca.",

@@ -83,7 +83,10 @@ defmodule Dispensa.Discovery.Screen do
       ) ->
         review(food, "Verificare la destinazione d’uso.", issue)
 
-      conflicting?(p, trusted) or Barcode.blocked?(record["name"]) ->
+      Label.issue(food) in [:description, :destination] ->
+        review(food, "Verifica la denominazione e la destinazione d’uso.", issue)
+
+      Label.issue(food) == :animal or conflicting?(p, trusted) or Barcode.blocked?(record["name"]) ->
         review(food, "Origine vegetale incerta. Controlla ingredienti e allergeni.", issue)
 
       issue != nil ->
@@ -270,7 +273,7 @@ defmodule Dispensa.Discovery.Screen do
     fields =
       food
       |> Map.take(
-        ~w(kcal protein carbs fat unit pack gluten source unit_inferred estimated nutrition_note nutrition_source generic_nutrition_fields generic_nutrition_source weight_basis sale_pack) ++
+        ~w(kcal protein carbs fat unit pack gluten source sales_name unit_inferred estimated nutrition_note) ++
           Dispensa.Nutrients.keys()
       )
       |> Map.put("ingredients", String.slice(food["ingredients"], 0, 3000))
@@ -358,10 +361,17 @@ defmodule Dispensa.Discovery.Screen do
     f = if is_nil(f["ingredients"]), do: Map.put(f, "ingredients", ""), else: f
     ingredients = f["ingredients"]
     {verdict, _} = Barcode.classify(ingredients)
+    issue = Label.issue(f)
     single = evidence in ["ingredients", "single"] and Label.staple(f) != []
     evidence = if single, do: "single", else: evidence
 
     cond do
+      issue == :animal ->
+        :blocked
+
+      issue != nil ->
+        :review
+
       requires_cooking?(f) ->
         :review
 

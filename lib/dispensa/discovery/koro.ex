@@ -137,8 +137,8 @@ defmodule Dispensa.Discovery.Koro do
          false <- Dispensa.Barcode.blocked?(rows["Denominazione di vendita"]),
          code when is_binary(code) <- rows["EAN/GTIN"],
          true <- Regex.match?(~r/\A\d{13}\z/, code),
-         ingredients when is_binary(ingredients) <- rows["Ingredienti"],
-         true <- String.length(ingredients) in 2..2400,
+         ingredients when is_binary(ingredients) <- rows["Ingredienti"] || "",
+         true <- ingredients == "" or String.length(ingredients) in 2..2400,
          [_, unit] <- Regex.run(~r/^per 100 (g|ml)$/, rows["Valori nutrizionali medi"] || ""),
          size when size != :inconsistent <- pack(rows["Contenuto"], unit),
          kcal when is_number(kcal) <-
@@ -167,6 +167,7 @@ defmodule Dispensa.Discovery.Koro do
         "gluten" => has_gluten?(ingredients),
         "vegan_label" => vegan?(html, title, rows["Denominazione di vendita"] || "")
       }
+      |> Dispensa.Culinary.Label.put_sales_name(rows["Denominazione di vendita"])
       |> Map.merge(
         for {key, label, parent} <- [
               {"salt", "Sale", 100},
@@ -179,6 +180,9 @@ defmodule Dispensa.Discovery.Koro do
             into: %{},
             do: {key, n}
       )
+      |> then(fn food ->
+        if ingredients == "" and Dispensa.Culinary.Label.staple(food) == [], do: :skip, else: food
+      end)
     else
       _ -> :skip
     end

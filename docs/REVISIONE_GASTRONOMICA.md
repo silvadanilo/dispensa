@@ -26,7 +26,7 @@ Ogni fonte traduce le proprie colonne in una riga JSON per prodotto. Per un arch
 Esempio sintetico per `tmp/prodotti.jsonl`
 
 ```json
-{"dataset":"esempio","external_id":"a17","source":"https://example.test/1","barcode":"4006381333931","name":"Zucchero","unit":"g","kcal":400,"protein":0,"carbs":100,"fat":0,"offers":[{"store":"A","collection_date":"2026-12-01","currency":"EUR","price":"1.10"},{"store":"B","collection_date":"2026-12-01","currency":"EUR","price":"1.35"}]}
+{"dataset":"esempio","external_id":"a17","source":"https://example.test/1","barcode":"4006381333931","name":"Dolce Alba","sales_name":"Zucchero semolato","unit":"g","kcal":400,"protein":0,"carbs":100,"fat":0,"offers":[{"store":"A","collection_date":"2026-12-01","currency":"EUR","price":"1.10"},{"store":"B","collection_date":"2026-12-01","currency":"EUR","price":"1.35"}]}
 ```
 
 ```sh
@@ -34,10 +34,20 @@ MIX_ENV=test mix run --no-start scripts/preview_catalog.exs --details --trials <
 ```
 
 - [PublicProduct.assess/1](../lib/dispensa/discovery/public_product.ex) restituisce la scheda, l’osservazione pubblica, la fase e i motivi di revisione. Servono `name`, `source` e un `barcode` testuale valido oppure, in assenza del codice, la coppia `dataset` e `external_id`. Quest’ultima consente una prova isolata del pasto (`source_only`). Non genera un codice a barre e non consente abbinamenti fra fonti. Un codice presente ma errato richiede una verifica. Il comando distingue codici già presenti, duplicati nel lotto e identità da verificare.
+- `name` è il nome commerciale mostrato in elenco. `sales_name` è la denominazione facoltativa riportata dalla fonte. Deve descrivere cosa si acquista. La descrizione pubblicitaria può andare in `description`. La ricerca comprende entrambe le denominazioni. Il confronto con i dati dichiarati può fermare la scheda, ad esempio in presenza di latte tra gli ingredienti o di due ingredienti dichiarati per un presunto alimento semplice.
+- La lettura degli estratti Carrefour conserva `denominazione`, quella di KoRo conserva «Denominazione di vendita». Per OFF usiamo `generic_name_it` o in sua assenza `generic_name`, quando l’archivio o la risposta li contiene. È una descrizione del prodotto fornita dalla fonte e può essere incompleta. Le schede già distribuite non vengono riscritte.
 - La tabella usa numeri per 100 g o 100 ml del prodotto in vendita. Si possono indicare `nutrition_basis` (`100g` o `100ml`), `unit`, `pack`, nutrienti facoltativi e provenienza. Una base per porzione, per prodotto preparato o incerta va segnalata con `nutrition_issue`. Se manca solo l’unità si presumono grammi, si segnala la stima e si lascia ignota la confezione utilizzabile. Un valore mancante resta sconosciuto.
 - `brand`, `ingredients`, `allergens`, `traces`, `ingredients_n` e `unknown_ingredients_n` permettono di verificare la denominazione. Per gli alimenti semplici riconosciuti bastano il nome intero e una tabella coerente. «Zucchero filato» e «biscotto con zucchero» richiedono altre prove. Una corsia commerciale, una possibile traccia e un ingrediente dichiarato hanno significati distinti.
 - I [dati commerciali](../lib/dispensa/discovery/observation.ex) sono facoltativi. Per un solo prezzo si possono mettere i campi direttamente nella riga. Per più rilevazioni si usa `offers`, con insegna, zona (`geographic_context`), data, valuta, prezzo, prezzo unitario e relativa unità, listino, promozione ed eventuale indisponibilità al momento del controllo. Gli importi decimali possono essere stringhe con punto. Il prezzo zero resta distinto da un dato assente. I prezzi rimangono nel risultato dell’anteprima, separati dai costi degli scontrini e dalle prove di disponibilità.
 - Senza opzioni si ottiene un riepilogo. `--details` aggiunge una riga per osservazione. `--trials` prova i nuovi candidati idonei in memoria con [la stessa verifica](../scripts/culinary_trial.exs) di `verify_off.exs`. Solo `passed` conferma un pasto. L’anteprima non scrive sul catalogo, sulle scorte o sullo storico.
+
+### Denominazioni e lavorazioni del 26 dicembre 2026
+
+Il confronto con `a1f9e6b` copre le stesse 21.070 schede. Le [regole sulle lavorazioni](../lib/dispensa/culinary/staples.ex) e la lettura delle denominazioni portano da 19.152 a **19.165** prodotti con pasto. L’aumento riguarda 12 prodotti del catalogo precedente e uno del lotto OFF valutato. La verifica ha ricontrollato e conservato 18.958 prove, ha generato 207 pasti e non ha perso alcun prodotto già utilizzabile. Restano 1.905 schede da rivedere, 218 con un’insegna e 1.509 senza forma riconosciuta.
+
+Tra i recuperi figurano la farina di mais precotta riconosciuta dal testo in francese, le lenticchie al pomodoro e l’ananas a fette in succo. La prova con la sola Conad ha generato uno yogurt vegetale con avena, banana e 14 g di cocco fresco. Il peso di vendita del cocco intero rimane separato dalla porzione edibile.
+
+Nell’anteprima di 15 schede sintetiche con lo stesso nome commerciale, senza EAN né ingredienti, 12 denominazioni hanno generato un pasto. A parità di nome, 65 g di ceci secchi richiedono ammollo e cottura, mentre per i ceci al vapore il pasto usa 125 g sgocciolati. Rimangono in revisione due schede con valori incompatibili con la preparazione e una con latte dichiarato. Le simulazioni non contribuiscono ai conteggi del catalogo.
 
 ### Verifica delle regole comuni del 26 dicembre 2026
 

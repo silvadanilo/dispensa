@@ -133,6 +133,7 @@ defmodule Dispensa.Barcode do
       "fat" => number(nutrition["fat_100g"]),
       "carbs" => number(nutrition["carbohydrates_100g"])
     }
+    |> Dispensa.Culinary.Label.from_off(p)
     |> Map.merge(Dispensa.Nutrients.from_off(p))
     |> stored(Dispensa.Storage.from_off(p))
   end

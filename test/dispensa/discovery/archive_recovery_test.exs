@@ -90,6 +90,38 @@ defmodule Dispensa.Discovery.ArchiveRecoveryTest do
              Dispensa.Discovery.Screen.from_off(record, body)
   end
 
+  test "the OFF draft, live check and offline recovery keep a separate Italian sales description" do
+    raw =
+      Map.merge(unlisted("Dolce Alba", []), %{
+        "generic_name_it" => "Zucchero semolato",
+        "generic_name" => "Sugar"
+      })
+
+    values = %{
+      "energy-kcal_100g" => 400,
+      "carbohydrates_100g" => 100,
+      "fat_100g" => 0,
+      "proteins_100g" => 0,
+      "salt_100g" => 0
+    }
+
+    assert {:ok,
+            %{
+              "sales_name" => "Zucchero semolato",
+              "name" => "Dolce Alba",
+              "evidence" => "single"
+            }, _} = read(raw, values)
+
+    assert {:error, _} = read(Map.put(raw, "generic_name_it", "Confetti al latte"), values)
+    assert {:error, _} = read(Map.put(raw, "generic_name", "Sugar with milk"), values)
+    product = @raw |> Map.merge(raw) |> Map.put("nutriments", values)
+    record = %{"barcode" => product["code"], "name" => raw["product_name"], "brand" => "Prova"}
+    body = Jason.encode!(%{"status" => 1, "product" => product})
+
+    assert {:ok, %{"sales_name" => "Zucchero semolato", "evidence" => "single"}} =
+             Dispensa.Discovery.Screen.from_off(record, body)
+  end
+
   test "a readable card is accepted with the values of the source" do
     assert {:ok, food, %{rules: [:additives], strict: true}} = read()
 

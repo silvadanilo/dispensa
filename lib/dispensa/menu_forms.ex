@@ -176,6 +176,9 @@ defmodule Dispensa.MenuForms do
           Packs.piece(f) != nil ->
         Map.put(f, "whole_pieces", true)
 
+      role == :nuts and f["roles"] == [["nuts", "cocco fresco"]] and f["weight_basis"] != "pulp" ->
+        Map.merge(f, %{"weight_basis" => "pulp", "pack" => nil, "sale_pack" => f["pack"]})
+
       role == :citrus_pulp and f["weight_basis"] != "pulp" ->
         Map.merge(f, %{"weight_basis" => "pulp", "pack" => nil, "sale_pack" => f["pack"]})
 
@@ -209,8 +212,10 @@ defmodule Dispensa.MenuForms do
 
   def barriers(f) do
     text = f["ingredients"] || ""
+    issue = Label.issue(f)
 
     for {cause, true} <- [
+          description: issue in [:description, :destination],
           confirmation:
             f["receipt_confirmation"] == true or f["duplicate_of"] != nil or
               f["name"] =~ ~r/^\s*(?:ne pas utiliser|do not use|non utilizzare|caricamento)\b/iu,
@@ -223,7 +228,7 @@ defmodule Dispensa.MenuForms do
                  not (f["name"] =~ ~r/aceto|lievito/iu)),
           # Ambiguous OCR for gelatina warrants a label check.
           vegan:
-            f["vegan"] == false or f["verdict"] in ["blocked", "review"] or
+            issue == :animal or f["vegan"] == false or f["verdict"] in ["blocked", "review"] or
               Barcode.blocked_name?(f) or Barcode.blocked?(text) or
               ArchiveRecovery.animal?(text) or
               Regex.match?(~r/\bgeiatina\s+alimentare\b/iu, ArchiveRecovery.without_traces(text)),
@@ -328,7 +333,14 @@ defmodule Dispensa.MenuForms do
         else: tags
 
     tags = Savoury.frozen_tags(tags)
-    usable_panel = not frozen?(n, tags) and not cocoa_butter?(f, n)
+    full = if f["sales_name"], do: n <> " " <> Label.name(f["sales_name"]), else: n
+
+    tags =
+      if f["sales_name"] && frozen_name?(full),
+        do: MapSet.put(tags, "en:frozen-foods"),
+        else: tags
+
+    usable_panel = not frozen?(full, tags) and not cocoa_butter?(f, full)
 
     case strategies(f, n, t, tags, usable_panel) do
       {_, [], nil, []} = miss when usable_panel ->
@@ -365,8 +377,20 @@ defmodule Dispensa.MenuForms do
   defp strategies(f, n, t, tags, usable_panel) do
     strategies = [
       description: fn -> if usable_panel, do: Label.independent(f), else: [] end,
+      sales_name: fn ->
+        if usable_panel and is_binary(f["sales_name"]) do
+          Label.independent(Map.put(f, "name", f["sales_name"]))
+        else
+          []
+        end
+      end,
       name: fn -> classify_named(f, n, t, tags) end,
       panel: fn -> if usable_panel, do: Dispensa.MenuPanel.classify(f, n, tags), else: [] end,
+      processing: fn ->
+        if usable_panel,
+          do: Dispensa.Culinary.Staples.classify(f, Label.title(f), Label.panel(t), tags),
+          else: []
+      end,
       family: fn ->
         if usable_panel do
           Enum.find_value(

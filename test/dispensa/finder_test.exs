@@ -2,6 +2,14 @@ defmodule Dispensa.FinderTest do
   use ExUnit.Case, async: true
   alias Dispensa.{Finder, Kitchen}
 
+  test "a separate sales denomination is searchable together with the displayed name" do
+    item = %{"id" => "new", "name" => "La Nuvola", "sales_name" => "Farina integrale di riso"}
+    foods = %{"new" => item}
+
+    assert [^item] =
+             Finder.search(foods, "nuvola integrale riso", prepared: Finder.prepare(foods))
+  end
+
   test "a singular finds the plural, and a plural the singular" do
     assert Finder.has?("cotolette vegetali", "cotoletta")
     assert Finder.has?("funghi trifolati", "fungo")

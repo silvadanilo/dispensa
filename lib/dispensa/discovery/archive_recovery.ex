@@ -40,7 +40,8 @@ defmodule Dispensa.Discovery.ArchiveRecovery do
     photo = ArchivePhotos.claim(item["code"], raw["last_modified_t"])
     brand = item["brand"] || label["brand"]
     vegan = vegan(name || "", brand, texts, raw, words, photo, opts)
-    vegan = single_food(vegan, name, brand, raw, measured, unit)
+    description = label |> Map.merge(measured) |> Map.merge(%{"name" => name, "brand" => brand})
+    vegan = single_food(vegan, name, brand, raw, description, unit)
 
     form =
       if Keyword.get(opts, :form, true),
@@ -55,6 +56,7 @@ defmodule Dispensa.Discovery.ArchiveRecovery do
         error(nutrition),
         if(match?({:ok, _, _}, nutrition), do: error(unit)),
         error(vegan),
+        Dispensa.Culinary.Label.issue(description),
         error(form)
       ]
       |> Enum.reject(&is_nil/1)
@@ -70,6 +72,7 @@ defmodule Dispensa.Discovery.ArchiveRecovery do
 
       food =
         measured
+        |> Dispensa.Culinary.Label.from_off(raw)
         |> Map.merge(%{"name" => name, "unit" => unit, "pack" => pack})
         |> Map.merge(%{"brand" => item["brand"] || label["brand"] || "", "ingredients" => text})
         |> Map.merge(evidence)

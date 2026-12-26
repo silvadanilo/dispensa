@@ -3,7 +3,7 @@ defmodule Dispensa.Discovery.Observation do
   Public provenance and optional dated offers. These are independent of
   culinary eligibility and never constitute a receipt or a store guarantee.
   """
-  @fields ~w(dataset external_id source barcode brand name category menus description
+  @fields ~w(dataset external_id source barcode brand name sales_name category menus description
              image_url first_seen last_seen origins caliber allergens traces quantity
              unit_of_measure variable_weight nutrition_basis nutrition_source)
   @context ~w(store geographic_context collection_date observed_at currency price_unit

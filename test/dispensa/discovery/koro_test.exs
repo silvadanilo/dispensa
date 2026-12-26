@@ -76,6 +76,19 @@ defmodule Dispensa.Discovery.KoroTest do
            } = f
   end
 
+  test "a named staple can use the sales description in the absence of a panel" do
+    html =
+      sample(@product)
+      |> String.replace("Avena bio", "I Piccoli")
+      |> String.replace("Ingredienti <span></span>", "Denominazione di vendita")
+      |> String.replace("100% <b>AVENA</b> bio", "Fiocchi di avena")
+
+    assert {:ok, [food], 0} = scan(fn _ -> {:ok, html} end)
+    assert food["name"] == "I Piccoli"
+    assert food["sales_name"] == "Fiocchi di avena"
+    assert {:ok, %{"ingredients" => "", "evidence" => "single"}} = Screen.admit(food)
+  end
+
   test "seitan is scanned and retains the gluten signal" do
     url = @site <> "/seitan-bio-1-kg"
     html = sample(url) |> String.replace("Avena", "Seitan") |> String.replace("AVENA", "SEITAN")

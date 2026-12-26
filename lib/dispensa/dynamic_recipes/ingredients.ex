@@ -195,6 +195,7 @@ defmodule Dispensa.DynamicRecipes.Ingredients do
   @doc "Explicit cooking requirement, also present on older unflagged cards."
   def cooking_label?(food) do
     Regex.match?(@unsuitable, food["name"] || "") or
+      Regex.match?(@unsuitable, food["sales_name"] || "") or
       Regex.match?(@unsuitable, food["ingredients"] || "")
   end
 

@@ -15,7 +15,7 @@ defmodule Dispensa.Discovery.ArchiveCatalog do
     Screen
   }
 
-  @fields ~w(name brand ingredients allergens traces gluten unit pack kcal protein fat carbs salt saturated sugars fiber)
+  @fields ~w(name sales_name sales_name_conflict brand ingredients allergens traces gluten unit pack kcal protein fat carbs salt saturated sugars fiber)
 
   def build(items, links, reviews, catalog) do
     {rows, results} = audit(items, links, reviews, catalog)
@@ -279,6 +279,7 @@ defmodule Dispensa.Discovery.ArchiveCatalog do
   end
 
   defp evaluate(item, raw) when is_map(item) and is_map(raw) do
+    item = Dispensa.Culinary.Label.from_off(item, raw)
     code = item["code"]
     reviewed = item["reason"] != nil and ArchiveLabels.resolves?(item, raw)
 

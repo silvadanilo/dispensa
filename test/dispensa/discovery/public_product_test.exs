@@ -34,6 +34,75 @@ defmodule Dispensa.Discovery.PublicProductTest do
     })
   end
 
+  test "a supplier's sales description resolves an opaque title without changing it" do
+    row =
+      Map.merge(sugar(), %{
+        "name" => "Le Perle 1 kg",
+        "sales_name" => "Zucchero semolato",
+        "ingredients" => nil
+      })
+
+    assert %{stage: :classified, food: f, observation: obs} = PublicProduct.assess(row)
+    assert f["name"] == row["name"] and f["sales_name"] == obs["sales_name"]
+    assert f["ingredients"] == "" and f["evidence"] == "single"
+    assert Bands.info(f).role == :sugar
+
+    for change <- [
+          %{"name" => "Biscotto allo zucchero"},
+          %{"name" => "Riso basmati"},
+          %{"ingredients_n" => 2},
+          %{"ingredients" => "Zucchero, latte"},
+          %{"sales_name" => "Zucchero con miele"},
+          %{"sales_name" => "Zucchero per cani"},
+          %{"sales_name" => "Preparato con zucchero"}
+        ] do
+      assert PublicProduct.assess(Map.merge(row, change)).stage == :review, inspect(change)
+    end
+
+    pasta = sample(%{"name" => "I Ricci", "sales_name" => "Cavatelli freschi di grano duro"})
+
+    assert %{stage: :classified, food: %{"roles" => [["fresh_pasta", _]]}} =
+             PublicProduct.assess(pasta)
+  end
+
+  test "processing and composition together determine a usable form without an ingredient list" do
+    for {sale, role, kcal, protein, carbs, fat} <- [
+          {"Ceci secchi", :dry_beans, 340, 20, 50, 6},
+          {"Ceci cotti al vapore", :legume, 130, 7, 21, 2},
+          {"Fiocchi d’avena integrali sottili", :oats, 370, 14, 61, 7},
+          {"Mandorle pelate tostate", :nuts, 600, 20, 9, 54},
+          {"Semi di zucca sgusciati tostati", :seeds, 570, 30, 10, 46},
+          {"Fragole liofilizzate", :dried_fruit, 320, 5, 70, 2},
+          {"Cocco in scaglie", :coconut, 650, 7, 10, 65},
+          {"Cicoria solubile", :soluble, 330, 4, 70, 1}
+        ] do
+      row =
+        sample(%{
+          "name" => "Le Delizie",
+          "sales_name" => sale,
+          "ingredients" => "",
+          "kcal" => kcal,
+          "protein" => protein,
+          "fat" => fat,
+          "carbs" => carbs
+        })
+
+      result = PublicProduct.assess(row)
+      assert result.stage == :classified, inspect({sale, result})
+      assert %{eligible: true, role: ^role} = Bands.info(result.food)
+
+      if role == :legume,
+        do: assert(result.food["sale_pack"] == 500 and is_nil(result.food["pack"]))
+    end
+
+    for {sale, k} <- [{"Ceci secchi", 130}, {"Ceci al vapore", 340}] do
+      row =
+        sample(%{"name" => "Le Delizie", "sales_name" => sale, "ingredients" => "", "kcal" => k})
+
+      assert :nutrition in PublicProduct.assess(row).reasons
+    end
+  end
+
   test "a simple food requires neither a shop, tag nor transcribed ingredients in any channel" do
     alias Dispensa.Discovery.Screen
 

@@ -45,19 +45,120 @@ defmodule Dispensa.Culinary.Label do
     row["ingredients_n"] in [nil, 0, 1] and row["unknown_ingredients_n"] in [nil, 0]
   end
 
-  # Dry staples may have a legal name and a trace notice but no ingredient list.
-  # Require the *entire* title and a plausible dry profile, never a flavour
-  # keyword. Keep the actual panel (or its absence) for display.
-  def denomination(%{"unit" => unit, "name" => name} = f)
-      when unit in ["g", "ml"] and is_binary(name) do
-    n = title(f) |> String.replace(~r/["«»]/u, "") |> String.replace(~r/\s+/u, " ")
-    t = panel(f["ingredients"] || "")
-    plain = t =~ ~r/^[\s.;,]*$/u or String.trim_trailing(t, ".") == n
+  # Preserve the wording supplied by the source. A generic name is a
+  # description, not an ingredient panel or a vegan certification.
+  def put_sales_name(f, value) when is_binary(value) do
+    case String.trim(value) do
+      "" -> f
+      text -> Map.put(f, "sales_name", text)
+    end
+  end
+
+  def put_sales_name(f, _), do: f
+
+  def from_off(f, raw) do
+    original = put_sales_name(f, raw["generic_name"])
+    localized = put_sales_name(original, raw["generic_name_it"])
+    # Selecting the local translation for display must not hide an animal
+    # ingredient or a non-food destination in the other language.
+    if original["sales_name"] != localized["sales_name"] and
+         issue(original) in [:animal, :destination] do
+      Map.put(localized, "sales_name_conflict", true)
+    else
+      localized
+    end
+  end
+
+  @compound ~r/\b(?:con|gusto|aromatizzat\w*|ripien\w*|farcit\w*|mix|miscel\w*|preparat\w*|biscott\w*|barrett\w*|crema|dessert|snack|bevanda|sciroppo|caramell\w*|tort\w*|gelato|filato|sostitut\w*|integrator\w*|surgelat\w*)\b/u
+  @other_use ~r/\b(?:per (?:cani|gatti)|mangim\w*|integrator\w*|cosmetic\w*|omogeneizzat\w*|prima infanzia|bevanda energetica|energy drink|alcolic\w*)\b/iu
+
+  def issue(%{"sales_name_conflict" => true}), do: :description
+
+  def issue(%{"sales_name" => sale} = f) when is_binary(sale) and sale != "" do
+    cond do
+      ArchiveRecovery.animal?(sale) or sale =~ ~r/\bnon\s+vegan\w*/iu ->
+        :animal
+
+      sale =~ @other_use ->
+        :destination
+
+      String.length(sale) > 500 or Dispensa.Discovery.Screen.incomplete_ingredients?(sale) ->
+        :description
+
+      conflicting?(f) ->
+        :description
+
+      true ->
+        nil
+    end
+  end
+
+  def issue(%{"sales_name" => sale}) when not is_nil(sale) and not is_binary(sale),
+    do: :description
+
+  def issue(_), do: nil
+
+  defp conflicting?(%{"name" => n, "unit" => u} = f) when is_binary(n) do
+    main = clean(title(f))
+    sale = clean(name(f["sales_name"]))
+    a = form(main, u)
+    b = form(sale, u)
 
     cond do
-      not plain or f["ingredients_checked"] == false ->
-        nil
+      main == sale ->
+        false
 
+      a != nil and b != nil ->
+        elem(a, 0) != elem(b, 0) or inconsistent_food?(main, sale) or
+          inconsistent_food?(sale, main)
+
+      b != nil ->
+        main =~ @compound or inconsistent_food?(main, sale)
+
+      a != nil ->
+        sale =~ @compound or inconsistent_food?(sale, main)
+
+      true ->
+        false
+    end
+  end
+
+  defp conflicting?(_), do: false
+
+  @foods ~w(zucchero farina avena grano riso mais orzo ceci fagioli lenticchie cacao cioccolato caffè mandorle nocciole pistacchi arachidi cocco pane pasta tofu)
+  defp inconsistent_food?(n, sale) do
+    tokens = String.split(n)
+    Enum.any?(@foods, &(&1 in tokens and not String.contains?(sale, &1)))
+  end
+
+  defp clean(n) do
+    n
+    |> String.replace(~r/["«»]/u, "")
+    |> String.replace(~r/\s+/u, " ")
+    |> String.replace(~r/^(?:100\s*%\s*)|(?:\s*100\s*%)$|\.$/u, "")
+    |> String.trim()
+  end
+
+  # Match a whole denomination. Never infer a single ingredient from a
+  # flavour, a serving suggestion, a partial percentage or an aisle.
+  def denomination(%{"unit" => unit, "name" => n} = f)
+      when unit in ["g", "ml"] and is_binary(n) do
+    main = clean(title(f))
+    sale = if is_binary(f["sales_name"]), do: clean(name(f["sales_name"])), else: ""
+    t = clean(panel(f["ingredients"] || ""))
+
+    if f["ingredients_checked"] != false and issue(f) == nil and
+         (t in [main, sale] or t =~ ~r/^[\s.;,]*$/u) do
+      form(sale, unit) || form(main, unit)
+    end
+  end
+
+  def denomination(_), do: nil
+
+  defp form("", _), do: nil
+
+  defp form(n, unit) do
+    cond do
       unit == "g" and
           n =~
             ~r/^(?:bio )?(?:farina (?:integrale )?di (?:grano (?:tenero|duro|saraceno)|frumento|riso|avena|segale|farro)|semola (?:rimacinata )?(?:di )?grano duro)(?: (?:tipo (?:00?|1|2|manitoba)|integrale|bio|rimacinata|manitoba))*$/u ->
@@ -76,11 +177,10 @@ defmodule Dispensa.Culinary.Label do
         {:sugar, "zucchero"}
 
       true ->
-        ArchiveForms.single(%{"name" => n, "unit" => unit, "ingredients" => ""})
+        ArchiveForms.single(%{"name" => n, "unit" => unit, "ingredients" => ""}) ||
+          Dispensa.Culinary.Staples.form(n, unit)
     end
   end
-
-  def denomination(_), do: nil
 
   # Keep a recognizable denomination even if the table still needs checking.
   def staple(%{"kcal" => e, "fat" => fat, "carbs" => c} = f)
@@ -127,8 +227,8 @@ defmodule Dispensa.Culinary.Label do
       {:cocoa, _} = form when e >= 200 and e <= 490 ->
         [form]
 
-      _ ->
-        []
+      other ->
+        Dispensa.Culinary.Staples.checked(other, f)
     end
   end
 

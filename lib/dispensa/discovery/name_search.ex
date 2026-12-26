@@ -69,6 +69,7 @@ defmodule Dispensa.Discovery.NameSearch do
               safe_product?(p),
               draft = Barcode.draft(p, code),
               draft["verdict"] != "blocked",
+              is_nil(Dispensa.Culinary.Label.issue(draft)),
               String.length(draft["name"]) in 2..90,
               String.length(draft["brand"]) <= 80,
               String.length(draft["ingredients"]) <= 3000,

@@ -2,7 +2,7 @@ defmodule Dispensa.Discovery.Client do
   @moduledoc "Fixed HTTPS sources for the catalogue. No account data or credentials leave the app."
   @index "https://spesaveg.com/api/data/products.csv"
   @sitemap "https://spesaveg.com/sitemap.xml"
-  @fields ~w(code product_name_it product_name brands product_quantity product_quantity_unit quantity serving_quantity_unit serving_size ingredients_text_it ingredients_text ingredients_analysis_tags ingredients_n unknown_ingredients_n labels_tags allergens_tags traces_tags categories_tags data_quality_errors_tags nutriments)
+  @fields ~w(code product_name_it product_name generic_name_it generic_name brands product_quantity product_quantity_unit quantity serving_quantity_unit serving_size ingredients_text_it ingredients_text ingredients_analysis_tags ingredients_n unknown_ingredients_n labels_tags allergens_tags traces_tags categories_tags data_quality_errors_tags nutriments)
   def index_url, do: @index
 
   def sitemap_url, do: @sitemap

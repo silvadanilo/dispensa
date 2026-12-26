@@ -29,6 +29,7 @@ defmodule Dispensa.Discovery.PublicProduct do
     item =
       row
       |> Map.take(@fields)
+      |> Label.put_sales_name(row["sales_name"])
       |> Map.merge(Dispensa.Nutrients.personal(row))
       |> Map.merge(%{
         "id" => id,
@@ -86,7 +87,8 @@ defmodule Dispensa.Discovery.PublicProduct do
                 Barcode.blocked_name?(item) or
                 animal_allergen?(text(row["allergens"])),
             ingredients:
-              (simple and not Label.single_count?(row)) or
+              (row["sales_name"] != nil and not is_binary(row["sales_name"])) or
+                (simple and not Label.single_count?(row)) or
                 (not is_nil(row["ingredients"]) and not is_binary(row["ingredients"])) or
                 (not is_nil(row["allergens"]) and not is_binary(row["allergens"])) or
                 row["ingredients_checked"] == false or Screen.incomplete_ingredients?(ingredients) or
@@ -102,6 +104,12 @@ defmodule Dispensa.Discovery.PublicProduct do
             pack: not (is_nil(item["pack"]) or (is_number(item["pack"]) and item["pack"] > 0))
           ],
           do: reason
+
+    issues =
+      case Label.issue(item) do
+        nil -> issues
+        reason -> Enum.uniq([reason | issues])
+      end
 
     if issues == [] do
       MenuForms.decision(item)

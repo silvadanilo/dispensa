@@ -33,7 +33,10 @@ defmodule RecoverRetail do
         result =
           if Enum.uniq_by(
                rows,
-               &Map.take(&1, Map.keys(@fields) ++ ~w(nome base ingredienti url limiti))
+               &Map.take(
+                 &1,
+                 Map.keys(@fields) ++ ~w(nome denominazione base ingredienti allergeni url limiti)
+               )
              )
              |> length() == 1 do
             read(hd(rows))
@@ -123,6 +126,7 @@ defmodule RecoverRetail do
               )
         })
 
+      f = Dispensa.Culinary.Label.put_sales_name(f, row["denominazione"])
       f = if claim, do: Map.put(f, "vegan_claim", "scheda Carrefour"), else: f
       f = if drained, do: Map.put(f, "weight_basis", "drained"), else: f
 

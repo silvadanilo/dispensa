@@ -25,6 +25,7 @@ defmodule Dispensa.Discovery.Added do
     {verdict, _} = Barcode.classify(food["ingredients"])
     same_list? = food["ingredients"] in ["", String.trim(draft["ingredients"] || "")]
 
+    food = Map.merge(food, Map.take(draft, ["sales_name", "sales_name_conflict"]))
     simple = Label.staple(food)
 
     from_page =
@@ -36,7 +37,7 @@ defmodule Dispensa.Discovery.Added do
       opts[:owner] != true ->
         {:personal, "Nel catalogo aggiunge solo il proprietario."}
 
-      verdict == "blocked" or Barcode.blocked?(food["name"]) or
+      Label.issue(food) != nil or verdict == "blocked" or Barcode.blocked?(food["name"]) or
           (same_list? and draft["verdict"] == "blocked") ->
         {:personal, "Nel catalogo entrano solo prodotti vegani."}
 
