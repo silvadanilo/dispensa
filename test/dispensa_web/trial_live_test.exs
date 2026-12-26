@@ -251,6 +251,15 @@ defmodule DispensaWeb.TrialLiveTest do
     assert has_element?(view, ".figures div", "40")
     assert has_element?(view, ".hero-text", "Il tempo è quello che hai segnato tu")
 
+    # The same from «Altro», which closes after it; then taken back.
+    before = Kitchens.meal(body(scope), today, "lunch")["items"]
+    view |> element(".tools button", "Altro") |> render_click()
+    view |> element("#altro button", "Come l’altra volta") |> render_click()
+    refute has_element?(view, "#altro")
+    assert Kitchens.meal(body(scope), today, "lunch")["items"] == Kitchens.plate("lunch")
+    view |> element("button[phx-click=undo]") |> render_click()
+    assert Kitchens.meal(body(scope), today, "lunch")["items"] == before
+
     view |> element(".chips button[phx-value-name=recipe]") |> render_click()
     assert has_element?(view, "#ricetta .trial-last", "ieri")
     assert has_element?(view, "#ricetta .trial-last", "60 g invece di 85 g")
