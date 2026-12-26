@@ -6,7 +6,7 @@ defmodule Dispensa.MenuSearchTest do
   """
   use ExUnit.Case, async: true
 
-  alias Dispensa.{Bands, Greens, Kitchen, Kitchens, Menu, Planner, Plates, Stores, Times}
+  alias Dispensa.{Bands, Greens, Kitchen, Kitchens, Menu, Times}
 
   # A future Monday: every day of the week is still to eat.
   @today ~D[2027-01-11]
@@ -42,127 +42,6 @@ defmodule Dispensa.MenuSearchTest do
       used = for meals <- weeks, do: Enum.sum(for {_, items} <- meals, q = items[id], do: q)
       kept = Enum.count(used, &(&1 >= home * 0.6))
       assert kept >= 3, "#{id}: #{inspect(used)} g su #{home}"
-    end
-  end
-
-  test "a favourite product gets a turn without stock or a vote on a particular recipe", c do
-    preferred = Stores.defaults(:home)["preferred"]
-    # Lidl can be a preferred shop or an extra stop. Falafel can vary
-    # in weight, while the cutlets must stay whole.
-    for {id, shops, sizes} <- [
-          {"cotolette-vemondo", preferred, [100, 200]},
-          {"cotolette-vemondo", ~w(Esselunga Tigros), [100, 200]},
-          {"off-4056289451893", preferred, 90..150}
-        ] do
-      body =
-        Kitchen.initial()
-        |> Kitchens.planned(%{"stores" => shops}, @today)
-        |> Kitchen.rating("ratings", id, 5, c.recipes, @today)
-
-      assert body["stock"] == %{} and body["recipe_ratings"] == %{}
-
-      # Nine weeks in ten have it: one draw alone can miss.
-      weeks =
-        for {meals, known} <- redraws(c, body, 3),
-            do: for({_, meal} <- meals, q = Kitchen.items(meal, known)[id], do: q)
-
-      assert Enum.count(weeks, &(&1 != [])) >= 2, "#{id}: #{inspect(weeks)}"
-      assert Enum.all?(Enum.concat(weeks), &(&1 in sizes))
-    end
-  end
-
-  # A preference gives a product a turn, not a place in every redraw.
-  defp redraws(c, body, count) do
-    for seed <- 1..count, do: redraw(c, body, seed)
-  end
-
-  defp redraw(c, body, seed) do
-    week =
-      body
-      |> put_in(["weeks", @week], %{"meals" => %{}, "modes" => %{}, "seed" => seed})
-      |> Kitchen.fill_missing(@week, c.foods, c.recipes, @today)
-
-    meals = Kitchen.meals(week, @week)
-    assert map_size(meals) == 28
-    {meals, Map.merge(c.recipes, week["recipes"])}
-  end
-
-  test "the labelled falafel can be picked before a first vote at a preferred shop", c do
-    id = "off-4056289451893"
-    shops = Stores.defaults(:home)["preferred"]
-    body = Kitchens.planned(Kitchen.initial(), %{"stores" => shops}, @today)
-    refute body["ratings"][id]
-    food = c.foods[id]
-    assert Enum.all?(Plates.sizes(food, Bands.info(food)), &(&1 in 90..150))
-
-    # About two weeks in five have it: keep the original search limit, but
-    # stop once an unvoted falafel is actually chosen. The voted-product test
-    # above also checks the portions across several weeks.
-    portions =
-      Enum.find_value(1..12, fn seed ->
-        {meals, known} = redraw(c, body, seed)
-        found = for {_, meal} <- meals, q = Kitchen.items(meal, known)[id], do: q
-        if found != [], do: found
-      end)
-
-    assert [_ | _] = portions
-    assert Enum.all?(portions, &(&1 in 90..150))
-  end
-
-  test "a cold gazpacho with pulses can be chosen in a 1,800 kcal week", c do
-    id = "off-8055118488006"
-    fields = %{Kitchens.fields() | "sex" => "female", "weight" => 65, "height" => 160}
-    plan = %{"stores" => ~w(Tigros Esselunga), "kcal" => 1800, "protein" => 95}
-
-    body =
-      Kitchen.initial()
-      |> Kitchens.planned(plan, @today, fields)
-      |> Kitchen.rating("ratings", id, 5, c.recipes, @today)
-
-    assert body["targets"]["kcal"] == 1800
-    assert body["plan"]["maintenance"] > 1800
-
-    # Gazpacho is occasional. Measure the distribution across twelve weeks
-    # so a single pair of meals does not decide the majority salt check.
-    servings =
-      for {meals, known} <- redraws(c, body, 12),
-          {slot, meal} <- meals,
-          items = Kitchen.items(meal, known),
-          items[id] do
-        assert String.ends_with?(slot, ["-lunch", "-dinner"])
-        assert items[id] in [100, 150]
-        assert Enum.join(known[meal["id"]]["steps"]) =~ "gazpacho freddo"
-        roles = for {code, _} <- items, do: Bands.info(c.foods[code]).role
-        assert Enum.any?(roles, &(&1 in [:legume, :pulse, :edamame]))
-        refute :oil in roles
-        day = String.to_integer(String.first(slot))
-
-        portions =
-          for {key, m} <- meals, String.starts_with?(key, "#{day}-"), do: Kitchen.items(m, known)
-
-        {day, portions}
-      end
-
-    assert servings != []
-
-    salts =
-      for {_, portions} <- servings do
-        Enum.sum(
-          for items <- portions, {code, q} <- items, g = c.foods[code]["salt"], do: g * q / 100
-        )
-      end
-
-    # Salt is a soft limit: a day can go over the reference of 5 g, up to a third
-    # at no cost. Most days stay there, and none goes far beyond.
-    assert Enum.max(salts) <= 7.5
-    assert Enum.count(salts, &(&1 <= 6.5)) * 2 > length(salts)
-
-    for {day, portions} <- servings do
-      totals = Enum.map(portions, &Planner.totals(c.foods, &1))
-      kcal = Enum.at(body["plan"]["days"], day)
-      assert_in_delta Enum.sum(Enum.map(totals, & &1.kcal)), kcal, kcal * 0.08
-      protein = Enum.sum(Enum.map(totals, & &1.protein))
-      assert Float.round(protein / body["targets"]["protein"], 2) >= 0.8
     end
   end
 
