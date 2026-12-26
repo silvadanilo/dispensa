@@ -217,6 +217,30 @@ defmodule Dispensa.SubstitutionsTest do
            ]
   end
 
+  test "a saved swap proposed again shows the proof of today, on the meal too" do
+    {id, recipe, stock} = saved_swap()
+
+    other =
+      Corpus.build(%{
+        "version" => "later",
+        "sources" => [
+          %{
+            "id" => "ext:b",
+            "revision" => 1,
+            "taste" => "savoury",
+            "ingredients" => [@smoked, "pasta di legumi"],
+            "blended" => [@smoked]
+          }
+        ]
+      })
+
+    again = Map.new(pantry(stock, %{"recipes" => %{id => recipe}}, %{corpus: other}))[id]
+    assert [%{"sources" => ["ext:b"], "version" => "later"}] = again["proof"]
+
+    meal = Kitchen.planned_meal(again, %{id: id, items: again["items"]}, true)
+    assert meal["proof"] == again["proof"]
+  end
+
   test "a swap proven in a dish stays written with the meal" do
     foods = Kitchen.catalog("catalog")
     recipes = Kitchen.catalog("recipes")

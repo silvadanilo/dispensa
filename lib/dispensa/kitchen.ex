@@ -1009,6 +1009,7 @@ defmodule Dispensa.Kitchen do
         do: %{"id" => serving.id},
         else: %{"id" => serving.id, "items" => serving.items}
 
+    meal = Map.merge(meal, Map.take(recipe, ["proof"]))
     override = recipe["pantry"]
 
     if stock_only && is_map(override) && map_size(override) > 0,

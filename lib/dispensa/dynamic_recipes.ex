@@ -134,7 +134,8 @@ defmodule Dispensa.DynamicRecipes do
 
         # Saved before the recipes said which tools and how much work they need.
         saved ->
-          {id, template |> Templates.details() |> Map.merge(proof) |> Map.merge(saved)}
+          # The proof is the one found now, not the one saved with the recipe.
+          {id, template |> Templates.details() |> Map.merge(saved) |> Map.merge(proof)}
       end
     end
   end
