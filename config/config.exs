@@ -49,6 +49,8 @@ config :logger, level: :info
 if config_env() == :test do
   # Tests check the rules of a menu, not how good it is.
   config :dispensa, Dispensa.Menu, steps: 600
+  # The tests bring their own real recipes: synthetic ones.
+  config :dispensa, :cookbook, Path.expand("../test/support/cookbook.json", __DIR__)
   # Every test has its own database transaction.
   config :dispensa, Dispensa.Discovery, cache: false
   # Keep PBKDF2 fast in tests while preserving 600,000 iterations in dev/prod.

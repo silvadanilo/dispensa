@@ -1,0 +1,165 @@
+defmodule DispensaWeb.CookbookLiveTest do
+  use ExUnit.Case, async: true
+  import Phoenix.ConnTest
+  import Phoenix.LiveViewTest
+  alias Dispensa.{Cookbook, Invention, Kitchen, Kitchens}
+  @endpoint DispensaWeb.Endpoint
+
+  @chickpeas "off-8001120910035"
+  @stock %{"pasta" => 500, @chickpeas => 480, "avena" => 500, "soia" => 1000, "banana" => 300}
+
+  setup do
+    c = Kitchens.isolated_live()
+    Kitchens.ready(c.scope, &(&1 |> Kitchens.with_menu() |> Map.put("stock", @stock)))
+    Map.put(c, :day, Date.add(c.today, 1))
+  end
+
+  defp body(c), do: Kitchen.load(c.scope).body
+
+  defp change(c, change) do
+    doc = Kitchen.load(c.scope)
+    {:ok, doc} = Kitchen.save(doc, change.(doc.body))
+    doc
+  end
+
+  defp page(c, query \\ "") do
+    {:ok, view, _} = live(c.conn, "/ricette" <> query)
+    view
+  end
+
+  defp open(view, id),
+    do: view |> element("button.recipe[phx-value-id='#{id}']") |> render_click()
+
+  defp dinner(c), do: page(c, "?giorno=#{c.day}&pasto=cena")
+
+  test "the list starts from what is at home, and can be searched", c do
+    view = page(c)
+    assert has_element?(view, "#ricette-0 button", "Pasta e ceci")
+    assert has_element?(view, "#ricette-1 button", "Manca: carote")
+    assert has_element?(view, "#ricette-1 button", "altri 2 ingredienti da controllare sul sito")
+    refute has_element?(view, "button.recipe", "Cous cous ricco")
+
+    # A title is only text.
+    html = view |> form("#cerca-ricetta", query: "lenticchie") |> render_change()
+    assert html =~ "&lt;script&gt;alert(1)&lt;/script&gt; Riso &amp; lenticchie"
+
+    view |> form("#cerca-ricetta", query: "melanzane") |> render_change()
+    assert has_element?(view, "#ricette-3 button", "Cous cous ricco")
+    view |> form("#cerca-ricetta", query: "niente di niente") |> render_change()
+    assert has_element?(view, "[role=status]", "Nessuna ricetta con «niente di niente»")
+    view |> element("button.search-clear") |> render_click()
+
+    view |> element("button[phx-value-name=colazione]") |> render_click()
+    assert has_element?(view, "#ricette-0 button", "Porridge alla banana")
+  end
+
+  test "an empty kitchen is told where to start", c do
+    change(c, &Map.put(&1, "stock", %{}))
+    assert has_element?(page(c), "a.secondary[href='/casa']", "Segna quello che hai in casa")
+  end
+
+  test "the pantry and the dishes of a meal lead here", c do
+    {:ok, pantry, _} = live(c.conn, "/casa")
+    assert has_element?(pantry, "a[href='/ricette']", "Ricette vere")
+    {:ok, today, _} = live(c.conn, "/?giorno=#{c.day}&pasto=cena")
+    render_click(today, "sheet", %{"name" => "ideas"})
+    assert has_element?(today, "a[href='/ricette?giorno=#{c.day}&pasto=cena']")
+  end
+
+  test "a recipe with its doses goes in a meal, and keeps the link there", c do
+    view = dinner(c)
+    open(view, "pasta-ceci-carote")
+
+    link = "a[href='https://ricette.example/pasta-ceci-carote'][rel='noopener noreferrer']"
+    assert has_element?(view, "#ricetta #{link}[target=_blank]", "Apri la ricetta su")
+    assert has_element?(view, "#ricetta .ingredients li", "da comprare")
+    assert has_element?(view, "#ricetta .figures", "obiettivo")
+    assert has_element?(view, "#quando option[value='#{c.day}'][selected]")
+
+    # Lunch is another goal, and the button says where it goes.
+    view |> form("#quando", day: c.day, slot: "lunch") |> render_change()
+    assert has_element?(view, "button[phx-click=choose]", "Mettila a pranzo")
+    view |> form("#quando", day: c.day, slot: "dinner") |> render_change()
+
+    view |> element("button[phx-click=choose]", "Mettila a cena") |> render_click()
+    {path, flash} = assert_redirect(view)
+    assert path == "/?giorno=#{c.day}&pasto=cena"
+    assert flash["info"] =~ "Cena: Pasta, ceci e carote. Quello che manca è in Spesa."
+
+    meal = Kitchens.meal(body(c), c.day, "dinner")
+    assert Cookbook.real?(body(c)["recipes"][meal["id"]])
+
+    {:ok, today, _} = live(c.conn, path)
+    assert has_element?(today, ".original #{link}", "ricette.example")
+    assert has_element?(today, ".figures", "minuti almeno")
+    render_click(today, "sheet", %{"name" => "recipe"})
+    assert has_element?(today, "#ricetta .original #{link}")
+    assert has_element?(today, "#ricetta", "Ricetta di ricette.example, con le dosi di Dispensa.")
+
+    # Now it is the choice of the person: another one does not take its place.
+    view = dinner(c)
+    open(view, "pasta-ceci")
+    assert has_element?(view, "#ricetta .caution", "Questo pasto è fissato")
+    render_click(view, "choose", %{})
+    assert Kitchens.meal(body(c), c.day, "dinner") == meal
+  end
+
+  test "without doses there is the link and nothing to choose", c do
+    view = page(c)
+    view |> form("#cerca-ricetta", query: "pizza") |> render_change()
+    html = open(view, "pizza-verdure")
+    assert html =~ "non so proporre dosi"
+    assert has_element?(view, "#ricetta a[href='https://ricette.example/pizza-verdure']")
+    refute has_element?(view, "button[phx-click=choose]")
+    before = body(c)
+    render_click(view, "choose", %{})
+    render_click(view, "save", %{})
+    assert body(c) == before
+  end
+
+  test "another device came first: nothing is written until the person looks again", c do
+    view = dinner(c)
+    open(view, "pasta-ceci")
+    before = Kitchens.meal(body(c), c.day, "dinner")
+    change(c, &put_in(&1, ["stock", "pasta"], 60))
+
+    assert view |> element("button[phx-click=choose]") |> render_click() =~
+             "Nel frattempo è cambiato qualcosa"
+
+    assert Kitchens.meal(body(c), c.day, "dinner") == before
+    view |> element("button[phx-click=choose]") |> render_click()
+    assert Kitchens.meal(body(c), c.day, "dinner")["items"]["pasta"] <= 60
+  end
+
+  test "a meal already logged is refused", c do
+    key = Kitchen.key({Date.day_of_week(c.day) - 1, "dinner"})
+    change(c, &put_in(&1, ["weeks", Kitchen.week_id(c.day), "meals", key, "done"], true))
+    view = dinner(c)
+    open(view, "pasta-ceci")
+    assert has_element?(view, "#ricetta .caution", "Questo pasto è già segnato.")
+    refute has_element?(view, "button[phx-click=choose]")
+    before = body(c)
+    assert render_click(view, "choose", %{}) =~ "Questo pasto è già segnato."
+    assert body(c) == before
+  end
+
+  test "a recipe can be saved for later and taken away", c do
+    view = dinner(c)
+    open(view, "pasta-ceci")
+    view |> element("button[phx-click=save]", "Salva per dopo") |> render_click()
+    assert [%{"name" => "Pasta e ceci"}] = Invention.saved_dishes(body(c))
+    view |> element("button[phx-click=save]", "Salvata per dopo") |> render_click()
+    assert Invention.saved(body(c)) == %{}
+  end
+
+  test "an address or an event with odd values changes nothing", c do
+    view = page(c, "?giorno=1999-01-01&pasto=boh")
+    render_click(view, "open", %{"id" => "nessuna"})
+    refute has_element?(view, "#ricetta")
+    open(view, "pasta-ceci")
+    render_click(view, "place", %{"day" => "2999-01-01", "slot" => "dinner"})
+    render_click(view, "place", %{"day" => to_string(c.day), "slot" => "snack"})
+    render_click(view, "group", %{"name" => "boh"})
+    assert has_element?(view, "#ricetta")
+  end
+end

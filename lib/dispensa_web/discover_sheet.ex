@@ -16,10 +16,22 @@ defmodule DispensaWeb.DiscoverSheet do
   import Phoenix.LiveView, only: [cancel_async: 2, connected?: 1, start_async: 3]
   import DispensaWeb.Display
   import DispensaWeb.Parts
-  import DispensaWeb.MealParts, only: [cooking_notes: 1]
+  import DispensaWeb.MealParts, only: [at_least?: 1, cooking_notes: 1, original: 1]
   import DispensaWeb.ToolParts, only: [tool_question: 1]
 
-  alias Dispensa.{Bands, Discover, Invention, Kitchen, Pieces, Planner, Stores, Times, Tools}
+  alias Dispensa.{
+    Bands,
+    Cookbook,
+    Discover,
+    Invention,
+    Kitchen,
+    Pieces,
+    Planner,
+    Stores,
+    Times,
+    Tools
+  }
+
   alias Dispensa.Trials
   alias DispensaWeb.{Board, TasteParts, ToolParts, TrialParts}
   alias Phoenix.LiveView.JS
@@ -461,7 +473,10 @@ defmodule DispensaWeb.DiscoverSheet do
       <div class="figures">
         <div><span class="big">{n(@dish.totals.kcal)}</span><small>kcal</small></div>
         <div><span class="big">{n(@dish.totals.protein)} g</span><small>proteine</small></div>
-        <div><span class="big">{minutes(@dish.minutes)}</span><small>minuti</small></div>
+        <div :if={@dish.minutes || !Cookbook.real?(@dish.recipe)}>
+          <span class="big">{minutes(@dish.minutes)}</span>
+          <small>{if at_least?(@dish), do: "minuti almeno", else: "minuti"}</small>
+        </div>
       </div>
       <p :if={text = time_line(@dish)}>{text}</p>
       <p :if={@dish.last && TrialParts.sentence(@dish.last) != ""}>
@@ -497,6 +512,7 @@ defmodule DispensaWeb.DiscoverSheet do
         </p>
       </div>
       <.cooking_notes pieces={@dish.pieces} />
+      <.original recipe={@dish.recipe} />
       <details
         :if={@dish.recipe["steps"] not in [nil, []]}
         phx-mounted={JS.ignore_attributes("open")}

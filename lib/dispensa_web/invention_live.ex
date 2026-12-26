@@ -10,7 +10,9 @@ defmodule DispensaWeb.InventionLive do
 
   import DispensaWeb.Display
   import DispensaWeb.Parts
-  import DispensaWeb.MealParts, only: [home_switch: 1, time_text: 1, cooking_notes: 1]
+
+  import DispensaWeb.MealParts,
+    only: [home_switch: 1, time_text: 1, cooking_notes: 1, original: 1]
 
   alias Dispensa.{
     AiAccess,
@@ -469,7 +471,10 @@ defmodule DispensaWeb.InventionLive do
       <div class="figures">
         <div><span class="big">{n(@totals.kcal)}</span><small>kcal</small></div>
         <div><span class="big">{n(@totals.protein)} g</span><small>proteine</small></div>
-        <div><span class="big">{minutes(@dish["minutes"])}</span><small>minuti</small></div>
+        <div :if={@dish["minutes"] || !@dish["link"]}>
+          <span class="big">{minutes(@dish["minutes"])}</span>
+          <small>{if @dish["at_least"], do: "minuti almeno", else: "minuti"}</small>
+        </div>
       </div>
       <p :if={@dish["why"] not in [nil, ""]}>{@dish["why"]}</p>
       <ul class="ingredients">
@@ -489,6 +494,7 @@ defmodule DispensaWeb.InventionLive do
           else: leftover_advice()}
       </p>
       <.cooking_notes pieces={@pieces} />
+      <.original recipe={@dish} />
       <details>
         <summary>Come si fa</summary>
         <p :if={@dish["seasoning"] != []}>

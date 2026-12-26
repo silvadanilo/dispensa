@@ -154,3 +154,11 @@ button.hero-plate:active{transform:scale(.97)}
   .band{height:108px}
   .act{bottom:0}
 }
+
+/* the real recipes of the sites */
+.recipe .text>small{display:block;overflow:visible}
+.recipe .text>.buy{color:var(--ink);font-weight:600}
+.recipe>.icon{flex:none}
+.ingredients.real em{margin-left:8px;font-style:normal;font-size:14px;font-weight:600;white-space:nowrap}
+.ingredients.real small{display:block;color:var(--muted);line-height:1.3;overflow-wrap:anywhere}
+.original a{overflow-wrap:anywhere}

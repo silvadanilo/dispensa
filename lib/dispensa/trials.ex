@@ -15,7 +15,7 @@ defmodule Dispensa.Trials do
 
   No answer excludes a dish: that is what the votes are for.
   """
-  alias Dispensa.{Bands, Extras, Habits, Ideas, Invention, Kitchen, Rules}
+  alias Dispensa.{Bands, Cookbook, Extras, Habits, Ideas, Invention, Kitchen, Rules}
 
   @keep 200
   @text 200
@@ -388,10 +388,12 @@ defmodule Dispensa.Trials do
   @doc """
   Who wrote a dish: `:book`, the recipes and the ideas written for the app; `:app`,
   a technique of the app with the products of the moment; `:ai`, invented by the
-  assistant; `:own`, put together by the person.
+  assistant; `:own`, put together by the person; `:site`, a real recipe of a site with the
+  doses of the app.
   """
   def origin(recipe) do
     cond do
+      Cookbook.real?(recipe) -> :site
       Invention.invented?(recipe) -> :ai
       recipe["mode"] == "manual" -> :own
       is_nil(recipe["template"]) -> :book

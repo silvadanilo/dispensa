@@ -3,13 +3,18 @@ defmodule DispensaWeb.MealParts do
   use Phoenix.Component
   import DispensaWeb.Display, only: [dayname: 1, said: 2]
   import DispensaWeb.Parts
-  alias Dispensa.Times
+  alias Dispensa.{Cookbook, Times}
 
   def meal_text(%{state: :out}), do: "Mangi fuori"
   def meal_text(%{state: :skip}), do: "Non lo fai"
   def meal_text(%{state: :empty}), do: "Da scegliere"
   def meal_text(%{state: :free, name: name}), do: "Al suo posto: #{name || "altro"}"
   def meal_text(%{name: name}), do: name
+
+  @doc "Whether the minutes of a meal are only the least it takes, as for a real recipe."
+  def at_least?(%{ready: true}), do: false
+  def at_least?(%{recipe: %{} = recipe}), do: Cookbook.at_least?(recipe)
+  def at_least?(_), do: false
 
   def time_text("free"), do: "Ho tempo"
   def time_text("out"), do: "Mangio fuori"
@@ -28,6 +33,18 @@ defmodule DispensaWeb.MealParts do
     >
       <b>{piece.food["name"]}:</b> {piece.food["label_instructions"] ||
         "Da cuocere prima del consumo."}
+    </p>
+    """
+  end
+
+  attr :recipe, :map, required: true, doc: "a recipe, or a saved dish with its link"
+
+  @doc "The page of the site that a real recipe comes from."
+  def original(assigns) do
+    ~H"""
+    <p :if={match?("https://" <> _, @recipe["link"])} class="original">
+      Ricetta originale:
+      <a href={@recipe["link"]} target="_blank" rel="noopener noreferrer">{@recipe["site"]}</a>
     </p>
     """
   end

@@ -41,7 +41,10 @@
           <div>
             <span class="big">{n(@current.totals.protein)} g</span><small>proteine</small>
           </div>
-          <div><span class="big">{minutes(@current.minutes)}</span><small>minuti</small></div>
+          <div :if={@current.minutes || !Cookbook.real?(@current.recipe)}>
+            <span class="big">{minutes(@current.minutes)}</span>
+            <small>{if at_least?(@current), do: "minuti almeno", else: "minuti"}</small>
+          </div>
         </div>
         <p :if={stated = @current.recipe["stated"]} class="whole-day">
           Il tempo è quello che hai segnato tu. La ricetta dice {minutes(stated)} minuti.
@@ -226,6 +229,7 @@
 
       <div :if={@current.state == :planned} class="why">
         <button type="button" phx-click="sheet" phx-value-name="recipe">{@current.name}</button>
+        <.original recipe={@current.recipe} />
         <p>{Enum.join(reasons(assigns), " ")}</p>
         <p :if={@tried.last && TrialParts.sentence(@tried.last) != ""}>
           <b>L’altra volta:</b> {TrialParts.sentence(@tried.last)}
@@ -404,6 +408,7 @@
       late={@current.after_dinner}
       discover={Date.compare(@date, @today) != :lt}
       found={@found}
+      recipes={real_recipes(assigns)}
     >
       <:proposal :if={@found}>
         <DiscoverSheet.proposal
@@ -558,6 +563,7 @@
           </a>
         </span>
       </p>
+      <.original recipe={@current.recipe} />
       <ol :if={@current.recipe["steps"] not in [nil, []]} class="steps">
         <li :for={step <- @current.recipe["steps"]}>{step}</li>
       </ol>

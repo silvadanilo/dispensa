@@ -8,7 +8,7 @@ defmodule DispensaWeb.DishSheet do
   import DispensaWeb.Parts
   import DispensaWeb.MealParts, only: [home_switch: 1]
   import DispensaWeb.DiscoverSheet, only: [intents: 1]
-  alias Dispensa.{Bands, Ideas, Offers, Pieces, Planner, Times, Trials}
+  alias Dispensa.{Bands, Cookbook, Ideas, Offers, Pieces, Planner, Times, Trials}
   alias DispensaWeb.TrialParts
 
   @first %{saved: 3, home: 6, longer: 3, shop: 6, book: 6}
@@ -71,6 +71,7 @@ defmodule DispensaWeb.DishSheet do
   attr :barred, :any, default: nil, doc: "from Dispensa.Offers.barred/3"
   attr :late, :boolean, default: false, doc: "a snack for after dinner"
   attr :discover, :boolean, default: true, doc: "whether the meal is still to come"
+  attr :recipes, :string, default: nil, doc: "where the real recipes for this meal are"
   attr :found, :map, default: nil, doc: "a proposal on the page, instead of the lists"
   slot :proposal
 
@@ -185,6 +186,9 @@ defmodule DispensaWeb.DishSheet do
           </button>
         </section>
       </div>
+      <.link :if={!@found and @recipes} navigate={@recipes} class="secondary wide">
+        Ricette vere, dai siti di cucina
+      </.link>
     </.sheet>
     """
   end
@@ -212,6 +216,7 @@ defmodule DispensaWeb.DishSheet do
         limit && row.hands > limit -> "#{minutes(row.minutes)} min e ne hai #{limit}"
         row.stated -> "#{minutes(row.minutes)} min come l’altra volta"
         row.easy -> "#{minutes(row.minutes)} min, quasi tutti di cottura"
+        Cookbook.at_least?(row.recipe) -> "almeno #{minutes(row.minutes)} min"
         true -> "#{minutes(row.minutes)} min"
       end
 
