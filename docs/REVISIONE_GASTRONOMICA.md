@@ -19,7 +19,34 @@ Nel [CSV](catalogo-da-rivedere.csv) la colonna E contiene i controlli falliti, c
 | `unsound` | La scheda non supera il controllo finale sulla forma |
 | `existing`, `classified` | Un percorso di classificazione è terminato. Restano da verificare idoneità effettiva e pasto |
 
-## Risultati del 26 dicembre 2026
+## Seconda revisione del 26 dicembre 2026
+
+Il confronto parte da \`0a1da9d\` e comprende i cambiamenti di \`origin/master\` alla revisione \`e6f3216\`. Le schede sono le stesse. Abbiamo usato il confronto con prodotti simili per selezionare le famiglie da rivedere, verificando poi le evidenze di ciascuna forma.
+
+| Schede | Totale | Con pasto prima | Con pasto dopo | Recuperate |
+| --- | ---: | ---: | ---: | ---: |
+| Lotto OFF valutato | 4.839 | 4.580 | 4.613 | 33 |
+| Altri prodotti inclusi quelli di Carrefour | 16.232 | 14.228 | 14.339 | 111 |
+| Catalogo completo | 21.071 | 18.808 | 18.952 | 144 |
+| Sottoinsieme con supermercato | 8.382 | 8.110 | 8.139 | 29 |
+
+Delle 2.263 esclusioni iniziali ne sono state risolte 144 (6,36%). Tra le 272 con supermercato i recuperi sono 29 (10,66%). Le vecchie cause erano una forma sconosciuta in 131 casi, evidenza insufficiente in 9, formato in 3 e cottura obbligatoria in 1. Per 116 era disponibile un confronto. Le altre 28 sono emerse applicando le stesse regole all’intero catalogo. Su 144 schede, 33 mantengono almeno un dato stimato, compresa l’applicazione dei valori alla porzione sgocciolata se la base nutrizionale della conserva è incerta.
+
+I condimenti conservano la denominazione nelle istruzioni e condividono la famiglia gastronomica per gli abbinamenti. Per esempio, un condimento a base di aceto di riso usa gli abbinamenti dell’aceto.
+
+Le [preparazioni salate](../lib/dispensa/culinary/savoury.ex) comprendono pizza già condita, pane da cuocere, sfoglie e ortaggi. Sono state estese anche le regole per [frutta e verdure](../lib/dispensa/culinary/produce.ex), [prodotti da forno e snack](../lib/dispensa/culinary/bakery.ex) e [bevande e condimenti](../lib/dispensa/culinary/drinks.ex). Il Saltimbocca Penny richiede il forno prima della farcitura. La scarola con categoria di surgelato passa dall’insalata cruda alla padella. La resa delle prugne con nocciolo e della frutta in succo rimane sconosciuta quando manca il peso edibile.
+
+La verifica incrementale ha conservato 18.256 prove precedenti dopo i controlli di idoneità, quantità e totali. Le altre 696 prove positive sono state generate di nuovo, inclusi tutti i recuperi e i dieci esempi iniziali. Nessuna prova positiva è andata persa. Le 48 verifiche con negozio vincolato sono riuscite, comprese quelle dei 29 recuperi con insegna e di 9 soffritti. Le prove riguardano il catalogo associato al negozio. La disponibilità in filiale resta da verificare.
+
+Rimangono 2.119 schede, 243 con un’insegna. Contando la prima causa si trovano 1.718 forme sconosciute, 213 casi di alcol, 57 pannelli ingredienti, 50 problemi nutrizionali, 32 evidenze insufficienti, 25 verifiche vegane, 18 formati, 3 blocchi manuali, 2 conferme e un controllo finale sulla forma. Con le sovrapposizioni i problemi nutrizionali sono 109.
+
+Il CSV delle priorità propone 828 confronti, di cui 114 con supermercato. Per 718 c’è almeno un riferimento privo di conflitti rilevati. Su un campione di 389 prodotti esclusi dall’indice di confronto, il primo suggerimento compatibile coincide con un ruolo noto in 297 casi e uno dei primi tre in 316. Il suggerimento resta da verificare, per esempio una pera fresca e un nettare di pera possono avere liste di ingredienti simili.
+
+Le 16 settimane simulate con quattro semi per scenario hanno prodotto 448 pasti, con 13 o 14 pranzi e cene diversi su 14. Gli scenari comprendevano Esselunga e Tigros a 2.450 e 2.100 kcal, solo Lidl a 2.450 kcal e un vincolo di 15 minuti per pasto a 2.450 kcal. Lo scarto energetico settimanale variava dallo 0,3% all’1,7%. Il giorno più distante dall’obiettivo energetico aveva uno scarto del 5,2%. Il valore proteico giornaliero minimo era il 75% dell’obiettivo nello scenario da 2.100 kcal e 130 g di proteine, seme 1. Nelle altre 15 settimane il minimo giornaliero era almeno l’85%. I prodotti distinti erano da 26 a 34 per settimana.
+
+A parità di catalogo e semi, abbiamo confrontato la selezione di `5f0ca9a` con quella che considera la [parte inutilizzata delle confezioni](MENU.md) e compensa la scelta limitata di abbinamenti dell’avocado nel suo turno stagionale. La media dei prodotti distinti scende da 31,13 a 30,13 e quella delle confezioni da 30,38 a 28,13. La varietà media passa da 13,94 a 13,88 piatti principali su 14. La giornata peggiore scende dall’87% al 75% dell’obiettivo proteico e merita attenzione. Sono osservazioni su cucine sintetiche. Le due modifiche di ranking riguardano la composizione di più pasti e lasciano invariata la prova del singolo prodotto.
+
+## Prima revisione del 26 dicembre 2026
 
 Il riferimento è il decimo riesame del branch, commit `4f516cf`. Il confronto riguarda le stesse 21.071 schede e include le ricette e i freschi di `origin/master` alla revisione `2e32e80`.
 
