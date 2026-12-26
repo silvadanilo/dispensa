@@ -105,7 +105,7 @@ Dopo ogni modifica un avviso offre per qualche secondo **Annulla**, che riporta 
 
 ## Spesa e In casa
 
-La lista parte da oggi e arriva a quattro giorni, a sette o a domenica. Un prodotto venduto in più catene si compra in un solo negozio. Toccare il cerchio lo sposta in **Nel carrello** in fondo alla lista, lasciando in evidenza ciò che manca. **Spesa fatta** porta il carrello in casa. Se un prodotto non c’è, il menu accanto mostra anche la scorta attuale **In casa** (regolabile al volo) e lo sostituisce in tutti i piatti che lo usano. Una volta alla settimana l’app può proporre uno scambio motivato, per esempio verso un prodotto con più proteine. In un piatto scritto, se cambia il tipo di alimento, lo propone solo quando una ricetta approvata mette il nuovo con gli stessi ingredienti.
+La lista parte da oggi e arriva a quattro giorni, a sette o a domenica. Un prodotto venduto in più catene si compra in un solo negozio. Toccare il cerchio lo sposta in **Nel carrello** in fondo alla lista, lasciando in evidenza ciò che manca. **Spesa fatta** porta il carrello in casa. Se un prodotto non c’è, il menu accanto mostra anche la scorta attuale **In casa** (regolabile al volo) e lo sostituisce in tutti i piatti che lo usano.
 
 **Spesa** e **Settimana** contano separatamente le confezioni e i prodotti a peso. Quando manca il formato o la resa, la lista indica la quantità utile che manca. Per esempio, se il piatto richiede 155 g di ceci sgocciolati e ne hai 32 g, la lista chiede 123 g sgocciolati, anche nel testo condiviso. Per i prodotti senza formato aggiunti in **Altro**, inserisci le quantità prima di confermare l’intero carrello, anche con **Ho già comprato tutto**. Con **Annulla** ritrovi le spunte e le quantità precedenti.
 
@@ -114,6 +114,21 @@ La lista parte da oggi e arriva a quattro giorni, a sette o a domenica. Un prodo
 **Cosa posso cucinare adesso** apre l’elenco dei piatti fatti solo con le scorte, per il prossimo pranzo o la prossima cena. In alto compaiono i prodotti da finire presto, ognuno con **Cosa ci faccio?**, e filtri rapidi per categoria o **Da finire**. Ogni campo di ricerca mostra un pulsante **×** per azzerare il filtro in un tocco.
 
 Nella scheda di un prodotto ci sono i valori, il voto e **Usa per intero**. Con la spunta, quando il prodotto entra in un piatto si finisce tutta la confezione. È spenta in partenza e non compare per prodotti personali, confezioni senza peso noto, troppo grandi o incompatibili con la dose del piatto. Per esempio, il menù usa 10 ml di salsa di soia anche se la bottiglia è da 150 ml. [Regole e limiti](docs/CUCINA_CON_LE_SCORTE.md#usa-per-intero).
+
+### Da provare
+
+In cima alla lista, al massimo una proposta a settimana. Si parte da un prodotto **abituale**: mangiato in almeno due giorni diversi delle ultime sei settimane, oppure votato «Spesso» o «Preferito» e mangiato una volta o in casa. Mai da un prodotto votato «Mai» o «Solo se serve». Se niente è davvero meglio, non compare nulla.
+
+- **Da provare al posto di…**: stesso tipo di cibo e stessa unità, conservato allo stesso modo (noto per entrambi: un surgelato non sostituisce un pronto), preparato allo stesso grado, condito se lo era l’originale, stesso gusto (zuppe e piatti pronti possono cambiare, ma una vellutata resta una vellutata) e non meno invitante. Chi mangia verdure fresche non riceve verdure pronte.
+- **Per cambiare, ogni tanto**: solo se non c’è di meglio, accanto a una verdura cotta, un legume o un sugo pronti. È un altro alimento con la stessa funzione nel piatto, pronto da scaldare, senza dire che sia un sostituto. Mai patate o altre basi.
+- **Punteggio**: i pesi della [classifica](#prodotti-e-voti), per 100 g quando le calorie sono simili (entro il 25%), altrimenti per caloria; fino a 6 punti per la quota di verdura dichiarata, fino a 3 per additivi e numero di ingredienti. Servono 8 punti e almeno un vantaggio da dire (proteine o fibre +1 g, sale −0,2 g, calorie −20). Nelle verdure le proteine pesano poco. Un cibo proteico non perde più di un quarto delle proteine; oltre 1,5 g di sale si propone solo se ne ha meno dell’originale.
+- Solo prodotti dei tuoi negozi, con valori non stimati, vegani, senza ingredienti da evitare e non votati sotto «Ogni tanto».
+
+**Provo** sostituisce il prodotto nei prossimi piatti se ci sta in tutti, altrimenti lo aggiunge alla lista. Il prodotto proposto non torna per 26 settimane, con entrambe le risposte; **Annulla** riporta tutto com’era. Se non c’è una proposta di questo tipo resta lo **scambio della settimana** sui piatti già pronti, solo quando migliora sale, fibre o proteine. In un piatto scritto, se cambia il tipo di alimento, serve una ricetta approvata con gli stessi ingredienti. Il codice è in [alternatives.ex](lib/dispensa/alternatives.ex) e [swaps.ex](lib/dispensa/swaps.ex). Sono soglie scelte da Dispensa, non una valutazione medica.
+
+### Ti manca una cosa sola
+
+Sotto la lista, con un elenco di ricette vere caricato: fino a tre ingredienti che, comprati da soli, aprono più piatti principali rispetto a quello che hai in casa, in lista e in **Altro**. Contano di più le ricette senza altri ingredienti da controllare; un condimento viene dopo un cibo vero. Il prodotto è venduto nei tuoi negozi o è sfuso; **+** lo aggiunge alla lista.
 
 ### Ricette vere
 

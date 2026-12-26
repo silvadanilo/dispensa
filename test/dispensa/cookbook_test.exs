@@ -324,4 +324,55 @@ defmodule Dispensa.CookbookTest do
     assert Cookbook.unhurried(timed)["hands"] == 25
     assert Trials.untimed(timed) == body["recipes"][id]
   end
+
+  # --------------------------------------------------------------- unlocks
+
+  @shops %{"preferred" => ["Esselunga", "Lidl", "Tigros"], "strict" => false}
+
+  defp unlocks(c, stock, more \\ %{}) do
+    body = c.body |> Map.put("stores", @shops) |> Map.merge(more)
+    Cookbook.unlocks(body, c.foods, stock, @today)
+  end
+
+  defp opened(rows), do: Map.new(rows, &{&1.name, Enum.map(&1.recipes, fn r -> r.id end)})
+
+  test "one more food opens the recipes that miss only that one", c do
+    rows = unlocks(c, %{"riso" => 500})
+
+    assert opened(rows) == %{
+             "ceci" => ["riso-ceci"],
+             "funghi" => ["risotto-funghi"],
+             "lenticchie" => ["titolo-strano"]
+           }
+
+    for row <- rows do
+      assert row.count == length(row.recipes)
+      assert Dispensa.Stores.outside?(row.food, @shops["preferred"]) == false
+    end
+  end
+
+  test "what the list buys and what is written in it is at hand", c do
+    stock = %{"riso" => 500}
+    listed = %{"list" => [%{"food" => @chickpeas, "name" => "Ceci"}]}
+    refute Map.has_key?(opened(unlocks(c, stock, listed)), "ceci")
+    refute Map.has_key?(opened(unlocks(c, Map.put(stock, @chickpeas, 100_000))), "ceci")
+  end
+
+  test "a food nobody sells in the chosen shops is left out, and so are refused recipes", c do
+    stock = %{"riso" => 500}
+    body = %{"stores" => %{"preferred" => ["Aldi"], "strict" => false}}
+
+    # Loose vegetables are sold everywhere.
+    for row <- unlocks(c, stock, body), do: assert(row.food["store"] in ["Base", "Aldi"])
+
+    avoid = %{"plan" => %{"avoid" => ["funghi"]}}
+    refute Map.has_key?(opened(unlocks(c, stock, avoid)), "funghi")
+  end
+
+  test "recipes with more to check weigh less, and three foods at most", c do
+    rows = unlocks(c, %{"pasta" => 500, @chickpeas => 480, "riso" => 500})
+    assert length(rows) <= 3
+    names = Enum.map(rows, & &1.name)
+    assert Enum.find_index(names, &(&1 == "funghi")) < Enum.find_index(names, &(&1 == "carote"))
+  end
 end

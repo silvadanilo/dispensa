@@ -76,25 +76,11 @@
       <p>Sto componendo i menù che mancano. La lista si completa tra un momento.</p>
     </div>
 
-    <section :if={@swap && row(assigns, @swap.old)} class="block colour swap" data-band="T">
-      <p><b>Lo scambio della settimana</b></p>
-      <h2>{swap_title(assigns)}</h2>
-      <p>{reason(@swap)}</p>
-      <div class="pair">
-        <button
-          type="button"
-          class="primary small"
-          phx-click="swap"
-          phx-value-answer="yes"
-          phx-disable-with="Cambio…"
-        >
-          Provo
-        </button>
-        <button type="button" class="secondary small" phx-click="swap" phx-value-answer="no">
-          No, tieni la lista
-        </button>
-      </div>
-    </section>
+    <ShopExtras.weekly
+      offer={offer(assigns)}
+      foods={@foods}
+      preferred={@body["stores"]["preferred"]}
+    />
 
     <nav :if={length(@shops) > 1} class="chips line shops" aria-label="Negozio">
       <button
@@ -275,6 +261,8 @@
         <button type="button" class="chip" phx-click="gone" phx-value-id={c.id}>È finito</button>
       </div>
     </details>
+
+    <ShopExtras.unlocks rows={@unlocks} />
 
     <details class="money">
       <summary class="pad">Prezzi e budget</summary>

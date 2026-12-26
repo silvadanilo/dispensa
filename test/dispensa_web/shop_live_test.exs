@@ -369,7 +369,8 @@ defmodule DispensaWeb.ShopLiveTest do
     refute new in options
   end
 
-  defp swap(new), do: %{old: "tofu-affumicato", new: new, kind: :new}
+  defp swap(new),
+    do: %{old: "tofu-affumicato", new: new, kind: :protein, before: 90, after: 120}
 
   test "the change of the week is looked for again when another device refuses it", %{
     scope: scope,

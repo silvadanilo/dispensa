@@ -176,8 +176,8 @@ defmodule Dispensa.Shelf do
   defp same?({category, unit}, other),
     do: other["unit"] == unit and List.last(other["off_categories"] || []) == category
 
-  # Another size of the same product, or its own card in the catalogue.
-  defp twin?(a, b) do
+  @doc "Whether two cards are the same product, such as another size of it."
+  def twin?(a, b) do
     (is_binary(a["barcode"]) and a["barcode"] == b["barcode"]) or
       (plain(a["name"]) == plain(b["name"]) and plain(a["brand"]) == plain(b["brand"]))
   end
@@ -243,8 +243,8 @@ defmodule Dispensa.Shelf do
     |> Enum.take(@best)
   end
 
-  # What the other label has better, per 100 g or ml.
-  defp gains(other, food) do
+  @doc "What the other label has better, per 100 g or ml, as `{key, difference}`."
+  def gains(other, food) do
     for {key, sign, least} <- [
           {"protein", 1, 1},
           {"fiber", 1, 1},

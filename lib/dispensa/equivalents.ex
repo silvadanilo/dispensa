@@ -139,6 +139,9 @@ defmodule Dispensa.Equivalents do
   @prompt_v1 "44cbc62ffe59e062db8ef23cab14075ba9b0b10b01f26933561b4ff99658be0e"
   def estimate(food, mode), do: profile(food)[mode]
 
+  @doc "How inviting the food looks, from the same estimate. Nil without one."
+  def appeal(food), do: profile(food)[:appeal]
+
   defp profile(food) do
     {foods, scores} = index()
     id = food["id"]
