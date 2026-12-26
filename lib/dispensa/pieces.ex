@@ -147,21 +147,28 @@ defmodule Dispensa.Pieces do
   end
 
   @doc "Products to add in a band the dish does not have yet, for a lunch or a dinner."
-  def additions(kitchen, items, band) when band in ~w(P L V B T),
+  def additions(kitchen, items, band) when band in ~w(P L V W B T),
     do: ranked(kitchen, items, %{band: band, role: nil}, nil)
 
   def additions(_, _, _), do: []
 
   @doc """
   The bands a plate could still receive. A soup or a ready meal is complete.
-  "L" stands for a second protein beside the one that is there.
+  "L" stands for a second protein beside the one that is there, "W" for a second
+  vegetable, where the first one can share the plate.
   """
   def open_bands(items, foods) do
     infos = for piece <- list(items, foods), do: piece.info
     bands = for info <- infos, do: info.band
     second = if Enum.count(bands, &(&1 == "P")) == 1, do: ["L"], else: []
 
-    if "U" in bands or "C" in bands, do: [], else: (~w(P V B T) -- bands) ++ second
+    more =
+      case Enum.filter(infos, &(&1.band == "V")) do
+        [first] -> if Plates.second_role?(first.role), do: ["W"], else: []
+        _ -> []
+      end
+
+    if "U" in bands or "C" in bands, do: [], else: (~w(P V B T) -- bands) ++ second ++ more
   end
 
   @doc "The dish with `id` replaced by another product, in the quantity that fits."
@@ -170,7 +177,7 @@ defmodule Dispensa.Pieces do
          %{} = old <- kitchen.foods[id],
          false <- is_map_key(items, new) do
       rest = Map.delete(items, id)
-      info = portion_info(kitchen, rest, Bands.info(food), false)
+      info = portion_info(kitchen, rest, Bands.info(food), {old, items[id]})
       qty = quantity(kitchen, food, info, {old, items[id]})
       Map.put(rest, new, qty)
     else
@@ -184,19 +191,35 @@ defmodule Dispensa.Pieces do
         items
 
       food ->
-        info = portion_info(kitchen, items, Bands.info(food), true)
+        info = portion_info(kitchen, items, Bands.info(food), nil)
         Map.put_new(items, new, quantity(kitchen, food, info, nil))
     end
   end
 
   # Legumes beside another protein come in the serving of a side. So does any
   # second protein that is added, unless it joins only legumes: it leads then.
-  defp portion_info(kitchen, others, info, added?) do
+  # Of two vegetables the smaller one stays the smaller when it changes.
+  defp portion_info(kitchen, others, %{band: "V"} = info, old) do
+    largest =
+      for {id, qty} <- others,
+          food = kitchen.foods[id],
+          is_number(qty) and Bands.info(food).band == "V",
+          reduce: nil,
+          do: (most -> max(most || 0, qty))
+
+    second? =
+      largest != nil and Plates.second_role?(info.role) and
+        (old == nil or (is_number(elem(old, 1)) and elem(old, 1) <= largest))
+
+    if second?, do: Map.put(info, :second, true), else: info
+  end
+
+  defp portion_info(kitchen, others, info, old) do
     proteins = proteins(kitchen, others)
 
     side? =
       info.band == "P" and proteins != [] and
-        (Plates.side_role?(info.role) or (added? and main_protein?(proteins)))
+        (Plates.side_role?(info.role) or (old == nil and main_protein?(proteins)))
 
     if side?, do: Map.put(info, :side, true), else: info
   end
@@ -216,7 +239,7 @@ defmodule Dispensa.Pieces do
     old_id = if old, do: elem(old, 0)["id"]
 
     for option <- options(context, rest, wanted, old_id) do
-      info = portion_info(kitchen, rest, option.info, old == nil)
+      info = portion_info(kitchen, rest, option.info, old)
       Map.put(option, :qty, quantity(kitchen, option.food, info, old))
     end
   end
@@ -283,12 +306,25 @@ defmodule Dispensa.Pieces do
       tastes: Rules.at(kitchen.body, kitchen[:place]),
       refused: Rules.refused_plates(kitchen.body, kitchen[:place]),
       never: never(kitchen.body, kitchen[:place]),
+      beside: beside(kitchen, others),
       rest: Map.keys(rest),
       others: for({_, info} <- others, do: info.family),
       pieces: Map.new(others, fn {_, info} -> {info.band, {info, nil}} end),
       timing: timing,
       hands_limit: limit
     })
+  end
+
+  # The vegetable that a new one has to go with. A written recipe can have two that no
+  # plate would mix: changing one of them does not add a rule.
+  defp beside(kitchen, others) do
+    with [first] <- for({_, %{band: "V"} = info} <- others, do: info),
+         before = with({_, id} <- kitchen[:change], do: kitchen.foods[id]),
+         true <- before == nil or Plates.second_of?(Bands.info(before), first, kitchen.table) do
+      first
+    else
+      _ -> nil
+    end
   end
 
   # The products of the dishes voted «Mai» for a meal like this, as in `Dispensa.Menu`.
@@ -305,10 +341,15 @@ defmodule Dispensa.Pieces do
   defp suits?(context, id, food, info) do
     pieces = Map.put(context.pieces, info.band, {info, nil})
 
-    Plates.accompaniments_fit?(pieces) and
+    Plates.accompaniments_fit?(pieces) and mixes?(context, info) and
       allowed?(context, id, food, info) and fits_time?(context, food, info) and
       not Enum.any?(pairs(context, info), &(&1 <= -2))
   end
+
+  defp mixes?(%{beside: %{} = first, table: table}, %{band: "V"} = info),
+    do: info.family != first.family and Plates.second_of?(info, first, table)
+
+  defp mixes?(_, _), do: true
 
   defp pairs(context, info),
     do: for(other <- context.others, other, do: Pairings.score(context.table, info.family, other))
@@ -317,6 +358,9 @@ defmodule Dispensa.Pieces do
   # only what plays the same part, such as a yogurt for a yogurt.
   defp same_place?(info, %{role: nil, band: "L"}),
     do: info.band == "P" and Plates.role?(info.role)
+
+  defp same_place?(info, %{role: nil, band: "W"}),
+    do: info.band == "V" and Plates.second_role?(info.role)
 
   defp same_place?(info, %{role: nil, band: band}),
     do: info.band == band and Plates.role?(info.role)

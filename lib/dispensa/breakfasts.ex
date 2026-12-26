@@ -51,12 +51,13 @@ defmodule Dispensa.Breakfasts do
     fruit: {~w(fruit fresh_fruit)a, 4},
     puree: {[:puree], 1},
     nuts: {~w(nuts cashews pistachios)a, 2},
+    crunch: {~w(nuts cashews pistachios seeds)a, 3},
     salted: {[:savory_nuts], 1},
     frisella: {[:frisella], 1},
     cream: {~w(peanut nut_spread)a, 2},
     fruit_cream: {~w(peanut nut_spread sweet_spread)a, 2},
     jam: {~w(jam compote)a, 1},
-    toast: {~w(sweet_bread rusks)a, 2},
+    toast: {~w(sweet_bread rusks bread)a, 3},
     bread: {~w(bread)a, 1},
     avocado: {[:avocado], 1},
     mini_cake: {[:mini_cake], 1},
@@ -100,9 +101,9 @@ defmodule Dispensa.Breakfasts do
     {"breakfast", "tazzina", 5, coffee: 40, toast: 65, jam: 25, nuts: 20},
     {"breakfast", "infuso", 8, infusion: 220, cookies: 45, nuts: 20},
     {"breakfast", "solubile", 4, soluble: 4, drink: 200, cookies: 45},
-    {"breakfast", "fiocchi", 15, flakes: 50, drink: 220, nuts: 15},
+    {"breakfast", "fiocchi", 15, flakes: 50, drink: 220, crunch: 15},
     {"breakfast", "crusca", 12, bran: 12, oats: 40, drink: 220, fruit: 100},
-    {"breakfast", "sciroppo", 10, syrup: 8, oats: 45, drink: 220, nuts: 15},
+    {"breakfast", "sciroppo", 10, syrup: 8, oats: 45, drink: 220, crunch: 15},
     {"breakfast", "scaglie", 5, chocolate: 12, yogurt: 180, cereal: 45},
     {"breakfast", "spremuta", 4, juice: 150, toast: 70, cream: 22},
     {"breakfast", "farina-dolce", 15, meal: 12, oats: 45, drink: 230, fruit: 100},
@@ -113,9 +114,10 @@ defmodule Dispensa.Breakfasts do
     {"snack", "frutta-croccante", 2, topping: 8, yogurt: 170, cereal: 20},
     {"snack", "gallette-fondenti", 1, choc_cakes: 25, drink: 150},
     {"breakfast", "ciotola", 3, yogurt: 200, cereal: 45, fruit: 130},
+    {"breakfast", "ciotola-semi", 3, yogurt: 200, cereal: 30, fruit: 120, crunch: 15},
     {"breakfast", "ciotola-proteica", 3, yogurt: 200, crispies: 25, cereal: 30, fruit: 120},
-    {"breakfast", "ciotola-avena", 6, yogurt: 200, oats: 45, fruit: 120, nuts: 12},
-    {"breakfast", "porridge", 10, oats: 50, drink: 230, fruit: 120, nuts: 12},
+    {"breakfast", "ciotola-avena", 6, yogurt: 200, oats: 45, fruit: 120, crunch: 12},
+    {"breakfast", "porridge", 10, oats: 50, drink: 230, fruit: 120, crunch: 12},
     {"breakfast", "porridge-cacao", 10, oats: 50, drink: 230, fruit: 120, cocoa: 5},
     {"breakfast", "porridge-crema", 10, oats: 50, drink: 230, fruit: 110, cream: 15},
     {"breakfast", "porridge-proteico", 10, oats: 45, drink: 250, powder: 20, fruit: 120},
@@ -156,6 +158,7 @@ defmodule Dispensa.Breakfasts do
   @per_pattern 10
   # The sweet of the day can wait: it counts the same after dinner.
   @after_dinner "Va bene anche come dolce dopo cena."
+  @savoury_bread ~r/oliv|pomodor|cipoll|aglio|rosmarin|pizza|focacc|grattugiat|carasau|patate/iu
   @proteins ~w(yogurt drink cereal toast bread dessert bar)a
 
   @doc "Roles that can be a piece of a breakfast or a snack."
@@ -330,6 +333,17 @@ defmodule Dispensa.Breakfasts do
                 not (name =~ ~r/preparat|pizza|mix|lievit|semol|pane/) and
                 (o.food["ingredients"] || "") =~ ~r/frumento|grano tenero/iu
             end)
+
+          # Sold among the seeds there are also crackers and snacks with some of them.
+          :crunch ->
+            Enum.filter(
+              options,
+              &(&1.role != :seeds or &1.word =~ ~r/^semi (?:di (?!sesamo)|misti)/u)
+            )
+
+          # Bread with jam or fruit is the plain one.
+          :toast ->
+            Enum.reject(options, &(&1.role == :bread and &1.food["name"] =~ @savoury_bread))
 
           _ ->
             options
@@ -773,9 +787,9 @@ defmodule Dispensa.Breakfasts do
 
   defp write("fiocchi", p),
     do:
-      {"Porridge ai cereali con #{p.nuts}",
+      {"Porridge ai cereali con #{p.crunch}",
        [
-         "Fai sobbollire i fiocchi in #{p.drink}, mescolando fino a completa cottura come da confezione. Guarnisci con #{p.nuts}."
+         "Fai sobbollire i fiocchi in #{p.drink}, mescolando fino a completa cottura come da confezione. Guarnisci con #{p.crunch}."
        ]}
 
   defp write("crusca", p),
@@ -789,9 +803,9 @@ defmodule Dispensa.Breakfasts do
 
   defp write("sciroppo", p),
     do:
-      {"Porridge dolce con #{p.nuts}",
+      {"Porridge dolce con #{p.crunch}",
        [
-         "Cuoci i fiocchi in #{p.drink}, mescolando fino ad addensare. Dolcifica con #{p.syrup} e aggiungi #{p.nuts}."
+         "Cuoci i fiocchi in #{p.drink}, mescolando fino ad addensare. Dolcifica con #{p.syrup} e aggiungi #{p.crunch}."
        ]}
 
   defp write("scaglie", p),
@@ -863,12 +877,21 @@ defmodule Dispensa.Breakfasts do
      ]}
   end
 
+  defp write("ciotola-semi", p) do
+    {"#{p.yogurt} con #{p.cereal}, #{p.fruit} e #{p.crunch}",
+     [
+       "Versa lo yogurt in una ciotola e aggiungi #{p.cereal}.",
+       PantryInstructions.fruit(p.fruit),
+       "Completa con la frutta e con #{p.crunch}."
+     ]}
+  end
+
   defp write("ciotola-avena", p) do
-    {"#{p.yogurt} con avena, #{p.fruit} e #{p.nuts}",
+    {"#{p.yogurt} con avena, #{p.fruit} e #{p.crunch}",
      [
        "Mescola lo yogurt con i fiocchi di avena e lascia riposare 5 minuti: si ammorbidiscono da soli.",
        PantryInstructions.fruit(p.fruit),
-       "Completa con la frutta e con la frutta secca spezzettata (#{p.nuts})."
+       "Completa con la frutta e con #{p.crunch}."
      ]}
   end
 
@@ -893,14 +916,14 @@ defmodule Dispensa.Breakfasts do
   end
 
   defp write("porridge" <> _, p) do
-    touch = p[:nuts] || p[:cream]
+    touch = p[:crunch] || p[:cream]
 
     {"porridge con #{p.fruit} e #{touch}",
      [
        "Scalda i fiocchi con la #{p.drink} in un pentolino, mescolando, per circa 5 minuti finché la crema si addensa.",
        PantryInstructions.fruit(p.fruit),
-       if(p[:nuts],
-         do: "Versa nella ciotola e completa con la frutta e con #{touch} a pezzetti.",
+       if(p[:crunch],
+         do: "Versa nella ciotola e completa con la frutta e con #{touch}.",
          else: "Versa nella ciotola e completa con la frutta e un cucchiaio di #{touch}."
        )
      ]}

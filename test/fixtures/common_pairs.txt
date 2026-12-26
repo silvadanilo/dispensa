@@ -1,0 +1,140 @@
+avocado + cavolo cappuccio
+avocado + cetrioli
+avocado + fagioli neri
+avocado + insalata
+avocado + mais
+avocado + peperoni
+avocado + piadina
+avocado + pomodorini
+avocado + spinaci
+broccoli + carote
+broccoli + peperoni
+broccoli + riso
+broccoli + salsa di soia
+broccoli + semi
+broccoli + tofu
+carote + cavolfiore
+carote + cavolo cappuccio
+carote + cetrioli
+carote + edamame
+carote + frutta secca
+carote + lenticchie
+carote + maionese
+carote + peperoni
+carote + piselli
+carote + riso
+carote + salsa di soia
+carote + sedano
+carote + semi
+carote + tahina
+carote + tempeh
+carote + zucchine
+cavolfiore + frutta secca
+cavolfiore + patate
+cavolo cappuccio + cetrioli
+cavolo cappuccio + edamame
+cavolo cappuccio + frutta secca
+cavolo cappuccio + insalata
+cavolo cappuccio + peperoni
+cavolo cappuccio + riso
+cavolo cappuccio + salsa di soia
+cavolo cappuccio + semi
+cavolo nero + limone
+ceci + cereali
+ceci + cetrioli
+ceci + frutta secca
+ceci + insalata
+ceci + limone
+ceci + maionese
+ceci + olive
+ceci + pomodorini
+ceci + sedano
+ceci + tahina
+cereali + cetrioli
+cereali + fagioli
+cereali + insalata
+cereali + limone
+cereali + olive
+cereali + peperoni
+cereali + pomodorini
+cereali + spinaci
+cetrioli + edamame
+cetrioli + insalata
+cetrioli + limone
+cetrioli + maionese
+cetrioli + olive
+cetrioli + pane
+cetrioli + peperoni
+cetrioli + pomodorini
+cetrioli + semi
+edamame + salsa di soia
+edamame + semi
+fagioli + lievito
+fagioli + mais
+fagioli + olive
+fagioli + pomodorini
+fagioli + sugo
+fagioli neri + mais
+fagioli neri + peperoni
+fagioli neri + sugo
+fagiolini + tofu
+frutta secca + insalata
+frutta secca + limone
+frutta secca + pasta
+frutta secca + pomodori secchi
+frutta secca + zucchine
+funghi + lievito
+funghi + pasta
+funghi + spinaci
+funghi + sugo
+grattugiato vegetale + pasta
+insalata + limone
+insalata + maionese
+insalata + olive
+insalata + pane
+insalata + piadina
+insalata + pomodorini
+insalata + tahina
+lenticchie + sugo
+lievito + pasta
+lievito + patate
+lievito + spinaci
+limone + piselli
+limone + pomodorini
+limone + zucca
+limone + zucchine
+maionese + pane
+maionese + patate
+maionese + sedano
+maionese + tofu
+mais + peperoni
+mais + pomodorini
+mais + sugo
+olive + pasta
+olive + peperoni
+olive + pomodorini
+pane + pomodorini
+pasta + piselli
+pasta + pomodori secchi
+pasta + spinaci
+pasta + tahina
+pasta + zucchine
+patate + piselli
+patate + sedano
+peperoni + pomodorini
+peperoni + riso
+peperoni + salsa di soia
+peperoni + sedano
+peperoni + sugo
+peperoni + zucchine
+piadina + pomodorini
+piadina + sugo
+pomodori secchi + pomodorini
+pomodorini + zucchine
+riso + salsa di soia
+riso + semi
+riso + tofu
+salsa di soia + tempeh
+salsa di soia + tofu
+semi + tempeh
+spinaci + sugo
