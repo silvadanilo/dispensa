@@ -11,7 +11,16 @@ struct Line: Codable {
     let height: Double
 }
 
-guard CommandLine.arguments.count == 2,
+func rotate(_ base: CGImagePropertyOrientation, _ turn: String) -> CGImagePropertyOrientation {
+    switch (base, turn) {
+    case (.up, "right"), (.left, "down"), (.down, "left"), (.right, "up"): return .right
+    case (.up, "down"), (.right, "right"), (.down, "up"), (.left, "left"): return .down
+    case (.up, "left"), (.right, "down"), (.down, "right"), (.left, "up"): return .left
+    default: return base
+    }
+}
+
+guard (2...3).contains(CommandLine.arguments.count),
       let source = CGImageSourceCreateWithURL(URL(fileURLWithPath: CommandLine.arguments[1]) as CFURL, nil),
       let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else {
     FileHandle.standardError.write(Data("Immagine non leggibile\n".utf8))
@@ -19,8 +28,9 @@ guard CommandLine.arguments.count == 2,
 }
 
 let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [String: Any]
-let orientation = (properties?[kCGImagePropertyOrientation as String] as? UInt32)
+let exif = (properties?[kCGImagePropertyOrientation as String] as? UInt32)
     .flatMap { CGImagePropertyOrientation(rawValue: $0) } ?? .up
+let orientation = CommandLine.arguments.count == 3 ? rotate(exif, CommandLine.arguments[2]) : exif
 
 let request = VNRecognizeTextRequest()
 request.recognitionLevel = .accurate

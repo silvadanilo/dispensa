@@ -179,8 +179,11 @@ defmodule Dispensa.MenuEvidence do
           e < 90 ->
         [beverage: "bibita"]
 
-      has?(tags, ~w(plant-milks oat-based-drinks soy-milks)) and e < 100 and
-          t =~ ~r/avena|mandorl|soia|soja|oat|rice/ ->
+      has?(
+        tags,
+        ~w(plant-milks oat-based-drinks soy-milks milk-substitutes plant-based-milk-alternatives almond-milks rice-milks)
+      ) and e < 100 and
+          t =~ ~r/avena|mandorl|soia|soja|oat|rice|riso|cocco|noccio/ ->
         [drink: "origine vegetale"]
 
       has?(tags, ~w(olive-oils extra-virgin-olive-oils sunflower-oils)) and e > 650 ->
@@ -309,20 +312,26 @@ defmodule Dispensa.MenuEvidence do
       has?(tags, ~w(tomato-pastes)) ->
         [tomato_paste: "concentrato di pomodoro"]
 
-      has?(tags, ~w(tomato-sauces canned-tomatoes tomato-purees)) ->
+      has?(tags, ~w(tomato-sauces canned-tomatoes tomato-purees tomatoes-and-their-products)) and
+        e < 100 and not (n =~ ~r/secc|concentrat|polvere|pizza|zupp|succo/) ->
         [sauce: "pomodoro"]
 
       has?(tags, ~w(pickles pickled-vegetables)) ->
         [pickled: "sottaceti"]
 
-      has?(tags, ~w(vegetarian-sausages vegan-patties)) and e < 320 ->
+      has?(tags, ~w(vegetarian-sausages vegan-patties meat-alternatives meat-analogues)) and
+        e < 320 and
+          not (n =~
+                   ~r/affettat|salsa|ragu|ragù|preparato|mix|spezi|polvere|bresaol|mortadell|prosciutt|salame|tofu|seitan|tempeh/) ->
         [patty: "secondo vegetale"]
 
       has?(tags, ~w(dry-pastas pastas)) and e >= 285 and e < 410 and
           not (n =~ ~r/lasagn|cannellon|noodle|precott|pront|ripiena|sfoglia|brodo|istant|mix/) ->
         [pasta: "pasta"]
 
-      has?(tags, ~w(canned-legumes canned-lentils canned-chickpeas canned-beans)) and e < 180 ->
+      (has?(tags, ~w(canned-legumes canned-lentils canned-chickpeas canned-beans)) or
+         (has?(tags, ~w(pulses legume-seeds legumes)) and not (t =~ ~r/\bolio\b/))) and
+        e < 180 and not (n =~ ~r/farin|polvere|zupp|crema|minestr|hummus|salsa/) ->
         [legume: "legumi cotti"]
 
       has?(tags, ~w(hummus houmous)) ->

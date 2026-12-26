@@ -179,6 +179,8 @@ MIX_ENV=test mix run --no-start scripts/promote_valutati.exs "$righe" "$report" 
 MIX_ENV=test mix run --no-start scripts/verify_off.exs "$prove" --valutati
 ```
 
+Nel lotto del **26 dicembre 2026** ([dettaglio e casi esclusi](docs/RIESAME_SPESAVEG.md)) sono state aggiunte **+113 schede verificate** (totale `priv/`: `16.386`): `+57` schede SpesaVeg con tabella letta e verificata visivamente su foto OFF in [spesaveg_photos.json](priv/discovery/spesaveg_photos.json), `+27` schede SpesaVeg con tabella Carrefour `qualita == "ok"` in [spesaveg_confermati.json](priv/products/spesaveg_confermati.json) (`102 → 186`), e `+29` schede in [off_recuperati.json](priv/products/off_recuperati.json) che superano integralmente `Barcode.classify == "compatible"`, assenza di allergeni animali e `MenuForms.barriers == []`. La sostituzione della tabella con una lettura verificata su foto azzera i vecchi `data_quality_errors_tags` di OFF in [archive_photos.ex](lib/dispensa/discovery/archive_photos.ex).
+
 ### Archivio consultabile
 
 In **Prodotti → Archivio** ci sono 12.563 schede di prodotti venduti in Italia, da cercare per nome, marca, ingrediente o codice. Sono riferimenti da verificare: possono avere dati incompleti o discordanti, anche sull’origine vegetale. Ogni risultato indica se il prodotto è **In catalogo**, **Tra i tuoi prodotti** o **Da completare**. Nei primi due casi si apre la scheda disponibile. Per completare una bozza e salvarla tra i propri prodotti occorrono l’unità (100 g o 100 ml) e i quattro valori di base, mentre il formato della confezione è facoltativo.

@@ -65,7 +65,11 @@ defmodule Dispensa.Discovery.ArchivePhotos do
     case tables[code] do
       %{"revision" => ^revision, "values" => values, "unit" => unit} = read ->
         table = Map.new(values, fn {key, value} -> {Map.fetch!(@fields, key), value} end)
-        {raw |> Map.put("nutriments", table) |> with_pack(read["pack"], unit), unit}
+
+        {raw
+         |> Map.put("nutriments", table)
+         |> Map.put("data_quality_errors_tags", [])
+         |> with_pack(read["pack"], unit), unit}
 
       _ ->
         {raw, nil}

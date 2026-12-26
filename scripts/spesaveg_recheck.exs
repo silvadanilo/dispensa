@@ -9,10 +9,8 @@ defmodule SpesaVegRecheck do
   @review %{
     "8003170071872" => "Verificare se 197 kcal si riferiscono alla busta di 40 g.",
     "8019730048765" => "Confrontare le 164,4 kcal dei salatini con la porzione in etichetta.",
-    "8017596120755" => "Controllare i 15 g di proteine e 36,7 g di grassi dei carciofi.",
     "8033520534511" => "Distinguere brodo pronto da granulato, 4 kcal.",
-    "8004990115760" => "Distinguere le foglie di tè dalla bevanda preparata, 1 kcal.",
-    "8032793921011" => "Olio con 99,9 g di grassi per 100 ml, controllare la base."
+    "8004990115760" => "Distinguere le foglie di tè dalla bevanda preparata, 1 kcal."
   }
 
   def run([folder, dest]) do
