@@ -277,14 +277,7 @@ defmodule Dispensa.Ideas do
 
   # The bundled catalogue is read once. A kitchen adds few products to it.
   defp families(foods) do
-    key = {__MODULE__, :families}
-    base = Kitchen.catalog("catalog")
-
-    table =
-      case :persistent_term.get(key, nil) do
-        nil -> tap(group(base), &:persistent_term.put(key, &1))
-        table -> table
-      end
+    {base, table} = Kitchen.catalog_index({__MODULE__, :families}, &group/1)
 
     # In a pantry `foods` is a small part of the catalogue, or a changed one.
     if foods === base, do: table, else: group(foods)
@@ -301,9 +294,9 @@ defmodule Dispensa.Ideas do
         info.eligible and info.family in kinds,
         is_nil(food["duplicate_of"]),
         Planner.suggestible_food?(id, food) do
-      {id, food, info}
+      {id, info}
     end
-    |> Enum.group_by(fn {_, _, info} -> info.family end)
+    |> Enum.group_by(fn {_, info} -> info.family end)
   end
 
   # The ways to fill an ingredient: itself, and what can stand in its place.
@@ -384,7 +377,8 @@ defmodule Dispensa.Ideas do
     do: get_in(kitchen, [:shelf, Map.delete(choice, "slot")]) || offered(choice, kitchen)
 
   defp offered(choice, kitchen) do
-    for {id, food, info} <- kitchen.families[kind(choice["id"])] || [],
+    for {id, info} <- kitchen.families[kind(choice["id"])] || [],
+        food = Map.fetch!(kitchen.foods, id),
         fits?(choice, food, info),
         kitchen.ratings[id] != 1,
         id not in kitchen.avoid do

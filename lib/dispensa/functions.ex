@@ -119,19 +119,14 @@ defmodule Dispensa.Functions do
   """
   def kinds(function, roles \\ nil) do
     for {{^function, family}, foods} <- table(),
-        foods = Enum.filter(foods, &wanted?(&1, roles, @like[{function, family}])),
+        foods = Enum.filter(foods, fn {_, _, role, _} -> is_nil(roles) or role in roles end),
         foods != [] do
-      {_, id} = foods |> Enum.map(fn {id, f, _} -> {rank(f), id} end) |> Enum.min()
-      doses = Map.new(foods, fn {_, _, i} -> {to_string(i.role), dose(function, i)} end)
+      {_, id, _, _} = Enum.min(foods)
+      doses = Map.new(foods, fn {_, _, role, grams} -> {role, grams} end)
       roles = doses |> Map.keys() |> Enum.sort()
       %{family: family, id: id, doses: doses, roles: roles, like: @like[{function, family}]}
     end
     |> Enum.sort_by(& &1.family)
-  end
-
-  defp wanted?({_, food, info}, roles, like) do
-    (roles == nil or to_string(info.role) in roles) and
-      (like == nil or Finder.plain(food["name"]) =~ Regex.compile!(like))
   end
 
   # A product with a known shop and a full label speaks for its kind.
@@ -147,8 +142,11 @@ defmodule Dispensa.Functions do
   end
 
   defp build do
-    for {id, food, info} <- usable(Kitchen.catalog("catalog")), function <- of(info) do
-      {{function, info.family}, {id, food, info}}
+    for {id, food, info} <- usable(Kitchen.catalog("catalog")),
+        function <- of(info),
+        key = {function, info.family},
+        is_nil(@like[key]) or Finder.plain(food["name"]) =~ Regex.compile!(@like[key]) do
+      {key, {rank(food), id, to_string(info.role), dose(function, info)}}
     end
     |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
   end

@@ -36,30 +36,30 @@ defmodule Dispensa.DynamicRecipes.Ingredients do
   def group(foods, personal, pantry \\ false) do
     {base_foods, base} = base_cache()
 
-    cond do
-      foods === base_foods and map_size(personal) == 0 ->
-        if pantry, do: base.pantry_groups, else: base.weekly_groups
+    if foods === base_foods do
+      groups = if pantry, do: base.pantry_groups, else: base.weekly_groups
 
-      foods === base_foods ->
-        groups = if pantry, do: base.pantry_groups, else: base.weekly_groups
+      for {role, list} <- groups,
+          kept =
+            for(
+              {id, label} <- list,
+              not is_map_key(personal, id),
+              do: {Map.fetch!(foods, id), label}
+            ),
+          kept != [],
+          into: %{},
+          do: {role, kept}
+    else
+      by_id = if pantry, do: base.pantry_by_id, else: base.weekly_by_id
 
-        for {role, list} <- groups,
-            kept = Enum.reject(list, fn {f, _} -> Map.has_key?(personal, f["id"]) end),
-            kept != [],
-            into: %{},
-            do: {role, kept}
-
-      true ->
-        by_id = if pantry, do: base.pantry_by_id, else: base.weekly_by_id
-
-        for {id, food} <- foods,
-            not Map.has_key?(personal, id),
-            roles = cached_roles(id, food, pantry, base_foods, by_id),
-            roles != [],
-            {role, label} <- roles,
-            reduce: %{} do
-          acc -> Map.update(acc, role, [{food, label}], &[{food, label} | &1])
-        end
+      for {id, food} <- foods,
+          not Map.has_key?(personal, id),
+          roles = cached_roles(id, food, pantry, base_foods, by_id),
+          roles != [],
+          {role, label} <- roles,
+          reduce: %{} do
+        acc -> Map.update(acc, role, [{food, label}], &[{food, label} | &1])
+      end
     end
   end
 
@@ -83,11 +83,10 @@ defmodule Dispensa.DynamicRecipes.Ingredients do
 
   defp base_cache do
     Dispensa.Kitchen.catalog_index({__MODULE__, :base_cache}, fn foods ->
-      {weekly_groups, weekly_by_id, eligible} = compute_base(foods, false)
-      {pantry_groups, pantry_by_id, _} = compute_base(foods, true)
+      {weekly_groups, weekly_by_id} = compute_base(foods, false)
+      {pantry_groups, pantry_by_id} = compute_base(foods, true)
 
       %{
-        eligible: eligible,
         weekly_groups: weekly_groups,
         pantry_groups: pantry_groups,
         weekly_by_id: weekly_by_id,
@@ -97,21 +96,20 @@ defmodule Dispensa.DynamicRecipes.Ingredients do
   end
 
   defp compute_base(foods, pantry) do
-    Enum.reduce(foods, {%{}, %{}, MapSet.new()}, fn
-      {id, %{"id" => id, "name" => name, "ingredients" => ingredients} = food},
-      {groups, by_id, eligible}
+    Enum.reduce(foods, {%{}, %{}}, fn
+      {id, %{"id" => id, "name" => name, "ingredients" => ingredients} = food}, {groups, by_id}
       when is_binary(name) and is_binary(ingredients) ->
         found = roles(normalize(name), normalize(ingredients), food, pantry)
 
         if found != [] and compute_eligible?(food) do
           groups =
             Enum.reduce(found, groups, fn {role, label}, acc ->
-              Map.update(acc, role, [{food, label}], &[{food, label} | &1])
+              Map.update(acc, role, [{id, label}], &[{id, label} | &1])
             end)
 
-          {groups, Map.put(by_id, id, found), MapSet.put(eligible, id)}
+          {groups, Map.put(by_id, id, found)}
         else
-          {groups, by_id, eligible}
+          {groups, by_id}
         end
 
       _, acc ->
@@ -172,7 +170,7 @@ defmodule Dispensa.DynamicRecipes.Ingredients do
 
     case Map.fetch(base_foods, id) do
       {:ok, ^food} ->
-        if MapSet.member?(base.eligible, id), do: true, else: compute_eligible?(food)
+        if Map.has_key?(base.weekly_by_id, id), do: true, else: compute_eligible?(food)
 
       _ ->
         compute_eligible?(food)

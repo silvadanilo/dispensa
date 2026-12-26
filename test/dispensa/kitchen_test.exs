@@ -20,6 +20,13 @@ defmodule Dispensa.KitchenTest do
   @recipes %{"bowl" => @bowl}
   @meal %{"id" => "bowl"}
 
+  @tag :tmp_dir
+  test "the release reads the same cards including the menu forms", %{tmp_dir: dir} do
+    foods = Kitchen.catalog("catalog")
+    assert :ok = Dispensa.Catalog.write!(dir, foods)
+    assert Dispensa.Catalog.load(dir) === foods
+  end
+
   test "catalogue indexes persist only the derived data and reuse it across lookups" do
     key = {__MODULE__, make_ref()}
     on_exit(fn -> :persistent_term.erase(key) end)
