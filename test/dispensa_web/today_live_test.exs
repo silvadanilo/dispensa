@@ -231,6 +231,29 @@ defmodule DispensaWeb.TodayLiveTest do
   defp polenta?(food, id, wanted),
     do: if(Bands.info(food).family == "polenta", do: wanted, else: id)
 
+  @tag :curated_catalog
+  test "a return reuses this day's initial lists only until the kitchen changes", %{
+    scope: scope,
+    conn: conn
+  } do
+    ready(scope)
+    view = open(conn, "lunch")
+    lunch = alternatives(view, "P")
+    assert lunch != []
+    cached = fn -> elem(:sys.get_state(view.pid).socket.private.meal_tracks, 1) end
+    render_patch(view, "/?pasto=cena")
+    assert Map.has_key?(cached.(), "lunch")
+    assert Map.has_key?(cached.(), "dinner")
+    render_patch(view, "/?pasto=pranzo")
+    assert alternatives(view, "P") == lunch
+    render_click(view, "home-only", %{})
+    refute Map.has_key?(cached.(), "dinner")
+    assert alternatives(view, "P") == []
+    render_patch(view, "/?pasto=cena")
+    render_patch(view, "/?pasto=pranzo")
+    assert alternatives(view, "P") == []
+  end
+
   test "one piece changes, the others and the other days stay", %{
     scope: scope,
     conn: conn,

@@ -122,8 +122,10 @@ defmodule Dispensa.DynamicRecipes do
     context =
       Map.merge(context, %{foods: products, use_roles: roles_for(groups, context.use_food)})
 
+    templates = Enum.filter(templates, &relevant?(&1, requested, opts))
+    context = weekly_choices(templates, groups, context)
+
     for base <- templates,
-        relevant?(base, requested, opts),
         {id, template, parts} <- family(base, groups, context),
         into: %{} do
       proof = if template[:proof], do: %{"proof" => template.proof}, else: %{}
@@ -325,19 +327,10 @@ defmodule Dispensa.DynamicRecipes do
   end
 
   defp variants(template, groups, context) do
-    # With no vote or swap targeting a particular variant, only the best
-    # pack of each label can win. Stock-only swaps can depend on rounding.
-    prefix = "auto-#{template.id}-"
-
-    alternatives? =
-      context.stock_only or context.avoid != %{} or
-        Enum.any?(context.recipe_ratings, fn {id, _} -> String.starts_with?(id, prefix) end)
-
     choices =
       for {role, amount} <- template.roles do
-        template
-        |> ranked(groups, role, amount, context)
-        |> shortlist(alternatives?, @per_role)
+        context[:weekly_choices][{template.id, role, amount}] ||
+          choices(template, groups, role, amount, context)
       end
 
     dishes = with_topping(combinations(choices), template.id, groups, context)
@@ -347,6 +340,53 @@ defmodule Dispensa.DynamicRecipes do
         distinct_products?(parts),
         Templates.compatible?(template.id, parts),
         do: parts
+  end
+
+  # Within a week the same role has the same products in the same order.
+  # Share only the short list, and only for identical label and swap rules.
+  # Pantry substitutions and shopping suggestions have extra constraints.
+  defp weekly_choices(_, _, %{stock_only: true} = context), do: context
+
+  defp weekly_choices(templates, groups, context) do
+    labels =
+      Map.new(groups, fn {role, items} ->
+        {role, Enum.uniq(Enum.map(items, &elem(&1, 1)))}
+      end)
+
+    requests =
+      for t <- templates,
+          !t[:to_buy],
+          uses_role?(t, context.use_roles),
+          Enum.all?(t.roles, fn {role, _} -> Map.has_key?(groups, role) end),
+          {role, amount} <- t.roles do
+        allowed = Enum.filter(labels[role], &Templates.accepts?(t.id, role, &1))
+        {{role, amount, alternatives?(t, context), allowed}, t}
+      end
+
+    shared =
+      for {{role, amount, _, _}, [first, _ | _] = family} <-
+            Enum.group_by(requests, &elem(&1, 0), &elem(&1, 1)),
+          list = choices(first, groups, role, amount, context),
+          template <- family,
+          into: %{},
+          do: {{template.id, role, amount}, list}
+
+    Map.put(context, :weekly_choices, shared)
+  end
+
+  defp choices(template, groups, role, amount, context) do
+    template
+    |> ranked(groups, role, amount, context)
+    |> shortlist(alternatives?(template, context), @per_role)
+  end
+
+  defp alternatives?(template, context) do
+    # With no vote or swap targeting a particular variant, only the best
+    # pack of each label can win. Stock-only swaps can depend on rounding.
+    prefix = "auto-#{template.id}-"
+
+    context.stock_only or context.avoid != %{} or
+      Enum.any?(context.recipe_ratings, fn {id, _} -> String.starts_with?(id, prefix) end)
   end
 
   defp ranked(template, groups, role, amount, %{ranked_cache: cache} = context) do

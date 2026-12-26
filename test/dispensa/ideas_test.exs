@@ -219,6 +219,8 @@ defmodule Dispensa.IdeasTest do
     now = Enum.find(Map.keys(items), &(Bands.info(foods[&1]).role == :polenta))
     opts = %{stock: %{slow => 500}, month: 1, home: true}
     other = &Ideas.alternatives(ideas[id], items, now, body(), foods, Map.put(opts, :minutes, &1))
+    lists = Ideas.alternative_lists(ideas[id], items, Map.keys(items), body(), foods, opts)
+    assert lists[now] == [now | other.(nil)]
     assert slow in other.(nil)
     refute slow in other.(15)
 

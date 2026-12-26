@@ -556,11 +556,11 @@ defmodule Dispensa.Plan do
   # ------------------------------------------------------------------ menus
 
   @doc "What the plan asks of the menu engine, besides energy and macros."
-  def options(body, foods) do
+  def options(body, foods, index \\ nil) do
     case body["plan"] do
       %{} = plan ->
         average = Enum.sum(plan["days"]) / 7
-        wishes = for word <- plan["favour"] || [], do: named(foods, [word])
+        wishes = wishes(foods, plan["favour"], index)
 
         %{
           shares: Map.new(plan["shares"], fn {slot, share} -> {slot, share / 100} end),
@@ -617,10 +617,9 @@ defmodule Dispensa.Plan do
   end
 
   defp cached_containing_text(id, food, base_foods, base_texts) do
-    case Map.fetch(base_foods, id) do
-      {:ok, ^food} -> Map.fetch!(base_texts, id)
-      _ -> containing_text(food, Bands.info(food))
-    end
+    if Dispensa.Catalog.same_label?(food, base_foods[id]),
+      do: Map.fetch!(base_texts, id),
+      else: containing_text(food, Bands.info(food))
   end
 
   defp containing_text(food, info) do
@@ -753,20 +752,23 @@ defmodule Dispensa.Plan do
   a drink or a cake of rice: kinds that begin with those words come first, names
   that contain them only when there is no such kind.
   """
-  def named(_, words) when words in [nil, []], do: MapSet.new()
+  def named(foods, words, index \\ nil) do
+    wishes(foods, words, index) |> Enum.reduce(MapSet.new(), &MapSet.union/2)
+  end
 
-  def named(foods, words) do
-    # Group the actual kitchen (including changed cards) only once. All
-    # members of a family match the same anchored expression.
-    index = Bands.index(foods)
+  defp wishes(_, words, _) when words in [nil, []], do: []
+
+  # A separate set for each preference, but only one classification and
+  # grouping for all preferences in this kitchen.
+  defp wishes(foods, words, index) do
+    index = index || Bands.index(foods)
     families = Enum.group_by(index, fn {_, info} -> info.family end, &elem(&1, 0))
 
-    for word <- words, reduce: MapSet.new() do
-      found ->
-        case @groups[plain(word)] do
-          nil -> MapSet.union(found, by_family(foods, index, families, word))
-          roles -> for {id, info} <- index, info.role in roles, into: found, do: id
-        end
+    for word <- words do
+      case @groups[plain(word)] do
+        nil -> by_family(foods, index, families, word)
+        roles -> for {id, info} <- index, info.role in roles, into: MapSet.new(), do: id
+      end
     end
   end
 

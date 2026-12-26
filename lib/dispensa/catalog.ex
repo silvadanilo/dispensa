@@ -18,6 +18,16 @@ defmodule Dispensa.Catalog do
 
   def index_keys, do: Map.keys(@indexes)
 
+  # Store annotations change availability, not culinary roles or ingredients.
+  # Never use this comparison for shop filters, scoring or prices.
+  @outlets ~w(store also_at index_stores index_source official_stores)
+  def same_label?(food, food), do: true
+
+  def same_label?(food, base) when is_map(food) and is_map(base),
+    do: Map.drop(food, @outlets) === Map.drop(base, @outlets)
+
+  def same_label?(_, _), do: false
+
   # Always run inside the release build. Only the public, immutable indexes
   # below may be bundled. Each is decoded on demand in a fresh node.
   def bundle!(priv) do

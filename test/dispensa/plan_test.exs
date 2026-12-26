@@ -8,6 +8,16 @@ defmodule Dispensa.PlanTest do
     %{foods: Kitchen.catalog("catalog")}
   end
 
+  test "shared index keeps each preference separate and in order", %{foods: foods} do
+    foods = Map.take(foods, ~w(riso tofu-affumicato ceci))
+    words = ["riso", "tofu affumicato", "riso"]
+    body = Kitchens.planned(Kitchen.initial(), %{}, @today) |> put_in(["plan", "favour"], words)
+    opts = Plan.options(body, foods, Bands.index(foods))
+    assert opts.wishes == Enum.map(words, &Plan.named(foods, [&1]))
+    assert opts.likes == Plan.named(foods, words)
+    assert hd(opts.wishes) != Enum.at(opts.wishes, 1)
+  end
+
   defp build(draft, fields \\ Kitchens.fields()) do
     {:ok, limits} = Plan.limits(fields)
     {:ok, plan, notes} = Plan.build(draft, fields, limits)

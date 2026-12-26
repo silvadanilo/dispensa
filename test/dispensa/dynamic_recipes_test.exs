@@ -3,6 +3,22 @@ defmodule Dispensa.DynamicRecipesTest do
   alias Dispensa.{DynamicRecipes, Kitchen, Planner, Portions, Stores}
   @week "2026-12-21"
 
+  test "store annotations preserve roles and use the updated card" do
+    alias Dispensa.DynamicRecipes.Ingredients
+
+    [{role, [{food, label} | _]} | _] =
+      Ingredients.group(Kitchen.catalog("catalog"), %{}) |> Map.to_list()
+
+    id = food["id"]
+    updated = Map.put(food, "store", "Nuovo negozio")
+    assert Dispensa.Catalog.same_label?(updated, food)
+    assert Ingredients.group(%{id => updated}, %{})[role] == [{updated, label}]
+    assert Ingredients.group(%{id => updated}, %{id => updated}) == %{}
+    changed = Map.put(updated, "ingredients", nil)
+    refute Dispensa.Catalog.same_label?(changed, food)
+    assert Ingredients.group(%{id => changed}, %{}) == %{}
+  end
+
   defp food(id, name, ingredients, macros) do
     [kcal, protein, carbs, fat] = macros
 
