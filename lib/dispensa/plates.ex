@@ -11,7 +11,7 @@ defmodule Dispensa.Plates do
   Fresh food is served in halves, thirds or whole packs, because that is how it
   is bought and finished. Dry food is weighed.
   """
-  alias Dispensa.{Bands, Packs, Portions}
+  alias Dispensa.{Bands, Packs, Pairings, Portions}
   alias Dispensa.DynamicRecipes.{Components, Composer}
 
   @main ~w(lunch dinner)
@@ -141,6 +141,35 @@ defmodule Dispensa.Plates do
   def side_of?(side, main) do
     side_role?(side.role) and main.role in @with_side and
       not (main.role == :falafel and side.family == "ceci")
+  end
+
+  @doc """
+  Whether a second vegetable goes on the plate of the first, both given by their
+  `Bands.info/1`. Only two that somebody judged good together: cucumbers and tomatoes,
+  mushrooms and spinach. A mix, a stew or a jar of pickles already has its own.
+  """
+  def second_of?(second, first, table) do
+    second_role?(second.role) and second_role?(first.role) and
+      Pairings.score(table, second.family, first.family) >= 1
+  end
+
+  @mixable ~w(fresh_vegetable raw_vegetable vegetable frozen_vegetable frozen_spinach
+              frozen_mushrooms ready_vegetable green_beans salad leaves tomato carrot corn)a
+  @doc "Whether this role can share a plate with another vegetable."
+  def second_role?(role), do: role in @mixable
+
+  @doc "Whether one composed plate can hold both foods, given by their `Bands.info/1`."
+  def together?(a, b, table) do
+    room? =
+      cond do
+        not (role?(a.role) and role?(b.role)) -> false
+        a.band != b.band -> true
+        a.band == "V" -> second_of?(a, b, table)
+        a.band == "P" -> side_of?(a, b) or side_of?(b, a)
+        true -> false
+      end
+
+    room? and Pairings.score(table, a.family, b.family) > -2
   end
 
   @doc "Roles that can be a piece of a lunch or dinner, by band."
@@ -298,6 +327,7 @@ defmodule Dispensa.Plates do
     {low, high} =
       cond do
         info[:side] -> side_dose(info.role)
+        info[:second] -> second_dose(info)
         info.label == "carote" -> @doses.carrot
         true -> Map.get(@doses, info.role, {50, 150})
       end
@@ -312,6 +342,21 @@ defmodule Dispensa.Plates do
 
     range = if low == high, do: {low, high}, else: {low * min(factor, 1.15), high * factor}
     if band == "B", do: dry(food, info, range), else: range
+  end
+
+  # Half of the usual vegetables: the two together make a full portion.
+  defp second_dose(info) do
+    {low, high} = vegetable_dose(info)
+    {low / 2, high / 2}
+  end
+
+  defp vegetable_dose(%{label: "carote"}), do: @doses.carrot
+  defp vegetable_dose(info), do: Map.get(@doses, info.role, {50, 150})
+
+  @doc "How much of its usual serving a vegetable has on a plate: 1 is the middle one."
+  def share(info, qty) do
+    {low, high} = vegetable_dose(info)
+    2 * qty / (low + high)
   end
 
   # Breads come soft or dry. Half a pack of carasau has the energy of two
@@ -519,6 +564,12 @@ defmodule Dispensa.Plates do
   """
   def title(pieces) do
     by = Map.new(pieces, fn {food, info, _} -> {info.band, {info.family, word(food, info)}} end)
+    # Of two vegetables the larger serving comes first.
+    vegetables =
+      for({food, %{band: "V"} = info, q} <- pieces, do: {-q, info.family, word(food, info)})
+      |> Enum.sort()
+      |> Enum.map(fn {_, family, word} -> {family, word} end)
+
     # With two proteins one gives the dish its name and the other goes with the
     # vegetable: legumes are the side when there is something else.
     proteins = for {food, %{band: "P"} = info, _} <- pieces, do: {food, info}
@@ -534,7 +585,8 @@ defmodule Dispensa.Plates do
         nil -> by["C"]
       end
 
-    greens = by["V"]
+    greens = List.first(vegetables)
+    others = others ++ for({_, word} <- Enum.drop(vegetables, 1), do: word)
     touch = by["T"]
 
     names =
@@ -667,7 +719,14 @@ defmodule Dispensa.Plates do
     {_, steps} =
       Composer.directions(%{structure: structure, roles: Enum.map(roles, &{&1, 0})}, labels)
 
-    steps
+    # Two foods of one role, such as peppers and courgettes, have a step each.
+    more =
+      for {_, info} <- ordered,
+          known(info.role) in roles,
+          labels[known(info.role)] != info.label,
+          do: Components.prep(known(info.role), info.label)
+
+    Enum.uniq(more ++ steps)
   end
 
   defp capitalize(<<first::utf8, rest::binary>>), do: String.upcase(<<first::utf8>>) <> rest

@@ -2,7 +2,7 @@
   "version": 1,
   "written": "2026-12-23",
   "author": "Claude Opus 5.6",
-  "additions": "24/12/2026: taccole, barbabietole, avocado, gazpacho, grattugiato vegetale e piatti con falafel; 26/12/2026: patate dolci, sedano, ravanelli, sedano rapa e rape; 26/12/2026: abbinamenti ricorrenti nelle ricette dei siti",
+  "additions": "24/12/2026: taccole, barbabietole, avocado, gazpacho, grattugiato vegetale e piatti con falafel; 26/12/2026: patate dolci, sedano, ravanelli, sedano rapa e rape; 26/12/2026: abbinamenti ricorrenti nelle ricette dei siti, anche tra due verdure",
   "scale": "-3 stona, -2 da evitare, -1 poco adatto, 0 neutro (non scritto), 1 sta bene, 2 molto bene, 3 classico",
   "pairs": {
     "avocado": {
@@ -241,6 +241,7 @@
       "lievito": -1, "limone": 1, "pesto verde": -3, "pesto rosso": -3, "tahina": 1, "salsa di soia": 3, "olive": -2, "pomodori secchi": -2, "sugo": -3, "crema salata": -1, "crema al curry": 1, "semi": 2, "frutta secca": 2, "salsa messicana": -2, "zuppa": -1
     },
     "peperoni": {
+      "pomodorini": 2, "broccoli": 1, "cavolo cappuccio": 1, "sedano": 1,
       "tofu": 2, "tofu affumicato": 2, "tofu alle erbe": 1, "tempeh": 1, "falafel": 1, "burger": 1, "polpette": 1, "straccetti": 3, "ragù": 1, "bocconcini": 2, "ceci": 2, "fagioli": 1, "fagioli neri": 3, "lenticchie": 1, "piselli": 0, "fave": -1, "edamame": 1, "legumi al pomodoro": 1, "ceci al curry": 2, "farina di ceci": 2,
       "pasta": 2, "pasta di legumi": 1, "pasta ripiena": -1, "riso": 2, "riso al curry": 2, "cereali": 2, "cous cous": 3, "patate": 2, "purè": 1, "pane": 2, "piadina": 3, "focaccia": 2, "friselle": 1, "polenta": 1,
       "olio": 2, "limone": 1, "pesto verde": -1, "pesto rosso": 1, "hummus": 3, "tahina": 1, "salsa di soia": 2, "olive": 3, "pomodori secchi": 1, "sugo": 1, "crema al curry": 2, "semi": 1, "frutta secca": 1, "salsa messicana": 3, "zuppa": -1
@@ -322,7 +323,7 @@
       "lievito": 0, "olio": 2, "limone": 1, "pesto verde": -1, "hummus": 0, "tahina": 1, "salsa di soia": 2, "olive": -1, "sugo": -2, "semi": 1, "frutta secca": 1, "salsa messicana": -2, "zuppa": -1
     },
     "carote": {
-      "sedano": 2, "cavolo cappuccio": 2, "zucchine": 1, "cetrioli": 1, "cavolfiore": 1
+      "sedano": 2, "cavolo cappuccio": 2, "zucchine": 1, "cetrioli": 1, "cavolfiore": 1, "peperoni": 1, "broccoli": 1, "insalata": 2, "funghi": 1
     },
     "mais": {
       "peperoni": 2, "pomodorini": 2, "sedano": 1
@@ -331,7 +332,7 @@
       "peperoni": 2, "pomodorini": 2
     },
     "insalata": {
-      "pomodorini": 3
+      "pomodorini": 3, "peperoni": 1, "cavolo cappuccio": 1
     },
     "funghi": {
       "spinaci": 2
