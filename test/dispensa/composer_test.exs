@@ -1,18 +1,13 @@
 defmodule Dispensa.ComposerTest do
   use ExUnit.Case, async: true
 
-  alias Dispensa.{Bands, DynamicRecipes, Kitchen, MealKind, Planner, Plates, Portions}
-  alias Dispensa.DynamicRecipes.{Components, Composer, Forms, Ingredients}
-
-  @week "2026-12-21"
-  @today ~D[2026-12-22]
+  import Dispensa.ComposerFixtures
+  alias Dispensa.{DynamicRecipes, Kitchen, Planner}
+  alias Dispensa.DynamicRecipes.{Components, Composer, Forms}
 
   setup_all do
     %{foods: Kitchen.catalog("catalog")}
   end
-
-  defp roles(food), do: food |> group() |> Map.keys() |> Enum.sort()
-  defp group(food), do: Ingredients.group(%{food["id"] => food}, %{}, true)
 
   defp product(attrs) do
     Map.merge(
@@ -30,22 +25,6 @@ defmodule Dispensa.ComposerTest do
       },
       attrs
     )
-  end
-
-  defp composed(foods, stock) do
-    kitchen = Map.put(Kitchen.initial(), "stock", stock)
-
-    for {_, r} <- DynamicRecipes.candidates(foods, kitchen, true), r["composed"], do: r
-  end
-
-  defp propose(foods, stock, slot) do
-    kitchen = Map.put(Kitchen.initial(), "stock", stock)
-    change = {:swap, {1, slot}, "any", true}
-
-    with {:ok, next} <- Kitchen.generate(kitchen, @week, foods, %{}, change, @today) do
-      meal = Kitchen.meals(next, @week)["1-#{slot}"]
-      {next["recipes"][meal["id"]], meal["items"]}
-    end
   end
 
   test "a new product inherits a culinary role from its form, not from its id or brand" do
@@ -166,11 +145,12 @@ defmodule Dispensa.ComposerTest do
     # The curry spread clashes with pasta. The dish keeps its other dressing.
     spread = "kr-crema-spalmabile-al-mango-e-curry-bio-380-g"
     base = %{"pasta" => 200, "funghi" => 300, "olio" => 50, "lievito" => 50}
-    dish? = &Enum.any?(composed(foods, &1), fn r -> Map.has_key?(r["items"], "funghi") end)
-    assert dish?.(base)
-    assert dish?.(Map.put(base, spread, 380))
+    dish? = &Enum.any?(&1, fn r -> Map.has_key?(r["items"], "funghi") end)
+    with_spread = composed(foods, Map.put(base, spread, 380))
+    assert dish?.(composed(foods, base))
+    assert dish?.(with_spread)
 
-    refute Enum.any?(composed(foods, Map.put(base, spread, 380)), fn r ->
+    refute Enum.any?(with_spread, fn r ->
              Map.has_key?(r["items"], spread) and Map.has_key?(r["items"], "pasta")
            end)
   end
@@ -194,63 +174,6 @@ defmodule Dispensa.ComposerTest do
 
     for {_, recipe} <- DynamicRecipes.candidates(foods, kitchen, true),
         do: refute(Map.has_key?(recipe["items"], olives))
-  end
-
-  test "an unseasoned pair, strong cuisines together and out of place dressings are refused", %{
-    foods: foods
-  } do
-    grain = Enum.find(Map.values(foods), &(:dry_grain in roles(&1)))["id"]
-    assert composed(foods, %{grain => 500, "tempeh" => 300}) == []
-
-    everything = Map.new(foods, fn {id, _} -> {id, 2000} end)
-    all = composed(foods, everything)
-    assert length(all) > 100
-
-    for r <- all do
-      roles = for id <- Map.keys(r["items"]), role <- Map.keys(group(foods[id])), do: role
-      seasoned_pasta = :pasta in roles and Enum.any?([:soy_sauce, :mayo, :salsa], &(&1 in roles))
-      refute seasoned_pasta, r["name"]
-      refute :soy_sauce in roles and :pesto in roles, r["name"]
-      refute r["name"] =~ ~r/ con .* con /, r["name"]
-      # Nothing is assumed beyond water.
-      refute Enum.join(r["steps"], " ") =~ ~r/\b(sale|pepe|aglio|rosmarino|origano)\b/u
-    end
-  end
-
-  test "a portion below the minimum or a taste of food is not a meal", %{foods: foods} do
-    assert MealKind.of("lunch", %{kcal: 400, protein: 15}) == :complete
-    assert MealKind.of("dinner", %{kcal: 399, protein: 30}) == :light
-    assert MealKind.of("lunch", %{kcal: 600, protein: 14.9}) == :light
-    assert MealKind.of("snack", %{kcal: 600, protein: 30}) == :snack
-
-    toscana = %{"toscana" => 400, "pane" => 100, "olio" => 20}
-    assert {_, _} = propose(foods, toscana, "dinner")
-    assert {:error, _} = propose(foods, %{"insalata" => 500, "pomodorini" => 500}, "dinner")
-
-    for r <- composed(foods, Map.new(foods, fn {id, _} -> {id, 2000} end)) do
-      short = Map.new(r["items"], fn {id, q} -> {id, ceil(q * 0.7) - 1} end)
-      assert Portions.options(r, foods, nil, short) == []
-    end
-  end
-
-  test "a composition takes as long as the same foods on a plate", %{foods: foods} do
-    pieces = fn items -> for {id, q} <- items, do: {foods[id], Bands.info(foods[id]), q} end
-    total = &Plates.recipe(pieces.(&1["items"]))["total"]
-
-    # Tempeh and fresh zucchini are both sliced: one after the other.
-    sliced = composed(foods, %{"tempeh" => 300, "fr-zucchine" => 400, "olio" => 50})
-    assert [_ | _] = sliced = Enum.filter(sliced, &is_map_key(&1["items"], "fr-zucchine"))
-    for r <- sliced, do: assert(r["total"] == 20 and total.(r) == 20, r["name"])
-
-    for r <- composed(foods, Map.new(foods, fn {id, _} -> {id, 2000} end)),
-        do: assert(r["total"] >= total.(r), "#{r["name"]}: #{r["total"]}")
-
-    # One product at a time, also those with a label more generic than their name.
-    for {id, food} <- foods,
-        Bands.info(food).role in ~w(frozen_vegetable fresh_vegetable pasta dry_grain polenta)a,
-        r <-
-          composed(foods, %{id => 1000, "ceci" => 500, "tofu-affumicato" => 360, "olio" => 50}),
-        do: assert(r["total"] >= total.(r), "#{food["name"]}, #{r["name"]}: #{r["total"]}")
   end
 
   test "the same pantry always gives the same proposal", %{foods: foods} do
