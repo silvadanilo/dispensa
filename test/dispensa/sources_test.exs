@@ -309,6 +309,15 @@ defmodule Dispensa.SourcesTest do
     assert Mapping.line("peanut oil") != "frutta secca"
   end
 
+  test "a noun shared by two foods is read with the first of them" do
+    assert Mapping.line("2 tbsp peanut or almond butter") == "crema di arachidi"
+    assert Mapping.line("peanut or cashew butter") == "crema di arachidi"
+    assert Mapping.line("almond, peanut, or cashew butter") == "crema di mandorle"
+    assert Mapping.line("peanut or sesame oil") != "frutta secca"
+    assert Mapping.line("walnut or olive oil") == "olio"
+    assert Mapping.line("peanuts or cashews") == "frutta secca"
+  end
+
   test "a flavoured drink is not the plain one, generic or named" do
     for line <- [
           "latte vegetale al cacao",

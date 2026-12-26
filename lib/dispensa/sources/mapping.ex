@@ -141,7 +141,7 @@ defmodule Dispensa.Sources.Mapping do
     {"mango essiccato", ~r/dried\s+mango|mango\s+essiccat/iu},
     {"datteri", ~r/\bdates\b|medjool|datter[oi]\b/iu},
     {"frutta secca",
-     ~r/\b(?:walnuts?|almonds?|hazelnuts?|pecans?|pine\s+nuts?|pistachios?|peanuts?(?!\s+(?:oil|sauce|flour|powder|butter))|(?<!olio\sdi\s)arachidi|mandorl[ae]|nocciol[ae]|pistacchi|pinoli|(?<!pesca\s)noce(?!\s+(?:moscata|di))|(?<!pesche\s)noci)\b/iu},
+     ~r/\b(?!(?:walnut|almond|hazelnut|pecan|pistachio)s?\s+oil\b)(?:walnuts?|almonds?|hazelnuts?|pecans?|pine\s+nuts?|pistachios?|peanuts?(?!\s+(?:oil|sauce|flour|powder|butter))|(?<!olio\sdi\s)(?:arachidi|mandorl[ae]|nocciol[ae])|pistacchi|pinoli|(?<!pesca\s)noce(?!\s+(?:moscata|di))|(?<!pesche\s)noci)\b/iu},
     {"anacardi", ~r/cashews?|anacardi/iu},
     {"generico:frutta secca", ~r/\bnuts\b|frutta\s+secca/iu},
     {"olio",
@@ -227,8 +227,15 @@ defmodule Dispensa.Sources.Mapping do
   @doc "The forms a line can be mapped to."
   def forms, do: @forms |> Enum.map(&elem(&1, 0)) |> Enum.uniq()
 
-  # «almond or soy milk» is read as its first food, not as almonds.
-  @shared ~r/\b(almond|soy|oat|rice|cashew|coconut|hazelnut|pumpkin|sunflower|sesame|corn)(?:\s*,\s*(?:almond|soy|oat|rice|cashew|coconut))*,?\s+or\s+(?:(?:light|lite)\s+)?(?:almond|soy|oat|rice|cashew|coconut|sunflower|pumpkin|sesame|flour)\s+(milk|seeds|tortillas)\b/iu
+  # «almond or soy milk», «peanut or almond butter»: the noun belongs to both, so
+  # the first is read with it and not as almonds or peanuts.
+  @first "almond|soy|oat|rice|cashew|coconut|hazelnut|pumpkin|sunflower|sesame|corn|peanut|walnut|pecan|pistachio|olive|avocado|canola|vegetable"
+  @more "almond|soy|oat|rice|cashew|coconut|sunflower|pumpkin|sesame|flour|peanut|hazelnut|walnut|pecan|pistachio|olive|avocado|canola|vegetable|seed"
+  @shared Regex.compile!(
+            "\\b(#{@first})(?:\\s*,\\s*(?:#{@more}))*,?\\s+or\\s+" <>
+              "(?:(?:light|lite)\\s+)?(?:#{@more})\\s+(milk|seeds|tortillas|butter|oil|flour|sauce)\\b",
+            "iu"
+          )
 
   # Flour of wheat, the only one that says nothing more than «farina».
   @wheat ~r/^\W*(?:(?:all[- ]purpose|all|purpose|plain|wheat|whole|whole[- ]wheat|bread|pastry|self[- ]rising|unbleached|white|regular|organic|sifted)\W+)*flour\b(?!\s*tortilla)|^\W*(?:di\s+)?farina(?:\s+(?:di\s+)?(?:grano|tenero|tipo|o|integrale|bianca|manitoba|semintegrale|q\.?b\.?))*\W*$/iu
