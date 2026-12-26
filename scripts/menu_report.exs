@@ -5,6 +5,9 @@ defmodule MenuReport do
   alias Dispensa.Discovery.{ArchiveRefusals, Screen}
 
   @fix %{
+    cocoa_butter:
+      {"Grasso da fondere in preparazione dolce",
+       "Aggiungere una ricetta di cioccolato o un dolce che preveda una dose di burro di cacao fuso."},
     taco:
       {"Guscio da farcire",
        "Verificare il peso per pezzo e aggiungere un ripieno di legumi e ortaggi con istruzioni per scaldare i gusci."},
@@ -76,6 +79,9 @@ defmodule MenuReport do
     n = String.downcase(f["name"])
 
     cond do
+      f["fat"] >= 95 and n =~ ~r/cacao butter|cocoa butter|burro di cacao/ ->
+        :cocoa_butter
+
       n =~ ~r/^taco shells?\b/ ->
         :taco
 
@@ -202,6 +208,11 @@ defmodule MenuReport do
       flags: flags,
       why: why,
       ok: a["dish"] != nil,
+      reviewed_hold:
+        f["archive"] == true and String.trim(f["nutrition_note"] || "") != "" and
+          String.trim(f["source_panel"] || "") != "" and
+          ((f["ingredients_checked"] == false and :panel in why) or
+             (f["nutrition_checked"] == false and :nutrition in why)),
       data: [
         f["id"],
         f["barcode"],
@@ -321,7 +332,9 @@ defmodule MenuReport do
       label: "Indicatori iniziali sovrapposti"
     )
 
-    true = Enum.all?(missing, &(&1.previous != "pasto"))
+    regressions = Enum.filter(missing, &(&1.previous == "pasto"))
+    export(prefix <> "-sospesi.csv", regressions)
+    true = Enum.all?(regressions, & &1.reviewed_hold)
   end
 end
 

@@ -119,6 +119,17 @@ defmodule Dispensa.BarcodeTest do
     end
   end
 
+  test "recognises multilingual plant homonyms and trace notices without assuming a complete panel" do
+    for ingredients <- [
+          "Pâte de dattes, cacahuètes. Peut contenir SOJA, LAIT.",
+          "Sémola de trigo duro. Puede contener trazas de huevo.",
+          "Beurre de cacao, sucre"
+        ] do
+      refute Barcode.blocked?(ingredients)
+      refute match?({"blocked", _}, Barcode.classify(ingredients))
+    end
+  end
+
   test "blocks animal ingredients even with ambiguous flavourings or plant alternatives" do
     for ingredients <- [
           "_Latte_ senza lattosio",

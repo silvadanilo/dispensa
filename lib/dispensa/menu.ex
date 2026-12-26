@@ -2090,12 +2090,14 @@ defmodule Dispensa.Menu do
       # the week judges the average.
       excess = max(salt - @salty_day * d.salt, 0.0)
       # A single replacement already uses the meal's share of the existing
-      # penalty. Apply the extra high-day penalty when planning whole days.
+      # penalty. Increase the weight only when planning whole days, where
+      # other meals can compensate without discarding useful pantry options.
+      salt_weight = if ctx.opts.search, do: 3.0, else: 5.0
       very_salty = if ctx.opts.search, do: 0.0, else: max(salt - 1.4 * d.salt, 0.0)
 
       1.5 * square((k - tk) / (tk * 0.055)) + protein(p, tp, 0.06, 0.20) +
         square((c - tc) / max(tc * 0.23, 1)) + square((f - tf) / max(tf * 0.27, 1)) +
-        3.0 * square(excess) + 20.0 * square(very_salty) +
+        salt_weight * square(excess) + 20.0 * square(very_salty) +
         0.8 * square(max(d.fiber - fiber, 0.0) / 6) +
         square(max(d.greens - greens, 0.0) / 120) + sizes
     end
@@ -2369,12 +2371,14 @@ defmodule Dispensa.Menu do
 
   # With little time the vegetables to buy are already prepared, with more time
   # the fresh ones come first. What is at home is welcome in both cases.
-  @pace %{hurry: 12.0, calm: 4.0}
+  @pace %{hurry: 12.0, calm: 6.0, search_calm: 4.0}
   defp pace(ctx, meal, n) when rem(n, 2) == 1 and is_map_key(ctx.limits, n) do
+    calm = if ctx.opts.search, do: @pace.search_calm, else: @pace.calm
+
     {kind, weight} =
       if Greens.hurry?(Map.fetch!(ctx.limits, n)),
         do: {:fresh, @pace.hurry},
-        else: {:prepared, @pace.calm}
+        else: {:prepared, calm}
 
     facts = ctx.facts
     weight * count_greens(meal.parts, facts, kind, 0)

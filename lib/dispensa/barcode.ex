@@ -299,10 +299,38 @@ defmodule Dispensa.Barcode do
       else: blocked?(name)
   end
 
+  def blocked_name?(%{"archive" => true, "name" => name} = food) do
+    panel = food["ingredients"] || ""
+    safe_panel = panel != "" and not Dispensa.Discovery.ArchiveRecovery.animal?(panel)
+    labelled = Dispensa.MenuForms.confirmed?(food) or Dispensa.Discovery.Screen.unlisted?(food)
+
+    alternative =
+      name =~ ~r/\b(?:vegan\w*|vegetal\w*|plant[ -]based|chicken[ -]free|di tofu|di seitan)\b/iu
+
+    plant_protein =
+      panel =~ ~r/soia|pisell|glutine|frumento|proteine vegetali|wheat|pea protein|tofu|seitan/iu
+
+    if alternative and ((safe_panel and plant_protein) or (panel == "" and labelled)) do
+      name
+      |> String.replace(
+        ~r/\b(?:salsicc(?:ia|e)|w[üu]rstel|pollo|tacchino|salame|bresaola|prosciutto|speck|mortadella|chicken|sausage|ham|bacon|tonno|salmone|pesce|fish|salmon|pancetta)\b/iu,
+        ""
+      )
+      |> String.replace(~r/\bcheese style\b/iu, "")
+      |> blocked?()
+    else
+      blocked?(name)
+    end
+  end
+
   def blocked_name?(food), do: blocked?(food["name"])
 
   def blocked?(value) when value in [nil, ""], do: false
-  def blocked?(value), do: Regex.match?(@animal, clean(value))
+
+  def blocked?(value) do
+    Regex.match?(@animal, clean(value)) and
+      Regex.match?(@animal, clean(Dispensa.Discovery.ArchiveRecovery.core(value)))
+  end
 
   # Only simple, recognised ingredient lists get the positive hint. A single
   # plant token in a recipe cannot vouch for the other ingredients.
@@ -386,7 +414,7 @@ defmodule Dispensa.Barcode do
   @spec classify(term()) :: {String.t(), String.t()}
   def classify(ingredients) do
     clean = clean(ingredients)
-    animal = Regex.run(@animal, clean)
+    animal = if blocked?(ingredients), do: Regex.run(@animal, clean)
     words = String.split(clean, ~r/[^\p{L}]+/u, trim: true)
 
     cond do

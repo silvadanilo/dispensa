@@ -59,7 +59,12 @@ defmodule Dispensa.DiscoveryTest do
       refute Barcode.blocked_name?(food), "Conflicting sales name for #{id}"
 
       if Barcode.blocked?(food["name"]) do
-        assert food["off_vegan_tag"] and food["archive"]
+        assert food["archive"]
+
+        assert food["off_vegan_tag"] == true or Dispensa.MenuForms.confirmed?(food) or
+                 Screen.unlisted?(food) or
+                 (food["evidence"] == "ingredients" and String.trim(food["ingredients"]) != "")
+
         refute ArchiveRecovery.animal?(food["ingredients"])
       end
     end

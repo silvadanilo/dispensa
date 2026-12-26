@@ -123,14 +123,14 @@ defmodule Dispensa.MenuForms do
               ArchiveRecovery.animal?(text),
           panel:
             (text == "" and Screen.incomplete_ingredients?(f["name"])) or
-              Screen.incomplete_ingredients?(text) or
+              f["ingredients_checked"] == false or Screen.incomplete_ingredients?(text) or
               (String.trim(text) == "" and not (confirmed?(f) or Screen.unlisted?(f))),
           nutrition:
             (not Screen.valid_macros?(f) and not resolved_macros?(f)) or
               (f["name"] =~ ~r/^(eritritolo|erythritol)( biologico)?$/iu and
                  not pure_erythritol?(f)) or
-              conflicting_panel?(f, text),
-          unit: f["unit"] not in ["ml", "g"] or f["nutrition_checked"] == false
+              conflicting_panel?(f, text) or f["nutrition_checked"] == false,
+          unit: f["unit"] not in ["ml", "g"]
         ],
         do: cause
   end
@@ -198,6 +198,30 @@ defmodule Dispensa.MenuForms do
     n = f["name"] |> String.downcase() |> String.replace(~r/[_’'–-]/u, " ") |> String.trim()
     t = String.downcase(f["ingredients"] || "")
     tags = MapSet.new(f["off_categories"] || [])
+
+    roles =
+      f
+      |> classify_named(n, t, tags)
+      |> check_format(n, t, f["kcal"])
+      |> Dispensa.MenuEvidence.refine(f, n, t, tags)
+
+    if roles == [] and not frozen?(n, tags) and not cocoa_butter?(f, n) do
+      f
+      |> Dispensa.MenuPanel.classify(n, tags)
+      |> check_format(n, t, f["kcal"])
+      |> Dispensa.MenuEvidence.refine(f, n, t, tags)
+    else
+      roles
+    end
+  end
+
+  # Wafers can describe the shape of pure cocoa butter, which must be
+  # melted into a preparation and cannot be served as a biscuit.
+  defp cocoa_butter?(f, name) do
+    f["fat"] >= 95 and name =~ ~r/\b(?:cacao butter|cocoa butter|burro di cacao)\b/u
+  end
+
+  defp classify_named(f, n, t, tags) do
     k = kind(f)
 
     frozen =
@@ -212,6 +236,36 @@ defmodule Dispensa.MenuForms do
       n =~
           ~r/\b(?:chewing gum|gomme? da masticare|gomma da masticare|bubble gum|spearmint|brucia grassi|lassativ\w*|integratore)\b/ ->
         []
+
+      cocoa_butter?(f, n) ->
+        []
+
+      f["unit"] == "g" and
+        (f["retail_category"] || "") =~ ~r/^Surgelati e gelati\s*\| Verdure\s*\| Patate$/iu and
+        t =~ ~r/^patate\b/ and f["kcal"] < 250 ->
+        [oven_potatoes: "patate da forno"]
+
+      f["unit"] in ["g", "ml"] and n =~ ~r/\b(?:topping|guarnizione|decorazione)\b/ and
+        n =~ ~r/caramell|cioccol|frutt/ and t =~ ~r/^(?:zucchero|sciroppo di glucosio)/ ->
+        [syrup: "topping dolce"]
+
+      f["unit"] == "g" and f["fat"] >= 25 and
+        n =~
+          ~r/\b(?:burro\s+(?:di\s+|d\s+)?(?:arachid\w*|pistacch\w*|mandorl\w*|nocciol\w*|anacard\w*)|(?:peanut|hazelnut|pistachio|almond|cashew)\s+butter)\b/u and
+          not (n =~ ~r/balls|bites|cups|cookies|biscott|barrett|bar\b|filled|ripien|farcit/) ->
+        if(n =~ ~r/arachid|peanut/,
+          do: [peanut: "crema di arachidi"],
+          else: [nut_spread: "crema di frutta a guscio"]
+        )
+
+      f["unit"] == "g" and n =~ ~r/\b(?:gallett[ae]|galettes?)\b/u and
+        n =~ ~r/chocolat|cioccolat/ and t =~ ~r/mais|maïs|riz|riso/ and
+          t =~ ~r/chocolat|cioccolat|cacao/ ->
+        [choc_cakes: "gallette al cioccolato"]
+
+      f["unit"] == "g" and n =~ ~r/\bfetta alla frutta\b/ and
+          t =~ ~r/^(?:pâte de dattes|pasta di datteri)/ ->
+        [bar: "barretta di frutta e frutta secca"]
 
       f["unit"] == "g" and
         (f["retail_category"] || "") =~ ~r/caramelle e chewing gum/iu and
@@ -296,7 +350,8 @@ defmodule Dispensa.MenuForms do
 
       f["unit"] == "g" and
         n =~ ~r/\b(?:semola rimacinata di grano duro|farina (?:tipo ["“]?0{1,2}\b|w ?\d{3}\b))/u and
-        not (n =~ ~r/\b(?:con|pasta|pane|filone|focaccia|pizza|biscott\w*|preparato|lievit\w*)\b/) and
+        not (n =~
+                 ~r/\b(?:con|pasta|pane|filone|focaccia|pizza|biscott\w*|preparato|lievit\w*)\b/) and
           f["kcal"] >= 250 ->
         [flour: "farina di grano"]
 
@@ -503,9 +558,6 @@ defmodule Dispensa.MenuForms do
             roles
         end
     end
-    |> check_format(n, t, f["kcal"])
-    |> Dispensa.MenuEvidence.refine(f, n, t, tags)
-    |> Vegetables.refine(f, n, t)
   end
 
   # A regional name can describe sheets too. Check the actual recipe

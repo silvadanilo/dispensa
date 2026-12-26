@@ -542,7 +542,7 @@ defmodule Dispensa.Discovery.ArchiveRecovery do
     casein\w*|kasein\w*|caseïne|lactose|whey|cream|yolk\w*|albumen|anchov\w*|squid|oyster\w*|crab|collagen\w*|tallow|bone\sphosphate|carmin\w*|cochineal|karmin|lanolin\w*|lanolina|propoli|propolis|honig\w*
   )\b/iux
 
-  @traces ~r/\b(?:pu[oòó']?\s*(?:anche\s+)?contenere|potrebbe\s+contenere|possono\s+contenere|eventuali\s+tracce|possibili\s+tracce|tracce|contiene\s+tracce|may\s+(?:also\s+)?contain|traces?\s+of|peut\s+(?:également\s+|aussi\s+)?contenir|traces?\s+(?:éventuelles?\s+)?d[e'’]|puede\s+contener|pode\s+conter|kann\s+(?:auch\s+)?(?:spuren|enthalten)|kan\s+(?:sporen|bevatten|indeholde|innehålla)|může\s+obsahovat|môže\s+obsahovať|može\s+(?:sadrž\w*|zawierać)|lahko\s+vsebuje|może\s+zawierać|tartalmazhat|poate\s+con[țt]ine|(?:prodott[oa]|confezionat[oa]|realizzat[oa]|lavorat[oa])\s+in\s+(?:uno\s+|un\s+)?(?:stabiliment\w*|laboratori\w*|ambient\w*|line[ae])|nello\s+stabilimento|(?:made|produced|packed)\s+in\s+a\s+(?:factory|facility)|(?:fabriqué|élaboré)\s+dans\s+un\s+(?:atelier|établissement))[^.;\n]*/iu
+  @traces ~r/\b(?:pu[oòó']?\s*(?:anche\s+)?contenere|potrebbe\s+contenere|possono\s+contenere|eventuali\s+tracce|possibili\s+tracce|tracce|contiene\s+tracce|may\s+(?:also\s+)?contain|traces?\s+of|peut\s+(?:également\s+|aussi\s+)?contenir|traces?\s+(?:éventuelles?\s+)?d[e'’]|puede\s+contener|pode\s+conter|kann\s+(?:auch\s+)?(?:spuren|enthalten)|kan\s+(?:sporen|bevatten|indeholde|innehålla)|může\s+obsahovat|môže\s+obsahovať|može\s+(?:sadrž\w*|zawierać)|lahko\s+vsebuje|może\s+zawierać|tartalmazhat|poate\s+con[țt]ine|(?:prodott[oa]|confezionat[oa]|realizzat[oa]|lavorat[oa])\s+in\s+(?:uno\s+|un\s+)?(?:stabiliment\w*|laboratori\w*|ambient\w*|line[ae])|nello\s+stabilimento|(?:made|produced|packed)\s+in\s+a\s+(?:factory|facility)|(?:fabriqué|élaboré)\s+dans\s+un\s+(?:atelier|établissement))(?:[^.;\n()]|\([^.;\n()]*\))*/iu
 
   # Plain absences and vegetable homonyms, in the languages of the archive.
   @absent ~r/\b(?:senza|privo\s+di|non\s+contiene|sans|without|ohne|sin|sem|zero|no|free\s+from)\s+(?:(?:aggiunta\s+di\s+)?(?:latte|uov[ao]|lattosio|burro|derivati\s+(?:del\s+latte|animali)|glutine|proteine\s+del\s+latte|panna|strutto|carne|formaggio|miele|pesce|milk|eggs?|lactose|dairy|gluten|lait|œufs?|oeufs?|beurre|milch|eier?|laktose|leche|huevos?|lactosa)(?:\s*(?:,|e|o|ed|et|ni|né|and|or|und|y)\s*)?)+|\b(?:lactose|dairy|milk|egg|latte|lattosio)[\s-]+free\b|\blaktosefrei\w*\b|\bper\s+(?:carni|carne|pesce|pesci|uova|arrosti)\b(?:\s+e\s+frittat[ae])?/iu
@@ -557,16 +557,22 @@ defmodule Dispensa.Discovery.ArchiveRecovery do
   @claim ~r/\b(?:vegan\w*|100\s*%\s*(?:vegetale|vegan\w*|plant\w*|veg)|végétalien\w*|pflanzlich\w*)\b/iu
 
   @doc "Text used to look for animal ingredients: no traces, absences or homonyms."
-  def core(text) do
+  def core(text) when is_binary(text) do
+    # Keep line breaks until the trace clauses have been removed: an
+    # ingredient list can follow a trace warning on a separate line.
     text
-    |> tidy()
+    |> String.split(~r/\r\n|\r|\n/u)
+    |> Enum.map_join("\n", &tidy/1)
     |> without_traces()
     |> String.replace(~r/[_*]/u, " ")
     |> String.replace(@absent, " ")
     |> String.replace(@homonyms, " vegetale ")
   end
 
-  defp without_traces(text), do: String.replace(text, @traces, " ")
+  def core(_), do: ""
+
+  @doc "Remove trace notices, preserving ingredients after a closing parenthesis or new line."
+  def without_traces(text), do: String.replace(text, @traces, " ")
 
   @doc "An animal word outside of traces, absences and vegetable homonyms."
   def animal?(text) do

@@ -149,3 +149,40 @@ Con riferimento alle 850 righe del registro storico SpesaVeg, ora 672 hanno un c
 
 
 Le simulazioni della revisione hanno completato otto settimane da 28 pasti con obiettivi da 2.100 e 2.450 kcal, negozi diversi, incluso il solo Lidl, e disponibilità di 15 minuti per pasto. La suite locale completa, ripartita sui 106 file di test con PostgreSQL 17.7, OTP 27.3.4 ed Elixir 1.19.4, ha superato 1.296 test (666 + 630). Sono passati anche i 12 test Python degli strumenti nutrizionali. La decodifica del catalogo ETF ha restituito le stesse 21.050 schede e i 17.656 ruoli idonei.
+
+
+## Secondo riesame del CSV
+
+Il CSV con 3.394 righe escluse è stato analizzato a partire dall'intero catalogo di 21.050 schede. Le categorie specifiche di 79 schede Carrefour sono state ricavate dai due estratti locali del rivenditore (`integrazioni.csv` e `da_verificare.csv`), abbinati per codice e URL della variante. Gli altri dati delle schede sono quelli già registrati. Per il codice OFF 8032715245614, privo di nome, la dicitura in etichetta «WILD BERRIES PRESERVE» e la lista dei frutti e della pectina permettono di riportare la denominazione italiana «Confettura di frutti di bosco».
+
+[MenuPanel](../lib/dispensa/menu_panel.ex) legge la composizione quando il nome commerciale da solo non stabilisce un ruolo. La lista completa, la forma e, se presente, la categoria del negozio permettono di utilizzare insalate, confetture, frutta secca, cereali, legumi, sughi, patatine e altri alimenti. I nomi delle alternative vegetali sono interpretati insieme agli ingredienti o alla dichiarazione pertinente. La normalizzazione degli avvisi di tracce preserva le righe successive e gli ingredienti dopo una parentesi di avvertenza. Le quantità rispettano il ruolo e la resa già prevista dal ricettario.
+
+| Gruppo | Schede | Prima con pasto | Dopo con pasto | Recuperi |
+| --- | ---: | ---: | ---: | ---: |
+| Catalogo fuori dal lotto OFF valutato | 16.211 | 13.236 | 13.481 | 247 |
+| Lotto OFF valutato | 4.839 | 4.420 | 4.460 | 40 |
+| Totale | 21.050 | 17.656 | 17.941 | 287 |
+
+Il recupero riguarda l'8,46% delle schede precedentemente escluse (170 Carrefour e 117 OFF). Il guadagno netto è 285. Due precedenti prove sono sospese, con testo originale conservato sulla scheda e motivazione individuale.
+
+- `8004263674864` (wafer con crema alla nocciola). La trascrizione OCR contiene una lista troncata con il frammento «sier acao» e parte della tabella nutrizionale. Occorre un'immagine leggibile degli ingredienti.
+- `8017596013408` (preparato per crème caramel). I valori di OFF potrebbero riferirsi al dessert preparato con latte intero. Occorre verificare la tabella del preparato e una resa con bevanda vegetale.
+
+La verifica con [verify_off.exs](../scripts/verify_off.exs) ha prodotto 302 pasti reali per 287 recuperi e 15 schede con ruolo corretto. Per le altre schede utilizzabili sono state riutilizzate le prove effettive precedenti dopo aver verificato l'idoneità e l'insieme dei ruoli, oltre all'idoneità di tutti gli ingredienti dei rispettivi pasti. Il controllo dell'intero catalogo non ha rilevato ingredienti esplicitamente animali nei pannelli delle schede. I prodotti ancora in riesame rimangono 3.109.
+
+| Prodotto | EAN | Piatto verificato | Porzione |
+| --- | --- | --- | ---: |
+| Bonduelle Armonia | 8006862008965 | Cotolette vegetali con insalata e purè | 85 g |
+| San Carlo classica | 8003130126550 | Edamame e patatine | 25 g |
+| Saclà OlivOlì | 8001060004474 | Tempeh con verdure miste e basmati | 25 g |
+| Giovanni Rana BologNew! Ragù vegetale | 0000080937579 | Polenta con legumi al sugo | 120 g |
+| Carrefour fecola di patate | 8012666009947 | Tofu croccante con riso e salsa di soia | 12 g |
+| Pizzoli We Love Extrafini | 8002411102245 | Ragù di legumi con verdure pastellate e patate da forno | 175 g |
+
+Il [report dei menù](../scripts/menu_report.exs) esporta anche le schede precedentemente dotate di pasto e poi sospese, richiedendo una causa documentata con il pannello originale. I motivi residui più frequenti sono funzione gastronomica da chiarire (812), stato o resa (500), bevanda o diluizione (386), denominazione insufficiente senza lista (374), base o cottura (239), alcol (211), condimento (179), preparato senza formula (155), e controlli di ingredienti o tabella nutrizionale. Una scheda di puro burro di cacao rimane da completare con una formula che preveda la fusione.
+
+
+Le otto simulazioni di `scripts/verify_menu.exs --seeds 2` hanno prodotto 224 pasti, con 12–14 piatti principali diversi su 14 in ogni settimana. Lo scostamento energetico settimanale è compreso fra 0,4% e 0,8%, quello del giorno più distante fra 1,7% e 3,9%; il minimo giornaliero delle proteine nelle otto settimane è l'84% dell'obiettivo. Sono stati verificati tempi effettivi, vincoli del singolo Lidl, quantità acquistate e arrotondamento delle confezioni. La taratura dei costi della settimana conserva i pesi della ricerca di un singolo pasto, per rispettare le sostituzioni con le scorte già disponibili.
+
+
+Sul codice definitivo sono passati 1.299 test Elixir su 109 file, ripartiti in due database PostgreSQL di test isolati (676 + 623), e 15 test Python con fixture locali. Sono passati anche il controllo di formattazione e `git diff --check`. Le verifiche non hanno eseguito la valutazione del catalogo tramite modelli né richieste a pagamento.

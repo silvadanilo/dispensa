@@ -135,6 +135,41 @@ defmodule Dispensa.MenuFormsTest do
     assert c.foods["off-14112171"]["protein"] == 14
   end
 
+  test "complete panels recover food with a commercial name into a plausible meal", c do
+    for {id, role, slot, range} <- [
+          {"cf-8006862008965", :salad, "dinner", 20..200},
+          {"cf-8006862002154", :salad, "dinner", 20..200},
+          {"cf-8001440009853", :legume, "dinner", 60..300},
+          {"cf-3083681068184", :corn, "dinner", 20..200},
+          {"cf-0000080298311", :jam, "breakfast", 5..60},
+          {"cf-8030705019924", :pasta, "dinner", 40..150},
+          {"off-8001200024133", :pasta, "dinner", 40..150},
+          {"off-5600872800330", :nut_spread, "breakfast", 5..50},
+          {"cf-8003130126550", :chips, "snack", 5..50},
+          {"cf-8001060004474", :olives, "dinner", 5..60},
+          {"cf-0000080937579", :ready_sauce, "dinner", 30..200},
+          {"cf-8012666009947", :starch, "dinner", 2..30},
+          {"cf-8002411102245", :oven_potatoes, "dinner", 80..350}
+        ] do
+      food = c.foods[id]
+      assert %{eligible: true, role: ^role} = Bands.info(food)
+      assert Planner.suggestible_food?(id, food)
+      assert [idea | _] = offers(c, id, slot), id
+      recipe = idea.recipe
+      items = Kitchen.items(idea.meal, %{recipe["id"] => recipe})
+      assert round(items[id]) in range
+      assert map_size(items) > 1
+      assert Planner.suggestible?(recipe, c.foods)
+      assert recipe["steps"] != []
+    end
+
+    assert c.foods["cf-8006862008965"]["ingredients"] =~ "Indivia"
+    assert c.foods["cf-8006862008965"]["pack"] == 170
+    refute Bands.info(c.foods["off-0811961022631"]).eligible
+    refute Bands.info(c.foods["off-8004263674864"]).eligible
+    refute Bands.info(c.foods["off-8017596013408"]).eligible
+  end
+
   test "the rejected animal products are absent from the shared catalogue", c do
     codes = ~w(80475941 8012666073146 8001186033204 8012666073139 8051827390845
       8002202004185 3560070823765 8001115177207 8711239049471)
