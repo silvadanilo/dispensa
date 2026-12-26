@@ -7,9 +7,10 @@ defmodule DispensaWeb.HappenedLiveTest do
   alias Ecto.Adapters.SQL.Sandbox
   @endpoint DispensaWeb.Endpoint
 
-  setup do
+  setup context do
     owner = Sandbox.start_owner!(Repo, shared: false)
     on_exit(fn -> Sandbox.stop_owner(owner) end)
+    if context[:curated_catalog], do: Kitchens.curated_catalog()
     %{conn: Kitchens.sign_in(), today: Display.today_in_rome()}
   end
 
@@ -53,6 +54,7 @@ defmodule DispensaWeb.HappenedLiveTest do
   defp preview(view, mode),
     do: view |> element("button[phx-value-mode=#{mode}]") |> render_click()
 
+  @tag :curated_catalog
   test "nothing is saved while the sentence is being written", %{conn: conn} do
     ready()
     before = Kitchen.load(:home)
@@ -69,6 +71,7 @@ defmodule DispensaWeb.HappenedLiveTest do
     assert Kitchen.load(:home) == before
   end
 
+  @tag :curated_catalog
   test "food outside the menu counts in the day, in more or instead of a meal", %{
     conn: conn,
     today: today
@@ -95,6 +98,7 @@ defmodule DispensaWeb.HappenedLiveTest do
     refute Kitchens.meal(body(), today, "dinner")["done"]
   end
 
+  @tag :curated_catalog
   test "yesterday is a day like today", %{conn: conn, today: today} do
     ready()
     view = conn |> open() |> say("un gelato")
@@ -140,6 +144,7 @@ defmodule DispensaWeb.HappenedLiveTest do
     end
   end
 
+  @tag :curated_catalog
   test "a meal out frees the plan and the shopping of that meal", %{conn: conn, today: today} do
     ready()
     view = conn |> open() |> say("domani a cena mangio fuori")
@@ -171,6 +176,7 @@ defmodule DispensaWeb.HappenedLiveTest do
              Extras.on(body(), today)
   end
 
+  @tag :curated_catalog
   test "the single-food button still sends only the selected words", %{conn: conn} do
     ready()
     FakeAi.simulate(FakeAi.answer(@snack))
@@ -190,6 +196,7 @@ defmodule DispensaWeb.HappenedLiveTest do
     assert has_element?(view, @dinner)
   end
 
+  @tag :curated_catalog
   test "the whole sentence replaces the local preview only on request, with no double counting",
        %{
          conn: conn,
@@ -268,6 +275,7 @@ defmodule DispensaWeb.HappenedLiveTest do
     assert body() == before.body
   end
 
+  @tag :curated_catalog
   test "Enter confirms only the visible preview and never requests AI", %{
     conn: conn,
     today: today
@@ -286,6 +294,7 @@ defmodule DispensaWeb.HappenedLiveTest do
     refute_received {:request, _, _, _, _}
   end
 
+  @tag :curated_catalog
   test "no meal request for empty text, shopping, weight, mixed commands or without a key", %{
     conn: conn
   } do
@@ -313,6 +322,7 @@ defmodule DispensaWeb.HappenedLiveTest do
     refute_received {:request, _, _, _, _}
   end
 
+  @tag :curated_catalog
   test "submitting includes recent edits, manual day and extra win, local and AI stay separate",
        %{
          conn: conn,
@@ -343,6 +353,7 @@ defmodule DispensaWeb.HappenedLiveTest do
     refute_received {:request, _, _, _, _}
   end
 
+  @tag :curated_catalog
   test "late estimates cannot change a different sentence, and a double tap is not billed twice",
        %{conn: conn} do
     ready()
@@ -377,6 +388,7 @@ defmodule DispensaWeb.HappenedLiveTest do
     assert Kitchen.load(:home) == before
   end
 
+  @tag :curated_catalog
   test "a completed estimate belongs only to the exact sentence, up to the last character", %{
     conn: conn
   } do
@@ -397,6 +409,7 @@ defmodule DispensaWeb.HappenedLiveTest do
     refute has_element?(view, "button[phx-value-mode=ai]")
   end
 
+  @tag :curated_catalog
   test "a refused, empty or partly invalid estimate keeps all the local rows usable", %{
     conn: conn
   } do
@@ -426,6 +439,7 @@ defmodule DispensaWeb.HappenedLiveTest do
     assert Kitchen.load(:home) == before
   end
 
+  @tag :curated_catalog
   test "a stale save cannot replace a dinner already logged on another device", %{
     conn: conn,
     today: today
@@ -456,6 +470,7 @@ defmodule DispensaWeb.HappenedLiveTest do
     refute_received {:request, _, _, _, _}
   end
 
+  @tag :curated_catalog
   test "a sentence is not saved over a change made elsewhere", %{conn: conn, today: today} do
     ready()
     view = conn |> open() |> say("un gelato")
@@ -471,6 +486,7 @@ defmodule DispensaWeb.HappenedLiveTest do
     assert body()["stock"]["riso"] == 100
   end
 
+  @tag :curated_catalog
   test "the address can carry the sentence, the day and the meal", %{conn: conn, today: today} do
     ready()
     day = Date.add(today, -2)
@@ -589,6 +605,7 @@ defmodule DispensaWeb.HappenedLiveTest do
     assert body()["stock"] == %{"ld-olive-verdi" => 300}
   end
 
+  @tag :curated_catalog
   test "a food that was not eaten, and half a meal, are said as they are", %{conn: conn} do
     ready()
     view = open(conn)

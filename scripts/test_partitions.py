@@ -27,14 +27,15 @@ def category(path):
     return (1, name) if name else (2, "async")
 
 
-def partitions(files, timings, count):
+def partitions(files, timings, count, first_capacity=1.0):
+    capacities = [first_capacity] + [1.0] * (count - 1)
     groups = [[] for _ in range(count)]
     total_weights = [0.0] * count
     weights = {path: max(0.05, timings.get(path, 1.0)) for path in files}
 
     # Sync modules and members of the same ExUnit group have additive costs.
     # Balance those first, then use unrestricted asynchronous modules to
-    # equalize the total estimated work across runners.
+    # equalize the estimated work relative to each runner's capacity.
     categories = {}
     for path in files:
         categories.setdefault(category(path), []).append(path)
@@ -43,7 +44,10 @@ def partitions(files, timings, count):
         category_weights = [0.0] * count
         primary_weights = total_weights if key == (2, "async") else category_weights
         for path in sorted(categories[key], key=lambda path: (-weights[path], path)):
-            index = min(range(count), key=lambda i: (primary_weights[i], total_weights[i], i))
+            index = min(
+                range(count),
+                key=lambda i: (primary_weights[i] / capacities[i], total_weights[i] / capacities[i], i),
+            )
             groups[index].append(path)
             category_weights[index] += weights[path]
             total_weights[index] += weights[path]
@@ -94,6 +98,10 @@ def main():
     split = commands.add_parser("split", help="Print the test paths assigned to one runner")
     split.add_argument("partition", type=int)
     split.add_argument("count", type=int)
+    split.add_argument(
+        "--first-capacity", type=float, default=1.0,
+        help="Relative work capacity of the first runner (default: 1.0)",
+    )
     update = commands.add_parser("record", help="Refresh the measured durations")
     update.add_argument("trace", type=Path)
     args = parser.parse_args()
@@ -104,8 +112,10 @@ def main():
     else:
         if not 1 <= args.partition <= args.count <= len(files):
             parser.error("Require 1 <= partition <= count <= number of test files")
+        if not 0 < args.first_capacity <= 1:
+            parser.error("Require 0 < first-capacity <= 1")
         timings = json.loads(TIMINGS.read_text())
-        group = partitions(files, timings, args.count)[args.partition - 1]
+        group = partitions(files, timings, args.count, args.first_capacity)[args.partition - 1]
         if not group:
             parser.error("Empty partition")
         print("\n".join(group))

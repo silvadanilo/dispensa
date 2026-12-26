@@ -3,12 +3,13 @@ defmodule DispensaWeb.TastesLiveTest do
   use ExUnit.Case, async: true
   import Phoenix.LiveViewTest
   import Phoenix.ConnTest
-  alias Dispensa.{Kitchen, Kitchens, Rules}
+  alias Dispensa.{Kitchen, Kitchens, Offers, Rules}
   alias DispensaWeb.Display
   @endpoint DispensaWeb.Endpoint
 
   setup do
     %{scope: scope, today: today} = browser = Kitchens.isolated_live()
+    Kitchens.curated_catalog()
     Kitchens.ready(scope, &Kitchens.with_menu/1)
     Map.put(browser, :date, Date.add(today, 1))
   end
@@ -224,9 +225,24 @@ defmodule DispensaWeb.TastesLiveTest do
   test "a proposal that is not right leaves the page for the next one", ctx do
     scope = ctx.scope
     %{conn: conn, date: date} = ctx
+    owner = self()
+
+    empty = %{saved: [], home: [], longer: [], book: [], shop: []}
+
+    Mimic.stub(Offers, :find, fn
+      _, ^date, "dinner", _, _, _, _ ->
+        send(owner, :dinner_offers)
+        empty
+
+      _, _, _, _, _, _, _ ->
+        empty
+    end)
+
     view = open(conn, date, "cena")
+    Mimic.allow(Offers, self(), view.pid)
     view |> element("button", "Scegli un altro piatto") |> render_click()
     render_async(view, 60_000)
+    assert_receive :dinner_offers, 5_000
     view |> element("button", "Fammi scoprire") |> render_click()
     render_async(view, 60_000)
     assert has_element?(view, ".proposal summary", "Non mi va così")

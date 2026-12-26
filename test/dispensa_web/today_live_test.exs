@@ -2,7 +2,7 @@ defmodule DispensaWeb.TodayLiveTest do
   use ExUnit.Case, async: true
   import Phoenix.ConnTest
   import Phoenix.LiveViewTest
-  alias Dispensa.{Bands, Dishes, Extras, Ideas, Kitchen, Kitchens}
+  alias Dispensa.{Bands, Dishes, Extras, Ideas, Kitchen, Kitchens, Offers}
   alias DispensaWeb.{Display, TodayLive}
   @endpoint DispensaWeb.Endpoint
 
@@ -865,16 +865,41 @@ defmodule DispensaWeb.TodayLiveTest do
     end
   end
 
+  @tag :curated_catalog
   test "a dish proposed for a meal does not go to the next one", %{
     scope: scope,
     conn: conn,
     today: today
   } do
     ready(scope)
+    owner = self()
+
+    recipe = %{
+      "id" => "prova-colazione",
+      "name" => "Colazione di prova",
+      "items" => %{"banana" => 100},
+      "slots" => ["breakfast"],
+      "mode" => "instant",
+      "total" => 5
+    }
+
+    empty = %{saved: [], home: [], longer: [], book: [], shop: []}
+
+    Mimic.stub(Offers, :find, fn
+      _, ^today, "breakfast", _, _, ^today, _ ->
+        send(owner, :breakfast_offers)
+        %{empty | shop: [%{meal: %{"id" => recipe["id"]}, recipe: recipe}]}
+
+      _, _, _, _, _, _, _ ->
+        empty
+    end)
+
     {:ok, view, _} = live(conn, "/")
+    Mimic.allow(Offers, self(), view.pid)
     assert has_element?(view, "h1", "Colazione")
     view |> element("button[phx-value-name=ideas]") |> render_click()
-    [choice | _] = ids(render_async(view, 20_000), "#idee .idea")
+    [choice] = ids(render_async(view, 20_000), "#idee .idea")
+    assert_receive :breakfast_offers, 5_000
 
     doc = Kitchen.load(scope)
     recipes = Map.merge(Kitchen.catalog("recipes"), doc.body["recipes"])
@@ -888,6 +913,7 @@ defmodule DispensaWeb.TodayLiveTest do
     assert Kitchen.load(scope) == other
   end
 
+  @tag :curated_catalog
   test "a vote of Mai removes the dish and keeps it away", %{
     scope: scope,
     conn: conn,
@@ -908,6 +934,7 @@ defmodule DispensaWeb.TodayLiveTest do
            end)
   end
 
+  @tag :curated_catalog
   test "after a vote of Preferito the page says what happens to the menus", %{
     scope: scope,
     conn: conn,

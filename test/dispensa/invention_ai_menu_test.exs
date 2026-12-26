@@ -27,13 +27,13 @@ defmodule Dispensa.InventionAiMenuTest do
     week = "2027-01-11"
     recipes = Kitchen.catalog("recipes")
 
-    draw = fn body, seed ->
+    draw = fn body, seed, foods ->
       body = put_in(body, ["weeks", week], %{"meals" => %{}, "modes" => %{}, "seed" => seed})
-      body = Kitchen.fill_missing(body, week, meal.foods, recipes, ~D[2027-01-11])
+      body = Kitchen.fill_missing(body, week, foods, recipes, ~D[2027-01-11])
       for {key, %{"id" => id} = m} <- Kitchen.meals(body, week), id == dish["id"], do: {key, m}
     end
 
-    served = &draw.(&1, 1)
+    served = &draw.(&1, 1, meal.foods)
 
     # Choosing it once is not enough, and a low vote takes it away.
     assert Invention.liked(chosen) == {%{}, %{}}
@@ -44,7 +44,7 @@ defmodule Dispensa.InventionAiMenuTest do
     loved = vote.(chosen, 5)
     # and once a week. A repeat costs a lot but is not forbidden: one draw in
     # sixteen has it, so look at three.
-    weeks = for seed <- 1..3, do: draw.(loved, seed)
+    weeks = for seed <- 1..3, do: draw.(loved, seed, meal.foods)
     assert Enum.all?(weeks, &(length(&1) in 1..2))
     assert Enum.count(weeks, &match?([_], &1)) >= 2
     found = Enum.concat(weeks)
@@ -65,9 +65,11 @@ defmodule Dispensa.InventionAiMenuTest do
     assert Invention.liked(vote.(saved, 2)) == {%{}, %{}}
 
     # The rules of the proposals hold: never a refused or a personal product.
-    assert served.(put_in(loved["ratings"], %{"sedanini" => 1})) == []
+    curated = curated_meal(%{}, "lunch").foods
+    assert draw.(put_in(loved["ratings"], %{"sedanini" => 1}), 1, curated) == []
     mine = put_in(loved, ["recipes", dish["id"], "items", "my-buono"], 100)
-    assert served.(put_in(mine["foods"], %{"my-buono" => Kitchens.food("my-buono", %{})})) == []
+    mine = put_in(mine["foods"], %{"my-buono" => Kitchens.food("my-buono", %{})})
+    assert draw.(mine, 1, curated) == []
 
     # A dish composed by hand stays out, one invented before the mark does not.
     old = update_in(chosen, ["recipes", dish["id"]], &Map.delete(&1, "invented"))
@@ -91,7 +93,7 @@ defmodule Dispensa.InventionAiMenuTest do
 
     for {slot, style} <- [{"breakfast", "dolce"}, {"snack", "goloso"}] do
       simulate(creams([style]))
-      meal = meal(%{"stock" => morning()}, slot)
+      meal = curated_meal(%{"stock" => morning()}, slot)
       {:ok, chat} = Invention.reply(:home, asked("Un’idea", slot), meal)
       dish = Map.put(hd(last(chat)["dishes"]), "id", "my-crema-#{slot}")
       {:ok, saved} = Invention.save(meal.body, dish, @today)

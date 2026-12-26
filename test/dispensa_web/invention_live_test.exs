@@ -8,9 +8,10 @@ defmodule DispensaWeb.InventionLiveTest do
   alias Ecto.Adapters.SQL.Sandbox
   @endpoint DispensaWeb.Endpoint
 
-  setup do
+  setup context do
     owner = Sandbox.start_owner!(Repo, shared: false)
     on_exit(fn -> Sandbox.stop_owner(owner) end)
+    if context[:curated_catalog], do: Kitchens.curated_catalog()
     %{conn: Kitchens.sign_in(), tomorrow: Date.add(Display.today_in_rome(), 1)}
   end
 
@@ -148,6 +149,7 @@ defmodule DispensaWeb.InventionLiveTest do
     refute has_element?(view, ".dish .caution", "due giorni")
   end
 
+  @tag :curated_catalog
   test "a failed answer can be asked again, and the message is kept", %{conn: conn, tomorrow: day} do
     simulate({:error, :timeout})
     ready()
@@ -168,6 +170,7 @@ defmodule DispensaWeb.InventionLiveTest do
     assert Invention.load(:home).body["messages"] == []
   end
 
+  @tag :curated_catalog
   test "an answer that arrives while the page is closed is found", %{conn: conn, tomorrow: day} do
     simulate(invents())
     ready()
@@ -184,6 +187,7 @@ defmodule DispensaWeb.InventionLiveTest do
     assert has_element?(view, ".theirs", "Eccomi.")
   end
 
+  @tag :curated_catalog
   test "a logged meal is safe, and only meals to come are invented", %{
     conn: conn,
     tomorrow: day
@@ -230,6 +234,7 @@ defmodule DispensaWeb.InventionLiveTest do
     })
   end
 
+  @tag :curated_catalog
   test "a breakfast is invented, chosen, and saved for the next ones", %{
     conn: conn,
     tomorrow: day
@@ -290,6 +295,7 @@ defmodule DispensaWeb.InventionLiveTest do
     assert body() == before
   end
 
+  @tag :curated_catalog
   test "a snack can be a sweet for after dinner", %{conn: conn, tomorrow: day} do
     simulate(invents([cream("Coppa al cacao", "goloso")]))
     ready(%{"silken" => 400, "cacao" => 100})
@@ -304,6 +310,7 @@ defmodule DispensaWeb.InventionLiveTest do
     refute has_element?(open(conn, day), ".saved-link")
   end
 
+  @tag :curated_catalog
   test "a dish composed by the app is among the saved ones", %{conn: conn, tomorrow: day} do
     doc = ready(%{"silken" => 400, "cacao" => 100})
 
@@ -332,6 +339,7 @@ defmodule DispensaWeb.InventionLiveTest do
              Kitchens.meal(body(), day, "snack")
   end
 
+  @tag :curated_catalog
   test "when no dish is good the page says why, and leads to those of the app", %{
     conn: conn,
     tomorrow: day
@@ -354,6 +362,7 @@ defmodule DispensaWeb.InventionLiveTest do
     render_async(today, 20_000)
   end
 
+  @tag :curated_catalog
   test "an old proposal follows the choices of now", %{conn: conn, tomorrow: day} do
     simulate(invents())
     ready()
@@ -383,6 +392,7 @@ defmodule DispensaWeb.InventionLiveTest do
     assert has_element?(change.(avoided), ".dish .caution", "hai escluso")
   end
 
+  @tag :curated_catalog
   test "after midnight the meal of yesterday does not change", %{conn: conn, tomorrow: day} do
     simulate(invents())
     ready()
@@ -399,6 +409,7 @@ defmodule DispensaWeb.InventionLiveTest do
     assert body() == before
   end
 
+  @tag :curated_catalog
   test "the time is asked first, and can change for the next proposals", %{
     conn: conn,
     tomorrow: day
@@ -437,6 +448,7 @@ defmodule DispensaWeb.InventionLiveTest do
     assert body()["weeks"][Kitchen.week_id(day)]["modes"] in [nil, %{}]
   end
 
+  @tag :curated_catalog
   test "a conversation begun before the question goes on", %{conn: conn, tomorrow: day} do
     simulate(invents())
     ready()
@@ -455,6 +467,7 @@ defmodule DispensaWeb.InventionLiveTest do
     Jason.decode!(hd(Jason.decode!(raw)["input"])["content"])
   end
 
+  @tag :curated_catalog
   test "a dish is saved, found for another meal without a request, and taken away", %{
     conn: conn,
     tomorrow: day
