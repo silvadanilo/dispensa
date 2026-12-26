@@ -116,8 +116,9 @@ defmodule DispensaWeb.Parts do
           />
         </svg>
       </.link>
-      <.link navigate="/spesa" data-confirm={@confirm} aria-current={@active == "spesa" && "page"}>
-        <.line d="M3 10h18l-2 10H5zM8 10l3-6M16 10l-3-6" /> Spesa
+      <.link navigate="/casa" data-confirm={@confirm} aria-current={@active == "casa" && "page"}>
+        <.line d="M3 11.500h18M3 21h18M5.500 11.500V5h5v6.500M13.500 11.500V7h5v4.500M6 21v-5h4.500v5M14 21v-6.500h4.500V21" />
+        In casa
       </.link>
       <.link navigate="/tu" data-confirm={@confirm} aria-current={@active == "tu" && "page"}>
         <.line d={@person} /> Tu
@@ -126,7 +127,7 @@ defmodule DispensaWeb.Parts do
     """
   end
 
-  attr :group, :string, required: true, values: ~w(oggi spesa)
+  attr :group, :string, required: true, values: ~w(oggi casa)
   attr :at, :string, required: true, doc: "address of the page on screen"
   attr :date, :any, default: nil, doc: "day being looked at, kept when moving to the week"
   attr :shelf, :string, default: "/compro"
@@ -137,7 +138,7 @@ defmodule DispensaWeb.Parts do
   def places(assigns) do
     ~H"""
     <div class="places">
-      <nav aria-label={"Pagine di #{if @group == "oggi", do: "Oggi", else: "Spesa"}"}>
+      <nav aria-label={"Pagine di #{if @group == "oggi", do: "Oggi", else: "In casa"}"}>
         <.link
           :for={{path, href, name} <- pages(@group, @date)}
           navigate={href}
@@ -147,7 +148,7 @@ defmodule DispensaWeb.Parts do
           {name}
         </.link>
       </nav>
-      <.link :if={@group == "spesa"} navigate={@shelf} data-confirm={@confirm} class="places-scan">
+      <.link :if={@group == "casa"} navigate={@shelf} data-confirm={@confirm} class="places-scan">
         <.icon name="barcode" size={26} />
         <small>Lo compro?</small>
       </.link>
@@ -162,10 +163,10 @@ defmodule DispensaWeb.Parts do
       {"/settimana", "/settimana" <> if(date, do: "?giorno=#{date}", else: ""), "Settimana"}
     ]
 
-  defp pages("spesa", _),
+  defp pages("casa", _),
     do:
       for(
-        {path, name} <- [{"/spesa", "Lista"}, {"/casa", "In casa"}, {"/prodotti", "Prodotti"}],
+        {path, name} <- [{"/casa", "In casa"}, {"/spesa", "Spesa"}, {"/prodotti", "Prodotti"}],
         do: {path, path, name}
       )
 

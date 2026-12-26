@@ -45,7 +45,8 @@ button.hero-plate:active{transform:scale(.97)}
 .chips.line{flex-wrap:nowrap;margin-inline:-20px;padding-inline:20px;overflow-x:auto;scrollbar-width:none}
 .chips.line::-webkit-scrollbar{display:none}
 .chips.line>*{flex:none}
-.act{position:sticky;z-index:5;bottom:calc(var(--tabs) + var(--bottom));padding:8px 20px 10px;background:linear-gradient(transparent,var(--page) 30%)}
+.act{position:sticky;z-index:5;bottom:calc(var(--tabs) + var(--bottom));padding:8px 20px 10px;background:linear-gradient(transparent,var(--page) 8px)}
+.act .tools{padding:0 0 8px}
 
 .rest{padding-top:14px}
 .rest h2{padding-bottom:6px}
@@ -159,7 +160,7 @@ button.hero-plate:active{transform:scale(.97)}
 @media(max-width:359px){
   #quantita .amount .pack{display:none}
 }
-/* a short phone: «Mangiato» of a plate with two bands stays in sight without scrolling */
+/* a short phone: «Mangiato» of a plate with two bands with the three buttons above, stays in sight without scrolling */
 @media(max-width:899px) and (max-height:700px){
   .hero{min-height:0;padding-block:6px 8px}
   .hero-text{gap:8px}
@@ -168,7 +169,15 @@ button.hero-plate:active{transform:scale(.97)}
   .band{height:92px}
   .tools{padding-top:6px}
   .act{padding-block:6px}
+  .act .tools{padding:0 0 6px}
+  .act .tools .chip{min-height:44px}
   .act .primary{min-height:50px}
+}
+/* the narrowest phones: the plate leaves the figures readable */
+@media(max-width:359px){
+  .hero-plate .plate{width:150px;height:150px}
+  .hero .figures{gap:12px}
+  .hero .big{font-size:32px}
 }
 @media(min-width:900px){
   .band{height:108px}

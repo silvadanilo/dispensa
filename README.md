@@ -7,8 +7,8 @@ Applicazione privata, su invito. Tutto parte da una consulenza alimentare: ne es
 | **Oggi** | Il prossimo piatto, a pezzi: proteina, verdura, base, tocco. Ogni pezzo si cambia, si aggiunge o si toglie da solo. Accanto alla proteina può starne una seconda, in porzione più piccola: a mano una qualsiasi, nei menu automatici un contorno di legumi, per esempio edamame con una cotoletta. In alto si passa da **Giorno** a **Settimana**. |
 | **Ricette** | Le ricette dei siti, prima quelle che si fanno con quello che c’è. In cima, **Cosa posso cucinare adesso** e **Inventa un piatto**. |
 | **+** | Una riga per tutto quello che succede: «pizza e una birra», «finito il lievito», «peso 78,1». |
-| **Spesa** | **Lista** di che cosa comprare, **In casa** con le scorte, **Prodotti** da cercare e votare. A destra c’è **Lo compro?**. |
-| **Tu** | La tua settimana, **Peso e andamento**, **Il piano**, **Consulenza**, **I tuoi gusti**, **I tuoi negozi**, **La tua cucina** e **Impostazioni**. |
+| **In casa** | In alto si passa da **In casa**, con le scorte, a **Spesa**, con che cosa comprare, e a **Prodotti**, da cercare e votare. A destra c’è **Lo compro?**. |
+| **Tu** | In cima il riepilogo della settimana, poi **Peso e andamento**, **Il piano**, **Consulenza**, **I tuoi gusti**, **I tuoi negozi**, **La tua cucina** e **Impostazioni**. |
 
 ## Consulenza e piano
 
@@ -43,7 +43,7 @@ In 16 settimane simulate con un piano da 2.450 kcal, senza niente in casa e con 
 
 **Oggi** mostra il prossimo pasto da segnare. In alto ci sono i valori di quel pasto e una frase sulla giornata intera. Le barre di calorie e proteine stanno più in basso, in **La giornata**: mostrano quello che hai mangiato, quello previsto e la linea del piano.
 
-Sotto il piatto ci sono tre pulsanti: **Cambia piatto**, **Come si fa** e **Altro**, poi **Mangiato**. In **Altro** stanno il tempo del pasto, **Quantità**, **Cucino doppio**, **Sposta dopo cena** o **Riporta a merenda** e **Come l’altra volta**, ciascuno solo quando vale per quel pasto. Il nome del piatto e il perché sono sotto **Mangiato**, con **Aggiungi** per un pezzo in più. Un pasto segnato, saltato, fuori casa o senza piatto mostra solo i pulsanti che servono, compreso il tempo.
+Sotto il piatto ci sono tre pulsanti: **Cambia piatto**, **Come si fa** e **Altro**, poi **Mangiato**. Per oggi e i giorni passati restano insieme in fondo allo schermo, anche quando il piatto ha tanti pezzi. In **Altro** stanno il tempo del pasto, **Quantità**, **Cucino doppio**, **Sposta dopo cena** o **Riporta a merenda** e **Come l’altra volta**, ciascuno solo quando vale per quel pasto. Il nome del piatto e il perché sono sotto **Mangiato**, con **Aggiungi** per un pezzo in più. Un pasto segnato, saltato, fuori casa o senza piatto mostra solo i pulsanti che servono, compreso il tempo.
 
 Le frecce su ogni pezzo propongono un’alternativa che tiene conto di quello che hai in casa e della spesa, con una quantità che conserva l’energia del pasto. **Un tocco** aggiunge un condimento, la × toglie un pezzo.
 
@@ -53,7 +53,7 @@ Contano come prova anche alcune ricette di altri siti, riviste una per una: di o
 
 In **Altro → Quantità → Aggiungi un prodotto** puoi cercare per marca, nome nel menù, nome commerciale o codice completo (anche il riferimento OFF). Se il prodotto è **Già nel pasto**, toccalo per modificare direttamente la quantità. Fra i prodotti da aggiungere vedi prima quelli in casa. Dopo i primi otto, **Mostra altri** permette di scorrere gli altri risultati senza cambiare ricerca. Sotto ogni nome trovi la marca o il negozio e, per distinguere prodotti uguali, il formato e il codice quando disponibili.
 
-**Mostra altri** è disponibile anche in **In casa** e **Spesa → Altro**. Qui e in **Prodotti** puoi usare gli stessi nomi. Per esempio, «bevanda di soia al cacao», «Alpro cacao» e «Alpro Plant Protein Chocolate» trovano la stessa bevanda da 1 litro. Il campo facoltativo `search_name` aggiunge la dicitura della confezione alla sola ricerca ([EasyCoop](https://www.easycoop.com/alpro-alpro-plant-protein-50-g-per-pack-chocolate-flavour-1-l-4933323.html), consultato il 24 dicembre 2026). In tutte queste schermate e nell’archivio, «cotoletta» trova anche «Cotolette».
+**Mostra altri** è disponibile anche in **In casa** e in **Spesa → Altro**. Qui e in **Prodotti** puoi usare gli stessi nomi. Per esempio, «bevanda di soia al cacao», «Alpro cacao» e «Alpro Plant Protein Chocolate» trovano la stessa bevanda da 1 litro. Il campo facoltativo `search_name` aggiunge la dicitura della confezione alla sola ricerca ([EasyCoop](https://www.easycoop.com/alpro-alpro-plant-protein-50-g-per-pack-chocolate-flavour-1-l-4933323.html), consultato il 24 dicembre 2026). In tutte queste schermate e nell’archivio, «cotoletta» trova anche «Cotolette».
 
 **Cambia piatto** (o **Scegli un piatto**, se il pasto è vuoto) apre l’elenco di quello che si può mangiare a quel pasto: prima i piatti per cui hai già tutto, poi quelli con qualcosa da comprare, con scritto che cosa. Si parte da un prodotto che hai in casa oppure si scrivono il nome di un piatto o qualche ingrediente. I piatti votati «Preferito» sono i primi. Nello stesso foglio ci sono **Solo quello che ho in casa**, **Inventa un piatto** e, per il piatto in programma, **Non mi va così**.
 
@@ -111,7 +111,7 @@ La lista parte da oggi e arriva a quattro giorni, a sette o a domenica. Un prodo
 
 **Spesa** e **Settimana** contano separatamente le confezioni e i prodotti a peso. Quando manca il formato o la resa, la lista indica la quantità utile che manca. Per esempio, se il piatto richiede 155 g di ceci sgocciolati e ne hai 32 g, la lista chiede 123 g sgocciolati, anche nel testo condiviso. Per i prodotti senza formato aggiunti in **Altro**, inserisci le quantità prima di confermare l’intero carrello, anche con **Ho già comprato tutto**. Con **Annulla** ritrovi le spunte e le quantità precedenti.
 
-**Spesa → In casa** conta le confezioni, anche a metà. Se il formato manca, toccando il prodotto puoi scrivere la quantità precisa in grammi o millilitri. Nel **+** indica il peso nella frase, per esempio «comprato 235 g di ceci sgocciolati» o «comprato due avocado 155 g di polpa». In **Prodotti** puoi anche scegliere **Aggiungi 100 g**.
+**In casa** conta le confezioni, anche a metà. Se il formato manca, toccando il prodotto puoi scrivere la quantità precisa in grammi o millilitri. Nel **+** indica il peso nella frase, per esempio «comprato 235 g di ceci sgocciolati» o «comprato due avocado 155 g di polpa». In **Prodotti** puoi anche scegliere **Aggiungi 100 g**.
 
 **Cosa posso cucinare adesso** apre l’elenco dei piatti fatti solo con le scorte, per il prossimo pranzo o la prossima cena. In alto compaiono i prodotti da finire presto, ognuno con **Cosa ci faccio?**, e filtri rapidi per categoria o **Da finire**. Ogni campo di ricerca mostra un pulsante **×** per azzerare il filtro in un tocco.
 
@@ -127,7 +127,7 @@ L’elenco è privato e non sta nel repository: contiene solo titoli, ingredient
 
 ### Lo compro?
 
-In **Spesa → Lo compro?** inquadri il codice a barre di un prodotto davanti allo scaffale, oppure scrivi le cifre. La lettura avviene sul telefono: nessuna immagine viene salvata o inviata. Dove il browser non ha un lettore proprio, per esempio su iPhone, i codici EAN e UPC si decodificano in [scan.js](priv/static/scan.js).
+In **In casa → Lo compro?** inquadri il codice a barre di un prodotto davanti allo scaffale, oppure scrivi le cifre. La lettura avviene sul telefono: nessuna immagine viene salvata o inviata. Dove il browser non ha un lettore proprio, per esempio su iPhone, i codici EAN e UPC si decodificano in [scan.js](priv/static/scan.js).
 
 La risposta dice:
 
@@ -201,7 +201,7 @@ Il peso di un giorno può spostarsi di uno o due chili per acqua e sale. [Balanc
 
 Più in basso ci sono le medie degli ultimi sette giorni e i piatti che tornano più spesso, da votare.
 
-**La tua settimana** (`/riepilogo`, da «Tu») racconta una settimana per volta partendo solo dal diario, senza AI: per ogni giorno l’energia mangiata accanto a quella del piano, le medie dei giorni segnati per intero, quanti giorni sono entro il 10% del piano, il peso di fondo se le misure bastano, i piatti diversi, gli extra e la spesa degli scontrini. I pasti senza segno si completano da lì. In fondo c’è al massimo un consiglio, scelto con regole fisse (proteine, fibre, un pasto spesso senza segno o fuori casa, un piatto votato bene) e solo quando c’è un motivo; il sale è un limite morbido e non genera consigli. I calcoli sono in [Recap](lib/dispensa/recap.ex) e usano le stesse regole di Oggi e Andamento. Gli obiettivi sono quelli del piano attuale, anche per le settimane passate.
+**La tua settimana** (`/riepilogo`, dal riquadro in cima a «Tu» e da **Settimana**) racconta una settimana per volta partendo solo dal diario, senza AI: per ogni giorno l’energia mangiata accanto a quella del piano, le medie dei giorni segnati per intero, quanti giorni sono entro il 10% del piano, il peso di fondo se le misure bastano, i piatti diversi, gli extra e la spesa degli scontrini. I pasti senza segno si completano da lì. In fondo c’è al massimo un consiglio, scelto con regole fisse (proteine, fibre, un pasto spesso senza segno o fuori casa, un piatto votato bene) e solo quando c’è un motivo; il sale è un limite morbido e non genera consigli. I calcoli sono in [Recap](lib/dispensa/recap.ex) e usano le stesse regole di Oggi e Andamento. Gli obiettivi sono quelli del piano attuale, anche per le settimane passate.
 
 ## Proposte vegane e inserimenti manuali
 
@@ -322,7 +322,7 @@ Su richiesta esplicita, dopo il tentativo locale, si può rileggere lo stesso ri
 
 ### Preparazioni e costi
 
-In **Spesa → In casa → Pronti che fai tu** si pesano ingredienti e resa. Confermare la preparazione scarica una volta gli ingredienti disponibili. Per registrare un pasto personale si usa il preparato nel diario. Il prelievo diretto, utile ad esempio per un ospite, riguarda solo le scorte.
+In **In casa → Pronti che fai tu** si pesano ingredienti e resa. Confermare la preparazione scarica una volta gli ingredienti disponibili. Per registrare un pasto personale si usa il preparato nel diario. Il prelievo diretto, utile ad esempio per un ospite, riguarda solo le scorte.
 
 Le stime di costo usano i prezzi netti di formati confermati negli scontrini e segnalano i dati mancanti. Il budget settimanale fa parte del piano, è facoltativo e orientativo. Se c’è, il motore considera il costo delle confezioni da acquistare rispetto a quello che resta.
 

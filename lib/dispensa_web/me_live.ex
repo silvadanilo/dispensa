@@ -8,8 +8,8 @@ defmodule DispensaWeb.MeLive do
 
   import DispensaWeb.Display, only: [n: 1, d: 1, shop_name: 1]
   import DispensaWeb.Parts
-  alias Dispensa.{Balance, Consultation}
-  alias DispensaWeb.{Board, TrendLive}
+  alias Dispensa.{Balance, Consultation, Recap}
+  alias DispensaWeb.{Board, RecapParts, TrendLive}
 
   @impl true
   def mount(_params, _session, socket) do
@@ -25,7 +25,11 @@ defmodule DispensaWeb.MeLive do
 
   @impl true
   def load(%{assigns: a} = socket) do
+    recap = Recap.latest(a.body, a.foods, a.recipes, a.today)
+
     assign(socket,
+      recap: recap,
+      started?: is_nil(recap) and started?(a),
       weight_line: weight_line(a),
       shops_line: shops_line(a.body["stores"]["preferred"])
     )
@@ -38,6 +42,13 @@ defmodule DispensaWeb.MeLive do
       last = List.last(Balance.weights(a.body)) -> "#{d(elem(last, 1))} kg l’ultima volta"
       true -> "Segna il peso quando ti va"
     end
+  end
+
+  # Without a summary to show, the page of the week is still worth opening once
+  # something of this week is in the diary.
+  defp started?(a) do
+    monday = Date.beginning_of_week(a.today)
+    Recap.week(a.body, a.foods, a.recipes, monday, a.today).logged?
   end
 
   defp shops_line([]), do: "Nessuno in particolare"
@@ -56,8 +67,11 @@ defmodule DispensaWeb.MeLive do
       <header class="head">
         <h1>Tu</h1>
       </header>
+      <RecapParts.card recap={@recap} />
       <nav class="menu" aria-label="Le tue cose">
-        <.week_row />
+        <.menu_row :if={@started?} navigate="/riepilogo" title="La tua settimana">
+          I giorni già segnati
+        </.menu_row>
         <.menu_row navigate="/andamento" title="Peso e andamento">{@weight_line}</.menu_row>
         <.menu_row navigate="/piano" title="Il piano">{plan_line(@body)}</.menu_row>
         <.menu_row navigate="/consulenza" title="Consulenza">
@@ -77,14 +91,6 @@ defmodule DispensaWeb.MeLive do
         </.menu_row>
       </nav>
     </.shell>
-    """
-  end
-
-  defp week_row(assigns) do
-    ~H"""
-    <.menu_row navigate="/riepilogo" title="La tua settimana">
-      I giorni, le proteine e i piatti fatti
-    </.menu_row>
     """
   end
 end

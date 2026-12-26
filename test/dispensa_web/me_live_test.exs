@@ -20,7 +20,6 @@ defmodule DispensaWeb.MeLiveTest do
     assert has_element?(view, "h1", "Tu")
 
     for {href, title} <- [
-          {"/riepilogo", "La tua settimana"},
           {"/andamento", "Peso e andamento"},
           {"/piano", "Il piano"},
           {"/consulenza", "Consulenza"},
@@ -36,6 +35,36 @@ defmodule DispensaWeb.MeLiveTest do
     assert has_element?(view, "a[href='/impostazioni?apri=negozi']", "Lidl")
     # Invitations belong to who keeps Dispensa.
     refute has_element?(view, "a[href='/impostazioni']", "inviti")
+  end
+
+  test "the week’s summary is on top, once there is something to say", %{
+    scope: scope,
+    conn: conn,
+    today: today
+  } do
+    Kitchens.ready(scope, &Kitchens.with_menu/1)
+    view = open(conn)
+    assert has_element?(view, "p#riepilogo-card", "tre giorni segnati")
+    refute has_element?(view, "a[href^='/riepilogo']")
+
+    # A meal of this week: not enough for the summary, but the week can be opened.
+    doc = Kitchen.load(scope)
+    key = Kitchen.key({Date.day_of_week(today) - 1, "breakfast"})
+    path = ["weeks", Kitchen.week_id(today), "meals", key, "done"]
+    {:ok, doc} = Kitchen.save(doc, put_in(doc.body, path, true))
+    assert has_element?(open(conn), "a.row[href='/riepilogo'] b", "La tua settimana")
+
+    # A meal of last week: that week is summed up.
+    monday = Date.add(Date.beginning_of_week(today), -7)
+    body = Kitchens.with_menu(doc.body, monday)
+    key = Kitchen.key({0, "breakfast"})
+    body = put_in(body, ["weeks", Kitchen.week_id(monday), "meals", key, "done"], true)
+    {:ok, _} = Kitchen.save(doc, body)
+
+    view = open(conn)
+    assert has_element?(view, "section#riepilogo-card h2", "La tua settimana")
+    assert has_element?(view, "#riepilogo-card a[href='/riepilogo?settimana=#{monday}']")
+    refute has_element?(view, "a.row[href='/riepilogo']")
   end
 
   test "the weight row says the trend", %{scope: scope, conn: conn, today: today} do

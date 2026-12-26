@@ -1211,6 +1211,10 @@ defmodule DispensaWeb.TodayLiveTest do
     for text <- ["Cambia piatto", "Come si fa", "Altro"],
         do: assert(has_element?(view, ".tools button", text))
 
+    # They stay on screen together with «Mangiato».
+    assert has_element?(view, ".act .tools")
+    assert has_element?(view, ".act button[phx-click=done]", "Mangiato")
+
     for event <- ~w(double after-dinner trial-doses),
         do: refute(has_element?(view, "main button[phx-click=#{event}]"))
 

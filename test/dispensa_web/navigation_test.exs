@@ -5,9 +5,9 @@ defmodule DispensaWeb.NavigationTest do
 
   alias Dispensa.Kitchens
   @endpoint DispensaWeb.Endpoint
-  @tabs ~w(/ /ricette /registra /spesa /tu)
+  @tabs ~w(/ /ricette /registra /casa /tu)
   @today [{"/", "Giorno"}, {"/settimana", "Settimana"}]
-  @shopping [{"/spesa", "Lista"}, {"/casa", "In casa"}, {"/prodotti", "Prodotti"}]
+  @home [{"/casa", "In casa"}, {"/spesa", "Spesa"}, {"/prodotti", "Prodotti"}]
 
   setup do: Kitchens.isolated_live()
 
@@ -19,13 +19,13 @@ defmodule DispensaWeb.NavigationTest do
           {"/settimana", "/"},
           {"/ricette", "/ricette"},
           {"/registra", "/registra"},
-          {"/spesa", "/spesa"},
-          {"/compro", "/spesa"},
-          {"/casa", "/spesa"},
-          {"/prodotti", "/spesa"},
-          {"/ispira", "/spesa"},
-          {"/importa", "/spesa"},
-          {"/preparazioni", "/spesa"},
+          {"/spesa", "/casa"},
+          {"/compro", "/casa"},
+          {"/casa", "/casa"},
+          {"/prodotti", "/casa"},
+          {"/ispira", "/casa"},
+          {"/importa", "/casa"},
+          {"/preparazioni", "/casa"},
           {"/tu", "/tu"},
           {"/andamento", "/tu"},
           {"/piano", "/tu"},
@@ -55,7 +55,7 @@ defmodule DispensaWeb.NavigationTest do
 
     for {group, label, pages} <- [
           {:oggi, "Pagine di Oggi", @today},
-          {:spesa, "Pagine di Spesa", @shopping}
+          {:casa, "Pagine di In casa", @home}
         ],
         {path, name} <- pages do
       {:ok, view, _} = live(conn, path)
@@ -68,7 +68,7 @@ defmodule DispensaWeb.NavigationTest do
                "#{path} marks the wrong page"
       end
 
-      assert has_element?(view, ".places a[href='/compro']", "Lo compro?") == (group == :spesa)
+      assert has_element?(view, ".places a[href='/compro']", "Lo compro?") == (group == :casa)
     end
   end
 

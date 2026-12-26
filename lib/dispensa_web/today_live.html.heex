@@ -152,22 +152,6 @@
       </section>
     </div>
 
-    <div :if={@current.state == :planned} class="chips tools">
-      <button type="button" class="chip" phx-click="sheet" phx-value-name="ideas">
-        Cambia piatto
-      </button>
-      <button
-        :if={@current.recipe}
-        type="button"
-        class="chip"
-        phx-click="sheet"
-        phx-value-name="recipe"
-      >
-        Come si fa
-      </button>
-      <button type="button" class="chip" phx-click="sheet" phx-value-name="more">Altro</button>
-    </div>
-
     <div :if={@current.state != :planned} class="block">
       <%= case @current.state do %>
         <% :empty -> %>
@@ -241,11 +225,28 @@
       </div>
     </div>
 
+    <%!-- One block, so that the three buttons stay in reach above «Mangiato». --%>
     <div
-      :if={@current.state == :planned and Date.compare(@date, @today) != :gt}
-      class="act"
+      :if={@current.state == :planned}
+      class={Date.compare(@date, @today) != :gt && "act"}
     >
+      <div class="chips tools">
+        <button type="button" class="chip" phx-click="sheet" phx-value-name="ideas">
+          Cambia piatto
+        </button>
+        <button
+          :if={@current.recipe}
+          type="button"
+          class="chip"
+          phx-click="sheet"
+          phx-value-name="recipe"
+        >
+          Come si fa
+        </button>
+        <button type="button" class="chip" phx-click="sheet" phx-value-name="more">Altro</button>
+      </div>
       <button
+        :if={Date.compare(@date, @today) != :gt}
         type="button"
         class="primary wide"
         phx-click="done"

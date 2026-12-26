@@ -363,7 +363,7 @@ defmodule DispensaWeb.InventionLiveTest do
     refute_received {:request, _, _, _, _}
 
     href = "/?giorno=#{day}&pasto=cena&piatti=tutti"
-    assert has_element?(view, "#m-errore a[href='#{href}']", "Scegli un altro piatto")
+    assert has_element?(view, "#m-errore a[href='#{href}']", "Cambia piatto")
     {:ok, today, _} = live(conn, href)
     assert has_element?(today, "#idee")
     render_async(today, 20_000)

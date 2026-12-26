@@ -85,6 +85,8 @@
 .recap-day .bar{position:absolute;bottom:0;left:4px;right:4px;border-radius:4px 4px 0 0;background:var(--fill)}
 .recap-day.far .bar{background:var(--red)}
 .recap-day.partial .bar{min-height:10px;border:1.5px solid var(--dim);border-bottom:0;background:repeating-linear-gradient(135deg,var(--dim) 0 2px,transparent 2px 7px)}
+/* «empty» is also the class of an empty page: none of its spacing here */
+.recap-day.empty{padding:0;gap:0}
 .recap-day.empty .bar,.recap-day.future .bar{min-height:8px;background:var(--pebble)}
 .recap-day .goal{position:absolute;left:0;right:0;height:2px;margin-bottom:-1px;background:repeating-linear-gradient(90deg,var(--red) 0 6px,var(--page) 6px 10px)}
 .recap-day .letter{padding-top:6px;font-weight:600}
