@@ -872,4 +872,11 @@ defmodule Dispensa.Plan do
     |> String.normalize(:nfd)
     |> String.replace(~r/\p{M}/u, "")
   end
+
+  @doc "The energy and protein the plan sets for a day, which can differ from the average."
+  def target(body, %Date{} = date) do
+    t = body["targets"]
+    kcal = Enum.at(body["plan"]["days"] || [], Date.day_of_week(date) - 1) || t["kcal"]
+    %{kcal: kcal, protein: t["protein"], salt: t["salt"] || 5, fiber: t["fiber"] || 25}
+  end
 end

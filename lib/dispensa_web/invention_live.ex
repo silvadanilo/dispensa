@@ -267,7 +267,7 @@ defmodule DispensaWeb.InventionLive do
       :gone -> "Un prodotto di questo piatto non è più nel catalogo."
       {:taste, rule} -> "Tra i tuoi gusti hai escluso: #{Rules.name(rule)}."
       :refused -> "Questo piatto usa un prodotto che hai escluso."
-      {:tools, tools} -> "Ti manca: #{Tools.names(tools)}. Si cambia in Impostazioni."
+      {:tools, tools} -> "Ti manca: #{Tools.names(tools)}. Si cambia in Tu, La tua cucina."
       :shopping -> "Per questo piatto manca qualcosa in casa."
     end
   end

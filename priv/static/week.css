@@ -68,3 +68,32 @@
   .times-grid{max-width:760px}
   .week-end{max-width:460px}
 }
+
+/* La tua settimana */
+.recap-head{display:grid;padding:max(8px,env(safe-area-inset-top,0px)) 20px 4px}
+.recap-head .back{justify-self:start;min-width:44px}
+.recap-nav{padding:6px 0 0;margin:0 -12px;gap:4px}
+.recap-nav p{display:grid;min-width:0;line-height:1.3}
+.recap-nav p b{color:var(--ink);font-size:16px}
+.recap-nav .round{flex:none}
+.recap-nav span.round{visibility:hidden}
+.recap-figure{display:grid;gap:14px;padding-top:12px}
+.recap-chart{display:grid;gap:10px;min-width:0}
+.recap-chart ol{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));margin:0 16px}
+.recap-day{display:grid;justify-items:center;text-decoration:none;font-size:13px;color:var(--muted);line-height:1.3}
+.recap-day .plot{position:relative;justify-self:stretch;height:180px;border-bottom:1px solid var(--line)}
+.recap-day .bar{position:absolute;bottom:0;left:4px;right:4px;border-radius:4px 4px 0 0;background:var(--fill)}
+.recap-day.far .bar{background:var(--red)}
+.recap-day.partial .bar{min-height:10px;border:1.5px solid var(--dim);border-bottom:0;background:repeating-linear-gradient(135deg,var(--dim) 0 2px,transparent 2px 7px)}
+/* «empty» is also the class of an empty page: none of its spacing here */
+.recap-day.empty{padding:0;gap:0}
+.recap-day.empty .bar,.recap-day.future .bar{min-height:8px;background:var(--pebble)}
+.recap-day .goal{position:absolute;left:0;right:0;height:2px;margin-bottom:-1px;background:repeating-linear-gradient(90deg,var(--red) 0 6px,var(--page) 6px 10px)}
+.recap-day .letter{padding-top:6px;font-weight:600}
+.recap-day .flag{min-height:18px;color:var(--ink);font-size:12px}
+.recap-day.far .flag{color:var(--red)}
+.recap-chart figcaption{padding:0 20px;color:var(--muted);font-size:15px}
+.recap-gaps{display:grid;gap:10px;padding-block:8px 18px}
+.recap-gap{display:grid;gap:6px;padding:0 20px}
+.recap-later{padding-block:14px}
+@media(max-width:359px){.recap-chart ol{margin:0 6px}}

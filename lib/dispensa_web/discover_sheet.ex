@@ -249,7 +249,7 @@ defmodule DispensaWeb.DiscoverSheet do
 
         note =
           if length(left) < length(dishes) and without,
-            do: "Segnato: niente #{String.downcase(without)}. Lo cambi in Impostazioni."
+            do: "Segnato: niente #{String.downcase(without)}. Lo cambi in Tu, La tua cucina."
 
         fill(s, %{found | dishes: left, index: found.index - gone, note: note})
 
@@ -554,11 +554,11 @@ defmodule DispensaWeb.DiscoverSheet do
         <% %{none: :failed} -> %>
           <button type="button" class="secondary" phx-click="proposal-again">Riprova</button>
         <% %{none: {:tools, _}} -> %>
-          <.link navigate="/impostazioni#attrezzatura" class="secondary">
+          <.link navigate="/impostazioni?apri=cucina" class="secondary">
             Cambia l’attrezzatura
           </.link>
         <% %{none: :shops} -> %>
-          <.link navigate="/impostazioni" class="secondary">Cambia i tuoi negozi</.link>
+          <.link navigate="/impostazioni?apri=negozi" class="secondary">Cambia i tuoi negozi</.link>
         <% %{none: :home} -> %>
           <button type="button" class="secondary" phx-click="home-only">
             Guarda anche con qualcosa da comprare

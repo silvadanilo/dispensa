@@ -12,7 +12,7 @@ defmodule DispensaWeb.TrendLive do
   alias Dispensa.{Balance, Consultation, Kitchen, Pieces, Plan, Product, Progress, Swaps}
   alias DispensaWeb.Board
 
-  @doc "Days a refused correction stays quiet."
+  # Days a refused correction stays quiet.
   @quiet 14
 
   @impl true
@@ -54,7 +54,11 @@ defmodule DispensaWeb.TrendLive do
     Swaps.averages(kitchen, a.recipes, a.today, 7)
   end
 
-  defp proposal(a) do
+  @doc """
+  The correction waiting for an answer, or why there is none. It needs `body`,
+  `foods`, `recipes`, `today` and `caution`. «Tu» says when one is waiting.
+  """
+  def proposal(a) do
     refused = a.body["plan"]["declined_on"]
 
     quiet =
@@ -225,9 +229,10 @@ defmodule DispensaWeb.TrendLive do
     end
   end
 
-  defp pace(%{weekly: weekly}) when abs(weekly) < 0.05, do: "senza variazioni di rilievo"
+  @doc "How fast the weight moves, in words."
+  def pace(%{weekly: weekly}) when abs(weekly) < 0.05, do: "senza variazioni di rilievo"
 
-  defp pace(%{weekly: weekly}),
+  def pace(%{weekly: weekly}),
     do: "#{d(abs(weekly))} kg in #{if weekly < 0, do: "meno", else: "più"} a settimana"
 
   # Averages next to their reference, in the order they matter.
