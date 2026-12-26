@@ -110,12 +110,12 @@ defmodule Dispensa.SourcesTest do
           {"apple cider vinegar", :ignore},
           {"1 tsp almond extract", :ignore},
           {"sale e pepe", :ignore},
-          {"15 oz can coconut milk", :unknown},
-          {"1 cup oat flour", :unknown},
+          {"15 oz can coconut milk", "latte di cocco"},
+          {"1 cup oat flour", "farina di avena"},
           {"vegan butter", "margarina vegetale"},
           {"butter", :unknown},
           {"apple juice", :unknown},
-          {"rice syrup", :unknown},
+          {"rice syrup", "sciroppo di riso"},
           {"16 oz silken soft tofu", "tofu vellutato"},
           {"firm silken tofu", "tofu vellutato"},
           {"smoked firm tofu", "tofu affumicato"},
@@ -128,7 +128,7 @@ defmodule Dispensa.SourcesTest do
           {"cacao nibs", :unknown},
           {"1/2 cup peanuts", "frutta secca"},
           {"panna di soia da cucina", "panna vegetale"},
-          {"panna da montare", :unknown},
+          {"panna da montare", "panna da montare"},
           {"latte vegetale", "generico:bevanda vegetale"},
           {"latte vegetale a scelta", "generico:bevanda vegetale"},
           {"latte vegetale di soia", "bevanda di soia"},
@@ -141,7 +141,7 @@ defmodule Dispensa.SourcesTest do
           {"yogurt vegetale", "generico:yogurt vegetale"},
           {"panna vegetale", "generico:panna vegetale"},
           {"vegan sour cream", :unknown},
-          {"vegan whipped cream", :unknown},
+          {"vegan whipped cream", "panna da montare"},
           {"vegan ice cream", :unknown},
           {"mixed nuts", "generico:frutta secca"},
           {"chopped walnuts", "frutta secca"},
@@ -151,11 +151,11 @@ defmodule Dispensa.SourcesTest do
           {"green onions", :ignore},
           {"all-purpose flour", "farina"},
           {"farina tipo", "farina"},
-          {"farina di riso", :unknown},
+          {"farina di riso", "farina di riso"},
           {"gluten-free flour mix", :unknown},
           {"flour tortillas", "piadina"},
           {"corn or flour tortillas", "piadina"},
-          {"pasta sfoglia", :unknown},
+          {"pasta sfoglia", "pasta sfoglia"},
           {"reserved pasta water", :ignore},
           {"recipe chickpea flour tofu", :unknown},
           {"pumpkin spice", :ignore},
@@ -206,7 +206,7 @@ defmodule Dispensa.SourcesTest do
              "url" => "https://www.demo.test/mousse/"
            } = record
 
-    unknown = recipe(%{"recipeIngredient" => ["tofu", "rice", "coconut milk", "yuzu"]})
+    unknown = recipe(%{"recipeIngredient" => ["tofu", "rice", "tamarind paste", "yuzu"]})
     assert {nil, %{unknown: 2}} = Record.build(unknown, @source, "u", "2026-12-26")
 
     savoury = recipe(%{"name" => "Tofu scramble", "recipeIngredient" => ["tofu", "olive oil"]})
@@ -275,6 +275,63 @@ defmodule Dispensa.SourcesTest do
     assert facts["names"] == ["smoked tofu"]
   end
 
+  test "foods of the catalogue are read by their own name, and not by a borrowed one" do
+    for {line, form} <- [
+          {"2 medium sweet potatoes", "patate dolci"},
+          {"300 g di patate americane", "patate dolci"},
+          {"russet or sweet potatoes", "patate"},
+          {"sweet potato fries", :unknown},
+          {"sweet potato noodles", :unknown},
+          {"sweet potato starch", :ignore},
+          {"1 can full-fat coconut milk", "latte di cocco"},
+          {"coconut milk beverage", :unknown},
+          {"coconut milk or any plant milk", :unknown},
+          {"coconut milk yogurt", :unknown},
+          {"1 can coconut cream", "crema di cocco"},
+          {"coconut whipped cream", :unknown},
+          {"coconut sugar", :ignore},
+          {"coconut flour", :unknown},
+          {"coconut aminos", :unknown},
+          {"unsweetened shredded coconut", "cocco grattugiato"},
+          {"sweetened shredded coconut", :unknown},
+          {"blanched almond flour", "farina di mandorle"},
+          {"almond flour tortillas", :unknown},
+          {"brown rice flour", "farina di riso"},
+          {"glutinous rice flour", :unknown},
+          {"all-purpose or spelt flour", "farina"},
+          {"3 stalks celery", "sedano"},
+          {"celery salt", :ignore},
+          {"celery root", "sedano rapa"},
+          {"fresh cherries", "ciliegie"},
+          {"cherry or grape tomatoes", "pomodorini"},
+          {"dried cherries", :unknown},
+          {"mango", "mango"},
+          {"watermelon radish", :unknown},
+          {"pomegranate molasses", :ignore},
+          {"vegan parmesan", "grattugiato vegetale"},
+          {"vegan cream cheese", :unknown},
+          {"butternut squash", :unknown},
+          {"burro d'arachidi", "crema di arachidi"},
+          {"peanut butter", "crema di arachidi"},
+          {"buttercream", :unknown},
+          {"una tazzina da caffè di olio", "olio"}
+        ] do
+      assert {line, Mapping.line(line)} == {line, form}
+    end
+  end
+
+  test "a product proves by its own name what a recipe says of it" do
+    foods = Dispensa.Kitchen.catalog("catalog")
+    read = foods |> Map.values() |> MapSet.new(&Dispensa.Corpus.form/1)
+
+    for form <-
+          ["patate dolci", "latte di cocco", "crema di cocco", "farina di avena"] ++
+            ["cocco grattugiato", "farina di mandorle", "vino bianco", "kimchi"],
+        do: assert(form in read, form)
+
+    assert Dispensa.Corpus.form(foods["fr-patate-dolci"]) == "patate dolci"
+  end
+
   test "tools are no food, and look-alikes keep their own name" do
     line = &Mapping.line/1
 
@@ -286,7 +343,7 @@ defmodule Dispensa.SourcesTest do
     assert line.("yogurt bianco di soia") == "soia fermentata bianca"
     assert line.("olio di semi di girasole") == "olio"
     assert line.("semi di cardamomo") == :ignore
-    assert line.("malto di riso") == :unknown
+    assert line.("malto di riso") == "sciroppo di riso"
     assert line.("crema di cacao e nocciole") == :unknown
   end
 
