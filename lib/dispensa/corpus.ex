@@ -69,12 +69,17 @@ defmodule Dispensa.Corpus do
     "bevanda di mandorle" => "bevanda di mandorla"
   }
 
+  # The other way round, looked up once for every ingredient a swap is judged on.
+  @generic_of (for {generic, forms} <- @generics, form <- forms, reduce: %{} do
+                 acc -> Map.update(acc, form, [generic], &[generic | &1])
+               end)
+
   @doc "The generic forms, each with the forms it is evidence for."
   def generics, do: @generics
 
   @doc "Whether `form` is among `forms`, by itself or by its generic name."
   def covers?(forms, form),
-    do: form in forms or Enum.any?(@generics, fn {g, of} -> form in of and g in forms end)
+    do: form in forms or Enum.any?(Map.get(@generic_of, form, []), &(&1 in forms))
 
   @doc "What to say of a swap without proof."
   def reason, do: @reason
@@ -210,15 +215,23 @@ defmodule Dispensa.Corpus do
     }
   end
 
-  defp with_all(source, forms),
-    do: Enum.any?(source.variants, &apart?(Enum.uniq(forms), &1))
+  # Most versions miss one of the forms: find that out before pairing them up.
+  defp with_all(source, forms) do
+    forms = Enum.uniq(forms)
+
+    Enum.any?(source.variants, fn variant ->
+      Enum.all?(forms, &covers?(variant, &1)) and apart?(forms, variant)
+    end)
+  end
 
   # Each form takes an ingredient of its own: one «latte vegetale» is one drink,
   # not the soy one and the almond one together.
   defp apart?([], _), do: true
 
-  defp apart?([form | rest], variant),
-    do: Enum.any?(variant, &(covers?([&1], form) and apart?(rest, List.delete(variant, &1))))
+  defp apart?([form | rest], variant) do
+    names = [form | Map.get(@generic_of, form, [])]
+    Enum.any?(variant, &(&1 in names and apart?(rest, List.delete(variant, &1))))
+  end
 
   defp clash?(corpus, candidate, wanted, taste) do
     Enum.any?(corpus.incompatible, fn c ->
