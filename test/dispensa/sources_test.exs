@@ -316,6 +316,8 @@ defmodule Dispensa.SourcesTest do
     assert Mapping.line("peanut or sesame oil") != "frutta secca"
     assert Mapping.line("walnut or olive oil") == "olio"
     assert Mapping.line("peanuts or cashews") == "frutta secca"
+    assert Mapping.line("vegan buttercream frosting") == :unknown
+    assert Mapping.line("vegan butter") == "margarina vegetale"
   end
 
   test "a flavoured drink is not the plain one, generic or named" do
