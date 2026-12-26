@@ -371,7 +371,8 @@ defmodule Dispensa.Plates do
            "cereali",
            "riso",
            "cous cous",
-           "friselle"
+           "friselle",
+           "patate dolci"
          ])
   end
 
@@ -398,6 +399,7 @@ defmodule Dispensa.Plates do
     "piadina" => 0.0,
     "gnocchi" => 0.5,
     "purè" => 0.5,
+    "patate dolci" => 0.5,
     "polenta" => 0.5,
     "pasta ripiena" => 1.0,
     "friselle" => 1.0,

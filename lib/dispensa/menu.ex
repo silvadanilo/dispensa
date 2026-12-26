@@ -25,6 +25,7 @@ defmodule Dispensa.Menu do
   """
   alias Dispensa.{
     Bands,
+    Cookbook,
     Costs,
     Equivalents,
     Greens,
@@ -471,7 +472,7 @@ defmodule Dispensa.Menu do
             %{dish: dish.id, pieces: nil, keys: [dish_id(r)]}
 
           # With other brands an idea is still one favourite, not two.
-          pieces != nil and not Ideas.idea?(r) ->
+          pieces != nil and not Ideas.idea?(r) and not Cookbook.real?(r) ->
             %{dish: nil, pieces: pieces, keys: [id, kind(pieces)]}
 
           true ->
@@ -658,10 +659,13 @@ defmodule Dispensa.Menu do
         do: {r["items"] |> Map.keys() |> Enum.sort(), total - stated}
   end
 
-  # One dish and not a family of them: invented, saved by the person, or a cream.
+  # One dish and not a family of them: invented, saved by the person, a cream or a
+  # real recipe.
   # It comes once a week.
   defp single?(recipe),
-    do: recipe["invented"] == true or is_binary(recipe["saved"]) or Pantry.tied?(recipe)
+    do:
+      recipe["invented"] == true or is_binary(recipe["saved"]) or Pantry.tied?(recipe) or
+        Cookbook.real?(recipe)
 
   defp main?(recipe), do: Enum.any?(recipe["slots"] || [], &(&1 in @main))
   defp light?(recipe), do: single?(recipe) and not main?(recipe)
@@ -959,7 +963,11 @@ defmodule Dispensa.Menu do
   defp compatible_dish?(_, _, _), do: true
 
   # A dish of the book is the same one with other brands on the plate.
-  defp dish_id(r), do: if(Ideas.idea?(r), do: r["template"], else: r["original_id"] || r["id"])
+  defp dish_id(r) do
+    if Ideas.idea?(r) or Cookbook.real?(r),
+      do: r["template"],
+      else: r["original_id"] || r["id"]
+  end
 
   defp servings(ctx, r, ratio) do
     home = if ctx.opts.home, do: ctx.opts.stock

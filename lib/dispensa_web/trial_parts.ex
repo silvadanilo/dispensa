@@ -428,6 +428,7 @@ defmodule DispensaWeb.TrialParts do
 
     case Trials.origin(recipe) do
       :own -> "Un piatto tuo."
+      :site -> "Ricetta di #{recipe["site"]}, con le dosi di Dispensa."
       :ai -> "Inventato con l’AI, #{unproven}"
       :book -> "Dal ricettario di Dispensa, #{unproven}"
       :app -> "Composto da Dispensa con una sua tecnica, #{unproven}"

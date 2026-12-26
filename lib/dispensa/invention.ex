@@ -24,6 +24,7 @@ defmodule Dispensa.Invention do
     Bands,
     Barcode,
     Consultation,
+    Cookbook,
     Finder,
     Greens,
     Ideas,
@@ -240,7 +241,8 @@ defmodule Dispensa.Invention do
   votes to weigh them. An invented dish is there when it is voted «Spesso» or
   «Preferito», or saved and not voted yet, which counts as «Spesso». A dish the
   person composed by hand is not: nobody checked it. A technique that also starts
-  from the shop, such as a cream, needs only the vote. The products are checked by
+  from the shop, such as a cream, needs only the vote, and so does a real recipe of
+  `Dispensa.Cookbook`. The products are checked by
   the planner, as in every proposal, and a dish stays at the meals it is for.
 
   A saved dish of the generator comes back with its own id, so that the same one
@@ -252,7 +254,7 @@ defmodule Dispensa.Invention do
 
     chosen =
       for {id, r} <- body["recipes"] || %{},
-          invented?(r) or saved?(r) or Pantry.tied?(r),
+          invented?(r) or saved?(r) or Pantry.tied?(r) or Cookbook.real?(r),
           vote = votes[id] || if(saved?(r), do: 4),
           vote >= 4,
           not Ideas.refused?(body, r),
@@ -260,9 +262,10 @@ defmodule Dispensa.Invention do
 
     recipes =
       for {id, r, _} <- chosen, r["template"] != "piatto", into: %{} do
-        # An idea and an invented dish keep their servings, the others follow the
-        # plan as when they are composed.
-        own? = invented?(r) or Ideas.idea?(r)
+        # An idea, a real recipe and an invented dish keep their servings, the
+        # others follow the plan as when they are composed.
+        own? = invented?(r) or Ideas.idea?(r) or Cookbook.real?(r)
+        r = Cookbook.unhurried(r)
         {id, if(own?, do: Map.put(r, "proposed", true), else: r)}
       end
 
@@ -298,7 +301,10 @@ defmodule Dispensa.Invention do
         "steps" => r["steps"],
         "minutes" => r["total"],
         "tools" => r["tools"],
-        "slots" => slots
+        "slots" => slots,
+        "at_least" => Cookbook.at_least?(r),
+        "link" => r["link"],
+        "site" => r["site"]
       }
 
       {r["saved"], dish}

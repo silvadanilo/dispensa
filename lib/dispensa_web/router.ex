@@ -54,6 +54,7 @@ defmodule DispensaWeb.Router do
       live "/registra", HappenedLive, :index
       live "/gusti", TastesLive, :index
       live "/inventa", InventionLive, :index
+      live "/ricette", CookbookLive, :index
     end
 
     live_session :private, on_mount: [{DispensaWeb.Auth, :require_kitchen}] do

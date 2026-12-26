@@ -788,7 +788,8 @@ defmodule Dispensa.Rules do
     stem = String.slice(form, 0..-2//1)
 
     cond do
-      about in ~w(cavolfiore) -> form
+      about in ["cavolfiore", "sedano rapa"] -> form
+      about == "patate dolci" -> stem <> "e"
       about == "piselli e carote" -> stem <> "i"
       String.ends_with?(about, ~w(a e i)) -> stem <> String.last(about)
       true -> form

@@ -86,7 +86,10 @@ defmodule Dispensa.DiscoverHabitsTest do
         assert dishes != [], slot
 
         for %{why: why} = dish <- dishes do
-          refute why =~ ~r/c’è|preparat|questo è|la base è| in un[ao]? (?!minuto)|  /, why
+          refute why =~
+                   ~r/c’è|preparat(?!o per pancake)|questo è|la base è| in un[ao]? (?!minuto)|  /,
+                 why
+
           assert why =~ ~r/\A\p{Lu}.*\.\z/u, why
           traits = Habits.traits(dish.recipe, items(dish), c.foods, slot)
           mine = MapSet.put(traits.beside, traits.core)

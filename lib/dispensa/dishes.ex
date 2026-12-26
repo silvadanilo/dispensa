@@ -4,7 +4,7 @@ defmodule Dispensa.Dishes do
   quantity corrected, something added. The same products keep the same dish;
   other products make another one, with its own name, time and votes.
   """
-  alias Dispensa.{Bands, DynamicRecipes, Ideas, Kitchen, Planner, Plates, Product}
+  alias Dispensa.{Bands, Cookbook, DynamicRecipes, Ideas, Kitchen, Planner, Plates, Product}
   alias Dispensa.{Substitutions, Trials}
 
   @doc """
@@ -31,10 +31,12 @@ defmodule Dispensa.Dishes do
         # Another brand in a dish of the book of ideas leaves its name and steps,
         # also those written for what is at home.
         idea = if slot in ~w(lunch dinner), do: Ideas.change(base, before, items, foods)
-        recipe = idea || compose(items, slot, foods, base)
+        # A real recipe keeps its title and its link in the same way.
+        kept = idea || Cookbook.change(base, items, foods)
+        recipe = kept || compose(items, slot, foods, base)
         body = keep(body, recipe)
-        kept = if idea && meal["pantry"], do: %{"pantry" => Ideas.pantry(idea)}, else: %{}
-        meal = Map.merge(kept, %{"id" => recipe["id"], "items" => items, "pin" => pin})
+        home = if idea && meal["pantry"], do: %{"pantry" => Ideas.pantry(idea)}, else: %{}
+        meal = Map.merge(home, %{"id" => recipe["id"], "items" => items, "pin" => pin})
         meal = Map.merge(meal, proof(base, before, items, foods, slot))
 
         body

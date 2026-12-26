@@ -10,7 +10,12 @@ defmodule Dispensa.Sources do
   `Dispensa.Corpus`, and its forms are those that have their function in it.
   """
 
+  alias Dispensa.Sources.Record
+
   @fields ~w(id source url title kind taste forms blended revision date status reviewed reviewer)
+
+  # «40+ Vegan Super Bowl Recipes» is a page about many recipes.
+  @roundup ~r/^(the )?\d+\+? .*\b(recipes|ideas|ricette|idee)\b/iu
 
   @doc "The registry as written."
   def registry, do: read(registry_path())
@@ -90,6 +95,28 @@ defmodule Dispensa.Sources do
       {:error, _} ->
         %{}
     end
+  end
+
+  @doc """
+  The cached recipes of the allowed sources as `Dispensa.Cookbook` lists them: no text, no
+  amount, and in `more` only how many ingredients were not recognised.
+  """
+  def cookbook(registry) do
+    for source <- allowed(registry),
+        {_, %{} = facts} <- cached(source["id"]),
+        {%{} = record, read} <- [Record.from(facts, source, "")],
+        not Regex.match?(@roundup, record["title"]) do
+      record
+      |> Map.take(~w(id url kind taste forms))
+      |> Map.merge(%{
+        "title" => record["title"] |> String.split(" | ") |> hd() |> String.trim(),
+        "site" => source["site"],
+        "language" => source["language"],
+        "more" => read.unknown
+      })
+    end
+    |> Enum.uniq_by(& &1["url"])
+    |> Enum.sort_by(& &1["id"])
   end
 
   def read(path), do: path |> File.read!() |> Jason.decode!()

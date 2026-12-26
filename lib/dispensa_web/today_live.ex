@@ -13,6 +13,7 @@ defmodule DispensaWeb.TodayLive do
 
   alias Dispensa.{
     Bands,
+    Cookbook,
     Dishes,
     DynamicRecipes,
     Extras,
@@ -33,8 +34,8 @@ defmodule DispensaWeb.TodayLive do
     Tools
   }
 
-  alias DispensaWeb.{Board, DiscoverSheet, DishSheet, InventionLive, ProductParts, Reasons}
-  alias DispensaWeb.{TasteParts, TrialParts}
+  alias DispensaWeb.{Board, CookbookLive, DiscoverSheet, DishSheet, InventionLive}
+  alias DispensaWeb.{ProductParts, Reasons, TasteParts, TrialParts}
 
   @first_products 8
   @max_products 20
@@ -1044,6 +1045,12 @@ defmodule DispensaWeb.TodayLive do
       end
 
     if gap > 0, do: "Alleggerisci #{elem(what, 0)}", else: "Più sostanza #{elem(what, 1)}"
+  end
+
+  # The page of the real recipes, for a meal still to come.
+  defp real_recipes(a) do
+    if Cookbook.all() != [] and Date.diff(a.date, a.today) in 0..6,
+      do: CookbookLive.path(a.date, a.current.slot, a.today)
   end
 
   defp reasons(a), do: Reasons.about(a, a.current)
