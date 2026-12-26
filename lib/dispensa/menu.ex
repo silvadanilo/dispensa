@@ -500,11 +500,14 @@ defmodule Dispensa.Menu do
             turns
 
           id ->
-            # A less usual loose base already pays a variety penalty on
-            # every plate. Compensate once, only on its seasonal turn.
-            reward =
-              if group == :rich and ctx.info[id].role == :potatoes and
-                   Plates.usual(ctx.info[id].family) > 0, do: 16.0, else: @fresh_turn
+            # A less usual base pays a variety penalty. Avocado can only
+            # accompany a narrow range of raw sides. Compensate once,
+            # only on their seasonal turn.
+            limited =
+              ctx.info[id].role == :avocado or
+                (ctx.info[id].role == :potatoes and Plates.usual(ctx.info[id].family) > 0)
+
+            reward = if group == :rich and limited, do: 16.0, else: @fresh_turn
 
             Map.put_new(turns, id, reward * days / 7)
         end
@@ -1924,6 +1927,7 @@ defmodule Dispensa.Menu do
         else: 0.0
 
     %{
+      multiple: multiple,
       family: if(i.role, do: Equivalents.variant(i.role, i.label, food), else: id),
       greens: if(home == 0, do: Greens.kind(ctx.foods[id], i)),
       home: home,
@@ -1997,7 +2001,15 @@ defmodule Dispensa.Menu do
     {bought, shop, price} =
       if buy > 0.01 do
         packs = if facts.retail, do: packs(buy, facts.retail), else: 1
-        {facts.buy + 1.4 * packs, facts.shop, price(facts, packs, buy)}
+        # A pack opened for one meal is easier to justify if most of it
+        # gets used. Don't penalise existing stock or single-meal choices.
+        single =
+          if facts.multiple and times == 1 and home == 0 and is_number(facts.retail) and
+               buy < facts.retail,
+             do: 2.0 * (1 - buy / facts.retail),
+             else: 0.0
+
+        {facts.buy + 1.4 * packs + single, facts.shop, price(facts, packs, buy)}
       else
         {0.0, nil, 0}
       end

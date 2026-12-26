@@ -365,6 +365,12 @@ defmodule Dispensa.Bands do
   end
 
   @families %{
+    # The label describes the variant in instructions. Pairings and the
+    # second seasoning slot use one culinary family per condiment.
+    vinegar: "aceto",
+    capers: "capperi",
+    mustard: "senape",
+    ketchup: "ketchup",
     sandwich: "tramezzini",
     smoked_tofu: "tofu affumicato",
     herb_tofu: "tofu alle erbe",

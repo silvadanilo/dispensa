@@ -296,6 +296,8 @@ defmodule VerifyOff do
     gnocchi: {100, 330},
     tofu: {50, 280},
     bun: {40, 150},
+    bake_bread: {80, 180},
+    topped_pizza: {145, 315},
     wrap: {45, 180},
     dry_soup: {45, 105},
     soak_soup: {50, 110},
@@ -362,6 +364,7 @@ defmodule VerifyOff do
         f = Map.fetch!(foods, id)
 
         Planner.suggestible_food?(id, f) and is_number(q) and sensible?(f, q) and
+          (Bands.info(f).role not in [:bake_bread, :topped_pizza] or text =~ ~r/forno/iu) and
           (not Dispensa.Discovery.Screen.requires_cooking?(f) or
              text =~ ~r/cuoc|cottura|lessa|bollire|forno/iu)
       end)

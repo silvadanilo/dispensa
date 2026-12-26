@@ -3,6 +3,17 @@ defmodule Dispensa.CulinarySavouryTest do
 
   alias Dispensa.{Bands, Culinary.Savoury, FoodProfile, Kitchen, MenuForms}
 
+  test "condiment variants keep the pairing family of the finishing ingredient" do
+    for {role, label, family} <- [
+          {:vinegar, "condimento agrodolce", "aceto"},
+          {:vinegar, "aceto bianco", "aceto"},
+          {:capers, "frutti di cappero", "capperi"}
+        ] do
+      assert Bands.family(role, label) == family
+      assert family in Dispensa.Pairings.families()
+    end
+  end
+
   test "recognises multiple category encodings but never infers freezing from a cut" do
     for category <- [
           "en:Vegetables - Prepared/Processed (Frozen)",
