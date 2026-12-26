@@ -494,6 +494,36 @@ defmodule Dispensa.Plates do
     end
   end
 
+  # A composed, already seasoned first course can take a side or a small
+  # finishing ingredient. Another full pasta sauce changes the dish itself.
+  defp seasoning_fits?(%{"U" => {%{role: role, family: label}, _}} = pieces)
+       when role in [:ready_meal, :oven_meal] and
+              label in [
+                "tabulè mediterraneo",
+                "spaghetti di soia con verdure",
+                "cereali e legumi pronti",
+                "pasta pronta da scaldare"
+              ] do
+    case pieces["T"] do
+      nil ->
+        true
+
+      {%{role: condiment}, _} ->
+        condiment in [
+          :oil,
+          :cold_oil,
+          :lemon,
+          :vinegar,
+          :spice,
+          :seeds,
+          :savory_seeds,
+          :olives,
+          :capers
+        ] or (label == "pasta pronta da scaldare" and condiment == :grated) or
+          (label == "spaghetti di soia con verdure" and condiment == :soy_sauce)
+    end
+  end
+
   defp seasoning_fits?(%{"U" => {%{role: :gazpacho}, _}} = pieces) do
     not is_map_key(pieces, "T") and not is_map_key(pieces, "L") and
       is_map_key(pieces, "P") and cold_pulse?(elem(pieces["P"], 0).role)

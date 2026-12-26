@@ -1,12 +1,15 @@
-# MIX_ENV=test mix run --no-start scripts/verify_off.exs tmp/off-meals.jsonl [--valutati | --all | --spesaveg | --ids FILE]
+# MIX_ENV=test mix run --no-start scripts/verify_off.exs tmp/off-meals.jsonl [--valutati | --all | --spesaveg | --ids FILE] [--strict-store]
 # The same replacement request for each product. No user data, Repo or network.
 defmodule VerifyOff do
-  alias Dispensa.{Bands, Breakfasts, Kitchen, Kitchens, Menu, MenuForms, Planner, Plates}
+  alias Dispensa.{Bands, Breakfasts, Kitchen, Kitchens, Menu, MenuForms, Planner, Plates, Stores}
 
   @today ~D[2027-01-11]
   @week "2027-01-11"
 
   def run([path | opts]) do
+    strict_store = "--strict-store" in opts
+    opts = List.delete(opts, "--strict-store")
+
     selection =
       case opts do
         ["--ids", file] ->
@@ -26,6 +29,21 @@ defmodule VerifyOff do
     index = Bands.index(foods)
     recipes = Kitchen.catalog("recipes")
     base = Kitchens.planned(Kitchen.initial(), %{"stores" => [], "favour" => []}, @today)
+
+    store_bases =
+      if strict_store do
+        Map.new(Stores.retailers(), fn shop ->
+          {shop,
+           Kitchens.planned(
+             Kitchen.initial(),
+             %{"stores" => [shop], "only_stores" => true, "favour" => []},
+             @today
+           )}
+        end)
+      else
+        %{}
+      end
+
     reviewed = opts == ["--valutati"]
     file = if reviewed, do: "off_valutati", else: "off_auto"
     generated = Jason.decode!(File.read!("priv/products/#{file}.json"))
@@ -75,6 +93,15 @@ defmodule VerifyOff do
         ids
       end
 
+    ids =
+      if strict_store do
+        Enum.filter(ids, fn {id, _} ->
+          Enum.any?(Stores.outlets(foods[id]), &(&1 in Stores.retailers()))
+        end)
+      else
+        ids
+      end
+
     IO.inspect(length(ids), label: "Schede")
     # Keep a pool of workers alive instead of copying the entire catalogue
     # and its index to a new process for each single query.
@@ -88,7 +115,12 @@ defmodule VerifyOff do
             f = foods[id]
             i = index[id]
             raw = Map.delete(f, "manual_only")
-            dish = if Planner.suggestible_food?(id, f), do: trial(base, foods, recipes, id, i)
+            shop = if strict_store, do: Enum.find(Stores.outlets(f), &(&1 in Stores.retailers()))
+            chosen_base = if strict_store, do: store_bases[shop], else: base
+
+            dish =
+              if chosen_base && Planner.suggestible_food?(id, f),
+                do: trial(chosen_base, foods, recipes, id, i, shop)
 
             %{
               id: id,
@@ -101,7 +133,8 @@ defmodule VerifyOff do
               role_without_flag: if(i.eligible, do: i.role, else: Bands.info(raw).role),
               ingredients_pass: i.eligible or Dispensa.DynamicRecipes.Ingredients.eligible?(raw),
               dish: dish,
-              extended: f["menu_form"] == true
+              extended: f["menu_form"] == true,
+              strict_store: shop
             }
           end
         end,
@@ -131,7 +164,7 @@ defmodule VerifyOff do
     if reviewed, do: true = Enum.all?(results, &(&1["eligible"] == not is_nil(&1["dish"])))
   end
 
-  defp trial(base, foods, recipes, id, i) do
+  defp trial(base, foods, recipes, id, i, shop) do
     slots =
       cond do
         Plates.role?(i.role) -> ~w(dinner lunch snack breakfast)
@@ -151,7 +184,8 @@ defmodule VerifyOff do
         r = idea.recipe
         items = Kitchen.items(idea.meal, %{r["id"] => r})
 
-        if is_number(items[id]) and items[id] > 0 and valid?(r, items, foods, slot) do
+        if is_number(items[id]) and items[id] > 0 and valid?(r, items, foods, slot) and
+             (is_nil(shop) or Stores.outside_items(items, foods, [shop]) == []) do
           totals = Planner.totals(foods, items)
 
           %{

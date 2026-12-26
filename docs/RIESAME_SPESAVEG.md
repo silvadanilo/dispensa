@@ -250,3 +250,47 @@ Il concentrato SodaStream ha una tabella per 100 ml tal quale da 280 kcal e 70 g
 Sono stati generati 49 pasti reali, 27 per nuovi recuperi e 22 per prodotti già utilizzabili che hanno ora le istruzioni di sgocciolamento corrette. Le altre 18.207 prove esistenti sono state ricontrollate rispetto ai ruoli e ai prodotti idonei. Le otto simulazioni settimanali hanno prodotto 224 pasti e 14 piatti principali diversi su 14 in ogni settimana, uno scostamento energetico settimanale fra 0,1% e 0,9%, uno scostamento del giorno più distante fra 2,1% e 3,5% e un minimo giornaliero delle proteine pari all'88% dell'obiettivo.
 
 Sul codice e sulle schede definitive sono passati tutti i 1.314 test Elixir (685 + 629) con database PostgreSQL distinti, i 15 test Python con fixture locali, il controllo di formattazione e `git diff --check`. Nessuna valutazione del catalogo tramite modelli o chiamata OpenAI a pagamento è stata eseguita.
+
+
+## Riesame con priorità ai supermercati
+
+Il 26 dicembre 2026 il CSV di partenza contiene 2.794 esclusioni, di cui 697 con una catena specifica. Le etichette generiche «Base» e «Altro» non contano come associazioni a un supermercato; sono comunque considerate come possibili analoghi gastronomici. Anche le associazioni aggiuntive sono considerate attraverso `Stores.outlets/1`. Delle 697 schede, 612 superano già le barriere preliminari, 72 sono bevande alcoliche (18 anche con problemi nutrizionali), 8 hanno una tabella da riconciliare, 3 richiedono conferma di identità, una ha un conflitto vegano e una una lista incompleta.
+
+| Insieme | Totale | Utilizzabili prima | Utilizzabili dopo | Recuperi |
+| --- | ---: | ---: | ---: | ---: |
+| Prodotti con supermercato associato | 8.382 | 7.685 | 7.802 | 117 |
+| Altri prodotti | 12.668 | 10.571 | 10.593 | 22 |
+| Intero catalogo | 21.050 | 18.256 | 18.395 | 139 |
+
+Il recupero riguarda il 16,79% delle esclusioni con una catena associata. Ne rimangono 580; complessivamente ne rimangono 2.655. Le 117 nuove prove con catena vincolante comprendono Carrefour (92), Lidl (5), Esselunga (5), Coop (4), Conad (3), Despar (3), Tigros (2), Eurospin, In’s e Unes (una ciascuna). I restanti 22 prodotti recuperati seguono le stesse regole generali. Nessun prodotto precedentemente idoneo perde il suo ruolo utilizzabile; sei ricevono una classificazione più precisa, compresi tre mix salati, una pastina, una bevanda al cacao e una zuppa surgelata.
+
+Le liste contenenti soltanto avvisi di tracce delle paste di semola e delle farine vengono completate solo dopo un riscontro pubblico della variante. Fra le fonti si trovano le schede ufficiali di [De Cecco Puntalette](https://shop.dececco.com/it-it/prodotto/pasta-di-semola-di-grano-duro-puntalette-n-73-de-cecco), [La Molisana Scialatielli](https://www.lamolisana.it/pasta/109-scialatielli-speciali/), [Barilla farina integrale](https://www.barilla.com/it-it/prodotti/farine-e-cereali/farine/farina-integrale-di-grano-tenero), [Molino Chiavazza farina 00](https://www.molinochiavazza.it/prodotto/farina-00/) e la [scheda distributore per Caputo Pizzeria](https://eurousa.com/products/caputo-00-pizza-flour/?print=pdf). Il testo originale e la fonte dell'ingrediente completato rimangono sulle schede. Le dichiarazioni del produttore sulla [Tenerotta Valsoia](https://www.valsoia.it/prodotti/formaggi-vegetali/la-tenerotta/) confermano la forma di crema vegetale. Per il [Dialbrodo Classico](https://www.dialbrodo.com/prodotto/classico/) la [scheda tecnica](https://www.dialbrodo.com/wp-content/uploads/2021/07/ALL_00000e_STP_IT_DBC-150g.pdf) precisa 4 g di granulare ogni 250 ml d'acqua; la conversione dalla tabella del brodo pronto a quella della miscela secca è dichiarata come stima, e la tabella originale è conservata. Le schede troncate e i prodotti che chiedono conferma di variante rimangono manuali.
+
+Le regole distinguono le farine dai formati di pastina, le foglie fresche dalle conserve, la frutta secca dai mix da aperitivo salati, le bevande vegetali fermentate o al cacao dagli integratori, le zuppe da cuocere e la pasta surgelata già condita. Le preparazioni pronte e già condite di cereali e pasta possono essere completate con proteine, verdure e piccole guarnizioni coerenti. Per evitare un secondo sugo si applica lo stesso controllo gastronomico durante generazione e sostituzione delle parti del piatto. Gli ingredienti esplicitamente animali, i conflitti di identità e le tabelle inconciliabili continuano a impedire l'abilitazione.
+
+| Prodotto | Supermercato vincolante | Pasto verificato | Dose |
+| --- | --- | --- | ---: |
+| De Cecco Puntalette n°73 500 g | Carrefour | Pastina in brodo con cannellini | 70 g |
+| Carrefour Bio Farina di Farro 500 g | Carrefour | Crespelle salate con hummus e pomodoro | 53 g |
+| Carrefour Pennette alla Arrabbiata Surgelate 300 g | Carrefour | Pasta pronta da scaldare con olive | 200 g |
+| Bonduelle Carta delle Insalate Ricetta Olive 140 g | Carrefour | Panino con burger vegetale e insalata | 93 g |
+| High Protein Sojamilch Schoko-Geschmack | Lidl | Biscotti e bevanda vegetale al cacao | 250 ml |
+| Crema di verdure con zucca e castagne | Esselunga | Zuppa pronta con pane e pesto di pistacchio | 345 g |
+| Yosoi bianco cremoso | Despar | Dolce lievitato con yogurt e arancia | 166 g |
+| Spaghetti di soia | Coop | Spaghetti di soia con verdure, tofu e finocchi | 250 g |
+| Composto di pesche | Unes | Orzo e fette biscottate con confettura | 30 g |
+| Dialbrodo Insaporitore Granulare Classico 200 g | Carrefour | Minestra di pastina e legumi | 3 g |
+| Cappero di Pantelleria IGP | Conad | Pasta al sugo di olive e capperi | 9 g |
+| La tenerotta | Carrefour | Piadina con crema vegetale e insalata | 66 g |
+| Vegetal tabulè mediterraneo | Carrefour | Tabulè mediterraneo, tofu affumicato e cavolo cappuccio | 270 g |
+| Verdurì | Coop | Minestra da cuocere con pane in padella e hummus di ceci alle erbe | 533 g |
+| Ventura BBMix Proteico 150 g | Carrefour | Yogurt alla frutta con mix di frutta secca | 25 g |
+| Zenzero macinato | Coop | Legumi speziati su pane caldo | 1 g |
+
+Lo script `verify_off.exs` accetta `--strict-store`, seleziona schede associate a una catena reale e prepara una cucina sintetica con il vincolo esclusivo. La verifica controlla anche che tutti gli altri ingredienti del pasto siano ammessi da quel supermercato. Sono state rigenerate 145 prove individuali, 139 per i recuperi e sei per le schede precedentemente idonee con ruolo corretto. Le altre 18.250 prove già generate sono state ricontrollate rispetto ai ruoli e all’idoneità dei loro ingredienti. Tutte le 117 schede con supermercato associato hanno una prova di pasto con la catena vincolante.
+
+Le otto simulazioni settimanali hanno prodotto 224 pasti, con 13–14 piatti principali diversi su 14 in ogni settimana. Lo scostamento energetico settimanale è compreso fra 0,2% e 1,5%, quello del giorno più distante fra 1,4% e 3,2%; il minimo giornaliero delle proteine osservato è l'87% dell'obiettivo. Sono compresi i profili da 2.100 e 2.450 kcal, Esselunga e Tigros, il solo Lidl e il limite di 15 minuti per pasto. Le quantità acquistate, le confezioni e i tempi sono stati verificati.
+
+Fra le 580 esclusioni con catena associata, le cause prioritarie più frequenti sono funzione gastronomica (128), stato o resa (98), bevanda o diluizione (91), bevanda alcolica (72), condimento (67), base o cottura (39) e preparato senza formula (37).
+
+Sul codice definitivo sono passati tutti i 1.317 test Elixir (685 + 632) con database PostgreSQL isolati, i 15 test Python con fixture locali, il controllo di formattazione e `git diff --check`. Non sono state eseguite valutazioni del catalogo tramite modelli o chiamate OpenAI a pagamento.

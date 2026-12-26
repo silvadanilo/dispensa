@@ -659,6 +659,82 @@ defmodule Dispensa.MenuFormsTest do
     end
   end
 
+  test "retail products are recovered from their verified form and composition", c do
+    for {id, role} <- [
+          {"cf-8004690278246", :flour},
+          {"cf-8001250120540", :pasta},
+          {"cf-8001250120731", :small_pasta},
+          {"cf-8001250120809", :small_pasta},
+          {"cf-8012666061907", :flour},
+          {"cf-8014601046208", :flour},
+          {"cf-8012666029891", :capers},
+          {"cf-8012666025848", :pickled},
+          {"cf-8005120225564", :dried_fruit},
+          {"cf-8028618005158", :trail_mix},
+          {"cf-8012666028108", :salad},
+          {"off-8006040414069", :yogurt},
+          {"off-4056489749455", :choc_drink},
+          {"off-8006040259080", :soft_cheese},
+          {"off-8012666049356", :ready_meal},
+          {"cf-8012666053490", :oven_meal},
+          {"off-8003495510995", :soup_mix},
+          {"off-8001735026237", :savory_nuts}
+        ] do
+      assert %{eligible: true, role: ^role} = Bands.info(c.foods[id]), id
+    end
+
+    assert c.foods["off-3560070026142"]["manual_only"]
+    assert :confirmation in MenuForms.barriers(c.foods["off-3560070026142"])
+    assert c.foods["off-4056489469087"]["manual_only"]
+
+    stock = c.foods["cf-8003802021428"]
+    assert %{eligible: true, role: :stock_cube} = Bands.info(stock)
+    assert stock["unit"] == "g" and stock["pack"] == 200 and stock["estimated"]
+    assert stock["as_prepared_nutrition"]["unit"] == "ml"
+    assert stock["salt"] == 56.25
+  end
+
+  test "already seasoned main dishes receive a side or finishing ingredient, not another sauce",
+       c do
+    for id <- ["cf-8012666053490", "off-8012666049356", "off-8014741931297"] do
+      info = Bands.info(c.foods[id])
+      complete = %{"U" => {info, id}}
+
+      refute Dispensa.Plates.accompaniments_fit?(
+               Map.put(complete, "T", {%{role: :ready_sauce}, "sauce"})
+             )
+
+      assert Dispensa.Plates.accompaniments_fit?(Map.put(complete, "T", {%{role: :oil}, "oil"}))
+      assert [idea | _] = offers(c, id, "dinner"), id
+
+      for item <- Map.keys(idea.recipe["items"]), item != id do
+        refute Bands.info(c.foods[item]).role in [:ready_sauce, :rich_sauce, :sauce, :pesto], id
+      end
+    end
+  end
+
+  test "recovered products can be used with their associated supermarket as a strict constraint",
+       c do
+    for {id, store, slot} <- [
+          {"cf-8001250120540", "Carrefour", "dinner"},
+          {"off-4056489749455", "Lidl", "snack"},
+          {"off-8002330005771", "Esselunga", "dinner"}
+        ] do
+      body =
+        Kitchens.planned(
+          Kitchen.initial(),
+          %{"stores" => [store], "only_stores" => true, "favour" => []},
+          @date
+        )
+
+      assert [idea | _] = offers(%{c | body: body}, id, slot), id
+      items = Kitchen.items(idea.meal, %{idea.recipe["id"] => idea.recipe})
+      assert items[id] > 0
+      assert Dispensa.Stores.outside_items(items, c.foods, [store]) == []
+      assert idea.recipe["steps"] != []
+    end
+  end
+
   test "retailer supplements require labelled quantities and preserve limits", c do
     cards = Jason.decode!(File.read!("priv/products/carrefour_spesaveg.json"))
 

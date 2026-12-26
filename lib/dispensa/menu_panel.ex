@@ -7,19 +7,19 @@ defmodule Dispensa.MenuPanel do
 
   alias Dispensa.Discovery.ArchiveRecovery
 
-  @leaves ~w(indivia valerianella songino valeriana lattuga lattughe lattughino lattughini rucola radicchio radicchi cicoria cicorino scarola iceberg spinacino spinaci misticanza mesclun mizuna tatsoi mustard lettuce rocket arugula chicory endive lambs)
-  @salad_extras ~w(carota carote cavolo cappuccio cappucio porro porri zucchero pan cetriolo cetrioli ravanello ravanelli finocchio finocchi pomodoro pomodorini pomodori)
+  @leaves ~w(indivia valerianella songino valeriana lattuga lattughe lattughino lattughini rucola radicchio radicchi cicoria cicorino scarola iceberg spinacino spinaci misticanza mesclun mizuna tatsoi mustard lettuce rocket arugula chicory endive lambs komatsuna trocadero insalatina)
+  @salad_extras ~w(carota carote cavolo cappuccio cappucio porro porri zucchero pan cetriolo cetrioli ravanello ravanelli finocchio finocchi pomodoro pomodorini pomodori peperone peperoni mais)
   @pulses ~w(ceci cece fagioli fagiolo lenticchie lenticchia piselli pisello borlotti cannellini corona rossi red kidney fave fava lupini lupino soia edamame legumi cicerchie azuki adzuki chickpeas beans lentils soja pois haricots lentilles)
   @nuts ~w(arachidi arachide mandorle mandorla noci noce nocciole nocciola anacardi anacardo pistacchi pistacchio pecan macadamia pinoli brasile cashew cashews peanuts almonds hazelnuts walnuts pistachios)
-  @dried_fruits ~w(uvetta uva sultanina thompson datteri dattero fichi fico albicocche albicocca prugne prugna mirtilli cranberries cranberry goji cocco raisins dates)
+  @dried_fruits ~w(uvetta uva sultanina thompson datteri dattero fichi fico albicocche albicocca prugne prugna mirtilli cranberries cranberry goji cocco raisins dates papaya mango thompson cranberries goldberries physalis zenzero)
   @fruit ~r/\b(?:frutta|mel[ae]|per[ae]|pesc(?:a|he)|albicocch\w*|prugn\w*|ciliegi\w*|amarin\w*|fragol\w*|fragolin\w*|lampon\w*|mirtill\w*|ribes|more|aranc\w*|anguria|melone|ananas|mang[oa]|kiwi|frutti di bosco|raspberr\w*|strawberr\w*|blueberr\w*|pomme\w*|apricot\w*|fraise\w*)\b/u
   @grain ~r/\b(?:farina (?:integrale )?di (?:grano|frumento|riso|mais|avena|segale|farro)|semola|semoule|wheat flour|fiocchi di|cereal\w*|riso|frumento|avena|mais)\b/u
-  @qualifiers ~w(ingredienti ingrediente ingredient ingredienten ingredients bio biologic biologico biologica biologici biologiche agricoltura biologico biologicamente coltivazione da di del della dei delle degli de du d e ed in con al a la il le i gli and et of the mix misto mista miste misti ortaggi verdure insalata insalate proporzione proporzioni variabile variabili variabili red green rosso rossa rossi rosse verde verdi bianco bianca bianche bianchi giallo gialla tondo tonda riccia riccio gentile baby romana romano da taglio piccole piccolo grandi grande fresca fresche freschi fresco foglie pan di zucchero italiana italiano italiane italia piana sele i g p igp dop netto prodotto per cento g gr kg)
+  @qualifiers ~w(ingredienti ingrediente ingredient ingredienten ingredients bio biologic biologico biologica biologici biologiche agricoltura biologico biologicamente coltivazione da di del della dei delle degli de du d e ed in con al a la il le i gli and et of the mix misto mista miste misti ortaggi verdure vegetali composizione alla julienne fondo insalata insalate proporzione proporzioni variabile variabili variabili red green rosso rossa rossi rosse verde verdi bianco bianca bianche bianchi giallo gialla tondo tonda riccia riccio gentile baby romana romano da taglio piccole piccolo grandi grande fresca fresche freschi fresco foglie pan di zucchero italiana italiano italiane italia piana sele i g p igp dop netto prodotto per cento g gr kg)
   @legume_qualifiers ~w(cotti cotte cotto cotta reidratati reidratate reidratato reidratata secchi secche secco secca acqua water eau sale salt sel iodato marino zucchero antiossidante antiossidanti acidificante acidificanti acido citrico ascorbico correttore acidità e cloruro calcio rassodante agente e naturale vapore lessati lessate sgocciolati sgocciolate conservante)
   @nut_qualifiers ~w(frutta guscio secca secco secchi essiccata essiccati disidratata disidratati tostate tostati tostato tostatura pelate pelati pelato sgusciate sgusciati sgusciato denocciolati denocciolate interi intere crudi crude sale salato salati salate marino iodato olio oli vegetale vegetali semi girasole palma cotone di girasole dosi vari)
   @salted ~r/\b(?:sale|salt|sel|salat\w*|salted)\b/u
   @ready_liquid ~r/\b(?:bevanda|bibita|aranciata|limonata|gassosa|succo|spremut\w*|nettare|smoothie|drink|juice|jus|té|tè|thé|analcolic\w*)\b/u
-  @excluded ~r/\b(?:chewing|gomma da masticare|bubble gum|integrator\w*|multivitamin\w*|supplement\w*|energy drink|sparkling aminos|lassativ\w*|steroidi|omogeneizzat\w*|prima infanzia|surgelat\w*|congelat\w*|frozen|alcool|alcolico|alcolica|birra|beer|lager|whisky|vodka|vino|liquore|sake|sakè|da diluire|concentrato per|sciroppo per)\b/u
+  @excluded ~r/\b(?:chewing|gomma da masticare|bubble gum|integrator\w*|multivitamin\w*|supplement\w*|energy drink|sparkling aminos|lassativ\w*|steroidi|omogeneizzat\w*|prima infanzia|surgelat\w*|congelat\w*|frozen|alcool|alcolico|alcolica|lager|whisky|vodka|liquore|sake|sakè|da diluire|concentrato per|sciroppo per)\b/u
   @excluded_tags ~w(en:alcoholic-beverages en:beers en:energy-drinks en:dietary-supplements en:baby-foods en:chewing-gums en:frozen-foods)
 
   def classify(%{"archive" => true} = f, name, tags) do
@@ -36,10 +36,14 @@ defmodule Dispensa.MenuPanel do
     category = String.downcase(f["retail_category"] || "")
 
     if name =~ @excluded or
+         (name =~ ~r/\b(?:vino|birra|beer)\b/u and not (name =~ ~r/\b(?:aceto|lievito)\b/u)) or
          (category =~ ~r/prima infanzia|integrator|cura persona|birra, vino|chewing gum$/u and
             not (category =~ ~r/caramelle e chewing gum/ and
                    text =~ ~r/^(?:zucchero|sciroppo di glucosio)/)) or
-         Enum.any?(@excluded_tags, &MapSet.member?(tags, &1)) do
+         Enum.any?(@excluded_tags, fn tag ->
+           MapSet.member?(tags, tag) and
+             (tag != "en:dietary-supplements" or not plant_milk?(f, tags))
+         end) do
       []
     else
       cond do
@@ -60,6 +64,21 @@ defmodule Dispensa.MenuPanel do
   end
 
   def classify(_, _, _), do: []
+
+  # Protein-enriched plant milk is still an ordinary drink, even if OFF
+  # also attaches the sports-supplement category.
+  def plant_milk?(%{"unit" => "ml", "kcal" => e} = f, tags) when e < 120 do
+    MapSet.member?(tags, "en:plant-based-milk-alternatives") and
+      Enum.any?(
+        ~w(en:soy-based-drinks en:legume-based-drinks en:nut-based-drinks en:oat-milks),
+        &MapSet.member?(tags, &1)
+      ) and
+      (f["ingredients"] || "") =~ ~r/^\s*(?:acqua|water|wasser|eau)\b/iu and
+      not (f["name"] =~
+             ~r/solubil|polvere|concentrat|diluire|integratore|supplement|energy drink/iu)
+  end
+
+  def plant_milk?(_, _), do: false
 
   # Positive vegan evidence is already checked by MenuForms. A precise
   # sales denomination can establish the culinary form even without a panel.
@@ -108,7 +127,7 @@ defmodule Dispensa.MenuPanel do
 
       e > 260 and e < 420 and
         n =~
-          ~r/\b(?:pasta di semola|caserecce|penn\w*|fusill\w*|spaghett\w*|rigaton\w*|conchigl\w*|linguine|tagliatelle|orecchiett\w*|paccheri|sedani\w*|bucatini|fettuccin\w*|maccheron\w*|tortiglion\w*|vermicell\w*)\b/u and
+          ~r/\b(?:pasta di semola|caserecce|penn\w*|fusill\w*|fusil\w*|spaghett\w*|rigaton\w*|conchigl\w*|linguine|tagliatelle|orecchiett\w*|paccheri|sedani\w*|bucatini|fettuccin\w*|maccheron\w*|tortiglion\w*|vermicell\w*)\b/u and
           not (n =~ ~r/fresca|precott|ripien|lasagn|cannelloni|sughetto|salsa/) ->
         [pasta: "pasta"]
 
@@ -200,15 +219,15 @@ defmodule Dispensa.MenuPanel do
   # Recipe labels for :drink name the base, because templates prepend
   # "bevanda di". Read the first plant base in the actual panel.
   defp plant_drink_role(text) do
-    if text =~ ~r/\b(?:cacao|cocoa|chocolate|cioccolato)\b/u do
+    if text =~ ~r/\b(?:cacao|cocoa|chocolate|cioccolato|kakao|schoko)\b/u do
       [choc_drink: "bevanda vegetale al cacao"]
     else
       base =
         case Regex.run(
-               ~r/\b(soia|soy|soja|avena|oat|riso|rice|mandorl[ae]|almond|nocciol[ae]|hazelnut|noce|noci|walnut|cocco|coconut|miglio|quinoa)\b/u,
+               ~r/\b(soia|soy|soja|sojabohnen|sojamilch|avena|oat|riso|rice|mandorl[ae]|almond|nocciol[ae]|hazelnut|noce|noci|walnut|cocco|coconut|miglio|quinoa)\b/u,
                text
              ) do
-          [_, word] when word in ~w(soia soy soja) -> "soia"
+          [_, word] when word in ~w(soia soy soja sojabohnen sojamilch) -> "soia"
           [_, word] when word in ~w(avena oat) -> "avena"
           [_, word] when word in ~w(riso rice) -> "riso"
           [_, word] when word in ~w(mandorla mandorle almond) -> "mandorle"
@@ -238,7 +257,7 @@ defmodule Dispensa.MenuPanel do
       only?(
         words,
         @qualifiers ++
-          ~w(farina farine fumetto grano tenero duro frumento mais maïs jaune farro avena riso segale ceci cocco mandorle castagne noce saraceno semola rimacinata integrale macinata macinato pietra tipo finissima fine fini très trèsfine giallo farina flour wheat corn contient contient gluten contiene glutine può contenere tracce anidride solforosa conservante senza)
+          ~w(farina farine fumetto grano tenero duro frumento mais maïs jaune farro spelta dicoccum avena riso segale ceci cocco mandorle castagne noce saraceno semola rimacinata integrale macinata macinato pietra tipo tiρο finissima fine fini très trèsfine giallo farina flour wheat corn contient contient gluten contiene glutine può contenere tracce anidride solforosa conservante senza)
       )
   end
 
@@ -253,6 +272,36 @@ defmodule Dispensa.MenuPanel do
         "en:canned-foods" in tags
 
     cond do
+      e < 180 and
+        Enum.any?(
+          ~w(en:non-dairy-yogurts en:soy-milk-yogurts en:coconut-yogurts en:coconutmilk-yogurts),
+          &MapSet.member?(tags, &1)
+        ) and
+        t =~ ~r/\b(?:soia|soy|soja|cocco|coconut|kokosmilch|avena|oat|mandorl\w*)\b/u and
+          t =~ ~r/ferment\w*|kulturen|cultures/u ->
+        if(n =~ ~r/caff[eè]|coffee/u,
+          do: [coffee_yogurt: "yogurt vegetale al caffè"],
+          else: [yogurt: "yogurt vegetale"]
+        )
+
+      e < 170 and "en:soups" in tags and t =~ ~r/acqua|water|eau/u and
+        t =~ ~r/verdure|ortaggi|patate|porri|legumi/u and
+          not (n =~ ~r/istantan|instant|secc|disidrat|liofilizz|mix|surgel|frozen/) ->
+        [ready_soup: "zuppa pronta"]
+
+      e >= 65 and e <= 260 and
+        ("en:microwave-meals" in tags or
+           n =~ ~r/\b(?:tabul[eèé]|spaghetti di soia con verdur\w*)\b/u) and
+        t =~
+          ~r/(?:cous ?cous reidratato|grano.*cotto|pasta.*cotta|spaghetti di soia|noodles precott|pasta [0-9]+%)/u and
+        t =~ ~r/ortaggi|verdure|carote|peperon|fagiol|ceci/u and
+          not (n =~ ~r/istantan|instant|secc|surgel|frozen/) ->
+        cond do
+          n =~ ~r/\btabul[eèé]\b/u -> [ready_meal: "tabulè mediterraneo"]
+          n =~ ~r/\bspaghetti di soia\b/u -> [ready_meal: "spaghetti di soia con verdure"]
+          true -> [ready_meal: "cereali e legumi pronti"]
+        end
+
       e < 100 and n =~ ~r/\b(?:bevanda|drink)\b/u and
         t =~ ~r/^(?:bevanda vegetale.*ingredienti[: ]+)?(?:acqua|water|eau)\b/u and
         t =~
@@ -341,14 +390,28 @@ defmodule Dispensa.MenuPanel do
         )
 
       e >= 250 and e <= 450 and
-        n =~ ~r/\b(?:zucchero (?:in granella|granella)|zucchero (?:grezzo|di canna))\b/u and
-        t =~ ~r/^zucchero\b/u and only?(words, @qualifiers ++ ~w(zucchero canna granella grezzo)) ->
+        n =~
+          ~r/\b(?:zucchero (?:in granella|granella)|zucchero (?:grezzo|integrale(?: di canna)?|di canna))\b/u and
+        t =~ ~r/^zucchero\b/u and
+          only?(words, @qualifiers ++ ~w(zucchero canna granella grezzo integrale)) ->
         [syrup: "zucchero"]
 
       e >= 350 and e <= 410 and f["fat"] <= 1 and f["protein"] <= 1 and
         n =~ ~r/\bzucchero (?:a|al) velo\b/u and t =~ ~r/^zucchero\b/u and
           only?(words, @qualifiers ++ ~w(zucchero amido mais riso vanillina aroma aromi)) ->
         [syrup: "zucchero a velo"]
+
+      e >= 170 and e <= 370 and f["fat"] <= 5 and
+        t =~ ~r/^(?:fichi?|datteri?|papaya|mango|albicocch\w*|prugn\w*|uva|raisins|dates|figs)\b/u and
+        not (n =~ ~r/sciroppat|mostard|aromatizz|confettur/ or
+                 t =~ ~r/senape|mostard|aceto|purea|salsa/u) and
+          only?(
+            words,
+            @qualifiers ++
+                @dried_fruits ++
+                ~w(fichi prugne papaya mango acqua conservante conservanti sorbato potassio anidride solforosa metabisolfito sodio solfiti zucchero canna glicerolo umidificante correttore acidità acido citrico)
+          ) ->
+        [dried_fruit: "frutta essiccata"]
 
       e >= 170 and e <= 370 and f["fat"] <= 5 and
         t =~ ~r/^(?:fichi?|datteri?|papaya|albicocch\w*|prugn\w*|uva|raisins|dates|figs)\b/u and
@@ -546,6 +609,48 @@ defmodule Dispensa.MenuPanel do
           not (t =~ ~r/farcitur|ripieno|cacao|cioccol/) ->
         [crackers: "snack da forno"]
 
+      e >= 200 and e <= 400 and n =~ ~r/\b(?:fresell\w*|fres[eè]dd|frisell\w*)\b/u and
+        t =~ ~r/farin|amido|semol/u and t =~ ~r/lievito/u and
+          not (n =~ ~r/impasto|ripien|da cuocere/) ->
+        [frisella: "friselle"]
+
+      e >= 280 and e <= 460 and n =~ ~r/\b(?:cialde|fior di fette|fette) (?:di )?(?:riso|mais)/u and
+        t =~ ~r/^farina di (?:riso|mais)/u and t =~ ~r/sale/u and
+          not (n =~ ~r/cioccol|ricoperte|caff[eè]|orzo|farcit/) ->
+        [cakes: "gallette"]
+
+      e >= 350 and e <= 560 and
+        n =~
+          ~r/\b(?:flips|brezel|pan crispy|pane carasau|doriano|fette .*segale|croccanti sfogliatine)\b/u and
+        t =~ ~r/^(?:farina|semola|semolato)/u and t =~ ~r/sale/u and
+          not (t =~ ~r/cacao|cioccol|ripien|miele|uova/) ->
+        [crackers: "salatini"]
+
+      e >= 185 and e <= 340 and n =~ ~r/\bspuntinell\w*\b/u and
+        t =~ ~r/^farina di grano tenero/u and t =~ ~r/acqua/u and t =~ ~r/lievito/u ->
+        [bread: "pane a fette"]
+
+      e < 160 and n =~ ~r/\b(?:capperi|cappero)\b/u and
+        t =~ ~r/^(?:capperi|frutti (?:di|del) cappero)\b/u and
+          t =~ ~r/aceto|sale/u ->
+        [capers: "capperi"]
+
+      e < 160 and
+        n =~
+          ~r/\b(?:borettane|cipolle alla contadina|insalatina|verdurine per insalate|condiriso|risoinsieme)\b/u and
+        t =~ ~r/^(?:cipoll\w*|ortaggi|verdure)\b/u and t =~ ~r/aceto|vinegar/u and
+          not (t =~ ~r/riso cotto|pasta cotta/) ->
+        [pickled: "verdure in conserva"]
+
+      e >= 120 and e <= 250 and
+        n =~ ~r/\b(?:castagne del bosco|caldarroste|castagne cotte|castagne al vapore)\b/u and
+        t =~ ~r/^castagne\b/u and not (t =~ ~r/zucchero|sciropp|farina/) ->
+        [chestnuts: "castagne"]
+
+      e >= 150 and e <= 370 and
+          t =~ ~r/^(?:zenzero macinato|ginger powder|pepe (?:nero|bianco)|pepe)\.?$/u ->
+        [spice: "spezie"]
+
       e >= 300 and e < 530 and n =~ ~r/\blebkuchen\b/u ->
         [cookies: "biscotti speziati"]
 
@@ -554,6 +659,18 @@ defmodule Dispensa.MenuPanel do
         n =~ ~r/\b(?:quadrottin\w*|panin\w*|panfett\w*|panecell\w*)\b/u and
           not (n =~ ~r/impasto|ripien|farcit|snack|croccant|cioccol/) ->
         [bread: "pane"]
+
+      e <= 95 and any?(words, @leaves) and
+        n =~ ~r/insalat|misticanza|gran.?mix|mix rustico|cuori di lattuga/u and
+        not (t =~ ~r/riso|cous ?cous|patate|pasta|legum|salsa|maionese|aceto/u) and
+          only?(
+            words,
+            @leaves ++
+                @salad_extras ++
+                @qualifiers ++
+                ~w(olive verde verdi nere denocciolate snocciolate acqua sale stabilizzante gluconato ferroso noccioli o loro frammenti può contenere mele mela noci)
+          ) ->
+        [salad: "insalata"]
 
       e < 65 and any?(words, @leaves) and only?(words, @leaves ++ @salad_extras ++ @qualifiers) ->
         [salad: "insalata"]
@@ -581,6 +698,20 @@ defmodule Dispensa.MenuPanel do
           do: [dry_lentils: "lenticchie"],
           else: [dry_beans: "legumi secchi"]
         )
+
+      e >= 300 and e <= 720 and any?(words, @nuts) and
+        n =~ ~r/\b(?:aperitivo|salatini|salat\w*)\b/u and t =~ @salted and
+          not (t =~ ~r/cacao|cioccolat|barretta|biscott|miele|yogurt|formaggio/u) ->
+        [savory_nuts: "frutta secca salata"]
+
+      e >= 300 and e <= 720 and any?(words, @nuts) and
+        n =~ ~r/\b(?:mix|fruttamix|bbmix|misto|mélange|trail)\b/u and
+        (any?(words, @dried_fruits) or t =~ ~r/semi di (?:zucca|girasole)/u) and
+        not (t =~
+                 ~r/cacao|cioccolat|barretta|biscott|formaggio|farina di (?:frumento|grano)|miele|yogurt|aroma di carne/u) and
+          t =~
+            ~r/^(?:frutt\w*|misto|arachid\w*|mandorl\w*|nocciol\w*|noci|anacard\w*|semi|datter\w*|uva|mirtill\w*|albicocc\w*)\b/u ->
+        [trail_mix: "mix di frutta secca"]
 
       e > 300 and any?(words, @nuts) and any?(words, @dried_fruits) and
         n =~ ~r/\b(?:mix|mist[oa]|mélange|trail)\b/u and
@@ -612,6 +743,13 @@ defmodule Dispensa.MenuPanel do
         )
 
       e >= 20 and e <= 300 and f["fat"] <= 4 and
+        n =~
+          ~r/\b(?:composto|preparazione) di (?:pesche|albicocche|fragole|mirtilli|frutta|mele|pere)\b/u and
+        t =~ @fruit and t =~ ~r/zucchero|purea di mele|pectin|succo d.uva/u and
+          not (t =~ ~r/aceto|senape|peperon|cipoll|olio|fermenti/) ->
+        [jam: "confettura"]
+
+      e >= 20 and e <= 300 and f["fat"] <= 4 and
         (category =~ ~r/marmellate e confetture/ or
            (Regex.match?(@fruit, String.split(t, ~r/[,;(]/u, parts: 2) |> hd()) and
               t =~ ~r/\bpectin\w*\b/u)) and
@@ -629,9 +767,14 @@ defmodule Dispensa.MenuPanel do
                    n =~ ~r/succo|zupp|vellutata|concentrat|pesto|ketchup/) ->
         [sauce: "sugo di pomodoro"]
 
-      e > 260 and e < 470 and t =~ @grain and
+      e > 260 and e < 420 and
+        n =~ ~r/\b(?:puntalette|puntine|semi di melone|seme di melone|cubetto)\b/u and
+          t =~ ~r/^semola (?:integrale )?di grano duro/u ->
+        [small_pasta: "pastina"]
+
+      e > 260 and e < 470 and (t =~ @grain or t =~ ~r/^sfarinato integrale di grano farro/u) and
         n =~
-          ~r/\b(?:rigacuor[ei]|caserecce|casareccia|casarecce|gramigna|rotelle|puntalette|fricelli|lasagnette|penn\w*|fusill\w*|spaghett\w*|rigaton\w*|conchigl\w*|linguine|tagliatelle|orecchiett\w*|paccheri|sedani\w*|bucatini|fettuccin\w*|dital\w*|maccheron\w*|tortiglion\w*|vermicell\w*)\b/u and
+          ~r/\b(?:rigacuor[ei]|caserecce|casareccia|casarecce|gramigna|rotelle|puntalette|gemelli|scialatielli|pantacce|cubetto|fricelli|lasagnette|penn\w*|fusill\w*|fusil\w*|spaghett\w*|rigaton\w*|conchigl\w*|linguine|tagliatelle|orecchiett\w*|paccheri|sedani\w*|bucatini|fettuccin\w*|dital\w*|maccheron\w*|tortiglion\w*|vermicell\w*)\b/u and
           not (t =~ ~r/zucchero|sciroppo|olio|ripieno|preparat/ or
                    n =~ ~r/\blasagne\b|cannelloni|fresca|precott|ripien|ramen/) ->
         [pasta: "pasta"]
@@ -685,11 +828,16 @@ defmodule Dispensa.MenuPanel do
           ~w(en:milk-substitutes en:plant-based-milk-alternatives en:plant-based-beverages en:nut-based-drinks en:walnut-based-drinks en:soy-based-drinks),
           &MapSet.member?(tags, &1)
         ) and
-        t =~ ~r/^(?:acqua|water|eau)\b/u and
+        t =~ ~r/^(?:acqua|water|wasser|eau)\b/u and
         t =~
           ~r/soia|soy|soja|avena|oat|riso|rice|mandorl|almond|nocciol|hazelnut|noci|noce|walnut|cocco|coconut|miglio|quinoa/u and
           not (n =~ ~r/diluire|concentrat|sciropp|polvere|isotonic|energy drink/) ->
         plant_drink_role(t <> " " <> n)
+
+      f["kcal"] < 30 and n =~ ~r/\bbrodo\b/u and
+        t =~ ~r/^acqua\b/u and t =~ ~r/verdure|carot|sedano|cipoll/u and
+          not (n =~ ~r/preparat|granular|concentrat|dado|polvere/) ->
+        [broth: "brodo vegetale"]
 
       f["kcal"] >= 700 and f["fat"] >= 85 and
         n =~ ~r/\b(?:condimento|olio aromatizzato)\b/u and
@@ -727,7 +875,7 @@ defmodule Dispensa.MenuPanel do
 
       f["kcal"] <= 120 and f["fat"] < 4 and t =~ @fruit and
         t =~ ~r/^(?:frutta|succo|purea|polpa|acqua|water|eau)\b/u and
-        (n =~ @ready_liquid or category =~ ~r/succhi di frutta|spremute/) and
+        (n =~ @ready_liquid or category =~ ~r/succhi di frutta|spremute/ or "en:beverages" in tags) and
           not (t =~
                  ~r/aceto|salsa di soia|sale|peperon|luppolo|malto d.orzo|barley malt|hops|alcool|alcol etilico|etanolo/ or
                    n =~ ~r/sciroppo|diluire|aromatizzante|gocce|condimento/) ->

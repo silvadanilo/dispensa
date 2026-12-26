@@ -116,7 +116,9 @@ defmodule Dispensa.MenuForms do
     text = f["ingredients"] || ""
 
     for {cause, true} <- [
-          confirmation: f["receipt_confirmation"] == true or f["duplicate_of"] != nil,
+          confirmation:
+            f["receipt_confirmation"] == true or f["duplicate_of"] != nil or
+              f["name"] =~ ~r/^\s*(?:ne pas utiliser|do not use|non utilizzare|caricamento)\b/iu,
           alcohol:
             kind(f) in ~w(beer wine spirit) or
               "en:alcoholic-beverages" in (f["off_categories"] || []) or
@@ -204,6 +206,11 @@ defmodule Dispensa.MenuForms do
     t = String.downcase(f["ingredients"] || "")
     tags = MapSet.new(f["off_categories"] || [])
 
+    tags =
+      if (f["retail_category"] || "") =~ ~r/^surgelati/iu,
+        do: MapSet.put(tags, "en:frozen-foods"),
+        else: tags
+
     roles =
       f
       |> classify_named(n, t, tags)
@@ -231,7 +238,7 @@ defmodule Dispensa.MenuForms do
 
     frozen =
       if f["unit"] == "g" and frozen?(n, tags) and not frozen_dessert?(n, tags),
-        do: frozen_form(n, t, f["kcal"]),
+        do: frozen_form(n, t, f["kcal"], tags),
         else: []
 
     cond do
@@ -246,6 +253,20 @@ defmodule Dispensa.MenuForms do
 
       f["pure_water"] == true ->
         [water: "acqua minerale"]
+
+      Dispensa.MenuPanel.plant_milk?(f, tags) and
+          n <> " " <> t =~ ~r/\b(?:cacao|kakao|schoko|chocolate|cioccolato)\b/u ->
+        [choc_drink: "bevanda vegetale al cacao"]
+
+      f["unit"] == "g" and f["kcal"] >= 250 and n =~ ~r/\bsemola per pizza\b/u and
+        t =~ ~r/^semola (?:integrale |rimacinata )?di grano duro/u and
+          not (n =~ ~r/\b(?:pasta|penn\w*|spaghett\w*|fusill\w*|gnocchi|lasagn\w*)\b/u) ->
+        [flour: "farina di semola"]
+
+      f["unit"] == "g" and f["kcal"] >= 260 and
+        n =~ ~r/\b(?:puntalette|puntine|semi di melone|seme di melone)\b/u and
+          t =~ ~r/^semola (?:integrale )?di grano duro/u ->
+        [small_pasta: "pastina"]
 
       f["weight_basis"] == "as_sold" and f["kcal"] >= 100 and
         n =~ ~r/\bconcentrato per (?:la )?(?:preparazione di )?(?:bevand[ae]|bibit[ae])/u and
@@ -499,8 +520,10 @@ defmodule Dispensa.MenuForms do
           f["unit"] == "g" ->
         [melting_slice: "filante vegetale"]
 
-      n =~
-          ~r/^(?:freshicotta|stracchetto|panetto vegano alla greca|cremoso vegetale|spalmabile vegetale)/ ->
+      (n =~ ~r/\bcrema vegetale di (?:pisell\w*|soia|mandorl\w*)\b/u and
+         t =~ ~r/proteine di (?:pisell|soia)|mandorl/u and f["kcal"] < 300) or
+          n =~
+            ~r/^(?:freshicotta|stracchetto|panetto vegano alla greca|cremoso vegetale|spalmabile vegetale)/ ->
         [soft_cheese: "crema vegetale salata"]
 
       n =~ ~r/macinato (?:vegan|vegetal)|vegan mince|ground meat substitute/ and f["kcal"] < 280 ->
@@ -632,10 +655,20 @@ defmodule Dispensa.MenuForms do
 
   # A frozen product must be classified by the food and its preparation.
   # The storage temperature alone cannot establish an edible serving.
-  defp frozen_form(n, t, e) do
+  defp frozen_form(n, t, e, tags) do
     cond do
-      n =~ ~r/minestron|zupp[ae]|passato di verdure|vellutata/ and e < 180 ->
+      e < 180 and
+          (n =~ ~r/minestron|zupp[ae]|passato di verdure|vellutata/ or
+             ("en:soups" in tags and t =~ ~r/verdure|ortaggi|patat|legumi/ and t =~ ~r/acqua/)) ->
         [soup_mix: "minestra da cuocere"]
+
+      e < 320 and n =~ ~r/\b(?:pennett\w*|pasta|lasagn\w*|gnocchi)\b/u and
+        t =~ ~r/pasta.*cotta|besciamella|salsa.*pomodor/u and
+          t =~ ~r/salsa|rag[uù]|besciamella|pomodor/u ->
+        [oven_meal: "pasta pronta da scaldare"]
+
+      e < 320 and n =~ ~r/\bmarinara\b/u and t =~ ~r/impasto|farina/u and t =~ ~r/pomodor/u ->
+        [oven_meal: "pizza marinara"]
 
       n =~ ~r/\b(?:patatine|rösti|rosti)\b/ and t =~ ~r/^patate/ and e < 250 ->
         [oven_potatoes: "patate da forno"]
@@ -787,6 +820,11 @@ defmodule Dispensa.MenuForms do
 
       role == :sweet_spread and n =~ ~r/cannolo/ ->
         [pastry: "dolce"]
+
+      role == :trail_mix and n =~ ~r/\b(?:aperitivo|salat\w*)\b/u and
+        t =~ ~r/arachid|mandorl|nocciol|anacard/u and t =~ ~r/\bsale(?:\b|\d)/u and
+          not (t =~ ~r/mirtill|uvetta|datter|cioccol|cacao/u) ->
+        [savory_nuts: "frutta secca salata"]
 
       role == :dry_grain and n =~ ~r/crusca|del mattino|cereali frutta/ ->
         [cereal: "cereali"]

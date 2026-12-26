@@ -199,7 +199,9 @@ defmodule Dispensa.MenuEvidence do
       end
 
     cond do
-      has?(tags, ~w(baby-foods dietary-supplements energy-drinks alcoholic-beverages)) or
+      has?(tags, ~w(baby-foods energy-drinks alcoholic-beverages)) or
+        (has?(tags, ~w(dietary-supplements)) and
+           not (role in [:drink, :choc_drink] and Dispensa.MenuPanel.plant_milk?(f, tags))) or
           n =~ ~r/\d+ mois|energy drink|monster energy/ ->
         []
 
