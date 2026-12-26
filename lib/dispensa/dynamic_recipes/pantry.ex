@@ -4,7 +4,7 @@ defmodule Dispensa.DynamicRecipes.Pantry do
   requirement is an essential role, a choice, or a minimum number of
   distinct groups. Other roles contribute when available.
   """
-  alias Dispensa.{Portions, Stock, Tools}
+  alias Dispensa.{Portions, Stock, Substitutions, Tools}
   alias Dispensa.DynamicRecipes.{Remainders, Templates}
 
   @main ~w(lunch dinner)
@@ -204,6 +204,10 @@ defmodule Dispensa.DynamicRecipes.Pantry do
     {"pasta-tofu", [pasta: 95, silken: 135, pesto: 25]}
   ]
   @to_buy_ids @to_buy |> Enum.map(&elem(&1, 0)) |> Enum.uniq()
+
+  @doc "Whether a technique is written with this role, to buy, with its own doses."
+  def written?(id, role),
+    do: Enum.any?(@to_buy, fn {other, roles} -> other == id and Keyword.has_key?(roles, role) end)
 
   @doc """
   The techniques to propose with something to buy, for a kitchen with a blender.
@@ -420,9 +424,18 @@ defmodule Dispensa.DynamicRecipes.Pantry do
       if roles == template.roles and not Map.has_key?(template, :required) do
         template
       else
-        Map.merge(template, %{roles: roles, flexible: true})
+        Map.merge(template, %{roles: roles, flexible: true, swapped: swapped(template, roles)})
       end
     end
+  end
+
+  # The roles that took the place of another and ask for proof.
+  defp swapped(template, roles) do
+    for {role, _} <- roles,
+        not Keyword.has_key?(template.roles, role),
+        Substitutions.guarded?(role),
+        not written?(template.id, role),
+        do: role
   end
 
   defp choose_roles(choices, requirements) do

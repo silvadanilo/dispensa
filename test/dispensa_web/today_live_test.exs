@@ -41,6 +41,22 @@ defmodule DispensaWeb.TodayLiveTest do
     assert has_element?(view, "button", "Mangiato")
   end
 
+  test "another tofu in a written dish is marked as still to try", %{conn: conn, today: today} do
+    ready(fn body ->
+      recipes = Kitchen.catalog("recipes")
+      Kitchen.put_meal(body, today, "lunch", %{"id" => "tofu-forno"}, recipes)
+    end)
+
+    view = open(conn, "lunch")
+    assert has_element?(view, ".band[data-band=P] .stop em", "abbinamento da verificare")
+
+    refute has_element?(
+             view,
+             ".band[data-band=P] .stop[data-id=tofu-affumicato] em",
+             "abbinamento"
+           )
+  end
+
   test "a dish that almost cooks itself fits five minutes and says so", %{
     conn: conn,
     today: today
