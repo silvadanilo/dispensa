@@ -143,7 +143,7 @@ defmodule Dispensa.InventionSavedRecipeTest do
     week = "2027-01-11"
     monday = ~D[2027-01-11]
     recipes = Kitchen.catalog("recipes")
-    meal = meal(%{"stock" => %{}}, "snack")
+    meal = curated_meal(%{"stock" => %{}}, "snack")
     has = &Tools.put(&1, "frullatore", true)
     empty = %{"meals" => %{}, "modes" => %{}, "seed" => 1}
     body = put_in(meal.body, ["weeks", week], empty)

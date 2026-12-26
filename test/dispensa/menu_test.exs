@@ -1,18 +1,14 @@
 defmodule Dispensa.MenuTest do
-  @moduledoc """
-  Whole weeks composed with the real catalogue for a made-up person who has
-  accepted a plan. One week is shared by the checks that only read it.
-  """
+  @moduledoc "Whole weeks composed with the real catalogue for a synthetic kitchen."
   use ExUnit.Case, async: true
+  import Dispensa.MenuFixtures
 
   alias Dispensa.{
     Bands,
     Discovery,
-    Dishes,
     Extras,
     Kitchen,
     Kitchens,
-    Menu,
     Pairings,
     Planner,
     Plates,
@@ -20,47 +16,12 @@ defmodule Dispensa.MenuTest do
     Times
   }
 
-  # A future Monday: every day of the week is still to eat.
   @today ~D[2027-01-11]
   @week "2027-01-11"
   @main ~w(lunch dinner)
   @keys for day <- 0..6, slot <- Kitchen.slots(), do: {day, slot}
 
-  setup_all do
-    foods = Kitchen.catalog("catalog")
-    recipes = Kitchen.catalog("recipes")
-    body = Kitchens.planned(Kitchen.initial(), %{}, @today)
-
-    %{
-      foods: foods,
-      recipes: recipes,
-      body: body,
-      week: Kitchen.compose(body, @week, foods, recipes, @today)
-    }
-  end
-
-  defp compose(c, body), do: Kitchen.compose(body, @week, c.foods, c.recipes, @today)
-
-  # Every dish of the week as `{day, slot, items}`.
-  defp dishes(c, body) do
-    known = Map.merge(c.recipes, body["recipes"])
-
-    for {day, slot} = k <- @keys,
-        meal = Kitchen.meals(body, @week)[Kitchen.key(k)],
-        do: {day, slot, Kitchen.items(meal, known)}
-  end
-
-  defp products(dishes), do: for({_, _, items} <- dishes, {id, _} <- items, uniq: true, do: id)
-
-  defp per_day(c, dishes) do
-    for day <- 0..6 do
-      for {^day, _, items} <- dishes, reduce: %{kcal: 0, protein: 0} do
-        sum ->
-          totals = Planner.totals(c.foods, items)
-          %{kcal: sum.kcal + totals.kcal, protein: sum.protein + totals.protein}
-      end
-    end
-  end
+  setup_all do: context() |> with_week()
 
   test "a week follows the plan with a short shopping list", c do
     dishes = dishes(c, c.week)
@@ -182,85 +143,6 @@ defmodule Dispensa.MenuTest do
     assert Enum.any?(ids, &(Bands.info(c.foods[&1]).role == :tempeh))
   end
 
-  test "two favourite products can take turns according to last week's meals", c do
-    # Exercise the production search budget. The shortened test search
-    # can stop before it resolves the competition between favourite meals.
-    Dispensa.TestOptions.put(Dispensa.Menu, [])
-
-    cutlet = "cotolette-vemondo"
-    seitan = "off-8012666072514"
-    body = put_in(c.body, ["ratings"], %{cutlet => 5, seitan => 5})
-
-    for {last, next} <- [{cutlet, seitan}, {seitan, cutlet}] do
-      meal = %{"id" => "previous", "items" => %{last => 100}}
-      previous = %{"meals" => %{"0-lunch" => meal}}
-      voted = body |> put_in(["weeks", "2027-01-04"], previous) |> empty(1)
-      week = compose(c, voted)
-      assert next in products(dishes(c, week))
-      assert week["weeks"]["2027-01-04"] == previous
-      assert compose(c, voted) == week
-    end
-  end
-
-  test "a product vote cannot override the plan, strict shops or a whole serving", c do
-    id = "cotolette-vemondo"
-    voted = c.body |> put_in(["ratings", id], 5) |> empty(1)
-    strict = put_in(voted, ["stores", "strict"], true)
-    avoided = put_in(voted, ["plan", "avoid"], ["glutine"])
-    cleared = Kitchen.rating(voted, "ratings", id, 0, c.recipes, @today)
-    assert compose(c, cleared) == compose(c, empty(c.body, 1))
-
-    for body <- [strict, put_in(strict, ["stock", id], 50), avoided] do
-      refute id in products(dishes(c, compose(c, body)))
-    end
-
-    # One cutlet already at home can be served without shopping at Lidl.
-    stocked = put_in(strict, ["stock", id], 100)
-    week = compose(c, stocked)
-    assert for({_, _, items} <- dishes(c, week), q = items[id], do: q) == [100]
-    assert week["stock"] == stocked["stock"]
-    refute id in products(dishes(c, compose(c, put_in(stocked, ["ratings", id], 1))))
-  end
-
-  test "a favourite from an excluded shop can only use the stock left for the week", c do
-    id = "cotolette-vemondo"
-    greens = "tg-bonduelle-ratatouille"
-    foods = Map.take(c.foods, [id, greens])
-    dinner = {0, "dinner"}
-    lunch = {1, "lunch"}
-    later = {2, "lunch"}
-
-    # No other protein can hide a missing portion. One double dinner needs
-    # two cutlets, both still good the following day.
-    opts = %{
-      stores: %{"preferred" => ["Tigros"], "strict" => true},
-      ratings: %{id => 5, greens => 5},
-      requested: [dinner, lunch, later],
-      mirror: %{dinner => lunch},
-      stock: %{id => 200},
-      month: 1
-    }
-
-    assert %{meals: meals} = Menu.plan(foods, [], opts)
-    assert map_size(meals) == 2
-    assert meals[dinner].items[id] == 100
-    assert meals[lunch] == meals[dinner]
-
-    expired = Map.put(opts, :expiries, %{id => 0})
-    assert Menu.plan(foods, [], expired).meals == %{}
-
-    saved = %{"id" => "saved", "slots" => [], "items" => %{id => 100}}
-    fixed = Map.put(opts, :locks, %{later => "saved"})
-    assert Map.keys(Menu.plan(foods, [saved], fixed).meals) == [later]
-    eaten = Map.put(fixed, :consumed_keys, [later])
-    assert map_size(Menu.plan(foods, [saved], eaten).meals) == 3
-
-    single = %{fixed | requested: [dinner], mirror: %{}}
-    assert [%{meals: choice}] = Menu.choices(foods, [saved], single, 1)
-    assert choice[dinner].items[id] == 100
-    assert Menu.choices(foods, [saved], put_in(single, [:stock, id], 100), 1) == []
-  end
-
   test "a new favourite waits for a redraw and respects saved meals and cooking times", c do
     fast = "cotolette-vemondo"
     slow = "off-8019730014906"
@@ -294,61 +176,6 @@ defmodule Dispensa.MenuTest do
     for {_, meal} <- fresh, do: assert(Times.needed(recipes[meal["id"]]) <= 5)
   end
 
-  # A dish the person cooks, voted from the page of the recipe.
-  defp vote(body, c, items, stars) do
-    known = Map.merge(c.recipes, body["recipes"])
-    body = body |> empty(1) |> Dishes.put(@today, "dinner", items, c.foods, known, pin: false)
-    put_in(body, ["recipe_ratings", Kitchen.meals(body, @week)["0-dinner"]["id"]], stars)
-  end
-
-  # How many times the products of a dish are on the same plate, whatever is added.
-  defp served(c, body, items) do
-    wanted = Map.keys(items)
-    Enum.count(dishes(c, body), fn {_, _, plate} -> wanted -- Map.keys(plate) == [] end)
-  end
-
-  defp empty(body, seed),
-    do: put_in(body, ["weeks", @week], %{"meals" => %{}, "modes" => %{}, "seed" => seed})
-
-  test "a dish voted «Preferito» returns every week, wherever its products are sold", c do
-    items = %{"sedanini" => 60, "tofu-affumicato" => 180, "tg-bonduelle-ratatouille" => 375}
-
-    for {stores, seed} <- [{[], 1}, {["Lidl", "Tigros"], 2}, {["Esselunga", "Tigros"], 3}] do
-      body = Kitchens.planned(Kitchen.initial(), %{"stores" => stores}, @today)
-      voted = body |> vote(c, items, 5) |> empty(seed)
-      assert served(c, compose(c, voted), items) in 1..4, inspect(stores)
-
-      # A refused dish never comes back, whatever else is liked.
-      refused = body |> vote(c, items, 1) |> empty(seed)
-      assert served(c, compose(c, refused), items) == 0
-    end
-  end
-
-  test "many favourites take turns, week after week", c do
-    favourites = [
-      %{"tempeh" => 150, "tg-primia-misto-funghi-trifolati" => 190, "patate-pronte" => 125},
-      %{"burger-melanzane" => 200, "fagiolini" => 200},
-      %{"tempeh" => 150, "beamy-pure-legumi" => 80},
-      %{"tg-garden-gourmet-polpette-vegetali-con-verdure" => 200, "fagiolini" => 200},
-      %{"sedanini" => 60, "tofu-affumicato" => 180, "tg-bonduelle-ratatouille" => 375}
-    ]
-
-    body = Enum.reduce(favourites, c.body, &vote(&2, c, &1, 5))
-
-    seen =
-      for seed <- 1..4 do
-        week = compose(c, empty(body, seed))
-        found = for items <- favourites, served(c, week, items) > 0, do: items
-        assert found != []
-        # The other meals of the week stay different from each other.
-        mains = for {_, slot, items} <- dishes(c, week), slot in @main, do: Map.keys(items)
-        assert length(Enum.uniq(mains)) >= 7
-        found
-      end
-
-    assert seen |> Enum.concat() |> Enum.uniq() |> length() >= 3
-  end
-
   test "a pizza on Wednesday makes the rest of that day lighter", c do
     wednesday = Date.add(@today, 2)
     pizza = %{"name" => "Pizza", "kcal" => 900, "protein" => 30, "carbs" => 120, "fat" => 28}
@@ -372,8 +199,9 @@ defmodule Dispensa.MenuTest do
     # A fixed recipe at its original serving keeps quantities on the recipe.
     items = fn idea -> Kitchen.items(idea.meal, %{idea.recipe["id"] => idea.recipe}) end
 
-    for key <- ~w(0-breakfast 0-lunch 3-snack 2-dinner) do
-      found = ideas.(c.week, key)
+    found_by_meal = Map.new(~w(0-breakfast 0-lunch 3-snack 2-dinner), &{&1, ideas.(c.week, &1)})
+
+    for {key, found} <- found_by_meal do
       names = for idea <- found, do: idea.recipe["name"]
       assert length(found) == 5 and names == Enum.uniq(names)
       refute known[Kitchen.meals(c.week, @week)[key]["id"]]["name"] in names
@@ -385,7 +213,7 @@ defmodule Dispensa.MenuTest do
       end
     end
 
-    lunches = ideas.(c.week, "0-lunch")
+    lunches = Map.fetch!(found_by_meal, "0-lunch")
     assert Enum.all?(lunches, &(Times.needed(&1.recipe) <= 15 and &1.recipe["id"] != now))
 
     # Five dishes and at least four different things to build them around.

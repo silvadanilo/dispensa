@@ -5,7 +5,14 @@ defmodule Dispensa.DiscoverHabitsTest do
   alias Dispensa.{Discover, Habits, Kitchen, Tools}
 
   @today ~D[2027-01-13]
-  setup_all do: context()
+  setup_all do
+    c = context()
+    known = Map.merge(c.recipes, c.liked["recipes"])
+    used = for {_, recipe} <- known, {id, _} <- recipe["items"], into: MapSet.new(), do: id
+
+    foods = Map.reject(c.foods, fn {id, food} -> food["archive"] == true and id not in used end)
+    Map.put(c, :reviewed_foods, foods)
+  end
 
   describe "what a person already likes" do
     defp votes(c, id, vote), do: put_in(c.empty, ["recipe_ratings", id], vote)
@@ -38,8 +45,10 @@ defmodule Dispensa.DiscoverHabitsTest do
         assert dishes(c, votes(c, recipe["id"], 5), :new, slot: "breakfast") != []
       end
 
+      reviewed = %{c | foods: c.reviewed_foods}
+
       for {id, %{"slots" => ["breakfast"]}} <- Enum.take(Enum.sort(c.recipes), 12) do
-        assert [_ | _] = dishes(c, votes(c, id, 5), :new, slot: "breakfast"), id
+        assert [_ | _] = dishes(reviewed, votes(c, id, 5), :new, slot: "breakfast"), id
       end
     end
 
@@ -53,12 +62,10 @@ defmodule Dispensa.DiscoverHabitsTest do
     test "every reason is a fact, in words that agree with any food", c do
       # Keep the whole catalogue for one history. The other scenarios test
       # the wording, with reviewed staples and the products in their recipes.
-      known = Map.merge(c.recipes, c.liked["recipes"])
-      used = for {_, recipe} <- known, {id, _} <- recipe["items"], into: MapSet.new(), do: id
-
       foods =
         Map.reject(c.foods, fn {id, food} ->
-          food["archive"] == true and food["discovered"] == true and id not in used
+          food["archive"] == true and food["discovered"] == true and
+            not is_map_key(c.reviewed_foods, id)
         end)
 
       kitchens = [

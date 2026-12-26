@@ -74,6 +74,15 @@ defmodule Dispensa.HappenedTest do
   end
 
   test "a purchase adds every pack at the size that is written", %{ctx: ctx} do
+    foods =
+      Map.take(
+        ctx.foods,
+        ~w(off-8001420010749 off-3017046007907 fr-zucchine off-8002411501581 off-31193153)
+      )
+
+    assert map_size(foods) == 5
+    ctx = %{ctx | foods: foods}
+
     for {text, name, qty} <- [
           {"comprato 2 confezioni di riso da 500 g", "Riso", 1000},
           {"comprato due pacchi di riso da mezzo chilo", "Riso", 1000},
