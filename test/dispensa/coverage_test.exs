@@ -91,6 +91,23 @@ defmodule Dispensa.CoverageTest do
     assert title =~ new.info.family
   end
 
+  test "what is left at home is enough for a second vegetable, not for the only one", c do
+    # The least broccoli of a second serving is under that of a first one.
+    info = Bands.info(c.foods["broccoli"])
+    least = fn info -> c.foods["broccoli"] |> Plates.sizes(info, 1.0, false) |> Enum.min() end
+    left = least.(Map.put(info, :second, true))
+    assert left < least.(info)
+
+    stock = %{"tofu-affumicato" => 180, "carote" => 200, "riso" => 80, "broccoli" => left}
+    body = Dispensa.Kitchens.planned(Kitchen.initial()) |> Map.put("stock", stock)
+    kitchen = %{body: body, foods: c.foods, minutes: 60, month: 12, home: true}
+    ids = fn items, band -> for o <- Pieces.additions(kitchen, items, band), do: o.id end
+
+    plate = Map.take(stock, ["tofu-affumicato", "riso"])
+    refute "broccoli" in ids.(plate, "V")
+    assert "broccoli" in ids.(Map.put(plate, "carote", 200), "W")
+  end
+
   test "ordinary bread and plain seeds have a place at breakfast", c do
     role = &Bands.info(c.foods[&1]).role
     plain = Map.reject(c.foods, fn {id, _} -> role.(id) in [:sweet_bread, :rusks] end)

@@ -308,6 +308,7 @@ defmodule Dispensa.Pieces do
       never: never(kitchen.body, kitchen[:place]),
       beside: beside(kitchen, others),
       rest: Map.keys(rest),
+      items: rest,
       others: for({_, info} <- others, do: info.family),
       pieces: Map.new(others, fn {_, info} -> {info.band, {info, nil}} end),
       timing: timing,
@@ -383,7 +384,7 @@ defmodule Dispensa.Pieces do
       not unwanted?(context, id, food, info) and
       Rules.plate(context.refused, [id | context.rest]) == [] and
       (context.never == [] or Enum.sort([id | context.rest]) not in context.never) and
-      (not stock_only?(context, food) or enough?(context, food, info))
+      (not stock_only?(context, food) or enough?(context, food, served(context, info)))
   end
 
   # Another brand in a dish of the book of ideas leaves its steps: smoked tofu cut
@@ -417,6 +418,12 @@ defmodule Dispensa.Pieces do
     do: kitchen[:home] == true or Stores.stock_only?(food, kitchen.body["stores"])
 
   defp at_home(body, food), do: Stock.with_staples(body["stock"])[food["id"]] || 0
+
+  # A side or a second vegetable needs less than a full serving.
+  defp served(%{foods: foods, items: rest} = context, info) do
+    old = with {items, id} <- context[:change], do: {foods[id], items[id]}
+    portion_info(context, rest, info, old)
+  end
 
   # At home, and enough for a serving.
   defp enough?(%{body: body}, food, info) do

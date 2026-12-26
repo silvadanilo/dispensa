@@ -224,7 +224,13 @@ defmodule Dispensa.Menu do
         (best_plates(ctx, n, cost) ++ best_servings(ctx, n, cost))
         |> Enum.reject(fn {cost, _} -> cost == :unavailable end)
         |> Enum.filter(fn {_, meal} -> dish?(meal) and only.(meal) end)
-        |> then(&if(count == :all, do: cheapest(&1), else: different(&1, count)))
+        |> cheapest()
+        |> then(
+          &if(count == :all,
+            do: Enum.map(&1, fn {_, meal} -> meal end),
+            else: different(&1, count)
+          )
+        )
         |> Enum.map(&output(ctx, %{meals: %{n => &1}}))
 
       _ ->
@@ -2990,12 +2996,16 @@ defmodule Dispensa.Menu do
 
     vegetables = if "V" in side, do: several.("V"), else: [nil]
 
-    # The same plate with and without its side are two dishes to choose from.
-    sides =
-      if pieces["L"] && "L" not in fixed, do: [pieces["L"], nil], else: [pieces["L"]]
+    # The same plate with and without its side, or its second vegetable, are two
+    # dishes to choose from.
+    with_and_without =
+      &if(pieces[&1] && &1 not in fixed, do: [pieces[&1], nil], else: [pieces[&1]])
 
-    for v <- vegetables, b <- several.("B"), l <- sides do
-      for {band, piece} <- [{"V", v}, {"B", b}, {"L", l}], reduce: pieces do
+    for v <- vegetables,
+        b <- several.("B"),
+        l <- with_and_without.("L"),
+        w <- with_and_without.("W") do
+      for {band, piece} <- [{"V", v}, {"B", b}, {"L", l}, {"W", w}], reduce: pieces do
         pieces -> if piece, do: Map.put(pieces, band, piece), else: Map.delete(pieces, band)
       end
       |> then(&if(second_fits?(ctx, &1), do: &1, else: Map.delete(&1, "W")))
@@ -3032,13 +3042,12 @@ defmodule Dispensa.Menu do
     end
   end
 
-  # Every dish there is, for who has another way to tell them apart.
+  # Every dish there is, once, in its best servings.
   defp cheapest(options),
     do:
       options
       |> Enum.sort_by(fn {cost, meal} -> {cost, meal.dish} end)
-      |> Enum.map(&elem(&1, 1))
-      |> Enum.uniq_by(& &1.dish)
+      |> Enum.uniq_by(fn {_, meal} -> meal.dish end)
 
   # Something else for real: after each choice, what resembles it waits.
   defp different(options, count) do
