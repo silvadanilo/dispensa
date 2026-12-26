@@ -274,6 +274,10 @@ defmodule Dispensa.DynamicRecipes.Pantry do
     Enum.uniq(Keyword.keys(roles) ++ others)
   end
 
+  @doc "`{role, alternative roles}` of a technique, for the roles that have some."
+  def alternatives(id),
+    do: for({{^id, role}, options} <- @alternatives, do: {role, Keyword.keys(options)})
+
   @doc "Whether this role takes the place of another in `template` and asks for proof."
   def swapped?(template, role) do
     Substitutions.guarded?(role) and not Keyword.has_key?(template.roles, role) and
@@ -383,6 +387,9 @@ defmodule Dispensa.DynamicRecipes.Pantry do
     "pasta-ragu" => [:pasta, :tofu, :sauce],
     "riso-tofu" => [:rice, [:tofu, :tempeh], [:soy_sauce, :peanut, :tahini, :lemon]]
   }
+
+  @doc "What a dish of a technique cannot be without, as `adapt/3` reads it."
+  def requirements(template), do: template[:required] || Map.get(@requirements, template.id, [])
 
   def options(template, groups, role, amount, context) do
     valid =

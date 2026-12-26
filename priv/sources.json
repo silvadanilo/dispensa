@@ -1,0 +1,28 @@
+{
+  "attribution": "Keep the original link of each recipe. Show it whenever a recipe is reproduced in full; the owner said it is not needed for a modified recipe.",
+  "permission": {"declared_by": "owner statement", "declared_on": "2026-12-26", "documents_stored": false, "expires": null},
+  "use": {"read_and_keep_structured_facts": true, "keep_text_images_descriptions_amounts": false, "show_in_full": "with the original link", "send_to_ai_providers": "not confirmed", "approval": "an imported recipe proves nothing until reviewed; only approved ones are kept in the repository"},
+  "removal": "Set the status of the source to \"removed\" (keep the row) and run: mix dispensa.sources --prune. Its recipes are deleted from priv/imported_recipes.json.",
+  "sources": [
+    {"id": "veganricha", "site": "Vegan Richa", "url": "https://www.veganricha.com/", "language": "en", "status": "allowed"},
+    {"id": "vegolosi", "site": "Vegolosi", "url": "https://www.vegolosi.it/", "language": "it", "status": "allowed"},
+    {"id": "connoisseurusveg", "site": "Connoisseurus Veg", "url": "https://www.connoisseurusveg.com/", "language": "en", "status": "allowed"},
+    {"id": "rainbowplantlife", "site": "Rainbow Plant Life", "url": "https://rainbowplantlife.com/", "language": "en", "status": "allowed"},
+    {"id": "thevegan8", "site": "The Vegan 8", "url": "https://www.thevegan8.com/", "language": "en", "status": "allowed"},
+    {"id": "veganheaven", "site": "Vegan Heaven", "url": "https://www.veganheaven.org/", "language": "en", "status": "allowed"},
+    {"id": "vegkitchen", "site": "VegKitchen", "url": "https://www.vegkitchen.com/", "language": "en", "status": "allowed"},
+    {"id": "worldofvegan", "delay": 6, "site": "World of Vegan", "url": "https://www.worldofvegan.com/", "language": "en", "status": "allowed"},
+    {"id": "vegansandra", "site": "Vegan Sandra", "url": "https://www.vegansandra.com/", "language": "it", "status": "allowed"},
+    {"id": "mrsveggy", "site": "Mrs Veggy", "url": "https://mrsveggy.it/", "language": "it", "status": "allowed"},
+    {"id": "hazlovegan", "site": "Hazlo Vegan", "url": "https://hazlovegan.com/it/", "language": "it", "status": "allowed"},
+    {"id": "cucinaverza", "site": "CucinaVerza", "url": "https://cucinaverza.com/", "language": "it", "status": "allowed"},
+    {"id": "veganfoodcorner", "site": "Vegan Food Corner", "url": "https://www.veganfoodcorner.it/", "language": "it", "status": "allowed"},
+    {"id": "noracooks", "site": "Nora Cooks", "url": "https://www.noracooks.com/", "language": "en", "status": "allowed", "included_by_owner": "On 2026-12-26 the owner said it may be included, although its robots.txt is closed to AI bots. The rules for our own user agent and the crawl delay still hold."},
+    {"id": "elavegan", "site": "ElaVegan", "url": "https://elavegan.com/", "language": "en", "status": "allowed", "included_by_owner": "On 2026-12-26 the owner said it may be included, although its robots.txt is closed to AI bots. The rules for our own user agent and the crawl delay still hold."},
+    {"id": "pickuplimes", "site": "Pick Up Limes", "url": "https://www.pickuplimes.com/", "language": "en", "status": "allowed", "included_by_owner": "On 2026-12-26 the owner said it may be included, although its robots.txt is closed to AI bots, text and data mining reserved. The rules for our own user agent and the crawl delay still hold."},
+    {"id": "ilgirasoleverde", "site": "Il Girasole Verde", "url": "https://www.ilgirasoleverde.it/", "language": "it", "status": "allowed", "included_by_owner": "On 2026-12-26 the owner said it may be included, although its robots.txt is closed to AI bots. The rules for our own user agent and the crawl delay still hold."},
+    {"id": "itdoesnttastelikechicken", "site": "It Doesn't Taste Like Chicken", "url": "https://itdoesnttastelikechicken.com/", "language": "en", "status": "allowed", "included_by_owner": "On 2026-12-26 the owner said it may be included, although its robots.txt is closed to AI bots. The rules for our own user agent and the crawl delay still hold."},
+    {"id": "veggiesdontbite", "site": "Veggies Don't Bite", "url": "https://www.veggiesdontbite.com/", "language": "en", "status": "held", "held_because": "redirects to a domain that is not in the list; waiting for the owner"},
+    {"id": "lovingitvegan", "site": "Loving It Vegan", "url": "https://lovingitvegan.com/", "language": "en", "status": "held", "held_because": "redirect loop; waiting for the owner"}
+  ]
+}

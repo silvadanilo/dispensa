@@ -1,10 +1,11 @@
 defmodule Dispensa.Corpus do
   @moduledoc """
-  The approved recipes that can prove a substitution, listed in
-  `priv/corpus.json`. A source is one version of one recipe: the dishes written
-  by hand in `priv/recipes.json` and `priv/ideas.json`, and later external ones,
-  each with its id, revision and permission. Nothing made by a model, imported
-  or voted by a person is ever a source.
+  The approved recipes that can prove a substitution. A source is one version of
+  one recipe: the dishes written by hand in `priv/recipes.json` and
+  `priv/ideas.json`, listed in `priv/corpus.json`, and the external ones that
+  were reviewed and approved (`Dispensa.Sources`), each with its id and
+  revision. Nothing made by a model, only imported or voted by a person is ever
+  a source.
 
   An internal source holds a digest of its ingredients, amounts and steps: a
   recipe that changes stops counting until somebody reads it again. A source in `withdrawn`
@@ -15,7 +16,7 @@ defmodule Dispensa.Corpus do
   and `blended`, the forms that are blended into a cream in that recipe. Under
   `incompatible` go the documented clashes, as `{candidate, with, taste}`.
   """
-  alias Dispensa.{Bands, Kitchen}
+  alias Dispensa.{Bands, Kitchen, Sources}
 
   @reason "abbinamento da verificare"
 
@@ -35,11 +36,16 @@ defmodule Dispensa.Corpus do
 
     corpus =
       case :persistent_term.get(key, nil) do
-        nil -> tap(build(manifest()), &:persistent_term.put(key, &1))
+        nil -> tap(build(with_external(manifest())), &:persistent_term.put(key, &1))
         corpus -> corpus
       end
 
     if withdrawn == [], do: corpus, else: withdraw(corpus, withdrawn)
+  end
+
+  defp with_external(manifest) do
+    external = Sources.manifest_entries(Sources.approved())
+    Map.update!(manifest, "sources", &(&1 ++ external))
   end
 
   @doc """

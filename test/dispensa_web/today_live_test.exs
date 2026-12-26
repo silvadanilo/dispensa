@@ -46,7 +46,7 @@ defmodule DispensaWeb.TodayLiveTest do
   } do
     ready(scope, fn body ->
       recipes = Kitchen.catalog("recipes")
-      Kitchen.put_meal(body, today, "lunch", %{"id" => "tofu-forno"}, recipes)
+      Kitchen.put_meal(body, today, "lunch", %{"id" => "riso-spinaci"}, recipes)
     end)
 
     view = open(conn, "lunch")
@@ -74,6 +74,26 @@ defmodule DispensaWeb.TodayLiveTest do
     view = open(conn, "lunch")
     view |> element(".why button") |> render_click()
     assert has_element?(view, "#ricetta p", "Scambio provato da 2 ricette approvate.")
+  end
+
+  test "a proof on a recipe of another site shows its link", %{
+    scope: scope,
+    conn: conn,
+    today: today
+  } do
+    [record | _] = Dispensa.Sources.approved()
+
+    ready(scope, fn body ->
+      recipes = Kitchen.catalog("recipes")
+      proof = [%{"id" => "tofu-affumicato", "sources" => [record["id"]]}]
+      meal = %{"id" => "tofu-forno", "proof" => proof}
+      Kitchen.put_meal(body, today, "lunch", meal, recipes)
+    end)
+
+    view = open(conn, "lunch")
+    view |> element(".why button") |> render_click()
+    assert has_element?(view, "#ricetta p", "Scambio provato da 1 ricetta approvata.")
+    assert has_element?(view, "#ricetta a[href='#{record["url"]}']")
   end
 
   test "a dish that almost cooks itself fits five minutes and says so", %{
