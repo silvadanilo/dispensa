@@ -109,11 +109,10 @@ defmodule Dispensa.TrialsTest do
     assert {:error, _} = put(body, @monday, %{"result" => "good"}, "breakfast")
 
     body = toggle(body, @monday)
-    assert Trials.prepared?(meal(body, @monday), recipe(body, @monday))
+    assert Trials.open?(meal(body, @monday), recipe(body, @monday))
 
-    # Five minutes with a banana.
+    # Five minutes with a banana are a dish as well.
     body = toggle(body, @monday, "snack")
-    refute Trials.prepared?(meal(body, @monday, "snack"), recipe(body, @monday, "snack"))
     assert Trials.open?(meal(body, @monday, "snack"), recipe(body, @monday, "snack"))
 
     # Cooked the day before.

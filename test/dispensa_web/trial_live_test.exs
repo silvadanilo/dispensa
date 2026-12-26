@@ -77,13 +77,36 @@ defmodule DispensaWeb.TrialLiveTest do
     assert [%{"result" => "soso"}] = trials()
   end
 
-  test "nothing is asked after a snack, a meal of last week or a second question", %{
+  test "a quick snack is asked about, a single product is not", %{conn: conn, today: today} do
+    ready()
+    view = conn |> open("merenda") |> eat()
+    assert has_element?(view, ".trial-ask")
+
+    fruit = %{"id" => "frutto", "name" => "Banana", "mode" => "manual", "total" => 5}
+
+    fruit =
+      Map.merge(fruit, %{"items" => %{"banana" => 120}, "slots" => ["snack"], "steps" => []})
+
+    elsewhere(fn body ->
+      day = "#{Date.day_of_week(today) - 1}-snack"
+      meal = %{"id" => "frutto", "items" => fruit["items"]}
+
+      body
+      |> Map.delete("trial_prompts")
+      |> put_in(["recipes", "frutto"], fruit)
+      |> put_in(["weeks", Kitchen.week_id(today), "meals", day], meal)
+    end)
+
+    view = conn |> open("merenda") |> eat()
+    refute has_element?(view, ".trial-ask")
+    refute body()["trial_prompts"]
+  end
+
+  test "nothing is asked after a meal of last week or a second question", %{
     conn: conn,
     today: today
   } do
     ready()
-    view = conn |> open("merenda") |> eat()
-    refute has_element?(view, ".trial-ask")
 
     view = conn |> open("pranzo", Date.add(today, -3)) |> eat()
     refute has_element?(view, ".trial-ask")

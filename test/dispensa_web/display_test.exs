@@ -22,4 +22,40 @@ defmodule DispensaWeb.DisplayTest do
     food = %{"id" => "x", "brand" => "Esselunga, Kioene", "store" => "Esselunga"}
     assert ProductParts.place(food) == "Esselunga, Kioene"
   end
+
+  test "product label uses the product's own name without trailing pack-size details" do
+    burger = %{
+      "name" => "Burger con verdure grigliate",
+      "brand" => "Vemondo",
+      "store" => "Lidl"
+    }
+
+    assert Display.label(burger, %{role: :soy_burger, band: "P", label: "burger vegetale"}) ==
+             "Burger con verdure grigliate"
+
+    assert Display.label(
+             %{"name" => "Cotolette impanate vegetali, 2 × 100 g"},
+             %{role: :patty, band: "P", label: "cotolette"}
+           ) == "Cotolette impanate vegetali"
+
+    assert Display.label(
+             %{"name" => "La Crème gusto vaniglia (2 × 115 g)"},
+             %{role: :plant_dessert, band: "C", label: "budino vegetale"}
+           ) == "La Crème gusto vaniglia"
+
+    assert Display.label(
+             %{"name" => "Edamame in lattina, 2 × 130 g sgocciolati"},
+             %{role: :edamame, band: "P", label: "edamame"}
+           ) == "Edamame in lattina"
+
+    assert Display.label(
+             %{"name" => "I Pronti, ceci con olio EVO"},
+             %{role: :legume, band: "P", label: "ceci"}
+           ) == "I Pronti, ceci con olio EVO"
+
+    assert Display.label(
+             %{"name" => "   "},
+             %{role: :legume, band: "P", label: "ceci"}
+           ) == "Ceci"
+  end
 end

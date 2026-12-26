@@ -69,7 +69,10 @@ defmodule DispensaWeb.DiscoverLiveTest do
     text = Regex.replace(~r/<[^>]*>|\s+/, render(view), " ")
 
     [_, grams] =
-      Regex.run(~r/Tofu vellutato (?:[^,]{0,20}, )?(\d+) g/, String.replace(text, ~r/ +/, " "))
+      Regex.run(
+        ~r/Tofu vellutato(?: bio)? (?:[^,]{0,20}, )?(\d+) g/,
+        String.replace(text, ~r/ +/, " ")
+      )
 
     String.to_integer(grams)
   end
@@ -107,8 +110,14 @@ defmodule DispensaWeb.DiscoverLiveTest do
     assert has_element?(view, ".proposal", "10 minuti di lavoro, poi 25 in frigorifero.")
     refute has_element?(view, ".proposal", "cottura")
     assert has_element?(view, ".proposal .caution", "hai 5 minuti")
-    assert has_element?(view, ".proposal", "tofu vellutato (Esselunga)")
-    assert has_element?(view, ".proposal .leftover", "Restano #{400 - grams} g di tofu vellutato")
+    assert has_element?(view, ".proposal", "tofu vellutato bio (Esselunga)")
+
+    assert has_element?(
+             view,
+             ".proposal .leftover",
+             "Restano #{400 - grams} g di tofu vellutato bio"
+           )
+
     assert has_element?(view, ".proposal .leftover", "controlla sulla confezione")
     assert has_element?(view, ".proposal details:not([open]) .steps li")
     assert body() == before
@@ -355,10 +364,12 @@ defmodule DispensaWeb.DiscoverLiveTest do
   } do
     ready(today, &Tools.put(&1, "frullatore", true))
     view = conn |> open(today) |> sheet() |> discover() |> reach(@cream)
-    assert has_element?(view, ".leftover", "Restano #{400 - tofu(view)} g di tofu vellutato")
+    assert has_element?(view, ".leftover", "Restano #{400 - tofu(view)} g di tofu vellutato bio")
     render_async(view, 30_000)
 
-    said = ~r/Potresti usare \d+ g di tofu vellutato (oggi|domani|\p{L}+ \d+) a (pranzo|cena): /u
+    said =
+      ~r/Potresti usare \d+ g di tofu vellutato bio (oggi|domani|\p{L}+ \d+) a (pranzo|cena): /u
+
     assert has_element?(view, ".leftover", said)
 
     # With every meal decided there is nothing to say.

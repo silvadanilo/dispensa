@@ -241,7 +241,7 @@ Tutto sta nel documento della cucina (`rules`, `sweets`, `novelty`, `trials`, `t
 
 Ogni livello quindi riduce le novità. Nessuno ne porta più di adesso. La pagina lo dice senza numeri, perché cambiano con la cucina.
 
-**Com’è venuto?** Si chiede per un pasto di oggi o di ieri che ha richiesto più di cinque minuti, una volta sola, mai per una seconda porzione o un pasto fuori. Tre domande di fila senza risposta mettono in pausa, e la terza lo annuncia. Una risposta azzera il conto, un pasto riportato a «da mangiare» senza risposta non conta. L’interruttore in **Impostazioni** riaccende. Con ogni risposta restano prodotti, dosi e passaggi di quel giorno: riportare il pasto a «da mangiare» la mette da parte, segnare lo stesso piatto la ritrova. Si tengono le ultime 200.
+**Com’è venuto?** Si chiede per un pasto di oggi o di ieri fatto di più prodotti, anche veloce, o che ha richiesto più di cinque minuti, una volta sola, mai per una seconda porzione o un pasto fuori. Tre domande di fila senza risposta mettono in pausa, e la terza lo annuncia. Una risposta azzera il conto, un pasto riportato a «da mangiare» senza risposta non conta. L’interruttore in **Impostazioni** riaccende. Con ogni risposta restano prodotti, dosi e passaggi di quel giorno: riportare il pasto a «da mangiare» la mette da parte, segnare lo stesso piatto la ritrova. Si tengono le ultime 200.
 
 I minuti detti contano solo se superano quelli della ricetta e finché i passaggi sono gli stessi. Si sommano al lavoro, quindi un piatto può uscire da un pasto breve. Nei menù valgono anche per il piatto a pezzi con gli stessi prodotti.
 

@@ -231,6 +231,7 @@ defmodule DispensaWeb.ProductParts do
         profile: profile,
         food: food,
         info: info,
+        title: label(food, info),
         personal: personal?(assigns, assigns.id),
         quantity: quantity,
         unit: unit,
@@ -241,11 +242,11 @@ defmodule DispensaWeb.ProductParts do
       )
 
     ~H"""
-    <.sheet id="prodotto" title={label(@food, @info)}>
+    <.sheet id="prodotto" title={@title}>
       <div class="product-id">
         <.pack info={@info} />
         <div>
-          <p>{@food["name"]}</p>
+          <p :if={@food["name"] != @title}>{@food["name"]}</p>
           <p class="muted">{place(@food)}</p>
           <span :if={@info.role} class="kind" data-band={@info.band}>{@info.label}</span>
         </div>

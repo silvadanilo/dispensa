@@ -174,8 +174,20 @@ defmodule DispensaWeb.Display do
     |> Enum.uniq_by(&String.downcase/1)
   end
 
-  @doc "A short name for a product, without the commercial details."
-  defdelegate label(food, info), to: Dispensa.Bands, as: :name
+  @pack_suffix ~r/(?:,\s*|\s*\(\s*)(?:\d+\s*[×x]\s*)?\d+(?:[.,]\d+)?\s*(?:g|kg|ml|cl|l|pz|pezzi)(?:\s+sgocciolat[io])?\s*\)?$/iu
+
+  @doc "The product's own name without trailing pack-size details; falls back to Bands.name."
+  def label(%{"name" => raw} = food, info) when is_binary(raw) do
+    cleaned =
+      raw
+      |> String.trim()
+      |> String.replace(@pack_suffix, "")
+      |> String.trim()
+
+    if cleaned == "", do: Dispensa.Bands.name(food, info), else: cleaned
+  end
+
+  def label(food, info), do: Dispensa.Bands.name(food, info)
 
   def dayname(date), do: Enum.at(@days, Date.day_of_week(date) - 1)
   def short(date), do: String.slice(dayname(date), 0, 3)
