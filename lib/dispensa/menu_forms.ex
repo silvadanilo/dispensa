@@ -8,7 +8,7 @@ defmodule Dispensa.MenuForms do
   alias Dispensa.DynamicRecipes.Ingredients
   alias Dispensa.{Barcode, FoodIdentity, GenericNutrition, Packs, Vegetables}
 
-  @cooked ~w(squash roasted_squash dried_mushrooms pastry_dough pizza_dough lasagne fresh_lasagne cannelloni udon egg_mix plant_mince melting_slice gnocchi pasta fresh_pasta dry_beans patty dry_soup soak_soup flour batter soup_mix oven_potatoes breaded_vegetable oven_meal spring_rolls steamed_dumplings bake_sweet patty_mix)a
+  @cooked ~w(squash roasted_squash dried_mushrooms pastry_dough pizza_dough popping lasagne fresh_lasagne cannelloni udon egg_mix plant_mince melting_slice gnocchi pasta fresh_pasta dry_beans patty dry_soup soak_soup flour batter soup_mix oven_potatoes breaded_vegetable oven_meal spring_rolls steamed_dumplings bake_sweet patty_mix)a
   @drained ~w(konjac olives pickled capers legume artichokes corn seasoned_vegetable)a
   @pieces ~w(bun wrap patty bar pastry udon)a
 
@@ -86,11 +86,12 @@ defmodule Dispensa.MenuForms do
         Map.merge(f, %{"weight_basis" => "drained", "pack" => nil, "sale_pack" => f["pack"]})
 
       (role in @pieces or (role == :ready_meal and is_integer(f["piece_count"])) or
+         (role == :candy and f["name"] =~ ~r/lecca lecca|lolli|melody pops/iu) or
          f["roles"] == [["soluble", "infuso solubile"]]) and
           Packs.piece(f) != nil ->
         Map.put(f, "whole_pieces", true)
 
-      role in [:nuts, :fruit, :dried_fruit] and
+      role in [:nuts, :fruit, :dried_fruit] and f["weight_basis"] != "as_sold" and
           f["name"] =~
             ~r/in guscio|con guscio|datter|dates|banana|ananas|mango|melagrana|kiwi|mandarin/iu ->
         Map.merge(f, %{"pack" => nil, "weight_basis" => "pulp", "sale_pack" => f["pack"]})
@@ -354,6 +355,21 @@ defmodule Dispensa.MenuForms do
         n =~ ~r/gocce di tartufo|olio.*(?:al tartufo|aromatizzato)/ and
           t =~ ~r/^olio/ ->
         [cold_oil: "olio aromatizzato"]
+
+      f["unit"] == "g" and f["weight_basis"] == "as_sold" and f["kcal"] < 120 and
+        n =~ ~r/(?:macedonia|ananas|pesche).*sciroppo|macedonia di frutta/u and
+        t =~ ~r/frutta|ananas|pesche/u and t =~ ~r/acqua/u and t =~ ~r/zucchero|sciroppo/u ->
+        [fruit: "frutta allo sciroppo"]
+
+      f["unit"] == "ml" and f["kcal"] <= 65 and n =~ ~r/\b0[.,]0(?:%|\b)/u and
+        t =~ ~r/^acqua/u and t =~ ~r/malto d.orzo|malto di frumento/u and t =~ ~r/luppolo/u and
+          not (t =~ ~r/alcool|alcol etilico|etanolo|taurina/u) ->
+        [beverage: "birra dichiarata 0,0%"]
+
+      f["unit"] == "ml" and f["kcal"] <= 65 and n =~ ~r/\b0(?:[.,]0)?%/u and
+        n =~ ~r/bevanda frizzante/u and t =~ ~r/^mosto d.uva/u and
+        t =~ ~r/acqua/u and not (t =~ ~r/alcol|alcool|etanolo|vino/u) ->
+        [beverage: "bevanda d'uva analcolica"]
 
       Dispensa.MenuPanel.plain_fruit_puree?(f, n, t, tags) ->
         [puree: "frutta frullata"]

@@ -822,4 +822,60 @@ defmodule Dispensa.MenuFormsTest do
       assert idea.recipe["steps"] != []
     end
   end
+
+  test "retail labels preserve edible quantities and distinguish mixes and ready drinks", c do
+    for {id, role} <- [
+          {"cf-8009004809598", :stock_cube},
+          {"cf-8005110550515", :sauce},
+          {"cf-8005120208468", :nuts},
+          {"cf-5997347541202", :seeds},
+          {"cf-8000080004372", :jam},
+          {"cf-8022780020223", :fruit},
+          {"off-4056489509936", :drink},
+          {"off-8006280060019", :popping},
+          {"off-8000550503213", :coffee},
+          {"off-8006805220027", :beverage},
+          {"cf-8006890383867", :beverage},
+          {"cf-8896860365579", :patty_mix},
+          {"cf-8009550006403", :batter},
+          {"cf-8003440136911", :candy}
+        ] do
+      assert %{eligible: true, role: ^role} = Bands.info(c.foods[id]), id
+    end
+
+    assert Packs.piece(c.foods["cf-8005110550515"]) == 220
+
+    assert %{"pack" => nil, "sale_pack" => 750.0, "weight_basis" => "pulp"} =
+             c.foods["cf-8005120208468"]
+
+    assert %{"pack" => 565.0, "weight_basis" => "as_sold"} = c.foods["cf-8022780020223"]
+    assert c.foods["off-8006280060019"]["cooked_in_recipe"]
+    assert c.foods["off-8000550503213"]["estimated"]
+    assert c.foods["off-8000550503213"]["as_sold_nutrition"]["unit"] == "g"
+    assert c.foods["off-8006805220027"]["unit"] == "ml"
+    assert c.foods["off-8006805220027"]["unit_source"]
+    assert c.foods["cf-8003440136911"]["whole_pieces"]
+    assert Packs.piece(c.foods["cf-8003440136911"]) == 15
+    refute Bands.info(c.foods["cf-5410228235927"]).eligible
+    refute Bands.info(c.foods["cf-8001620024218"]).eligible
+
+    for {id, store, slot} <- [
+          {"cf-8022780020223", "Carrefour", "breakfast"},
+          {"cf-8006890383867", "Carrefour", "snack"},
+          {"off-8006280060019", "Conad", "snack"}
+        ] do
+      body =
+        Kitchens.planned(
+          Kitchen.initial(),
+          %{"stores" => [store], "only_stores" => true},
+          @date
+        )
+
+      assert [idea | _] = offers(%{c | body: body}, id, slot), id
+      items = Kitchen.items(idea.meal, %{idea.recipe["id"] => idea.recipe})
+      assert items[id] > 0
+      assert Dispensa.Stores.outside_items(items, c.foods, [store]) == []
+      assert idea.recipe["steps"] != []
+    end
+  end
 end

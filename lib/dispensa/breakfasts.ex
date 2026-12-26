@@ -36,6 +36,7 @@ defmodule Dispensa.Breakfasts do
     beverage: {[:beverage], 1},
     soluble: {[:soluble], 1},
     soluble_tea: {[:soluble], 1},
+    sweet_cocoa: {[:soluble], 1},
     drink_concentrate: {[:soluble], 1},
     flakes: {[:flakes, :porridge_mix], 2},
     bran: {[:bran], 1},
@@ -111,12 +112,14 @@ defmodule Dispensa.Breakfasts do
     {"breakfast", "tazzina", 5, coffee: 40, toast: 65, jam: 25, nuts: 20},
     {"breakfast", "infuso", 8, infusion: 220, cookies: 45, nuts: 20},
     {"breakfast", "solubile", 4, soluble: 4, drink: 200, cookies: 45},
-    {"breakfast", "fiocchi", 15, flakes: 50, drink: 220, crunch: 15},
+    {"breakfast", "cacao-solubile", 5, sweet_cocoa: 12, drink: 200, cookies: 45},
+    {"breakfast", "fiocchi", 15, flakes: 50, drink: 220, nuts: 15},
     {"breakfast", "crusca", 12, bran: 12, oats: 40, drink: 220, fruit: 100},
     {"breakfast", "sciroppo", 10, syrup: 8, oats: 45, drink: 220, crunch: 15},
     {"breakfast", "scaglie", 5, chocolate: 12, yogurt: 180, cereal: 45},
     {"breakfast", "spremuta", 4, juice: 150, toast: 70, cream: 22},
     {"breakfast", "farina-dolce", 15, meal: 12, oats: 45, drink: 230, fruit: 100},
+    {"breakfast", "farina-dolce", 15, meal: 12, flakes: 45, drink: 230, fruit: 100},
     {"breakfast", "pancake", 15, batter: 70, drink: 110, jam: 25},
     {"snack", "yogurt-mix", 2, trail: 22, yogurt: 150},
     {"snack", "acqua", 2, water: 250, trail: 30},
@@ -318,8 +321,19 @@ defmodule Dispensa.Breakfasts do
           :drink_concentrate ->
             Enum.filter(options, &(&1.word == "concentrato per bibita"))
 
+          :sweet_cocoa ->
+            Enum.filter(options, &(&1.word in ["cacao solubile", "orzo solubile al cacao"]))
+
           :soluble ->
-            Enum.reject(options, &(&1.word in ["infuso solubile", "concentrato per bibita"]))
+            Enum.reject(
+              options,
+              &(&1.word in [
+                  "infuso solubile",
+                  "concentrato per bibita",
+                  "cacao solubile",
+                  "orzo solubile al cacao"
+                ])
+            )
 
           :baking_flour ->
             Enum.filter(options, fn o ->
@@ -516,7 +530,7 @@ defmodule Dispensa.Breakfasts do
     do: {"off-80417927", if(grams > 50, do: 66, else: 33)}
 
   defp serving({piece, %{food: %{"whole_pieces" => true} = f}, grams})
-       when piece in [:bar, :pastry] do
+       when piece in [:bar, :pastry, :candy] do
     size = Dispensa.Packs.piece(f)
     {f["id"], round(max(1, round(grams / size)) * size)}
   end
@@ -768,7 +782,7 @@ defmodule Dispensa.Breakfasts do
     do:
       {"Popcorn in pentola",
        [
-         "Pesa il mais in chicchi. Scalda l’olio in pentola, distribuisci i chicchi in uno strato e copri.",
+         "Pesa il mais in chicchi. Scalda l’olio in pentola, distribuisci i chicchi in uno strato e copri per la cottura.",
          "Scuoti a tratti a fuoco medio e spegni quando gli scoppi si diradano. Scarta i chicchi rimasti interi."
        ]}
 
@@ -786,13 +800,14 @@ defmodule Dispensa.Breakfasts do
          "Versa lo yogurt in una ciotola, aggiungi i cereali e cospargi con la granella. Sminuzzala prima se è in pezzi grandi."
        ]}
 
-  defp write("frutta-cotta", %{stewed: fruit} = p) when fruit in ["mango", "ciliegie"],
-    do:
-      {"Porridge con #{fruit}",
-       [
-         "Cuoci la frutta surgelata in un pentolino con poca acqua. Porta a pieno bollore per almeno due minuti o più a lungo se indicato sulla confezione.",
-         "Fai sobbollire l’avena in #{p.drink} fino a ottenere una crema. Aggiungi la frutta cotta."
-       ]}
+  defp write("frutta-cotta", %{stewed: fruit} = p)
+       when fruit in ["mango", "ciliegie", "mirtilli"],
+       do:
+         {"Porridge con #{fruit}",
+          [
+            "Cuoci la frutta in un pentolino con poca acqua. Porta a pieno bollore per almeno due minuti o più a lungo se indicato sulla confezione.",
+            "Fai sobbollire l’avena in #{p.drink} fino a ottenere una crema. Aggiungi la frutta cotta."
+          ]}
 
   defp write("frutta-cotta", p),
     do:
@@ -837,6 +852,13 @@ defmodule Dispensa.Breakfasts do
          "Misura la dose del concentrato e aggiungi acqua fresca, naturale o gassata secondo l’etichetta, rispettando la diluizione indicata. Servi con #{p.crackers} e #{p.nuts}."
        ]}
 
+  defp write("cacao-solubile", p),
+    do:
+      {"Tazza di #{p.sweet_cocoa} con #{p.cookies}",
+       [
+         "Sciogli il preparato al cacao nella #{p.drink} calda secondo la confezione. Accompagna con i biscotti."
+       ]}
+
   defp write("solubile", p),
     do:
       {"Tazza calda con #{p.cookies}",
@@ -879,7 +901,7 @@ defmodule Dispensa.Breakfasts do
     do:
       {"Porridge cremoso con #{p.fruit}",
        [
-         "Stempera la farina in #{p.drink}, aggiungi l’avena e cuoci bene mescolando finché si addensa.",
+         "Stempera la farina in #{p.drink}, aggiungi i fiocchi di cereali e cuoci mescolando per il tempo previsto sulla confezione, finché si addensa.",
          PantryInstructions.fruit(p.fruit),
          "Completa con la frutta."
        ]}
@@ -1173,10 +1195,11 @@ defmodule Dispensa.Breakfasts do
      [PantryInstructions.fruit(p.fruit), "Servi il #{p.ice_cream} con la frutta.", @after_dinner]}
   end
 
-  defp write("dolce-tostato", %{stewed: fruit} = p) when fruit in ["mango", "ciliegie"] do
+  defp write("dolce-tostato", %{stewed: fruit} = p)
+       when fruit in ["mango", "ciliegie", "mirtilli"] do
     {"#{p.pastry} con crema di yogurt e #{fruit}",
      [
-       "Porta la frutta surgelata a pieno bollore con poca acqua per almeno due minuti o più a lungo se richiesto in etichetta.",
+       "Porta la frutta a pieno bollore con poca acqua per almeno due minuti o più a lungo se richiesto in etichetta.",
        "Scalda il dolce da forno a pezzetti in una padella asciutta a fuoco basso. Lavora lo yogurt a crema e servi con il dolce e la frutta cotta."
      ]}
   end
@@ -1220,7 +1243,11 @@ defmodule Dispensa.Breakfasts do
 
   defp write("caramelle", p) do
     {"#{p.fruit} e #{p.candy}",
-     [PantryInstructions.fruit(p.fruit), "Chiudi con qualche caramella.", @after_dinner]}
+     [
+       PantryInstructions.fruit(p.fruit),
+       "Servi la porzione indicata di #{p.candy}.",
+       @after_dinner
+     ]}
   end
 
   defp write("shake", p) do

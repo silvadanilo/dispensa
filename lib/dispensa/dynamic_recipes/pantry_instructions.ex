@@ -66,6 +66,10 @@ defmodule Dispensa.DynamicRecipes.PantryInstructions do
   def fruit("uva"), do: "Lava l’uva e taglia a metà gli acini più grandi."
   def fruit("ananas"), do: "Sgocciola l’ananas e taglialo a pezzetti."
 
+  def fruit("frutta allo sciroppo"),
+    do:
+      "Pesa la frutta con il suo sciroppo nelle proporzioni della confezione, elimina eventuali noccioli e tagliala se serve."
+
   def fruit("frutta sgocciolata"),
     do: "Sgocciola la frutta, pesa la parte edibile e tagliala se serve."
 
@@ -85,6 +89,9 @@ defmodule Dispensa.DynamicRecipes.PantryInstructions do
 
     "Taglia #{one} senza torsolo a dadini. Falli ammorbidire in padella con poca acqua, poi alza la fiamma per dorarli."
   end
+
+  def warm_fruit("frutta allo sciroppo"),
+    do: "Pesa la frutta con lo sciroppo e scaldala brevemente in un pentolino."
 
   def warm_fruit("frutta sgocciolata"),
     do: "Sgocciola la frutta, pesala e scaldala in un pentolino per un paio di minuti."

@@ -55,7 +55,7 @@ defmodule Dispensa.MenuEvidence do
          (name =~ ~r/\b(?:orzoro|orzo)\b/u and text =~ ~r/^orzo tostato (?:e )?macinato[. ]*$/u)) and
         not (name =~ ~r/solubil|istantane|instant|cacao|zucchero/) and
           text =~
-            ~r/^(?:prodotto ottenuto con solo )?orzo(?: mondo)?(?: puro| biologico| tostato| e macinato)*[., ]*(?:(?:il prodotto )?contiene glutine[. ,]*)?(?:non contiene coloranti e aromi artificiali[. ]*)?$/u ->
+            ~r/^(?:prodotto ottenuto con solo )?orzo(?: mondo)?(?: puro| biologico| tostato| (?:e )?macinato)*[., ]*(?:(?:il prodotto )?contiene glutine[. ,]*)?(?:non contiene coloranti e aromi artificiali[. ]*)?$/u ->
         ref = Dispensa.Discovery.ArchiveChoices.references()["usda:174139"]
 
         prepared_coffee(
@@ -359,7 +359,7 @@ defmodule Dispensa.MenuEvidence do
       role == nil and n =~ ~r/peperoncini.*macinati/ and f["unit"] == "g" ->
         [spice: "peperoncino"]
 
-      n =~ ~r/^(pesche|ananas|mango|albicocche)/ and
+      f["weight_basis"] != "as_sold" and n =~ ~r/^(pesche|ananas|mango|albicocche)/ and
         t =~ ~r/sciropp|acqua.*zucchero/ and not (n =~ ~r/essiccat/) and f["unit"] == "g" ->
         [fruit: "frutta sgocciolata"]
 

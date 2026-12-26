@@ -220,6 +220,9 @@ defmodule Dispensa.FoodProfile do
       f["roles"] == [["soluble", "concentrato per bibita"]] ->
         15
 
+      f["roles"] in [[["soluble", "cacao solubile"]], [["soluble", "orzo solubile al cacao"]]] ->
+        12
+
       f["whole_pieces"] && Packs.piece(f) ->
         Packs.piece(f)
 

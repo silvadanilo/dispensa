@@ -2096,11 +2096,12 @@ defmodule Dispensa.Menu do
       # Salt is a soft limit. A day above the reference is fine, above all for
       # who trains and sweats: only a very salty one costs something here, and
       # the week judges the average.
-      excess = max(salt - @salty_day * d.salt, 0.0)
+      salt_margin = if ctx.opts.search, do: @salty_day, else: 1.2
+      excess = max(salt - salt_margin * d.salt, 0.0)
       # A single replacement already uses the meal's share of the existing
       # penalty. Increase the weight only when planning whole days, where
       # other meals can compensate without discarding useful pantry options.
-      salt_weight = if ctx.opts.search, do: 3.0, else: 5.0
+      salt_weight = if ctx.opts.search, do: 3.0, else: 8.0
       very_salty = if ctx.opts.search, do: 0.0, else: max(salt - 1.4 * d.salt, 0.0)
 
       1.5 * square((k - tk) / (tk * 0.055)) + protein(p, tp, 0.06, 0.20) +

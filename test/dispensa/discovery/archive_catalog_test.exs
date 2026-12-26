@@ -524,7 +524,12 @@ defmodule Dispensa.Discovery.ArchiveCatalogTest do
             card[key] != nil and food[key] != nil,
             do: assert(abs(food[key] - card[key]) <= 0.05, code)
 
-        if food["unit"] != card["unit"], do: assert(food["estimated"], code)
+        if food["unit"] != card["unit"] do
+          assert food["estimated"] or
+                   (food["previous_unit"] == card["unit"] and
+                      is_binary(food["unit_source"]) and is_binary(food["nutrition_note"])),
+                 code
+        end
       end
 
       if food["estimated"], do: assert(food["unit_inferred"] || food["nutrition_note"], code)

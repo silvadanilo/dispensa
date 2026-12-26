@@ -665,7 +665,7 @@ defmodule Dispensa.DynamicRecipes.PantryInstructions.Mains do
   defp aromatics(%{soffritto: _} = p) do
     liquid = if p[:oil], do: "l’olio", else: "poca acqua"
 
-    "Fai appassire il soffritto in padella con #{liquid}, rispettando le istruzioni della confezione."
+    "Trita gli ortaggi del soffritto se sono interi e falli appassire in padella con #{liquid}, rispettando le istruzioni della confezione."
   end
 
   defp aromatics(%{oil: _}), do: "Scalda l’olio in una padella larga."

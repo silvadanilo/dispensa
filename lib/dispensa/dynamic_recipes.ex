@@ -215,8 +215,9 @@ defmodule Dispensa.DynamicRecipes do
 
   # Templates name these ingredients by role. Keep the highest ranked
   # suitable product when the only difference would be the package.
-  defp same_food(%{role: role}) when role in [:soy_sauce, :sauce, :oil, :oats, :tomato, :olives],
-    do: role
+  defp same_food(%{role: role})
+       when role in [:soy_sauce, :sauce, :oil, :oats, :tomato, :olives, :soffritto],
+       do: role
 
   defp same_food(%{role: :hummus} = part), do: part.variant
   defp same_food(part), do: part.label

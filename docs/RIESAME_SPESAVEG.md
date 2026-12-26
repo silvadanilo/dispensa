@@ -359,3 +359,36 @@ Il porridge con zucchero e la focaccina lievitata rendono utilizzabili ingredien
 Sono state rigenerate 118 prove individuali, 110 per i recuperi e otto per prodotti già utilizzabili o ricette con ruoli aggiornati. Le altre 18.443 prove sono state ricontrollate rispetto ai ruoli e ai prodotti idonei. Tutte le 98 schede con supermercato associato hanno una prova di pasto con la catena vincolante. Le otto simulazioni finali generano 224 pasti, con 13–14 piatti principali diversi su 14, scostamento energetico settimanale fra 0,1% e 0,9%, massimo giornaliero fra 1,5% e 4,6% e minimo proteico giornaliero pari al 90% dell’obiettivo.
 
 La suite Elixir ha eseguito 1.319 test (685 + 634). Le cinque regressioni segnalate sono state affrontate completando i nuovi ruoli nella generazione, gli abbinamenti manuali e la fixture che esclude tutti i prodotti di finocchio. Le 36 verifiche mirate sul codice corretto sono passate. Sono passati anche i 15 test Python. Le prove sono eseguite su database locali con risposte AI simulate; nessuna valutazione Qwen o richiesta OpenAI a pagamento.
+
+## Sesto riesame del catalogo
+
+Il 26 dicembre 2026 è stato riesaminato il gruppo di 435 schede escluse con supermercato associato, applicando le regole risultanti anche al resto del catalogo.
+
+| Gruppo | Schede | Prima | Dopo | Recuperate |
+| --- | ---: | ---: | ---: | ---: |
+| Con supermercato associato | 8.382 | 7.947 | 8.024 | 77 |
+| Altre schede | 12.668 | 10.614 | 10.626 | 12 |
+| Totale | 21.050 | 18.561 | 18.650 | 89 |
+
+Sono state recuperate il 17,70% delle esclusioni con catena associata e il 3,58% delle esclusioni complessive del passaggio precedente. I recuperi comprendono 49 schede del lotto Carrefour, 32 del catalogo precedente e otto del lotto nuovo. Le 77 prove di catena riguardano Carrefour (54), Coop (6), Conad (4), Esselunga (3), Aldi, Lidl, In’s, Bennet, Crai, Eurospin, Todis, Dpiù, Famila e NaturaSì (una ciascuna). Restano 2.400 esclusioni, di cui 358 con supermercato associato. Le cause principali fra queste ultime sono stato o resa (66), funzione gastronomica (57), bevanda alcolica con o senza un problema nutrizionale (72), condimento (43), bevanda o diluizione (31), preparato senza formula (23), base o cottura (20). Il CSV completo mantiene anche le motivazioni sovrapposte.
+
+La verifica delle etichette distingue il peso edibile delle noci con guscio dalla confezione acquistata, il peso della frutta insieme allo sciroppo dalla parte sgocciolata, e il preparato secco dalla bevanda ottenuta. I datterini [Mutti da 2 × 220 g](https://www.carrefour.it/p/mutti-pomodorini-datterini-2-x-220-g/8005110550515.html) mantengono le singole lattine. Lo sciroppo [Fabbri al latte di mandorla](https://www.carrefour.it/p/fabbri-sciroppo-latte-di-mandorla-560-ml/8001780150031.html) è dosato prima della diluizione. Per l'orzo tostato macinato si conserva il pannello secco e si usa una stima dichiarata da USDA della bevanda filtrata, come per il caffè. La bevanda [La Gioiosa 0%](https://www.alkoshop.sk/product/syteny-napoj-la-gioiosa-alcohol-free-vegan-00-075l/) ha confezione da 750 ml e valori per 100 ml, con la precedente unità registrata. Le bevande di malto dichiarate 0,0% ricevono un ruolo da spuntino solo in presenza di composizione compatibile e senza barriere; gli alcolici restano esclusi.
+
+I preparati di [farina e lievito Chiavazza](https://www.molinochiavazza.it/prodotto/miscela-farina-lievito/) e [falafel Luxor](https://www.carrefour.it/p/luxor-falafel-preparato-per-bocconcini-vegetariani-150-g/8896860365579.html) vengono cucinati con le rispettive procedure. Le farine di cocco o di zigolo dolce entrano nel porridge con i fiocchi di avena o altri fiocchi di cereali. Il mais da popcorn richiede cottura e i lecca-lecca per cui è indicata la pezzatura conservano la porzione intera. I prodotti da soffritto interi vengono tritati prima della cottura; il cambio di ortaggio aromatico non duplica i titoli delle tecniche esistenti.
+
+| Prodotto | Supermercato | Pasto verificato | Dose |
+| --- | --- | --- | ---: |
+| Alce Nero Brodo vegetale granulare | Coop | Minestra di pastina e legumi | 3 g |
+| Fabbri Sciroppo latte di mandorla | Carrefour | Bibita da diluire e cracker salati | 11 ml |
+| Luxor preparato per falafel | Carrefour | Dischi vegetali con pane e pomodori | 84 g |
+| Select Poppy Mais per popcorn | Conad | Popcorn in pentola | 30 g |
+| Frutta Oro Ananas allo sciroppo | Carrefour | Frullato di frutta allo sciroppo con avena e proteine vegetali | 141 g |
+| Chupa Chups Melody Pops | Carrefour | Banana e lecca lecca | 15 g |
+| Molino Chiavazza Miscela di farina e lievito | Carrefour | Pancake con crema di marroni | 80 g |
+| La Gioiosa Bevanda frizzante 0% | Bennet | Snack croccante e bibita | 180 ml |
+| Scalogno bio | Esselunga | Fusilli senza glutine al ragù di tofu | 55 g |
+| Farina di chufa | NaturaSì | Porridge cremoso con banana | 14 g |
+
+Sono state rigenerate 101 prove individuali, di cui 89 per nuovi recuperi e dodici per prodotti già utilizzabili interessati dalle modifiche. Le altre 18.549 prove precedenti sono state ricontrollate rispetto ai ruoli e ai prodotti idonei. Tutte le 77 schede con supermercato associato hanno una prova di pasto con la catena vincolante. Il controllo degli abbinamenti manuali non segnala famiglie mancanti. Nella settimana il costo morbido del sale inizia al 120% del riferimento giornaliero e ha un peso più alto, così gli altri pasti possono compensare quelli salati. Le otto simulazioni finali generano 224 pasti, con 12–14 piatti principali diversi su 14, scostamento energetico settimanale fra 0,2% e 1,1%, massimo giornaliero fra 2,5% e 5,4% e minimo proteico giornaliero pari all'83% dell'obiettivo.
+
+La suite completa ha eseguito 1.320 test Elixir (685 + 635), con una verifica del sale da correggere dopo la deduplicazione delle tecniche e la correzione della provenienza dell’unità. Le verifiche mirate sul ranking del sale e sul tempo effettivo registrato sono passate dopo le ultime modifiche; i 15 test Python con fixture locali sono passati. Nessuna valutazione Qwen o chiamata OpenAI a pagamento.

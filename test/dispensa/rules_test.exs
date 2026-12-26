@@ -342,6 +342,62 @@ defmodule Dispensa.RulesTest do
     end
   end
 
+  test "the minutes a plate really took keep it out of a shorter meal", ctx do
+    %{foods: foods, recipes: recipes} = ctx
+    body = composed(kitchen(), foods, recipes)
+
+    # A plate put together by the search, for a lunch with little time.
+    {_, recipe, items} =
+      Enum.find(dishes(body, recipes), fn {key, r, _} ->
+        key =~ "lunch" and r["template"] == "piatto"
+      end)
+
+    ids = items |> Map.keys() |> Enum.sort()
+    past = "2026-12-28"
+    meal = %{"id" => recipe["id"], "items" => items}
+
+    loved =
+      body
+      |> put_in(["weeks"], %{past => %{"meals" => %{"0-lunch" => meal}, "modes" => %{}}})
+      |> put_in(["recipe_ratings", recipe["id"]], 5)
+      |> Kitchen.toggle_done(past, "0-lunch", Map.merge(recipes, body["recipes"]))
+
+    known = Map.merge(recipes, loved["recipes"])
+
+    {:ok, slow} =
+      Trials.put(
+        loved,
+        ~D[2026-12-28],
+        "lunch",
+        %{"time" => "more", "minutes" => recipe["total"] + 200},
+        known
+      )
+
+    lunches = fn body, seed ->
+      for {key, _, items} <- body |> composed(foods, recipes, seed) |> dishes(recipes),
+          key =~ "lunch",
+          do: items |> Map.keys() |> Enum.sort()
+    end
+
+    assert Dispensa.Times.limit(Kitchen.meal_mode(loved, @week, {0, "lunch"}))
+
+    # A favourite competes with the rest of the week's needs. Find a draw
+    # where it actually returns, then compare that draw with the slower time.
+    assert seed = Enum.find([3, 5, 7, 9, 11], &(ids in lunches.(loved, &1)))
+    refute ids in lunches.(slow, seed)
+  end
+
+  test "a kitchen knows nothing of another one", %{foods: foods, recipes: recipes} do
+    mine = menu() |> rule("tofu", "never")
+    {:ok, a} = Dispensa.Repo.insert(%Kitchen{key: "user:9101", body: mine})
+    {:ok, b} = Dispensa.Repo.insert(%Kitchen{key: "user:9102", body: menu()})
+
+    assert Rules.active(Dispensa.Repo.reload(a).body, @today) != []
+    other = Dispensa.Repo.reload(b).body
+    assert Rules.active(other, @today) == []
+    assert composed(other, foods, recipes)["weeks"] == composed(menu(), foods, recipes)["weeks"]
+  end
+
   test "only the words of this meal go to the model" do
     body =
       kitchen()

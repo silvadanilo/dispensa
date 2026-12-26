@@ -604,7 +604,7 @@ defmodule Dispensa.DynamicRecipes.Templates do
   defp instructions("pasta-ragu", [pasta, tofu, _, _, _]) do
     {"#{String.capitalize(pasta)} al ragù di #{tofu}",
      [
-       "Tampona il tofu e sbriciolalo finemente. Fai appassire il soffritto in una padella larga con l’olio secondo le istruzioni della confezione.",
+       "Tampona il tofu e sbriciolalo finemente. Trita gli ortaggi del soffritto se sono interi, poi falli appassire in una padella larga con l’olio secondo la confezione.",
        "Sposta il soffritto ai bordi e rosola il tofu al centro, lasciandolo dorare prima di muoverlo. Unisci il pomodoro e lascia sobbollire finché il ragù si addensa, rispettando la cottura indicata per il tofu.",
        "Pesa la pasta a secco e cuocila a parte secondo la confezione. Scolala al dente e saltala nel ragù con poca acqua di cottura."
      ]}
@@ -613,7 +613,7 @@ defmodule Dispensa.DynamicRecipes.Templates do
   defp instructions("pasta-legumi", [pasta, pulse, _, _, _]) do
     {"#{String.capitalize(pasta)} con crema di #{pulse} al pomodoro",
      [
-       "Pesa la pasta a secco e i legumi già cotti dopo averli sgocciolati. Fai appassire il soffritto nell’olio seguendo le istruzioni della confezione.",
+       "Pesa la pasta a secco e i legumi già cotti dopo averli sgocciolati. Trita gli ortaggi del soffritto se sono interi e falli appassire nell’olio seguendo le istruzioni della confezione.",
        "Unisci il pomodoro e i legumi. Schiacciane circa metà con una forchetta. Fai restringere a fuoco dolce per una decina di minuti.",
        "Cuoci la pasta a parte secondo la confezione. Scolala al dente e mescola delicatamente nel sugo, aggiungendo poca acqua di cottura per legarlo."
      ]}
