@@ -33,6 +33,10 @@ defmodule Dispensa.Culinary.Drinks do
           not (name =~ ~r/spray|aromatizz|piccante/u) ->
         [oil: "olio di oliva"]
 
+      kcal < 250 and fat >= 10 and fat < 25 and "en:plant-based-creams-for-cooking" in tags and
+        text =~ ~r/^(?:\d+[,.]?\d*\s*%\s*)?latte di cocco\b/u and not Regex.match?(@sweet, text) ->
+        [cooking_cream: "latte di cocco da cucina"]
+
       kcal < 240 and fat >= 10 and fat <= 25 and
         name =~ ~r/\b(?:soy cream|crème de soja|sojacreme)\b/u and
         text =~ ~r/soia|soybean|soja/u and text =~ ~r/olio|oil|huile/u ->
@@ -104,6 +108,42 @@ defmodule Dispensa.Culinary.Drinks do
          pure_corn_oil?(String.trim(text)),
        do: [oil: "olio di mais"],
        else: []
+  end
+
+  # Some archives retain the table per 100 g, including the fallback when
+  # no volume was recorded. Do not convert a bottle into a weight or vice versa.
+  def classify(%{"archive" => true, "unit" => "g", "kcal" => e, "fat" => fat} = f, n, t, tags)
+      when is_number(e) and e <= 100 and is_number(fat) and fat < 5 do
+    cond do
+      n =~ @unsafe_name or n =~ @not_ready or t =~ @not_beverage or tagged?(tags, @excluded_tags) or
+        n =~ ~r/mousse|crema|polpa|yogurt|budino|gelatina|dessert|cucina|bustine/u or
+        t =~ ~r/fermenti|cultures|gelificante|carragenina|brodo|spezi|pomodoro/u or
+          (is_number(f["pack"]) and (f["pack"] < 150 or f["unit_inferred"] == true)) ->
+        []
+
+      (tagged?(tags, @milk_tags) and (t == "" or t =~ @water)) or
+          (t =~ @water and n =~ ~r/\b(?:soja|soia|avena|mandorla|almond|boisson de riz)\b/u and
+             t =~
+               ~r/^(?:acqua|eau|water), (?:semi (?:di )?)?[* ]*(?:soia|avena|mandorl[ae]|almonds|riz)\b/u) ->
+        plant_role(n <> " " <> t, tags)
+
+      fat < 2 and n =~ ~r/\b(?:th?[eèé]|tea)\b/u and
+          t =~
+            ~r/(?:infus\w* (?:di |de )?(?:th?[eèé]|tea)|tea infusion|estratto di th?[eèé]|black tea|extrait de th[eé])/u ->
+        [beverage: "tè freddo"]
+
+      fat < 2 and tagged?(tags, ~w(en:pear-nectars en:fruit-juices en:fruit-nectars)) and
+        (t =~ ~r/^(?:\d+% pera|succo|succhi|estratto di carota)/u or
+           (t == "" and n =~ @fruit)) and not lemon_juice?(t) ->
+        [fruit_juice: "succo di frutta"]
+
+      fat < 2 and t =~ @water and t =~ @juice and t =~ @fruit and n =~ @fruit and
+          not Regex.match?(~r/sale|salt|olio|amido|sciroppo di menta/u, t) ->
+        [beverage: "bibita alla frutta"]
+
+      true ->
+        []
+    end
   end
 
   def classify(_, _, _, _), do: []

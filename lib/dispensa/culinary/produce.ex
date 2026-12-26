@@ -12,6 +12,17 @@ defmodule Dispensa.Culinary.Produce do
   @salad_words @leaves ++
                  ~w(riecia insalata insalate mista ortaggi in proporzione variabile ingredienti verde verdi rosso rossi rossa rosse biondo biondi bionda romana variegata chioggia di igp pomodorini zucchine ravanelli)
 
+  # Both form and ingredients must agree. Multilingual product names may be
+  # commercial descriptions while the ingredient panel uses another language.
+  @preserve_name ~r/(?:marmelad\w*|marmalad\w*|marmellat\w*|fruchtaufstrich|confitur\w*|confettur\w*|fruit spread|pr[ée]paration de fruits?)/u
+  @preserve_fruit ~r/orange|orangen|aranc|lemon|limon|erdbeer|frambois|raspberr|himbeeren|strawberr|fraises?|fragol|groseill|apricot|abricot|albicocc|pesche|pêches|waldbeeren|waldfrucht|fruits? des bois|mirtill|castagn|châtaign|figue|fruits?\b/u
+  @preserve_sweetener ~r/zuccher|zucker|sucre|sugar|sciroppo|sirop|apfelsaftkonzentrat|grape sugar/u
+  @preserve_gel ~r/pectin|pektin|e\s*440|sin\s*440/u
+  @nuts ~r/\b(?:mandorl\w*|anacard\w*|nocciol\w*|noci|arachid\w*|peanuts?|almonds?|hazelnuts?|cashews?)\b/u
+  @mix_fruit ~r/\b(?:uvetta|uva|mirtill\w*|cranberries|goji|fichi|datter\w*|raisins?|albicocc\w*)\b/u
+  @mix_words ~w(semi girasole zucca nocciole mandorle anacardi noci arachidi peanuts almonds cranberries goji berries mirtilli neri rossi essiccati essiccata essiccato secco secca sgusciata sgusciate sgusciati uva uvetta sultanina zuccherati zuccherate zucchero olio di semi cotone low salt content marino aggiunti senza zuccheri frutta in proporzione variabile misto mix ingredienti ed e disidratata anidride solforosa conservante)
+  @fruit_names ~r/\b(?:banana|banane|mela|mele|pera|pere|fragole|fragola|mirtillo|mirtilli|albicocca|albicocche|pesca|pesche)\b/u
+
   def classify(
         %{"archive" => true, "unit" => "g", "kcal" => kcal, "protein" => protein, "fat" => fat} =
           food,
@@ -39,6 +50,83 @@ defmodule Dispensa.Culinary.Produce do
 
       Screen.requires_cooking?(food) ->
         []
+
+      # Dried dates are identifiable from a whole fruit panel and form words.
+      kcal >= 220 and kcal <= 350 and fat < 4 and
+        name =~ ~r/\b(?:dates|d[áa]tiles)\b/u and
+          panel =~ ~r/^(?:organic )?(?:pitted )?(?:deglet noor |medjool )?dates(?: medjool)?\.?$/u ->
+        [dried_fruit: "datteri"]
+
+      kcal >= 160 and kcal <= 370 and fat < 4 and
+        ("it:frutta-essiccata" in tags or
+           name =~
+             ~r/\b(?:pruneaux|fichi? italiani cotti al forno|semplicemente frutta|frutta (?:secca|essiccata))\b/u) and
+        panel =~ ~r/^(?:prugne secche|fichi secchi|ananas essiccato|mele .*essiccate)\b/u and
+          not (panel =~ ~r/olio|glassa|cioccolato|farina|preparato/u) ->
+        [dried_fruit: "frutta essiccata"]
+
+      kcal >= 90 and kcal <= 340 and fat < 3 and protein < 6 and
+        name =~ @preserve_name and panel =~ @preserve_fruit and panel =~ @preserve_sweetener and
+        (panel =~ @preserve_gel or panel =~ ~r/purea di castagne/u) and
+          not (panel =~
+                 ~r/aceto|vinaigre|vinegar|senape|pepe|olio|huile|farina|flour|mehl|salsa|sauce|cioccolat|chocolat|cacao/u or
+                   name =~
+                     ~r/biscott|biscuit|cookie|crostat|tort[ae]|cake|muffin|caramell|candy|ripieno|farcit|yogurt|gelato|bevanda|succo/u) ->
+        [jam: "confettura"]
+
+      kcal >= 120 and kcal <= 300 and fat < 2 and protein < 4 and
+        ("en:compotes" in tags or name =~ ~r/\bsolo frutta\b/u) and
+        panel =~ ~r/^\*?(?:limoni|apricot|albicocche)\b/u and
+        panel =~ ~r/succo d['’]uva concentrato|grape sugar/u and
+          not (panel =~ ~r/olio|aceto|farina/u) ->
+        [jam: "composta di frutta"]
+
+      kcal < 110 and fat < 2 and protein < 3 and puree_panel?(panel) and
+        (name =~ ~r/\b(?:spremi[ ,]+(?:e )?gusta|frullato|mousse|polpa)\b/u or
+           Enum.any?(
+             tags,
+             &(&1 in [
+                 "it:purea-di-frutta",
+                 "it:frutta-grattuggiata",
+                 "en:fruits-puree-without-sugar-added"
+               ])
+           )) and
+          not (name =~ ~r/\b(?:succo|bevanda|da bere|nettare|concentrata|sciroppo)\b/u) ->
+        [puree: "frutta frullata"]
+
+      kcal >= 280 and kcal <= 460 and fat >= 27 and protein < 8 and
+        name =~ ~r/\bcocco\b/u and
+        (name =~ ~r/\b(?:tagliat[oa]|decorticato|snack)\b/u or
+           "en:fresh-immature-coconut-kernel" in tags) and
+          panel =~
+            ~r/^(?:noce di )?cocco(?: decorticato)?(?:, antiossidante: acido ascorbico)?\.?$/u ->
+        [nuts: "cocco fresco"]
+
+      kcal >= 450 and kcal <= 740 and fat >= 30 and protein >= 10 and
+        name =~ ~r/\b(?:sunflower seeds|sesam|semi di girasole)\b/u and
+          panel =~
+            ~r/^(?:organic sprouted sunflower seeds, sea salt|sesamo non decorticato biologico|semi di girasole)\.?$/u ->
+        if(panel =~ ~r/sea salt/u, do: [savory_seeds: "semi di girasole"], else: [seeds: "semi"])
+
+      kcal >= 400 and kcal <= 750 and fat >= 25 and protein >= 7 and
+        panel =~ @nuts and (panel =~ @mix_fruit or panel =~ ~r/\bsemi di (?:girasole|zucca)\b/u) and
+        (name =~ ~r/\b(?:mix|frutta da viaggio|nature of nuts)\b/u or
+           "en:nut-seed-and-dried-fruit-mixes-for-breakfast" in tags) and
+          Enum.all?(
+            Dispensa.Finder.words(panel),
+            &(Regex.match?(~r/^\d+%?$/u, &1) or &1 in @mix_words)
+          ) ->
+        [trail_mix: "mix di frutta secca"]
+
+      kcal >= 400 and kcal <= 750 and fat >= 25 and protein >= 8 and
+          panel =~ ~r/^noci\.?\s*(?:senza glutine\.?)?$/u ->
+        [nuts: "noci"]
+
+      kcal < 120 and fat < 2 and protein < 3 and
+        not (name =~ @fruit_preparations) and
+        name =~ ~r/\b(?:kiwi|arance|mandarino|banana|banane)\b/u and
+          panel =~ ~r/^(?:kiwi(?: variet[aà]['’]? hayward)?|arance|mandarino|banana|banane)\.?$/u ->
+        [fruit: if(panel =~ ~r/^kiwi/u, do: "kiwi", else: String.trim_trailing(panel, "."))]
 
       kcal >= 45 and kcal <= 180 and fat < 5 and protein >= 3 and
         food["weight_basis"] == "drained" and
@@ -129,6 +217,17 @@ defmodule Dispensa.Culinary.Produce do
   end
 
   def classify(_, _, _, _), do: []
+
+  defp puree_panel?(panel) do
+    plain = String.replace(panel, ~r/[()]|\*/u, " ")
+
+    (panel =~ @fruit_names or panel =~ ~r/organic plums/u) and
+      not (panel =~ ~r/olio|farina|amido|sciroppo|bevanda|acqua|estratto|verdure|carot|pomodor/u) and
+      Enum.all?(Dispensa.Finder.words(plain), fn word ->
+        Regex.match?(~r/^\d+%?$/u, word) or
+          word in ~w(frutta mela mele pera pere banana banane fragole fragola mirtillo mirtilli albicocca albicocche pesca pesche mango purea purep linea biologica biologici bio da agricoltura biologico golden delicious circa polpa vitamina c succo di limone concentrato organic plums williams senza glutine)
+      end)
+  end
 
   defp cooking_vegetables?(panel) do
     words = Dispensa.Finder.words(panel)

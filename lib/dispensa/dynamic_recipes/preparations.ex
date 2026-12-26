@@ -313,6 +313,50 @@ defmodule Dispensa.DynamicRecipes.Preparations do
        "Lessa il riso secondo confezione. Tampona il tofu e passa i cubetti nell’amido.",
        "Rosolali bene nell’olio. Sfuma con la salsa di soia diluita in poca acqua e servi con il riso scolato."
      ]},
+    {"riso-zafferano", 12, 35, [rice: 85, saffron: 0.1, legume: 140, soffritto: 30, oil: 8],
+     "Riso allo zafferano con legumi",
+     [
+       "Sciogli lo zafferano in polvere in poca acqua calda. Trita le verdure del soffritto se intere e falle appassire con l’olio, seguendo la confezione.",
+       "Aggiungi il riso pesato a secco e coprilo con acqua calda. Cuoci secondo la confezione, mescolando e aggiungendo altra acqua se occorre.",
+       "Scola e sciacqua i legumi già cotti. Uniscili al riso negli ultimi minuti, poi incorpora lo zafferano con la sua acqua e mescola."
+     ]},
+    {"noodles-secchi", 12, 25, [dry_noodles: 85, tofu: 130, carrot: 100, soy_sauce: 10, oil: 6],
+     "Noodles saltati con tofu e carote",
+     [
+       "Pesa i noodles a secco. Prepara e cuoci in acqua secondo la confezione e scolali.",
+       "Lava e taglia le carote a bastoncini. Tampona il tofu e taglialo a dadini. Rosola entrambi con l’olio in una padella larga.",
+       "Salta brevemente i noodles con tofu e carote, aggiungendo la salsa di soia e poca acqua."
+     ]},
+    {"riso-edamame", 12, 30, [cooked_edamame: 110, rice: 80, carrot: 90, tofu: 80, oil: 6],
+     "Riso con edamame, carote e tofu",
+     [
+       "Cuoci gli edamame secondo la confezione fino a completa cottura. Se sono nel baccello, scartalo e pesa solo i semi edibili.",
+       "Lessa il riso pesato a secco e scolalo. Lava le carote e tagliale a dadini. Rosolale con il tofu a cubetti nell’olio, aggiungi il riso e gli edamame e salta tutto insieme."
+     ]},
+    {"insalata-condita", 8, 15, [dressed_salad: 130, tofu: 125, bread: 80],
+     "Insalata con tofu alla piastra e crostini",
+     [
+       "Tampona il tofu, affettalo e cuocilo su una piastra antiaderente ben calda, girandolo a metà cottura. Tosta il pane e taglialo a cubetti.",
+       "Prepara l’insalata secondo la confezione. Mescola anche il condimento eventualmente fornito a parte prima di pesare la porzione. Servi con il tofu e i crostini."
+     ]},
+    {"crostoni-sottolio", 8, 15, [oil_preserve: 30, legume: 160, bread: 90],
+     "Crostoni con crema di legumi e sott’oli",
+     [
+       "Mescola la conserva per distribuire l’olio. Preleva la porzione insieme al suo condimento e taglia i pezzi più grandi.",
+       "Scola e sciacqua i legumi già cotti. Schiacciali con poca acqua calda e l’olio della porzione. Tosta il pane, spalma la crema e distribuisci i sott’oli."
+     ]},
+    {"crostoni-conserva", 8, 15, [drained_preserve: 30, legume: 160, bread: 90, oil: 5],
+     "Crostoni con crema di legumi e verdure sgocciolate",
+     [
+       "Sgocciola bene la conserva prima di pesarla e taglia le verdure a pezzetti.",
+       "Scola e sciacqua i legumi già cotti, schiacciali con l’olio e poca acqua calda. Tosta il pane, spalma la crema e distribuisci le verdure."
+     ]},
+    {"legumi-piccanti", 8, 18, [hot_relish: 4, sauce: 140, legume: 180, bread: 80],
+     "Legumi al pomodoro piccante con pane tostato",
+     [
+       "Mescola il condimento piccante con il suo olio e pesane una piccola dose. Scalda il pomodoro con il condimento.",
+       "Sgocciola e sciacqua i legumi cotti. Falli sobbollire nel sugo per dieci minuti e servi con il pane tostato."
+     ]},
     {"spezie", 8, 18, [spice: 1, oil: 8, legume: 180, bread: 90], "Legumi speziati su pane caldo",
      [
        "Scola i legumi cotti, sciacquali e scaldali con olio, spezie e un goccio d’acqua. Togli eventuali foglie intere.",

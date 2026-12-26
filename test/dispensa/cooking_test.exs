@@ -61,8 +61,14 @@ defmodule Dispensa.CookingTest do
           assert Map.keys(items) == Map.keys(r["items"])
 
           for {id, quantity} <- items do
-            assert quantity >= ceil(0.7 * r["items"][id])
-            assert quantity <= floor(1.3 * r["items"][id])
+            if r["items"][id] < 1 do
+              assert id in r["whole"]
+              assert quantity == r["items"][id]
+              assert quantity == 0.1
+            else
+              assert quantity >= ceil(0.7 * r["items"][id])
+              assert quantity <= floor(1.3 * r["items"][id])
+            end
           end
 
           case family do
@@ -73,8 +79,7 @@ defmodule Dispensa.CookingTest do
               assert_in_delta items["banana"] / by_role(items, roles, :sweet_bread), 0.92, 0.12
 
             "porridge" ->
-              liquid =
-                Enum.find_value(items, fn {id, q} -> if foods[id]["unit"] == "ml", do: q end)
+              liquid = by_role(items, roles, :drink)
 
               assert_in_delta liquid / by_role(items, roles, :oats), 3.7, 0.4
 

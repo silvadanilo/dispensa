@@ -24,6 +24,16 @@ defmodule Dispensa.Culinary.Savoury do
     plain = t |> ArchiveRecovery.without_traces() |> String.trim()
 
     cond do
+      e >= 85 and e <= 260 and
+        (("en:frozen-potatoes" in tags and n =~ ~r/\b(?:patasnella|extrafini|da forno)\b/u and
+            (plain == "" or plain =~ ~r/^patate\b/u)) or
+           (n =~ ~r/\bpotato petals\b/u and plain =~ ~r/^patat[ea]\b.*olio/u)) and
+          not Regex.match?(
+            ~r/pur[eè]|gnocch|ripien|zupp|friggitrice|solo in padella/u,
+            n <> " " <> plain
+          ) ->
+        [oven_potatoes: "patate da forno"]
+
       Enum.any?(tags, &(&1 =~ @vegetables)) and n =~ ~r/^zucca\b.*grigliat/u and
         t =~ ~r/^zucca.*grigliat/u and e < 160 ->
         [roasted_squash: "zucca già cotta"]

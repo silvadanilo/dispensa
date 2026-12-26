@@ -48,7 +48,7 @@ defmodule Dispensa.FoodProfile do
     "off-8017596000613" => {:soak, 70},
     "off-80417927" => {:ready, 33}
   }
-  @dry ~w(lasagne cannelloni soak_soup dry_soup risotto cornmeal dry_beans dry_grain pasta rice dry_lentils split_lentils dry_split_pulses)a
+  @dry ~w(dry_noodles lasagne cannelloni soak_soup dry_soup risotto cornmeal dry_beans dry_grain pasta rice dry_lentils split_lentils dry_split_pulses)a
   @snacks %{
     sugar: 5,
     sweetener_blend: 3,
@@ -64,6 +64,8 @@ defmodule Dispensa.FoodProfile do
     erythritol: 5,
     cinnamon: 1,
     vanilla: 1,
+    saffron: 0.1,
+    dressed_salad: 130,
     pastry: 50,
     silken: 150,
     powder: 20,
@@ -196,7 +198,7 @@ defmodule Dispensa.FoodProfile do
       role in [:dry_beans, :soak_soup] ->
         :soak
 
-      role in [:udon, :squash] ->
+      role in [:udon, :squash, :cooked_edamame] ->
         :boil
 
       role == :roasted_squash ->
@@ -214,7 +216,10 @@ defmodule Dispensa.FoodProfile do
       role in @dry ->
         :boil
 
-      role in [:legume, :pulse, :seasoned_vegetable] ->
+      role in [:oil_preserve, :hot_relish] ->
+        :ready
+
+      role in [:legume, :pulse, :seasoned_vegetable, :drained_preserve] ->
         :drain
 
       role in [:ready_soup, :warm_rice, :melting_slice, :miso] ->
@@ -248,6 +253,9 @@ defmodule Dispensa.FoodProfile do
 
   defp serving(f, info) do
     cond do
+      info.role == :dressed_salad ->
+        Dispensa.Portions.base(:dressed_salad, f, @snacks.dressed_salad)
+
       f["roles"] == [["candy", "caramelle senza zucchero"]] ->
         4
 

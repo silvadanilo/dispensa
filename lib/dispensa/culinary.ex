@@ -70,6 +70,7 @@ defmodule Dispensa.Culinary do
         :frozen
 
       info.role in [
+        :dry_noodles,
         :dry_grain,
         :dry_lentils,
         :dry_beans,
@@ -84,10 +85,20 @@ defmodule Dispensa.Culinary do
       ] ->
         :dry
 
-      Screen.requires_cooking?(f) or f["cooked_in_recipe"] == true ->
+      info.role == :cooked_edamame or Screen.requires_cooking?(f) or f["cooked_in_recipe"] == true ->
         :requires_cooking
 
-      info.role in [:ready_soup, :ready_meal, :ready_tofu, :ready_sauce, :ready_vegetable] ->
+      info.role in [
+        :oil_preserve,
+        :drained_preserve,
+        :hot_relish,
+        :dressed_salad,
+        :ready_soup,
+        :ready_meal,
+        :ready_tofu,
+        :ready_sauce,
+        :ready_vegetable
+      ] ->
         :ready
 
       true ->

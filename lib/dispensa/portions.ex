@@ -53,6 +53,7 @@ defmodule Dispensa.Portions do
   # Store the products that must scale together. A smaller garnish
   # should not shrink the entire plate, e.g. tomatoes on pesto pasta.
   @whole [
+    :saffron,
     :rice_paper,
     :taco_shell,
     :bun,
@@ -84,6 +85,9 @@ defmodule Dispensa.Portions do
         amount
     end
   end
+
+  # Rich salads in an emulsion are a smaller accompaniment than dressed leaves.
+  def base(:dressed_salad, %{"fat" => fat}, _) when is_number(fat) and fat >= 20, do: 75
 
   # A ready grain can use a single pouch instead of opening a second
   # for the last few grams. Do not apply this to dry weights or batters.
@@ -131,6 +135,7 @@ defmodule Dispensa.Portions do
 
   defp link_ratios(recipe, _), do: recipe
 
+  def minimum(q) when q > 0 and q < 1, do: q
   def minimum(q), do: ceil(q * 0.7)
   def minimum(role, id, q), do: if(whole?(role, id), do: q, else: minimum(id, q))
 
@@ -148,7 +153,7 @@ defmodule Dispensa.Portions do
   Smaller pieces, such as two 90 g slices of tofu, count as a single pack.
   """
   def whole_pack(%{"menu_form" => true, "roles" => [[role, _]]})
-      when role in ~w(sugar sweetener_blend crispy_onion baking_yeast baking_starter erythritol cinnamon vanilla glaze chips ketchup mustard salt spice jam capers coffee soluble dip soy_sauce stock_cube oil syrup vinegar cold_oil olives seeds nuts savory_nuts candy chocolate),
+      when role in ~w(sugar sweetener_blend crispy_onion baking_yeast baking_starter erythritol cinnamon vanilla glaze chips ketchup mustard salt saffron oil_preserve drained_preserve hot_relish spice jam capers coffee soluble dip soy_sauce stock_cube oil syrup vinegar cold_oil olives seeds nuts savory_nuts candy chocolate),
       do: nil
 
   def whole_pack(%{"manual_only" => true, "archive" => true}), do: nil
@@ -309,7 +314,10 @@ defmodule Dispensa.Portions do
 
   defp fit(%{"items" => base} = r, foods, ratio, stock, linked) do
     available =
-      Map.new(base, fn {id, _} -> {id, floor(Stock.quantity(Map.get(stock, id, 0)))} end)
+      Map.new(base, fn {id, q} ->
+        available = Stock.quantity(Map.get(stock, id, 0))
+        {id, if(q < 1, do: available, else: floor(available))}
+      end)
 
     whole = Map.take(base, r["whole"] || [])
 
@@ -331,6 +339,8 @@ defmodule Dispensa.Portions do
       []
     end
   end
+
+  defp in_range(_, _, base) when base > 0 and base < 1, do: base
 
   defp in_range(id, q, base) do
     bounded = min(max(q, minimum(id, base)), floor(base * 1.3))

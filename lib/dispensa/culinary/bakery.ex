@@ -35,12 +35,108 @@ defmodule Dispensa.Culinary.Bakery do
       |> ArchiveRecovery.tidy()
       |> String.downcase()
 
+    # Bread is often treated on its surface with ethanol during wrapping.
+    # This is distinct from alcoholic ingredients in sweets and drinks.
+    panel_without_packaging_treatment =
+      if name =~ ~r/\b(?:american sandwich|pain sandwich|pan sandwich)\b/u do
+        String.replace(panel, ~r/\btrattato (?:in superficie )?con alco(?:o)?l etilico\b/u, "")
+      else
+        panel
+      end
+
     cond do
       String.trim(panel) == "" or name =~ @not_ready or
         Enum.any?(@unready_tags, &MapSet.member?(tags, &1)) or
         Screen.requires_cooking?(food) or
-          panel =~ ~r/\b(?:liquore|liqueur|shochu|alcool|etanolo|gomma base|chewing gum)\b/u ->
+          panel_without_packaging_treatment =~
+            ~r/\b(?:liquore|liqueur|shochu|alco(?:o)?l|etanolo|gomma base|chewing gum)\b/u ->
         []
+
+      kcal >= 330 and kcal <= 430 and carbs >= 75 and protein <= 3 and fat <= 5 and
+        (name =~ ~r/\b(?:jelly beans|confiserie gélifiée|soucoup\w*.*gusto cola)\b/u or
+           (name =~ ~r/\bborsetta\b/u and panel =~ ~r/gelificante:\s*pectine/u and
+              panel =~ ~r/succo da concentrato|polpa di frutta/u)) and
+        panel =~ ~r/^(?:zucchero|sciroppo di glucosio)/u and
+        panel =~ ~r/amido|pectine|gelificante/u and
+          not (panel =~ ~r/gelatin|gélatin|geiatin/u) ->
+        [candy: "caramelle"]
+
+      kcal >= 330 and kcal <= 430 and carbs >= 75 and protein <= 3 and fat <= 5 and
+        panel =~ ~r/^caramelle (?:morbide|gommose) (?:assortite|alla frutta).*ingredienti:/u and
+        panel =~ ~r/zucchero/u and panel =~ ~r/sciroppo di glucosio/u and
+          not (panel =~ ~r/gelatin|gélatin|geiatin/u) ->
+        [candy: "caramelle"]
+
+      kcal >= 370 and kcal <= 430 and carbs >= 95 and protein <= 1 and fat <= 1 and
+        name =~ ~r/\b(?:candy floss|cotton candy)\b/u and
+        panel =~ ~r/^zucchero[,; ]/u and panel =~ ~r/aroma|colorante/u ->
+        [candy: "zucchero filato"]
+
+      kcal >= 200 and kcal <= 330 and fat <= 15 and carbs >= 35 and protein <= 15 and
+        name =~ ~r/\b(?:hot dog weizenbrötchen|hamburghini)\b/u and
+        panel =~ @dough and panel =~ ~r/lievito|hefe/u and panel =~ @salt ->
+        [bread: "panino morbido"]
+
+      kcal >= 300 and kcal <= 460 and carbs >= 60 and
+        panel =~ ~r/\bcrostin[oi]\b.*\bprodotto da forno\b/u and panel =~ @dough and
+        panel =~ @oil and panel =~ @salt ->
+        [crackers: "crostini"]
+
+      kcal >= 320 and kcal <= 430 and fat <= 10 and carbs >= 65 and
+        name =~ ~r/\b(?:galettes? (?:de|au) maïs|roggenwaffeln?)\b/u and
+        panel =~ ~r/^(?:mais|maïs|segale)\b/u and panel =~ @salt ->
+        [cakes: "gallette di cereali"]
+
+      kcal >= 350 and kcal <= 550 and carbs >= 40 and
+        panel =~ ~r/^cialda\s*\(\d+%\):/u and panel =~ ~r/\bfarcitura\s*\(\d+%\):/u and
+        panel =~ ~r/\bfarina di riso\b/u and panel =~ @cocoa and panel =~ @sweet ->
+        [pastry: "cialda dolce ripiena"]
+
+      kcal >= 270 and kcal <= 480 and carbs >= 30 and fat <= 20 and
+        name =~ ~r/\bbran ?sticks\b/u and
+        panel =~ ~r/^crusca di frumento/u and panel =~ ~r/zucchero|sciroppo/u ->
+        [cereal: "cereali alla crusca"]
+
+      kcal >= 320 and kcal <= 500 and carbs >= 50 and
+        name =~ ~r/\b(?:müsli|muesli) knusper\b/u and
+        panel =~ ~r/(?:vollkorn[- ]?)?haferflocken/u and panel =~ ~r/zucker/u and
+          not ((food["nutrition_note"] || "") =~ ~r/allergene di origine animale/iu) ->
+        [cereal: "granola"]
+
+      kcal >= 200 and kcal <= 310 and fat <= 12 and carbs >= 35 and
+        name =~ ~r/\b(?:american sandwich|pain sandwich|pan sandwich)\b/u and
+        panel =~ ~r/pane (?:di tipo|alla farina|integrale)/u and
+        panel =~ ~r/farina(?: integrale)? di grano/u and panel =~ ~r/lievito/u and
+        panel =~ ~r/\bacqua\b/u and
+          not (panel =~ ~r/\b(?:ripieno|farcito|crema|salsa|base da cuocere)\b/u) ->
+        [bread: "pane da sandwich"]
+
+      kcal >= 270 and kcal <= 450 and fat <= 20 and carbs >= 40 and
+        name =~ ~r/\bmaritozzi\b/u and panel =~ @dough and panel =~ @sweet and
+        panel =~ @oil and panel =~ ~r/lievito/u ->
+        [pastry: "dolce lievitato"]
+
+      kcal >= 340 and kcal <= 530 and carbs >= 50 and fat >= 8 and
+        name =~ ~r/\bgalletas\b/u and panel =~ ~r/(?:buckwheat flour|harina de trigo sarraceno)/u and
+        panel =~ @sweet and panel =~ @oil ->
+        [cookies: "biscotti"]
+
+      kcal >= 300 and kcal <= 430 and carbs >= 60 and fat <= 5 and
+        name =~ ~r/\b(?:soffioni di mais|soufflettes au maïs)\b/u and
+        panel =~ ~r/^(?:farina di mais|farine de maïs|mais)[, ]/u and panel =~ @salt ->
+        [cakes: "gallette di cereali"]
+
+      kcal >= 300 and kcal <= 430 and protein >= 15 and
+        name =~ ~r/\bfette proteiche\b/u and panel =~ ~r/\bfette proteiche\b/u and
+        panel =~ ~r/\bsemola di mais\b/u and panel =~ ~r/\bfarina di soia\b/u and
+        panel =~ ~r/\bquinoa\b/u and panel =~ @salt ->
+        [crackers: "sfoglie croccanti"]
+
+      kcal >= 350 and kcal <= 550 and carbs >= 55 and
+        name =~ ~r/\b(?:potato crispies|salatino)\b/u and
+        panel =~ ~r/flocons de pommes de terre|fecola di patate/u and
+        panel =~ @grain and panel =~ @salt ->
+        [crackers: "snack croccante"]
 
       kcal >= 300 and kcal <= 480 and fat < 20 and
         has?(tags, ~w(en:rusks en:multigrain-rusks en:wholemeal-rusks)) and

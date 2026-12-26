@@ -227,7 +227,8 @@ defmodule Dispensa.MenuEvidence do
         (has?(tags, ~w(baby-foods)) and
            not (role == :puree and Dispensa.MenuPanel.plain_fruit_puree?(f, n, t, tags))) or
         (has?(tags, ~w(dietary-supplements)) and
-           not (role in [:drink, :choc_drink] and Dispensa.MenuPanel.plant_milk?(f, tags))) or
+           not ((role in [:drink, :choc_drink] and Dispensa.MenuPanel.plant_milk?(f, tags)) or
+                    (role == :cereal and fortified_cereal?(f, n, t, tags)))) or
           n =~ ~r/\d+ mois|energy drink|monster energy/ ->
         []
 
@@ -392,6 +393,19 @@ defmodule Dispensa.MenuEvidence do
   end
 
   def refine(roles, _, _, _, _), do: roles
+
+  # Breakfast cereals can have both tags. Require the food itself, including
+  # its cereal flours, and reject active supplement ingredients.
+  defp fortified_cereal?(f, n, t, tags) do
+    f["unit"] == "g" and has?(tags, ~w(breakfast-cereals)) and
+      t =~ ~r/^(?:proteína de arroz|proteine di riso)/u and
+      t =~ ~r/harina de maíz|farina di mais/u and t =~ ~r/harina de arroz|farina di riso/u and
+      t =~ ~r/cacao/u and t =~ ~r/gasificante|agente lievitante/u and
+      not Regex.match?(
+        ~r/polvere|polvo|integrator|suplement|cafe[ií]na|caffeina|taurin|creatin|guaran|vitamin|amino[aá]cid|bcaa/u,
+        n <> " " <> t
+      )
+  end
 
   def classify(%{"unit" => "ml", "kcal" => e}, n, t, tags) do
     cond do

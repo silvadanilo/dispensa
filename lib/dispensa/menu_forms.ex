@@ -7,9 +7,9 @@ defmodule Dispensa.MenuForms do
   alias Dispensa.Discovery.{ArchiveChoices, ArchiveRecovery, Screen}
   alias Dispensa.DynamicRecipes.Ingredients
   alias Dispensa.{Barcode, Packs}
-  alias Dispensa.Culinary.{Bakery, Drinks, Forms, Produce, Savoury}
+  alias Dispensa.Culinary.{Bakery, Drinks, Forms, Pantry, Preserves, Produce, Savoury}
 
-  @cooked ~w(bake_bread topped_pizza taco_shell squash roasted_squash dried_mushrooms pastry_dough pizza_dough pizza_base popping lasagne fresh_lasagne cannelloni udon cook_veg soffritto frittata_mix egg_mix plant_mince melting_slice gnocchi pasta fresh_pasta filled_pasta dry_grain slow_grain dry_beans patty dry_soup soak_soup flour batter soup_mix oven_potatoes breaded_vegetable oven_meal spring_rolls steamed_dumplings bake_sweet patty_mix)a
+  @cooked ~w(dry_noodles cooked_edamame bake_bread topped_pizza taco_shell squash roasted_squash dried_mushrooms pastry_dough pizza_dough pizza_base popping lasagne fresh_lasagne cannelloni udon cook_veg soffritto frittata_mix egg_mix plant_mince melting_slice gnocchi pasta fresh_pasta filled_pasta dry_grain slow_grain dry_beans patty dry_soup soak_soup flour batter soup_mix oven_potatoes breaded_vegetable oven_meal spring_rolls steamed_dumplings bake_sweet patty_mix)a
   @drained ~w(konjac olives pickled capers legume artichokes corn seasoned_vegetable)a
   @pieces ~w(taco_shell bun wrap patty bar pastry udon)a
 
@@ -61,6 +61,7 @@ defmodule Dispensa.MenuForms do
         |> Map.put("menu_form", true)
         |> Map.put("roles", Enum.map(roles, fn {r, w} -> [Atom.to_string(r), w] end))
         |> Forms.prepare(role)
+        |> Preserves.prepare(role)
         |> prepare(role)
 
       if Ingredients.sound_form?(candidate),
@@ -78,6 +79,30 @@ defmodule Dispensa.MenuForms do
         else: f
 
     cond do
+      role in [:drink, :beverage, :fruit_juice] and f["unit"] == "g" and
+          f["unit_inferred"] == true ->
+        Map.merge(f, %{
+          "estimated" => true,
+          "nutrition_note" =>
+            String.trim(
+              (f["nutrition_note"] || "") <>
+                " Stima sulla porzione pesata in grammi. Unità della tabella da verificare."
+            )
+        })
+
+      role == :cooked_edamame and f["weight_basis"] != "edible" ->
+        Map.merge(f, %{
+          "weight_basis" => "edible",
+          "pack" => nil,
+          "sale_pack" => f["sale_pack"] || f["pack"],
+          "estimated" => true,
+          "nutrition_note" =>
+            String.trim(
+              (f["nutrition_note"] || "") <>
+                " Stima sulla sola parte edibile. Resa senza baccelli da verificare."
+            )
+        })
+
       f["roles"] == [["fruit", "frutta sgocciolata"]] and f["weight_basis"] != "drained" and
           not is_number(f["drained_g"]) ->
         # The panel may cover some of the packing liquid. Keep its values,
@@ -153,10 +178,12 @@ defmodule Dispensa.MenuForms do
               "en:alcoholic-beverages" in (f["off_categories"] || []) or
               (f["name"] =~ ~r/\b(birra|vino (?:rosso|bianco)|liquore|prosecco|vodka|whisky)\b/iu and
                  not (f["name"] =~ ~r/aceto|lievito/iu)),
+          # Ambiguous OCR for gelatina warrants a label check.
           vegan:
             f["vegan"] == false or f["verdict"] in ["blocked", "review"] or
               Barcode.blocked_name?(f) or Barcode.blocked?(text) or
-              ArchiveRecovery.animal?(text),
+              ArchiveRecovery.animal?(text) or
+              Regex.match?(~r/\bgeiatina\s+alimentare\b/iu, ArchiveRecovery.without_traces(text)),
           panel:
             (text == "" and Screen.incomplete_ingredients?(f["name"])) or
               f["ingredients_checked"] == false or Screen.incomplete_ingredients?(text) or
@@ -265,12 +292,16 @@ defmodule Dispensa.MenuForms do
       panel: fn -> if usable_panel, do: Dispensa.MenuPanel.classify(f, n, tags), else: [] end,
       family: fn ->
         if usable_panel do
-          Enum.find_value([Forms, Savoury, Bakery, Produce, Drinks], [], fn classifier ->
-            case classifier.classify(f, n, t, tags) do
-              [] -> nil
-              roles -> roles
+          Enum.find_value(
+            [Forms, Savoury, Bakery, Produce, Drinks, Pantry, Preserves],
+            [],
+            fn classifier ->
+              case classifier.classify(f, n, t, tags) do
+                [] -> nil
+                roles -> roles
+              end
             end
-          end)
+          )
         else
           []
         end

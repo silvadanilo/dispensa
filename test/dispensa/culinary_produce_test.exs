@@ -85,4 +85,70 @@ defmodule Dispensa.CulinaryProduceTest do
     assert classify("ananas", "ananas, succo di ananas", %{"requires_cooking" => true}) == []
     assert classify("fave fini", "fave 100%", %{"protein" => 6}) == []
   end
+
+  test "multilingual preserves require a fruit and sweetener panel plus gel or fruit pulp" do
+    attrs = %{"kcal" => 250}
+
+    assert classify(
+             "raspberry fruit spread",
+             "cane sugar, raspberries, gelling agent: pectins",
+             attrs
+           ) == [jam: "confettura"]
+
+    assert classify(
+             "bio-bitterorangenmarmelade",
+             "rohrzucker, bitterorangen mit schale, geliermittel: pektine",
+             attrs
+           ) == [jam: "confettura"]
+
+    assert classify(
+             "confiture de châtaignes",
+             "sciroppo di manioca, purea di castagne 48%",
+             attrs
+           ) == [jam: "confettura"]
+
+    assert classify("biscuit alla marmellata", "sugar, oranges, pectin, flour", attrs) == []
+    assert classify("marmelade", "sucre, gélifiant: pectine, vinaigre", attrs) == []
+  end
+
+  test "pure fruit pouches allow minute lemon juice and vitamins" do
+    assert classify("spremi e gusta", "pera (99,9%), vitamina c, succo di limone concentrato") ==
+             [puree: "frutta frullata"]
+
+    assert classify("pera banana", "pera 80%, banana 20%", %{}, ["it:purea-di-frutta"]) == [
+             puree: "frutta frullata"
+           ]
+
+    assert classify("frullato da bere", "acqua, pera, succo di pera") == []
+    assert classify("polpa di pesca concentrata", "pesche biologiche") == []
+  end
+
+  test "whole dates and ready-to-serve coconut preserve their forms" do
+    assert classify("organic pitted dates", "organic pitted deglet noor dates", %{"kcal" => 300}) ==
+             [dried_fruit: "datteri"]
+
+    assert classify("cocco tagliato", "cocco", %{"kcal" => 360, "fat" => 33, "protein" => 3}) == [
+             nuts: "cocco fresco"
+           ]
+
+    assert classify("cocco", "cocco", %{"kcal" => 360, "fat" => 33, "protein" => 3}) == []
+  end
+
+  test "nuts and seeds require intact food and respect roast or salt evidence" do
+    attrs = %{"kcal" => 580, "protein" => 15, "fat" => 40}
+
+    assert classify(
+             "mix benessere",
+             "low salt content - peanuts, almonds, cranberries, goji berries",
+             attrs
+           ) == [trail_mix: "mix di frutta secca"]
+
+    assert classify("mix benessere", "mandorle, mirtilli, cioccolato", attrs) == []
+
+    assert classify(
+             "organic sprouted sunflower seeds",
+             "organic sprouted sunflower seeds, sea salt",
+             attrs
+           ) == [savory_seeds: "semi di girasole"]
+  end
 end

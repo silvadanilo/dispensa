@@ -6,6 +6,9 @@ defmodule Dispensa.Discovery.ArchiveRefusals do
   """
 
   @cards %{
+    # 26/12/2026: Greek panel conflicts with the SpesaVeg verdict.
+    "4056489884880" =>
+      "OFF riporta latte scremato in polvere e collagene. Verificare la confezione italiana",
     # December 26: the official retailer ingredients explicitly identify fish
     # or crustaceans; the OFF name and text identify tripe.
     "80475941" => "trippa di origine animale",

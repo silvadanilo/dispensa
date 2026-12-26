@@ -13,14 +13,21 @@ defmodule Dispensa.DynamicRecipes.Remainders do
 
   def choices({ready, partial}, role, minimum, context) do
     if role in @roles and minimum >= 2 * @min_part and partial != [] do
+      # Two plant drinks can use the same label while one is weighed in
+      # grams and the other measured in millilitres. Never sum unlike units.
+      key = fn {food, label} -> {label, food["unit"]} end
+
       # Don't split a serving that can come from one pack unless the
       # user explicitly asked to finish a smaller one.
       complete =
-        for {f, label} <- ready, context.ratings[f["id"]] != 2, into: MapSet.new(), do: label
+        for {f, _} = option <- ready,
+            context.ratings[f["id"]] != 2,
+            into: MapSet.new(),
+            do: key.(option)
 
       pairs =
-        for {label, group} <- Enum.group_by(partial, &elem(&1, 1)),
-            pair = pick(group, label, complete, ready, minimum, context),
+        for {key, group} <- Enum.group_by(partial, key),
+            pair = pick(group, key, complete, ready, minimum, context),
             do: pair
 
       ready ++ pairs
@@ -29,14 +36,15 @@ defmodule Dispensa.DynamicRecipes.Remainders do
     end
   end
 
-  defp pick(group, label, complete, ready, minimum, c) do
+  defp pick(group, {label, unit} = key, complete, ready, minimum, c) do
     required = Enum.any?(group, fn {f, _} -> f["id"] == c.use_food end)
 
-    if required or not MapSet.member?(complete, label) do
+    if required or not MapSet.member?(complete, key) do
       options = if required, do: group ++ ready, else: group
 
       ranked =
         for {f, ^label} <- options,
+            f["unit"] == unit,
             qty(c.stock, f["id"]) >= @min_part,
             not Regex.match?(@seasoned, f["ingredients"]),
             do: f

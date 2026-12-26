@@ -273,8 +273,23 @@ defmodule Dispensa.PantryTest do
           text = Enum.join([meal["name"] | meal["steps"]], " ")
           refute text =~ ~r/\bnil\b|  | ,|\. \./
 
-          if !stock["olio"] and not Keyword.has_key?(t.roles, :cold_oil),
-            do: refute(text =~ ~r/\bolio\b/iu)
+          if !stock["olio"] and not Keyword.has_key?(t.roles, :cold_oil) do
+            extra =
+              cond do
+                Keyword.has_key?(t.roles, :oil_preserve) ->
+                  assert text =~ "l’olio della porzione"
+                  String.replace(text, ["l’olio della porzione", "distribuire l’olio"], "")
+
+                Keyword.has_key?(t.roles, :hot_relish) ->
+                  assert text =~ "il suo olio"
+                  String.replace(text, "il suo olio", "")
+
+                true ->
+                  text
+              end
+
+            refute extra =~ ~r/\bolio\b/iu
+          end
 
           if !stock["limone"], do: refute(text =~ ~r/\blimone\b/iu)
           if !stock["soffritto"], do: refute(text =~ ~r/\bsoffritto\b/iu)

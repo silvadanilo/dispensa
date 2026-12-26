@@ -284,6 +284,13 @@ defmodule VerifyOff do
     capers: {2, 20},
     salt: {0.5, 2},
     spice: {0.5, 3},
+    saffron: {0.1, 0.1},
+    oil_preserve: {15, 50},
+    drained_preserve: {15, 50},
+    hot_relish: {2, 8},
+    cooked_edamame: {65, 150},
+    dry_noodles: {50, 115},
+    dressed_salad: {50, 180},
     stock_cube: {1, 6},
     tomato_paste: {5, 40},
     olives: {8, 55},
@@ -347,6 +354,14 @@ defmodule VerifyOff do
     role = Bands.info(f).role
     {low, high} = Map.get(@bounds, role, {1, 650})
     size = if f["whole_pieces"] == true or role == :rice_paper, do: Dispensa.Packs.piece(f)
+
+    {low, high} =
+      if role == :dressed_salad do
+        if f["fat"] >= 20, do: {50, 100}, else: {90, 180}
+      else
+        {low, high}
+      end
+
     q >= low and q <= high and (!size or abs(q - round(q / size) * size) <= 0.5)
   end
 

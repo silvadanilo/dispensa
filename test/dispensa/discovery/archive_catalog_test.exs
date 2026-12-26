@@ -1219,7 +1219,12 @@ defmodule Dispensa.Discovery.ArchiveCatalogTest do
     assert pineapple["estimated"]
     assert is_nil(pineapple["pack"])
     assert pineapple["sale_pack"] == 825
-    refute Bands.info(foods["off-8003170086203"]).eligible
+    pear = foods["off-8003170086203"]
+    assert %{eligible: true, role: :fruit_juice} = info = Bands.info(pear)
+    refute Keyword.has_key?(info.roles, :fresh_fruit)
+    assert pear["unit"] == "g"
+    assert pear["estimated"]
+    refute pear["pack"]
   end
 
   test "Gias and Vemondo can actually be requested, with cooking, stock, votes and exclusions respected" do

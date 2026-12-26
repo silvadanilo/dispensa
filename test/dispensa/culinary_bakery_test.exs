@@ -100,6 +100,83 @@ defmodule Dispensa.CulinaryBakeryTest do
            ) == []
   end
 
+  test "a sweet coating or gift package must agree with the candy panel" do
+    assert classify(
+             "Borsetta",
+             "Zucchero, sciroppo di glucosio, polpa di frutta, gelificante: pectine",
+             [],
+             %{"kcal" => 365, "carbs" => 90, "protein" => 0.1, "fat" => 0.1}
+           ) == [candy: "caramelle"]
+
+    assert classify("Jelly beans", "Zucchero, amido di mais, gelatina", [], %{
+             "kcal" => 365,
+             "carbs" => 90,
+             "protein" => 0.1,
+             "fat" => 0.1
+           }) == []
+
+    assert classify("Jelly beans", "Zucchero, sciroppo di glucosio, amido, aromi", [], %{
+             "kcal" => 365,
+             "carbs" => 90,
+             "protein" => 0.1,
+             "fat" => 0.1
+           }) == [candy: "caramelle"]
+  end
+
+  test "surface ethanol packaging treatment is compatible with a ready bread" do
+    attrs = %{"kcal" => 250, "fat" => 3, "carbs" => 47}
+
+    panel =
+      "Pane di tipo O, farina di grano tenero, acqua, lievito, olio, sale. Trattato con alcool etilico."
+
+    assert classify("American sandwich integrale", panel, [], attrs) == [
+             bread: "pane da sandwich"
+           ]
+
+    assert classify("American sandwich integrale", panel <> " Liquore.", [], attrs) == []
+  end
+
+  test "bran sticks are breakfast cereal without relying on a logo" do
+    assert classify("Bran sticks", "Crusca di frumento, zucchero, farina, malto", [], %{
+             "kcal" => 328,
+             "fat" => 5,
+             "carbs" => 41
+           }) == [cereal: "cereali alla crusca"]
+
+    assert classify("Crusca di frumento", "Crusca di frumento, zucchero", [], %{
+             "kcal" => 328,
+             "fat" => 5,
+             "carbs" => 41
+           }) == []
+  end
+
+  test "multilingual ready cereal wafers and rolls need matching ingredients" do
+    attrs = %{"kcal" => 362, "fat" => 3, "carbs" => 69}
+
+    assert classify("Roggenwaffel", "Segale integrale 99%, sale marino", [], attrs) == [
+             cakes: "gallette di cereali"
+           ]
+
+    assert classify("Roggenwaffel", "Farina di grano, zucchero", [], attrs) == []
+    attrs = %{"kcal" => 306, "fat" => 6, "carbs" => 51}
+
+    assert classify("Hot Dog weizenbrötchen", "Weizenmehl, Zucker, Hefe, Salz", [], attrs) == [
+             bread: "panino morbido"
+           ]
+
+    assert classify("Hot Dog weizenbrötchen", "Proteine di piselli, acqua, sale", [], attrs) == []
+  end
+
+  test "a candy denomination in ingredients establishes the format without a clear name" do
+    attrs = %{"kcal" => 359, "carbs" => 83, "protein" => 2, "fat" => 1.5}
+
+    panel =
+      "Caramelle morbide assortite alla frutta, Ingredienti: zucchero, sciroppo di glucosio, farina di frumento"
+
+    assert classify("Marca", panel, [], attrs) == [candy: "caramelle"]
+    assert classify("Marca", panel <> ", geiatina alimentare", [], attrs) == []
+  end
+
   test "distinguishes baked sweets from uncooked pastry" do
     panel = "Farina di frumento, olio di girasole, zucchero"
     assert classify("Palmine", panel, ["en:confectioneries"]) == [cookies: "ventagli di sfoglia"]

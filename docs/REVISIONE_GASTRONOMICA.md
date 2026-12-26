@@ -19,9 +19,52 @@ Nel [CSV](catalogo-da-rivedere.csv) la colonna E contiene i controlli falliti, c
 | `unsound` | La scheda non supera il controllo finale sulla forma |
 | `existing`, `classified` | Un percorso di classificazione è terminato. Restano da verificare idoneità effettiva e pasto |
 
+## Terza revisione del 26 dicembre 2026
+
+Il confronto parte da `5d74dd9`. Dei 2.119 esclusi, **199 hanno ora un pasto verificato** (9,39%). Una scheda già esclusa è stata ritirata. Nessun prodotto precedentemente utilizzabile ha perso il pasto.
+
+| Perimetro | Schede prima | Schede dopo | Con pasto prima | Con pasto dopo | Recuperate |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Lotto OFF valutato | 4.839 | 4.839 | 4.613 | 4.644 | 31 |
+| Altri prodotti, inclusi quelli di Carrefour | 16.232 | 16.231 | 14.339 | 14.507 | 168 |
+| Catalogo completo | 21.071 | 21.070 | 18.952 | 19.151 | 199 |
+| Sottoinsieme con supermercato | 8.382 | 8.381 | 8.139 | 8.162 | 23 |
+
+La causa precedente era una forma sconosciuta in 193 casi, evidenza insufficiente in 5 e formato in uno. Ben 141 schede avevano un riferimento simile senza conflitti segnalati, 29 avevano un conflitto da risolvere e 29 erano fuori dalla lista di priorità. La somiglianza orienta la ricerca. Per abilitare una forma si verificano anche descrizione, composizione, categoria, stato di cottura e formato in base all’uso. Le 199 schede coprono 54 ruoli principali e 79 hanno un’indicazione di stima.
+
+### Porzioni e preparazioni
+
+Le [regole per le conserve](../lib/dispensa/culinary/preserves.ex) e [per i prodotti da dispensa](../lib/dispensa/culinary/pantry.ex) alimentano sette [preparazioni](../lib/dispensa/dynamic_recipes/preparations.ex). Dosi di partenza per una persona, prima dell’adattamento della porzione del pasto.
+
+| Forma | Dose | Uso |
+| --- | ---: | --- |
+| Zafferano in polvere | 0,1 g fissi | Riso con soffritto e legumi. Anche le scorte mantengono i decimali |
+| Noodles secchi | 85 g | Cuocere secondo la confezione, poi saltare con tofu e carote |
+| Edamame in baccello | 110 g edibili | Riso con tofu e carote. Scartare i baccelli, tenere separato il peso di vendita |
+| Insalata condita | 75 o 130 g | Tofu alla piastra e crostini, con porzione ridotta nelle varianti più energetiche |
+| Sott’oli | 30 g con il condimento | Crostoni con crema di legumi e l’olio della porzione |
+| Conserve sgocciolate | 30 g al netto del liquido | Crostoni con crema di legumi e olio pesato a parte |
+| Condimento piccante sott’olio | 4 g | Legumi al pomodoro con pane tostato |
+
+Le bevande con unità incerta usano grammi e riportano una stima. I residui in grammi e in millilitri non si sommano. Altre estensioni coprono confetture, spezie, farine, prodotti da forno, snack, yogurt, alternative vegetali al formaggio e formati di pasta anche con denominazioni straniere.
+
+Per le patate surgelate abbiamo confrontato le indicazioni di [Patasnella Ultraveloci](https://www.pizzoli.it/site/it/prodotti-dettaglio/id-625-prod-ultraveloci.html), [We Love Extrafini](https://www.pizzoli.it/site/it/prodotti-dettaglio/id-40-prod-we%2Blove%2Bextrafini.html) e [Potato Petals](https://www.mccain.it/p/potato-petals/). La classificazione per famiglia richiede una preparazione compatibile. Le [Fiammifero professional da 2 kg](https://www.carrefour.it/p/pizzoli-professional-fiammifero-surgelate-2-kg/8002411102153.html) restano escluse dalla ricetta al forno perché la scheda indica la friggitrice a olio.
+
+La lista greca della [barretta 4056489884880 su OFF](https://it.openfoodfacts.org/product/4056489884880) nell’archivio locale riporta latte scremato in polvere e collagene fra gli ingredienti. Il [rifiuto documentato](../lib/dispensa/discovery/archive_refusals.ex) richiede di verificare la confezione italiana prima di riconsiderare la scheda positiva su SpesaVeg. Le possibili tracce rimangono distinte dagli ingredienti. La lettura OCR incerta «geiatina alimentare» richiede una verifica e blocca il menù automatico.
+
+### Verifiche e prossime priorità
+
+La verifica incrementale ha ricontrollato idoneità, quantità, componenti e totali di 18.661 prove conservate. Sono state generate di nuovo 490 prove positive, inclusi tutti i recuperi. Le 71 prove con un solo supermercato abilitato sono riuscite, comprese le 23 nuove, i dieci esempi iniziali e nove soffritti. In 12 prove con scorte esatte abbiamo controllato la lista della spesa vuota, il consumo e il ripristino delle dosi e il blocco con voto negativo.
+
+Le 16 settimane simulate con quattro semi per scenario hanno prodotto 448 pasti e 13–14 piatti diversi fra i 14 pranzi e cene. Le prove coprono Esselunga e Tigros a 2.450 e 2.100 kcal, solo Lidl a 2.450 kcal e il limite di 15 minuti per pasto a 2.450 kcal. Scostamento calorico settimanale fra 0,2% e 1,2%, massimo giornaliero 5,8%. Nel giorno più debole le proteine raggiungono l’85% dell’obiettivo. La copertura gastronomica è distinta dalla frequenza di selezione e dalla qualità nutrizionale della settimana.
+
+Restano 1.919 schede, 219 con supermercato. Per prima causa si contano 1.523 forme sconosciute, 213 casi di alcol, 57 liste ingredienti, 50 problemi nutrizionali, 27 evidenze insufficienti, 26 controlli vegani, 17 formati, 3 blocchi manuali, 2 conferme e un controllo finale sulla forma. I problemi nutrizionali diventano 109 includendo le sovrapposizioni.
+
+La nuova lista di priorità contiene 662 confronti, di cui 580 senza conflitti rilevati e 77 di questi con supermercato. Su 396 prodotti tenuti fuori dall’indice di confronto, il primo suggerimento compatibile coincide con un ruolo noto in 304 casi e uno dei primi tre in 323. Il metodo può suggerire le patate da forno anche per le Fiammifero, esempio del perché serva la verifica della cottura.
+
 ## Seconda revisione del 26 dicembre 2026
 
-Il confronto parte da \`0a1da9d\` e comprende i cambiamenti di \`origin/master\` alla revisione \`e6f3216\`. Le schede sono le stesse. Abbiamo usato il confronto con prodotti simili per selezionare le famiglie da rivedere, verificando poi le evidenze di ciascuna forma.
+Il confronto parte da `0a1da9d` e comprende i cambiamenti di `origin/master` alla revisione `e6f3216`. Le schede sono le stesse. Abbiamo usato il confronto con prodotti simili per selezionare le famiglie da rivedere, verificando poi le evidenze di ciascuna forma.
 
 | Schede | Totale | Con pasto prima | Con pasto dopo | Recuperate |
 | --- | ---: | ---: | ---: | ---: |
@@ -79,7 +122,7 @@ mix run --no-start scripts/culinary_review.exs tmp/controllo --meals tmp/control
 mix run --no-start scripts/menu_report.exs tmp/prima.jsonl tmp/controllo/pasti.jsonl tmp/controllo/confronto
 ```
 
-Per il confronto conservare come `tmp/prima.jsonl` la precedente verifica completa. Il report arresta il confronto in caso di regressioni prive di motivazione documentata. Senza `--meals` la revisione dichiara i pasti non provati. Con `--meals` controlla copertura, univocità, codice, ruolo e idoneità delle prove. Usare sempre risultati relativi alla stessa versione delle ricette e delle schede.
+Per il confronto conservare come `tmp/prima.jsonl` la precedente verifica completa. Il file `confronto-pasti-recuperati.csv` contiene una riga per recupero, con ingredienti, quantità, stime, istruzioni e totali del pasto. I minuti impegnati sono il tempo prudenziale usato dal pianificatore (`Times.needed/1`), che può includere attese. Il report arresta il confronto in caso di regressioni prive di motivazione documentata. Senza `--meals` la revisione dichiara i pasti non provati. Con `--meals` controlla copertura, univocità, codice, ruolo e idoneità delle prove. Usare sempre risultati relativi alla stessa versione delle ricette e delle schede.
 
 Per una verifica mirata dopo un'importazione si può usare l'elenco prodotto dall'importatore. Il test vincolato sceglie la prima insegna nota per ogni prodotto con almeno un supermercato.
 

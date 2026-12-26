@@ -9,6 +9,52 @@ defmodule CulinaryCSV do
 
   def line(values), do: [Enum.map_join(values, ";", &escaped/1), "\n"]
 
+  @doc "One generated meal per public product, including basis, quantities and instructions."
+  def meals(trials, foods) do
+    header =
+      line(
+        ~w(id ean prodotto ruolo negozio_vincolante occasione piatto dose unita base_peso confezione_utilizzabile confezione_vendita stima note minuti_impegnati minuti_totali ingredienti_e_dosi istruzioni kcal_pasto proteine_g_pasto)
+      )
+
+    rows =
+      for %{"id" => id, "dish" => dish} = trial <- trials, is_map(dish) do
+        food = Map.fetch!(foods, id)
+
+        ingredients =
+          dish["items"]
+          |> Enum.sort()
+          |> Enum.map_join(" | ", fn {item, amount} ->
+            f = Map.fetch!(foods, item)
+            "#{f["name"]} (#{amount} #{Dispensa.Packs.weight_unit(f)})"
+          end)
+
+        line([
+          id,
+          food["barcode"],
+          food["name"],
+          trial["role"],
+          trial["strict_store"],
+          dish["slot"],
+          dish["name"],
+          Map.fetch!(dish["items"], id),
+          food["unit"],
+          food["weight_basis"],
+          food["pack"],
+          food["sale_pack"] || food["pack"],
+          food["estimated"],
+          food["nutrition_note"],
+          dish["active"],
+          dish["minutes"],
+          ingredients,
+          Enum.join(dish["steps"], " "),
+          dish["kcal"],
+          dish["protein"]
+        ])
+      end
+
+    ["\uFEFF", header, rows]
+  end
+
   def priorities(review, foods, meals) do
     rows =
       review

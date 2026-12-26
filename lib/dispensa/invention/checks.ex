@@ -176,6 +176,15 @@ defmodule Dispensa.Invention.Checks do
       food["roles"] == [["candy", "caramelle senza zucchero"]] ->
         %{massimo: 8}
 
+      info.role == :saffron ->
+        %{massimo: 0.1}
+
+      info.role == :hot_relish ->
+        %{massimo: 8}
+
+      info.role in [:oil_preserve, :drained_preserve] ->
+        %{massimo: 50}
+
       info.role == :sweetener_blend ->
         %{massimo: 5}
 
