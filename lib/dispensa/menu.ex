@@ -276,7 +276,7 @@ defmodule Dispensa.Menu do
     opts = Map.merge(@defaults, Map.reject(Map.new(opts), fn {_, v} -> is_nil(v) end))
     opts = %{opts | month: opts.month || Date.utc_today().month}
     all = Map.new(recipes, &{&1["id"], &1})
-    info = Bands.index(foods)
+    info = opts[:food_index] || Bands.index(foods)
     taste = opts.taste || Taste.none()
     table = learn(opts.pairings || Pairings.table(%{}), opts.recipe_ratings, all, info)
 
@@ -712,7 +712,7 @@ defmodule Dispensa.Menu do
             hd(places_list).role not in opts.unusable,
             as <- places_list,
             option = piece(ctx, id, f, as),
-            option.sizes != {},
+            option.sizes != [],
             do: option
       else
         for {id, f} <- ctx.foods,
@@ -726,7 +726,7 @@ defmodule Dispensa.Menu do
             i.role not in opts.unusable,
             as <- places(i),
             option = piece(ctx, id, f, as),
-            option.sizes != {},
+            option.sizes != [],
             do: option
       end
 
@@ -769,7 +769,12 @@ defmodule Dispensa.Menu do
 
       kept =
         Enum.uniq(kept ++ retained)
-        |> Enum.map(&Map.put(&1, :alternative, &1.id not in first))
+        |> Enum.map(fn o ->
+          # Only retained packs need a nutrient vector for each portion.
+          nutrients = per_unit(ctx.foods[o.id], ctx.info[o.id])
+          sizes = List.to_tuple(for q <- o.sizes, do: {q, times(nutrients, q)})
+          Map.put(%{o | sizes: sizes}, :alternative, o.id not in first)
+        end)
 
       Map.update(acc, band, kept, &(kept ++ &1))
     end)
@@ -875,7 +880,6 @@ defmodule Dispensa.Menu do
     sizes = Enum.filter(sizes, &within?(ctx, %{id => &1}))
     vote = vote(ctx.opts, id)
     home = stock > 0
-    nutrients = per_unit(f, i)
     food_shop = shop(f, ctx.preferred)
     priority = {not home, -(vote || 3), match?({:out, _}, food_shop)}
     timing = Plates.timing(f, i)
@@ -895,7 +899,7 @@ defmodule Dispensa.Menu do
       hands: Plates.hands([timing]),
       taste: Plates.taste(i.role),
       cuisine: Plates.cuisine(i.role),
-      sizes: List.to_tuple(for q <- sizes, do: {q, times(nutrients, q)}),
+      sizes: sizes,
       gluten: f["gluten"] == true,
       keep: home or vote in [4, 5],
       rank:

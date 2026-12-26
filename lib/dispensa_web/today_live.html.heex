@@ -84,7 +84,7 @@
 
     <div :if={@current.state == :planned} class="bands" id={"piatto-#{@date}-#{@current.slot}"}>
       <section
-        :for={piece <- bands(assigns)}
+        :for={piece <- @bands}
         class="band on-band"
         data-band={piece.info.band}
         aria-label={Bands.one(piece.info)}

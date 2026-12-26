@@ -22,6 +22,7 @@ defmodule DispensaWeb.TodayLive do
     Invention,
     Kitchen,
     Offers,
+    Pairings,
     Pieces,
     Planner,
     Plates,
@@ -235,6 +236,9 @@ defmodule DispensaWeb.TodayLive do
       tried: TrialParts.known(a, current)
     )
     |> tracks()
+    |> then(fn s ->
+      assign(s, bands: if(current && current.state == :planned, do: bands(s.assigns), else: []))
+    end)
     |> look()
   end
 
@@ -281,52 +285,77 @@ defmodule DispensaWeb.TodayLive do
     a = socket.assigns
     ids = Enum.map(current.pieces, & &1.id)
     stock = (a.home or a.body["stores"]["strict"] == true) and a.pantry
-    choices = Map.take(a.body, ~w(ratings recipe_ratings stores foods plan rules))
-    rules = :erlang.phash2({choices, current.time, a.home, stock})
-    same = {a.date, current.slot, rules, a.base_foods}
+    choices = Map.take(a.body, ~w(ratings recipe_ratings stores foods plan rules tools))
 
-    if a.tracks[:for] == same and a.tracks[:ids] == ids do
-      socket
-    else
-      # The static response shows the actual portion. Sliding only becomes
-      # interactive once the connected LiveView has built the alternatives.
-      kitchen = if connected?(socket), do: kitchen(a, current)
-      turn = if a.tracks[:for] == same, do: a.tracks.turn + 1, else: 0
-      last = if turn > 0, do: a.tracks.lists, else: %{}
+    same =
+      {a.date, current.slot, choices, current.time, a.home, stock, a.foods, Pairings.learned()}
 
-      lists =
-        for id <- ids, into: %{} do
-          if kitchen do
-            {name, known} = last[id] || {"#{id}-#{turn}", brands(a, current, id)}
-            {id, {name, Pieces.choices(kitchen, current.items, id, known)}}
-          else
-            {id, {"#{id}-0", [id]}}
-          end
-        end
+    cond do
+      a.tracks[:for] == same and a.tracks[:ids] == ids ->
+        socket
 
-      assign(socket, tracks: %{for: same, ids: ids, lists: lists, turn: turn})
+      not connected?(socket) ->
+        lists = Map.new(ids, fn id -> {id, {"#{id}-0", [id]}} end)
+        assign(socket, tracks: %{for: same, ids: ids, lists: lists, turn: 0})
+
+      true ->
+        turn = if a.tracks[:for] == same, do: a.tracks.turn + 1, else: 0
+        last = if turn > 0, do: a.tracks.lists, else: %{}
+        {socket, lists} = track_lists(socket, current, ids, turn, last)
+        assign(socket, tracks: %{for: same, ids: ids, lists: lists, turn: turn})
     end
   end
 
   defp tracks(socket), do: assign(socket, tracks: %{})
 
-  # In a dish of the book of ideas the other brands come first: they keep the
-  # name and the steps. Nil when there is none, and for every other dish.
-  defp brands(a, current, id) do
-    limit = Times.limit(current.time)
-    opts = %{stock: a.pantry, home: a.home, month: a.date.month, minutes: limit}
+  # Only reuse the initial order on a return to a meal. A swipe needs to
+  # preserve its own order and recheck all the other pieces against the new one.
+  defp track_lists(socket, current, ids, turn, last) do
+    a = socket.assigns
+    scope = {a.date, a.today, a.doc.version, a.foods, a.home, Pairings.learned()}
 
-    case Ideas.alternatives(current.recipe, current.items, id, a.body, a.foods, opts) do
-      [] -> nil
-      ids -> [id | ids]
+    cached =
+      case socket.private[:meal_tracks] do
+        {^scope, slots} -> slots
+        _ -> %{}
+      end
+
+    if turn == 0 and is_map_key(cached, current.slot) do
+      {socket, cached[current.slot]}
+    else
+      kitchen = a |> kitchen(current) |> Pieces.prepare_tracks()
+      fresh = ids -- Map.keys(last)
+      brands = brands(a, current, fresh, kitchen.avoid)
+
+      lists =
+        for id <- ids, into: %{} do
+          {name, known} = last[id] || {"#{id}-#{turn}", brands[id]}
+          {id, {name, Pieces.choices(kitchen, current.items, id, known)}}
+        end
+
+      slots = if turn == 0, do: Map.put(cached, current.slot, lists), else: cached
+      {put_private(socket, :meal_tracks, {scope, slots}), lists}
     end
+  end
+
+  # Other brands come first when they preserve the steps of an idea.
+  defp brands(a, current, ids, avoid) do
+    opts = %{
+      stock: a.pantry,
+      home: a.home,
+      month: a.date.month,
+      minutes: Times.limit(current.time),
+      avoid_ids: avoid
+    }
+
+    Ideas.alternative_lists(current.recipe, current.items, ids, a.body, a.foods, opts)
   end
 
   defp kitchen(a, meal) do
     needed =
       a |> Board.basket() |> Map.fetch!(:rows) |> Enum.map(& &1.id) |> MapSet.new()
 
-    Pieces.prepare(%{
+    %{
       body: on_that_day(a),
       foods: a.foods,
       home: a.home,
@@ -335,11 +364,10 @@ defmodule DispensaWeb.TodayLive do
       month: a.date.month,
       place: {a.date, meal.slot},
       recipe: meal.recipe
-    })
+    }
   end
 
-  @doc "The bands of the current dish, each with the products that can be slid in."
-  def bands(a) do
+  defp bands(a) do
     for piece <- a.current.pieces do
       {name, ids} = a.tracks.lists[piece.id]
 

@@ -173,6 +173,21 @@ defmodule Dispensa.Ideas do
     end
   end
 
+  @doc "Alternative brands for a meal, sharing the same kitchen family index."
+  def alternative_lists(recipe, items, ids, body, foods, opts) do
+    if ids != [] and idea?(recipe) do
+      opts = Map.put(opts, :families, families(foods))
+
+      for id <- ids,
+          choices = alternatives(recipe, items, id, body, foods, opts),
+          choices != [],
+          into: %{},
+          do: {id, [id | choices]}
+    else
+      %{}
+    end
+  end
+
   @doc """
   The other products that keep the idea when they take the place of `id`: first
   one of each vegetable that can stand there, then the other brands. One with a
@@ -271,23 +286,23 @@ defmodule Dispensa.Ideas do
       home: home,
       month: opts[:month],
       seed: opts[:seed],
-      families: families(foods)
+      families: opts[:families] || families(foods, opts[:food_index])
     }
   end
 
   # The bundled catalogue is read once. A kitchen adds few products to it.
-  defp families(foods) do
+  defp families(foods, index \\ nil) do
     {base, table} = Kitchen.catalog_index({__MODULE__, :families}, &group/1)
 
     # In a pantry `foods` is a small part of the catalogue, or a changed one.
-    if foods === base, do: table, else: group(foods)
+    if foods === base, do: table, else: group(foods, index)
   end
 
-  defp group(foods) do
-    index = Bands.index(foods)
+  defp group(foods, index \\ nil) do
+    index = index || Bands.index(foods)
     ideas = all() ++ Map.values(Schemes.all())
     ids = for idea <- ideas, i <- idea["items"], c <- choices(i), uniq: true, do: c["id"]
-    kinds = ids |> Enum.map(&kind/1) |> Enum.uniq()
+    kinds = MapSet.new(ids, &kind/1)
 
     for {id, food} <- foods,
         info = index[id],
@@ -377,9 +392,13 @@ defmodule Dispensa.Ideas do
     do: get_in(kitchen, [:shelf, Map.delete(choice, "slot")]) || offered(choice, kitchen)
 
   defp offered(choice, kitchen) do
-    for {id, info} <- kitchen.families[kind(choice["id"])] || [],
+    model = Bands.info(Kitchen.catalog("catalog")[choice["id"]])
+    roles = choice["roles"] || [to_string(model.role)]
+    like = if choice["like"], do: Regex.compile!(choice["like"])
+
+    for {id, info} <- kitchen.families[model.family] || [],
         food = Map.fetch!(kitchen.foods, id),
-        fits?(choice, food, info),
+        fits?(choice, food, info, model, roles, like),
         kitchen.ratings[id] != 1,
         id not in kitchen.avoid do
       %{
@@ -401,11 +420,15 @@ defmodule Dispensa.Ideas do
     book = Kitchen.catalog("catalog")[wanted["id"]]
     model = Bands.info(book)
 
+    roles = wanted["roles"] || [to_string(model.role)]
+    like = if wanted["like"], do: Regex.compile!(wanted["like"])
+    fits?(wanted, food, info, model, roles, like)
+  end
+
+  defp fits?(wanted, food, info, model, roles, like) do
     food["id"] == wanted["id"] or
-      (info.family == model.family and
-         to_string(info.role) in (wanted["roles"] || [to_string(model.role)]) and
-         (is_nil(wanted["like"]) or
-            Regex.match?(Regex.compile!(wanted["like"]), Finder.plain(food["name"]))))
+      (info.family == model.family and to_string(info.role) in roles and
+         (is_nil(like) or Regex.match?(like, Finder.plain(food["name"]))))
   end
 
   # What is at home, then the shops, the votes, the product of the book.

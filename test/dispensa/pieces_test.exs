@@ -19,6 +19,31 @@ defmodule Dispensa.PiecesTest do
         do: {id, other}
   end
 
+  test "grouped choices preserve order, servings and filters on changed and personal cards", %{
+    kitchen: kitchen
+  } do
+    foods =
+      kitchen.foods
+      |> Map.put(
+        "personal-test",
+        Map.put(kitchen.foods["tempeh"], "id", "personal-test") |> Map.put("manual_only", true)
+      )
+      |> put_in(["tempeh", "vegan"], false)
+
+    kitchen = %{kitchen | foods: foods}
+    grouped = Pieces.prepare_tracks(kitchen)
+    plain = Pieces.prepare(kitchen)
+    items = Kitchens.plate("lunch")
+
+    for id <- Map.keys(items) do
+      choices = Pieces.choices(grouped, items, id)
+      assert choices == Pieces.choices(plain, items, id)
+      assert Pieces.alternatives(grouped, items, id) == Pieces.alternatives(plain, items, id)
+      refute "tempeh" in choices
+      refute "personal-test" in choices
+    end
+  end
+
   test "changing a piece checks again the choices of the others", %{kitchen: kitchen} do
     items = %{"tofu-affumicato" => 180, "broccoli" => 200, "riso" => 80}
     rest = &Map.delete(&1, "riso")

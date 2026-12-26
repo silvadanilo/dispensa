@@ -20,6 +20,8 @@ La conversazione è salvata nella tua cucina, così la riprendi quando cambia qu
 
 ## Come nasce la settimana
 
+Se più schede chiedono contemporaneamente la stessa settimana, [MenuRuns](lib/dispensa/menu_runs.ex) condivide il calcolo automatico in corso sullo stesso nodo solo per la stessa cucina, versione e dati di partenza. Ogni scheda verifica ancora la versione al salvataggio. Se la prima si chiude durante il calcolo, un’altra può riprenderlo da capo. Al termine il coordinatore non conserva il menù.
+
 Il motore [Menu](lib/dispensa/menu.ex) non sceglie 28 piatti separati: cerca poche confezioni che si combinano in tanti piatti diversi.
 
 - **Pranzi e cene** possono essere piatti a pezzi, ricette del [ricettario](priv/recipes.json) o preparazioni come la pastina con legumi e la pasta con broccoli e crema vegetale. Per colazioni e spuntini ci sono [35 combinazioni](lib/dispensa/breakfasts.ex) oltre alle ricette. Per esempio, pane con avocado e pomodori, purea di frutta e noci, friselle con pomodoro e hummus.
@@ -520,7 +522,9 @@ I JSON restano la fonte versionata. Durante `mix release`, dopo l’assemblaggio
 
 Gli indici delle ricette e delle idee conservano gli identificativi e recuperano le schede dal catalogo condiviso. I piatti per funzione conservano i dati per scegliere il prodotto e la dose. Le cache delle scoperte registrano solo le schede aggiunte o modificate rispetto ai prodotti inclusi. A ogni aggiornamento si riparte dai prodotti della release, così un’associazione a un negozio ritirata dalla fonte non resta nella cache. Gli arricchimenti personali si applicano solo nella cucina dell’utente.
 
-In **Oggi** la prima risposta mostra il pasto e le porzioni. Le alternative per lo scorrimento arrivano alla connessione della LiveView. In **Prodotti** la [ricerca](lib/dispensa/finder_index.ex) restringe i candidati usando coppie di byte del testo normalizzato e controlla poi parole, plurali e codici. Include le schede modificate nella singola cucina. Mantiene il totale esatto e mostra 30 risultati alla volta. Le notifiche di aggiornamento a catalogo invariato evitano di ricalcolare le pagine che dipendono solo dai prodotti.
+In **Oggi** la prima risposta mostra il pasto e le porzioni. Le alternative per lo scorrimento arrivano alla connessione della LiveView. [Pieces](lib/dispensa/pieces.ex) raggruppa una volta i prodotti per fascia e ruolo e calcola le porzioni solo per le proposte selezionate. Tornando a un pasto nella stessa giornata, la pagina riusa le liste iniziali finché restano invariati la versione della cucina, il catalogo, gli abbinamenti e il filtro delle scorte. Le liste restano nella singola LiveView. Dopo una sostituzione si ricontrollano le compatibilità con gli altri ingredienti.
+
+In **Prodotti** la [ricerca](lib/dispensa/finder_index.ex) restringe i candidati usando coppie di byte del testo normalizzato e controlla poi parole, plurali e codici. Include le schede modificate nella singola cucina. Mantiene il totale esatto e mostra 30 risultati alla volta. Le notifiche di aggiornamento a catalogo invariato evitano di ricalcolare le pagine che dipendono solo dai prodotti.
 
 Per misurare la memoria degli indici esegui `MIX_ENV=test mix run --no-start scripts/measure_catalog.exs` in un processo nuovo. Lo [script](scripts/measure_catalog.exs) usa una cucina sintetica e i dati inclusi nella release. Dopo ogni fase stampa il totale cumulativo di `:persistent_term` nella macchina virtuale, che rappresenta solo una parte della memoria del container. Non richiede connessioni al database o a servizi esterni.
 
@@ -537,6 +541,8 @@ Dati delle ricerche per codice a barre © contributori di Open Food Facts, distr
 ## Ricerca periodica
 
 In produzione Oban esegue la ricerca nella coda dedicata `discovery` con concorrenza 1. Basta il processo web su Dokku. In sviluppo e nei test le scansioni sono disattivate. Il calendario è in [config/config.exs](config/config.exs) e usa UTC.
+
+Solo in produzione, Oban controlla ogni 10 secondi i lavori programmati e quelli da ritentare nelle code `catalog` e `discovery` di Dispensa. Le richieste immediate usano le notifiche PostgreSQL. Se una notifica va persa, il lavoro può attendere il controllo successivo. Il calendario delle scansioni resta invariato.
 
 | Quando | Operazione |
 | --- | --- |

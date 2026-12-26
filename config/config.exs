@@ -61,6 +61,7 @@ if config_env() == :prod do
   # The VPS runs all discovery. Keep barcode lookups on a separate queue.
   config :dispensa, Oban,
     queues: [catalog: 1, discovery: 1],
+    stager: [interval: :timer.seconds(10)],
     plugins: [
       {Oban.Plugins.Pruner, max_age: 86400},
       {Oban.Plugins.Lifeline, rescue_after: :timer.minutes(6)},
