@@ -13,12 +13,73 @@ defmodule Dispensa.Corpus do
   instead. Past meals never depend on any of this.
 
   The editor writes two things the files do not say: `taste`, sweet or savoury,
-  and `blended`, the forms that are blended into a cream in that recipe. Under
+  and `blended`, the forms that are blended into a cream in that recipe.
+
+  A recipe may name a food in general, «latte vegetale»: the form is then one of
+  `generics/0`, and it is evidence for each product of that kind, as candidate or
+  beside it. A precise name is evidence for itself alone.
+
+  Under
   `incompatible` go the documented clashes, as `{candidate, with, taste}`.
   """
   alias Dispensa.{Bands, Kitchen, Sources}
 
   @reason "abbinamento da verificare"
+
+  # What the cook chooses when a recipe names only the kind. No coconut milk and
+  # no flavoured drink or yogurt; «crema vegetale» is left out, it holds coconut.
+  @generics %{
+    "generico:bevanda vegetale" => [
+      "bevanda di soia",
+      "bevanda di avena",
+      "bevanda di riso",
+      "bevanda di mandorla",
+      "bevanda di avena e mandorla",
+      "bevanda di riso e mandorle",
+      "bevanda di riso e nocciola",
+      "bevanda di nocciola",
+      "bevanda di farro",
+      "bevanda di miglio",
+      "bevanda di origine vegetale"
+    ],
+    "generico:yogurt vegetale" => ["soia fermentata bianca", "yogurt vegetale"],
+    "generico:panna vegetale" => [
+      "panna vegetale",
+      "crema da cucina vegetale",
+      "crema di riso da cucina"
+    ],
+    "generico:frutta secca" => ["frutta secca", "anacardi"],
+    "generico:crema di frutta secca" => [
+      "crema di arachidi",
+      "crema di mandorle",
+      "crema di anacardi",
+      "crema di nocciole",
+      "crema di noci",
+      "crema di frutta secca",
+      "crema di frutta a guscio"
+    ],
+    "generico:legumi" => ["ceci", "lenticchie", "fagioli", "fagioli neri", "piselli", "fave"],
+    "generico:fagioli" => ["fagioli", "fagioli neri"],
+    "generico:verdura a foglia" => ["insalata", "spinaci", "cavolo nero", "bieta"]
+  }
+  # Two names the catalogue has for the same food.
+  @same %{
+    "yogurt di soia" => "soia fermentata bianca",
+    "yogurt di soia bianco" => "soia fermentata bianca",
+    "bevanda di mandorle" => "bevanda di mandorla"
+  }
+
+  # The other way round, looked up once for every ingredient a swap is judged on.
+  @generic_of (for {generic, forms} <- @generics, form <- forms, reduce: %{} do
+                 acc -> Map.update(acc, form, [generic], &[generic | &1])
+               end)
+
+  @doc "The generic forms, each with the forms it is evidence for."
+  def generics, do: @generics
+
+  @doc "Whether `form` is among `forms`, by itself or by its generic name."
+  def covers?(forms, form),
+    do: form in forms or Enum.any?(Map.get(@generic_of, form, []), &(&1 in forms))
 
   @doc "What to say of a swap without proof."
   def reason, do: @reason
@@ -128,7 +189,7 @@ defmodule Dispensa.Corpus do
     pertinent =
       Enum.filter(
         containing,
-        &(&1.taste == taste and MapSet.member?(&1.blended, candidate) == context.blended)
+        &(&1.taste == taste and covers?(&1.blended, candidate) == context.blended)
       )
 
     confirming =
@@ -154,8 +215,23 @@ defmodule Dispensa.Corpus do
     }
   end
 
-  defp with_all(source, forms),
-    do: Enum.any?(source.variants, fn variant -> Enum.all?(forms, &(&1 in variant)) end)
+  # Most versions miss one of the forms: find that out before pairing them up.
+  defp with_all(source, forms) do
+    forms = Enum.uniq(forms)
+
+    Enum.any?(source.variants, fn variant ->
+      Enum.all?(forms, &covers?(variant, &1)) and apart?(forms, variant)
+    end)
+  end
+
+  # Each form takes an ingredient of its own: one «latte vegetale» is one drink,
+  # not the soy one and the almond one together.
+  defp apart?([], _), do: true
+
+  defp apart?([form | rest], variant) do
+    names = [form | Map.get(@generic_of, form, [])]
+    Enum.any?(variant, &(&1 in names and apart?(rest, List.delete(variant, &1))))
+  end
 
   defp clash?(corpus, candidate, wanted, taste) do
     Enum.any?(corpus.incompatible, fn c ->
@@ -165,7 +241,7 @@ defmodule Dispensa.Corpus do
 
   # Wheat pasta or pasta of pulses, a dish of pasta is one. Forms of tofu are not.
   defp kind("pasta" <> _), do: "pasta"
-  defp kind(form), do: form
+  defp kind(form), do: Map.get(@same, form, form)
 
   # --------------------------------------------------------------- sources
 
@@ -199,7 +275,13 @@ defmodule Dispensa.Corpus do
   defp places(%{"items" => items}),
     do: for(i <- items, do: [i["id"] | for(o <- i["or"] || [], do: o["id"])])
 
-  defp variants(%{"ingredients" => forms}, _), do: [Enum.map(forms, &kind/1)]
+  # «a|b» is one ingredient the recipe leaves to the cook: one version each.
+  defp variants(%{"ingredients" => forms}, _) do
+    Enum.reduce(forms, [[]], fn form, versions ->
+      for version <- versions, one <- String.split(form, "|"), do: version ++ [kind(one)]
+    end)
+  end
+
   defp variants(_, nil), do: nil
 
   # Each vegetable that can stand in an idea makes one more version of it, with

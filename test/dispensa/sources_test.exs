@@ -112,7 +112,8 @@ defmodule Dispensa.SourcesTest do
           {"sale e pepe", :ignore},
           {"15 oz can coconut milk", :unknown},
           {"1 cup oat flour", :unknown},
-          {"vegan butter", :unknown},
+          {"vegan butter", "margarina vegetale"},
+          {"butter", :unknown},
           {"apple juice", :unknown},
           {"rice syrup", :unknown},
           {"16 oz silken soft tofu", "tofu vellutato"},
@@ -122,12 +123,55 @@ defmodule Dispensa.SourcesTest do
           {"soft tofu", :unknown},
           {"chickpea tofu", :unknown},
           {"1 cup soy yogurt", "soia fermentata bianca"},
-          {"1 cup vegan yogurt", :unknown},
+          {"1 cup vegan yogurt", "generico:yogurt vegetale"},
           {"coconut yogurt", :unknown},
           {"cacao nibs", :unknown},
-          {"1/2 cup peanuts", :unknown},
+          {"1/2 cup peanuts", "frutta secca"},
           {"panna di soia da cucina", "panna vegetale"},
           {"panna da montare", :unknown},
+          {"latte vegetale", "generico:bevanda vegetale"},
+          {"latte vegetale a scelta", "generico:bevanda vegetale"},
+          {"latte vegetale di soia", "bevanda di soia"},
+          {"latte vegetale di cocco", :unknown},
+          {"1 cup non-dairy milk", "generico:bevanda vegetale"},
+          {"plant milk such as soy", "generico:bevanda vegetale"},
+          {"almond or soy milk", "bevanda di mandorla"},
+          {"vegan condensed milk", :unknown},
+          {"vegan chocolate milk", :unknown},
+          {"yogurt vegetale", "generico:yogurt vegetale"},
+          {"panna vegetale", "generico:panna vegetale"},
+          {"vegan sour cream", :unknown},
+          {"vegan whipped cream", :unknown},
+          {"vegan ice cream", :unknown},
+          {"mixed nuts", "generico:frutta secca"},
+          {"chopped walnuts", "frutta secca"},
+          {"nut butter", "generico:crema di frutta secca"},
+          {"legumi a scelta", "generico:legumi"},
+          {"leafy greens", "generico:verdura a foglia"},
+          {"green onions", :ignore},
+          {"all-purpose flour", "farina"},
+          {"farina tipo", "farina"},
+          {"farina di riso", :unknown},
+          {"gluten-free flour mix", :unknown},
+          {"flour tortillas", "piadina"},
+          {"corn or flour tortillas", "piadina"},
+          {"pasta sfoglia", :unknown},
+          {"reserved pasta water", :ignore},
+          {"recipe chickpea flour tofu", :unknown},
+          {"pumpkin spice", :ignore},
+          {"pumpkin or sunflower seeds", "semi"},
+          {"strawberry jam", "confettura"},
+          {"apple cider", :unknown},
+          {"unsweetened applesauce", "purea di mela"},
+          {"di fiocchi d’avena", "avena"},
+          {"Brussels sprouts", "cavolini"},
+          {"mezzo porro", "porri"},
+          {"pesca noce", "pesca"},
+          {"- cans white beans including the liquid brine from one", "fagioli"},
+          {"tamarind paste", :unknown},
+          {"fette biscottate di farro", :unknown},
+          {"tahina o altro burro di frutta secca", "tahina"},
+          {"succo di mezzo limone", "limone"},
           {"2 tbsp lime juice", :ignore},
           {"1 tbsp dijon mustard", :ignore}
         ] do
@@ -137,7 +181,13 @@ defmodule Dispensa.SourcesTest do
 
   test "every form of the mapping is one of a product of the catalogue" do
     forms = MapSet.new(Kitchen.catalog("catalog"), fn {_, food} -> Corpus.form(food) end)
-    assert Enum.reject(Mapping.forms(), &MapSet.member?(forms, &1)) == []
+    generics = Corpus.generics()
+    assert Enum.reject(Mapping.forms() -- Map.keys(generics), &MapSet.member?(forms, &1)) == []
+
+    # «crema di noci» and the like are kinds the catalogue may hold under another name.
+    for {generic, members} <- generics do
+      assert Enum.any?(members, &MapSet.member?(forms, &1)), generic
+    end
   end
 
   test "only facts are kept, to be reviewed, and a recipe mostly unknown is dropped" do
@@ -156,7 +206,7 @@ defmodule Dispensa.SourcesTest do
              "url" => "https://www.demo.test/mousse/"
            } = record
 
-    unknown = recipe(%{"recipeIngredient" => ["tofu", "rice", "vegan butter", "yuzu"]})
+    unknown = recipe(%{"recipeIngredient" => ["tofu", "rice", "coconut milk", "yuzu"]})
     assert {nil, %{unknown: 2}} = Record.build(unknown, @source, "u", "2026-12-26")
 
     savoury = recipe(%{"name" => "Tofu scramble", "recipeIngredient" => ["tofu", "olive oil"]})
@@ -238,6 +288,134 @@ defmodule Dispensa.SourcesTest do
     assert line.("semi di cardamomo") == :ignore
     assert line.("malto di riso") == :unknown
     assert line.("crema di cacao e nocciole") == :unknown
+  end
+
+  test "drinks left to the cook's choice are all in the recipe" do
+    forms = &Mapping.lines([&1]).forms
+
+    for line <- ["1 cup almond or soy milk", "latte di soia o di mandorla"] do
+      assert forms.(line) == ["bevanda di soia|bevanda di mandorla"]
+    end
+
+    assert forms.("soy milk or water") == ["bevanda di soia"]
+    assert Mapping.lines(["almond or soy milk"]).mapped == 1
+  end
+
+  test "whole peanuts are dried fruit, their butter and oil are not" do
+    assert Mapping.line("arachidi tostate") == "frutta secca"
+    assert Mapping.line("1/4 cup peanuts") == "frutta secca"
+    assert Mapping.line("peanut butter") == "crema di arachidi"
+    assert Mapping.line("olio di arachidi") != "frutta secca"
+    assert Mapping.line("peanut oil") != "frutta secca"
+  end
+
+  test "a noun shared by two foods is read with the first of them" do
+    assert Mapping.line("2 tbsp peanut or almond butter") == "crema di arachidi"
+    assert Mapping.line("peanut or cashew butter") == "crema di arachidi"
+    assert Mapping.line("almond, peanut, or cashew butter") == "crema di mandorle"
+    assert Mapping.line("peanut or sesame oil") != "frutta secca"
+    assert Mapping.line("walnut or olive oil") == "olio"
+    assert Mapping.line("peanuts or cashews") == "frutta secca"
+    assert Mapping.line("vegan buttercream frosting") == :unknown
+    assert Mapping.line("vegan butter") == "margarina vegetale"
+  end
+
+  test "a flavoured drink is not the plain one, generic or named" do
+    for line <- [
+          "latte vegetale al cacao",
+          "latte vegetale alla vaniglia",
+          "bevanda di soia al cioccolato",
+          "vanilla plant milk"
+        ] do
+      assert Mapping.line(line) == :unknown
+    end
+
+    assert Mapping.line("latte vegetale a scelta") == "generico:bevanda vegetale"
+    assert Mapping.line("latte di soia al naturale") == "bevanda di soia"
+  end
+
+  test "another food after «or» names no second drink, a flavoured yogurt is not plain" do
+    forms = &Mapping.lines([&1]).forms
+
+    assert forms.("soy milk or almond butter") == ["bevanda di soia"]
+    assert forms.("latte di soia o mandorle tritate") == ["bevanda di soia"]
+    assert forms.("soy milk or almond milk") == ["bevanda di soia|bevanda di mandorla"]
+
+    for line <- [
+          "yogurt vegetale alla fragola",
+          "yogurt di soia ai mirtilli",
+          "blueberry soy yogurt"
+        ] do
+      assert Mapping.line(line) == :unknown
+    end
+
+    assert Mapping.line("yogurt di soia al naturale") == "soia fermentata bianca"
+  end
+
+  test "a yogurt or a drink of another base is not left to the cook" do
+    for line <- ["vegan almond yogurt", "plant-based oat yogurt", "yogurt vegetale di cocco"] do
+      assert Mapping.line(line) == :unknown
+    end
+
+    assert Mapping.line("yogurt vegetale di soia") == "soia fermentata bianca"
+    assert Mapping.line("vegan unsweetened yogurt") == "generico:yogurt vegetale"
+  end
+
+  test "a choice of drinks proves either one, never one beside the other" do
+    corpus =
+      Corpus.build(%{
+        "version" => "test",
+        "sources" => [
+          %{
+            "id" => "ext:either",
+            "revision" => 1,
+            "taste" => "sweet",
+            "ingredients" => ["banana", "bevanda di soia|bevanda di mandorla"],
+            "blended" => []
+          }
+        ]
+      })
+
+    status = fn with, candidate ->
+      context = %{with: with, taste: "sweet", blended: false}
+      Corpus.check(context, candidate, corpus).status
+    end
+
+    assert status.(["banana"], "bevanda di soia") == :confirmed
+    assert status.(["banana"], "bevanda di mandorla") == :confirmed
+    assert status.(["banana", "bevanda di soia"], "bevanda di mandorla") == :untested
+  end
+
+  test "one generic drink is one drink, never two in the same dish" do
+    corpus =
+      Corpus.build(%{
+        "version" => "test",
+        "sources" => [
+          %{
+            "id" => "ext:generic",
+            "revision" => 1,
+            "taste" => "sweet",
+            "ingredients" => ["banana", "generico:bevanda vegetale"],
+            "blended" => []
+          }
+        ]
+      })
+
+    status = fn with, candidate ->
+      Corpus.check(%{with: with, taste: "sweet", blended: false}, candidate, corpus).status
+    end
+
+    assert status.(["banana"], "bevanda di mandorla") == :confirmed
+    assert status.(["banana", "bevanda di soia"], "bevanda di mandorla") == :untested
+  end
+
+  test "a cream of a named base is not the one the cook picks" do
+    for line <- ["panna vegetale di cocco", "panna vegetale a base di avena"] do
+      refute Mapping.line(line) == "generico:panna vegetale"
+    end
+
+    assert Mapping.line("panna vegetale") == "generico:panna vegetale"
+    assert Mapping.line("panna vegetale di soia") == "panna vegetale"
   end
 
   test "removing a source removes its entries" do
