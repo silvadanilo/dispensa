@@ -105,6 +105,7 @@ defmodule Dispensa.CulinaryTest do
   test "mandatory cooking on an older panel must be fulfilled by the technique", c do
     for {id, role} <- [
           {"off-4061464596535", :pizza_base},
+          {"off-8024370061234", :bake_bread},
           {"off-8002635104865", :dried_mushrooms}
         ] do
       f = c.foods[id]
@@ -113,8 +114,17 @@ defmodule Dispensa.CulinaryTest do
       assert Planner.suggestible_food?(id, f)
     end
 
-    # This bread cannot be served as ready to eat.
-    assert :cooking in MenuForms.decision(c.foods["off-8024370061234"]).reasons
+    # A bread without a supported cooking technique still cannot be served cold.
+    bread =
+      c.foods["off-8024370061234"]
+      |> Map.drop(~w(roles cooked_in_recipe menu_form))
+      |> Map.merge(%{
+        "manual_only" => true,
+        "name" => "Pane biologico",
+        "ingredients" => "Farina di grano, acqua, lievito. Consumare previa cottura."
+      })
+
+    assert :cooking in MenuForms.decision(bread).reasons
   end
 
   test "the soffritto fits a warm plate with pulses but cannot dress a sandwich", c do

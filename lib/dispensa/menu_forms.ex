@@ -6,9 +6,10 @@ defmodule Dispensa.MenuForms do
   """
   alias Dispensa.Discovery.{ArchiveChoices, ArchiveRecovery, Screen}
   alias Dispensa.DynamicRecipes.Ingredients
-  alias Dispensa.{Barcode, FoodIdentity, GenericNutrition, Packs, Vegetables}
+  alias Dispensa.{Barcode, Packs}
+  alias Dispensa.Culinary.{Bakery, Drinks, Forms, Produce, Savoury}
 
-  @cooked ~w(taco_shell squash roasted_squash dried_mushrooms pastry_dough pizza_dough pizza_base popping lasagne fresh_lasagne cannelloni udon cook_veg soffritto frittata_mix egg_mix plant_mince melting_slice gnocchi pasta fresh_pasta filled_pasta dry_grain slow_grain dry_beans patty dry_soup soak_soup flour batter soup_mix oven_potatoes breaded_vegetable oven_meal spring_rolls steamed_dumplings bake_sweet patty_mix)a
+  @cooked ~w(bake_bread topped_pizza taco_shell squash roasted_squash dried_mushrooms pastry_dough pizza_dough pizza_base popping lasagne fresh_lasagne cannelloni udon cook_veg soffritto frittata_mix egg_mix plant_mince melting_slice gnocchi pasta fresh_pasta filled_pasta dry_grain slow_grain dry_beans patty dry_soup soak_soup flour batter soup_mix oven_potatoes breaded_vegetable oven_meal spring_rolls steamed_dumplings bake_sweet patty_mix)a
   @drained ~w(konjac olives pickled capers legume artichokes corn seasoned_vegetable)a
   @pieces ~w(taco_shell bun wrap patty bar pastry udon)a
 
@@ -59,7 +60,7 @@ defmodule Dispensa.MenuForms do
         |> Map.drop(~w(manual_only band))
         |> Map.put("menu_form", true)
         |> Map.put("roles", Enum.map(roles, fn {r, w} -> [Atom.to_string(r), w] end))
-        |> Dispensa.Culinary.Forms.prepare(role)
+        |> Forms.prepare(role)
         |> prepare(role)
 
       if Ingredients.sound_form?(candidate),
@@ -77,8 +78,29 @@ defmodule Dispensa.MenuForms do
         else: f
 
     cond do
-      (role in @drained or f["roles"] == [["fruit", "frutta sgocciolata"]] or
-         (role in [:ready_vegetable, :green_beans] and Vegetables.in_water?(f))) and
+      f["roles"] == [["fruit", "frutta sgocciolata"]] and f["weight_basis"] != "drained" and
+          not is_number(f["drained_g"]) ->
+        # The panel may cover some of the packing liquid. Keep its values,
+        # flag the estimate and never spend the full can as edible fruit.
+        Map.merge(f, %{
+          "estimated" => true,
+          "weight_basis" => "drained",
+          "pack" => nil,
+          "sale_pack" => f["pack"],
+          "nutrition_note" =>
+            Enum.join(
+              Enum.reject(
+                [
+                  f["nutrition_note"],
+                  "Valori applicati alla frutta sgocciolata come stima. Resa da verificare."
+                ],
+                &(&1 in [nil, ""])
+              ),
+              " "
+            )
+        })
+
+      role in @drained and
         not is_number(f["drained_g"]) and f["weight_basis"] != "drained" ->
         # A jar's net mass isn't a serving or a dependable usable pack.
         Map.merge(f, %{"weight_basis" => "drained", "pack" => nil, "sale_pack" => f["pack"]})
@@ -93,8 +115,10 @@ defmodule Dispensa.MenuForms do
         Map.merge(f, %{"weight_basis" => "pulp", "pack" => nil, "sale_pack" => f["pack"]})
 
       role in [:nuts, :fruit, :dried_fruit] and f["weight_basis"] != "as_sold" and
-          f["name"] =~
-            ~r/in guscio|con guscio|datter|dattes|dates|banana|ananas|mango|melagrana|kiwi|mandarin/iu ->
+          ((f["roles"] == [["dried_fruit", "prugne secche"]] and
+              not Regex.match?(~r/denocciolat|pitted/iu, f["name"] <> " " <> f["ingredients"])) or
+             f["name"] =~
+               ~r/in guscio|con guscio|datter|dattes|dates|banana|ananas|mango|melagrana|kiwi|mandarin/iu) ->
         Map.merge(f, %{"pack" => nil, "weight_basis" => "pulp", "sale_pack" => f["pack"]})
 
       true ->
@@ -233,13 +257,23 @@ defmodule Dispensa.MenuForms do
         do: MapSet.put(tags, "en:frozen-foods"),
         else: tags
 
+    tags = Savoury.frozen_tags(tags)
     usable_panel = not frozen?(n, tags) and not cocoa_butter?(f, n)
 
     strategies = [
       name: fn -> classify_named(f, n, t, tags) end,
       panel: fn -> if usable_panel, do: Dispensa.MenuPanel.classify(f, n, tags), else: [] end,
       family: fn ->
-        if usable_panel, do: Dispensa.Culinary.Forms.classify(f, n, t, tags), else: []
+        if usable_panel do
+          Enum.find_value([Forms, Savoury, Bakery, Produce, Drinks], [], fn classifier ->
+            case classifier.classify(f, n, t, tags) do
+              [] -> nil
+              roles -> roles
+            end
+          end)
+        else
+          []
+        end
       end
     ]
 
@@ -276,6 +310,11 @@ defmodule Dispensa.MenuForms do
         else: []
 
     cond do
+      f["unit"] == "g" and f["archive"] == true and not frozen?(n, tags) and
+        Savoury.saltimbocca?(n, t) and t =~ ~r/forno/u and
+          (Screen.requires_cooking?(f) or Ingredients.cooking_label?(f)) ->
+        [bake_bread: "pane da infornare"]
+
       f["unit"] == "g" and n =~ ~r/\bsoffritto\b/u and
         t =~ ~r/\bcipoll[ae]\b/u and t =~ ~r/\bcarot[ae]\b/u and
         t =~ ~r/\b(?:sedano|porro)\b/u and f["kcal"] < 100 and
@@ -799,7 +838,12 @@ defmodule Dispensa.MenuForms do
   # A frozen product must be classified by the food and its preparation.
   # The storage temperature alone cannot establish an edible serving.
   defp frozen_form(n, t, e, tags) do
+    identified = Savoury.frozen(n, t, e, tags)
+
     cond do
+      identified != [] ->
+        identified
+
       e < 180 and "en:frozen grilled vegetables" in tags and
           t =~ ~r/^ortaggi grigliati/u ->
         [frozen_vegetable: "verdure miste grigliate"]

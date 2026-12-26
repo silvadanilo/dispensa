@@ -1255,6 +1255,11 @@ defmodule Dispensa.Breakfasts do
       {"#{p.nuts} e datteri",
        ["Apri i datteri, elimina gli eventuali noccioli e pesa la polpa. Servi con #{p.nuts}."]}
 
+  defp write("energia", %{dried: "prugne secche"} = p),
+    do:
+      {"#{p.nuts} e #{p.dried}",
+       ["Elimina eventuali noccioli e pesa la polpa delle prugne. Servi con #{p.nuts}."]}
+
   defp write("energia", p),
     do: {"#{p.nuts} e #{p.dried}", ["Mescola #{p.nuts} e #{p.dried} in una ciotolina."]}
 

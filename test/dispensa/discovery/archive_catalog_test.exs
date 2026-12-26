@@ -1213,8 +1213,13 @@ defmodule Dispensa.Discovery.ArchiveCatalogTest do
 
     assert %{eligible: true, role: :stew_fruit} = Bands.info(foods["off-8007213006524"])
 
-    for code <- ~w(8019730065199 8003170086203),
-        do: refute(Bands.info(foods["off-" <> code]).eligible)
+    pineapple = foods["off-8019730065199"]
+    assert %{eligible: true, role: :fruit, label: "frutta sgocciolata"} = Bands.info(pineapple)
+    assert pineapple["weight_basis"] == "drained"
+    assert pineapple["estimated"]
+    assert is_nil(pineapple["pack"])
+    assert pineapple["sale_pack"] == 825
+    refute Bands.info(foods["off-8003170086203"]).eligible
   end
 
   test "Gias and Vemondo can actually be requested, with cooking, stock, votes and exclusions respected" do

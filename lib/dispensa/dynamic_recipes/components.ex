@@ -800,6 +800,8 @@ defmodule Dispensa.DynamicRecipes.Components do
       dose: 120,
       prep: "Prepara la frutta (%): lavala o sbucciala e tagliala a pezzi.",
       by_label: %{
+        "macedonia fresca" => "Mescola la frutta già tagliata e servi la porzione indicata.",
+        "frutta sgocciolata" => "Sgocciola la frutta e pesa la parte edibile.",
         "melagrana" => "Taglia a metà la melagrana e sgranala, senza la pellicina bianca."
       }
     },

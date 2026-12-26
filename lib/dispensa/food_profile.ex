@@ -183,6 +183,8 @@ defmodule Dispensa.FoodProfile do
         :lasagne,
         :fresh_lasagne,
         :cannelloni,
+        :bake_bread,
+        :topped_pizza,
         :pizza_base,
         :pizza_dough,
         :pastry_dough,

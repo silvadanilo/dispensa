@@ -232,6 +232,10 @@ defmodule Dispensa.MenuEvidence do
         []
 
       role not in [:lasagne, :fresh_lasagne] and
+        not (role == :crackers and "en:pane-carasau" in tags and n =~ ~r/\bguttiau\b.*croccante/u and
+                 t =~ ~r/^pane di semolat/u) and
+        not (role == :bake_bread and Dispensa.Culinary.Savoury.saltimbocca?(n, t)) and
+        not (role == :pastry_dough and Dispensa.Culinary.Savoury.pastry_sheet?(n, t, tags)) and
         not (role == :pastry_dough and
                n =~
                  ~r/pasta sfoglia|sfoglia rettangolare|sfoglia rotonda|pâte feuilletée|puff pastry|pasta bris|^bris[èé]e rotonda/ and

@@ -45,6 +45,21 @@ defmodule Dispensa.MenuFormsTest do
     }).shop
   end
 
+  test "bread requiring heat and topped pizzas have their own baked meals", c do
+    for {id, template, portion} <- [
+          {"off-8024370061234", "pane-infornato", 80..180},
+          {"off-8051597880102", "pizza-insalata", 145..315},
+          {"off-7613036865531", "sfoglia", 65..145}
+        ] do
+      assert [idea | _] = offers(c, id, "dinner")
+      recipe = idea.recipe
+      assert recipe["template"] == template
+      assert Enum.join(recipe["steps"], " ") =~ "forno"
+      assert recipe["total"] > recipe["minutes"]
+      assert round(Kitchen.items(idea.meal, %{recipe["id"] => recipe})[id]) in portion
+    end
+  end
+
   test "all ten barcodes produce real replacements even without a preferred store", c do
     for {code, role, slot, range} <- @cases do
       id = "off-" <> code

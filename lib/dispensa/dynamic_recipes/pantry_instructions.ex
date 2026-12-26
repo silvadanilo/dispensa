@@ -74,6 +74,9 @@ defmodule Dispensa.DynamicRecipes.PantryInstructions do
     do:
       "Pesa la frutta con il suo sciroppo nelle proporzioni della confezione, elimina eventuali noccioli e tagliala se serve."
 
+  def fruit("macedonia fresca"),
+    do: "Mescola la frutta già tagliata e servi la porzione indicata."
+
   def fruit("frutta sgocciolata"),
     do: "Sgocciola la frutta, pesa la parte edibile e tagliala se serve."
 

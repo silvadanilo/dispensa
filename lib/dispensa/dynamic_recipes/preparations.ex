@@ -208,7 +208,7 @@ defmodule Dispensa.DynamicRecipes.Preparations do
     {"crostoni-orto", 12, 40, [fresh_vegetable: 200, bread: 100, legume: 140, oil: 8],
      "Crostoni con crema di legumi e ortaggi in padella",
      [
-       "Pulisci gli ortaggi, pesali al netto degli scarti e tagliali. Cuocili a fondo con metà olio e poca acqua, rispettando la confezione.",
+       "Pesa gli ortaggi al netto degli scarti. Se sono freschi, lavali e tagliali se necessario. Cuocili a fondo con metà olio e poca acqua, seguendo la confezione anche per i surgelati.",
        "Sgocciola e schiaccia i legumi cotti con il resto dell’olio. Tosta il pane e distribuisci sopra crema e ortaggi."
      ]},
     {"crespelle", 18, 30, [flour: 75, oil: 8, hummus: 65, tomato: 100],
@@ -240,6 +240,18 @@ defmodule Dispensa.DynamicRecipes.Preparations do
      [
        "Sbriciola il tofu. Lava e affetta il pomodoro, eliminando l’acqua in eccesso.",
        "Stendi la pasta su carta forno, copri con tofu e pomodoro e ripiega i bordi. Cuoci in forno preriscaldato per tempo e temperatura indicati sulla confezione, fino a completa cottura della base."
+     ]},
+    {"pane-infornato", 10, 30, [bake_bread: 120, hummus: 65, tomato: 100, leaves: 35],
+     "Panino caldo con hummus e pomodoro",
+     [
+       "Preriscalda il forno e cuoci il pane per il tempo e alla temperatura indicati sulla confezione. Verifica che sia cotto anche al centro.",
+       "Lava e asciuga le foglie e affetta il pomodoro lavato. Lascia intiepidire il pane, aprilo e farciscilo con hummus, pomodoro e insalata."
+     ]},
+    {"pizza-insalata", 8, 35, [topped_pizza: 210, leaves: 60, tomato: 100, oil: 5],
+     "Pizza con insalata di pomodori e foglie verdi",
+     [
+       "Preriscalda il forno. Segui la confezione per temperatura, tempo e modalità di cottura della pizza. Cuocila finché la base è ben cotta e il centro caldo.",
+       "Lava e asciuga le foglie, lava e taglia i pomodori. Condisci l’insalata con l’olio e servila a parte con la porzione di pizza."
      ]},
     {"pizza-orto", 8, 25, [pizza_base: 160, sauce: 85, olives: 20, oil: 5],
      "Pizza veloce con pomodoro e olive",
