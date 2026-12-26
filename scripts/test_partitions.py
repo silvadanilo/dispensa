@@ -53,22 +53,33 @@ def partitions(files, timings, count):
 
 def record(trace, files):
     """Refresh estimates from `mix test --seed 0 --trace` with zero failures."""
-    totals = {}
-    current = None
-    completed = 0
     text = trace.read_text()
     summary = re.search(r"^([0-9]+) tests?, 0 failures\s*$", text, re.M)
+    measured = re.findall(r"^PARTITION_TIMING (test/.+_test\.exs) (\d+) (\d+)$", text, re.M)
 
-    for line in text.splitlines():
-        module = re.fullmatch(r"\S+ \[(test/.+_test\.exs)\]", line)
-        if module:
-            current = module[1]
-            totals.setdefault(current, 0.0)
+    if measured:
+        if not re.search(r"^PARTITION_TIMINGS max_cases=1$", text, re.M):
+            raise SystemExit("Expected module timings from a serial ExUnit run")
+        totals = {file: int(microseconds) / 1_000_000 for file, _, microseconds in measured}
+        completed = sum(int(tests) for _, tests, _ in measured)
+        if len(totals) != len(measured):
+            raise SystemExit("Duplicate file timings")
+    else:
+        # Older serial traces measure individual tests rather than module setup.
+        totals = {}
+        current = None
+        completed = 0
 
-        test = re.fullmatch(r"\s*\* test .+ \(([\d.]+)ms\) \[L#\d+\]", line)
-        if test and current:
-            totals[current] += float(test[1]) / 1000
-            completed += 1
+        for line in text.splitlines():
+            module = re.fullmatch(r"\S+ \[(test/.+_test\.exs)\]", line)
+            if module:
+                current = module[1]
+                totals.setdefault(current, 0.0)
+
+            test = re.fullmatch(r"\s*\* test .+ \(([\d.]+)ms\) \[L#\d+\]", line)
+            if test and current:
+                totals[current] += float(test[1]) / 1000
+                completed += 1
 
     if not summary or completed != int(summary[1]) or set(totals) != set(files):
         raise SystemExit("Expected a complete successful serial ExUnit trace of all test files")

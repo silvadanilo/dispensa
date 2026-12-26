@@ -96,7 +96,7 @@ jobs:
         run: |
           files=$(python3 scripts/test_partitions.py split "$TEST_PARTITION" ${{ strategy.job-total }})
           mapfile -t test_files <<< "$files"
-          mix test "${test_files[@]}"
+          mix test "${test_files[@]}" --max-cases 4 --formatter ExUnit.CLIFormatter --formatter Dispensa.PartitionTimings
 
   deploy:
     if: github.event_name == 'push' && github.ref == 'refs/heads/master'

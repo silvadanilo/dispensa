@@ -350,9 +350,9 @@ defmodule Dispensa.IdeasTest do
     fennel = "Cotoletta croccante con crema di cannellini e finocchi dorati"
 
     # Fennel is in the book, and leaves only the kitchens that refuse it.
-    seeds = for seed <- 1..30, do: elem(ideas(body(), foods, %{seed: seed}), 0)[id]["name"]
-    assert fennel in seeds
-    assert Enum.any?(seeds, &(&1 =~ "broccoli"))
+    names_by_seed = Stream.map(1..30, &elem(ideas(body(), foods, %{seed: &1}), 0)[id]["name"])
+    assert Enum.any?(names_by_seed, &(&1 == fennel))
+    assert Enum.any?(names_by_seed, &(&1 =~ "broccoli"))
 
     refused = body(%{"ratings" => %{"fr-finocchi" => 1}})
 
