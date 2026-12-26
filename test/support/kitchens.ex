@@ -4,8 +4,9 @@ defmodule Dispensa.Kitchens do
   the consultation and a signed-in browser. Never real data.
   """
   import Phoenix.ConnTest
-  alias Dispensa.{Discovery, Dishes, Kitchen, Plan}
-  alias DispensaWeb.Display
+  alias Dispensa.{Accounts, Discovery, Dishes, Kitchen, Plan, Repo}
+  alias DispensaWeb.{Auth, Display}
+  alias Ecto.Adapters.SQL.Sandbox
 
   @endpoint DispensaWeb.Endpoint
 
@@ -118,6 +119,51 @@ defmodule Dispensa.Kitchens do
   def sign_in do
     password = Application.fetch_env!(:dispensa, :password)
     build_conn() |> post("/login", %{"password" => password}) |> recycle()
+  end
+
+  @doc "A distinct synthetic member and an authenticated browser in the caller's transaction."
+  def member do
+    # Avoid the small hard-coded kitchen IDs used by the domain tests and
+    # avoid collisions between concurrently running LiveView tests.
+    id = 1_000_000_000 + System.unique_integer([:positive, :monotonic])
+    username = "live-#{id}"
+    password = "password sintetica di prova"
+    salt = :crypto.strong_rand_bytes(16)
+    iterations = Application.get_env(:dispensa, :pbkdf2_iterations, Accounts.default_iterations())
+
+    Repo.insert!(%Accounts{
+      id: id,
+      username: username,
+      password_salt: salt,
+      password_hash: :crypto.pbkdf2_hmac(:sha256, password, salt, iterations, 32),
+      iterations: iterations
+    })
+
+    # Authentication also writes rate-limit rows. Give each test browser its
+    # own synthetic address so a concurrent login never locks the same row.
+    ip = {10, rem(div(id, 65_536), 256), rem(div(id, 256), 256), rem(id, 256)}
+
+    conn =
+      %{build_conn() | remote_ip: ip}
+      |> post("/login", %{"username" => username, "password" => password})
+
+    scope = {:user, id}
+    {:ok, ^scope} = Auth.kitchen(Plug.Conn.get_session(conn))
+    %{conn: recycle(conn), scope: scope}
+  end
+
+  @doc "An isolated LiveView test with the usual synthetic kitchen and its own SQL owner."
+  def isolated_live do
+    # LiveViewTest and Task propagate their callers, so Ecto can resolve the
+    # test's owner without putting the entire pool into shared mode.
+    owner = Sandbox.start_owner!(Repo, shared: false)
+    ExUnit.Callbacks.on_exit(fn -> Sandbox.stop_owner(owner) end)
+
+    %{scope: scope} = browser = member()
+    # These tests used the owner kitchen's starting preferences. Keep those
+    # same fixture values while using a real member's isolated scope.
+    {:ok, _} = Kitchen.save(Kitchen.load(scope), Kitchen.initial())
+    Map.put(browser, :today, Display.today_in_rome())
   end
 
   @doc "A complete personal food, with some values changed."

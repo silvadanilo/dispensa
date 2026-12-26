@@ -1,27 +1,21 @@
 defmodule DispensaWeb.DiscoverLiveTest do
   @moduledoc "The three intentions of «Scegli», the tools and the snack after dinner."
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
   import Phoenix.ConnTest
   import Phoenix.LiveViewTest
-  alias Dispensa.{Invention, Kitchen, Kitchens, Repo, Tools}
-  alias DispensaWeb.Display
-  alias Ecto.Adapters.SQL.Sandbox
+  alias Dispensa.{Invention, Kitchen, Kitchens, Tools}
   @endpoint DispensaWeb.Endpoint
 
   @cream "Crema di tofu vellutato al cacao"
 
-  setup do
-    owner = Sandbox.start_owner!(Repo, shared: true)
-    on_exit(fn -> Sandbox.stop_owner(owner) end)
-    %{conn: Kitchens.sign_in(), today: Display.today_in_rome()}
-  end
+  setup do: Kitchens.isolated_live()
 
-  defp body(scope \\ :home), do: Kitchen.load(scope).body
-  defp meal(date, slot \\ "snack"), do: Kitchens.meal(body(), date, slot)
+  defp body(scope), do: Kitchen.load(scope).body
+  defp meal(scope, date, slot \\ "snack"), do: Kitchens.meal(body(scope), date, slot)
 
   # Somebody who eats yogurt with cocoa.
-  defp ready(today, change \\ & &1) do
-    Kitchens.ready(:home, fn body ->
+  defp ready(scope, today, change \\ & &1) do
+    Kitchens.ready(scope, fn body ->
       body = body |> Kitchens.with_menu() |> put_in(["recipe_ratings", "yogurt-cacao"], 5)
 
       for back <- 1..2, reduce: body do
@@ -86,17 +80,18 @@ defmodule DispensaWeb.DiscoverLiveTest do
     view
   end
 
-  defp stale(change) do
-    doc = Kitchen.load(:home)
+  defp stale(scope, change) do
+    doc = Kitchen.load(scope)
     {:ok, _} = Kitchen.save(doc, change.(doc.body))
   end
 
   test "from yogurt with cocoa to a cream, the shopping, after dinner and the diary", %{
+    scope: scope,
     conn: conn,
     today: today
   } do
-    ready(today)
-    before = body()
+    ready(scope, today)
+    before = body(scope)
     view = conn |> open(today) |> sheet()
     assert has_element?(view, "#cerca-piatto")
     view |> discover() |> reach(@cream)
@@ -120,31 +115,31 @@ defmodule DispensaWeb.DiscoverLiveTest do
 
     assert has_element?(view, ".proposal .leftover", "controlla sulla confezione")
     assert has_element?(view, ".proposal details:not([open]) .steps li")
-    assert body() == before
+    assert body(scope) == before
 
     # Nobody said that there is a blender.
     refute has_element?(view, ".proposal button", "Scegli per questo pasto")
     assert has_element?(view, ".tool-question", "Ti serve il frullatore. Ce l’hai?")
     render_click(view, "proposal-take", %{})
-    assert body() == before
+    assert body(scope) == before
     cream = name(view)
     press(view, "Sì")
-    assert Tools.get(body()) == %{"frullatore" => true}
+    assert Tools.get(body(scope)) == %{"frullatore" => true}
     assert name(view) == cream
     refute has_element?(view, ".tool-question")
 
     # A double tap writes once.
-    version = Kitchen.load(:home).version
+    version = Kitchen.load(scope).version
     press(view, "Scegli per questo pasto")
     render_click(view, "proposal-take", %{})
-    assert Kitchen.load(:home).version == version + 1
+    assert Kitchen.load(scope).version == version + 1
     refute has_element?(view, "#idee")
     assert has_element?(view, ".why button", cream)
-    assert meal(today)["items"]["silken"] == grams
-    assert body()["stock"] == before["stock"]
+    assert meal(scope, today)["items"]["silken"] == grams
+    assert body(scope)["stock"] == before["stock"]
 
     basket = fn ->
-      body = body()
+      body = body(scope)
       recipes = Map.merge(Kitchen.catalog("recipes"), body["recipes"])
       Kitchen.basket(body, Kitchen.catalog("catalog"), recipes, today, 1).rows
     end
@@ -154,7 +149,7 @@ defmodule DispensaWeb.DiscoverLiveTest do
 
     # The same portion, after dinner.
     view |> element("button", "Sposta dopo cena") |> render_click()
-    assert Kitchen.after_dinner?(meal(today))
+    assert Kitchen.after_dinner?(meal(scope, today))
     assert has_element?(view, "h1", "Dopo cena")
     assert view |> meals() |> List.last() == "Dopo cena"
     assert Enum.count(basket.(), &(&1.id == "silken")) == 1
@@ -163,36 +158,37 @@ defmodule DispensaWeb.DiscoverLiveTest do
     {:ok, shop, _} = live(conn, "/spesa")
     assert length(Regex.scan(~r/Tofu vellutato/i, render(shop))) >= 1
 
-    stale(&Map.put(&1, "stock", %{"silken" => 400}))
+    stale(scope, &Map.put(&1, "stock", %{"silken" => 400}))
     view = open(conn, today)
     view |> element(".act button", "Mangiato") |> render_click()
     assert has_element?(view, "[data-toast]", "Dopo cena: segnato.")
-    assert body()["stock"]["silken"] == 400 - grams
+    assert body(scope)["stock"]["silken"] == 400 - grams
     refute has_element?(view, "button[phx-click=after-dinner]")
     view |> element("button[phx-click=undo]") |> render_click()
-    assert body()["stock"]["silken"] == 400
-    refute meal(today)["done"]
+    assert body(scope)["stock"]["silken"] == 400
+    refute meal(scope, today)["done"]
 
     view = open(conn, today)
     view |> element("button", "Riporta a merenda") |> render_click()
-    refute Kitchen.after_dinner?(meal(today))
+    refute Kitchen.after_dinner?(meal(scope, today))
     assert has_element?(view, "h1", "Merenda")
     assert view |> meals() |> Enum.at(2) == "Merenda"
   end
 
   test "a proposal that was cooked before says how it went, with its doses", %{
+    scope: scope,
     conn: conn,
     today: today
   } do
-    ready(today, &Tools.put(&1, "frullatore", true))
+    ready(scope, today, &Tools.put(&1, "frullatore", true))
     view = conn |> open(today) |> sheet() |> discover() |> reach(@cream)
     grams = tofu(view)
     refute has_element?(view, ".proposal", "L’altra volta")
     press(view, "Scegli per questo pasto")
 
     # Cooked on another day, with a little more tofu.
-    stale(fn body ->
-      cream = Map.delete(meal(today), "pin")
+    stale(scope, fn body ->
+      cream = Map.delete(meal(scope, today), "pin")
       cream = put_in(cream, ["items", "silken"], grams + 30)
       yesterday = Date.add(today, -1)
 
@@ -212,14 +208,14 @@ defmodule DispensaWeb.DiscoverLiveTest do
     view |> element(".intents button", "Vai sul sicuro") |> render_click()
     render_async(view, 30_000)
     view |> reach(@cream)
-    before = body()
+    before = body(scope)
     assert has_element?(view, ".proposal", "Venuto bene. «più cacao»")
     press(view, "Come l’altra volta")
     assert tofu(view) == grams + 30
     refute has_element?(view, ".proposal button", "Come l’altra volta")
-    assert body() == before
+    assert body(scope) == before
     press(view, "Scegli per questo pasto")
-    assert meal(today)["items"]["silken"] == grams + 30
+    assert meal(scope, today)["items"]["silken"] == grams + 30
   end
 
   defp meals(view) do
@@ -228,16 +224,20 @@ defmodule DispensaWeb.DiscoverLiveTest do
     |> List.flatten()
   end
 
-  test "a dish for after dinner at once, and a way back", %{conn: conn, today: today} do
+  test "a dish for after dinner at once, and a way back", %{
+    scope: scope,
+    conn: conn,
+    today: today
+  } do
     day = Date.add(today, 1)
-    ready(today, &Tools.put(&1, "frullatore", true))
-    before = body()
+    ready(scope, today, &Tools.put(&1, "frullatore", true))
+    before = body(scope)
     view = conn |> open(day) |> sheet() |> discover()
     press(view, "Scegli per dopo cena")
-    assert Kitchen.after_dinner?(meal(day))
+    assert Kitchen.after_dinner?(meal(scope, day))
     assert has_element?(view, "[data-toast]", "Dopo cena: ")
     view |> element("button[phx-click=undo]") |> render_click()
-    assert meal(day) == Kitchens.meal(before, day, "snack")
+    assert meal(scope, day) == Kitchens.meal(before, day, "snack")
 
     # Another dish leaves the snack where the person put it.
     view = open(conn, day)
@@ -246,54 +246,55 @@ defmodule DispensaWeb.DiscoverLiveTest do
     assert has_element?(view, "#idee h1", "Scegli per dopo cena")
     refute has_element?(view, ".proposal button", "Scegli per dopo cena")
     press(view, "Scegli per questo pasto")
-    assert Kitchen.after_dinner?(meal(day))
+    assert Kitchen.after_dinner?(meal(scope, day))
   end
 
-  test "a kept snack does not move", %{conn: conn, today: today} do
-    ready(today, &put_meal(&1, today, %{"id" => "yogurt-cacao", "pin" => true}))
+  test "a kept snack does not move", %{scope: scope, conn: conn, today: today} do
+    ready(scope, today, &put_meal(&1, today, %{"id" => "yogurt-cacao", "pin" => true}))
     view = open(conn, today)
     refute has_element?(view, "button[phx-click=after-dinner]")
-    before = body()
+    before = body(scope)
     render_click(view, "after-dinner", %{})
-    assert body() == before
+    assert body(scope) == before
     refute has_element?(open(conn, today, "cena"), "button[phx-click=after-dinner]")
   end
 
   test "saved for later the week does not change, and the dish asks again when chosen", %{
+    scope: scope,
     conn: conn,
     today: today
   } do
     day = Date.add(today, 1)
-    ready(today)
-    before = body()
+    ready(scope, today)
+    before = body(scope)
     view = conn |> open(day) |> sheet() |> discover() |> reach(@cream)
     cream = name(view)
     press(view, "Salva per dopo")
-    assert [%{"name" => ^cream}] = Invention.saved_dishes(body(), "snack")
-    assert body()["weeks"] == before["weeks"]
+    assert [%{"name" => ^cream}] = Invention.saved_dishes(body(scope), "snack")
+    assert body(scope)["weeks"] == before["weeks"]
     # The proposal is still the same one, and the tap can be taken back.
     assert name(view) == cream
     press(view, "Salvato per dopo")
-    assert Invention.saved_dishes(body()) == []
+    assert Invention.saved_dishes(body(scope)) == []
     press(view, "Salva per dopo")
 
     view |> element("#idee .close") |> render_click()
     refute has_element?(view, "#idee")
-    view |> open_next(conn, Date.add(day, 1))
+    view |> open_next(scope, conn, Date.add(day, 1))
   end
 
-  defp open_next(_, conn, day) do
+  defp open_next(_, scope, conn, day) do
     view = conn |> open(day) |> sheet()
     render_async(view, 30_000)
-    before = body()
+    before = body(scope)
     view |> element("#piatti-saved .idea", @cream) |> render_click()
-    assert body() == before
+    assert body(scope) == before
     assert has_element?(view, ".tool-question", "frullatore")
     refute has_element?(view, ".proposal button", "Un’altra idea")
     press(view, "Sì")
     press(view, "Scegli per questo pasto")
-    [dish] = Invention.saved_dishes(body())
-    assert meal(day)["items"] == dish["items"]
+    [dish] = Invention.saved_dishes(body(scope))
+    assert meal(scope, day)["items"] == dish["items"]
 
     # Without a blender it is not offered, there and in «Inventa».
     {:ok, settings, _} = live(conn, "/impostazioni")
@@ -318,21 +319,26 @@ defmodule DispensaWeb.DiscoverLiveTest do
   defp tool(view, id, has),
     do: view |> element("button[phx-value-id=#{id}][phx-value-has=#{has}]") |> render_click()
 
-  test "without the tool the next dish comes, and none needs it", %{conn: conn, today: today} do
-    ready(today)
+  test "without the tool the next dish comes, and none needs it", %{
+    scope: scope,
+    conn: conn,
+    today: today
+  } do
+    ready(scope, today)
     view = conn |> open(today) |> sheet() |> discover() |> reach(@cream)
     press(view, "No")
-    assert Tools.get(body()) == %{"frullatore" => false}
+    assert Tools.get(body(scope)) == %{"frullatore" => false}
     assert has_element?(view, ".proposal .note", "niente frullatore")
     refute has_element?(view, "#proposta-nome", "Crema di tofu")
     refute has_element?(view, ".tool-question", "frullatore")
   end
 
   test "one after the other to the last, back to the first and to the lists", %{
+    scope: scope,
     conn: conn,
     today: today
   } do
-    ready(today, &Tools.put(&1, "frullatore", true))
+    ready(scope, today, &Tools.put(&1, "frullatore", true))
     view = conn |> open(today) |> sheet() |> discover()
     first = name(view)
 
@@ -359,10 +365,11 @@ defmodule DispensaWeb.DiscoverLiveTest do
   end
 
   test "a meal that can use the rest is a real one, and is said when it is found", %{
+    scope: scope,
     conn: conn,
     today: today
   } do
-    ready(today, &Tools.put(&1, "frullatore", true))
+    ready(scope, today, &Tools.put(&1, "frullatore", true))
     view = conn |> open(today) |> sheet() |> discover() |> reach(@cream)
     assert has_element?(view, ".leftover", "Restano #{400 - tofu(view)} g di tofu vellutato bio")
     render_async(view, 30_000)
@@ -373,7 +380,7 @@ defmodule DispensaWeb.DiscoverLiveTest do
     assert has_element?(view, ".leftover", said)
 
     # With every meal decided there is nothing to say.
-    stale(fn body ->
+    stale(scope, fn body ->
       update_in(body["weeks"], fn weeks ->
         Map.new(weeks, fn {id, week} ->
           {id,
@@ -392,16 +399,16 @@ defmodule DispensaWeb.DiscoverLiveTest do
     refute has_element?(view, ".leftover", "Potresti")
   end
 
-  test "nothing is known of who never voted", %{conn: conn, today: today} do
-    Kitchens.ready(:home, &Kitchens.with_menu/1)
+  test "nothing is known of who never voted", %{scope: scope, conn: conn, today: today} do
+    Kitchens.ready(scope, &Kitchens.with_menu/1)
     view = conn |> open(today, "colazione") |> sheet() |> discover("Vai sul sicuro")
     assert has_element?(view, ".proposal", "Vota i piatti")
     refute has_element?(view, ".proposal", ~r/Hai (votato|mangiato)/)
     refute has_element?(view, ".proposal button", "dopo cena")
   end
 
-  test "why there is no dish, and what can be done", %{conn: conn, today: today} do
-    ready(today, &Map.put(&1, "home_only", true))
+  test "why there is no dish, and what can be done", %{scope: scope, conn: conn, today: today} do
+    ready(scope, today, &Map.put(&1, "home_only", true))
     view = conn |> open(today) |> sheet() |> discover()
     assert has_element?(view, ".proposal", "Con quello che hai in casa")
     # The search starts again with something to buy.
@@ -412,6 +419,7 @@ defmodule DispensaWeb.DiscoverLiveTest do
     stock = %{"silken" => 400, "cacao" => 100, "sciroppo" => 250}
 
     stale(
+      scope,
       &(&1
         |> Map.merge(%{"home_only" => true, "stock" => stock})
         |> Tools.put("frullatore", false))
@@ -429,55 +437,65 @@ defmodule DispensaWeb.DiscoverLiveTest do
   end
 
   test "a kitchen changed elsewhere is searched again before choosing", %{
+    scope: scope,
     conn: conn,
     today: today
   } do
-    ready(today, &Tools.put(&1, "frullatore", true))
+    ready(scope, today, &Tools.put(&1, "frullatore", true))
     view = conn |> open(today) |> sheet() |> discover() |> reach(@cream)
-    before = meal(today)
+    before = meal(scope, today)
 
     # What does not touch the proposals is no conflict.
-    stale(&put_in(&1, ["ratings", "silken"], 1))
+    stale(scope, &put_in(&1, ["ratings", "silken"], 1))
     press(view, "Scegli per questo pasto")
-    assert meal(today) == before
+    assert meal(scope, today) == before
     assert has_element?(view, ".proposal .note", "è cambiato qualcosa")
     render_async(view, 30_000)
     assert has_element?(view, "#proposta-nome")
     refute has_element?(view, "#proposta-nome", "tofu vellutato")
 
     # Logged elsewhere meanwhile.
-    stale(&put_meal(&1, today, Map.put(before, "done", true)))
+    stale(scope, &put_meal(&1, today, Map.put(before, "done", true)))
     press(view, "Scegli per questo pasto")
     render_async(view, 30_000)
     assert has_element?(view, ".proposal", "già segnato")
-    assert meal(today)["id"] == before["id"]
+    assert meal(scope, today)["id"] == before["id"]
   end
 
-  test "closing leaves the week, and a late answer is dropped", %{conn: conn, today: today} do
-    ready(today)
-    before = Kitchen.load(:home)
+  test "closing leaves the week, and a late answer is dropped", %{
+    scope: scope,
+    conn: conn,
+    today: today
+  } do
+    ready(scope, today)
+    before = Kitchen.load(scope)
     view = conn |> open(today) |> sheet()
     view |> element(".intents button", "Sorprendimi") |> render_click()
     view |> element("#idee .close") |> render_click()
     render_async(view, 30_000)
     refute has_element?(view, "#idee")
     for event <- ~w(proposal-take proposal-next proposal-keep), do: render_click(view, event, %{})
-    assert Kitchen.load(:home) == before
+    assert Kitchen.load(scope) == before
     sheet(view)
     refute has_element?(view, ".proposal")
     assert has_element?(view, ".intents [aria-pressed=false]", "Sorprendimi")
   end
 
-  test "what one kitchen says stays there", %{conn: conn, today: today} do
-    ready(today)
-    guest = Kitchens.ready({:user, 7_341}, &Kitchens.with_menu/1)
+  test "what one kitchen says stays there", %{scope: scope, conn: conn, today: today} do
+    ready(scope, today)
+    %{scope: guest_scope} = Kitchens.member()
+    guest = Kitchens.ready(guest_scope, &Kitchens.with_menu/1)
     view = conn |> open(today) |> sheet() |> discover() |> reach(@cream)
     press(view, "Salva per dopo")
     press(view, "Sì")
-    assert body({:user, 7_341}) == guest.body
+    assert body(guest_scope) == guest.body
   end
 
-  test "the tools are said in the settings, and the menus follow", %{conn: conn, today: today} do
+  test "the tools are said in the settings, and the menus follow", %{
+    scope: scope,
+    conn: conn,
+    today: today
+  } do
     day = Date.add(today, 1)
 
     dish = %{
@@ -490,7 +508,7 @@ defmodule DispensaWeb.DiscoverLiveTest do
       "total" => 5
     }
 
-    ready(today, fn body ->
+    ready(scope, today, fn body ->
       body
       |> put_in(["recipes", "prova"], dish)
       |> put_meal(today, %{"id" => "prova", "done" => true})
@@ -499,16 +517,16 @@ defmodule DispensaWeb.DiscoverLiveTest do
       |> put_meal(Date.add(today, -1), %{"id" => "prova"})
     end)
 
-    before = body()
+    before = body(scope)
     {:ok, view, _} = live(conn, "/impostazioni")
     assert has_element?(view, "#tool-frullatore + .toggle [aria-pressed=true]", "Non so")
     tool(view, "forno", "yes")
     tool(view, "forno", "no")
-    assert Tools.get(body()) == %{"forno" => false}
+    assert Tools.get(body(scope)) == %{"forno" => false}
     assert has_element?(view, "#tool-forno + .toggle [aria-pressed=true]", "Non ce l’ho")
     tool(view, "forno", "unknown")
-    assert body()["weeks"] == before["weeks"]
-    refute is_map_key(body(), "tools")
+    assert body(scope)["weeks"] == before["weeks"]
+    refute is_map_key(body(scope), "tools")
 
     tool(view, "frullatore", "no")
 
@@ -519,16 +537,16 @@ defmodule DispensaWeb.DiscoverLiveTest do
            )
 
     render_async(view, 60_000)
-    assert %{"id" => other} = Kitchens.meal(body(), day, "snack")
+    assert %{"id" => other} = Kitchens.meal(body(scope), day, "snack")
     refute other == "prova"
 
     for date <- [today, Date.add(today, -1), Date.add(day, 1)],
-        do: assert(Kitchens.meal(body(), date, "snack")["id"] == "prova")
+        do: assert(Kitchens.meal(body(scope), date, "snack")["id"] == "prova")
 
     view |> element("button[phx-click=undo]") |> render_click()
-    assert body()["weeks"] == before["weeks"]
-    assert Tools.get(body()) == %{}
+    assert body(scope)["weeks"] == before["weeks"]
+    assert Tools.get(body(scope)) == %{}
     render_click(view, "tool", %{"id" => "laser", "has" => "yes"})
-    assert Tools.get(body()) == %{}
+    assert Tools.get(body(scope)) == %{}
   end
 end
