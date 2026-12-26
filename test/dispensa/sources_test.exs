@@ -114,7 +114,7 @@ defmodule Dispensa.SourcesTest do
           {"1 cup oat flour", "farina di avena"},
           {"vegan butter", "margarina vegetale"},
           {"butter", :unknown},
-          {"apple juice", :unknown},
+          {"apple juice", "succo di mela"},
           {"rice syrup", "sciroppo di riso"},
           {"16 oz silken soft tofu", "tofu vellutato"},
           {"firm silken tofu", "tofu vellutato"},
@@ -313,6 +313,8 @@ defmodule Dispensa.SourcesTest do
           {"butternut squash", :unknown},
           {"burro d'arachidi", "crema di arachidi"},
           {"peanut butter", "crema di arachidi"},
+          {"crema di nocciole", :unknown},
+          {"pineapple juice", :unknown},
           {"buttercream", :unknown},
           {"una tazzina da caffè di olio", "olio"}
         ] do

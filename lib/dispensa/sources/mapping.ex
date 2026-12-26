@@ -75,6 +75,7 @@ defmodule Dispensa.Sources.Mapping do
     {"limone",
      ~r/\bjuice\s+(?:of|from)\s+(?:[^\w\s]*\s*\w*\s+){0,3}lemons?\b|\bsucco\s+di\s+(?:\w+\s+){1,3}limon[ei]\b/iu,
      ~r/\blimes?\b/iu},
+    {"succo di mela", ~r/\bapple\s+juice\b|\bsucco\s+di\s+mel[ae]\b/iu, ~r/pineapple/iu},
     {"succo di arancia", ~r/\bsucco\s+d(?:i\s+(?:\w+\s+){0,2}|'\s*)aranc/iu, nil},
     {"biscotti",
      ~r/^\W*(?:di\s+)?(?:biscotti|frollini)(?:\W+(?:secchi|vegan\w*|veg|a\s+scelta|da\s+sbriciolare|senza\s+glutine))*\W*$/iu,
