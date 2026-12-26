@@ -192,7 +192,9 @@ defmodule MenuReport do
       lot:
         cond do
           String.starts_with?(f["id"], "cf-") -> "Carrefour"
-          b["added"] -> "SpesaVeg"
+          b["added"] == true and f["evidence"] == "spesaveg" -> "SpesaVeg"
+          b["added"] == true and String.starts_with?(f["id"], "off-") -> "OFF"
+          b["added"] -> "nuovo lotto"
           a["new"] -> "nuovo"
           true -> "precedente"
         end,

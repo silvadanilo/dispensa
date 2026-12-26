@@ -486,7 +486,8 @@ defmodule Dispensa.Plates do
       base_fits?(pieces["U"] && elem(pieces["U"], 0), pieces["B"] && elem(pieces["B"], 0))
   end
 
-  defp seasoning_fits?(%{"U" => {%{role: :spring_rolls}, _}} = pieces) do
+  defp seasoning_fits?(%{"U" => {%{role: role}, _}} = pieces)
+       when role in [:spring_rolls, :steamed_dumplings] do
     case pieces["T"] do
       nil -> true
       {%{role: role}, _} -> role in [:soy_sauce, :lemon, :oil, :seeds]

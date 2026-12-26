@@ -120,7 +120,11 @@ defmodule Dispensa.MenuFormsTest do
           {"off-1230000068277", :plant_mince},
           {"off-8027403006936", :crackers},
           {"off-8000571082957", :risotto},
-          {"off-14112171", :pasta}
+          {"off-14112171", :pasta},
+          {"off-8001120866240", :sundried_tomato},
+          {"off-8005360003601", :savory_spread},
+          {"off-3560071489229", :steamed_dumplings},
+          {"off-3270190024989", :frozen_vegetable}
         ] do
       assert %{eligible: true, role: ^role} = Bands.info(c.foods[id])
     end

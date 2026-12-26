@@ -190,6 +190,8 @@ defmodule VerifyOff do
     stock_cube: {1, 6},
     tomato_paste: {5, 40},
     olives: {8, 55},
+    sundried_tomato: {8, 45},
+    steamed_dumplings: {120, 220},
     fruit_juice: {60, 260},
     coffee: {15, 75},
     infusion: {100, 330},

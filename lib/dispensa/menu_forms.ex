@@ -8,7 +8,7 @@ defmodule Dispensa.MenuForms do
   alias Dispensa.DynamicRecipes.Ingredients
   alias Dispensa.{Barcode, FoodIdentity, GenericNutrition, Packs, Vegetables}
 
-  @cooked ~w(squash roasted_squash lasagne fresh_lasagne cannelloni udon egg_mix plant_mince melting_slice gnocchi pasta fresh_pasta dry_beans patty dry_soup soak_soup flour batter soup_mix oven_potatoes breaded_vegetable oven_meal spring_rolls bake_sweet patty_mix)a
+  @cooked ~w(squash roasted_squash lasagne fresh_lasagne cannelloni udon egg_mix plant_mince melting_slice gnocchi pasta fresh_pasta dry_beans patty dry_soup soak_soup flour batter soup_mix oven_potatoes breaded_vegetable oven_meal spring_rolls steamed_dumplings bake_sweet patty_mix)a
   @drained ~w(konjac olives pickled capers legume artichokes corn seasoned_vegetable)a
   @pieces ~w(bun wrap patty bar pastry)a
 
@@ -264,9 +264,9 @@ defmodule Dispensa.MenuForms do
 
       f["unit"] == "g" and "en:dried-tomatoes" in tags and t =~ ~r/olio|oil|huile/ and
         n =~ ~r/pomodor|tomat/ and f["kcal"] >= 150 ->
-        if(n =~ ~r/puree|purea|crema|pat[eè]/,
+        if(n =~ ~r/puree|purea|crema|pat[eè]|trito|pasta di/,
           do: [savory_spread: "crema di pomodori secchi"],
-          else: [pickled: "pomodori sott’olio"]
+          else: [sundried_tomato: "pomodori secchi sott’olio"]
         )
 
       f["unit"] == "g" and "en:tomato-sauces" in tags and
@@ -570,6 +570,9 @@ defmodule Dispensa.MenuForms do
           e < 320 ->
         [breaded_vegetable: "verdure pastellate"]
 
+      n =~ ~r/\bgyoza\b/ and t =~ ~r/farina|flour|gyoza/ and e < 300 ->
+        [steamed_dumplings: "gyoza di verdure"]
+
       n =~ ~r/involtin[oi] primavera/ and e < 340 ->
         [spring_rolls: "involtini primavera"]
 
@@ -585,7 +588,9 @@ defmodule Dispensa.MenuForms do
       n =~ ~r/frutt[ai](?: di)? bosco|mirtilli|lamponi|fragole|snack di frutta/ and e < 120 ->
         [stew_fruit: "frutti di bosco da cuocere"]
 
-      n =~ ~r/funghi|champignon|porcini/ and e < 145 ->
+      n =~ ~r/funghi|champignon|porcini/ and e < 145 and
+          (t =~ ~r/^\s*(?:funghi|champignon|porcini)/ or
+             not (n =~ ~r/verdure|ortaggi|contorno|campestre|carot|fagiol/)) ->
         [frozen_mushrooms: "funghi da cuocere"]
 
       n =~ ~r/\bspinaci\b/ and e < 100 and not (n =~ ~r/tortin|panat|ripien|pastell/) ->

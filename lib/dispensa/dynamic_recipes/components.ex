@@ -568,7 +568,12 @@ defmodule Dispensa.DynamicRecipes.Components do
       taste: 2,
       cuisine: :asian,
       prep:
-        "Scalda i ravioli di verdure a bagnomaria per 3–5 minuti seguendo le istruzioni della confezione da 150 g. Servili ben caldi."
+        "Scalda i ravioli di verdure a bagnomaria per 3–5 minuti seguendo le istruzioni della confezione da 150 g. Servili ben caldi.",
+      times: [{~r/gyoza/u, 20}],
+      by_label: %{
+        "gyoza di verdure" =>
+          "Cuoci i gyoza ancora surgelati secondo la confezione, in padella o a vapore, finché ben caldi. Servi anche la quota della salsa inclusa, se presente."
+      }
     },
 
     # Seasonings
@@ -665,7 +670,11 @@ defmodule Dispensa.DynamicRecipes.Components do
       taste: 2,
       cuisine: :mediterranean,
       prep:
-        "Se necessario ammorbidisci i pomodori secchi come indicato in etichetta, scolali e tagliali a striscioline."
+        "Se necessario ammorbidisci i pomodori secchi come indicato in etichetta, scolali e tagliali a striscioline.",
+      by_label: %{
+        "pomodori secchi sott’olio" =>
+          "Taglia a striscioline i pomodori conservati e distribuiscili sul piatto con parte del loro olio."
+      }
     },
     capers: %{dose: 8, taste: 2, prep: "Sciacqua o sgocciola i capperi e aggiungili."},
     mustard: %{dose: 10, taste: 2, prep: "Accompagna con la senape."},
