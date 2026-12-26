@@ -290,6 +290,25 @@ defmodule Dispensa.SourcesTest do
     assert line.("crema di cacao e nocciole") == :unknown
   end
 
+  test "drinks left to the cook's choice are all in the recipe" do
+    forms = &Mapping.lines([&1]).forms
+
+    for line <- ["1 cup almond or soy milk", "latte di soia o di mandorla"] do
+      assert forms.(line) == ["bevanda di mandorla", "bevanda di soia"]
+    end
+
+    assert forms.("soy milk or water") == ["bevanda di soia"]
+    assert Mapping.lines(["almond or soy milk"]).mapped == 1
+  end
+
+  test "whole peanuts are dried fruit, their butter and oil are not" do
+    assert Mapping.line("arachidi tostate") == "frutta secca"
+    assert Mapping.line("1/4 cup peanuts") == "frutta secca"
+    assert Mapping.line("peanut butter") == "crema di arachidi"
+    assert Mapping.line("olio di arachidi") != "frutta secca"
+    assert Mapping.line("peanut oil") != "frutta secca"
+  end
+
   test "removing a source removes its entries" do
     registry = %{"sources" => [@source, %{"id" => "gone", "status" => "removed"}]}
     records = [%{"source" => "demo"}, %{"source" => "gone"}, %{"source" => "unknown"}]

@@ -138,7 +138,7 @@ defmodule Dispensa.Sources.Mapping do
     {"mango essiccato", ~r/dried\s+mango|mango\s+essiccat/iu},
     {"datteri", ~r/\bdates\b|medjool|datter[oi]\b/iu},
     {"frutta secca",
-     ~r/\b(?:walnuts?|almonds?|hazelnuts?|pecans?|pine\s+nuts?|pistachios?|mandorl[ae]|nocciol[ae]|pistacchi|pinoli|(?<!pesca\s)noce(?!\s+(?:moscata|di))|(?<!pesche\s)noci)\b/iu},
+     ~r/\b(?:walnuts?|almonds?|hazelnuts?|pecans?|pine\s+nuts?|pistachios?|peanuts?(?!\s+(?:oil|sauce|flour|powder|butter))|(?<!olio\sdi\s)arachidi|mandorl[ae]|nocciol[ae]|pistacchi|pinoli|(?<!pesca\s)noce(?!\s+(?:moscata|di))|(?<!pesche\s)noci)\b/iu},
     {"anacardi", ~r/cashews?|anacardi/iu},
     {"generico:frutta secca", ~r/\bnuts\b|frutta\s+secca/iu},
     {"olio",
@@ -291,13 +291,34 @@ defmodule Dispensa.Sources.Mapping do
   def lines(lines) do
     read = Enum.map(lines, &line/1)
     found = Enum.filter(read, &is_binary/1)
+    either = lines |> Enum.zip(read) |> Enum.flat_map(fn {text, form} -> other(text, form) end)
 
     %{
-      forms: found |> Enum.uniq() |> Enum.sort(),
+      forms: (found ++ either) |> Enum.uniq() |> Enum.sort(),
       mapped: length(found),
       unknown: Enum.count(read, &(&1 == :unknown)),
       ignored: Enum.count(read, &(&1 == :ignore))
     }
+  end
+
+  @drink "(?:soy|soia|oat|avena|almond|mandorl[ae]|rice|riso|hazelnut|nocciol[ae])"
+  @either "\\b#{@drink}(?:\\s+milk)?(?:\\s*,\\s*#{@drink})*,?\\s+(?:or|o|oppure)\\s+(?:di\\s+)?#{@drink}\\b"
+  @drinks [
+    {"bevanda di soia", ~r/soy|soia/iu},
+    {"bevanda di avena", ~r/oat|avena/iu},
+    {"bevanda di mandorla", ~r/almond|mandorl/iu},
+    {"bevanda di riso", ~r/rice|riso/iu},
+    {"bevanda di nocciola", ~r/hazelnut|nocciol/iu}
+  ]
+
+  # «Almond or soy milk»: whoever cooks picks, so each drink named is there.
+  defp other(text, form) do
+    with true <- List.keymember?(@drinks, form, 0),
+         [named] <- Regex.run(Regex.compile!(@either, "iu"), text) do
+      for {drink, words} <- @drinks, named =~ words, do: drink
+    else
+      _ -> []
+    end
   end
 
   @doc "At least two forms and 70% of the lines that name a food."
