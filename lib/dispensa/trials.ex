@@ -22,7 +22,7 @@ defmodule Dispensa.Trials do
   # One letter can carry any number of accents.
   @bytes 4 * @text
   @longest 1440
-  # A dish assembled or warmed up in this time has nothing to tell.
+  # One product that is ready in this time has nothing to tell.
   @quick 5
   # After these questions in a row without an answer, the app stops asking.
   @patience 3
@@ -59,13 +59,11 @@ defmodule Dispensa.Trials do
   # ---------------------------------------------------------------- one meal
 
   @doc """
-  Whether somebody cooked for this logged meal, so that it makes sense to ask how
-  it came out. A fruit with nuts, a cup or a pack to open are ready in five
-  minutes; a second portion was cooked the day before; a meal out has no recipe.
+  Whether it makes sense to say, and to be asked, how a logged meal came out: any
+  dish of more than one product, however quick, or one that takes a while. A fruit
+  or a pack to open has nothing to tell; a second portion was cooked the day
+  before; a meal out has no recipe.
   """
-  def prepared?(meal, recipe), do: logged?(meal, recipe) and (stated(recipe) || 0) > @quick
-
-  @doc "Whether the person can still say something about it, even if the app does not ask."
   def open?(meal, recipe) do
     logged?(meal, recipe) and
       ((stated(recipe) || 0) > @quick or map_size(items(meal, recipe)) > 1)
