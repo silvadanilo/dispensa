@@ -290,10 +290,17 @@ defmodule Dispensa.DynamicRecipes.Components do
       total: 30,
       times: [
         {~r/precott/u, 20},
+        {~r/orzo perlato/u, 40},
         {~r/farro|orzo|miglio|avena|segale/u, 30},
         {~r/\briso\b/u, 25},
         {~r/quinoa|bulgur/u, 20}
       ],
+      by_label: %{
+        "bulgur ai carciofi" =>
+          "Versa la miscela di bulgur e carciofi in pentola, aggiungi l’acqua nelle proporzioni indicate sulla confezione e cuoci fino ad assorbimento. Sgrana con una forchetta.",
+        "quinoa alle verdure" =>
+          "Versa la miscela di quinoa e verdure in pentola, aggiungi l’acqua e cuoci secondo la confezione. Sgrana quando il liquido è assorbito."
+      },
       prep:
         "Pesa il cereale a secco (%). Verifica l’eventuale ammollo, sciacqualo e lessalo in acqua secondo i tempi della confezione. Scolalo e sgranalo."
     },

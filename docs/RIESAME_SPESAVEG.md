@@ -392,3 +392,38 @@ I preparati di [farina e lievito Chiavazza](https://www.molinochiavazza.it/prodo
 Sono state rigenerate 101 prove individuali, di cui 89 per nuovi recuperi e dodici per prodotti già utilizzabili interessati dalle modifiche. Le altre 18.549 prove precedenti sono state ricontrollate rispetto ai ruoli e ai prodotti idonei. Tutte le 77 schede con supermercato associato hanno una prova di pasto con la catena vincolante. Il controllo degli abbinamenti manuali non segnala famiglie mancanti. Nella settimana il costo morbido del sale inizia al 120% del riferimento giornaliero e ha un peso più alto, così gli altri pasti possono compensare quelli salati. Le otto simulazioni finali generano 224 pasti, con 12–14 piatti principali diversi su 14, scostamento energetico settimanale fra 0,2% e 1,1%, massimo giornaliero fra 2,5% e 5,4% e minimo proteico giornaliero pari all'83% dell'obiettivo.
 
 La suite completa ha eseguito 1.320 test Elixir (685 + 635), con una verifica del sale da correggere dopo la deduplicazione delle tecniche e la correzione della provenienza dell’unità. Le verifiche mirate sul ranking del sale e sul tempo effettivo registrato sono passate dopo le ultime modifiche; i 15 test Python con fixture locali sono passati. Nessuna valutazione Qwen o chiamata OpenAI a pagamento.
+
+## Settimo riesame del catalogo
+
+Il 26 dicembre 2026 l'analisi di ulteriori 358 esclusioni con catena associata ha portato ai risultati seguenti sull'intero catalogo.
+
+| Gruppo | Schede | Prima | Dopo | Recuperate |
+| --- | ---: | ---: | ---: | ---: |
+| Con supermercato associato | 8.382 | 8.024 | 8.065 | 41 |
+| Altre schede | 12.668 | 10.626 | 10.626 | 0 |
+| Totale | 21.050 | 18.650 | 18.691 | 41 |
+
+I 41 recuperi comprendono nove schede del lotto Carrefour, 14 del catalogo precedente e 18 del lotto nuovo. Tutti hanno una prova con la catena vincolante, distribuita fra Carrefour (14), Esselunga (6), Eurospin (6), Conad (4), Coop (3), Lidl (2), Aldi, Despar, Pam, Iperal, MD e Dpiù (una ciascuna). Restano 2.359 esclusioni, di cui 317 associate a una catena. Le cause principali fra queste ultime sono bevanda alcolica con o senza un problema nutrizionale (72), stato o resa (56), funzione gastronomica (54), condimento (35), bevanda o diluizione (31) e preparato senza formula (23).
+
+Le trascrizioni OFF di riso integrale, orzo perlato e bulgur con quinoa includevano istruzioni dentro la lista ingredienti. Sono state separate conservando il testo originario. Il riso Ribe richiede circa 50 minuti, l’orzo perlato 30–35 minuti, il bulgur e la quinoa 10 minuti. Le miscele secche con verdure vengono reidratate in pentola; il [bulgur ai carciofi Cerreto](https://www.alimentando.info/cerreto-amanti-del-biologico-presenta-le-bonta-in-5-minuti/) è da preparare con acqua. Le zuppe con seitan ricevono il ruolo della preparazione composta. L’insalata mediterranea con mais e olive è riconosciuta dalla lista ingredienti e dalla categoria di insalata preparata.
+
+La [scheda Carrefour dell’orzo macinato](https://www.carrefour.it/p/carrefour-classic-orzo-macinato-500-g/8012666013548.html) conferma che il prodotto richiede filtraggio, anche se la categoria OFF riportava orzo solubile. Per Karisma MD [la denominazione associata all'EAN](https://nofruttosio.wordpress.com/md/) conferma invece l'orzo solubile da 200 g. Per l'infuso di menta piperita e l'orzo filtrato vengono conservati i pannelli secchi e dichiarate le stime USDA della bevanda pronta. La [pasta madre Esselunga disidratata con lievito](https://spesaonline.esselunga.it/commerce/nav/supermercato/store/prodotto/177050/esselunga-pasta-madre-disidratata-con-lievito-4-x-125-g) ha quattro buste da 12,5 g e dose del 5% rispetto alla farina; la focaccina ora prevede 140 minuti totali per la lievitazione e la cottura. L'[alternativa vegetale Veggarella](https://www.carrefour.it/p/io-veg-veggarella-a-base-di-mandorle-125-g/8052745709047.html) si può sbriciolare nella piadina. Sono riconosciuti anche gli snack di edamame tostato, i croccanti di sesamo e arachidi e le cialde di riso rivestite di cioccolato.
+
+| Prodotto | Supermercato | Pasto verificato | Dose |
+| --- | --- | --- | ---: |
+| Edamame tostati e salati | Lidl | Soia edamame tostata e banana | 35 g |
+| Riso integrale Ribe | Despar | Tofu con broccoli e riso integrale | 70 g |
+| Orzo perlato | Eurospin | Secondo vegetale a pezzi con piselli e cereali | 55 g |
+| Bulgur ai carciofi | Pam | Legumi in umido con spinaci e bulgur ai carciofi | 90 g |
+| Grano cotto Carrefour | Carrefour | Ragù di legumi con verdure pastellate e grano cotto | 290 g |
+| Minestrone di cannellini e seitan | Coop | Minestra di verdure con legumi e seitan con friselle e hummus | 300 g |
+| Orzo macinato Carrefour | Carrefour | Orzo e fette biscottate con crema di marroni | 28 ml |
+| Karisma Orzo solubile | MD | Tazza calda con biscotti | 5 g |
+| Pasta madre disidratata | Esselunga | Focaccina lievitata con hummus e pomodoro | 5 g |
+| Girasoli fave e friarielli | Aldi | Pasta ripiena di verdure al ragù di legumi con porri | 125 g |
+
+Sono state rigenerate 43 prove individuali, 41 nuove più due con la dose della pasta madre aggiornata. Le altre 18.648 prove già generate sono state ricontrollate rispetto ai ruoli e ai prodotti idonei. Nessun prodotto precedentemente utilizzabile ha perso il ruolo. Tutte le 41 prove con catena esclusiva sono riuscite e gli abbinamenti manuali risultano completi.
+
+La regressione sui voti è stata corretta impedendo di riproporre un piatto composto votato una stella aggiungendo semplicemente un contorno o una guarnizione. Resta valida la preferenza positiva più specifica su un piatto modificato. La prova della pausa verifica anche la ricerca dello stesso ortaggio prima e dopo la scadenza, quando la scelta del piano settimanale dipende da altri fattori. Le otto simulazioni definitive generano 224 pasti, con 13–14 piatti principali diversi su 14, scostamento energetico settimanale fra 0,3% e 1,3%, massimo giornaliero fra 1,1% e 3,9%, minimo delle proteine giornaliere pari all'88% dell'obiettivo.
+
+La suite Elixir ha eseguito 1.321 test (685 + 636). Dopo le correzioni sono passati tutti i 685 della prima partizione e i test mirati relativi alla pausa, dopo aver verificato la sua effettiva scadenza nella ricerca del pasto. I 15 test Python con fixture locali sono passati. Nessuna valutazione Qwen o chiamata OpenAI a pagamento.

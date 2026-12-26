@@ -94,7 +94,7 @@ defmodule Dispensa.MenuPanel do
       t =~ ~r/^(?:mel[ae]|pere?|frutta|purea|polpa|banana|prugn\w*)\b/u and
       only?(
         String.split(t, ~r/[^\p{L}]+/u, trim: true),
-        ~w(mela mele pera pere banana banane prugna prugne pesca pesche albicocca albicocche frutta purea polpa succo a bassa acidità da di del della concentrato amido riso antiossidante correttore dí acido citrico ascorbico biologico biologica agricoltura)
+        ~w(mela mele pera pere banana banane prugna prugne pesca pesche albicocca albicocche frutta purea polpa succo a bassa acidità da di del della concentrato amido riso antiossidante correttore dí acido citrico ascorbico biologico biologica agricoltura naturalmente senza glutine)
       ) and is_number(f["protein"])
   end
 
@@ -292,6 +292,109 @@ defmodule Dispensa.MenuPanel do
         "en:canned-foods" in tags
 
     cond do
+      e >= 350 and e <= 560 and n =~ ~r/\bedamame\b/u and
+        (n =~ ~r/roasted|tostat/u or t =~ ~r/^soia edamame tostata/u) and
+        t =~ ~r/fagioli di soia edamame|soia edamame/u and t =~ @salted ->
+        [roasted_soy: "soia edamame tostata"]
+
+      e >= 420 and e <= 620 and n =~ ~r/\boriental mix\b/u and
+        t =~ ~r/^arachidi\s*\d/u and t =~ ~r/sale/u and t =~ ~r/amido|farina di riso/u ->
+        [savory_nuts: "arachidi croccanti"]
+
+      e >= 350 and e <= 650 and "en:bars" in tags and
+        t =~ ~r/^(?:semi di sesamo|arachidi)\s*\d/u and
+        t =~ ~r/zucchero/u and t =~ ~r/sciroppo di gluc[ao]sio/u ->
+        [bar: "croccante di semi o arachidi"]
+
+      e >= 350 and e <= 600 and n =~ ~r/\bcialde di riso\b/u and
+        t =~ ~r/cioccolato fondente/u and t =~ ~r/(?:farina di riso|cialda di riso)/u ->
+        [choc_cakes: "cialde di riso al cioccolato"]
+
+      e >= 400 and e <= 650 and n =~ ~r/\bcoffee snack\b/u and
+        t =~ ~r/^cioccolato extra fondente/u and t =~ ~r/caff[eè]/u ->
+        [chocolate: "cioccolato al caffè"]
+
+      e >= 300 and e <= 520 and "en:cereal snacks" in tags and
+        n =~ ~r/\bbocconcini croccanti\b/u and t =~ ~r/^farina di grano/u and
+        t =~ ~r/olio/u and t =~ ~r/lievito/u ->
+        [crackers: "salatini"]
+
+      e >= 300 and e <= 520 and "it:grissini-di-kamut" in tags and
+        t =~ ~r/farina di grano khorasan/u and t =~ ~r/olio/u ->
+        [crackers: "grissini"]
+
+      e >= 320 and e <= 460 and
+        Enum.any?(
+          ["en:extruded-crispbreads", "en:puffed-multigrain-cakes"],
+          &MapSet.member?(tags, &1)
+        ) and
+        t =~ ~r/riso/u and t =~ ~r/mais|saraceno|quinoa/u and
+          not (t =~ ~r/cioccolat|zucchero|ripieno/u) ->
+        [cakes: "gallette di cereali"]
+
+      e >= 250 and e <= 420 and n =~ ~r/\borzo solubile\b/u and t =~ ~r/^orzo[. ]*$/u ->
+        [soluble: "orzo solubile"]
+
+      e >= 280 and e <= 450 and n =~ ~r/\bpasta madre\b/u and
+        t =~ ~r/pasta acida naturale.*grano tenero.*75%/u and
+          t =~ ~r/lievito naturale essiccato.*24%/u ->
+        [baking_starter: "pasta madre con lievito secco"]
+
+      e >= 40 and e <= 120 and n =~ ~r/\bgrano cotto\b/u and
+          t =~ ~r/^acqua[, ]+grano \d+%[, ]+sale[. ]*$/u ->
+        [warm_grain: "grano cotto"]
+
+      e >= 280 and e <= 410 and n =~ ~r/\bbulgur\b.*carciof/u and
+        t =~ ~r/^bul[gq]ur/u and t =~ ~r/carciof/u and t =~ ~r/brodo vegetale/u ->
+        [dry_grain: "bulgur ai carciofi"]
+
+      e >= 280 and e <= 420 and n =~ ~r/\bquinoa alle verdure\b/u and
+        t =~ ~r/^quinoa \d+%[, ]+ortaggi/u and t =~ ~r/patate|carote/u ->
+        [dry_grain: "quinoa alle verdure"]
+
+      e < 120 and "en:prepared-salads" in tags and
+        n =~ ~r/\binsalata\b/u and t =~ ~r/radicchio|indivia/u and
+        t =~ ~r/pomodorini/u and t =~ ~r/olive.*denocciolat/u ->
+        [salad: "insalata mista con olive"]
+
+      e < 120 and n =~ ~r/\bkef vegetale\b/u and
+        t =~ ~r/^bevanda di soia/u and t =~ ~r/fermenti vivi/u and t =~ ~r/lieviti/u ->
+        [beverage: "kefir vegetale"]
+
+      e >= 150 and e <= 300 and "en:stuffed-pastas" in tags and
+        n =~ ~r/\bgirasoli\b/u and t =~ ~r/friarielli/u and
+          t =~ ~r/(?:pasta|sfoglia).*farina di grano tenero/u ->
+        [filled_pasta: "pasta ripiena di verdure"]
+
+      e >= 200 and e <= 420 and
+        n =~
+          ~r/\b(?:miscela per torte|miscela per pane e pizza|miscela professionale per frittura)\b/u and
+        t =~ ~r/^farina di grano tenero/u and
+        t =~ ~r/amido di frumento|pasta acida di frumento|fecola di patate/u and
+          not (t =~ ~r/agenti lievitanti|lievito di birra|lievito secco|zucchero|olio/u) ->
+        [flour: "miscela di farine"]
+
+      n =~ ~r/\b(?:miscela di spezie per|fajita mix di spezie|insaporitore per carni)\b/u and
+        t =~ ~r/cipolla in polvere|rosmarino/u and t =~ ~r/sale/u and
+        t =~ ~r/aglio|cumino|peperoncino/u and not (t =~ ~r/acqua come primo ingrediente/u) ->
+        [spice: "miscela di spezie"]
+
+      e >= 180 and e <= 420 and
+        (n =~ ~r/\b(?:confetti teneri|confetti jelly)\b/u or "it:carbone-di-zucchero" in tags or
+           (category =~ ~r/caramelle/u and t =~ ~r/gelificante: pectine/u)) and
+        t =~ ~r/^zucchero/u and t =~ ~r/sciroppo di glucosio/u ->
+        [candy: "caramelle"]
+
+      e >= 100 and e <= 300 and n =~ ~r/\bveggarella\b/u and
+        t =~ ~r/^bevanda di soia/u and t =~ ~r/purea di mandorle/u and
+          t =~ ~r/colture batteriche/u ->
+        [soft_cheese: "alternativa vegetale al formaggio"]
+
+      e >= 250 and e <= 450 and n =~ ~r/\bprotein snack\b/u and
+        t =~ ~r/^cioccolato fondente/u and t =~ ~r/proteine vegetali/u and
+        is_number(f["pack"]) and f["pack"] <= 60 ->
+        [bar: "barretta proteica vegetale"]
+
       e >= 250 and e <= 410 and n =~ ~r/\bfalafel\b/u and n =~ ~r/preparato|miscela|mix/u and
         t =~ ~r/^farina di ceci/u and t =~ ~r/aglio|cipoll|spezie/u ->
         [patty_mix: "preparato per falafel"]

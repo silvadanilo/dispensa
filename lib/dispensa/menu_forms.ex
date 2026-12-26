@@ -8,7 +8,7 @@ defmodule Dispensa.MenuForms do
   alias Dispensa.DynamicRecipes.Ingredients
   alias Dispensa.{Barcode, FoodIdentity, GenericNutrition, Packs, Vegetables}
 
-  @cooked ~w(squash roasted_squash dried_mushrooms pastry_dough pizza_dough popping lasagne fresh_lasagne cannelloni udon egg_mix plant_mince melting_slice gnocchi pasta fresh_pasta dry_beans patty dry_soup soak_soup flour batter soup_mix oven_potatoes breaded_vegetable oven_meal spring_rolls steamed_dumplings bake_sweet patty_mix)a
+  @cooked ~w(squash roasted_squash dried_mushrooms pastry_dough pizza_dough popping lasagne fresh_lasagne cannelloni udon egg_mix plant_mince melting_slice gnocchi pasta fresh_pasta filled_pasta dry_grain slow_grain dry_beans patty dry_soup soak_soup flour batter soup_mix oven_potatoes breaded_vegetable oven_meal spring_rolls steamed_dumplings bake_sweet patty_mix)a
   @drained ~w(konjac olives pickled capers legume artichokes corn seasoned_vegetable)a
   @pieces ~w(bun wrap patty bar pastry udon)a
 
@@ -255,6 +255,28 @@ defmodule Dispensa.MenuForms do
 
       f["pure_water"] == true ->
         [water: "acqua minerale"]
+
+      f["unit"] == "g" and f["kcal"] >= 300 and f["kcal"] <= 410 and
+        n =~ ~r/\briso integrale\b/u and t =~ ~r/^riso ribe semigreggio/u ->
+        [slow_grain: "riso integrale"]
+
+      f["unit"] == "g" and f["kcal"] >= 260 and f["kcal"] <= 410 and
+        n =~ ~r/\bzuppa di bulgur e quinoa\b/u and t =~ ~r/^grano duro spezzato.*quinoa/u ->
+        [dry_grain: "bulgur e quinoa"]
+
+      f["unit"] == "g" and f["kcal"] < 100 and
+        n =~ ~r/\bminestrone\b/u and t =~ ~r/^acqua/u and
+        t =~ ~r/fagioli cannellini/u and t =~ ~r/seitan/u and t =~ ~r/carote|broccoli/u ->
+        [soup_mix: "minestra di verdure con legumi e seitan"]
+
+      f["unit"] == "g" and f["kcal"] < 120 and
+        n =~ ~r/\bmix di cereali\b/u and "en:vegetable-soups" in tags and
+        t =~ ~r/^acqua/u and t =~ ~r/lenticchie/u ->
+        [ready_soup: "zuppa di cereali e legumi"]
+
+      f["unit"] == "g" and f["kcal"] < 150 and "en:frozen-foods" in tags and
+        n =~ ~r/\bcereali\b/u and t =~ ~r/cooked barley/u and t =~ ~r/cooked spelt wheat/u ->
+        [frozen_vegetable: "verdure miste con cereali da cuocere"]
 
       Dispensa.MenuPanel.plant_milk?(f, tags) and
           n <> " " <> t =~ ~r/\b(?:cacao|kakao|schoko|chocolate|cioccolato)\b/u ->

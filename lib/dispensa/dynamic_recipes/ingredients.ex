@@ -197,7 +197,9 @@ defmodule Dispensa.DynamicRecipes.Ingredients do
     !food["duplicate_of"] and food["unit"] in ["g", "ml"] and
       is_binary(food["source"]) and String.trim(food["source"]) != "" and
       String.trim(name) != "" and (String.trim(ingredients) != "" or Screen.unlisted?(food)) and
-      (not Regex.match?(~r/\bseitan\b/iu, ingredients) or Regex.match?(~r/\bseitan\b/iu, name)) and
+      (not Regex.match?(~r/\bseitan\b/iu, ingredients) or Regex.match?(~r/\bseitan\b/iu, name) or
+         (food["menu_form"] == true and
+            Enum.any?(food["roles"] || [], fn [role, _] -> role in ~w(ready_soup soup_mix) end))) and
       food["nutrition_checked"] != false and
       (is_nil(food["pack"]) or (is_number(food["pack"]) and food["pack"] > 0)) and
       not Screen.incomplete_ingredients?(food["ingredients"]) and

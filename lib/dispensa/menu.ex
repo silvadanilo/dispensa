@@ -298,6 +298,7 @@ defmodule Dispensa.Menu do
       rules: @variety |> Map.get(opts.variety, @variety["media"]) |> known_dishes(opts.novelty),
       scale: scale(opts),
       votes: plate_votes(opts.recipe_ratings, all),
+      refused_plates: refused_plates(opts.recipe_ratings, all),
       slower: slower_plates(all),
       recent: Map.get(taste, :eaten, []),
       preferred: preferred,
@@ -765,6 +766,20 @@ defmodule Dispensa.Menu do
     end
   end
 
+  # A refused composed plate stays refused when an optional side or garnish
+  # is added. A positive vote on the resulting dish is a more specific choice.
+  defp refused_plates(ratings, recipes) do
+    for {id, 1} <- ratings,
+        %{"template" => "piatto", "items" => items} <- [recipes[id]],
+        is_map(items) and map_size(items) > 0,
+        do: Map.keys(items)
+  end
+
+  defp refused_plate?(_, _, vote) when vote in [4, 5], do: false
+
+  defp refused_plate?(ctx, ids, _),
+    do: Enum.any?(ctx.refused_plates, fn refused -> refused -- ids == [] end)
+
   # The minutes that the person needed beyond those of the recipe, see
   # `Dispensa.Trials.timed/2`, for the plates put together here. An idea or an
   # invented dish with the same products is cooked in another way.
@@ -1071,6 +1086,7 @@ defmodule Dispensa.Menu do
         not (r["composed"] == true and Enum.any?(r["slots"], &(&1 in @main))),
         opts.recipe_ratings[r["id"]] != 1,
         ids = Map.keys(r["items"]),
+        not (main?(r) and refused_plate?(ctx, ids, opts.recipe_ratings[r["id"]])),
         not Enum.any?(ids, &(opts.ratings[&1] == 1 or &1 in opts.avoid_ids)),
         Enum.all?(ids, &available?(ctx, &1)),
         compatible_dish?(ctx, r, ids),
@@ -1332,7 +1348,8 @@ defmodule Dispensa.Menu do
          hands = Plates.hands(options) + Map.get(ctx.slower, ids, 0),
          true <- hands <= ctx.limits[n],
          vote = ctx.votes[ids],
-         true <- vote != 1 and not avoided_plate?(ctx, n, ids),
+         true <-
+           vote != 1 and not refused_plate?(ctx, ids, vote) and not avoided_plate?(ctx, n, ids),
          tastes when is_list(tastes) <- plate_tastes(ctx, n, options, ids),
          pairs when is_number(pairs) <- pairs(ctx.table, options, vote) do
       families = for %{family: f, band: b} <- options, b not in ~w(T S L W), do: f

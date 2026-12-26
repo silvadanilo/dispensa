@@ -878,4 +878,50 @@ defmodule Dispensa.MenuFormsTest do
       assert idea.recipe["steps"] != []
     end
   end
+
+  test "dry cereals, composite soups and snacks retain their verified preparation", c do
+    for {id, role} <- [
+          {"off-4335619349506", :roasted_soy},
+          {"off-8001300417491", :slow_grain},
+          {"off-8017596030931", :dry_grain},
+          {"off-8017596031075", :dry_grain},
+          {"off-8002670502640", :soup_mix},
+          {"off-8002330004651", :baking_starter},
+          {"off-8012666013548", :coffee},
+          {"off-8019730096971", :soluble},
+          {"off-3560071150495", :infusion},
+          {"off-8013624011019", :dry_grain},
+          {"off-4099200857411", :filled_pasta},
+          {"cf-8052745709047", :soft_cheese},
+          {"cf-8007640825569", :bar}
+        ] do
+      assert %{eligible: true, role: ^role} = Bands.info(c.foods[id]), id
+    end
+
+    assert c.foods["off-8001300417491"]["previous_ingredients"] =~ "50 minuti"
+    assert c.foods["off-8017596030931"]["previous_ingredients"] =~ "30-35 minuti"
+    assert c.foods["off-8012666013548"]["as_sold_nutrition"]["pack"] == 500
+    assert c.foods["off-8012666013548"]["unit"] == "ml"
+    assert c.foods["off-8019730096971"]["unit"] == "g"
+    assert Packs.piece(c.foods["off-8002330004651"]) == 12.5
+
+    for {id, store, slot} <- [
+          {"off-4335619349506", "Lidl", "snack"},
+          {"off-8017596031075", "Eurospin", "dinner"},
+          {"off-8002670502640", "Coop", "dinner"}
+        ] do
+      body =
+        Kitchens.planned(
+          Kitchen.initial(),
+          %{"stores" => [store], "only_stores" => true},
+          @date
+        )
+
+      assert [idea | _] = offers(%{c | body: body}, id, slot), id
+      items = Kitchen.items(idea.meal, %{idea.recipe["id"] => idea.recipe})
+      assert items[id] > 0
+      assert Dispensa.Stores.outside_items(items, c.foods, [store]) == []
+      assert idea.recipe["steps"] != []
+    end
+  end
 end

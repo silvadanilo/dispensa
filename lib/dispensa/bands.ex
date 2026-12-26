@@ -320,7 +320,12 @@ defmodule Dispensa.Bands do
       label == "cavolfiori" ->
         "cavolfiore"
 
-      label in ["verdure miste grigliate", "verdure grigliate con patate", "verdure da cuocere"] ->
+      label in [
+        "verdure miste grigliate",
+        "verdure grigliate con patate",
+        "verdure da cuocere",
+        "verdure miste con cereali da cuocere"
+      ] ->
         "verdure miste"
 
       label in ["cavolo nero", "cime di rapa", "sedano rapa"] ->

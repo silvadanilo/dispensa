@@ -1317,7 +1317,10 @@ defmodule Dispensa.Discovery.ArchiveCatalogTest do
     end
 
     refute foods["off-75288754"]
-    refute Bands.info(foods["off-8019730096971"]).eligible
+    # The identified Karisma package is soluble barley, measured dry.
+    assert %{eligible: true, role: :soluble} = Bands.info(foods["off-8019730096971"])
+    assert foods["off-8019730096971"]["unit"] == "g"
+    assert foods["off-8019730096971"]["name_source"]
     # 900 kcal and 99.9 g of fat are the figures of 100 g, not of 100 ml.
     assert %{"unit" => "g", "pack" => nil} = oil = foods["off-8056249419846"]
     assert Bands.info(oil).role == :oil

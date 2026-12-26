@@ -70,6 +70,25 @@ defmodule Dispensa.MenuEvidence do
     end
   end
 
+  # Pure peppermint sold as an herbal infusion has a separate dry panel.
+  def prepared_brew(%{"archive" => true, "unit" => "g", "kcal" => kcal} = f)
+      when kcal > 10 and kcal <= 200 do
+    if String.downcase(f["name"]) =~ ~r/^menta piperita$/u and
+         String.downcase(f["ingredients"] || "") =~ ~r/^menta piperita(?: 100%)?\.?$/u and
+         "en:herbal-teas" in (f["off_categories"] || []) do
+      ref = Dispensa.Discovery.ArchiveChoices.references()["usda:173232"]
+
+      prepared_coffee(
+        f,
+        ref,
+        "infusion",
+        " Stima USDA per l’infuso di erbe filtrato senza aggiunte."
+      )
+    else
+      f
+    end
+  end
+
   # Dry packages of herbs occasionally carry the table of the infused cup,
   # but have grams recorded as the consumption unit. Use the existing
   # reference for herbal tea and leave the unknown dry-to-liquid yield open.
