@@ -264,7 +264,7 @@ defmodule MenuReport do
 
     lots =
       for name <-
-            ~w(spesaveg carrefour_spesaveg spesaveg_confermati off_recuperati carrefour_recuperati carrefour_limiti carrefour_estesi off_estesi carrefour_sgocciolati),
+            ~w(spesaveg carrefour_spesaveg spesaveg_confermati off_recuperati carrefour_recuperati carrefour_limiti carrefour_estesi off_estesi carrefour_sgocciolati off_foto_recuperati spesaveg_live),
           do: Jason.decode!(File.read!("priv/products/#{name}.json")) |> MapSet.new(& &1["id"])
 
     added = MapSet.difference(MapSet.new(Map.keys(foods)), MapSet.new(baseline))
