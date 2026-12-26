@@ -76,10 +76,14 @@ defmodule DispensaWeb.TodayLiveTest do
     assert has_element?(view, "#ricetta p", "Scambio provato da 2 ricette approvate.")
   end
 
-  test "a proof on a recipe of another site shows its link", %{conn: conn, today: today} do
+  test "a proof on a recipe of another site shows its link", %{
+    scope: scope,
+    conn: conn,
+    today: today
+  } do
     [record | _] = Dispensa.Sources.approved()
 
-    ready(fn body ->
+    ready(scope, fn body ->
       recipes = Kitchen.catalog("recipes")
       proof = [%{"id" => "tofu-affumicato", "sources" => [record["id"]]}]
       meal = %{"id" => "tofu-forno", "proof" => proof}
