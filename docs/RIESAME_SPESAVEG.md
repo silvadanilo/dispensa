@@ -108,3 +108,41 @@ MIX_ENV=test mix run --no-start scripts/verify_off.exs tmp/pasti.jsonl --spesave
 ```
 
 Dati [SpesaVeg](https://spesaveg.com/), © contributori [Open Food Facts](https://world.openfoodfacts.org/data), [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Le foto rimangono sui server originali.
+
+
+## Riesame dopo l'integrazione del 26 dicembre
+
+La correzione parte dal catalogo integrato in master (21.005 schede distinte) e mantiene gli identificativi esistenti dei prodotti vegani. I nove falsi positivi animali sono rifiutati esplicitamente per prevenirne il reinserimento. Fonti e date dei nuovi prodotti sono conservate nelle relative schede.
+
+Per ripetere il confronto pubblico Carrefour partendo dagli export già scaricati:
+
+```bash
+python3 scripts/retail_recover.py /percorso/integrazioni.csv /percorso/da_verificare.csv > tmp/candidati-retail.json
+MIX_ENV=test mix run --no-start scripts/recover_retail.exs tmp/candidati-retail.json tmp/candidati-confermati.json > tmp/esiti-retail.jsonl
+```
+
+La selezione richiede EAN esatto nell'URL ufficiale Carrefour, una tabella coerente per 100 g/ml, ingredienti senza componenti animali, e una dichiarazione vegana o una lista verificata. I [riscontri manuali](../priv/discovery/retail_reviews_20261226.json) sono legati all'URL e all'hash SHA-256 della lista integrale, così una revisione della fonte richiede un nuovo controllo. Un limite nutrizionale essenziale ancora da interpretare o la base dichiarata sul prodotto preparato rimangono in riesame.
+
+Per rielaborare risposte OFF pubbliche già archiviate per i codici positivi SpesaVeg:
+
+```bash
+MIX_ENV=test mix run --no-start scripts/recover_spesaveg_live.exs /percorso/csv-spesaveg /percorso/off-risposte.jsonl tmp/spesaveg-ulteriori.json > tmp/esiti-spesaveg.jsonl
+```
+
+La cartella contiene `spesaveg.csv` ed `extra.csv`, con i risultati di CSV e sitemap. Il JSONL contiene la risposta di OFF e `_queried`, il codice richiesto. I due comandi producono file di candidatura separati. Le cinque schede aggiunte da foto OFF indicano il riferimento dell'immagine, la revisione OFF e la provenienza della lista ingredienti. I valori sono stati controllati visivamente sulla colonna per 100 g.
+
+Gli export Tigros disponibili in questo riesame erano privi di EAN. Le schede richiedono un abbinamento affidabile a codice, formato e variante prima di essere aggiunte.
+
+
+### Risultati del riesame
+
+| Indicatore | Master integrato | Riesame |
+| --- | ---: | ---: |
+| Schede nel catalogo | 21.005 | 21.050 |
+| Schede con ruolo idoneo | 17.589 | 17.656 |
+| Nuove schede verificate nel riesame | — | 54 |
+| Nuove schede con pasto generato | — | 52 |
+
+La verifica selettiva ha prodotto un pasto per 259 dei 262 prodotti interessati. Le tre eccezioni sono la miscela per frittura, il dolcificante liquido concentrato e la salsa di soia con il 43% di sale in meno (tabella energetica da chiarire). Il confronto dei codici già verificati in precedenza non rileva perdite di idoneità, salvo i quattro prodotti animali che erano stati proposti erroneamente come gelato e sono stati rimossi.
+
+Con riferimento alle 850 righe del registro storico SpesaVeg, ora 672 hanno un codice esatto nel catalogo, di cui 613 con un ruolo idoneo. 36 corrispondono a un identificativo legacy senza codice verificato e 142 sono ancora assenti. La lista è storica e non sostituisce la sitemap aggiornata. Le cause prevalenti delle 3.394 esclusioni attuali includono ruoli o preparazioni da verificare (2.967 schede senza altri ostacoli rilevati), destinazione alcolica, conflitti di idoneità vegana e dati o pannelli incompleti.

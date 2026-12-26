@@ -233,8 +233,9 @@ defmodule Dispensa.Barcode do
     prosciutto|salsicc(?:ia|e)|salam[ie]|salumi|bacon|chorizo|speck\w*|bresaola|w[üu]rstel|mortadella|
     tonn[io]|salmone|pesc[ei]|acciugh[ae]|alici|gamber\w+|mollusch[io]|crostace[io]|sardin[ae]|sgombro|trota|seppi[ae]|
     caviale|calamar[io]|granchio|sogliola|polpo|cozze|vongole|merluzzo|
-    totan[oi]|branzin[oi]|orat[ae]|platess[ae]|halibut|nasell[oi]|pangasio|cernia|mazzancoll[ae]|
-    scamp[oi]|astice|aragost[ae]|baccal[àa]|stoccafisso|surimi|ricciola|
+    mazzancoll[ae]|totan[oi]|branzin[oi]|orat[ae]|spigol[ae]|tripp[ae]|scamp[io]|astac[ei]|
+    nasell[oi]|dentice|bottarga|surimi|ricciol[ae]|moscardin[oi]|capesant[ae]|anguill[ae]|
+    squid|octopus|prawns?|lobsters?|mussels?|oysters?|crabs?|crevettes?|moules?|coquilles\s+saint.jacques|
     gelatina(?!\s+vegetale)|collagene|cocciniglia|carminio|carmine|gommalacca|shellac|beeswax|lisozima|
     e[\s-]?(?:120|441|542|901|904|913|966|1105)|
     milk|butter|eggs?|cheese|whey|honey|lard|pork|beef|fish|tuna|shrimp|salmon|ham|gelatin[e]?|
@@ -278,6 +279,24 @@ defmodule Dispensa.Barcode do
       end
 
     blocked?(qualified)
+  end
+
+  # "Spigole" is also a bakery snack name. The exact OFF category, a
+  # certified mark and a cereal-like nutrition table resolve that homonym.
+  # The animal word is still screened in every actual ingredient panel.
+  def blocked_name?(%{
+        "archive" => true,
+        "off_vegan_tag" => true,
+        "vegan_mark" => mark,
+        "off_categories" => tags,
+        "name" => name,
+        "carbs" => carbs
+      })
+      when mark in ["VEGANOK", "V-Label Vegan", "The Vegan Society", "ICEA Bio Vegan"] and
+             is_number(carbs) and carbs >= 55 do
+    if "en:salty-snacks" in tags,
+      do: blocked?(String.replace(name, ~r/^spigole\b/iu, "")),
+      else: blocked?(name)
   end
 
   def blocked_name?(food), do: blocked?(food["name"])

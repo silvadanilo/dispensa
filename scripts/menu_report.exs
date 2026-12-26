@@ -2,7 +2,7 @@
 # contains the first failing gate, independent overlaps and suggested work.
 defmodule MenuReport do
   alias Dispensa.{Kitchen, MenuForms}
-  alias Dispensa.Discovery.Screen
+  alias Dispensa.Discovery.{ArchiveRefusals, Screen}
 
   @fix %{
     taco:
@@ -127,8 +127,12 @@ defmodule MenuReport do
     end
   end
 
-  defp read(path, foods) do
-    rows = File.stream!(path) |> Enum.map(&Jason.decode!/1)
+  defp read(path, foods, removed \\ MapSet.new()) do
+    rows =
+      File.stream!(path)
+      |> Enum.map(&Jason.decode!/1)
+      |> Enum.reject(&MapSet.member?(removed, &1["id"]))
+
     true = length(rows) == map_size(foods)
     true = Enum.all?(rows, &Map.has_key?(&1, "role_without_flag"))
     idx = Map.new(rows, &{&1["id"], &1})
@@ -259,12 +263,30 @@ defmodule MenuReport do
 
   def run([before, result, prefix]) do
     foods = Kitchen.catalog("catalog")
-    baseline = File.stream!(before) |> Enum.map(&Jason.decode!(&1)["id"])
-    b = read(before, Map.take(foods, baseline))
+    prior = File.stream!(before) |> Enum.map(&Jason.decode!/1)
+    baseline = Enum.map(prior, & &1["id"])
+    removed = Enum.reject(prior, &Map.has_key?(foods, &1["id"]))
+
+    # A formerly imported card may disappear only with a documented refusal.
+    true = Enum.all?(removed, &is_binary(ArchiveRefusals.reason(&1["code"])))
+
+    if removed != [] do
+      File.write!(
+        prefix <> "-rimossi.csv",
+        [
+          line(~w(id ean motivo)),
+          Enum.map(removed, fn r ->
+            line([r["id"], r["code"], ArchiveRefusals.reason(r["code"])])
+          end)
+        ]
+      )
+    end
+
+    b = read(before, Map.take(foods, baseline), MapSet.new(removed, & &1["id"]))
 
     lots =
       for name <-
-            ~w(spesaveg carrefour_spesaveg spesaveg_confermati off_recuperati carrefour_recuperati carrefour_limiti carrefour_estesi off_estesi carrefour_sgocciolati off_foto_recuperati spesaveg_live),
+            ~w(spesaveg carrefour_spesaveg spesaveg_confermati off_recuperati carrefour_recuperati carrefour_limiti carrefour_estesi off_estesi carrefour_sgocciolati off_foto_recuperati spesaveg_live spesaveg_riesame_20261226 carrefour_riesame_20261226 off_foto_riesame_20261226),
           do: Jason.decode!(File.read!("priv/products/#{name}.json")) |> MapSet.new(& &1["id"])
 
     added = MapSet.difference(MapSet.new(Map.keys(foods)), MapSet.new(baseline))

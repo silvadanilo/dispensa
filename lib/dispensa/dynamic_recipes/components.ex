@@ -405,17 +405,16 @@ defmodule Dispensa.DynamicRecipes.Components do
         {~r/sedano rapa/u, 25},
         {~r/melanzan|peperon|carot|cavol|fagiolini|\b(zucca|verza|cime|finocchi\w*)\b/u, 20},
         {~r/\b(zucchin\w*|funghi|champignon|asparagi|biet\w*|porri|broccoli)\b/u, 15},
-        {~r/spinaci|germogli/u, 10}
+        {~r/spinaci|germogli/u, 10},
+        {~r/barbabietol/u, 30}
       ],
       prep:
         "Se la verdura (%) è fresca, lavala, puliscila e tagliala se serve. Cuocila in padella con poca acqua. Se è surgelata, segui le istruzioni della confezione fino a completa cottura.",
       by_label: %{
-        "barbabietole crude" =>
-          "Lava le barbabietole senza tagliarle e lessale finché una lama entra senza sforzo, circa 40 minuti. Falle intiepidire, sbucciale e tagliale a spicchi.",
-        "carciofi freschi" =>
-          "Elimina le foglie esterne, le punte e la barba interna dei carciofi. Tagliali a spicchi e cuocili in padella coperta con poca acqua finché sono teneri.",
-        "sedano rapa" =>
-          "Sbuccia il sedano rapa, taglialo a cubetti e cuocilo in padella coperta con poca acqua finché è tenero."
+        "barbabietole" =>
+          "Se crude, pela le barbabietole, tagliale a dadini e cuocile finché tenere. Se già cotte, tagliale e scaldale brevemente.",
+        "germogli" =>
+          "Scola i germogli se conservati in liquido, oppure sciacquali se freschi. Saltali in padella fino a completa cottura."
       }
     },
     # Washing and slicing a whole head of cabbage is work, unlike a block of tofu.
@@ -466,6 +465,13 @@ defmodule Dispensa.DynamicRecipes.Components do
       },
       prep:
         "Versa la verdura ancora surgelata (%) in padella con poca acqua e cuocila completamente secondo la confezione."
+    },
+    breaded_vegetable: %{
+      dose: 110,
+      effort: 2,
+      total: 25,
+      prep:
+        "Cuoci le verdure panate (%) ancora surgelate seguendo le istruzioni della confezione, in forno, friggitrice o padella, fino a doratura."
     },
     frozen_spinach: %{
       dose: 180,
@@ -524,7 +530,22 @@ defmodule Dispensa.DynamicRecipes.Components do
       total: 30,
       taste: 2,
       prep:
-        "Versa la zuppa ancora da cuocere (%) in pentola con l’acqua indicata sulla confezione e cuocila per il tempo richiesto."
+        "Versa la zuppa ancora da cuocere (%) in pentola, aggiungi acqua se indicato sulla confezione e cuocila per il tempo richiesto."
+    },
+    oven_meal: %{
+      dose: 180,
+      effort: 2,
+      total: 25,
+      prep:
+        "Cuoci o scalda il piatto (%) ancora surgelato seguendo le indicazioni della confezione, finché ben caldo."
+    },
+    spring_rolls: %{
+      dose: 180,
+      effort: 2,
+      total: 25,
+      cuisine: :asian,
+      prep:
+        "Cuoci gli involtini primavera ancora surgelati come indicato sulla confezione, fino a doratura."
     },
     ready_meal: %{
       dose: 220,
@@ -584,7 +605,15 @@ defmodule Dispensa.DynamicRecipes.Components do
       dose: 25,
       taste: 2,
       prep: "Ammorbidisci la % con poca acqua e usala come condimento.",
-      by_label: %{"guacamole" => "Aggiungi il guacamole a cucchiaiate."}
+      by_label: %{
+        "guacamole" => "Aggiungi il guacamole a cucchiaiate.",
+        "funghi conservati sott’olio" =>
+          "Distribuisci i funghi conservati e parte del loro olio come condimento.",
+        "olive sott’olio" =>
+          "Distribuisci le olive denocciolate e parte del loro olio come condimento.",
+        "formaggio vegetale a cubetti" =>
+          "Taglia a cubetti il formaggio vegetale e distribuiscilo sul piatto."
+      }
     },
     tahini: %{
       dose: 18,

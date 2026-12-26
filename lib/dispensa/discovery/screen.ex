@@ -152,7 +152,28 @@ defmodule Dispensa.Discovery.Screen do
         tags,
         &(&1 in ~w(en:non-vegan en:non-vegetarian) or (not trusted and &1 in @conflicts))
       ) or
-      Enum.any?(List.wrap(p["allergens_tags"]), &(&1 in @animals))
+      animal_allergen_conflict?(p, trusted)
+  end
+
+  # OFF sometimes lists the same allergen both as an ingredient allergen and
+  # as a trace. A positive SpesaVeg verdict and a legible, animal-free panel
+  # permit the latter. An unexplained allergen still requires review.
+  defp animal_allergen_conflict?(p, trusted) do
+    traces = List.wrap(p["traces_tags"])
+
+    panels =
+      Enum.filter(
+        [p["ingredients_text_it"], p["ingredients_text"]],
+        &(is_binary(&1) and String.trim(&1) != "")
+      )
+
+    explained =
+      trusted and panels != [] and
+        Enum.all?(panels, &(not incomplete_ingredients?(&1) and not ArchiveRecovery.animal?(&1)))
+
+    Enum.any?(List.wrap(p["allergens_tags"]), fn tag ->
+      tag in @animals and not (explained and tag in traces)
+    end)
   end
 
   def analysed?(p, ingredients) do
@@ -259,7 +280,9 @@ defmodule Dispensa.Discovery.Screen do
 
   # Older catalogue entries can predate validation at ingestion.
   def incomplete_ingredients?(text) do
-    String.match?(text, @missing) or String.contains?(text, ["…", "...", "<", ">"])
+    # A quantitative inequality on a label (for example "<1%") is complete.
+    checked = String.replace(text, ~r/[<>]\s*\d+(?:[.,]\d+)?\s*%/u, "")
+    String.match?(text, @missing) or String.contains?(checked, ["…", "...", "<", ">"])
   end
 
   # A precise plant name plus an explicit OFF label. Do not copy the name
@@ -328,7 +351,8 @@ defmodule Dispensa.Discovery.Screen do
       requires_cooking?(f) ->
         :review
 
-      verdict == "blocked" or Barcode.blocked?(f["name"]) ->
+      verdict == "blocked" or Barcode.blocked?(f["name"]) or
+          ArchiveRecovery.animal?(ingredients || "") ->
         :blocked
 
       not is_binary(f["name"]) or not is_binary(ingredients) or not is_binary(f["brand"]) ->

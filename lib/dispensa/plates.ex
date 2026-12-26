@@ -49,6 +49,7 @@ defmodule Dispensa.Plates do
     raw_vegetable: {100, 200},
     carrot: {80, 150},
     frozen_vegetable: {150, 300},
+    breaded_vegetable: {80, 150},
     frozen_spinach: {150, 300},
     frozen_mushrooms: {150, 300},
     seasoned_mushrooms: {150, 300},
@@ -114,6 +115,8 @@ defmodule Dispensa.Plates do
     soup_mix: {250, 500},
     gazpacho: {100, 150},
     ready_meal: {200, 260},
+    oven_meal: {150, 220},
+    spring_rolls: {150, 220},
     sandwich: {150, 150},
     steamed_dumplings: {150, 150},
     marinara: {375, 375}
@@ -462,7 +465,14 @@ defmodule Dispensa.Plates do
   def base_fits?(_, nil), do: true
 
   def base_fits?(%{role: role}, _)
-      when role in [:marinara, :ready_meal, :sandwich, :steamed_dumplings] do
+      when role in [
+             :marinara,
+             :ready_meal,
+             :oven_meal,
+             :spring_rolls,
+             :sandwich,
+             :steamed_dumplings
+           ] do
     false
   end
 
@@ -474,6 +484,13 @@ defmodule Dispensa.Plates do
   def accompaniments_fit?(pieces) do
     seasoning_fits?(pieces) and
       base_fits?(pieces["U"] && elem(pieces["U"], 0), pieces["B"] && elem(pieces["B"], 0))
+  end
+
+  defp seasoning_fits?(%{"U" => {%{role: :spring_rolls}, _}} = pieces) do
+    case pieces["T"] do
+      nil -> true
+      {%{role: role}, _} -> role in [:soy_sauce, :lemon, :oil, :seeds]
+    end
   end
 
   defp seasoning_fits?(%{"U" => {%{role: :gazpacho}, _}} = pieces) do

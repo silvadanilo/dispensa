@@ -346,11 +346,12 @@ defmodule Dispensa.DiscoverTest do
       stores = %{"preferred" => ["Coop"], "strict" => true}
       first = Map.put(items, food, qty)
       plenty = first |> Map.merge(items(use), fn _, a, b -> a + b end) |> Map.new(&double/1)
-      # What the other meals of the week already count on stays theirs.
-      kept = Map.get(planned, food, 0)
-      plenty = Map.new(plenty, fn {id, q} -> {id, q + Map.get(planned, id, 0)} end)
-      # One pack of tofu, as before.
+      # One pack of tofu for these dishes, as before. Other meals may
+      # have selected the same pasta or sauce as the catalogue grows.
+      # Their reservations must be available as well.
       plenty = Map.put(plenty, "silken", 400)
+      reserved = Kitchen.reserved(body, c.recipes, @today, [{@friday, "snack"}])
+      plenty = Map.merge(plenty, Map.take(reserved, Map.keys(plenty)), fn _, a, b -> a + b end)
 
       again = fn stock ->
         body = Map.merge(body, %{"stock" => stock, "stores" => stores})

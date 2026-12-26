@@ -47,6 +47,7 @@ defmodule Dispensa.Functions do
       vegetable: 200,
       fresh_vegetable: 200,
       frozen_vegetable: 200,
+      breaded_vegetable: 110,
       ready_vegetable: 200,
       frozen_spinach: 200,
       frozen_mushrooms: 200,
@@ -90,7 +91,7 @@ defmodule Dispensa.Functions do
       flatbread: 90,
       frisella: 60
     },
-    "ready" => %{ready_meal: 220},
+    "ready" => %{ready_meal: 220, oven_meal: 180},
     "sandwich" => %{sandwich: 150},
     "batter" => %{chickpea_flour: 80}
   }

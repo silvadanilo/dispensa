@@ -2,20 +2,13 @@
   "version": 1,
   "written": "2026-12-23",
   "author": "Claude Opus 5.6",
-  "additions": "24/12/2026: taccole, barbabietole, avocado, gazpacho, grattugiato vegetale e piatti con falafel; 26/12/2026: patate dolci, sedano, ravanelli, sedano rapa e rape; 26/12/2026: abbinamenti ricorrenti nelle ricette dei siti, anche tra due verdure; 26/12/2026: coppie di condimenti, capperi, senape, ketchup e aceto; 26/12/2026: correzioni dal confronto con le ricette dei siti, anche con l’elenco più lungo",
+  "additions": "24/12/2026: taccole, barbabietole, avocado, gazpacho, grattugiato vegetale e piatti con falafel; 26/12/2026: contorni di verdure pastellate (regole gastronomiche manuali)",
   "scale": "-3 stona, -2 da evitare, -1 poco adatto, 0 neutro (non scritto), 1 sta bene, 2 molto bene, 3 classico",
   "pairs": {
-    "capperi": {
-      "olive": 2, "sugo": 2, "olio": 2, "pomodori secchi": 2, "limone": 1, "maionese": 1, "pasta": 2, "pomodorini": 2, "patate": 2, "melanzane": 2, "salsa di soia": -2
-    },
-    "senape": {
-      "maionese": 2, "olio": 2, "limone": 1, "burger": 2, "impanati": 2, "patate": 1, "pane": 2, "pasta": -2, "pasta di legumi": -2, "gnocchi": -2, "riso": -2, "riso al curry": -2, "polenta": -2, "cous cous": -2
-    },
-    "ketchup": {
-      "maionese": 2, "burger": 2, "impanati": 2, "patate": 2, "pane": 1, "pasta": -3, "pasta di legumi": -3, "gnocchi": -3, "riso": -3, "riso al curry": -3, "polenta": -3, "cous cous": -3
-    },
-    "aceto": {
-      "olio": 3, "semi": 1, "olive": 1, "insalata": 2, "cetrioli": 2, "cavolo cappuccio": 2, "carote": 1, "ceci": 1, "fagioli": 2, "lenticchie": 1, "pasta": -3, "gnocchi": -3, "polenta": -3, "riso al curry": -3, "sugo": -3
+    "verdure pastellate": {
+      "tofu": 2, "tofu affumicato": 2, "tempeh": 2, "ceci": 2, "fagioli": 1,
+      "burger": 2, "lenticchie": 1, "riso": 1, "cereali": 1, "limone": 3,
+      "salsa di soia": 2, "maionese": 2, "hummus": 1, "sugo": 1
     },
     "avocado": {
       "ceci": 3, "fagioli": 3, "fagioli neri": 3, "lenticchie": 2, "edamame": 2, "falafel": 2,

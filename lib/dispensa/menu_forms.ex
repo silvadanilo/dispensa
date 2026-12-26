@@ -8,7 +8,7 @@ defmodule Dispensa.MenuForms do
   alias Dispensa.DynamicRecipes.Ingredients
   alias Dispensa.{Barcode, FoodIdentity, GenericNutrition, Packs, Vegetables}
 
-  @cooked ~w(squash roasted_squash lasagne fresh_lasagne cannelloni udon egg_mix plant_mince melting_slice gnocchi pasta fresh_pasta dry_beans patty dry_soup soak_soup flour batter soup_mix oven_potatoes bake_sweet patty_mix)a
+  @cooked ~w(squash roasted_squash lasagne fresh_lasagne cannelloni udon egg_mix plant_mince melting_slice gnocchi pasta fresh_pasta dry_beans patty dry_soup soak_soup flour batter soup_mix oven_potatoes breaded_vegetable oven_meal spring_rolls bake_sweet patty_mix)a
   @drained ~w(konjac olives pickled capers legume artichokes corn seasoned_vegetable)a
   @pieces ~w(bun wrap patty bar pastry)a
 
@@ -200,6 +200,11 @@ defmodule Dispensa.MenuForms do
     tags = MapSet.new(f["off_categories"] || [])
     k = kind(f)
 
+    frozen =
+      if f["unit"] == "g" and frozen?(n, tags) and not frozen_dessert?(n, tags),
+        do: frozen_form(n, t, f["kcal"]),
+        else: []
+
     cond do
       found = named(f, n, t) ->
         found
@@ -207,6 +212,67 @@ defmodule Dispensa.MenuForms do
       n =~
           ~r/\b(?:chewing gum|gomme? da masticare|gomma da masticare|bubble gum|spearmint|brucia grassi|lassativ\w*|integratore)\b/ ->
         []
+
+      f["unit"] == "g" and
+        (f["retail_category"] || "") =~ ~r/caramelle e chewing gum/iu and
+        t =~ ~r/^(?:zucchero|sciroppo di glucosio)/ and f["kcal"] >= 120 ->
+        [candy: "caramelle"]
+
+      f["unit"] == "g" and
+        (f["retail_category"] || "") =~ ~r/\| Farina \| Farina bianca/iu and
+        t =~ ~r/^farina di (?:grano|frumento)/ and
+          not (t =~ ~r/lievito|zucchero|olio|grassi/) ->
+        [flour: "farina di frumento"]
+
+      f["unit"] == "g" and
+        (f["retail_category"] || "") =~ ~r/\| Olive$/iu and t =~ ~r/^olive/ ->
+        if(n =~ ~r/\bin olio\b/ and t =~ ~r/olio/,
+          do: [savory_spread: "olive sott’olio"],
+          else: [olives: "olive"]
+        )
+
+      f["unit"] == "g" and n =~ ~r/crema di funghi|crostino ai funghi/ and
+          t =~ ~r/^funghi/ ->
+        [savory_spread: "crema di funghi"]
+
+      f["unit"] == "g" and n =~ ~r/porcini.*(?:sott.?olio|in olio)/ and
+          t =~ ~r/^funghi porcini/ ->
+        [savory_spread: "funghi conservati sott’olio"]
+
+      f["unit"] == "g" and n =~ ~r/prugn[ae].*denocciolat/ and
+        t =~ ~r/prugn/ and f["kcal"] >= 170 ->
+        [dried_fruit: "prugne secche"]
+
+      f["unit"] == "ml" and n =~ ~r/\b(?:bevanda|bibita)\b.*\bsenza alcol\b/ and
+        t =~ ~r/^acqua/ and t =~ ~r/succo di / and f["kcal"] < 100 ->
+        [beverage: "bibita analcolica"]
+
+      f["unit"] == "g" and f["fat"] >= 95 and
+        n =~ ~r/gocce di tartufo|olio.*(?:al tartufo|aromatizzato)/ and
+          t =~ ~r/^olio/ ->
+        [cold_oil: "olio aromatizzato"]
+
+      frozen != [] ->
+        frozen
+
+      f["unit"] == "g" and frozen_name?(n) and not frozen_dessert?(n, tags) ->
+        []
+
+      f["unit"] == "g" and "en:ketchup" in tags and
+        n =~ ~r/\bke[t]?chup\b/ and t =~ ~r/pomodor|tomat/ ->
+        [ketchup: "ketchup"]
+
+      f["unit"] == "g" and "en:dried-tomatoes" in tags and t =~ ~r/olio|oil|huile/ and
+        n =~ ~r/pomodor|tomat/ and f["kcal"] >= 150 ->
+        if(n =~ ~r/puree|purea|crema|pat[eè]/,
+          do: [savory_spread: "crema di pomodori secchi"],
+          else: [pickled: "pomodori sott’olio"]
+        )
+
+      f["unit"] == "g" and "en:tomato-sauces" in tags and
+        t =~ ~r/^(?:pomodor|tomat|polpa |passata |pelat)/ and
+        not (n =~ ~r/zupp|pappa|succo|ripien|concentrat|ketchup/) and f["kcal"] <= 240 ->
+        [sauce: "sugo di pomodoro"]
 
       f["unit"] == "g" and n =~ ~r/pisarei e fagioli/ and t =~ ~r/pisarei/ and f["kcal"] < 150 ->
         [ready_soup: "pisarei e fagioli"]
@@ -317,7 +383,8 @@ defmodule Dispensa.MenuForms do
           t =~ ~r/peperoncino|prezzemolo|timo|curcuma|curry/ ->
         [spice: "aromi per legumi"]
 
-      f["unit"] == "g" and n =~ ~r/^(dadi (?:da brodo )?vegetal|brodo vegetale|vegetalbrodo)/ and
+      f["unit"] == "g" and
+        n =~ ~r/^(dadi (?:(?:da|per) brodo )?vegetal|brodo vegetale|vegetalbrodo)/ and
         t =~ ~r/sale/ and f["kcal"] > 80 ->
         [stock_cube: "brodo vegetale concentrato"]
 
@@ -469,6 +536,75 @@ defmodule Dispensa.MenuForms do
 
       f["kcal"] >= 300 and f["kcal"] <= 410 ->
         [lasagne: "sfoglia secca"]
+
+      true ->
+        []
+    end
+  end
+
+  defp frozen_name?(n), do: n =~ ~r/\b(?:surgelat\w*|congelat\w*|frozen)\b/
+
+  defp frozen?(n, tags), do: frozen_name?(n) or "en:frozen-foods" in tags
+
+  defp frozen_dessert?(n, tags),
+    do:
+      n =~ ~r/\b(?:gelat[oi]|sorbett[oi]|ghiacciol[oi]|granita|ice cream|helado)\b/ or
+        Enum.any?(~w(en:ice-creams en:sorbets en:ice-pops en:frozen-desserts), &(&1 in tags))
+
+  # A frozen product must be classified by the food and its preparation.
+  # The storage temperature alone cannot establish an edible serving.
+  defp frozen_form(n, t, e) do
+    cond do
+      n =~ ~r/minestron|zupp[ae]|passato di verdure|vellutata/ and e < 180 ->
+        [soup_mix: "minestra da cuocere"]
+
+      n =~ ~r/\bpatatine\b/ and t =~ ~r/^patate/ and e < 250 ->
+        [oven_potatoes: "patate da forno"]
+
+      n =~
+          ~r/\b(?:patate|patatine|potatoes)\b.*(?:fritt|spicchi|forno|grigliat|rustiche|rosmarino)|\b(?:french fries|potato fries|crinkle fries)\b|crocc?h?ette di patate|forno (?:chips|country)/ ->
+        [oven_potatoes: "patate da forno"]
+
+      n =~ ~r/pastell[ae]|tempura|impanat|panat[aeio]|gran fritto/ and
+        t =~ ~r/\A(?:ortaggi|verdure|cipolla|zucchin|melanzan|carot|broccol|cavolfior)/ and
+          e < 320 ->
+        [breaded_vegetable: "verdure pastellate"]
+
+      n =~ ~r/involtin[oi] primavera/ and e < 340 ->
+        [spring_rolls: "involtini primavera"]
+
+      n =~ ~r/farinata|torta di ceci/ and e < 340 ->
+        [oven_meal: "farinata di ceci"]
+
+      n =~ ~r/soffritto|scalogno tritato|cipoll[ae] (?:tritat[ae]|a cubetti)/ ->
+        [soffritto: "soffritto"]
+
+      n =~ ~r/(?:aglio|basilico) tritat|prezzemolo|erbe aromatiche/ ->
+        [spice: "aromi da cuocere"]
+
+      n =~ ~r/frutt[ai](?: di)? bosco|mirtilli|lamponi|fragole|snack di frutta/ and e < 120 ->
+        [stew_fruit: "frutti di bosco da cuocere"]
+
+      n =~ ~r/funghi|champignon|porcini/ and e < 145 ->
+        [frozen_mushrooms: "funghi da cuocere"]
+
+      n =~ ~r/\bspinaci\b/ and e < 100 and not (n =~ ~r/tortin|panat|ripien|pastell/) ->
+        [frozen_spinach: "spinaci da cuocere"]
+
+      n =~
+        ~r/(?:burg(?:er|e\b)|polpett|tortin|veggie stick|medaglion|cordon bleu|salsicce|bastoncini vegetali)/ and
+        (t =~ ~r/ceci|legum|soia|verdure|carot|broccol|zucca|pisell|fiocchi di riso/ or
+           (t == "" and n =~ ~r/vegetal/)) and e < 310 ->
+        [patty: "secondo vegetale da cuocere"]
+
+      n =~
+        ~r/verdure|ortaggi|cavolfior|broccol|carot|fagiol|\bfave\b|zucca|pisell|borlott|edamame|zucchin|melanzan|friariell|bietol|biet[ae]|cicoria|contorno|caponata|ratatouille|campagnol|grigliat|verduri|mediterraneo|patate e carciofi|fior di rosette/ and
+        e < 240 and
+          not (n =~ ~r/pizza|pasta|farinat|ripien|croccant|pastell|panat|tempura|involtino/) ->
+        if(n =~ ~r/grigliat|condit|gusto ricco|in padella|caponat|ratatouille/,
+          do: [frozen_vegetable: "verdure miste grigliate"],
+          else: [frozen_vegetable: "verdure da cuocere"]
+        )
 
       true ->
         []
@@ -692,7 +828,7 @@ defmodule Dispensa.MenuForms do
           (n =~ ~r/cocco|coconut/ and e > 100) ->
         [cooking_cream: "crema vegetale"]
 
-      n =~ ~r/\b(?:gelat|sorbett|ice cream)/u ->
+      n =~ ~r/\bgelat[io]\b|sorbett|ice cream/ ->
         [ice_cream: "gelato"]
 
       e > 160 ->
@@ -1032,9 +1168,7 @@ defmodule Dispensa.MenuForms do
           ~r/preparato|miscela per|mix per|impasto|sfoglia|lievito|in polvere|^farin[ae] |^semol|^amido|^fecola/ ->
         powder(n, t, e)
 
-      n =~
-        ~r/\b(?:gelat[oi]|ghiacciol|chiacciol|sorbett|ice cream|(?:mini ?|gran)?stecc(?:o|hi)|granita)/u or
-        (n =~ ~r/\bcon[oi]\b/u and t =~ ~r/\bgelato\b/u) or
+      n =~ ~r/\bgelat[oi]\b|ghiacciol|chiacciol|sorbett|ice cream|stecc[oh]|cono |granita/ or
           "en:frozen-desserts" in tags ->
         [ice_cream: "gelato"]
 

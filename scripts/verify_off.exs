@@ -1,4 +1,4 @@
-# MIX_ENV=test mix run --no-start scripts/verify_off.exs tmp/off-meals.jsonl [--valutati | --all | --spesaveg]
+# MIX_ENV=test mix run --no-start scripts/verify_off.exs tmp/off-meals.jsonl [--valutati | --all | --spesaveg | --ids FILE]
 # The same replacement request for each product. No user data, Repo or network.
 defmodule VerifyOff do
   alias Dispensa.{Bands, Breakfasts, Kitchen, Kitchens, Menu, MenuForms, Planner, Plates}
@@ -7,6 +7,16 @@ defmodule VerifyOff do
   @week "2027-01-11"
 
   def run([path | opts]) do
+    selection =
+      case opts do
+        ["--ids", file] ->
+          file |> File.read!() |> Jason.decode!() |> MapSet.new()
+
+        _ ->
+          nil
+      end
+
+    opts = if selection, do: ["--all"], else: opts
     true = opts in [[], ["--valutati"], ["--all"], ["--spesaveg"]]
     supplement = opts == ["--spesaveg"]
     opts = if supplement, do: ["--all"], else: opts
@@ -56,6 +66,14 @@ defmodule VerifyOff do
       if supplement,
         do: Enum.filter(ids, fn {id, _} -> foods[id]["evidence"] == "spesaveg" end),
         else: ids
+
+    ids =
+      if selection do
+        true = MapSet.subset?(selection, MapSet.new(ids, &elem(&1, 0)))
+        Enum.filter(ids, fn {id, _} -> MapSet.member?(selection, id) end)
+      else
+        ids
+      end
 
     IO.inspect(length(ids), label: "Schede")
     # Keep a pool of workers alive instead of copying the entire catalogue
@@ -144,7 +162,7 @@ defmodule VerifyOff do
             name: r["name"],
             amount: items[id],
             unit: foods[id]["unit"],
-            active: r["minutes"],
+            active: Dispensa.Times.needed(r),
             minutes: r["total"],
             steps: r["steps"],
             items: items,
@@ -185,6 +203,12 @@ defmodule VerifyOff do
     dry_beans: {30, 115},
     dry_grain: {30, 130},
     ready_soup: {130, 620},
+    breaded_vegetable: {80, 150},
+    # The reference plate is 150–220 g at 2,100 kcal. The verifier
+    # uses the default 2,450 kcal plan and can offer a whole 230 g
+    # package or a sensible half of a 500 g package.
+    oven_meal: {120, 280},
+    spring_rolls: {120, 280},
     candy: {2, 20},
     bar: {10, 90},
     erythritol: {2, 8},

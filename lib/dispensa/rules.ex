@@ -35,7 +35,7 @@ defmodule Dispensa.Rules do
 
   @tofu ~w(tofu smoked_tofu herb_tofu ready_tofu silken)a
   @raw ~w(salad leaves tomato raw_vegetable)a
-  @cooked ~w(vegetable fresh_vegetable frozen_vegetable frozen_spinach frozen_mushrooms
+  @cooked ~w(vegetable fresh_vegetable frozen_vegetable breaded_vegetable frozen_spinach frozen_mushrooms
              ready_vegetable seasoned_mushrooms seasoned_vegetable green_beans artichokes)a
   @drawers ~w(verdura legumi frutta yogurt)
 

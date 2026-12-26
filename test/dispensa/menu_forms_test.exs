@@ -91,6 +91,57 @@ defmodule Dispensa.MenuFormsTest do
     end
   end
 
+  test "frozen vegetables and prepared dishes are served cooked, not as ice cream", c do
+    for {code, role} <- [
+          {"8003495535219", :breaded_vegetable},
+          {"8003495535226", :breaded_vegetable},
+          {"8003495534410", :frozen_vegetable},
+          {"8053369400013", :spring_rolls}
+        ] do
+      id = "cf-" <> code
+      food = c.foods[id]
+      assert %{eligible: true, role: ^role} = Bands.info(food)
+      assert [idea | _] = offers(c, id, "dinner"), code
+      assert Kitchen.items(idea.meal, %{idea.recipe["id"] => idea.recipe})[id] > 0
+      assert Enum.join(idea.recipe["steps"], " ") =~ ~r/cuoci|cottura/iu
+      refute "snack" in idea.recipe["slots"]
+    end
+  end
+
+  test "the culinary form takes precedence over broad categories and misleading product names",
+       c do
+    for {id, role} <- [
+          {"cf-4001686017043", :candy},
+          {"cf-8002213016504", :flour},
+          {"cf-8000935403053", :savory_spread},
+          {"off-8001120653970", :savory_spread},
+          {"off-8003799143035", :fresh_vegetable},
+          {"off-4388860711424", :fresh_vegetable},
+          {"off-1230000068277", :plant_mince},
+          {"off-8027403006936", :crackers},
+          {"off-8000571082957", :risotto},
+          {"off-14112171", :pasta}
+        ] do
+      assert %{eligible: true, role: ^role} = Bands.info(c.foods[id])
+    end
+
+    assert Barcode.blocked?("Spigole, acqua, sale")
+    refute Barcode.blocked_name?(c.foods["off-8027403006936"])
+    assert c.foods["off-14112171"]["nutrition_source"] =~ "/3.jpg"
+    assert c.foods["off-14112171"]["protein"] == 14
+  end
+
+  test "the rejected animal products are absent from the shared catalogue", c do
+    codes = ~w(80475941 8012666073146 8001186033204 8012666073139 8051827390845
+      8002202004185 3560070823765 8001115177207 8711239049471)
+
+    refute Enum.any?(c.foods, fn {_, food} -> food["barcode"] in codes end)
+
+    for name <- ~w(mazzancolle totani branzino orata trippa scampi) do
+      assert Barcode.blocked?(name)
+    end
+  end
+
   @base %{
     "id" => "off-synthetic",
     "name" => "Tofu naturale",

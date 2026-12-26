@@ -405,11 +405,12 @@ defmodule Dispensa.Menu do
     )
   end
 
-  # With the ordinary vote, the first serving of one favourite can be worth
-  # an extra stop (10 to buy, 22 outside the usual shops, 18 for the stop).
+  # The first serving of one favourite can be worth an extra stop
+  # (10 to buy, 22 outside the usual shops, 18 for the stop) and the
+  # extra cost of a different plate in a larger catalogue.
   # Two more can join it when they fit. Scale down for a partial week and
   # leave individual changes and the list of alternatives alone.
-  @product_turns [54.0, 16.0, 16.0]
+  @product_turns [75.0, 16.0, 16.0]
   defp favourite_products(ctx, free) do
     days = free |> Enum.map(&div(&1, 4)) |> Enum.uniq() |> length()
     ids = for {id, 5} <- ctx.opts.ratings, buyable?(ctx, id), do: id
@@ -559,7 +560,7 @@ defmodule Dispensa.Menu do
   # the pieces or the recipe that make them. When they are many they take turns:
   # the first is worth a few products more, the others come if they fit.
   @favourites 3
-  @worth %{first: 75.0, others: 16.0, often: 9.0}
+  @worth %{first: 105.0, others: 22.0, often: 9.0}
   defp favourites(ctx, free) do
     main = Enum.filter(free, &(rem(&1, 2) == 1))
     whole = for n <- main, dish <- Tuple.to_list(ctx.whole[n]), into: %{}, do: {dish.id, dish}
@@ -2088,10 +2089,13 @@ defmodule Dispensa.Menu do
       # who trains and sweats: only a very salty one costs something here, and
       # the week judges the average.
       excess = max(salt - @salty_day * d.salt, 0.0)
+      # A single replacement already uses the meal's share of the existing
+      # penalty. Apply the extra high-day penalty when planning whole days.
+      very_salty = if ctx.opts.search, do: 0.0, else: max(salt - 1.4 * d.salt, 0.0)
 
       1.5 * square((k - tk) / (tk * 0.055)) + protein(p, tp, 0.06, 0.20) +
         square((c - tc) / max(tc * 0.23, 1)) + square((f - tf) / max(tf * 0.27, 1)) +
-        3.0 * square(excess) +
+        3.0 * square(excess) + 20.0 * square(very_salty) +
         0.8 * square(max(d.fiber - fiber, 0.0) / 6) +
         square(max(d.greens - greens, 0.0) / 120) + sizes
     end
@@ -2205,7 +2209,7 @@ defmodule Dispensa.Menu do
 
   # Enough for the two products a sweet may need, and for a dish that is less
   # convenient; not for a day far from the plan.
-  @sweet 26.0
+  @sweet 50.0
   @packet 22.0
   @novel {13.0, 16.0}
 
@@ -2242,7 +2246,7 @@ defmodule Dispensa.Menu do
         {variants * meals, discoveries * meals}
       end
 
-    %{sweets: sweets, novelty: novelty}
+    %{sweets: sweets, novelty: novelty, familiar_only: match?(%{level: "none"}, ctx.opts.novelty)}
   end
 
   defp count_wanted(%{quota: nil}, wanted, _, _), do: wanted
@@ -2322,7 +2326,10 @@ defmodule Dispensa.Menu do
   defp wanted_cost(nil, _), do: 0.0
 
   defp wanted_cost(quota, {sweet, packet, variants, news}) do
-    {few, many} = @novel
+    # An explicit request for no novelty takes precedence over variety and
+    # marginal ranking differences, while retaining a viable fallback if the
+    # familiar dishes are incompatible with the current pantry or plan.
+    {few, many} = if quota.familiar_only, do: {60.0, 80.0}, else: @novel
 
     sweets =
       case quota.sweets do

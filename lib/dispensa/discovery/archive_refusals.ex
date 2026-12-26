@@ -6,6 +6,17 @@ defmodule Dispensa.Discovery.ArchiveRefusals do
   """
 
   @cards %{
+    # December 26: the official retailer ingredients explicitly identify fish
+    # or crustaceans; the OFF name and text identify tripe.
+    "80475941" => "trippa di origine animale",
+    "8012666073146" => "filetto di orata",
+    "8001186033204" => "filetti di branzino",
+    "8012666073139" => "filetto di branzino",
+    "8051827390845" => "mazzancolle tropicali",
+    "8002202004185" => "totano e mazzancolle",
+    "3560070823765" => "totano atlantico",
+    "8001115177207" => "totano e mazzancolle",
+    "8711239049471" => "mazzancolle tropicali",
     "10558676" => "la foto porta il codice 4056489496298, già in catalogo",
     # Fourth batch: claim and table read on the photos.
     "04215158" => "integratore liquido",

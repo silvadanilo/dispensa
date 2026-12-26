@@ -30,7 +30,7 @@ defmodule Dispensa.Bands do
          stewed_legume curry split_lentils dry_lentils dry_split_pulses dry_beans chickpea_flour silken protein_powder
          crispies)a,
     "V" =>
-      ~w(squash roasted_squash stew_fruit cook_veg vegetable fresh_vegetable raw_vegetable frozen_vegetable frozen_spinach frozen_mushrooms seasoned_mushrooms
+      ~w(squash roasted_squash stew_fruit cook_veg vegetable fresh_vegetable raw_vegetable frozen_vegetable breaded_vegetable frozen_spinach frozen_mushrooms seasoned_mushrooms
          ready_vegetable seasoned_vegetable vegetable_stew green_beans artichokes salad leaves
          tomato carrot corn pickled kimchi banana fruit fresh_fruit puree)a,
     "B" =>
@@ -45,7 +45,7 @@ defmodule Dispensa.Bands do
          nut_spread powder sweet_spread jam compote cocoa maple dates dried_fruit crunchy_fruit
           fruit_powder avocado grated recipe_only)a,
     "U" =>
-      ~w(dry_soup soak_soup ready_soup soup soup_mix gazpacho ready_meal sandwich steamed_dumplings marinara)a,
+      ~w(dry_soup soak_soup ready_soup soup soup_mix gazpacho ready_meal oven_meal spring_rolls sandwich steamed_dumplings marinara)a,
     "C" =>
       ~w(hot_cocoa coconut popping coffee infusion water beverage soluble yogurt coffee_yogurt drink choc_drink orange_juice fruit_juice chestnuts bar cakes crackers chips trail_mix savory_nuts roasted_chickpeas
          roasted_broad_beans roasted_soy shake)a,
@@ -213,6 +213,15 @@ defmodule Dispensa.Bands do
   # A personal food is classified like the others to know where to show it.
   defp roles(%{"archive" => true, "manual_only" => true}), do: []
 
+  # Menu forms have already been checked on the actual panel. In
+  # particular, do not turn a certified product name into an ingredient
+  # list when the list is absent.
+  defp roles(%{"menu_form" => true, "roles" => roles} = food) do
+    if Ingredients.eligible?(food),
+      do: for([name, label] <- roles, role = role(name), do: {role, label}),
+      else: []
+  end
+
   defp roles(%{"name" => name} = food) when is_binary(name) do
     plain =
       food
@@ -311,7 +320,7 @@ defmodule Dispensa.Bands do
       label == "cavolfiori" ->
         "cavolfiore"
 
-      label in ["verdure miste grigliate", "verdure grigliate con patate"] ->
+      label in ["verdure miste grigliate", "verdure grigliate con patate", "verdure da cuocere"] ->
         "verdure miste"
 
       label in ["cavolo nero", "cime di rapa", "sedano rapa"] ->

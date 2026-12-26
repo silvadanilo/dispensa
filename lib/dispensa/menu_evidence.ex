@@ -58,7 +58,7 @@ defmodule Dispensa.MenuEvidence do
         []
 
       role == :ice_cream and
-          not (n =~ ~r/\bgelat|helado|sorbett|ice cream|ghiacciol/ or
+          not (n =~ ~r/\bgelat[oi]\b|helado|sorbett|ice cream|ghiacciol/ or
                    has?(tags, ~w(ice-creams sorbets ice-pops))) ->
         []
 
@@ -88,7 +88,37 @@ defmodule Dispensa.MenuEvidence do
       role == :bread and f["kcal"] > 370 ->
         []
 
-      role == :patty and n =~ ~r/salsicc|sausage|wurst|párky|sticks|fillet/ ->
+      role == :legume and n =~ ~r/\b(?:polpa|purea|crema) di avocado\b/ and
+          t =~ ~r/^avocado/ ->
+        [savory_spread: "guacamole"]
+
+      role == :legume and has?(tags, ~w(beetroot)) and t =~ ~r/^barbabietol/ ->
+        [fresh_vegetable: "barbabietole"]
+
+      role == :legume and (n =~ ~r/germogli/ or has?(tags, ~w(sprouts))) and
+          t =~ ~r/germogli/ ->
+        [fresh_vegetable: "germogli"]
+
+      role == :legume and n =~ ~r/edamame/ and t =~ ~r/soia/ ->
+        [edamame: "edamame"]
+
+      role == :legume and n =~ ~r/lupin/ and t =~ ~r/lupin/ ->
+        [lupini: "lupini"]
+
+      role == :patty and has?(tags, ~w(cheese-substitutes)) and
+          n =~ ~r/block|blocchetto/ ->
+        [savory_spread: "formaggio vegetale a cubetti"]
+
+      role == :patty and
+          (n =~ ~r/\b(?:vegan presciutto|affettat\w*)\b/ or
+             MapSet.member?(tags, "it:affettato vegetale")) ->
+        [sandwich_slice: "affettato vegetale"]
+
+      role == :patty and n =~ ~r/\bmince\b/ ->
+        [plant_mince: "macinato vegetale"]
+
+      role == :patty and
+          n =~ ~r/salsicc|sausage|wurst|párky|sticks|fillet|streifen|döner|pulled|cubett/ ->
         [strips: "secondo vegetale a pezzi"]
 
       role == :sandwich_slice and n =~ ~r/dried|essiccat/ ->

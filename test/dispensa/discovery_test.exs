@@ -279,6 +279,21 @@ defmodule Dispensa.DiscoveryTest do
     end
   end
 
+  test "trusted traces can explain duplicated OFF allergens only with a complete panel" do
+    row = Map.merge(@item, %{"source" => Client.page_url(@ean), "verdict" => "label"})
+    tags = %{"allergens_tags" => ["en:milk"], "traces_tags" => ["en:milk"]}
+    assert {:ok, _} = Screen.from_off(row, sample(tags))
+
+    assert {:review, _} =
+             Screen.from_off(row, sample(Map.put(tags, "ingredients_text_it", "Ceci...")))
+
+    assert :blocked =
+             Screen.from_off(row, sample(Map.put(tags, "ingredients_text_it", "Ceci, latte")))
+
+    refute Screen.incomplete_ingredients?("Acqua di cocco; Fruttosio (<1%); Vitamina C")
+    assert Screen.incomplete_ingredients?("Acqua <ingredienti mancanti>")
+  end
+
   test "a missing basis defaults to grams, a conflicting basis remains unknown" do
     assert {:ok, %{"unit" => "g", "unit_inferred" => true, "estimated" => true, "pack" => nil}} =
              Screen.from_off(@item, sample(%{"quantity" => nil, "product_quantity" => 500}))
