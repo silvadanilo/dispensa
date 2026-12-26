@@ -551,6 +551,30 @@ defmodule DispensaWeb.TodayLiveTest do
   end
 
   @tag :curated_catalog
+  test "a second condiment joins the first from its button", %{
+    scope: scope,
+    conn: conn,
+    today: today
+  } do
+    foods = Kitchen.catalog("catalog")
+    recipes = Kitchen.catalog("recipes")
+
+    plate = %{"tofu-affumicato" => 180, "broccoli" => 200, "riso" => 80, "tamari" => 10}
+    ready(scope, &Dishes.put(&1, today, "lunch", plate, foods, recipes))
+    view = open(conn, "lunch")
+    items = fn -> meal(scope, today, "lunch")["items"] end
+    one = items.()
+
+    view
+    |> element("button[phx-click=add-band][phx-value-band=S]", "Un altro condimento")
+    |> render_click()
+
+    assert has_element?(view, "[data-toast]", "Aggiunto: ")
+    assert [_] = Map.keys(items.()) -- Map.keys(one)
+    refute has_element?(view, "button[phx-value-band=S]")
+  end
+
+  @tag :curated_catalog
   test "a touch, or any other piece, can be taken off the plate and put back", %{
     scope: scope,
     conn: conn,

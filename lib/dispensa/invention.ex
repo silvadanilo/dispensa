@@ -73,7 +73,7 @@ defmodule Dispensa.Invention do
   # Longer than any dish of the model, such as beans to soak overnight.
   @longest 240
   # Every kitchen has one oil in the list, and a bottle is not an idea.
-  @not_ideas ~w(oil)a
+  @not_ideas ~w(oil capers mustard ketchup vinegar)a
   # Products for each word of the person, and words that name no food.
   @per_word 8
   @written 48

@@ -2,7 +2,8 @@ defmodule Dispensa.Plates do
   @moduledoc """
   A plate in pieces: a protein, a vegetable, a base and a finishing touch.
   A second protein can sit beside the first: a small serving of legumes, such
-  as edamame next to a cutlet, in the place a side dish would take.
+  as edamame next to a cutlet, in the place a side dish would take. A second
+  vegetable or a second condiment, such as seeds after soy sauce, can join too.
 
   This module knows how much of each piece makes a serving and how to turn the
   chosen pieces into a readable dish with a name, a time and its steps. Which
@@ -70,6 +71,7 @@ defmodule Dispensa.Plates do
     buckwheat: {50, 85},
     couscous: {50, 85},
     polenta: {50, 80},
+    grill_polenta: {120, 200},
     mash: {40, 80},
     gnocchi: {165, 250},
     filled_pasta: {125, 125},
@@ -125,6 +127,14 @@ defmodule Dispensa.Plates do
     lupini: {40, 90}
   }
 
+  # These only come as a second condiment: alone, ketchup or vinegar dress nothing.
+  @finish_only %{capers: {5, 10}, mustard: {5, 10}, ketchup: {10, 20}, vinegar: {5, 10}}
+  @all_doses Map.merge(@doses, @finish_only)
+  @finish_roles ~w(lemon seeds savory_seeds yeast olives)a ++ Map.keys(@finish_only)
+  @finish_families ~w(limone semi lievito olive capperi senape ketchup aceto)
+  # Beside a first condiment, half of the olives are enough.
+  @finish_doses %{olives: {12.5, 20}}
+
   # The proteins that leave room for legumes beside them.
   @with_side ~w(tofu smoked_tofu herb_tofu ready_tofu tempeh strips patty soy_burger
                 microwave_burger falafel slices textured_protein dry_chunks)a
@@ -158,6 +168,49 @@ defmodule Dispensa.Plates do
   @doc "Whether this role can share a plate with another vegetable."
   def second_role?(role), do: role in @mixable
 
+  @doc "Whether this role can be the second condiment of a plate."
+  def finish_role?(role), do: role in @finish_roles
+
+  @doc "Whether this role is never the only condiment of a composed plate."
+  def finish_only?(role), do: is_map_key(@finish_only, role)
+
+  @doc """
+  Whether `second` can be added after the condiment `first`, both given by their
+  `Bands.info/1`: two that somebody judged good together, such as lemon on tahini.
+  """
+  def finish_of?(second, first, table) do
+    finish_role?(second.role) and first.band == "T" and is_map_key(@doses, first.role) and
+      second.family != first.family and Pairings.score(table, second.family, first.family) >= 1
+  end
+
+  @doc """
+  Whether a second condiment suits the rest of the plate, given by its families: it
+  goes well with one food at least and badly with none. Ketchup follows mayonnaise
+  on a burger, not on leeks.
+  """
+  def finish_suits?(second, families, table) do
+    scores = for f <- families, is_binary(f), do: Pairings.score(table, second.family, f)
+    Enum.any?(scores, &(&1 >= 1)) and Enum.all?(scores, &(&1 >= 0))
+  end
+
+  @doc "Whether there is any second condiment for a plate of `families` that has this one."
+  def takes_finish?(info, families, table) do
+    is_map_key(@doses, info.role) and
+      Enum.any?(
+        @finish_families,
+        &(&1 != info.family and Pairings.score(table, info.family, &1) >= 1 and
+            finish_suits?(%{family: &1}, families, table))
+      )
+  end
+
+  @doc """
+  The order of two condiments: first the one that dresses the dish and gives it
+  its name, then what only finishes it.
+  """
+  def touch_rank(%{role: role, family: family}) do
+    {finish_role?(role), -(most(role) || 0), family}
+  end
+
   @doc "Whether one composed plate can hold both foods, given by their `Bands.info/1`."
   def together?(a, b, table) do
     room? =
@@ -166,6 +219,7 @@ defmodule Dispensa.Plates do
         a.band != b.band -> true
         a.band == "V" -> second_of?(a, b, table)
         a.band == "P" -> side_of?(a, b) or side_of?(b, a)
+        a.band == "T" -> finish_of?(a, b, table) or finish_of?(b, a, table)
         true -> false
       end
 
@@ -173,11 +227,11 @@ defmodule Dispensa.Plates do
   end
 
   @doc "Roles that can be a piece of a lunch or dinner, by band."
-  def roles, do: Map.keys(@doses)
-  def role?(role), do: is_map_key(@doses, role)
+  def roles, do: Map.keys(@all_doses)
+  def role?(role), do: is_map_key(@all_doses, role)
 
   @doc "The largest usual serving of a role for one adult, nil for an unknown one."
-  def most(role), do: with({_, high} <- @doses[role], do: high)
+  def most(role), do: with({_, high} <- @all_doses[role], do: high)
 
   # At 1.65 g of salt per 100 g even 150 g accounts for about half
   # the daily reference. Leave room for the rest of the plate.
@@ -188,7 +242,7 @@ defmodule Dispensa.Plates do
   def fixed_size(food, :wrap), do: Portions.base(:wrap, food, 100)
 
   def fixed_size(_, role) do
-    case @doses[role] do
+    case @all_doses[role] do
       {size, size} -> size
       _ -> nil
     end
@@ -197,7 +251,8 @@ defmodule Dispensa.Plates do
   @doc """
   The servings to choose from, smallest first. `scale` follows the energy of
   the person's meals: bases move the most, vegetables do not move. An `info`
-  with `side: true` asks for the smaller servings of a second protein.
+  with `side: true` asks for the smaller servings of a second protein, one with
+  `second: true` or `finish: true` for those of a second vegetable or condiment.
   """
   def sizes(food, info, scale \\ 1.0, whole \\ false) do
     {low, high} = range(food, info, scale)
@@ -316,7 +371,7 @@ defmodule Dispensa.Plates do
   # whole.
   defp side_dose(role) do
     Map.get_lazy(@side_doses, role, fn ->
-      {low, high} = Map.get(@doses, role, {50, 150})
+      {low, high} = Map.get(@all_doses, role, {50, 150})
       if role in @units, do: {low, high}, else: {low / 2, high / 2}
     end)
   end
@@ -328,8 +383,9 @@ defmodule Dispensa.Plates do
       cond do
         info[:side] -> side_dose(info.role)
         info[:second] -> second_dose(info)
+        info[:finish] -> Map.get(@finish_doses, info.role) || @all_doses[info.role]
         info.label == "carote" -> @doses.carrot
-        true -> Map.get(@doses, info.role, {50, 150})
+        true -> Map.get(@all_doses, info.role, {50, 150})
       end
 
     factor =
@@ -351,7 +407,7 @@ defmodule Dispensa.Plates do
   end
 
   defp vegetable_dose(%{label: "carote"}), do: @doses.carrot
-  defp vegetable_dose(info), do: Map.get(@doses, info.role, {50, 150})
+  defp vegetable_dose(info), do: Map.get(@all_doses, info.role, {50, 150})
 
   @doc "How much of its usual serving a vegetable has on a plate: 1 is the middle one."
   def share(info, qty) do
@@ -563,7 +619,12 @@ defmodule Dispensa.Plates do
   funghi", "Tempeh con broccoli e riso", "Piadina con falafel e insalata".
   """
   def title(pieces) do
-    by = Map.new(pieces, fn {food, info, _} -> {info.band, {info.family, word(food, info)}} end)
+    # Of two condiments only the first one is named.
+    by =
+      pieces
+      |> Enum.sort_by(fn {_, info, _} -> info.band == "T" && touch_rank(info) end, :desc)
+      |> Map.new(fn {food, info, _} -> {info.band, {info.family, word(food, info)}} end)
+
     # Of two vegetables the larger serving comes first.
     vegetables =
       for({food, %{band: "V"} = info, q} <- pieces, do: {-q, info.family, word(food, info)})
@@ -693,11 +754,14 @@ defmodule Dispensa.Plates do
   end
 
   # Whatever takes longest goes first, so that everything is ready together. In
-  # a tie the base does: its water has to boil while the rest is sliced.
+  # a tie the base does: its water has to boil while the rest is sliced. Of two
+  # condiments, the one that dresses the dish comes before the one that finishes it.
   defp longest_first(pieces) do
     Enum.sort_by(pieces, fn {food, info} ->
       minutes = minutes(food, info)
-      {info.band == "T" and minutes < 6, -minutes, info.band != "B"}
+
+      {info.band == "T" and minutes < 6, -minutes, info.band != "B",
+       info.band == "T" && touch_rank(info)}
     end)
   end
 

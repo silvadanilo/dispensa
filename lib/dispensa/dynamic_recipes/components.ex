@@ -359,6 +359,15 @@ defmodule Dispensa.DynamicRecipes.Components do
       prep:
         "Porta a bollore l’acqua indicata sulla confezione, versa la farina per polenta a pioggia e cuoci mescolando per il tempo indicato."
     },
+    grill_polenta: %{
+      dose: 160,
+      effort: 1,
+      total: 10,
+      cut: true,
+      cuisine: :mediterranean,
+      prep:
+        "Taglia la polenta pronta a fette e dorala in padella antiaderente o in friggitrice ad aria per circa 10 minuti, girandola a metà."
+    },
 
     # Vegetables
     green_beans: %{dose: 150, prep: "Sgocciola i fagiolini già cotti."},
@@ -625,6 +634,10 @@ defmodule Dispensa.DynamicRecipes.Components do
       prep:
         "Se necessario ammorbidisci i pomodori secchi come indicato in etichetta, scolali e tagliali a striscioline."
     },
+    capers: %{dose: 8, taste: 2, prep: "Sciacqua o sgocciola i capperi e aggiungili."},
+    mustard: %{dose: 10, taste: 2, prep: "Accompagna con la senape."},
+    ketchup: %{dose: 15, taste: 2, prep: "Accompagna con il ketchup."},
+    vinegar: %{dose: 8, taste: 1, prep: "Aggiungi un goccio di %."},
     cooking_cream: %{
       dose: 60,
       taste: 1,
@@ -773,7 +786,7 @@ defmodule Dispensa.DynamicRecipes.Components do
   # Little work for the hands: food that goes to the pan, the pot, the oven or
   # the microwave as it is, or after slicing one block, such as tofu and tempeh.
   # Fresh vegetables to clean and what has to be stirred all the time are cooking.
-  @easy ~w(tofu smoked_tofu herb_tofu tempeh falafel soy_burger microwave_burger patty
+  @easy ~w(grill_polenta tofu smoked_tofu herb_tofu tempeh falafel soy_burger microwave_burger patty
            strips stewed_legume curry flatbread wrap grain warm_rice warm_grain curry_rice
            warm_potatoes couscous pasta fresh_pasta filled_pasta gnocchi rice dry_grain
            ready_vegetable vegetable_stew frozen_vegetable frozen_spinach frozen_mushrooms

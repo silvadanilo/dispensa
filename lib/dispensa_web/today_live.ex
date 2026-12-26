@@ -479,7 +479,7 @@ defmodule DispensaWeb.TodayLive do
   end
 
   defp act("add-band", %{"band" => band}, s, %{current: %{state: :planned} = m} = a)
-       when band in ~w(P L V W B T) do
+       when band in ~w(P L V W B T S) do
     case Pieces.additions(kitchen(a, m), m.items, band) do
       [%{id: id} | _] ->
         save_items(s, m, Pieces.add(simple(a), m.items, id),
@@ -1079,6 +1079,7 @@ defmodule DispensaWeb.TodayLive do
   defp add_label("W"), do: "Un'altra verdura"
   defp add_label("B"), do: "Una base"
   defp add_label("T"), do: "Un tocco"
+  defp add_label("S"), do: "Un altro condimento"
 
   # The figures of the page are of one meal: a sentence gives those of the day,
   # when every meal has something to count.
