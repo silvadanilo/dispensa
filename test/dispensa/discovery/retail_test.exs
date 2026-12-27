@@ -3,6 +3,94 @@ defmodule Dispensa.Discovery.RetailTest do
   alias Dispensa.Discovery.{Retail, PublicProduct}
   alias Dispensa.{Catalog, Planner, Stores}
 
+  test "flavours of composite foods cannot stand in for their composition" do
+    assert Retail.ambiguous_staple?("Pistacchio", ["en:frozen-desserts"])
+    assert Retail.ambiguous_staple?("Asparagi", ["en:stuffed-pastas"])
+    assert Retail.ambiguous_staple?("Rosmarino", ["en:salty-snacks"])
+    refute Retail.ambiguous_staple?("Pistacchi salati", ["en:salty-snacks"])
+    refute Retail.ambiguous_staple?("Pere allo sciroppo", ["en:desserts", "en:fruits-in-syrup"])
+    assert classify("Insalata capricciosa", "") == :unknown
+    assert classify("Insalata Grana DOP e olive", "") == :animal
+    assert Dispensa.Barcode.blocked?("colorante: acido carminico")
+    refute Dispensa.Barcode.blocked?("Farina a grana grossa")
+  end
+
+  test "a retailer composition or declaration has priority over OFF" do
+    assert Retail.retailer_panel?(%{
+             "ingredients" => "Farina di grano, sale. Può contenere latte"
+           })
+
+    assert Retail.retailer_panel?(%{"vegan_statement" => "Adatto ai vegani"})
+    refute Retail.retailer_panel?(%{"ingredients" => "Vedere etichetta"})
+    refute Retail.retailer_panel?(%{"ingredients" => " "})
+    refute Retail.retailer_panel?(%{"ingredients" => "Può contenere tracce di latte."})
+  end
+
+  test "a GTIN alone cannot transfer a recipe or an animal verdict between flavours" do
+    row = %{
+      "name" => "Vellutata zucca e carote",
+      "brand" => "Esempio 620g",
+      "barcode" => "4006381333931"
+    }
+
+    off = %{
+      "code" => row["barcode"],
+      "brands" => "Orti, Esempio",
+      "product_name" => "Vellutata con zucche e carote",
+      "ingredients_text" => "Acqua, zucca, carote, latte scremato"
+    }
+
+    assert Retail.off_exclusion([row], off) == :off_animal
+
+    assert Retail.off_exclusion([row], %{off | "product_name" => "Vellutata di patate"}) ==
+             :identity_conflict
+
+    assert Retail.off_exclusion([row], %{off | "brands" => "Diverso"}) == :identity_conflict
+    refute Retail.off_exclusion([row, Map.put(row, "ingredients", "Acqua, zucca, carote")], off)
+
+    trace =
+      Map.merge(off, %{
+        "ingredients_text" => "Acqua, zucca, carote, sale. Può contenere latte e uova.",
+        "ingredients_analysis_tags" => ["en:non-vegan"],
+        "allergens_tags" => ["en:milk", "en:eggs"]
+      })
+
+    refute Retail.off_exclusion([row], trace)
+    assert Retail.corroborated_panel(row, trace)["ingredients"] == trace["ingredients_text"]
+    refute Retail.corroborated_panel(row, %{trace | "allergens_tags" => ["en:fish"]})
+    refute Retail.corroborated_panel(Map.put(row, "ingredients", "Acqua, zucca, carote"), trace)
+  end
+
+  test "vegan categories confirm eligibility independently of the size of one piece" do
+    row = %{
+      "name" => "Burger cavolo/quinoa",
+      "barcode" => "4006381333931",
+      "brand" => "Orti",
+      "quantity" => "2 X 1 g",
+      "pack" => 2,
+      "unit" => "g",
+      "source" => "https://example.test/burger-125-g-x-2-orti"
+    }
+
+    off = %{
+      "code" => row["barcode"],
+      "product_name" => "Burger cavolo quinoa",
+      "brands" => "Orti",
+      "categories_tags" => ["en:vegan-patties"],
+      "product_quantity" => "125",
+      "product_quantity_unit" => "g"
+    }
+
+    assert Retail.corroborated_panel(row, off)["pack"] == 250
+    assert Retail.corroborated_panel(%{row | "pack" => 300}, off)["pack"] == 300
+    refute Retail.corroborated_panel(row, %{off | "categories_tags" => ["en:vegetarian-patties"]})
+
+    refute Retail.corroborated_panel(
+             row,
+             Map.put(off, "ingredients_text", "Uova, cavolo, quinoa")
+           )
+  end
+
   test "a cereal qualifier ends before the next ingredient" do
     for animal <- ["strutto", "uova", "latte in polvere", "burro"] do
       assert classify("Focaccia", "Farina di avena senza glutine, #{animal}, sale") == :animal

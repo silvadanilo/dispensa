@@ -259,6 +259,10 @@ defmodule Dispensa.Discovery.Retail do
       row["ingredients_checked"] == false or Screen.incomplete_ingredients?(panel) ->
         :incomplete
 
+      not retailer_panel?(row) and not (name =~ @claim) and
+          ambiguous_staple?(name, []) ->
+        :unknown
+
       category =~ ~r/(?:^|\/ )caffè(?: \/|$)/iu and panel == "" and
         name =~ ~r/\b(espresso|arabica|macinato|coffee beans|miscela|cialde|capsule)\b/iu and
           not (name =~ ~r/cappuccino|latte|caramello|cioccolat|macchiato|ginseng|bevanda/iu) ->
@@ -317,40 +321,184 @@ defmodule Dispensa.Discovery.Retail do
     end
   end
 
+  # A flavour cannot identify a single-ingredient product when the aisle
+  # describes a composite food. This is not evidence of an animal ingredient.
+  @compound_categories ~w(en:frozen-desserts en:ice-creams-and-sorbets
+    en:stuffed-pastas en:ravioli en:crescioni en:chocolates en:chocolate-candies
+    en:candies en:bonbons en:biscuits en:croissants en:caesar-salads
+    en:chocolate-spreads en:cocoa-and-hazelnuts-spreads en:meals-with-fish)
+  def ambiguous_staple?(name, categories) do
+    leaf = List.last(categories)
+
+    leaf == "en:desserts" or
+      (leaf == "en:meals" and name =~ ~r/^insalata\b/iu) or
+      (leaf == "en:salty-snacks" and
+         name =~ ~r/^(?:paprika|sale|rosmarino|pomodoro|cipolla|quinoa)\b/iu) or
+      (leaf == "en:confectioneries" and
+         name =~ ~r/\b(?:mango|caff[eè]|ruby|boncrock|riso soffiato)\b/iu) or
+      Enum.any?(categories, &(&1 in @compound_categories)) or
+      name =~
+        ~r/\b(?:caesar|cesar|insalata (?:greca|orzo|boscaiola|cap[rt]ic{1,2}iosa)|burger|pur[eè]['’]? di patate|vellutat[ae]|insalata \w+ di mare|pansotti|gianduia)\b/iu
+  end
+
+  # Decide once per GTIN, before enriching individual rows. A missing field
+  # at one store must not let OFF override another store's composition.
+  def retailer_panel?(row) do
+    panel = row["ingredients"] || ""
+    listed = panel |> ArchiveRecovery.without_traces() |> String.trim()
+
+    row["vegan_statement"] == "Adatto ai vegani" or
+      (listed =~ ~r/\p{L}/u and not (listed =~ ~r/^vedere etichetta\.?$/iu))
+  end
+
   defp title_aroma?(row, panel) do
     row["name"] =~ ~r/\baroma\b/iu and
       String.trim(ArchiveRecovery.without_traces(panel)) =~
         ~r/^(?:acqua, 1,2-propandiolo \(e1520\), aromi,?|propilenglicole, acqua, diacetina, aromi|aromi; senza glutine)$/iu
   end
 
+  def off_exclusion(rows, record) do
+    cond do
+      Enum.any?(rows, &retailer_panel?/1) -> nil
+      not off_animal?(record) -> nil
+      Enum.any?(rows, &same_off_product?(&1, record)) -> :off_animal
+      true -> :identity_conflict
+    end
+  end
+
+  def off_animal?(nil), do: false
+
+  def off_animal?(off) do
+    Enum.any?([off["ingredients_text"] || "" | List.wrap(off["ingredients_text_all"])], fn text ->
+      text = String.replace(text, ~r/\bpuo['’]\s+contenere\b/iu, "può contenere")
+      ArchiveRecovery.animal?(text) or Barcode.blocked?(text)
+    end)
+  end
+
+  # Match the food separately from the pack. "Zucche" and "zucca" can
+  # describe the same recipe, but a different flavour is a different food.
+  defp words(text) do
+    (text || "")
+    |> String.downcase()
+    |> String.replace(~r/\b\d+(?:[.,]\d+)?\s*(?:kg|g|ml|cl|l)\b/u, "")
+    |> String.split(~r/[^\p{L}\d]+/u, trim: true)
+    |> Enum.reject(&(&1 in ~w(con di e alla al alle)))
+  end
+
+  defp stems(tokens) do
+    Enum.map(tokens, fn t ->
+      if String.length(t) >= 5, do: String.replace(t, ~r/(?:h?[aeio])$/u, ""), else: t
+    end)
+  end
+
+  def same_off_product?(row, off) do
+    code = Barcode.normalize(row["barcode"])
+    brand = words(row["brand"])
+    brands = Enum.map(String.split(off["brands"] || "", ","), &words/1)
+    title = words(row["name"])
+    other = words(off["product_name"])
+    branded = brand != [] and (brand in brands or other in [title ++ brand, brand ++ title])
+
+    code != nil and code == off["code"] and title != [] and off["conflict"] != true and
+      ((title == other and (brand == [] or brands == [[]])) or
+         (branded and title -- brand != [] and stems(title -- brand) == stems(other -- brand)))
+  end
+
+  def off_vegan?(off) do
+    "en:vegan" in List.wrap(off["labels_tags"]) or
+      Enum.any?(List.wrap(off["categories_tags"]), &String.starts_with?(&1, "en:vegan-"))
+  end
+
+  defp trace_only?(off, text) do
+    allergens =
+      List.wrap(off["allergens_tags"])
+      |> Enum.filter(&(&1 in ~w(en:milk en:eggs en:fish en:crustaceans en:molluscs)))
+
+    traces = MapSet.new(List.wrap(off["traces_tags"]))
+
+    names = %{
+      "en:milk" => "latte",
+      "en:eggs" => "uova",
+      "en:fish" => "pesce",
+      "en:molluscs" => "molluschi",
+      "en:crustaceans" => "crostacei"
+    }
+
+    tail =
+      case Regex.run(~r/pu[oòó]\s+contenere(?: tracce di)?\s*:?([^.!?\n]+)/iu, text) do
+        [_, warning] -> words(warning)
+        _ -> []
+      end
+
+    Enum.all?(allergens, fn a ->
+      a in traces or names[a] in tail
+    end)
+  end
+
+  # Some feeds encode a piece as a gram. Only resolve this if the retailer
+  # URL gives both factors and OFF independently confirms the single size.
+  defp fix_pack(row, off) do
+    case Regex.run(~r/-(\d+)-(g|ml)-x-(\d+)(?:-|$)/, row["source"] || "") do
+      [_, grams, unit, count] ->
+        size = String.to_integer(grams)
+        pieces = String.to_integer(count)
+
+        if pieces > 1 and size > 1 and row["unit"] == unit and row["pack"] == pieces and
+             (row["quantity"] || "") =~ ~r/^\d+ *[xX×] *1 (?:g|ml)$/ and
+             off["product_quantity_unit"] == unit and
+             Float.parse(to_string(off["product_quantity"])) == {size * 1.0, ""} do
+          Map.merge(row, %{"pack" => size * pieces, "pack_source" => row["source"]})
+        else
+          row
+        end
+
+      _ ->
+        row
+    end
+  end
+
   # A retailer URL or a matching GTIN alone is insufficient for copying ingredients.
   def corroborated_panel(row, off) when is_map(off) do
-    title = String.downcase(String.trim(row["name"] || ""))
-    brand = String.downcase(String.trim(row["brand"] || ""))
-    other = String.downcase(String.trim(off["product_name"] || ""))
     text = String.trim(off["ingredients_text"] || "")
     tags = List.wrap(off["labels_tags"]) ++ List.wrap(off["ingredients_analysis_tags"])
     code = Barcode.normalize(row["barcode"])
 
-    if code != nil and code == off["code"] and brand != "" and
-         other in [title <> " " <> brand, brand <> " " <> title] and
-         off["conflict"] != true and text != "" and
-         not Enum.any?(tags, &(&1 in ~w(en:non-vegan en:non-vegetarian))) and
-         not Enum.any?(
-           List.wrap(off["allergens_tags"]),
-           &(&1 in ~w(en:milk en:eggs en:fish en:crustaceans en:molluscs))
-         ) and
-         not Enum.any?(
-           [text | List.wrap(off["ingredients_text_all"])],
-           &(ArchiveRecovery.animal?(&1) or Barcode.blocked?(&1))
-         ) and
-         not Screen.incomplete_ingredients?(text) and
-         (PublicProduct.compatible?(text) or vegetable_panel?(text)) do
-      Map.merge(row, %{
-        "ingredients" => text,
-        "panel_source" => "https://it.openfoodfacts.org/product/" <> code,
-        "panel_revision" => off["last_modified_t"]
-      })
+    negative = Enum.any?(tags, &(&1 in ~w(en:non-vegan en:non-vegetarian)))
+    source = "https://it.openfoodfacts.org/product/" <> (code || "")
+
+    if not retailer_panel?(row) and same_off_product?(row, off) and
+         not off_animal?(off) and trace_only?(off, text) do
+      cond do
+        text == "" and off_vegan?(off) and not negative ->
+          row
+          |> fix_pack(off)
+          |> Map.merge(%{
+            "vegan_statement" => "Adatto ai vegani",
+            "vegan_source" => source,
+            "panel_revision" => off["last_modified_t"]
+          })
+
+        text != "" and not Screen.incomplete_ingredients?(text) and
+          (not negative or
+             (List.wrap(off["allergens_tags"]) != [] and text =~ ~r/pu[oòó]\s+contenere/iu)) and
+            (PublicProduct.compatible?(text) or vegetable_panel?(text)) ->
+          # Preserve the retailer's trace notice even when OFF supplies the list.
+          notice = String.trim(row["ingredients"] || "")
+
+          panel =
+            if notice =~ ~r/\p{L}/u and not (notice =~ ~r/^vedere etichetta\.?$/iu),
+              do: text <> "\n" <> notice,
+              else: text
+
+          Map.merge(row, %{
+            "ingredients" => panel,
+            "panel_source" => source,
+            "panel_revision" => off["last_modified_t"]
+          })
+
+        true ->
+          nil
+      end
     end
   end
 

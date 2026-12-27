@@ -149,7 +149,7 @@ defmodule RecoverOffCatalog do
     allergens = List.wrap(p["allergens_tags"])
     panel = p["ingredients_text"] || ""
     name = p["product_name"] || ""
-    vegan = "en:vegan" in labels
+    vegan = Retail.off_vegan?(p)
     analysed = "en:vegan" in tags
     food = Enum.any?(cats, &(&1 =~ @food))
 
@@ -164,6 +164,9 @@ defmodule RecoverOffCatalog do
       is_nil(spesa) and
           not (single or vegan or analysed or declared or plant_panel or (food and panel == "")) ->
         {:no_proof, nil}
+
+      "en:meals-with-fish" in cats ->
+        {:conflict, nil}
 
       name == "" or not is_nil(ArchiveRefusals.reason(p["code"])) ->
         {:identity, nil}
@@ -201,6 +204,10 @@ defmodule RecoverOffCatalog do
           Screen.known?(seen, row) ->
             {:possible_duplicate, nil}
 
+          panel == "" and Retail.ambiguous_staple?(name, cats) and
+            not (vegan or declared) and is_nil(spesa) ->
+            {:ambiguous_category, nil}
+
           single or
             (plant_panel and reason == :panel and PublicProduct.compatible?(panel)) or
             (food and panel == "" and List.wrap(p["ingredients_text_all"]) == [] and
@@ -211,7 +218,7 @@ defmodule RecoverOffCatalog do
                List.wrap(p["ingredients_text_all"]) == []) or
             (reason == :panel and
                (vegan or declared or (analysed and PublicProduct.compatible?(panel)))) or
-              ((declared or (vegan and analysed)) and food and panel == "") ->
+              ((declared or vegan) and food and panel == "") ->
             build(row, p, photo)
 
           not is_nil(spesa) and (panel == "" or reason in [:panel, :claim]) ->

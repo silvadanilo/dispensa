@@ -3,7 +3,7 @@ defmodule ImportRetail do
   alias Dispensa.Discovery.{Retail, PublicProduct, Screen, ArchiveRecovery}
   @main ~w(kcal protein carbs fat)
   @nutrients @main ++ ~w(fiber sugars saturated salt)
-  @meta ~w(storage storage_source storage_estimated sales_name allergens unit_inferred source_code vegan_statement label_photo panel_source panel_revision)
+  @meta ~w(storage storage_source storage_estimated sales_name allergens unit_inferred source_code vegan_statement label_photo panel_source panel_revision vegan_source pack_source)
   def key(c), do: String.trim_leading(c, "0")
   def index(f), do: if(f["barcode"], do: key(f["barcode"]), else: f["id"])
 
@@ -34,6 +34,13 @@ defmodule ImportRetail do
           into: %{},
           do: {p["code"], p}
 
+    retailer_panels =
+      for r <- rows,
+          Retail.retailer_panel?(r),
+          c = Barcode.normalize(r["barcode"]),
+          into: MapSet.new(),
+          do: key(c)
+
     checked =
       rows
       |> Enum.chunk_every(150)
@@ -44,13 +51,15 @@ defmodule ImportRetail do
             reason = Retail.evidence(r, d)
 
             with :unknown <- reason,
-                 "" <- r["ingredients"],
+                 false <- Retail.retailer_panel?(r),
+                 code when is_binary(code) <- d.food["barcode"],
+                 false <- key(code) in retailer_panels,
                  filled when is_map(filled) <-
-                   Retail.corroborated_panel(r, off[d.food["barcode"]]),
+                   Retail.corroborated_panel(r, off[code]),
                  checked = PublicProduct.assess(filled),
-                 status when status in [:approved, :panel, :unknown] <-
+                 status when status in [:approved, :panel, :claim, :unknown] <-
                    Retail.evidence(filled, checked) do
-              {filled, checked, :panel}
+              {filled, checked, if(filled["vegan_source"], do: :claim, else: :panel)}
             else
               _ -> {r, d, reason}
             end
@@ -120,12 +129,53 @@ defmodule ImportRetail do
       ])
     end
 
-    File.write!(
-      "#{dir}/audit.jsonl",
+    audit =
       Enum.map(decisions, fn {k, {type, f}} ->
-        [Jason.encode!(%{id: k, status: type, name: f["name"]}), "\n"]
+        entry = %{id: k, status: type, name: f["name"]}
+
+        case type do
+          :conflict ->
+            old =
+              for card <- urls[f["source"]] || [], do: Map.take(card, ~w(barcode name pack unit))
+
+            Map.merge(entry, %{
+              store: f["store"],
+              source: f["source"],
+              barcode: f["barcode"],
+              previous: old
+            })
+
+          status when status in [:identity_conflict, :off_animal] ->
+            p = off[Barcode.normalize(f["barcode"])] || %{}
+
+            Map.merge(entry, %{
+              store: f["store"],
+              source: f["source"],
+              barcode: f["barcode"],
+              brand: f["brand"],
+              off_name: p["product_name"],
+              off_brands: p["brands"]
+            })
+
+          _ ->
+            entry
+        end
       end)
-    )
+
+    for {file, entries} <- [
+          {"audit", audit},
+          {"identity_conflicts",
+           Enum.filter(audit, &(&1.status in [:identity_conflict, :conflict]))}
+        ] do
+      lines =
+        Enum.map(entries, fn entry ->
+          # Atom ordering depends on VM load order. Keep the report byte-stable.
+          fields = Map.new(entry, fn {k, v} -> {Atom.to_string(k), v} end)
+          [Jason.encode!(fields), "\n"]
+        end)
+
+      File.write!("#{dir}/#{file}.jsonl", lines)
+    end
 
     IO.inspect(Enum.frequencies_by(decisions, fn {_, {t, _}} -> t end))
   end
@@ -147,6 +197,9 @@ defmodule ImportRetail do
 
       existing != [] ->
         update(hd(existing), rs)
+
+      exclusion = Retail.off_exclusion(Enum.map(rs, &elem(&1, 0)), off[d.food["barcode"]]) ->
+        {exclusion, r}
 
       eligible == [] ->
         {elem(hd(rs), 2), r}

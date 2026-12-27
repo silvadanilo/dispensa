@@ -227,17 +227,17 @@ defmodule Dispensa.Barcode do
 
   @animal ~r/\b(?:
     (?:non|not)[\s-]*(?:vegan\w*|vegetarian\w*)|origine\s+animale|grass[oi]\s+animal[ei]|
-    latte|latticini|lattosio|latticello|siero|panna|burro|casein\w*|formaggi[oi]|parmigian\w*|grana\spadano|
+    latte|latticini|lattosio|latticello|siero|panna|burro|casein\w*|formaggi[oi]|parmigian\w*|grana\s+(?:padano|d\.?\s*o\.?\s*p)|
     pecorino|ricotta|mozzarella|mascarpone|burrata|gorgonzola|feta|bufala|scamorza|provolone|stracchino|
     emmental|cheddar|yogh?urt|caglio|uov[ao]|tuorl[oi]|album[ie]|ovoprodotti|miele|cera\sd['’]api|pappa\sreale|
-    strutto|lardo|pancetta|carn[ei]|manzo|vitell[oa]|suin[ao]|maiale|bovin[ao]|pollo|tacchino|anatra|agnello|coniglio|
+    strutto|nervett[oi]|lardo|pancetta|carn[ei]|manzo|vitell[oa]|suin[ao]|maiale|bovin[ao]|pollo|tacchino|anatra|agnello|coniglio|
     prosciutto|salsicc(?:ia|e)|salam[ie]|salumi|bacon|chorizo|speck\w*|bresaola|w[üu]rstel|mortadella|
     tonn[io]|salmone|pesc[ei]|acciugh[ae]|alici|gamber\w+|mollusch[io]|crostace[io]|sardin[ae]|sgombro|trota|seppi[ae]|
     caviale|calamar[io]|granchio|sogliola|polpo|cozze|vongole|merluzzo|
     mazzancoll[ae]|totan[oi]|branzin[oi]|orat[ae]|spigol[ae]|tripp[ae]|scamp[io]|astac[ei]|
     nasell[oi]|dentice|bottarga|surimi|ricciol[ae]|moscardin[oi]|capesant[ae]|anguill[ae]|
     squid|octopus|prawns?|lobsters?|mussels?|oysters?|crabs?|crevettes?|moules?|coquilles\s+saint.jacques|
-    gelatina(?!\s+vegetale)|collagene|cocciniglia|carminio|carmine|gommalacca|shellac|beeswax|lisozima|
+    gelatina(?!\s+vegetale)|collagene|cocciniglia|acido\s+carminico|carminio|carmine|gommalacca|shellac|beeswax|lisozima|
     e[\s-]?(?:120|441|542|901|904|913|966|1105)|
     milk|butter|eggs?|cheese|whey|honey|lard|pork|beef|fish|tuna|shrimp|salmon|ham|gelatin[e]?|
     chicken|sausage|lamb|dairy(?![-\s]free)|lait|œufs?|beurre|miel|saumon|fromage|viande|
