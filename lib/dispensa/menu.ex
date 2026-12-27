@@ -942,7 +942,7 @@ defmodule Dispensa.Menu do
   defp places(%{band: "T"} = i) do
     cond do
       Plates.finish_only?(i.role) -> [Map.put(i, :finish, true)]
-      Plates.finish_role?(i.role) -> [i, Map.put(i, :finish, true)]
+      Plates.follower?(i.role) -> [i, Map.put(i, :finish, true)]
       true -> [i]
     end
   end

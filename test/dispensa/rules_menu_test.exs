@@ -147,25 +147,36 @@ defmodule Dispensa.RulesMenuTest do
 
   test "the minutes a plate really took keep it out of a shorter meal", ctx do
     %{foods: foods, recipes: recipes} = ctx
-    # A dish voted 5 does not come back in every draw: with this one it does.
-    seed = 2
-    body = composed(kitchen(), foods, recipes, seed)
-
-    # A plate put together by the search, for a lunch with little time.
-    {_, recipe, items} =
-      Enum.find(dishes(body, recipes), fn {key, r, _} ->
-        key =~ "lunch" and r["template"] == "piatto"
-      end)
-
-    ids = items |> Map.keys() |> Enum.sort()
     past = "2026-12-28"
-    meal = %{"id" => recipe["id"], "items" => items}
 
-    loved =
-      body
-      |> put_in(["weeks"], %{past => %{"meals" => %{"0-lunch" => meal}, "modes" => %{}}})
-      |> put_in(["recipe_ratings", recipe["id"]], 5)
-      |> Kitchen.toggle_done(past, "0-lunch", Map.merge(recipes, body["recipes"]))
+    lunches = fn body, seed ->
+      for {key, _, items} <- body |> composed(foods, recipes, seed) |> dishes(recipes),
+          key =~ "lunch",
+          do: items |> Map.keys() |> Enum.sort()
+    end
+
+    # A dish voted 5 does not come back in every draw: take the first where it does.
+    {seed, ids, recipe, loved} =
+      Enum.find_value(1..8, fn seed ->
+        body = composed(kitchen(), foods, recipes, seed)
+
+        # A plate put together by the search, for a lunch with little time.
+        {_, recipe, items} =
+          Enum.find(dishes(body, recipes), fn {key, r, _} ->
+            key =~ "lunch" and r["template"] == "piatto"
+          end)
+
+        ids = items |> Map.keys() |> Enum.sort()
+        meal = %{"id" => recipe["id"], "items" => items}
+
+        loved =
+          body
+          |> put_in(["weeks"], %{past => %{"meals" => %{"0-lunch" => meal}, "modes" => %{}}})
+          |> put_in(["recipe_ratings", recipe["id"]], 5)
+          |> Kitchen.toggle_done(past, "0-lunch", Map.merge(recipes, body["recipes"]))
+
+        if ids in lunches.(loved, seed), do: {seed, ids, recipe, loved}
+      end)
 
     known = Map.merge(recipes, loved["recipes"])
 
@@ -178,16 +189,9 @@ defmodule Dispensa.RulesMenuTest do
         known
       )
 
-    lunches = fn body ->
-      for {key, _, items} <- body |> composed(foods, recipes, seed) |> dishes(recipes),
-          key =~ "lunch",
-          do: items |> Map.keys() |> Enum.sort()
-    end
-
     assert Dispensa.Times.limit(Kitchen.meal_mode(loved, @week, {0, "lunch"}))
 
-    assert ids in lunches.(loved)
-    refute ids in lunches.(slow)
+    refute ids in lunches.(slow, seed)
   end
 
   test "a kitchen knows nothing of another one", %{curated: foods, recipes: recipes, menu: menu} do

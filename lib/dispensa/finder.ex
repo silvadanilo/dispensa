@@ -64,6 +64,13 @@ defmodule Dispensa.Finder do
   defp has_stemmed?(text, word, stem),
     do: String.contains?(text, word) or same_root?(text, stem)
 
+  @doc "The words of a text without their endings, for `has?/3` on many texts at once."
+  def roots(text), do: text |> String.split(~r/[^\p{L}]+/u, trim: true) |> MapSet.new(&root/1)
+
+  @doc "`has?/2` with the `roots/1` of the text and the `stem/1` of the word ready."
+  def has?(text, roots, {word, stem}),
+    do: String.contains?(text, word) or (stem != nil and stem in roots)
+
   @doc """
   A word without its singular or plural ending. Nil when the word is too short,
   or not made of letters only, to be worth trying.

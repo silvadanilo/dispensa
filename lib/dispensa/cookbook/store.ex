@@ -8,8 +8,9 @@ defmodule Dispensa.Cookbook.Store do
   """
   use Ecto.Schema
   alias Dispensa.Repo
+  alias Dispensa.Sources.Course
 
-  @fields ~w(id title url site language kind taste forms more)
+  @fields ~w(id title url site language kind taste forms more partial course)
   @texts ~w(id title url site language kind taste)
   @most 10_000
   @unreadable "Il file non è un elenco di ricette di Dispensa. Quello di prima è rimasto."
@@ -46,7 +47,8 @@ defmodule Dispensa.Cookbook.Store do
   end
 
   defp valid?(%{"url" => "https://" <> _, "forms" => forms, "more" => more} = record) do
-    Enum.all?(@texts, &text?(record[&1])) and is_list(forms) and length(forms) <= 60 and
+    record["partial"] in [nil, true, false] and record["course"] in [nil | Course.all()] and
+      Enum.all?(@texts, &text?(record[&1])) and is_list(forms) and length(forms) <= 60 and
       Enum.all?(forms, &text?/1) and is_integer(more) and more >= 0
   end
 

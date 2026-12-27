@@ -1,11 +1,49 @@
 defmodule Dispensa.CoverageTest do
   @moduledoc """
-  What people often cook has a place in the dishes that the app composes.
+  The real recipes, as counts of foods, checked against the pairings and the menus.
+  What people often cook has a place in the dishes that the app composes, and the
+  menus do not put together what nobody cooks together.
 
-  `scripts/coverage.exs` shows the gaps that are left, with the reasons.
+  `scripts/coverage.exs` shows the same comparison in full, over more weeks.
   """
-  use ExUnit.Case, async: true
-  alias Dispensa.{Bands, Breakfasts, Kitchen, Pairings, Pieces, Planner, Plates}
+  # The simulation searches as the app does, which changes the settings of `Menu`.
+  use ExUnit.Case, async: false
+  alias Dispensa.{Bands, Breakfasts, Coverage, Kitchen, Menu, Pairings, Pieces, Planner, Plates}
+
+  # What is known to differ from the recipes and why, until the pairings decide otherwise.
+  # A new line needs a reason; a line that no longer happens can be taken away.
+  # These reasons hold until the owner of the recipes decides otherwise.
+  @known %{
+    # Proposed by the menus, hardly ever cooked.
+    {:absurd, "ceci", "tofu"} => "due proteine: i ceci accompagnano il tofu a porzione ridotta",
+    {:absurd, "lenticchie", "tofu"} => "due proteine: le lenticchie accompagnano il tofu",
+    {:absurd, "insalata", "patate"} =>
+      "nel libro delle idee è il contorno di cotolette e nuggets",
+    {:absurd, "fagioli", "funghi"} => "classico italiano",
+    # Common in recipes, no composed plate can hold them.
+    {:no_plate, "avocado", "maionese"} => "sono due condimenti cremosi: ne basta uno",
+    {:no_plate, "maionese", "salsa di soia"} => "nelle ricette sono gli ingredienti di una salsa",
+    {:no_plate, "ragù", "salsa di soia"} => "nelle ricette la salsa di soia dà sapore al ragù",
+    {:no_plate, "ketchup", "salsa di soia"} => "nelle ricette sono gli ingredienti di una salsa",
+    {:no_plate, "pomodori secchi", "sugo"} =>
+      "nelle ricette i pomodori secchi stanno dentro il sugo",
+    {:no_plate, "grattugiato vegetale", "sugo"} =>
+      "il grattugiato vegetale non è un secondo condimento",
+    {:no_plate, "grattugiato vegetale", "lievito"} => "due modi di fare la stessa cosa",
+    # Good score, hardly cooked.
+    {:favoured, "farina di ceci", "pomodorini"} => "è la farinata con i pomodorini",
+    {:favoured, "fagioli", "funghi"} => "classico italiano",
+    {:favoured, "fagioli", "spinaci"} => "classico italiano",
+    # Low score, cooked.
+    {:avoided, "ragù", "salsa di soia"} => "nelle ricette dà sapore al ragù, non lo condisce",
+    {:avoided, "maionese", "riso"} => "nelle ricette sono poke e insalate di riso",
+    {:avoided, "cereali", "farina di ceci"} => "nelle ricette la farina lega polpette e burger"
+  }
+
+  @what_to_do """
+  Se è un abbinamento sbagliato correggi priv/pairings.json; se va bene così aggiungi una
+  riga con il motivo in @known. Dettagli: scripts/coverage.exs, docs/MENU.md.
+  """
 
   # Ingredients of a recipe, and what the menu leaves to the person. A kind that is not
   # here and that no dish can use is a gap: give it a place, or say here that it has none.
@@ -13,7 +51,7 @@ defmodule Dispensa.CoverageTest do
   # plate by themselves, and packs that do not say what state they are in.
   @no_place ~w(cook_veg dip spice soak_soup pizza_base sandwich_slice pastry_dough cornmeal
                crumbs small_pasta risotto cold_oil dry_soup tomato_paste salt cooking_cream
-               stock_cube dried_mushrooms pizza_dough starch lasagne konjac melting_slice)a
+               stock_cube dried_mushrooms pizza_dough starch lasagne konjac melting_slice recipe_only)a
 
   setup_all do
     foods = Kitchen.catalog("catalog")
@@ -42,22 +80,62 @@ defmodule Dispensa.CoverageTest do
   end
 
   test "a plate can hold the pairs that are common in real recipes", c do
-    kinds = Enum.group_by(c.usable, & &1.family)
+    counts = Coverage.read()
+    kinds = Coverage.kinds(c.foods)
+    assert length(Coverage.common(counts, kinds)) > 100
 
-    pairs =
-      for line <- File.stream!("test/fixtures/common_pairs.txt"),
-          do: line |> String.trim() |> String.split(" + ")
+    new =
+      for {n, a, b, why} <- Coverage.unheld(counts, kinds, c.table),
+          not is_map_key(@known, {:no_plate, a, b}),
+          do: {a, b, n, why}
 
-    assert length(pairs) > 100
+    assert new == [], "Coppie comuni nelle ricette che nessun piatto contiene. " <> @what_to_do
+  end
 
-    missing =
-      for [a, b] <- pairs,
-          not Enum.any?(kinds[a] || [], fn x ->
-            Enum.any?(kinds[b] || [], &Plates.together?(x, &1, c.table))
-          end),
-          do: {a, b}
+  test "the scores do not contradict what people cook", c do
+    counts = Coverage.read()
 
-    assert missing == []
+    new =
+      for {kind, rows} <- [
+            favoured: Coverage.favoured(counts, c.table),
+            avoided: Coverage.avoided(counts, c.table)
+          ],
+          {a, b, expected, observed, score} <- rows,
+          not is_map_key(@known, {kind, a, b}),
+          do: {kind, a, b, expected: round(expected), observed: observed, score: score}
+
+    assert new == [], "Voti che le ricette smentiscono. " <> @what_to_do
+  end
+
+  test "the weeks of the menus join no foods that almost nobody cooks together", c do
+    short = Application.get_env(:dispensa, Menu)
+    Application.put_env(:dispensa, Menu, [])
+    on_exit(fn -> Application.put_env(:dispensa, Menu, short) end)
+    # Only the pairings of the release: what another test has learned must not count.
+    :persistent_term.put(Pairings, %{})
+
+    recipes = Kitchen.catalog("recipes")
+    people = [%{}, %{"stores" => ["Lidl"], "only_stores" => true}]
+
+    dishes =
+      for(person <- people, monday <- [~D[2027-01-11], ~D[2027-07-12]], seed <- 1..3) do
+        {person, monday, seed}
+      end
+      |> Task.async_stream(
+        fn {person, monday, seed} -> Coverage.week(person, seed, monday, c.foods, recipes) end,
+        timeout: :infinity
+      )
+      |> Enum.flat_map(fn {:ok, dishes} -> dishes end)
+
+    assert length(dishes) > 80
+
+    # Only the clear cases stop a release: scripts/coverage.exs lists the doubtful ones too.
+    new =
+      for row <- Coverage.absurd(dishes, Coverage.read(), 10),
+          not is_map_key(@known, {:absurd, row.a, row.b}),
+          do: {row.a, row.b, Enum.take(Enum.uniq(row.names), 2)}
+
+    assert new == [], "I menù propongono coppie che quasi nessuno cucina. " <> @what_to_do
   end
 
   test "a second vegetable is half a serving, and only one that goes with the first", c do
@@ -190,6 +268,35 @@ defmodule Dispensa.CoverageTest do
 
     for o <- Pieces.alternatives(kitchen, Map.put(plate, mayo, 15), mayo),
         do: refute(o.info.role in only)
+  end
+
+  test "soy sauce follows only an avocado, in half a dose and only in a bowl", c do
+    kitchen = %{body: Dispensa.Kitchens.planned(Kitchen.initial()), foods: c.foods, month: 7}
+    soy = of_role(c, :soy_sauce)
+    avocado = of_role(c, :avocado)
+    bowl = %{"tofu-affumicato" => 180, "fr-cetrioli" => 200, "riso" => 80, avocado => 60}
+
+    assert "S" in Pieces.open_bands(bowl, c.foods)
+
+    offered = fn items ->
+      for o <- Pieces.additions(kitchen, items, "S"), o.info.role == :soy_sauce, do: o.id
+    end
+
+    assert [sauce | _] = offered.(bowl)
+    both = Pieces.add(kitchen, bowl, sauce)
+    assert both[sauce] == 5
+    assert recipe(c, both)["name"] == recipe(c, bowl)["name"]
+
+    wrap = bowl |> Map.delete("riso") |> Map.put(of_role(c, :wrap), 100)
+    assert offered.(wrap) == []
+
+    info = &Bands.info(c.foods[&1])
+    assert Plates.finish_of?(info.(soy), info.(avocado), c.table)
+    refute Plates.finish_of?(info.(soy), info.(of_role(c, :tahini)), c.table)
+
+    for base <- ~w(pasta piadina pane) do
+      refute Plates.finish_suits?(info.(soy), ["tofu", "insalata", base], c.table)
+    end
   end
 
   test "what is at home makes a plate with two compatible condiments", c do

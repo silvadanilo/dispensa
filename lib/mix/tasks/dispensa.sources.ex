@@ -6,12 +6,17 @@ defmodule Mix.Tasks.Dispensa.Sources do
 
       mix dispensa.sources                  # every allowed source
       mix dispensa.sources vegolosi ...     # only these
-      mix dispensa.sources --limit 50       # recipes read per source (at most 200)
+      mix dispensa.sources --limit 50       # recipes read per source (200 if not said)
+      mix dispensa.sources --all            # every page of each source
+      mix dispensa.sources --pages DIR      # read DIR/<source id>/*.gz instead, no network
       mix dispensa.sources --prune          # only drop removed sources, no network
       mix dispensa.sources --cookbook FILE  # only write the list of «Ricette vere», no network
+      mix dispensa.sources --cookbook FILE --merge OLD.json
+                                            # keep from OLD the sites with no cache
 
   The cache is `$DISPENSA_SOURCES_CACHE`, or `~/.cache/dispensa_sources`. A page
-  already there is not fetched again.
+  already there is not fetched again. `--pages` rewrites the cache of each source
+  that has a folder: a raw page is its address on the first line, then the HTML, gzipped.
 
   The list of `--cookbook` is private: the file stays outside the repository, and the
   owner loads it from «Impostazioni».
@@ -25,7 +30,16 @@ defmodule Mix.Tasks.Dispensa.Sources do
   @impl true
   def run(args) do
     {opts, ids} =
-      OptionParser.parse!(args, strict: [limit: :integer, prune: :boolean, cookbook: :string])
+      OptionParser.parse!(args,
+        strict: [
+          limit: :integer,
+          all: :boolean,
+          pages: :string,
+          prune: :boolean,
+          cookbook: :string,
+          merge: :string
+        ]
+      )
 
     Mix.Task.run("compile")
     registry = Sources.read("priv/sources.json")
@@ -36,21 +50,50 @@ defmodule Mix.Tasks.Dispensa.Sources do
         Sources.write(Sources.prune(Sources.read(path), registry), path)
 
       path = opts[:cookbook] ->
-        records = Sources.cookbook(registry)
+        records = list(registry, opts[:merge])
         lines = records |> Enum.map(&Jason.encode!/1) |> Enum.intersperse(",\n")
         File.write!(path, ["[\n", lines, "\n]\n"])
         Mix.shell().info("#{path}: #{length(records)} recipes")
+
+      dir = opts[:pages] ->
+        reread(registry, ids, dir)
 
       true ->
         fetch(registry, ids, opts)
     end
   end
 
-  defp fetch(registry, ids, opts) do
-    chosen =
-      Enum.filter(Sources.allowed(registry), &(ids == [] or &1["id"] in ids))
+  defp list(registry, nil), do: Sources.cookbook(registry)
 
-    limit = min(opts[:limit] || 200, 200)
+  defp list(registry, old),
+    do:
+      Sources.merge(
+        Sources.cookbook(registry),
+        Sources.read(old),
+        Sources.unread_sites(registry)
+      )
+
+  defp chosen(registry, ids),
+    do: Enum.filter(Sources.allowed(registry), &(ids == [] or &1["id"] in ids))
+
+  defp reread(registry, ids, dir) do
+    File.mkdir_p!(Sources.cache_dir())
+
+    for %{"id" => id} <- chosen(registry, ids), File.dir?(Path.join(dir, id)) do
+      pages = Importer.saved(Path.join(dir, id))
+
+      lines =
+        for {url, facts} <- pages, do: [Jason.encode!(%{"url" => url, "facts" => facts}), "\n"]
+
+      File.write!(Sources.cache_path(id), lines)
+      found = Enum.count(pages, &elem(&1, 1))
+      Mix.shell().info("#{id}: pages #{length(pages)}, recipes #{found}")
+    end
+  end
+
+  defp fetch(registry, ids, opts) do
+    chosen = chosen(registry, ids)
+    limit = if opts[:all], do: :infinity, else: opts[:limit] || 200
     File.mkdir_p!(Sources.cache_dir())
 
     # One source per task, all at once: each host is still asked one page at a time.
@@ -69,7 +112,7 @@ defmodule Mix.Tasks.Dispensa.Sources do
     Importer.run(source,
       limit: limit,
       recipes: limit,
-      pages: limit + 80,
+      pages: if(limit == :infinity, do: :infinity, else: limit + 80),
       known: Sources.cached(source["id"]),
       keep: fn url, facts ->
         line = Jason.encode!(%{"url" => url, "facts" => facts})

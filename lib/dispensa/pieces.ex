@@ -245,7 +245,7 @@ defmodule Dispensa.Pieces do
   # full serving.
   defp portion_info(kitchen, others, %{band: "T"} = info, old) do
     second? =
-      Plates.finish_role?(info.role) and Enum.any?(others, &touch?(kitchen, &1)) and
+      Enum.any?(others, &follows_touch?(kitchen, &1, info.role)) and
         case old do
           nil -> true
           {food, qty} -> is_number(qty) and qty <= (Plates.most(Bands.info(food).role) || 0)
@@ -264,8 +264,15 @@ defmodule Dispensa.Pieces do
     if side?, do: Map.put(info, :side, true), else: info
   end
 
-  defp touch?(kitchen, {id, _}),
-    do: match?(%{}, kitchen.foods[id]) and Bands.info(kitchen.foods[id]).band == "T"
+  # Whether the product `item` is a condiment that one of `role` can follow.
+  defp follows_touch?(kitchen, {id, _}, role) do
+    with %{} = food <- kitchen.foods[id],
+         %{band: "T"} = first <- Bands.info(food) do
+      Plates.follows?(role, first.role)
+    else
+      _ -> false
+    end
+  end
 
   defp proteins(kitchen, items) do
     for {id, _} <- items, food = kitchen.foods[id], info = Bands.info(food), info.band == "P" do
@@ -452,7 +459,7 @@ defmodule Dispensa.Pieces do
     do: info.band == "V" and Plates.second_role?(info.role)
 
   defp same_place?(info, %{role: nil, band: "S"}),
-    do: info.band == "T" and Plates.finish_role?(info.role)
+    do: info.band == "T" and Plates.follower?(info.role)
 
   defp same_place?(info, %{role: nil, band: band}),
     do: info.band == band and Plates.role?(info.role)

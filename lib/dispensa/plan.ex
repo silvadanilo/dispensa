@@ -661,6 +661,16 @@ defmodule Dispensa.Plan do
     Enum.any?(words, &Regex.match?(pattern(&1, "\\b"), text))
   end
 
+  @doc "The keys of the `{key, text}` whose text, already in plain letters, has one of the words."
+  def mentioning(texts, words) do
+    patterns = Enum.map(words, &pattern(&1, "\\b"))
+
+    for {key, text} <- texts,
+        Enum.any?(patterns, &Regex.match?(&1, text)),
+        into: MapSet.new(),
+        do: key
+  end
+
   defp containing_text(food, info) do
     # OFF uses underscores to emphasise allergens, e.g. _frumento_.
     ingredients = String.replace(food["ingredients"] || "", "_", " ")

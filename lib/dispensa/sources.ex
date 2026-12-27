@@ -10,12 +10,14 @@ defmodule Dispensa.Sources do
   `Dispensa.Corpus`, and its forms are those that have their function in it.
   """
 
-  alias Dispensa.Sources.Record
+  alias Dispensa.Sources.{Course, Record, Vegan}
 
   @fields ~w(id source url title kind taste forms blended revision date status reviewed reviewer)
 
   # «40+ Vegan Super Bowl Recipes» is a page about many recipes.
   @roundup ~r/^(the )?\d+\+? .*\b(recipes|ideas|ricette|idee)\b/iu
+  # The same in Italian, courses and menus, and what is not to eat; «3 ingredienti» starts a real recipe.
+  @raccolta ~r/\A(?:come fare )?\d+\s+(?!ingredient)\p{L}{3}|\b\d+\s+(?:\p{L}+\s+)?(?:ricette|idee|modi)\b|\bricette da provare\b|\A(?:due|tre|quattro|cinque)\s+(?:insalate|tartine|salse|ricette|idee)\b|\Aricette\s|\bcors[oi] di cucina\b|\Amen[uù]\s|\babbronzant|\bdetersiv|\bsapon[ei]\b|\bper (?:il viso|i capelli)\b/iu
 
   @doc "The registry as written."
   def registry, do: read(registry_path())
@@ -104,19 +106,97 @@ defmodule Dispensa.Sources do
   def cookbook(registry) do
     for source <- allowed(registry),
         {_, %{} = facts} <- cached(source["id"]),
-        {%{} = record, read} <- [Record.from(facts, source, "")],
-        not Regex.match?(@roundup, record["title"]) do
-      record
-      |> Map.take(~w(id url kind taste forms))
-      |> Map.merge(%{
-        "title" => record["title"] |> String.split(" | ") |> hd() |> String.trim(),
-        "site" => source["site"],
-        "language" => source["language"],
-        "more" => read.unknown
-      })
+        {:ok, entry} <- [entry(facts, source)] do
+      entry
     end
     |> Enum.uniq_by(& &1["url"])
     |> Enum.sort_by(& &1["id"])
+  end
+
+  @doc """
+  What the list does with the cached facts of a page: `{:ok, entry}`,
+  `{:not_vegan, line}` or `:dropped`. An Italian recipe is browsed also when too
+  little of it was recognised, marked `partial`.
+  """
+  def entry(facts, source) do
+    {complete, read} = Record.from(facts, source, "")
+    several? = facts["several"] == true
+
+    record =
+      cond do
+        complete ->
+          complete
+
+        source["language"] == "it" and facts["title"] != "" and read.forms != [] ->
+          Record.record(facts, read, source, "")
+
+        true ->
+          nil
+      end
+
+    cond do
+      record == nil or roundup?(record["title"], source) ->
+        :dropped
+
+      line = facts["animal"] || Vegan.culprit(facts["names"]) ->
+        {:not_vegan, line}
+
+      true ->
+        extra = %{
+          "partial" => (several? or complete == nil) || nil,
+          "course" => Course.of(to_string(facts["category"]))
+        }
+
+        {:ok,
+         record
+         |> Map.take(~w(id url kind taste forms))
+         |> Map.merge(%{
+           "title" => clean_title(record["title"], source["site"]),
+           "site" => source["site"],
+           "language" => source["language"],
+           "more" => read.unknown
+         })
+         |> Map.merge(Map.reject(extra, fn {_, value} -> is_nil(value) end))}
+    end
+  end
+
+  defp roundup?(title, source),
+    do: title =~ @roundup or (source["language"] == "it" and title =~ @raccolta)
+
+  @doc """
+  A title without what the site adds after it: its own name and what follows, a section
+  after «|», «Video ricetta» and «Veg blogger», a guest's page. A dash that belongs to the title stays.
+  """
+  def clean_title(title, site) do
+    name = site |> String.split(~r/[^\p{L}\p{N}]+/u, trim: true) |> Enum.join("\\W*")
+
+    title
+    |> String.split(" | ")
+    |> hd()
+    |> String.replace(Regex.compile!("\\s+[-–—]\\s*#{name}(?!\\p{L}).*\\z", "iu"), "")
+    |> String.replace(
+      ~r/\s*(?:[-–—]\s*(?:(?:ricetta|le\s+ricette\s+dei)[-–—\s]*)?)?veg\W*blog+ers?\b.*\z/iu,
+      ""
+    )
+    |> String.replace(~r/\s+[-–—]\s*video(?:\s+ricetta)?\s*\z/iu, "")
+    |> String.trim()
+  end
+
+  @doc """
+  The list with the entries of an older one for the sites that were not read this
+  time: those of `sites`, by name.
+  """
+  def merge(records, old, sites) do
+    (records ++ Enum.filter(old, &(&1["site"] in sites)))
+    |> Enum.uniq_by(& &1["url"])
+    |> Enum.sort_by(& &1["id"])
+  end
+
+  @doc "The names of the allowed sites with nothing in the cache."
+  def unread_sites(registry) do
+    for source <- allowed(registry),
+        not File.exists?(cache_path(source["id"])),
+        do: source["site"]
   end
 
   def read(path), do: path |> File.read!() |> Jason.decode!()

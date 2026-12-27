@@ -55,4 +55,14 @@ defmodule Dispensa.CookbookStoreTest do
 
     assert Store.records() == [record("a")]
   end
+
+  test "a recipe may say that it is partial and which course it is" do
+    records = [record("a", %{"partial" => true, "course" => "primo"}), record("b")]
+    assert Store.replace(Jason.encode!(records)) == {:ok, 2}
+    assert Store.records() == records
+
+    for wrong <- [%{"partial" => "si"}, %{"course" => "brunch"}] do
+      assert {:error, _} = Store.replace(Jason.encode!([record("c", wrong)]))
+    end
+  end
 end
