@@ -1914,10 +1914,10 @@ defmodule Dispensa.Menu do
     pack = food["pack"]
 
     # The reward is proportional to the fraction used. Give a second
-    # perishable pack a little weight too, never more for a large stock.
+    # perishable pack the same weight too, never more for a large stock.
     extra =
       if multiple and i.perishable and is_number(pack) and pack > 0 and home > pack,
-        do: 2.0 * min(home / pack - 1, 1),
+        do: 8.0 * min(home / pack - 1, 1),
         else: 0.0
 
     %{

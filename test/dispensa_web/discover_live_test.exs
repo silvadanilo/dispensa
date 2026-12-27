@@ -62,6 +62,12 @@ defmodule DispensaWeb.DiscoverLiveTest do
     view
   end
 
+  # «Sposta dopo cena» is in «Altro».
+  defp after_dinner(view, text \\ "Sposta dopo cena") do
+    view |> element(".tools button", "Altro") |> render_click()
+    view |> element("#altro button", text) |> render_click()
+  end
+
   defp press(view, text), do: view |> element(".proposal button", text) |> render_click()
 
   defp name(view) do
@@ -163,7 +169,7 @@ defmodule DispensaWeb.DiscoverLiveTest do
     assert need == grams
 
     # The same portion, after dinner.
-    view |> element("button", "Sposta dopo cena") |> render_click()
+    after_dinner(view)
     assert Kitchen.after_dinner?(meal(scope, today))
     assert has_element?(view, "h1", "Dopo cena")
     assert view |> meals() |> List.last() == "Dopo cena"
@@ -184,7 +190,7 @@ defmodule DispensaWeb.DiscoverLiveTest do
     refute meal(scope, today)["done"]
 
     view = open(conn, today)
-    view |> element("button", "Riporta a merenda") |> render_click()
+    after_dinner(view, "Riporta a merenda")
     refute Kitchen.after_dinner?(meal(scope, today))
     assert has_element?(view, "h1", "Merenda")
     assert view |> meals() |> Enum.at(2) == "Merenda"
@@ -257,7 +263,7 @@ defmodule DispensaWeb.DiscoverLiveTest do
 
     # Another dish leaves the snack where the person put it.
     view = open_for_discovery(conn, day)
-    view |> element("button", "Sposta dopo cena") |> render_click()
+    after_dinner(view)
     view |> sheet() |> discover()
     assert has_element?(view, "#idee h1", "Scegli per dopo cena")
     refute has_element?(view, ".proposal button", "Scegli per dopo cena")
@@ -314,7 +320,7 @@ defmodule DispensaWeb.DiscoverLiveTest do
     assert meal(scope, day)["items"] == dish["items"]
 
     # Without a blender it is not offered, there and in «Inventa».
-    {:ok, settings, _} = live(conn, "/impostazioni")
+    {:ok, settings, _} = live(conn, "/impostazioni?apri=cucina")
     tool(settings, "frullatore", "no")
     view = conn |> open(Date.add(day, 1)) |> sheet()
     render_async(view, 30_000)
@@ -452,7 +458,7 @@ defmodule DispensaWeb.DiscoverLiveTest do
     end)
 
     before = body(scope)
-    {:ok, view, _} = live(conn, "/impostazioni")
+    {:ok, view, _} = live(conn, "/impostazioni?apri=cucina")
     assert has_element?(view, "#tool-frullatore + .toggle [aria-pressed=true]", "Non so")
     tool(view, "forno", "yes")
     tool(view, "forno", "no")

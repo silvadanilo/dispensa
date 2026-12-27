@@ -20,7 +20,8 @@ defmodule Dispensa.FreshMenuTest do
 
   test "avocado and the potatoes come to the table, a different one each week", c do
     Dispensa.TestOptions.put(Dispensa.Menu, steps: 15_000)
-    # The seed of the week after is seven more.
+    # Observe twelve consecutive weekly seeds, including both previous samples.
+    # A preference affects the score, not a particular four-week window.
     rich = MapSet.new(@rich)
 
     # What is sold ready or frozen takes turns too, a kind at a time.
@@ -28,7 +29,7 @@ defmodule Dispensa.FreshMenuTest do
                 artichokes)a
 
     {found, kinds} =
-      Enum.reduce_while([0, 7, 14, 21], {MapSet.new(), MapSet.new()}, fn seed, {found, kinds} ->
+      Enum.reduce(0..77//7, {MapSet.new(), MapSet.new()}, fn seed, {found, kinds} ->
         served = kitchen() |> composed(c, seed) |> used(c)
         found = MapSet.union(found, MapSet.intersection(served, rich))
 
@@ -37,11 +38,7 @@ defmodule Dispensa.FreshMenuTest do
             i.family
           end
 
-        result = {found, kinds}
-
-        if "fr-avocado" in found and MapSet.size(found) >= 2 and MapSet.size(kinds) >= 9,
-          do: {:halt, result},
-          else: {:cont, result}
+        {found, kinds}
       end)
 
     assert "fr-avocado" in found

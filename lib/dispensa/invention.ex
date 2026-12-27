@@ -64,7 +64,7 @@ defmodule Dispensa.Invention do
   @saved 60
   @unsuitable "Non ho ricevuto piatti adatti."
   # A new request is never automatic: it costs, and the person decides.
-  @otherwise "Riprova cambiando la richiesta, oppure tocca «Scegli un altro piatto»: quelli li compone l’app, senza AI."
+  @otherwise "Riprova cambiando la richiesta, oppure tocca «Cambia piatto»: i piatti di quell’elenco li compone l’app, senza AI."
 
   # The share of each band among the products to buy. Without it a long list of
   # burgers or soups leaves no place for chickpeas. A band with few products

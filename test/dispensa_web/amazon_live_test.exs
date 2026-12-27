@@ -131,7 +131,7 @@ defmodule DispensaWeb.AmazonLiveTest do
     conn: conn,
     before: before
   } do
-    {:ok, view, _} = live(conn, "/impostazioni")
+    {:ok, view, _} = live(conn, "/impostazioni?apri=negozi")
     view |> element("[phx-click=all-shops]") |> render_click()
     view |> element("button[phx-value-name='Amazon Fresh']") |> render_click()
     view |> element("[phx-click=only-shops]") |> render_click()

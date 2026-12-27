@@ -251,6 +251,15 @@ defmodule DispensaWeb.TrialLiveTest do
     assert has_element?(view, ".figures div", "40")
     assert has_element?(view, ".hero-text", "Il tempo è quello che hai segnato tu")
 
+    # The same from «Altro», which closes after it; then taken back.
+    before = Kitchens.meal(body(scope), today, "lunch")["items"]
+    view |> element(".tools button", "Altro") |> render_click()
+    view |> element("#altro button", "Come l’altra volta") |> render_click()
+    refute has_element?(view, "#altro")
+    assert Kitchens.meal(body(scope), today, "lunch")["items"] == Kitchens.plate("lunch")
+    view |> element("button[phx-click=undo]") |> render_click()
+    assert Kitchens.meal(body(scope), today, "lunch")["items"] == before
+
     view |> element(".chips button[phx-value-name=recipe]") |> render_click()
     assert has_element?(view, "#ricetta .trial-last", "ieri")
     assert has_element?(view, "#ricetta .trial-last", "60 g invece di 85 g")
@@ -311,12 +320,12 @@ defmodule DispensaWeb.TrialLiveTest do
 
   test "the question can be turned off and on in the settings", %{scope: scope, conn: conn} do
     ready(scope)
-    {:ok, settings, _} = live(conn, "/impostazioni")
+    {:ok, settings, _} = live(conn, "/impostazioni?apri=cucina")
     settings |> element("button[role=switch]", "Chiedimi com’è venuto") |> render_click()
     assert has_element?(settings, "button[phx-click=trial-prompts][aria-checked=false]")
     refute conn |> open() |> eat() |> has_element?(".trial-ask")
 
-    {:ok, settings, _} = live(conn, "/impostazioni")
+    {:ok, settings, _} = live(conn, "/impostazioni?apri=cucina")
     settings |> element("button[phx-click=trial-prompts][aria-checked=false]") |> render_click()
     assert has_element?(settings, "button[phx-click=trial-prompts][aria-checked=true]")
     refute body(scope)["trial_prompts"]["off"]

@@ -248,6 +248,9 @@ defmodule DispensaWeb.ProductParts do
         <div>
           <p :if={@food["name"] != @title}>{@food["name"]}</p>
           <p class="muted">{place(@food)}</p>
+          <p :if={Dispensa.Storage.label(@food, @info.role)} class="muted">
+            {Dispensa.Storage.label(@food, @info.role)}
+          </p>
           <span :if={@info.role} class="kind" data-band={@info.band}>{@info.label}</span>
         </div>
       </div>

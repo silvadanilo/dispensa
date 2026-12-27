@@ -1,9 +1,7 @@
 <.shell active="casa" flash={@flash} undo={@undo && "undo"}>
+  <.places group="casa" at="/prodotti" />
   <header class="shop-head">
-    <div class="shop-title">
-      <h1>Prodotti</h1>
-      <button type="button" class="text-btn" phx-click="new">Aggiungi un prodotto</button>
-    </div>
+    <h1 class="sr-only">Prodotti</h1>
     <form id="cerca-prodotti" phx-change="find" phx-submit="find" role="search">
       <span class="search-box">
         <input
@@ -42,6 +40,7 @@
         {name}
       </.link>
     </nav>
+    <button type="button" class="text-btn add-new" phx-click="new">Aggiungi un prodotto</button>
   </header>
 
   <.link :if={@counts != %{}} navigate="/ispira" class="row inspire-link">

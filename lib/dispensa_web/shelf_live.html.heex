@@ -1,4 +1,4 @@
-<.shell active="spesa" flash={@flash} undo={@undo && "undo"}>
+<.shell active="casa" flash={@flash} undo={@undo && "undo"}>
   <header class="head">
     <.link navigate="/spesa" class="round" aria-label="Torna alla spesa">
       <.icon name="back" />
@@ -21,7 +21,7 @@
   </nav>
   <p :if={is_nil(@shop)} class="pad shelf-hint muted">
     {if shops(assigns) == [],
-      do: "Scegli i tuoi negozi nelle impostazioni: ti dico se lì c’è di meglio.",
+      do: "Scegli i tuoi negozi in Tu, I tuoi negozi: ti dico se lì c’è di meglio.",
       else: "Tocca il negozio in cui sei: ti dico se lì c’è di meglio."}
   </p>
 

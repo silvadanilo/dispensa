@@ -73,6 +73,9 @@ defmodule DispensaWeb.DishSheet do
   attr :discover, :boolean, default: true, doc: "whether the meal is still to come"
   attr :recipes, :string, default: nil, doc: "where the real recipes for this meal are"
   attr :found, :map, default: nil, doc: "a proposal on the page, instead of the lists"
+  attr :invent, :string, default: nil, doc: "where to make up a dish, when it can be done"
+  attr :invent_title, :string, default: nil
+  attr :current, :string, default: nil, doc: "the planned dish, which can be turned down"
   slot :proposal
 
   def dish_sheet(assigns) do
@@ -88,8 +91,17 @@ defmodule DispensaWeb.DishSheet do
       id="idee"
       title={"Scegli #{if @late, do: "per dopo cena", else: the(@slot)}#{if @day != "oggi", do: " di #{@day}"}"}
     >
+      <div :if={!@found and @current} class="now">
+        <p>Adesso: <b>{@current}</b></p>
+        <button type="button" class="text-btn" phx-click="sheet" phx-value-name="dislike">
+          Non mi va così
+        </button>
+      </div>
       <.home_switch on={@ask.home} />
       <.intents :if={@discover} found={@found} />
+      <.link :if={!@found and @invent} navigate={@invent} class="secondary wide">
+        <.icon name="star" size={20} />{@invent_title}
+      </.link>
       {render_slot(@proposal)}
       <form :if={!@found} id="cerca-piatto" phx-change="find" phx-submit="find" role="search">
         <span class="search-box">
@@ -153,7 +165,11 @@ defmodule DispensaWeb.DishSheet do
         </div>
         <div :if={!@ask.home and @lists == [] and !@looking} class="stack none">
           <p>{nothing(@asked, @barred)}</p>
-          <.link :if={match?({:shops, _}, @barred)} navigate="/impostazioni" class="secondary">
+          <.link
+            :if={match?({:shops, _}, @barred)}
+            navigate="/impostazioni?apri=negozi"
+            class="secondary"
+          >
             Cambia i tuoi negozi
           </.link>
         </div>

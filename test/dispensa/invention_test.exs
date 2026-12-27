@@ -425,7 +425,7 @@ defmodule Dispensa.InventionTest do
     # The total time counts for every dish, not only where cooking is compulsory.
     assert {:error, late} = answer.(%{"minuti" => 16}, 15)
     assert late =~ "15 minuti"
-    assert late =~ "Scegli un altro piatto"
+    assert late =~ "Cambia piatto"
     assert {:ok, _} = answer.(%{"minuti" => 15}, 15)
     assert {:ok, _} = answer.(%{"minuti" => 100}, nil)
     # Time written in the steps, and beans that nobody cooks in a quarter of an hour.

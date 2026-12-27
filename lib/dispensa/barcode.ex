@@ -64,6 +64,9 @@ defmodule Dispensa.Barcode do
     end
   end
 
+  defp stored(draft, nil), do: draft
+  defp stored(draft, value), do: Map.put(draft, "storage", value)
+
   @doc false
   def draft(p, code) do
     ingredients =
@@ -131,6 +134,7 @@ defmodule Dispensa.Barcode do
       "carbs" => number(nutrition["carbohydrates_100g"])
     }
     |> Map.merge(Dispensa.Nutrients.from_off(p))
+    |> stored(Dispensa.Storage.from_off(p))
   end
 
   defp local(p, key) do

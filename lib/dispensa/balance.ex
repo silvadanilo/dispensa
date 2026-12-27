@@ -82,23 +82,31 @@ defmodule Dispensa.Balance do
   most labels only: they are a lower bound.
   """
   def intake(body, foods, recipes, %Date{} = today, days \\ @window) do
-    logged =
+    average(
       for i <- 0..(days - 1),
-          date = Date.add(today, -i),
-          day = day(body, foods, recipes, date),
-          do: day
-
-    count = length(logged)
-
-    if count > 0 do
-      sums =
-        Enum.reduce(logged, fn day, acc -> Map.merge(acc, day, fn _, a, b -> a + b end) end)
-
-      sums |> Map.new(fn {key, total} -> {key, total / count} end) |> Map.put(:days, count)
-    end
+          day = day(body, foods, recipes, Date.add(today, -i)),
+          day.full?,
+          do: day.totals
+    )
   end
 
-  defp day(body, foods, recipes, date) do
+  @doc "The average of each value over some days, with how many they are. Nil for none."
+  def average([]), do: nil
+
+  def average(totals) do
+    count = length(totals)
+    sums = Enum.reduce(totals, fn day, acc -> Map.merge(acc, day, fn _, a, b -> a + b end) end)
+    sums |> Map.new(fn {key, total} -> {key, total / count} end) |> Map.put(:days, count)
+  end
+
+  @doc """
+  What the diary knows of one day:
+
+    * `:meals`, each slot as `:eaten`, `:skipped` or `:unknown`
+    * `:totals`, the energy and nutrients of the meals logged and of the extras
+    * `:full?`, whether the whole day is logged, so that the totals can be averaged
+  """
+  def day(body, foods, recipes, %Date{} = date) do
     week = Kitchen.week_id(date)
     weekday = Date.day_of_week(date) - 1
     meals = Kitchen.meals(body, week)
@@ -107,20 +115,23 @@ defmodule Dispensa.Balance do
       for slot <- Kitchen.slots() do
         meal = meals[Kitchen.key({weekday, slot})]
 
-        cond do
-          is_map(meal) and meal["done"] == true -> {:eaten, meal}
-          Kitchen.meal_mode(body, week, {weekday, slot}) == "skip" -> :skipped
-          true -> :unknown
-        end
+        state =
+          cond do
+            is_map(meal) and meal["done"] == true -> :eaten
+            Kitchen.meal_mode(body, week, {weekday, slot}) == "skip" -> :skipped
+            true -> :unknown
+          end
+
+        {slot, state, meal}
       end
 
-    if :unknown not in states and Enum.any?(states, &match?({:eaten, _}, &1)) do
-      extras = Extras.totals(body, date)
-      start = Map.merge(extras, %{fiber: 0.0, salt: 0.0})
+    start = Map.merge(Extras.totals(body, date), %{fiber: 0.0, salt: 0.0})
 
-      for {:eaten, meal} <- states, not Extras.free?(meal), reduce: start do
+    totals =
+      for {_, :eaten, meal} <- states, not Extras.free?(meal), reduce: start do
         acc ->
-          items = Map.take(Kitchen.items(meal, recipes), Map.keys(foods))
+          items =
+            Map.filter(Kitchen.items(meal, recipes), fn {id, _} -> is_map_key(foods, id) end)
 
           foods
           |> Planner.totals(items)
@@ -128,7 +139,14 @@ defmodule Dispensa.Balance do
           |> Map.merge(%{fiber: sum(foods, items, "fiber"), salt: sum(foods, items, "salt")})
           |> Map.merge(acc, fn _, a, b -> a + b end)
       end
-    end
+
+    states = Map.new(states, fn {slot, state, _} -> {slot, state} end)
+
+    %{
+      meals: states,
+      totals: totals,
+      full?: :unknown not in Map.values(states) and :eaten in Map.values(states)
+    }
   end
 
   defp sum(foods, items, field) do
@@ -203,14 +221,19 @@ defmodule Dispensa.Balance do
 
   @doc "How often each dish was cooked in the last weeks, the usual ones first."
   def dishes(body, recipes, %Date{} = today, days \\ 56) do
-    for {_, slot, meal} <- Kitchen.window(body, Date.add(today, 1 - days), days),
-        slot in ~w(lunch dinner),
-        meal["done"] == true and not Extras.free?(meal),
-        %{"id" => id, "name" => name} <- [Kitchen.recipe(meal, recipes)] do
-      {id, name}
-    end
+    body
+    |> cooked(recipes, Date.add(today, 1 - days), days)
     |> Enum.frequencies()
     |> Enum.map(fn {{id, name}, count} -> %{id: id, name: name, count: count} end)
     |> Enum.sort_by(&{-&1.count, &1.name})
+  end
+
+  @doc "The lunches and dinners logged from a date, as `{id, name}`, one for each meal."
+  def cooked(body, recipes, %Date{} = from, days) do
+    for {_, slot, meal} <- Kitchen.window(body, from, days),
+        slot in ~w(lunch dinner),
+        meal["done"] == true and not Extras.free?(meal),
+        %{"id" => id, "name" => name} <- [Kitchen.recipe(meal, recipes)],
+        do: {id, name}
   end
 end

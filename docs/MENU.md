@@ -89,7 +89,7 @@ Tutto è nella stessa unità. Un prodotto in più da comprare vale 10 punti.
 
 La ricerca è una ricottura simulata con un numero fisso di passi e un seme, seguita da una rifinitura sistematica. Per ogni piatto a pezzi il motore prova anche a usare una porzione di un deperibile in casa. Se il piatto si ripete, cerca una variante con le proteine, le verdure e le basi già previste nella settimana. La stessa richiesta dà sempre lo stesso menù. Il risultato dipende dal tempo di ricerca e dai prodotti disponibili.
 
-Quando si compongono più pasti, la presenza di una seconda confezione di un deperibile in casa aumenta di altri 2 punti al massimo il vantaggio di usare quella scorta. Se la seconda confezione è a metà, l’aumento è di 1 punto. Le confezioni successive non lo aumentano. Il vantaggio effettivo è proporzionale alla frazione di scorta usata.
+Quando si compongono più pasti, la presenza di una seconda confezione di un deperibile in casa aumenta di altri 8 punti al massimo il vantaggio di usare quella scorta. Se la seconda confezione è a metà, l’aumento è di 4 punti. Le confezioni successive non lo aumentano. Il vantaggio effettivo è proporzionale alla frazione di scorta usata.
 
 ### Rotazione dei prodotti preferiti
 

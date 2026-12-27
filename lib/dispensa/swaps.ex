@@ -4,7 +4,7 @@ defmodule Dispensa.Swaps do
   it. Asked for at the shop, when something is missing, or suggested once a
   week when it brings the averages closer to the plan.
   """
-  alias Dispensa.{Bands, Dishes, Kitchen, Pieces, Planner, Stores, Substitutions, Times}
+  alias Dispensa.{Bands, Dishes, Kitchen, Pieces, Planner, Storage, Stores, Substitutions, Times}
 
   @doc "The dishes still to eat that use a product, as `{date, slot, meal}`."
   def uses(body, recipes, today, days, id) do
@@ -84,6 +84,15 @@ defmodule Dispensa.Swaps do
     end)
   end
 
+  @doc "Whether one product can take the place of another in all its coming dishes, unasked."
+  def allowed?(kitchen, recipes, today, days, old, new) do
+    kitchen = Pieces.prepare(kitchen)
+
+    uses(kitchen.body, recipes, today, days, old) != [] and
+      Enum.any?(options(kitchen, recipes, today, days, old, 100), &(&1.id == new)) and
+      proven?(kitchen, recipes, today, days, old, new)
+  end
+
   # A swap nobody asked for needs an approved recipe in every dish it changes.
   defp proven?(kitchen, recipes, today, days, old, new) do
     Enum.all?(uses(kitchen.body, recipes, today, days, old), fn {_, slot, meal} ->
@@ -134,8 +143,8 @@ defmodule Dispensa.Swaps do
 
   @doc """
   The one swap worth trying this week, or nil: it lowers salt when it is above
-  the target, raises fibre or protein when they are below, or brings in
-  something never tried that goes well with the rest.
+  the target, or raises fibre or protein when they are below. Two products kept
+  in different ways, such as a frozen and a ready one, never replace each other.
   """
   def suggestion(kitchen, recipes, today, days, ids) do
     kitchen = Pieces.prepare(kitchen)
@@ -147,6 +156,7 @@ defmodule Dispensa.Swaps do
           Bands.info(food).band in ~w(P V B U),
           option <- options(kitchen, recipes, today, days, id, 12),
           option.score > 0,
+          kept_alike?(food, kitchen.foods[option.id]),
           proven?(kitchen, recipes, today, days, id, option.id),
           uses = uses(kitchen.body, recipes, today, days, id),
           gain = gain(kitchen, recipes, days, id, option.id, uses, averages),
@@ -156,6 +166,11 @@ defmodule Dispensa.Swaps do
     candidates
     |> Enum.sort_by(&{-&1.weight, -&1.score, &1.new})
     |> List.first()
+  end
+
+  defp kept_alike?(a, b) do
+    [a, b] = [Storage.of(a), Storage.of(b)]
+    is_nil(a) or is_nil(b) or a == b
   end
 
   defp gain(kitchen, recipes, days, old, new, uses, averages) do
@@ -169,29 +184,7 @@ defmodule Dispensa.Swaps do
         %{kind: kind, weight: good / least, before: before, after: before + change}
       end
 
-    cond do
-      found != [] ->
-        Enum.max_by(found, & &1.weight)
-
-      novel?(kitchen.body, new) and different?(kitchen.foods, old, new) ->
-        %{kind: :new, weight: 0.5, before: nil, after: nil}
-
-      true ->
-        nil
-    end
-  end
-
-  # Another brand of the same thing is no novelty.
-  defp different?(foods, old, new) do
-    [a, b] = for id <- [old, new], do: foods[id] |> Bands.name(Bands.info(foods[id])) |> words()
-    MapSet.disjoint?(a, b)
-  end
-
-  defp words(name) do
-    for word <- name |> String.downcase() |> String.split(~r/[^\p{L}]+/u, trim: true),
-        String.length(word) > 3,
-        into: MapSet.new(),
-        do: String.slice(word, 0, 5)
+    if found != [], do: Enum.max_by(found, & &1.weight)
   end
 
   # One salty day is not a reason, a week well above the reference is.
@@ -217,13 +210,6 @@ defmodule Dispensa.Swaps do
 
       total / days
     end
-  end
-
-  defp novel?(body, id) do
-    is_nil(body["ratings"][id]) and (body["stock"][id] || 0) <= 0 and
-      not Enum.any?(body["weeks"], fn {_, week} ->
-        Enum.any?(week["meals"], fn {_, meal} -> is_map_key(meal["used"] || %{}, id) end)
-      end)
   end
 
   @doc "Daily averages of the dishes still planned, from the values that are declared."

@@ -3,7 +3,7 @@ defmodule Dispensa.Greens do
   Vegetables and the time there is to cook. Who is in a hurry wants the ones that
   somebody already prepared, who has time prefers the fresh ones.
   """
-  alias Dispensa.Season
+  alias Dispensa.{Season, Storage}
 
   # Minutes up to which the vegetables should be ready to use.
   @hurry 15
@@ -41,13 +41,13 @@ defmodule Dispensa.Greens do
 
       (role in @mixed or info.band == "U") and
           Dispensa.Vegetables.named_in?("#{name} #{food["ingredients"]}") ->
-        if name =~ ~r/surgelat|congelat/iu, do: "frozen", else: "ready"
+        if Storage.of(food) == :frozen, do: "frozen", else: "ready"
 
       role not in @produce ->
         nil
 
       role in [:frozen_vegetable, :frozen_spinach, :frozen_mushrooms] or
-          name =~ ~r/surgelat|congelat/iu ->
+          Storage.of(food) == :frozen ->
         "frozen"
 
       role in [:pickled, :kimchi] or food["weight_basis"] == "drained" or

@@ -2,21 +2,6 @@
 
 Funzioni decise dal proprietario e non ancora costruite. Le voci le sceglie il proprietario. Quando una funzione arriva, togli la voce e descrivi il comportamento nel [README](../README.md).
 
-## Sapere come si conserva un prodotto (prossimo lavoro)
-
-Chiesto dal proprietario il 26 dicembre 2026. La ratatouille Lidl (`ld-ratatouille`, codice `4056489516163`) da noi non risulta surgelata, mentre Open Food Facts la mette in `en:frozen-foods`. Oggi l’app riconosce un surgelato solo dalle parole nel nome o negli ingredienti, oppure dal ruolo.
-
-Serve un dato esplicito sulla scheda: surgelato, da frigo, a temperatura ambiente oppure sconosciuto.
-
-Punti da rispettare:
-
-- quando la fonte non lo dice, il valore resta sconosciuto: non si deduce dalla marca;
-- le categorie di Open Food Facts si recuperano per codice a barre: 14.898 schede su 21.005 hanno un codice ma non le categorie. Conviene partire da verdure, legumi e zuppe pronte;
-- un prodotto surgelato non va trattato come deperibile;
-- il dato serve alla proposta di alternative ai prodotti abituali: un surgelato non sostituisce un prodotto già pronto.
-
-Da dove partire: `@frozen` in [bands.ex](../lib/dispensa/bands.ex), [season.ex](../lib/dispensa/season.ex), [lidl.json](../priv/products/lidl.json).
-
 ## Un ruolo per ogni utente
 
 Oggi esistono solo il proprietario, che entra con la password principale, e gli account creati con un invito. Solo il proprietario aggiunge al catalogo comune un prodotto letto da un link e ne corregge la scheda. Quello che aggiungono gli altri resta tra i loro prodotti.

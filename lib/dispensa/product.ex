@@ -69,8 +69,14 @@ defmodule Dispensa.Product do
         {:error, "Controlla grassi saturi, omega-3 e zuccheri rispetto ai macro."}
 
       true ->
+        # Read from Open Food Facts: it holds for that barcode only.
+        kept = if barcode == draft["barcode"], do: Map.take(draft, ["storage"]), else: %{}
+
         {:ok,
-         Map.merge(Map.merge(macros, optional), %{
+         macros
+         |> Map.merge(optional)
+         |> Map.merge(kept)
+         |> Map.merge(%{
            "id" => uid(),
            "manual_only" => true,
            "name" => name,

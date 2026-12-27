@@ -67,6 +67,15 @@ defmodule DispensaWeb.ConsultationLiveTest do
     {:ok, view, _} = live(conn, "/impostazioni")
     assert has_element?(view, "a.back[href='/consulenza']")
     assert has_element?(view, "a[href='/piano']", "Ancora da decidere")
+
+    # Without «Tu», what the other views hold is reached from here too.
+    for path <- ~w(/consulenza /importa /preparazioni
+                   /impostazioni?apri=negozi /impostazioni?apri=cucina),
+        do: assert(has_element?(view, "nav.menu a[href='#{path}']"), path)
+
+    {:ok, shops, _} = live(conn, "/impostazioni?apri=negozi")
+    assert has_element?(shops, "a.back[href='/impostazioni']")
+    assert has_element?(shops, "button[phx-click=shop]")
     view |> element("button[phx-value-name=key]") |> render_click()
     assert has_element?(view, "form[action='/configura-ai'] input[name=secret]")
   end

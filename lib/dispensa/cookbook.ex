@@ -24,6 +24,24 @@ defmodule Dispensa.Cookbook do
   @main ~w(lunch dinner)
   # More foods to buy than this and a recipe comes only for who looks for it.
   @missing 2
+  # More than the pantry can hold: what the list buys is enough for any dish.
+  @plenty 100_000
+  # Seasonings come after a real food that unlocks about as much.
+  @condiments [
+                "aceto",
+                "aceto balsamico",
+                "senape",
+                "maionese",
+                "salsa di soia",
+                "tahina",
+                "lievito",
+                "limone",
+                "concentrato di pomodoro",
+                "olive",
+                "capperi",
+                "pomodori secchi"
+              ] ++
+                ["miso", "sciroppo d'acero", "sciroppo d’acero", "zucchero", "brodo"]
 
   @fruits ~w(ananas arancia banana fichi fragole kiwi mango mela melagrana mirtilli pera pesca uva) ++
             ["frutti di bosco", "lamponi freschi", "purea di mela"]
@@ -184,11 +202,12 @@ defmodule Dispensa.Cookbook do
   @doc """
   What a search needs to know of a kitchen, computed once for all its groups and
   words: `stock` is what is at home, without what expired. The staples of
-  `Dispensa.Stock` are taken for granted, and nothing else.
+  `Dispensa.Stock` are taken for granted, and nothing else. The `barred` products
+  are as good as avoided, at home too.
   """
-  def kitchen(body, foods, stock) do
+  def kitchen(body, foods, stock, barred \\ MapSet.new()) do
     shelf = Shelf.index(foods, stored().needs)
-    choices = choices(body, foods, stock)
+    choices = choices(body, foods, stock, barred)
     needs = stored().needs
     at_hand = for {id, _} <- choices.stock, home?(choices, id), into: MapSet.new(), do: id
 
@@ -229,7 +248,7 @@ defmodule Dispensa.Cookbook do
       else: for(r <- all(), Plan.mentions?([r.text], avoid), into: never, do: r.id)
   end
 
-  defp choices(body, foods, stock, barred \\ MapSet.new()) do
+  defp choices(body, foods, stock, barred) do
     %{
       foods: foods,
       stock: Stock.with_staples(stock),
@@ -285,6 +304,93 @@ defmodule Dispensa.Cookbook do
 
   defp names(needs), do: Enum.map(needs, &Shelf.name/1)
   defp style(recipe), do: if(recipe.savoury, do: :plate, else: :bowl)
+
+  # -------------------------------------------------------------- unlocks
+
+  @doc """
+  The foods that, bought alone, open the most real recipes: main meals that miss
+  exactly that one. `stock` is what is at home plus what the list is buying, and
+  the products of `body["list"]` count too. Each row is
+  `%{need, name, food, count, recipes}`, the best first, with a product sold in a
+  preferred shop. A food with no such product is left out.
+  """
+  def unlocks(body, foods, stock, today, limit \\ 3) do
+    listed = for %{"food" => id} <- body["list"] || [], into: %{}, do: {id, @plenty}
+    stock = Map.merge(stock, listed)
+    # What a taste rules out at every meal is not worth buying, nor cooking.
+    barred = Rules.barred(body, foods, {today, nil})
+    kitchen = kitchen(body, foods, stock, barred)
+    choices = choices(body, foods, stock, barred)
+    shelf = Shelf.index(foods, stored().needs)
+
+    all()
+    |> Enum.flat_map(&one_short(&1, kitchen))
+    |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
+    |> Enum.sort_by(fn {need, recipes} -> worth(need, recipes) end)
+    |> Stream.map(&unlock(&1, shelf, choices, today))
+    |> Stream.reject(&is_nil/1)
+    |> Enum.reduce_while([], &varied(&1, &2, limit))
+    |> Enum.reverse()
+  end
+
+  # The recipe with its only missing food, or nothing.
+  defp one_short(%{group: :main, meal: true} = recipe, kitchen) do
+    home = kitchen.home[style(recipe)]
+
+    with false <- recipe.id in kitchen.out,
+         false <- Enum.any?(recipe.needs, &(&1 in kitchen.refused)),
+         [need] <- Enum.reject(recipe.needs, &(&1 in home)) do
+      [{need, recipe}]
+    else
+      _ -> []
+    end
+  end
+
+  defp one_short(_, _), do: []
+
+  # Recipes with nothing else to check weigh the most, the others a quarter.
+  defp worth({form, _} = need, recipes) do
+    clean = Enum.count(recipes, &(&1.more == 0))
+    weight = if form in @condiments, do: 0.6, else: 1
+    {-weight * (clean + 0.25 * (length(recipes) - clean)), Shelf.name(need)}
+  end
+
+  defp unlock({need, recipes}, shelf, choices, today) do
+    preferred = choices.stores["preferred"] || []
+
+    ids =
+      for id <- shelf[need] || [],
+          allowed?(choices, id),
+          not home?(choices, id),
+          not Stores.outside?(choices.foods[id], preferred),
+          do: id
+
+    if id = best(ids, choices, %{savoury: true}, "", today) do
+      recipes = Enum.sort_by(recipes, &{&1.more, &1.language != "it", :erlang.phash2(&1.id)})
+
+      %{
+        need: need,
+        name: Shelf.name(need),
+        food: choices.foods[id],
+        count: length(recipes),
+        recipes: recipes
+      }
+    end
+  end
+
+  # Two rows that stand for the same kind of food say the same thing.
+  defp varied(row, picked, limit) do
+    families = row.need |> elem(0) |> Shelf.families()
+
+    same? =
+      Enum.any?(picked, fn other ->
+        other.food["id"] == row.food["id"] or
+          Enum.any?(Shelf.families(elem(other.need, 0)), &(&1 in families))
+      end)
+
+    picked = if same?, do: picked, else: [row | picked]
+    if length(picked) < limit, do: {:cont, picked}, else: {:halt, picked}
+  end
 
   # ----------------------------------------------------------------- dish
 

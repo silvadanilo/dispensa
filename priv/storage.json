@@ -1,0 +1,1663 @@
+{
+  "checked": "2026-12-26",
+  "off": {
+    "0000080042563": "ambient",
+    "0000080228196": "ambient",
+    "0011359650815": "ambient",
+    "00152297": "ambient",
+    "0024000000099": "ambient",
+    "0024000160113": "ambient",
+    "0024000238119": "ambient",
+    "0037751485008": "ambient",
+    "00382403": "ambient",
+    "0040053432939": "ambient",
+    "0041508803069": "ambient",
+    "0041508934770": "ambient",
+    "0043440633322": "ambient",
+    "0065907000881": "ambient",
+    "0070240008883": "ambient",
+    "0070450020453": "ambient",
+    "0070450020873": "ambient",
+    "0070450020972": "ambient",
+    "0070450070632": "ambient",
+    "0075172079123": "ambient",
+    "0075172079246": "ambient",
+    "0176268170332": "frozen",
+    "01883558": "ambient",
+    "0200030180103": "ambient",
+    "0200030278381": "ambient",
+    "02479453": "ambient",
+    "0313407524698": "ambient",
+    "0328069006918": "frozen",
+    "0490000142730": "ambient",
+    "04905707": "ambient",
+    "0490710001754": "ambient",
+    "05359684": "ambient",
+    "05628414": "ambient",
+    "0648436100057": "ambient",
+    "06780364": "ambient",
+    "0704715358127": "ambient",
+    "0704715358158": "ambient",
+    "0721679033716": "ambient",
+    "0721679034058": "ambient",
+    "0735850258973": "ambient",
+    "0737069792637": "ambient",
+    "0745599098266": "ambient",
+    "0762111490858": "ambient",
+    "0762571500043": "ambient",
+    "0783970274724": "ambient",
+    "0789011554183": "ambient",
+    "07897191": "ambient",
+    "0802763020918": "ambient",
+    "0802763020970": "ambient",
+    "0802763021533": "ambient",
+    "0805698497930": "ambient",
+    "0806812222247": "ambient",
+    "15531889": "ambient",
+    "20001186": "ambient",
+    "20003166": "ambient",
+    "20034047": "ambient",
+    "20347291": "ambient",
+    "20443382": "ambient",
+    "20530662": "fridge",
+    "20531362": "frozen",
+    "20703769": "ambient",
+    "20970338": "ambient",
+    "24100915": "ambient",
+    "3083680020763": "ambient",
+    "3083680025881": "ambient",
+    "3083680510097": "frozen",
+    "3083681002621": "frozen",
+    "3083681003888": "ambient",
+    "3083681003901": "ambient",
+    "3083681003925": "ambient",
+    "3083681003949": "ambient",
+    "3083681003963": "ambient",
+    "3083681019421": "frozen",
+    "3083681067798": "frozen",
+    "3083681079647": "ambient",
+    "3083681126525": "frozen",
+    "3083681145625": "ambient",
+    "3083681145786": "ambient",
+    "3233783625000": "ambient",
+    "3245412563256": "ambient",
+    "3245412681592": "ambient",
+    "3245412950872": "ambient",
+    "3245412955389": "ambient",
+    "3270190172079": "ambient",
+    "3270190178460": "ambient",
+    "3270190180982": "ambient",
+    "3270190204152": "frozen",
+    "3270190207368": "frozen",
+    "3387390320916": "ambient",
+    "3560070103324": "ambient",
+    "3560070103355": "ambient",
+    "3560070122134": "frozen",
+    "3560070122165": "frozen",
+    "3560070122349": "frozen",
+    "3560070139910": "frozen",
+    "3560070140121": "frozen",
+    "3560070140152": "frozen",
+    "3560070149155": "frozen",
+    "3560070156740": "frozen",
+    "3560070156771": "frozen",
+    "3560070177301": "ambient",
+    "3560070185559": "frozen",
+    "3560070215898": "ambient",
+    "3560070275588": "ambient",
+    "3560070275618": "ambient",
+    "3560070280551": "ambient",
+    "3560070309542": "ambient",
+    "3560070316335": "ambient",
+    "3560070321216": "frozen",
+    "3560070322749": "frozen",
+    "3560070328031": "ambient",
+    "3560070334940": "ambient",
+    "3560070335060": "ambient",
+    "3560070374304": "frozen",
+    "3560070374335": "frozen",
+    "3560070377947": "ambient",
+    "3560070386352": "ambient",
+    "3560070393619": "ambient",
+    "3560070417391": "frozen",
+    "3560070439140": "ambient",
+    "3560070444359": "frozen",
+    "3560070444373": "frozen",
+    "3560070463428": "frozen",
+    "3560070479467": "ambient",
+    "3560070495948": "frozen",
+    "3560070500406": "ambient",
+    "3560070500796": "frozen",
+    "3560070510771": "ambient",
+    "3560070531714": "ambient",
+    "3560070552498": "frozen",
+    "3560070588428": "frozen",
+    "3560070588459": "frozen",
+    "3560070607990": "ambient",
+    "3560070616114": "frozen",
+    "3560070657933": "ambient",
+    "3560070681020": "ambient",
+    "3560070683895": "ambient",
+    "3560070686148": "frozen",
+    "3560070687114": "frozen",
+    "3560070687145": "frozen",
+    "3560070687589": "ambient",
+    "3560070699346": "frozen",
+    "3560070699438": "frozen",
+    "3560070707294": "ambient",
+    "3560070710232": "frozen",
+    "3560070710294": "frozen",
+    "3560070740529": "ambient",
+    "3560070816507": "ambient",
+    "3560070821204": "ambient",
+    "3560070821228": "ambient",
+    "3560070821587": "ambient",
+    "3560070822270": "ambient",
+    "3560070822294": "ambient",
+    "3560070823826": "ambient",
+    "3560070829637": "ambient",
+    "3560070829644": "ambient",
+    "3560070829651": "ambient",
+    "3560070837052": "ambient",
+    "3560070837984": "ambient",
+    "3560070880577": "ambient",
+    "3560070902057": "ambient",
+    "3560070916252": "frozen",
+    "3560070944873": "ambient",
+    "3560070947379": "ambient",
+    "3560070967230": "ambient",
+    "3560070981236": "ambient",
+    "3560070998630": "fridge",
+    "3560071002282": "ambient",
+    "3560071006587": "ambient",
+    "3560071006846": "ambient",
+    "3560071012403": "ambient",
+    "3560071016548": "ambient",
+    "3560071037758": "frozen",
+    "3560071037789": "frozen",
+    "3560071080624": "frozen",
+    "3560071083113": "frozen",
+    "3560071083946": "fridge",
+    "3560071083991": "ambient",
+    "3560071175405": "ambient",
+    "3560071176655": "frozen",
+    "3560071188399": "frozen",
+    "3560071194055": "ambient",
+    "3560071222390": "ambient",
+    "3560071223120": "ambient",
+    "3560071223168": "ambient",
+    "3560071223199": "ambient",
+    "3560071223588": "frozen",
+    "3560071230685": "ambient",
+    "3560071230777": "ambient",
+    "3560071234843": "frozen",
+    "3560071234874": "frozen",
+    "3560071234904": "frozen",
+    "3560071248901": "frozen",
+    "3560071254179": "ambient",
+    "3560071257125": "ambient",
+    "3560071260255": "ambient",
+    "3560071263751": "ambient",
+    "3560071264666": "ambient",
+    "3560071264673": "ambient",
+    "3560071264697": "ambient",
+    "3560071272555": "ambient",
+    "3560071316792": "ambient",
+    "3560071316822": "ambient",
+    "3560071331771": "frozen",
+    "3560071407773": "ambient",
+    "3560071415723": "frozen",
+    "3560071422813": "ambient",
+    "3560071426026": "ambient",
+    "3560071434885": "frozen",
+    "3560071448936": "frozen",
+    "3560071452711": "ambient",
+    "3560071452902": "frozen",
+    "3560071453596": "ambient",
+    "3560071455057": "frozen",
+    "3560071456238": "ambient",
+    "3560071457105": "frozen",
+    "3560071461669": "ambient",
+    "3560071471484": "frozen",
+    "3560071478247": "ambient",
+    "3560071478278": "ambient",
+    "3560071478308": "ambient",
+    "3560071478643": "ambient",
+    "3560071479275": "ambient",
+    "3560071488581": "frozen",
+    "3560071496876": "ambient",
+    "3560071499815": "frozen",
+    "3560071503048": "ambient",
+    "3560071505097": "ambient",
+    "3560071507275": "frozen",
+    "3560071516604": "ambient",
+    "3560071528188": "frozen",
+    "3560071530075": "ambient",
+    "4000540020106": "ambient",
+    "4005817079610": "fridge",
+    "4006835031109": "ambient",
+    "4041973000303": "ambient",
+    "4056489042334": "frozen",
+    "4056489098904": "ambient",
+    "4056489155867": "ambient",
+    "4056489228561": "ambient",
+    "4056489347460": "ambient",
+    "4056489347941": "ambient",
+    "4056489516163": "frozen",
+    "4056489522768": "ambient",
+    "4056489525042": "ambient",
+    "4056489525295": "frozen",
+    "4056489682561": "ambient",
+    "4061461034498": "ambient",
+    "40896243": "ambient",
+    "4099200046426": "ambient",
+    "4099200065878": "ambient",
+    "4099200171890": "ambient",
+    "4255582814446": "ambient",
+    "4255582816013": "ambient",
+    "4255582820591": "ambient",
+    "4260335831380": "ambient",
+    "4260335836620": "ambient",
+    "4260335838662": "ambient",
+    "4260335838679": "ambient",
+    "4260335838686": "ambient",
+    "4260335838693": "ambient",
+    "4260654782387": "ambient",
+    "4260654786545": "ambient",
+    "4260654786651": "ambient",
+    "4260654788693": "ambient",
+    "4260654788884": "ambient",
+    "4260718291206": "ambient",
+    "4260718291893": "ambient",
+    "4260718294764": "ambient",
+    "4260718299622": "ambient",
+    "4335619129658": "ambient",
+    "4335619267114": "ambient",
+    "4335619378452": "ambient",
+    "5000157024671": "ambient",
+    "5053827188814": "ambient",
+    "5400101171244": "ambient",
+    "5400101171268": "ambient",
+    "5400101171282": "ambient",
+    "5400101213678": "frozen",
+    "5400101224469": "frozen",
+    "5413408111967": "frozen",
+    "7009100002016": "fridge",
+    "7610700012086": "ambient",
+    "7610700623695": "ambient",
+    "7610700901038": "ambient",
+    "7622210592262": "ambient",
+    "8000015002893": "ambient",
+    "8000130482426": "frozen",
+    "8000139910852": "ambient",
+    "8000139925238": "ambient",
+    "8000282003227": "ambient",
+    "8000298002481": "ambient",
+    "8000320010033": "ambient",
+    "8000320010095": "ambient",
+    "8000320010248": "ambient",
+    "8000439101967": "ambient",
+    "8000448400020": "ambient",
+    "8000448800042": "ambient",
+    "8000454001006": "ambient",
+    "8000523001364": "ambient",
+    "8000550503282": "ambient",
+    "8000633015572": "ambient",
+    "8000633019976": "ambient",
+    "8000633026974": "ambient",
+    "8000633032135": "frozen",
+    "8000633032142": "frozen",
+    "8000633033231": "frozen",
+    "8000633037611": "ambient",
+    "8000633038649": "frozen",
+    "8000633042004": "ambient",
+    "8000633043834": "frozen",
+    "8000633055547": "frozen",
+    "8000633059422": "ambient",
+    "80007760": "ambient",
+    "80008088": "ambient",
+    "80008354": "ambient",
+    "8000935434125": "ambient",
+    "8000965280235": "frozen",
+    "8000965290418": "frozen",
+    "8001060001497": "ambient",
+    "8001060001527": "ambient",
+    "8001091000278": "ambient",
+    "8001091003187": "ambient",
+    "8001091005174": "ambient",
+    "8001120014207": "ambient",
+    "8001120025227": "fridge",
+    "8001120025395": "ambient",
+    "8001120120120": "ambient",
+    "8001120589644": "ambient",
+    "8001120595263": "ambient",
+    "8001120600448": "ambient",
+    "8001120600462": "ambient",
+    "8001120654915": "ambient",
+    "8001120666826": "ambient",
+    "8001120666833": "ambient",
+    "8001120667076": "ambient",
+    "8001120667083": "ambient",
+    "8001120671202": "ambient",
+    "8001120672551": "ambient",
+    "8001120672568": "frozen",
+    "8001120707826": "frozen",
+    "8001120707918": "frozen",
+    "8001120710857": "ambient",
+    "8001120711199": "fridge",
+    "8001120711861": "frozen",
+    "8001120711892": "frozen",
+    "8001120720160": "ambient",
+    "8001120722478": "ambient",
+    "8001120723659": "frozen",
+    "8001120723666": "frozen",
+    "8001120731616": "ambient",
+    "8001120731708": "ambient",
+    "8001120770172": "ambient",
+    "8001120773081": "frozen",
+    "8001120788764": "frozen",
+    "8001120802255": "ambient",
+    "8001120831651": "ambient",
+    "8001120837752": "frozen",
+    "8001120837943": "ambient",
+    "8001120859433": "ambient",
+    "8001120866257": "ambient",
+    "8001120885852": "ambient",
+    "8001120888723": "fridge",
+    "8001120895721": "ambient",
+    "8001120909916": "ambient",
+    "8001120910035": "ambient",
+    "8001120914231": "frozen",
+    "8001120929495": "fridge",
+    "8001120932877": "ambient",
+    "8001120932884": "ambient",
+    "8001120983602": "fridge",
+    "8001120983985": "fridge",
+    "8001120991942": "frozen",
+    "8001160000505": "ambient",
+    "8001300240167": "ambient",
+    "8001300240181": "ambient",
+    "8001300674382": "frozen",
+    "8001310004414": "frozen",
+    "8001310346118": "ambient",
+    "8001330401217": "ambient",
+    "8001350020245": "ambient",
+    "8001350020627": "ambient",
+    "8001364150099": "ambient",
+    "8001440001376": "ambient",
+    "8001440001390": "ambient",
+    "8001440009839": "ambient",
+    "8001440009846": "ambient",
+    "8001440009976": "ambient",
+    "8001440116728": "ambient",
+    "8001440121265": "ambient",
+    "8001440123146": "ambient",
+    "8001440126956": "ambient",
+    "8001440133756": "ambient",
+    "8001440300110": "ambient",
+    "8001505001877": "ambient",
+    "8001505002089": "ambient",
+    "8001735026237": "ambient",
+    "8001840281804": "ambient",
+    "8001840288797": "ambient",
+    "8001860186677": "fridge",
+    "8001863007306": "ambient",
+    "8002166010031": "fridge",
+    "8002170117177": "ambient",
+    "8002170455224": "ambient",
+    "8002170458140": "ambient",
+    "8002190002965": "ambient",
+    "8002213000497": "ambient",
+    "8002213009223": "ambient",
+    "80022145": "ambient",
+    "8002267013450": "ambient",
+    "8002330001476": "ambient",
+    "8002330001483": "ambient",
+    "8002330002367": "fridge",
+    "8002330002541": "frozen",
+    "8002330003746": "ambient",
+    "8002330004163": "ambient",
+    "8002330006020": "fridge",
+    "8002330006228": "fridge",
+    "8002330008161": "ambient",
+    "8002330008833": "ambient",
+    "8002330010188": "ambient",
+    "8002330011963": "fridge",
+    "8002330012106": "ambient",
+    "8002330014971": "ambient",
+    "8002330023690": "ambient",
+    "8002330032289": "ambient",
+    "8002330034689": "frozen",
+    "8002330035693": "fridge",
+    "8002330051747": "ambient",
+    "8002330051785": "ambient",
+    "8002330054274": "ambient",
+    "8002330064211": "frozen",
+    "8002330089894": "fridge",
+    "8002330092245": "fridge",
+    "8002330092788": "fridge",
+    "8002330097004": "ambient",
+    "8002330105983": "ambient",
+    "8002330111717": "ambient",
+    "8002330112080": "frozen",
+    "8002330112530": "frozen",
+    "8002330113087": "frozen",
+    "8002330119003": "fridge",
+    "8002330123499": "fridge",
+    "8002330124434": "ambient",
+    "8002330129507": "frozen",
+    "8002411101217": "frozen",
+    "8002411101224": "frozen",
+    "8002411102269": "frozen",
+    "8002470029941": "ambient",
+    "8002560070709": "ambient",
+    "8002590092252": "ambient",
+    "8002622001276": "ambient",
+    "8002802102052": "ambient",
+    "8002816806939": "ambient",
+    "8002885001624": "ambient",
+    "8002895030430": "frozen",
+    "8002895030980": "ambient",
+    "8002895039143": "ambient",
+    "8002895070771": "ambient",
+    "8002895070795": "ambient",
+    "8002895072256": "ambient",
+    "8002895072393": "ambient",
+    "8002895075035": "ambient",
+    "8002895081647": "ambient",
+    "8002895097464": "ambient",
+    "8002895097822": "ambient",
+    "8002920015623": "ambient",
+    "8002996303068": "ambient",
+    "8003100801111": "frozen",
+    "8003100803115": "ambient",
+    "8003100878526": "ambient",
+    "8003100878717": "ambient",
+    "8003100916839": "ambient",
+    "8003100939470": "ambient",
+    "8003115852894": "ambient",
+    "8003160002695": "fridge",
+    "8003160050078": "ambient",
+    "8003160050726": "ambient",
+    "8003160051310": "ambient",
+    "8003160390037": "ambient",
+    "8003160430054": "ambient",
+    "8003160590062": "frozen",
+    "8003160590123": "frozen",
+    "8003170007208": "ambient",
+    "8003170012110": "fridge",
+    "8003170012455": "frozen",
+    "8003170019751": "ambient",
+    "8003170025066": "ambient",
+    "8003170028234": "frozen",
+    "8003170034167": "ambient",
+    "8003170048133": "frozen",
+    "8003170050259": "frozen",
+    "8003170050266": "frozen",
+    "8003170051584": "ambient",
+    "8003170051652": "ambient",
+    "8003170051942": "ambient",
+    "8003170052673": "ambient",
+    "8003170052697": "ambient",
+    "8003170054868": "ambient",
+    "8003170055131": "frozen",
+    "8003170055827": "ambient",
+    "8003170055841": "frozen",
+    "8003170060289": "ambient",
+    "8003170065895": "ambient",
+    "8003170067943": "ambient",
+    "8003170067950": "ambient",
+    "8003170068452": "ambient",
+    "8003170071193": "ambient",
+    "8003170071216": "ambient",
+    "8003170082656": "ambient",
+    "8003170082663": "ambient",
+    "8003170084186": "frozen",
+    "8003170086227": "ambient",
+    "8003170089266": "ambient",
+    "8003170089501": "frozen",
+    "8003170090385": "frozen",
+    "8003170092341": "frozen",
+    "8003170098381": "frozen",
+    "8003170098992": "ambient",
+    "8003170102026": "ambient",
+    "8003170107366": "fridge",
+    "8003335901198": "ambient",
+    "8003383001673": "frozen",
+    "8003435003198": "ambient",
+    "8003435003204": "ambient",
+    "8003435005123": "ambient",
+    "8003435005154": "ambient",
+    "8003440108857": "ambient",
+    "8003495016695": "frozen",
+    "8003495016725": "frozen",
+    "8003495100684": "frozen",
+    "8003495103067": "frozen",
+    "8003495104064": "frozen",
+    "8003495104088": "frozen",
+    "8003495104118": "frozen",
+    "8003495104668": "frozen",
+    "8003495104682": "frozen",
+    "8003495105191": "frozen",
+    "8003495118047": "frozen",
+    "8003495510193": "frozen",
+    "8003495510216": "frozen",
+    "8003495510896": "frozen",
+    "8003495510988": "frozen",
+    "8003495510995": "frozen",
+    "8003495511091": "frozen",
+    "8003495511169": "frozen",
+    "8003495520062": "frozen",
+    "8003495530412": "frozen",
+    "8003495530436": "frozen",
+    "8003495534069": "frozen",
+    "8003495534502": "frozen",
+    "8003495534519": "frozen",
+    "8003495534601": "frozen",
+    "8003495535103": "frozen",
+    "8003496004073": "ambient",
+    "8003496041054": "ambient",
+    "8003508005784": "ambient",
+    "8003508007108": "ambient",
+    "8003540205715": "ambient",
+    "8003561251029": "fridge",
+    "80037316": "ambient",
+    "8003850290395": "ambient",
+    "8003950801989": "ambient",
+    "8004152000231": "fridge",
+    "8004190400505": "ambient",
+    "8004263520086": "fridge",
+    "8004263667255": "fridge",
+    "8004263672266": "frozen",
+    "8004263699775": "ambient",
+    "8004263919293": "fridge",
+    "8004690950043": "ambient",
+    "8005100004301": "ambient",
+    "8005110000430": "ambient",
+    "8005110170324": "ambient",
+    "8005110171215": "ambient",
+    "8005110320279": "ambient",
+    "8005110630408": "ambient",
+    "8005120210294": "ambient",
+    "8005121216127": "fridge",
+    "8005140007683": "ambient",
+    "8005140008109": "ambient",
+    "8005140008581": "ambient",
+    "8005360000396": "ambient",
+    "8005360000402": "ambient",
+    "8005360000440": "ambient",
+    "8005360001126": "ambient",
+    "8005360001249": "ambient",
+    "8005476963905": "ambient",
+    "8005500772008": "ambient",
+    "8005658018409": "ambient",
+    "8005690000226": "ambient",
+    "8005700150514": "ambient",
+    "8005840006092": "frozen",
+    "8005840008867": "frozen",
+    "8006040181022": "frozen",
+    "8006040541000": "frozen",
+    "8006040710093": "frozen",
+    "8006070072536": "ambient",
+    "8006070077104": "ambient",
+    "8006280050225": "ambient",
+    "8006380215661": "ambient",
+    "8006380230077": "ambient",
+    "8006440012063": "ambient",
+    "8006440013466": "ambient",
+    "8006755004012": "ambient",
+    "8006862008491": "fridge",
+    "8006862009061": "fridge",
+    "8006922083628": "frozen",
+    "8007153169990": "ambient",
+    "8007185007055": "ambient",
+    "8007213000515": "frozen",
+    "8007213000669": "frozen",
+    "8007213006562": "frozen",
+    "8007213016912": "frozen",
+    "8007290000071": "ambient",
+    "80082088": "ambient",
+    "80082095": "ambient",
+    "8008696021189": "ambient",
+    "8008696025361": "ambient",
+    "8008696028294": "ambient",
+    "8008825014211": "ambient",
+    "8009004809536": "ambient",
+    "8009004908246": "ambient",
+    "8009004908451": "ambient",
+    "8009140000200": "ambient",
+    "8009140000507": "ambient",
+    "8009140029805": "ambient",
+    "8009361004032": "ambient",
+    "8009583013003": "frozen",
+    "8009750915871": "ambient",
+    "80104803": "ambient",
+    "80104919": "ambient",
+    "80104995": "ambient",
+    "8011515953059": "ambient",
+    "8011515955565": "ambient",
+    "8011515961757": "ambient",
+    "8012666000685": "ambient",
+    "8012666008551": "frozen",
+    "8012666008568": "frozen",
+    "8012666008612": "frozen",
+    "8012666012695": "frozen",
+    "8012666016075": "frozen",
+    "8012666018741": "frozen",
+    "8012666019144": "ambient",
+    "8012666020416": "ambient",
+    "8012666022649": "ambient",
+    "8012666022823": "frozen",
+    "8012666040131": "ambient",
+    "8012666040148": "ambient",
+    "8012666043996": "ambient",
+    "8012666054985": "ambient",
+    "8012666061891": "ambient",
+    "8012666063321": "ambient",
+    "8012666063352": "ambient",
+    "8012666072040": "ambient",
+    "8012666504602": "ambient",
+    "8012678000147": "ambient",
+    "8013027003000": "ambient",
+    "8013034005844": "ambient",
+    "8013399145094": "ambient",
+    "8013971006317": "ambient",
+    "8013971064355": "ambient",
+    "8014138856257": "ambient",
+    "8014190003248": "fridge",
+    "8014359100030": "ambient",
+    "8014601651969": "ambient",
+    "80147282": "ambient",
+    "8015944000124": "fridge",
+    "8015944007406": "ambient",
+    "8016013001363": "ambient",
+    "8016225310437": "ambient",
+    "8016268001590": "ambient",
+    "8016323046146": "ambient",
+    "8016323046948": "ambient",
+    "8016550003967": "frozen",
+    "8016979518691": "ambient",
+    "8017104008537": "frozen",
+    "8017104009954": "frozen",
+    "8017477090139": "ambient",
+    "8017596001412": "frozen",
+    "8017596001511": "frozen",
+    "8017596001535": "frozen",
+    "8017596005359": "ambient",
+    "8017596008169": "ambient",
+    "8017596010230": "ambient",
+    "8017596011985": "ambient",
+    "8017596013569": "ambient",
+    "8017596014160": "ambient",
+    "8017596014795": "ambient",
+    "8017596014818": "ambient",
+    "8017596014832": "ambient",
+    "8017596042064": "frozen",
+    "8017596042125": "frozen",
+    "8017596042132": "ambient",
+    "8017596042286": "frozen",
+    "8017596042330": "frozen",
+    "8017596042378": "frozen",
+    "8017596042439": "frozen",
+    "8017596044082": "frozen",
+    "8017596044464": "frozen",
+    "8017596044648": "frozen",
+    "8017596054968": "ambient",
+    "8017596075130": "frozen",
+    "8017596079671": "ambient",
+    "8017596101389": "ambient",
+    "8017596109651": "ambient",
+    "8017596110107": "ambient",
+    "8017596115645": "ambient",
+    "8017596123435": "ambient",
+    "8017596129192": "ambient",
+    "8017708000562": "ambient",
+    "8017995100297": "ambient",
+    "8018656012003": "frozen",
+    "8018671007343": "ambient",
+    "8018699019687": "ambient",
+    "8018708941718": "fridge",
+    "8018843007249": "frozen",
+    "8018848016840": "ambient",
+    "8019010405288": "ambient",
+    "8019010420731": "ambient",
+    "8019514005489": "ambient",
+    "8019514026965": "fridge",
+    "8019514028006": "fridge",
+    "8019514054685": "fridge",
+    "8019514057792": "ambient",
+    "8019514061393": "frozen",
+    "8019514072856": "ambient",
+    "8019514079190": "fridge",
+    "8019514086372": "fridge",
+    "8019730009469": "ambient",
+    "8019730009483": "ambient",
+    "8019730009865": "ambient",
+    "8019730014906": "frozen",
+    "8019730016733": "ambient",
+    "8019730018584": "ambient",
+    "8019730027968": "frozen",
+    "8019730049953": "ambient",
+    "8019730050737": "fridge",
+    "8019730055008": "frozen",
+    "8019730101637": "ambient",
+    "8019730108056": "fridge",
+    "8019730108452": "fridge",
+    "8019823013311": "ambient",
+    "8020053506047": "ambient",
+    "8020323101019": "frozen",
+    "8021465001670": "fridge",
+    "8021465001830": "ambient",
+    "8022780224003": "ambient",
+    "8024336015288": "ambient",
+    "8024370054038": "ambient",
+    "8024370102043": "frozen",
+    "8025916123201": "ambient",
+    "8025916300787": "frozen",
+    "8026396011019": "fridge",
+    "8026396017387": "fridge",
+    "8027815501012": "ambient",
+    "8027890009786": "frozen",
+    "8028695006215": "ambient",
+    "8029513108517": "ambient",
+    "8029513108531": "ambient",
+    "8029513120601": "ambient",
+    "8029513210869": "frozen",
+    "8029513300331": "fridge",
+    "8029513308207": "fridge",
+    "8029513308283": "fridge",
+    "8029513308481": "fridge",
+    "80298335": "ambient",
+    "80298342": "ambient",
+    "80298373": "ambient",
+    "80298410": "ambient",
+    "8029952001547": "ambient",
+    "80304388": "ambient",
+    "8030582000787": "ambient",
+    "8030582003160": "fridge",
+    "8030582003184": "fridge",
+    "8030582006390": "frozen",
+    "8030582009537": "ambient",
+    "8030582018065": "frozen",
+    "8030582018546": "frozen",
+    "8030582019055": "ambient",
+    "8030582508115": "ambient",
+    "8030582700267": "ambient",
+    "8030582700298": "ambient",
+    "8030582700496": "fridge",
+    "8030582700502": "fridge",
+    "8030582701134": "ambient",
+    "8030582701431": "fridge",
+    "8030582702582": "ambient",
+    "8030582703039": "ambient",
+    "8030582800165": "ambient",
+    "8030582900353": "ambient",
+    "8030705019214": "ambient",
+    "8030705019399": "ambient",
+    "8030705019740": "ambient",
+    "8032077000500": "ambient",
+    "80322887": "ambient",
+    "8032551249401": "fridge",
+    "8032568560124": "ambient",
+    "8032568560407": "ambient",
+    "8032568560438": "ambient",
+    "8032568560858": "ambient",
+    "8032605230041": "ambient",
+    "8032610082376": "ambient",
+    "8032715991641": "frozen",
+    "8032715991672": "frozen",
+    "8032749150243": "ambient",
+    "8032755324058": "ambient",
+    "8032793340157": "ambient",
+    "8032793343172": "ambient",
+    "8032793343196": "ambient",
+    "8032804432024": "ambient",
+    "8032817246526": "ambient",
+    "8032817247042": "ambient",
+    "8032974016727": "ambient",
+    "8033256001417": "frozen",
+    "80333494": "ambient",
+    "8033406261623": "ambient",
+    "8033520501810": "ambient",
+    "8033520528015": "fridge",
+    "8033520532777": "ambient",
+    "8033520553918": "fridge",
+    "8033757110168": "ambient",
+    "8033837720027": "ambient",
+    "8033866855417": "ambient",
+    "8033874028889": "ambient",
+    "8033874813331": "ambient",
+    "8033954556790": "frozen",
+    "8034105512054": "frozen",
+    "8050515302016": "frozen",
+    "8050515302344": "frozen",
+    "8051770851745": "ambient",
+    "8052575092029": "ambient",
+    "8052789530393": "frozen",
+    "8052789530430": "frozen",
+    "8052789530553": "frozen",
+    "8052789530775": "frozen",
+    "8052789530973": "frozen",
+    "8052789531659": "frozen",
+    "8052789531901": "frozen",
+    "8052789531949": "frozen",
+    "8052789532304": "frozen",
+    "8053178700298": "ambient",
+    "8053288070014": "ambient",
+    "8055118480949": "fridge",
+    "8055118486125": "fridge",
+    "8056151920157": "frozen",
+    "8056324086390": "ambient",
+    "8056324087182": "frozen",
+    "8056446330005": "fridge",
+    "8057018222650": "frozen",
+    "8057018223589": "frozen",
+    "8057018225637": "frozen",
+    "8057733610039": "ambient",
+    "8057733610770": "ambient",
+    "8057829684401": "ambient",
+    "8058269192136": "ambient",
+    "8058269583880": "fridge",
+    "8058341340042": "ambient",
+    "8059020861346": "ambient",
+    "80607090": "ambient",
+    "80679387": "ambient",
+    "8068080645056": "ambient",
+    "8076800315264": "ambient",
+    "8076800315479": "ambient",
+    "8076809579667": "ambient",
+    "80785385": "ambient",
+    "80850724": "ambient",
+    "80850762": "ambient",
+    "80852773": "ambient",
+    "80854821": "ambient",
+    "80943945": "ambient",
+    "80969990": "ambient",
+    "8410100084954": "ambient",
+    "8410525257315": "ambient",
+    "8606018610969": "frozen",
+    "8699073293284": "ambient",
+    "8710147568630": "fridge",
+    "8710438127294": "frozen",
+    "8711200317080": "ambient",
+    "9001442223560": "frozen"
+  },
+  "reviewed": {
+    "ceci-pronti": {
+      "storage": "ambient",
+      "source": "https://www-qas.cosicomodo.it/emisfero/vicenza/Pure-e-altri-preparati/pedon-I-Pronti-Ceci-250-g/p/8008703157948"
+    },
+    "cf-8005110000188": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/8005110000188"
+    },
+    "cf-8005110172052": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/8005110172052"
+    },
+    "cf-8005110172182": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/8005110172182"
+    },
+    "cf-8015944009554": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8015944009554"
+    },
+    "es-109188": {
+      "storage": "ambient",
+      "source": "https://www-qas.cosicomodo.it/emisfero/vicenza/Pure-e-altri-preparati/pedon-I-Pronti-Ceci-250-g/p/8008703157948"
+    },
+    "es-403043": {
+      "storage": "ambient",
+      "source": "https://www-qas.cosicomodo.it/emisfero/vicenza/Pure-e-altri-preparati/pedon-I-Pronti-Ceci-250-g/p/8008703157948"
+    },
+    "es-755628": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330003937"
+    },
+    "es-755633": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330030773"
+    },
+    "es-755638": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330003845"
+    },
+    "es-755669": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330003920"
+    },
+    "ld-crema-ceci": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/20849085"
+    },
+    "ld-insalata-nero": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/4056489730200"
+    },
+    "ld-lenticchie-couscous": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/4056489730200"
+    },
+    "ld-zuppa-cannellini": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/4056489099192"
+    },
+    "ld-zuppa-con-lenticchie": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/4056489099130"
+    },
+    "ld-zuppa-orzo": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/20849085"
+    },
+    "lenticchie": {
+      "storage": "ambient",
+      "source": "https://www-qas.cosicomodo.it/emisfero/vicenza/Pure-e-altri-preparati/pedon-I-Pronti-Ceci-250-g/p/8008703157948"
+    },
+    "off-01581454": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/01581454"
+    },
+    "off-0520000295676": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/0520000295676"
+    },
+    "off-13508654": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/13508654"
+    },
+    "off-17752275": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/17752275"
+    },
+    "off-20009809": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/20009809"
+    },
+    "off-20047368": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/20047368"
+    },
+    "off-20047412": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/20047412"
+    },
+    "off-20047436": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/20047436"
+    },
+    "off-20047467": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/20047467"
+    },
+    "off-20047504": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/20047504"
+    },
+    "off-20300623": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/20300623"
+    },
+    "off-20810405": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/20810405"
+    },
+    "off-20848927": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/20848927"
+    },
+    "off-20849085": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/20849085"
+    },
+    "off-2086360001787": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/2086360001787"
+    },
+    "off-20968946": {
+      "storage": "frozen",
+      "source": "https://it.openfoodfacts.org/product/20968946"
+    },
+    "off-4056289451893": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/4056289451893"
+    },
+    "off-4056489068198": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/4056489068198"
+    },
+    "off-4056489068204": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/4056489068204"
+    },
+    "off-4056489099130": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/4056489099130"
+    },
+    "off-4056489099192": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/4056489099192"
+    },
+    "off-4056489172390": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/4056489172390"
+    },
+    "off-4056489230403": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/4056489230403"
+    },
+    "off-4056489441281": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/4056489441281"
+    },
+    "off-4056489469070": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/4056489469070"
+    },
+    "off-4056489469506": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/4056489469506"
+    },
+    "off-4056489471158": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/4056489471158"
+    },
+    "off-4056489490814": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/4056489490814"
+    },
+    "off-4056489524199": {
+      "storage": "frozen",
+      "source": "https://it.openfoodfacts.org/product/4056489524199"
+    },
+    "off-4056489529743": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/4056489529743"
+    },
+    "off-4056489545798": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/4056489545798"
+    },
+    "off-4056489550389": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/4056489550389"
+    },
+    "off-4056489720492": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/4056489720492"
+    },
+    "off-4056489730200": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/4056489730200"
+    },
+    "off-4058094300564": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/4058094300564"
+    },
+    "off-4335619028708": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/4335619028708"
+    },
+    "off-4335619087378": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/4335619087378"
+    },
+    "off-4335619111950": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/4335619111950"
+    },
+    "off-4335619145306": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/4335619145306"
+    },
+    "off-4335619145313": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/4335619145313"
+    },
+    "off-4335619145337": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/4335619145337"
+    },
+    "off-4335619145887": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/4335619145887"
+    },
+    "off-4335619146693": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/4335619146693"
+    },
+    "off-4335619450745": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/4335619450745"
+    },
+    "off-4335619450776": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/4335619450776"
+    },
+    "off-4335619451780": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/4335619451780"
+    },
+    "off-5043648172390": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/5043648172390"
+    },
+    "off-7018792957702": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/7018792957702"
+    },
+    "off-8001440001383": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/8001440001383"
+    },
+    "off-8001440010019": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/8001440010019"
+    },
+    "off-8002170406202": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/8002170406202"
+    },
+    "off-8002330003289": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330003289"
+    },
+    "off-8002330003432": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330003432"
+    },
+    "off-8002330003814": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330003814"
+    },
+    "off-8002330003821": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330003821"
+    },
+    "off-8002330003838": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330003838"
+    },
+    "off-8002330003845": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330003845"
+    },
+    "off-8002330003852": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330003852"
+    },
+    "off-8002330003869": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330003869"
+    },
+    "off-8002330003883": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330003883"
+    },
+    "off-8002330003890": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330003890"
+    },
+    "off-8002330003913": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330003913"
+    },
+    "off-8002330003920": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330003920"
+    },
+    "off-8002330003937": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330003937"
+    },
+    "off-8002330005719": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330005719"
+    },
+    "off-8002330005733": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330005733"
+    },
+    "off-8002330005764": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330005764"
+    },
+    "off-8002330006211": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/8002330006211"
+    },
+    "off-8002330006235": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/8002330006235"
+    },
+    "off-8002330006266": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/8002330006266"
+    },
+    "off-8002330007553": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/8002330007553"
+    },
+    "off-8002330011512": {
+      "storage": "frozen",
+      "source": "https://it.openfoodfacts.org/product/8002330011512"
+    },
+    "off-8002330011536": {
+      "storage": "frozen",
+      "source": "https://it.openfoodfacts.org/product/8002330011536"
+    },
+    "off-8002330013356": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330013356"
+    },
+    "off-8002330014315": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330014315"
+    },
+    "off-8002330014322": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330014322"
+    },
+    "off-8002330014339": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330014339"
+    },
+    "off-8002330014889": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330014889"
+    },
+    "off-8002330016883": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330016883"
+    },
+    "off-8002330016906": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330016906"
+    },
+    "off-8002330017460": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/8002330017460"
+    },
+    "off-8002330019952": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330019952"
+    },
+    "off-8002330019969": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330019969"
+    },
+    "off-8002330019976": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330019976"
+    },
+    "off-8002330020156": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/8002330020156"
+    },
+    "off-8002330020873": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/8002330020873"
+    },
+    "off-8002330021702": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330021702"
+    },
+    "off-8002330022846": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330022846"
+    },
+    "off-8002330029821": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330029821"
+    },
+    "off-8002330030735": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330030735"
+    },
+    "off-8002330030742": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330030742"
+    },
+    "off-8002330030759": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330030759"
+    },
+    "off-8002330030766": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330030766"
+    },
+    "off-8002330030773": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330030773"
+    },
+    "off-8002330030780": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330030780"
+    },
+    "off-8002330030810": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330030810"
+    },
+    "off-8002330031961": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330031961"
+    },
+    "off-8002330031978": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330031978"
+    },
+    "off-8002330032753": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330032753"
+    },
+    "off-8002330032784": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330032784"
+    },
+    "off-8002330032814": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330032814"
+    },
+    "off-8002330033217": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330033217"
+    },
+    "off-8002330034849": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/8002330034849"
+    },
+    "off-8002330036591": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8002330036591"
+    },
+    "off-8002330058579": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/8002330058579"
+    },
+    "off-8002330058616": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/8002330058616"
+    },
+    "off-8002330058692": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/8002330058692"
+    },
+    "off-8002330111670": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/8002330111670"
+    },
+    "off-8002330111700": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/8002330111700"
+    },
+    "off-8002330115074": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/8002330115074"
+    },
+    "off-8002330116309": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/8002330116309"
+    },
+    "off-8002330129491": {
+      "storage": "frozen",
+      "source": "https://it.openfoodfacts.org/product/8002330129491"
+    },
+    "off-8002330129514": {
+      "storage": "frozen",
+      "source": "https://it.openfoodfacts.org/product/8002330129514"
+    },
+    "off-8002426190428": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/8002426190428"
+    },
+    "off-8002426200219": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/8002426200219"
+    },
+    "off-8003496080053": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/8003496080053"
+    },
+    "off-8003496080077": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/8003496080077"
+    },
+    "off-8003561252064": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8003561252064"
+    },
+    "off-8005110000096": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/8005110000096"
+    },
+    "off-8005110512032": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/8005110512032"
+    },
+    "off-8005360003472": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/8005360003472"
+    },
+    "off-8005360004912": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/8005360004912"
+    },
+    "off-8009004814295": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/8009004814295"
+    },
+    "off-8009320038658": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/8009320038658"
+    },
+    "off-8015944001312": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8015944001312"
+    },
+    "off-8015944001336": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8015944001336"
+    },
+    "off-8015944006423": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8015944006423"
+    },
+    "off-8018708957702": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8018708957702"
+    },
+    "off-8018708958730": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8018708958730"
+    },
+    "off-8023788050564": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8023788050564"
+    },
+    "off-8029175939009": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8029175939009"
+    },
+    "off-8030582018812": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/8030582018812"
+    },
+    "off-8030582502748": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8030582502748"
+    },
+    "off-8030582506814": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8030582506814"
+    },
+    "off-8030582506821": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8030582506821"
+    },
+    "off-8030582506845": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8030582506845"
+    },
+    "off-8030582506890": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8030582506890"
+    },
+    "off-8030582506906": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8030582506906"
+    },
+    "off-8030582507002": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8030582507002"
+    },
+    "off-8030582507224": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8030582507224"
+    },
+    "off-8030582509570": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8030582509570"
+    },
+    "off-8030582509594": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8030582509594"
+    },
+    "off-8030582700380": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/8030582700380"
+    },
+    "off-8030582702193": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8030582702193"
+    },
+    "off-8030582702216": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8030582702216"
+    },
+    "off-8030582702421": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8030582702421"
+    },
+    "off-80513971": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/80513971"
+    },
+    "off-8053800002271": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8053800002271"
+    },
+    "off-8054934420306": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8054934420306"
+    },
+    "off-8054934420313": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8054934420313"
+    },
+    "off-8054934420320": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8054934420320"
+    },
+    "off-8055118488006": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8055118488006"
+    },
+    "off-8056459025400": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8056459025400"
+    },
+    "off-8056737780694": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/8056737780694"
+    },
+    "off-8076809513395": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/8076809513395"
+    },
+    "off-8076809575119": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/8076809575119"
+    },
+    "off-8437017044963": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8437017044963"
+    },
+    "off-8712100376818": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/8712100376818"
+    },
+    "off-8712566203338": {
+      "storage": "ambient",
+      "source": "https://it.openfoodfacts.org/product/8712566203338"
+    },
+    "off-8779578632785": {
+      "storage": "frozen",
+      "source": "https://it.openfoodfacts.org/product/8779578632785"
+    },
+    "off-94538649": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/94538649"
+    },
+    "pasta-fagioli": {
+      "storage": "ambient",
+      "source": "https://www-qas.cosicomodo.it/emisfero/vicenza/Pure-e-altri-preparati/pedon-I-Pronti-Ceci-250-g/p/8008703157948"
+    },
+    "tg-dimmidisi-zuppa-alla-toscana-monoporzione": {
+      "source": "https://www.dimmidisi.it/faq/",
+      "storage": "fridge"
+    },
+    "tg-pedon-i-pronti-insalata-di-couscous-di-mais-e-ceci": {
+      "storage": "ambient",
+      "source": "https://www-qas.cosicomodo.it/emisfero/vicenza/Pure-e-altri-preparati/pedon-I-Pronti-Ceci-250-g/p/8008703157948"
+    },
+    "tg-tigros-minestrone-di-verdure-e-legumi": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8030582506814"
+    },
+    "tg-tigros-minestrone-senza-patate": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8030582509570"
+    },
+    "tg-tigros-pasta-e-fagioli": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8030582506906"
+    },
+    "tg-tigros-pasta-e-lenticchie": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8030582507224"
+    },
+    "tg-tigros-zuppa-di-farro-e-verdure": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8030582506890"
+    },
+    "tg-tigros-zuppa-orzo-e-farro": {
+      "storage": "fridge",
+      "source": "https://it.openfoodfacts.org/product/8030582507224"
+    },
+    "tg-valfrutta-fagioli-bianchi-di-spagna": {
+      "source": "https://www.valfrutta.it/en/prodotti/prodotti-confezionati/verdure-legumi/classici/",
+      "storage": "ambient"
+    },
+    "tg-valfrutta-vellutata-zucca": {
+      "storage": "ambient",
+      "source": "https://www.beverfood.com/passati-verdure-vapore-valfrutta-naturali-nutrizionali/amp"
+    },
+    "tg-valfrutta-zuppa-ceci": {
+      "storage": "ambient",
+      "source": "https://www.beverfood.com/passati-verdure-vapore-valfrutta-naturali-nutrizionali/amp"
+    },
+    "tg-zerbinati-pasta-e-fagioli": {
+      "source": "https://ilfattoalimentare.it/zuppe-fresche-italia-analisi-prezzi-ingredienti-valori-nutrizionali.html",
+      "storage": "fridge"
+    },
+    "tg-zerbinati-pasta-e-lenticchie": {
+      "source": "https://ilfattoalimentare.it/zuppe-fresche-italia-analisi-prezzi-ingredienti-valori-nutrizionali.html",
+      "storage": "fridge"
+    },
+    "zuppa-lenticchie": {
+      "source": "https://ilfattoalimentare.it/zuppe-fresche-italia-analisi-prezzi-ingredienti-valori-nutrizionali.html",
+      "storage": "fridge"
+    }
+  }
+}

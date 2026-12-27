@@ -1,4 +1,5 @@
 <.shell active="oggi" flash={@flash} undo={@undo && "undo"} wide>
+  <.places group="oggi" at="/settimana" />
   <header class="week-head">
     <.link
       patch={week_path(assigns, Date.add(@monday, -7), @view)}
@@ -10,6 +11,13 @@
     <div>
       <h1>{title(assigns)}</h1>
       <p>{range(@monday)}</p>
+      <.link
+        :if={Date.compare(@monday, @today) != :gt}
+        navigate={"/riepilogo?settimana=#{@monday}"}
+        class="text-btn"
+      >
+        Riepilogo
+      </.link>
     </div>
     <.link
       :if={next?(assigns)}
