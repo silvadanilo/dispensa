@@ -215,7 +215,7 @@ defmodule DispensaWeb.Board do
   # Of the answers after cooking only the minutes count.
   defp choices(body) do
     keys =
-      ~w(targets stores ratings recipe_ratings weekly_modes plan foods tools rules sweets novelty)
+      ~w(targets stores ratings recipe_ratings weekly_modes weekly_dishes plan foods tools rules sweets novelty)
 
     {Map.take(body, keys), Trials.times(body)}
   end
@@ -443,6 +443,7 @@ defmodule DispensaWeb.Board do
       easy: easy?(meal, recipe),
       time: time,
       extras: extras,
+      weekly: Dispensa.WeeklyDishes.matches?(a.body, date, slot, meal, a.recipes),
       pin: is_map(meal) and meal["pin"] == true,
       ready: is_map(meal) and is_binary(meal["ready"]),
       state: state(meal, time, free, map_size(items))

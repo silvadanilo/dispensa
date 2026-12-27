@@ -48,6 +48,9 @@
           Il tempo è quello che hai segnato tu. La ricetta dice {minutes(stated)} minuti.
         </p>
         <p :if={@current.easy} class="whole-day">Poco lavoro, il resto è cottura.</p>
+        <p :if={@current.weekly and @current.state == :planned} class="whole-day">
+          Ogni {String.downcase(dayname(@date))} · Piatto fisso
+        </p>
         <p :if={text = whole_day(assigns)} class="whole-day">{text}</p>
       </div>
     </div>
@@ -350,6 +353,13 @@
   </section>
 
   <:over>
+    <WeeklyParts.editor
+      :if={@sheet == "weekly"}
+      body={@body}
+      foods={@foods}
+      recipes={@recipes}
+      form={@weekly_form}
+    />
     <.time_sheet
       :if={@sheet == "time"}
       date={@date}
@@ -391,6 +401,18 @@
 
     <.sheet :if={@sheet == "more"} id="altro" title="Altro">
       <div class="more bleed">
+        <button
+          :if={@current.state in [:planned, :done] and not @current.ready}
+          type="button"
+          class="row"
+          phx-click="weekly"
+        >
+          <span class="text">
+            <b>{if @current.weekly, do: "Gestisci piatto fisso", else: "Fissa ogni settimana"}</b>
+            <small>Scegli il giorno e il pasto</small>
+          </span>
+          <.icon name="pin" />
+        </button>
         <button type="button" class="row" phx-click="sheet" phx-value-name="time">
           <span class="text">
             <b>Tempo per questo pasto</b>
@@ -652,6 +674,16 @@
         <.icon name="pin" size={20} />{if @current.pin,
           do: "Fissato in questo giorno",
           else: "Fissa in questo giorno"}
+      </button>
+      <button
+        :if={@current.state in [:planned, :done] and not @current.ready}
+        type="button"
+        class="secondary"
+        phx-click="weekly"
+      >
+        <.icon name="pin" size={20} />{if @current.weekly,
+          do: "Gestisci piatto fisso",
+          else: "Fissa ogni settimana"}
       </button>
       <TrialParts.origin body={@body} recipe={@current.recipe} today={@today} />
       <p class="muted">Dosi e tempi sono indicativi. Per la cottura vale sempre la confezione.</p>

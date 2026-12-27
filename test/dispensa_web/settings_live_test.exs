@@ -80,14 +80,13 @@ defmodule DispensaWeb.SettingsLiveTest do
 
     view = open(conn, "/impostazioni?apri=cucina")
 
-    for habit <- ~w(gluten pizza) do
-      refute body(scope)["targets"][habit]
-      view |> element("button[phx-value-name=#{habit}]") |> render_click()
-      assert body(scope)["targets"][habit]
-    end
-
-    # A new plan does not forget them.
-    assert %{"gluten" => true, "pizza" => true} = Kitchens.planned(body(scope))["targets"]
+    refute render(view) =~ "Mercoledì sera, pizza"
+    refute has_element?(view, "button[phx-value-name=pizza]")
+    render_click(view, "habit", %{"name" => "pizza"})
+    refute body(scope)["targets"]["pizza"]
+    refute body(scope)["targets"]["gluten"]
+    view |> element("button[phx-value-name=gluten]") |> render_click()
+    assert Kitchens.planned(body(scope))["targets"]["gluten"]
 
     # A dish refused by mistake can come back, from «I tuoi gusti».
     view = open(conn, "/impostazioni?apri=piatti")
