@@ -338,17 +338,23 @@ python3 scripts/off_panels.py "$dir/foto.json" "$dir/etichette.csv" "$dir/cache"
 
 Le proposte OCR rimangono fuori dal catalogo. Il CSV `--labels` riporta separatamente le foto confermate degli ingredienti, della tabella e della dicitura vegana. Il rapporto OCR segnala anche eventuali altri GTIN con cifra di controllo valida letti sulla stessa foto. Confronta la foto originale con codice, prodotto e revisione. Controlla la fine della lista, le tracce, la colonna per 100 g o ml e le istruzioni prima dell'apertura. Registra soltanto letture confermate nel file delle fotografie e ripeti il passaggio `--labels` e la prova dei pasti. Una nuova revisione invalida la lettura. Non sostituire pannelli discordanti in altre lingue.
 
-### Pasta secca, riso e olio d’oliva dal Parquet italiano, 27 dicembre 2026
+### Alimenti di base dal Parquet italiano, 27 dicembre 2026
 
-Il [lotto di alimenti di base](priv/products/off_staples.json) aggiunge 435 codici ai 27.084 precedenti del ramo. Nel [dataset Open Food Facts](https://world.openfoodfacts.org/data) tutti e 435 avevano una lista ingredienti vuota e nel primo riesame erano rimasti senza prove sufficienti. L’idoneità è dedotta da denominazione completa, tipo di prodotto, assenza di conflitti e tabella nutrizionale coerente. Non è una certificazione vegana. La lista rimane vuota. La scheda riporta il collegamento OFF, la revisione, le categorie e un invito a controllare la confezione.
+Il [lotto di alimenti di base](priv/products/off_staples.json) aggiunge 859 codici ai 27.084 precedenti del ramo. Nel [dataset Open Food Facts](https://world.openfoodfacts.org/data) tutti e 859 avevano una lista ingredienti vuota. Dei 424 recuperati nel secondo passaggio, 414 erano rimasti senza prove sufficienti e 10 lenticchie in conserva avevano una tabella incompatibile con la forma secca. L’idoneità è dedotta da denominazione completa, tipo di prodotto, assenza di conflitti e tabella nutrizionale coerente. Non è una certificazione vegana. La lista rimane vuota. La scheda riporta il collegamento OFF, la revisione, le categorie e un invito a controllare la confezione.
 
 - 312 paste hanno sia la categoria pasta secca sia quella di grano duro. Il solo formato è insufficiente. Sono esclusi segnali di uovo, ripieno e pasta fresca. Grano, frumento e glutine sono considerati nelle esclusioni personali.
 - 66 risi includono 22 integrali o Venere con preparazione più lunga.
 - 57 oli d’oliva comprendono 35 tabelle in ml e 22 in grammi. Nel secondo gruppo la base è presunta e si richiedono 99–100 g di grassi per 100 g. Una tabella con 92 g di grassi e unità ignota resta in revisione.
 
-Gli adattatori possono fornire il campo normalizzato `staple_type` (`dry_durum_pasta`, `rice`, `olive_oil`). L’adattatore OFF lo ricava dalle categorie originali. Le regole comuni verificano il nome intero e la compatibilità della tabella con la forma. Per questo passaggio senza ingredienti si richiedono energia e macro completi e uno scarto massimo del 5% rispetto al calcolo energetico, includendo la fibra quando dichiarata. La soglia è prudenziale e specifica di questa inferenza. Il dato assente resta tale. Per 266 prodotti la base di 100 g è presunta e segnalata. La conservazione in dispensa è sempre una stima.
+Gli altri 424 prodotti usano le [regole comuni di classificazione](lib/dispensa/culinary/pantry_staples.ex).
 
-La prova di sostituzione del 27 dicembre ha prodotto un pasto per 435 codici su 435. Per i 68 prodotti con almeno un negozio riconosciuto è riuscita anche la prova con il primo negozio vincolante. Il totale del ramo è 27.519 prodotti.
+- 72 legumi in conserva hanno porzioni sgocciolate e 13 legumi secchi richiedono cottura. Per i primi, l’applicazione dei valori al peso sgocciolato è una stima. I 10 piselli e fagiolini surgelati vanno cotti.
+- 181 prodotti di frutta a guscio e arachidi, 43 di frutta essiccata e 27 di semi oleosi distinguono le varianti salate e le porzioni edibili. Se la resa è incerta, si conserva il formato di vendita disponibile senza dedurne il numero di porzioni.
+- 33 farine e semole di frumento, 15 cous cous secchi, 4 quinoa e 26 conserve di pomodoro completano il lotto. Un formato di vendita della farina inferiore a 30 g resta sconosciuto.
+
+Gli adattatori possono fornire il campo normalizzato `staple_type`. L’adattatore OFF lo ricava dalle categorie originali. Le regole comuni verificano il nome intero e la compatibilità della tabella con la forma. Per questo passaggio senza ingredienti si richiedono energia e macro completi e uno scarto massimo del 5% rispetto al calcolo energetico, includendo la fibra quando dichiarata. La soglia è prudenziale e specifica di questa inferenza. Il dato assente resta tale. Per 549 prodotti la base di 100 g è presunta e segnalata. Per i nuovi 424 prodotti la conservazione prima dell’apertura è stimata in dispensa in 403 casi e in congelatore in 10. Rimane sconosciuta in 11 casi.
+
+La prova di sostituzione del 27 dicembre ha prodotto un pasto per 859 codici su 859. Per i 126 prodotti con almeno un negozio riconosciuto è riuscita anche la prova con il primo negozio vincolante. Dei 424 nuovi codici, 58 hanno superato anche la prova con il negozio e 366 non hanno un’insegna riconosciuta. Il totale del ramo è 27.943 prodotti.
 
 Partendo dal file italiano normalizzato del primo riesame, usa una directory di lavoro nuova. Il confronto esclude solo il lotto in rigenerazione. Il CSV della prova contiene esclusivamente prodotti del lotto e richiede una dose positiva e istruzioni per ogni codice.
 

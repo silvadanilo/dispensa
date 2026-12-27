@@ -30,7 +30,7 @@ def storage(food, categories):
         evidence["fridge"] = "off_name"
     if tags & {"en:canned-foods", "en:dry-pastas", "en:dried-products"}:
         evidence["pantry"] = "off_category"
-    if not evidence and role in DRY and not re.search(
+    if not evidence and (role in DRY or food.get("staple_type") == "dry_couscous") and not re.search(
         r"\b(?:fresc[oa]|pront[oaie]|cott[oaie]|fresh)\b", title
     ):
         evidence["pantry"] = "culinary_form"
@@ -108,7 +108,8 @@ def select(source, output, ids, mode=None):
     counts = collections.Counter(f["barcode"].lstrip("0") for f in foods)
     accepted = [f for f in foods if counts[f["barcode"].lstrip("0")] == 1 and not concern(f)]
     for food in accepted:
-        if food.get("pack") and food["pack"] < 1:
+        minimum = 30 if food.get("staple_type") == "wheat_flour" else 1
+        if food.get("pack") and food["pack"] < minimum:
             food["pack"] = None
     with open(output, "x") as dest:
         print("[", ",\n".join(json.dumps(f, ensure_ascii=False, sort_keys=True) for f in accepted),

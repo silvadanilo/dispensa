@@ -45,7 +45,8 @@ def report(audit, batch, meals, normalized, path, mode=None):
             header += ["negozio", "fonte", "foto_ingredienti", "foto_tabella", "foto_dicitura", "revisione_off"]
         if mode == "--staples":
             header += ["marca", "tipo", "fonte", "revisione_off", "unità_presunta", "confezione",
-                       "kcal", "proteine", "carboidrati", "grassi", "istruzioni"]
+                       "kcal", "proteine", "carboidrati", "grassi", "istruzioni", "base_peso", "confezione_vendita",
+                       "conservazione_stimata", "nota_nutrizionale"]
         writer.writerow(header)
         for row, raw in zip_longest(map(json.loads, stream), map(json.loads, original)):
             if not row or not raw or row["code"] != raw["code"]:
@@ -78,7 +79,10 @@ def report(audit, batch, meals, normalized, path, mode=None):
                 cells.extend([food["brand"], food["staple_type"], food["source"], food["off_revision"],
                               "sì" if food.get("unit_inferred") else "no", food.get("pack") or "",
                               food["kcal"], food["protein"], food["carbs"], food["fat"],
-                              " ".join(dish["steps"])])
+                              " ".join(dish["steps"]), food.get("weight_basis", ""),
+                              food.get("sale_pack") or food.get("pack") or "",
+                              "sì" if food.get("storage_estimated") else "",
+                              food.get("nutrition_note", "")])
             writer.writerow(map(safe, cells))
 
 

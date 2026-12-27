@@ -556,7 +556,11 @@ defmodule Dispensa.Breakfasts do
         end,
       "total" => total,
       "items" => Map.new(chosen, &serving/1),
-      "steps" => Enum.reject(steps, &is_nil/1),
+      "steps" =>
+        Dispensa.Packs.preparation_steps(
+          Enum.reject(steps, &is_nil/1),
+          Enum.map(chosen, fn {_, o, _} -> o.food end)
+        ),
       "fit" => fit
     }
     |> whole(chosen)

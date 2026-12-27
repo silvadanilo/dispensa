@@ -130,6 +130,48 @@ defmodule Dispensa.MenuForms do
             )
         })
 
+      f["staple_type"] in ~w(whole_nuts oilseeds dried_fruit) and
+          not Regex.match?(
+            ~r/sgusciat|pelat|decorticat|uvetta|uva passa|sesamo|papavero|chia|anacardi/iu,
+            f["name"]
+          ) ->
+        Map.merge(f, %{
+          "weight_basis" => "edible",
+          "pack" => nil,
+          "sale_pack" => f["pack"],
+          "estimated" => true,
+          "nutrition_note" =>
+            Enum.join(
+              Enum.reject(
+                [
+                  f["nutrition_note"],
+                  "Pesa solo la parte edibile. Resa della confezione da verificare."
+                ],
+                &is_nil/1
+              ),
+              " "
+            )
+        })
+
+      f["staple_type"] == "canned_pulses" ->
+        Map.merge(f, %{
+          "weight_basis" => "drained",
+          "pack" => nil,
+          "sale_pack" => f["pack"],
+          "estimated" => true,
+          "nutrition_note" =>
+            Enum.join(
+              Enum.reject(
+                [
+                  f["nutrition_note"],
+                  "Valori applicati al peso sgocciolato come stima. Resa da verificare."
+                ],
+                &is_nil/1
+              ),
+              " "
+            )
+        })
+
       role == :cooked_edamame and f["weight_basis"] != "edible" ->
         Map.merge(f, %{
           "weight_basis" => "edible",

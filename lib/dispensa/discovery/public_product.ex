@@ -115,8 +115,9 @@ defmodule Dispensa.Discovery.PublicProduct do
     item = if simple, do: Map.put(item, "evidence", "single"), else: item
 
     item =
-      if simple and item["staple_type"] == "dry_durum_pasta" do
-        Map.merge(item, %{"gluten" => true, "allergens" => "grano duro, frumento, glutine"})
+      if simple and item["staple_type"] in ~w(dry_durum_pasta dry_couscous wheat_flour) do
+        wheat = if item["staple_type"] == "wheat_flour", do: "grano", else: "grano duro"
+        Map.merge(item, %{"gluten" => true, "allergens" => wheat <> ", frumento, glutine"})
       else
         item
       end

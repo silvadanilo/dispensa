@@ -692,7 +692,7 @@ defmodule Dispensa.Plates do
       "total" => total,
       "hands" => hands(timing),
       "items" => Map.new(pieces, fn {food, _, q} -> {food["id"], q} end),
-      "steps" => steps_for(known)
+      "steps" => Dispensa.Packs.preparation_steps(steps_for(known), Enum.map(known, &elem(&1, 0)))
     }
   end
 

@@ -52,6 +52,14 @@ class ImportTest(unittest.TestCase):
         r["nutriments"].append({"name": "fat", "100g": 7})
         self.assertTrue(normalize(r)["conflict"])
 
+    def test_couscous_needs_a_known_form(self):
+        food = {"roles": [["couscous", "cous cous"]], "name": "Cous cous"}
+        self.assertEqual(storage(food, []), {"storage": "unknown"})
+        food["staple_type"] = "dry_couscous"
+        self.assertEqual(storage(food, []), {
+            "storage": "pantry", "storage_source": "culinary_form", "storage_estimated": True
+        })
+
     def test_storage_and_conflicts(self):
         f = {"name": "Piselli", "roles": [["cook_veg", "piselli"]]}
         self.assertEqual(storage(f, []), {"storage": "unknown"})

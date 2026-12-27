@@ -5,6 +5,18 @@ defmodule Dispensa.Packs do
   """
   alias Dispensa.Product
 
+  def preparation_steps(steps, foods) do
+    if Enum.any?(
+         foods,
+         &(&1["weight_basis"] == "edible" and
+             &1["staple_type"] in ~w(whole_nuts oilseeds dried_fruit))
+       ) do
+      ["Elimina eventuali gusci o noccioli e pesa solo la parte edibile." | steps]
+    else
+      steps
+    end
+  end
+
   @multipack ~r/\b(\d) ?[×x] ?(\d+)/u
   @cans ~r/\b(due|tre|quattro) lattine\b/iu
   @numbers %{"due" => 2, "tre" => 3, "quattro" => 4}

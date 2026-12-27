@@ -69,6 +69,64 @@ defmodule Dispensa.Discovery.OffProof do
 
   @contradiction ~r/egg|uovo|uova|oeuf|œuf|fresh|fresc|chilled|frozen|farcit|ripien|stuffed|flavoured|aromat|ready|prepar|sauce|meals|gluten-free|without-gluten|no-gluten|corn-pasta|spelt|kamut|legume|instant|noodles|alcol|pet-food|baby-food|butter|milk|cheese|fish|meat|dairy|honey|squid|cuttlefish|nero-di-seppia/iu
 
+  @pantry_conflict ~r/egg|uovo|uova|oeuf|œuf|fresh|fresc|chilled|stuffed|flavoured|aromat|ready|prepar|meals|pet-food|baby-food|butter|milk|cheese|fish|meat|dairy|honey|sweet-snacks|dessert|chocolate|confection|spreads|soup|beverages-preparations|pasta-sauces|snack-bars|mixes|coated|flavored|seasoned|in-oil/iu
+
+  defp pantry_type(tags) do
+    has = fn keys -> Enum.any?(keys, &(&1 in tags)) end
+    canned = "en:canned-foods" in tags
+    frozen = "en:frozen-foods" in tags
+
+    dried = has.(~w(en:dried-chickpeas en:dried-lentils en:dried-beans en:dried-products))
+
+    cond do
+      (frozen or canned) and dried ->
+        nil
+
+      frozen and not canned and
+          has.(~w(en:green-peas en:green-beans en:frozen-green-beans en:frozen-green-peas)) ->
+        "frozen_greens"
+
+      frozen ->
+        nil
+
+      canned and
+          has.(~w(en:canned-legumes en:canned-peas en:canned-chickpeas en:canned-common-beans)) ->
+        "canned_pulses"
+
+      has.(
+        ~w(en:tomatoes-and-their-products en:canned-tomatoes en:tomato-pulps en:strained-tomatoes en:peeled-tomatoes)
+      ) and "en:dried-tomatoes" not in tags ->
+        "tomato_preserve"
+
+      canned ->
+        nil
+
+      has.(~w(en:dried-chickpeas en:dried-lentils en:dried-beans)) ->
+        "dried_pulses"
+
+      has.(~w(en:nuts en:peanuts en:almonds en:hazelnuts en:pistachios en:walnuts en:cashew-nuts)) ->
+        "whole_nuts"
+
+      "en:quinoa" in tags ->
+        "quinoa"
+
+      has.(~w(en:seeds en:sesame-seeds en:pumpkin-seeds en:poppy-seeds en:chia)) ->
+        "oilseeds"
+
+      has.(~w(en:dried-fruits en:dates en:dried-figs)) ->
+        "dried_fruit"
+
+      "en:durum-wheat-semolinas-for-couscous" in tags ->
+        "dry_couscous"
+
+      has.(~w(en:wheat-flours en:durum-wheat-semolinas en:wheat-semolinas)) ->
+        "wheat_flour"
+
+      true ->
+        nil
+    end
+  end
+
   def staple_type(raw) do
     tags = List.wrap(raw["categories_tags"])
 
@@ -80,14 +138,35 @@ defmodule Dispensa.Discovery.OffProof do
         true -> nil
       end
 
-    allowed = if type == "dry_durum_pasta", do: ["en:gluten"], else: []
+    conflict = if type, do: @contradiction, else: @pantry_conflict
+    type = type || pantry_type(tags)
 
-    if type && is_integer(raw["last_modified_t"]) &&
+    allowed =
+      case type do
+        t when t in ["dry_durum_pasta", "wheat_flour", "dry_couscous"] ->
+          ["en:gluten"]
+
+        "whole_nuts" ->
+          if String.starts_with?(String.downcase(raw["product_name"] || ""), "arachid"),
+            do: ["en:peanuts"],
+            else: ["en:nuts"]
+
+        _ ->
+          []
+      end
+
+    signals = tags ++ List.wrap(raw["labels_tags"])
+
+    gluten_conflict =
+      type in ~w(wheat_flour dry_couscous) and
+        Enum.any?(signals, &Regex.match?(~r/gluten-free|without-gluten|no-gluten/iu, &1))
+
+    if type && not gluten_conflict && is_integer(raw["last_modified_t"]) &&
          Enum.all?(List.wrap(raw["allergens_tags"]), &(&1 in allowed)) &&
          raw["ingredients_text"] == "" && raw["ingredients_text_all"] == [] &&
          raw["generic_name_all"] == [] && raw["product_name_all"] == [raw["product_name"]] &&
          not Screen.conflicting?(raw) &&
-         not Enum.any?(tags ++ List.wrap(raw["labels_tags"]), &Regex.match?(@contradiction, &1)) do
+         not Enum.any?(signals, &Regex.match?(conflict, &1)) do
       type
     end
   end

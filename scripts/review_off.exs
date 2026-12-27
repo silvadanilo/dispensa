@@ -60,7 +60,11 @@ defmodule ReviewOff do
                     "added_at" => 1_798_329_600,
                     "off_categories" => p["categories_tags"],
                     "off_revision" => p["last_modified_t"],
-                    "gluten" => if(type == "dry_durum_pasta", do: true, else: f["gluten"]),
+                    "gluten" =>
+                      if(type in ~w(dry_durum_pasta dry_couscous wheat_flour),
+                        do: true,
+                        else: f["gluten"]
+                      ),
                     "nutrition_note" =>
                       Enum.join(
                         Enum.reject(

@@ -119,6 +119,93 @@ defmodule Dispensa.Discovery.PublicProductTest do
            ]
   end
 
+  test "the same pulse needs a coherent preparation state, weight and panel" do
+    alias Dispensa.Discovery.OffProof
+    tags = ~w(en:canned-foods en:canned-chickpeas)
+
+    raw = %{
+      "product_name" => "Ceci",
+      "product_name_all" => ["Ceci"],
+      "last_modified_t" => 1,
+      "ingredients_text" => "",
+      "ingredients_text_all" => [],
+      "generic_name_all" => [],
+      "categories_tags" => tags
+    }
+
+    assert OffProof.staple_type(raw) == "canned_pulses"
+
+    for extra <- ~w(en:dried-chickpeas en:frozen-foods en:meals) do
+      refute OffProof.staple_type(%{raw | "categories_tags" => [extra | tags]})
+    end
+
+    refute OffProof.staple_type(
+             Map.merge(raw, %{
+               "categories_tags" => ["en:wheat-flours"],
+               "labels_tags" => ["en:no-gluten"]
+             })
+           )
+
+    canned =
+      sample(%{
+        "name" => "Ceci",
+        "ingredients" => "",
+        "staple_type" => "canned_pulses",
+        "pack" => 400,
+        "kcal" => 106,
+        "carbs" => 15,
+        "protein" => 7,
+        "fat" => 2
+      })
+
+    assert %{
+             stage: :classified,
+             food: %{
+               "roles" => [["legume", _]],
+               "weight_basis" => "drained",
+               "sale_pack" => 400,
+               "pack" => nil,
+               "estimated" => true
+             }
+           } = PublicProduct.assess(canned)
+
+    dry = %{canned | "staple_type" => "dried_pulses"}
+    refute :classified == PublicProduct.assess(dry).stage
+
+    assert %{stage: :classified, food: %{"roles" => [["dry_beans", _]], "pack" => 400}} =
+             PublicProduct.assess(%{
+               dry
+               | "protein" => 20,
+                 "carbs" => 50,
+                 "fat" => 6,
+                 "kcal" => 334
+             })
+
+    refute :classified == PublicProduct.assess(%{canned | "name" => "Ceci al burro"}).stage
+  end
+
+  test "whole nuts require edible quantities and separate salted snacks" do
+    row =
+      sample(%{
+        "name" => "Pistacchi tostati e salati",
+        "ingredients" => "",
+        "staple_type" => "whole_nuts",
+        "kcal" => 566,
+        "protein" => 20,
+        "carbs" => 9,
+        "fat" => 50,
+        "salt" => 1
+      })
+
+    assert %{stage: :classified, food: food} = PublicProduct.assess(row)
+    assert [["savory_nuts", _]] = food["roles"]
+    assert food["weight_basis"] == "edible"
+    assert food["sale_pack"] == 500
+    assert is_nil(food["pack"])
+    assert [prep, "Servi."] = Dispensa.Packs.preparation_steps(["Servi."], [food])
+    assert prep =~ "gusci"
+  end
+
   test "short names need an explicit type, a matching table and an empty panel" do
     alias Dispensa.Discovery.OffProof
     tags = ~w(en:durum-wheat-pasta en:dry-pastas)

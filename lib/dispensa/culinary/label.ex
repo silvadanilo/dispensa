@@ -181,7 +181,7 @@ defmodule Dispensa.Culinary.Label do
     end
   end
 
-  defp typed_form(_, _, _), do: nil
+  defp typed_form(type, n, u), do: Dispensa.Culinary.PantryStaples.form(type, n, u)
 
   defp consistent_type?(%{"staple_type" => type} = f) do
     if Enum.all?(~w(protein carbs fat kcal), &is_number(f[&1])) do
@@ -216,7 +216,7 @@ defmodule Dispensa.Culinary.Label do
              (f["unit"] == "ml" and fat >= 90 and fat <= 93))
 
       _ ->
-        false
+        Dispensa.Culinary.PantryStaples.consistent?(type, f)
     end
   end
 
@@ -290,6 +290,10 @@ defmodule Dispensa.Culinary.Label do
         [form]
 
       {:cocoa, _} = form when e >= 200 and e <= 490 ->
+        [form]
+
+      {role, _} = form
+      when is_map_key(f, "staple_type") and role in [:savory_nuts, :frozen_vegetable, :couscous] ->
         [form]
 
       other ->
