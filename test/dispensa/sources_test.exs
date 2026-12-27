@@ -469,6 +469,8 @@ defmodule Dispensa.SourcesTest do
           {"4 pomodori (circa 150 g cad.)", [600, "g"]},
           {"1 barattolo (400 g)", [400, "g"]},
           {"1 vasetto di ceci (240 g) (220 g sgocciolati)", [220, "g cotto"]},
+          {"1 lattina di ceci da 400 g (240 g sgocciolati)", [240, "g cotto"]},
+          {"2 lattine di ceci da 400 g (240 g sgocciolati)", [480, "g cotto"]},
           {"160 g di zucca cotta (circa 200 g da cruda)", [200, "g crudo"]},
           {"1 lattina di ceci", [1, "lattina"]},
           {"2 cups cooked rice", [2, "tazza"]},

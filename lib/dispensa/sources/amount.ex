@@ -151,10 +151,14 @@ defmodule Dispensa.Sources.Amount do
       found = raw_weight(own, inside) ->
         result(found, text)
 
+      # «una lattina da 400 g (240 g sgocciolati)».
+      found = drained(own) || Enum.find_value(inside, &drained/1) ->
+        result(times(found, first, text), text)
+
       found = weight(first) || weight(own) ->
         result(times(found, first, text), text)
 
-      found = Enum.find_value(Enum.sort_by(inside, &(not (&1 =~ "sgocciol"))), &weight/1) ->
+      found = Enum.find_value(inside, &weight/1) ->
         result(times(found, first, text), text)
 
       found = household(first) || household(own) ->
@@ -297,22 +301,22 @@ defmodule Dispensa.Sources.Amount do
     {join.(out), inside |> Enum.reverse() |> Enum.map(join)}
   end
 
-  # The drained weight when the line gives it, else the first.
-  defp weight(text) do
-    drained =
-      Regex.run(
-        Regex.compile!(
-          "(#{@number})\\s*(g|gr|grammi)\\.?\\s*(?:di\\s+(?:peso\\s+)?)?(?:sgocciolat|drained)",
-          "u"
-        ),
-        text
-      ) ||
-        Regex.run(
-          Regex.compile!("sgocciolat\\w*\\W+(?:di\\s+|circa\\s+)?(#{@number})\\s*(g|gr)\\b", "u"),
-          text
-        )
+  @drained_after Regex.compile!(
+                   "(#{@number})\\s*(g|gr|grammi)\\.?\\s*(?:(?:di\\s+)?peso\\s+|di\\s+)?(?:da\\s+)?(?:sgocciolat|drained)",
+                   "u"
+                 )
+  @drained_before Regex.compile!(
+                    "sgocciolat\\w*\\W+(?:di\\s+|circa\\s+)?(#{@number})\\s*(g|gr)\\b",
+                    "u"
+                  )
 
-    case drained || Regex.run(@weight, text) do
+  defp drained(text) do
+    with [_, value, unit] <- Regex.run(@drained_after, text) || Regex.run(@drained_before, text),
+         do: weighed(value, unit)
+  end
+
+  defp weight(text) do
+    case Regex.run(@weight, text) do
       [_, value, unit] ->
         weighed(value, unit)
 
