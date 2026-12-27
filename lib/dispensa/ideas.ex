@@ -25,7 +25,7 @@ defmodule Dispensa.Ideas do
   is not at home, the idea stays out. The rules of every proposal hold: vegan
   screen, votes of "Mai", foods avoided in the plan, strict shops, season.
   """
-  alias Dispensa.{Bands, Finder, Kitchen, Pairings, Plan, Planner, Plates}
+  alias Dispensa.{Bands, Equivalents, Finder, Kitchen, Pairings, Plan, Planner, Plates}
   alias Dispensa.{Schemes, Season, Stock, Stores}
 
   @prefix "idea-"
@@ -280,6 +280,7 @@ defmodule Dispensa.Ideas do
 
     %{
       foods: foods,
+      selection: Map.put_new(opts, :targets, body["targets"]),
       ratings: body["ratings"] || %{},
       avoid: opts[:avoid_ids] || Plan.excluded(foods, body["plan"]),
       stores: body["stores"],
@@ -348,7 +349,13 @@ defmodule Dispensa.Ideas do
       wanted
       |> options(kitchen)
       |> Enum.filter(&(&1.found and not is_map_key(items, &1.id) and suits?(&1, items, kitchen)))
-      |> Enum.min_by(&{short?(&1, kitchen), rank(&1)}, fn -> nil end)
+      |> Enum.map(fn o ->
+        priority = {short?(o, kitchen), not o.home, o.outside, not o.season, -o.vote, o.turn}
+        tie = {o.id != o.choice["id"], o.food["estimated"] == true, o.id}
+        variant = Equivalents.recipe_variant(o.info, o.food)
+        Map.merge(o, %{priority: priority, rank: {priority, tie}, variant: variant, tie: tie})
+      end)
+      |> Equivalents.best(kitchen.foods, kitchen.selection)
       |> case do
         nil -> {:halt, nil}
         o -> {:cont, Map.put(items, o.id, serving(o.choice, o))}
@@ -407,7 +414,7 @@ defmodule Dispensa.Ideas do
         food: food,
         info: info,
         home: false,
-        vote: kitchen.ratings[id] || 3,
+        vote: kitchen.ratings[id] || if(id in (kitchen.selection[:likes] || []), do: 4, else: 3),
         found: false,
         outside: Stores.outside?(food, kitchen.stores["preferred"]),
         season: Season.in_season?(food, info, kitchen.month)

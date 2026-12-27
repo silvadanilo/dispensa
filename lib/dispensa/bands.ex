@@ -10,7 +10,7 @@ defmodule Dispensa.Bands do
   shown, never whether they can be suggested.
   """
   alias Dispensa.DynamicRecipes.Ingredients
-  alias Dispensa.Packs
+  alias Dispensa.{FoodIdentity, Packs}
 
   @bands [
     {"P", "Proteina", "Proteine"},
@@ -129,6 +129,7 @@ defmodule Dispensa.Bands do
 
   * `band`, `role`, `label`: the piece it can be, `role` is nil when unknown;
   * `roles`: every culinary role, with its label;
+  * `identity`: primary role and variant across brands and package sizes;
   * `family`: the word used to look up pairings, such as "tofu affumicato";
   * `eligible`: the label is complete enough to use it in a proposal;
   * `perishable`: once opened it has to be used within a few days;
@@ -183,6 +184,7 @@ defmodule Dispensa.Bands do
         %{
           band: chosen(food) || guess(food),
           role: nil,
+          identity: nil,
           label: nil,
           roles: [],
           family: nil,
@@ -197,6 +199,7 @@ defmodule Dispensa.Bands do
         %{
           band: chosen(food) || Map.get(@by_role, role, "C"),
           role: role,
+          identity: FoodIdentity.key(role, label, food),
           label: label,
           roles: roles,
           family: family(role, label),

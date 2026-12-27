@@ -37,6 +37,7 @@ defmodule Dispensa.Packs do
 
     cond do
       is_number(food["drained_g"]) or food["weight_basis"] == "drained" -> "#{grams} sgocciolati"
+      food["weight_basis"] == "juice" -> "#{grams} di succo spremuto"
       food["weight_basis"] == "pulp" -> "#{grams} di polpa"
       true -> grams
     end

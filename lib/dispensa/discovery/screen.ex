@@ -3,7 +3,7 @@ defmodule Dispensa.Discovery.Screen do
   Only nutritionally complete products with positive vegan evidence reach
   the catalogue. An index entry alone is never sufficient.
   """
-  alias Dispensa.Barcode
+  alias Dispensa.{Barcode, GenericNutrition}
   alias Dispensa.Discovery.{ArchiveForms, ArchiveRecovery, ArchiveRefusals, Client}
   @animals ~w(en:milk en:eggs en:crustaceans en:molluscs en:fish)
   @conflicts ~w(en:non-vegan en:maybe-vegan en:vegan-status-unknown en:non-vegetarian en:maybe-vegetarian en:vegetarian-status-unknown)
@@ -66,6 +66,7 @@ defmodule Dispensa.Discovery.Screen do
     # analysis tag alone or from an unknown/ambiguous additive.
     analysed = record["verdict"] in ["ingredients", "label"] and analysed?(p, food["ingredients"])
 
+    food = estimate_missing(food, p)
     issue = nutrition_issue(food, p)
 
     cond do
@@ -163,6 +164,31 @@ defmodule Dispensa.Discovery.Screen do
       )
   end
 
+  # Barcode.draft also returns nil for malformed and out-of-range values.
+  # A rejected measurement must never be replaced by a plausible average.
+  defp estimate_missing(food, p) do
+    panel = p["nutriments"] || %{}
+    fields = ~w(energy-kcal_100g proteins_100g carbohydrates_100g fat_100g fiber_100g)
+
+    valid =
+      is_map(panel) and
+        Enum.all?(
+          Enum.zip(~w(kcal protein carbs fat fiber), fields),
+          fn {key, raw} -> is_number(food[key]) or is_nil(panel[raw]) end
+        )
+
+    if valid and p["nutrition_data_per"] != "prepared" and p["nutrition_data_prepared"] != "on" do
+      context = Map.put(food, "off_categories", List.wrap(p["categories_tags"]))
+
+      case GenericNutrition.for_recipes(context) do
+        %{"generic_nutrition_fields" => _} = estimated -> estimated
+        _ -> food
+      end
+    else
+      food
+    end
+  end
+
   defp nutrition_issue(food, p) do
     names = [
       {"kcal", "calorie"},
@@ -213,7 +239,7 @@ defmodule Dispensa.Discovery.Screen do
     fields =
       food
       |> Map.take(
-        ~w(kcal protein carbs fat unit pack gluten source unit_inferred estimated nutrition_note) ++
+        ~w(kcal protein carbs fat unit pack gluten source unit_inferred estimated nutrition_note nutrition_source generic_nutrition_fields generic_nutrition_source weight_basis sale_pack) ++
           Dispensa.Nutrients.keys()
       )
       |> Map.put("ingredients", String.slice(food["ingredients"], 0, 3000))
@@ -261,7 +287,12 @@ defmodule Dispensa.Discovery.Screen do
     single?(food) or (food["evidence"] == "label" and ArchiveForms.labelled(food) != nil)
   end
 
-  def admit(f), do: admit(f, if(unlisted?(f), do: f["evidence"], else: "ingredients"))
+  def admit(f),
+    do:
+      admit(
+        GenericNutrition.for_recipes(f),
+        if(unlisted?(f), do: f["evidence"], else: "ingredients")
+      )
 
   # Only the offline join can verify a page without a valid GTIN. That page
   # remains addressable by URL and ID, never by scanning or receipt matching.
@@ -283,7 +314,10 @@ defmodule Dispensa.Discovery.Screen do
   printed on the pack or in the name counts as the vegan label.
   """
   def admit_link(f, evidence) do
-    f |> Map.put("vegan_label", is_binary(f["vegan_claim"])) |> admit(evidence, true)
+    f
+    |> GenericNutrition.for_recipes()
+    |> Map.put("vegan_label", is_binary(f["vegan_claim"]))
+    |> admit(evidence, true)
   end
 
   defp admit(f, evidence, reference \\ false) do

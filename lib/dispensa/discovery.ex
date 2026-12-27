@@ -204,7 +204,7 @@ defmodule Dispensa.Discovery do
     next_foods =
       Enum.reduce(StoreBrands.apply_to(added), foods, fn {id, food}, acc ->
         case existing[food["barcode"]] do
-          nil -> Map.put_new(acc, id, food)
+          nil -> Map.put_new(acc, id, Dispensa.MenuForms.discovered(food))
           canonical -> Map.put_new(acc, id, Map.put(food, "duplicate_of", canonical))
         end
       end)

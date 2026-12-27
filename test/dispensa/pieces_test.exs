@@ -44,6 +44,28 @@ defmodule Dispensa.PiecesTest do
     end
   end
 
+  test "changing a protein uses the agreed targets to choose its brand", %{kitchen: kitchen} do
+    plain =
+      kitchen.foods["tempeh"]
+      |> Map.delete("barcode")
+      |> Map.put("source", "https://example.org/tempeh")
+      |> Map.merge(%{"name" => "Tempeh di soia", "kcal" => 200, "protein" => 17})
+
+    a = Map.merge(plain, %{"id" => "a", "brand" => "Marca A", "carbs" => 20, "fat" => 6})
+    b = Map.merge(plain, %{"id" => "b", "brand" => "Marca B", "carbs" => 8, "fat" => 11})
+    foods = %{"a" => a, "b" => b, "tofu-affumicato" => kitchen.foods["tofu-affumicato"]}
+    items = %{"tofu-affumicato" => 100}
+
+    choices = fn carbs, fat ->
+      targets = %{"set" => true, "kcal" => 2000, "protein" => 170, "carbs" => carbs, "fat" => fat}
+      body = Map.put(kitchen.body, "targets", targets)
+      Pieces.choices(%{kitchen | body: body, foods: foods}, items, "tofu-affumicato")
+    end
+
+    assert choices.(200, 60) == ["tofu-affumicato", "a"]
+    assert choices.(80, 110) == ["tofu-affumicato", "b"]
+  end
+
   test "changing a piece checks again the choices of the others", %{kitchen: kitchen} do
     items = %{"tofu-affumicato" => 180, "broccoli" => 200, "riso" => 80}
     rest = &Map.delete(&1, "riso")

@@ -57,6 +57,7 @@ defmodule Dispensa.Catalog do
 
       if key in [{Ingredients, :base_cache}, {Bands, :base_index}] do
         Code.ensure_loaded!(Bands)
+        Code.ensure_loaded!(Dispensa.FoodIdentity)
         Code.ensure_loaded!(Ingredients)
         Code.ensure_loaded!(Dispensa.DynamicRecipes.Forms)
         Code.ensure_loaded!(Dispensa.DynamicRecipes.PantryIngredients)

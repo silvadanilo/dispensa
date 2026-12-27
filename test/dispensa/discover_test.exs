@@ -315,17 +315,12 @@ defmodule Dispensa.DiscoverTest do
           id != "olio" and not Dispensa.Bands.info(c.foods[id]).perishable
         end)
 
-      # Keep the existing plan, both dishes and the base staples. The other
-      # products cannot be bought or used from stock in this scenario.
-      known = Map.merge(c.recipes, body["recipes"])
-
-      planned =
-        for {_, meal} <- Kitchen.meals(body, @week),
-            {id, q} <- Kitchen.items(meal, known),
-            reduce: %{} do
-          acc -> Map.update(acc, id, q, &(&1 + q))
-        end
-
+      # Reserve a portion in a pinned meal outside the reuse window. A
+      # generated plan can already have selected this brand for the lunch
+      # being replaced, which would release that lunch's portion.
+      planned = %{food => qty}
+      fixed = %{"id" => "riservato", "items" => planned, "pin" => true}
+      body = put_in(body, ["weeks", @week, "meals"], %{"2-dinner" => fixed})
       ids = MapSet.new(Map.keys(planned) ++ Map.keys(items) ++ Map.keys(items(use)))
       role = Dispensa.Bands.info(c.foods[food]).role
 

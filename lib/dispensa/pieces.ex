@@ -139,6 +139,7 @@ defmodule Dispensa.Pieces do
       table: kitchen[:pairings] || Pairings.table(),
       avoid: Plan.excluded(foods, body["plan"]),
       likes: likes,
+      targets: body["targets"],
       unit_prices: Costs.unit_prices(body, foods, kitchen[:today] || Date.utc_today()),
       basket: kitchen[:basket] || MapSet.new(),
       stores: body["stores"],
@@ -549,7 +550,7 @@ defmodule Dispensa.Pieces do
       Rules.weight(context.tastes, food, info)
   end
 
-  @variant_roles [:hummus, :tofu, :ready_tofu, :herb_tofu, :falafel]
+  @variant_roles [:hummus, :tofu, :ready_tofu, :herb_tofu, :falafel, :tempeh, :strips, :patty]
   defp kind(food) do
     info = Bands.info(food)
 

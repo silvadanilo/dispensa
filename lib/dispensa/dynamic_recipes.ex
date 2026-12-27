@@ -276,8 +276,10 @@ defmodule Dispensa.DynamicRecipes do
       avoid: opts[:avoid] || %{},
       avoid_ids: opts[:avoid_ids] || MapSet.new(),
       stores: body["stores"],
+      likes: opts[:likes] || MapSet.new(),
       ratings: body["ratings"],
       recipe_ratings: body["recipe_ratings"],
+      targets: body["targets"],
       ratio: Portions.ratio(body["targets"])
     }
   end
@@ -459,7 +461,8 @@ defmodule Dispensa.DynamicRecipes do
     topping =
       Map.get(groups, :edamame, [])
       |> Enum.map(fn {food, label} -> option(:edamame, food, label, 100, context) end)
-      |> Enum.min_by(& &1.rank, fn -> nil end)
+      |> Equivalents.order(context.foods, context, :recipe)
+      |> List.first()
 
     if topping && !topping.unavailable && topping.vote != 1 do
       extra = Map.put(topping, :index, 0)
@@ -509,7 +512,7 @@ defmodule Dispensa.DynamicRecipes do
       Stock.quantity(Map.get(context.stock, id, 0)) +
         if(second, do: Stock.quantity(Map.get(context.stock, second, 0)), else: 0)
 
-    vote = Remainders.vote(f, context)
+    vote = Remainders.vote(f, context) || if(id in context.likes, do: 4)
 
     unavailable =
       if context.stock_only,
@@ -534,7 +537,7 @@ defmodule Dispensa.DynamicRecipes do
 
     priority =
       {id != context.use_food, unavailable, vote == 1, vote == 2, not urgent, stock < amount,
-       stock == 0, -(vote || 3), outside, cost, gap}
+       stock == 0, -(vote || 3), outside, cost}
 
     flavour = Templates.flavour(role, f)
     variant = Equivalents.variant(role, label, f)
@@ -552,7 +555,7 @@ defmodule Dispensa.DynamicRecipes do
       amount: amount,
       vote: vote,
       unavailable: unavailable,
-      rank: {priority, turn(f, context), id}
+      rank: {priority, gap, turn(f, context), id}
     }
   end
 

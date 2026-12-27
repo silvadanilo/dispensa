@@ -173,6 +173,39 @@ defmodule Dispensa.DiscoveryTest do
     assert other == Kitchen.load({:user, 123})
   end
 
+  test "a new shared brand survives a database round trip, without revising stock or history" do
+    row =
+      Map.merge(@item, %{
+        "name" => "Finocchi",
+        "verdict" => "ingredients",
+        "source" => Client.page_url(@ean)
+      })
+
+    Repo.insert!(%Kitchen{key: "catalog.v1.index", body: %{"entries" => %{@ean => row}}})
+    home = Kitchen.load(:home)
+    member = Kitchen.load({:user, 123})
+
+    payload =
+      sample(%{"ingredients_text_it" => "Finocchi", "nutriments" => %{"proteins_100g" => 1.1}})
+
+    assert :ok = Discovery.run("barcode", fn _ -> {:ok, payload} end)
+    id = "off-" <> @ean
+    first = Discovery.snapshot().foods[id]
+    assert first["estimated"] and first["protein"] == 1.1 and first["kcal"] == 15
+    assert first["generic_nutrition_fields"] == ~w(kcal carbs fat fiber)
+    assert first["nutrition_source"] =~ "/005320"
+    assert %{eligible: true, role: :raw_vegetable} = Dispensa.Bands.info(first)
+
+    assert :ok =
+             Discovery.run("barcode", fn _ ->
+               flunk("a repeated import should not fetch this card")
+             end)
+
+    assert Discovery.snapshot().foods[id] == first
+    assert home == Kitchen.load(:home)
+    assert member == Kitchen.load({:user, 123})
+  end
+
   test "animal ingredients and contradictions cannot be overridden by a badge or inferred tag" do
     assert :blocked =
              Screen.from_off(

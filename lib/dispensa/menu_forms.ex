@@ -1,12 +1,12 @@
 defmodule Dispensa.MenuForms do
   @moduledoc """
-  Forms available to the menu in addition to the original import. Applied only
-  while loading shipped cards, never to receipts or a user's own products.
+  Forms available to the menu for shipped and newly discovered shared cards.
+  Never applied to receipts or a user's own products.
   The source snapshot and its manual decisions remain reproducible.
   """
   alias Dispensa.Discovery.{ArchiveChoices, ArchiveRecovery, Screen}
   alias Dispensa.DynamicRecipes.Ingredients
-  alias Dispensa.{Barcode, Packs, Vegetables}
+  alias Dispensa.{Barcode, FoodIdentity, GenericNutrition, Packs, Vegetables}
 
   @cooked ~w(squash roasted_squash lasagne fresh_lasagne cannelloni udon egg_mix plant_mince melting_slice gnocchi pasta fresh_pasta dry_beans patty dry_soup soak_soup flour batter soup_mix oven_potatoes bake_sweet patty_mix)a
   @drained ~w(konjac olives pickled capers legume artichokes corn seasoned_vegetable)a
@@ -15,10 +15,37 @@ defmodule Dispensa.MenuForms do
   def apply_to(%{"id" => "my-" <> _} = f), do: f
   def apply_to(%{"manual_only" => true, "archive" => true} = f), do: extend(f)
   def apply_to(%{"manual_only" => true} = f), do: f
-  def apply_to(%{"roles" => [_ | _]} = f), do: f
 
-  def apply_to(f),
-    do: if(Ingredients.recognized?(f) and Ingredients.sound_form?(f), do: f, else: extend(f))
+  def apply_to(f) do
+    f = GenericNutrition.for_recipes(f)
+
+    cond do
+      match?([_ | _], f["roles"]) ->
+        f
+
+      Packs.piece(f) != nil and match?([{:patty, _} | _], FoodIdentity.roles(f)) ->
+        Map.put(f, "whole_pieces", true)
+
+      Ingredients.recognized?(f) and Ingredients.sound_form?(f) ->
+        f
+
+      true ->
+        extend(f)
+    end
+  end
+
+  # A stored discovery may already be in somebody's pantry. A later
+  # classification must not reinterpret that stock as pulp or drained weight.
+  def discovered(%{"manual_only" => true} = f), do: f
+  def discovered(%{"requires_cooking" => true} = f), do: f
+
+  def discovered(f) do
+    candidate = apply_to(f)
+
+    if candidate["weight_basis"] == f["weight_basis"] and candidate["pack"] == f["pack"],
+      do: candidate,
+      else: f
+  end
 
   def kind(f), do: get_in(ArchiveChoices.choices(), [f["barcode"], "kind"])
 
@@ -151,7 +178,9 @@ defmodule Dispensa.MenuForms do
          Enum.all?(~w(kcal protein carbs fat), &(f[&1] == 0)))
   end
 
-  def classify(f) do
+  def classify(f), do: FoodIdentity.roles(f) || other_forms(f)
+
+  defp other_forms(f) do
     n = f["name"] |> String.downcase() |> String.replace(~r/[_’'–-]/u, " ") |> String.trim()
     t = String.downcase(f["ingredients"] || "")
     tags = MapSet.new(f["off_categories"] || [])
@@ -1203,16 +1232,22 @@ defmodule Dispensa.MenuForms do
           "en:breads" in tags ->
         [bread: "pane"]
 
+      n =~ ~r/\b(?:tofu|tempeh)\b/ and
+          (n =~ ~r/\b(?:polvere|liofilizzat\w*)\b/u or
+             n <> " " <> t =~ ~r/\b(?:cacao|cioccolat\w*|vaniglia|dessert)\b/u) ->
+        []
+
       n =~ ~r/^tofu (?:di |a base di )(?:ceci|piselli|lupini)/ ->
         [strips: "tofu di legumi"]
 
       n =~ ~r/^tofu|^bio tofu|^natural tofu|^tofu\b|\btofu (?:bio|al naturale|affumicato)/ and
-          not (n =~ ~r/raviol|tortell|burger|bastonc|ragù|crema/) ->
+          not (n =~
+                   ~r/raviol|tortell|burger|bastonc|ragù|crema|vellutat|silken|setoso|morbido/) ->
         if n =~ ~r/affumic|smoked|fum[eé]/,
           do: [smoked_tofu: "tofu affumicato", tofu: "tofu affumicato"],
           else: [tofu: "tofu"]
 
-      n =~ ~r/tempeh/ ->
+      n =~ ~r/tempeh/ and not (n =~ ~r/raviol|tortell|burger|bastonc|ragù|crema|sugo|salsa/) ->
         [tempeh: "tempeh"]
 
       n =~ ~r/affettat|fettine vegan|fette veg|slices|fett[eia] (?:gusto|vegetal)/ ->

@@ -119,10 +119,6 @@ defmodule Dispensa.DynamicRecipes.PantryIngredients do
         ingredients =~ ~r/^grano saraceno\b/u and kcal >= 270 ->
         [buckwheat: "grano saraceno"]
 
-      name =~ ~r/^tofu vellutato(?: bio)?$/u and ingredients =~ ~r/\bsoia\b/u and
-          not Regex.match?(@savoury, ingredients) ->
-        [silken: "tofu vellutato"]
-
       name =~ ~r/^(?:cioccolato )?fondente (?:excellence )?(?:7\d|8\d|90)%$/u and
         ingredients =~ ~r/\bcacao\b/u and not Regex.match?(@savoury, ingredients) ->
         [chocolate: "cioccolato fondente"]

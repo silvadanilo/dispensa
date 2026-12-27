@@ -782,6 +782,7 @@ defmodule Dispensa.Kitchen do
     t = body["targets"]
 
     opts = %{
+      targets: t,
       kcal: t["kcal"],
       protein: t["protein"],
       carbs: t["carbs"],

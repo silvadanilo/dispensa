@@ -154,6 +154,34 @@ defmodule Dispensa.DynamicRecipesTest do
     assert preferred.(put_in(target, ["stock", "oats"], 65))["oats"]
   end
 
+  test "the selected snack brand supplies its own whole serving", %{foods: foods} do
+    a = food("a", "Barretta al cacao", "Avena, mandorle, cacao", [400, 20, 62, 8])
+    b = %{a | "id" => "b", "carbs" => 42, "fat" => 17}
+    a = Map.merge(a, %{"brand" => "Marca A", "pack" => 45})
+    b = Map.merge(b, %{"brand" => "Marca B", "pack" => 60})
+    foods = %{"a" => a, "b" => b, "fresh" => foods["fresh"]}
+
+    bars = fn carbs, fat ->
+      opts = %{
+        requested: [{0, "snack"}],
+        targets: %{
+          "set" => true,
+          "kcal" => 2000,
+          "protein" => 100,
+          "carbs" => carbs,
+          "fat" => fat
+        }
+      }
+
+      for {_, %{"template" => "spuntino-barretta-frutta", "items" => items}} <-
+            Dispensa.Breakfasts.candidates(foods, opts),
+          do: Map.take(items, ["a", "b"])
+    end
+
+    assert bars.(310, 40) == [%{"a" => 45}]
+    assert bars.(210, 85) == [%{"b" => 60}]
+  end
+
   test "among equivalent brands keep the usual pack unless a real saving, vote or stock wins",
        %{foods: foods, b: b} do
     large = %{foods["oats"] | "id" => "large", "pack" => 800}

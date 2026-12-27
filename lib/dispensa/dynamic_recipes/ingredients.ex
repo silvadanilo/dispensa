@@ -3,7 +3,7 @@ defmodule Dispensa.DynamicRecipes.Ingredients do
   Culinary roles for the shared catalogue. A role implies a usable form and
   unit, not just an ingredient mentioned somewhere in a product description.
   """
-  alias Dispensa.{Bands, Planner}
+  alias Dispensa.{Bands, FoodIdentity, Planner}
   alias Dispensa.Discovery.Screen
   alias Dispensa.DynamicRecipes.{Forms, PantryIngredients}
 
@@ -126,15 +126,31 @@ defmodule Dispensa.DynamicRecipes.Ingredients do
   end
 
   defp roles(name, ingredients, food, pantry) do
-    regular =
-      classify(name, ingredients, food["unit"], food["kcal"]) ++
-        packaged(name, ingredients, food)
+    # A reviewed pack may allow a specific technique (e.g. microwave).
+    # Other brands inherit only the methods of the food itself.
+    case packaged(name, ingredients, food) do
+      [] ->
+        case FoodIdentity.roles(food) do
+          nil -> inferred(name, ingredients, food, pantry)
+          roles when pantry -> roles
+          # These are used by Pantry.to_buy with the required equipment
+          # or as alternatives from stock, never as ordinary weekly roles.
+          roles -> Keyword.drop(roles, [:silken, :smoked_tofu])
+        end
+
+      roles ->
+        roles
+    end
+  end
+
+  defp inferred(name, ingredients, food, pantry) do
+    regular = classify(name, ingredients, food["unit"], food["kcal"])
 
     known =
       cond do
-        pantry -> regular ++ pantry_roles(regular, name, ingredients, food)
+        pantry -> regular ++ pantry_roles(name, ingredients, food)
         regular != [] -> regular
-        true -> Keyword.take(pantry_roles([], name, ingredients, food), @weekly_pantry)
+        true -> Keyword.take(pantry_roles(name, ingredients, food), @weekly_pantry)
       end
 
     known =
@@ -149,18 +165,10 @@ defmodule Dispensa.DynamicRecipes.Ingredients do
     if not pantry and known[:fresh_fruit], do: [fruit: known[:fresh_fruit]], else: known
   end
 
-  defp pantry_roles(regular, name, ingredients, food) do
-    cond do
-      regular[:tofu] == "tofu affumicato" ->
-        # Also fills the seasoning role in a sauce without another flavouring.
-        [smoked_tofu: regular[:tofu]]
-
-      Regex.match?(@frozen, name <> " " <> ingredients) ->
-        PantryIngredients.frozen(name, ingredients, food)
-
-      true ->
-        PantryIngredients.classify(name, ingredients, food)
-    end
+  defp pantry_roles(name, ingredients, food) do
+    if Regex.match?(@frozen, name <> " " <> ingredients),
+      do: PantryIngredients.frozen(name, ingredients, food),
+      else: PantryIngredients.classify(name, ingredients, food)
   end
 
   def eligible?(%{"id" => id} = food) when is_binary(id) do
@@ -486,20 +494,11 @@ defmodule Dispensa.DynamicRecipes.Ingredients do
         ingredients =~ ~r/\bbasmati\b/u and kcal >= 270 ->
         [rice: "basmati"]
 
-      name =~ ~r/^tempeh(?: bio)?(?: di soia)?(?: bio)?$/u and ingredients =~ ~r/\bsoia\b/u and
-          not Regex.match?(@dessert, ingredients) ->
-        [tempeh: "tempeh"]
-
       name == "patate fresche" and ingredients =~ ~r/\bpatate\b/u and kcal < 130 ->
         [potatoes: "patate"]
 
       name == "patate rustiche precotte" and ingredients =~ ~r/^patate, olio\b/u and kcal < 180 ->
         [warm_potatoes: "patate precotte"]
-
-      name =~
-        ~r/^tofu (?:bio )?(?:al naturale|plain|naturale|affumicato)(?: bio)?(?:, [\d ×]+ g)?$/u and
-        ingredients =~ ~r/\bsoia\b/u and not Regex.match?(@dessert, ingredients) ->
-        [tofu: if(String.contains?(name, "affumicato"), do: "tofu affumicato", else: "tofu")]
 
       name in ["carote", "carote fresche"] and ingredients =~ ~r/\bcarote\b/u ->
         [vegetable: "carote", carrot: "carote"]

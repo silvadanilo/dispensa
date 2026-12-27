@@ -4,7 +4,7 @@ defmodule Dispensa.FoodProfile do
   card. Prices and votes stay in the kitchen.
   """
   alias Dispensa.{Breakfasts, Costs, Nutrients, Packs, Pairings, Plates}
-  alias Dispensa.DynamicRecipes.Templates
+  alias Dispensa.DynamicRecipes.{Pantry, Templates}
 
   @weights %{
     active: 1,
@@ -24,6 +24,7 @@ defmodule Dispensa.FoodProfile do
     air: {"friggitrice ad aria", 1, 5, 0, 1, ["friggitrice ad aria"], 0, 0, true, false},
     drain: {"sgocciolare", 2, 2, 0, 2, ["colino"], 1, 0, true, false},
     heat: {"riscaldare", 1, 5, 0, 2, ["microonde"], 1, 0, true, false},
+    blend: {"frullare", 3, 3, 0, 2, ["frullatore"], 1, 1, true, false},
     slice: {"tagliare", 3, 3, 0, 2, ["coltello", "tagliere"], 1, 1, true, false},
     brew: {"infusione", 2, 8, 0, 2, ["bollitore"], 1, 0, true, false},
     oven: {"al forno", 8, 45, 0, 3, ["forno"], 1, 0, false, true},
@@ -36,7 +37,6 @@ defmodule Dispensa.FoodProfile do
     "cotolette-vemondo" => {:air, 100},
     "tg-valfrutta-ceci-reidratati" => {:drain, 150},
     "off-8717163885772" => {:heat, 250},
-    "tofu-affumicato" => {:slice, 90},
     "off-8012609013277" => {:pan, 100},
     "off-8017596000613" => {:soak, 70},
     "off-80417927" => {:ready, 33}
@@ -159,7 +159,13 @@ defmodule Dispensa.FoodProfile do
       role == :roasted_squash ->
         :heat
 
-      role == :glaze ->
+      role == :raw_vegetable ->
+        :slice
+
+      role == :silken ->
+        :blend
+
+      role in [:glaze, :oil, :lemon, :spice, :ready_tofu] ->
         :ready
 
       role in @dry ->
@@ -175,9 +181,12 @@ defmodule Dispensa.FoodProfile do
         :plant_mince,
         :egg_mix,
         :tempeh,
+        :soy_burger,
         :patty,
         :strips,
         :tofu,
+        :smoked_tofu,
+        :herb_tofu,
         :flour,
         :cook_veg,
         :patty_mix
@@ -230,7 +239,9 @@ defmodule Dispensa.FoodProfile do
 
   defp source(f, role) do
     cond do
-      role in [:tofu, :tempeh, :edamame] or f["id"] in ~w(tofu-affumicato off-8012609013277) ->
+      role in [:tofu, :silken, :herb_tofu, :smoked_tofu, :ready_tofu, :edamame] or
+        (role == :tempeh and (f["ingredients"] || "") =~ ~r/\b(?:soia|soja|soy)\b/iu) or
+          f["id"] == "off-8012609013277" ->
         :soy
 
       role in [:legume, :pulse, :dry_beans, :dry_lentils, :split_lentils] or
@@ -280,9 +291,9 @@ defmodule Dispensa.FoodProfile do
       end)
 
     recipes =
-      for r <- Templates.all(),
+      for r <- Templates.all() ++ Pantry.extras(),
           {role, label} <- info.roles,
-          Keyword.has_key?(r.roles, role),
+          Keyword.has_key?(r.roles, role) or Pantry.written?(r.id, role),
           Templates.accepts?(r.id, role, label),
           uniq: true,
           do: r.id
@@ -296,6 +307,7 @@ defmodule Dispensa.FoodProfile do
           do: if(a == info.family, do: b, else: a)
 
     %{
+      identity: info[:identity],
       portion: q,
       per_portion: scale(f, q),
       per_energy: if(is_number(f["kcal"]) and f["kcal"] > 0, do: scale(f, 10000 / f["kcal"])),
@@ -303,6 +315,7 @@ defmodule Dispensa.FoodProfile do
         cond do
           info.role in @dry -> "a secco"
           f["weight_basis"] == "drained" or is_number(f["drained_g"]) -> "sgocciolato"
+          f["weight_basis"] == "juice" -> "succo spremuto"
           f["weight_basis"] == "pulp" -> "polpa"
           m in [:ready, :heat] -> "pronto"
           true -> "come venduto"

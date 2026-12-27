@@ -14,7 +14,19 @@ defmodule Dispensa.Cookbook do
 
   The list may be missing: then there are no recipes, and nothing else changes.
   """
-  alias Dispensa.{Bands, Finder, Invention, Kitchen, Offers, Plan, Planner, Plates}
+  alias Dispensa.{
+    Bands,
+    Costs,
+    Equivalents,
+    Finder,
+    Invention,
+    Kitchen,
+    Offers,
+    Plan,
+    Planner,
+    Plates
+  }
+
   alias Dispensa.{Rules, Season, Stock, Stores}
   alias Dispensa.Cookbook.{Doses, Shelf, Store}
 
@@ -258,8 +270,15 @@ defmodule Dispensa.Cookbook do
     }
   end
 
+  defp selection(choices, body, today) do
+    Map.merge(choices, %{
+      targets: body["targets"],
+      unit_prices: Costs.unit_prices(body, choices.foods, today)
+    })
+  end
+
   defp allowed?(choices, id) do
-    choices.ratings[id] != 1 and id not in choices.avoid and
+    is_map_key(choices.foods, id) and choices.ratings[id] != 1 and id not in choices.avoid and
       (home?(choices, id) or not Stores.stock_only?(choices.foods[id], choices.stores))
   end
 
@@ -320,7 +339,11 @@ defmodule Dispensa.Cookbook do
     # What a taste rules out at every meal is not worth buying, nor cooking.
     barred = Rules.barred(body, foods, {today, nil})
     kitchen = kitchen(body, foods, stock, barred)
-    choices = choices(body, foods, stock, barred)
+    # A shopping suggestion has no serving or meal target yet.
+    choices =
+      choices(body, foods, stock, barred)
+      |> Map.put(:unit_prices, Costs.unit_prices(body, foods, today))
+
     shelf = Shelf.index(foods, stored().needs)
 
     all()
@@ -407,7 +430,7 @@ defmodule Dispensa.Cookbook do
   def dish(recipe, %{body: body, foods: foods} = kitchen, {date, slot} = place) do
     stock = Offers.for_meal(body, foods, kitchen.recipes, date, slot, kitchen.today)
     choices = choices(body, foods, stock, Rules.barred(body, foods, place))
-    picked = pick(recipe, choices, date)
+    picked = pick(recipe, selection(choices, body, kitchen.today), date)
     goal = kitchen[:goal] || goal(body, place)
 
     pieces =
@@ -499,17 +522,32 @@ defmodule Dispensa.Cookbook do
   defp best(ids, choices, recipe, title, date) do
     preferred = choices.stores["preferred"] || []
 
-    Enum.min_by(ids, fn id ->
-      food = choices.foods[id]
-      info = Bands.info(food)
-      name = Finder.plain(food["name"])
+    options =
+      for id <- ids do
+        food = choices.foods[id]
+        info = Bands.info(food)
+        name = Finder.plain(food["name"])
 
-      {usable(choices, id, recipe) == 0, Shelf.rather(title, food), Shelf.order(info),
-       Stores.outside?(food, preferred), food["store"] == "Altro",
-       not Season.in_season?(food, info, date.month), -(choices.ratings[id] || 3),
-       info.role == :drink and not (name =~ ~r/senza zuccher/), food["archive"] == true,
-       food["estimated"] == true, food["store"] != "Base", String.length(name), id}
-    end)
+        priority =
+          {usable(choices, id, recipe) == 0, Shelf.rather(title, food), Shelf.order(info),
+           Stores.outside?(food, preferred), food["store"] == "Altro",
+           not Season.in_season?(food, info, date.month), -(choices.ratings[id] || 3),
+           info.role == :drink and not (name =~ ~r/senza zuccher/)}
+
+        tie =
+          {food["archive"] == true, food["estimated"] == true, food["store"] != "Base",
+           String.length(name), id}
+
+        %{
+          id: id,
+          priority: priority,
+          rank: {priority, tie},
+          tie: tie,
+          variant: Equivalents.recipe_variant(info, food)
+        }
+      end
+
+    Equivalents.best(options, choices.foods, choices).id
   end
 
   defp listed(picked, items, choices) do

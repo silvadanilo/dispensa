@@ -27,7 +27,22 @@ defmodule Dispensa.Product do
 
   def round_qty(other), do: other
 
-  def from_form(p, draft) do
+  def from_form(p, draft), do: parse_form(p, draft, nil)
+
+  @doc """
+  Read a shared importer row after it has checked the source and measurement
+  basis. This is still a draft: the importer must verify vegan evidence and
+  screen it before admission. Personal forms never use generic values.
+  """
+  def from_shared_form(params, draft, context) when is_map(context) do
+    parse_form(
+      params,
+      draft,
+      Map.take(context, ~w(market_denomination market_categories weight_basis nutrition_basis))
+    )
+  end
+
+  defp parse_form(p, draft, context) do
     ingredients = String.trim(p["ingredients"] || "")
     name = String.trim(p["name"] || "")
     brand = String.trim(p["brand"] || "")
@@ -46,6 +61,26 @@ defmodule Dispensa.Product do
         {k, number(p[k], 0, if(k == "kcal", do: 1000, else: 100))}
       end)
 
+    item =
+      macros
+      |> Map.merge(optional)
+      |> Map.merge(%{
+        "name" => name,
+        "brand" => brand,
+        "ingredients" => ingredients,
+        "unit" => p["unit"],
+        "pack" => pack,
+        "estimated" => false
+      })
+
+    # A blank measurement is different from a rejected number.
+    item =
+      if context && Enum.all?(macros, fn {k, value} -> is_number(value) or p[k] in [nil, ""] end) do
+        item |> Map.merge(context) |> Dispensa.GenericNutrition.for_recipes()
+      else
+        item
+      end
+
     cond do
       not (String.length(name) in 2..90 and String.length(brand) <= 80 and
              String.length(ingredients) <= 3000 and p["unit"] in ~w(g ml) and
@@ -55,7 +90,8 @@ defmodule Dispensa.Product do
       raw_barcode != "" and is_nil(barcode) ->
         {:error, "Controlla le cifre del codice a barre."}
 
-      Enum.any?(Map.values(macros), &is_nil/1) or (p["pack"] not in [nil, ""] and is_nil(pack)) ->
+      Enum.any?(Map.keys(macros), &is_nil(item[&1])) or
+          (p["pack"] not in [nil, ""] and is_nil(pack)) ->
         {:error, "Verifica le quantità e i quattro valori per 100 g o ml."}
 
       Enum.any?(Map.values(optional), &is_nil/1) ->
@@ -63,9 +99,9 @@ defmodule Dispensa.Product do
 
       Enum.any?(
         ~w(saturated omega3),
-        &(is_number(optional[&1]) and optional[&1] > macros["fat"] + 0.01)
+        &(is_number(optional[&1]) and optional[&1] > item["fat"] + 0.01)
       ) or
-          (is_number(optional["sugars"]) and optional["sugars"] > macros["carbs"] + 0.01) ->
+          (is_number(optional["sugars"]) and optional["sugars"] > item["carbs"] + 0.01) ->
         {:error, "Controlla grassi saturi, omega-3 e zuccheri rispetto ai macro."}
 
       true ->
@@ -73,19 +109,12 @@ defmodule Dispensa.Product do
         kept = if barcode == draft["barcode"], do: Map.take(draft, ["storage"]), else: %{}
 
         {:ok,
-         macros
-         |> Map.merge(optional)
+         item
          |> Map.merge(kept)
          |> Map.merge(%{
            "id" => uid(),
            "manual_only" => true,
-           "name" => name,
-           "brand" => brand,
            "store" => p["store"],
-           "unit" => p["unit"],
-           "pack" => pack,
-           "ingredients" => ingredients,
-           "estimated" => false,
            "gluten" => p["gluten"] == "yes",
            "source" => draft["source"] || "Etichetta personale",
            "barcode" => barcode
