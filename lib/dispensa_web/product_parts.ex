@@ -729,6 +729,7 @@ defmodule DispensaWeb.ProductParts do
       {"Open Food Facts, ODbL", food["off_source"]},
       {"SpesaVeg, ODbL", food["index_source"]},
       {"Open Food Facts, ODbL (altri valori)", off},
+      {"Recensione della confezione", food["review_source"]},
       {"Fonte dei valori nutrizionali", food["nutrition_source"]},
       {"Scheda del produttore", food["manufacturer_source"]},
       {"Foto del prodotto", food["label_photo"]},

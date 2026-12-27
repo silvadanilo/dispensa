@@ -17,9 +17,10 @@ defmodule Dispensa.Discovery.PublicProduct do
     row |> decide() |> Map.put(:observation, Observation.from(row))
   end
 
-  @doc "Evaluate current retailer evidence without granting any independent vegan proof."
+  @doc "Evaluate a retailer observation, including any verified package transcription."
   def assess_retail(row) do
-    row |> decide(nil, true) |> Map.put(:observation, Observation.from(row))
+    proof = if Dispensa.Discovery.RetailLabels.verified_panel?(row), do: :panel
+    row |> decide(proof, true) |> Map.put(:observation, Observation.from(row))
   end
 
   # Only the offline adapter supplies the original OFF record. Never take
@@ -61,6 +62,9 @@ defmodule Dispensa.Discovery.PublicProduct do
       |> Map.take(@fields)
       |> then(fn item ->
         cond do
+          retail? and proof == :panel ->
+            Map.merge(item, Map.take(row, ~w(piece_count storage)))
+
           retail? and row["retail_declared"] == true ->
             Map.merge(item, Map.take(row, ~w(retail_declared storage weight_basis sale_pack)))
 

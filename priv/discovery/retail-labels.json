@@ -1,0 +1,83 @@
+[
+  {
+    "listing": {
+      "dataset": "eurospin",
+      "store": "Eurospin",
+      "external_id": "13231501",
+      "source": "https://www.eurospin.com/it-it/prodotti/cotolette-nuggets-di-soia-amo-essere-veg-200g-13231501/",
+      "name": "Cotolette / Nuggets di soia",
+      "brand": "AMO ESSERE VEG",
+      "description": "PREPARAZIONE ALIMENTARE VEGETARIANA A BASE DI SOIA E FRUMENTO, PREFRITTA, CON AGGIUNTA DI FERRO E VITAMINA B12",
+      "quantity": "200g",
+      "pack": 200,
+      "unit": "g"
+    },
+    "unresolved": "Cotolette di soia",
+    "review": "https://nomeatreviews.it/nuggets-di-soia-amo-essere-veg-eurospin/",
+    "photo": "https://nomeatreviews.it/wp-content/uploads/nuggets-amo-essere-veg-retro.webp",
+    "published": "2025-03-14",
+    "checked": "2026-12-27",
+    "product": {
+      "name": "Nuggets di soia",
+      "barcode": "8017596126009",
+      "piece_count": 8,
+      "ingredients": "Proteine vegetali idratate 65% (acqua, proteine di soia 14%, proteine di frumento 2%), pangrattato (farina di frumento, sale, lievito, paprika in polvere, curcuma in polvere), oli vegetali (girasole e colza in proporzione variabile), acqua, aceto, amido di frumento, sale iposodico, addensante metilcellulosa, aromi naturali, farina di frumento, piante aromatiche e spezie, fibre di pisello, fibre di patata, sale, cipolla in polvere, aglio in polvere, conservanti acetati di sodio, amido di mais, maltodestrine, ferro, vitamina B12. Può contenere tracce di uova e latte.",
+      "allergens": "Contiene soia e frumento. Può contenere tracce di uova e latte.",
+      "storage": "fridge",
+      "nutrition_basis": "100g",
+      "kcal": 180,
+      "protein": 16,
+      "carbs": 17,
+      "fat": 4.3,
+      "fiber": 5.1,
+      "salt": 1.6,
+      "saturated": 0.4,
+      "sugars": 1.0,
+      "iron": 3.5,
+      "b12": 0.54
+    }
+  },
+  {
+    "archive_match": {
+      "source": "https://spesaveg.com/prodotto/8003170090095",
+      "name": "Cotoletta Vegetale",
+      "brand": "Verso Natura Conad",
+      "store": "Conad",
+      "spesaveg_verdict": "label"
+    },
+    "listing": {
+      "dataset": "conad",
+      "store": "Conad",
+      "external_id": "403318",
+      "source": "https://spesaonline.conad.it/p/conad-verso-natura-cotoletta-vegetale-biologica-2-cotolette-160-g--403318",
+      "name": "CONAD VERSO NATURA Cotoletta Vegetale Biologica 2 Cotolette 160 g",
+      "brand": "Verso Natura Conad",
+      "sales_name": "Preparazione gastronomica vegetale precotta e decongelata a base di soia, biologica",
+      "quantity": "160 g",
+      "pack": 160,
+      "unit": "g",
+      "vegan_statement": "Vegano"
+    },
+    "review": "https://nomeatreviews.it/cotoletta-vegetale-biologica-verso-natura-conad/",
+    "photo": "https://nomeatreviews.it/wp-content/uploads/cotoletta-conad-retro.webp",
+    "published": "2024-08-13",
+    "checked": "2026-12-27",
+    "product": {
+      "name": "Cotoletta vegetale biologica",
+      "barcode": "8003170090095",
+      "piece_count": 2,
+      "ingredients": "Tofu 44% (soia 24%, acqua, cloruro di magnesio), panatura (farina di grano tenero tipo “0”, farina di mais, amido di frumento, lievito di birra, sale, paprika in polvere), farina di soia ristrutturata e reidratata 13%, olio di semi di girasole, pangrattato (farina di grano tenero tipo “0”, lievito di birra, sale), amido di tapioca, cipolla, fibra di avena, preparato per brodo vegetale (sale, farina di riso, amido di mais, ortaggi disidratati (in proporzione variabile) (cipolla, sedano, carota, prezzemolo, porro), miso (soia 0,05%, riso, acqua, sale, koji), estratto di lievito, olio extra vergine di oliva, spezie), estratto di lievito, salsa di soia 0,4% (soia 0,1%, acqua, sale, shochu (acqua, riso, sale, koji)), sale, aglio, addensante: farina di semi di carrube, cipolla disidratata. Può contenere senape e lupini.",
+      "allergens": "Contiene soia, frumento, avena e sedano. Può contenere senape e lupini.",
+      "storage": "fridge",
+      "nutrition_basis": "100g",
+      "kcal": 249,
+      "protein": 13,
+      "carbs": 23,
+      "fat": 11,
+      "fiber": 3.5,
+      "salt": 1.6,
+      "saturated": 1.6,
+      "sugars": 1.2
+    }
+  }
+]

@@ -93,7 +93,7 @@ defmodule RecoverOffCatalog do
           do: {:pending, f}
 
     IO.inspect(length(absent), label: "SpesaVeg senza OFF")
-    cards = absent ++ cards
+    cards = Enum.map(absent ++ cards, &Dispensa.Discovery.RetailLabels.complete/1)
     IO.inspect(Enum.frequencies_by(results, &elem(&1, 1)))
 
     for {kind, original} <- [retail: retail, pending: pending] do

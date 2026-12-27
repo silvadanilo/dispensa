@@ -27,7 +27,9 @@ defmodule ImportRetail do
     rows =
       input
       |> File.stream!()
-      |> Enum.map(&(Jason.decode!(&1) |> Retail.normalize()))
+      |> Enum.map(&Jason.decode!/1)
+      |> Dispensa.Discovery.RetailLabels.expand()
+      |> Enum.map(&Retail.normalize/1)
       |> Dispensa.Discovery.RetailCollisions.separate()
 
     wanted = MapSet.new(for r <- rows, c = Barcode.normalize(r["barcode"]), do: c)
@@ -231,7 +233,7 @@ defmodule ImportRetail do
           keep_previous?(f, statuses[index(f)]),
           do: {type, f}
 
-    cards = refreshed ++ retained
+    cards = refreshed ++ Enum.map(retained, &Dispensa.Discovery.RetailLabels.complete/1)
     true = length(cards) == MapSet.size(MapSet.new(cards, fn {_, f} -> index(f) end))
     File.mkdir!("#{dir}/catalog")
 
@@ -245,6 +247,9 @@ defmodule ImportRetail do
     end
   end
 
+  # A photographed variant must be authorised again by the current listing.
+  defp keep_previous?(%{"review_source" => _, "spesaveg_verdict" => _}, nil), do: true
+  defp keep_previous?(%{"review_source" => _}, _), do: false
   defp keep_previous?(_, nil), do: true
 
   defp keep_previous?(prior, {:unknown, current}) do
@@ -433,6 +438,19 @@ defmodule ImportRetail do
           do: Stores.associate(a, other["store"], other["source"]),
           else: a
       end)
+
+    food =
+      if f["review_source"] do
+        Map.merge(
+          food,
+          Map.take(
+            f,
+            ~w(review_source review_published review_checked ingredients_source piece_count)
+          )
+        )
+      else
+        food
+      end
 
     food = if food["ingredients"] != "", do: Map.delete(food, "vegan_claim"), else: food
     food = if r["dataset"] == "fresh", do: Map.put(food, "asin", r["external_id"]), else: food

@@ -21,11 +21,22 @@ defmodule PreviewCatalog do
       end
 
     sources =
-      for {id, f} <- catalog, is_binary(f["source"]), reduce: %{} do
+      for {id, f} <- catalog, is_binary(f["source"]), is_nil(f["review_source"]), reduce: %{} do
         acc -> Map.update(acc, f["source"], [id], &[id | &1])
       end
 
-    raw_rows = IO.stream(:stdio, :line) |> Enum.map(&Jason.decode!/1)
+    inputs = IO.stream(:stdio, :line) |> Enum.map(&Jason.decode!/1)
+
+    raw_rows =
+      inputs
+      |> Enum.with_index(fn row, i -> Map.put(row, :input_index, i) end)
+      |> Dispensa.Discovery.RetailLabels.expand()
+
+    split =
+      for {i, n} <- Enum.frequencies_by(raw_rows, & &1.input_index),
+          n > 1,
+          into: MapSet.new(),
+          do: i
 
     normalized =
       raw_rows |> Enum.map(&Retail.normalize/1) |> Dispensa.Discovery.RetailCollisions.separate()
@@ -104,6 +115,7 @@ defmodule PreviewCatalog do
           end
 
         report = %{
+          input_index: row.input_index,
           external_id: row["external_id"],
           barcode: f["barcode"],
           catalog_ids: matched,
@@ -125,15 +137,30 @@ defmodule PreviewCatalog do
           dish: dish
         }
 
-        if opts[:details], do: IO.puts(Jason.encode!(report))
+        if opts[:details] do
+          details =
+            if row.input_index in split do
+              Map.put(report, :assortment, %{
+                original: row["source_title"],
+                values: Map.take(row, ~w(kcal protein carbs fat unit unit_inferred storage))
+              })
+            else
+              report
+            end
+
+          IO.puts(Jason.encode!(details))
+        end
+
         report
       end)
 
     summary = %{
       rows: length(results),
+      inputs: length(inputs),
       prices:
         Enum.sum(
-          for r <- results, do: Enum.count(r.observation["offers"], &Map.has_key?(&1, "price"))
+          for r <- Enum.uniq_by(results, & &1.input_index),
+              do: Enum.count(r.observation["offers"], &Map.has_key?(&1, "price"))
         ),
       identities: Enum.frequencies_by(results, & &1.identity),
       nutrition: Enum.frequencies_by(results, &(&1.nutrition || "parsed")),

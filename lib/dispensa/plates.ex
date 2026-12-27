@@ -303,6 +303,15 @@ defmodule Dispensa.Plates do
       whole && Portions.whole_pack(food) ->
         [Portions.whole_pack(food)]
 
+      # A small breaded bite is a piece, not a whole main course. Use
+      # integer multiples within the serving range, just as for a cutlet.
+      info.role == :patty and food["whole_pieces"] == true and
+        is_number(Packs.piece(food)) and Packs.piece(food) < low ->
+        one = Packs.piece(food)
+        first = ceil(low / one)
+        last = max(first, floor(high / one))
+        for count <- first..last//max(1, ceil((last - first) / 8)), do: count * one
+
       # Counted whole, such as a cutlet: one, or two when there is room for them.
       food["whole_pieces"] && Packs.piece(food) ->
         one = Packs.piece(food)
@@ -837,15 +846,35 @@ defmodule Dispensa.Plates do
   def word(food, info) do
     text =
       cond do
-        info.role in [:kimchi, :vegetable_stew, :tomato] or info.label == "crauti" -> info.label
-        info.family == "cavolini" -> "cavolini di Bruxelles"
-        info.family == "bieta" and (food["name"] || "") =~ ~r/\bcoste\b/iu -> "coste"
-        info.family == "bieta" and (food["name"] || "") =~ ~r/\berbette\b/iu -> "erbette"
-        info.band == "V" and is_binary(info.family) -> info.family
-        info.role == :dry_ragu -> "ragù di legumi"
-        info.role == :mash -> "purè"
-        info.role == :chickpea_flour -> "frittata di ceci"
-        true -> info.label || Bands.short(food)
+        info.role in [:kimchi, :vegetable_stew, :tomato] or info.label == "crauti" ->
+          info.label
+
+        info.role == :patty and (food["name"] || "") =~ ~r/\bnuggets? di soia\b/iu ->
+          "nuggets di soia"
+
+        info.family == "cavolini" ->
+          "cavolini di Bruxelles"
+
+        info.family == "bieta" and (food["name"] || "") =~ ~r/\bcoste\b/iu ->
+          "coste"
+
+        info.family == "bieta" and (food["name"] || "") =~ ~r/\berbette\b/iu ->
+          "erbette"
+
+        info.band == "V" and is_binary(info.family) ->
+          info.family
+
+        info.role == :dry_ragu ->
+          "ragù di legumi"
+
+        info.role == :mash ->
+          "purè"
+
+        info.role == :chickpea_flour ->
+          "frittata di ceci"
+
+        true ->
+          info.label || Bands.short(food)
       end
 
     clean =

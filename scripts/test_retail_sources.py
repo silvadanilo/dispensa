@@ -6,7 +6,7 @@ import tempfile
 import unittest
 
 from off_retail import tigros, tigros_text_rows
-from report_retail import report
+from report_retail import paired, report
 from retail_sources import csv_panel, package, rows, storage, table_fields, title_weight
 
 
@@ -90,6 +90,30 @@ class SourcesTest(unittest.TestCase):
             with (dest / "esiti.csv").open(encoding="utf-8-sig") as f:
                 self.assertEqual(list(csv.DictReader(f, delimiter=";"))[-1]["ean"], "")
             self.assertEqual(len((dest / "candidati.csv").read_text().splitlines()), 1)
+
+    def test_split_sku_keeps_the_following_report_rows_aligned(self):
+        item = dict(dataset="test", external_id="123", name="Due varianti", store="Coop", unit_inferred=True,
+                    source="https://example.org/prodotto", barcode=None)
+        other = dict(item, name="Altro", external_id="456")
+        original = [json.dumps(item), json.dumps(other)]
+        rows = [dict(input_index=0, observation=dict(item, name="A"),
+                     assortment=dict(original=item["name"], values={})),
+                dict(input_index=0, observation=dict(item, name="B", barcode="12345670"),
+                     assortment=dict(original=item["name"], values={"kcal": 123})),
+                dict(input_index=1, observation=other)]
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory, "preview.jsonl")
+            path.write_text("".join(json.dumps(x) + "\n" for x in rows + [{"rows": 3}]))
+            items = [x for x, _ in paired(original, path)]
+            self.assertEqual([x["name"] for x in items], ["A", "B", "Altro"])
+            self.assertIsNone(items[0]["barcode"])
+            self.assertFalse(items[1]["unit_inferred"])
+            self.assertEqual((items[1]["barcode"], items[1]["kcal"]), ("12345670", 123))
+            with self.assertRaises(ValueError):
+                list(paired([json.dumps(dict(item, name="Diverso")), original[1]], path))
+            with self.assertRaises(ValueError):
+                list(paired(original[:1], path))
 
     def test_tigros_reads_local_label_as_one_panel_and_preserves_limits(self):
         label = dict(
