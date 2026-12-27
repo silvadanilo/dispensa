@@ -763,13 +763,22 @@ defmodule Dispensa.SourcesTest do
           "filetti di tonno",
           "latte vaccino",
           "mozzarella di bufala",
-          "parmigiano reggiano"
+          "parmigiano reggiano",
+          "uova senza guscio",
+          "latte intero senza lattosio",
+          "pollo non surgelato"
         ] do
       assert Vegan.culprit(["ceci", name]) == name
     end
 
     plant =
-      ["uova di lino", "senza uova", "sostituto dell'uovo", "Sostituzione delle uova"] ++
+      [
+        "uova di lino",
+        "senza uova",
+        "gnocchi senza latte e uova",
+        "sostituto dell'uovo",
+        "Sostituzione delle uova"
+      ] ++
         ["miele vegano", "miele di tarassaco", "miele o sciroppo d’agave", "tonno di ceci"] ++
         [
           "salsiccia vegetale",

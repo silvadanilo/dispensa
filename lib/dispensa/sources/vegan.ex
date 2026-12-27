@@ -12,7 +12,9 @@ defmodule Dispensa.Sources.Vegan do
   @dairy ~r/\b(?:latte\s+vaccino|latte\s+di\s+(?:mucca|capra|pecora|bufala)|latte\s+(?:intero|parzialmente\s+scremato)|burro\s+chiarificato|ghee|mozzarella\s+di\s+bufala|(?:ricotta|formaggio|yogurt)\s+di\s+(?:mucca|capra|pecora|bufala)|parmigiano\s+reggiano|grana\s+padano|pecorino\s+romano)\b/iu
 
   # Said of the food on the same line, it is not the animal one.
-  @plant ~r/\b(?:veg|vegan\w*|vegetal[ei]|senza|sostitu\w*|aquafaba|finto|finta|fake|non)\b|\bplant/iu
+  @plant ~r/\b(?:veg|vegan\w*|vegetal[ei]|sostitu\w*|aquafaba|finto|finta|fake)\b|\bplant/iu
+  # «Senza uova» names what is not there; «uova senza guscio» are eggs.
+  @without ~r/\b(?:senza|non)\s+(?:\p{L}+\s+(?:e|o|né)\s+)?\p{L}+/iu
   @other_eggs ~r/uov[ao]\s+di\s+(?:lino|chia|cioccolat\w*|pasqua)|(?:sapore|gusto|tipo)\s+(?:di\s+)?uov/iu
   @other_honey ~r/miele\s+(?:di\s+)?(?:tarassaco|mel[ae]|fichi|datter\w*|agave|soffione)|(?:sciroppo|agave|malto)/iu
   # «tonno di ceci», «carne di soia», «salsiccia di seitan».
@@ -22,6 +24,8 @@ defmodule Dispensa.Sources.Vegan do
   def culprit(names), do: Enum.find(names, &animal?/1)
 
   defp animal?(name) do
+    name = String.replace(name, @without, " ")
+
     not (name =~ @plant) and
       ((name =~ @eggs and not (name =~ @other_eggs)) or
          (name =~ @honey and not (name =~ @other_honey)) or
