@@ -178,7 +178,21 @@ defmodule Dispensa.MenuForms do
          Enum.all?(~w(kcal protein carbs fat), &(f[&1] == 0)))
   end
 
-  def classify(f), do: FoodIdentity.roles(f) || other_forms(f)
+  def classify(f) do
+    # Only shared products going through the menu checks can inherit a
+    # cooking role. A nutrition lookup alone never makes raw leaves ready.
+    FoodIdentity.roles(f) || produce_roles(f) || other_forms(f)
+  end
+
+  defp produce_roles(%{"manual_only" => true}), do: nil
+  defp produce_roles(%{"ingredients" => ""}), do: nil
+
+  defp produce_roles(f) do
+    case FoodIdentity.Simple.identity(f) do
+      :peppers -> [fresh_vegetable: "peperoni"]
+      key -> FoodIdentity.Table.roles(key)
+    end
+  end
 
   defp other_forms(f) do
     n = f["name"] |> String.downcase() |> String.replace(~r/[_’'–-]/u, " ") |> String.trim()

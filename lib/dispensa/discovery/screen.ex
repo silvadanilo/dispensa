@@ -306,7 +306,7 @@ defmodule Dispensa.Discovery.Screen do
          do: "label",
          else: if(unlisted?(f), do: f["evidence"], else: "ingredients")
 
-    admit(f, evidence, reference)
+    admit(GenericNutrition.for_recipes(f), evidence, reference)
   end
 
   @doc """
@@ -352,7 +352,8 @@ defmodule Dispensa.Discovery.Screen do
         :review
 
       evidence != "spesaveg" and verdict != "compatible" and f["vegan_label"] != true and
-          f["analysed"] != true ->
+        f["analysed"] != true and
+          not (evidence == "ingredients" and Dispensa.FoodIdentity.Simple.single_ingredient?(f)) ->
         :review
 
       true ->
@@ -373,7 +374,18 @@ defmodule Dispensa.Discovery.Screen do
 
     Enum.all?([p, c, fat], &(is_number(&1) and &1 >= 0 and &1 <= 100)) and
       is_number(k) and k > 0 and k <= 950 and p + c + fat <= 102 and
-      abs(k - (4 * p + 4 * c + 9 * fat)) <= max(40, k * 0.25)
+      coherent_energy?(f, k, 4 * p + 4 * c + 9 * fat)
+  end
+
+  # Some generic foods (e.g. bran) get significant energy from fibre.
+  # Only use this correction with a numeric fibre value on a sourced estimate.
+  defp coherent_energy?(f, kcal, macros) do
+    tolerance = max(40, kcal * 0.25)
+
+    abs(kcal - macros) <= tolerance or
+      (is_list(f["generic_nutrition_fields"]) and is_number(f["fiber"]) and
+         f["fiber"] >= 0 and f["fiber"] <= 100 and
+         abs(kcal - macros - 2 * f["fiber"]) <= tolerance)
   end
 
   # Keep the original id for voting, recipes, diary and stock.

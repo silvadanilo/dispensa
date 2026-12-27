@@ -104,7 +104,7 @@ defmodule Dispensa.Catalog do
 
     for path <- paths,
         raw <- Jason.decode!(File.read!(path)),
-        f = raw |> Dispensa.MenuForms.apply_to() |> with_storage(storage),
+        f = raw |> with_storage(storage) |> Dispensa.MenuForms.apply_to(),
         into: %{} do
       if Path.basename(path) == "catalog.json" do
         {f["id"], f}

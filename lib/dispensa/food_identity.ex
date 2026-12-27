@@ -9,7 +9,7 @@ defmodule Dispensa.FoodIdentity do
   A recognised name never certifies the label or permits a cold preparation.
   """
 
-  alias Dispensa.FoodIdentity.Simple
+  alias Dispensa.FoodIdentity.{Simple, Table}
 
   @forms %{
     tofu: [tofu: "tofu"],
@@ -30,7 +30,22 @@ defmodule Dispensa.FoodIdentity do
   }
 
   @protein ~r/\b(?:tofu|tempeh|seitan|hamburger|burger)\b/iu
-  @simple ~r/\b(?:finocch[io]|rosmarino|zucchero|saccarosio|olio|limon[ei])\b/iu
+  @simple_words for {_, profile} <- Table.profiles(),
+                    profile.form == "fruit",
+                    name <- profile.names,
+                    do: Regex.escape(hd(String.split(name)))
+  @simple Regex.compile!(
+            "\\b(?:" <>
+              Enum.join(
+                Enum.uniq(
+                  ~w(finocchio finocchi rosmarino zucchero saccarosio olio limone limoni) ++
+                    @simple_words
+                ),
+                "|"
+              ) <>
+              ")\\b",
+            "iu"
+          )
   @pack ~r/[, -]*\(?(?:\d+\s*[x×]\s*)?\d+(?:[.,]\d+)?\s*(?:kg|gr?|ml|cl|l)\)?$/u
   @soy ~r/\b(?:so[yi]a|soy|soybeans?|soja|tofu)\b/u
   @flavoured ~r/\b(?:cacao|cioccolat\w*|vaniglia|dolce|caffe|pomodor\w*|basil\w*|erbe|olive|curry|peperon\w*|marinat\w*)\b/u
@@ -65,8 +80,18 @@ defmodule Dispensa.FoodIdentity do
 
       name =~ @simple ->
         case Simple.identity(food) do
-          :lemon -> if food["weight_basis"] == "juice", do: [lemon: "succo di limone fresco"]
-          key -> @forms[key]
+          :lemon ->
+            if food["weight_basis"] == "juice", do: [lemon: "succo di limone fresco"]
+
+          # Nutritional enrichment does not lift a previous manual restriction.
+          key when is_binary(key) ->
+            if Table.form(key) == "fruit" and food["manual_only"] != true and
+                 food["ingredients"] not in [nil, ""] do
+              Table.roles(key)
+            end
+
+          key ->
+            @forms[key]
         end
 
       true ->
