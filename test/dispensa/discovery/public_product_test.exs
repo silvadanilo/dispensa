@@ -435,6 +435,48 @@ defmodule Dispensa.Discovery.PublicProductTest do
     })
   end
 
+  test "the sales description distinguishes an extruded snack from a spread" do
+    row =
+      sample(%{
+        "name" => "Snack peanut butter",
+        "sales_name" => "Cornetti di mais con crema di arachidi - prodotto estruso",
+        "ingredients" => "Farina di mais 60%, burro di arachidi 30%, olio di girasole, sale",
+        "kcal" => 495,
+        "fat" => 25,
+        "protein" => 15,
+        "carbs" => 52
+      })
+
+    assert %{stage: :classified, food: %{"roles" => [["chips", _]]}} = PublicProduct.assess(row)
+  end
+
+  test "retail defaults preserve unknown nutrition and local identities" do
+    row =
+      Map.merge(sugar(), %{
+        "barcode" => nil,
+        "external_id" => "ABC",
+        "dataset" => "fresh",
+        "store" => "Amazon Fresh",
+        "nutrition_issue" => "missing_table",
+        "unit_inferred" => true,
+        "kcal" => nil,
+        "protein" => nil,
+        "carbs" => nil,
+        "fat" => nil,
+        "storage" => "frozen",
+        "storage_estimated" => true
+      })
+
+    fresh = PublicProduct.assess(row)
+    other = PublicProduct.assess(%{row | "dataset" => "eurospin", "store" => "Eurospin"})
+    assert fresh.food["id"] != other.food["id"]
+    assert :nutrition in fresh.reasons
+    assert fresh.observation["unit_inferred"]
+    assert fresh.observation["storage"] == "frozen"
+    assert fresh.observation["storage_estimated"]
+    assert is_nil(fresh.food["protein"])
+  end
+
   test "a supplier's sales description resolves an opaque title without changing it" do
     row =
       Map.merge(sugar(), %{

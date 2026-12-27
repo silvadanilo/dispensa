@@ -278,6 +278,35 @@ I valori derivano dai prodotti e dalle quantità selezionate. I tempi sono indic
 
 ## Archivio Open Food Facts
 
+### Importazione locale dai cinque supermercati, 27 dicembre 2026
+
+[retail_sources.py](scripts/retail_sources.py) legge cinque fonti locali senza modificare gli originali. Le basi SQLite sono aperte in sola lettura. I percorsi predefiniti sono relativi alla home e ogni opzione accetta un percorso alternativo.
+
+| Fonte | Opzione | Percorso |
+|---|---|---|
+| Tigros | `--tigros` | `~/Downloads/dispensa/tigros-raw/archivio.sqlite` |
+| Esselunga | `--esselunga` | `~/sviluppo/private/esselunga/esselunga-product-intelligence/data/database/catalog.sqlite` |
+| Carrefour | `--carrefour` | `~/Downloads/dispensa/carrefour-raw/raw.sqlite` |
+| Eurospin | `--eurospin` | `~/sviluppo/private/dispensa/tmp/supermercati/eurospin-principale.csv` |
+| Amazon Fresh | `--fresh` | `~/sviluppo/private/dispensa/tmp/supermercati/fresh-principale.csv` |
+
+Per leggere solo alcune fonti aggiungi per esempio `--only eurospin --only fresh` al primo comando Python. Il confronto tra insegne richiede una lettura congiunta. Per ogni esecuzione usa una nuova directory.
+
+```sh
+dir=$(mktemp -d)
+python3 -B scripts/retail_sources.py "$dir/fonti.jsonl"
+MIX_ENV=test mix compile
+MIX_ENV=test mix run --no-compile --no-start scripts/preview_catalog.exs --details < "$dir/fonti.jsonl" > "$dir/anteprima.jsonl"
+python3 -B scripts/report_retail.py "$dir/fonti.jsonl" "$dir/anteprima.jsonl" "$dir/rapporti"
+python3 -B -m unittest discover -s scripts -p 'test_retail*.py'
+```
+
+La procedura prepara il lotto da importare, senza scrivere nel catalogo condiviso o nelle cucine. Conserva i riferimenti delle fonti, la denominazione commerciale se disponibile, le offerte datate e la conservazione a confezione chiusa quando identificabile. Il prezzo può mancare. Per Eurospin e Amazon Fresh una tabella di soli valori senza intestazione usa 100 g come base presunta. Le porzioni e i valori per 100 ml restano distinti. Senza tabella l’unità predefinita è g e i macro restano sconosciuti. I grammi non vengono convertiti in millilitri.
+
+- `esiti.csv` contiene tutte le osservazioni con motivi di revisione. Un EAN non valido richiede verifica. Gli identificativi interni e gli ASIN rimangono separati per fonte. Le nuove identità ripetute tra fonti restano da riconciliare.
+- `candidati.csv` distingue prodotti con GTIN nuovo e schede con il solo riferimento del venditore. Per provare i pasti aggiungi `--trials` dopo `--details`. Solo `passed` indica una prova riuscita. Le schede prive di GTIN vengono provate singolarmente.
+- `associazioni.csv` propone una riga per prodotto e insegna mancante, solo con un GTIN che identifica una singola scheda esistente. I conflitti animali richiedono verifica. Nessuna associazione implica disponibilità locale.
+
 ### Riesame completo del Parquet italiano, 27 dicembre 2026
 
 Il [lotto italiano](priv/products/off_italia.json) aggiunge 5.959 GTIN al catalogo condiviso del ramo, da 21.070 a 27.029 prodotti. La fonte sono i [contributori di Open Food Facts](https://world.openfoodfacts.org/data), licenza [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Il Parquet locale usato il 26–27 dicembre restituisce 267.792 codici italiani attivi, con 98 codici in più e 6 in meno rispetto al CSV del 22 dicembre. L'estrazione sceglie l'ultima revisione italiana attiva di ciascun codice. Non dipende dai giudizi del vecchio CSV.

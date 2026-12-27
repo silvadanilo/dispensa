@@ -5,7 +5,8 @@ defmodule Dispensa.Discovery.Observation do
   """
   @fields ~w(dataset external_id source barcode brand name sales_name category menus description
              image_url first_seen last_seen origins caliber allergens traces quantity
-             unit_of_measure variable_weight nutrition_basis nutrition_source)
+             unit_of_measure variable_weight nutrition_basis nutrition_source unit_inferred
+             storage storage_source storage_estimated storage_text)
   @context ~w(store geographic_context collection_date observed_at currency price_unit
               price_basis promotion out_of_stock checked_at)
   @amounts ~w(price previous_price unit_price list_price list_unit_price)

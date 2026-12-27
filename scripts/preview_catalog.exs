@@ -10,7 +10,12 @@ defmodule PreviewCatalog do
     Application.put_env(:dispensa, Menu, [])
     Bands.start()
     base = Kitchen.catalog("catalog")
-    known = MapSet.new(for {_, f} <- base, f["barcode"], do: key(f["barcode"]))
+
+    known =
+      for {id, f} <- base, f["barcode"], reduce: %{} do
+        acc -> Map.update(acc, key(f["barcode"]), [id], &[id | &1])
+      end
+
     sources = MapSet.new(for {_, f} <- base, f["source"], do: f["source"])
 
     rows =
@@ -28,8 +33,8 @@ defmodule PreviewCatalog do
         identity =
           cond do
             is_nil(ref) -> :missing_or_invalid
+            Map.has_key?(known, ref) -> :known
             ids[ref] > 1 -> :duplicate
-            ref in known -> :known
             is_nil(decision.food["barcode"]) and decision.food["source"] in sources -> :known
             is_nil(decision.food["barcode"]) -> :source_only
             true -> :new
@@ -49,7 +54,9 @@ defmodule PreviewCatalog do
     recipes = Kitchen.catalog("recipes")
 
     kitchen =
-      Kitchens.planned(Kitchen.initial(), %{"stores" => [], "favour" => []}, ~D[2027-01-11])
+      if opts[:trials] do
+        Kitchens.planned(Kitchen.initial(), %{"stores" => [], "favour" => []}, ~D[2027-01-11])
+      end
 
     results =
       Enum.map(candidates, fn %{row: row, identity: identity, decision: d} ->
@@ -78,6 +85,12 @@ defmodule PreviewCatalog do
 
         report = %{
           external_id: row["external_id"],
+          catalog_ids: Map.get(known, key(f["barcode"]), []),
+          existing_stores:
+            Map.get(known, key(f["barcode"]), [])
+            |> Enum.flat_map(&Dispensa.Stores.outlets(Map.fetch!(base, &1)))
+            |> Enum.uniq(),
+          storage: row["storage"] || "unknown",
           observation: d.observation,
           name: f["name"],
           status: status,

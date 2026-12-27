@@ -1,0 +1,193 @@
+"""Normalize local retailer snapshots for scripts/preview_catalog.exs, read only."""
+import argparse
+from collections import Counter, defaultdict
+from contextlib import closing
+import csv
+import json
+from pathlib import Path
+import re
+import sqlite3
+import sys
+from urllib.parse import urlsplit
+
+from off_retail import tigros, carrefour, clean
+from retail_table import nutrition, record, source_url, UNITS
+
+SOURCES = {
+    "tigros": ("Tigros", "Downloads/dispensa/tigros-raw/archivio.sqlite", "www.tigros.it"),
+    "esselunga": ("Esselunga", "sviluppo/private/esselunga/esselunga-product-intelligence/data/database/catalog.sqlite", "spesaonline.esselunga.it"),
+    "carrefour": ("Carrefour", "Downloads/dispensa/carrefour-raw/raw.sqlite", "www.carrefour.it"),
+    "eurospin": ("Eurospin", "sviluppo/private/dispensa/tmp/supermercati/eurospin-principale.csv", "www.eurospin.com"),
+    "fresh": ("Amazon Fresh", "sviluppo/private/dispensa/tmp/supermercati/fresh-principale.csv", "www.amazon.it"),
+}
+
+
+def storage(text):
+    unopened = re.split(r"\b(?:dopo (?:l.apertura|aver aperto)|una volta apert\w*|a confezione aperta|"
+                        r"apert[oa] (?:il|la)|dopo lo scongelamento|una volta scongelat\w*)\b",
+                        text or "", maxsplit=1, flags=re.I)[0].lower()
+    signals = {
+        "pantry": r"luogo fresco (?:ed? )?asciutto|temperatura ambiente",
+        "frozen": r"conservare (?:nel|in) congelatore|surgelat[oaie]\b|[-−]\s*18\s*°",
+        "fridge": r"conservare (?:nel|in) frigorifero|conservare in frigo\b|conservare tra [0-4]\s*°?c? e [4-8]\s*°",
+    }
+    hits = [k for k, pattern in signals.items() if re.search(pattern, unopened)]
+    return hits[0] if len(hits) == 1 else "unknown"
+
+
+def package(text):
+    m = re.fullmatch(r"(?:(\d+)\s*[x×]\s*)?(\d+(?:[,.]\d+)?)\s*(g|kg|ml|cl|l)",
+                     (text or "").strip().lower())
+    if not m:
+        return None, None
+    unit, factor = UNITS[m[3]]
+    return unit, int(m[1] or 1) * float(m[2].replace(",", ".")) * factor or None
+
+
+def title_weight(name):
+    # A single trailing quantity or a complete multipack, never a price per kg.
+    match = re.search(r"(?:^|\s)((?:\d+\s*[x×]\s*)?\d+(?:[,.]\d+)?\s*(?:kg|g|ml|cl|l))\s*$",
+                      name or "", re.I)
+    return match[1] if match else None
+
+
+def table_fields(table, weight):
+    sold, size = package(weight)
+    # Some exports have only pairs of nutrient and value, no heading.
+    assumed = bool(table and all(isinstance(r, list) and len(r) == 2 for r in table)
+                   and re.fullmatch(r"(?:energia|valore energetico)(?:\s*\(k(?:j|cal)\))?",
+                                    str(table[0][0]).strip(), re.I)
+                   and not re.search(r"porzion|dose|preparat|sgocciolat|\b100\s*(?:g|ml)\b",
+                                     " ".join(str(r[0]) for r in table), re.I))
+    if assumed:
+        table = [["", "100 g"], *table]
+    data, unit, issue = nutrition(table, None if assumed else sold)
+    if assumed or not unit:
+        data.update(unit_inferred=True, estimated=True,
+                    nutrition_note="Base di 100 g presunta." if assumed else "Unità predefinita g. Tabella da verificare.")
+    data.update(unit=unit or "g", nutrition_issue=issue,
+                pack=size if sold == (unit or "g") and issue in (None, "missing_table", "missing_macros") else None)
+    return data
+
+
+def csv_rows(path, key):
+    with path.open(encoding="utf-8-sig", newline="") as src:
+        for r in csv.DictReader(src):
+            if r["negozio"] != key:
+                raise ValueError(f"Fonte CSV diversa da {key}")
+            table = json.loads(r["tabella"] or "[]")
+            price = re.fullmatch(r"(\d+(?:[.,]\d+)?)\s*€", r["prezzo"].strip())
+            yield dict(external_id=r["codice"], source=r["url"], barcode=r["ean"].strip() or None,
+                       name=r["nome"], brand=r["marca"], ingredients=r["ingredienti"],
+                       allergens=r["allergeni"], description=r["descrizione"],
+                       category=" / ".join(json.loads(r["categorie"] or "[]")),
+                       quantity=r["peso"], last_seen=r["rilevato"],
+                       offers=[dict(price=price[1].replace(",", "."), currency="EUR",
+                                    geographic_context=r["zona"], observed_at=r["rilevato"],
+                                    promotion=r["offerta"])] if price else [],
+                       **table_fields(table, r["peso"]))
+
+
+def esselunga(db):
+    menus = defaultdict(list)
+    for ref, menu in db.execute("SELECT product_id, menu FROM product_menus ORDER BY product_id, menu"):
+        menus[ref].append(menu)
+    prices = defaultdict(list)
+    for price in db.execute("""SELECT product_id, price, previous_price, unit_price, promotion,
+            currency, collection_date, geographic_context, list_price, list_unit_price, price_unit
+            FROM prices ORDER BY product_id, collection_date, id"""):
+        prices[price["product_id"]].append({k: price[k] for k in price.keys() if k != "product_id"})
+    for r in db.execute("""SELECT p.*, d.checked_at, d.out_of_stock FROM products p
+            LEFT JOIN product_details d USING(product_id) ORDER BY p.product_id"""):
+        ref = r["product_id"]
+        info = dict(line.split(" — ", 1) for line in (r["description"] or "").splitlines() if " — " in line)
+        item = record(r, menus[ref])
+        if not item["unit"] and item["nutrition_issue"] == "missing_table":
+            item.update(table_fields([], None))
+        offers = prices[ref]
+        if r["out_of_stock"] is not None:
+            offers.append(dict(checked_at=r["checked_at"], out_of_stock=bool(r["out_of_stock"])))
+        yield dict(item, sales_name=info.get("Denominazione di Vendita"),
+                   storage_text=info.get("Conservazione", ""), offers=offers,
+                   **{k: r[k] for k in ("first_seen", "last_seen", "variable_weight", "quantity", "unit_of_measure")})
+
+
+def cards(db, key):
+    tig = key == "tigros"
+    sql = ("SELECT url, prodotto_json, letto_utc, NULL FROM schede WHERE errore IS NULL AND prodotto_json IS NOT NULL"
+           if tig else "SELECT url, scheda, acquisita_utc, codice FROM schede WHERE stato='ok' AND scheda IS NOT NULL")
+    for url, payload, date, code in db.execute(sql + " ORDER BY url"):
+        r = json.loads(payload)
+        if tig:
+            fields = (r.get("metaData") or {}).get("product_description") or {}
+            tables, ingredients, allergens, instructions = tigros(r)
+            weight = fields.get("description_3_tigros")
+            item = dict(external_id=str(r["productId"]), barcode=r.get("barcode"), name=r.get("name"),
+                        sales_name=clean(fields.get("sale_description")), brand=r.get("shortDescr"),
+                        category=" / ".join(b["name"] for b in r.get("breadCrumbs") or [] if b.get("name")))
+            if urlsplit(url).path != r.get("itemUrl"):
+                raise ValueError("URL Tigros incoerente")
+        else:
+            tables, ingredients, allergens, instructions = carrefour(r)
+            weight = title_weight(r.get("nome"))
+            if r.get("ean") and r["ean"] != str(code):
+                raise ValueError("EAN Carrefour incoerente")
+            item = dict(external_id=str(code), barcode=r.get("ean"), name=r.get("nome"),
+                        sales_name=r.get("denominazione"), brand=r.get("marca"),
+                        category=" / ".join(r.get("categorie") or []))
+            if any(s.get("parziale") and "ingredient" in s["titolo"].lower() for s in r["sezioni"]):
+                item["ingredients_checked"] = False
+        data = table_fields(tables[0] if len(tables) == 1 else [], weight)
+        if len(tables) > 1:
+            data["nutrition_issue"] = "ambiguous"
+        yield dict(item, source=url, ingredients=ingredients, allergens=allergens, quantity=weight,
+                   last_seen=date, storage_text=instructions, **data)
+
+
+def read(path, key):
+    if key in ("fresh", "eurospin"):
+        yield from csv_rows(path, key)
+        return
+    with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)) as db:
+        db.row_factory = sqlite3.Row
+        db.execute("PRAGMA query_only=ON")
+        db.execute("BEGIN")
+        yield from (esselunga(db) if key == "esselunga" else cards(db, key))
+
+
+def rows(path, key):
+    store, _, host = SOURCES[key]
+    for item in read(path, key):
+        link = source_url(item["source"])
+        if link and (urlsplit(link).netloc != host or not link.startswith("https://")):
+            raise ValueError(f"URL non valido per {store}, riferimento {item['external_id']}")
+        item.update(dataset=key, store=store, source=link, nutrition_source=link,
+                    storage=storage(item.get("storage_text")))
+        if item.get("unit") and not item.get("nutrition_issue") and not item.get("unit_inferred"):
+            item["nutrition_basis"] = "100" + item["unit"]
+        if item["storage"] != "unknown" and link:
+            item.update(storage_source=link, storage_estimated=False)
+        elif not item.get("storage_text") and re.search(
+                r"\bsurgelat[oaie]\b", " ".join(item.get(k) or "" for k in ("category", "sales_name", "name")), re.I):
+            item.update(storage="frozen", storage_source="retail_category_or_name", storage_estimated=True)
+        yield item
+
+
+def main():
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("output", type=Path)
+    cli.add_argument("--only", choices=SOURCES, action="append")
+    for key, (_, path, _) in SOURCES.items():
+        cli.add_argument("--" + key, type=Path, default=Path.home() / path)
+    args = cli.parse_args()
+    with args.output.open("x", encoding="utf-8") as out:
+        for key in dict.fromkeys(args.only or SOURCES):
+            counts = Counter()
+            for item in rows(getattr(args, key).expanduser(), key):
+                counts[item["nutrition_issue"] or "parsed"] += 1
+                print(json.dumps(item, ensure_ascii=False, allow_nan=False), file=out)
+            print(key, sum(counts.values()), dict(counts), file=sys.stderr)
+
+
+if __name__ == "__main__":
+    main()

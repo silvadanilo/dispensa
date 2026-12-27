@@ -309,6 +309,10 @@ defmodule Dispensa.Culinary.Label do
     e = f["kcal"]
 
     cond do
+      (f["sales_name"] || "") =~ ~r/\b(?:snack|cornetti|prodotto) (?:di mais|estrus[oi])\b/iu and
+        t =~ ~r/^(?:farina di )?mais\b/u and t =~ ~r/\bsale\b/u and e >= 300 ->
+        [chips: "snack di mais"]
+
       n =~ ~r/^oliv[ae] (?:taggiasc(?:a|he) )?denocciolat[ae]\b/u and
         t =~ ~r/^oliv[ae]\b/u and t =~ ~r/\bacqua\b/u and t =~ ~r/\bsale\b/u and
           not (n =~ ~r/crema|pat[eèé]|battuto|trito/u) ->
