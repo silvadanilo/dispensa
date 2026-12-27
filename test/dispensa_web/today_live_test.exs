@@ -63,6 +63,10 @@ defmodule DispensaWeb.TodayLiveTest do
   } do
     ready(scope, fn body ->
       recipes = Kitchen.catalog("recipes")
+      # On weekdays the fixture allows only 15 minutes, filtering out the
+      # alternative whose warning this test needs to display.
+      key = Kitchen.key({Date.day_of_week(today) - 1, "lunch"})
+      body = put_in(body, ["weeks", Kitchen.week_id(today), "modes", key], "30")
       Kitchen.put_meal(body, today, "lunch", %{"id" => "riso-spinaci"}, recipes)
     end)
 
