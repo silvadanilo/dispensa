@@ -5,7 +5,7 @@ defmodule Dispensa.Sources.Record do
   text, image or amount is kept; instructions are only looked at to know whether
   something is blended.
   """
-  alias Dispensa.Sources.{Mapping, Page}
+  alias Dispensa.Sources.{Mapping, Page, Vegan}
 
   @kinds [
     {"crema dolce", ~r/mousse|pudding|budino|custard|crema\s+(?:al|di)\s+(?:cacao|cioccolato)/iu},
@@ -64,6 +64,10 @@ defmodule Dispensa.Sources.Record do
       "revision" => hash(Enum.join([title | lines], "\n"))
     }
 
+    # «Latte (vaccino)»: the note says it, and it is not kept in the name.
+    animal = lines |> Enum.map(&noted/1) |> Vegan.culprit()
+    facts = if animal, do: Map.put(facts, "animal", String.slice(animal, 0, 90)), else: facts
+
     # A page with several recipes, whose foods are all joined.
     if recipe["several"] == true, do: Map.put(facts, "several", true), else: facts
   end
@@ -74,6 +78,12 @@ defmodule Dispensa.Sources.Record do
 
   # Words of the amount that stay before the name once the figures are gone.
   @before ~r/\A(?:(?:q\.?\s?b\.?|o\s+di|a\s+testa\s+di|abbondante\s+di|abbondanti\s+di|ras[oi]\s+di|da\s+minestra\s+di|qualche)(?!\p{L})\s*)+/iu
+
+  # A food with its notes in brackets, before the first comma that is not in one.
+  defp noted(line) do
+    [head | _] = Regex.split(~r/,(?![^()]*\))/u, line)
+    head |> String.replace(~r/[()]/u, " ") |> String.replace(~r/\s+/u, " ") |> String.trim()
+  end
 
   # The food of a line: no amounts, no notes in brackets or after a comma.
   defp name(line) do

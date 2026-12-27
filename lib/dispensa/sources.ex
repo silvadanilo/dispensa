@@ -138,7 +138,7 @@ defmodule Dispensa.Sources do
       record == nil or roundup?(record["title"], source) ->
         :dropped
 
-      line = Vegan.culprit(facts["names"]) ->
+      line = facts["animal"] || Vegan.culprit(facts["names"]) ->
         {:not_vegan, line}
 
       true ->

@@ -901,6 +901,25 @@ defmodule Dispensa.SourcesTest do
     assert Vegan.culprit(["miele"]) == "miele"
   end
 
+  test "a note in brackets that says an animal food is not lost" do
+    italian = Map.merge(@source, %{"site" => "Demo", "language" => "it"})
+
+    read = fn milk ->
+      lines = ["200 g ceci", "pomodori", "100 ml di " <> milk]
+
+      Record.facts(
+        recipe(%{"name" => "Ceci", "recipeIngredient" => lines}),
+        "https://www.demo.test/a/"
+      )
+    end
+
+    assert Sources.entry(read.("latte (vaccino)"), italian) ==
+             {:not_vegan, "100 ml di latte vaccino"}
+
+    assert {:ok, _} = Sources.entry(read.("latte (vegetale)"), italian)
+    assert {:ok, _} = Sources.entry(read.("latte (per me di soia)"), italian)
+  end
+
   test "an older list is kept for the sites not read this time" do
     new = [%{"id" => "b", "url" => "u2", "site" => "Letto"}]
 
