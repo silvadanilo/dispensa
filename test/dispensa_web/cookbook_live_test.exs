@@ -53,6 +53,39 @@ defmodule DispensaWeb.CookbookLiveTest do
     assert has_element?(view, "#ricette-0 button", "Porridge alla banana")
   end
 
+  test "all the recipes can be browsed, by kind of dish", c do
+    view = page(c)
+    refute has_element?(view, "button.recipe", "Cous cous ricco")
+    view |> element("button[phx-value-name=tutte]") |> render_click()
+    assert has_element?(view, "#ricette-all h2", "Tutte le ricette (")
+    assert has_element?(view, "button.recipe", "Cous cous ricco")
+    assert has_element?(view, "#ricette-all button", "Hai già tutto")
+    assert has_element?(view, "#ricette-all button", "Mancano 4 cose")
+    assert has_element?(view, "#ricette-all button", "Manca: carote")
+
+    partial = element(view, "button.recipe[phx-value-id=parziale]")
+    assert render(partial) =~ "Alcuni ingredienti sono da vedere sul sito"
+    refute render(partial) =~ "Hai già tutto"
+
+    view |> element("button.chip[phx-value-name=salsa]", "Salse (1)") |> render_click()
+    assert has_element?(view, "button.chip[phx-value-name=salsa][aria-pressed=true]")
+    assert has_element?(view, "#ricette-all h2", "(1)")
+    assert open(view, "salsa") =~ "non so proporre dosi"
+    assert has_element?(view, "#ricetta a[href='https://ricette.example/salsa']")
+
+    view |> element("button.chip[phx-value-name=salsa]") |> render_click()
+    assert has_element?(view, "button.recipe", "Tofu Stir-Fry")
+    view |> element("button.chip[phx-click=italian]", "Solo italiane") |> render_click()
+    refute has_element?(view, "button.recipe", "Tofu Stir-Fry")
+
+    view |> element("button[phx-value-name=colazione]") |> render_click()
+    refute has_element?(view, "button.chip[phx-click=course]")
+    render_click(view, "course", %{"name" => "boh"})
+    render_click(view, "view", %{"name" => "boh"})
+    render_click(view, "more", %{"section" => "all"})
+    assert has_element?(view, "button.recipe", "Porridge alla banana")
+  end
+
   test "the requested group is ready at mount and follows URL changes", c do
     view = page(c, "?pasto=colazione")
     assert has_element?(view, "button.recipe", "Porridge alla banana")

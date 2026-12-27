@@ -3,7 +3,7 @@ defmodule Dispensa.SourcesTest do
   use ExUnit.Case, async: true
 
   alias Dispensa.{Corpus, Kitchen, Sources}
-  alias Dispensa.Sources.{Importer, Mapping, Page, Record, Robots}
+  alias Dispensa.Sources.{Course, Importer, Mapping, Page, Record, Robots, Vegan}
 
   @source %{"id" => "demo", "url" => "https://www.demo.test/", "status" => "allowed"}
 
@@ -124,7 +124,7 @@ defmodule Dispensa.SourcesTest do
           {"chickpea tofu", :unknown},
           {"1 cup soy yogurt", "soia fermentata bianca"},
           {"1 cup vegan yogurt", "generico:yogurt vegetale"},
-          {"coconut yogurt", :unknown},
+          {"coconut yogurt", "yogurt di cocco"},
           {"cacao nibs", :unknown},
           {"1/2 cup peanuts", "frutta secca"},
           {"panna di soia da cucina", "panna vegetale"},
@@ -176,6 +176,45 @@ defmodule Dispensa.SourcesTest do
           {"1 tbsp dijon mustard", :ignore}
         ] do
       assert {line, Mapping.line(line)} == {line, form}
+    end
+  end
+
+  test "foods only a recipe asks for are read by their names" do
+    for {line, form} <- [
+          {"2 fogli di alga nori", "alga nori"},
+          {"8 fogli di pasta fillo", "pasta fillo"},
+          {"6 sheets phyllo pastry", "pasta fillo"},
+          {"12 sheets rice paper", "carta di riso"},
+          {"fogli di carta di riso", "carta di riso"},
+          {"300 g topinambur", "topinambur"},
+          {"10 fiori di zucca", "fiori di zucca"},
+          {"young green jackfruit", "jackfruit"},
+          {"agretti o barba di frate", "agretti"},
+          {"2 tbsp green curry paste", :ignore}
+        ] do
+      assert {line, Mapping.line(line)} == {line, form}
+    end
+  end
+
+  test "a product is the form its name says, where the family is broader" do
+    foods = Kitchen.catalog("catalog")
+
+    for {id, form} <- [
+          {"off-5708776000945", "sciroppo d’acero"},
+          {"off-8003170055179", "soia fermentata bianca"},
+          {"off-4056489466581", "soia fermentata bianca"},
+          {"off-4335619113480", "carta di riso"},
+          {"off-8000005037706", "panna da montare"},
+          {"orasi-crema-da-cucina", "panna vegetale"},
+          {"tg-valsoia-yosoi-bianco-cremoso", "soia fermentata bianca"}
+        ] do
+      assert {id, Corpus.form(foods[id])} == {id, form}
+    end
+
+    # A date in a cake or filled with something else is not a date to cook with.
+    for name <- ["Dolce ai datteri e noci", "Datteri farciti con anacardi"] do
+      food = %{"id" => "x", "name" => name, "roles" => [["dried_fruit", "frutta essiccata"]]}
+      refute Corpus.form(food) == "datteri"
     end
   end
 
@@ -286,7 +325,7 @@ defmodule Dispensa.SourcesTest do
           {"1 can full-fat coconut milk", "latte di cocco"},
           {"coconut milk beverage", :unknown},
           {"coconut milk or any plant milk", :unknown},
-          {"coconut milk yogurt", :unknown},
+          {"coconut milk yogurt", "yogurt di cocco"},
           {"1 can coconut cream", "crema di cocco"},
           {"coconut whipped cream", :unknown},
           {"coconut sugar", :ignore},
@@ -309,11 +348,12 @@ defmodule Dispensa.SourcesTest do
           {"watermelon radish", :unknown},
           {"pomegranate molasses", :ignore},
           {"vegan parmesan", "grattugiato vegetale"},
-          {"vegan cream cheese", :unknown},
-          {"butternut squash", :unknown},
+          {"vegan cream cheese", "formaggio spalmabile"},
+          {"cream cheese frosting", :unknown},
+          {"butternut squash", "zucca"},
           {"burro d'arachidi", "crema di arachidi"},
           {"peanut butter", "crema di arachidi"},
-          {"crema di nocciole", :unknown},
+          {"crema di nocciole", "crema di nocciole"},
           {"pineapple juice", :unknown},
           {"buttercream", :unknown},
           {"una tazzina da caffè di olio", "olio"}
@@ -337,16 +377,77 @@ defmodule Dispensa.SourcesTest do
   test "tools are no food, and look-alikes keep their own name" do
     line = &Mapping.line/1
 
-    for tool <- ["Tortiera x cm", "mortaio", "Schiacciapatate", "Riga gnocchi", "stampini"] do
+    for tool <-
+          ["Tortiera x cm", "mortaio", "Schiacciapatate", "Riga gnocchi", "stampini"] ++
+            ["mattarello", "vasetti di vetro", "una ciotola", "centrifuga per insalata"] do
       assert line.(tool) == :ignore
     end
+
+    assert line.("un vasetto di ceci") == "ceci"
+    assert line.("conchiglioni") == "pasta"
 
     assert line.("di tahin") == "tahina"
     assert line.("yogurt bianco di soia") == "soia fermentata bianca"
     assert line.("olio di semi di girasole") == "olio"
     assert line.("semi di cardamomo") == :ignore
     assert line.("malto di riso") == "sciroppo di riso"
-    assert line.("crema di cacao e nocciole") == :unknown
+    assert line.("crema di cacao e nocciole") == "crema spalmabile al cacao"
+  end
+
+  test "a name inside another food's is read for what it is" do
+    for {line, form} <- [
+          {"patate a pasta gialla", "patate"},
+          {"riso semi integrale", "riso"},
+          {"panini morbidi al sesamo", "pane"},
+          {"carciofini sott’olio", "carciofi"},
+          {"pomodorini secchi sott'olio", "pomodori secchi"},
+          {"salsa di pomodoro", "sugo"},
+          {"proteine isolate di patate", :unknown},
+          {"proteine isolate di soia o di pisello", "proteine vegetali"},
+          {"acqua di governo dei ceci", :ignore},
+          {"olio di conserva dei pomodori secchi", :ignore},
+          {"polvere di peperone crusco", :ignore},
+          {"vino di riso", :ignore},
+          {"pan di spagna al cacao", :unknown},
+          {"fiori di zucchine", :unknown},
+          {"rotolo di pasta per la pizza", :unknown}
+        ] do
+      assert {line, Mapping.line(line)} == {line, form}
+    end
+  end
+
+  test "wine and sweeteners never stop a recipe, white wine stays" do
+    for line <- ["vino rosso", "birra fredda", "tè verde", "sciroppo di datteri", "malto di mais"] do
+      assert {line, Mapping.line(line)} == {line, :ignore}
+    end
+
+    assert Mapping.line("bicchiere di vino bianco o prosecco") == "vino bianco"
+    assert Mapping.line("seitan alla birra") == "straccetti"
+  end
+
+  test "Italian names of foods the catalogue has" do
+    for {line, form} <- [
+          {"seitan al naturale", "straccetti"},
+          {"salsiccia vegetale", "salsiccia vegetale"},
+          {"formaggio spalmabile vegetale", "formaggio spalmabile"},
+          {"ricotta di soia", "ricotta vegetale"},
+          {"panna da cucina veg", "generico:panna vegetale"},
+          {"farina di castagne", "farina di castagne"},
+          {"semola rimacinata", "semola"},
+          {"farina manitoba tipo + altra per il piano", "farina"},
+          {"fregola sarda", "pasta"},
+          {"verdure miste di stagione", "verdure miste"},
+          {"latte", "generico:bevanda vegetale"}
+        ] do
+      assert {line, Mapping.line(line)} == {line, form}
+    end
+  end
+
+  test "what is left of an amount is not part of a name" do
+    lines = ["o di farina di ceci", "q.b. farina", "qualche oliva nera", "raso di cannella"]
+    facts = Record.facts(recipe(%{"recipeIngredient" => lines}), "u")
+
+    assert facts["names"] == ["farina di ceci", "farina", "oliva nera", "cannella"]
   end
 
   test "drinks left to the cook's choice are all in the recipe" do
@@ -412,10 +513,11 @@ defmodule Dispensa.SourcesTest do
   end
 
   test "a yogurt or a drink of another base is not left to the cook" do
-    for line <- ["vegan almond yogurt", "plant-based oat yogurt", "yogurt vegetale di cocco"] do
+    for line <- ["vegan almond yogurt", "plant-based oat yogurt"] do
       assert Mapping.line(line) == :unknown
     end
 
+    assert Mapping.line("yogurt vegetale di cocco") == "yogurt di cocco"
     assert Mapping.line("yogurt vegetale di soia") == "soia fermentata bianca"
     assert Mapping.line("vegan unsweetened yogurt") == "generico:yogurt vegetale"
   end
@@ -561,5 +663,297 @@ defmodule Dispensa.SourcesTest do
       assert String.replace_prefix(URI.parse(record["url"]).host, "www.", "") ==
                String.replace_prefix(host, "www.", "")
     end
+  end
+
+  # A page without recipe data, as a blog writes it.
+  defp blog(title, body, section \\ "Primi Piatti") do
+    """
+    <html><head><meta property="og:title" content="#{title} - Mrs.Demo">
+    <meta property="og:site_name" content="Mrs. Demo - Cucina Vegetale">
+    <meta property="article:section" content="#{section}"></head><body>
+    <nav><ul><li>Ingredienti</li><li>Ristoranti</li></ul></nav>
+    <ul><li><a href="/glossario/">Ingredienti</a></li><li><a href="/x/">Viaggi</a></li></ul>
+    #{body}</body></html>
+    """
+  end
+
+  test "the ingredients written in paragraphs are read, and nothing else of them" do
+    page =
+      blog("Pasta di prova", """
+      <h2><mark>INGREDIENTI </mark>x 2 persone (teglia da 20 cm o un'area che sia molto simile)</h2>
+      <p>PER LA SALSA:</p>
+      <p>1 piccolo pezzetto di sedano</p>
+      <p>Mezzo limone, il succo</p>
+      <p><em>200 g di spaghetti &#10062; ❋</em></p>
+      <p>🔸 Q.b. lattuga, pomodoro, cetriolo</p>
+      <p>Q.b. scorza grattugiata / cocco rapé</p>
+      <p>250 g di ceci, già cotti</p>
+      <p>Per servire (facoltativo):</p>
+      <p>❋ Questi ingredienti possono essere usati anche senza glutine, per una ricetta diversa.</p>
+      <h2>PROCEDIMENTO</h2><p>Frulla tutto.</p>
+      """)
+
+    recipe = Page.recipe(page)
+    assert recipe["name"] == "Pasta di prova"
+    assert recipe["recipeCategory"] == "Primi Piatti"
+    assert recipe["recipeInstructions"] == "Frulla tutto."
+    refute recipe["several"]
+
+    assert Record.facts(recipe, "u")["names"] == [
+             "sedano",
+             "limone",
+             "spaghetti ❎",
+             "lattuga",
+             "pomodoro",
+             "cetriolo",
+             "scorza grattugiata",
+             "cocco rapé",
+             "ceci"
+           ]
+  end
+
+  test "lines broken in one paragraph, and no method heading" do
+    page =
+      blog("Ceci di prova", """
+      <p><strong>Ingredienti</strong> per due</p>
+      <p>ceci cotti 200 grammi<br>salsa di soia, vino, olio<br>cipolla (se ne metti tanta, conta le calorie!)</p>
+      <p>Soffriggi la cipolla, aggiungi i ceci e lascia cuocere per dieci minuti.</p>
+      <p>pane</p>
+      """)
+
+    assert Page.recipe(page)["recipeIngredient"] == [
+             "ceci cotti 200 grammi",
+             "salsa di soia",
+             "vino",
+             "olio",
+             "cipolla"
+           ]
+  end
+
+  test "several sections are one dish, a numbered title several recipes" do
+    body = """
+    <h3>ingredienti</h3><p>rucola</p><p>noci</p>
+    <h3>ingredienti</h3><p>basilico</p><p>noci</p>
+    <h3>PROCEDIMENTO</h3><p>Frulla.</p>
+    """
+
+    assert %{"several" => true, "recipeIngredient" => ["rucola", "noci", "basilico"]} =
+             recipe = Page.recipe(blog("3 pesti di prova", body))
+
+    assert Record.facts(recipe, "u")["several"]
+  end
+
+  test "news, reviews and pages with one line are no recipe" do
+    assert Page.recipe(blog("Una notizia", "<p>Gli ingredienti della settimana sono tanti.</p>")) ==
+             nil
+
+    one = "<h2>Ingredienti</h2><p>tofu</p><h2>Procedimento</h2>"
+    two = "<h2>Ingredienti</h2><p>tofu</p><p>riso</p><h2>Procedimento</h2>"
+    assert Page.recipe(blog("Una riga", one)) == nil
+    assert Page.recipe(blog("Un prodotto", two, "Recensioni")) == nil
+    assert Page.recipe(blog("Due righe", two))
+  end
+
+  test "an animal food is told apart from the plant one" do
+    for name <- [
+          "2 uova",
+          "albume",
+          "miele",
+          "prosciutto cotto",
+          "filetti di tonno",
+          "latte vaccino",
+          "mozzarella di bufala",
+          "parmigiano reggiano"
+        ] do
+      assert Vegan.culprit(["ceci", name]) == name
+    end
+
+    plant =
+      ["uova di lino", "senza uova", "sostituto dell'uovo", "Sostituzione delle uova"] ++
+        ["miele vegano", "miele di tarassaco", "miele o sciroppo d’agave", "tonno di ceci"] ++
+        [
+          "salsiccia vegetale",
+          "burro",
+          "panna",
+          "ricotta",
+          "besciamella",
+          "pesche",
+          "latte di soia"
+        ]
+
+    assert Vegan.culprit(plant) == nil
+  end
+
+  test "the course is said only when the category is clear" do
+    assert Course.of("Primi Piatti") == "primo"
+    assert Course.of("Senza glutine Secondi Piatti") == "secondo"
+    assert Course.of("Main Dish, Soup") == "zuppa"
+    assert Course.of("Antipasti & Aperitivi Contorni & Snack") == nil
+    assert Course.of("Ricette") == nil
+  end
+
+  test "an Italian recipe little recognised is browsed as partial, a non-vegan one is not" do
+    italian = Map.merge(@source, %{"site" => "Demo", "language" => "it"})
+
+    facts = %{
+      "url" => "https://www.demo.test/a/",
+      "title" => "Ceci e altro",
+      "category" => "Primi",
+      "names" => ["ceci", "tamarindo", "yuzu"],
+      "blends" => false,
+      "revision" => "r"
+    }
+
+    assert {:ok, %{"partial" => true, "course" => "primo", "forms" => ["ceci"], "more" => 2}} =
+             Sources.entry(facts, italian)
+
+    assert Sources.entry(facts, %{italian | "language" => "en"}) == :dropped
+    assert Sources.entry(%{facts | "names" => ["yuzu"]}, italian) == :dropped
+
+    whole = %{facts | "names" => ["ceci", "riso"], "category" => ""}
+    assert {:ok, entry} = Sources.entry(whole, italian)
+    refute Map.has_key?(entry, "partial") or Map.has_key?(entry, "course")
+
+    assert {:ok, %{"partial" => true}} = Sources.entry(Map.put(whole, "several", true), italian)
+    assert Sources.entry(%{facts | "names" => ["ceci", "uova"]}, italian) == {:not_vegan, "uova"}
+  end
+
+  test "what the site adds to a title goes, a dash of the title stays" do
+    for {raw, clean} <- [
+          {"Curry con patate dolci - Demo Veg - Cucina Vegetale", "Curry con patate dolci"},
+          {"Curry rosso | Demo Veg", "Curry rosso"},
+          {"Curry rosso -Demo. Veg", "Curry rosso"},
+          {"Zuppa di ceci - Video ricetta", "Zuppa di ceci"},
+          {"Zuppa di ceci - VIDEO", "Zuppa di ceci"},
+          {"Zuppa di ceci - Ricetta - Veg Blogger", "Zuppa di ceci"},
+          {"Zuppa di ceci- Vegblogger - Secondi", "Zuppa di ceci"},
+          {"Pane di segale - senza lievito", "Pane di segale - senza lievito"},
+          {"Stir-fry di verdure", "Stir-fry di verdure"}
+        ] do
+      assert Sources.clean_title(raw, "Demo Veg") == clean
+    end
+  end
+
+  test "a page of many Italian recipes is no recipe" do
+    italian = Map.merge(@source, %{"site" => "Demo", "language" => "it"})
+
+    facts = %{
+      "url" => "https://www.demo.test/b/",
+      "category" => "",
+      "names" => ["ceci", "riso"],
+      "blends" => false,
+      "revision" => "r"
+    }
+
+    for title <- [
+          "7 ricette di stagione",
+          "3 porridge golosi",
+          "Zucca: 5 idee facili",
+          "Corso di cucina vegetale",
+          "Frullati da provare: ricette da provare"
+        ] do
+      assert Sources.entry(Map.put(facts, "title", title), italian) == :dropped, title
+    end
+
+    for title <- [
+          "Crackers 3 ingredienti",
+          "Ciambella 7 vasetti",
+          "Riso pronto in 10 minuti",
+          "2 ingredienti: i cracker"
+        ] do
+      assert {:ok, _} = Sources.entry(Map.put(facts, "title", title), italian), title
+    end
+  end
+
+  test "a sweet is told by its foods, never by the «dolce» of an ingredient" do
+    kind = fn title, names ->
+      facts = %{
+        "url" => "https://www.demo.test/c/",
+        "title" => title,
+        "category" => "",
+        "names" => names,
+        "blends" => false,
+        "revision" => "r"
+      }
+
+      {record, _} = Record.from(facts, @source, "")
+      {record["kind"], record["taste"]}
+    end
+
+    assert {"piatto", "savoury"} = kind.("Curry con patate dolci", ["ceci", "patate dolci"])
+    assert {"piatto", "savoury"} = kind.("Torta salata", ["farina", "spinaci"])
+    assert {"piatto", "sweet"} = kind.("Delizia", ["farina", "zucchero", "mele"])
+    assert {"piatto", "savoury"} = kind.("Delizia", ["farina", "zucchero", "ceci"])
+  end
+
+  test "a meat that the same line says fake is no animal food" do
+    assert Vegan.culprit(["salsiccia o burger di fake meat", "salsicce di soia"]) == nil
+    assert Vegan.culprit(["salsiccia"]) == "salsiccia"
+    assert Vegan.culprit(["miele"]) == "miele"
+  end
+
+  test "an older list is kept for the sites not read this time" do
+    new = [%{"id" => "b", "url" => "u2", "site" => "Letto"}]
+
+    old = [
+      %{"id" => "a", "url" => "u1", "site" => "Non letto"},
+      %{"id" => "c", "url" => "u3", "site" => "Letto"},
+      %{"id" => "d", "url" => "u4", "site" => "Rimosso"}
+    ]
+
+    assert Sources.merge(new, old, ["Non letto"]) == [hd(old), hd(new)]
+  end
+
+  test "a source may say which paths hold its recipes" do
+    urls =
+      for path <- ~w(ricette/tofu veg/tofu news/tofu ricette),
+          do: "https://www.demo.test/#{path}/"
+
+    pages = site("", urls, %{})
+    source = Map.put(@source, "paths", ["/ricette/", "/veg/"])
+
+    get = fn url ->
+      send(self(), {:get, url})
+      if body = pages[url], do: {:ok, 200, [], body}, else: {:ok, 404, [], ""}
+    end
+
+    Importer.run(source, get: get, sleep: fn _ -> :ok end, date: "d")
+    asked = seen(:get)
+
+    assert Enum.sort(Enum.filter(asked, &(&1 in urls))) ==
+             Enum.sort(Enum.take(urls, 2))
+  end
+
+  test "a source may give its sitemaps, with the Italian pages as alternates" do
+    map = "https://www.demo.test/recipes-sitemap.xml"
+    url = "https://www.demo.test/it/tofu/"
+
+    pages = %{
+      "https://www.demo.test/robots.txt" => "",
+      map => """
+      <urlset><url><loc>https://www.demo.test/tofu/</loc>
+      <xhtml:link rel="alternate" hreflang="it" href="#{url}" /></url></urlset>
+      """,
+      url => html(recipe(%{}))
+    }
+
+    source = Map.merge(@source, %{"url" => "https://www.demo.test/it/", "sitemaps" => [map]})
+
+    get = fn asked ->
+      if body = pages[asked], do: {:ok, 200, [], body}, else: {:ok, 404, [], ""}
+    end
+
+    stats = Importer.run(source, get: get, sleep: fn _ -> :ok end, date: "d")
+    assert [%{"url" => ^url}] = stats.records
+  end
+
+  @tag :tmp_dir
+  test "raw pages on disk are read without the network", %{tmp_dir: dir} do
+    url = "https://www.demo.test/tofu/"
+    File.write!(Path.join(dir, "a.gz"), :zlib.gzip(url <> "\n" <> html(recipe(%{}))))
+    File.write!(Path.join(dir, "b.gz"), :zlib.gzip("https://www.demo.test/x/\n<p>niente</p>"))
+
+    assert [{^url, %{"title" => "Chocolate tofu mousse"}}, {"https://www.demo.test/x/", nil}] =
+             Importer.saved(dir)
   end
 end

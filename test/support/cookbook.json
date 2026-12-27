@@ -13,5 +13,6 @@
   {"id": "biscotti", "title": "Biscotti di avena", "url": "https://ricette.example/biscotti", "site": "ricette.example", "language": "it", "kind": "dolce", "taste": "sweet", "forms": ["avena", "banana", "cioccolato fondente"], "more": 0},
   {"id": "titolo-strano", "title": "<script>alert(1)</script> Riso & lenticchie", "url": "https://ricette.example/titolo-strano", "site": "ricette.example", "language": "it", "kind": "piatto", "taste": "savoury", "forms": ["riso", "lenticchie", "olio"], "more": 0},
   {"id": "senza-link", "title": "Senza collegamento sicuro", "url": "http://ricette.example/x", "site": "ricette.example", "language": "it", "kind": "piatto", "taste": "savoury", "forms": ["riso", "ceci"], "more": 0},
-  {"id": "salsa", "title": "Salsa alla frutta", "url": "https://ricette.example/salsa", "site": "ricette.example", "language": "it", "kind": "salsa", "taste": "sweet", "forms": ["mela", "pera"], "more": 0}
+  {"id": "salsa", "title": "Salsa alla frutta", "url": "https://ricette.example/salsa", "site": "ricette.example", "language": "it", "kind": "salsa", "taste": "sweet", "forms": ["mela", "pera"], "more": 0},
+  {"id": "parziale", "title": "Ceci della nonna", "url": "https://ricette.example/parziale", "site": "ricette.example", "language": "it", "kind": "piatto", "taste": "savoury", "forms": ["pasta", "ceci", "olio"], "more": 4, "partial": true}
 ]

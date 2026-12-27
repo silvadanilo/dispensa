@@ -132,8 +132,13 @@ defmodule Dispensa.Plates do
   @all_doses Map.merge(@doses, @finish_only)
   @finish_roles ~w(lemon seeds savory_seeds yeast olives)a ++ Map.keys(@finish_only)
   @finish_families ~w(limone semi lievito olive capperi senape ketchup aceto)
-  # Beside a first condiment, half of the olives are enough.
-  @finish_doses %{olives: {12.5, 20}}
+  # Soy sauce finishes only an avocado, as in a poke bowl, and only where the avocado
+  # sits on rice, grains or salad: not in a wrap or on bread.
+  @follows %{soy_sauce: :avocado}
+  @bowls ~w(riso cereali insalata)
+  @not_bowls ~w(pane friselle focaccia piadina)
+  # Beside a first condiment, half of the olives are enough, and of the salty soy sauce.
+  @finish_doses %{olives: {12.5, 20}, soy_sauce: {5, 5}}
 
   # The proteins that leave room for legumes beside them.
   @with_side ~w(tofu smoked_tofu herb_tofu ready_tofu tempeh strips patty soy_burger
@@ -171,6 +176,12 @@ defmodule Dispensa.Plates do
   @doc "Whether this role can be the second condiment of a plate."
   def finish_role?(role), do: role in @finish_roles
 
+  @doc "Whether this role can follow the condiment of role `first`, and only some can."
+  def follows?(role, first), do: finish_role?(role) or (first != nil and @follows[role] == first)
+
+  @doc "Whether this role can be the second condiment after at least one other."
+  def follower?(role), do: finish_role?(role) or is_map_key(@follows, role)
+
   @doc "Whether this role is never the only condiment of a composed plate."
   def finish_only?(role), do: is_map_key(@finish_only, role)
 
@@ -179,7 +190,8 @@ defmodule Dispensa.Plates do
   `Bands.info/1`: two that somebody judged good together, such as lemon on tahini.
   """
   def finish_of?(second, first, table) do
-    finish_role?(second.role) and first.band == "T" and is_map_key(@doses, first.role) and
+    follows?(second.role, first.role) and first.band == "T" and
+      is_map_key(@doses, first.role) and
       second.family != first.family and Pairings.score(table, second.family, first.family) >= 1
   end
 
@@ -188,6 +200,11 @@ defmodule Dispensa.Plates do
   goes well with one food at least and badly with none. Ketchup follows mayonnaise
   on a burger, not on leeks.
   """
+  def finish_suits?(%{family: "salsa di soia"} = second, families, table) do
+    Enum.any?(families, &(&1 in @bowls)) and not Enum.any?(families, &(&1 in @not_bowls)) and
+      Enum.all?(families, &(Pairings.score(table, second.family, &1) >= 0))
+  end
+
   def finish_suits?(second, families, table) do
     scores = for f <- families, is_binary(f), do: Pairings.score(table, second.family, f)
     Enum.any?(scores, &(&1 >= 1)) and Enum.all?(scores, &(&1 >= 0))
@@ -195,9 +212,11 @@ defmodule Dispensa.Plates do
 
   @doc "Whether there is any second condiment for a plate of `families` that has this one."
   def takes_finish?(info, families, table) do
+    followers = if info.role == :avocado, do: ["salsa di soia"], else: []
+
     is_map_key(@doses, info.role) and
       Enum.any?(
-        @finish_families,
+        followers ++ @finish_families,
         &(&1 != info.family and Pairings.score(table, info.family, &1) >= 1 and
             finish_suits?(%{family: &1}, families, table))
       )
@@ -271,7 +290,7 @@ defmodule Dispensa.Plates do
       food["barcode"] == "4335619145306" ->
         if whole, do: [160], else: [80, 160]
 
-      size = fixed_size(food, info.role) ->
+      size = !info[:finish] && fixed_size(food, info.role) ->
         [size]
 
       whole && Portions.whole_pack(food) ->

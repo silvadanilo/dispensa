@@ -20,7 +20,7 @@ defmodule Dispensa.MenuProductRatingsTest do
     for {last, next} <- [{cutlet, seitan}, {seitan, cutlet}] do
       meal = %{"id" => "previous", "items" => %{last => 100}}
       previous = %{"meals" => %{"0-lunch" => meal}}
-      voted = body |> put_in(["weeks", "2027-01-04"], previous) |> empty(1)
+      voted = body |> put_in(["weeks", "2027-01-04"], previous) |> empty(2)
       week = compose(c, voted)
       assert next in products(dishes(c, week))
       assert week["weeks"]["2027-01-04"] == previous

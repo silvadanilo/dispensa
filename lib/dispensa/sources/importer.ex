@@ -8,6 +8,9 @@ defmodule Dispensa.Sources.Importer do
   A source with `"included_by_owner"` is read although it shuts out AI crawlers:
   the rules for our own user agent, or for everyone, still hold.
 
+  A source may give its own `"sitemaps"`, and the `"paths"` (prefixes) where its
+  recipes are, instead of the path of its address.
+
   `opts` takes `:limit` (recipes kept, 15), `:recipes` (recipes read), `:pages`,
   `:known`, the cached facts by URL, which are not fetched again (nil for a page
   without a recipe), and `:keep`, called with what a new page gave.
@@ -29,6 +32,23 @@ defmodule Dispensa.Sources.Importer do
   @skipped ~r/etiquetas|(?:category|categoria|tag|author|page|video|image|product|web-stor|attachment)[\w-]*sitemap|sitemap[\w-]*(?:category|tag|author|page)\b/i
 
   def agent, do: @agent
+
+  @doc """
+  `{url, facts}` of the raw pages saved in a directory, one gzip file each: the
+  address on the first line, then the HTML. Facts are nil without a recipe.
+  """
+  def saved(dir) do
+    for file <- dir |> Path.join("*.gz") |> Path.wildcard() do
+      [url, html] = file |> File.read!() |> :zlib.gunzip() |> String.split("\n", parts: 2)
+      url = String.trim(url)
+      {url, facts(html, url)}
+    end
+    |> Enum.uniq_by(&elem(&1, 0))
+  end
+
+  defp facts(html, url) do
+    with %{} = recipe <- Page.recipe(html), do: Record.facts(recipe, url)
+  end
 
   @doc "`%{records, fetched, seen, dropped, mapped, unknown, ignored, errors}` of a source."
   def run(source, opts \\ []) do
@@ -86,7 +106,7 @@ defmodule Dispensa.Sources.Importer do
     root = "#{home.scheme}://#{home.host}"
 
     start =
-      case state.robots.sitemaps do
+      case source["sitemaps"] || state.robots.sitemaps do
         [] -> for name <- ~w(sitemap_index.xml sitemap.xml wp-sitemap.xml), do: "#{root}/#{name}"
         maps -> maps
       end
@@ -135,14 +155,14 @@ defmodule Dispensa.Sources.Importer do
 
   # Favour sweet creams, breakfasts and tofu; spread the rest by a stable hash.
   defp choose(urls, source) do
-    prefix = URI.parse(source["url"]).path || "/"
+    prefixes = source["paths"] || [URI.parse(source["url"]).path || "/"]
 
     urls
     |> Enum.uniq()
     |> Enum.filter(fn url ->
       path = URI.parse(url).path || "/"
 
-      String.starts_with?(path, prefix) and path != prefix and
+      String.starts_with?(path, prefixes) and path not in prefixes and
         not (path =~
                ~r{\.(?:jpe?g|png|webp|xml)\z|/(?:category|tag|author|categoria|etiquetas-recetas)/}i)
     end)
@@ -186,7 +206,7 @@ defmodule Dispensa.Sources.Importer do
   defp page(url, source, state, stats, date, keep) do
     case fetch(state, url) do
       {:ok, body, state} ->
-        facts = with %{} = recipe <- Page.recipe(body), do: Record.facts(recipe, url)
+        facts = facts(body, url)
         keep.(url, facts)
         stats = %{stats | fetched: stats.fetched + 1, streak: 0}
         {state, found(stats, facts, source, date)}
@@ -210,7 +230,7 @@ defmodule Dispensa.Sources.Importer do
 
   # The host asks us to slow down, keeps failing or publishes no recipe data.
   defp give_up?(stats),
-    do: stats.stopped or stats.streak >= 5 or (stats.fetched >= 15 and stats.seen == 0)
+    do: stats.stopped or stats.streak >= 5 or (stats.fetched >= 40 and stats.seen == 0)
 
   defp add(stats, {record, mapping}) do
     stats =

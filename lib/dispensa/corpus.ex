@@ -73,29 +73,80 @@ defmodule Dispensa.Corpus do
   # wheat flour. The name of the product tells them apart, by role; nil is the role
   # of what no menu uses, and a recipe can name all the same.
   @named %{
+    syrup: [{"sciroppo d’acero", ~r/^(?!.*\b(agave|gusto|aroma)\b).*\b(acero|maple)\b/iu}],
+    yogurt: [
+      {"soia fermentata bianca",
+       ~r/^(?!.*\b(cocco|vanigli\w*)\b)(?=.*\b(soia|soya|sojasun|yosoi)\b).*\b(bianc\w*|naturale|classic)\b/iu}
+    ],
     cooking_cream: [
       {"crema di cocco", ~r/(?:crema|panna) di cocco|coconut cream/iu},
-      {"latte di cocco", ~r/latte di cocco|coconut milk/iu}
+      {"latte di cocco", ~r/latte di cocco|coconut milk/iu},
+      {"besciamella", ~r/besciamella/iu},
+      # A cream of soy is the «panna di soia» of the recipes.
+      {"panna vegetale", ~r/cucina a base di soia|soya cuisine|\bsoya? cream\b/iu},
+      {"crema da cucina vegetale", ~r/creme cuisine|^crema vegetale da cucina\b/iu}
     ],
     flour: [
       {"farina di avena", ~r/^farina\b.*\bavena\b(?!.*gusto)/iu},
       {"farina di riso", ~r/^farina di riso\b/iu},
       {"farina di grano saraceno", ~r/^farina\b.*\bsaraceno\b/iu},
-      {"farina di farro", ~r/^farina\b.*\bfarro\b/iu}
+      {"farina di farro", ~r/^farina\b.*\bfarro\b/iu},
+      {"farina di quinoa", ~r/^farina\b.*\bquinoa\b/iu},
+      {"farina di miglio", ~r/^farina\b.*\bmiglio\b/iu},
+      {"farina di amaranto", ~r/^farina\b.*\bamaranto\b/iu},
+      {"farina di lenticchie", ~r/^farina\b.*\blenticchie\b/iu},
+      {"farina di piselli", ~r/^farina\b.*\bpiselli\b/iu},
+      {"farina di soia", ~r/^farina\b.*\bsoia\b/iu},
+      {"farina senza glutine", ~r/^farina senza glutine$/iu},
+      {"semolino", ~r/\bsemolino\b/iu},
+      {"semola", ~r/\bsemola\b(?!.*saraceno)/iu}
     ],
-    meal: [{"farina di mandorle", ~r/farina di mandorl/iu}],
+    dry_grain: [{"semolino", ~r/\bsemolino\b/iu}, {"semola", ~r/\bsemola\b/iu}],
+    meal: [
+      {"farina di mandorle", ~r/farina di mandorl/iu},
+      {"farina di castagne", ~r/^farina di castagne/iu},
+      {"farina di nocciole", ~r/^farina di nocciole/iu},
+      {"farina di cocco", ~r/^farina di cocco/iu},
+      {"farina di semi di lino", ~r/^farina di semi di lino/iu}
+    ],
     nuts: [{"farina di mandorle", ~r/farina di mandorl/iu}],
     coconut: [{"cocco grattugiato", ~r/^cocco\b/iu}],
-    dried_fruit: [{"mirtilli rossi essiccati", ~r/^mirtill\w* ross/iu}],
+    dried_fruit: [
+      {"datteri",
+       ~r/^(?!.*\b(farcit\w*|ricopert\w*|cioccolat\w*|con(?! nocciolo))\b)(?:(?:frutta snack|noberasco|medjoul|bio) )?datter(i|oni)\b/iu},
+      {"mirtilli rossi essiccati", ~r/^mirtill\w* ross/iu},
+      {"bacche di goji", ~r/^(?:bacche|baie) d[ie] goji/iu},
+      {"albicocche secche", ~r/albicocche (?:secche|denocciolate|ess\w+|extra)/iu}
+    ],
+    # Plain spreads and cheeses, apart from the creams of vegetables or with sugar.
+    savory_spread: [
+      {"stracchino vegetale", ~r/strac(?:chetto|chicco|chino)/iu},
+      {"formaggio spalmabile",
+       ~r/^(?!.*\b(?:ceci|pomodor\w*|basilico|barbabietola|melanzane|olive|zucca|rafano|funghi|tartufo|mango|curry)\b).*(?:spalmabile|spalmarisella|philadelphia)/iu}
+    ],
+    soft_cheese: [
+      {"ricotta vegetale", ~r/freshicotta/iu},
+      {"feta vegetale", ~r/alla greca|\bfeta\b/iu},
+      {"stracchino vegetale", ~r/strac(?:chetto|chicco|chino)/iu}
+    ],
+    sweet_spread: [
+      {"crema di anacardi", ~r/100%.*\banacardi\b/iu},
+      {"crema di nocciole",
+       ~r/^(?!.*\b(?:cacao|cioccolato)\b).*(?:100% (?:crema di )?nocciol|pura pasta di nocciol|crema di nocciole tostate)/iu},
+      {"crema spalmabile al cacao",
+       ~r/^(?!.*\b(?:arachidi|pistacchio|protein\w*|proteica)\b).*(?:(?:crema|spalmabile).*(?:cacao|cioccolat|ciocco\b|nocciole e cacao)|(?:cacao|\bnocciole).*crema|spalmabile alle nocciole|\bnocciolata\b|chocobella)/iu}
+    ],
+    strips: [{"salsiccia vegetale", ~r/salsicc/iu}],
     dip: [
       {"salsa barbecue", ~r/\b(?:barbecue|bbq)\b/iu},
       {"guacamole", ~r/guacamole/iu}
     ],
     soluble: [{"caffè solubile", ~r/^caff[eèé] sol/iu}],
     kimchi: [{"kimchi", ~r/kimchi/iu}],
-    pickled: [{"kimchi", ~r/kimchi/iu}],
+    pickled: [{"kimchi", ~r/kimchi/iu}, {"crauti", ~r/^(?:\w+ )?crauti\b/iu}],
     chestnuts: [{"castagne", ~r/^castagn/iu}],
     pastry_dough: [
+      {"pasta fillo", ~r/\b(fillo|phyllo)\b/iu},
       {"pasta brisée", ~r/bris[eéè]/iu},
       {"pasta sfoglia", ~r/^(?:pasta )?sfoglia\b/iu}
     ],

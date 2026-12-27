@@ -1,7 +1,8 @@
 defmodule DispensaWeb.CookbookLive do
   @moduledoc """
   «Ricette»: the recipes of the authorised sites, first the ones that can be
-  cooked with what is at home. A recipe opens with the products and the grams that
+  cooked with what is at home, or all of them to browse, by kind of dish. A recipe
+  opens with the products and the grams that
   `Dispensa.Cookbook` chooses for one meal, and with the link to the page that says how
   to make it. From here it goes in a meal of the next days, or among the saved dishes.
   """
@@ -20,8 +21,23 @@ defmodule DispensaWeb.CookbookLive do
     {"colazione", :breakfast, "Colazione"},
     {"dolci", :sweet, "Dolci"}
   ]
+  @views [{"casa", :home, "Con quello che ho"}, {"tutte", :all, "Tutte"}]
+  @courses %{
+    "primo" => "Primi",
+    "secondo" => "Secondi",
+    "zuppa" => "Zuppe",
+    "insalata" => "Insalate",
+    "contorno" => "Contorni",
+    "panino" => "Panini e piadine",
+    "antipasto" => "Antipasti",
+    "salsa" => "Salse",
+    "pane" => "Pane e pizze",
+    "colazione" => "Colazione",
+    "dolce" => "Dolci",
+    "bevanda" => "Bevande"
+  }
   @page 20
-  @first %{0 => @page, 1 => @page, 2 => @page, 3 => @page}
+  @first %{0 => @page, 1 => @page, 2 => @page, 3 => @page, :all => @page}
   @days 6
   @changed "Nel frattempo è cambiato qualcosa: controlla le dosi e riprova."
   @at %{
@@ -41,6 +57,11 @@ defmodule DispensaWeb.CookbookLive do
        page_title: "Ricette",
        group: group(TodayLive.slot(params["pasto"])),
        query: "",
+       view: :home,
+       course: nil,
+       italian: false,
+       courses: %{},
+       italians: 0,
        shown: @first,
        wanted: nil,
        home: nil,
@@ -57,12 +78,16 @@ defmodule DispensaWeb.CookbookLive do
 
     s =
       if slot,
-        do: assign(socket, group: group(slot), wanted: {date, slot}),
+        do: socket |> to_group(group(slot)) |> assign(wanted: {date, slot}),
         else: socket
 
     # Board.open already populated the requested group during mount.
     {:noreply, if(s.assigns.group == socket.assigns.group, do: s, else: list(s))}
   end
+
+  # A kind of dish belongs to the group where it was chosen.
+  defp to_group(%{assigns: %{group: group}} = socket, group), do: socket
+  defp to_group(socket, group), do: assign(socket, group: group, course: nil, shown: @first)
 
   defp group("breakfast"), do: :breakfast
   defp group("snack"), do: :sweet
@@ -90,15 +115,13 @@ defmodule DispensaWeb.CookbookLive do
   defp list(%{assigns: %{home: nil}} = socket), do: assign(socket, sections: [])
 
   defp list(%{assigns: a} = socket) do
-    found = Cookbook.search(a.home, a.group, a.query)
-    by = Enum.group_by(found, &min(length(&1.missing), 3))
-    assign(socket, sections: for(n <- 0..3, rows = by[n], do: {n, title(n), rows}))
+    opts = a |> Map.take([:view, :query, :course, :italian, :shown]) |> Map.put(:date, a.today)
+    page = Cookbook.browse(a.home, a.group, opts)
+    assign(socket, sections: page.sections, courses: page.courses, italians: page.italian)
   end
 
-  defp title(0), do: "Puoi farle ora"
-  defp title(1), do: "Manca una cosa"
-  defp title(2), do: "Mancano due cose"
-  defp title(3), do: "Mancano più cose"
+  # A new choice starts again from the first rows.
+  defp show(socket, changes), do: socket |> assign([shown: @first] ++ changes) |> list()
 
   # ----------------------------------------------------------------- events
 
@@ -108,18 +131,33 @@ defmodule DispensaWeb.CookbookLive do
 
   defp act("group", %{"name" => name}, s, _) do
     case List.keyfind(@groups, name, 0) do
-      {_, group, _} -> s |> assign(group: group, shown: @first) |> list()
+      {_, group, _} -> s |> to_group(group) |> show([])
       _ -> s
     end
   end
 
+  defp act("view", %{"name" => name}, s, _) do
+    case List.keyfind(@views, name, 0) do
+      {_, view, _} -> show(s, view: view)
+      _ -> s
+    end
+  end
+
+  # A second tap on a chip takes it off.
+  defp act("course", %{"name" => name}, s, a) when is_map_key(@courses, name),
+    do: show(s, course: if(a.course != name, do: name))
+
+  defp act("italian", _, s, a), do: show(s, italian: not a.italian)
+
   defp act("find", %{"query" => query}, s, _) when is_binary(query),
-    do: s |> assign(query: String.slice(query, 0, 80), shown: @first) |> list()
+    do: show(s, query: String.slice(query, 0, 80))
 
-  defp act("clear", _, s, _), do: s |> assign(query: "", shown: @first) |> list()
+  defp act("clear", _, s, _), do: show(s, query: "")
 
-  defp act("more", %{"missing" => missing}, s, a) when missing in ~w(0 1 2 3),
-    do: assign(s, shown: Map.update!(a.shown, String.to_integer(missing), &(&1 + @page)))
+  defp act("more", %{"section" => section}, s, a) when section in ~w(0 1 2 3 all) do
+    key = if section == "all", do: :all, else: String.to_integer(section)
+    s |> assign(shown: Map.update!(a.shown, key, &(&1 + @page))) |> list()
+  end
 
   defp act("open", %{"id" => id}, s, a) do
     case Cookbook.get(id) do
@@ -281,6 +319,39 @@ defmodule DispensaWeb.CookbookLive do
   end
 
   defp groups, do: @groups
+  defp views, do: @views
+
+  # Only the kinds that are here, and the chosen one so that it can be taken off.
+  defp chips(:main, counts, chosen) do
+    for name <- Cookbook.courses(), counts[name] || name == chosen do
+      {name, @courses[name], counts[name] || 0}
+    end
+  end
+
+  defp chips(_, _, _), do: []
+
+  defp heading(%{key: :all}), do: "Tutte le ricette"
+  defp heading(%{key: 3, other: true}), do: "Altre ricette"
+  defp heading(%{key: key}), do: title(key)
+
+  defp title(0), do: "Puoi farle ora"
+  defp title(1), do: "Manca una cosa"
+  defp title(2), do: "Mancano due cose"
+  defp title(3), do: "Mancano più cose"
+
+  # In the long list only a short one is written out.
+  defp lacking(:all, []), do: "Hai già tutto"
+
+  defp lacking(:all, missing) when length(missing) > 2,
+    do: "Mancano #{length(missing)} cose"
+
+  defp lacking(_, []), do: nil
+  defp lacking(_, [one]), do: "Manca: #{one}"
+  defp lacking(_, missing), do: "Mancano: #{Enum.join(missing, ", ")}"
+
+  # Of a recipe read only in part, «Hai già tutto» would not be true.
+  defp short(view, %{recipe: %{partial: true}, missing: []}) when view == :all, do: nil
+  defp short(view, row), do: lacking(view, row.missing)
   defp days(today), do: for(i <- 0..@days, do: Date.add(today, i))
   defp slots(%{slots: slots}), do: for(s <- Kitchen.slots(), s in slots, do: s)
 

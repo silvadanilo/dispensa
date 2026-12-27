@@ -21,6 +21,11 @@ defmodule Dispensa.Sources.Record do
   @savoury ~r/scramble|strapazzat|salat[oaei]\b|savou?ry|garlic|aglio|onion|cipoll|cream\s+cheese|pasta|curry|burger|soup|zuppa/iu
   @savoury_forms ["salsa di soia", "hummus", "lievito", "sugo", "olive", "funghi"]
   @sweet_forms ["cacao amaro", "cioccolato fondente", "sciroppo d’acero", "datteri"]
+  # Said of an ingredient, «dolce» makes no dish sweet.
+  @adjective ~r/\b((?:patat|batat|peperon|peperoncin|pomodor|pomodorin|cipoll)\w*(?:\s+americane)?|paprika|senape|mais|soia)\s+dolc[ei]\b/iu
+  @sugar ~r/\bzucchero\b|\bsciroppo\b|\bmalto\b/iu
+  @sweet_base ~r/\bfarina\b|\bcioccolat|\bcacao\b|\bmel[ae]\b|\bper[ae]\b|fragol|banan|pesch|albicocch|cilieg|lampon|mirtill|\bfichi\b|\buva\b|arance?\b|limon/iu
+  @savoury_name ~r/\baglio\b|cipoll|porr[oi]\b|\bceci\b|lenticch|fagioli|piselli|spinaci|zucchin|melanzan|peperon|pomodor|broccol|cavol|fungh|carciof|asparag|radicchio|insalata|\bolive\b|capperi|senape|curry|cumino|\bsalsa di soia\b|aceto/iu
   @blend ~r/\b(?:blend\w*|frull\w*|food\s+processor|mixer)\b/iu
   # What is surely blended when the dish is a cream or a shake that is blended.
   @creamed %{
@@ -50,7 +55,7 @@ defmodule Dispensa.Sources.Record do
     lines = for line <- recipe["recipeIngredient"], is_binary(line), do: Page.unescape(line)
     title = recipe["name"] |> to_string() |> Page.unescape() |> String.trim()
 
-    %{
+    facts = %{
       "url" => url,
       "title" => title,
       "category" => recipe["recipeCategory"] |> Page.text() |> String.slice(0, 80),
@@ -58,11 +63,17 @@ defmodule Dispensa.Sources.Record do
       "blends" => Page.text(recipe["recipeInstructions"]) =~ @blend,
       "revision" => hash(Enum.join([title | lines], "\n"))
     }
+
+    # A page with several recipes, whose foods are all joined.
+    if recipe["several"] == true, do: Map.put(facts, "several", true), else: facts
   end
 
   @amounts ~r/[\d¼½¾⅓⅔⅛]+(?:[.,\/]\d+)?|\b(?:cups?|tbsps?|tsps?|tablespoons?|teaspoons?|ounces?|oz|lbs?|pounds?|grams?|kg|ml|cl|g|gr|cucchiai[oi]?|cucchiaini?o?|tazz[ae]|grammi)\b\.?/iu
   # A later part of a line stays only when it says which food it is.
   @says ~r/tofu|silken|vellutato|smoked|affumicato|milk|yogh?urt|latte|\bor\b|oppure/iu
+
+  # Words of the amount that stay before the name once the figures are gone.
+  @before ~r/\A(?:(?:q\.?\s?b\.?|o\s+di|a\s+testa\s+di|abbondante\s+di|abbondanti\s+di|ras[oi]\s+di|da\s+minestra\s+di|qualche)(?!\p{L})\s*)+/iu
 
   # The food of a line: no amounts, no notes in brackets or after a comma.
   defp name(line) do
@@ -71,48 +82,65 @@ defmodule Dispensa.Sources.Record do
     [head | Enum.filter(rest, &(&1 =~ @says))]
     |> Enum.join(",")
     |> String.replace(@amounts, " ")
+    |> String.replace(~r/\(\s*\)/u, " ")
     |> String.replace(~r/\s+/u, " ")
     |> String.trim()
+    |> String.replace(@before, "")
+    # What is left where a bullet or an amount was.
+    |> String.replace(~r/\A(?:[-–+•]\s*)*(?:di\s+|d['’]\s*)?/iu, "")
     |> String.slice(0, 90)
   end
 
   @doc "`{record or nil, mapping}` of the cached facts of a page."
   def from(facts, source, date) do
-    %{"url" => url, "title" => title} = facts
     mapping = Mapping.lines(facts["names"])
 
     record =
-      if title != "" and Mapping.enough?(mapping) do
-        kind = kind(title, facts["category"])
-
-        %{
-          "id" => "ext:#{source["id"]}:#{hash(url)}",
-          "source" => source["id"],
-          "url" => url,
-          "title" => title,
-          "kind" => kind,
-          "taste" => taste(kind, title, mapping.forms),
-          "forms" => mapping.forms,
-          "blended" => blended(kind, mapping.forms, facts["blends"]),
-          "revision" => facts["revision"],
-          "date" => date,
-          "status" => "da rivedere"
-        }
-      end
+      if facts["title"] != "" and Mapping.enough?(mapping),
+        do: record(facts, mapping, source, date)
 
     {record, mapping}
   end
 
+  @doc "The record of a page whatever was recognised of it."
+  def record(%{"url" => url, "title" => title} = facts, mapping, source, date) do
+    kind = kind(title, facts["category"])
+
+    %{
+      "id" => "ext:#{source["id"]}:#{hash(url)}",
+      "source" => source["id"],
+      "url" => url,
+      "title" => title,
+      "kind" => kind,
+      "taste" => taste(kind, title, mapping.forms, facts["names"]),
+      "forms" => mapping.forms,
+      "blended" => blended(kind, mapping.forms, facts["blends"]),
+      "revision" => facts["revision"],
+      "date" => date,
+      "status" => "da rivedere"
+    }
+  end
+
   defp kind(title, category) do
-    of = fn text -> Enum.find_value(@kinds, fn {kind, words} -> text =~ words && kind end) end
+    of = fn text ->
+      text = String.replace(text, @adjective, "\\1")
+
+      Enum.find_value(@kinds, fn {kind, words} ->
+        (text =~ words and not (kind == "dolce" and text =~ ~r/\bsalat[aeio]\b/iu)) && kind
+      end)
+    end
+
     of.(title) || of.(category) || "piatto"
   end
 
   @doc "`\"sweet\"` or `\"savoury\"`, from the kind, the title and the forms."
-  def taste(kind, title, forms) do
+  def taste(kind, title, forms, names \\ []) do
+    title = String.replace(title, @adjective, "\\1")
+
     sweet =
       cond do
         title =~ @savoury -> false
+        sweet_dough?(names) -> true
         kind in ["crema dolce", "frullato", "dolce"] -> true
         Enum.any?(forms, &(&1 in @savoury_forms)) -> false
         kind == "colazione" -> true
@@ -120,6 +148,12 @@ defmodule Dispensa.Sources.Record do
       end
 
     if sweet, do: "sweet", else: "savoury"
+  end
+
+  # Sugar with flour, fruit or chocolate, and nothing of a savoury dish.
+  defp sweet_dough?(names) do
+    any? = fn words -> Enum.any?(names, &(&1 =~ words)) end
+    any?.(@sugar) and any?.(@sweet_base) and not any?.(@savoury_name)
   end
 
   defp blended(kind, forms, blends?) do

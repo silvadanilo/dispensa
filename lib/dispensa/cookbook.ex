@@ -9,6 +9,10 @@ defmodule Dispensa.Cookbook do
   `Dispensa.Cookbook.Doses` decides the grams from the goal of the meal. The dish is an
   ordinary recipe that keeps the title and the link: the method stays on the site.
 
+  `browse/3` is the page: what can be cooked, or all the recipes, by kind of dish. A
+  recipe read only in part (`"partial"`) and a sauce or spread that is not a meal are
+  for browsing and searching: they are never offered to cook now, nor get doses.
+
   Garlic, onion, spices, vinegar and the like were left aside when reading, and `more`
   counts the ingredients that nobody recognised: neither is ever said to be at home.
 
@@ -16,12 +20,15 @@ defmodule Dispensa.Cookbook do
   """
   alias Dispensa.{Bands, Finder, Invention, Kitchen, Offers, Plan, Planner, Plates}
   alias Dispensa.{Rules, Season, Stock, Stores}
-  alias Dispensa.Cookbook.{Doses, Shelf, Store}
+  alias Dispensa.Cookbook.{Doses, Shelf, Store, Title}
 
   @stored {__MODULE__, :stored}
   @prefix "ricetta-"
   @groups [:main, :breakfast, :sweet]
   @main ~w(lunch dinner)
+  # The kinds of dish, in the order of the page.
+  @courses ~w(primo secondo zuppa insalata contorno panino antipasto salsa pane colazione dolce
+              bevanda)
   # More foods to buy than this and a recipe comes only for who looks for it.
   @missing 2
   # More than the pantry can hold: what the list buys is enough for any dish.
@@ -56,8 +63,8 @@ defmodule Dispensa.Cookbook do
 
   @doc """
   The recipes, read once. Each is a map with `:id`, `:title`, `:url`, `:site`, `:language`,
-  `:group`, `:forms`, `:needs`, `:more`, `:slots`, `:text` to search in and `:meal`, false for
-  a side dish.
+  `:group`, `:course`, `:forms`, `:needs`, `:more`, `:slots`, `:text` to search in and `:meal`,
+  false for a side dish. `:partial` and `:extra`, a sauce or spread, are only for browsing.
   """
   def all, do: stored().recipes
 
@@ -109,15 +116,17 @@ defmodule Dispensa.Cookbook do
     }
   end
 
-  @doc "The records of the file as recipes. One without a safe link is left out, and so are sauces."
+  @doc "The records of the file as recipes. One without a safe link is left out."
   def build(records) do
     for %{"id" => id, "title" => title, "url" => "https://" <> _ = url, "forms" => forms} = r <-
           records,
         {aside, forms} = Enum.split_with(forms, &(&1 in @aside)),
-        forms != [],
-        group = group(r) do
+        forms != [] or r["partial"] == true do
+      partial = r["partial"] == true
+      {group, extra, course} = placed(r, forms)
       needs = forms |> Enum.map(&Shelf.need(&1, title)) |> Enum.uniq()
       savoury = group == :main or (group == :breakfast and savoury?(forms))
+      text = Finder.plain(Enum.join([title | Enum.map(needs, &Shelf.name/1)], " "))
 
       %{
         id: id,
@@ -126,21 +135,89 @@ defmodule Dispensa.Cookbook do
         site: r["site"],
         language: r["language"],
         group: group,
+        course: course,
+        partial: partial,
+        extra: extra,
         savoury: savoury,
         slots: slots(group, savoury),
         forms: forms,
         needs: needs,
         more: (r["more"] || 0) + length(aside),
         meal: not savoury or Enum.any?(forms, &filling?/1),
-        text: Finder.plain(Enum.join([title | Enum.map(needs, &Shelf.name/1)], " "))
+        text: text,
+        roots: Finder.roots(text)
       }
     end
   end
+
+  @doc "The kinds of dish that a recipe can be, in the order of the page."
+  def courses, do: @courses
 
   defp slots(:main, _), do: @main
   defp slots(:breakfast, true), do: ["breakfast" | @main]
   defp slots(:breakfast, false), do: ~w(breakfast snack)
   defp slots(:sweet, _), do: ~w(snack)
+
+  # `{group, only for browsing, course}`. An Italian title says the course first.
+  defp placed(%{"language" => "it"} = record, forms) do
+    course = italian(record, forms)
+
+    group =
+      case course do
+        "dolce" -> :sweet
+        course when course in ~w(colazione bevanda) -> :breakfast
+        _ -> :main
+      end
+
+    extra =
+      case course do
+        "salsa" -> not plate?(forms)
+        "bevanda" -> not (Title.plain(record["title"]) =~ ~r/frapp|frullat|smoothie|shake/)
+        _ -> false
+      end
+
+    {group, extra, course}
+  end
+
+  defp placed(record, forms) do
+    {group, extra} = if group = group(record), do: {group, false}, else: {:main, true}
+    {group, extra, course(record, group, extra, forms)}
+  end
+
+  defp italian(%{"title" => title} = record, forms) do
+    site = if record["course"] in @courses, do: record["course"]
+    # The site files «ceci con salsa» with the sauces.
+    site = if site == "salsa" and Title.sauce_beside?(title), do: nil, else: site
+
+    site = if site == "colazione" and savoury?(forms), do: nil, else: site
+
+    course =
+      case Title.course(title, forms) do
+        {:sure, course} -> course
+        {:hint, course} -> site || course
+        nil -> site || untitled(record, forms)
+      end
+
+    # A sweet for breakfast is a breakfast.
+    if course == "dolce" and Title.plain(title) =~ ~r/colazione/, do: "colazione", else: course
+  end
+
+  # A title that names no dish: what was read of the page, then the foods.
+  defp untitled(%{"kind" => kind, "taste" => taste, "title" => title}, forms) do
+    cond do
+      kind in ~w(zuppa insalata) -> kind
+      kind == "colazione" and not savoury?(forms) -> kind
+      kind == "frullato" -> "bevanda"
+      kind in ["crema dolce", "dolce"] and sweetable?(forms) -> "dolce"
+      taste == "sweet" and sweetable?(forms) -> "dolce"
+      kind == "salsa" and not Title.sauce_beside?(title) -> "salsa"
+      true -> food_course(forms)
+    end
+  end
+
+  # Chocolate says a sweet, whatever else is in it.
+  defp sweetable?(forms),
+    do: not savoury?(forms) or Enum.any?(forms, &(&1 in ["cacao amaro", "cioccolato fondente"]))
 
   # The site calls sweet a tofu with maple syrup: the foods decide.
   defp group(%{"kind" => kind, "taste" => taste, "forms" => forms} = record) do
@@ -186,6 +263,24 @@ defmodule Dispensa.Cookbook do
   # A sweet can hold these, and cocoa says that it is one.
   @either ~w(carote zucca spinaci zucchine pane riso cereali patate barbabietole cetrioli)
 
+  @grains ["pasta", "pasta di legumi", "pasta ripiena", "riso", "gnocchi", "cereali"] ++
+            ["cous cous", "polenta"]
+  @seconds @proteins ++ ["seitan", "proteine vegetali", "falafel", "bocconcini"]
+  @sides @vegetables ++
+           ["patate", "patate dolci", "cavolini", "verza", "cime di rapa", "friarielli"]
+
+  defp food_course(forms) do
+    any? = fn list -> Enum.any?(forms, &(&1 in list)) end
+
+    cond do
+      any?.(["piadina"]) -> "panino"
+      any?.(@grains) -> "primo"
+      any?.(@seconds) -> "secondo"
+      any?.(@sides) -> "contorno"
+      true -> nil
+    end
+  end
+
   defp filling?(form), do: form in @proteins or form in @bases
   defp vegetable?(form), do: form in @vegetables
 
@@ -196,6 +291,38 @@ defmodule Dispensa.Cookbook do
     Enum.any?(forms, &(&1 in told)) or
       (not sweet? and Enum.any?(forms, &(&1 in @either)) and "olio" in forms)
   end
+
+  # -------------------------------------------------------------- course
+
+  # Older records do not say their course: the title, then the foods, tell it.
+  defp course(%{"course" => course}, _, _, _) when course in @courses, do: course
+  defp course(_, _, true, _), do: "salsa"
+  defp course(_, :sweet, _, _), do: "dolce"
+  defp course(%{"kind" => "frullato"}, _, _, _), do: "bevanda"
+  defp course(%{"kind" => "crema dolce"}, _, _, _), do: "dolce"
+  defp course(%{"kind" => "colazione"}, _, _, _), do: "colazione"
+  defp course(_, :breakfast, _, _), do: "colazione"
+  defp course(%{"kind" => kind}, _, _, _) when kind in ~w(zuppa insalata), do: kind
+
+  defp course(%{"title" => title}, _, _, forms),
+    do: titled_course(Finder.plain(title)) || food_course(forms)
+
+  # The first that matches wins: «burger di lenticchie» is a panino, not a secondo.
+  @titles [
+    {"panino",
+     ~r/\b(piadin[ae]|burgers?|panin[oi]|wraps?|toasts?|sandwich(es)?|tramezzin[oi]|tacos?)\b/},
+    {"antipasto", ~r/\b(antipast\w*|bruschett\w*|crostin[oi])\b/},
+    {"zuppa", ~r/\b(zupp[ae]|minestr\w*|vellutat[ae]|soup|chowder)\b/},
+    {"insalata", ~r/\b(insalat[ae]|salad)\b/},
+    {"primo",
+     ~r/\b(risott\w*|lasagn\w*|pasta|spaghett\w*|gnocch\w*|tagliatelle|penne|fusilli|noodles?|ramen|cannelloni|ravioli|tortellini|carbonara|polenta|cous ?cous|tagliolini|mezze maniche|linguine|fettuccine|pappardelle|orecchiette|trofie|paccheri|bucatini|tortell[io])\b/},
+    {"secondo",
+     ~r/\b(polpett\w*|cotolett\w*|spezzatino|arrosto|scaloppin\w*|seitan|tofu|tempeh|falafel|frittata|farinata)\b/},
+    {"pane", ~r/\b(pane|bread|focacc\w*|grissini|crackers?|taralli|pizz(a|e|etta|ette)|pinsa)\b/}
+  ]
+
+  defp titled_course(title),
+    do: Enum.find_value(@titles, fn {course, words} -> Regex.match?(words, title) && course end)
 
   # -------------------------------------------------------------- kitchen
 
@@ -245,7 +372,7 @@ defmodule Dispensa.Cookbook do
 
     if avoid == [],
       do: never,
-      else: for(r <- all(), Plan.mentions?([r.text], avoid), into: never, do: r.id)
+      else: MapSet.union(never, Plan.mentioning(Enum.map(all(), &{&1.id, &1.text}), avoid))
   end
 
   defp choices(body, foods, stock, barred) do
@@ -279,10 +406,41 @@ defmodule Dispensa.Cookbook do
   The recipes of a group for a kitchen from `kitchen/3`, the ones to cook now first.
   Each is `%{recipe, have, missing}`, with the names of the foods. With words, the title
   or a food has to hold each of them, and recipes that miss more than two foods come
-  too.
+  too, with the partial ones and the sauces last.
   """
   def search(kitchen, group, query \\ "") when group in @groups do
-    words = Offers.words(query || "")
+    kitchen
+    |> found(group, :home, Offers.words(query || ""))
+    |> Enum.sort_by(&near/1)
+    |> Enum.map(&row/1)
+  end
+
+  @doc """
+  One page of a group. `opts` has the `:view`, `:home` for what can be cooked and `:all`
+  for every recipe, the `:query`, the `:course` and `:italian` filters, the `:date`
+  that orders `:all`, and in `:shown` how many rows each section has.
+
+  `:sections` are `%{key, total, other, rows}`, with `key` 0 to 3 by the foods missing,
+  or `:all`; `other` says that some rows are there whatever they miss. Only the rows
+  shown are built. `:courses` counts the recipes of each course and `:italian` the
+  Italian ones, each under the other filter.
+  """
+  def browse(kitchen, group, opts) when group in @groups do
+    %{view: view, course: course, italian: italian} = opts
+    found = found(kitchen, group, view, Offers.words(opts.query))
+    spoken = if italian, do: Enum.filter(found, &italian?/1), else: found
+    kind = if course, do: Enum.filter(found, &(elem(&1, 0).course == course)), else: found
+
+    %{
+      sections: sections(view, Enum.filter(spoken, &(course in [nil, elem(&1, 0).course])), opts),
+      courses: Enum.frequencies_by(spoken, &elem(&1, 0).course),
+      italian: Enum.count(kind, &italian?/1)
+    }
+  end
+
+  # What a kitchen lets be seen: `{recipe, missing, at_home}`.
+  defp found(kitchen, group, view, words) do
+    stemmed = Enum.map(words, &{&1, Finder.stem(&1)})
 
     for recipe <- all(),
         recipe.group == group,
@@ -290,16 +448,50 @@ defmodule Dispensa.Cookbook do
         not Enum.any?(recipe.needs, &(&1 in kitchen.refused)),
         home = kitchen.home[style(recipe)],
         count = Enum.count(recipe.needs, &(&1 not in home)),
-        count <= @missing or words != [],
-        Enum.all?(words, &Finder.has?(recipe.text, &1)) do
-      {{count, recipe.more, not recipe.meal, recipe.language != "it", :erlang.phash2(recipe.id)},
-       recipe, home}
+        view == :all or words != [] or (count <= @missing and not restricted?(recipe)),
+        Enum.all?(stemmed, &Finder.has?(recipe.text, recipe.roots, &1)) do
+      {recipe, count, home}
     end
-    |> Enum.sort_by(&elem(&1, 0))
-    |> Enum.map(fn {_, recipe, home} ->
-      {have, missing} = Enum.split_with(recipe.needs, &(&1 in home))
-      %{recipe: recipe, have: names(have), missing: names(missing)}
-    end)
+  end
+
+  defp restricted?(recipe), do: recipe.partial or recipe.extra
+  defp italian?({recipe, _, _}), do: recipe.language == "it"
+
+  defp bucket({recipe, count, _}), do: if(restricted?(recipe), do: 3, else: min(count, 3))
+
+  defp near({recipe, count, _} = found) do
+    {bucket(found), restricted?(recipe), count, recipe.more, not recipe.meal,
+     recipe.language != "it", :erlang.phash2(recipe.id)}
+  end
+
+  # Italian first, then other recipes every day, whatever is at home.
+  defp daily({recipe, _, _}, date),
+    do: {recipe.language != "it", :erlang.phash2({date, recipe.id})}
+
+  defp sections(_, [], _), do: []
+
+  defp sections(:all, found, opts),
+    do: [section(:all, found, &daily(&1, opts.date), opts)]
+
+  defp sections(:home, found, opts) do
+    by = Enum.group_by(found, &bucket/1)
+    for n <- 0..3, rows = by[n], do: section(n, rows, &near/1, opts)
+  end
+
+  defp section(key, found, order, opts) do
+    rows = found |> Enum.sort_by(order) |> Enum.take(opts.shown[key])
+
+    %{
+      key: key,
+      total: length(found),
+      other: Enum.any?(found, &restricted?(elem(&1, 0))),
+      rows: Enum.map(rows, &row/1)
+    }
+  end
+
+  defp row({recipe, _, home}) do
+    {have, missing} = Enum.split_with(recipe.needs, &(&1 in home))
+    %{recipe: recipe, have: names(have), missing: names(missing)}
   end
 
   defp names(needs), do: Enum.map(needs, &Shelf.name/1)
@@ -334,7 +526,7 @@ defmodule Dispensa.Cookbook do
   end
 
   # The recipe with its only missing food, or nothing.
-  defp one_short(%{group: :main, meal: true} = recipe, kitchen) do
+  defp one_short(%{group: :main, meal: true, partial: false, extra: false} = recipe, kitchen) do
     home = kitchen.home[style(recipe)]
 
     with false <- recipe.id in kitchen.out,
@@ -401,7 +593,8 @@ defmodule Dispensa.Cookbook do
 
   `{:ok, dish}` has `:recipe` and `:meal`, as in `Dispensa.Discover`, with `:totals`, `:goal` and
   `:ingredients`. `{:no_doses, dish}` has only the ingredients: the recipe is a dough, a
-  side dish, or holds something that the app does not know how to weigh. An
+  side dish, a sauce, read only in part, or holds something that the app does not know how to
+  weigh. An
   ingredient is `%{name, food, qty, missing}`, without a food when no product is known.
   """
   def dish(recipe, %{body: body, foods: foods} = kitchen, {date, slot} = place) do
@@ -445,7 +638,7 @@ defmodule Dispensa.Cookbook do
   end
 
   defp weighable?(recipe, picked) do
-    Enum.all?(picked, &elem(&1, 1)) and recipe.meal and
+    Enum.all?(picked, &elem(&1, 1)) and recipe.meal and not restricted?(recipe) and
       not Regex.match?(@batch, Finder.plain(recipe.title))
   end
 

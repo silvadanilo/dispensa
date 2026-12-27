@@ -162,18 +162,31 @@ Con Esselunga, KoRo, Lidl e Tigros, 2.450 kcal e casa vuota, in 24 settimane sim
 ## Due verdure, due condimenti, pane e semi
 
 - **Una seconda verdura.** Un piatto può averne due, come pomodorini e cetrioli o funghi e spinaci, se [pairings.json](../priv/pairings.json) dà alla coppia almeno 1. La seconda è mezza porzione (posto `W` in `Dispensa.Menu`) e i suoi minuti contano. Sughi, stufati di verdure e sottaceti restano da soli. In «Oggi» il pulsante è «Un’altra verdura».
-- **Un secondo condimento.** Salsa di soia e semi, tahina e limone, avocado e semi: a pranzo e a cena il condimento può avere un seguito (posto `S`), se la coppia vale almeno 1. Il secondo può essere limone, semi, lievito, olive (in mezza dose), capperi, senape, ketchup o aceto. Gli ultimi quattro non sono mai l’unico condimento di un piatto composto. Il nome del piatto cita solo il primo, i passi entrambi. In «Oggi» il pulsante è «Un altro condimento».
+- **Un secondo condimento.** Salsa di soia e semi, tahina e limone, avocado e semi: a pranzo e a cena il condimento può avere un seguito (posto `S`), se la coppia vale almeno 1. Il secondo può essere limone, semi, lievito, olive (in mezza dose), capperi, senape, ketchup o aceto. Gli ultimi quattro non sono mai l’unico condimento di un piatto composto. La salsa di soia segue soltanto l’avocado, in mezza dose (5 g) per il sale, e solo in piatti con riso, cereali o insalata, come una poke: mai con pasta, pane o piadina. Il nome del piatto cita solo il primo, i passi entrambi. In «Oggi» il pulsante è «Un altro condimento».
 - **Verdure riconosciute.** Fagiolini, champignon, spinaci, carciofi e le altre verdure che il catalogo chiamava solo «ortaggi» ora hanno il loro ruolo, deciso da nome, ingredienti, sale e grassi: fresche, surgelate, già cotte o condite ([Vegetables](../lib/dispensa/vegetables.ex)). Restano generiche le cipolle, che nessuno mangia a piatti, e le confezioni di cui non si capisce lo stato. Succhi, omogeneizzati, piatti pronti a base di pasta o riso, impanati e salse non contano come verdura. Anche i surgelati passano di qui: piselli, spinaci o fagiolini surgelati hanno il loro nome, invece di un generico «verdure miste». Legumi crudi, fritti, pastellati e soffritti surgelati restano fuori.
 - **Polenta pronta.** Quella in panetto è una base come le altre, da 120 a 200 g: si taglia a fette e si dora in padella o in friggitrice ad aria per circa 10 minuti.
 - **Pane e semi a colazione.** Il pane comune entra dove c'erano solo pan bauletto e fette biscottate, tranne quello con olive, pomodoro o cipolla. I semi stanno nello stesso posto della frutta secca, in porridge, yogurt e avena.
 
-Le lacune si vedono così, senza database, rete o modelli:
+### Le lacune si vedono così
+
+Le ricette vere controllano i menù. L’elenco è privato e resta fuori dal repository: ci entrano solo i conteggi di [food_pairs.tsv](../test/fixtures/food_pairs.tsv), cioè quante ricette salate (piatti e insalate) ci sono, quante hanno un alimento e quante ne hanno due insieme. Nessun titolo, sito o link. «Attese» sono le ricette che avrebbero entrambi per puro caso.
 
 ```bash
-MIX_ENV=test mix run --no-start scripts/coverage.exs [ricette-vere.json]
+MIX_ENV=test mix run --no-start scripts/coverage.exs [ricette.json] [--all] [--update]
 ```
 
-Senza file elenca i tipi di alimento che nessun piatto composto può usare. Con l'elenco delle ricette vere, che resta fuori dal repository, aggiunge le coppie comuni che nessun piatto può contenere e il motivo. Una seconda sezione elenca i giudizi da rileggere: coppie che i punteggi favoriscono e quasi nessuno cucina, e coppie che i punteggi evitano e la gente cucina. `coverage_test.exs` ferma la pubblicazione se un tipo con almeno dieci prodotti non ha un posto né una spiegazione, o se una coppia comune già coperta (`test/fixtures/common_pairs.txt`, solo nomi di alimenti) smette di esserlo.
+Senza database, rete o modelli, in circa un minuto compone settimane di quattro persone di prova in quattro mesi e stampa:
+
+- **assurde**: coppie in almeno due piatti, con almeno 5 ricette attese e viste al massimo un quinto di quelle;
+- **mancanti**: almeno 10 ricette e 1,3 volte il caso, mai proposte anche se un piatto le può contenere;
+- **piatti mai visti**: nessuna coppia di alimenti (olio, limone e semi a parte) sta insieme in una ricetta. Contano gli alimenti con almeno 10 ricette;
+- le coppie comuni che nessun piatto può contenere, i voti di [pairings.json](../priv/pairings.json) che le ricette smentiscono e i ruoli senza posto nei piatti composti.
+
+Ogni elenco mostra le prime 8 righe, `--all` tutte. `--seeds` cambia le settimane per persona e mese (4).
+
+**Quando cambia l’elenco delle ricette** si rigenerano i conteggi con `scripts/coverage.exs ricette.json --update`, si lancia il test qui sotto e si guarda il diff. Le schede con `"partial": true` non contano.
+
+`coverage_test.exs` ferma la pubblicazione se un tipo con almeno dieci prodotti non ha un posto né una spiegazione, se una coppia comune non sta in nessun piatto, se un voto contraddice le ricette o se dodici settimane simulate propongono una coppia assurda con almeno 10 ricette attese (sotto, una ricetta in più o in meno è un caso: lo script le elenca lo stesso). Le eccezioni sono in `@known`, nello stesso file, ognuna con il motivo. Davanti a un caso nuovo si corregge `pairings.json` oppure si aggiunge la riga.
 
 Con la seconda verdura, in 26 settimane simulate con Esselunga, Lidl e Tigros, i piatti con due verdure passano da 7 a 126 su 364, gli usi di prodotti freschi sfusi da 13,3 a 16,6 a settimana, la verdura da 589 a 652 g al giorno. Con il secondo condimento 119 piatti su 364 ne hanno due. In media su quattro serie da 26 settimane calorie, proteine e sale restano uguali, la verdura passa da 647 a 636 g al giorno e i prodotti diversi sono circa 32 a settimana. Con le verdure riconosciute e a turno, sulle stesse quattro serie i piatti con due verdure passano in media da 109 a 138 su 364 e la verdura da 636 a 656 g al giorno; i freschi sfusi scendono da 16,8 a 15,8 usi a settimana. I fagiolini avevano voti prudenti con quasi tutto e uscivano meno che nelle ricette vere: rialzati i voti, sulle 104 settimane i loro piatti passano da 11 a 20 (l’1,4% dei pranzi e delle cene; nelle ricette l’1,7%). Restano scoperte 3 coppie comuni su 147: avocado con sugo, ketchup con olio, grattugiato vegetale con lievito.
 

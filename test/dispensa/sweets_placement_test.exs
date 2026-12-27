@@ -39,7 +39,8 @@ defmodule Dispensa.SweetsPlacementTest do
 
   test "new sweets go after dinner, and a place given by hand stays", c do
     sweets = %{"days" => "3-4", "place" => "dinner", "made" => "home"}
-    body = kitchen(%{"sweets" => sweets}) |> composed(c)
+    asked = kitchen(%{"sweets" => sweets})
+    body = Enum.find_value(1..4, &with_sweets(asked, c, &1))
 
     for {_, meal, kind} <- snacks(body, c),
         do: assert(Kitchen.after_dinner?(meal) == (kind != nil))

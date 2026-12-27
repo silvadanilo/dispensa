@@ -36,9 +36,41 @@
         </button>
       </span>
     </form>
+    <div :if={@home} class="toggle full" role="group" aria-label="Quali ricette vuoi vedere?">
+      <button
+        :for={{name, view, text} <- views()}
+        type="button"
+        phx-click="view"
+        phx-value-name={name}
+        aria-pressed={to_string(@view == view)}
+      >
+        {text}
+      </button>
+    </div>
+    <div :if={@home} class="chips line" role="group" aria-label="Che piatto cerchi?">
+      <button
+        :if={@italians > 0 or @italian}
+        type="button"
+        class="chip"
+        phx-click="italian"
+        aria-pressed={to_string(@italian)}
+      >
+        Solo italiane ({@italians})
+      </button>
+      <button
+        :for={{name, text, count} <- chips(@group, @courses, @course)}
+        type="button"
+        class="chip"
+        phx-click="course"
+        phx-value-name={name}
+        aria-pressed={to_string(@course == name)}
+      >
+        {text} ({count})
+      </button>
+    </div>
   </header>
 
-  <nav :if={@query == ""} class="menu" aria-label="Idee di Dispensa">
+  <nav :if={@query == "" and @view == :home} class="menu" aria-label="Idee di Dispensa">
     <.menu_row
       navigate={TodayLive.cook_path(assigns)}
       title="Cosa posso cucinare adesso"
@@ -63,19 +95,19 @@
     </.link>
   </p>
 
-  <div :if={@home != nil and @empty and @query == ""} class="block">
+  <div :if={@home != nil and @empty and @query == "" and @view == :home} class="block">
     <p>In casa non risulta ancora niente: segna quello che hai e le ricette partono da lì.</p>
     <.link navigate="/casa" class="secondary">Segna quello che hai in casa</.link>
   </div>
 
   <section
-    :for={{missing, title, rows} <- @sections}
-    id={"ricette-#{missing}"}
-    aria-label={title}
+    :for={section <- @sections}
+    id={"ricette-#{section.key}"}
+    aria-label={heading(section)}
   >
-    <h2 class="section-title plain">{title} ({length(rows)})</h2>
+    <h2 class="section-title plain">{heading(section)} ({section.total})</h2>
     <button
-      :for={row <- Enum.take(rows, @shown[missing])}
+      :for={row <- section.rows}
       type="button"
       class="row recipe"
       phx-click="open"
@@ -84,19 +116,19 @@
       <span class="text">
         <b>{row.recipe.title}</b>
         <small>{row.recipe.site}</small>
-        <small :if={row.missing != []} class="buy">
-          {if match?([_], row.missing), do: "Manca", else: "Mancano"}: {Enum.join(
-            row.missing,
-            ", "
-          )}
+        <small :if={short(@view, row)} class={row.missing != [] && "buy"}>
+          {short(@view, row)}
         </small>
-        <small :if={row.recipe.more > 0}>{to_check(row.recipe.more)}</small>
+        <small :if={row.recipe.partial}>Alcuni ingredienti sono da vedere sul sito</small>
+        <small :if={!row.recipe.partial and row.recipe.more > 0}>
+          {to_check(row.recipe.more)}
+        </small>
       </span>
       <.icon name="next" size={20} />
     </button>
-    <div :if={length(rows) > @shown[missing]} class="pad">
-      <button type="button" class="text-btn" phx-click="more" phx-value-missing={missing}>
-        Mostra altre<span class="sr-only"> in «{title}»</span>
+    <div :if={section.total > length(section.rows)} class="pad">
+      <button type="button" class="text-btn" phx-click="more" phx-value-section={section.key}>
+        Mostra altre<span class="sr-only"> in «{heading(section)}»</span>
       </button>
     </div>
   </section>
@@ -106,8 +138,22 @@
       Nessuna ricetta con «{String.trim(@query)}» qui. Prova un’altra parola o un altro gruppo.
     </p>
   </div>
-  <div :if={@home != nil and @sections == [] and @query == "" and !@empty} class="block">
-    <p>Con quello che hai non trovo ricette vicine. Cerca un titolo o un ingrediente.</p>
+  <div
+    :if={@home != nil and @sections == [] and @query == "" and (@course != nil or @italian)}
+    class="block"
+  >
+    <p>Nessuna ricetta con questi filtri. Toccali di nuovo per toglierli.</p>
+  </div>
+  <div
+    :if={
+      @home != nil and @sections == [] and @query == "" and !@empty and @view == :home and
+        !@course and !@italian
+    }
+    class="block"
+  >
+    <p>
+      Con quello che hai non trovo ricette vicine. Cerca un titolo o un ingrediente, o guardale in «Tutte».
+    </p>
   </div>
 
   <p :if={@sections != []} class="block muted">
