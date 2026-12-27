@@ -196,6 +196,36 @@ defmodule DispensaWeb.HappenedLiveTest do
     refute Kitchens.meal(body(), today, "dinner")["done"]
   end
 
+  @tag :curated_catalog
+  test "pizza and toppings are independently editable", %{conn: conn, today: today} do
+    ready()
+    view = conn |> open() |> say("a cena mangerò una pizza abbondante con dei broccoli unti")
+    assert has_element?(view, @dinner)
+    assert has_element?(view, "#capito-0", "Pizza margherita")
+    assert has_element?(view, "#capito-1", "Verdure condite")
+    assert has_element?(view, "[role=status]", "970 kcal")
+    view |> element("#capito-1 button[phx-click=remove-food]") |> render_click()
+    assert has_element?(view, "[role=status]", "850 kcal")
+    view |> element("button[phx-click=undo-remove]") |> render_click()
+    {:ok, _, _} = add(view, conn)
+
+    assert [%{"slot" => "dinner", "kcal" => 850}, %{"slot" => "dinner", "kcal" => 120}] =
+             Extras.on(body(), today)
+
+    assert body()["stock"] == %{}
+  end
+
+  @tag :curated_catalog
+  test "an unresolved topping is visible before saving", %{conn: conn} do
+    ready()
+    view = conn |> open() |> say("a cena una pizza con zurkaburka")
+    assert has_element?(view, "#capito-0", "Pizza")
+    assert has_element?(view, "#capito-1", "zurkaburka")
+    assert has_element?(view, "[role=status]", "resteranno fuori dal diario")
+    say(view, "a cena una pizza con funghi")
+    refute has_element?(view, "[role=status]", "resteranno fuori dal diario")
+  end
+
   test "inspect the pack, remove a duplicate and log only the remaining snack", %{
     conn: conn,
     today: today
