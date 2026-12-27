@@ -627,6 +627,9 @@ defmodule Dispensa.CookbookTest do
     assert %{"total" => 40} = again = Cookbook.unhurried(old)
     refute again["at_least"] || again["hands"]
 
+    # Saved again from a menu, it carried the minutes guessed there.
+    assert Cookbook.unhurried(Map.put(old, "hands", 30)) == again
+
     # Other products keep the time of the site.
     less = Map.delete(dish.meal["items"], "olio")
     assert %{"total" => 40} = Cookbook.change(dish.recipe, less, c.foods)

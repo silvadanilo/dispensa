@@ -889,15 +889,16 @@ defmodule Dispensa.Cookbook do
   defp unhurried_minutes(%{"at_least" => true}), do: 30
   defp unhurried_minutes(_), do: 10
 
-  # A dish kept before the list had its time takes it from there. The minutes that
-  # the person told stay.
+  # A dish kept before the list had its time takes it from there, in the place of the
+  # guess of `unhurried/1` that it may have been saved with. The minutes that the
+  # person told stay.
   defp by_site(%{"template" => @prefix <> id, "link" => "https://" <> _} = recipe)
        when not is_map_key(recipe, "site_minutes") and not is_map_key(recipe, "stated") and
               not is_map_key(recipe, "told") do
     case get(id) do
       %{minutes: %{total: site}} ->
         recipe
-        |> Map.delete("at_least")
+        |> Map.drop(["at_least", "hands"])
         |> Map.put("site_minutes", site)
         |> Map.merge(clock(max(site, recipe["total"] || 0)))
 
