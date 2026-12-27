@@ -40,7 +40,7 @@ defmodule Dispensa.Discovery.RetailStaples do
         "weight_basis" => "edible"
       })
     else
-      f
+      Dispensa.Discovery.RetailReference.estimate(f)
     end
   end
 

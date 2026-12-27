@@ -839,6 +839,8 @@ defmodule Dispensa.Plates do
       cond do
         info.role in [:kimchi, :vegetable_stew, :tomato] or info.label == "crauti" -> info.label
         info.family == "cavolini" -> "cavolini di Bruxelles"
+        info.family == "bieta" and (food["name"] || "") =~ ~r/\bcoste\b/iu -> "coste"
+        info.family == "bieta" and (food["name"] || "") =~ ~r/\berbette\b/iu -> "erbette"
         info.band == "V" and is_binary(info.family) -> info.family
         info.role == :dry_ragu -> "ragù di legumi"
         info.role == :mash -> "purè"

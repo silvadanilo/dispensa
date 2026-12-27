@@ -75,6 +75,10 @@ defmodule Dispensa.Culinary.Label do
   def issue(%{"sales_name_conflict" => true}), do: :description
 
   def issue(%{"sales_name" => sale} = f) when is_binary(sale) and sale != "" do
+    # A size such as “CALIBRO: >CM 55” on a fresh produce card is not a
+    # truncated ingredient list. Preserve the exact source wording.
+    checked = String.replace(sale, ~r/\bcalibro\s*:\s*[<>]\s*(?:cm|mm)\s*\d+/iu, "calibro")
+
     cond do
       ArchiveRecovery.animal?(sale) or sale =~ ~r/\bnon\s+vegan\w*/iu ->
         :animal
@@ -82,7 +86,7 @@ defmodule Dispensa.Culinary.Label do
       sale =~ @other_use ->
         :destination
 
-      String.length(sale) > 500 or Dispensa.Discovery.Screen.incomplete_ingredients?(sale) ->
+      String.length(sale) > 500 or Dispensa.Discovery.Screen.incomplete_ingredients?(checked) ->
         :description
 
       conflicting?(f) ->
@@ -105,6 +109,12 @@ defmodule Dispensa.Culinary.Label do
     b = form(sale, u)
 
     cond do
+      # "Tortiglioni" share a prefix with "torta". Exact dry shapes with
+      # matching semolina, department and sales name resolve that ambiguity.
+      (f["retail_declared"] == true or f["retail_reference"] == "pasta") and
+        f["public_label"] == true and not is_nil(Dispensa.Discovery.RetailPasta.identify(f)) ->
+        false
+
       main == sale ->
         false
 
@@ -172,6 +182,14 @@ defmodule Dispensa.Culinary.Label do
     "sciroppo" => {:syrup, "sciroppo d’acero"},
     "riso" => {:rice, "riso basmati"}
   }
+
+  def denomination(%{"retail_declared" => true} = f) do
+    if issue(f) == nil, do: Dispensa.Discovery.RetailReference.form(f)
+  end
+
+  def denomination(%{"retail_reference" => _} = f) do
+    if issue(f) == nil, do: Dispensa.Discovery.RetailReference.form(f)
+  end
 
   def denomination(%{"nutrition_source" => id} = f) when is_map_key(@estimated_forms, id) do
     if f["public_label"] == true and f["estimated"] == true and f["weight_basis"] == "edible" and
@@ -307,6 +325,9 @@ defmodule Dispensa.Culinary.Label do
   end
 
   # Keep a recognizable denomination even if the table still needs checking.
+  def staple(%{"retail_declared" => true} = f), do: List.wrap(denomination(f))
+  def staple(%{"retail_reference" => _} = f), do: List.wrap(denomination(f))
+
   def staple(%{"kcal" => e, "fat" => fat, "carbs" => c} = f)
       when is_number(e) and is_number(fat) and is_number(c) do
     protein = f["protein"]

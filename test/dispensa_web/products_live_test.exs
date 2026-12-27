@@ -15,14 +15,31 @@ defmodule DispensaWeb.ProductsLiveTest do
 
   test "search opens incomplete shared labels without an invented protein value", %{conn: conn} do
     ready(:home)
-    view = open(conn, "?cerca=80655473")
-    button = element(view, "[phx-click=retail-card]", "Rosmarino")
+    # Pick an actual missing table. A fixed SKU can become usable on the next import.
+    card =
+      Dispensa.Catalog.pending()
+      |> Map.values()
+      |> Enum.filter(
+        &(is_binary(&1["barcode"]) and &1["nutrition_issue"] == "missing_table" and
+            is_nil(&1["protein"]) and is_list(&1["article_codes"]))
+      )
+      |> Enum.min_by(& &1["barcode"])
+
+    view = open(conn, "?cerca=" <> card["barcode"])
+    button = element(view, "[phx-click=retail-card][phx-value-id='#{card["id"]}']")
     render_click(button)
-    assert has_element?(view, "#retail-card", "Rosmarino")
+    assert has_element?(view, "#retail-card h2", card["name"])
     assert has_element?(view, "#retail-card", "—")
     refute has_element?(view, "#retail-card [phx-click=at-home]")
     view |> element("#retail-card .round.close") |> render_click()
     refute has_element?(view, "#retail-card")
+  end
+
+  test "a dry herb with a generic estimate now opens as a usable product", %{conn: conn} do
+    ready(:home)
+    view = open(conn, "?cerca=80655473")
+    assert has_element?(view, "[phx-click=product]", "Rosmarino")
+    refute has_element?(view, "[phx-click=retail-card]", "Rosmarino")
   end
 
   test "products never tried are ranked with their reasons, gaps included", %{conn: conn} do

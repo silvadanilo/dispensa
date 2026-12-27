@@ -163,7 +163,9 @@ defmodule Dispensa.Discover do
         Map.merge(dish, %{score: dish.score + score, why: why})
       end
 
-    Enum.sort_by(ranked, &{not &1.fits_time?, -&1.score, &1.recipe["id"]})
+    ranked
+    |> Enum.sort_by(&{not &1.fits_time?, -&1.score, &1.recipe["id"]})
+    |> Enum.uniq_by(& &1.recipe["name"])
   end
 
   defp candidates(r) do
@@ -394,7 +396,8 @@ defmodule Dispensa.Discover do
     {fit, long} = Enum.split_with(ranked, & &1.fits_time?)
     long = if r.in_time, do: [], else: varied(long, r.count)
     fit = varied(fit, r.count)
-    room = max(r.count - length(long), r.count - @longer)
+    # Short lists should still start with a dish within the time available.
+    room = r.count - min(length(long), min(@longer, div(r.count, 2)))
     Enum.take(Enum.take(fit, room) ++ long, r.count)
   end
 
@@ -413,7 +416,7 @@ defmodule Dispensa.Discover do
     ways = [
       &{&1.traits.form, &1.traits.core},
       &{&1.traits.form, &1.traits.core, &1.recipe["template"]},
-      &{&1.traits.form, &1.traits.core, &1.traits.beside}
+      &variation/1
     ]
 
     rest = Enum.reverse(rest)
@@ -423,6 +426,18 @@ defmodule Dispensa.Discover do
       chosen ++ (rest |> Enum.uniq_by(way) |> Enum.reject(&(way.(&1) in taken)))
     end)
     |> Enum.take(count)
+  end
+
+  # A generated breakfast or snack may have dozens of interchangeable sides.
+  # Group these by the same sensory traits used to measure familiarity. A new
+  # preparation or flavour still counts. Main courses have no such marks and
+  # keep their distinct combinations of vegetables and starches.
+  defp variation(%{traits: traits, recipe: recipe}) do
+    if recipe["template"] && not Enum.empty?(traits.marks) do
+      {traits.form, traits.core, recipe["template"], traits.marks}
+    else
+      {traits.form, traits.core, traits.beside}
+    end
   end
 
   defp shares?(%{traits: traits}, foods),

@@ -56,6 +56,21 @@ defmodule Dispensa.DiscoverTest do
       assert Enum.sort_by(dishes, &(not &1.fits_time?)) == dishes
     end
 
+    test "swapping the fruit does not fill the list with the same snack", c do
+      variations =
+        for d <- c.new_dishes,
+            template = d.recipe["template"],
+            traits = Habits.traits(d.recipe, items(d), c.foods, "snack"),
+            :fruit in traits.marks,
+            do: {template, traits.core, traits.form, traits.marks}
+
+      assert variations != []
+      assert variations == Enum.uniq(variations)
+      assert [first] = dishes(c, c.liked, :new, count: 1)
+      assert first.fits_time?
+      assert first == hd(c.new_dishes)
+    end
+
     test "logged and never voted is enough, and is said as it is", c do
       {_, body} = pop_in(c.liked, ["recipe_ratings", "yogurt-cacao"])
       assert cream(dishes(c, body, :new)).why =~ "2 volte"

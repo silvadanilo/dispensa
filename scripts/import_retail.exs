@@ -208,12 +208,14 @@ defmodule ImportRetail do
             # Compare declared fields only. A generic estimate is never a
             # competing measured panel or evidence that the sale pack changed.
             estimate =
-              f["estimated"] == true and f["weight_basis"] == "edible" and
-                f["nutrition_source"] == RetailStaples.identify(f) and
-                is_binary(f["nutrition_source"])
+              f["estimated"] == true and
+                (is_binary(f["retail_reference"]) or
+                   (f["weight_basis"] == "edible" and
+                      f["nutrition_source"] == RetailStaples.identify(f) and
+                      is_binary(f["nutrition_source"])))
 
             listing =
-              if estimate, do: f |> Map.drop(@main) |> Map.put("pack", f["sale_pack"]), else: f
+              if estimate, do: Dispensa.Discovery.RetailReference.as_sold(f), else: f
 
             if (type == :pending or estimate) and same_listing?(prior, listing),
               do: {:retail, prior},

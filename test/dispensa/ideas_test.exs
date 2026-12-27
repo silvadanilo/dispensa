@@ -74,7 +74,20 @@ defmodule Dispensa.IdeasTest do
 
     {ideas, _} = ideas(body(%{"ratings" => never}), foods)
     for {_, r} <- ideas, {id, _} <- r["items"], do: refute(is_map_key(never, id))
-    # Nothing else is a cabbage: the idea stays out.
+    # A vote on loose cabbage must not bar other products in the same family.
+    family = Bands.info(foods["fr-cavolo-cappuccio"]).family
+
+    cabbages =
+      for {id, f} <- foods,
+          info = Bands.info(f),
+          info.role == :raw_vegetable and info.family == family,
+          do: id
+
+    assert Enum.any?(cabbages, &Map.has_key?(ideas["idea-kebab-vegetale-piadina"]["items"], &1))
+
+    # Once all alternatives are rated "Mai" the dish is no longer possible.
+    never = Map.merge(never, Map.new(cabbages, &{&1, 1}))
+    {ideas, _} = ideas(body(%{"ratings" => never}), foods)
     refute is_map_key(ideas, "idea-kebab-vegetale-piadina")
     assert is_map_key(ideas, "idea-pinsa-bianca-porri-stufati-cotoletta-strisce")
 

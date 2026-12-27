@@ -503,11 +503,12 @@ defmodule Dispensa.Menu do
             # A less usual base pays a variety penalty. Avocado can only
             # accompany a narrow range of raw sides. Compensate once,
             # only on their seasonal turn.
-            limited =
-              ctx.info[id].role == :avocado or
-                (ctx.info[id].role == :potatoes and Plates.usual(ctx.info[id].family) > 0)
-
-            reward = if group == :rich and limited, do: 16.0, else: @fresh_turn
+            reward =
+              case ctx.info[id].role do
+                :potatoes -> if Plates.usual(ctx.info[id].family) > 0, do: 20.0, else: @fresh_turn
+                :avocado -> 16.0
+                _ -> @fresh_turn
+              end
 
             Map.put_new(turns, id, reward * days / 7)
         end

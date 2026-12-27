@@ -160,6 +160,16 @@ defmodule Dispensa.PlatesTest do
     assert name.("tg-bonduelle-ratatouille") == "Tofu affumicato con ratatouille"
   end
 
+  test "chard keeps the market name without renaming unrelated fillings" do
+    info = %{role: :fresh_vegetable, family: "bieta", band: "V", label: "bietole"}
+    assert Plates.word(%{"name" => "Coste biologiche"}, info) == "coste"
+    assert Plates.word(%{"name" => "ERBETTE"}, info) == "erbette"
+    assert Plates.word(%{"name" => "Bieta"}, info) == "bieta"
+
+    assert Plates.word(%{"name" => "Spinaci alle erbette"}, %{info | family: "spinaci"}) ==
+             "spinaci"
+  end
+
   test "a plate left without some pieces names each of the others once", %{foods: foods} do
     name = fn ids -> plate(foods, Map.new(ids, &{&1, 100}))["name"] end
 

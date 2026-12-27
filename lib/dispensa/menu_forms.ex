@@ -123,6 +123,11 @@ defmodule Dispensa.MenuForms do
         else: f
 
     cond do
+      # The sale pack has already been separated from the edible portion.
+      # A second conversion to pulp would discard it and invalidate the estimate.
+      f["weight_basis"] == "edible" and is_binary(f["retail_reference"]) ->
+        f
+
       role in [:drink, :beverage, :fruit_juice] and f["unit"] == "g" and
           f["unit_inferred"] == true ->
         Map.merge(f, %{
@@ -436,7 +441,13 @@ defmodule Dispensa.MenuForms do
 
   defp strategies(f, n, t, tags, usable_panel) do
     strategies = [
-      description: fn -> if usable_panel, do: Label.independent(f), else: [] end,
+      description: fn ->
+        cond do
+          f["retail_declared"] == true -> Label.staple(f)
+          usable_panel -> Label.independent(f)
+          true -> []
+        end
+      end,
       sales_name: fn ->
         if usable_panel and is_binary(f["sales_name"]) do
           Label.independent(Map.put(f, "name", f["sales_name"]))

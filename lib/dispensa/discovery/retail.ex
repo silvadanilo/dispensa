@@ -396,12 +396,30 @@ defmodule Dispensa.Discovery.Retail do
   @not_ready ~r/\b(?:preparato|preparazione in polvere|miscela per|kit|da preparare|da diluire|in polvere|liofilizzat\w*|sostitutiv[oi]|sostituto di un pasto|parzialmente cott\w*|infanzia|svezzamento|mesi|spray|frittura|friggere|integratore|insaporitore)\b/iu
 
   def classify(row, decision) do
-    case classify_form(row, decision) do
+    current = classify_form(row, decision)
+
+    case retry_declared(row, current) do
       %{stage: :classified, food: food} = result ->
         %{result | food: Dispensa.Discovery.RetailPacks.prepare(food, row)}
 
       result ->
         result
+    end
+  end
+
+  defp retry_declared(_, %{stage: :classified} = current), do: current
+
+  defp retry_declared(row, current) do
+    with true <-
+           row["manual_only"] != true and row["estimated"] != true and
+             is_nil(row["panel_source"]) and is_nil(row["vegan_source"]),
+         {role, _} <- Dispensa.Discovery.RetailReference.declared(row),
+         trial = Map.put(row, "retail_declared", true),
+         %{stage: :classified, attempted: [^role | _]} = decision <-
+           PublicProduct.assess_retail(trial) do
+      decision
+    else
+      _ -> current
     end
   end
 

@@ -61,6 +61,18 @@ defmodule Dispensa.Discovery.PublicProduct do
       |> Map.take(@fields)
       |> then(fn item ->
         cond do
+          retail? and row["retail_declared"] == true ->
+            Map.merge(item, Map.take(row, ~w(retail_declared storage weight_basis sale_pack)))
+
+          retail? and is_binary(row["retail_reference"]) ->
+            Map.merge(
+              item,
+              Map.take(
+                row,
+                ~w(retail_reference nutrition_source weight_basis storage sale_pack as_sold_nutrition prepared_brew)
+              )
+            )
+
           retail? and row["estimated"] == true and row["weight_basis"] == "edible" ->
             Map.merge(item, Map.take(row, ~w(nutrition_source weight_basis storage sale_pack)))
 
