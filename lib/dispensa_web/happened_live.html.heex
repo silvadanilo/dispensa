@@ -181,6 +181,10 @@
     </button>
   </div>
 
+  <p :if={@separate} class="pad note" role="alert">
+    Hai indicato più pasti o giorni. Scrivi un pasto alla volta per registrarlo nel giorno giusto.
+  </p>
+
   <section :if={@items != []} aria-label="Ho capito">
     <div :for={item <- @items} class="row understood" id={"capito-#{item.n}"}>
       <i class="mark" data-band={band(item, assigns)} aria-hidden="true"></i>
@@ -197,6 +201,9 @@
         </button>
         <b :if={item.type != :food}>{title(item, assigns)}</b>
         <small>{note(item, assigns)}</small>
+        <small :if={check_amount?(item)} role="alert">
+          Quantità insolita. Controlla la dose e l’unità prima di aggiungere.
+        </small>
       </span>
       <div :if={item.type == :food} class="half-steps">
         <button
@@ -436,6 +443,14 @@
     </p>
   </div>
 
+  <p
+    :if={foods?(@items) and Enum.any?(@items, &(&1.type == :unknown))}
+    class="pad note"
+    role="status"
+  >
+    Alcune voci sono da chiarire. Se aggiungi ora, quelle voci resteranno fuori dal diario.
+  </p>
+
   <div :if={ready?(@items) and is_nil(@scan)} class="act">
     <button
       type="button"
@@ -448,7 +463,7 @@
     </button>
   </div>
 
-  <section :if={@items == [] and not @photo} aria-label="Altri modi">
+  <section :if={@items == [] and not @photo and not @separate} aria-label="Altri modi">
     <.link navigate="/importa" class="row">
       <.icon name="camera" />
       <span class="text">

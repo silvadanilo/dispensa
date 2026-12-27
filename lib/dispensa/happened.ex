@@ -27,7 +27,9 @@ defmodule Dispensa.Happened do
 
   @path Path.expand("../../priv/common_foods.json", __DIR__)
   @external_resource @path
-  @common @path |> File.read!() |> Jason.decode!() |> Map.fetch!("foods")
+  @portions @path |> File.read!() |> Jason.decode!()
+  @common Map.fetch!(@portions, "foods")
+  @components Map.fetch!(@portions, "components")
 
   @longest 300
   @macros ~w(kcal protein carbs fat)
@@ -111,6 +113,15 @@ defmodule Dispensa.Happened do
   def read(line, ctx, opts \\ []) when is_binary(line) do
     line = line |> String.slice(0, @longest) |> String.downcase() |> tidy()
     text = Finder.plain(line)
+
+    if multiple_meals?(text) do
+      %{items: [], date: ctx.today, slot: nil, separate: true}
+    else
+      read_one(line, text, ctx, opts)
+    end
+  end
+
+  defp read_one(line, text, ctx, opts) do
     {date, slot} = {date(text, ctx.today), slot(text)}
     items = opts[:estimate] || local_items(line, ctx, slot, opts[:known] || %{})
     # Number them before leaving any out: a choice belongs to its words, even
@@ -132,7 +143,7 @@ defmodule Dispensa.Happened do
 
     removed = opts[:removed] || []
     items = Enum.reject(items, &(&1.type == :food and &1.n in removed))
-    %{items: items, date: date, slot: place(items, slot, date, placed)}
+    %{items: items, date: date, slot: place(items, slot, date, placed), separate: false}
   end
 
   # The person has pointed at the exact product for this entry. What they did
@@ -151,18 +162,73 @@ defmodule Dispensa.Happened do
     end
   end
 
+  @with_food ~r/\s+(?:con|col|coi|al|alla|alle|ai|agli)\s+|\s+all'/
+  @excluded ~r/\b(?:(?:ma\s+)?non|senza|niente|tranne|esclus[oaie])\b/
+
   defp local_items(line, ctx, slot, known) do
     # Keep the location even if «a cena fuori:» is removed as a heading.
     parts = clauses(line)
     ctx = Map.merge(ctx, %{away: line =~ @away, single: match?([_], parts)})
 
     {items, _} =
-      Enum.map_reduce(parts, :eaten, fn clause, mode -> understand(clause, mode, ctx, slot) end)
+      Enum.map_reduce(parts, {:eaten, nil}, fn {clause, index}, {mode, previous} ->
+        previous = if index > 0, do: previous
+        read_part(clause, mode, previous, ctx, slot)
+      end)
 
-    Enum.map(items, fn
+    items
+    |> List.flatten()
+    |> Enum.chunk_by(&(&1 && &1[:topping]))
+    |> Enum.flat_map(&share_toppings/1)
+    |> Enum.map(fn
       %{type: :unknown, text: text} = item -> Map.get(known, text, item)
       item -> item
     end)
+  end
+
+  # Resolve negations and separate codes before multiplying quantities.
+  # In «250 ml CODE con 30 g avena» the 30 belongs to the oats.
+  defp read_part(written, mode, previous, ctx, slot) do
+    clause = Finder.plain(written)
+    action = mode(clause, mode)
+
+    cond do
+      action not in [:eaten, :taken] or clause =~ ~r/\bnon ho tempo\b/ ->
+        {item, next} = understand(written, mode, ctx, slot)
+        {[item], {next, nil}}
+
+      clause =~ @refused ->
+        {item, next} = understand(written, mode, ctx, slot)
+        {[item], {next, :refused}}
+
+      previous == :refused and not (clause =~ @consumed) ->
+        {[nil], {action, :refused}}
+
+      true ->
+        previous = if previous != :refused, do: previous
+        positive = positive_part(clause)
+        parts = String.split(positive, @with_food, trim: true)
+
+        cond do
+          positive != clause and words(positive) == [] and is_nil(code(positive)) ->
+            {[nil], {action, :refused}}
+
+          length(parts) > 1 and not is_nil(code(positive)) ->
+            {Enum.map(parts, &component(&1, ctx)), {action, nil}}
+
+          true ->
+            {item, next} = understand(positive, mode, ctx, slot)
+            {rows, dish} = components(item, next, ctx, previous)
+            {rows, {next, exclusion_scope(clause, dish)}}
+        end
+    end
+  end
+
+  defp exclusion_scope(clause, dish) do
+    if clause =~ ~r/\b(?:senza|niente|tranne|esclus[oaie])\b/ and
+         not (clause =~ ~r/\bsenza (?:mozzarella|zuccher[oi])\b/),
+       do: :refused,
+       else: dish
   end
 
   # «Un chilo e mezzo di patate» is one number, «33 cl e mezza pizza» are two
@@ -221,6 +287,27 @@ defmodule Dispensa.Happened do
     end
   end
 
+  # A single submission has one date and one meal selector. «Dopo cena»
+  # and «aperitivo» can also be descriptions of the same dinner.
+  defp multiple_meals?(text) do
+    meals =
+      text
+      |> String.replace(@late, " ")
+      |> String.replace(~r/\b(?:prima di|prima della) cena\b/, " ")
+      |> String.replace(~r/\bspuntino\b/, "merenda")
+      |> Finder.words()
+      |> Enum.filter(&(&1 in ~w(colazione pranzo merenda cena)))
+      |> Enum.uniq()
+
+    days =
+      text
+      |> Finder.words()
+      |> Enum.filter(&(&1 in ~w(altroieri ieri oggi domani dopodomani)))
+      |> Enum.uniq()
+
+    length(meals) > 1 or length(days) > 1
+  end
+
   defp slot(text) do
     rest = String.replace(text, @late, " ")
     slot = Enum.find_value(@slots, fn {word, slot} -> if rest =~ word, do: slot end)
@@ -232,21 +319,28 @@ defmodule Dispensa.Happened do
   defp clauses(text) do
     text
     |> heading()
+    |> String.replace(~r/\b(frullat[oi]|smoothie) di (?!frutta\b)/, "\\1 con ")
+    |> String.replace(~r/\b(?:ed?\s+)?senza (?:la )?mozzarella\b/, "senza mozzarella")
+    |> String.replace(~r/\bma\s+(?=(?:ho|abbiamo)\b)/, ", ")
     |> String.split(~r/,(?!\d)|;|\+|\n|\bpoi\b|\.(?!\d)/, trim: true)
     |> Enum.flat_map(fn part ->
       part
       |> String.split(~r/\s+ed?\s+/, trim: true)
       |> Enum.reduce([], fn
         next, [last | rest] ->
-          if together?(last, next), do: [last <> " " <> next | rest], else: [next, last | rest]
+          if not (last =~ @with_food or last =~ @excluded or next =~ @excluded) and
+               together?(last, next),
+             do: [last <> " " <> next | rest],
+             else: [next, last | rest]
 
         next, [] ->
           [next]
       end)
       |> Enum.reverse()
+      |> Enum.map(&String.trim/1)
+      |> Enum.reject(&(&1 == ""))
+      |> Enum.with_index()
     end)
-    |> Enum.map(&String.trim/1)
-    |> Enum.reject(&(&1 == ""))
   end
 
   # «Cena: hummus e pane» says when, and that is already known.
@@ -279,16 +373,16 @@ defmodule Dispensa.Happened do
 
     item =
       cond do
+        clause =~ @refused ->
+          if slot && is_nil(code(clause)) && words(String.replace(clause, @refused, "")) == [],
+            do: %{type: :skip, slot: slot},
+            else: %{type: :unknown, text: String.trim(clause), refused: true}
+
         code(clause) ->
           if mode == :list, do: wanted_code(clause, ctx), else: thing(clause, mode, ctx)
 
         kg = weight(clause) ->
           %{type: :weight, kg: kg}
-
-        clause =~ @refused ->
-          if slot && words(String.replace(clause, @refused, "")) == [],
-            do: %{type: :skip, slot: slot},
-            else: %{type: :unknown, text: String.trim(clause), refused: true}
 
         clause =~ @away ->
           outside(clause, ctx, slot)
@@ -541,7 +635,8 @@ defmodule Dispensa.Happened do
   end
 
   defp eaten(clause, ctx) do
-    {count, grams, written} = clause |> without_code() |> quantity()
+    portion = String.replace(clause, ~r/\b(?:quattro|4)\s+formaggi\b/, "formaggi")
+    {count, grams, written} = portion |> without_code() |> quantity()
     whole = whole_pack?(clause)
     common = common_match(clause)
     entry = common && elem(common, 0)
@@ -679,6 +774,205 @@ defmodule Dispensa.Happened do
 
   # ------------------------------------------------------------------ foods
 
+  # Resolve the full label first. Only split ordinary meal descriptions,
+  # never a saved product name, a barcode, a purchase or a stock change.
+  defp components(%{type: type, clause: clause} = item, mode, ctx, previous)
+       when type in [:food, :unknown] and mode in [:eaten, :taken] do
+    cond do
+      previous && included?(previous, clause) ->
+        {[nil], previous}
+
+      previous && topping?(previous, item, clause) ->
+        {[Map.put(item, :topping, true)], previous}
+
+      herb?(clause) and not measured?(clause) ->
+        {[serving_row(clause, @components["herbs"])], previous}
+
+      item[:source] == "scheda" ->
+        {[item], nil}
+
+      true ->
+        case String.split(clause, @with_food, trim: true) do
+          [head | [_ | _] = sides] ->
+            split_dish(head, sides, item, ctx)
+
+          _ ->
+            {[item], named_dish(clause)}
+        end
+    end
+  end
+
+  defp components(item, _, _, _), do: {[item], nil}
+
+  # Keep recognised variants before removing local exclusions. In «pizza senza mozzarella con funghi» the mushrooms stay.
+  defp positive_part(clause) do
+    clause =
+      cond do
+        clause =~ ~r/\bpizz[ae]\b/ and clause =~ ~r/\bsenza (?:la )?mozzarella\b/ ->
+          clause
+          |> String.replace(~r/\bsenza (?:la )?mozzarella\b/, "")
+          |> String.replace(~r/\bpizz[ae]\b/, &(&1 <> " vegana"), global: false)
+
+        clause =~ ~r/\b(coca|cola|bibita)\b/ ->
+          String.replace(clause, ~r/\bsenza zuccher[oi]\b/, "zero")
+
+        true ->
+          clause
+      end
+
+    clause
+    |> String.split(@excluded, parts: 2)
+    |> hd()
+    |> String.trim()
+  end
+
+  defp component(clause, ctx) do
+    clause = String.trim(clause)
+
+    if herb?(clause) and not measured?(clause),
+      do: serving_row(clause, @components["herbs"]),
+      else: Map.put(eaten(clause, ctx), :clause, clause)
+  end
+
+  defp herb?(clause),
+    do: words(clause) in [["basilico"], ["prezzemolo"], ["origano"], ["rosmarino"]]
+
+  # Share one small portion across unweighed vegetable toppings. A named
+  # side dish, an explicit amount or a product label keeps its own serving.
+  defp topping?(entry, item, side) do
+    entry["name"] =~ ~r/^(Pizza |Panino |Piadina |Focaccia)/ and
+      item[:source] == "stima" and item.name == "Verdure condite" and
+      not (side =~ ~r/\b(contorno|porzion[ei]|piatto|a parte)\b/) and
+      quantity(side) == {nil, nil, nil}
+  end
+
+  defp share_toppings([%{topping: true} | _] = rows) do
+    grams = Product.round_qty(80 / length(rows))
+    veg = common_entry("verdure")
+
+    Enum.map(rows, fn row ->
+      %{row | factor: grams / veg["grams"], amount: "#{show(grams)} g"}
+    end)
+  end
+
+  defp share_toppings(rows), do: rows
+
+  defp side_row(entry, side, ctx) do
+    item = component(side, ctx)
+    if entry && topping?(entry, item, side), do: Map.put(item, :topping, true), else: item
+  end
+
+  defp split_dish(head, sides, original, ctx) do
+    head = String.trim(head)
+    first = component(head, ctx)
+
+    # «Tipo aperitivo» introduces a list of foods, not a separate serving.
+    introduction = words(head) -- ~w(tipo fuori)
+
+    if first.type == :unknown and (introduction == [] or head =~ @away) do
+      {[original], nil}
+    else
+      dish = common_entry(head)
+      base = if measured?(hd(sides)), do: plain_base(first, head), else: first
+
+      {main, entry, extras} =
+        Enum.reduce(sides, {base, dish, []}, fn side, {main, entry, extras} = acc ->
+          side = String.trim(side)
+
+          cond do
+            side == "" or (words(side) == [] and is_nil(code(side))) ->
+              acc
+
+            side =~ ~r/^erbe(?: aromatiche)?(?:\s*\(.*\))?$/ ->
+              acc
+
+            entry && entry["name"] == "Frullato di frutta" && side =~ @measure &&
+                ingredient?(entry, side) ->
+              {nil, nil, [component(side, ctx) | extras]}
+
+            measured?(side) ->
+              {main, entry, [measured_side(side, ctx) | extras]}
+
+            main == first and first[:source] == "stima" and not extra?(side) and
+                together?(head, side) ->
+              specific = common_entry(head <> " con " <> side)
+              specific = variant(specific, side)
+              {serving_row(head, specific), specific, extras}
+
+            entry && included?(entry, side) ->
+              acc
+
+            true ->
+              {main, entry, [side_row(entry, side, ctx) | extras]}
+          end
+        end)
+
+      {List.wrap(main) ++ Enum.reverse(extras), entry}
+    end
+  end
+
+  # A measured sauce belongs to its own row, not to the whole dish.
+  defp measured?(side), do: side =~ @measure or side =~ ~r/\b(cucchiain[oi]|cucchiai[oa]?)\b/
+
+  # Only the first connector can replace the default tomato sauce.
+  # «Pasta al pomodoro con 10 g di olio» keeps the explicitly named sauce.
+  defp plain_base(%{source: "stima", name: "Pasta al pomodoro"} = main, head) do
+    if head =~ ~r/\bpomodor[oi]\b/, do: main, else: serving_row(head, @components["pasta"])
+  end
+
+  defp plain_base(main, _), do: main
+
+  defp measured_side(side, ctx) do
+    cond do
+      words(side) in [["pomodoro"], ["pomodori"]] -> serving_row(side, @components["tomato"])
+      words(side) == ["pesto"] -> serving_row(side, @components["pesto"])
+      true -> component(side, ctx)
+    end
+  end
+
+  # A vegetable pizza includes its vegetables. A pizza without mozzarella
+  # alone says nothing about the toppings.
+  defp variant(%{"name" => "Pizza vegana"} = entry, side) do
+    if side =~ ~r/\bverdure\b/,
+      do: Map.update!(entry, "includes", &(~w(broccol zucchin melanzan fungh peperon) ++ &1)),
+      else: entry
+  end
+
+  defp variant(entry, _), do: entry
+
+  defp named_dish(clause) do
+    case common_match(clause) do
+      {entry, [_, _ | _]} -> entry
+      _ -> nil
+    end
+  end
+
+  defp common_entry(text) do
+    case common_match(text) do
+      {entry, _} -> entry
+      nil -> nil
+    end
+  end
+
+  defp serving_row(head, entry) do
+    {count, grams, written} = quantity(head)
+
+    entry
+    |> estimate(grams, written, factor(entry, count, head))
+    |> Map.put(:clause, head)
+  end
+
+  defp extra?(side), do: side =~ ~r/\b(extra(?! vergine)|aggiunt[ao]|doppi[ao]|a parte|in piu)\b/
+
+  defp included?(entry, side) do
+    not extra?(side) and not measured?(side) and ingredient?(entry, side)
+  end
+
+  defp ingredient?(entry, side) do
+    words = Finder.words(side)
+    Enum.any?(entry["includes"] || [], fn stem -> Enum.any?(words, &stem?(&1, stem)) end)
+  end
+
   # The entry with the longest matching words: «birra media» before «birra».
   defp common_match(clause) do
     written = Finder.words(clause)
@@ -733,6 +1027,7 @@ defmodule Dispensa.Happened do
       amount: written || amount(entry, factor),
       factor: factor,
       base: Map.take(entry, @macros ++ ~w(low high)),
+      serving_size: entry["grams"],
       meal: entry["meal"] == true,
       source: "stima",
       food: nil,
@@ -771,7 +1066,8 @@ defmodule Dispensa.Happened do
       meal: false,
       source: "scheda",
       food: food["id"],
-      qty: qty
+      qty: qty,
+      serving_size: qty
     }
   end
 
@@ -796,6 +1092,7 @@ defmodule Dispensa.Happened do
   end
 
   defp named(clause, ctx, where) do
+    clause = String.replace(clause, ~r/\bd'(?=[aeiou])/, "di ")
     words = for word <- words(clause), not (word =~ ~r/^\d/), do: root(word)
     stock = ctx.body["stock"] || %{}
     home = fn -> Map.filter(ctx.foods, fn {id, _} -> (stock[id] || 0) > 0 end) end

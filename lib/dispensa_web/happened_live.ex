@@ -112,7 +112,7 @@ defmodule DispensaWeb.HappenedLive do
     choice = a.chosen || read.slot
     slot = if choice in open, do: choice
 
-    assign(socket, items: items, date: date, slot: slot, open: open)
+    assign(socket, items: items, date: date, slot: slot, open: open, separate: read.separate)
   end
 
   # Editing a serving in one preview leaves the other preview as it was.
@@ -406,6 +406,8 @@ defmodule DispensaWeb.HappenedLive do
     s |> assign(preview: if(mode == "ai", do: :ai, else: :local), form: nil) |> Board.reload()
   end
 
+  defp act("add", _, s, %{separate: true}), do: s
+
   defp act("add", _, s, %{busy: nil} = a) do
     ctx = %{date: a.date, slot: a.slot, today: a.today, foods: a.foods, recipes: a.recipes}
     ready = Enum.reject(a.items, &(&1.type == :unknown))
@@ -645,10 +647,22 @@ defmodule DispensaWeb.HappenedLive do
   defp meal(slot, a),
     do: "#{String.downcase(Board.meal(a, a.date, slot).title)} di #{said(a.date, a.today)}"
 
+  # These are review hints, not limits. Re-evaluate after each portion change.
+  defp check_amount?(%{type: :food} = item) do
+    size = (item[:serving_size] || 0) * item.factor
+    herb = ~r/\b(spezie|basilico|erbe aromatiche|origano|rosmarino|prezzemolo)\b/i
+
+    size >= 2000 or Happened.values(item)["kcal"] >= 2500 or
+      (size >= 30 and item.name =~ herb)
+  end
+
+  defp check_amount?(_), do: false
+
   defp note(%{type: :food} = item, a) do
     v = Happened.values(item)
 
     [
+      if(item[:topping], do: "Farcitura stimata"),
       if(item[:estimated_pack], do: "Formato sconosciuto · porzione stimata"),
       if(item.source == "stima AI" and a.preview == :local, do: "Stima AI"),
       if(v["low"] && v["low"] < v["high"],
