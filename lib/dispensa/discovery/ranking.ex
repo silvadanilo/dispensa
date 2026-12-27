@@ -81,9 +81,7 @@ defmodule Dispensa.Discovery.Ranking do
   with the same weights. Only the values both labels declare count, so a missing
   one never makes a product look better or worse. Nil without protein or energy.
   """
-  def lead(other, food, targets, goal) do
-    weights = weights(targets)
-
+  def lead(other, food, targets, goal, scale \\ %{}) do
     parts =
       for {key, value} <- [
             protein: &density(&1, "protein"),
@@ -95,6 +93,38 @@ defmodule Dispensa.Discovery.Ranking do
           b = value.(food),
           a != :none,
           do: {key, a - b}
+
+    weighted(parts, targets, scale)
+  end
+
+  @doc """
+  Like `lead/5`, but with the grams written per 100 g or ml instead of per kcal,
+  and without stopping at full marks: a whole full mark of difference counts once,
+  up to one and a half. For two products with about the same energy, where the
+  label is what a person compares.
+  """
+  def label_lead(other, food, targets, goal, scale \\ %{}) do
+    parts =
+      for {key, full} <- [
+            protein: @full_density["protein"],
+            fiber: @full_density["fiber"],
+            salt: -(@high_salt - @low_salt)
+          ],
+          a = amount(other, Atom.to_string(key)),
+          b = amount(food, Atom.to_string(key)),
+          do: {key, ((a - b) / full) |> max(-1.5) |> min(1.5)}
+
+    energy =
+      case {energy(other, goal), energy(food, goal)} do
+        {a, b} when is_number(a) and is_number(b) -> [energy: a - b]
+        _ -> []
+      end
+
+    weighted(parts ++ energy, targets, scale)
+  end
+
+  defp weighted(parts, targets, scale) do
+    weights = Map.merge(weights(targets), scale, fn _, weight, factor -> weight * factor end)
 
     if List.keymember?(parts, :protein, 0) do
       total = Enum.sum(for {key, _} <- parts, do: weights[key])

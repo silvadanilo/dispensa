@@ -98,15 +98,44 @@ defmodule Dispensa.Catalog do
       | Path.wildcard(Application.app_dir(:dispensa, "priv/products/*.json"))
     ]
 
+    storage =
+      Application.app_dir(:dispensa, "priv/storage.json") |> File.read!() |> Jason.decode!()
+
     for path <- paths,
         raw <- Jason.decode!(File.read!(path)),
-        f = Dispensa.MenuForms.apply_to(raw),
+        f = raw |> Dispensa.MenuForms.apply_to() |> with_storage(storage),
         into: %{} do
       if Path.basename(path) == "catalog.json" do
         {f["id"], f}
       else
         {f["id"], Map.put_new(f, "added_at", DateTime.to_unix(~U[2026-12-19 00:00:00Z]))}
       end
+    end
+  end
+
+  # How it is kept: the card's own value, then the one checked by hand, then
+  # what Open Food Facts says of the barcode, if the card does not disagree.
+  @doc false
+  def with_storage(%{"storage" => _} = f, _), do: f
+
+  def with_storage(f, storage) do
+    case storage["reviewed"][f["id"]] do
+      %{"storage" => value} ->
+        Map.put(f, "storage", value)
+
+      nil ->
+        case storage["off"][f["barcode"]] do
+          nil ->
+            f
+
+          value ->
+            f = Map.put(f, "off_storage", value)
+
+            case Dispensa.Storage.of(f) do
+              nil -> f
+              agreed -> Map.put(f, "storage", Atom.to_string(agreed))
+            end
+        end
     end
   end
 end

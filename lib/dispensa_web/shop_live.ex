@@ -9,8 +9,9 @@ defmodule DispensaWeb.ShopLive do
 
   import DispensaWeb.Display
   import DispensaWeb.Parts
-  alias Dispensa.{Bands, Costs, Finder, Kitchen, Packs, Product, Stock, Swaps}
-  alias DispensaWeb.{Board, ProductParts, TodayLive}
+  alias Dispensa.{Alternatives, Bands, Cookbook, Costs, Finder, Kitchen, Offers, Packs}
+  alias Dispensa.{Product, Stock, Swaps}
+  alias DispensaWeb.{Board, ProductParts, ShopExtras, TodayLive}
 
   @first_products 5
   @longest 21
@@ -25,6 +26,7 @@ defmodule DispensaWeb.ShopLive do
        product: nil,
        options: nil,
        swap: nil,
+       unlocks: [],
        stored: nil,
        query: "",
        product_limit: @first_products
@@ -117,6 +119,7 @@ defmodule DispensaWeb.ShopLive do
       todo_list: todo_list,
       done_list: done_list,
       covered: covered(a, basket),
+      unlocks: unlocks(a, rows),
       until: basket.to,
       ticked: Enum.count(rows, & &1.ticked) + Enum.count(list, & &1["done"]),
       count: length(rows) + length(list),
@@ -126,6 +129,17 @@ defmodule DispensaWeb.ShopLive do
       product: product,
       sheet: if(a.sheet == "product" and is_nil(product), do: nil, else: a.sheet)
     )
+  end
+
+  # What the list buys counts as at home: it will be there for these dishes.
+  defp unlocks(a, rows) do
+    if Cookbook.all() == [] do
+      []
+    else
+      stock = Offers.counted(a.body, a.foods, a.today, a.today)
+      stock = Enum.reduce(rows, stock, &Map.put(&2, &1.id, 100_000))
+      Cookbook.unlocks(a.body, a.foods, stock, a.today)
+    end
   end
 
   # What was offered followed the votes and the shops of before.
@@ -177,22 +191,42 @@ defmodule DispensaWeb.ShopLive do
     %{body: a.body, foods: a.foods, basket: needed}
   end
 
-  # Once a week, one reasoned change. The search looks at every product of the
-  # list, so it happens beside the page.
+  # Once a week, one reasoned change: first a product better than a usual one,
+  # else a swap in the coming dishes. The search looks at the whole catalogue,
+  # so it happens beside the page.
   defp suggest(socket) do
     a = socket.assigns
-    decided = (a.body["swaps"] || %{})[Kitchen.week_id(a.today)]
 
-    if connected?(socket) and is_nil(decided) and a.rows != [] and not a.waiting do
+    if connected?(socket) and is_nil(decided(a)) and not a.waiting do
       kitchen = kitchen(a)
       ids = for row <- a.rows, not row.ticked, do: row.id
-      %{recipes: recipes, today: today, days: days} = a
+      %{recipes: recipes, today: today, days: days, rows: rows} = a
 
       start_async(socket, :suggestion, fn ->
-        Swaps.suggestion(kitchen, recipes, today, days, ids)
+        Alternatives.weekly(kitchen, recipes, today, days, rows) ||
+          swap_suggestion(kitchen, recipes, today, days, ids)
       end)
     else
       socket
+    end
+  end
+
+  defp swap_suggestion(kitchen, recipes, today, days, ids) do
+    swap = Swaps.suggestion(kitchen, recipes, today, days, ids)
+    if swap && not Alternatives.offered?(kitchen.body, swap.new, today), do: swap
+  end
+
+  defp decided(a), do: (a.body["swaps"] || %{})[Kitchen.week_id(a.today)]
+
+  # The card stays aside once answered, and comes back with «Annulla».
+  defp offer(%{swap: nil}), do: nil
+
+  defp offer(a) do
+    cond do
+      decided(a) -> nil
+      a.swap.kind in [:better, :change] -> a.swap
+      row(a, a.swap.old) -> a.swap
+      true -> nil
     end
   end
 
@@ -275,11 +309,13 @@ defmodule DispensaWeb.ShopLive do
       else: s
   end
 
-  defp act("swap", %{"answer" => "yes"}, s, %{swap: %{old: old, new: new}} = a),
-    do: replace(s, decide(a, "yes"), old, new, swap: nil)
-
-  defp act("swap", %{"answer" => "no"}, s, %{swap: %{}} = a),
-    do: Board.save(s, decide(a, "no").body, assign: [swap: nil])
+  defp act("swap", %{"answer" => answer}, s, %{swap: %{}} = a) when answer in ~w(yes no) do
+    cond do
+      is_nil(offer(a)) -> s
+      answer == "no" -> Board.save(s, decide(a, "no").body, undo: true, message: "Va bene.")
+      true -> try_offer(s, decide(a, "yes"), a.swap)
+    end
+  end
 
   defp act("gone", %{"id" => id}, s, a) do
     if food = a.foods[id] do
@@ -377,22 +413,41 @@ defmodule DispensaWeb.ShopLive do
   defp act("sheet", %{"name" => "all"}, s, _), do: assign(s, sheet: "all")
   defp act(_, _, s, _), do: s
 
+  # In the coming dishes when the new product fits them all, else on the list.
+  defp try_offer(s, a, %{kind: kind, swap: false, new: new}) when kind in [:better, :change] do
+    wanted? =
+      not Enum.any?(a.list, &(&1["food"] == new)) and is_nil(row(a, new)) and
+        not is_map_key(a.body["cart"] || %{}, new)
+
+    name = label(a.foods[new], Bands.info(a.foods[new]))
+
+    if wanted?,
+      do: add_to_list(s, a, %{"name" => name, "food" => new}, "#{name} è in lista."),
+      else: Board.save(s, a.body, undo: true, message: "#{name} è già in lista.")
+  end
+
+  defp try_offer(s, a, %{old: old, new: new}), do: replace(s, a, old, new, [])
+
   defp row(a, id), do: Enum.find(a.rows, &(&1.id == id))
   defp cart(s, a, change), do: Board.save(s, update_cart(a.body, change))
   defp update_cart(body, change), do: Map.put(body, "cart", change.(body["cart"] || %{}))
 
-  defp add_to_list(s, a, item) do
+  defp add_to_list(s, a, item, message \\ nil) do
     if length(a.list) >= 60 do
       put_flash(s, :error, "La lista è piena. Togli qualcosa.")
     else
       item = Map.merge(item, %{"id" => Product.uid(), "done" => false})
-      Board.save(s, Map.put(a.body, "list", a.list ++ [item]), assign: [query: ""])
+      opts = [assign: [query: ""]]
+      opts = if message, do: opts ++ [message: message, undo: true], else: opts
+      Board.save(s, Map.put(a.body, "list", a.list ++ [item]), opts)
     end
   end
 
+  # One answer a week, and the product is not offered again for half a year.
   defp decide(a, answer) do
     swaps = Map.put(a.body["swaps"] || %{}, Kitchen.week_id(a.today), answer)
-    %{a | body: Map.put(a.body, "swaps", swaps)}
+    body = a.body |> Map.put("swaps", swaps) |> Alternatives.remember(a.swap.new, answer, a.today)
+    %{a | body: body}
   end
 
   defp replace(s, a, old, new, assigns) do
@@ -461,29 +516,7 @@ defmodule DispensaWeb.ShopLive do
   defp anywhere?(%{shop: "Base", food: food}), do: food["brand"] not in [nil, "", "Generico"]
   defp anywhere?(_), do: false
 
-  defp reason(%{kind: :salt} = swap) do
-    under = if swap.before >= 5 and swap.after < 5, do: ", sotto i 5 consigliati", else: ""
-    "Il sale scende da #{d(swap.before)} a #{d(swap.after)} g al giorno#{under}."
-  end
-
-  defp reason(%{kind: :fiber} = swap),
-    do: "Le fibre salgono da #{n(swap.before)} a #{n(swap.after)} g al giorno."
-
-  defp reason(%{kind: :protein} = swap),
-    do: "Le proteine salgono da #{n(swap.before)} a #{n(swap.after)} g al giorno."
-
-  defp reason(_), do: "Non l’hai mai provato e va d’accordo con il resto della lista."
-
   defp name(a, id), do: label(a.foods[id], Bands.info(a.foods[id]))
-
-  # Two brands of the same thing are told apart by the brand.
-  defp swap_title(a) do
-    [new, old] = for id <- [a.swap.new, a.swap.old], do: name(a, id)
-
-    if String.downcase(new) == String.downcase(old),
-      do: "#{new} #{a.foods[a.swap.new]["brand"]} al posto di #{a.foods[a.swap.old]["brand"]}",
-      else: "#{new} al posto di #{String.downcase(old)}"
-  end
 
   defp text(a) do
     lines =
