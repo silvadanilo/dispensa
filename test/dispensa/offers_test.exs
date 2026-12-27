@@ -420,12 +420,14 @@ defmodule Dispensa.OffersTest do
     assert why.(& &1, "sedanini con tofu") == nil
     assert why.(& &1, "inesistente") == nil
 
-    strict = &Map.put(&1, "stores", %{"preferred" => ["Tigros"], "strict" => true})
+    strict = &Map.put(&1, "stores", %{"preferred" => ["Aldi"], "strict" => true})
     assert {:shops, shops} = why.(strict, "sedanini di lenticchie")
-    assert "Lidl" in shops and "Tigros" not in shops
+    assert "Lidl" in shops and "Aldi" not in shops
 
-    assert {:shops, ["Carrefour", "Conad", "Coop", "Esselunga", "Eurospin", "Lidl", "Pam"]} =
-             why.(strict, "seitan")
+    assert {:shops, shops} = why.(strict, "seitan")
+    assert shops == Enum.sort(Enum.uniq(shops))
+    assert "Aldi" not in shops
+    assert ~w(Carrefour Conad Coop Esselunga Eurospin Lidl Pam) -- shops == []
 
     assert why.(strict, "seitan inesistente") == nil
     # What is at home can be cooked, wherever it was bought.

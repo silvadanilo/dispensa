@@ -46,6 +46,14 @@ defmodule Dispensa.IdeasTest do
   end
 
   test "a product without a known shop gives way to one that can be found", %{foods: foods} do
+    # The public card now has an Esselunga listing. Simulate a missing listing.
+    foods =
+      Map.update!(foods, "off-7649990821887", fn f ->
+        f
+        |> Map.put("store", "Altro")
+        |> Map.drop(~w(also_at index_stores index_source official_stores))
+      end)
+
     {ideas, _} = ideas(body(), foods)
     kebab = ideas["idea-kebab-vegetale-piadina"]["items"]
     # The book names one whose shop nobody knows.

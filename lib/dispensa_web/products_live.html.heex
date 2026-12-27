@@ -91,7 +91,7 @@
       :for={food <- @found}
       type="button"
       class="row"
-      phx-click="product"
+      phx-click={if is_map_key(@foods, food["id"]), do: "product", else: "retail-card"}
       phx-value-id={food["id"]}
     >
       <.pack info={Bands.info(food)} />
@@ -99,7 +99,10 @@
         <b>{ProductParts.name(food)}</b>
         <small>{row_note(assigns, food)}</small>
       </span>
-      <span class="kcal-100">{n(food["protein"])} g<small>proteine</small></span>
+      <span :if={is_map_key(@foods, food["id"])} class="kcal-100">
+        {n(food["protein"])} g<small>proteine</small>
+      </span>
+      <small :if={!is_map_key(@foods, food["id"])}>Da completare</small>
     </button>
     <div :if={@total > @limit} class="block">
       <button type="button" class="secondary wide" phx-click="more">Mostra altri</button>
@@ -358,6 +361,37 @@
   </section>
 
   <:over>
+    <.sheet :if={@sheet == "retail"} id="retail-card" title="Scheda da completare">
+      <% card = Catalog.pending()[@product] %>
+      <div class="block">
+        <h2>{card["name"]}</h2>
+        <p>{place(card)}</p>
+        <p>{card["sales_name"]}</p>
+        <p>
+          {card["ingredients"]
+          |> case do
+            "" -> "Lista ingredienti non disponibile."
+            text -> text
+          end}
+        </p>
+        <p :if={card["allergens"] not in [nil, ""]}>{card["allergens"]}</p>
+        <p>
+          Questa scheda è consultabile. I dati richiedono una verifica prima di usarli nel calcolo dei pasti.
+        </p>
+        <p :if={card["weight_basis"] == "drained"}>Peso sgocciolato</p>
+        <p :if={card["nutrition_issue"] not in ["ambiguous", "prepared_basis", "unknown_basis"]}>
+          Valori per 100 {card["unit"]}
+        </p>
+        <ProductParts.values
+          :if={card["nutrition_issue"] not in ["ambiguous", "prepared_basis", "unknown_basis"]}
+          food={card}
+        />
+        <p>{card["nutrition_note"]}</p>
+        <a href={card["source"]} target="_blank" rel="noopener noreferrer">
+          Vedi sul sito del supermercato
+        </a>
+      </div>
+    </.sheet>
     <.product_sheet
       :if={@sheet == "product" and is_map_key(@foods, @product || "")}
       id={@product}

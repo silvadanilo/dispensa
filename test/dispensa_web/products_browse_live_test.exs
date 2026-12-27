@@ -79,7 +79,7 @@ defmodule DispensaWeb.ProductsBrowseLiveTest do
     assert length(ids(view, "section[aria-label=Risultati] .row")) == 30
     view |> element("button[phx-click=more]") |> render_click()
     assert length(ids(view, "section[aria-label=Risultati] .row")) == 60
-    foods = Discovery.current().foods
+    foods = Map.merge(Dispensa.Catalog.pending(), Discovery.current().foods)
 
     for id <- ids(view, "section[aria-label=Risultati] .row"),
         do: assert(Dispensa.Bands.info(foods[id]).band == "V")

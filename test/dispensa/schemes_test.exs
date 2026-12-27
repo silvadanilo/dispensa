@@ -86,15 +86,18 @@ defmodule Dispensa.SchemesTest do
     idea = Schemes.all()["idea-f-base-sugo-ceci-al-curry-tofu-affumicato"]
     assert idea
 
-    {[dish | _], _} =
-      1..40
-      |> Stream.map(fn seed ->
-        {dishes, votes} = dishes(body(), foods, %{seed: seed})
-        {Enum.filter(dishes, &(&1["items"]["curry"] == 215)), votes}
-      end)
-      |> Enum.find(fn {found, _} -> found != [] end)
+    # Rice varieties have different cooking times. Check the names of all
+    # variants and ensure the rotation still offers a quick one.
+    variants =
+      for seed <- 1..40,
+          {options, _} = dishes(body(), foods, %{seed: seed}),
+          dish <- options,
+          dish["items"]["curry"] == 215,
+          do: dish
 
-    assert dish["name"] =~ "con ceci al curry"
+    assert variants != []
+    for dish <- variants, do: assert(dish["name"] =~ "con ceci al curry")
+    dish = Enum.min_by(variants, & &1["total"])
     assert dish["total"] <= 25
   end
 

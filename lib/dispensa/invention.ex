@@ -787,7 +787,14 @@ defmodule Dispensa.Invention do
       |> Enum.sort_by(fn {i, family, {id, _, _, _}} -> {i, family, id} end)
       |> Enum.map(&elem(&1, 2))
 
-    Enum.sort_by(fresh, &elem(&1, 0)) ++ others
+    # Keep a ready option for each type even when many fresh vegetables are in season.
+    ready =
+      others
+      |> Enum.filter(fn {_, food, info, _} -> Greens.kind(food, info) == :prepared end)
+      |> Enum.uniq_by(fn {_, _, info, _} -> info.role end)
+
+    ready_ids = MapSet.new(ready, &elem(&1, 0))
+    ready ++ Enum.sort_by(fresh, &elem(&1, 0)) ++ Enum.reject(others, &(elem(&1, 0) in ready_ids))
   end
 
   # Each product with its place among those of the same kind.

@@ -105,7 +105,48 @@ defmodule Dispensa.Catalog do
     end)
   end
 
+  defp retailer_file(name) do
+    Application.app_dir(:dispensa, "priv/retail/#{name}.json") |> File.read!() |> Jason.decode!()
+  end
+
+  # Searchable by every kitchen, kept outside arithmetic on complete portions.
+  def pending do
+    key = {__MODULE__, :pending}
+
+    case :persistent_term.get(key, nil) do
+      nil ->
+        data = Map.new(retailer_file("pending"), &{&1["id"], &1})
+        :persistent_term.put(key, data)
+        data
+
+      data ->
+        data
+    end
+  end
+
+  defp updates do
+    key = {__MODULE__, :updates}
+
+    case :persistent_term.get(key, nil) do
+      nil ->
+        data = Map.new(retailer_file("updates"), &{&1["id"], &1})
+        :persistent_term.put(key, data)
+        data
+
+      data ->
+        data
+    end
+  end
+
+  def enriched(%{"id" => id} = card) do
+    Dispensa.Discovery.Retail.apply_updates(%{id => card}, Map.take(updates(), [id]))[id]
+  end
+
   defp from_json do
+    Dispensa.Discovery.Retail.apply_updates(original(), updates())
+  end
+
+  defp original do
     for {path, raw} <- source_cards(),
         f = Dispensa.MenuForms.apply_to(raw),
         into: %{} do

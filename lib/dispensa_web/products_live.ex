@@ -14,6 +14,7 @@ defmodule DispensaWeb.ProductsLive do
 
   alias Dispensa.{
     Bands,
+    Catalog,
     Barcode,
     Discovery,
     Finder,
@@ -117,7 +118,7 @@ defmodule DispensaWeb.ProductsLive do
     |> results()
     |> assign(
       best: if(browse, do: best(a), else: []),
-      counts: if(browse, do: counts(a.foods), else: %{}),
+      counts: if(browse, do: counts(Map.merge(Catalog.pending(), a.foods)), else: %{}),
       amazon: amazon(a),
       pending: pending(a)
     )
@@ -176,9 +177,11 @@ defmodule DispensaWeb.ProductsLive do
 
         _ ->
           if Finder.words(a.query) == [] do
-            Map.reject(a.foods, fn {_, food} -> food["duplicate_of"] end)
+            Map.reject(Map.merge(Catalog.pending(), a.foods), fn {_, food} ->
+              food["duplicate_of"]
+            end)
           else
-            a.foods
+            Map.merge(Catalog.pending(), a.foods)
           end
       end
 
@@ -294,6 +297,10 @@ defmodule DispensaWeb.ProductsLive do
   defp act("filter-shop", %{"shop" => shop}, s, %{view: view} = a)
        when is_binary(shop) and view in ["archivio", "amazon"],
        do: push_patch(s, to: path(a, shop: shop))
+
+  defp act("retail-card", %{"id" => id}, s, _) do
+    if Map.has_key?(Catalog.pending(), id), do: assign(s, sheet: "retail", product: id), else: s
+  end
 
   defp act("more", _, s, a), do: s |> assign(limit: a.limit + @page) |> results()
 

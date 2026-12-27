@@ -567,10 +567,29 @@ defmodule DispensaWeb.ProductParts do
         <p :if={@food["sales_name"] not in [nil, "", @food["name"]]}>
           <strong>Denominazione di vendita</strong> · {@food["sales_name"]}
         </p>
-        <p :if={@food["evidence"] == "label"}>
+        <p :if={@food["retail_sales_name"]}>
+          Denominazione del supermercato · {@food["retail_sales_name"]}
+        </p>
+        <p :if={@food["retail_ingredients"]}>
+          Ingredienti riportati dal supermercato · {@food["retail_ingredients"]}
+        </p>
+        <p :if={@food["retail_hold"] && @food["evidence"] == "label"}>
+          Identificazione dalla denominazione del prodotto. Verifica la confezione.
+        </p>
+        <p :if={
+          @food["evidence"] == "label" && !@food["retail_hold"] && @food["ingredients"] in [nil, ""]
+        }>
           {vegan_source(@food)} {if @food["linked"],
             do: "La lista degli ingredienti manca.",
             else: "Open Food Facts non elenca gli ingredienti."} Controlla sulla confezione allergeni e ingredienti che vuoi evitare.
+        </p>
+        <p :if={@food["evidence"] == "label" && @food["ingredients"] not in [nil, ""]}>
+          {@food["ingredients"]}
+        </p>
+        <p :for={url <- @food["retail_sources"] || []}>
+          <a href={url} target="_blank" rel="noopener noreferrer">
+            Scheda del supermercato · {URI.parse(url).host}
+          </a>
         </p>
         <p :if={@food["evidence"] == "single"}>
           La denominazione indica un solo ingrediente. Verifica l’etichetta e gli allergeni.
@@ -587,7 +606,9 @@ defmodule DispensaWeb.ProductParts do
         </p>
         <p :if={@personal && @food["reason"]} class="note">Nota della fonte: {@food["reason"]}</p>
         <p :if={@food["allergens"]}>
-          Allergeni secondo Open Food Facts: {@food[
+          {if @food["retail_sources"] || @food["article_codes"],
+            do: "Allergeni indicati dalla fonte",
+            else: "Allergeni secondo Open Food Facts"} · {@food[
             "allergens"
           ]}
         </p>

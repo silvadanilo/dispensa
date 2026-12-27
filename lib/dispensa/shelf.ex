@@ -235,7 +235,7 @@ defmodule Dispensa.Shelf do
         seen: id in seen,
         home: (body["stock"][id] || 0) > 0,
         reasons: gains(other, food),
-        order: {-lead - 5 * (vote - 3), id}
+        order: {id not in seen, -lead - 5 * (vote - 3), id}
       }
     end
     |> Enum.sort_by(& &1.order)

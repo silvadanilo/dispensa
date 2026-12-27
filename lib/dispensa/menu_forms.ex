@@ -51,6 +51,10 @@ defmodule Dispensa.MenuForms do
 
   @doc "Run the actual import gates, retaining all failed checks and the attempted roles."
   def decision(%{"id" => "my-" <> _} = f), do: result(f, :personal, [:personal])
+
+  def decision(%{"manual_only" => true, "retail_hold" => true} = f),
+    do: result(f, :manual, [:manual])
+
   def decision(%{"manual_only" => true, "archive" => true} = f), do: extend(f)
   def decision(%{"manual_only" => true} = f), do: result(f, :manual, [:manual])
   def decision(%{"roles" => [_ | _]} = f), do: result(f, :existing, [])
@@ -2073,6 +2077,9 @@ defmodule Dispensa.MenuForms do
 
       "en:frozen-foods" in tags or n =~ ~r/surgel|congel/ ->
         [frozen_vegetable: "verdure miste"]
+
+      n =~ ~r/\briso al curry\b/ and e < 225 ->
+        [warm_grain: "riso condito"]
 
       n =~ ~r/curry/ ->
         [curry: "legumi al curry"]

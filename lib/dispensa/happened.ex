@@ -1145,7 +1145,7 @@ defmodule Dispensa.Happened do
     for {id, food} <- foods, is_nil(food["duplicate_of"]), said?(food, words) do
       label = Finder.words(name(food))
       extra = Enum.count(label, fn word -> not Enum.any?(words, &same?(word, &1)) end)
-      {extra, String.length(food["name"]), id}
+      {extra, {food["retail_hold"] == true, String.length(food["name"])}, id}
     end
     |> Enum.min(fn -> nil end)
     |> then(&(&1 && foods[elem(&1, 2)]))

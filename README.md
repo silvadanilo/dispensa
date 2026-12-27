@@ -307,6 +307,22 @@ La procedura prepara il lotto da importare, senza scrivere nel catalogo condivis
 - `candidati.csv` distingue prodotti con GTIN nuovo e schede con il solo riferimento del venditore. Per provare i pasti aggiungi `--trials` dopo `--details`. Solo `passed` indica una prova riuscita. Le schede prive di GTIN vengono provate singolarmente.
 - `associazioni.csv` propone una riga per prodotto e insegna mancante, solo con un GTIN che identifica una singola scheda esistente. I conflitti animali richiedono verifica. Nessuna associazione implica disponibilità locale.
 
+#### Catalogo condiviso e integrazioni
+
+Il 27 dicembre 2026 [import_retail.exs](scripts/import_retail.exs) ha confrontato 35.858 osservazioni delle cinque insegne con le 28.049 schede del ramo e con l’estrazione italiana di Open Food Facts descritta sotto. Il catalogo consultabile sale a **32.592** schede. Le 4.543 aggiunte comprendono 925 prodotti per i menù, 1.700 per uso manuale e 1.918 consultabili in **Prodotti** con la dicitura **Da completare**. Queste ultime rimangono fuori dai calcoli di pasti, scorte e diario. Il trattino indica un dato mancante. Uno zero dichiarato resta zero.
+
+[Retail](lib/dispensa/discovery/retail.ex) separa il riconoscimento alimentare dalla disponibilità di una tabella e di un ruolo culinario. La denominazione può identificare un alimento semplice anche senza ingredienti. Per un prodotto composto occorrono evidenze sulla composizione o una dichiarazione vegana. Le tracce restano distinte dagli ingredienti. Un conflitto animale tra insegne blocca il gruppo. Le categorie non alimentari, gli alcolici e le identità ambigue restano fuori da questo lotto. La classificazione è automatica e può ancora sbagliare.
+
+La tabella viene cercata anche presso altre insegne e su OFF a parità di codice e unità. 127 schede usano dati di [Open Food Facts](https://world.openfoodfacts.org/data) e 50 riportano una stima generica di Dispensa per 100 g edibili di mele, banane, carote, patate o lamponi. Per i prodotti sgocciolati la base dei valori rimane distinta dal peso acquistato. Anche spezie e tisane senza macro sono consultabili.
+
+Le 507 aggiunte senza codice a barre usano un identificativo del venditore separato per fonte. Per le schede esistenti [updates.json](priv/retail/updates.json) verifica ID e codice della scheda di destinazione. Se manca il codice nella fonte si confronta l’URL esatto della scheda. Un URL riutilizzato con un codice diverso rimane in revisione. Dispensa conserva i valori noti e aggiunge 2.430 associazioni a 2.017 prodotti. Integra campi mancanti su 2.389 prodotti, con sovrapposizione fra i due gruppi. Le denominazioni e gli ingredienti che altererebbero la classificazione di un prodotto già utilizzabile si consultano separatamente. Il negozio indica un riscontro nel catalogo online, senza garanzia di disponibilità nel punto vendita.
+
+Per rigenerare il lotto usa i file delle cinque fonti e il JSONL italiano di OFF nella stessa directory di lavoro. Il comando produce una directory nuova, senza scrivere nel database.
+
+    MIX_ENV=test mix run --no-start scripts/import_retail.exs "$dir/fonti.jsonl" "$dir/italia.jsonl" "$dir/lotto-negozi"
+
+Controlla gli esiti per identità in `audit.jsonl`. Il lotto sostituisce integralmente [retail.json](priv/products/retail.json), [pending.json](priv/retail/pending.json) e [updates.json](priv/retail/updates.json) dopo la revisione. Usa tutte e cinque le fonti per evitare di perdere schede. Confronta il risultato col lotto precedente e verifica i menù con `scripts/verify_off.exs PASTI.jsonl --ids ID.json` passando un elenco JSON di ID.
+
 ### Riesame completo del Parquet italiano, 27 dicembre 2026
 
 Il [lotto italiano](priv/products/off_italia.json) aggiunge 5.959 GTIN al catalogo condiviso del ramo, da 21.070 a 27.029 prodotti. La fonte sono i [contributori di Open Food Facts](https://world.openfoodfacts.org/data), licenza [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Il Parquet locale usato il 26–27 dicembre restituisce 267.792 codici italiani attivi, con 98 codici in più e 6 in meno rispetto al CSV del 22 dicembre. L'estrazione sceglie l'ultima revisione italiana attiva di ciascun codice. Non dipende dai giudizi del vecchio CSV.

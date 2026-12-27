@@ -673,8 +673,10 @@ defmodule Dispensa.Plan do
 
   defp containing_text(food, info) do
     # OFF uses underscores to emphasise allergens, e.g. _frumento_.
-    ingredients = String.replace(food["ingredients"] || "", "_", " ")
-    allergens = String.replace("#{food["allergens"]} #{food["traces"]}", "_", " ")
+    ingredients =
+      String.replace(food["retail_ingredients"] || food["ingredients"] || "", "_", " ")
+
+    allergens = String.replace(food["allergens"] || "", "_", " ")
 
     plain(
       "#{food["name"]} #{info.label} #{info.family} #{ingredients} #{allergens} #{aliases(allergens)} #{if food["gluten"], do: "glutine"} #{ingredient_names(food, ingredients)}"

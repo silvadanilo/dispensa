@@ -13,6 +13,18 @@ defmodule DispensaWeb.ProductsLiveTest do
     %{conn: Kitchens.sign_in()}
   end
 
+  test "search opens incomplete shared labels without an invented protein value", %{conn: conn} do
+    ready(:home)
+    view = open(conn, "?cerca=80655473")
+    button = element(view, "[phx-click=retail-card]", "Rosmarino")
+    render_click(button)
+    assert has_element?(view, "#retail-card", "Rosmarino")
+    assert has_element?(view, "#retail-card", "—")
+    refute has_element?(view, "#retail-card [phx-click=at-home]")
+    view |> element("#retail-card .round.close") |> render_click()
+    refute has_element?(view, "#retail-card")
+  end
+
   test "products never tried are ranked with their reasons, gaps included", %{conn: conn} do
     # Keep the synthetic candidates on the first page independently of new Crai listings.
     base = %{

@@ -30,7 +30,10 @@ defmodule Dispensa.Culinary do
   def profile(raw, food, info, trial \\ :untested) do
     d = MenuForms.decision(raw)
     id = food["id"]
-    true = Map.drop(d.food, ["added_at"]) == Map.drop(food, ["added_at"])
+
+    true =
+      Map.drop(Dispensa.Catalog.enriched(d.food), ["added_at"]) == Map.drop(food, ["added_at"])
+
     eligible = info.eligible and Planner.suggestible_food?(id, food)
     reasons = reasons(d, eligible, trial)
     if trial == :passed and reasons != [], do: raise("Prova incompatibile con la scheda #{id}")

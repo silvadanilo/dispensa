@@ -42,6 +42,7 @@ defmodule Dispensa.Finder do
     names = [
       food["name"],
       food["sales_name"],
+      food["retail_sales_name"],
       food["brand"],
       Bands.info(food).label,
       food["search_name"]

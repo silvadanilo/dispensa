@@ -82,7 +82,9 @@ defmodule VerifyOff do
       end
 
     for %{"id" => "off-" <> code = id} = food <- generated do
-      if opts != ["--all"], do: true = MenuForms.apply_to(food) == Map.fetch!(foods, id)
+      if opts != ["--all"],
+        do: true = Dispensa.Catalog.enriched(MenuForms.apply_to(food)) == Map.fetch!(foods, id)
+
       barcode = if reviewed and code == "80417927", do: "8076809546478", else: code
       true = code in codes and food["barcode"] == Dispensa.Barcode.normalize(barcode)
       true = index[id].eligible == (foods[id]["manual_only"] != true)
