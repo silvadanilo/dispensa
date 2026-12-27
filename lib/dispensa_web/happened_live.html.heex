@@ -1,11 +1,38 @@
 <.shell active="registra" flash={@flash} undo={@undo && "undo"}>
   <header class="head">
     <h1>Cosa è successo?</h1>
-    <.link navigate="/" class="round" aria-label="Chiudi"><.icon name="close" /></.link>
+    <.link navigate={MealLibrary.exit(@recall, @today)} class="round" aria-label="Chiudi">
+      <.icon name="close" />
+    </.link>
   </header>
 
+  <div :if={@recall} class="block recalled">
+    <% {kind, entry} = @recall %>
+    <small>
+      {case kind do
+        :edit -> "Modifica registrazione"
+        :draft -> "Bozza da confermare"
+        :reuse -> "Nuova copia"
+      end}
+    </small>
+    <h2>{entry["name"]}</h2>
+    <small :if={kind == :edit}>
+      Salvando sostituisci il pasto del {datelabel(Date.from_iso8601!(entry["date"]))}. Le scorte tengono conto di quanto avevi già scalato.
+    </small>
+    <div class="chips">
+      <button
+        :if={kind == :edit && MealLibrary.complete?(assigns)}
+        type="button"
+        class="chip"
+        phx-click="book-copy"
+      >
+        Duplica per oggi
+      </button>
+      <.link navigate="/registra" class="text-btn">Ricomincia</.link>
+    </div>
+  </div>
   <div
-    :if={!@photo}
+    :if={!@photo && !@recall}
     id="composer"
     class="block happened"
     phx-hook="Voice"
@@ -38,6 +65,7 @@
       Dettatura gratuita · Il browser può inviare l’audio al suo servizio vocale.
     </small>
     <small id="dictation-status" role="status" phx-update="ignore"></small>
+    <MealLibrary.shortcuts :if={@items == [] and !@separate and is_nil(@busy)} body={@body} />
     <div class="chips meal-tools">
       <button
         :if={@ai and @text == "" and @items == []}
@@ -202,6 +230,32 @@
     Hai indicato più pasti o giorni. Scrivi un pasto alla volta per registrarlo nel giorno giusto.
   </p>
 
+  <div :if={@later_today} class="pad chips" role="group" aria-label="Quando mangi">
+    <button
+      type="button"
+      class="chip"
+      phx-click="meal-state"
+      phx-value-state="later"
+      aria-pressed={to_string(@future)}
+    >
+      Mangerò più tardi
+    </button>
+    <button
+      type="button"
+      class="chip"
+      phx-click="meal-state"
+      phx-value-state="now"
+      aria-pressed={to_string(!@future)}
+    >
+      Già mangiato
+    </button>
+  </div>
+  <p :if={@future} class="pad note" role="status">
+    Lo ritrovi nelle Bozze e nel giorno scelto. Diario, menù e scorte cambiano solo alla conferma.
+  </p>
+  <p :if={@recall && !@slot && @intent in Kitchen.slots()} class="pad note" role="status">
+    Il pasto scelto ({String.downcase(slotname(@intent))}) non è disponibile. Controlla se vuoi registrare la copia in più.
+  </p>
   <details :if={@impact} class="meal-when pad" id="meal-when">
     <summary>{String.capitalize(said(@date, @today))} · {placement(@slot, assigns)}</summary>
     <div class="stack tight">
@@ -218,7 +272,7 @@
             name="date"
             value={@date}
             min={Date.add(@today, -366)}
-            max={@today}
+            max={if @photo or match?({:edit, _}, @recall), do: @today, else: Date.add(@today, 28)}
           />
         </label>
       </form>
@@ -241,8 +295,18 @@
         >
           Ieri
         </button>
+        <button
+          :if={!@photo and !match?({:edit, _}, @recall)}
+          type="button"
+          class="chip"
+          phx-click="when"
+          phx-value-day="tomorrow"
+          aria-pressed={to_string(@date == Date.add(@today, 1))}
+        >
+          Domani
+        </button>
         <span
-          :if={@date not in [@today, Date.add(@today, -1)]}
+          :if={abs(Date.diff(@date, @today)) > 1}
           class="chip"
           aria-pressed="true"
         >
@@ -299,6 +363,9 @@
           {provenance(item)}{dose_source(item)}
         </small>
         <small>{note(item, assigns)}</small>
+        <small :if={item[:unavailable]} role="status">
+          Scheda non disponibile. Uso i valori salvati senza scalare le scorte.
+        </small>
         <small :if={check_amount?(item)} role="alert">
           Quantità insolita. Controlla la dose e l’unità prima di aggiungere.
         </small>
@@ -484,9 +551,30 @@
       Annulla
     </button>
   </div>
-  <div :if={@items != [] and MealPreview.editable?(@items) and is_nil(@scan)} class="pad meal-add">
+  <div
+    :if={(@items != [] or !is_nil(@recall)) and MealPreview.editable?(@items) and is_nil(@scan)}
+    class="pad meal-add chips"
+  >
     <button type="button" class="chip" phx-click="pick" disabled={@busy != nil}>
       <.icon name="plus" size={18} /> Aggiungi alimento
+    </button>
+    <button
+      :if={MealLibrary.complete?(assigns)}
+      type="button"
+      class="chip"
+      phx-click="book-star"
+      aria-pressed={to_string(!is_nil(@favourite))}
+    >
+      <.icon name="star" size={18} />{if @favourite, do: "Preferito", else: "Salva preferito"}
+    </button>
+    <button
+      :if={MealLibrary.complete?(assigns) and not @future and not match?({:edit, _}, @recall)}
+      type="button"
+      class="chip"
+      phx-click="book-draft"
+      phx-disable-with="Salvo…"
+    >
+      {if match?({:draft, _}, @recall), do: "Aggiorna bozza", else: "Salva bozza"}
     </button>
   </div>
 
@@ -540,7 +628,7 @@
       )} g · Grassi {n(@impact.planned.fat)} g
     </small>
     <button
-      :if={@impact.can_adjust and is_nil(@scan)}
+      :if={@impact.can_adjust and not @future and not @duplicate and is_nil(@scan)}
       type="button"
       class="chip"
       phx-click="balance"
@@ -560,7 +648,10 @@
     class="pad note"
     role="status"
   >
-    Alcune voci sono da chiarire. Se aggiungi ora, quelle voci resteranno fuori dal diario.
+    {if @future,
+      do: "Completa le voci da chiarire prima di salvare la bozza.",
+      else:
+        "Alcune voci sono da chiarire. Se aggiungi ora, quelle voci resteranno fuori dal diario."}
   </p>
 
   <div :if={ready?(@items) and is_nil(@scan)} class="act meal-confirm">
@@ -574,14 +665,17 @@
       type="button"
       class="primary wide"
       phx-click="add"
-      disabled={@busy != nil}
+      disabled={@busy != nil or (@future and not MealLibrary.complete?(assigns))}
       phx-disable-with="Un momento…"
     >
       {save_label(assigns)}
     </button>
   </div>
 
-  <section :if={@items == [] and not @photo and not @separate} aria-label="Altri modi">
+  <section
+    :if={@items == [] and not @photo and not @separate and !@recall}
+    aria-label="Altri modi"
+  >
     <.link navigate="/importa" class="row">
       <.icon name="camera" />
       <span class="text">
@@ -607,6 +701,37 @@
     </p>
   </section>
   <:over>
+    <MealLibrary.panel
+      :if={@library || @naming}
+      library={@library}
+      naming={@naming}
+      body={@body}
+      today={@today}
+      foods={@foods}
+      recipes={@recipes}
+      book_query={@book_query}
+    />
+    <.sheet
+      :if={@duplicate_prompt}
+      id="meal-duplicate"
+      close="close-meal"
+      title="Pasto già registrato"
+    >
+      <p>
+        Hai già segnato gli stessi alimenti e le stesse dosi per {said(@date, @today)}. Vuoi contarli un’altra volta?
+      </p>
+      <button type="button" class="secondary wide" phx-click="close-meal">
+        Torna all’anteprima
+      </button>
+      <button
+        type="button"
+        class="primary wide"
+        phx-click="confirm-copy"
+        phx-disable-with="Registro…"
+      >
+        Registra comunque
+      </button>
+    </.sheet>
     <.sheet :if={is_map(@balance)} close="close-meal" id="meal-balance" title="Riequilibra oggi">
       <p>Con questo pasto · {n(@impact.planned.kcal)} kcal</p>
       <div :for={{before, after_meal} <- @balance.changes} class="stack tight">

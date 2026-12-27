@@ -343,6 +343,8 @@ defmodule DispensaWeb.HappenedLiveTest do
     assert has_element?(view, "#capito-0", "Pizza margherita")
     assert has_element?(view, "#capito-1", "Verdure condite")
     assert has_element?(view, "[role=status]", "898 kcal")
+    assert has_element?(view, "[phx-click=add]", "Salva per dopo")
+    click(view, "[phx-value-state=now]")
     view |> element("#capito-1 button[phx-click=remove-food]") |> render_click()
     assert has_element?(view, "[role=status]", "850 kcal")
     view |> element("button[phx-click=undo-remove]") |> render_click()

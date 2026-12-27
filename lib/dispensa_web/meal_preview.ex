@@ -76,6 +76,16 @@ defmodule DispensaWeb.MealPreview do
   def editable?(items), do: Enum.all?(items, &(&1.type in [:food, :out] or resolvable?(&1)))
   def resolvable?(row), do: row.type == :unknown and !row[:refused] and is_nil(row[:mode])
 
+  def restore(rows) do
+    Enum.reduce(rows, %__MODULE__{}, fn row, draft ->
+      n = -1 - length(draft.added)
+      draft |> choose(:new, {:saved, row}) |> put(n, %{stock: row["take_stock"] != false})
+    end)
+  end
+
+  defp replace(row, {:saved, entry}, foods, _),
+    do: entry |> Dispensa.MealBook.restore(foods) |> Map.put(:n, row.n)
+
   defp replace(row, nil, _, _), do: row
 
   defp replace(row, {:common, entry}, _, _),
@@ -243,7 +253,10 @@ defmodule DispensaWeb.MealPreview do
 
         if (row.type == :food and id) && (body["stock"][id] || 0) > 0 do
           before = stock[id]
-          used = if row.take_stock, do: Product.round_qty(row.qty * row.factor), else: 0
+
+          used =
+            if row.take_stock, do: row[:debit] || Product.round_qty(row.qty * row.factor), else: 0
+
           left = Product.round_qty(max(0, before - used))
           {{row.n, {before, left}}, Map.put(stock, id, left)}
         else

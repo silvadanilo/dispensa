@@ -216,3 +216,22 @@
 #local-plate canvas{width:100%;max-height:32vh;object-fit:contain;border-radius:12px}
 #local-plate .chip{position:relative;overflow:hidden;cursor:pointer}
 #local-plate .chip input{inset:0;width:100%;height:100%}
+
+/* Pasti salvati e registrazioni da confermare */
+.book-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding-block:4px}
+.book-tabs .chip{padding-inline:3px;justify-content:center;gap:5px;font-size:15px}
+.book-tabs .chip[aria-pressed=false]{background:var(--stone);color:var(--ink);border-color:transparent}
+.book-entry{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 6px;padding-block:10px;border-bottom:1px solid var(--line)}
+.book-item{display:grid;gap:4px;text-align:left;overflow-wrap:anywhere;align-content:center;min-height:54px}
+.book-item small,.recalled small{line-height:1.35;color:var(--muted)}
+.book-item b{font-size:18px}
+.book-actions{display:grid;align-content:center}
+.book-actions [aria-pressed=true] svg,.meal-add [aria-pressed=true] svg{fill:currentColor}
+.book-links{display:flex;flex-wrap:wrap;gap:0 16px;grid-column:1/-1}
+.book-links .text-btn{font-size:15px}
+.recalled{gap:4px;overflow-wrap:anywhere;background:var(--stone);justify-items:start}
+.recalled h2{font-size:23px}
+.pending-meal{background:var(--stone);text-decoration:none}
+.day-head:has(.pending-day){flex-wrap:wrap}
+.pending-day{font-size:14px}
+@media(max-width:370px){.book-tabs svg{display:none}.book-tabs .chip{font-size:14px}}

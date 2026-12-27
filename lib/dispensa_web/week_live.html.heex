@@ -121,6 +121,14 @@
             <span>{day.date.day}</span>
           </h2>
           <small>{n(day.planned.kcal)} kcal, {n(day.planned.protein)} g</small>
+          <% drafts = Dispensa.MealBook.pending(@body, day.date) %>
+          <.link
+            :if={drafts != []}
+            navigate={TodayLive.path(day.date, nil, @today)}
+            class="pending-day"
+          >
+            {length(drafts)} da confermare
+          </.link>
         </div>
       <% end %>
       <div class="day-meals">
