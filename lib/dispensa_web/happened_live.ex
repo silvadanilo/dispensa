@@ -11,7 +11,7 @@ defmodule DispensaWeb.HappenedLive do
   import DispensaWeb.Parts
   alias Dispensa.{AiAccess, Bands, Barcode, Consultation, Extras, Happened, Kitchen}
   alias Dispensa.{LookupWorker, Nutrients, Product}
-  alias DispensaWeb.{Auth, Board, TodayLive}
+  alias DispensaWeb.{Auth, Board, ProductParts, TodayLive}
 
   @examples [
     "Pizza e una birra",
@@ -38,6 +38,8 @@ defmodule DispensaWeb.HappenedLive do
        slot: nil,
        chosen: nil,
        items: [],
+       removed: %{},
+       detail: nil,
        factors: %{},
        known: %{},
        estimate: nil,
@@ -47,10 +49,12 @@ defmodule DispensaWeb.HappenedLive do
        scan: nil,
        swaps: %{},
        busy: nil,
+       photo: false,
        ai: ai,
        # The voice needs the same consent as the consultation.
        voice: ai and is_binary(Consultation.load(scope).body["consent_on"])
      )
+     |> allow_upload(:photo, accept: ~w(.jpg .jpeg), max_entries: 1, max_file_size: 2_000_000)
      |> allow_upload(:voice,
        accept: ~w(.wav),
        max_entries: 1,
@@ -91,8 +95,16 @@ defmodule DispensaWeb.HappenedLive do
     a = socket.assigns
     listed = for row <- Board.basket(a).rows, do: row.id
     ctx = %{foods: a.foods, body: a.body, today: a.today, hour: hour(), listed: listed}
-    estimate = if a.preview == :ai, do: a.estimate
-    read = Happened.read(a.text, ctx, known: a.known, estimate: estimate, swaps: a.swaps)
+    estimate = if a.preview in [:ai, :photo], do: a.estimate
+
+    read =
+      Happened.read(a.text, ctx,
+        known: a.known,
+        estimate: estimate,
+        swaps: a.swaps,
+        removed: Map.get(a.removed, a.preview, [])
+      )
+
     items = Enum.map(read.items, &scale(&1, a))
     date = if read.date == a.today, do: a.day || a.today, else: read.date
     open = Happened.open_slots(a.body, date, a.recipes)
@@ -145,6 +157,8 @@ defmodule DispensaWeb.HappenedLive do
         text: text,
         estimate: nil,
         preview: :local,
+        removed: %{},
+        detail: nil,
         factors: %{},
         form: nil,
         scan: nil,
@@ -153,6 +167,76 @@ defmodule DispensaWeb.HappenedLive do
       )
     end
   end
+
+  defp act("open-photo", _, s, %{ai: true, busy: nil, text: "", photo: false}) do
+    a = s.assigns
+    day = if Date.compare(a.date, a.today) != :gt, do: a.day
+    assign(s, photo: true, before_photo: {a.day, a.chosen}, day: day)
+  end
+
+  defp act("close-photo", _, s, %{photo: true, busy: nil} = a) do
+    {day, chosen} = a.before_photo
+
+    s
+    |> clear_photo()
+    |> assign(
+      photo: false,
+      day: day,
+      chosen: chosen,
+      estimate: nil,
+      preview: :local,
+      removed: %{},
+      detail: nil,
+      factors: %{},
+      revision: a.revision + 1
+    )
+    |> Board.reload()
+  end
+
+  defp act("photo-change", _, s, %{photo: true} = a) do
+    if Enum.any?(a.uploads.photo.entries, &(not &1.valid?)) do
+      s |> clear_photo() |> put_flash(:error, "Scegli una sola foto più piccola.")
+    else
+      s
+    end
+  end
+
+  defp act("send-photo", %{"consent" => "yes"}, s, %{
+         photo: true,
+         ai: true,
+         busy: nil,
+         estimate: nil,
+         text: "",
+         scope: scope
+       }) do
+    with true <- Auth.session_alive?(s.assigns.auth),
+         {[_], []} <- uploaded_entries(s, :photo),
+         [{:ok, bytes}] <-
+           consume_uploaded_entries(s, :photo, fn %{path: path}, _ ->
+             {:ok, File.read(path)}
+           end) do
+      work(s, :photo, fn -> Happened.estimate_photo(scope, bytes) end)
+    else
+      _ -> s |> clear_photo() |> put_flash(:error, "Foto non disponibile. Riprova.")
+    end
+  end
+
+  defp act("photo-date", %{"date" => raw}, s, %{preview: :photo, today: today}) do
+    with true <- is_binary(raw),
+         {:ok, day} <- Date.from_iso8601(raw),
+         true <- Date.diff(day, today) in -366..0 do
+      s |> assign(day: day) |> Board.reload()
+    else
+      _ ->
+        s
+        |> update(:revision, &(&1 + 1))
+        |> put_flash(:error, "Scegli oggi o un giorno dell’ultimo anno.")
+    end
+  end
+
+  defp act(event, _, s, %{photo: true})
+       when event not in ["add", "more", "when", "details", "close"],
+       do: s
 
   defp act("read", %{"text" => text}, s, _), do: s |> edit(text) |> Board.reload()
 
@@ -166,9 +250,33 @@ defmodule DispensaWeb.HappenedLive do
     s |> assign(chosen: chosen, day: day) |> Board.reload()
   end
 
+  defp act("details", %{"row" => row}, s, a) do
+    assign(s, detail: food_row(a, row))
+  end
+
+  defp act("close", _, s, _), do: assign(s, detail: nil)
+
+  defp act("remove-food", %{"row" => row}, s, %{busy: nil, scan: nil} = a) do
+    case food_row(a, row) do
+      nil ->
+        s
+
+      item ->
+        removed = Map.update(a.removed, a.preview, [item.n], &[item.n | &1])
+        s |> assign(removed: removed, detail: nil) |> Board.reload()
+    end
+  end
+
+  defp act("undo-remove", _, s, %{busy: nil} = a) do
+    case a.removed[a.preview] do
+      [_ | rest] -> s |> assign(removed: Map.put(a.removed, a.preview, rest)) |> Board.reload()
+      _ -> s
+    end
+  end
+
   # Half servings at a time, never to zero.
   defp act("more", %{"row" => row, "dir" => dir}, s, a) do
-    item = Enum.find(a.items, &(&1.type == :food and to_string(&1.n) == row))
+    item = food_row(a, row)
 
     if item do
       key = {a.preview, item.n, item.name}
@@ -327,6 +435,10 @@ defmodule DispensaWeb.HappenedLive do
 
   defp act(_, _, s, _), do: s
 
+  defp clear_photo(s) do
+    Enum.reduce(s.assigns.uploads.photo.entries, s, &cancel_upload(&2, :photo, &1.ref))
+  end
+
   defp use_product(s, id, qty) do
     a = s.assigns
     s |> assign(scan: nil, swaps: Map.put(a.swaps, a.scan.n, {id, qty})) |> Board.reload()
@@ -373,7 +485,7 @@ defmodule DispensaWeb.HappenedLive do
       not entry.done? ->
         {:noreply, s}
 
-      not is_nil(a.busy) or not a.voice or not Auth.session_alive?(a.auth) ->
+      a.photo or not is_nil(a.busy) or not a.voice or not Auth.session_alive?(a.auth) ->
         {:noreply, cancel_upload(s, :voice, entry.ref)}
 
       true ->
@@ -405,6 +517,9 @@ defmodule DispensaWeb.HappenedLive do
           |> edit(String.trim("#{a.text} #{text}"))
           |> assign(revision: a.revision + 1)
           |> Board.reload()
+
+        {:photo, {:ok, {:ok, items}}} ->
+          s |> assign(estimate: items, preview: :photo) |> Board.reload()
 
         {:meal, {:ok, {:ok, items}}} ->
           s |> assign(estimate: items, preview: :ai) |> Board.reload()
@@ -461,6 +576,8 @@ defmodule DispensaWeb.HappenedLive do
 
   defp examples, do: @examples
 
+  defp food_row(a, row), do: Enum.find(a.items, &(&1.type == :food and to_string(&1.n) == row))
+
   defp foods?(items), do: Enum.any?(items, &(&1.type == :food))
 
   defp ready?(items),
@@ -473,6 +590,14 @@ defmodule DispensaWeb.HappenedLive do
   defp meal?(items) do
     Enum.all?(items, &(&1.type in [:food, :unknown, :out])) and
       (foods?(items) or length(items) > 1)
+  end
+
+  defp photo_totals(items) do
+    values = Enum.map(items, &Happened.values/1)
+
+    for key <- ~w(protein carbs fat), into: %{} do
+      {key, Enum.sum(Enum.map(values, &Map.fetch!(&1, key)))}
+    end
   end
 
   defp kcal(items) do
@@ -524,6 +649,7 @@ defmodule DispensaWeb.HappenedLive do
     v = Happened.values(item)
 
     [
+      if(item[:estimated_pack], do: "Formato sconosciuto · porzione stimata"),
       if(item.source == "stima AI" and a.preview == :local, do: "Stima AI"),
       if(v["low"] && v["low"] < v["high"],
         do: "#{n(v["kcal"])} kcal (#{n(v["low"])}–#{n(v["high"])})",

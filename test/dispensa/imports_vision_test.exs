@@ -1,7 +1,7 @@
 defmodule Dispensa.Imports.VisionTest do
   use ExUnit.Case, async: true, group: :owner_ai
 
-  alias Dispensa.{AiAccess, AiClient, Kitchen, Repo}
+  alias Dispensa.{AiAccess, AiClient, Happened, Kitchen, Repo}
   alias Dispensa.Imports.{Jpeg, Review, Scan, Vision}
   alias Ecto.Adapters.SQL.Sandbox
 
@@ -88,6 +88,58 @@ defmodule Dispensa.Imports.VisionTest do
     assert AiAccess.remaining(:home) == 10_000_000_000 - (2800 * 750 + 200 * 75 + 100 * 4500)
     assert AiAccess.remaining({:user, 7}) == 10_000_000_000
     refute Repo.get(Kitchen, "home")
+    refute_received {:api, _, _}
+  end
+
+  @plate %{
+    name: "Pasto fuori casa",
+    serving: "350 g",
+    kcal: 500,
+    protein: 20,
+    carbs: 60,
+    fat: 20,
+    low: 400,
+    high: 650
+  }
+
+  test "a meal photo sends just the cleaned plate and bills the correct account" do
+    mock(response(%{foods: [@plate]}))
+    scope = {:user, 7}
+    <<255, 216, body::binary>> = @jpeg
+    picture = <<255, 216, 255, 225, 0, 9, "EXIFgps", body::binary>>
+    assert {:ok, [item]} = Happened.estimate_photo(scope, picture)
+    assert %{name: "Pasto fuori casa", food: nil, qty: nil, source: "stima AI"} = item
+    assert %{"kcal" => 500, "protein" => 20, "carbs" => 60, "fat" => 20} = item.base
+    assert_receive {:api, "https://api.openai.com/v1/responses", params}
+    assert params["store"] == false
+    assert params["max_output_tokens"] == 400
+    assert %{"name" => "pasto_foto", "strict" => true} = params["text"]["format"]
+    assert [%{"role" => "user", "content" => [image]}] = params["input"]
+    assert image["type"] == "input_image"
+    assert {:ok, cleaned} = Jpeg.clean(@jpeg)
+    assert image["image_url"] == "data:image/jpeg;base64," <> Base.encode64(cleaned)
+    assert AiAccess.remaining(scope) == 10_000_000_000 - (2800 * 750 + 200 * 75 + 100 * 4500)
+    assert AiAccess.remaining(:home) == 10_000_000_000
+    refute_received {:api, _, _}
+  end
+
+  test "no estimate from an empty or partially invalid plate, no requests beyond budget" do
+    mock(response(%{foods: [@plate]}))
+    assert {:error, _} = Happened.estimate_photo(:home, @jpeg <> "extra")
+    refute_received {:api, _, _}
+
+    for foods <- [[], [@plate, %{@plate | fat: 800}], List.duplicate(@plate, 7)] do
+      mock(response(%{foods: foods}))
+
+      assert {:error, "Non riesco a stimare il piatto" <> _} =
+               Happened.estimate_photo(:home, @jpeg)
+
+      assert_receive {:api, _, _}
+    end
+
+    left = AiAccess.remaining(:home)
+    :ok = AiAccess.metered(:home, "audio", left..left, fn hold -> {:ok, hold} end)
+    assert Happened.estimate_photo(:home, @jpeg) == AiAccess.insufficient()
     refute_received {:api, _, _}
   end
 

@@ -97,6 +97,16 @@ Dopo un extra o un pasto lasciato a metà, l’app può proporre di alleggerire 
 
 In **+ → Cosa è successo?** puoi scrivere o dettare anche più cose insieme. [Happened](lib/dispensa/happened.ex) riconosce cibi fuori menù, prodotti finiti o comprati, peso, pasti saltati o mangiati fuori e cose da comprare. Mentre scrivi mostra un’anteprima basata sul catalogo e su una [tabella di porzioni comuni](priv/common_foods.json). Il riconoscimento del testo è locale. Le porzioni comuni sono stime.
 
+**Controlla ciò che hai mangiato.** «A merenda» e «a spuntino» preselezionano la sostituzione della merenda ancora da mangiare, anche se spostata dopo cena. Puoi scegliere **In più**. Per «una confezione intera» o «tutto il pacco» vale il formato completo della scheda, anche se contiene più pezzi. Se scrivi il peso, prevale quello. Se il formato manca, la porzione è indicata come stima.
+
+Tocca il nome di un alimento per controllare la porzione e i valori nutrizionali. Se è collegato a un prodotto, trovi anche formato, valori per 100 g o ml, ingredienti e fonti disponibili. Il cestino esclude una voce dall’anteprima senza riscrivere la frase. **Annulla** la ripristina. Le rimozioni valgono separatamente per Dispensa e per la stima AI. Modificare la frase rigenera la lista. Solo **Aggiungi** registra le voci rimaste.
+
+**Dettatura.** Tocca il microfono per dettare in italiano e toccalo di nuovo per terminare. Il testo si aggiunge a quello già scritto e puoi correggerlo. La dettatura del browser funziona anche senza chiave OpenAI e non consuma il credito di Dispensa. Il browser può inviare l’audio al proprio servizio di riconoscimento vocale. Se la funzione manca o il microfono è bloccato, puoi usare la tastiera. **Registra con OpenAI** è una scelta separata, disponibile con il consenso alla consulenza. Usa il credito dell’account e non parte automaticamente in caso di errore.
+
+**Foto del piatto.** Con l’AI configurata e il campo vuoto, tocca **Foto del piatto** e scegli **Scatta foto** o **Scegli foto**. Inquadra solo il cibo. Il browser prepara l’anteprima da una foto fino a 24 MB. Solo **Invia la foto a OpenAI** avvia il caricamento e usa il budget condiviso di 10 USD. Dispensa invia una copia JPEG ridimensionata, senza metadati, e non conserva l’immagine nel diario.
+
+Controlla la stima di kcal, proteine, carboidrati e grassi. Le porzioni e i condimenti possono essere difficili da valutare. Per un piatto stimabile ma difficile da distinguere puoi trovare un’unica voce **Pasto fuori casa**. Correggi le porzioni con **−** e **+**, scegli la data (oggi o fino a 366 giorni fa) e il pasto oppure **In più**. Solo **Aggiungi** registra la stima nel diario privato. Le scorte e il catalogo restano invariati. Se la foto non è leggibile puoi tornare al testo.
+
 - **Giorni.** «Sabato mangio fuori» vale per il prossimo sabato, «sabato ho mangiato fuori» per l’ultimo. Vanno bene anche «dopodomani», «l’altro ieri», «lunedì scorso» e «lunedì prossimo». La frase intera vale per un solo giorno.
 - **Quello che non hai mangiato.** «Non ho fatto colazione» e «stasera non mangio» segnano il pasto come saltato. «Ieri ho saltato la cena» e «ieri a pranzo ho mangiato fuori» correggono un giorno passato, se quel pasto non è già registrato. Le altre frasi con «non» restano da chiarire: l’app non registra cibo.
 - **Parti.** «Ho mangiato metà del pranzo» registra e toglie da casa metà delle quantità. «Buttato metà del tempeh», «finito un pacco di riso» e «buttati 100 g di funghi» tolgono solo quella parte. «Finito il tempeh» porta la scorta a zero.
@@ -374,6 +384,7 @@ L'AI serve per la consulenza, per **Inventa un piatto**, i vocali, la rilettura 
 | Inventa un piatto | `gpt-6.2-sol` | I messaggi, gli obiettivi del piano, i pasti dei giorni vicini, le scorte, i gusti, quelli di **I tuoi gusti** che valgono a quel pasto e gli strumenti che hai detto di non avere. Le risposte a **Com’è venuto?** no. Serve un consenso a parte, chiesto prima del primo messaggio. |
 | Vocali | `gpt-transcribe` | L’audio, poi scartato. Si può correggere il testo prima di inviarlo. |
 | Foto di scontrini e ripiani | `gpt-5.4-mini` | Il ritaglio, solo su richiesta. |
+| Foto del piatto | `gpt-5.4-mini` | Solo la foto confermata, senza testo del diario o profilo. |
 | Stima fuori menù | `gpt-5.4-mini` | Solo su richiesta. Dal pulsante sotto il testo parte l’intera frase, da quello accanto a un cibo sconosciuto solo le parole di quella voce. |
 | Prodotti e abbinamenti nuovi | `gpt-5.4-mini` | Solo etichette pubbliche. Parte con il consenso e il budget del proprietario, se c’è qualcosa di nuovo da giudicare. |
 
@@ -408,7 +419,7 @@ Il limite vale per Dispensa e per le [tariffe standard configurate](lib/dispensa
 - `OPENAI_INTERVIEW_MODEL` predefinito `gpt-6.3-astra`, con `reasoning.effort: high`. Il server chiama [Responses](https://developers.openai.com/api/docs/guides/structured-outputs) con schema rigoroso e al massimo gli ultimi 40 messaggi. [Consultation](lib/dispensa/consultation.ex) ricontrolla ogni risposta: numeri, ambito e regola vegana non dipendono dal modello.
 - `OPENAI_DISH_MODEL` predefinito `gpt-6.2-sol`, con `reasoning.effort: medium`, scelto dopo un confronto alla cieca. Stessi limiti di token della consulenza, alle [tariffe di Sol](https://developers.openai.com/api/docs/models/gpt-6.2-sol) (2 e 10 USD per milione): al massimo 0,147456 USD a risposta. Nelle prove una risposta con tre piatti è costata circa 0,05 USD.
 - `OPENAI_MODEL` predefinito `gpt-5.4-mini`, per foto, stime e prodotti nuovi. Le tariffe ammesse sono separate per funzione.
-- `OPENAI_TRANSCRIBE_MODEL` predefinito `gpt-transcribe`. La voce richiede HTTPS, permesso microfono, MediaRecorder e OfflineAudioContext. Il browser converte la registrazione in WAV PCM mono a 16 kHz e 16 bit. Il server verifica intestazione e numero di campioni (massimo 60 secondi, 1.920.044 byte inclusa l’intestazione) prima della trascrizione tramite [Audio](https://developers.openai.com/api/docs/guides/speech-to-text).
+- `OPENAI_TRANSCRIBE_MODEL` predefinito `gpt-transcribe`. La registrazione per OpenAI richiede HTTPS, permesso microfono, MediaRecorder e OfflineAudioContext. Il browser converte la registrazione in WAV PCM mono a 16 kHz e 16 bit. Il server verifica intestazione e numero di campioni (massimo 60 secondi, 1.920.044 byte inclusa l’intestazione) prima della trascrizione tramite [Audio](https://developers.openai.com/api/docs/guides/speech-to-text).
 
 I test simulano entrambe le API senza effettuare chiamate a pagamento. Per la verifica reale dopo il collegamento, inviare un messaggio di prova privo di dati personali, trascrivere un breve vocale ed eliminare la conversazione.
 

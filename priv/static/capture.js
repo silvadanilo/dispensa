@@ -226,3 +226,52 @@ window.DispensaCapture = {
     document.removeEventListener('click', this.onVision)
   }
 }
+
+// The preview is the only file attached to the form. LiveView uploads it
+// on explicit submit. Starting over destroys both the form and its preview.
+window.DispensaMealPhoto = {
+  mounted() {
+    const local = this.el.querySelector('#local-plate')
+    const canvas = local.querySelector('canvas')
+    const status = local.querySelector('small')
+    const choices = local.querySelector('.chips')
+    for (const input of local.querySelectorAll('input')) {
+      input.onchange = async event => {
+        event.stopPropagation()
+        const file = input.files[0]
+        input.value = ''
+        if (!file || choices.hidden) return
+        if (!supportedImage(file)) {
+          status.textContent = 'Scegli una foto JPEG, PNG o WebP fino a 24 MB.'
+          return
+        }
+        choices.hidden = true
+        status.textContent = 'Preparo la foto…'
+        let bitmap
+        try {
+          bitmap = await createImageBitmap(file)
+          if (!this.el.isConnected) return
+          const scale = Math.min(1, 1440 / Math.max(bitmap.width, bitmap.height))
+          canvas.width = Math.round(bitmap.width * scale)
+          canvas.height = Math.round(bitmap.height * scale)
+          const ctx = canvas.getContext('2d')
+          ctx.fillStyle = 'white'
+          ctx.fillRect(0, 0, canvas.width, canvas.height)
+          ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+          const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', .85))
+          if (!this.el.isConnected) return
+          if (!blob || blob.size > 2000000) throw new Error()
+          canvas.hidden = false
+          status.textContent = 'Controlla la foto prima di inviarla.'
+          this.upload('photo', [new File([blob], 'piatto.jpg', {type: 'image/jpeg'})])
+        } catch {
+          choices.hidden = false
+          canvas.hidden = true
+          status.textContent = 'Foto non leggibile. Prova un’altra immagine o scrivi il pasto.'
+        } finally {
+          bitmap?.close()
+        }
+      }
+    }
+  }
+}

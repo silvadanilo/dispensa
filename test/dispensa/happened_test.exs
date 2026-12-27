@@ -475,6 +475,47 @@ defmodule Dispensa.HappenedTest do
     assert message =~ "già segnato"
   end
 
+  test "explicit snacks replace the planned snack even for a small food", %{ctx: ctx} do
+    for line <- ["A merenda ho mangiato una mela", "Spuntino: un gelato"] do
+      assert %{slot: "snack", items: [%{type: :food}]} = Happened.read(line, ctx)
+    end
+
+    assert %{slot: nil} = Happened.read("un gelato", ctx)
+  end
+
+  test "the whole pack overrides a single serving, including multipacks", %{ctx: ctx} do
+    id = "off-8003180000138"
+
+    food =
+      Map.merge(ctx.foods[id], %{
+        "pack" => 500,
+        "serving_g" => 125,
+        "name" => "Bevanda di soia 4 x 125",
+        "kcal" => 40
+      })
+
+    ctx = %{ctx | foods: %{id => food}}
+
+    for text <- [
+          "una confezione intera di bevanda di soia",
+          "l’intera confezione di bevanda di soia",
+          "tutto il pacco di 8003180000138"
+        ] do
+      assert [%{food: ^id, qty: 500} = item] = read(text, ctx)
+      assert Happened.values(item)["kcal"] == 200
+      assert Happened.serving(text, food) == 500
+    end
+
+    assert [%{qty: 125}] = read("8003180000138", ctx)
+    assert [%{qty: 75}] = read("una confezione intera di 8003180000138 da 75 ml", ctx)
+
+    assert [%{qty: 125, estimated_pack: true}] =
+             read("una confezione di 8003180000138", %{
+               ctx
+               | foods: %{id => Map.delete(food, "pack")}
+             })
+  end
+
   test "after dinner is the snack of that day, and never the dinner", %{ctx: ctx} do
     week = Kitchen.week_id(@today)
     meals = %{"0-snack" => %{"id" => "yogurt-cacao", "after_dinner" => true}}
@@ -493,6 +534,6 @@ defmodule Dispensa.HappenedTest do
     end
 
     assert %{slot: "dinner"} = Happened.read("a cena pizza e dopo cena un gelato", ctx)
-    assert %{slot: nil} = Happened.read("a merenda un gelato", %{ctx | body: late})
+    assert %{slot: "snack"} = Happened.read("a merenda un gelato", %{ctx | body: late})
   end
 end

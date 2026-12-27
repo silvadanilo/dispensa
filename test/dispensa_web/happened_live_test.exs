@@ -47,6 +47,104 @@ defmodule DispensaWeb.HappenedLiveTest do
     "high" => 95
   }
 
+  @jpeg Base.decode64!(
+          "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgFBgcGBQgHBgcJCAgJDBMMDAsLDBgREg4THBgdHRsYGxofIywlHyEqIRobJjQnKi4vMTIxHiU2OjYwOiwwMTD/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACP/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AP7//2Q=="
+        )
+
+  defp plate(view, content) do
+    view |> element("[phx-click=open-photo]") |> render_click()
+
+    view
+    |> file_input("#meal-photo", :photo, [
+      %{name: "piatto.jpg", type: "image/jpeg", content: content}
+    ])
+    |> render_upload("piatto.jpg")
+  end
+
+  defp send_plate(view) do
+    view |> form("#meal-photo") |> put_submitter("button[name=consent]") |> render_submit()
+    render_async(view, 3000)
+  end
+
+  @tag :curated_catalog
+  test "browser dictation is independent of AI and uploads need a separate decision", %{
+    conn: conn
+  } do
+    ready()
+    view = open(conn)
+    assert has_element?(view, "#composer[phx-hook=Voice] [data-dictate]")
+    refute has_element?(view, "[data-record]")
+    refute has_element?(view, "[phx-click=open-photo]")
+  end
+
+  @tag :curated_catalog
+  test "photo needs consent, then a separate confirmation for the chosen day and portion", %{
+    conn: conn,
+    today: today
+  } do
+    ready()
+    before = body()
+    FakeAi.simulate(FakeAi.answer(%{"foods" => [@snack]}))
+    view = open(conn)
+    plate(view, @jpeg)
+    render_submit(view, "send-photo", %{})
+    refute_received {:request, _, _, _, _}
+    send_plate(view)
+    assert_receive {:request, _, _, _, _}
+    assert has_element?(view, "[role=status]", "80 kcal")
+    assert has_element?(view, "[role=status]", "13 g di carboidrati")
+    assert body() == before
+    view |> element("#capito-0 button[phx-value-dir=up]") |> render_click()
+    assert has_element?(view, "[role=status]", "20 g di carboidrati")
+    day = Date.add(today, -3)
+    view |> form("#photo-date", date: Date.to_iso8601(day)) |> render_change()
+    view |> element("button[phx-value-slot=extra]") |> render_click()
+    {:ok, _, _} = add(view, conn)
+
+    assert [%{"source" => "stima AI", "kcal" => 120, "protein" => 3.0, "fat" => 3.0}] =
+             Extras.on(body(), day)
+
+    assert body()["stock"] == before["stock"]
+    refute_received {:request, _, _, _, _}
+  end
+
+  @tag :curated_catalog
+  test "discarding a photo restores the previous date and cannot reuse its upload", %{
+    conn: conn,
+    today: today
+  } do
+    ready()
+    before = body()
+    FakeAi.simulate(FakeAi.answer(%{"foods" => [@snack]}))
+    view = open(conn)
+    plate(view, @jpeg)
+    view |> element("[phx-click=close-photo]") |> render_click()
+    refute_received {:request, _, _, _, _}
+    plate(view, @jpeg)
+    send_plate(view)
+    assert_receive {:request, _, _, _, _}
+    render_submit(view, "send-photo", %{"consent" => "yes"})
+    view |> form("#photo-date", date: Date.to_iso8601(Date.add(today, -5))) |> render_change()
+    view |> element("[phx-click=close-photo]") |> render_click()
+    say(view, "pizza")
+    assert has_element?(view, "button[phx-value-day=today][aria-pressed=true]")
+    refute_received {:request, _, _, _, _}
+    assert body() == before
+  end
+
+  @tag :curated_catalog
+  test "an invalid photo leaves the manual path available without spending", %{conn: conn} do
+    ready()
+    FakeAi.simulate(FakeAi.answer(%{}))
+    view = open(conn)
+    plate(view, "invalid")
+    assert send_plate(view) =~ "JPEG"
+    view |> element("[phx-click=close-photo]") |> render_click()
+    say(view, "pizza")
+    assert has_element?(view, "#capito-0", "Pizza")
+    refute_received {:request, _, _, _, _}
+  end
+
   defp ask(view, text) do
     view |> form("#frase", text: text) |> put_submitter(@ask) |> render_submit()
   end
@@ -96,6 +194,54 @@ defmodule DispensaWeb.HappenedLiveTest do
     view |> element("button[phx-click=undo]") |> render_click()
     assert Extras.on(body(), today) == []
     refute Kitchens.meal(body(), today, "dinner")["done"]
+  end
+
+  test "inspect the pack, remove a duplicate and log only the remaining snack", %{
+    conn: conn,
+    today: today
+  } do
+    id = "off-8003180000138"
+    ready(&put_in(&1, ["stock", id], 1000))
+
+    view =
+      conn |> open() |> say("A merenda una confezione intera di 8003180000138 e 8003180000138")
+
+    assert has_element?(view, "button[phx-value-slot=snack][aria-pressed=true]")
+    view |> element("#capito-0 button[phx-click=details]") |> render_click()
+    assert has_element?(view, ".app > #food-details", "Confezione da 500 ml")
+    assert has_element?(view, "#food-details", "Per 100 ml")
+    assert has_element?(view, "#food-details", "8003180000138")
+    view |> element("#food-details .close") |> render_click()
+    view |> element("#capito-0 button[phx-value-dir=down]") |> render_click()
+    view |> element("#capito-1 button[phx-click=remove-food]") |> render_click()
+    refute has_element?(view, "#capito-1")
+    assert has_element?(view, "#capito-0", "250 ml")
+    assert body()["stock"][id] == 1000
+    {:ok, _, _} = add(view, conn)
+    assert [%{"slot" => "snack", "qty" => 250, "food" => ^id}] = Extras.on(body(), today)
+    assert body()["stock"][id] == 750
+    assert Kitchens.meal(body(), today, "snack")["done"]
+    assert conn |> open() |> say("A merenda un gelato") |> has_element?(@extra)
+  end
+
+  @tag :curated_catalog
+  test "a removed estimate can be restored and editing the sentence resets removals", %{
+    conn: conn
+  } do
+    ready()
+    view = conn |> open() |> say("A merenda un gelato")
+    view |> element("button[phx-click=details]") |> render_click()
+    assert has_element?(view, "#food-details", "Stima")
+    view |> element("#food-details .close") |> render_click()
+    view |> element("button[phx-value-slot=extra]") |> render_click()
+    view |> element("button[phx-click=remove-food]") |> render_click()
+    refute has_element?(view, "button[phx-click=add]")
+    view |> element("button[phx-click=undo-remove]") |> render_click()
+    assert has_element?(view, @extra)
+    view |> element("button[phx-click=remove-food]") |> render_click()
+    say(view, "A merenda un gelato e una pizza")
+    assert has_element?(view, "#capito-0", "Gelato")
+    refute has_element?(view, "button[phx-click=undo-remove]")
   end
 
   @tag :curated_catalog
@@ -251,9 +397,14 @@ defmodule DispensaWeb.HappenedLiveTest do
     assert has_element?(view, ".meal-estimate", "Al posto della cena")
     view |> element("#capito-0 button[phx-value-dir=down]") |> render_click()
     assert has_element?(view, ".meal-estimate", "60 kcal")
+    view |> element("#capito-1 button[phx-click=remove-food]") |> render_click()
+    assert has_element?(view, ".meal-estimate", "40 kcal")
     preview(view, "local")
     assert has_element?(view, "#capito-1", "Pane")
     preview(view, "ai")
+    refute has_element?(view, "#capito-1")
+    view |> element("button[phx-click=undo-remove]") |> render_click()
+    assert has_element?(view, ".meal-estimate", "60 kcal")
     assert has_element?(view, "#capito-0", "40 kcal")
     assert has_element?(view, "#capito-0", "Crostini, 10 g")
     assert Kitchen.load(:home) == before
