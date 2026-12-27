@@ -22,11 +22,17 @@ defmodule Dispensa.Discovery.PublicProduct do
   def assess_off(row, raw) do
     proof = Dispensa.Discovery.OffProof.label(raw)
 
-    if row["barcode"] == raw["code"] and row["name"] == raw["product_name"] and
-         row["ingredients"] == "" and proof != nil do
-      decide(row, proof)
-    else
-      assess(row)
+    match = row["barcode"] == raw["code"] and row["name"] == raw["product_name"]
+
+    cond do
+      match and row["ingredients"] == "" and proof != nil ->
+        decide(row, proof)
+
+      match and Dispensa.Discovery.OffProof.verified_panel?(raw, row["ingredients"]) ->
+        decide(row, :panel)
+
+      true ->
+        assess(row)
     end
   end
 
@@ -82,7 +88,7 @@ defmodule Dispensa.Discovery.PublicProduct do
       end
 
     item =
-      if proof do
+      if is_map(proof) do
         note =
           Enum.join(
             Enum.reject(

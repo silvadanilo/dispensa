@@ -310,9 +310,11 @@ uv run --with duckdb==1.4.5 scripts/test_off_italia.py
 
 ### Secondo passaggio su etichette e cataloghi, 27 dicembre 2026
 
-Il [lotto aggiuntivo](priv/products/off_etichette.json) porta il totale del ramo a 27.070 prodotti. Su 1.252 schede italiane con esito iniziale `no_evidence` e tag `en:vegan`, 35 hanno superato anche la prova del pasto. Per le schede senza ingredienti, 20 riportano una dicitura letta sulla foto e 15 un marchio specifico registrato da OFF. Si richiedono anche analisi OFF concorde, revisione, assenza di conflitti e forma culinaria riconoscibile. Il solo tag non basta. La lista mancante rimane visibile come tale e i filtri di esclusione degli ingredienti restano attivi.
+Il [lotto aggiuntivo](priv/products/off_etichette.json) aggiunge 55 prodotti e porta il totale del ramo a 27.084. Su 1.252 schede italiane con esito iniziale `no_evidence` e tag `en:vegan`, 49 hanno superato anche la prova del pasto. Per le schede senza ingredienti, 20 riportano una dicitura letta sulla foto e 15 un marchio specifico registrato da OFF. Si richiedono anche analisi OFF concorde, revisione, assenza di conflitti e forma culinaria riconoscibile. Il solo tag non basta. La lista mancante rimane visibile come tale e i filtri di esclusione degli ingredienti restano attivi.
 
-Si aggiungono la pesca crioessiccata Opi e cinque prodotti con tabella e ingredienti dai cataloghi pubblici di [Tigros](https://www.tigros.it/) e [Carrefour](https://www.carrefour.it/). Le [letture delle fotografie](priv/discovery/off-photo-readings-20261227.json) valgono solo per la revisione indicata. Correggono un suggerimento di consumo scambiato per ingredienti e una trascrizione dei carboidrati dei taralli. Le tabelle sostituiscono per intero quelle OFF, senza completare singole celle. Per i negozi servono GTIN uguale, intestazione per 100 g o ml e concordanza dei macro già presenti entro 0,1. La conservazione a confezione chiusa è documentata per due prodotti, stimata per nove e sconosciuta per trenta.
+Si aggiungono la pesca crioessiccata Opi e cinque prodotti con tabella e ingredienti dai cataloghi pubblici di [Tigros](https://www.tigros.it/) e [Carrefour](https://www.carrefour.it/). Le [letture delle fotografie](priv/discovery/off-photo-readings-20261227.json) valgono solo per la revisione indicata. Correggono un suggerimento di consumo scambiato per ingredienti e una trascrizione dei carboidrati dei taralli. Le tabelle sostituiscono per intero quelle OFF, senza completare singole celle. Per i negozi servono GTIN uguale, intestazione per 100 g o ml e concordanza dei macro già presenti entro 0,1. La conservazione a confezione chiusa è documentata per dieci prodotti, stimata per dieci e sconosciuta per 35.
+
+Una seconda lettura delle foto ha recuperato altri 14 prodotti, inclusi nei 49. Tredici hanno una lista ingredienti verificata e tre una tabella corretta. Il riso al curry e la schiacciatina al cumino hanno entrambe le letture, con foto distinte. La sua etichetta indica 82 kcal per 100 g e 246 kcal per la confezione da 300 g. Il motore tratta il riso già condito come piatto pronto, il gazpacho come zuppa fredda e le cialde di riso o mais come gallette. Per contenere la lunghezza della lista quando si pianificano più pasti senza pasti fissati, il punteggio penalizza di un punto ogni nuovo acquisto senza scorte. Sono esenti i prodotti in rotazione e quelli con voto 4 o 5. Il vantaggio relativo dei prodotti familiari resta invariato.
 
 Riparti dai file della revisione precedente. Passa come `carrefour_db` e `tigros_db` i percorsi degli archivi SQLite locali delle schede, aperti in sola lettura. I cataloghi cambiano durante la raccolta. Conserva gli stessi estratti per ripetere il confronto byte per byte.
 
@@ -324,6 +326,17 @@ cmp "$dir/etichette.json" priv/products/off_etichette.json
 MIX_ENV=test mix run --no-start scripts/verify_off.exs "$dir/prove.jsonl" --ids "$dir/id-etichette.json"
 python3 scripts/report_off.py "$dir/verdetti.jsonl" "$dir/etichette.json" "$dir/prove.jsonl" "$dir/fonti.jsonl" "$dir/etichette.csv" --labels
 ```
+
+#### Lettura locale delle confezioni
+
+Il Parquet contiene i riferimenti alle foto. Per la coda OCR usa il CSV del passaggio precedente e Python 3.10+ su macOS con Swift e Vision. L’indice conserva la revisione OFF e considera anche le foto degli ingredienti. Per le righe da verificare lo script cerca una foto italiana o senza lingua per ciascun dato richiesto, dando precedenza ai negozi. Usa `--both` per ricontrollare anche la seconda foto quando manca un solo dato. Legge solo la cache per impostazione predefinita. Con `--online --limit 20` scarica fino a 20 foto mancanti da OFF.
+
+```sh
+uv run scripts/nutrition_photos.py scan --parquet "$parquet" --registro "$dir/etichette.csv" --esito "da verificare" --tutte-le-foto --output "$dir/foto.json"
+python3 scripts/off_panels.py "$dir/foto.json" "$dir/etichette.csv" "$dir/cache" "$dir/proposte.json" --online --limit 20
+```
+
+Le proposte OCR rimangono fuori dal catalogo. Il CSV `--labels` riporta separatamente le foto confermate degli ingredienti, della tabella e della dicitura vegana. Il rapporto OCR segnala anche eventuali altri GTIN con cifra di controllo valida letti sulla stessa foto. Confronta la foto originale con codice, prodotto e revisione. Controlla la fine della lista, le tracce, la colonna per 100 g o ml e le istruzioni prima dell'apertura. Registra soltanto letture confermate nel file delle fotografie e ripeti il passaggio `--labels` e la prova dei pasti. Una nuova revisione invalida la lettura. Non sostituire pannelli discordanti in altre lingue.
 
 ### Selezione italiana del 25 dicembre 2026
 

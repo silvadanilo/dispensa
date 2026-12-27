@@ -77,6 +77,48 @@ defmodule Dispensa.Discovery.PublicProductTest do
     assert OffProof.correct_panel(later) == later
   end
 
+  test "reviewed panels fill only empty lists and cannot hide a contradictory panel" do
+    alias Dispensa.Discovery.OffProof
+
+    raw = %{
+      "code" => "8017596141538",
+      "last_modified_t" => 1_781_263_461,
+      "ingredients_text" => "",
+      "ingredients_text_all" => [],
+      "labels_tags" => ["en:vegan"],
+      "ingredients_analysis_tags" => ["en:vegan"]
+    }
+
+    fixed = OffProof.correct_panel(raw)
+    assert OffProof.verified_panel?(fixed, fixed["ingredients_text"])
+    refute OffProof.verified_panel?(fixed, "farina")
+    other = Map.put(raw, "ingredients_text_all", ["uova"])
+    assert OffProof.correct_panel(other) == other
+
+    refute OffProof.verified_panel?(
+             Map.put(fixed, "allergens_tags", ["en:milk"]),
+             fixed["ingredients_text"]
+           )
+  end
+
+  test "rice wafers are food and coffee pods are not rice wafers" do
+    base =
+      sample(%{
+        "name" => "Cialde di riso e mais",
+        "ingredients" => "Farina di riso 50%, farina di mais 49%, sale marino.",
+        "kcal" => 365,
+        "carbs" => 80,
+        "protein" => 6.8,
+        "fat" => 1.4
+      })
+
+    assert %{stage: :classified, food: %{"roles" => [["cakes", _]]}} = PublicProduct.assess(base)
+
+    refute PublicProduct.assess(Map.put(base, "name", "Cialde di caffè")).food["roles"] == [
+             ["cakes", "gallette"]
+           ]
+  end
+
   test "precise denominations without a panel still need a consistent table and no conflicting evidence" do
     for {name, role, e, p, c, f} <- [
           {"Gallette di farro", "cakes", 347, 11, 67, 2.5},

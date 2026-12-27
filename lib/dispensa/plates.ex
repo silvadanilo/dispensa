@@ -522,9 +522,8 @@ defmodule Dispensa.Plates do
     end
   end
 
-  defp seasoning_fits?(
-         %{"U" => {%{role: :ready_meal, family: "noodles precotti con salsa"}, _}} = pieces
-       ) do
+  defp seasoning_fits?(%{"U" => {%{role: :ready_meal, family: family}, _}} = pieces)
+       when family in ["noodles precotti con salsa", "riso con proteine vegetali"] do
     match?(nil, pieces["T"]) or
       match?(
         {%{role: role}, _} when role in [:oil, :lemon, :spice, :seeds, :savory_seeds],

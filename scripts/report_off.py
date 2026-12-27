@@ -40,7 +40,10 @@ def report(audit, batch, meals, normalized, path, mode=None):
         raise ValueError("Il lotto e le prove dei pasti non corrispondono")
     with open(audit) as stream, open(normalized) as original, open(path, "x", encoding="utf-8-sig", newline="") as dest:
         writer = csv.writer(dest, delimiter=";")
-        writer.writerow("codice nome negozi_off esito dettagli ruolo pasto dose unità conservazione fonte_conservazione mancanti_parquet".split())
+        header = "codice nome negozi_off esito dettagli ruolo pasto dose unità conservazione fonte_conservazione mancanti_parquet".split()
+        if mode == "--labels":
+            header += ["negozio", "fonte", "foto_ingredienti", "foto_tabella", "foto_dicitura", "revisione_off"]
+        writer.writerow(header)
         for row, raw in zip_longest(map(json.loads, stream), map(json.loads, original)):
             if not row or not raw or row["code"] != raw["code"]:
                 raise ValueError("Il Parquet normalizzato e gli esiti non corrispondono")
@@ -55,11 +58,16 @@ def report(audit, batch, meals, normalized, path, mode=None):
                 detail = food["evidence"]
             elif "food" in row:
                 status = concern(row["food"]) or (mode == "--labels" and label_concern(row["food"])) or "GTIN duplicato"
-            writer.writerow(map(safe, [
+            cells = [
                 code, row["name"], " | ".join(row["shops"]), status, detail,
                 trial.get("role") or "", dish.get("name", ""), dish.get("amount", ""),
                 food.get("unit", ""), food.get("storage", ""), food.get("storage_source", ""), missing(raw),
-            ]))
+            ]
+            if mode == "--labels":
+                cells.extend([food.get("store", ""), food.get("source", ""),
+                              food.get("ingredients_photo", ""), food.get("nutrition_photo", ""),
+                              food.get("label_photo", ""), raw.get("last_modified_t") or ""])
+            writer.writerow(map(safe, cells))
 
 
 if __name__ == "__main__":

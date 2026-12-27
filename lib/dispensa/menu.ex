@@ -1935,8 +1935,16 @@ defmodule Dispensa.Menu do
       pack: i.piece,
       retail: if(food["whole_pieces"], do: pack || i.piece, else: i.piece),
       shop: shop,
+      # Only consolidate an open plan. A redraw around fixed meals
+      # already has to accommodate their shopping list.
       buy:
         if(MapSet.member?(opts.familiar, id), do: 7.0, else: 10.0) +
+          if(
+            multiple and map_size(opts.locks) == 0 and home == 0 and turn == 0 and
+              vote not in [4, 5],
+            do: 1.0,
+            else: 0.0
+          ) +
           if(turn == 0 and match?(%{alternative: true}, ctx.by_id[id]), do: 3.5, else: 0.0) +
           if(how == :out, do: 22.0, else: 0.0) +
           if(estimated?(food, i), do: 1.5, else: 0.0) -

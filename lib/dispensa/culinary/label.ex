@@ -240,6 +240,17 @@ defmodule Dispensa.Culinary.Label do
     e = f["kcal"]
 
     cond do
+      n == "gazpacho" and e <= 120 and t =~ ~r/pomodoro/ and t =~ ~r/cetriol/ ->
+        [gazpacho: "gazpacho"]
+
+      n =~ ~r/\b(?:crema spalmabile|spread)\b/u and t =~ ~r/^mandorl/ and
+        t =~ ~r/cacao/ and e >= 350 ->
+        [sweet_spread: "crema di mandorle e cacao"]
+
+      n =~ ~r/^piatto pronto precotto con riso\b/u and t =~ ~r/\briso\b/u and
+        t =~ ~r/proteine di (?:pisell|soia)/ and e >= 60 and e <= 220 ->
+        [ready_meal: "riso con proteine vegetali"]
+
       n =~ ~r/^(?:bio )?(?:silken tofu|tofu (?:vellutato|setoso|silken))\b/u and
         t =~ ~r/^(?:acqua|soia|water|soybeans)\b/u and t =~ ~r/soia|soy/u and
         e < 160 and not Regex.match?(~r/\b(?:salsa|ripieno|dessert|cacao|burger)\b/u, n) ->

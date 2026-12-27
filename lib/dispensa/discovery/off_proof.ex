@@ -17,27 +17,51 @@ defmodule Dispensa.Discovery.OffProof do
 
   def correct_panel(raw) do
     case reading(raw) do
-      %{"ingredients" => panel, "sales_name" => name} ->
+      %{"ingredients" => panel, "sales_name" => name} = read ->
         original = raw["ingredients_text"]
 
-        if String.starts_with?(original, panel <> ". 100 g ") do
-          Map.merge(raw, %{
-            "ingredients_text" => panel,
-            "generic_name" => name,
-            "ingredients_text_all" =>
-              Enum.map(raw["ingredients_text_all"], fn
-                ^original -> panel
-                text -> text
-              end),
-            "ingredients_n" => 1,
-            "unknown_ingredients_n" => 0
-          })
-        else
-          raw
+        cond do
+          original == "" and raw["ingredients_text_all"] == [] and
+              read["ocr_table_after_panel"] != true ->
+            Map.merge(raw, %{
+              "ingredients_text" => panel,
+              "ingredients_text_all" => [panel],
+              "generic_name" => name
+            })
+
+          read["ocr_table_after_panel"] == true and is_binary(original) and
+              String.starts_with?(original, panel <> ". 100 g ") ->
+            Map.merge(raw, %{
+              "ingredients_text" => panel,
+              "generic_name" => name,
+              "ingredients_text_all" =>
+                Enum.map(raw["ingredients_text_all"], fn
+                  ^original -> panel
+                  text -> text
+                end),
+              "ingredients_n" => 1,
+              "unknown_ingredients_n" => 0
+            })
+
+          true ->
+            raw
         end
 
       _ ->
         raw
+    end
+  end
+
+  def verified_panel?(raw, text) do
+    case reading(raw) do
+      %{"ingredients" => ^text} ->
+        raw["ingredients_text"] == text and raw["ingredients_text_all"] == [text] and
+          "en:vegan" in List.wrap(raw["labels_tags"]) and
+          "en:vegan" in List.wrap(raw["ingredients_analysis_tags"]) and
+          not Screen.conflicting?(raw)
+
+      _ ->
+        false
     end
   end
 

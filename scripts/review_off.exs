@@ -229,14 +229,37 @@ defmodule ReviewOff do
         })
 
       food =
-        if photo && labels do
+        if labels && (photo || reading) do
           url = ArchivePhotos.url(p["code"], tables)
 
           food =
-            Map.merge(food, %{
-              "nutrition_revision" => p["last_modified_t"],
-              "nutrition_photo" => url
-            })
+            if photo,
+              do:
+                Map.merge(food, %{
+                  "nutrition_revision" => p["last_modified_t"],
+                  "nutrition_photo" => url
+                }),
+              else: food
+
+          url =
+            if reading && reading["ingredient_image"],
+              do:
+                ArchivePhotos.url(p["code"], %{
+                  p["code"] => %{"image" => reading["ingredient_image"]}
+                }),
+              else: url
+
+          food =
+            if reading && reading["ingredients"] == food["ingredients"] &&
+                 food["ingredients"] != "" do
+              Map.merge(food, %{
+                "ingredients_photo" => url,
+                "ingredients_revision" => p["last_modified_t"],
+                "pack" => reading["pack"] || food["pack"]
+              })
+            else
+              food
+            end
 
           if reading && reading["storage"],
             do:

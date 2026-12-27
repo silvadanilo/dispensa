@@ -7,6 +7,13 @@ defmodule Dispensa.PlatesTest do
     %{foods: Kitchen.catalog("catalog")}
   end
 
+  test "seasoned rice accepts a small finish but no additional pasta sauce", %{foods: foods} do
+    rice = Bands.info(foods["off-8055118488440"])
+    assert rice.role == :ready_meal
+    refute Plates.accompaniments_fit?(%{"U" => {rice, 300}, "T" => {%{role: :ready_sauce}, 150}})
+    assert Plates.accompaniments_fit?(%{"U" => {rice, 300}, "T" => {%{role: :seeds}, 10}})
+  end
+
   # Words that name one food, to find a sentence written for another dish.
   @named ~w(broccoli carote spinaci funghi zucchine zucca fagiolini pomodorini insalata cavolo
     cavolfiore ratatouille carciofi mais piselli edamame ceci lenticchie fagioli cannellini

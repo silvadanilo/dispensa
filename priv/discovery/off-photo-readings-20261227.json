@@ -1,13 +1,171 @@
 {
   "5060751080114": {
-    "revision": 1783532268, "image": "nutrition_it.8.full.jpg",
-    "ingredients": "100% pesca", "sales_name": "Croccanti pezzi di pesca crioessiccata",
-    "storage": "pantry", "unit": "g", "pack": 18, "kj": 1091,
-    "values": {"kcal": 259, "fat": 0.8, "saturated": 0, "carbs": 49, "sugars": 49, "fiber": 16, "protein": 5.9, "salt": 0.06}
+    "revision": 1783532268,
+    "image": "nutrition_it.8.full.jpg",
+    "ingredients": "100% pesca",
+    "ocr_table_after_panel": true,
+    "sales_name": "Croccanti pezzi di pesca crioessiccata",
+    "storage": "pantry",
+    "unit": "g",
+    "pack": 18,
+    "kj": 1091,
+    "values": {
+      "kcal": 259,
+      "fat": 0.8,
+      "saturated": 0,
+      "carbs": 49,
+      "sugars": 49,
+      "fiber": 16,
+      "protein": 5.9,
+      "salt": 0.06
+    }
   },
   "8053259606792": {
-    "revision": 1774899249, "image": "nutrition_it.5.full.jpg",
-    "unit": "g", "kj": 1893,
-    "values": {"kcal": 453, "fat": 14, "saturated": 1.8, "carbs": 70.2, "sugars": 3.1, "protein": 11.5, "salt": 1.9}
+    "revision": 1774899249,
+    "image": "nutrition_it.5.full.jpg",
+    "unit": "g",
+    "kj": 1893,
+    "values": {
+      "kcal": 453,
+      "fat": 14,
+      "saturated": 1.8,
+      "carbs": 70.2,
+      "sugars": 3.1,
+      "protein": 11.5,
+      "salt": 1.9
+    }
+  },
+  "8017596141538": {
+    "revision": 1781263461,
+    "image": "ingredients_it.15.full.jpg",
+    "sales_name": "Cialde di riso e mais senza glutine",
+    "ingredients": "Farina di riso 50%, farina di mais 49%, sale marino. Può contenere soia.",
+    "storage": "pantry"
+  },
+  "8002885001358": {
+    "revision": 1774885220,
+    "image": "ingredients_it.12.full.jpg",
+    "sales_name": "Mini gallette di grano saraceno con quinoa e amaranto",
+    "ingredients": "Grano saraceno 79,6%, oli vegetali (girasole e mais), quinoa 5%, amaranto 5%, riso, sale marino. Può contenere latte, soia e senape.",
+    "storage": "pantry"
+  },
+  "8002885002515": {
+    "revision": 1774888684,
+    "image": "ingredients_it.7.full.jpg",
+    "sales_name": "Mini gallette di riso al sale marino",
+    "ingredients": "Riso integrale e riso 89%, oli vegetali (girasole e mais), sale marino 1%. Può contenere latte e soia.",
+    "storage": "pantry",
+    "pack": 100
+  },
+  "8021851902697": {
+    "revision": 1796064348,
+    "image": "ingredients_it.7.full.jpg",
+    "sales_name": "Taralli con grano arso",
+    "ingredients": "Farina di grano tenero (UE), grano arso 13% (farina di grano duro tostato), olio di oliva, olio di semi di girasole alto oleico, vino bianco, olio extravergine di oliva, sale. Può contenere sesamo, soia, senape e latte.",
+    "pack": 300
+  },
+  "5411188139485": {
+    "revision": 1774924749,
+    "image": "ingredients_it.5.full.jpg",
+    "sales_name": "Bevanda alla mandorla con calcio e vitamine aggiunte",
+    "ingredients": "Acqua, mandorla (2,3%), calcio (fosfato tricalcico), sale marino, stabilizzanti (farina di semi di carrube, gomma di gellano), emulsionante (lecitine), aroma naturale, vitamine B2, B12, D2, E. Può contenere tracce di frutta a guscio (no arachidi)."
+  },
+  "8055118486842": {
+    "revision": 1774923015,
+    "image": "ingredients_it.14.full.jpg",
+    "sales_name": "Piatto pronto precotto a base di verdure, legumi e cereali",
+    "ingredients": "Acqua, ortaggi in proporzione variabile 19% (verza, carote, zucca, zucchine, cipolle, porri), legumi in proporzione variabile 13% (ceci reidratati, lenticchie reidratate, piselli), cereali reidratati 9,5% [riso rosso 3,8%, farro (grano) 2,8%, orzo 1,9%, avena decorticata 0,5%, grano tenero 0,5%], sale, olio extra vergine di oliva, rosmarino, timo. Può contenere sedano, senape, soia."
+  },
+  "8055118487030": {
+    "revision": 1774903270,
+    "image": "ingredients_it.12.full.jpg",
+    "sales_name": "Piatto pronto precotto a base di passata di pomodoro, peperoni e cetrioli con olio extravergine di oliva 1,6%",
+    "ingredients": "Passata di pomodoro 37%, peperoni rossi 20%, acqua, cetrioli 9%, aceto di vino (contiene solfiti), cipolle, pane senza glutine specificamente formulato per celiaci (acqua, amido di mais, farina di riso, zucchero di canna, olio extravergine di oliva, lievito, sale, crusca di riso, fibra di semi psyllium, addensanti (gomma di guar, gomma di xantano)), olio extravergine di oliva 1,6%, sale, zucchero, aglio. Può contenere sedano.",
+    "storage": "fridge",
+    "pack": 350
+  },
+  "8055118488440": {
+    "revision": 1774918093,
+    "image": "nutrition_it.5.full.jpg",
+    "sales_name": "Piatto pronto precotto con riso, proteine vegetali e curry",
+    "ingredients": "Acqua, verdure in proporzione variabile 21% (carote, zucchine, cipolle, zucca, porri, sedano), riso 11%, proteine di pisello 6%, piselli 3%, olio extra vergine di oliva, sale, curry 0,2% (curcuma, coriandolo, cumino, fieno greco, zenzero, aglio, finocchio, peperoncino, alloro, chiodi di garofano, cardamomo), semilavorato di basilico (basilico Genovese DOP, olio di semi di girasole, sale marino), semilavorato di prezzemolo (prezzemolo fresco 0,06%, olio di semi di girasole, sale marino).",
+    "storage": "fridge",
+    "ingredient_image": "ingredients_it.11.full.jpg",
+    "pack": 300,
+    "unit": "g",
+    "kj": 347,
+    "values": {
+      "kcal": 82,
+      "fat": 1.1,
+      "saturated": 0.2,
+      "carbs": 12,
+      "sugars": 1.1,
+      "protein": 5.6,
+      "salt": 0.83,
+      "fiber": 1
+    }
+  },
+  "8056149570104": {
+    "revision": 1774924517,
+    "image": "ingredients_it.5.full.jpg",
+    "sales_name": "Crema spalmabile di mandorle e cacao",
+    "ingredients": "Mandorle tostate (varietà Filippo Cea) 74%, cacao in polvere 14%, zucchero di canna, emulsionante: lecitina di girasole, aroma naturale di vaniglia. Può contenere tracce di nocciole, anacardi, pistacchi."
+  },
+  "8388777330950": {
+    "revision": 1774913629,
+    "image": "ingredients_it.11.full.jpg",
+    "sales_name": "Granola biologica con avena, frutta secca ed essiccata e cioccolato",
+    "ingredients": "Fiocchi di avena 44,6%, grano saraceno, olio di girasole, nettare di cocco, nocciole 7,3%, cioccolato fondente 6% (cacao 70% min.), mandorle 5,4%, farina di mandorle 3,4%, cocco in scaglie tostate 3%, cacao in polvere, semi di chia. Può contenere altra frutta a guscio, arachidi e semi di sesamo.",
+    "pack": 250
+  },
+  "8054187803024": {
+    "revision": 1774891101,
+    "image": "ingredients_it.6.full.jpg",
+    "sales_name": "Tavoletta biologica alla soia e Tea Matcha",
+    "ingredients": "Burro di cacao, agave in polvere (agave, maltodestrina di mais), soia in polvere (21%), inulina d’agave, Tea Matcha (1,8%), emulsionante: lecitina di soia. Può contenere tracce di frutta a guscio.",
+    "storage": "pantry"
+  },
+  "8053830210127": {
+    "revision": 1781268242,
+    "image": "ingredients_it.5.full.jpg",
+    "sales_name": "Snack estrusi biologici a base di lenticchie con paprika",
+    "ingredients": "Farina di lenticchie (79,20%), olio di semi di girasole, condimento al pomodoro e origano (9%) (cipolla, pomodoro, sale marino, paprika (10%), aglio, origano, peperoncino, spezie (pepe nero, levistico), regolatore di acidità (acido citrico), aroma naturale di origano), sale marino. Può contenere latte e derivati del latte (incluso lattosio), soia e derivati.",
+    "storage": "pantry"
+  },
+  "8054181980486": {
+    "revision": 1774912302,
+    "image": "nutrition_it.5.full.jpg",
+    "unit": "g",
+    "kj": 2518,
+    "values": {
+      "kcal": 583,
+      "fat": 43,
+      "saturated": 25,
+      "carbs": 36,
+      "sugars": 28,
+      "protein": 9,
+      "salt": 0.02
+    }
+  },
+  "8057685909151": {
+    "revision": 1775909913,
+    "image": "nutrition_it.15.full.jpg",
+    "ingredient_image": "ingredients_it.17.full.jpg",
+    "unit": "g",
+    "pack": 200,
+    "storage": "pantry",
+    "kj": 1737,
+    "values": {
+      "kcal": 416,
+      "fat": 11.5,
+      "saturated": 1.4,
+      "carbs": 60.7,
+      "sugars": 2,
+      "fiber": 10,
+      "protein": 11.5,
+      "salt": 1.8
+    },
+    "sales_name": "Schiacciatina ai cereali e semi di cumino",
+    "ingredients": "Farina di segale italiana, pasta madre (farina di segale italiana, acqua), olio di semi di girasole alto oleico, semi di cumino 1%, sale, acqua. Può contenere tracce di arachidi, uova, frutta a guscio e sesamo."
   }
 }

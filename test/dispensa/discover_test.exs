@@ -328,12 +328,10 @@ defmodule Dispensa.DiscoverTest do
           id != "olio" and not Dispensa.Bands.info(c.foods[id]).perishable
         end)
 
-      # Reserve a portion in a pinned meal outside the reuse window. A
-      # generated plan can already have selected this brand for the lunch
-      # being replaced, which would release that lunch's portion.
-      planned = %{food => qty}
-      fixed = %{"id" => "riservato", "items" => planned, "pin" => true}
-      body = put_in(body, ["weeks", @week, "meals"], %{"2-dinner" => fixed})
+      # Past meals no longer reserve stock. Counting them here could fund
+      # both dishes even in the one-serving scenario below.
+      planned = Kitchen.reserved(body, c.recipes, @today, [])
+
       ids = MapSet.new(Map.keys(planned) ++ Map.keys(items) ++ Map.keys(items(use)))
       role = Dispensa.Bands.info(c.foods[food]).role
 
@@ -352,9 +350,9 @@ defmodule Dispensa.DiscoverTest do
       stores = %{"preferred" => ["Coop"], "strict" => true}
       first = Map.put(items, food, qty)
       plenty = first |> Map.merge(items(use), fn _, a, b -> a + b end) |> Map.new(&double/1)
-      # One pack of tofu for these dishes, as before. Other meals may
-      # have selected the same pasta or sauce as the catalogue grows.
-      # Their reservations must be available as well.
+      # What the other meals of the week already count on stays theirs.
+      plenty = Map.new(plenty, fn {id, q} -> {id, q + Map.get(planned, id, 0)} end)
+      # One pack of tofu, as before.
       plenty = Map.put(plenty, "silken", 400)
       reserved = Kitchen.reserved(body, c.recipes, @today, [{@friday, "snack"}])
       plenty = Map.merge(plenty, Map.take(reserved, Map.keys(plenty)), fn _, a, b -> a + b end)
@@ -368,7 +366,12 @@ defmodule Dispensa.DiscoverTest do
       assert is_map_key(items(both), food)
       assert both.missing == []
       # Enough for one dish only: the second cannot count on it.
-      alone = again.(Map.put(plenty, food, kept + qty))
+      # Replacing a meal also frees its ingredients. Give the first dish
+      # exactly its dose plus what the other upcoming meals still reserve.
+      reserved =
+        Kitchen.reserved(body, c.recipes, @today, [{@friday, "snack"}, {both.date, both.slot}])
+
+      alone = again.(Map.put(plenty, food, Map.get(reserved, food, 0) + qty))
       refute alone && is_map_key(items(alone), food)
     end
 

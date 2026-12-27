@@ -1554,7 +1554,7 @@ defmodule Dispensa.MenuForms do
           ~r/(?:orzo|caff[eè]|cicoria|coffee|cappuccin).*(?:solub|istant|instant)|(?:instant|solubile).*(?:coffee|caff|orzo)/ ->
         [soluble: "bevanda solubile"]
 
-      n =~ ~r/^(?:orzo|caff[eè]).*tostat|cialde|capsule/ ->
+      n =~ ~r/^(?:orzo|caff[eè]).*tostat|cialde(?! di (?:riso|mais)\b)|capsule/ ->
         []
 
       true ->
