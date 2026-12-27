@@ -54,6 +54,8 @@ Con il tempo del pasto si confronta il lavoro delle mani, non l’orologio (`Com
 
 Le [fonti dei tempi](FONTI_RICETTE.md#tempi-di-cottura) sono le confezioni di alcuni prodotti. Il resto è una stima. I tempi specifici del prodotto hanno precedenza sulla stima per il ruolo, anche nelle composizioni con le scorte. Per esempio, una confezione di tramezzini al tofu e il contorno Gias richiedono insieme 5 minuti. Con una base secca da cuocere, una cotoletta da 5 minuti può far parte di un piatto da 30 minuti.
 
+Le [ricette vere](../README.md#ricette-vere) fanno eccezione: quando il sito dice il tempo totale, il piatto prende il maggiore fra quello e il minimo dei prodotti scelti (`site_minutes`), e con il tempo del pasto si confronta il totale, attese comprese. È una stima prudente: un forno acceso 40 minuti non sta in un pasto da 15. Senza quel dato resta il minimo dei prodotti (`at_least`) e il piatto non va da solo nei pasti di fretta. Oltre 180 minuti nessun menù lo mette da solo, nemmeno con «Ho tempo», perché il motore non sa prepararlo in anticipo: lo si sceglie a mano. Il codice è in [cookbook.ex](../lib/dispensa/cookbook.ex).
+
 ## Regole che non si scambiano con altro
 
 - Regola vegana, voto «Mai» su prodotti e piatti, alimenti evitati nel piano.

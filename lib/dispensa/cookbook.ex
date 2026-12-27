@@ -2,7 +2,8 @@ defmodule Dispensa.Cookbook do
   @moduledoc """
   The real recipes of the authorised sites, kept by `Dispensa.Cookbook.Store`: a title, a link and
   the foods that were recognised, never a text or a photo of the source. A record may hold the
-  `amounts` of the whole recipe in grams, of use only for their proportions and never shown.
+  `amounts` of the whole recipe in grams, of use only for their proportions and never shown,
+  and the `minutes` that the site says, of preparation and from the start to the table.
 
   `search/3` starts from what is at home and says which recipes can be cooked now
   and which miss one or two foods. `dish/3` turns one of them into a dish of this
@@ -13,6 +14,9 @@ defmodule Dispensa.Cookbook do
   `browse/3` is the page: what can be cooked, or all the recipes, by kind of dish. A
   recipe read only in part (`"partial"`) and a sauce or spread that is not a meal are
   for browsing and searching: they are never offered to cook now, nor get doses.
+
+  A dish takes the minutes of the site, or those of its products when they are more.
+  Without them only the least is known, and the menus keep it away from hurried meals.
 
   Garlic, onion, spices, vinegar and the like were left aside when reading, and `more`
   counts the ingredients that nobody recognised: neither is ever said to be at home.
@@ -32,6 +36,8 @@ defmodule Dispensa.Cookbook do
               bevanda)
   # More foods to buy than this and a recipe comes only for who looks for it.
   @missing 2
+  # Longer than this is a wait that has to be known the day before.
+  @longest 180
   # More than the pantry can hold: what the list buys is enough for any dish.
   @plenty 100_000
   # Seasonings come after a real food that unlocks about as much.
@@ -64,13 +70,17 @@ defmodule Dispensa.Cookbook do
 
   @doc """
   The recipes, read once. Each is a map with `:id`, `:title`, `:url`, `:site`, `:language`,
-  `:group`, `:course`, `:forms`, `:needs`, `:amounts`, `:more`, `:slots`, `:text` to search in
+  `:group`, `:course`, `:forms`, `:needs`, `:amounts`, `:minutes` (`%{active, total}` or nil),
+  `:more`, `:slots`, `:text` to search in
   and `:meal`, false for a side dish. `:partial` and `:extra`, a sauce or spread, are only for browsing.
   """
   def all, do: stored().recipes
 
   @doc "A recipe by its id, or nil."
   def get(id), do: stored().by_id[id]
+
+  @doc "Whether the list says how long any of its recipes takes."
+  def timed?, do: stored().timed
 
   @doc "The groups of the page: `:main`, `:breakfast` and `:sweet`."
   def groups, do: @groups
@@ -112,6 +122,7 @@ defmodule Dispensa.Cookbook do
 
     %{
       recipes: recipes,
+      timed: Enum.any?(recipes, & &1.minutes),
       by_id: Map.new(recipes, &{&1.id, &1}),
       needs: recipes |> Enum.flat_map(& &1.needs) |> Enum.uniq()
     }
@@ -144,6 +155,7 @@ defmodule Dispensa.Cookbook do
         forms: forms,
         needs: needs,
         amounts: amounts(r, title),
+        minutes: minutes(r),
         more: (r["more"] || 0) + length(aside),
         meal: not savoury or Enum.any?(forms, &filling?/1),
         text: text,
@@ -160,6 +172,14 @@ defmodule Dispensa.Cookbook do
   end
 
   defp amounts(_, _), do: %{}
+
+  defp minutes(%{"minutes" => %{"total" => total} = minutes})
+       when is_integer(total) and total > 0 do
+    active = minutes["active"]
+    %{total: total, active: if(is_integer(active) and active in 1..total, do: active)}
+  end
+
+  defp minutes(_), do: nil
 
   @doc "The kinds of dish that a recipe can be, in the order of the page."
   def courses, do: @courses
@@ -422,32 +442,47 @@ defmodule Dispensa.Cookbook do
   def search(kitchen, group, query \\ "") when group in @groups do
     kitchen
     |> found(group, :home, Offers.words(query || ""))
-    |> Enum.sort_by(&near/1)
+    |> Enum.sort_by(&near(&1))
     |> Enum.map(&row/1)
   end
 
   @doc """
   One page of a group. `opts` has the `:view`, `:home` for what can be cooked and `:all`
   for every recipe, the `:query`, the `:course` and `:italian` filters, the `:date`
-  that orders `:all`, and in `:shown` how many rows each section has.
+  that orders `:all`, and in `:shown` how many rows each section has. With `:limit`, the
+  minutes of the meal, each section of `:home` has first what fits, then what nobody
+  timed, then what takes longer. With `:within`, only the recipes known to take no more
+  than those minutes stay, and `:quick` counts those of `:quick_within`.
 
   `:sections` are `%{key, total, other, rows}`, with `key` 0 to 3 by the foods missing,
   or `:all`; `other` says that some rows are there whatever they miss. Only the rows
-  shown are built. `:courses` counts the recipes of each course and `:italian` the
-  Italian ones, each under the other filter.
+  shown are built. `:courses` counts the recipes of each course, `:italian` the Italian
+  ones and `:quick` the short ones, each under the other filters.
   """
   def browse(kitchen, group, opts) when group in @groups do
     %{view: view, course: course, italian: italian} = opts
     found = found(kitchen, group, view, Offers.words(opts.query))
-    spoken = if italian, do: Enum.filter(found, &italian?/1), else: found
-    kind = if course, do: Enum.filter(found, &(elem(&1, 0).course == course)), else: found
+    quick = &within?(&1, opts[:quick_within])
+    timely = if opts[:within], do: Enum.filter(found, &within?(&1, opts.within)), else: found
+    spoken = if italian, do: Enum.filter(timely, &italian?/1), else: timely
+    kind = Enum.filter(timely, &of_course?(&1, course))
+    short = Enum.filter(found, &(of_course?(&1, course) and (not italian or italian?(&1))))
 
     %{
-      sections: sections(view, Enum.filter(spoken, &(course in [nil, elem(&1, 0).course])), opts),
+      sections: sections(view, Enum.filter(spoken, &of_course?(&1, course)), opts),
       courses: Enum.frequencies_by(spoken, &elem(&1, 0).course),
-      italian: Enum.count(kind, &italian?/1)
+      italian: Enum.count(kind, &italian?/1),
+      quick: Enum.count(short, quick)
     }
   end
+
+  defp of_course?(_, nil), do: true
+  defp of_course?({recipe, _, _}, course), do: recipe.course == course
+
+  defp within?({%{minutes: %{total: total}}, _, _}, most) when is_integer(most),
+    do: total <= most
+
+  defp within?(_, _), do: false
 
   # What a kitchen lets be seen: `{recipe, missing, at_home}`.
   defp found(kitchen, group, view, words) do
@@ -470,10 +505,15 @@ defmodule Dispensa.Cookbook do
 
   defp bucket({recipe, count, _}), do: if(restricted?(recipe), do: 3, else: min(count, 3))
 
-  defp near({recipe, count, _} = found) do
-    {bucket(found), restricted?(recipe), count, recipe.more, not recipe.meal,
+  defp near({recipe, count, _} = found, limit \\ nil) do
+    {bucket(found), restricted?(recipe), count, pace(found, limit), recipe.more, not recipe.meal,
      recipe.language != "it", :erlang.phash2(recipe.id)}
   end
+
+  # What fits the meal, what nobody timed, what takes longer.
+  defp pace(_, nil), do: 0
+  defp pace({%{minutes: nil}, _, _}, _), do: 1
+  defp pace(found, limit), do: if(within?(found, limit), do: 0, else: 2)
 
   # Italian first, then other recipes every day, whatever is at home.
   defp daily({recipe, _, _}, date),
@@ -486,7 +526,7 @@ defmodule Dispensa.Cookbook do
 
   defp sections(:home, found, opts) do
     by = Enum.group_by(found, &bucket/1)
-    for n <- 0..3, rows = by[n], do: section(n, rows, &near/1, opts)
+    for n <- 0..3, rows = by[n], do: section(n, rows, &near(&1, opts[:limit]), opts)
   end
 
   defp section(key, found, order, opts) do
@@ -774,6 +814,7 @@ defmodule Dispensa.Cookbook do
       "steps" => steps(recipe.site, recipe.more)
     }
     |> Map.merge(if followed, do: %{"proportions" => true}, else: %{})
+    |> Map.merge(if recipe.minutes, do: %{"site_minutes" => recipe.minutes.total}, else: %{})
     |> served(items, foods)
   end
 
@@ -786,7 +827,7 @@ defmodule Dispensa.Cookbook do
 
     recipe
     |> Map.merge(%{"id" => id(recipe["template"], items), "items" => items})
-    |> Map.merge(time(items, foods, recipe["slots"]))
+    |> Map.merge(time(items, foods, recipe["slots"], recipe["site_minutes"]))
   end
 
   defp id(template, items) do
@@ -804,9 +845,9 @@ defmodule Dispensa.Cookbook do
   defp more(1), do: ["Sul sito c’è un altro ingrediente da controllare."]
   defp more(n), do: ["Sul sito ci sono altri #{n} ingredienti da controllare."]
 
-  # The products need at least this long. What else the recipe asks for, such as an
-  # oven, is written on the site: `at_least` tells the pages to say so.
-  defp time(items, foods, slots) do
+  # The site says the whole time, oven and waits included, and the products can ask
+  # for more. Without it they only say the least, as `at_least` tells the pages.
+  defp time(items, foods, slots, site) do
     timing =
       for {id, _} <- items,
           food = foods[id],
@@ -814,13 +855,16 @@ defmodule Dispensa.Cookbook do
           Plates.role?(info.role),
           do: Plates.timing(food, info)
 
-    if hd(slots) in @main and timing != [] do
-      minutes = Plates.together(timing)
-      %{"minutes" => minutes, "total" => minutes, "at_least" => true}
-    else
-      %{}
+    least = if timing != [], do: Plates.together(timing)
+
+    cond do
+      site -> clock(max(site, least || 0))
+      hd(slots) in @main and least -> Map.put(clock(least), "at_least", true)
+      true -> %{}
     end
   end
+
+  defp clock(minutes), do: %{"minutes" => minutes, "total" => minutes}
 
   @doc "Whether a recipe of a kitchen comes from here."
   def real?(%{"template" => @prefix <> _, "link" => "https://" <> _}), do: true
@@ -830,17 +874,45 @@ defmodule Dispensa.Cookbook do
   def at_least?(recipe), do: recipe["at_least"] == true and is_nil(recipe["stated"])
 
   @doc """
-  The recipe for a menu, which puts a dish where there is time for it. Nobody read how
-  long this one takes, so it does not go to the hurried meals by itself.
+  The recipe for a menu, which puts a dish where there is time for it. When nobody
+  read how long it takes, it does not go to the hurried meals by itself.
   """
   def unhurried(recipe) do
-    if real?(recipe) and not is_map_key(recipe, "hands"),
-      do: Map.put(recipe, "hands", max(recipe["total"] || 0, unhurried_minutes(recipe))),
-      else: recipe
+    recipe = by_site(recipe)
+
+    if real?(recipe) and not is_map_key(recipe, "hands") and
+         not is_map_key(recipe, "site_minutes"),
+       do: Map.put(recipe, "hands", max(recipe["total"] || 0, unhurried_minutes(recipe))),
+       else: recipe
   end
 
   defp unhurried_minutes(%{"at_least" => true}), do: 30
   defp unhurried_minutes(_), do: 10
+
+  # A dish kept before the list had its time takes it from there. The minutes that
+  # the person told stay.
+  defp by_site(%{"template" => @prefix <> id, "link" => "https://" <> _} = recipe)
+       when not is_map_key(recipe, "site_minutes") and not is_map_key(recipe, "stated") and
+              not is_map_key(recipe, "told") do
+    case get(id) do
+      %{minutes: %{total: site}} ->
+        recipe
+        |> Map.delete("at_least")
+        |> Map.put("site_minutes", site)
+        |> Map.merge(clock(max(site, recipe["total"] || 0)))
+
+      _ ->
+        recipe
+    end
+  end
+
+  defp by_site(recipe), do: recipe
+
+  @doc """
+  Whether a dish has to be started long before its meal. No menu knows how to do that,
+  so none takes it by itself: it is for whoever chooses it.
+  """
+  def ahead?(recipe), do: real?(recipe) and (recipe["total"] || 0) > @longest
 
   @doc """
   The same real recipe with other products, or nil when too little of it is left and

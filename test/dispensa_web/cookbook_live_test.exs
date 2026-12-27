@@ -201,6 +201,60 @@ defmodule DispensaWeb.CookbookLiveTest do
     assert Invention.saved(body(c)) == %{}
   end
 
+  defp limit(c, mode) do
+    key = Kitchen.key({Date.day_of_week(c.day) - 1, "dinner"})
+    week = Kitchen.week_id(c.day)
+    change(c, &put_in(&1, ["weeks", week, "modes", key], mode))
+  end
+
+  test "rows say the minutes, and the meal orders them without hiding any", c do
+    limit(c, "15")
+    view = dinner(c)
+    assert has_element?(view, "button[phx-value-id=tofu-broccoli] small", "· 10 min")
+    assert has_element?(view, "button[phx-value-id=risotto-funghi] small", "· 3 h 20")
+
+    html = view |> element("#ricette-2") |> render()
+    at = &elem(:binary.match(html, "phx-value-id=\"#{&1}\""), 0)
+    assert at.("tofu-broccoli") < at.("titolo-strano")
+    assert at.("titolo-strano") < at.("risotto-funghi")
+  end
+
+  test "the chip keeps only what is known to fit, with the other filters", c do
+    limit(c, "15")
+    view = dinner(c)
+    chip = "button.chip[phx-click=quick]"
+    assert has_element?(view, chip <> "[aria-pressed=false]", "Entro 15 min (1)")
+
+    view |> element(chip) |> render_click()
+    assert has_element?(view, "button.recipe", "Tofu Stir-Fry")
+    refute has_element?(view, "button.recipe", "Pasta e ceci")
+    assert has_element?(view, "button.chip[phx-value-name=secondo]", "(1)")
+
+    view |> element("button[phx-value-name=tutte]") |> render_click()
+    assert has_element?(view, "#ricette-all h2", "(1)")
+    view |> element(chip) |> render_click()
+    assert has_element?(view, "button.recipe", "Pasta e ceci")
+
+    # Without a limit, half an hour.
+    limit(c, "free")
+    assert has_element?(dinner(c), chip, "Entro 30 min")
+  end
+
+  test "the sheet says the time of the site, and that the meal has less", c do
+    limit(c, "15")
+    view = dinner(c)
+    view |> form("#cerca-ricetta", query: "riso e ceci") |> render_change()
+    open(view, "riso-ceci")
+    assert has_element?(view, "#ricetta", "Sul sito: 40 minuti, 15 di preparazione.")
+    assert has_element?(view, "#ricetta .caution", "Per questo pasto hai 15 minuti.")
+    assert has_element?(view, "button[phx-click=choose]")
+
+    view |> form("#cerca-ricetta", query: "biscotti") |> render_change()
+    view |> element("button[phx-value-name=dolci]") |> render_click()
+    open(view, "biscotti")
+    assert has_element?(view, "#ricetta", "Sul sito: 50 minuti, 15 di preparazione.")
+  end
+
   test "an address or an event with odd values changes nothing", c do
     view = page(c, "?giorno=1999-01-01&pasto=boh")
     render_click(view, "open", %{"id" => "nessuna"})
