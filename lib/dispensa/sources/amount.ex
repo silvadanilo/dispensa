@@ -155,8 +155,10 @@ defmodule Dispensa.Sources.Amount do
       found = drained(own) || Enum.find_value(inside, &drained/1) ->
         result(times(found, first, text), text)
 
+      # «200 g di riso crudo (500 g cotto)»: the note is of its own weight.
       found = weight(first) || weight(own) ->
-        result(times(found, first, text), text)
+        notes = Enum.reject(inside, &weight/1)
+        result(times(found, first, text), Enum.join([own | notes], " "))
 
       found = Enum.find_value(inside, &weight/1) ->
         result(times(found, first, text), text)

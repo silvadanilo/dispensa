@@ -505,13 +505,17 @@ defmodule Dispensa.SourcesTest do
           {"100 g di lenticchie lessate", "lenticchie", 100},
           {"100 g di piselli (da crudi)", "piselli", 100},
           {"250 g di riso cotto", "riso", 100},
+          {"200 g di riso crudo (500 g cotto)", "riso", 200},
+          {"200 g di riso (già cotto)", "riso", 80},
           {"350 g di polenta cotta", "polenta", 100},
           {"1 tazza di lenticchie (cotte)", "lenticchie", 170},
           {"2 fette di pane", "pane", 80},
           {"2 pezzi di seitan", "straccetti", nil},
           {"1 cucchiaio di zenzero", "zucca", nil}
         ] do
-      name = String.replace(line, ~r/\A\d+ (g di )?/, "")
+      name =
+        line |> Mapping.unbracket() |> String.replace(~r/\A\d+ (g di )?/, "")
+
       assert {line, Amount.grams(Amount.read(line), form, name)} == {line, grams}
     end
   end

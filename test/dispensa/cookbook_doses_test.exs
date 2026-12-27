@@ -1,7 +1,7 @@
 defmodule Dispensa.CookbookDosesTest do
   use ExUnit.Case, async: true
 
-  alias Dispensa.{Cookbook, Kitchen, Kitchens, Portions}
+  alias Dispensa.{Bands, Cookbook, Kitchen, Kitchens, Portions}
   alias Dispensa.Cookbook.Doses
 
   @today ~D[2026-12-26]
@@ -167,6 +167,18 @@ defmodule Dispensa.CookbookDosesTest do
 
     changed = Cookbook.change(composed, Map.put(base, "pasta", base["pasta"] + 20), c.foods)
     assert changed["linked"] == [Enum.sort(Map.keys(base))]
+  end
+
+  test "the menus never cut a wrap or a burger", c do
+    foods = for {_, f} <- c.foods, Bands.info(f).role in [:wrap, :soy_burger], do: f
+    assert length(foods) > 5
+
+    for food <- foods do
+      dish = %{"proportions" => true, "items" => %{food["id"] => 80, @chickpeas => 150}}
+      servings = Portions.options(dish, c.foods, {1.8, 0.07}, nil, %{})
+      assert length(servings) == 3
+      assert Enum.all?(servings, &(&1[food["id"]] == 80)), food["id"]
+    end
   end
 
   test "whatever the recipe says, two main foods never drift too far", c do
