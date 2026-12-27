@@ -761,7 +761,10 @@ defmodule Dispensa.Happened do
     head = String.trim(head)
     first = component(head, ctx)
 
-    if first.type == :unknown and (words(head) == [] or head =~ @away) do
+    # «Tipo aperitivo» introduces a list of foods, not a separate serving.
+    introduction = words(head) -- ~w(tipo fuori)
+
+    if first.type == :unknown and (introduction == [] or head =~ @away) do
       {[original], nil}
     else
       dish = common_entry(head)
@@ -779,6 +782,9 @@ defmodule Dispensa.Happened do
               specific = common_entry(head <> " con " <> side)
               specific = variant(specific, side)
               {serving_row(head, specific), specific, extras}
+
+            side =~ ~r/^erbe(?: aromatiche)?(?:\s*\(.*\))?$/ ->
+              acc
 
             entry && included?(entry, side) ->
               acc
