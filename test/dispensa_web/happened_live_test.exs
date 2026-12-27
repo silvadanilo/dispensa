@@ -196,6 +196,54 @@ defmodule DispensaWeb.HappenedLiveTest do
     refute Kitchens.meal(body(), today, "dinner")["done"]
   end
 
+  test "inspect the pack, remove a duplicate and log only the remaining snack", %{
+    conn: conn,
+    today: today
+  } do
+    id = "off-8003180000138"
+    ready(&put_in(&1, ["stock", id], 1000))
+
+    view =
+      conn |> open() |> say("A merenda una confezione intera di 8003180000138 e 8003180000138")
+
+    assert has_element?(view, "button[phx-value-slot=snack][aria-pressed=true]")
+    view |> element("#capito-0 button[phx-click=details]") |> render_click()
+    assert has_element?(view, ".app > #food-details", "Confezione da 500 ml")
+    assert has_element?(view, "#food-details", "Per 100 ml")
+    assert has_element?(view, "#food-details", "8003180000138")
+    view |> element("#food-details .close") |> render_click()
+    view |> element("#capito-0 button[phx-value-dir=down]") |> render_click()
+    view |> element("#capito-1 button[phx-click=remove-food]") |> render_click()
+    refute has_element?(view, "#capito-1")
+    assert has_element?(view, "#capito-0", "250 ml")
+    assert body()["stock"][id] == 1000
+    {:ok, _, _} = add(view, conn)
+    assert [%{"slot" => "snack", "qty" => 250, "food" => ^id}] = Extras.on(body(), today)
+    assert body()["stock"][id] == 750
+    assert Kitchens.meal(body(), today, "snack")["done"]
+    assert conn |> open() |> say("A merenda un gelato") |> has_element?(@extra)
+  end
+
+  @tag :curated_catalog
+  test "a removed estimate can be restored and editing the sentence resets removals", %{
+    conn: conn
+  } do
+    ready()
+    view = conn |> open() |> say("A merenda un gelato")
+    view |> element("button[phx-click=details]") |> render_click()
+    assert has_element?(view, "#food-details", "Stima")
+    view |> element("#food-details .close") |> render_click()
+    view |> element("button[phx-value-slot=extra]") |> render_click()
+    view |> element("button[phx-click=remove-food]") |> render_click()
+    refute has_element?(view, "button[phx-click=add]")
+    view |> element("button[phx-click=undo-remove]") |> render_click()
+    assert has_element?(view, @extra)
+    view |> element("button[phx-click=remove-food]") |> render_click()
+    say(view, "A merenda un gelato e una pizza")
+    assert has_element?(view, "#capito-0", "Gelato")
+    refute has_element?(view, "button[phx-click=undo-remove]")
+  end
+
   @tag :curated_catalog
   test "yesterday is a day like today", %{conn: conn, today: today} do
     ready()
@@ -349,9 +397,14 @@ defmodule DispensaWeb.HappenedLiveTest do
     assert has_element?(view, ".meal-estimate", "Al posto della cena")
     view |> element("#capito-0 button[phx-value-dir=down]") |> render_click()
     assert has_element?(view, ".meal-estimate", "60 kcal")
+    view |> element("#capito-1 button[phx-click=remove-food]") |> render_click()
+    assert has_element?(view, ".meal-estimate", "40 kcal")
     preview(view, "local")
     assert has_element?(view, "#capito-1", "Pane")
     preview(view, "ai")
+    refute has_element?(view, "#capito-1")
+    view |> element("button[phx-click=undo-remove]") |> render_click()
+    assert has_element?(view, ".meal-estimate", "60 kcal")
     assert has_element?(view, "#capito-0", "40 kcal")
     assert has_element?(view, "#capito-0", "Crostini, 10 g")
     assert Kitchen.load(:home) == before

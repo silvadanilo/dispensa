@@ -11,7 +11,7 @@ defmodule DispensaWeb.HappenedLive do
   import DispensaWeb.Parts
   alias Dispensa.{AiAccess, Bands, Barcode, Consultation, Extras, Happened, Kitchen}
   alias Dispensa.{LookupWorker, Nutrients, Product}
-  alias DispensaWeb.{Auth, Board, TodayLive}
+  alias DispensaWeb.{Auth, Board, ProductParts, TodayLive}
 
   @examples [
     "Pizza e una birra",
@@ -38,6 +38,8 @@ defmodule DispensaWeb.HappenedLive do
        slot: nil,
        chosen: nil,
        items: [],
+       removed: %{},
+       detail: nil,
        factors: %{},
        known: %{},
        estimate: nil,
@@ -94,7 +96,15 @@ defmodule DispensaWeb.HappenedLive do
     listed = for row <- Board.basket(a).rows, do: row.id
     ctx = %{foods: a.foods, body: a.body, today: a.today, hour: hour(), listed: listed}
     estimate = if a.preview in [:ai, :photo], do: a.estimate
-    read = Happened.read(a.text, ctx, known: a.known, estimate: estimate, swaps: a.swaps)
+
+    read =
+      Happened.read(a.text, ctx,
+        known: a.known,
+        estimate: estimate,
+        swaps: a.swaps,
+        removed: Map.get(a.removed, a.preview, [])
+      )
+
     items = Enum.map(read.items, &scale(&1, a))
     date = if read.date == a.today, do: a.day || a.today, else: read.date
     open = Happened.open_slots(a.body, date, a.recipes)
@@ -147,6 +157,8 @@ defmodule DispensaWeb.HappenedLive do
         text: text,
         estimate: nil,
         preview: :local,
+        removed: %{},
+        detail: nil,
         factors: %{},
         form: nil,
         scan: nil,
@@ -173,6 +185,8 @@ defmodule DispensaWeb.HappenedLive do
       chosen: chosen,
       estimate: nil,
       preview: :local,
+      removed: %{},
+      detail: nil,
       factors: %{},
       revision: a.revision + 1
     )
@@ -220,7 +234,9 @@ defmodule DispensaWeb.HappenedLive do
     end
   end
 
-  defp act(event, _, s, %{photo: true}) when event not in ["add", "more", "when"], do: s
+  defp act(event, _, s, %{photo: true})
+       when event not in ["add", "more", "when", "details", "close"],
+       do: s
 
   defp act("read", %{"text" => text}, s, _), do: s |> edit(text) |> Board.reload()
 
@@ -234,9 +250,33 @@ defmodule DispensaWeb.HappenedLive do
     s |> assign(chosen: chosen, day: day) |> Board.reload()
   end
 
+  defp act("details", %{"row" => row}, s, a) do
+    assign(s, detail: food_row(a, row))
+  end
+
+  defp act("close", _, s, _), do: assign(s, detail: nil)
+
+  defp act("remove-food", %{"row" => row}, s, %{busy: nil, scan: nil} = a) do
+    case food_row(a, row) do
+      nil ->
+        s
+
+      item ->
+        removed = Map.update(a.removed, a.preview, [item.n], &[item.n | &1])
+        s |> assign(removed: removed, detail: nil) |> Board.reload()
+    end
+  end
+
+  defp act("undo-remove", _, s, %{busy: nil} = a) do
+    case a.removed[a.preview] do
+      [_ | rest] -> s |> assign(removed: Map.put(a.removed, a.preview, rest)) |> Board.reload()
+      _ -> s
+    end
+  end
+
   # Half servings at a time, never to zero.
   defp act("more", %{"row" => row, "dir" => dir}, s, a) do
-    item = Enum.find(a.items, &(&1.type == :food and to_string(&1.n) == row))
+    item = food_row(a, row)
 
     if item do
       key = {a.preview, item.n, item.name}
@@ -536,6 +576,8 @@ defmodule DispensaWeb.HappenedLive do
 
   defp examples, do: @examples
 
+  defp food_row(a, row), do: Enum.find(a.items, &(&1.type == :food and to_string(&1.n) == row))
+
   defp foods?(items), do: Enum.any?(items, &(&1.type == :food))
 
   defp ready?(items),
@@ -607,6 +649,7 @@ defmodule DispensaWeb.HappenedLive do
     v = Happened.values(item)
 
     [
+      if(item[:estimated_pack], do: "Formato sconosciuto · porzione stimata"),
       if(item.source == "stima AI" and a.preview == :local, do: "Stima AI"),
       if(v["low"] && v["low"] < v["high"],
         do: "#{n(v["kcal"])} kcal (#{n(v["low"])}–#{n(v["high"])})",

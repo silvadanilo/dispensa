@@ -111,7 +111,13 @@
 .meal-estimate small{line-height:1.35}
 .understood{flex-wrap:wrap;min-height:68px}
 .row.understood .text>small{display:block;overflow:visible}
-.understood .text>b{text-wrap:pretty}
+.understood .text>b,.understood .food-info{text-wrap:pretty}
+.understood .food-info{text-align:left;font-size:17px;line-height:1.2;min-height:44px;text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere}
+.understood .half-steps .round{margin:0;width:44px}
+@media(max-width:360px){
+  .understood .text{flex-basis:calc(100% - 26px)}
+  .understood .half-steps{margin-left:auto}
+}
 .mark{flex:none;width:14px;height:38px;border-radius:4px;background:var(--dim)}
 .mark[data-band]{background:var(--band)}
 .explain{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:2px 0 8px 26px}

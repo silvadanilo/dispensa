@@ -117,13 +117,21 @@ defmodule Dispensa.Happened do
     # when a product just saved changes what the other entries mean.
     items = Enum.with_index(items, fn item, i -> item && Map.put(item, :n, i) end)
     items = Enum.reject(items, &is_nil/1)
-    placed = Map.merge(ctx, %{away: line =~ @away, late: text =~ @late})
+
+    placed =
+      Map.merge(ctx, %{
+        snack: text =~ ~r/\b(merenda|spuntino)\b/,
+        away: line =~ @away,
+        late: text =~ @late
+      })
 
     items =
       if opts[:estimate],
         do: items,
         else: items |> Enum.map(&swap(&1, opts[:swaps], placed)) |> away_or_eaten()
 
+    removed = opts[:removed] || []
+    items = Enum.reject(items, &(&1.type == :food and &1.n in removed))
     %{items: items, date: date, slot: place(items, slot, date, placed)}
   end
 
@@ -534,14 +542,18 @@ defmodule Dispensa.Happened do
 
   defp eaten(clause, ctx) do
     {count, grams, written} = clause |> without_code() |> quantity()
+    whole = whole_pack?(clause)
     common = common_match(clause)
     entry = common && elem(common, 0)
 
     cond do
       code = code(clause) ->
         if food = by_code(ctx.foods, code),
-          do: food |> from_label(count, grams) |> outside_home(ctx),
+          do: labelled(food, count, grams, whole, ctx),
           else: unknown(clause)
+
+      food = whole && product(String.replace(clause, ~r/\binter[aoie]\b/, " "), ctx, :any) ->
+        labelled(food, count, grams, whole, ctx)
 
       # Something at home named exactly beats a generic serving, whose size
       # still says how much two slices or ten olives are.
@@ -558,6 +570,7 @@ defmodule Dispensa.Happened do
 
       entry ->
         estimate(entry, grams, written, factor(entry, count, clause))
+        |> Map.put(:estimated_pack, whole and is_nil(grams))
 
       food = product(clause, ctx, :any) ->
         food |> from_label(count, grams) |> outside_home(ctx)
@@ -567,8 +580,28 @@ defmodule Dispensa.Happened do
     end
   end
 
+  defp whole_pack?(clause) do
+    clause =~ ~r/\b(confezion[ei]|pacc(o|hi|hetto|hetti)|bust[ae])\b/
+  end
+
+  defp pack_amount(food, count) do
+    if is_number(food["pack"]) and food["pack"] > 0 and !food["pack_estimated"],
+      do: Product.round_qty((count || 1) * food["pack"])
+  end
+
+  defp labelled(food, count, grams, whole, ctx) do
+    amount = grams || (whole && pack_amount(food, count))
+
+    food
+    |> from_label(count, amount)
+    |> Map.put(:estimated_pack, whole and is_nil(amount))
+    |> outside_home(ctx)
+  end
+
   # What is eaten out does not come from the pantry.
-  defp outside_home(item, %{away: true}), do: %{item | food: nil, qty: nil}
+  defp outside_home(item, %{away: true}),
+    do: Map.put(%{item | food: nil, qty: nil}, :product_id, item.food)
+
   defp outside_home(item, _), do: item
 
   # Every word written belongs to the name of the common serving.
@@ -596,10 +629,11 @@ defmodule Dispensa.Happened do
 
   @doc "How much one eats of a product, from the amounts in the sentence."
   def serving(line, food) do
-    {count, grams, _} =
-      line |> String.downcase() |> tidy() |> Finder.plain() |> without_code() |> quantity()
+    clause = line |> String.downcase() |> tidy() |> Finder.plain() |> without_code()
+    {count, grams, _} = quantity(clause)
 
-    grams || Product.round_qty((count || 1) * portion(food))
+    grams || (whole_pack?(clause) && pack_amount(food, count)) ||
+      Product.round_qty((count || 1) * portion(food))
   end
 
   # -------------------------------------------------------------- quantities
@@ -849,6 +883,7 @@ defmodule Dispensa.Happened do
     cond do
       foods == [] or Enum.any?(items, &(&1.type == :eaten)) -> nil
       slot in ~w(lunch dinner breakfast) -> slot
+      slot == "snack" and ctx.snack -> "snack"
       slot == "snack" and ctx.late and late_snack?(ctx.body, date) -> "snack"
       not Enum.any?(foods, & &1.meal) -> nil
       slot == "snack" -> nil

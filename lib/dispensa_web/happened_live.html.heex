@@ -97,6 +97,7 @@
       </button>
       <small id="estimate-info" class="muted">
         Invia a OpenAI l’intera frase per stimare cibi e porzioni.
+        <span :if={!Enum.empty?(@removed[:local] || [])}>Include anche le voci rimosse.</span>
       </small>
     </div>
     <div :if={@estimate} class="meal-estimate">
@@ -184,7 +185,17 @@
     <div :for={item <- @items} class="row understood" id={"capito-#{item.n}"}>
       <i class="mark" data-band={band(item, assigns)} aria-hidden="true"></i>
       <span class="text">
-        <b>{title(item, assigns)}</b>
+        <button
+          :if={item.type == :food}
+          type="button"
+          class="food-info"
+          phx-click="details"
+          phx-value-row={item.n}
+          aria-haspopup="dialog"
+        >
+          <b>{title(item, assigns)}</b>
+        </button>
+        <b :if={item.type != :food}>{title(item, assigns)}</b>
         <small>{note(item, assigns)}</small>
       </span>
       <div :if={item.type == :food} class="half-steps">
@@ -209,6 +220,17 @@
           aria-label={"Più #{item.name}"}
         >
           <.icon name="plus" size={20} />
+        </button>
+        <button
+          :if={!@photo}
+          type="button"
+          class="round"
+          phx-click="remove-food"
+          phx-value-row={item.n}
+          disabled={@busy != nil or @scan != nil}
+          aria-label={"Rimuovi #{item.name}"}
+        >
+          <.icon name="trash" size={20} />
         </button>
       </div>
       <div :if={item.type == :unknown and @form != item.text} class="explain">
@@ -336,6 +358,16 @@
     </div>
   </section>
 
+  <div :if={!Enum.empty?(@removed[@preview] || [])} class="pad chips">
+    <span role="status">Voce rimossa</span>
+    <button type="button" class="chip" phx-click="undo-remove" disabled={@busy != nil}>
+      Annulla
+    </button>
+  </div>
+  <p :if={is_nil(@estimate) and foods?(@items)} class="pad muted" role="status">
+    Totale · <b>{n(kcal(@items))} kcal</b>
+  </p>
+
   <div :if={foods?(@items)} class="block">
     <h2>Quando</h2>
     <form :if={@photo} id="photo-date" phx-change="photo-date" phx-submit="photo-date">
@@ -441,4 +473,53 @@
       )}. Per toglierlo, vai a <.link navigate="/">Oggi</.link>.
     </p>
   </section>
+  <:over>
+    <.sheet :if={@detail} id="food-details" title={@detail.name}>
+      <% food = @foods[@detail[:product_id] || @detail.food] %>
+      <div :if={food} class="product-id">
+        <.pack info={Bands.info(food)} />
+        <div>
+          <p>{food["name"]}</p>
+          <p class="muted">{food["brand"]}</p>
+          <p :if={food["pack"] && !food["pack_estimated"]}>
+            Confezione da {fmt(food["pack"])} {Dispensa.Packs.weight_unit(food)}
+          </p>
+          <p :if={!food["pack"] || food["pack_estimated"]}>
+            Formato della confezione sconosciuto
+          </p>
+        </div>
+      </div>
+      <p :if={!food} class="muted">
+        {if @detail.source == "stima AI", do: "Stima AI", else: String.capitalize(@detail.source)} · Nessuna scheda prodotto associata
+      </p>
+      <h2>
+        Porzione selezionata{if @detail.amount not in [nil, ""], do: " · #{@detail.amount}"}
+      </h2>
+      <% values = Happened.values(@detail) %>
+      <dl class="values">
+        <div :for={
+          {key, label} <- [
+            {"kcal", "Energia"},
+            {"protein", "Proteine"},
+            {"carbs", "Carboidrati"},
+            {"fat", "Grassi"}
+          ]
+        }>
+          <dt>{label}</dt>
+          <dd :if={(!food || is_number(food[key])) && is_number(values[key])}>
+            {fmt(values[key])}<small>{if key == "kcal", do: "kcal", else: "g"}</small>
+          </dd>
+          <dd :if={(food && !is_number(food[key])) || !is_number(values[key])}>—</dd>
+        </div>
+      </dl>
+      <%= if food do %>
+        <h2>Per 100 {food["unit"]}</h2>
+        <ProductParts.values food={food} />
+        <ProductParts.label_details
+          food={food}
+          personal={is_map_key(@body["foods"] || %{}, food["id"])}
+        />
+      <% end %>
+    </.sheet>
+  </:over>
 </.shell>
