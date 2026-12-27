@@ -601,6 +601,12 @@ defmodule Dispensa.Discovery.ArchiveRecovery do
     |> Enum.map_join("\n", &tidy/1)
     |> without_traces()
     |> String.replace(~r/[_*]/u, " ")
+    # A qualifier on a flour or cereal ends at the ingredient separator.
+    # "Farina di avena senza glutine, strutto" still contains lard.
+    |> String.replace(
+      ~r/\b(farin[ae]|amido|fecola|avena|riso|mais|frumento|grano|fiocchi|cereali|pangrattato|pasta|lievito|biscotti|cioccolato)\s+senza\s+(glutine|lattosio|latte|uova)\s*,/iu,
+      fn qualifier -> String.replace_suffix(qualifier, ",", ";") end
+    )
     |> String.replace(@absent, " ")
     |> String.replace(@homonyms, " vegetale ")
   end

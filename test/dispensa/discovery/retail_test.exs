@@ -3,6 +3,18 @@ defmodule Dispensa.Discovery.RetailTest do
   alias Dispensa.Discovery.{Retail, PublicProduct}
   alias Dispensa.{Catalog, Planner, Stores}
 
+  test "a cereal qualifier ends before the next ingredient" do
+    for animal <- ["strutto", "uova", "latte in polvere", "burro"] do
+      assert classify("Focaccia", "Farina di avena senza glutine, #{animal}, sale") == :animal
+    end
+
+    refute Dispensa.Discovery.ArchiveRecovery.animal?("Senza glutine, latte e uova")
+
+    refute Dispensa.Discovery.ArchiveRecovery.animal?(
+             "Farina di avena senza glutine, burro di cacao, può contenere latte"
+           )
+  end
+
   test "a matching plant ingredient supports missing tags but a title alone is insufficient" do
     assert Retail.matching_staple?("Susine bio", "SUSINE")
     assert Retail.matching_staple?("Chiodi di garofano interi", "Chiodi di garofano")
@@ -94,6 +106,77 @@ defmodule Dispensa.Discovery.RetailTest do
     assert Retail.staple_title?("Mele Golden")
     refute Retail.staple_title?("Mezzelune zucca e formaggi")
     refute Retail.staple_title?("Torta di mele")
+  end
+
+  test "loose produce, rice and pasta need corroborating context" do
+    retailer = %{"dataset" => "tigros", "category" => "Frutta e verdura / Ortaggi"}
+    assert classify("Finocchi puliti", "Origine: Italia - Categoria: N.C.", retailer) == :simple
+
+    assert classify(
+             "Carote 500 g",
+             "",
+             Map.put(
+               retailer,
+               "sales_name",
+               "Carote con residui inferiori al limite di misurabilità"
+             )
+           ) == :simple
+
+    refute classify("Sformato di carote 500 g", "", retailer) in [:simple, :approved]
+    assert classify("Agaricus bisporus bianco 200 g", "", retailer) == :simple
+
+    assert classify("Riso Basmati", "", Map.put(retailer, "sales_name", "Riso lungo B")) in [
+             :simple,
+             :approved
+           ]
+
+    assert classify("Mafalde integrali", "", %{
+             retailer
+             | "category" => "Dispensa / Pasta integrale e speciale"
+           }) == :simple
+
+    refute classify("Mafalde integrali", "", retailer) in [:simple, :approved]
+    refute classify("Carote con burro", "Carote, burro", retailer) in [:simple, :panel, :approved]
+    refute classify("Caffè capsule cappuccino", "", retailer) in [:simple, :approved]
+  end
+
+  test "an explicitly plant based deli flavour does not waive ingredient or allergen checks" do
+    extra = %{
+      "sales_name" =>
+        "Preparazione alimentare a base di glutine di frumento al gusto di prosciutto"
+    }
+
+    assert classify("Gusto prosciutto", "Acqua, glutine di frumento, sale", extra) in [
+             :panel,
+             :approved
+           ]
+
+    assert classify("Gusto prosciutto", "Acqua, glutine di frumento, carne di suino", extra) ==
+             :animal
+
+    assert classify(
+             "Gusto prosciutto",
+             "Acqua, glutine di frumento",
+             Map.put(extra, "allergens", "Contiene: Latte")
+           ) == :animal
+  end
+
+  test "a missing panel can be supplied by a matching OFF identity with a verified composition" do
+    row = %{"barcode" => "4006381333931", "name" => "Dado vegetale", "brand" => "Esempio"}
+
+    off = %{
+      "code" => row["barcode"],
+      "product_name" => "Dado vegetale Esempio",
+      "ingredients_text" =>
+        "salt, dehydrated vegetables, carrot, celery, may contain traces of milk"
+    }
+
+    assert Retail.corroborated_panel(row, off)["ingredients"] == off["ingredients_text"]
+    refute Retail.corroborated_panel(row, %{off | "product_name" => "Altro"})
+    refute Retail.corroborated_panel(row, %{off | "code" => "123"})
+    refute Retail.corroborated_panel(row, %{off | "ingredients_text" => "salt, vegetables, milk"})
+    refute Retail.corroborated_panel(row, Map.put(off, "allergens_tags", ["en:milk"]))
+    refute Retail.corroborated_panel(row, Map.put(off, "ingredients_text_all", ["Latte, sale"]))
   end
 
   test "merging listings leaves voted and stocked legacy identities accessible" do

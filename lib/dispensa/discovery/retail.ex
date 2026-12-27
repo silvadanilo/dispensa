@@ -7,7 +7,7 @@ defmodule Dispensa.Discovery.Retail do
   @unsafe ~r/\b(?:in vaso(?: diam|$)|piantina|astice|scamorz\w*|bottarga|muggine|lardo|polpo|scampi|seppie|filetti di orata|platess[ae]|lepidopsetta|aquadell[ae]|atherina|platichthys|pleuronectes|pollock|pollack|sogliol[ae]|nasell[oi]|alici|aring[ah]\w*|capasanta|piovr[ae]|polipi|pescata|filetti di mare|insalata di mare|seppioline|sarde|tacchin[oa]|anatra|vongol[ae]|storione|pesce spada|scorfano|palombo|seabass|baccal[aà]|gallina|bresaol[ae]|parmesan|pecorini|grana padano|fontina|bel paese|toma|brie|robiola|taleggio|asiago dop|camembert|gorgonzola|caciotta|squacquerone|kefir di latte|provola|provolone|panna fresca|mascarpone|caciocavallo|mozzarelline|lattosier\w*|gelatine animali|lanolin|beeswax|glycerin|cetearyl|dimethicone|parfum|beauty|crocchette per|mangime|cibo per|pet food|per (?:gatti|cani)|composizione:|cosmetic\w*|detergent\w*|dentifric\w*|shampoo|bagnoschiuma|integrator\w*|deodorant\w*|lettiera|tovagliol\w*|profumatore|detersivo|giardinaggio|concime|pianta in vaso|bicchieri|pellicola trasparente|sacchetti|stuzzicadenti|carta forno|carbone per|candeline|stampi per|filtri per|colla di pesce|sego|tonnetto|baccal[aà]|molluschi|capesante|surimi|lattosio animale|lanolina|coppa suina|asina|cavall[oa]|caprin[oa]|ghee|pecora|bufalina|vitello|taleggio|pescatrice|pescato|salame|salmone|granchio|gamberetti|ragù di carne|grasso di palma e animali|rennet|schmalz|schwein\w*|pancetta|porchetta|guanciale|cotechino|speck|ragout di manzo|culatello|salmerino|palamita|aragosta|luganega|insetti|tarme della farina|cioccolato bianco al latte)\b/iu
   @plant ~r/\b(?:tahin[ia]?|soffritto|gelsi|finocchietto|ortica|sale marino|sale iodato|bicarbonato di sodio|arabica|robusta|edulcorant[ei]|anidride carbonica|acqua potabile|acqua minerale|liquirizia|barbabietole|bietola|cime di rapa|erbette|cuori di palma|champignon|germogli|zuccher[oi]|farin[ae]|semol[ae]|grano|frumento|fecola|lievito|t[eè]|caff[eè]|camomilla|riso|orzo|avena|mais|farro|segale|sorgo|quinoa|miglio|cereali|amido|cacao|vaniglia|nocciol[ae]|mandorl[ae]|pistacch[io]|noci|arachidi|anacardi|sesamo|semi|olive|aceto|patat[ae]|pomodor\w*|zucca|carot[ae]|zucchin[ae]|cipoll[ae]|cavol\w*|broccoli|spinaci|pisell[oi]|fagiol\w*|soia|tofu|ceci|lenticchie|lupini|verdure|ortaggi|funghi|carciofi|finocch\w*|lattug\w*|rucola|insalata|basilico|aglio|peper\w*|limon[ei]|frutta|mel[ae]|aranc\w*|pere|datteri|fragol\w*|albicocc\w*|melagran\w*|uva|ananas|pesc[ah]\w*|banana|cocco|mango|mirtill[oi]|lamponi|zenzero|curcuma|spezie|pepe|rosmarino|paprika|capperi|cetrioli|erbe|glucosio|sciroppo|malto|agave|gomma arabica|cannella|alga|alghe|alghe marine|seitan|tempeh|edamame|chia|fichi|prugne|cicoria|crusca|cannellini|nocciole|carrube|asparagi|porro|melanzane|sedano|cappuccio|radicchio|maltodestrina|eritritolo|stevia|sorbitolo|xilitolo|isomalto|yacon|zafferano|anice|menta|prezzemolo|bieta|water|wheat|rice|soy|oats|sugar)\b/iu
   @simple ~r/\b(?:anice semi|bietola|pak choi|broccoletti|bulgur|carciofo|cimette di rapa|cipolline|crauti|farro perlato|orzo perlato|finocchietto|fior di sale|funghi trifolati|peperoncini|maggiorana|dragoncello|dragon fruit|pitaya|paprica|pepe nero|cardamomo|erba cipollina|cumino|cumino in semi|semi di papavero|semi di girasole|semi di sesamo|peperoncino|barbabietola|pistacchio|indivia|litchi|pompelmo|fava|mela|melanzana|ceci|quinoa|farina 00|frutti di bosco|lenticchie|bietoline|cavoletti|patata|arachide|dattero|kiwi|platano|cipollott[oi]|peperoncini|coffee beans|infuso di|tisana di|vaniglia in bacche|bacche di vaniglia|peperone|meloni|friarielli|misticanza|lattughino|scarola|cipolla|finocchio|anacardio|crescione|rape|rapa|limone|piattoni|friggitelli|papaya|aneto|alloro|cumino|maggiorana|basilico|coriandolo|erba cipollina|zenzero|chiodi di garofano|bacche di ginepro|cardamomo|origano|sale rosa|ghiaccio alimentare|carciofi|barbabietol[ae]|sedano rapa|rapanelli|erbette|cime di rapa|pompelmi|fave|susine|ciliegie|nespole|pesche|cachi|kaki|mora|more|ribes|papaia|litchi|castagne|cavolini|cavolfiori|indivia|angurie|melone|albicocche|prugne|uva|biet[ae]|bietole|coste|porro|champignon|funghi porcini|pioppini|scalogno|catalogna|ananas|cicoria|spinacino|songino|sedano rapa|valeriana|insalatina|pompelmo|melagrana|prugne|anacardi|girasole decorticato|farina bianca|bicarbonato di sodio|aceto di vino|aceto balsamico|seitan|zucchero|eritritolo|olio (?:extra ?vergine|di (?:oliva|cocco|semi|girasole|arachidi|mais|riso|lino)|ev\b|evo\b)|aceto di mele|farina (?:tipo|0|di|integrale)|semola di grano|riso (?:basmati|roma|arborio|integrale|carnaroli|venere|vialone|originario|parboiled|jasmine|nero|rosso)|caff[eè]|sencha|tè (?:verde|nero)|camomilla|origano|timo|rosmarino|salvia|noce moscata|prezzemolo|zafferano|pepe|peperoncino|curry|cannella|curcuma|paprika|sale (?:marino|fino|grosso|iodato)|tofu|tempeh|semi di (?:chia|lino|canapa|zucca|sesamo|girasole)|fagioli|ceci|lenticchie|piselli|fagiolini|spinaci|mandorle|nocciole|noci|arachidi|pistacchi|anacardi|fichi|datteri|capperi|avocado|cavolfiore|asparagi|patat[ae]|mel[ae]|pere|banane|lamponi|fragole|mirtilli|pomodor\w*|limoni|lime|arance|clementine|mandarini|kiwi|mango|ananas|zucca|carote|melanzane|zucchine|lattuga|rucola|radicchio|finocchi|insalata|sedano|cipolle|aglio|broccoli|cavolo|porri|germogli|cetrioli|ravanelli|peperoni|acqua (?:naturale|minerale|frizzante))\b/iu
-  @composite ~r/\b(?:orecchiette|tagliatelle|alle |agli |ai |borek|panetton\w*|form|pandor\w*|mochi|kefir|panzero\w*|gateau|pasqualina|insalata russa|insalata di mare|strudel|chicch[ea]|piadin\w*|sfogli\w*|cestin[oi] di|sfizios\w*|pralinat\w*|mozz\w*|frittat\w*|parmigiana|al forno|crocchett\w*|bombolon\w*|fagottin\w*|pizzett\w*|pizzaiola|pancake|panzerott\w*|tortell\w*|raviol\w*|frittell\w*|specialit[aà]|medaglion\w*|pasticcio|con |al |alla |ripien\w*|bis[cq]\w*|snack|barr\w*|crema|tort\w*|gelat\w*|dessert|cioccolat\w*|froll\w*|patatine|bevanda|succo|zuppa|insalatona|granola|muesli|pesto|sugo|salsa|risotto|dolce|farcit\w*|yogurt|pasta|pane|aroma|brioche|cornett\w*|croissant|fritt\w*|pizza|gnocchi|pasticc\w*|confettura|croccant\w*|caramell\w*|condimento|bocconcini|sorbetto|focaccia|chips|cremos\w*|cappuccino|macchiato|gusto|caffelatte|taralli|grissini|tartuf\w*|ciambell\w*|corn flakes|crostat\w*|polpett\w*|mix per|panin\w*)\b/iu
+  @composite ~r/\b(?:sformat[oi]|orecchiette|tagliatelle|alle |agli |ai |borek|panetton\w*|form|pandor\w*|mochi|kefir|panzero\w*|gateau|pasqualina|insalata russa|insalata di mare|strudel|chicch[ea]|piadin\w*|sfogli\w*|cestin[oi] di|sfizios\w*|pralinat\w*|mozz\w*|frittat\w*|parmigiana|al forno|crocchett\w*|bombolon\w*|fagottin\w*|pizzett\w*|pizzaiola|pancake|panzerott\w*|tortell\w*|raviol\w*|frittell\w*|specialit[aà]|medaglion\w*|pasticcio|con |al |alla |ripien\w*|bis[cq]\w*|snack|barr\w*|crema|tort\w*|gelat\w*|dessert|cioccolat\w*|froll\w*|patatine|bevanda|succo|zuppa|insalatona|granola|muesli|pesto|sugo|salsa|risotto|dolce|farcit\w*|yogurt|pasta|pane|aroma|brioche|cornett\w*|croissant|fritt\w*|pizza|gnocchi|pasticc\w*|confettura|croccant\w*|caramell\w*|condimento|bocconcini|sorbetto|focaccia|chips|cremos\w*|cappuccino|macchiato|gusto|caffelatte|taralli|grissini|tartuf\w*|ciambell\w*|corn flakes|crostat\w*|polpett\w*|mix per|panin\w*)\b/iu
 
   # Internal codes remain scoped to the issuing retailer. Never manufacture a GTIN.
   def normalize(row) do
@@ -23,12 +23,23 @@ defmodule Dispensa.Discovery.Retail do
   @claim ~r/\b(?:vegan(?:ok|[oaie])?|100\s*%\s*vegetal[ei]|plant[ -]based)\b/iu
   @flavour ~r/\b(?:gusto (?:di )?(?:prosciutto(?: cotto| crudo)?|bresaola|pollo|manzo|bacon)|alternative alla carne|cheddar flavou?r(?:ed)?)\b/iu
   defp plant_style?(row, name, panel) do
-    if name =~ @claim and name =~ @flavour and panel =~ @plant and
+    alternative = ~r/\b(?:salsicce vegetali|alternativa vegetale allo yogurt)\b/iu
+
+    plant_base =
+      name =~ ~r/\b(?:végétal|preparazione alimentare vegetale|a base di glutine di frumento)\b/iu
+
+    if (((name =~ @claim or plant_base) and name =~ @flavour) or name =~ alternative) and
+         (panel =~ @plant or
+            panel =~ ~r/\b(?:glutine di frumento|proteine di (?:soia|pisello)|semi di soia)\b/iu) and
          not (name =~ ~r/\b(?:non|not|no) vegan/iu) and not ArchiveRecovery.animal?(panel) do
       clean =
         for k <- ~w(name sales_name),
             into: row,
-            do: {k, String.replace(row[k] || "", @flavour, "")}
+            do:
+              {k,
+               (row[k] || "")
+               |> String.replace(@flavour, "vegetale")
+               |> String.replace(alternative, "vegetale")}
 
       reasons = PublicProduct.assess(clean).reasons
 
@@ -59,6 +70,27 @@ defmodule Dispensa.Discovery.Retail do
     sale = row["sales_name"] || ""
     title = row["name"] || ""
 
+    plain =
+      title
+      |> String.downcase()
+      |> String.replace(~r/^cucina\s+/u, "")
+      |> then(fn n ->
+        brand = String.downcase(row["brand"] || "")
+
+        if brand != "" and String.starts_with?(n, [brand <> " ", brand <> ", "]),
+          do: String.replace_prefix(n, brand, ""),
+          else: n
+      end)
+      |> String.replace(~r/^, [^,]+? (?=lenticchi[ae] di castelluccio)/u, "")
+      |> String.trim()
+      |> String.replace(
+        ~r/^(?:(?:naturama|natura matura|bio|top|smart|il benessere|i cereali)\s+)+/u,
+        ""
+      )
+      |> String.replace(~r/\s+\d+(?:[.,]\d+)?\s*(?:kg|g|ml|l)$/u, "")
+      |> String.replace(~r/ confezionati[l1] kg$/u, " confezionati")
+      |> String.trim()
+
     cond do
       row["dataset"] not in ~w(carrefour tigros esselunga eurospin fresh) ->
         false
@@ -66,6 +98,92 @@ defmodule Dispensa.Discovery.Retail do
       name =~
           ~r/\b(?:integratore|crema di caffè|cappuccino|macchiato|latte|cioccolat\w*|ginseng|bevanda|aromatizzat\w*|caramello|solubile|detersivo|alimento a fini medici|iposodico)\b/iu ->
         false
+
+      empty and
+          (title =~
+             ~r/^(?:amido di mais|acqua (?:lievemente )?frizzante|vaniglia in bacca|succo mirtillo)$/iu or
+             plain =~
+               ~r/^(?:vaniglia \d+ bacc(?:a|he)|verdure miste biologiche cassetta)$/u or
+             sale =~ ~r/^(?:orzo tostato macinato|cipolla ramata di milano)$/iu) ->
+        true
+
+      empty and title =~ ~r/\bvanillina\b/iu and sale =~ ~r/^aroma (?:in polvere )?per dolci\b/iu ->
+        true
+
+      empty and
+          title =~
+            ~r/^(?:(?:cucina )?[\p{L}]+ )?(?:cavolfiori|carotine|broccoletti) cott[ie] al vapore$/iu ->
+        true
+
+      empty and
+          title =~
+            ~r/^(?:carciofi con gambo|cocco essiccato|olive riviera denocciolate olio|olive taggiasche rond asciutte|anacardi tostati al naturale|(?:\p{L}+ )?anacardi tostati al naturale \d+ g)$/iu ->
+        true
+
+      empty and (row["category"] || "") =~ ~r/\/ capsule compatibili\b/iu and
+          title =~ ~r/^(?:caff[eè]'? |espresso |capsule napoli forte$|oro di napoli caps )/iu ->
+        true
+
+      empty and sale =~ ~r/^miscela di caffè decaffeinato, tostato e macinato/iu ->
+        true
+
+      empty and (row["category"] || "") =~ ~r/\/ (?:riso|pasta)$/iu and
+          title =~ ~r/^(?:arborio cello|orecchiette|ziti n\.\d+)$/iu ->
+        true
+
+      empty and sale =~ ~r/^nova$/iu and (row["category"] || "") =~ ~r/\/ clementine\b/iu ->
+        true
+
+      empty and
+          plain =~
+            ~r/^(?:olive (?:verdi|nere)(?: giganti)? denocc(?:iolate)?(?: giganti)?|bacche (?:rosa intere|di alkekengi)|spremuta arancia rossa|succo (?:mela|di limone)|100% olio di sesamo biologico|s\. andrea riso di baraggia biellese e vercellese dop)$/u ->
+        true
+
+      empty and sale =~ ~r/^(?:orzo precotto|farro precotto|tè bianco)$/iu and
+          title =~ ~r/\b(?:orzo|farro|tè bianco)\b/iu ->
+        true
+
+      (empty or
+         (String.starts_with?(String.downcase(row["category"] || ""), "frutta e verdura") and
+            panel =~ ~r/^(?:\.|valerianella|(?:origine|calibro):[ \p{L}\d.,:\/-]+)$/iu)) and
+          plain =~
+            ~r/^(?:bananito|tacle|litchees|litchis|kumquat|cranberry|cramberry|passion fruit|pleurotus ostreatus|menta|melannurca campana igp|pompelmi rossi|aromi misti|cavoli verdi romaneschi|clementine con foglia|cuore di scarola|datteri senza nocciolo|finocchi puliti|mais popcorn|mais tostato salato|mela con cannella disidratata|mirtilli|misto di frutta secca sgusciata|peperoncino dolce verde|pomelo giallo|pomodoro camone|pomodoro costoluto insalataro|porri|songino|verze|zucchine verdi|ginger|datterini|cetriolo lungo|verdure miste|menta foglie|ginepro bacche|sesamo semi|zucchina grigliata|carciofo a spicchi al vapore|olio di sansa|olio evo 100% italiano|tahin chiaro sesamo bio|pepe nero brasile dolce|lievito fresco)(?: via aerea| biologic[oaie]| confezionat[oaie]| vasetto| mini pet)*$/u ->
+        true
+
+      empty and title =~ ~r/\briso\b/iu and
+        (sale =~ ~r/^(?:denominazione legale: [a-z] - )?(?:riso\b|miscela di risi\b)/iu or
+           plain =~
+             ~r/^(?:riso (?:lungo b|per sushi|thay aromatico))$/iu) and
+          not (name =~
+                   ~r/\b(?:preparato|aromatizzat\w*|pronto|condit\w*|zuppa|sugo|verdure|crema|brodo|con(?! rosso e nero)|agli|alla|al|latte)\b/iu) ->
+        true
+
+      empty and sale =~ ~r/^(?:succo|spremuta) di (?:pompelmo|limone|arancia|ananas)\b/iu and
+          title =~ ~r/100%|spremuta|succo di limone/iu ->
+        true
+
+      sale =~ ~r/^(?:aglio|cipolla) essiccat/iu and
+          panel =~ ~r/^contiene naturalmente anidride solforosa\.?$/iu ->
+        true
+
+      empty and title =~ ~r/\b(?:caff[eè]|coffee)\b/iu and
+        title =~ ~r/\b(?:capsule|cialde|coffee beans|miscela|macinato|arabica)\b/iu and
+          not (name =~
+                   ~r/\b(?:vaniglia|nocciola|mocaccino|dolcificat\w*|preparato|tiramisu|biscott\w*)\b/iu) ->
+        true
+
+      empty and
+        title =~
+          ~r/\b(?:mafalde|penne|paccheri|calamarata|trofie|rigatoni|spaghetti|fusilli|ditalini|linguine|farfalle|maccheroni|tortiglioni)\b/iu and
+        (row["category"] || "") =~
+          ~r/\/ pasta (?:fresca di semola|di semola|integrale e speciale|secca|di grano duro)$/iu and
+          not (name =~ ~r/\b(?:all[ae]|con|ripien\w*|uov\w*|condit\w*|sugo)\b/iu) ->
+        true
+
+      empty and
+          plain =~
+            ~r/^(?:agaricus bisporus(?: bianco)?(?: affettato)?|lenticchi[ae] di castelluccio(?: di norcia)?(?: igp)?|avena decorticata|soia edamame(?: in baccello)?|pisellini primizia|piselli fini(?: dolce italia)?|carote|carotine|mais per pop corn|puntarelle|anice stellato|paprika dolce|radice di liquirizia)(?: bio| confezionat[oaie]| surgelat[oaie]| vasetto)*$/u ->
+        true
 
       sale =~
         ~r/\bcaff[eè]\s+(?:(?:decaffeinato|pregiati|biologico|naturale)\s+)?(?:torrefatt\w*|tostat\w*|arabica|macinat\w*|in grani)/iu and
@@ -146,6 +264,24 @@ defmodule Dispensa.Discovery.Retail do
           not (name =~ ~r/cappuccino|latte|caramello|cioccolat|macchiato|ginseng|bevanda/iu) ->
         :simple
 
+      panel =~ ~r/^(?:fung[h]?i porcini \(boletus edulis e relativo gruppo\)|spinacino)$/iu ->
+        :panel
+
+      title_aroma?(row, panel) ->
+        :panel
+
+      panel =~
+          ~r/^sale alimentare estratto dai giacimenti salini [^,]+, iodato di potassio [\d.,]+%, apporto di iodio per [^,]+(?:, contiene antiagglomerante e536)?$/iu ->
+        :panel
+
+      panel =~
+          ~r/^(?:foglie di (?:malva \(malva sylvestris l\.\)|melissa \(melissa officinalis l\.\)) biologica|rooibos da agricoltura biologica|fiori di ibisco\* 95%, foglie di mora dolci 5%, \*certificat[^,;]*)$/iu ->
+        :panel
+
+      panel =~
+          ~r/^(?:succo di (?:pompelmo rosa|ananas|arancia) 100%|fruttosio(?: puro cristallino)?|melissa 70%; verbena 30%|(?:spinacio baby|insalatina t\.v\.) (?:gr)?\d+\s*g?(?: bio)?)$/iu ->
+        :panel
+
       name =~ ~r/\blenticchie\b/iu and panel =~ ~r/^lenti\w{2,4}ie,\s*acqua,\s*sale\.?$/iu ->
         :panel
 
@@ -155,6 +291,9 @@ defmodule Dispensa.Discovery.Retail do
       (name =~ @claim or row["vegan_statement"] == "Adatto ai vegani") and
           not (name =~ ~r/\b(?:non|not|no) vegan/iu) ->
         :claim
+
+      style ->
+        :panel
 
       panel != "" and
           (PublicProduct.compatible?(panel) or ArchiveRecovery.without_traces(panel) =~ @plant) ->
@@ -176,6 +315,57 @@ defmodule Dispensa.Discovery.Retail do
       true ->
         :unknown
     end
+  end
+
+  defp title_aroma?(row, panel) do
+    row["name"] =~ ~r/\baroma\b/iu and
+      String.trim(ArchiveRecovery.without_traces(panel)) =~
+        ~r/^(?:acqua, 1,2-propandiolo \(e1520\), aromi,?|propilenglicole, acqua, diacetina, aromi|aromi; senza glutine)$/iu
+  end
+
+  # A retailer URL or a matching GTIN alone is insufficient for copying ingredients.
+  def corroborated_panel(row, off) when is_map(off) do
+    title = String.downcase(String.trim(row["name"] || ""))
+    brand = String.downcase(String.trim(row["brand"] || ""))
+    other = String.downcase(String.trim(off["product_name"] || ""))
+    text = String.trim(off["ingredients_text"] || "")
+    tags = List.wrap(off["labels_tags"]) ++ List.wrap(off["ingredients_analysis_tags"])
+    code = Barcode.normalize(row["barcode"])
+
+    if code != nil and code == off["code"] and brand != "" and
+         other in [title <> " " <> brand, brand <> " " <> title] and
+         off["conflict"] != true and text != "" and
+         not Enum.any?(tags, &(&1 in ~w(en:non-vegan en:non-vegetarian))) and
+         not Enum.any?(
+           List.wrap(off["allergens_tags"]),
+           &(&1 in ~w(en:milk en:eggs en:fish en:crustaceans en:molluscs))
+         ) and
+         not Enum.any?(
+           [text | List.wrap(off["ingredients_text_all"])],
+           &(ArchiveRecovery.animal?(&1) or Barcode.blocked?(&1))
+         ) and
+         not Screen.incomplete_ingredients?(text) and
+         (PublicProduct.compatible?(text) or vegetable_panel?(text)) do
+      Map.merge(row, %{
+        "ingredients" => text,
+        "panel_source" => "https://it.openfoodfacts.org/product/" <> code,
+        "panel_revision" => off["last_modified_t"]
+      })
+    end
+  end
+
+  def corroborated_panel(_, _), do: nil
+
+  defp vegetable_panel?(text) do
+    core = ArchiveRecovery.without_traces(text)
+
+    core =~ ~r/\bvegetables\b/iu and
+      core
+      |> String.downcase()
+      |> String.split(~r/[^\p{L}]+/u, trim: true)
+      |> Enum.all?(
+        &(&1 in ~w(salt palm oil sapidity enhancing monosodium glutamate yeast extract sugar dehydrated vegetables in variable proportion onion celery garlic tomato carrot parsley turmeric rice flour))
+      )
   end
 
   # A short, complete single-ingredient panel can corroborate a staple

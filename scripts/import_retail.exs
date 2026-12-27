@@ -3,7 +3,7 @@ defmodule ImportRetail do
   alias Dispensa.Discovery.{Retail, PublicProduct, Screen, ArchiveRecovery}
   @main ~w(kcal protein carbs fat)
   @nutrients @main ++ ~w(fiber sugars saturated salt)
-  @meta ~w(storage storage_source storage_estimated sales_name allergens unit_inferred source_code vegan_statement label_photo)
+  @meta ~w(storage storage_source storage_estimated sales_name allergens unit_inferred source_code vegan_statement label_photo panel_source panel_revision)
   def key(c), do: String.trim_leading(c, "0")
   def index(f), do: if(f["barcode"], do: key(f["barcode"]), else: f["id"])
 
@@ -41,7 +41,19 @@ defmodule ImportRetail do
         fn rs ->
           Enum.map(rs, fn r ->
             d = PublicProduct.assess(r)
-            {r, d, Retail.evidence(r, d)}
+            reason = Retail.evidence(r, d)
+
+            with :unknown <- reason,
+                 "" <- r["ingredients"],
+                 filled when is_map(filled) <-
+                   Retail.corroborated_panel(r, off[d.food["barcode"]]),
+                 checked = PublicProduct.assess(filled),
+                 status when status in [:approved, :panel, :unknown] <-
+                   Retail.evidence(filled, checked) do
+              {filled, checked, :panel}
+            else
+              _ -> {r, d, reason}
+            end
           end)
         end,
         timeout: :infinity
