@@ -4,7 +4,7 @@ defmodule Dispensa.Sources.Amount do
   its grams for a form. Only numbers and normalised units come out, never text.
 
   `[0, "qb"]` is an amount too small to count («q.b.», a pinch, the oil to fry
-  in); nil is an amount that is not said. A unit of weight ends with «secco» or
+  in); nil is an amount that is not said. A unit ends with «secco» or
   «cotto» when the line says so. Grams follow the list of `Dispensa.Cookbook`:
   pasta and grains dry, pulses cooked and drained, fruit and vegetables raw.
   What cannot be weighed is nil, never a guess.
@@ -422,11 +422,18 @@ defmodule Dispensa.Sources.Amount do
        do: [value * sized(words, "pezzo"), "pezzo"]
   end
 
-  defp result([value, unit], text) when unit in ["g", "ml"] do
+  defp result([0, "qb"], _), do: [0, "qb"]
+
+  defp result([value, unit], text) do
     state =
       cond do
-        unit != "g" ->
+        unit == "ml" ->
           ""
+
+        # «una tazza di fagioli cotti, o quelli secchi…»: the first word is its state.
+        unit != "g" and
+            text =~ ~r/\A(?:(?!\bsecc[hoa]|\bdried\b).)*\b(?:cott[oiae]|cooked)\b/u ->
+          " cotto"
 
         text =~
             ~r/(?:da|a)\s+secc|(?<!frutta )(?<!pomodori )\bsecc(?:hi|he|o|a)\b|essiccat|\bdried\b/u ->
@@ -444,8 +451,6 @@ defmodule Dispensa.Sources.Amount do
 
     [tidy(value), unit <> state]
   end
-
-  defp result([value, unit], _), do: [tidy(value), unit]
 
   defp tidy(value) do
     value = Float.round(value / 1, 2)
@@ -713,6 +718,8 @@ defmodule Dispensa.Sources.Amount do
   defp cooking(form, name, state, unit) do
     cond do
       form in @grains and state == "cotto" -> 0.4
+      # As `Doses.told/3` turns the dry flour into the ready one.
+      form == "polenta" and state == "cotto" -> 1 / 3.5
       form not in @pulses or unit not in ["g", "tazza", "bicchiere", "cucchiaio"] -> 1
       state == "cotto" -> 1
       state == "crudo" and form not in ["piselli", "fave"] -> 2.3
