@@ -3,6 +3,15 @@ defmodule Dispensa.Discovery.RetailTest do
   alias Dispensa.Discovery.{Retail, PublicProduct}
   alias Dispensa.{Catalog, Planner, Stores}
 
+  test "a matching plant ingredient supports missing tags but a title alone is insufficient" do
+    assert Retail.matching_staple?("Susine bio", "SUSINE")
+    assert Retail.matching_staple?("Chiodi di garofano interi", "Chiodi di garofano")
+    assert Retail.matching_staple?("Sciroppo d'acero", "100% Sciroppo d'acero. Origine: Canada.")
+    refute Retail.matching_staple?("Pura cellulosa", "Pura cellulosa")
+    refute Retail.matching_staple?("Susine", "Susine, miele")
+    refute Retail.matching_staple?("Susine", "Mele")
+  end
+
   defp classify(name, text, extra \\ %{}) do
     row =
       Map.merge(
@@ -45,6 +54,61 @@ defmodule Dispensa.Discovery.RetailTest do
              :destination
 
     assert classify("Ceci", "Ceci", %{"personal" => true}) == :protected
+  end
+
+  test "internal retailer codes never become an invented barcode" do
+    for {dataset, code} <- [{"tigros", "0"}, {"esselunga", "02530000093"}] do
+      r = Retail.normalize(%{"dataset" => dataset, "barcode" => code, "external_id" => "123"})
+      assert r["source_code"] == code
+      assert is_nil(r["barcode"])
+      assert r["external_id"] == "123"
+    end
+
+    assert Retail.normalize(%{"barcode" => " 8076809054881 "})["barcode"] == "8076809054881"
+  end
+
+  test "retailer descriptions distinguish ground coffee from a flavoured drink" do
+    extra = %{"dataset" => "carrefour", "sales_name" => "Miscela di caffè tostato in grani"}
+    assert classify("Crema e Gusto", "", extra) == :simple
+    refute classify("Cappuccino", "", extra) in [:simple, :claim, :panel, :approved]
+
+    assert classify("Aceto di vino rosso", "Vino, antiossidante E224", %{"dataset" => "tigros"}) in [
+             :panel,
+             :simple
+           ]
+
+    refute classify("Aceto di vino", "Vino, miele", %{"dataset" => "tigros"}) in [:panel, :simple]
+  end
+
+  test "only an explicit plant flavour can clear a misleading title" do
+    assert classify("Affettato 100% vegetale gusto prosciutto", "Glutine di frumento, acqua") ==
+             :claim
+
+    assert classify("Affettato 100% vegetale gusto prosciutto", "Glutine di frumento, prosciutto") ==
+             :animal
+
+    assert classify("Tortiglioni N°83", "Semola di grano duro, acqua", %{
+             "sales_name" => "Pasta di semola di grano duro"
+           }) == :panel
+
+    assert Retail.staple_title?("Mele Golden")
+    refute Retail.staple_title?("Mezzelune zucca e formaggi")
+    refute Retail.staple_title?("Torta di mele")
+  end
+
+  test "merging listings leaves voted and stocked legacy identities accessible" do
+    foods = Dispensa.Kitchen.catalog("catalog")
+    old = "tg-matt-gallette-patate-e-mais"
+    new = "cf-8021581110812"
+    assert Retail.same_pack?(foods[old], foods[new])
+    assert Map.has_key?(Catalog.browse(foods, %{}), new)
+    refute Map.has_key?(Catalog.browse(foods, %{}), old)
+
+    for key <- ~w(stock ratings) do
+      assert Map.has_key?(Catalog.browse(foods, %{key => %{old => 1}}), old)
+    end
+
+    refute Retail.corroborates?(foods[new], Map.put(foods[old], "pack", 999))
   end
 
   test "retailer enrichment preserves recorded values and merges only one GTIN" do

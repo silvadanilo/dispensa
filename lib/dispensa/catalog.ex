@@ -124,6 +124,26 @@ defmodule Dispensa.Catalog do
     end
   end
 
+  # A legacy ID can still be used in recipes, votes, shopping and the diary.
+  # Collapse only the public search results, never rewrite kitchen data.
+  def browse(foods, body) do
+    aliases = retailer_file("aliases")
+
+    Enum.reduce(aliases, Map.merge(pending(), foods), fn {old, target}, catalog ->
+      if foods[old] && foods[target] && !foods[target]["duplicate_of"] &&
+           !get_in(body, ["ratings", old]) && (get_in(body, ["stock", old]) || 0) <= 0 &&
+           Dispensa.Discovery.Retail.same_pack?(foods[old], foods[target]) do
+        catalog
+        |> Map.delete(old)
+        |> Map.update!(target, fn f ->
+          Map.update(f, "retail_names", [foods[old]["name"]], &[foods[old]["name"] | &1])
+        end)
+      else
+        catalog
+      end
+    end)
+  end
+
   defp updates do
     key = {__MODULE__, :updates}
 

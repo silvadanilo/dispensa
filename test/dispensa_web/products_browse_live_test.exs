@@ -305,7 +305,7 @@ defmodule DispensaWeb.ProductsBrowseLiveTest do
     render_click(view, "archive-open", %{"code" => "8030582509570"})
     refute has_element?(view, "#nuovo")
 
-    view = card(conn, "8000113009947")
+    view = card(conn, "8001310005435")
     # The unit is not on the card: it is asked, not guessed.
     assert has_element?(view, "#nuovo select[name=unit] option[value=''][selected]")
     assert has_element?(view, "#nuovo input[name=pack][value='']")

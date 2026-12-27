@@ -69,6 +69,20 @@ class SourcesTest(unittest.TestCase):
                 self.assertEqual(match["verifica_animale"], "verificare")
             self.assertEqual(len((dest / "candidati.csv").read_text().splitlines()), 1)
 
+    def test_tigros_only_keeps_public_photos_from_the_retailer(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "fixtures.sqlite"
+            with sqlite3.connect(p) as db:
+                db.execute("CREATE TABLE schede(url, prodotto_json, letto_utc, errore)")
+                for i, host in enumerate(["www.tigros.it", "example.test"]):
+                    card = dict(productId=i, barcode="0", itemUrl=f"/product/{i}", name="Riso",
+                                mediaURL=f"https://{host}/photo2/rice.jpg?tracking=1")
+                    db.execute("INSERT INTO schede VALUES (?,?,?,NULL)",
+                               ("https://www.tigros.it" + card["itemUrl"], json.dumps(card), "2026"))
+            local, external = rows(p, "tigros")
+            self.assertEqual(local["label_photo"], "https://www.tigros.it/photo2/rice.jpg")
+            self.assertNotIn("label_photo", external)
+
     def test_sqlite_is_read_only_and_ignores_redirects(self):
         with tempfile.TemporaryDirectory() as d:
             p = Path(d) / "fixture #.sqlite"
@@ -77,7 +91,8 @@ class SourcesTest(unittest.TestCase):
             self.assertFalse(p.exists())
             with sqlite3.connect(p) as db:
                 db.execute("CREATE TABLE schede(url,scheda,acquisita_utc,codice,stato)")
-                card = dict(nome="Pane", ean=None, sezioni=[], tabelle=[], denominazione="Pane di grano")
+                card = dict(nome="Pane", ean=None, sezioni=[], tabelle=[], denominazione="Pane di grano",
+                            dichiarazioni=["Adatto ai vegani"])
                 for status in ["ok", "redirect"]:
                     db.execute("INSERT INTO schede VALUES (?,?,?,?,?)",
                                ("https://www.carrefour.it/p/pane/123.html", json.dumps(card), "2026", "123", status))
@@ -85,4 +100,5 @@ class SourcesTest(unittest.TestCase):
             item, = rows(p, "carrefour")
             self.assertIsNone(item["barcode"])
             self.assertEqual(item["sales_name"], "Pane di grano")
+            self.assertEqual(item["vegan_statement"], "Adatto ai vegani")
             self.assertEqual(p.read_bytes(), before)

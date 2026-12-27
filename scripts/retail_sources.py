@@ -80,6 +80,8 @@ def csv_rows(path, key):
             yield dict(external_id=r["codice"], source=r["url"], barcode=r["ean"].strip() or None,
                        name=r["nome"], brand=r["marca"], ingredients=r["ingredienti"],
                        allergens=r["allergeni"], description=r["descrizione"],
+                       vegan_statement=("Adatto ai vegani" if "Vegano" in
+                                        [x.strip() for x in r.get("dichiarazione", "").split(",")] else None),
                        category=" / ".join(json.loads(r["categorie"] or "[]")),
                        quantity=r["peso"], last_seen=r["rilevato"],
                        offers=[dict(price=price[1].replace(",", "."), currency="EUR",
@@ -137,6 +139,14 @@ def cards(db, key):
                         category=" / ".join(r.get("categorie") or []))
             if any(s.get("parziale") and "ingredient" in s["titolo"].lower() for s in r["sezioni"]):
                 item["ingredients_checked"] = False
+        if tig:
+            photo = source_url(r.get("mediaURL"))
+            if photo and photo.startswith("https://www.tigros.it/photo2/"):
+                item["label_photo"] = photo
+        else:
+            claims = r.get("dichiarazioni") or []
+            if "Adatto ai vegani" in claims:
+                item["vegan_statement"] = "Adatto ai vegani"
         data = table_fields(tables[0] if len(tables) == 1 else [], weight)
         if len(tables) > 1:
             data["nutrition_issue"] = "ambiguous"

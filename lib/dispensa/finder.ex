@@ -43,6 +43,7 @@ defmodule Dispensa.Finder do
       food["name"],
       food["sales_name"],
       food["retail_sales_name"],
+      Enum.join(food["retail_names"] || [], " "),
       food["brand"],
       Bands.info(food).label,
       food["search_name"]

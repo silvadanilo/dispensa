@@ -3,7 +3,7 @@ defmodule ImportRetail do
   alias Dispensa.Discovery.{Retail, PublicProduct, Screen, ArchiveRecovery}
   @main ~w(kcal protein carbs fat)
   @nutrients @main ++ ~w(fiber sugars saturated salt)
-  @meta ~w(storage storage_source storage_estimated sales_name allergens unit_inferred)
+  @meta ~w(storage storage_source storage_estimated sales_name allergens unit_inferred source_code vegan_statement label_photo)
   def key(c), do: String.trim_leading(c, "0")
   def index(f), do: if(f["barcode"], do: key(f["barcode"]), else: f["id"])
 
@@ -24,7 +24,7 @@ defmodule ImportRetail do
       |> Enum.filter(&is_binary(&1["source"]))
       |> Enum.group_by(& &1["source"])
 
-    rows = input |> File.stream!() |> Enum.map(&Jason.decode!/1)
+    rows = input |> File.stream!() |> Enum.map(&(Jason.decode!(&1) |> Retail.normalize()))
     wanted = MapSet.new(for r <- rows, c = Barcode.normalize(r["barcode"]), do: c)
 
     off =
@@ -50,7 +50,12 @@ defmodule ImportRetail do
 
     decisions =
       checked
-      |> Enum.group_by(fn {r, d, _} -> if d.food["id"], do: index(d.food), else: r["source"] end)
+      |> Enum.group_by(fn {r, d, _} ->
+        case {d.food["barcode"], urls[r["source"]]} do
+          {nil, [%{"barcode" => code}]} when is_binary(code) -> key(code)
+          _ -> if d.food["id"], do: index(d.food), else: r["source"]
+        end
+      end)
       |> Enum.sort()
       |> Enum.map(fn {k, rs} ->
         by_source =
@@ -71,6 +76,24 @@ defmodule ImportRetail do
 
         {k, result}
       end)
+
+    accepted =
+      for {k, {type, _}} <- decisions, type in [:known, :updates], into: MapSet.new(), do: k
+
+    aliases =
+      for {r, d, evidence} <- checked,
+          evidence in [:claim, :approved, :simple, :panel],
+          code = d.food["barcode"],
+          key(code) in accepted,
+          [target] <- [codes[key(code)]],
+          [legacy] <- [urls[r["source"]]],
+          is_nil(legacy["barcode"]),
+          Retail.same_pack?(target, legacy),
+          Retail.corroborates?(target, r),
+          into: %{},
+          do: {legacy["id"], target["id"]}
+
+    File.write!("#{dir}/aliases.json", Jason.encode!(aliases))
 
     for type <- [:retail, :pending, :updates] do
       list = for {_, {^type, f}} <- decisions, do: f
@@ -146,8 +169,13 @@ defmodule ImportRetail do
               end)
 
           fields =
-            ~w(sales_name allergens) ++
+            ~w(sales_name allergens brand label_photo) ++
               if(close, do: ~w(fiber sugars salt saturated), else: []) ++
+              if(
+                close and f["weight_basis"] in [nil, "net"] and r["weight_basis"] in [nil, "net"],
+                do: ["pack"],
+                else: []
+              ) ++
               if w in [:approved, :panel] and r["ingredients"] != "",
                 do: ["ingredients"],
                 else: []
@@ -163,12 +191,21 @@ defmodule ImportRetail do
           Map.merge(additions, acc)
       end
 
-    if (links != %{} or attrs != %{}) and is_binary(f["barcode"]),
+    gtin =
+      Enum.find_value(rs, fn {r, d, w} ->
+        if is_nil(f["barcode"]) and w in [:claim, :approved, :simple, :panel] and
+             r["source"] == f["source"] and Retail.same_pack?(r, f), do: d.food["barcode"]
+      end)
+
+    attrs = if gtin, do: Map.put(attrs, "barcode", gtin), else: attrs
+
+    if (links != %{} or attrs != %{}) and (is_binary(f["barcode"]) or is_binary(gtin)),
       do:
         {:updates,
          %{
            "id" => f["id"],
            "barcode" => f["barcode"],
+           "original_source" => if(gtin, do: f["source"]),
            "fields" => attrs,
            "stores" => links,
            "sources" => for({r, _, _} <- rs, is_binary(r["source"]), do: r["source"])

@@ -731,6 +731,7 @@ defmodule DispensaWeb.ProductParts do
       {"Open Food Facts, ODbL (altri valori)", off},
       {"Fonte dei valori nutrizionali", food["nutrition_source"]},
       {"Scheda del produttore", food["manufacturer_source"]},
+      {"Foto del prodotto", food["label_photo"]},
       {"Foto degli ingredienti", food["ingredients_source"]},
       {"Formato indicato da #{food["store"]}", food["pack_source"]}
       | for({store, url} <- food["also_at"] || %{}, do: {"Scheda su #{store}", url})

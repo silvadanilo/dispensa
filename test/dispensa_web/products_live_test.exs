@@ -26,7 +26,7 @@ defmodule DispensaWeb.ProductsLiveTest do
   end
 
   test "products never tried are ranked with their reasons, gaps included", %{conn: conn} do
-    # Keep the synthetic candidates on the first page independently of new Crai listings.
+    # Isolate the synthetic ranking from the changing Fresh assortment.
     base = %{
       "store" => "Amazon Fresh",
       "unit" => "g",
@@ -57,6 +57,15 @@ defmodule DispensaWeb.ProductsLiveTest do
     Repo.insert!(%Kitchen{key: "catalog.v1.barcode", body: %{"added" => added}})
     # The catalogue is refreshed as it is when a product passes the checks.
     Discovery.notify()
+    snapshot = Discovery.current()
+
+    fixture =
+      Map.reject(snapshot.foods, fn {id, food} ->
+        not Map.has_key?(added, id) and "Amazon Fresh" in Dispensa.Stores.outlets(food)
+      end)
+
+    Mimic.verify_on_exit!()
+    Mimic.stub(Discovery, :current, fn -> %{snapshot | foods: fixture} end)
 
     ready(
       :home,

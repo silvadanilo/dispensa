@@ -1259,6 +1259,13 @@ defmodule Dispensa.Menu do
   defp reward(2), do: 6.0
   defp reward(_), do: 0.0
 
+  # With a much larger pool of interchangeable packs, avoid spending the entire
+  # week in one template. Only reward a second written idea when available.
+  defp missing_rotation(rules, available, chosen, part) do
+    count = min(rules.ideas, available.book) + min(rules.functions, available.functions)
+    @idea * max(min(count, 2) * part - chosen, 0)
+  end
+
   defp count_ideas(whole) do
     for {n, dishes} <- whole,
         rem(n, 2) == 1,
@@ -2220,6 +2227,7 @@ defmodule Dispensa.Menu do
           5.0 * max(rules.v * part - map_size(fam.v), 0) +
           4.0 * max(rules.b * part - map_size(fam.b), 0) +
           12.0 * max(rules.recipes * part - wholes, 0) +
+          missing_rotation(rules, ctx.ideas, ideas + functions, part) +
           @idea * max(min(rules.ideas, ctx.ideas.book) * part - ideas, 0) +
           @idea * max(min(rules.functions, ctx.ideas.functions) * part - functions, 0) +
           part * (forgotten(ctx.favourites, dishes) + forgotten_light(ctx.light, dishes)) +

@@ -118,7 +118,7 @@ defmodule DispensaWeb.ProductsLive do
     |> results()
     |> assign(
       best: if(browse, do: best(a), else: []),
-      counts: if(browse, do: counts(Map.merge(Catalog.pending(), a.foods)), else: %{}),
+      counts: if(browse, do: counts(Catalog.browse(a.foods, a.body)), else: %{}),
       amazon: amazon(a),
       pending: pending(a)
     )
@@ -177,11 +177,11 @@ defmodule DispensaWeb.ProductsLive do
 
         _ ->
           if Finder.words(a.query) == [] do
-            Map.reject(Map.merge(Catalog.pending(), a.foods), fn {_, food} ->
+            Map.reject(Catalog.browse(a.foods, a.body), fn {_, food} ->
               food["duplicate_of"]
             end)
           else
-            Map.merge(Catalog.pending(), a.foods)
+            Catalog.browse(a.foods, a.body)
           end
       end
 

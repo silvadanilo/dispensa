@@ -63,12 +63,18 @@ defmodule DispensaWeb.ProductsArchiveTest do
     staples =
       File.read!("priv/products/off_staples.json") |> Jason.decode!() |> Enum.map(& &1["id"])
 
-    {batch, previous} = Map.split(rest, staples)
+    {batch, earlier} = Map.split(rest, staples)
+
+    {new_off, previous} =
+      Map.split_with(earlier, fn {_, f} -> f["retail_hold"] && f["off_revision"] != nil end)
+
+    md_added = Stores.counts(new_off)["MD"]
+    assert md_added > 0
     assert Stores.counts(batch)["MD"] == 5
     assert Stores.counts(previous)["MD"] == 135
     assert Stores.counts(italy)["MD"] == 38
     assert Stores.counts(supplement)["MD"] == 21
-    assert Stores.counts(foods)["MD"] == 199
+    assert Stores.counts(foods)["MD"] == 199 + md_added
     assert Stores.shop(foods["off-8019730009506"], ["MD"]) == "MD"
 
     assert [%{"barcode" => "4058094300502"} = food] =

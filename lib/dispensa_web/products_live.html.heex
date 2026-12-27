@@ -388,7 +388,19 @@
         />
         <p>{card["nutrition_note"]}</p>
         <a href={card["source"]} target="_blank" rel="noopener noreferrer">
-          Vedi sul sito del supermercato
+          {cond do
+            card["off_revision"] -> "Open Food Facts · ODbL"
+            card["spesaveg_verdict"] -> "SpesaVeg · ODbL"
+            true -> "Vedi sul sito del supermercato"
+          end}
+        </a>
+        <a
+          :if={card["label_photo"]}
+          href={card["label_photo"]}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Foto del prodotto
         </a>
       </div>
     </.sheet>
