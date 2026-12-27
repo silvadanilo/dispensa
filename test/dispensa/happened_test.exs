@@ -475,7 +475,7 @@ defmodule Dispensa.HappenedTest do
     assert message =~ "già segnato"
   end
 
-  test "a measured ingredient has its own dose without duplicating a complete dish", %{ctx: ctx} do
+  test "measured ingredients do not duplicate the complete dish", %{ctx: ctx} do
     for {line, amount} <- [
           {"pasta con 100 g di pomodoro", "100 g"},
           {"pasta con 150 g di ceci", "150 g"},

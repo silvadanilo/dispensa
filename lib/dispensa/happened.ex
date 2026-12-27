@@ -113,6 +113,7 @@ defmodule Dispensa.Happened do
   def read(line, ctx, opts \\ []) when is_binary(line) do
     line = line |> String.slice(0, @longest) |> String.downcase() |> tidy()
     text = Finder.plain(line)
+
     if multiple_meals?(text) do
       %{items: [], date: ctx.today, slot: nil, separate: true}
     else
@@ -226,8 +227,8 @@ defmodule Dispensa.Happened do
   defp exclusion_scope(clause, dish) do
     if clause =~ ~r/\b(?:senza|niente|tranne|esclus[oaie])\b/ and
          not (clause =~ ~r/\bsenza (?:mozzarella|zuccher[oi])\b/),
-      do: :refused,
-      else: dish
+       do: :refused,
+       else: dish
   end
 
   # «Un chilo e mezzo di patate» is one number, «33 cl e mezza pizza» are two
@@ -329,8 +330,8 @@ defmodule Dispensa.Happened do
         next, [last | rest] ->
           if not (last =~ @with_food or last =~ @excluded or next =~ @excluded) and
                together?(last, next),
-            do: [last <> " " <> next | rest],
-            else: [next, last | rest]
+             do: [last <> " " <> next | rest],
+             else: [next, last | rest]
 
         next, [] ->
           [next]
@@ -827,6 +828,7 @@ defmodule Dispensa.Happened do
 
   defp component(clause, ctx) do
     clause = String.trim(clause)
+
     if herb?(clause) and not measured?(clause),
       do: serving_row(clause, @components["herbs"]),
       else: Map.put(eaten(clause, ctx), :clause, clause)
@@ -871,13 +873,17 @@ defmodule Dispensa.Happened do
       {[original], nil}
     else
       dish = common_entry(head)
+      base = if measured?(hd(sides)), do: plain_base(first, head), else: first
 
       {main, entry, extras} =
-        Enum.reduce(sides, {first, dish, []}, fn side, {main, entry, extras} = acc ->
+        Enum.reduce(sides, {base, dish, []}, fn side, {main, entry, extras} = acc ->
           side = String.trim(side)
 
           cond do
             side == "" or (words(side) == [] and is_nil(code(side))) ->
+              acc
+
+            side =~ ~r/^erbe(?: aromatiche)?(?:\s*\(.*\))?$/ ->
               acc
 
             entry && entry["name"] == "Frullato di frutta" && side =~ @measure &&
@@ -885,17 +891,13 @@ defmodule Dispensa.Happened do
               {nil, nil, [component(side, ctx) | extras]}
 
             measured?(side) ->
-              {base, part} = measured_side(main, head, side, ctx)
-              {base, entry, [part | extras]}
+              {main, entry, [measured_side(side, ctx) | extras]}
 
             main == first and first[:source] == "stima" and not extra?(side) and
                 together?(head, side) ->
               specific = common_entry(head <> " con " <> side)
               specific = variant(specific, side)
               {serving_row(head, specific), specific, extras}
-
-            side =~ ~r/^erbe(?: aromatiche)?(?:\s*\(.*\))?$/ ->
-              acc
 
             entry && included?(entry, side) ->
               acc
@@ -912,23 +914,20 @@ defmodule Dispensa.Happened do
   # A measured sauce belongs to its own row, not to the whole dish.
   defp measured?(side), do: side =~ @measure or side =~ ~r/\b(cucchiain[oi]|cucchiai[oa]?)\b/
 
-  defp measured_side(main, head, side, ctx) do
-    base =
-      if main && main[:source] == "stima" && main.name == "Pasta al pomodoro" &&
-           not (head =~ ~r/\bpomodor[oi]\b/) do
-        serving_row(head, @components["pasta"])
-      else
-        main
-      end
+  # Only the first connector can replace the default tomato sauce.
+  # «Pasta al pomodoro con 10 g di olio» keeps the explicitly named sauce.
+  defp plain_base(%{source: "stima", name: "Pasta al pomodoro"} = main, head) do
+    if head =~ ~r/\bpomodor[oi]\b/, do: main, else: serving_row(head, @components["pasta"])
+  end
 
-    part =
-      cond do
-        words(side) in [["pomodoro"], ["pomodori"]] -> serving_row(side, @components["tomato"])
-        words(side) == ["pesto"] -> serving_row(side, @components["pesto"])
-        true -> component(side, ctx)
-      end
+  defp plain_base(main, _), do: main
 
-    {base, part}
+  defp measured_side(side, ctx) do
+    cond do
+      words(side) in [["pomodoro"], ["pomodori"]] -> serving_row(side, @components["tomato"])
+      words(side) == ["pesto"] -> serving_row(side, @components["pesto"])
+      true -> component(side, ctx)
+    end
   end
 
   # A vegetable pizza includes its vegetables. A pizza without mozzarella
