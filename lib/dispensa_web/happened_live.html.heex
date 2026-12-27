@@ -436,6 +436,14 @@
     </p>
   </div>
 
+  <p
+    :if={foods?(@items) and Enum.any?(@items, &(&1.type == :unknown))}
+    class="pad note"
+    role="status"
+  >
+    Alcune voci sono da chiarire. Se aggiungi ora, quelle voci resteranno fuori dal diario.
+  </p>
+
   <div :if={ready?(@items) and is_nil(@scan)} class="act">
     <button
       type="button"
