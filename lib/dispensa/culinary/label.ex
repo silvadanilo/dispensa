@@ -309,6 +309,23 @@ defmodule Dispensa.Culinary.Label do
     e = f["kcal"]
 
     cond do
+      n =~ ~r/^oliv[ae] (?:taggiasc(?:a|he) )?denocciolat[ae]\b/u and
+        t =~ ~r/^oliv[ae]\b/u and t =~ ~r/\bacqua\b/u and t =~ ~r/\bsale\b/u and
+          not (n =~ ~r/crema|pat[eèé]|battuto|trito/u) ->
+        [olives: "olive denocciolate"]
+
+      n =~ ~r/^panin[oi] soffiat[oi]\b/u and t =~ ~r/^farina di (?:grano|frumento)/u and e >= 180 and
+          e <= 350 ->
+        [bread: "pane"]
+
+      n =~ ~r/^passata di frutta\b/u and t =~ ~r/pectin/u and t =~ ~r/zucchero/u and e >= 100 ->
+        [jam: "preparazione di frutta"]
+
+      n =~ ~r/^(orzo|farro) per (?:zuppe|insalate)/u and
+        t =~ ~r/^(?:ingredienti )?(?:orzo|farro) perlato\b/u and
+          e >= 280 ->
+        [dry_grain: hd(String.split(n))]
+
       n == "gazpacho" and e <= 120 and t =~ ~r/pomodoro/ and t =~ ~r/cetriol/ ->
         [gazpacho: "gazpacho"]
 

@@ -60,6 +60,14 @@ class ImportTest(unittest.TestCase):
             "storage": "pantry", "storage_source": "culinary_form", "storage_estimated": True
         })
 
+    def test_panel_storage_and_impossible_semolina(self):
+        food = dict(name="Fusilli", roles=[["pasta"]], evidence="ingredients",
+                    ingredients="Semoule de blé dur", protein=0)
+        self.assertTrue(concern(food))
+        food = dict(name="Corn flakes", roles=[["cereal"]])
+        self.assertEqual(storage(food, [], panels=True)["storage"], "pantry")
+        self.assertEqual(storage(food, ["en:chilled-foods"], panels=True)["storage"], "fridge")
+
     def test_storage_and_conflicts(self):
         f = {"name": "Piselli", "roles": [["cook_veg", "piselli"]]}
         self.assertEqual(storage(f, []), {"storage": "unknown"})

@@ -119,6 +119,51 @@ defmodule Dispensa.Discovery.PublicProductTest do
            ]
   end
 
+  test "complete panels recognize baking and drink ingredients without admitting conflicts" do
+    for ingredients <- [
+          "Farina di grano, vino bianco (contiene solfiti), olio di oliva, sale",
+          "Farina di frumento, lievito di birra, olio di girasole altoleico, E471",
+          "Acqua, sciroppo di glucosio, estratto di tè, aroma naturale di pesca",
+          "Mais, zucchero, estratto di malto d’orzo. Può contenere latte.",
+          "Semoule de blé dur, eau"
+        ] do
+      assert PublicProduct.compatible?(ingredients), ingredients
+    end
+
+    for other <- ["strutto", "miele", "latte", "estratto misterioso", "grasso", "E120"] do
+      refute PublicProduct.compatible?("Farina, olio, lievito di birra, " <> other), other
+    end
+
+    refute PublicProduct.compatible?("vino rosso")
+  end
+
+  test "public panels distinguish fruit, olives, bread, grains and lemon seasoning" do
+    for {name, ingredients, kcal, role} <- [
+          {"Passata di frutta", "Lamponi, zucchero, pectina", 225, :jam},
+          {"Oliva taggiasca denocciolata", "Oliva taggiasca, acqua, sale", 194, :olives},
+          {"Panini soffiati", "Farina di grano tenero, acqua, lievito di birra", 245, :bread},
+          {"Orzo per zuppe e insalate", "Ingredienti orzo perlato precotto", 345, :dry_grain}
+        ] do
+      assert [{^role, _}] =
+               Dispensa.Culinary.Label.independent(
+                 sample(%{"name" => name, "ingredients" => ingredients, "kcal" => kcal})
+               )
+    end
+
+    lemon =
+      sample(%{
+        "name" => "Condimento agrumato",
+        "ingredients" => "Succo di limone 99%, conservante: metabisolfito di potassio",
+        "unit" => "ml",
+        "kcal" => 26,
+        "protein" => 0.4,
+        "carbs" => 5,
+        "fat" => 0.2
+      })
+
+    assert %{stage: :classified, food: %{"roles" => [["lemon", _]]}} = PublicProduct.assess(lemon)
+  end
+
   test "the same pulse needs a coherent preparation state, weight and panel" do
     alias Dispensa.Discovery.OffProof
     tags = ~w(en:canned-foods en:canned-chickpeas)

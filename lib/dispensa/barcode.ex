@@ -433,7 +433,22 @@ defmodule Dispensa.Barcode do
   end
 
   @spec classify(term()) :: {String.t(), String.t()}
-  def classify(ingredients) do
+  def classify(ingredients), do: classify(ingredients, [], MapSet.new())
+
+  @panel_plants ~w(tè ibisco camomilla bergamotto senape lattughino cannellini cereali agrumi luppolo
+    lupino finocchietto peperoncini cappuccio ravanelli carciofini limetta tarassaco melissa carvi crescione radicchi)
+  @panel_words MapSet.new(@panel_plants ++ ~w(
+    altoleico perlato perlata rimacinate rimacinati reidratate reidratati scorze scorza foglie foglia
+    aromatiche semolato arabica decaffeinato magro solubile minimo min sansa modificato vanillina
+    solfiti metabisolfito sorbato citrato pectine addensante addensanti acidificanti maltitolo
+    sciroppo glucosio fruttosio destrosio maltodestrine maltodestrina carbonati ammonio difosfati
+    denocciolata denocciolate taggiasca taggiasche raffinato piante seme maltati maltate
+    affumicate grani tostatura miscela per moka robusta
+  ))
+
+  def classify_panel(text), do: classify(text, @panel_plants, @panel_words)
+
+  defp classify(ingredients, plants, vocabulary) do
     clean = clean(ingredients)
     animal = if blocked?(ingredients), do: Regex.run(@animal, clean)
     words = String.split(clean, ~r/[^\p{L}]+/u, trim: true)
@@ -446,8 +461,9 @@ defmodule Dispensa.Barcode do
         {"blocked",
          "«#{hd(animal)}» indica una possibile origine animale. Controlla l’etichetta."}
 
-      Regex.match?(~r/\be[\s-]?\d{3,4}/u, clean) or not Enum.any?(words, &(&1 in @plants)) or
-          not Enum.all?(words, &MapSet.member?(@known, &1)) ->
+      Regex.match?(~r/\be[\s-]?\d{3,4}/u, clean) or
+        not Enum.any?(words, &(&1 in @plants or &1 in plants)) or
+          not Enum.all?(words, &(MapSet.member?(@known, &1) or MapSet.member?(vocabulary, &1))) ->
         {"review", "Origine di alcuni ingredienti da verificare sulla confezione."}
 
       true ->

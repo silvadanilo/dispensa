@@ -15,7 +15,12 @@ DRY = set("""
 """.split())
 
 
-def storage(food, categories):
+SHELF_STABLE = set("""
+    vinegar cereal chocolate cookies rusks bran crumbs frisella candy infusion
+""".split())
+
+
+def storage(food, categories, *, panels=False):
     tags = set(categories)
     role = food["roles"][0][0]
     title = " ".join((food["name"], food.get("sales_name", ""))).casefold()
@@ -30,7 +35,10 @@ def storage(food, categories):
         evidence["fridge"] = "off_name"
     if tags & {"en:canned-foods", "en:dry-pastas", "en:dried-products"}:
         evidence["pantry"] = "off_category"
-    if not evidence and (role in DRY or food.get("staple_type") == "dry_couscous") and not re.search(
+    shelf = role in DRY or food.get("staple_type") == "dry_couscous"
+    if panels:
+        shelf |= role in SHELF_STABLE or (role == "couscous" and food["kcal"] >= 300)
+    if not evidence and shelf and not re.search(
         r"\b(?:fresc[oa]|pront[oaie]|cott[oaie]|fresh)\b", title
     ):
         evidence["pantry"] = "culinary_form"
@@ -47,6 +55,10 @@ def concern(f):
     # Preserves and other prepared foods need a role-appropriate portion.
     if f["evidence"] == "single" and (f.get("salt") or 0) > 3:
         return "sale inatteso per la denominazione semplice"
+    if role == "pasta" and f["protein"] == 0 and re.search(
+        r"\b(?:semola|semoule|semolina|grano duro)\b", f["ingredients"], re.I
+    ):
+        return "proteine nulle nella pasta di semola"
     if role == "legume" and (f.get("salt") or 0) > 10:
         return "verificare se la tabella riguarda la salamoia"
     if role == "olives" and name.startswith("olio"):
@@ -93,7 +105,7 @@ def label_concern(food):
 
 
 def select(source, output, ids, mode=None):
-    if mode not in (None, "--labels"):
+    if mode not in (None, "--labels", "--panels"):
         raise ValueError(mode)
     with open(source) as stream:
         foods = []
@@ -103,7 +115,7 @@ def select(source, output, ids, mode=None):
                 if mode and label_concern(food):
                     continue
                 if "storage" not in food:
-                    food.update(storage(food, row["categories"]))
+                    food.update(storage(food, row["categories"], panels=mode == "--panels"))
                 foods.append(food)
     counts = collections.Counter(f["barcode"].lstrip("0") for f in foods)
     accepted = [f for f in foods if counts[f["barcode"].lstrip("0")] == 1 and not concern(f)]

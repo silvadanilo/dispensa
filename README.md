@@ -367,6 +367,25 @@ MIX_ENV=test mix run --no-start scripts/verify_off.exs "$dir/negozi-base.jsonl" 
 python3 scripts/report_off.py "$dir/esiti-base.jsonl" "$dir/base.json" "$dir/pasti-base.jsonl" "$dir/italia.jsonl" "$dir/prodotti-base.csv" --staples
 ```
 
+### Recupero dalle liste ingredienti del 27 dicembre 2026
+
+Il [lotto da etichette con ingredienti](priv/products/off_composti.json) porta il ramo da 27.943 a 28.049 prodotti. Tra le 1.656 schede scartate nel primo riesame solo per gli ingredienti, 106 hanno superato la selezione. Di queste, 17 hanno almeno un supermercato riconosciuto, 16 riportano una denominazione di vendita e 71 includono allergeni indicati da [Open Food Facts](https://world.openfoodfacts.org/data). L’assenza di un tag non prova l’assenza dell’allergene.
+
+Il [vocabolario delle etichette pubbliche](lib/dispensa/culinary/panel_vocabulary.ex) riconosce espressioni come lievito di birra, estratto di malto, sciroppo di glucosio e alcuni equivalenti francesi e inglesi. Il vino bianco o rosso è riconosciuto negli impasti con farina o semola e olio. Rimangono i controlli sugli ingredienti animali e sui termini sconosciuti. La scheda conserva il testo originale. La compatibilità dedotta dalla lista non equivale a una certificazione vegana.
+
+Il motore distingue il pane soffiato dai cereali, le olive in salamoia dalle creme e la passata di frutta con zucchero e pectina dalle salse salate. Le 106 sostituzioni hanno prodotto un pasto con dose positiva e istruzioni. Anche le 17 prove con la prima insegna vincolante sono riuscite. La conservazione prima dell’apertura è una stima per 90 prodotti da dispensa e uno surgelato. Per 15 resta sconosciuta. Per sei infusi i valori sono stimati sulla bevanda filtrata, senza ricavare la resa della confezione.
+
+Usa il file normalizzato e i lotti precedenti già inclusi nel catalogo. Il CSV riporta anche le dosi, i tempi, le istruzioni e l’esito con negozio vincolante.
+
+```sh
+MIX_ENV=test mix run --no-start scripts/review_off.exs --panels "$dir/italia.jsonl" "$dir/esiti-composti.jsonl"
+python3 scripts/select_off.py "$dir/esiti-composti.jsonl" "$dir/composti.json" "$dir/ids-composti.json" --panels
+cmp "$dir/composti.json" priv/products/off_composti.json
+MIX_ENV=test mix run --no-start scripts/verify_off.exs "$dir/pasti-composti.jsonl" --ids "$dir/ids-composti.json"
+MIX_ENV=test mix run --no-start scripts/verify_off.exs "$dir/negozi-composti.jsonl" --ids "$dir/ids-composti.json" --strict-store
+python3 scripts/report_off.py "$dir/esiti-composti.jsonl" "$dir/composti.json" "$dir/pasti-composti.jsonl" "$dir/italia.jsonl" "$dir/composti.csv" --panels "$dir/negozi-composti.jsonl"
+```
+
 ### Selezione italiana del 25 dicembre 2026
 
 La [selezione aggiuntiva](priv/products/off_valutati.json) usa il Parquet di Open Food Facts del 22 dicembre e il CSV italiano revisionato. Su 9.146 candidati compatibili, 14 codici erano già presenti. All’import iniziale (`27c1e04`) 1.414 avevano un ruolo nei menù, 3.425 erano per uso manuale e 4.293 restavano fuori. La [verifica del catalogo completo](docs/COPERTURA_MENU.md) misura la copertura successiva. Le 3.112 schede nuove senza catena riconosciuta restano disponibili con «Altro». Le segnalazioni di negozio e le 123 pagine associate dalla sitemap Carrefour del 24 dicembre non garantiscono la disponibilità in negozio.

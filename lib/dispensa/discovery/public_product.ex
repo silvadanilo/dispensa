@@ -251,6 +251,7 @@ defmodule Dispensa.Discovery.PublicProduct do
       )
       |> String.replace(~r/\b(?:da agricoltura biologica|da coltivazione biologica)\b/iu, "")
 
-    match?({"compatible", _}, Barcode.classify(reviewed))
+    match?({"compatible", _}, Barcode.classify(reviewed)) or
+      Dispensa.Culinary.PanelVocabulary.compatible?(reviewed)
   end
 end

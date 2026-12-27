@@ -484,6 +484,9 @@ defmodule Dispensa.MenuForms do
         else: []
 
     cond do
+      f["unit"] in ["g", "ml"] and t =~ ~r/^succo di limone\s*\(?99/u and f["kcal"] < 50 ->
+        [lemon: "succo di limone"]
+
       f["unit"] == "g" and f["archive"] == true and not frozen?(n, tags) and
         Savoury.saltimbocca?(n, t) and t =~ ~r/forno/u and
           (Screen.requires_cooking?(f) or Ingredients.cooking_label?(f)) ->

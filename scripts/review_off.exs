@@ -3,13 +3,14 @@ defmodule ReviewOff do
   alias Dispensa.Discovery.{ArchivePhotos, ArchiveRecovery, OffProof, PublicProduct}
   alias Dispensa.Culinary.Label
 
-  def run(input, output, labels, staples) do
+  def run(input, output, labels, staples, panels) do
     known =
       MapSet.new(
         for {path, f} <- Catalog.source_cards(),
-            Path.basename(path) != "off_staples.json",
-            staples or Path.basename(path) != "off_etichette.json",
-            labels or staples or Path.basename(path) != "off_italia.json",
+            not panels or Path.basename(path) != "off_composti.json",
+            panels or Path.basename(path) != "off_staples.json",
+            panels or staples or Path.basename(path) != "off_etichette.json",
+            panels or labels or staples or Path.basename(path) != "off_italia.json",
             code <- [f["barcode"], String.replace_prefix(f["id"], "off-", "")],
             code,
             do: key(code)
@@ -28,6 +29,7 @@ defmodule ReviewOff do
               cond do
                 !is_binary(code) or Barcode.normalize(code) != code -> %{status: :invalid}
                 key(code) in known -> %{status: :known}
+                panels -> assess_panel(p)
                 staples -> assess_staple(p)
                 true -> assess(p, labels)
               end
@@ -44,6 +46,45 @@ defmodule ReviewOff do
   end
 
   defp key(c), do: String.trim_leading(c, "0")
+
+  @allergens %{
+    "en:gluten" => "glutine",
+    "en:soybeans" => "soia",
+    "en:peanuts" => "arachidi",
+    "en:sesame-seeds" => "sesamo",
+    "en:mustard" => "senape",
+    "en:celery" => "sedano",
+    "en:lupin" => "lupino",
+    "en:nuts" => "frutta a guscio",
+    "en:sulphur-dioxide-and-sulphites" => "anidride solforosa e solfiti"
+  }
+
+  defp assess_panel(p) do
+    if p["ingredients_text"] != "" and is_integer(p["last_modified_t"]) do
+      allergens =
+        p["allergens_tags"] |> List.wrap() |> Enum.map_join(", ", &Map.get(@allergens, &1, &1))
+
+      case assess(Map.put(p, "panel_allergens", allergens), false) do
+        %{food: %{"evidence" => "ingredients"} = f} = result ->
+          %{
+            result
+            | food:
+                Map.merge(f, %{
+                  "off_revision" => p["last_modified_t"],
+                  "added_at" => 1_798_329_600
+                })
+          }
+
+        %{food: _} ->
+          %{status: :no_evidence}
+
+        result ->
+          result
+      end
+    else
+      %{status: :no_evidence}
+    end
+  end
 
   defp assess_staple(p) do
     case OffProof.staple_type(p) do
@@ -261,6 +302,12 @@ defmodule ReviewOff do
       })
 
     row = if p["staple_type"], do: Map.put(row, "staple_type", p["staple_type"]), else: row
+
+    row =
+      if p["panel_allergens"] not in [nil, ""],
+        do: Map.put(row, "allergens", p["panel_allergens"]),
+        else: row
+
     d = if labels, do: PublicProduct.assess_off(row, p), else: PublicProduct.assess(row)
 
     if d.stage == :classified do
@@ -328,6 +375,14 @@ defmodule ReviewOff do
 end
 
 {options, [input, output]} =
-  OptionParser.parse!(System.argv(), strict: [labels: :boolean, staples: :boolean])
+  OptionParser.parse!(System.argv(),
+    strict: [labels: :boolean, staples: :boolean, panels: :boolean]
+  )
 
-ReviewOff.run(input, output, options[:labels] == true, options[:staples] == true)
+ReviewOff.run(
+  input,
+  output,
+  options[:labels] == true,
+  options[:staples] == true,
+  options[:panels] == true
+)
