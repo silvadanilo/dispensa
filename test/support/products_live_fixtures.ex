@@ -1,5 +1,6 @@
 defmodule DispensaWeb.ProductsLiveFixtures do
   @moduledoc "Shared browser helpers and a synthetic personal product."
+  import ExUnit.Assertions
   import Phoenix.LiveViewTest
   import Phoenix.ConnTest
   alias Dispensa.{Kitchen, Kitchens}
@@ -26,6 +27,27 @@ defmodule DispensaWeb.ProductsLiveFixtures do
     |> LazyHTML.from_document()
     |> LazyHTML.query(selector)
     |> LazyHTML.attribute("phx-value-id")
+  end
+
+  # Search rank changes with the catalogue. Every click must keep the rows
+  # already shown and reveal the next page without repeating products.
+  def expand_products(view, buttons, more) do
+    first = ids(view, buttons)
+    [_, count] = Regex.run(~r/di (\d+)\)/, view |> element(more) |> render())
+    total = String.to_integer(count)
+    assert total > length(first)
+
+    Enum.reduce(length(first)..(total - 1)//30, first, fn shown, previous ->
+      view |> element(more) |> render_click()
+      page = ids(view, buttons)
+      assert length(page) == min(shown + 30, total)
+      assert Enum.take(page, shown) == previous
+      assert Enum.uniq(page) == page
+      page
+    end)
+
+    refute has_element?(view, more)
+    first
   end
 
   def entry do

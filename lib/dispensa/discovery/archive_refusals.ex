@@ -1,8 +1,8 @@
 defmodule Dispensa.Discovery.ArchiveRefusals do
   @moduledoc """
-  Cards that no general rule can tell apart, refused after reading them one by
-  one on 24/12/2026. A refusal never depends on the OFF revision: whoever
-  corrects the source has to look at the card again before removing it here.
+  Decisions on individual archive records, starting on 24/12/2026.
+  A missing description in the archive can be resolved independently by
+  a retailer. Safety, conflicting identities and table issues remain blocked.
   """
 
   @cards %{
@@ -26,32 +26,34 @@ defmodule Dispensa.Discovery.ArchiveRefusals do
     "4004148024184" => "succo di pianta venduto come integratore",
     "4004148024474" => "succo di pianta venduto come integratore",
     "4004148326530" => "succo venduto come integratore",
-    "8005671000269" => "il nome non identifica l'alimento",
-    "5060578325993" => "il nome non identifica l'alimento",
-    "5390499508169" => "il nome non identifica l'alimento",
-    "7427029593215" => "il nome non identifica l'alimento",
-    "8007910001686" => "il nome non identifica l'alimento",
+    "8005671000269" => {:missing_name, "il nome non identifica l'alimento"},
+    "5060578325993" => {:missing_name, "il nome non identifica l'alimento"},
+    "5390499508169" => {:missing_name, "il nome non identifica l'alimento"},
+    "7427029593215" => {:missing_name, "il nome non identifica l'alimento"},
+    "8007910001686" => {:missing_name, "il nome non identifica l'alimento"},
     "4260654783681" => "pasta di curry rossa nel nome, gialla sulla foto",
     "8051886820147" =>
       "«Succo di pesche» ma la tabella è di un preparato di frutta (119 kcal, frutta 85 g per 100 g)",
-    "8032754340905" => "il nome non identifica l'alimento",
-    "8032680341038" => "il nome non identifica l'alimento",
-    "8032680349249" => "il nome non identifica l'alimento",
+    "8032754340905" => {:missing_name, "il nome non identifica l'alimento"},
+    "8032680341038" => {:missing_name, "il nome non identifica l'alimento"},
+    "8032680349249" => {:missing_name, "il nome non identifica l'alimento"},
 
     # Third batch: table read on the photo, card still not usable.
-    "07371875" => "nome = sola marca «Fiorentini», nessuna lista",
-    "08309044" => "nome = sola marca «Petti», nessuna lista",
-    "13488815" => "«Natu’» non identifica l'alimento, nessuna lista",
-    "17172305" => "nome = sola marca «Vemondo» (tabella per 100 ml), nessuna lista",
+    "07371875" => {:missing_name, "nome = sola marca «Fiorentini», nessuna lista"},
+    "08309044" => {:missing_name, "nome = sola marca «Petti», nessuna lista"},
+    "13488815" => {:missing_name, "«Natu’» non identifica l'alimento, nessuna lista"},
+    "17172305" =>
+      {:missing_name, "nome = sola marca «Vemondo» (tabella per 100 ml), nessuna lista"},
     "5999104000021" =>
       "«Rice» a 9 kcal (forse konjac): alimento non identificabile, valori impossibili per riso",
-    "7649989655233" => "«Statement» (marchio) non identifica l'alimento, nessuna lista",
-    "8017977041747" => "«Bioice» non identifica l'alimento, nessuna lista",
-    "8028206031231" => "«Emozionebio» non identifica l'alimento, nessuna lista",
-    "8050539300333" => "«Detox» non identifica l'alimento, nessuna lista",
-    "8050539300395" => "«Vitality» non identifica l'alimento, nessuna lista",
-    "8054633764077" => "«Bambita» non identifica l'alimento, nessuna lista",
-    "8059300360033" => "«e.go'» non identifica l'alimento, nessuna lista",
+    "7649989655233" =>
+      {:missing_name, "«Statement» (marchio) non identifica l'alimento, nessuna lista"},
+    "8017977041747" => {:missing_name, "«Bioice» non identifica l'alimento, nessuna lista"},
+    "8028206031231" => {:missing_name, "«Emozionebio» non identifica l'alimento, nessuna lista"},
+    "8050539300333" => {:missing_name, "«Detox» non identifica l'alimento, nessuna lista"},
+    "8050539300395" => {:missing_name, "«Vitality» non identifica l'alimento, nessuna lista"},
+    "8054633764077" => {:missing_name, "«Bambita» non identifica l'alimento, nessuna lista"},
+    "8059300360033" => {:missing_name, "«e.go'» non identifica l'alimento, nessuna lista"},
     "57254234" => "archivio «Sciroppo di acero», foto «Sciroppo di agave»",
     "8008645016556" => "foto con carne di bovino e acciughe nella lista",
     "8050999480439" => "in archivio 52 kcal, sulla foto 218 kcal",
@@ -130,13 +132,13 @@ defmodule Dispensa.Discovery.ArchiveRefusals do
     "20066741" => "nome di un cioccolatino, lista di un dessert al cocco",
     "20007492" => "nome di un cioccolato, lista di uno sciroppo d'acero",
     "4056489978084" => "nome e lista non identificano l'alimento",
-    "17562355" => "il nome non identifica l'alimento",
-    "80854708" => "il nome non identifica l'alimento",
-    "7003406007355" => "il nome non identifica l'alimento",
-    "4032277006832" => "il nome non identifica l'alimento",
-    "8719324246019" => "il nome non identifica l'alimento",
-    "00000351" => "il nome non identifica l'alimento",
-    "8057014611144" => "il nome non identifica l'alimento",
+    "17562355" => {:missing_name, "il nome non identifica l'alimento"},
+    "80854708" => {:missing_name, "il nome non identifica l'alimento"},
+    "7003406007355" => {:missing_name, "il nome non identifica l'alimento"},
+    "4032277006832" => {:missing_name, "il nome non identifica l'alimento"},
+    "8719324246019" => {:missing_name, "il nome non identifica l'alimento"},
+    "00000351" => {:missing_name, "il nome non identifica l'alimento"},
+    "8057014611144" => {:missing_name, "il nome non identifica l'alimento"},
     "8008698043233" => "il nome è un pezzo della lista ingredienti",
     "8003712008281" => "semi di girasole e lino nel nome, altri semi nella lista",
     "5391512394387" => "miele nel nome e favo nella lista",
@@ -149,17 +151,17 @@ defmodule Dispensa.Discovery.ArchiveRefusals do
     "2050000311307" => "hummus con 499 kcal",
     "3560070820115" => "nome del solo frutto, lista di un prodotto ai cereali",
     "8000454900026" => "il nome è la marca",
-    "8003802013515" => "il nome non identifica l'alimento",
+    "8003802013515" => {:missing_name, "il nome non identifica l'alimento"},
     "8008703010540" => "soia ristrutturata con i valori di un isolato",
     "8016979518318" => "lenticchie lessate con carboidrati e fibre incompatibili",
     "8017977042782" => "bevanda di quinoa e riso espressa in grammi",
     "8018699017553" => "il nome è una categoria di negozio",
     "8031514000011" => "tarallo con 22 g di carboidrati",
-    "8032605020987" => "il nome non identifica l'alimento",
+    "8032605020987" => {:missing_name, "il nome non identifica l'alimento"},
     "8032706672177" => "farina con 3 g di proteine",
-    "8034013699045" => "il nome non identifica l'alimento",
-    "8034094570509" => "il nome non identifica l'alimento",
-    "8028169203164" => "il nome non identifica l'alimento",
+    "8034013699045" => {:missing_name, "il nome non identifica l'alimento"},
+    "8034094570509" => {:missing_name, "il nome non identifica l'alimento"},
+    "8028169203164" => {:missing_name, "il nome non identifica l'alimento"},
     "8052469730495" => "limone con 15 g di grassi",
     "8053046000857" => "riso con 2,3 g di proteine",
     "8057681772285" => "fagioli con 0,8 g di carboidrati",
@@ -167,6 +169,35 @@ defmodule Dispensa.Discovery.ArchiveRefusals do
   }
 
   @doc "Reason of the refusal, or nil."
-  def reason(code), do: @cards[code]
+  def reason(code) do
+    case @cards[code] do
+      {:missing_name, note} -> note
+      other -> other
+    end
+  end
+
+  # Reopen only the identity question. Suitability and nutrition are checked
+  # separately on the original listing, never inferred from this exemption.
+  def retail_reason(code, _) when not is_map_key(@cards, code), do: nil
+
+  def retail_reason(code, row) do
+    sale = if is_binary(row["sales_name"]), do: String.trim(row["sales_name"]), else: ""
+
+    panel =
+      if is_binary(row["ingredients"]),
+        do: Dispensa.Discovery.ArchiveRecovery.without_traces(row["ingredients"]),
+        else: ""
+
+    resolved =
+      match?({:missing_name, _}, @cards[code]) and
+        row["dataset"] not in [nil, ""] and row["external_id"] not in [nil, ""] and
+        sale =~ ~r/\p{L}{3}/u and sale != row["brand"] and
+        not (sale =~ ~r/^(?:vedere etichetta|prodotto alimentare|altro)$/iu) and
+        panel =~ ~r/\p{L}{3}/u and not (panel =~ ~r/^vedere etichetta/iu) and
+        row["ingredients_checked"] != false and is_nil(row["panel_source"])
+
+    unless resolved, do: reason(code)
+  end
+
   def codes, do: Map.keys(@cards)
 end

@@ -4,6 +4,7 @@ defmodule DispensaWeb.ShopLiveTest do
   import Phoenix.ConnTest
   alias Dispensa.{Discovery, Kitchen, Kitchens, Stores, Swaps}
   alias DispensaWeb.Display
+  alias DispensaWeb.ProductsLiveFixtures
   @endpoint DispensaWeb.Endpoint
 
   setup do: Kitchens.isolated_live()
@@ -50,16 +51,19 @@ defmodule DispensaWeb.ShopLiveTest do
     view = open(conn)
     before = body(scope)
     search = fn q -> view |> form("#altro-form", name: q) |> render_change() end
-    add = "button[phx-click=list-add][phx-value-id=alpro-cacao]"
+    buttons = "button[phx-click=list-add]"
+    add = buttons <> "[phx-value-id=alpro-cacao]"
     more = "button[phx-click=more-products]"
     search.("alpro")
     refute has_element?(view, add)
-    view |> element(more) |> render_click()
+    first = ProductsLiveFixtures.expand_products(view, buttons, more)
+    assert length(first) == 5
     assert has_element?(view, add, "Soia Protein al cioccolato")
     search.("alpro cacao")
     refute has_element?(view, more)
-    assert has_element?(view, add)
+    assert has_element?(view, add, "Soia Protein al cioccolato")
     search.("alpro")
+    assert ProductsLiveFixtures.ids(view, buttons) == first
     refute has_element?(view, add)
     assert body(scope) == before
   end

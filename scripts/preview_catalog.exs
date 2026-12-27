@@ -3,7 +3,7 @@ Code.require_file("culinary_trial.exs", __DIR__)
 
 defmodule PreviewCatalog do
   alias Dispensa.{Bands, Kitchen, Kitchens, Menu}
-  alias Dispensa.Discovery.PublicProduct
+  alias Dispensa.Discovery.{PublicProduct, Retail}
 
   def run(args) do
     {opts, []} = OptionParser.parse!(args, strict: [trials: :boolean, details: :boolean])
@@ -11,17 +11,30 @@ defmodule PreviewCatalog do
     Bands.start()
     base = Kitchen.catalog("catalog")
 
+    # Incomplete products are searchable too, but must never enter trial meals.
+    pending = Dispensa.Catalog.pending()
+    catalog = Map.merge(pending, base)
+
     known =
-      for {id, f} <- base, f["barcode"], reduce: %{} do
-        acc -> Map.update(acc, key(f["barcode"]), [id], &[id | &1])
+      for {id, f} <- catalog, reduce: %{} do
+        acc -> Map.update(acc, key(f["barcode"]) || id, [id], &[id | &1])
       end
 
-    sources = MapSet.new(for {_, f} <- base, f["source"], do: f["source"])
+    sources =
+      for {id, f} <- catalog, is_binary(f["source"]), reduce: %{} do
+        acc -> Map.update(acc, f["source"], [id], &[id | &1])
+      end
 
     rows =
       for line <- IO.stream(:stdio, :line) do
-        row = Jason.decode!(line)
-        decision = PublicProduct.assess(row)
+        raw = Jason.decode!(line)
+        row = Retail.normalize(raw)
+
+        decision =
+          row
+          |> Retail.classify(PublicProduct.assess_retail(row))
+          |> Map.put(:observation, Dispensa.Discovery.Observation.from(raw))
+
         ref = key(decision.food["barcode"]) || decision.food["id"]
         {row, decision, ref}
       end
@@ -30,17 +43,20 @@ defmodule PreviewCatalog do
 
     candidates =
       Enum.map(rows, fn {row, decision, ref} ->
+        matched =
+          known[ref] ||
+            if(is_nil(decision.food["barcode"]), do: sources[decision.food["source"]]) || []
+
         identity =
           cond do
             is_nil(ref) -> :missing_or_invalid
-            Map.has_key?(known, ref) -> :known
+            matched != [] -> :known
             ids[ref] > 1 -> :duplicate
-            is_nil(decision.food["barcode"]) and decision.food["source"] in sources -> :known
             is_nil(decision.food["barcode"]) -> :source_only
             true -> :new
           end
 
-        %{row: row, identity: identity, decision: decision}
+        %{row: row, identity: identity, decision: decision, matched: matched}
       end)
 
     # A separate, ephemeral catalogue for simulated requests. Never include a
@@ -59,7 +75,7 @@ defmodule PreviewCatalog do
       end
 
     results =
-      Enum.map(candidates, fn %{row: row, identity: identity, decision: d} ->
+      Enum.map(candidates, fn %{row: row, identity: identity, decision: d, matched: matched} ->
         f = d.food
         id = f["id"]
         info = if d.stage == :classified, do: Bands.info(f)
@@ -85,10 +101,12 @@ defmodule PreviewCatalog do
 
         report = %{
           external_id: row["external_id"],
-          catalog_ids: Map.get(known, key(f["barcode"]), []),
+          barcode: f["barcode"],
+          catalog_ids: matched,
+          pending_ids: Enum.filter(matched, &Map.has_key?(pending, &1)),
           existing_stores:
-            Map.get(known, key(f["barcode"]), [])
-            |> Enum.flat_map(&Dispensa.Stores.outlets(Map.fetch!(base, &1)))
+            matched
+            |> Enum.flat_map(&Dispensa.Stores.outlets(Map.fetch!(catalog, &1)))
             |> Enum.uniq(),
           storage: row["storage"] || "unknown",
           observation: d.observation,

@@ -10,7 +10,7 @@ import sqlite3
 import sys
 from urllib.parse import urlsplit
 
-from off_retail import tigros, carrefour, clean
+from off_retail import tigros_fields, tigros_label, carrefour, clean
 from retail_table import nutrition, record, source_url, UNITS
 
 SOURCES = {
@@ -23,13 +23,18 @@ SOURCES = {
 
 
 def storage(text):
-    unopened = re.split(r"\b(?:dopo (?:l.apertura|aver aperto)|una volta apert\w*|a confezione aperta|"
-                        r"apert[oa] (?:il|la)|dopo lo scongelamento|una volta scongelat\w*)\b",
-                        text or "", maxsplit=1, flags=re.I)[0].lower()
+    parts = re.split(r"\b(?:dopo (?:l.apertura|aver aperto)|una volta apert\w*|a confezione aperta|"
+                     r"apert[oa] (?:il|la)|dopo lo scongelamento|una volta scongelat\w*)\b",
+                     text or "", maxsplit=1, flags=re.I)
+    unopened = parts[0].lower()
+    if len(parts) > 1:
+        # In "conservare in frigo dopo l'apertura" the preceding instruction
+        # belongs to the opened pack. Keep independent clauses and "prima e dopo".
+        unopened = re.sub(r"\bconservare (?:in|nel) frigo(?:rifero)?(?: solo)?\s*,?\s*$", "", unopened)
     signals = {
         "pantry": r"luogo fresco (?:ed? )?asciutto|temperatura ambiente",
         "frozen": r"conservare (?:nel|in) congelatore|surgelat[oaie]\b|[-−]\s*18\s*°",
-        "fridge": r"conservare (?:nel|in) frigorifero|conservare in frigo\b|conservare tra [0-4]\s*°?c? e [4-8]\s*°",
+        "fridge": r"conservare (?:nel|in) frigorifero|conservare in frigo\b|conservare (?:tra|da) \+?[0-4]\s*°?c? (?:e|a) \+?[4-8]\s*°",
     }
     hits = [k for k, pattern in signals.items() if re.search(pattern, unopened)]
     return hits[0] if len(hits) == 1 else "unknown"
@@ -70,6 +75,19 @@ def table_fields(table, weight):
     return data
 
 
+def csv_panel(text):
+    """Recognize exported placeholders and formatting, without discarding food words."""
+    text = re.sub(r"</?(?:b|strong|em|i|p|br)\s*/?>", " ", text, flags=re.I).strip()
+    if re.fullmatch(r"#N/A|ottimo prodotto|alimenti;(?:prodotti alimentari;)?(?:snack;noci|snack;frutta;frutta secca|salsa;olive)", text, re.I):
+        return ""
+    # Common double-encoded Italian accents, including the start of trace notices.
+    for bad, good in (("Ã²", "ò"), ("Ã¨", "è"), ("Ã¬", "ì"), ("Â°", "°"),
+                      ("Ã€", "À"), ("Â®", "®")):
+        text = text.replace(bad, good)
+    text = re.sub(r"\b([Pp][Uu])�(?= contenere)", r"\1ò", text)
+    return re.sub(r"(?<=it)[Ã�](?=[:\s])", "à", text)
+
+
 def csv_rows(path, key):
     with path.open(encoding="utf-8-sig", newline="") as src:
         for r in csv.DictReader(src):
@@ -78,7 +96,7 @@ def csv_rows(path, key):
             table = json.loads(r["tabella"] or "[]")
             price = re.fullmatch(r"(\d+(?:[.,]\d+)?)\s*€", r["prezzo"].strip())
             yield dict(external_id=r["codice"], source=r["url"], barcode=r["ean"].strip() or None,
-                       name=r["nome"], brand=r["marca"], ingredients=r["ingredienti"],
+                       name=r["nome"], brand=r["marca"], ingredients=csv_panel(r["ingredienti"]),
                        allergens=r["allergeni"], description=r["descrizione"],
                        vegan_statement=("Adatto ai vegani" if "Vegano" in
                                         [x.strip() for x in r.get("dichiarazione", "").split(",")] else None),
@@ -121,8 +139,8 @@ def cards(db, key):
     for url, payload, date, code in db.execute(sql + " ORDER BY url"):
         r = json.loads(payload)
         if tig:
-            fields = (r.get("metaData") or {}).get("product_description") or {}
-            tables, ingredients, allergens, instructions = tigros(r)
+            fields = tigros_fields(r)
+            tables, ingredients, allergens, instructions = tigros_label(fields)
             weight = fields.get("description_3_tigros")
             item = dict(external_id=str(r["productId"]), barcode=r.get("barcode"), name=r.get("name"),
                         sales_name=clean(fields.get("sale_description")), brand=r.get("shortDescr"),

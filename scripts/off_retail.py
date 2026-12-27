@@ -44,11 +44,58 @@ def nutrition(tables):
         return unit, values
 
 
+def tigros_fields(row):
+    """Select one ingredient panel and its related fields from the same retailer card."""
+    meta = row.get("metaData") or {}
+    primary = meta.get("product_description") or {}
+    if clean(primary.get("ingredients")):
+        return primary
+
+    # The two local formulations sometimes disagree. The override is a complete
+    # label, not a set of amendments to the alternate ingredient list.
+    for local in (meta.get("product_description_forced") or {}, primary):
+        if clean(local.get("ingredienti_tigros")):
+            fields = dict(primary)
+            fields["ingredients"] = local["ingredienti_tigros"]
+            for key, source in (("nutritional_values", "informazioni_nutrizionali_tigros"),
+                                ("storage", "conservazione_tigros"),
+                                ("sale_description", "caratteristiche_tigros"),
+                                ("allergens", "allergeni_tigros")):
+                value = local.get(key) or local.get(source)
+                if not fields.get(key) and clean(value) not in ("", "."):
+                    fields[key] = value
+            return fields
+    return primary
+
+
+def tigros_text_rows(text):
+    # Accept only the single, explicit, as-sold reference. Leave inequalities
+    # intact for the nutrition parser, which never rewrites a limit as zero.
+    header = re.match(r"valori nutrizionali medi per 100\s*(g|ml)(?: di prodotto)?[.:]\s*(?=energia\b)",
+                      text, re.I)
+    if not header or len(re.findall(r"\benergia\b", text, re.I)) != 1:
+        return []
+    if re.search(r"\b(?:porzione|dose|preparat\w*|sgocciolat\w*|cott[oaie])\b", text, re.I):
+        return []
+    labels = r"energia|grassi|di cui acidi grassi saturi|carboidrati|di cui zuccheri|fibre|proteine|sale"
+    cells = re.split(rf"(?:^|[;,]\s*)({labels})(?![a-z])\s*:?\s*",
+                     text[header.end():].rstrip("."), flags=re.I)
+    rows = list(zip(cells[1::2], cells[2::2]))
+    if len({k.lower() for k, _ in rows}) != len(rows):
+        return []
+    return [["", "100 " + header[1]]] + [[k, v] for k, v in rows]
+
+
 def tigros(row):
-    fields = (row.get("metaData") or {}).get("product_description") or {}
+    return tigros_label(tigros_fields(row))
+
+
+def tigros_label(fields):
     table = fields.get("nutritional_values") or ""
     rows = [[clean(v) for v in re.findall(r"<t[dh][^>]*>(.*?)</t[dh]>", tr, re.I | re.S)]
             for tr in re.findall(r"<tr[^>]*>(.*?)</tr>", table, re.I | re.S)]
+    if not rows and table and "<table" not in table.lower():
+        rows = tigros_text_rows(clean(table))
     panel = clean(re.sub(r"</li>", "; ", fields.get("ingredients") or "")).strip("; ")
     return [rows], panel, clean(fields.get("allergens")), clean(fields.get("storage"))
 

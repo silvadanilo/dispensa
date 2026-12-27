@@ -112,6 +112,10 @@ defmodule Dispensa.Culinary.Label do
         elem(a, 0) != elem(b, 0) or inconsistent_food?(main, sale) or
           inconsistent_food?(sale, main)
 
+      match?({:cakes, _}, b) and grain_cakes?(main, sale, panel(f["ingredients"] || "")) ->
+        # "Snack" describes the occasion when both descriptions and the panel agree.
+        String.replace(main, ~r/\bsnack\b/u, "") =~ @compound or inconsistent_food?(main, sale)
+
       b != nil ->
         main =~ @compound or inconsistent_food?(main, sale)
 
@@ -124,6 +128,19 @@ defmodule Dispensa.Culinary.Label do
   end
 
   defp conflicting?(_), do: false
+
+  defp grain_cakes?(title, sale, panel) do
+    title =~ ~r/\b(?:risette|gallette)\b/u and
+      sale =~
+        ~r/^gallette (?:di )?(?:riso|mais|farro|grano saraceno)(?: integral[ei]| senza sale)*$/u and
+      Enum.any?(["riso", "mais", "farro", "grano saraceno"], fn grain ->
+        String.contains?(sale, grain) and String.starts_with?(panel, grain)
+      end) and
+      not Regex.match?(
+        ~r/\b(?:ricopert\w*|cioccolat\w*|cacao|farcit\w*|zucchero|caramell\w*)\b/u,
+        title <> " " <> panel
+      )
+  end
 
   @foods ~w(zucchero farina avena grano riso mais orzo ceci fagioli lenticchie cacao cioccolato caffè mandorle nocciole pistacchi arachidi cocco pane pasta tofu)
   defp inconsistent_food?(n, sale) do
@@ -149,15 +166,30 @@ defmodule Dispensa.Culinary.Label do
 
     if f["ingredients_checked"] != false and issue(f) == nil and
          (t in [main, sale] or t =~ ~r/^[\s.;,]*$/u) do
-      if f["staple_type"] do
-        if t == "" and sale in ["", main], do: typed_form(f["staple_type"], main, unit)
-      else
-        form(sale, unit) || form(main, unit)
+      cond do
+        f["staple_type"] ->
+          if t == "" and sale in ["", main], do: typed_form(f["staple_type"], main, unit)
+
+        olive_label?(main, sale) ->
+          {:oil, "olio di oliva"}
+
+        true ->
+          form(sale, unit) || form(main, unit)
       end
     end
   end
 
   def denomination(_), do: nil
+
+  # The legal description is stronger than a mention of oil in a recipe or flavour.
+  defp olive_label?(title, sale) do
+    title =~ ~r/\bolio (?:extra ?vergine|evo|ev)\b/u and
+      not (title =~ @compound or
+             title =~
+               ~r/\b(?:spray|condimento|al|all|alla|aroma|semi|sugo|pesto|aceto|tonno|sottolio|in|sott)\b/u) and
+      sale =~
+        ~r/^(?:olio extra ?vergine d(?:i)? oliva(?: 100% italiano| italiano| biologico)?\.? )?olio d(?:i)? oliva di categoria superiore ottenuto direttamente dalle olive e unicamente mediante procedimenti meccanici$/u
+  end
 
   # A precise food type from a public source can complete a short name.
   # Never take an aisle or the macronutrients alone as a list of ingredients.
@@ -309,6 +341,9 @@ defmodule Dispensa.Culinary.Label do
     e = f["kcal"]
 
     cond do
+      grain_cakes?(n, clean(name(f["sales_name"] || "")), t) ->
+        Dispensa.Culinary.Staples.checked({:cakes, "gallette di cereali"}, f)
+
       (f["sales_name"] || "") =~ ~r/\b(?:snack|cornetti|prodotto) (?:di mais|estrus[oi])\b/iu and
         t =~ ~r/^(?:farina di )?mais\b/u and t =~ ~r/\bsale\b/u and e >= 300 ->
         [chips: "snack di mais"]

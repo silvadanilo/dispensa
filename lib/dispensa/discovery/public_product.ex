@@ -17,6 +17,11 @@ defmodule Dispensa.Discovery.PublicProduct do
     row |> decide() |> Map.put(:observation, Observation.from(row))
   end
 
+  @doc "Evaluate current retailer evidence without granting any independent vegan proof."
+  def assess_retail(row) do
+    row |> decide(nil, true) |> Map.put(:observation, Observation.from(row))
+  end
+
   # Only the offline adapter supplies the original OFF record. Never take
   # proof fields from a personal draft or an arbitrary normalized row.
   def assess_off(row, raw) do
@@ -38,9 +43,13 @@ defmodule Dispensa.Discovery.PublicProduct do
 
   defp decide(row), do: decide(row, nil)
 
-  defp decide(row, proof) do
+  defp decide(row, proof, retail? \\ false) do
     code = Barcode.normalize(row["barcode"])
     id = identity(row, code)
+
+    refusal =
+      if retail?, do: ArchiveRefusals.retail_reason(code, row), else: ArchiveRefusals.reason(code)
+
     name = text(row["name"])
     ingredients = text(row["ingredients"])
     category = text(row["category"])
@@ -129,9 +138,7 @@ defmodule Dispensa.Discovery.PublicProduct do
               row["receipt_confirmation"] == true or row["manual_only"] == true or
                 row["personal"] == true or
                 String.starts_with?(text(row["id"]), "my-") or row["duplicate_of"] != nil,
-            identity:
-              id == nil or source == "" or name == "" or
-                not is_nil(ArchiveRefusals.reason(code)),
+            identity: id == nil or source == "" or name == "" or not is_nil(refusal),
             destination: name =~ @not_food or category =~ @not_food,
             animal:
               row["vegan"] == false or row["verdict"] in ["review", "blocked"] or
@@ -195,6 +202,10 @@ defmodule Dispensa.Discovery.PublicProduct do
   defp text(v) when is_binary(v), do: String.trim(v)
   defp text(_), do: ""
 
+  # Retailer allergen tables sometimes put the status after the allergen.
+  # Match the entire cell, never a trailing absence after a different allergen.
+  @absent_cell ~r/^\s*(latte|uova|pesce|crostacei|molluschi|lattosio)(?: e prodotti a base di \1)?(?: \(incluso lattosio\))?\s*:?\s*assent[ei]\.?\s*$/iu
+
   def animal_allergen?(text) do
     text
     |> String.replace(
@@ -207,7 +218,7 @@ defmodule Dispensa.Discovery.PublicProduct do
         ~r/^\s*(?:potrebbe|può|puo|possono|non contiene|senza|tracce di)\b/iu,
         clause
       ) and
-        ArchiveRecovery.animal?(clause)
+        not (clause =~ @absent_cell) and ArchiveRecovery.animal?(clause)
     end)
   end
 

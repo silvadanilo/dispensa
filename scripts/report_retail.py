@@ -41,7 +41,8 @@ def report(snapshot, preview, dest):
                 raise ValueError("L'anteprima non corrisponde alle righe del dataset")
             dish = result.get("dish") or {}
             ids = result["catalog_ids"]
-            cells = [item["store"], item["external_id"], item.get("barcode"), item["name"],
+            barcode = result.get("barcode", item.get("barcode"))
+            cells = [item["store"], item["external_id"], barcode, item["name"],
                      item.get("brand"), item.get("sales_name"), result["identity"], " | ".join(ids),
                      result["status"], ", ".join(result["reasons"]), result.get("nutrition") or "letta",
                      item.get("unit"), "sì" if item.get("unit_inferred") else "no",
@@ -52,7 +53,7 @@ def report(snapshot, preview, dest):
             writers["esiti"].writerow(row)
             if result["status"] in ("untested", "passed"):
                 writers["candidati"].writerow(row)
-            if len(ids) == 1 and item["store"] not in result["existing_stores"] and item["source"]:
+            if barcode and len(ids) == 1 and item["store"] not in result["existing_stores"] and item["source"]:
                 pair = ids[0], item["store"]
                 if pair not in seen:
                     writers["associazioni"].writerow(row)

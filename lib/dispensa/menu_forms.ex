@@ -1374,7 +1374,7 @@ defmodule Dispensa.MenuForms do
         if n =~ ~r/cacao|ciocc|choco|caff/ do
           [choc_drink: "bevanda aromatizzata"]
         else
-          [drink: plant(n <> " " <> t)]
+          [drink: plant(n, t)]
         end
 
       k == "fruit" or "en:juices-and-nectars" in tags or
@@ -1392,11 +1392,26 @@ defmodule Dispensa.MenuForms do
         [beverage: "bibita"]
 
       e < 95 and t =~ ~r/^(acqua|water|eau|wasser).{0,30}(?:soia|soja|avena|mandorle|riso)/ ->
-        [drink: plant(n <> " " <> t)]
+        [drink: plant(n, t)]
 
       true ->
         []
     end
+  end
+
+  # Prefer the stated base if the ingredients agree. A substring of the
+  # brand or a secondary starch need not identify the drink.
+  defp plant(name, panel) do
+    Enum.find_value(
+      [
+        {"soia", ~r/\b(?:soia|soja|soya|soy)\b/u},
+        {"avena", ~r/\b(?:avena|oat|hafer)\b/u},
+        {"riso", ~r/\b(?:riso|rice)\b/u},
+        {"mandorla", ~r/\b(?:mandorl[ae]|almonds?|mandel)\b/u},
+        {"cocco", ~r/\b(?:cocco|coconut)\b/u}
+      ],
+      fn {base, pattern} -> if name =~ pattern and panel =~ pattern, do: base end
+    ) || plant(name <> " " <> panel)
   end
 
   defp plant(text) do

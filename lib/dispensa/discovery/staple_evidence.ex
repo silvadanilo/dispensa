@@ -74,11 +74,49 @@ defmodule Dispensa.Discovery.StapleEvidence do
       )
   end
 
+  # A short produce panel can describe the whole product even when it
+  # includes a variety, processing method or a repetition of the brand.
+  @produce ~r/^(?<crop>banane|bananito|castagne|avocado|cachi|pompelmi|kumquat|melone|dragon fruit|pinoli|indivia|pak choi|cipollotti|zenzero|iceberg|carotine|friarielli|songino)(?: cotte| sbucciate| e pelate| pelate| morbide| snack| rossi| gialletto| di cedro siberiano| belga| baby)*$/iu
+  defp crop(text) do
+    text
+    |> String.downcase()
+    |> String.replace(~r/\bginger\b/u, "zenzero")
+    |> String.replace(~r/\bkumqat\b/u, "kumquat")
+    |> String.replace(~r/\bpack choi\b/u, "pak choi")
+    |> String.replace(~r/\bfriarelli\b/u, "friarielli")
+    |> String.replace(~r/\bcastagna\b/u, "castagne")
+    |> String.replace(~r/\bbaby iceberg\b/u, "iceberg")
+  end
+
+  defp same_crop?(title, panel, brand) do
+    text = crop(panel) |> String.replace(~r/,\s+/u, " ")
+    brand = crop(brand || "")
+    core = if brand == "", do: text, else: String.replace_suffix(text, " " <> brand, "")
+
+    case Regex.named_captures(@produce, core) do
+      %{"crop" => crop} ->
+        String.contains?(crop(title), crop)
+
+      _ ->
+        # A brand in the listing can differ from the producer field.
+        case Regex.run(~r/^banane (\p{L}+)$/u, text) do
+          [_, producer] -> String.starts_with?(crop(title), producer <> ", banane ")
+          _ -> false
+        end
+    end
+  end
+
   def evidence(row) do
     title = String.trim(row["name"])
     sale = String.trim(row["sales_name"] || "")
     leaf = (row["category"] || "") |> String.split("/") |> List.last() |> String.trim()
-    panel = (row["ingredients"] || "") |> ArchiveRecovery.without_traces() |> String.trim()
+
+    panel =
+      (row["ingredients"] || "")
+      |> ArchiveRecovery.without_traces()
+      |> String.trim()
+      |> String.trim_trailing(".")
+
     name = title <> " " <> sale
 
     cond do
@@ -99,10 +137,35 @@ defmodule Dispensa.Discovery.StapleEvidence do
         panel == "" and not (name =~ ~r/\b(?:chai|latte|miele|crema|caramello|cioccolato)\b/iu) ->
         :simple
 
-      name =~ @compound or leaf =~ @compound or
+      # Retail headlines can continue with suggested uses after a complete
+      # spice name. Do not read those uses as the food itself.
+      panel == "" and sale == "" and not (leaf =~ @compound) and
+          title =~
+            ~r/^(?:[\p{L} '’.-]+, )?(?:cannella macinata|semi di finocchio|pepe nero|noce moscata|paprika dolce|origano|curcuma), (?:spezia\b|ideale per\b)/iu ->
+        :simple
+
+      (name =~ @compound and
+         not (panel =~ ~r/^castagne snack$/iu and title =~ ~r/\bcastagne snack\b/iu)) or
+        leaf =~ @compound or
           (row["category"] || "") =~
             ~r/\b(?:gelati|past[ae] ripien[ae]|cioccolato|caramelle)\b/iu ->
         nil
+
+      title =~ ~r/\bchiodi di garofano\b/iu and
+          panel =~
+            ~r/^chiodi di garofano(?: interi| essiccati| bio)*(?:; eugenia caryophyllus(?: bio)?)?$/iu ->
+        :panel
+
+      panel != "" and same_crop?(title, panel, row["brand"]) ->
+        :panel
+
+      panel =~ ~r/^composizione bianco\s*\/\s*verde$/iu and
+          title =~ ~r/^rosette di cavolfiore e broccolo\b/iu ->
+        :simple
+
+      panel =~ ~r/^olio extra ?vergine di oliva(?: \p{L}+)? (?:igp|dop)(?: \p{L}+)?$/iu and
+          title =~ ~r/\bolio extra ?vergine di oliva\b/iu ->
+        :panel
 
       panel in ["", "Vedere etichetta"] ->
         if simple?(title, sale, leaf, row["brand"]), do: :simple
@@ -136,11 +199,27 @@ defmodule Dispensa.Discovery.StapleEvidence do
     plain =
       title
       |> String.downcase()
+      |> String.replace_prefix(String.downcase(brand || "") <> ", ", "")
+      |> String.replace_prefix(String.downcase(brand || "") <> " - ", "")
       |> String.replace_prefix(String.downcase(brand || "") <> " ", "")
       |> String.replace(~r/\s+\d+(?:[.,]\d+)?\s*(?:kg|g|ml|l)$/u, "")
       |> String.replace(~r/ confezionati[l1] kg$/u, "")
 
-    tomato?(plain, leaf) or whole_food?(sale) or whole_food?(plain) or
+    plain =
+      plain
+      |> String.replace(~r/^,\s*/u, "")
+      |> String.replace(
+        ~r/,?\s+\d+(?:[.,]\d+)?\s*(?:kg\.?|gr?\.?|grammi|ml|l)(?:,\s*cat\.? [i1]+)?$/u,
+        ""
+      )
+      |> String.trim_trailing(",")
+      |> String.replace(~r/^(sesamo|girasole|lino|papavero|chia|finocchio) semi$/u, "semi di \\1")
+
+    tomato?(plain, leaf) or
+      plain =~
+        ~r/^(?:olio di semi di arachide|olio di cocco vergine|noci in guscio al naturale)(?: bio)?$/u or
+      plain =~ ~r/^(?:linea \p{L}+, )?cumino macinato, confezione da \d+/u or
+      whole_food?(sale) or whole_food?(plain) or
       sale =~ ~r/^sale alimentare(?: estratto [^,]+)?(?:, non trattato)?$/iu or
       sale =~
         ~r/^patat[ae] (?:ross[ae] )?(?:da consumo |a )?pasta (?:e buccia )?(?:gialla|bianca|soda)(?: da consumare con la buccia)?$/iu or

@@ -252,6 +252,16 @@ defmodule Dispensa.Barcode do
   # of the powder. The ingredient panel must identify coffee alone.
   def blocked_name?(%{"archive" => true, "name" => name, "ingredients" => panel} = f)
       when is_binary(name) and is_binary(panel) do
+    # Only strip the exact declared brand from a title. Neither a second
+    # occurrence of "lamb" nor an ingredient can be hidden by this rule.
+    f =
+      if is_binary(f["brand"]) and f["brand"] =~ ~r/^Lamb Weston$/iu and
+           panel =~ ~r/^patate\b/iu do
+        Map.put(f, "name", String.replace(name, ~r/^Lamb Weston\s+/iu, ""))
+      else
+        f
+      end
+
     if name =~ ~r/^caff[eè] solubile per latte$/iu and
          panel =~ ~r/^(?:100\s*%\s*)?caff[eè] solubile[. ]*(?:senza glutine[. ]*)?$/iu do
       false
@@ -402,6 +412,7 @@ defmodule Dispensa.Barcode do
     ingredients
     |> text()
     |> String.downcase()
+    |> Dispensa.Discovery.ArchiveRecovery.without_footnotes()
     |> String.replace(~r/[_*]+/, " ")
     |> String.replace(~r/[^\S\n]+/u, " ")
     |> String.replace(

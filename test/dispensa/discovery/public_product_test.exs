@@ -101,6 +101,67 @@ defmodule Dispensa.Discovery.PublicProductTest do
            )
   end
 
+  test "a snack title agrees with a rice cake denomination when the grain is confirmed" do
+    row =
+      sample(%{
+        "name" => "Orto Luna Selezione Risette Snack 100% Riso Bio 130 g",
+        "sales_name" => "Gallette di riso",
+        "ingredients" =>
+          "Riso* 60%, riso integrale* 39%, sale, *Ingredienti da agricoltura biologica. Può contenere latte.",
+        "pack" => 130,
+        "kcal" => 381,
+        "protein" => 7.8,
+        "carbs" => 83,
+        "fat" => 1.6
+      })
+
+    assert %{stage: :classified, food: %{"roles" => [["cakes", _]]}} = PublicProduct.assess(row)
+
+    for change <- [
+          %{"ingredients" => ""},
+          %{"ingredients" => "Mais, sale"},
+          %{"ingredients" => "Riso, latte, sale"},
+          %{"name" => "Gallette snack ricoperte di cioccolato"}
+        ] do
+      refute PublicProduct.assess(Map.merge(row, change)).stage == :classified
+    end
+  end
+
+  test "legal olive oil descriptions can identify a shop listing with no barcode" do
+    row =
+      sample(%{
+        "dataset" => "mercato",
+        "external_id" => "olivo-1",
+        "barcode" => nil,
+        "name" => "Orto Luna Valleverde Olio Extra Vergine di Oliva 100% Italiano 1 L",
+        "sales_name" =>
+          "Olio extra vergine di oliva. Olio di oliva di categoria superiore ottenuto direttamente dalle olive e unicamente mediante procedimenti meccanici",
+        "ingredients" => "",
+        "unit" => "ml",
+        "pack" => 1000,
+        "kcal" => 824,
+        "protein" => 0,
+        "carbs" => 0,
+        "fat" => 91.6
+      })
+
+    assert %{stage: :classified, food: food} = PublicProduct.assess(row)
+    assert "public-ref-" <> _ = food["id"]
+    assert food["roles"] == [["oil", "olio di oliva"]]
+    assert food["evidence"] == "single"
+    assert food["pack"] == 1000 and food["barcode"] == nil
+    assert food["sales_name"] == row["sales_name"] and food["ingredients"] == ""
+
+    for change <- [
+          %{"name" => "Condimento con olio extra vergine"},
+          %{"name" => "Olio di semi"},
+          %{"ingredients" => "Latte"},
+          %{"sales_name" => row["sales_name"] <> " con aroma di limone"}
+        ] do
+      refute PublicProduct.assess(Map.merge(row, change)).stage == :classified
+    end
+  end
+
   test "rice wafers are food and coffee pods are not rice wafers" do
     base =
       sample(%{

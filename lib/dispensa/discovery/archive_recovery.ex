@@ -592,6 +592,10 @@ defmodule Dispensa.Discovery.ArchiveRecovery do
   @junk ~r/^\W*(?:gluten\w*|glutine|soia|soja|gluten[\s-]free|senza glutine|potassio|e\d{3})\W*$|\b(?:valori nutrizionali|velori nut\w*|nutritional values|dichiarazione nutrizionale|informazioni nutrizionali)\b/iu
   @claim ~r/\b(?:vegan\w*|100\s*%\s*(?:vegetale|vegan\w*|plant\w*|veg)|végétalien\w*|pflanzlich\w*)\b/iu
 
+  # Attached footnote digits break word boundaries on both plant and animal
+  # ingredients, e.g. cocoa butter¹ and milk². Keep the source panel unchanged.
+  def without_footnotes(text), do: String.replace(text, ~r/[⁰¹²³⁴⁵⁶⁷⁸⁹]+/u, " ")
+
   @doc "Text used to look for animal ingredients: no traces, absences or homonyms."
   def core(text) when is_binary(text) do
     # Keep line breaks until the trace clauses have been removed: an
@@ -599,6 +603,7 @@ defmodule Dispensa.Discovery.ArchiveRecovery do
     text
     |> String.split(~r/\r\n|\r|\n/u)
     |> Enum.map_join("\n", &tidy/1)
+    |> without_footnotes()
     |> without_traces()
     |> String.replace(~r/[_*]/u, " ")
     # A qualifier on a flour or cereal ends at the ingredient separator.
@@ -607,7 +612,19 @@ defmodule Dispensa.Discovery.ArchiveRecovery do
       ~r/\b(farin[ae]|amido|fecola|avena|riso|mais|frumento|grano|fiocchi|cereali|pangrattato|pasta|lievito|biscotti|cioccolato)\s+senza\s+(glutine|lattosio|latte|uova)\s*,/iu,
       fn qualifier -> String.replace_suffix(qualifier, ",", ";") end
     )
+    # Some transcriptions split the final absence statement at a full stop or
+    # spell "derivati" as "derivanti". Consume only the specified words.
+    |> String.replace(
+      ~r/\bsenza latte(?:\s*(?:,|e)\s*derivanti del latte(?: e glutine)?|\.\s+derivati del latte e glutine(?=\.\s+naturalmente senza lattosio\b))\b/iu,
+      " "
+    )
     |> String.replace(@absent, " ")
+    # Named cultures are not yogurt as an ingredient. Keep the strains and
+    # any dairy carrier in the panel for the ordinary animal checks.
+    |> String.replace(
+      ~r/\bfermenti vivi dello yogurt(?=\s*\((?:streptococcus|lactobacillus)\b)/iu,
+      "fermenti vivi"
+    )
     |> String.replace(@homonyms, " vegetale ")
   end
 

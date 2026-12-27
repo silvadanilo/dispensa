@@ -11,24 +11,43 @@ defmodule Dispensa.Discovery.Retail do
 
   # Internal codes remain scoped to the issuing retailer. Never manufacture a GTIN.
   def normalize(row) do
-    code = String.trim(row["barcode"] || "")
+    # Salt is a separate component. Count only reported masses. Some labels
+    # include fibre in carbohydrate, so it cannot safely be added here.
+    declared = for k <- ~w(protein carbs fat salt), is_number(row[k]), do: row[k]
 
-    if code in ["", "0"] or (row["dataset"] == "esselunga" and code =~ ~r/^0\d{10}$/) do
-      Map.merge(row, %{"barcode" => nil, "source_code" => code})
-    else
-      Map.put(row, "barcode", code)
+    row =
+      if row["unit"] == "g" and is_nil(row["nutrition_issue"]) and Enum.sum(declared) > 105.05,
+        do: Map.put(row, "nutrition_issue", "ambiguous"),
+        else: row
+
+    code =
+      case row["barcode"] do
+        n when is_integer(n) -> Integer.to_string(n)
+        s when is_binary(s) -> String.trim(s)
+        _ -> ""
+      end
+
+    case Barcode.normalize(code) do
+      nil -> row |> Map.put("barcode", nil) |> Map.put_new("source_code", code)
+      gtin -> Map.put(row, "barcode", gtin)
     end
   end
 
   @claim ~r/\b(?:vegan(?:ok|[oaie])?|100\s*%\s*vegetal[ei]|plant[ -]based)\b/iu
-  @flavour ~r/\b(?:gusto (?:di )?(?:prosciutto(?: cotto| crudo)?|bresaola|pollo|manzo|bacon)|alternative alla carne|cheddar flavou?r(?:ed)?)\b/iu
+  @flavour ~r/\b(?:gusto (?:di )?(?:prosciutto(?: cotto| crudo)?|bresaola|pollo|manzo|bacon)|alternativ[ae] (?:vegetal[ei] )?(?:alla carne|ai salumi)|senza latticini|cheddar flavou?r(?:ed)?)\b/iu
   defp plant_style?(row, name, panel) do
-    alternative = ~r/\b(?:salsicce vegetali|alternativa vegetale allo yogurt)\b/iu
+    alternative = ~r/\b(?:salsicce vegetali|alternativa vegetale (?:allo yogurt|alla carne))\b/iu
 
     plant_base =
       name =~ ~r/\b(?:végétal|preparazione alimentare vegetale|a base di glutine di frumento)\b/iu
 
-    if (((name =~ @claim or plant_base) and name =~ @flavour) or name =~ alternative) and
+    dairy_style =
+      name =~ ~r/\b(?:specialità|alternativa|preparazione) vegetale\b/iu and
+        name =~ ~r/\bmascarpone\b/iu and
+        panel =~ ~r/^bevanda (?:alla |di )(?:mandorla|soia|avena)\b/iu
+
+    if (((name =~ @claim or plant_base) and name =~ @flavour) or name =~ alternative or
+          dairy_style) and
          (panel =~ @plant or
             panel =~ ~r/\b(?:glutine di frumento|proteine di (?:soia|pisello)|semi di soia)\b/iu) and
          not (name =~ ~r/\b(?:non|not|no) vegan/iu) and not ArchiveRecovery.animal?(panel) do
@@ -39,9 +58,14 @@ defmodule Dispensa.Discovery.Retail do
               {k,
                (row[k] || "")
                |> String.replace(@flavour, "vegetale")
-               |> String.replace(alternative, "vegetale")}
+               |> String.replace(alternative, "vegetale")
+               |> then(fn text ->
+                 if dairy_style,
+                   do: String.replace(text, ~r/\bmascarpone\b/iu, "vegetale"),
+                   else: text
+               end)}
 
-      reasons = PublicProduct.assess(clean).reasons
+      reasons = PublicProduct.assess_retail(clean).reasons
 
       not Enum.any?(reasons, &(&1 in [:animal, :identity, :protected, :destination, :alcohol])) and
         not (clean["name"] <> " " <> clean["sales_name"] =~ @unsafe)
@@ -64,7 +88,7 @@ defmodule Dispensa.Discovery.Retail do
 
   defp retail_staple?(row, name, panel) do
     empty =
-      String.trim(ArchiveRecovery.without_traces(panel)) == "" or
+      String.trim(ArchiveRecovery.without_traces(panel)) in ["", "Vedere etichetta"] or
         panel =~ ~r/^Stili di vita; (?:Kosher|Adatto ai vegani)/iu
 
     sale = row["sales_name"] || ""
@@ -95,9 +119,41 @@ defmodule Dispensa.Discovery.Retail do
       row["dataset"] not in ~w(carrefour tigros esselunga eurospin fresh) ->
         false
 
+      empty and
+        sale =~
+          ~r/^olio extra ?vergine di oliva\.? olio d['’]oliva di categoria superiore ottenuto direttamente dalle olive e unicamente mediante procedimenti meccanici\b/iu and
+        title =~ ~r/\bolio extra ?vergine di oliva\b/iu and
+          not (String.replace(title, ~r/\bolio dolce\b/iu, "olio") =~ @composite) ->
+        true
+
       name =~
           ~r/\b(?:integratore|crema di caffè|cappuccino|macchiato|latte|cioccolat\w*|ginseng|bevanda|aromatizzat\w*|caramello|solubile|detersivo|alimento a fini medici|iposodico)\b/iu ->
         false
+
+      empty and sale =~ ~r/^macinato per moka$/iu and
+          (row["category"] || "") =~ ~r/caff[eè]'? macinato$/iu ->
+        true
+
+      empty and sale =~ ~r/^riso varietà \(vedi lettera riportata dopo il lotto\)/iu and
+        (row["category"] || "") =~ ~r/(?:^|\/ )riso$/iu and
+          title =~ ~r/^(?:riso|risotti) \p{L}+$/iu ->
+        true
+
+      empty and title =~ ~r/^sushi rice$/iu and sale =~ ~r/\briso originario\b/iu ->
+        true
+
+      empty and title =~ ~r/^pizzoccheri(?: di \p{L}+)?$/iu and
+          (row["category"] || "") =~ ~r/\bpasta\s*\/\s*pasta (?:speciale|secca)$/iu ->
+        true
+
+      empty and title =~ ~r/^(?:mix|tris) (?:vapore|grigliat[ao])$/iu and
+          (row["category"] || "") =~
+            ~r/\bverdura\s*\/\s*verdure cotte e pronte da cuocere\s*\/\s*precotti$/iu ->
+        true
+
+      empty and title =~ ~r/^lievito madre(?: panificazione)?$/iu and
+          (row["category"] || "") =~ ~r/lievito e vanillina$/iu ->
+        true
 
       empty and
           (title =~
@@ -215,6 +271,186 @@ defmodule Dispensa.Discovery.Retail do
     end
   end
 
+  # Alternatives are often shelved with the foods they replace. Require the
+  # actual composition as well as the plant description, never the aisle alone.
+  defp excluded_aisle?(category, name, panel) do
+    category =~ @nonfood and
+      not (category =~ ~r/^(?:formaggi e salumi|carne|pesce)\b/iu and
+             name =~
+               ~r/\b(?:specialità|preparazione(?: alimentare)?|alternativa|prodotto) vegetal[ei]\b/iu and
+             ArchiveRecovery.without_traces(panel) =~
+               ~r/\b(?:soia|mandorl[ae]|anacardi|avena|pisell[oi]|cocco|seitan|tofu)\b/iu)
+  end
+
+  # A complete retailer panel may contain words outside the generic vocabulary.
+  # Require two independent signals: the culinary engine's classification
+  # (including all its barriers) and a matching product denomination.
+  @forms %{
+    cakes: ~r/\bgallette\b/iu,
+    crackers: ~r/\b(?:crackers?|grissini|taralli|crostini|schiacciatine|lingue di pane)\b/iu,
+    cookies: ~r/\b(?:biscott[oi]|frollini|cookies|biscuit[si]?)\b/iu,
+    bread:
+      ~r/\b(?:pane|pan bauletto|panini|panino|pagnotta|pagnotte|tramezzini|pan carré|pancarr[eè])\b/iu,
+    rusks: ~r/\bfette (?:tostate|biscottate)\b/iu,
+    wrap: ~r/\b(?:piadin[ae]|wraps?|tortillas?)\b/iu,
+    cereal: ~r/\b(?:m[uü]esli|müsli|granola|corn flakes|cereali da colazione)\b/iu,
+    bar: ~r/\b(?:barrett[ae]|bars?)\b/iu,
+    ketchup: ~r/\bketchup\b/iu,
+    mustard: ~r/^(?:senape|mostarda di senape)\b/iu,
+    dip: ~r/\b(?:guacamole|barbecue|bbq|maionese|salsa messicana)\b/iu,
+    hummus: ~r/\bhummus\b/iu,
+    jam: ~r/\b(?:confettura|marmellata)\b/iu,
+    drink:
+      ~r/\b(?:bevanda|drink|latte) (?:vegetale|a base di|di|all['’]|alla)|\b(?:soia|avena|mandorla|riso|cocco) drink\b/iu,
+    beverage:
+      ~r/\b(?:bibita|cola|limonata|aranciata|gassosa|t[eè] (?:al|alla)|bevanda (?:analcolica|gassata))\b/iu,
+    fruit_juice: ~r/\b(?:succo|spremuta|nettare|frullato|estratto di frutta)\b/iu,
+    yogurt: ~r/\b(?:yogurt|specialità fermentata|preparazione fermentata|yosoi)\b/iu,
+    ice_cream: ~r/\b(?:gelato|sorbetto|ghiacciolo)\b/iu,
+    plant_dessert: ~r/\b(?:mousse|budino|dessert)\b/iu,
+    sweet_spread: ~r/\bcrema (?:spalmabile|di nocciole|di mandorle|di pistacchi|gianduia)\b/iu,
+    chocolate:
+      ~r/\b(?:cioccolato (?:extra ?)?fondente|tavoletta (?:di cioccolato|fondente)|praline|gocce di cioccolato)\b/iu,
+    chips: ~r/\b(?:chips|patatine|snack (?:di|a base di))\b/iu,
+    candy: ~r/\b(?:caramell[ae]|gel[eé]e)\b/iu,
+    olives: ~r/\bolive\b/iu,
+    oil: ~r/\bolio (?:extra ?vergine|di (?:semi|oliva)|d['’]oliva|evo)\b/iu,
+    vinegar: ~r/\baceto\b/iu,
+    sauce: ~r/\b(?:polpa|passata|pomodori pelati|datterini|pomodorini)\b/iu,
+    ready_sauce: ~r/\b(?:sugo|rag[uù]|salsa pronta)\b/iu,
+    stock_cube: ~r/\b(?:dado|dadi|brodo granulare|granulare vegetale)\b/iu,
+    gnocchi: ~r/\b(?:gnocchi|gnocchetti|chicche)\b/iu,
+    pasta:
+      ~r/\b(?:spaghetti|penne|fusilli|rigatoni|paccheri|linguine|farfalle|pasta di semola)\b/iu,
+    fresh_pasta: ~r/\b(?:trofie|strozzapreti|orecchiette|cavatelli|pasta fresca)\b/iu,
+    ready_soup: ~r/\b(?:vellutata|zuppa|minestrone|passato di verdure)\b/iu,
+    salad:
+      ~r/\b(?:insalat[ae]|misticanza|rucola|lattuga|songino|lattughino|radicchio|valeriana)\b/iu,
+    dried_fruit: ~r/\b(?:datteri|prugne secche|albicocche secche|uvetta|frutta essiccata)\b/iu,
+    seeds: ~r/\bsemi (?:di|misti)\b/iu,
+    trail_mix: ~r/\b(?:mix|misto|miscela) (?:di )?frutta secca\b/iu,
+    nuts:
+      ~r/\b(?:mandorle|nocciole|arachidi|pistacchi|anacardi|noci) (?:tostat[ei]|sgusciat[ei]|pelat[ei])\b/iu
+  }
+
+  @not_ready ~r/\b(?:preparato|preparazione in polvere|miscela per|kit|da preparare|da diluire|in polvere|liofilizzat\w*|sostitutiv[oi]|sostituto di un pasto|parzialmente cott\w*|infanzia|svezzamento|mesi|spray|frittura|friggere|integratore|insaporitore)\b/iu
+
+  def classify(row, %{stage: :review, reasons: [:ingredients]} = decision) do
+    panel = ArchiveRecovery.without_traces(row["ingredients"] || "")
+    label = (row["name"] || "") <> " " <> (row["sales_name"] || "")
+
+    if is_binary(row["sales_name"] || "") and is_binary(row["allergens"] || "") and
+         decision.food["evidence"] != "single" and
+         not (label =~ @not_ready) and panel =~ @plant and
+         not (panel =~ ~r/\b(?:cointreau|whisk[e]?y|liquore|vodka|brandy|rum)\b/iu) and
+         is_nil(row["panel_source"]) and evidence(row, decision) == :panel and
+         plausible_table?(row) do
+      trial =
+        decision.food
+        |> Map.merge(%{"archive" => true, "public_label" => true})
+        |> Dispensa.MenuForms.decision()
+
+      case trial do
+        %{stage: :classified, attempted: [role | _]} ->
+          if supported?(role, label, row), do: trial, else: decision
+
+        _ ->
+          decision
+      end
+    else
+      decision
+    end
+  end
+
+  def classify(_, decision), do: decision
+
+  # Reject inconsistent panels for this second pass. The masses of the
+  # declared, disjoint components cannot exceed the reference weight.
+  defp plausible_table?(row) do
+    grams = for field <- ~w(protein carbs fat fiber salt), is_number(row[field]), do: row[field]
+    energy = 4 * (row["protein"] + row["carbs"]) + 9 * row["fat"]
+
+    (row["unit"] != "g" or Enum.sum(grams) <= 104) and
+      (energy - row["kcal"] <= max(20, row["kcal"] * 0.15) or
+         Dispensa.MenuForms.polyol_candy?(row))
+  end
+
+  defp supported?(role, label, row) do
+    unsupported =
+      case role do
+        :chips ->
+          row["storage"] == "frozen" or
+            label =~ ~r/air[- ]?fr|surgel|da forno|da cuocere|chewy|caramell/iu or
+            row["ingredients"] =~ ~r/^(?:sciroppo|zucchero)/iu
+
+        :bread ->
+          row["storage"] == "frozen" or label =~ ~r/da cuocere|da infornare/iu
+
+        :cookies ->
+          label =~ ~r/porridge|fette biscottate|gusto cookies/iu
+
+        :ice_cream ->
+          row["storage"] == "fridge" or label =~ ~r/sorbetto fresco/iu
+
+        :nuts ->
+          label =~ ~r/ricopert|aromatizzat/iu or row["ingredients"] =~ ~r/in guscio/iu
+
+        :plant_dessert ->
+          label =~ ~r/mousse (?:di )?(?:mela|frutta)/iu
+
+        :wrap ->
+          label =~ ~r/spicchi/iu
+
+        :ready_soup ->
+          row["storage"] == "frozen" or label =~ ~r/istantane|passata|datterin|secch|disidratat/iu
+
+        :gnocchi ->
+          not Regex.match?(~r/\bpatat[ae]\b/iu, row["ingredients"])
+
+        :olives ->
+          label =~ ~r/\b(?:pat[eé]|crema|salsa|sugo|pane|taralli|cracker|olio di olive)\b/iu
+
+        :seeds ->
+          label =~ ~r/filoncin|pane|crack|grissin|fette|barrett|crema|olio|biscott|lingue/iu or
+            row["ingredients"] =~ ~r/^farina/iu
+
+        :drink ->
+          label =~ ~r/fermentat|yogurt|dessert|budino|gelato/iu
+
+        :bar ->
+          label =~ ~r/cioccolato in barretta/iu
+
+        :fruit_juice ->
+          label =~ ~r/sciroppo|gelato|caramell|biscott|confettura/iu
+
+        :jam ->
+          label =~ ~r/cipoll|peperonc|biscott|crostat|tort[ae]/iu
+
+        :chocolate ->
+          label =~
+            ~r/biscott|cereal|muesli|barrett|frutta secca|granola|cracker|crema|gelato|ciald|croccantin|dessert|cointreau|filetti/iu
+
+        :stock_cube ->
+          label =~ ~r/pronto|liquido/iu
+
+        _ ->
+          false
+      end
+
+    not unsupported and (role == :ready_soup or not (label =~ ~r/\bprecott\w*/iu)) and
+      is_struct(@forms[role], Regex) and label =~ @forms[role]
+  end
+
+  # A retailer sometimes repeats the title in the ingredient field.
+  # For a composite this provides no information about its composition.
+  defp repeated_title?(name, panel) do
+    text = panel |> String.trim() |> String.trim_trailing(".") |> String.downcase()
+
+    text =~
+      ~r/^(?:maionese|salsa|pesto|burger|lasagne|piadina|zuppa|vellutata|croissant|gelato|torta)\b/u and
+      not (text =~ ~r/[,;:%\d]/u) and String.contains?(String.downcase(name), text)
+  end
+
   def evidence(row, d) do
     name = (row["name"] || "") <> " " <> (row["sales_name"] || "")
     category = row["category"] || ""
@@ -231,7 +467,7 @@ defmodule Dispensa.Discovery.Retail do
         :identity
 
       (not style and (String.trim(row["name"]) =~ @unsafe or String.trim(name) =~ @unsafe)) or
-        category =~ @nonfood or
+        excluded_aisle?(category, name, panel) or
           :destination in d.reasons ->
         :destination
 
@@ -259,6 +495,10 @@ defmodule Dispensa.Discovery.Retail do
       row["ingredients_checked"] == false or Screen.incomplete_ingredients?(panel) ->
         :incomplete
 
+      repeated_title?(name, panel) and not (name =~ @claim) and
+          row["vegan_statement"] != "Adatto ai vegani" ->
+        :unknown
+
       not retailer_panel?(row) and not (name =~ @claim) and
           ambiguous_staple?(name, []) ->
         :unknown
@@ -267,6 +507,11 @@ defmodule Dispensa.Discovery.Retail do
         name =~ ~r/\b(espresso|arabica|macinato|coffee beans|miscela|cialde|capsule)\b/iu and
           not (name =~ ~r/cappuccino|latte|caramello|cioccolat|macchiato|ginseng|bevanda/iu) ->
         :simple
+
+      name =~ ~r/\bsale iodato\b/iu and
+          panel =~
+            ~r/^potassio cloruro; sodio cloruro; magnesio solfato; magnesio carbonato; iodato di potassio\b/iu ->
+        :panel
 
       panel =~ ~r/^(?:fung[h]?i porcini \(boletus edulis e relativo gruppo\)|spinacino)$/iu ->
         :panel

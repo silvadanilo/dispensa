@@ -328,6 +328,15 @@ defmodule Dispensa.DiscoverTest do
           id != "olio" and not Dispensa.Bands.info(c.foods[id]).perishable
         end)
 
+      # Compare the same replacement twice. Another slot could free a
+      # different quantity of the selected food from the existing menu.
+      target = Kitchen.key({Date.day_of_week(use.date) - 1, use.slot})
+
+      body =
+        for key <- ~w(4-dinner 5-lunch 5-dinner 6-lunch 6-dinner), key != target, reduce: body do
+          body -> put_in(body, ["weeks", @week, "meals", key, "pin"], true)
+        end
+
       # Past meals no longer reserve stock. Counting them here could fund
       # both dishes even in the one-serving scenario below.
       planned = Kitchen.reserved(body, c.recipes, @today, [])
@@ -343,11 +352,13 @@ defmodule Dispensa.DiscoverTest do
              Dispensa.Bands.info(food).role != role) or id in ids
         end)
         |> Map.new(fn
-          {id, %{"store" => "Base"} = food} -> {id, food}
-          {id, food} -> {id, Map.merge(food, %{"store" => "Lidl", "also_at" => %{}})}
+          # The selected ingredient must be stock-only even if it was a staple.
+          {id, %{"store" => "Base"} = card} when id != food -> {id, card}
+          {id, card} -> {id, Map.merge(card, %{"store" => "Lidl", "also_at" => %{}})}
         end)
 
       stores = %{"preferred" => ["Coop"], "strict" => true}
+      assert Dispensa.Stores.stock_only?(foods[food], stores)
       first = Map.put(items, food, qty)
       plenty = first |> Map.merge(items(use), fn _, a, b -> a + b end) |> Map.new(&double/1)
       # What the other meals of the week already count on stays theirs.
@@ -363,6 +374,7 @@ defmodule Dispensa.DiscoverTest do
       end
 
       both = again.(plenty)
+      assert {both.date, both.slot} == {use.date, use.slot}
       assert is_map_key(items(both), food)
       assert both.missing == []
       # Enough for one dish only: the second cannot count on it.

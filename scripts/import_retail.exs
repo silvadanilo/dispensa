@@ -27,8 +27,10 @@ defmodule ImportRetail do
     rows = input |> File.stream!() |> Enum.map(&(Jason.decode!(&1) |> Retail.normalize()))
     wanted = MapSet.new(for r <- rows, c = Barcode.normalize(r["barcode"]), do: c)
 
+    records = if parquet == "--stores-only", do: [], else: File.stream!(parquet)
+
     off =
-      for l <- File.stream!(parquet),
+      for l <- records,
           p = Jason.decode!(l),
           p["code"] in wanted,
           into: %{},
@@ -47,7 +49,7 @@ defmodule ImportRetail do
       |> Task.async_stream(
         fn rs ->
           Enum.map(rs, fn r ->
-            d = PublicProduct.assess(r)
+            d = PublicProduct.assess_retail(r)
             reason = Retail.evidence(r, d)
 
             with :unknown <- reason,
@@ -56,7 +58,7 @@ defmodule ImportRetail do
                  false <- key(code) in retailer_panels,
                  filled when is_map(filled) <-
                    Retail.corroborated_panel(r, off[code]),
-                 checked = PublicProduct.assess(filled),
+                 checked = PublicProduct.assess_retail(filled),
                  status when status in [:approved, :panel, :claim, :unknown] <-
                    Retail.evidence(filled, checked) do
               {filled, checked, if(filled["vegan_source"], do: :claim, else: :panel)}
@@ -122,12 +124,10 @@ defmodule ImportRetail do
       if length(list) != MapSet.size(MapSet.new(list, & &1["id"])),
         do: raise("Identità duplicate nel lotto #{type}")
 
-      File.write!("#{dir}/#{type}.json", [
-        "[\n",
-        Enum.map_join(list, ",\n", &Jason.encode!/1),
-        "\n]\n"
-      ])
+      write_cards("#{dir}/#{type}.json", list)
     end
+
+    if parquet == "--stores-only", do: snapshot(dir, decisions)
 
     audit =
       Enum.map(decisions, fn {k, {type, f}} ->
@@ -178,6 +178,80 @@ defmodule ImportRetail do
     end
 
     IO.inspect(Enum.frequencies_by(decisions, fn {_, {t, _}} -> t end))
+  end
+
+  # A store-only refresh cannot reconstruct the independent supplements.
+  # Keep them separate from decisions and reuse a prior table only if the
+  # same listing, ingredients and pack still match. Never reapply an old
+  # approval over a contrary panel.
+  defp snapshot(dir, decisions) do
+    previous =
+      for {type, path} <- [
+            retail: "priv/products/retail.json",
+            pending: "priv/retail/pending.json"
+          ],
+          f <- Jason.decode!(File.read!(path)),
+          do: {type, f}
+
+    old = Map.new(previous, fn {type, f} -> {index(f), {type, f}} end)
+    statuses = Map.new(decisions)
+
+    refreshed =
+      for {key, {type, f}} <- decisions, type in [:retail, :pending] do
+        case old[key] do
+          {:retail, %{"nutrition_source" => "https://it.openfoodfacts.org/" <> _} = prior}
+          when type == :pending ->
+            if same_listing?(prior, f), do: {:retail, prior}, else: {type, f}
+
+          _ ->
+            {type, f}
+        end
+      end
+
+    retained =
+      for {type, f} <- previous,
+          keep_previous?(f, statuses[index(f)]),
+          do: {type, f}
+
+    cards = refreshed ++ retained
+    true = length(cards) == MapSet.size(MapSet.new(cards, fn {_, f} -> index(f) end))
+    File.mkdir!("#{dir}/catalog")
+
+    for type <- [:retail, :pending] do
+      foods = for {^type, f} <- cards, do: f
+
+      {extra, stores} =
+        Enum.split_with(foods, &(&1["off_revision"] != nil or &1["spesaveg_verdict"] != nil))
+
+      write_cards("#{dir}/catalog/#{type}.json", Enum.sort_by(stores, &index/1) ++ extra)
+    end
+  end
+
+  defp keep_previous?(_, nil), do: true
+
+  defp keep_previous?(prior, {:unknown, current}) do
+    (is_binary(prior["vegan_source"]) or is_binary(prior["panel_source"])) and
+      not Retail.retailer_panel?(current) and
+      Enum.all?(~w(source name brand sales_name), &(prior[&1] == current[&1]))
+  end
+
+  defp keep_previous?(_, _), do: false
+
+  defp same_listing?(prior, current) do
+    Enum.all?(
+      ~w(id source name brand ingredients allergens sales_name),
+      &(prior[&1] == current[&1])
+    ) and
+      current["unit"] in [nil, prior["unit"]] and
+      (prior["pack"] || prior["sale_pack"]) == current["pack"] and
+      Enum.all?(
+        @main,
+        &(is_nil(current[&1]) or (is_number(prior[&1]) and abs(prior[&1] - current[&1]) <= 0.1))
+      )
+  end
+
+  defp write_cards(path, list) do
+    File.write!(path, ["[\n", Enum.map_join(list, ",\n", &Jason.encode!/1), "\n]\n"])
   end
 
   def decide(rs, existing, off, base) do
@@ -362,7 +436,8 @@ defmodule ImportRetail do
 
   def create(r, d, why, rs, off, base) do
     f = enrich(r, rs, off, base)
-    d = if f == r, do: d, else: PublicProduct.assess(f)
+    d = if f == r, do: d, else: PublicProduct.assess_retail(f)
+    d = Retail.classify(f, d)
 
     food =
       d.food

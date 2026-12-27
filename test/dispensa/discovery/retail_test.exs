@@ -259,6 +259,106 @@ defmodule Dispensa.Discovery.RetailTest do
     assert classify("Ceci", "Ceci", %{"personal" => true}) == :protected
   end
 
+  test "an invalid barcode is only a supplier reference and cannot merge different stores" do
+    row = %{
+      "source" => "https://example.test/a",
+      "dataset" => "supplier-a",
+      "external_id" => "article-1",
+      "store" => "Tigros",
+      "barcode" => "12345671",
+      "name" => "Ananas a fette",
+      "ingredients" => "Ananas; Succo d'ananas",
+      "unit" => "g",
+      "pack" => 420,
+      "kcal" => 63,
+      "protein" => 0.4,
+      "carbs" => 14,
+      "fat" => 0
+    }
+
+    normalized = Retail.normalize(row)
+    assert normalized["source_code"] == "12345671"
+    assert normalized == Retail.normalize(normalized)
+    assert %{stage: :classified, food: food} = PublicProduct.assess_retail(normalized)
+    assert food["barcode"] == nil
+    assert food["weight_basis"] == "drained"
+    assert food["id"] == PublicProduct.assess_retail(%{normalized | "barcode" => nil}).food["id"]
+
+    refute food["id"] ==
+             PublicProduct.assess_retail(%{normalized | "dataset" => "supplier-b"}).food["id"]
+
+    assert :identity in PublicProduct.assess_retail(Map.delete(normalized, "external_id")).reasons
+  end
+
+  test "current store evidence resolves missing names but never an animal or identity conflict" do
+    row = %{
+      "source" => "https://example.test/1",
+      "store" => "Esselunga",
+      "external_id" => "one",
+      "dataset" => "retailer",
+      "barcode" => "8005671000269",
+      "name" => "Nome di fantasia",
+      "sales_name" => "Polenta pronta",
+      "ingredients" => "Acqua, farina di mais, sale",
+      "unit" => "g",
+      "nutrition_issue" => "missing_macros"
+    }
+
+    assert :identity in PublicProduct.assess(row).reasons
+    check = fn r -> Retail.evidence(r, PublicProduct.assess_retail(r)) end
+    assert check.(row) == :panel
+    assert check.(%{row | "ingredients" => "Acqua, farina di mais, burro"}) == :animal
+    assert check.(%{row | "sales_name" => ""}) == :identity
+    assert check.(%{row | "ingredients" => "Può contenere latte"}) == :identity
+    assert check.(%{row | "barcode" => "8008645016556"}) == :identity
+    assert check.(%{row | "barcode" => "4260654783681"}) == :identity
+    assert check.(Map.put(row, "personal", true)) == :protected
+  end
+
+  test "read exact shelf, declared product and panel together" do
+    sale = %{
+      "category" => "Formaggi e salumi / Formaggi",
+      "sales_name" => "Specialità vegetale cremosa a base di bevanda alla mandorla"
+    }
+
+    assert classify("Mascarpone cremoso", "Bevanda alla mandorla 50%, olio di cocco", sale) ==
+             :panel
+
+    refute classify("Mascarpone cremoso", "Bevanda alla mandorla 50%, latte", sale) in [
+             :panel,
+             :simple,
+             :approved
+           ]
+
+    assert classify("Crema", "", sale) == :destination
+    assert classify("Infuso", "Tè verde*, All ingredients are organic") == :panel
+    assert classify("Infuso", "Ingredients: ...") == :incomplete
+
+    assert classify("Pizzoccheri", "", %{
+             "category" => "Dispensa / Pasta / Pasta speciale",
+             "dataset" => "tigros"
+           }) == :simple
+
+    assert classify("Pizzoccheri", "", %{"category" => "Primi piatti", "dataset" => "tigros"}) ==
+             :unknown
+
+    assert classify("Avocado maturo, 300 g", "Avocado") == :panel
+    refute classify("Biscotti con avocado", "Avocado") in [:simple, :panel]
+  end
+
+  test "marketing text and packaging do not turn a simple food into a recipe" do
+    assert classify("Verze, 1 Kg., Cat. I", "") == :simple
+    assert classify("Castagne, 100 g", "Castagne cotte, sbucciate e pelate") == :panel
+    assert classify("Sesamo semi 120 Grammi", "") == :simple
+    assert classify("Semi di girasole bio, 250g", "Può contenere latte.") == :simple
+    assert classify("Chiodi di garofano bio", "Chiodi di garofano") == :panel
+    assert classify("Spezie, Cannella macinata, ideale per biscotti", "") == :simple
+    assert classify("Biscotti alla cannella macinata", "") == :unknown
+    assert classify("Maionese con erbe", "Maionese con erbe") == :unknown
+    assert classify("Maionese con erbe", "Olio, acqua, soia, aceto, erbe") == :panel
+    assert classify("Maionese con erbe", "Olio, acqua, uova, aceto, erbe") == :animal
+  end
+
   test "internal retailer codes never become an invented barcode" do
     for {dataset, code} <- [{"tigros", "0"}, {"esselunga", "02530000093"}] do
       r = Retail.normalize(%{"dataset" => dataset, "barcode" => code, "external_id" => "123"})

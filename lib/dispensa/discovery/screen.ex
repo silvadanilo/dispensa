@@ -295,7 +295,9 @@ defmodule Dispensa.Discovery.Screen do
   def incomplete_ingredients?(text) do
     # A quantitative inequality on a label (for example "<1%") is complete.
     checked = String.replace(text, ~r/[<>]\s*\d+(?:[.,]\d+)?\s*%/u, "")
-    String.match?(text, @missing) or String.contains?(checked, ["…", "...", "<", ">"])
+    # An English organic certification after the list is not a placeholder.
+    listed = String.replace(text, ~r/\ball ingredients are (?:biodynamic|organic)\b/iu, "")
+    String.match?(listed, @missing) or String.contains?(checked, ["…", "...", "<", ">"])
   end
 
   # A precise plant name plus an explicit OFF label. Do not copy the name

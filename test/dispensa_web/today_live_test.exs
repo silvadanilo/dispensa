@@ -4,6 +4,7 @@ defmodule DispensaWeb.TodayLiveTest do
   import Phoenix.LiveViewTest
   alias Dispensa.{Bands, Dishes, Extras, Ideas, Kitchen, Kitchens, Offers}
   alias DispensaWeb.{Display, TodayLive}
+  alias DispensaWeb.ProductsLiveFixtures
   @endpoint DispensaWeb.Endpoint
 
   setup context do
@@ -725,13 +726,14 @@ defmodule DispensaWeb.TodayLiveTest do
     amounts(view)
     before = body(scope)
     search = fn q -> view |> form("#quantita-form", query: q) |> render_change() end
-    add = "#quantita [phx-click=draft-add][phx-value-id=alpro-cacao]"
+    buttons = "#quantita [phx-click=draft-add]"
+    add = buttons <> "[phx-value-id=alpro-cacao]"
     more = "#quantita [phx-click=more-products]"
 
     search.("alpro")
-    assert length(ids(render(view), "#quantita [phx-click=draft-add]")) == 8
     refute has_element?(view, add)
-    view |> element(more) |> render_click()
+    first = ProductsLiveFixtures.expand_products(view, buttons, more)
+    assert length(first) == 8
     assert has_element?(view, add)
 
     for query <- [
@@ -746,7 +748,7 @@ defmodule DispensaWeb.TodayLiveTest do
     end
 
     search.("alpro")
-    assert length(ids(render(view), "#quantita [phx-click=draft-add]")) == 8
+    assert ids(render(view), buttons) == first
     search.("alpro cacao")
     view |> element(add) |> render_click()
     assert has_element?(view, "#q-alpro-cacao")
@@ -758,7 +760,7 @@ defmodule DispensaWeb.TodayLiveTest do
     search.("alpro")
     assert has_element?(view, "#quantita .in-meal", "Già nel pasto")
     assert has_element?(view, "#quantita .in-meal", "237 ml")
-    view |> element(more) |> render_click()
+    ProductsLiveFixtures.expand_products(view, buttons, more)
     refute has_element?(view, add)
     search.("alpro cacao")
     refute has_element?(view, add)
