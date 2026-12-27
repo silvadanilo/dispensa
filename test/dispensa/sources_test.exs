@@ -3,7 +3,7 @@ defmodule Dispensa.SourcesTest do
   use ExUnit.Case, async: true
 
   alias Dispensa.{Corpus, Kitchen, Sources}
-  alias Dispensa.Sources.{Course, Importer, Mapping, Page, Record, Robots, Vegan}
+  alias Dispensa.Sources.{Amount, Course, Importer, Mapping, Page, Record, Robots, Vegan}
 
   @source %{"id" => "demo", "url" => "https://www.demo.test/", "status" => "allowed"}
 
@@ -443,6 +443,119 @@ defmodule Dispensa.SourcesTest do
     end
   end
 
+  test "an amount is read as a number and a unit, never as text" do
+    for {line, measure} <- [
+          {"200 g di farina", [200, "g"]},
+          {"Ceci 250 g", [250, "g"]},
+          {"tofu: 200 g", [200, "g"]},
+          {"1.200 g di patate", [1200, "g"]},
+          {"1,5 kg di zucca", [1500, "g"]},
+          {"30 cl di latte di soia", [300, "ml"]},
+          {"un litro di latte di soia", [1000, "ml"]},
+          {"farina 00 150 g", [150, "g"]},
+          {"farina tipo 1", nil},
+          {"cioccolato al 70% 80 g", [80, "g"]},
+          {"un cucchiaio abbondante di olio", [1.3, "cucchiaio"]},
+          {"un cucchiaio e mezzo di tahina", [1.5, "cucchiaio"]},
+          {"1 e 1/2 tazza di riso", [1.5, "tazza"]},
+          {"5 o 6 cucchiai d’olio", [5.5, "cucchiaio"]},
+          {"2-3 carote", [2.5, "pezzo"]},
+          {"1 cipolla grossa", [1.3, "pezzo"]},
+          {"mezza zucca", [0.5, "pezzo"]},
+          {"½ limone", [0.5, "pezzo"]},
+          {"una decina di olive", [10, "pezzo"]},
+          {"1 peperone (circa 150 g)", [150, "g"]},
+          {"2 panetti di tofu da 180 g", [360, "g"]},
+          {"4 pomodori (circa 150 g cad.)", [600, "g"]},
+          {"1 barattolo (400 g)", [400, "g"]},
+          {"1 vasetto di ceci (240 g) (220 g sgocciolati)", [220, "g cotto"]},
+          {"160 g di zucca cotta (circa 200 g da cruda)", [200, "g crudo"]},
+          {"1 lattina di ceci", [1, "lattina"]},
+          {"2 cups cooked rice", [2, "tazza"]},
+          {"8 oz tofu", [226.8, "g"]},
+          {"sale q.b.", [0, "qb"]},
+          {"1 l di olio per friggere", [0, "qb"]},
+          {"80 g di pasta a testa", nil},
+          {"qualche cucchiaio di latte", nil},
+          {"porro o 1 spicchio d'aglio", nil},
+          {"tortiera da 24 cm", nil},
+          {"una decina di cimette di broccoli", nil}
+        ] do
+      assert {line, Amount.read(line)} == {line, measure}
+    end
+  end
+
+  test "grams follow the form, and what cannot be weighed has none" do
+    for {line, form, grams} <- [
+          {"2 cucchiai di olio", "olio", 20},
+          {"1 cucchiaino di lievito", "lievito", 1.67},
+          {"2 carote", "carote", 160},
+          {"2 pomodori", "pomodorini", 240},
+          {"10 pomodorini", "pomodorini", 150},
+          {"2 cetriolini sottaceto", "cetrioli", 30},
+          {"1 lattina di ceci", "ceci", 240},
+          {"1 lattina di pelati", "sugo", 400},
+          {"100 g di ceci secchi", "ceci", 230},
+          {"100 g di ceci", "ceci", 100},
+          {"100 g di lenticchie", "lenticchie", 230},
+          {"100 g di lenticchie lessate", "lenticchie", 100},
+          {"100 g di piselli (da crudi)", "piselli", 100},
+          {"250 g di riso cotto", "riso", 100},
+          {"2 fette di pane", "pane", 80},
+          {"2 pezzi di seitan", "straccetti", nil},
+          {"1 cucchiaio di zenzero", "zucca", nil}
+        ] do
+      name = String.replace(line, ~r/\A\d+ (g di )?/, "")
+      assert {line, Amount.grams(Amount.read(line), form, name)} == {line, grams}
+    end
+  end
+
+  test "the list holds the grams of a form only when all its lines are weighed" do
+    amounts = fn lines, method ->
+      facts =
+        Record.facts(
+          recipe(%{
+            "name" => "Zuppa di ceci",
+            "recipeIngredient" => lines,
+            "recipeInstructions" => method
+          }),
+          "https://www.demo.test/zuppa/"
+        )
+
+      {:ok, entry} =
+        Sources.entry(facts, Map.merge(@source, %{"language" => "it", "site" => "D"}))
+
+      entry["amounts"]
+    end
+
+    lines = [
+      "200 g di ceci",
+      "1 carota",
+      "50 g di carote",
+      "2 cucchiai di olio",
+      "olio q.b.",
+      "pasta",
+      "q.b. di lievito alimentare",
+      "farina di ceci e farina di riso 100 g"
+    ]
+
+    assert amounts.(lines, "Cuocete.") == %{"ceci" => 200, "carote" => 130, "olio" => 20}
+
+    assert amounts.(lines, "Lasciate i ceci in ammollo.")["ceci"] == 460
+    assert amounts.(["200 g di ceci", "carote"], "") == %{"ceci" => 200}
+    assert amounts.(["ceci", "carote"], "") == nil
+  end
+
+  test "a cache without measures and a page of several recipes give no amounts" do
+    facts = Record.facts(recipe(%{"recipeIngredient" => ["200 g ceci", "1 carota"]}), "u")
+    source = Map.merge(@source, %{"language" => "it", "site" => "D"})
+
+    for old <- [Map.delete(facts, "measures"), Map.put(facts, "several", true)] do
+      assert {:ok, entry} = Sources.entry(old, source)
+      refute Map.has_key?(entry, "amounts")
+    end
+  end
+
   test "what is left of an amount is not part of a name" do
     lines = ["o di farina di ceci", "q.b. farina", "qualche oliva nera", "raso di cannella"]
     facts = Record.facts(recipe(%{"recipeIngredient" => lines}), "u")
@@ -604,11 +717,12 @@ defmodule Dispensa.SourcesTest do
     refute hidden in seen(:get)
   end
 
-  test "what is cached of a page has no amounts, notes or instructions, and is not fetched again" do
+  test "what is cached of a page has no amount text, notes or instructions, and is not fetched again" do
     lines = ["2 1/2 cups silken tofu, at room temperature", "30 g cacao amaro (sifted)"]
     facts = Record.facts(recipe(%{"recipeIngredient" => lines}), "u")
 
     assert facts["names"] == ["silken tofu", "cacao amaro"]
+    assert facts["measures"] == [[2.5, "tazza"], [30, "g"]]
     assert facts["blends"]
     refute Jason.encode!(facts) =~ "Blend it all"
 

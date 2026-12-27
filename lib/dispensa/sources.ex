@@ -10,7 +10,7 @@ defmodule Dispensa.Sources do
   `Dispensa.Corpus`, and its forms are those that have their function in it.
   """
 
-  alias Dispensa.Sources.{Course, Record, Vegan}
+  alias Dispensa.Sources.{Amount, Course, Mapping, Record, Vegan}
 
   @fields ~w(id source url title kind taste forms blended revision date status reviewed reviewer)
 
@@ -100,8 +100,10 @@ defmodule Dispensa.Sources do
   end
 
   @doc """
-  The cached recipes of the allowed sources as `Dispensa.Cookbook` lists them: no text, no
-  amount, and in `more` only how many ingredients were not recognised.
+  The cached recipes of the allowed sources as `Dispensa.Cookbook` lists them: no text,
+  in `amounts` the grams of the forms whose amount is known, for the whole recipe,
+  in `minutes`, `serves`, `tools` and `keeps` what `Dispensa.Sources.Practical` found,
+  and in `more` only how many ingredients were not recognised.
   """
   def cookbook(registry) do
     for source <- allowed(registry),
@@ -144,8 +146,14 @@ defmodule Dispensa.Sources do
       true ->
         extra = %{
           "partial" => (several? or complete == nil) || nil,
-          "course" => Course.of(to_string(facts["category"]))
+          "course" => Course.of(to_string(facts["category"])),
+          "amounts" => if(not several?, do: amounts(facts, read))
         }
+
+        extra =
+          if several?,
+            do: extra,
+            else: Map.merge(extra, Map.take(facts, ~w(minutes serves tools keeps)))
 
         {:ok,
          record
@@ -159,6 +167,43 @@ defmodule Dispensa.Sources do
          |> Map.merge(Map.reject(extra, fn {_, value} -> is_nil(value) end))}
     end
   end
+
+  # The grams of each form. A form with a line that cannot be weighed has none,
+  # unless that line is only a little («q.b.»).
+  defp amounts(%{"names" => names, "measures" => measures}, %{by_line: forms})
+       when length(measures) == length(names) do
+    found =
+      [names, measures, forms]
+      |> Enum.zip()
+      |> Enum.filter(fn {_, _, form} -> form end)
+      |> Enum.group_by(&elem(&1, 2), fn {name, measure, form} ->
+        if not two_foods?(name), do: Amount.grams(measure, form, name)
+      end)
+
+    amounts =
+      for {form, grams} <- found,
+          Enum.all?(grams, &is_number/1),
+          total = rounded(Enum.sum(grams)),
+          total > 0 and total <= 20_000,
+          into: %{},
+          do: {form, total}
+
+    if amounts != %{}, do: amounts
+  end
+
+  defp amounts(_, _), do: nil
+
+  # «farina e semola 200 g»: whose amount it is cannot be said.
+  defp two_foods?(name) do
+    parts = String.split(name, ~r/\s+(?:e|ed|and|&|\+)\s+|\s*\+\s*/iu, trim: true)
+
+    length(parts) > 1 and
+      parts |> Enum.map(&Mapping.line/1) |> Enum.filter(&is_binary/1) |> Enum.uniq() |> length() >
+        1
+  end
+
+  defp rounded(grams) when grams < 5, do: Float.round(grams / 1, 1)
+  defp rounded(grams), do: round(grams)
 
   defp roundup?(title, source),
     do: title =~ @roundup or (source["language"] == "it" and title =~ @raccolta)

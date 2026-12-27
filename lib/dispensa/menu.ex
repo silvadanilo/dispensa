@@ -1105,7 +1105,9 @@ defmodule Dispensa.Menu do
   defp servings(ctx, r, ratio) do
     home = if ctx.opts.home, do: ctx.opts.stock
 
-    proposed = r["proposed"] == true
+    # A dish in the proportions of its recipe only grows or shrinks as a whole.
+    tied = r["proportions"] == true
+    proposed = r["proposed"] == true and not tied
 
     options =
       for items <-
@@ -1113,7 +1115,7 @@ defmodule Dispensa.Menu do
               do: Plates.servings(r["items"], ctx.foods, ctx.info, ctx.scale, ctx.opts.use_whole),
               else: Portions.options(r, ctx.foods, ratio, home, ctx.opts.use_whole)
             ),
-          items = if(home || proposed, do: items, else: finish_packs(ctx, r, items)),
+          items = if(home || proposed || tied, do: items, else: finish_packs(ctx, r, items)),
           home == nil or Planner.stocked?(items, home),
           within?(ctx, items),
           uniq: true,

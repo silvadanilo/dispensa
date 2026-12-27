@@ -1,7 +1,8 @@
 defmodule Dispensa.Cookbook do
   @moduledoc """
   The real recipes of the authorised sites, kept by `Dispensa.Cookbook.Store`: a title, a link and
-  the foods that were recognised, never a text, a photo or an amount of the source.
+  the foods that were recognised, never a text or a photo of the source. A record may hold the
+  `amounts` of the whole recipe in grams, of use only for their proportions and never shown.
 
   `search/3` starts from what is at home and says which recipes can be cooked now
   and which miss one or two foods. `dish/3` turns one of them into a dish of this
@@ -63,8 +64,8 @@ defmodule Dispensa.Cookbook do
 
   @doc """
   The recipes, read once. Each is a map with `:id`, `:title`, `:url`, `:site`, `:language`,
-  `:group`, `:course`, `:forms`, `:needs`, `:more`, `:slots`, `:text` to search in and `:meal`,
-  false for a side dish. `:partial` and `:extra`, a sauce or spread, are only for browsing.
+  `:group`, `:course`, `:forms`, `:needs`, `:amounts`, `:more`, `:slots`, `:text` to search in
+  and `:meal`, false for a side dish. `:partial` and `:extra`, a sauce or spread, are only for browsing.
   """
   def all, do: stored().recipes
 
@@ -142,6 +143,7 @@ defmodule Dispensa.Cookbook do
         slots: slots(group, savoury),
         forms: forms,
         needs: needs,
+        amounts: amounts(r, title),
         more: (r["more"] || 0) + length(aside),
         meal: not savoury or Enum.any?(forms, &filling?/1),
         text: text,
@@ -149,6 +151,15 @@ defmodule Dispensa.Cookbook do
       }
     end
   end
+
+  # The grams of each need. A form without an amount, such as «q.b.», is left out.
+  defp amounts(%{"amounts" => %{} = amounts, "forms" => forms}, title) do
+    for form <- forms, grams = amounts[form], is_number(grams), grams > 0, reduce: %{} do
+      told -> Map.update(told, Shelf.need(form, title), grams, &(&1 + grams))
+    end
+  end
+
+  defp amounts(_, _), do: %{}
 
   @doc "The kinds of dish that a recipe can be, in the order of the page."
   def courses, do: @courses
@@ -591,8 +602,8 @@ defmodule Dispensa.Cookbook do
   and, when the page knows what was already eaten, the `:goal` of the meal with its `:kcal`
   and `:protein`.
 
-  `{:ok, dish}` has `:recipe` and `:meal`, as in `Dispensa.Discover`, with `:totals`, `:goal` and
-  `:ingredients`. `{:no_doses, dish}` has only the ingredients: the recipe is a dough, a
+  `{:ok, dish}` has `:recipe` and `:meal`, as in `Dispensa.Discover`, with `:totals`, `:goal`,
+  `:ingredients` and `:followed`, true when the grams keep the proportions of the recipe. `{:no_doses, dish}` has only the ingredients: the recipe is a dough, a
   side dish, a sauce, read only in part, or holds something that the app does not know how to
   weigh. An
   ingredient is `%{name, food, qty, missing}`, without a food when no product is known.
@@ -603,12 +614,19 @@ defmodule Dispensa.Cookbook do
     picked = pick(recipe, choices, date)
     goal = kitchen[:goal] || goal(body, place)
 
+    told = told(recipe, picked)
+
     pieces =
-      for {_, %{} = food} <- picked, do: Doses.piece(food, usable(choices, food["id"], recipe))
+      for {_, %{} = food} <- picked do
+        Doses.piece(food, usable(choices, food["id"], recipe), told[food["id"]])
+      end
+
+    options = options(recipe, body)
 
     with true <- weighable?(recipe, picked),
-         {:ok, items} <- Doses.choose(pieces, goal, options(recipe, body)) do
-      composed = compose(recipe, items, foods)
+         {:ok, items} <- Doses.choose(pieces, goal, options) do
+      followed = Doses.follows?(pieces, options)
+      composed = compose(recipe, items, foods, followed)
 
       {:ok,
        %{
@@ -616,6 +634,7 @@ defmodule Dispensa.Cookbook do
          meal: %{"id" => composed["id"], "items" => items},
          totals: Planner.totals(foods, items),
          goal: goal,
+         followed: followed,
          ingredients: listed(picked, items, choices)
        }}
     else
@@ -663,6 +682,25 @@ defmodule Dispensa.Cookbook do
 
   defp usable(choices, id, recipe),
     do: if(enough?(choices, id, style(recipe)), do: choices.stock[id], else: 0)
+
+  # The grams of the recipe for each product. One carton that stands for two
+  # drinks holds both amounts.
+  defp told(recipe, picked) do
+    by_need = Map.new(picked, fn {need, food} -> {need, food && food["id"]} end)
+
+    Enum.reduce(recipe.amounts, %{}, fn {need, grams}, told ->
+      id = by_need[need] || stand_in(need, picked)
+      if id, do: Map.update(told, id, grams, &(&1 + grams)), else: told
+    end)
+  end
+
+  defp stand_in(need, picked) do
+    families = Shelf.families(elem(need, 0))
+
+    Enum.find_value(picked, fn {_, food} ->
+      food && Bands.info(food).family in families && food["id"]
+    end)
+  end
 
   # A product for each food, never the same one twice: two drinks in a recipe can
   # both be the one carton that is there, and then it is one ingredient.
@@ -722,7 +760,7 @@ defmodule Dispensa.Cookbook do
 
   # -------------------------------------------------------------- the dish
 
-  defp compose(recipe, items, foods) do
+  defp compose(recipe, items, foods, followed) do
     %{
       "template" => @prefix <> recipe.id,
       "title" => recipe.title,
@@ -735,10 +773,17 @@ defmodule Dispensa.Cookbook do
       "pizza" => false,
       "steps" => steps(recipe.site, recipe.more)
     }
+    |> Map.merge(if followed, do: %{"proportions" => true}, else: %{})
     |> served(items, foods)
   end
 
   defp served(recipe, items, foods) do
+    # The menus may make it bigger or smaller, all of it at once.
+    recipe =
+      if recipe["proportions"],
+        do: Map.put(recipe, "linked", [items |> Map.keys() |> Enum.sort()]),
+        else: recipe
+
     recipe
     |> Map.merge(%{"id" => id(recipe["template"], items), "items" => items})
     |> Map.merge(time(items, foods, recipe["slots"]))

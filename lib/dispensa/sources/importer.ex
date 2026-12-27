@@ -47,7 +47,7 @@ defmodule Dispensa.Sources.Importer do
   end
 
   defp facts(html, url) do
-    with %{} = recipe <- Page.recipe(html), do: Record.facts(recipe, url)
+    with %{} = recipe <- Page.recipe(html), do: Record.facts(recipe, url, html)
   end
 
   @doc "`%{records, fetched, seen, dropped, mapped, unknown, ignored, errors}` of a source."

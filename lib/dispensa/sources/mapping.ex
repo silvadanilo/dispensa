@@ -559,18 +559,22 @@ defmodule Dispensa.Sources.Mapping do
   defp form(text), do: Enum.find_value(@forms, fn {form, words} -> text =~ words && form end)
 
   @doc """
-  `%{forms, mapped, unknown, ignored}` of the lines of a recipe: the distinct
-  forms and how many lines fell in each case.
+  `%{forms, by_line, mapped, unknown, ignored}` of the lines of a recipe: the
+  distinct forms, the form of each line (nil without one) and how many lines fell
+  in each case.
   """
   def lines(lines) do
     read = Enum.map(lines, &line/1)
     found = Enum.filter(read, &is_binary/1)
 
-    chosen =
-      for {text, form} <- Enum.zip(lines, read), is_binary(form), do: choice(text, form)
+    by_line =
+      for {text, form} <- Enum.zip(lines, read), do: is_binary(form) && choice(text, form)
+
+    chosen = Enum.filter(by_line, &is_binary/1)
 
     %{
       forms: chosen |> Enum.uniq() |> Enum.sort(),
+      by_line: Enum.map(by_line, &(&1 || nil)),
       mapped: length(found),
       unknown: Enum.count(read, &(&1 == :unknown)),
       ignored: Enum.count(read, &(&1 == :ignore))
