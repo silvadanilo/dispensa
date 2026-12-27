@@ -3,12 +3,13 @@ defmodule ReviewOff do
   alias Dispensa.Discovery.{ArchivePhotos, ArchiveRecovery, OffProof, PublicProduct}
   alias Dispensa.Culinary.Label
 
-  def run(input, output, labels) do
+  def run(input, output, labels, staples) do
     known =
       MapSet.new(
         for {path, f} <- Catalog.source_cards(),
-            Path.basename(path) != "off_etichette.json",
-            labels or Path.basename(path) != "off_italia.json",
+            Path.basename(path) != "off_staples.json",
+            staples or Path.basename(path) != "off_etichette.json",
+            labels or staples or Path.basename(path) != "off_italia.json",
             code <- [f["barcode"], String.replace_prefix(f["id"], "off-", "")],
             code,
             do: key(code)
@@ -20,13 +21,14 @@ defmodule ReviewOff do
       |> Task.async_stream(
         fn lines ->
           Enum.map_join(lines, fn line ->
-            p = Jason.decode!(line)
+            p = Jason.decode!(line) |> Map.delete("staple_type")
             code = p["code"]
 
             result =
               cond do
                 !is_binary(code) or Barcode.normalize(code) != code -> %{status: :invalid}
                 key(code) in known -> %{status: :known}
+                staples -> assess_staple(p)
                 true -> assess(p, labels)
               end
 
@@ -42,6 +44,45 @@ defmodule ReviewOff do
   end
 
   defp key(c), do: String.trim_leading(c, "0")
+
+  defp assess_staple(p) do
+    case OffProof.staple_type(p) do
+      nil ->
+        %{status: :no_evidence}
+
+      type ->
+        case assess(Map.put(p, "staple_type", type), false) do
+          %{food: %{"evidence" => "single"} = f} = result ->
+            %{
+              result
+              | food:
+                  Map.merge(f, %{
+                    "added_at" => 1_798_329_600,
+                    "off_categories" => p["categories_tags"],
+                    "off_revision" => p["last_modified_t"],
+                    "gluten" => if(type == "dry_durum_pasta", do: true, else: f["gluten"]),
+                    "nutrition_note" =>
+                      Enum.join(
+                        Enum.reject(
+                          [
+                            f["nutrition_note"],
+                            "Identificazione da nome e categorie OFF. Lista ingredienti assente, controlla la confezione."
+                          ],
+                          &is_nil/1
+                        ),
+                        " "
+                      )
+                  })
+            }
+
+          %{food: _} ->
+            %{status: :no_evidence}
+
+          result ->
+            result
+        end
+    end
+  end
 
   def assess(p, labels) do
     p = if labels, do: OffProof.correct_panel(p), else: p
@@ -76,7 +117,7 @@ defmodule ReviewOff do
           ) ->
         %{status: :category_conflict}
 
-      panel == "" and not labels and
+      panel == "" and not labels and is_nil(p["staple_type"]) and
         not Regex.match?(~r/\b(?:vegan[oaie]?|100\s*%\s*vegetal[ei])\b/iu, name) and
           is_nil(
             Label.denomination(%{
@@ -215,6 +256,7 @@ defmodule ReviewOff do
         "category" => Enum.join(p["categories_tags"] || [], " ")
       })
 
+    row = if p["staple_type"], do: Map.put(row, "staple_type", p["staple_type"]), else: row
     d = if labels, do: PublicProduct.assess_off(row, p), else: PublicProduct.assess(row)
 
     if d.stage == :classified do
@@ -281,5 +323,7 @@ defmodule ReviewOff do
   end
 end
 
-{options, [input, output]} = OptionParser.parse!(System.argv(), strict: [labels: :boolean])
-ReviewOff.run(input, output, options[:labels] == true)
+{options, [input, output]} =
+  OptionParser.parse!(System.argv(), strict: [labels: :boolean, staples: :boolean])
+
+ReviewOff.run(input, output, options[:labels] == true, options[:staples] == true)

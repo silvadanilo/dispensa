@@ -119,6 +119,97 @@ defmodule Dispensa.Discovery.PublicProductTest do
            ]
   end
 
+  test "short names need an explicit type, a matching table and an empty panel" do
+    alias Dispensa.Discovery.OffProof
+    tags = ~w(en:durum-wheat-pasta en:dry-pastas)
+
+    raw = %{
+      "product_name" => "Fusilli",
+      "product_name_all" => ["Fusilli"],
+      "last_modified_t" => 1,
+      "ingredients_text" => "",
+      "ingredients_text_all" => [],
+      "generic_name_all" => [],
+      "categories_tags" => tags
+    }
+
+    assert OffProof.staple_type(raw) == "dry_durum_pasta"
+
+    for overrides <- [
+          %{"categories_tags" => ["en:dry-pastas"]},
+          %{"categories_tags" => ["en:durum-wheat-pasta"]},
+          %{"categories_tags" => ["en:durum-wheat-pasta-with-egg" | tags]},
+          %{"labels_tags" => ["en:no-gluten"]},
+          %{"allergens_tags" => ["en:milk"]},
+          %{"ingredients_text_all" => ["Uova"]},
+          %{"product_name_all" => ["Fusilli", "Pasta fresca"]}
+        ] do
+      refute OffProof.staple_type(Map.merge(raw, overrides))
+    end
+
+    pasta =
+      sample(%{
+        "name" => "Fusilli",
+        "ingredients" => "",
+        "kcal" => 354,
+        "protein" => 13,
+        "carbs" => 71,
+        "fat" => 1.5
+      })
+
+    refute PublicProduct.assess(pasta).stage == :classified
+    typed = Map.put(pasta, "staple_type", OffProof.staple_type(raw))
+
+    assert %{
+             stage: :classified,
+             food: %{"gluten" => true, "ingredients" => "", "roles" => [["pasta", _]]}
+           } = PublicProduct.assess(typed)
+
+    for change <- [
+          %{"name" => "Fusilli al pesto"},
+          %{"ingredients" => "Uova"},
+          %{"ingredients_n" => 3},
+          %{"personal" => true},
+          %{"fat" => 4},
+          %{"kcal" => 310},
+          %{"protein" => nil},
+          %{"unit" => "ml"}
+        ] do
+      refute PublicProduct.assess(Map.merge(typed, change)).stage == :classified
+    end
+  end
+
+  test "oil units must agree with the table and whole rice needs the longer method" do
+    oil =
+      sample(%{
+        "name" => "Olio EVO",
+        "staple_type" => "olive_oil",
+        "ingredients" => "",
+        "unit" => "ml",
+        "kcal" => 828,
+        "protein" => 0,
+        "carbs" => 0,
+        "fat" => 92
+      })
+
+    assert :classified == PublicProduct.assess(oil).stage
+    refute :classified == PublicProduct.assess(Map.put(oil, "unit", "g")).stage
+
+    rice =
+      sample(%{
+        "name" => "Riso Venere",
+        "staple_type" => "rice",
+        "ingredients" => "",
+        "kcal" => 355,
+        "protein" => 8,
+        "fat" => 2,
+        "carbs" => 76
+      })
+
+    assert %{stage: :classified, food: %{"roles" => [["slow_grain", _]]}} =
+             PublicProduct.assess(rice)
+  end
+
   test "precise denominations without a panel still need a consistent table and no conflicting evidence" do
     for {name, role, e, p, c, f} <- [
           {"Gallette di farro", "cakes", 347, 11, 67, 2.5},

@@ -149,11 +149,76 @@ defmodule Dispensa.Culinary.Label do
 
     if f["ingredients_checked"] != false and issue(f) == nil and
          (t in [main, sale] or t =~ ~r/^[\s.;,]*$/u) do
-      form(sale, unit) || form(main, unit)
+      if f["staple_type"] do
+        if t == "" and sale in ["", main], do: typed_form(f["staple_type"], main, unit)
+      else
+        form(sale, unit) || form(main, unit)
+      end
     end
   end
 
   def denomination(_), do: nil
+
+  # A precise food type from a public source can complete a short name.
+  # Never take an aisle or the macronutrients alone as a list of ingredients.
+  @shape ~r/^(?:pasta |bio )?(?:pasta(?: di (?:gragnano(?: igp)?|semola))?|spaghett(?:i|ini|oni)|fusilli|fusilloni|penne|pennette|pennoni|mezze penne|mezze maniche|mezzi rigatoni|rigatoni|mezzi paccheri|paccheri|linguine|bavette|farfalle|farfalline|tortiglioni|elicoidali|calamarata|bucatini|pipe|sedani|sedanini|conchiglie|conchiglioni|maccheroni|millerighe|mafaldine|ziti|casarecce|orecchiette|cavatelli|trofie|cortecce|busiate|trenette|vermicelli|capellini|reginette|radiatori|mezze zite|ruote|gemelli|pennine|gigli|farfalloni|gnocchetti sardi)(?: rigat[ei]| lisc[ei])?(?: n\.? ?\d{1,3})?(?: integrale| integrali| di semola di grano duro| di gragnano(?: igp)?)?(?: bio)?$/u
+  @olive ~r/^(?:olio (?:evo|(?:extra ?vergine |vergine )?(?:di |d )?oliva(?: extra ?vergine)?|extra ?vergine)|extra virgin olive oil|huile d olive)(?: 100% italiano| italiano| biologico| bio| estratto a freddo| classico)*$/u
+  @variety ~r/^(?:riso )?(?:carnaroli|vialone nano|basmati|arborio|baldo|venere|jasmine?|integrale venere|lungo b|a chicco lungo|chicchi lunghi|per risotti)(?: integrale| parboiled| italiano| bio)*$/u
+
+  defp typed_form("dry_durum_pasta", n, "g") do
+    if n =~ @shape, do: {:pasta, "pasta di grano duro"}
+  end
+
+  defp typed_form("olive_oil", n, u) when u in ["ml", "g"] do
+    if n =~ @olive, do: {:oil, "olio di oliva"}
+  end
+
+  defp typed_form("rice", n, "g") do
+    cond do
+      not Regex.match?(@variety, n) -> nil
+      n =~ ~r/integrale|venere/ -> {:slow_grain, "riso integrale"}
+      true -> {:rice, "riso"}
+    end
+  end
+
+  defp typed_form(_, _, _), do: nil
+
+  defp consistent_type?(%{"staple_type" => type} = f) do
+    if Enum.all?(~w(protein carbs fat kcal), &is_number(f[&1])) do
+      energy = 4 * (f["protein"] + f["carbs"]) + 9 * f["fat"]
+      energy = if is_number(f["fiber"]), do: energy + 2 * f["fiber"], else: energy
+      abs(energy - f["kcal"]) <= energy * 0.05 and consistent_macros?(type, f)
+    else
+      false
+    end
+  end
+
+  defp consistent_type?(_), do: true
+
+  defp consistent_macros?(type, f) do
+    p = f["protein"]
+    c = f["carbs"]
+    fat = f["fat"]
+    salt = f["salt"]
+
+    case type do
+      "dry_durum_pasta" ->
+        p >= 9 and p <= 18 and fat <= 2.5 and c >= 58 and (is_nil(salt) or salt <= 0.15) and
+          (is_nil(f["sugars"]) or f["sugars"] <= 6)
+
+      "rice" ->
+        p >= 5 and p <= 12 and fat <= 4 and c >= 65 and (is_nil(salt) or salt <= 0.15)
+
+      "olive_oil" ->
+        p == 0 and c == 0 and (is_nil(salt) or salt <= 0.1) and
+          Enum.all?(~w(sugars fiber), &(f[&1] in [nil, 0, 0.0])) and
+          ((f["unit"] == "g" and fat >= 99 and fat <= 100) or
+             (f["unit"] == "ml" and fat >= 90 and fat <= 93))
+
+      _ ->
+        false
+    end
+  end
 
   defp form("", _), do: nil
 
@@ -187,7 +252,7 @@ defmodule Dispensa.Culinary.Label do
       when is_number(e) and is_number(fat) and is_number(c) do
     protein = f["protein"]
 
-    case denomination(f) do
+    case consistent_type?(f) && denomination(f) do
       {:flour, _} = form when e >= 275 and e <= 410 and c >= 45 and fat < 12 ->
         [form]
 

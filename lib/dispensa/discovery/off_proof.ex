@@ -67,6 +67,31 @@ defmodule Dispensa.Discovery.OffProof do
 
   def tables, do: @readings
 
+  @contradiction ~r/egg|uovo|uova|oeuf|œuf|fresh|fresc|chilled|frozen|farcit|ripien|stuffed|flavoured|aromat|ready|prepar|sauce|meals|gluten-free|without-gluten|no-gluten|corn-pasta|spelt|kamut|legume|instant|noodles|alcol|pet-food|baby-food|butter|milk|cheese|fish|meat|dairy|honey|squid|cuttlefish|nero-di-seppia/iu
+
+  def staple_type(raw) do
+    tags = List.wrap(raw["categories_tags"])
+
+    type =
+      cond do
+        "en:dry-pastas" in tags and "en:durum-wheat-pasta" in tags -> "dry_durum_pasta"
+        "en:olive-oils" in tags -> "olive_oil"
+        "en:rices" in tags -> "rice"
+        true -> nil
+      end
+
+    allowed = if type == "dry_durum_pasta", do: ["en:gluten"], else: []
+
+    if type && is_integer(raw["last_modified_t"]) &&
+         Enum.all?(List.wrap(raw["allergens_tags"]), &(&1 in allowed)) &&
+         raw["ingredients_text"] == "" && raw["ingredients_text_all"] == [] &&
+         raw["generic_name_all"] == [] && raw["product_name_all"] == [raw["product_name"]] &&
+         not Screen.conflicting?(raw) &&
+         not Enum.any?(tags ++ List.wrap(raw["labels_tags"]), &Regex.match?(@contradiction, &1)) do
+      type
+    end
+  end
+
   def label(raw) do
     labels = List.wrap(raw["labels_tags"])
     tags = List.wrap(raw["ingredients_analysis_tags"])

@@ -338,6 +338,29 @@ python3 scripts/off_panels.py "$dir/foto.json" "$dir/etichette.csv" "$dir/cache"
 
 Le proposte OCR rimangono fuori dal catalogo. Il CSV `--labels` riporta separatamente le foto confermate degli ingredienti, della tabella e della dicitura vegana. Il rapporto OCR segnala anche eventuali altri GTIN con cifra di controllo valida letti sulla stessa foto. Confronta la foto originale con codice, prodotto e revisione. Controlla la fine della lista, le tracce, la colonna per 100 g o ml e le istruzioni prima dell'apertura. Registra soltanto letture confermate nel file delle fotografie e ripeti il passaggio `--labels` e la prova dei pasti. Una nuova revisione invalida la lettura. Non sostituire pannelli discordanti in altre lingue.
 
+### Pasta secca, riso e olio d’oliva dal Parquet italiano, 27 dicembre 2026
+
+Il [lotto di alimenti di base](priv/products/off_staples.json) aggiunge 435 codici ai 27.084 precedenti del ramo. Nel [dataset Open Food Facts](https://world.openfoodfacts.org/data) tutti e 435 avevano una lista ingredienti vuota e nel primo riesame erano rimasti senza prove sufficienti. L’idoneità è dedotta da denominazione completa, tipo di prodotto, assenza di conflitti e tabella nutrizionale coerente. Non è una certificazione vegana. La lista rimane vuota. La scheda riporta il collegamento OFF, la revisione, le categorie e un invito a controllare la confezione.
+
+- 312 paste hanno sia la categoria pasta secca sia quella di grano duro. Il solo formato è insufficiente. Sono esclusi segnali di uovo, ripieno e pasta fresca. Grano, frumento e glutine sono considerati nelle esclusioni personali.
+- 66 risi includono 22 integrali o Venere con preparazione più lunga.
+- 57 oli d’oliva comprendono 35 tabelle in ml e 22 in grammi. Nel secondo gruppo la base è presunta e si richiedono 99–100 g di grassi per 100 g. Una tabella con 92 g di grassi e unità ignota resta in revisione.
+
+Gli adattatori possono fornire il campo normalizzato `staple_type` (`dry_durum_pasta`, `rice`, `olive_oil`). L’adattatore OFF lo ricava dalle categorie originali. Le regole comuni verificano il nome intero e la compatibilità della tabella con la forma. Per questo passaggio senza ingredienti si richiedono energia e macro completi e uno scarto massimo del 5% rispetto al calcolo energetico, includendo la fibra quando dichiarata. La soglia è prudenziale e specifica di questa inferenza. Il dato assente resta tale. Per 266 prodotti la base di 100 g è presunta e segnalata. La conservazione in dispensa è sempre una stima.
+
+La prova di sostituzione del 27 dicembre ha prodotto un pasto per 435 codici su 435. Per i 68 prodotti con almeno un negozio riconosciuto è riuscita anche la prova con il primo negozio vincolante. Il totale del ramo è 27.519 prodotti.
+
+Partendo dal file italiano normalizzato del primo riesame, usa una directory di lavoro nuova. Il confronto esclude solo il lotto in rigenerazione. Il CSV della prova contiene esclusivamente prodotti del lotto e richiede una dose positiva e istruzioni per ogni codice.
+
+```sh
+MIX_ENV=test mix run --no-start scripts/review_off.exs --staples "$dir/italia.jsonl" "$dir/esiti-base.jsonl"
+python3 scripts/select_off.py "$dir/esiti-base.jsonl" "$dir/base.json" "$dir/ids-base.json"
+cmp "$dir/base.json" priv/products/off_staples.json
+MIX_ENV=test mix run --no-start scripts/verify_off.exs "$dir/pasti-base.jsonl" --ids "$dir/ids-base.json"
+MIX_ENV=test mix run --no-start scripts/verify_off.exs "$dir/negozi-base.jsonl" --ids "$dir/ids-base.json" --strict-store
+python3 scripts/report_off.py "$dir/esiti-base.jsonl" "$dir/base.json" "$dir/pasti-base.jsonl" "$dir/italia.jsonl" "$dir/prodotti-base.csv" --staples
+```
+
 ### Selezione italiana del 25 dicembre 2026
 
 La [selezione aggiuntiva](priv/products/off_valutati.json) usa il Parquet di Open Food Facts del 22 dicembre e il CSV italiano revisionato. Su 9.146 candidati compatibili, 14 codici erano già presenti. All’import iniziale (`27c1e04`) 1.414 avevano un ruolo nei menù, 3.425 erano per uso manuale e 4.293 restavano fuori. La [verifica del catalogo completo](docs/COPERTURA_MENU.md) misura la copertura successiva. Le 3.112 schede nuove senza catena riconosciuta restano disponibili con «Altro». Le segnalazioni di negozio e le 123 pagine associate dalla sitemap Carrefour del 24 dicembre non garantiscono la disponibilità in negozio.

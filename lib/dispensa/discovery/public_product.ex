@@ -8,7 +8,7 @@ defmodule Dispensa.Discovery.PublicProduct do
   alias Dispensa.Culinary.Label
   alias Dispensa.Discovery.{ArchiveRecovery, ArchiveRefusals, Observation, Screen}
 
-  @fields ~w(name brand source ingredients allergens unit kcal protein carbs fat store pack requires_cooking unit_inferred estimated nutrition_note)
+  @fields ~w(staple_type name brand source ingredients allergens unit kcal protein carbs fat store pack requires_cooking unit_inferred estimated nutrition_note)
   @claim ~r/\b(?:vegan[oaie]?|100\s*%\s*vegetal[ei])\b/iu
   @negative ~r/\b(?:non|no|not)\s+(?:adatt\w*\s+(?:ai\s+)?)?vegan\w*\b/iu
   @not_food ~r/\b(?:integrator\w*|supplement\w*|per (?:cani|gatti)|cosmetic\w*|mangim\w*|energy drink|bevanda energetica|prima infanzia|omogeneizzat\w*)\b/iu
@@ -113,6 +113,13 @@ defmodule Dispensa.Discovery.PublicProduct do
     simple = Label.denomination(item) != nil
     single = simple and Label.staple(item) != []
     item = if simple, do: Map.put(item, "evidence", "single"), else: item
+
+    item =
+      if simple and item["staple_type"] == "dry_durum_pasta" do
+        Map.merge(item, %{"gluten" => true, "allergens" => "grano duro, frumento, glutine"})
+      else
+        item
+      end
 
     # A name, aisle, merchant or matching GTIN never overrides a contrary panel.
     issues =

@@ -43,11 +43,16 @@ def report(audit, batch, meals, normalized, path, mode=None):
         header = "codice nome negozi_off esito dettagli ruolo pasto dose unità conservazione fonte_conservazione mancanti_parquet".split()
         if mode == "--labels":
             header += ["negozio", "fonte", "foto_ingredienti", "foto_tabella", "foto_dicitura", "revisione_off"]
+        if mode == "--staples":
+            header += ["marca", "tipo", "fonte", "revisione_off", "unità_presunta", "confezione",
+                       "kcal", "proteine", "carboidrati", "grassi", "istruzioni"]
         writer.writerow(header)
         for row, raw in zip_longest(map(json.loads, stream), map(json.loads, original)):
             if not row or not raw or row["code"] != raw["code"]:
                 raise ValueError("Il Parquet normalizzato e gli esiti non corrispondono")
             code = row["code"]
+            if mode == "--staples" and code not in foods:
+                continue
             status = REASONS.get(row["status"], row["status"])
             detail = ", ".join(row.get("reasons", []) + ([row["issue"]] if row.get("issue") else []))
             food = foods.get(code, {})
@@ -67,6 +72,13 @@ def report(audit, batch, meals, normalized, path, mode=None):
                 cells.extend([food.get("store", ""), food.get("source", ""),
                               food.get("ingredients_photo", ""), food.get("nutrition_photo", ""),
                               food.get("label_photo", ""), raw.get("last_modified_t") or ""])
+            if mode == "--staples":
+                if not dish.get("steps") or dish.get("items", {}).get(food["id"], 0) <= 0:
+                    raise ValueError(f"{code}: manca la prova del pasto")
+                cells.extend([food["brand"], food["staple_type"], food["source"], food["off_revision"],
+                              "sì" if food.get("unit_inferred") else "no", food.get("pack") or "",
+                              food["kcal"], food["protein"], food["carbs"], food["fat"],
+                              " ".join(dish["steps"])])
             writer.writerow(map(safe, cells))
 
 
