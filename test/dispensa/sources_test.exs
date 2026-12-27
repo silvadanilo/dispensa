@@ -741,6 +741,7 @@ defmodule Dispensa.SourcesTest do
              recipe = Page.recipe(blog("3 pesti di prova", body))
 
     assert Record.facts(recipe, "u")["several"]
+    refute Page.recipe(blog("3 ingredienti per un pesto di prova", body))["several"]
   end
 
   test "news, reviews and pages with one line are no recipe" do

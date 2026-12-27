@@ -30,7 +30,7 @@ defmodule Dispensa.Sources.Text do
         "recipeIngredient" => ingredients,
         "recipeCategory" => category,
         "recipeInstructions" => method,
-        "several" => title =~ ~r/\A\d+\s+\p{L}/u
+        "several" => title =~ ~r/\A\d+\s+(?!ingredient)\p{L}/iu
       }
     else
       _ -> nil
