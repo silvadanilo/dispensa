@@ -2155,6 +2155,7 @@
   },
   {
    "name": "Birra",
+   "unit": "ml",
    "words": [
     [
      "birr"
@@ -2171,6 +2172,7 @@
   },
   {
    "name": "Birra media",
+   "unit": "ml",
    "words": [
     [
      "birr",
@@ -2188,6 +2190,7 @@
   },
   {
    "name": "Birra analcolica",
+   "unit": "ml",
    "words": [
     [
      "birr",
@@ -2205,6 +2208,7 @@
   },
   {
    "name": "Vino",
+   "unit": "ml",
    "words": [
     [
      "vin"
@@ -2224,6 +2228,7 @@
   },
   {
    "name": "Prosecco",
+   "unit": "ml",
    "words": [
     [
      "prosecc"
@@ -2249,6 +2254,7 @@
   },
   {
    "name": "Spritz",
+   "unit": "ml",
    "words": [
     [
      "spritz"
@@ -2265,6 +2271,7 @@
   },
   {
    "name": "Gin tonic",
+   "unit": "ml",
    "words": [
     [
      "gin"
@@ -2281,6 +2288,7 @@
   },
   {
    "name": "Cocktail",
+   "unit": "ml",
    "words": [
     [
      "cocktail"
@@ -2309,6 +2317,7 @@
   },
   {
    "name": "Amaro",
+   "unit": "ml",
    "words": [
     [
      "amar"
@@ -2337,6 +2346,7 @@
   },
   {
    "name": "Caffè",
+   "unit": "ml",
    "words": [
     [
      "caff"
@@ -2356,6 +2366,7 @@
   },
   {
    "name": "Caffè zuccherato",
+   "unit": "ml",
    "includes": ["zuccher"],
    "words": [
     [
@@ -2374,6 +2385,7 @@
   },
   {
    "name": "Cappuccino",
+   "unit": "ml",
    "includes": ["latte"],
    "words": [
     [
@@ -2391,6 +2403,7 @@
   },
   {
    "name": "Cappuccino vegetale",
+   "unit": "ml",
    "includes": ["latte"],
    "words": [
     [
@@ -2421,6 +2434,7 @@
   },
   {
    "name": "Cioccolata calda",
+   "unit": "ml",
    "words": [
     [
      "cioccolat",
@@ -2438,6 +2452,7 @@
   },
   {
    "name": "Tè o tisana",
+   "unit": "ml",
    "words": [
     [
      "te"
@@ -2460,6 +2475,7 @@
   },
   {
    "name": "Bibita",
+   "unit": "ml",
    "words": [
     [
      "cola"
@@ -2494,6 +2510,7 @@
   },
   {
    "name": "Bibita senza zucchero",
+   "unit": "ml",
    "words": [
     [
      "coca",
@@ -2524,6 +2541,7 @@
   },
   {
    "name": "Succo di frutta",
+   "unit": "ml",
    "words": [
     [
      "succ"
@@ -2544,6 +2562,7 @@
   },
   {
    "name": "Spremuta",
+   "unit": "ml",
    "words": [
     [
      "sprem"
@@ -2560,6 +2579,7 @@
   },
   {
    "name": "Frullato di frutta",
+   "unit": "ml",
    "includes": ["frutt","banan","fragol","mirtill","lampon","mel","pera","pesco","pesca","kiw","mang","aranc","ananas"],
    "words": [
     [
@@ -2580,6 +2600,7 @@
   },
   {
    "name": "Bevanda vegetale",
+   "unit": "ml",
    "words": [
     [
      "latte",
@@ -2617,6 +2638,7 @@
   },
   {
    "name": "Latte",
+   "unit": "ml",
    "words": [
     [
      "latte"

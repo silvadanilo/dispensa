@@ -22,7 +22,10 @@ defmodule Dispensa.Extras do
   @doc "Add estimates to a day. With a slot, the first one replaces the planned meal."
   def add(body, %Date{} = date, entries, slot \\ nil) do
     {entries, body} =
-      Enum.map_reduce(entries, body, fn entry, body -> entry |> entry(slot) |> take(body) end)
+      Enum.map_reduce(entries, body, fn row, body ->
+        entry = entry(row, slot)
+        if row["take_stock"] == false, do: {entry, body}, else: take(entry, body)
+      end)
 
     body
     |> Map.put_new("extras", %{})
