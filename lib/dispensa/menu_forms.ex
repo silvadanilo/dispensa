@@ -122,6 +122,17 @@ defmodule Dispensa.MenuForms do
         do: Map.put(f, "cooked_in_recipe", true),
         else: f
 
+    f =
+      if role in [:nuts, :savory_nuts] and f["public_label"] == true and
+           ((f["ingredients"] || "") =~
+              ~r/^(?:arachidi|pistacchi[oi]?|noci|nocciole|mandorle) (?:in|con) guscio\b/iu or
+              f["name"] =~
+                ~r/^(?:arachidi|pistacchi|noci|nocciole|mandorle) (?:in|con) guscio\b/iu) do
+        Map.put(f, "staple_type", "whole_nuts")
+      else
+        f
+      end
+
     cond do
       # The sale pack has already been separated from the edible portion.
       # A second conversion to pulp would discard it and invalidate the estimate.
@@ -230,7 +241,9 @@ defmodule Dispensa.MenuForms do
             )
         })
 
-      role in @drained and
+      (role in @drained or
+         (role == :lupini and f["public_label"] == true and
+            f["ingredients"] =~ ~r/^lupini precotti\b.*\bacqua\b/iu)) and
         not is_number(f["drained_g"]) and f["weight_basis"] != "drained" ->
         # A jar's net mass isn't a serving or a dependable usable pack.
         Map.merge(f, %{"weight_basis" => "drained", "pack" => nil, "sale_pack" => f["pack"]})
@@ -441,6 +454,11 @@ defmodule Dispensa.MenuForms do
 
   defp strategies(f, n, t, tags, usable_panel) do
     strategies = [
+      retail: fn ->
+        if f["public_label"] == true and (usable_panel or n =~ ~r/^patate\b.*surgelate\b/u),
+          do: Dispensa.Discovery.RetailFacts.form(f),
+          else: []
+      end,
       description: fn ->
         cond do
           f["retail_declared"] == true -> Label.staple(f)

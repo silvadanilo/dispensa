@@ -15,7 +15,7 @@ defmodule Dispensa.Discovery.RetailStaples do
   @raspberry ~r/^lampon[ie](?: fresch[io])?$/u
   @carrot ~r/^(?:baby )?carot[ae](?: baby| mini| viola| del fucino| julienne)?(?: prodotto lavato e pronto al consumo)?$/u
   @potato ~r/^patat[ae](?: gialle| rosse| novelle| fresche| per frittura| di bologna| (?:a )?pasta gialla(?: dell insubria)?)?$/u
-  @tomato ~r/^(?:pomodorin[oi](?: colorati| grappolo(?: siciliano)?)?|(?:datterin[oi]|ciliegin[oi])|(?:pomodor[oi](?: di)? (?:pachino |signor |a grappolo )?|pomodorin[oi] )(?:datterin[oi]|cilie?gin[oi]|piccadilly|cherry)(?: giall[oi]| ross[oi])?)$/u
+  @tomato ~r/^(?:pomodor[oi] (?:oblung[oi]|(?:a )?grappolo|insalatar[oi](?: tond[oi])?|camone)|pomodorin[oi](?: colorati| grappolo(?: siciliano)?)?|(?:datterin[oi]|ciliegin[oi])|(?:pomodor[oi](?: di)? (?:pachino |signor |a grappolo )?|pomodorin[oi] )(?:datterin[oi]|cilie?gin[oi]|piccadilly|cherry)(?: giall[oi]| ross[oi])?)$/u
   @almond ~r/^mandorle(?: sgusciate| pelate| al naturale)(?: siciliane)?(?: senza sale)?$/u
   @hazelnut ~r/^nocciole (?:tostate(?: (?:e )?sgusciate)?|sgusciate (?:e )?tostate)$/u
   @oil ~r/^olio (?:evo|extra ?vergine (?:di|d) oliva)(?: italiano| ita| taggiasco| sardegna| ue non ue| fruttato intenso ita)?$/u

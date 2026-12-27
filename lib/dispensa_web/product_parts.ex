@@ -512,7 +512,9 @@ defmodule DispensaWeb.ProductParts do
       <div :for={{key, name, unit} <- shown(@food)}>
         <dt>{name}</dt>
         <dd>
-          {Nutrients.format(rounded(@food[key]))}<small :if={is_number(@food[key])}>{unit}</small>
+          {display_value(@food, key)}<small :if={
+            is_number(@food[key]) or is_number(get_in(@food, ["macro_upper_bounds", key]))
+          }>{unit}</small>
         </dd>
       </div>
     </dl>
@@ -520,6 +522,13 @@ defmodule DispensaWeb.ProductParts do
       Il trattino indica un dato mancante nella scheda.
     </p>
     """
+  end
+
+  defp display_value(food, key) do
+    case get_in(food, ["macro_upper_bounds", key]) do
+      bound when is_number(bound) -> "<" <> Nutrients.format(bound)
+      _ -> Nutrients.format(rounded(food[key]))
+    end
   end
 
   defp shown(food) do

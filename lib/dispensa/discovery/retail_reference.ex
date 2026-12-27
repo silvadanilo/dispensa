@@ -40,11 +40,14 @@ defmodule Dispensa.Discovery.RetailReference do
   def declared(row) do
     if eligible?(row) and is_nil(row["nutrition_issue"]) and
          row["unit"] in ["g", "ml"] and row["nutrition_basis"] in [nil, "100" <> row["unit"]] and
-         row["unit_inferred"] != true and row["weight_basis"] in [nil, "net", "edible"] and
+         row["weight_basis"] in [nil, "net", "edible"] and
          Dispensa.Discovery.Screen.valid_macros?(row) do
-      Dispensa.Discovery.RetailOil.identify(row) ||
-        Dispensa.Discovery.RetailFrozen.identify(row) ||
-        plain_food(row)
+      Dispensa.Discovery.RetailDry.identify(row) ||
+        if row["unit_inferred"] != true do
+          Dispensa.Discovery.RetailOil.identify(row) ||
+            Dispensa.Discovery.RetailFrozen.identify(row) ||
+            plain_food(row)
+        end
     end
   end
 
@@ -64,7 +67,27 @@ defmodule Dispensa.Discovery.RetailReference do
 
   defp plain_food(_), do: nil
 
-  def form(%{"public_label" => true, "retail_declared" => true} = f), do: declared(f)
+  # The original sale weight includes shells. Revalidate the denomination
+  # against the as-sold observation, keeping the serving weight edible.
+  def form(
+        %{
+          "public_label" => true,
+          "retail_declared" => true,
+          "staple_type" => "whole_nuts",
+          "weight_basis" => "edible",
+          "pack" => nil
+        } = f
+      ) do
+    row = Map.drop(f, ~w(manual_only staple_type weight_basis))
+
+    case declared(row) do
+      {:nuts, _} = form -> form
+      _ -> nil
+    end
+  end
+
+  def form(%{"public_label" => true, "retail_declared" => true} = f),
+    do: declared(Map.delete(f, "manual_only"))
 
   def form(%{"public_label" => true, "estimated" => true, "retail_reference" => id} = f) do
     with true <- eligible?(f) and is_nil(f["nutrition_issue"]),

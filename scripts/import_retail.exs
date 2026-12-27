@@ -3,7 +3,7 @@ defmodule ImportRetail do
   alias Dispensa.Discovery.{Retail, RetailStaples, PublicProduct, Screen, ArchiveRecovery}
   @main ~w(kcal protein carbs fat)
   @nutrients @main ++ ~w(fiber sugars saturated salt)
-  @meta ~w(source_title source_sales_name storage storage_source storage_estimated sales_name allergens unit_inferred source_code vegan_statement label_photo panel_source panel_revision vegan_source pack_source)
+  @meta ~w(limits macro_upper_bounds energy_correction source_title source_sales_name storage storage_source storage_estimated sales_name allergens unit_inferred source_code vegan_statement label_photo panel_source panel_revision vegan_source pack_source)
   def key(c), do: String.trim_leading(c, "0")
   def index(f), do: if(f["barcode"], do: key(f["barcode"]), else: f["id"])
 

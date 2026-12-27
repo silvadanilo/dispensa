@@ -86,6 +86,12 @@ defmodule Dispensa.Portions do
     end
   end
 
+  def base(:soffritto, %{"roles" => [["soffritto", "pasta aromatica"]]}, amount),
+    do: min(amount, 10)
+
+  def base(:lupini, %{"salt" => salt}, amount) when is_number(salt) and salt >= 4,
+    do: min(amount, 30)
+
   # Use a small garnish for salt-preserved tomatoes. Count the declared salt
   # even when the cook rinses the tomatoes before serving.
   def base(:sundried_tomato, %{"salt" => salt}, amount) when is_number(salt) and salt >= 10,
@@ -157,6 +163,11 @@ defmodule Dispensa.Portions do
   multipack of cans or blocks it is one of them, since the others stay sealed.
   Smaller pieces, such as two 90 g slices of tofu, count as a single pack.
   """
+  def whole_pack(%{"roles" => [["soffritto", "pasta aromatica"]]}), do: nil
+
+  def whole_pack(%{"roles" => [["lupini", _]], "salt" => salt})
+      when is_number(salt) and salt >= 4, do: nil
+
   def whole_pack(%{"menu_form" => true, "roles" => [[role, _]]})
       when role in ~w(sugar sweetener_blend crispy_onion baking_yeast baking_starter erythritol cinnamon vanilla glaze chips ketchup mustard salt saffron oil_preserve drained_preserve hot_relish spice jam capers coffee soluble dip soy_sauce stock_cube oil syrup vinegar cold_oil olives sundried_tomato seeds nuts savory_nuts candy chocolate),
       do: nil

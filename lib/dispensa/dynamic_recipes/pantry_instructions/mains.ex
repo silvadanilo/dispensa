@@ -662,6 +662,11 @@ defmodule Dispensa.DynamicRecipes.PantryInstructions.Mains do
 
   defp vegetable(nil), do: nil
 
+  defp aromatics(%{soffritto: "pasta aromatica"} = p) do
+    liquid = if p[:oil], do: "l’olio e poca acqua", else: "poca acqua"
+    "Sciogli la pasta aromatica in padella con #{liquid} a fuoco dolce."
+  end
+
   defp aromatics(%{soffritto: _} = p) do
     liquid = if p[:oil], do: "l’olio", else: "poca acqua"
 

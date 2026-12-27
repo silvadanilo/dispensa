@@ -134,10 +134,11 @@ defmodule CulinaryTrial do
     size = if f["whole_pieces"] == true or role == :rice_paper, do: Dispensa.Packs.piece(f)
 
     {low, high} =
-      if role == :dressed_salad do
-        if f["fat"] >= 20, do: {50, 100}, else: {90, 180}
-      else
-        {low, high}
+      cond do
+        f["roles"] == [["soffritto", "pasta aromatica"]] -> {5, 15}
+        role == :lupini and is_number(f["salt"]) and f["salt"] >= 4 -> {20, 40}
+        role == :dressed_salad -> if f["fat"] >= 20, do: {50, 100}, else: {90, 180}
+        true -> {low, high}
       end
 
     q >= low and q <= high and (!size or abs(q - round(q / size) * size) <= 0.5)

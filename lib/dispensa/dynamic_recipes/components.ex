@@ -686,6 +686,10 @@ defmodule Dispensa.DynamicRecipes.Components do
     lemon: %{dose: 10, taste: 1, prep: "Completa con il succo di limone."},
     soffritto: %{
       dose: 35,
+      by_label: %{
+        "pasta aromatica" =>
+          "Sciogli la pasta aromatica in padella con poca acqua e falla appassire a fuoco dolce prima di unire gli altri ingredienti."
+      },
       taste: 1,
       effort: 1,
       total: 12,

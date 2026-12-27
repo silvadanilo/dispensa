@@ -582,6 +582,17 @@ defmodule Dispensa.Discovery.ArchiveRecovery do
 
   # Plain absences and vegetable homonyms, in the languages of the archive.
   @absent ~r/\b(?:senza|privo\s+di|non\s+contiene|sans|without|ohne|sin|sem|zero|no|free\s+from)\s+(?:(?:aggiunta\s+di\s+)?(?:latte|uov[ao]|lattosio|burro|derivati\s+(?:del\s+latte|animali)|glutine|proteine\s+del\s+latte|panna|strutto|carne|formaggio|miele|pesce|milk|eggs?|lactose|dairy|gluten|lait|œufs?|oeufs?|beurre|milch|eier?|laktose|leche|huevos?|lactosa)(?:\s*(?:,|e|o|ed|et|ni|né|and|or|und|y)\s*)?)+|\b(?:lactose|dairy|milk|egg|latte|lattosio)[\s-]+free\b|\blaktosefrei\w*\b|\bper\s+(?:carni|carne|pesce|pesci|uova|arrosti)\b(?:\s+e\s+frittat[ae])?/iu
+  @qualified_flavour ~r/\bpreparazione aromatica gusto (?:di )?(bacon|pollo|prosciutto)(?=\s*(?:\d+(?:[.,]\d+)?\s*%)?\s*\([^()]*\barom[ai]\b[^()]*\))/iu
+
+  def qualified_flavour?(name, panel) do
+    with [_, flavour] <- Regex.run(~r/\bgusto (?:di )?(bacon|pollo|prosciutto)$/iu, name),
+         [_, ingredient] <- Regex.run(@qualified_flavour, without_traces(panel)) do
+      String.downcase(flavour) == String.downcase(ingredient)
+    else
+      _ -> false
+    end
+  end
+
   @homonyms ~r/\b(?:beurre\s+de\s+(?:cacao|cacahu\w+|karité|coco|cajou|amandes?)|manteiga\s+de\s+(?:cacau|amendoim)|mantequilla\s+de\s+(?:cacao|cacahuete)|burro\s+(?:di\s+)?(?:cacao|karit\w+|arachidi|cocco)|cacao\s+burro|cocoa\s*,?\s*butter|(?:cacao|peanut|almond|cashew|shea|cocoa|pistachio|nut(?:\s+mix)?|hazelnut)\s+butter|burro\s+(?:di\s+|d['’]\s*)?(?:pistacch\w*|arachid\w*|mandorl\w*|nocciol\w*|anacard\w*|frutta\s+secca)|lait\s+d['’]\s*(?:avoine|amandes?)|kakao\s*butter|boter\s+van\s+cacao|cacao\s*boter|lait\s+de\s+(?:coco|soja|riz|amandes?|noix\s+de\s+coco|coton)|leche\s+de\s+(?:coco|soja|arroz|almendras?|avena)|leite\s+de\s+coco|latte\s+(?:di\s+|in\s+polvere\s+di\s+)?(?:noce\s+di\s+)?(?:cocco|soia|riso|mandorl[ae]|avena)|(?:coconut|soya?|rice|oat|almond|cashew)\s+(?:milk|cream|yogh?urt)|cr[eè]me?\s+de\s+(?:coco|tartre|riz|noix\s+de\s+coco)|cream\s+of\s+tartar|(?:crema|panna)\s+di\s+(?:cocco|soia|riso)|kokos\s*milch\w*|soja\s*milch|hafer\s*milch|soy\s+cream|creamed\s+coconut|vegan[eoai]?\s+(?:cheese|butter|cream)|fermenti\s+lattici|latt?ic\w*\s+(?:acid|ferment\w*)|milchsäure\w*|cera\s+(?:di\s+)?carnauba|butter\s*bean\w*|egg\s*plant\w*|gelatina\s+vegetale|melkzuur\w*|laitues?|kakaov[ée]\s+m[áa]slo|mas[łl]o\s+kakaowe|kakaowe\s+mas[łl]o|(?:rýžové|sójové|kokosové)\s+mléko|cr[eè]me\s+fra[iî]che\s+de\s+(?:noix|soja|coco|amandes?)[^,]*)\b/iu
 
   # Origin unknown without a vegan claim on the pack.
@@ -629,6 +640,12 @@ defmodule Dispensa.Discovery.ArchiveRecovery do
     |> String.replace(
       ~r/\bfermenti vivi dello yogurt(?=\s*\((?:streptococcus|lactobacillus)\b)/iu,
       "fermenti vivi"
+    )
+    # A fully enumerated flavour preparation can be named after meat.
+    # Only the flavour name is qualified. Screen every actual subingredient.
+    |> String.replace(
+      @qualified_flavour,
+      "preparazione aromatica"
     )
     |> String.replace(@homonyms, " vegetale ")
   end

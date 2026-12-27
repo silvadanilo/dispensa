@@ -1927,11 +1927,12 @@ defmodule Dispensa.Menu do
     sealed = i.perishable and is_number(i.piece) and i.piece > 0
     pack = food["pack"]
 
-    # The reward is proportional to the fraction used. Give a second
-    # perishable pack the same weight too, never more for a large stock.
+    # The reward is proportional to the fraction used. Finishing a second
+    # perishable pack is worth half an avoided purchase. Cap it there so
+    # a large stock cannot dominate variety.
     extra =
       if multiple and i.perishable and is_number(pack) and pack > 0 and home > pack,
-        do: 8.0 * min(home / pack - 1, 1),
+        do: 5.0 * min(home / pack - 1, 1),
         else: 0.0
 
     %{

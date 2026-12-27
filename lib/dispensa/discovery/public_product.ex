@@ -159,6 +159,8 @@ defmodule Dispensa.Discovery.PublicProduct do
         item
       end
 
+    exclusion = if retail?, do: Dispensa.Discovery.RetailFacts.excluded(row)
+
     # A name, aisle, merchant or matching GTIN never overrides a contrary panel.
     issues =
       for {reason, true} <- [
@@ -167,9 +169,11 @@ defmodule Dispensa.Discovery.PublicProduct do
                 row["personal"] == true or
                 String.starts_with?(text(row["id"]), "my-") or row["duplicate_of"] != nil,
             identity: id == nil or source == "" or name == "" or not is_nil(refusal),
-            destination: name =~ @not_food or category =~ @not_food,
+            destination: exclusion == :destination or name =~ @not_food or category =~ @not_food,
+            alcohol: exclusion == :alcohol,
             animal:
-              row["vegan"] == false or row["verdict"] in ["review", "blocked"] or
+              exclusion == :animal or row["vegan"] == false or
+                row["verdict"] in ["review", "blocked"] or
                 name =~ @negative or ArchiveRecovery.animal?(ingredients) or
                 Barcode.blocked_name?(item) or
                 animal_allergen?(text(row["allergens"])),

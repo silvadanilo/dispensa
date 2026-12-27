@@ -11,7 +11,12 @@ defmodule Dispensa.Discovery.Retail do
 
   # Internal codes remain scoped to the issuing retailer. Never manufacture a GTIN.
   def normalize(row) do
-    row = row |> Dispensa.Discovery.RetailTitles.normalize() |> storage()
+    row =
+      row
+      |> Dispensa.Discovery.RetailFacts.normalize()
+      |> Dispensa.Discovery.RetailTitles.normalize()
+      |> storage()
+
     # Salt is a separate component. Count only reported masses. Some labels
     # include fibre in carbohydrate, so it cannot safely be added here.
     declared = for k <- ~w(protein carbs fat salt), is_number(row[k]), do: row[k]
@@ -305,6 +310,7 @@ defmodule Dispensa.Discovery.Retail do
   # Require two independent signals: the culinary engine's classification
   # (including all its barriers) and a matching product denomination.
   @forms %{
+    lupini: ~r/^lupini\b/iu,
     legume: ~r/\b(?:ceci|cannellini|fagioli|borlotti|pisell\w*|lenticchi[ae]|mix di legumi)\b/iu,
     corn: ~r/\bmais\b/iu,
     pickled:
@@ -316,6 +322,12 @@ defmodule Dispensa.Discovery.Retail do
     fruit: ~r/\b(?:macedonia|albicocche allo sciroppo)\b/iu,
     puree: ~r/\b(?:purea|polpa|frullato|mousse) (?:di )?(?:frutta|mela|mele|pera|pere)\b/iu,
     patty: ~r/\b(?:(?:mini|crock|ham)?burger|cotolett[ae]|cordon bleu)\b/iu,
+    mayo: ~r/\bmaionese vegetale\b/iu,
+    sandwich_slice: ~r/\bfette vegetali\b/iu,
+    bun: ~r/\b(?:pane|panini) per (?:ham)?burger\b/iu,
+    stewed_legume: ~r/\bfagioli\b.*\b(?:messicana|stufati|in umido)\b/iu,
+    choc_drink: ~r/\bbevanda (?:proteica )?(?:alla|di) soia\b.*\bcacao\b/iu,
+    dry_soup: ~r/^misto di (?:legumi e cereali|cereali e legumi)\b/iu,
     warm_grain: ~r/\b(?:cereali|riso|orzo|farro|bulgur|cous ?cous)\b/iu,
     dry_grain: ~r/\b(?:farro (?:integrale|perlato)|mix (?:di |5 )?cereali)\b/iu,
     dry_beans: ~r/\b(?:fagioli|ceci|lenticchi[ae])\b/iu,
@@ -328,7 +340,7 @@ defmodule Dispensa.Discovery.Retail do
     oven_potatoes: ~r/\b(?:patat\w*|r[oö]sti)\b/iu,
     savory_nuts: ~r/\b(?:anacardi|pistacchi|arachidi|macadamia|frutta sgusciata)\b/iu,
     pizza_base: ~r/\b(?:pinsa|base per pizza|basi per pizza)\b/iu,
-    flatbread: ~r/\b(?:focaccia|pita|focaccine)\b/iu,
+    flatbread: ~r/\b(?:focacci[ae]|pita|focaccine)\b/iu,
     pizza_dough: ~r/\b(?:impasto|pasta|base) (?:per |da )?(?:pizza|focaccia)\b/iu,
     crumbs: ~r/\bpan ?grattato\b/iu,
     pesto: ~r/\bpesto\b/iu,
@@ -342,7 +354,8 @@ defmodule Dispensa.Discovery.Retail do
     cocoa: ~r/\bcacao (?:amaro|magro|in polvere)\b/iu,
     flakes: ~r/\bfiocchi (?:d['’]|di )(?:avena|farro|riso)\b/iu,
     cakes: ~r/\bgallette\b/iu,
-    crackers: ~r/\b(?:crackers?|grissini|taralli|crostini|schiacciatine|lingue di pane)\b/iu,
+    crackers:
+      ~r/\b(?:crackers?|grissini|taralli|crostini|schiacciatine|lingue di pane|pane bruschettato|pane guttiau)\b/iu,
     cookies: ~r/\b(?:biscott[oi]|frollini|cookies|biscuit[si]?)\b/iu,
     bread:
       ~r/\b(?:pane|pan bauletto|panini|panino|pagnotta|pagnotte|tramezzini|pan carré|pancarr[eè])\b/iu,
@@ -375,7 +388,7 @@ defmodule Dispensa.Discovery.Retail do
     oil: ~r/\bolio (?:extra ?vergine|di (?:semi|oliva)|d['’]oliva|evo)\b/iu,
     vinegar: ~r/\baceto\b/iu,
     sauce: ~r/\b(?:polpa|passata|pomodori pelati|datterini|pomodorini)\b/iu,
-    ready_sauce: ~r/\b(?:sugo|rag[uù]|salsa pronta)\b/iu,
+    ready_sauce: ~r/\b(?:sugo|rag[uù]|salsa pronta|salsa di pomodoro)\b/iu,
     stock_cube: ~r/\b(?:dado|dadi|brodo granulare|granulare vegetale)\b/iu,
     gnocchi: ~r/\b(?:gnocchi|gnocchetti|chicche)\b/iu,
     pasta:
@@ -388,9 +401,9 @@ defmodule Dispensa.Discovery.Retail do
       ~r/\b(?:datteri|prugne secche|albicocche (?:secche|denocciolate|essiccate)|cranberry|mango essiccato|uvetta|frutta essiccata)\b/iu,
     seeds: ~r/\bsemi (?:di|misti)\b/iu,
     trail_mix:
-      ~r/\b(?:(?:mix|misto|miscela|assortimento) (?:di )?frutta (?:secca|sgusciata|a guscio)|frutta secca (?:mista|mix))\b/iu,
+      ~r/\b(?:(?:mix|misto|miscela|assortimento) (?:di )?frutta (?:secca|sgusciata|a guscio)|frutta secca (?:mista|(?:fitness |vitamina )?mix))\b/iu,
     nuts:
-      ~r/\b(?:mandorle|nocciole|arachidi|pistacchi|anacardi|noci) (?:tostat[ei]|sgusciat[ei]|pelat[ei])\b/iu
+      ~r/\b(?:mandorle|nocciole|arachidi|pistacchi|anacardi|noci) (?:tostat[ei]|sgusciat[ei]|pelat[ei]|a scaglie|crud[ei])\b/iu
   }
 
   @not_ready ~r/\b(?:preparato|preparazione in polvere|miscela per|kit|da preparare|da diluire|in polvere|liofilizzat\w*|sostitutiv[oi]|sostituto di un pasto|parzialmente cott\w*|infanzia|svezzamento|mesi|spray|frittura|friggere|integratore|insaporitore)\b/iu
@@ -411,7 +424,8 @@ defmodule Dispensa.Discovery.Retail do
 
   defp retry_declared(row, current) do
     with true <-
-           row["manual_only"] != true and row["estimated"] != true and
+           row["manual_only"] != true and
+             (row["estimated"] != true or row["unit_inferred"] == true) and
              is_nil(row["panel_source"]) and is_nil(row["vegan_source"]),
          {role, _} <- Dispensa.Discovery.RetailReference.declared(row),
          trial = Map.put(row, "retail_declared", true),
@@ -501,8 +515,13 @@ defmodule Dispensa.Discovery.Retail do
   defp supported?(role, label, row) do
     panel = ArchiveRecovery.without_traces(row["ingredients"] || "")
 
+    confirmed = Keyword.has_key?(Dispensa.Discovery.RetailFacts.form(row), role)
+
     unsupported =
       case role do
+        :lupini ->
+          not (panel =~ ~r/^lupini precotti\b.*\bacqua\b/iu)
+
         :legume ->
           label =~ ~r/zupp|minestr|farina|sugo|crema|pasta|burger|hummus/iu or
             not (row["weight_basis"] == "drained" or panel =~ ~r/\bacqua\b/iu or
@@ -524,9 +543,15 @@ defmodule Dispensa.Discovery.Retail do
 
         :patty ->
           label =~ ~r/\b(?:pane|panini|buns?|salsa|sauce|ketchup|crocchette)\b/iu or
-            panel =~ ~r/^farina/iu or
+            (panel =~ ~r/^farina/iu and
+               not (panel =~ ~r/^farina di soia ristrutturata e reidratata\b/iu)) or
             not (panel =~
                    ~r/\b(?:soia|pisell\w*|seitan|glutine|spinaci|verdure|melanzane|lenticchie|ceci|broccoli|fagiol\w*)\b/iu)
+
+        :dry_soup ->
+          row["kcal"] < 270 or panel =~ ~r/\bacqua\b|precott/iu or
+            not ((row["description"] || "") =~ ~r/\bsecch[ie]\b/iu) or
+            not (panel =~ ~r/\b(?:fagioli|ceci|lenticchie)\b/iu)
 
         :warm_grain ->
           not (label =~ ~r/\b(?:pront[oaie]|cotto|al vapore|lunchbox)\b/iu) or
@@ -553,7 +578,18 @@ defmodule Dispensa.Discovery.Retail do
         :pesto ->
           label =~ ~r/gnocchi|pasta al|lasagn|focaccia/iu
 
-        r when r in [:savory_nuts, :trail_mix, :dried_fruit] ->
+        :savory_nuts when confirmed ->
+          false
+
+        :savory_nuts ->
+          label =~ ~r/ricopert|caramell|cioccolat|croccantin|bruschetta|confetti/iu or
+            (panel =~ ~r/in guscio|con guscio/iu and
+               not (panel =~ ~r/^pistacchi[oi]? in guscio\b/iu))
+
+        :trail_mix when confirmed ->
+          false
+
+        r when r in [:trail_mix, :dried_fruit] ->
           label =~
             ~r/ricopert|caramell|cioccolat|croccantin|in guscio|con guscio|bruschetta|confetti/iu or
             panel =~ ~r/in guscio|con guscio/iu
@@ -573,7 +609,9 @@ defmodule Dispensa.Discovery.Retail do
           row["storage"] == "fridge" or label =~ ~r/sorbetto fresco/iu
 
         :nuts ->
-          label =~ ~r/ricopert|aromatizzat/iu or row["ingredients"] =~ ~r/in guscio/iu
+          label =~ ~r/ricopert|aromatizzat/iu or
+            (row["ingredients"] =~ ~r/in guscio/iu and
+               not (panel =~ ~r/^arachidi in guscio tostate\.?$/iu))
 
         :plant_dessert ->
           label =~ ~r/mousse (?:di )?(?:mela|frutta)/iu
@@ -606,6 +644,9 @@ defmodule Dispensa.Discovery.Retail do
         :jam ->
           label =~ ~r/cipoll|peperonc|biscott|crostat|tort[ae]/iu
 
+        :chocolate when confirmed ->
+          false
+
         :chocolate ->
           label =~
             ~r/biscott|cereal|muesli|barrett|frutta secca|granola|cracker|crema|gelato|ciald|croccantin|dessert|cointreau|filetti/iu
@@ -618,8 +659,9 @@ defmodule Dispensa.Discovery.Retail do
       end
 
     not unsupported and
-      (role in [:ready_soup, :patty, :soup_mix, :warm_grain] or not (label =~ ~r/\bprecott\w*/iu)) and
-      is_struct(@forms[role], Regex) and label =~ @forms[role]
+      (role in [:ready_soup, :patty, :soup_mix, :warm_grain, :bake_bread, :lupini] or
+         not (label =~ ~r/\bprecott\w*/iu)) and
+      (confirmed or (is_struct(@forms[role], Regex) and label =~ @forms[role]))
   end
 
   # A retailer sometimes repeats the title in the ingredient field.
@@ -637,6 +679,7 @@ defmodule Dispensa.Discovery.Retail do
     category = row["category"] || ""
     panel = row["ingredients"] || ""
     style = plant_style?(row, name, panel)
+    excluded = Dispensa.Discovery.RetailFacts.excluded(row)
 
     cond do
       row["personal"] || row["receipt_confirmation"] || row["manual_only"] ->
@@ -646,6 +689,9 @@ defmodule Dispensa.Discovery.Retail do
         not is_binary(row["source"]) or
           row["name"] in [nil, ""] ->
         :identity
+
+      excluded ->
+        excluded
 
       (not style and (String.trim(row["name"]) =~ @unsafe or String.trim(name) =~ @unsafe)) or
         excluded_aisle?(category, name, panel) or

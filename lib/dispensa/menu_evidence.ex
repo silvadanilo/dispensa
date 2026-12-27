@@ -316,6 +316,9 @@ defmodule Dispensa.MenuEvidence do
       role == :patty and n =~ ~r/\bmince\b/ ->
         [plant_mince: "macinato vegetale"]
 
+      role == :patty and roles == [patty: "salsicce vegetali"] ->
+        roles
+
       role == :patty and
           n =~ ~r/salsicc|sausage|wurst|párky|sticks|fillet|streifen|döner|pulled|cubett/ ->
         [strips: "secondo vegetale a pezzi"]

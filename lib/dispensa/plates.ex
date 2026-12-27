@@ -282,6 +282,12 @@ defmodule Dispensa.Plates do
     pack = info.piece
 
     cond do
+      info.role == :soffritto and food["roles"] == [["soffritto", "pasta aromatica"]] ->
+        [5, 10, 15]
+
+      info.role == :lupini and is_number(food["salt"]) and food["salt"] >= 4 ->
+        [25, 30, 35]
+
       info.role == :sundried_tomato and is_number(food["salt"]) and food["salt"] >= 10 ->
         [8]
 

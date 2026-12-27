@@ -11,7 +11,7 @@ import sys
 from urllib.parse import urlsplit
 
 from off_retail import tigros_fields, tigros_label, carrefour, clean
-from retail_table import nutrition, record, source_url, UNITS
+from retail_table import nutrition, record, source_url, UNITS, label_kind, gram_value, NUMBER
 
 SOURCES = {
     "tigros": ("Tigros", "Downloads/dispensa/tigros-raw/archivio.sqlite", "www.tigros.it"),
@@ -56,6 +56,65 @@ def title_weight(name):
     return match[1] if match else None
 
 
+def unheaded_macro_bounds(table, data):
+    bounds = {}
+    for kind in ("protein", "carbs", "fat"):
+        cells = [row[1] for row in table if label_kind(row[0]) == kind]
+        if len(cells) != 1 or data[kind] is not None or not isinstance(cells[0], str):
+            continue
+        unit = "g?" if any(label_kind(r[0]) == kind and re.search(r"\(g\)$", r[0], re.I)
+                           for r in table) else "g"
+        match = re.fullmatch(rf"\s*<\s*({NUMBER})\s*{unit}\s*", cells[0], re.I)
+        if match:
+            bound = float(match[1].replace(",", "."))
+            if 0 < bound <= 0.5:
+                bounds[kind] = bound
+    return bounds
+
+
+def explicit_energies(table):
+    energies = {}
+    for label, cell in table:
+        if label_kind(label) != "energy":
+            continue
+        match = re.fullmatch(rf"\s*({NUMBER})\s*(kj|kcal)\s*", cell or "", re.I)
+        label_unit = re.search(r"\b(kj|kcal)\b", label, re.I)
+        if not match or not label_unit:
+            return None
+        unit = match[2].lower()
+        if unit != label_unit[1].lower() or unit in energies:
+            return None
+        energies[unit] = float(match[1].replace(",", "."))
+    if set(energies) != {"kj", "kcal"}:
+        return None
+    return energies["kj"], energies["kcal"]
+
+
+def reversed_energy(table, data):
+    """Recognize a transposition on an otherwise coherent label."""
+    pair = explicit_energies(table)
+    if not pair:
+        return None
+    kj, kcal = pair
+    if not 0 < kj <= 900 or abs(kcal / kj - 4.184) > 0.08:
+        return None
+    for kind in ("protein", "carbs", "fat"):
+        cells = [row[1] for row in table if label_kind(row[0]) == kind]
+        if len(cells) != 1 or gram_value(cells[0]) is None:
+            return None
+    protein, carbs, fat = (data[kind] for kind in ("protein", "carbs", "fat"))
+    if any(value is None for value in (protein, carbs, fat)):
+        return None
+    fiber = data["fiber"] or 0
+    if protein + carbs + fat + fiber + (data["salt"] or 0) > 105:
+        return None
+    expected = 4 * (protein + carbs) + 9 * fat + 2 * fiber
+    if abs(kj - expected) > max(10, expected * 0.08):
+        return None
+    return {"original_kj": kj, "original_kcal": kcal, "corrected_kcal": kj,
+            "corrected_kj": kcal, "reason": "explicit_kj_kcal_transposition"}
+
+
 def table_fields(table, weight):
     sold, size = package(weight)
     # Some exports have only pairs of nutrient and value, no heading.
@@ -64,12 +123,26 @@ def table_fields(table, weight):
                                     str(table[0][0]).strip(), re.I)
                    and not re.search(r"porzion|dose|preparat|sgocciolat|\b100\s*(?:g|ml)\b",
                                      " ".join(str(r[0]) for r in table), re.I))
+    original_table = table
     if assumed:
         table = [["", "100 g"], *table]
     data, unit, issue = nutrition(table, None if assumed else sold)
     if assumed or not unit:
         data.update(unit_inferred=True, estimated=True,
                     nutrition_note="Base di 100 g presunta." if assumed else "Unità predefinita g. Tabella da verificare.")
+    # Bounds describe the panel. A volume-only pack is never converted to
+    # grams, and it cannot corroborate an energy transposition.
+    if assumed and issue in (None, "missing_macros") and all(
+            all(isinstance(cell, str) or cell is None for cell in row) for row in original_table):
+        bounds = unheaded_macro_bounds(original_table, data)
+        if bounds:
+            data["macro_upper_bounds"] = bounds
+        if issue is None and sold != "ml":
+            correction = reversed_energy(original_table, data)
+            if correction:
+                data["energy_correction"] = correction
+                data["kcal"] = correction["corrected_kcal"]
+                data["nutrition_note"] += " Unità kJ/kcal invertite sulla fonte, corrette con verifica dei macronutrienti."
     data.update(unit=unit or "g", nutrition_issue=issue,
                 pack=size if sold == (unit or "g") and issue in (None, "missing_table", "missing_macros") else None)
     return data
@@ -86,6 +159,36 @@ def csv_panel(text):
         text = text.replace(bad, good)
     text = re.sub(r"\b([Pp][Uu])�(?= contenere)", r"\1ò", text)
     return re.sub(r"(?<=it)[Ã�](?=[:\s])", "à", text)
+
+
+def csv_nutrition(row, table):
+    """Keep contradictory retailer panels for review, with their original values."""
+    data = table_fields(table, row["peso"])
+    if data.get("nutrition_issue") or not data.get("unit_inferred"):
+        return data
+    panel = csv_panel(row["ingredienti"])
+    salt = data["salt"]
+    conflict = None
+    if " / " in row["nome"] and "/" in row["descrizione"]:
+        conflict = "Unica tabella per varianti diverse."
+    elif not data.get("energy_correction"):
+        pair = explicit_energies(table)
+        if pair and abs(pair[0] / 4.184 - pair[1]) > max(20, pair[1] * 0.06):
+            conflict = "Energia incoerente tra kJ e kcal."
+    # Compare only flat, fully enumerated lists. Percentages nested in a
+    # compound ingredient refer to the compound, not the finished food.
+    if salt is not None and data["unit"] == "g" and not re.search(r"[();]", panel):
+        pct = re.fullmatch(rf"[\w\s]+,\s*sale\s*({NUMBER})\s*%", panel, re.I)
+        if pct and float(pct[1].replace(",", ".")) - salt > 2:
+            conflict = "Sale dichiarato inferiore alla percentuale negli ingredienti."
+        parts = re.split(r",\s+(?=[^\d])", panel.strip())
+        if len(parts) >= 2 and parts[-1].lower() == "sale":
+            percentages = [re.fullmatch(rf"[\w\s*]+?\s+({NUMBER})\s*%", p) for p in parts[:-1]]
+            if all(percentages) and sum(float(m[1].replace(",", ".")) for m in percentages) + salt > 105:
+                conflict = "Sale e percentuali degli ingredienti incompatibili."
+    if conflict:
+        data.update(nutrition_issue="ambiguous", nutrition_note=data["nutrition_note"] + " " + conflict)
+    return data
 
 
 def csv_rows(path, key):
@@ -105,7 +208,7 @@ def csv_rows(path, key):
                        offers=[dict(price=price[1].replace(",", "."), currency="EUR",
                                     geographic_context=r["zona"], observed_at=r["rilevato"],
                                     promotion=r["offerta"])] if price else [],
-                       **table_fields(table, r["peso"]))
+                       **csv_nutrition(r, table))
 
 
 def esselunga(db):

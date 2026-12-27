@@ -337,6 +337,10 @@ defmodule Dispensa.Barcode do
       panel =~ ~r/soia|pisell|glutine|frumento|proteine vegetali|wheat|pea protein|tofu|seitan/iu
 
     cond do
+      food["public_label"] == true and safe_panel and
+          Dispensa.Discovery.ArchiveRecovery.qualified_flavour?(name, panel) ->
+        blocked?(String.replace(name, ~r/\bgusto (?:di )?(?:bacon|pollo|prosciutto)$/iu, ""))
+
       labelled and name =~ ~r/\blatte senza latte\b/iu ->
         blocked?(String.replace(name, ~r/\blatte senza latte\b/iu, ""))
 
