@@ -475,6 +475,81 @@ defmodule Dispensa.HappenedTest do
     assert message =~ "già segnato"
   end
 
+  test "components keep their quantities, including catalogue foods", %{ctx: ctx} do
+    assert [%{name: "Tofu", qty: 100}, %{name: "Verdure condite", amount: "200 g"}] =
+             read("a pranzo 100 g di tofu con 200 g di zucchine", ctx)
+
+    assert [%{name: "Yogurt"}, %{name: "Avena", qty: 40}] =
+             read("a merenda uno yogurt con 40 g di avena", ctx)
+
+    assert [%{name: "Riso bianco"}, %{name: "Tofu"}, %{name: "Verdure condite"}] =
+             read("a pranzo riso basmati con tofu e broccoli", ctx)
+
+    assert [%{name: "Pizza margherita", factor: 1}, %{amount: "100 g"}, %{amount: "10 g"}] =
+             read("pizza con 100 g di broccoli e 10 g di olio", ctx)
+
+    assert [%{name: "Pasta al pesto", factor: 0.5}, %{name: "Verdure condite"}] =
+             read("mezza pasta al pesto con zucchine", ctx)
+
+    assert [%{name: "Pane"}, %{name: "Olio"}] = read("pane con olio di oliva", ctx)
+    assert [%{name: "Pane"}, %{name: "Marmellata"}] = read("pane con marmellata", ctx)
+
+    assert [%{name: "Risotto"}, %{name: "Verdure condite"}] = read("risotto ai funghi", ctx)
+
+    assert [%{food: "my-focaccelle"}] = read("focaccelle con olio di oliva", with_mine(ctx))
+  end
+
+  test "known dishes include standard ingredients only once", %{ctx: ctx} do
+    for {line, name} <- [
+          {"pizza con pomodoro e mozzarella", "Pizza margherita"},
+          {"pizza alle verdure", "Pizza vegana"},
+          {"pizza con verdure e broccoli", "Pizza vegana"},
+          {"pizza con olio extra vergine di oliva", "Pizza margherita"},
+          {"pasta con 100 g di pomodoro", "Pasta al pomodoro"},
+          {"pasta al pesto", "Pasta al pesto"},
+          {"pasta e fagioli", "Pasta e legumi"},
+          {"riso con lenticchie", "Riso e legumi"},
+          {"curry con riso", "Curry con riso"},
+          {"caffè con zucchero", "Caffè zuccherato"},
+          {"pizza ai quattro formaggi", "Pizza ai quattro formaggi"},
+          {"pizza 4 formaggi", "Pizza ai quattro formaggi"},
+          {"spaghetti aglio olio e peperoncino", "Pasta aglio e olio"},
+          {"frullato con banana e fragole", "Frullato di frutta"}
+        ] do
+      assert [%{name: ^name, factor: 1}] = read(line, ctx), line
+    end
+
+    assert [%{name: "Pizza margherita"}, %{name: "Mozzarella"}] =
+             read("pizza con pomodoro e mozzarella a parte", ctx)
+
+    assert [%{name: "Pizza margherita"}, %{name: "Mozzarella"}] =
+             read("pizza con mozzarella extra", ctx)
+
+    assert [%{name: "Pizza margherita"}, %{name: "Birra"}] =
+             read("pizza con pomodoro e mozzarella e una birra", ctx)
+  end
+
+  test "exclusions preserve the food that was actually eaten", %{ctx: ctx} do
+    assert [%{name: "Caffè"}] = read("a colazione un caffè senza zucchero", ctx)
+    assert [%{name: "Bibita senza zucchero"}] = read("cola senza zucchero", ctx)
+
+    for line <- [
+          "a cena ho mangiato una pizza ma non le patatine",
+          "a cena una pizza, non le patatine",
+          "a cena una pizza tranne le patatine"
+        ] do
+      assert [%{name: "Pizza margherita"}] = read(line, ctx)
+    end
+
+    assert [%{name: "Pizza margherita"}, %{name: "Verdure condite"}] =
+             read("pizza con broccoli senza olio", ctx)
+
+    assert [%{name: "Pizza vegana"}, %{name: "Verdure condite"}] =
+             read("pizza senza mozzarella con funghi", ctx)
+
+    assert [%{type: :unknown, refused: true}] = read("non ho mangiato pizza e birra", ctx)
+  end
+
   test "explicit snacks replace the planned snack even for a small food", %{ctx: ctx} do
     for line <- ["A merenda ho mangiato una mela", "Spuntino: un gelato"] do
       assert %{slot: "snack", items: [%{type: :food}]} = Happened.read(line, ctx)
