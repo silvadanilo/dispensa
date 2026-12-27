@@ -578,7 +578,7 @@ defmodule Dispensa.Discovery.ArchiveRecovery do
     casein\w*|kasein\w*|caseïne|lactose|whey|cream|yolk\w*|albumen|anchov\w*|squid|oyster\w*|crab|collagen\w*|tallow|bone\sphosphate|carmin\w*|cochineal|karmin|lanolin\w*|lanolina|propoli|propolis|honig\w*
   )\b/iux
 
-  @traces ~r/\b(?:μπορεί\s+να\s+περιέχει|pu[oòó']?\s*(?:anche\s+)?contenere|potrebbe\s+contenere|possono\s+contenere|eventuali\s+tracce|possibili\s+tracce|tracce|contiene\s+tracce|may\s+(?:also\s+)?contain|traces?\s+of|peut\s+(?:également\s+|aussi\s+)?contenir|traces?\s+(?:éventuelles?\s+)?d[e'’]|puede\s+contener|pode\s+conter|kann\s+(?:auch\s+)?(?:spuren|enthalten)|kan\s+(?:sporen|bevatten|indeholde|innehålla)|může\s+obsahovat|môže\s+obsahovať|može\s+(?:sadrž\w*|zawierać)|lahko\s+vsebuje|może\s+zawierać|tartalmazhat|poate\s+con[țt]ine|(?:prodott[oa]|confezionat[oa]|realizzat[oa]|lavorat[oa])\s+in\s+(?:uno\s+|un\s+)?(?:stabiliment\w*|laboratori\w*|ambient\w*|line[ae])|nello\s+stabilimento|(?:made|produced|packed)\s+in\s+a\s+(?:factory|facility)|(?:fabriqué|élaboré)\s+dans\s+un\s+(?:atelier|établissement))(?:[^.;\n()]|\([^.;\n()]*\))*/iu
+  @traces ~r/\b(?:μπορεί\s+να\s+περιέχει|pu[oòó']?\s*(?:anche\s+)?contenere|potrebbe\s+contenere|possono\s+contenere|eventuali\s+tracce|possibili\s+tracce|tracce|contiene\s+tracce|may\s+(?:also\s+)?contain|traces?\s+of|peut\s+(?:également\s+|aussi\s+)?contenir|traces?\s+(?:éventuelles?\s+)?d[e'’]|puede\s+contener|pode\s+conter|kann\s+(?:auch\s+)?(?:spuren|enthalten)|kan\s+(?:sporen|bevatten|indeholde|innehålla)|může\s+obsahovat|môže\s+obsahovať|može\s+(?:sadrž\w*|zawierać)|lahko\s+vsebuje|może\s+zawierać|tartalmazhat|poate\s+con[țt]ine|(?:prodott[oa]|confezionat[oa]|realizzat[oa]|lavorat[oa]|fabbricat[oa])\s+in\s+(?:uno\s+|un\s+)?(?:stabiliment\w*|laboratori\w*|ambient\w*|line[ae])|nello\s+stabilimento|(?:made|produced|packed)\s+in\s+a\s+(?:factory|facility)|(?:fabriqué|élaboré)\s+dans\s+un\s+(?:atelier|établissement))(?:[^.;\n()]|\([^.;\n()]*\))*/iu
 
   # Plain absences and vegetable homonyms, in the languages of the archive.
   @absent ~r/\b(?:senza|privo\s+di|non\s+contiene|sans|without|ohne|sin|sem|zero|no|free\s+from)\s+(?:(?:aggiunta\s+di\s+)?(?:latte|uov[ao]|lattosio|burro|derivati\s+(?:del\s+latte|animali)|glutine|proteine\s+del\s+latte|panna|strutto|carne|formaggio|miele|pesce|milk|eggs?|lactose|dairy|gluten|lait|œufs?|oeufs?|beurre|milch|eier?|laktose|leche|huevos?|lactosa)(?:\s*(?:,|e|o|ed|et|ni|né|and|or|und|y)\s*)?)+|\b(?:lactose|dairy|milk|egg|latte|lattosio)[\s-]+free\b|\blaktosefrei\w*\b|\bper\s+(?:carni|carne|pesce|pesci|uova|arrosti)\b(?:\s+e\s+frittat[ae])?/iu
@@ -611,6 +611,11 @@ defmodule Dispensa.Discovery.ArchiveRecovery do
     |> String.replace(
       ~r/\b(farin[ae]|amido|fecola|avena|riso|mais|frumento|grano|fiocchi|cereali|pangrattato|pasta|lievito|biscotti|cioccolato)\s+senza\s+(glutine|lattosio|latte|uova)\s*,/iu,
       fn qualifier -> String.replace_suffix(qualifier, ",", ";") end
+    )
+    |> String.replace(~r/\bsenza\s+gelatina\b(?!\s+(?:vegetale|di|animale)\b)/iu, " ")
+    |> String.replace(
+      ~r/\bsenza latte derivati del latte e glutine(?=[;,.]\s+naturalmente senza lattosio\b)/iu,
+      " "
     )
     # Some transcriptions split the final absence statement at a full stop or
     # spell "derivati" as "derivanti". Consume only the specified words.

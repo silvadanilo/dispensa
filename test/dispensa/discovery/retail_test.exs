@@ -259,6 +259,149 @@ defmodule Dispensa.Discovery.RetailTest do
     assert classify("Ceci", "Ceci", %{"personal" => true}) == :protected
   end
 
+  defp decide_store(row) do
+    row = Retail.normalize(row)
+    Retail.classify(row, PublicProduct.assess_retail(row))
+  end
+
+  test "a drained table can feed a recipe but the jar cannot stand for its edible contents" do
+    peas = %{
+      "name" => "Piselli finissimi",
+      "sales_name" => "Piselli finissimi sottovuoto",
+      "dataset" => "merchant",
+      "external_id" => "peas",
+      "store" => "Tigros",
+      "source" => "https://example.test/peas",
+      "ingredients" => "Piselli; Acqua; Sale; Aroma naturale",
+      "nutrition_issue" => "drained_basis",
+      "unit" => "g",
+      "pack" => 400,
+      "kcal" => 71,
+      "protein" => 5.6,
+      "carbs" => 7,
+      "fat" => 0.9
+    }
+
+    assert %{stage: :classified, attempted: [:legume | _], food: food} = decide_store(peas)
+    assert food["weight_basis"] == "drained"
+    assert is_nil(food["pack"])
+    assert food["kcal"] == 71
+    refute food["estimated"]
+    assert food["nutrition_note"] =~ "sgocciolato"
+    assert Dispensa.MenuForms.apply_to(food) == food
+
+    for bad <- [
+          %{"unit" => "ml"},
+          %{"kcal" => nil},
+          %{"carbs" => 99},
+          %{"personal" => true},
+          %{"ingredients" => "Piselli, prosciutto, sale"},
+          %{"nutrition_issue" => "prepared_basis"},
+          %{"nutrition_issue" => "ambiguous"},
+          %{"ingredients_checked" => false},
+          %{"nutrition_checked" => false},
+          %{"name" => "Pane", "sales_name" => "", "ingredients" => "Farina, acqua, sale"}
+        ] do
+      refute decide_store(Map.merge(peas, bad)).stage == :classified
+    end
+  end
+
+  test "the source can describe a staple without inventing its ingredients, pack or GTIN" do
+    row = %{
+      "dataset" => "merchant",
+      "external_id" => "apples",
+      "name" => "Mele Red Delicious",
+      "unit" => "g",
+      "store" => "Tigros",
+      "source" => "https://example.test/apples",
+      "category" => "Frutta e verdura / Mele",
+      "pack" => 700,
+      "ingredients" => "",
+      "nutrition_issue" => "missing_table"
+    }
+
+    base = Map.new(Jason.decode!(File.read!("priv/catalog.json")), &{&1["id"], &1})
+    estimated = Dispensa.Discovery.RetailStaples.estimate(row, base)
+    assert estimated == Dispensa.Discovery.RetailStaples.estimate(estimated, base)
+    assert %{stage: :classified, food: food} = decide_store(estimated)
+    assert food["estimated"] == true
+    assert food["weight_basis"] == "edible"
+    assert food["nutrition_source"] == "mela"
+    assert food["sale_pack"] == 700 and is_nil(food["pack"])
+    assert food["ingredients"] == "" and is_nil(food["barcode"])
+    assert Dispensa.Discovery.Screen.unlisted?(food)
+  end
+
+  test "claims and factory warnings do not remove actual animal ingredients" do
+    alias Dispensa.Discovery.ArchiveRecovery
+
+    for notice <- [
+          "Fabbricato in uno stabilimento che utilizza latte",
+          "Senza gelatina",
+          "Senza latte derivati del latte e glutine; Naturalmente senza lattosio"
+        ] do
+      refute ArchiveRecovery.animal?("Zucchero; Pectina; " <> notice)
+      assert ArchiveRecovery.animal?("Zucchero; Latte; " <> notice)
+      assert ArchiveRecovery.animal?(notice <> "; Strutto")
+    end
+
+    assert ArchiveRecovery.animal?("Zucchero; gelatina animale")
+  end
+
+  test "sauces, uncooked bases and preserved foods keep the appropriate preparation" do
+    row = %{
+      "dataset" => "merchant",
+      "external_id" => "42",
+      "unit" => "g",
+      "store" => "Tigros",
+      "source" => "https://example.test/42",
+      "pack" => 300
+    }
+
+    for {title, ingredients, kcal, protein, carbs, fat, role, basis} <- [
+          {"Salsa tahini", "Acqua; Tahini 25% (pasta di sesamo); Sale; Rosmarino", 150, 4, 6, 14,
+           :dip, nil},
+          {"Base per focaccia", "Farina di grano tenero, acqua, lievito, olio di oliva, sale",
+           293, 7, 42, 9, :pizza_dough, nil},
+          {"Macedonia tropicale in succo",
+           "Frutta in proporzione variabile (ananas, pesche, pere); Succo di ananas", 54, 0, 13,
+           0, :fruit, "drained"},
+          {"Pomodori secchi",
+           "Pomodori secchi 50%, olio di semi di girasole, aceto di vino, acqua, sale", 193, 3, 7,
+           16, :sundried_tomato, "drained"}
+        ] do
+      item =
+        Map.merge(row, %{
+          "name" => title,
+          "ingredients" => ingredients,
+          "kcal" => kcal,
+          "protein" => protein,
+          "carbs" => carbs,
+          "fat" => fat
+        })
+
+      assert %{stage: :classified, attempted: [^role | _], food: f} = decide_store(item)
+      assert f["weight_basis"] == basis
+      if basis == "drained", do: assert(is_nil(f["pack"]))
+    end
+  end
+
+  test "storage distinguishes the freezer from a short fridge limit after thawing" do
+    row = %{
+      "name" => "Burger di verdure surgelati",
+      "storage" => "unknown",
+      "storage_text" => "Nel congelatore (-18 C) vedi data. Nel frigorifero 24 ore.",
+      "source" => "https://example.test/frozen"
+    }
+
+    assert Retail.normalize(row)["storage"] == "frozen"
+    assert Retail.normalize(%{row | "storage" => "fridge"})["storage"] == "fridge"
+
+    assert Retail.normalize(%{row | "storage_text" => "Non conservare nel congelatore"})[
+             "storage"
+           ] == "unknown"
+  end
+
   test "an invalid barcode is only a supplier reference and cannot merge different stores" do
     row = %{
       "source" => "https://example.test/a",

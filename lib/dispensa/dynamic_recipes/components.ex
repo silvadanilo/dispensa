@@ -391,7 +391,8 @@ defmodule Dispensa.DynamicRecipes.Components do
       dose: 90,
       total: 10,
       cut: true,
-      prep: "Lava e spunta le carote, poi tagliale a nastri o a bastoncini."
+      prep:
+        "Se le carote sono intere, lavale, spuntale e tagliale a nastri o a bastoncini. Per quelle già tagliate segui le indicazioni sulla confezione."
     },
     vegetable: %{
       dose: 150,

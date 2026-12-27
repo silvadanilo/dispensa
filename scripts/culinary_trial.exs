@@ -157,7 +157,8 @@ defmodule CulinaryTrial do
         f = Map.fetch!(foods, id)
 
         Planner.suggestible_food?(id, f) and is_number(q) and sensible?(f, q) and
-          (Bands.info(f).role not in [:bake_bread, :topped_pizza] or text =~ ~r/forno/iu) and
+          (Bands.info(f).role not in [:bake_bread, :topped_pizza, :pizza_dough, :pizza_base] or
+             text =~ ~r/forno/iu) and
           (not Dispensa.Discovery.Screen.requires_cooking?(f) or
              text =~ ~r/cuoc|cottura|lessa|bollire|forno/iu)
       end)

@@ -289,7 +289,10 @@ defmodule Dispensa.InventionTest do
 
     facts = fn slot ->
       simulate(if slot == "lunch", do: invents(), else: creams(["dolce"]))
-      meal = update_in(meal(%{}, slot).body, person)
+      # The same pantry for both slots includes the mock response's exact
+      # ingredients, independently of the rotating sample of available foods.
+      pantry = Map.merge(morning(), %{"tofu-affumicato" => 360, "cacao" => 60})
+      meal = update_in(meal(%{"stock" => pantry}, slot).body, person)
       assert {:ok, _} = Invention.reply(:home, asked("Tre idee", slot), meal)
       sent = request()
       # The count of the tokens carries the same text.

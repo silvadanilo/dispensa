@@ -1949,7 +1949,7 @@ defmodule Dispensa.Menu do
           if(
             multiple and map_size(opts.locks) == 0 and home == 0 and turn == 0 and
               vote not in [4, 5],
-            do: 1.0,
+            do: 2.0,
             else: 0.0
           ) +
           if(turn == 0 and match?(%{alternative: true}, ctx.by_id[id]), do: 3.5, else: 0.0) +

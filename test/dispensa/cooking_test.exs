@@ -73,10 +73,14 @@ defmodule Dispensa.CookingTest do
 
           case family do
             "biscotti" ->
-              assert_in_delta items["banana"] / by_role(items, roles, :oats), 2, 0.25
+              assert_in_delta by_role(items, roles, :banana) / by_role(items, roles, :oats),
+                              2,
+                              0.25
 
             "french-toast" ->
-              assert_in_delta items["banana"] / by_role(items, roles, :sweet_bread), 0.92, 0.12
+              assert_in_delta by_role(items, roles, :banana) / by_role(items, roles, :sweet_bread),
+                              0.92,
+                              0.12
 
             "porridge" ->
               liquid = by_role(items, roles, :drink)

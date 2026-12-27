@@ -1,9 +1,9 @@
 defmodule ImportRetail do
   alias Dispensa.{Barcode, Catalog, Stores}
-  alias Dispensa.Discovery.{Retail, PublicProduct, Screen, ArchiveRecovery}
+  alias Dispensa.Discovery.{Retail, RetailStaples, PublicProduct, Screen, ArchiveRecovery}
   @main ~w(kcal protein carbs fat)
   @nutrients @main ++ ~w(fiber sugars saturated salt)
-  @meta ~w(storage storage_source storage_estimated sales_name allergens unit_inferred source_code vegan_statement label_photo panel_source panel_revision vegan_source pack_source)
+  @meta ~w(source_title source_sales_name storage storage_source storage_estimated sales_name allergens unit_inferred source_code vegan_statement label_photo panel_source panel_revision vegan_source pack_source)
   def key(c), do: String.trim_leading(c, "0")
   def index(f), do: if(f["barcode"], do: key(f["barcode"]), else: f["id"])
 
@@ -24,7 +24,12 @@ defmodule ImportRetail do
       |> Enum.filter(&is_binary(&1["source"]))
       |> Enum.group_by(& &1["source"])
 
-    rows = input |> File.stream!() |> Enum.map(&(Jason.decode!(&1) |> Retail.normalize()))
+    rows =
+      input
+      |> File.stream!()
+      |> Enum.map(&(Jason.decode!(&1) |> Retail.normalize()))
+      |> Dispensa.Discovery.RetailCollisions.separate()
+
     wanted = MapSet.new(for r <- rows, c = Barcode.normalize(r["barcode"]), do: c)
 
     records = if parquet == "--stores-only", do: [], else: File.stream!(parquet)
@@ -199,9 +204,20 @@ defmodule ImportRetail do
     refreshed =
       for {key, {type, f}} <- decisions, type in [:retail, :pending] do
         case old[key] do
-          {:retail, %{"nutrition_source" => "https://it.openfoodfacts.org/" <> _} = prior}
-          when type == :pending ->
-            if same_listing?(prior, f), do: {:retail, prior}, else: {type, f}
+          {:retail, %{"nutrition_source" => "https://it.openfoodfacts.org/" <> _} = prior} ->
+            # Compare declared fields only. A generic estimate is never a
+            # competing measured panel or evidence that the sale pack changed.
+            estimate =
+              f["estimated"] == true and f["weight_basis"] == "edible" and
+                f["nutrition_source"] == RetailStaples.identify(f) and
+                is_binary(f["nutrition_source"])
+
+            listing =
+              if estimate, do: f |> Map.drop(@main) |> Map.put("pack", f["sale_pack"]), else: f
+
+            if (type == :pending or estimate) and same_listing?(prior, listing),
+              do: {:retail, prior},
+              else: {type, f}
 
           _ ->
             {type, f}
@@ -320,7 +336,13 @@ defmodule ImportRetail do
                 else: []
 
           additions =
-            for k <- fields, f[k] in [nil, ""], r[k] not in [nil, ""], into: %{}, do: {k, r[k]}
+            for k <- fields,
+                f[k] in [nil, ""],
+                r[k] not in [nil, ""],
+                not (k == "brand" and r[k] =~ ~r/^animale\b/iu and
+                       (r["source_title"] || r["name"]) =~ ~r/senza gelatina\b/iu),
+                into: %{},
+                do: {k, r[k]}
 
           additions =
             if f["storage"] in [nil, "unknown"] and r["storage"] not in [nil, "unknown"],
@@ -374,52 +396,10 @@ defmodule ImportRetail do
         if Screen.valid_macros?(t) and Barcode.serving_matches?(off, f["unit"]) and
              Enum.all?(@main, fn k -> is_nil(f[k]) or abs(f[k] - t[k]) <= 0.1 end),
            do: replace_table(f, t),
-           else: generic(f, base)
+           else: RetailStaples.estimate(f, base)
 
       true ->
-        generic(f, base)
-    end
-  end
-
-  def generic(f, base) do
-    n = String.downcase(f["name"]) |> String.replace(~r/^(?:esselunga |bio |smart )+/u, "")
-
-    id =
-      cond do
-        n =~ ~r/^mele(?: |$)/u and
-            not (n =~ ~r/essiccat|disidrat|cotte|purea|succo|snack|aceto|caramell|chips|torta/u) ->
-          "mela"
-
-        n =~ ~r/^banane(?: bio)?$/u ->
-          "banana"
-
-        n =~ ~r/^carote(?: bio)?$/u ->
-          "carote"
-
-        n =~ ~r/^patate(?: gialle| rosse| bio)?$/u ->
-          "patate"
-
-        n =~ ~r/^lamponi(?: bio)?$/u ->
-          "lamponi"
-
-        true ->
-          nil
-      end
-
-    if id && f["nutrition_issue"] == "missing_table" && f["unit"] == "g" do
-      f
-      |> Map.merge(Map.take(base[id], @main))
-      |> Map.merge(%{
-        "estimated" => true,
-        "nutrition_issue" => nil,
-        "nutrition_note" =>
-          "Stima generica Dispensa per 100 g di parte edibile. Tabella del prodotto assente.",
-        "nutrition_source" => id,
-        "pack" => nil,
-        "weight_basis" => "edible"
-      })
-    else
-      f
+        RetailStaples.estimate(f, base)
     end
   end
 
@@ -441,7 +421,7 @@ defmodule ImportRetail do
 
     food =
       d.food
-      |> Map.merge(Map.take(f, @meta ++ ~w(nutrition_source weight_basis)))
+      |> Map.merge(Map.take(f, @meta ++ ~w(nutrition_source weight_basis sale_pack)))
       |> Map.put("article_codes", [r["external_id"]])
       |> Map.put("added_at", 1_798_329_600)
 

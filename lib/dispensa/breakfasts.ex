@@ -26,7 +26,7 @@ defmodule Dispensa.Breakfasts do
     cinnamon: {[:cinnamon], 1},
     vanilla: {[:vanilla], 1},
     corn_starch: {[:starch], 1},
-    banana_pulp: {[:fruit], 1},
+    banana_pulp: {[:banana, :fruit], 1},
     bake: {[:bake_sweet], 1},
     granules: {[:coconut], 1},
     hot: {[:hot_cocoa], 1},
@@ -571,7 +571,7 @@ defmodule Dispensa.Breakfasts do
     do: {"off-80417927", if(grams > 50, do: 66, else: 33)}
 
   defp serving({piece, %{food: %{"whole_pieces" => true} = f}, grams})
-       when piece in [:bar, :pastry, :candy] do
+       when piece in [:bar, :pastry, :candy, :ice_cream] do
     size = Dispensa.Packs.piece(f)
     {f["id"], round(max(1, round(grams / size)) * size)}
   end

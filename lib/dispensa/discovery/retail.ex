@@ -11,6 +11,7 @@ defmodule Dispensa.Discovery.Retail do
 
   # Internal codes remain scoped to the issuing retailer. Never manufacture a GTIN.
   def normalize(row) do
+    row = row |> Dispensa.Discovery.RetailTitles.normalize() |> storage()
     # Salt is a separate component. Count only reported masses. Some labels
     # include fibre in carbohydrate, so it cannot safely be added here.
     declared = for k <- ~w(protein carbs fat salt), is_number(row[k]), do: row[k]
@@ -32,6 +33,24 @@ defmodule Dispensa.Discovery.Retail do
       gtin -> Map.put(row, "barcode", gtin)
     end
   end
+
+  # Frozen products can also have a shorter refrigerator limit after
+  # thawing. Require the product description and freezer instructions.
+  defp storage(%{"storage" => "unknown", "storage_text" => text} = row) when is_binary(text) do
+    if product_label(row) =~ ~r/\bsurgelat[oaie]\b/iu and
+         text =~ ~r/\bnel congelatore\b|[-−]\s*18\s*°?\s*c\b/iu and
+         not (text =~ ~r/non (?:riporre|conservare) nel congelatore|non congelare/iu) do
+      Map.merge(row, %{
+        "storage" => "frozen",
+        "storage_source" => row["source"],
+        "storage_estimated" => false
+      })
+    else
+      row
+    end
+  end
+
+  defp storage(row), do: row
 
   @claim ~r/\b(?:vegan(?:ok|[oaie])?|100\s*%\s*vegetal[ei]|plant[ -]based)\b/iu
   @flavour ~r/\b(?:gusto (?:di )?(?:prosciutto(?: cotto| crudo)?|bresaola|pollo|manzo|bacon)|alternativ[ae] (?:vegetal[ei] )?(?:alla carne|ai salumi)|senza latticini|cheddar flavou?r(?:ed)?)\b/iu
@@ -286,6 +305,42 @@ defmodule Dispensa.Discovery.Retail do
   # Require two independent signals: the culinary engine's classification
   # (including all its barriers) and a matching product denomination.
   @forms %{
+    legume: ~r/\b(?:ceci|cannellini|fagioli|borlotti|pisell\w*|lenticchi[ae]|mix di legumi)\b/iu,
+    corn: ~r/\bmais\b/iu,
+    pickled:
+      ~r/\b(?:cetriol\w*|cipoll\w*|giardiniera|antipasto di verdure|peperoni|fungh\w*|champignon\w*|carciof\w*|condiriso|lampascioni)\b/iu,
+    seasoned_vegetable:
+      ~r/\b(?:caponata|carciof\w*|funghi|champignon\w*|melanzane|peperoni|verdure|cipolle)\b/iu,
+    sundried_tomato: ~r/\bpomodor\w* (?:secch|essiccat)/iu,
+    capers: ~r/\bcapperi\b/iu,
+    fruit: ~r/\b(?:macedonia|albicocche allo sciroppo)\b/iu,
+    puree: ~r/\b(?:purea|polpa|frullato|mousse) (?:di )?(?:frutta|mela|mele|pera|pere)\b/iu,
+    patty: ~r/\b(?:(?:mini|crock|ham)?burger|cotolett[ae]|cordon bleu)\b/iu,
+    warm_grain: ~r/\b(?:cereali|riso|orzo|farro|bulgur|cous ?cous)\b/iu,
+    dry_grain: ~r/\b(?:farro (?:integrale|perlato)|mix (?:di |5 )?cereali)\b/iu,
+    dry_beans: ~r/\b(?:fagioli|ceci|lenticchi[ae])\b/iu,
+    frozen_vegetable:
+      ~r/\b(?:verdure|ortaggi|pisell\w*|broccoli|zucchine|asparagi|fagiolini|carciofi|cavolfiore|spinaci|melanzane)\b/iu,
+    frozen_spinach: ~r/\bspinaci\b/iu,
+    frozen_mushrooms: ~r/\b(?:funghi|porcini)\b/iu,
+    dried_mushrooms: ~r/\b(?:funghi|porcini)\b/iu,
+    soup_mix: ~r/\b(?:minestrone|zuppa|passato di verdur\w*|pasta e ceci)\b/iu,
+    oven_potatoes: ~r/\b(?:patat\w*|r[oö]sti)\b/iu,
+    savory_nuts: ~r/\b(?:anacardi|pistacchi|arachidi|macadamia|frutta sgusciata)\b/iu,
+    pizza_base: ~r/\b(?:pinsa|base per pizza|basi per pizza)\b/iu,
+    flatbread: ~r/\b(?:focaccia|pita|focaccine)\b/iu,
+    pizza_dough: ~r/\b(?:impasto|pasta|base) (?:per |da )?(?:pizza|focaccia)\b/iu,
+    crumbs: ~r/\bpan ?grattato\b/iu,
+    pesto: ~r/\bpesto\b/iu,
+    savory_spread: ~r/\b(?:pat[eèé]|spalmabile|crema di olive)\b/iu,
+    soy_sauce: ~r/\b(?:salsa di soia|soy sauce|tamari)\b/iu,
+    tahini: ~r/\b(?:tahin[ia]?|crema di sesamo)\b/iu,
+    cooking_cream: ~r/\b(?:cucina|crema vegetale|panna vegetale)\b/iu,
+    choc_cakes: ~r/\b(?:gallette|cialde)\b/iu,
+    tempeh: ~r/\btempeh\b/iu,
+    tofu: ~r/\btofu\b/iu,
+    cocoa: ~r/\bcacao (?:amaro|magro|in polvere)\b/iu,
+    flakes: ~r/\bfiocchi (?:d['’]|di )(?:avena|farro|riso)\b/iu,
     cakes: ~r/\bgallette\b/iu,
     crackers: ~r/\b(?:crackers?|grissini|taralli|crostini|schiacciatine|lingue di pane)\b/iu,
     cookies: ~r/\b(?:biscott[oi]|frollini|cookies|biscuit[si]?)\b/iu,
@@ -293,19 +348,22 @@ defmodule Dispensa.Discovery.Retail do
       ~r/\b(?:pane|pan bauletto|panini|panino|pagnotta|pagnotte|tramezzini|pan carré|pancarr[eè])\b/iu,
     rusks: ~r/\bfette (?:tostate|biscottate)\b/iu,
     wrap: ~r/\b(?:piadin[ae]|wraps?|tortillas?)\b/iu,
-    cereal: ~r/\b(?:m[uü]esli|müsli|granola|corn flakes|cereali da colazione)\b/iu,
+    cereal:
+      ~r/\b(?:m[uü]esli|müsli|granola|corn ?flakes|cereali da colazione|farro soffiato|riso soffiato)\b/iu,
     bar: ~r/\b(?:barrett[ae]|bars?)\b/iu,
     ketchup: ~r/\bketchup\b/iu,
     mustard: ~r/^(?:senape|mostarda di senape)\b/iu,
-    dip: ~r/\b(?:guacamole|barbecue|bbq|maionese|salsa messicana)\b/iu,
+    dip:
+      ~r/\b(?:guacamole|barbecue|bbq|maionese|salsa messicana|salsa (?:alla |di )?tahin[ia]?|salsa (?:hot )?dip|taco salsa|salsa verde|salsa thai|sweet chilli sauce)\b/iu,
     hummus: ~r/\bhummus\b/iu,
     jam: ~r/\b(?:confettura|marmellata)\b/iu,
     drink:
-      ~r/\b(?:bevanda|drink|latte) (?:vegetale|a base di|di|all['’]|alla)|\b(?:soia|avena|mandorla|riso|cocco) drink\b/iu,
+      ~r/\b(?:bevanda|drink|latte) (?:vegetale|a base di|di|all['’]|all[ae]|al |con (?:cocco|riso|avena)|avena|so[yi]a|riso)|\b(?:soia|avena|mandorla|riso|cocco) drink\b/iu,
     beverage:
-      ~r/\b(?:bibita|cola|limonata|aranciata|gassosa|t[eè] (?:al|alla)|bevanda (?:analcolica|gassata))\b/iu,
-    fruit_juice: ~r/\b(?:succo|spremuta|nettare|frullato|estratto di frutta)\b/iu,
-    yogurt: ~r/\b(?:yogurt|specialità fermentata|preparazione fermentata|yosoi)\b/iu,
+      ~r/\b(?:bibita|cola|limonata|aranciata|gassosa|tonica|th?[eè] (?:al|alla)|bevanda (?:analcolica|gassata))\b/iu,
+    fruit_juice: ~r/\b(?:succo|spremuta|nettare|smoothie|frullato|estratto di frutta)\b/iu,
+    yogurt:
+      ~r/\b(?:yogurt|specialità fermentata|preparazione fermentata|prodotto fermentato|yosoi)\b/iu,
     ice_cream: ~r/\b(?:gelato|sorbetto|ghiacciolo)\b/iu,
     plant_dessert: ~r/\b(?:mousse|budino|dessert)\b/iu,
     sweet_spread: ~r/\bcrema (?:spalmabile|di nocciole|di mandorle|di pistacchi|gianduia)\b/iu,
@@ -326,24 +384,62 @@ defmodule Dispensa.Discovery.Retail do
     ready_soup: ~r/\b(?:vellutata|zuppa|minestrone|passato di verdure)\b/iu,
     salad:
       ~r/\b(?:insalat[ae]|misticanza|rucola|lattuga|songino|lattughino|radicchio|valeriana)\b/iu,
-    dried_fruit: ~r/\b(?:datteri|prugne secche|albicocche secche|uvetta|frutta essiccata)\b/iu,
+    dried_fruit:
+      ~r/\b(?:datteri|prugne secche|albicocche (?:secche|denocciolate|essiccate)|cranberry|mango essiccato|uvetta|frutta essiccata)\b/iu,
     seeds: ~r/\bsemi (?:di|misti)\b/iu,
-    trail_mix: ~r/\b(?:mix|misto|miscela) (?:di )?frutta secca\b/iu,
+    trail_mix:
+      ~r/\b(?:(?:mix|misto|miscela|assortimento) (?:di )?frutta (?:secca|sgusciata|a guscio)|frutta secca (?:mista|mix))\b/iu,
     nuts:
       ~r/\b(?:mandorle|nocciole|arachidi|pistacchi|anacardi|noci) (?:tostat[ei]|sgusciat[ei]|pelat[ei])\b/iu
   }
 
   @not_ready ~r/\b(?:preparato|preparazione in polvere|miscela per|kit|da preparare|da diluire|in polvere|liofilizzat\w*|sostitutiv[oi]|sostituto di un pasto|parzialmente cott\w*|infanzia|svezzamento|mesi|spray|frittura|friggere|integratore|insaporitore)\b/iu
 
-  def classify(row, %{stage: :review, reasons: [:ingredients]} = decision) do
+  def classify(row, decision) do
+    case classify_form(row, decision) do
+      %{stage: :classified, food: food} = result ->
+        %{result | food: Dispensa.Discovery.RetailPacks.prepare(food, row)}
+
+      result ->
+        result
+    end
+  end
+
+  # The label refers to 100 g after draining. The mass of the closed
+  # package says nothing about how many edible portions it contains.
+  @drained_forms ~w(legume olives corn pickled fruit capers sundried_tomato seasoned_vegetable)a
+  defp classify_form(%{"unit" => "g", "nutrition_issue" => "drained_basis"} = row, decision) do
+    with true <- decision.reasons in [[:nutrition], [:ingredients, :nutrition]],
+         true <- Screen.valid_macros?(row) and plausible_table?(row),
+         true <- evidence(row, decision) in [:panel, :claim],
+         true <- is_nil(row["panel_source"]) and is_nil(row["vegan_source"]),
+         cleared =
+           Map.merge(row, %{
+             "pack" => nil,
+             "nutrition_issue" => nil,
+             "weight_basis" => "drained",
+             "nutrition_note" =>
+               "Valori per 100 g di prodotto sgocciolato. Pesa dopo aver scolato. Resa della confezione sconosciuta."
+           }),
+         %{stage: :classified, attempted: [role | _]} = trial <-
+           classify_form(cleared, PublicProduct.assess_retail(cleared)),
+         true <- role in @drained_forms and supported?(role, product_label(row), cleared) do
+      trial
+    else
+      _ -> decision
+    end
+  end
+
+  defp classify_form(row, %{stage: :review, reasons: [:ingredients]} = decision) do
     panel = ArchiveRecovery.without_traces(row["ingredients"] || "")
-    label = (row["name"] || "") <> " " <> (row["sales_name"] || "")
+    label = product_label(row)
 
     if is_binary(row["sales_name"] || "") and is_binary(row["allergens"] || "") and
          decision.food["evidence"] != "single" and
-         not (label =~ @not_ready) and panel =~ @plant and
+         ready_form?(label) and panel =~ @plant and
          not (panel =~ ~r/\b(?:cointreau|whisk[e]?y|liquore|vodka|brandy|rum)\b/iu) and
-         is_nil(row["panel_source"]) and evidence(row, decision) == :panel and
+         is_nil(row["panel_source"]) and is_nil(row["vegan_source"]) and
+         evidence(row, decision) in [:panel, :claim] and
          plausible_table?(row) do
       trial =
         decision.food
@@ -362,7 +458,7 @@ defmodule Dispensa.Discovery.Retail do
     end
   end
 
-  def classify(_, decision), do: decision
+  defp classify_form(_, decision), do: decision
 
   # Reject inconsistent panels for this second pass. The masses of the
   # declared, disjoint components cannot exceed the reference weight.
@@ -375,9 +471,75 @@ defmodule Dispensa.Discovery.Retail do
          Dispensa.MenuForms.polyol_candy?(row))
   end
 
+  defp product_label(row), do: (row["name"] || "") <> " " <> (row["sales_name"] || "")
+
+  defp ready_form?(label) do
+    label
+    |> String.replace(~r/\bpreparato (?:granulare )?per brodo\b/iu, "brodo")
+    |> String.replace(~r/\bcacao (?:amaro )?in polvere\b/iu, "cacao")
+    |> then(&(not (&1 =~ @not_ready)))
+  end
+
   defp supported?(role, label, row) do
+    panel = ArchiveRecovery.without_traces(row["ingredients"] || "")
+
     unsupported =
       case role do
+        :legume ->
+          label =~ ~r/zupp|minestr|farina|sugo|crema|pasta|burger|hummus/iu or
+            not (row["weight_basis"] == "drained" or panel =~ ~r/\bacqua\b/iu or
+                   label =~ ~r/al vapore|lessat/iu)
+
+        r when r in [:pickled, :seasoned_vegetable, :corn, :capers, :sundried_tomato] ->
+          preserve =
+            row["weight_basis"] == "drained" or panel =~ ~r/\b(?:aceto|olio|salamoia)\b/iu or
+              (label =~ ~r/\bal naturale\b/iu and panel =~ ~r/\bacqua\b/iu and
+                 panel =~ ~r/\bsale\b/iu and panel =~ ~r/^(?:funghi|carciof\w*|peperoni)\b/iu)
+
+          label =~ ~r/pat[eèé]\b|salsa|pasta di|gyoza|crema|bevanda|ripien|panat|snack/iu or
+            (r == :seasoned_vegetable and panel =~ ~r/^acqua[,;]\s*ortaggi\b/iu) or
+            not (preserve or (r != :seasoned_vegetable and panel =~ ~r/\bacqua\b/iu))
+
+        :fruit ->
+          not (label =~ ~r/sciroppo|sciroppat|al succo|in succo/iu or
+                 row["weight_basis"] == "drained")
+
+        :patty ->
+          label =~ ~r/\b(?:pane|panini|buns?|salsa|sauce|ketchup|crocchette)\b/iu or
+            panel =~ ~r/^farina/iu or
+            not (panel =~
+                   ~r/\b(?:soia|pisell\w*|seitan|glutine|spinaci|verdure|melanzane|lenticchie|ceci|broccoli|fagiol\w*)\b/iu)
+
+        :warm_grain ->
+          not (label =~ ~r/\b(?:pront[oaie]|cotto|al vapore|lunchbox)\b/iu) or
+            label =~ ~r/yogurt|yosoi|rapid|bevanda/iu
+
+        r when r in [:dry_beans, :dry_grain] ->
+          label =~ ~r/farina|pront|vapore|cott|zuppa|scatola|mix per/iu or
+            row["kcal"] < 270 or panel =~ ~r/\bacqua\b/iu
+
+        :oven_potatoes ->
+          row["storage"] != "frozen" or not (panel =~ ~r/^\s*patat[ae]\b/iu)
+
+        r when r in [:frozen_vegetable, :frozen_spinach, :frozen_mushrooms, :soup_mix] ->
+          row["storage"] != "frozen" or
+            label =~ ~r/panat|pastella|fritt|pizzata|lasagn|cremos[ae]|vellutat[ae]/iu
+
+        :dried_mushrooms ->
+          not (label =~ ~r/secchi|essiccat/iu)
+
+        r when r in [:pizza_base, :flatbread] ->
+          row["storage"] == "frozen" or
+            label =~ ~r/impasto|da lievitare|farcit|ripien|base per focaccia/iu
+
+        :pesto ->
+          label =~ ~r/gnocchi|pasta al|lasagn|focaccia/iu
+
+        r when r in [:savory_nuts, :trail_mix, :dried_fruit] ->
+          label =~
+            ~r/ricopert|caramell|cioccolat|croccantin|in guscio|con guscio|bruschetta|confetti/iu or
+            panel =~ ~r/in guscio|con guscio/iu
+
         :chips ->
           row["storage"] == "frozen" or
             label =~ ~r/air[- ]?fr|surgel|da forno|da cuocere|chewy|caramell/iu or
@@ -415,7 +577,7 @@ defmodule Dispensa.Discovery.Retail do
             row["ingredients"] =~ ~r/^farina/iu
 
         :drink ->
-          label =~ ~r/fermentat|yogurt|dessert|budino|gelato/iu
+          label =~ ~r/fermentat|yogurt|dessert|budino|gelato|cappuccino/iu
 
         :bar ->
           label =~ ~r/cioccolato in barretta/iu
@@ -437,7 +599,8 @@ defmodule Dispensa.Discovery.Retail do
           false
       end
 
-    not unsupported and (role == :ready_soup or not (label =~ ~r/\bprecott\w*/iu)) and
+    not unsupported and
+      (role in [:ready_soup, :patty, :soup_mix, :warm_grain] or not (label =~ ~r/\bprecott\w*/iu)) and
       is_struct(@forms[role], Regex) and label =~ @forms[role]
   end
 
@@ -514,6 +677,10 @@ defmodule Dispensa.Discovery.Retail do
         :panel
 
       panel =~ ~r/^(?:fung[h]?i porcini \(boletus edulis e relativo gruppo\)|spinacino)$/iu ->
+        :panel
+
+      String.trim(ArchiveRecovery.without_traces(panel)) =~
+          ~r/^(?:foglie di |semi di |bacche di )?(?:rosmarino|salvia|alloro|aneto|ginepro|coriandolo|cumino|maggiorana|origano|timo|noce moscata|chiodi di garofano|zafferano|cannella|pepe)(?: ner[oa]| bianco| macinat[oa]| foglie| essicc?at[oaie]| frantumate| intera| in polvere| biologic[oa])*\.?$/iu ->
         :panel
 
       title_aroma?(row, panel) ->

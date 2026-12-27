@@ -106,6 +106,36 @@ defmodule Dispensa.Discovery.StapleEvidence do
     end
   end
 
+  # "Da forno" describes an intended use on the produce counter, but not
+  # necessarily in the freezer or deli. Require a loose sale by weight and
+  # an unambiguous produce department, including when the shop uses menus.
+  defp loose_vegetables?(row, plain, leaf) do
+    department =
+      (leaf == "" and row["menus"] == ["verdura"]) or
+        leaf =~ ~r/^(?:verdura|verdure fresche|ortaggi freschi)$/iu
+
+    department and row["variable_weight"] in [true, 1] and
+      row["unit_of_measure"] in ["kg", "g"] and
+      plain =~
+        ~r/^(?:patat(?:e|ine) (?:da forno|da lessare|per arrosto)|(?:minestrone|misto di ortaggi) intero(?: confezionato)?)$/u
+  end
+
+  # A simple pasta format must be sold as semolina pasta. Accept only
+  # origin, cut and package attributes, never a filling, dressing or dish.
+  defp plain_semolina?(plain, leaf) do
+    leaf =~ ~r/^pasta (?:fresca )?di semola(?: di grano duro)?$/iu and
+      plain =~
+        ~r/^(?:testarol[oi]|trofie|orecchiette|strozzapreti|cavatelli|strascinati)(?: (?:di pontremoli|di sori|pugliesi|liguri|lucani))?(?: inter[oei]| tagliat[oei]| in vaschetta)*$/u
+  end
+
+  # A supermarket title can include a product line and texture descriptors.
+  # Without a tomato aisle accept only an explicit plain passata title.
+  defp rustic_passata?(plain, leaf) do
+    (leaf == "" or leaf =~ ~r/^passate(?: e concentrati)?$/iu) and
+      plain =~
+        ~r/^(?:(?:cuore|sapore|tradizione) italian[ao] )?passata (?:di pomodoro )?(?:rustica|corposa|vellutata|verace)(?:, (?:corposa|densa|gustosa|rustica|vellutata)(?: e (?:corposa|densa|gustosa|rustica|vellutata))?)?$/u
+  end
+
   def evidence(row) do
     title = String.trim(row["name"])
     sale = String.trim(row["sales_name"] || "")
@@ -168,7 +198,7 @@ defmodule Dispensa.Discovery.StapleEvidence do
         :panel
 
       panel in ["", "Vedere etichetta"] ->
-        if simple?(title, sale, leaf, row["brand"]), do: :simple
+        if simple?(title, sale, leaf, row), do: :simple
 
       name =~ ~r/\b(?:infus[oi]|tisan[ae]|miscela di erbe)\b/iu and panel =~ @botanicals ->
         :panel
@@ -195,7 +225,9 @@ defmodule Dispensa.Discovery.StapleEvidence do
     end
   end
 
-  defp simple?(title, sale, leaf, brand) do
+  defp simple?(title, sale, leaf, row) do
+    brand = row["brand"]
+
     plain =
       title
       |> String.downcase()
@@ -215,7 +247,16 @@ defmodule Dispensa.Discovery.StapleEvidence do
       |> String.trim_trailing(",")
       |> String.replace(~r/^(sesamo|girasole|lino|papavero|chia|finocchio) semi$/u, "semi di \\1")
 
-    tomato?(plain, leaf) or
+    # Product descriptions with missing ingredient panels can only enter
+    # here if no independent description suggests a different preparation.
+    item = String.replace(plain, ~r/\s+(?:da|[-–])$/u, "")
+
+    simple_listing =
+      sale == "" and row["description"] in [nil, ""] and
+        (loose_vegetables?(row, item, leaf) or plain_semolina?(item, leaf) or
+           rustic_passata?(item, leaf))
+
+    simple_listing or tomato?(plain, leaf) or
       plain =~
         ~r/^(?:olio di semi di arachide|olio di cocco vergine|noci in guscio al naturale)(?: bio)?$/u or
       plain =~ ~r/^(?:linea \p{L}+, )?cumino macinato, confezione da \d+/u or

@@ -59,6 +59,18 @@ defmodule Dispensa.Discovery.PublicProduct do
     item =
       row
       |> Map.take(@fields)
+      |> then(fn item ->
+        cond do
+          retail? and row["estimated"] == true and row["weight_basis"] == "edible" ->
+            Map.merge(item, Map.take(row, ~w(nutrition_source weight_basis storage sale_pack)))
+
+          retail? and row["weight_basis"] == "drained" ->
+            Map.put(item, "weight_basis", "drained")
+
+          true ->
+            item
+        end
+      end)
       |> Label.put_sales_name(row["sales_name"])
       |> Map.merge(Dispensa.Nutrients.personal(row))
       |> Map.merge(%{

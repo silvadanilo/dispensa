@@ -211,6 +211,20 @@ defmodule Dispensa.MenuForms do
             )
         })
 
+      role == :sundried_tomato and f["weight_basis"] != "drained" and
+        not is_number(f["drained_g"]) and (f["ingredients"] || "") =~ ~r/\bolio\b/iu ->
+        Map.merge(f, %{
+          "weight_basis" => "drained",
+          "sale_pack" => f["pack"],
+          "pack" => nil,
+          "estimated" => true,
+          "nutrition_note" =>
+            String.trim(
+              (f["nutrition_note"] || "") <>
+                " Valori applicati ai pomodori sgocciolati come stima. Resa da verificare."
+            )
+        })
+
       role in @drained and
         not is_number(f["drained_g"]) and f["weight_basis"] != "drained" ->
         # A jar's net mass isn't a serving or a dependable usable pack.
@@ -1779,6 +1793,9 @@ defmodule Dispensa.MenuForms do
       n =~ ~r/humm?us|houmous/ ->
         [hummus: "hummus"]
 
+      n =~ ~r/\bsalsa (?:alla |di )?tahin/ and t =~ ~r/^acqua\b/ and e < 350 ->
+        [dip: "salsa al sesamo"]
+
       n =~ ~r/tahin/ ->
         [tahini: "tahina"]
 
@@ -1821,6 +1838,10 @@ defmodule Dispensa.MenuForms do
 
       n =~ ~r/base (?:per )?pizza|pizza bianca|pinsa/ ->
         [pizza_base: "base per pizza"]
+
+      n =~ ~r/\b(?:base|pasta|impasto) (?:per |da )?focaccia\b/u and
+        t =~ ~r/farina/ and t =~ ~r/lievit/ and t =~ ~r/acqua/ ->
+        [pizza_dough: "impasto per focaccia"]
 
       n =~ ~r/focacc|pita\b|naan\b|schiacciata/ ->
         [flatbread: "focaccia"]
@@ -2018,7 +2039,9 @@ defmodule Dispensa.MenuForms do
       n =~
         ~r/arachid|nocciol|mandorl|anacard|pistacch|\bnoci\b|noce di|pinoli|peanuts?|walnut|cashew|almond|hazelnut/ and
           e >= 420 ->
-        if(n =~ ~r/salat|sale|pepe|paprik|speziat/,
+        seasoning = String.replace(n, ~r/\b(?:non salat[ei]|senza sale(?: aggiunto)?)\b/, "")
+
+        if(seasoning =~ ~r/salat|sale|pepe|paprik|speziat/,
           do: [savory_nuts: "frutta secca salata"],
           else: [nuts: "frutta a guscio"]
         )

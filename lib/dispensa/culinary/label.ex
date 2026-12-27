@@ -3,7 +3,7 @@ defmodule Dispensa.Culinary.Label do
   A second reading of the product description, independent of barcode, shop
   and source taxonomy. Never replace the original label on the card.
   """
-  alias Dispensa.Discovery.{ArchiveForms, ArchiveRecovery}
+  alias Dispensa.Discovery.{ArchiveForms, ArchiveRecovery, RetailStaples, Screen}
 
   @size ~r/\s+(?:\d+\s*[x×]\s*)?\d+(?:[.,]\d+)?\s*(?:kg|g|gr|ml|cl|l)\s*$/u
 
@@ -156,6 +156,33 @@ defmodule Dispensa.Culinary.Label do
     |> String.trim()
   end
 
+  # Nutrition estimates do not certify a recipe. Even on reloading a public
+  # card, check its current name, department, edible form and ingredient panel.
+  # Mixed salads and soffritto still require the normal multi-ingredient path.
+  @estimated_forms %{
+    "mela" => {:fresh_fruit, "mela"},
+    "banana" => {:fresh_fruit, "banana"},
+    "lamponi" => {:fresh_fruit, "lamponi"},
+    "pomodorini" => {:tomato, "pomodori"},
+    "carote" => {:carrot, "carote"},
+    "patate" => {:potatoes, "patate"},
+    "mandorle" => {:nuts, "mandorle"},
+    "nocciole" => {:nuts, "nocciole"},
+    "olio" => {:oil, "olio di oliva"},
+    "sciroppo" => {:syrup, "sciroppo d’acero"},
+    "riso" => {:rice, "riso basmati"}
+  }
+
+  def denomination(%{"nutrition_source" => id} = f) when is_map_key(@estimated_forms, id) do
+    if f["public_label"] == true and f["estimated"] == true and f["weight_basis"] == "edible" and
+         f["personal"] != true and f["receipt_confirmation"] != true and
+         not match?("my-" <> _, f["id"]) and is_nil(f["duplicate_of"]) and
+         f["ingredients_checked"] != false and is_nil(f["staple_type"]) and
+         issue(f) == nil and RetailStaples.identify(f) == id do
+      @estimated_forms[id]
+    end
+  end
+
   # Match a whole denomination. Never infer a single ingredient from a
   # flavour, a serving suggestion, a partial percentage or an aisle.
   def denomination(%{"unit" => unit, "name" => n} = f)
@@ -285,6 +312,13 @@ defmodule Dispensa.Culinary.Label do
     protein = f["protein"]
 
     case consistent_type?(f) && denomination(f) do
+      {role, _} = form when role in [:fresh_fruit, :carrot, :potatoes, :tomato, :syrup] ->
+        if Screen.valid_macros?(f) and @estimated_forms[f["nutrition_source"]] == form do
+          if form == {:fresh_fruit, "banana"}, do: [form, {:banana, "banana"}], else: [form]
+        else
+          []
+        end
+
       {:flour, _} = form when e >= 275 and e <= 410 and c >= 45 and fat < 12 ->
         [form]
 

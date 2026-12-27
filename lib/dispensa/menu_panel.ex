@@ -733,7 +733,9 @@ defmodule Dispensa.MenuPanel do
       e < 100 and n =~ ~r/\bmacedonia\b/u and
         t =~ ~r/^frutta in proporzione variabile/u and t =~ @fruit and
           not (t =~ ~r/acqua|sciroppo|zucchero|olio|gelific|bevanda/) ->
-        [fruit: "frutta fresca"]
+        if n =~ ~r/\bsucco\b/u or t =~ ~r/\bsucco\b/u,
+          do: [fruit: "frutta sgocciolata"],
+          else: [fruit: "frutta fresca"]
 
       e < 90 and n =~ ~r/\b(?:polpa|passata|pelati|datterini)\b/u and
         t =~ ~r/^(?:pomodor\w*|polpa di pomodor\w*)\b/u and

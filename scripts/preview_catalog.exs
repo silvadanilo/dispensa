@@ -25,10 +25,14 @@ defmodule PreviewCatalog do
         acc -> Map.update(acc, f["source"], [id], &[id | &1])
       end
 
+    raw_rows = IO.stream(:stdio, :line) |> Enum.map(&Jason.decode!/1)
+
+    normalized =
+      raw_rows |> Enum.map(&Retail.normalize/1) |> Dispensa.Discovery.RetailCollisions.separate()
+
     rows =
-      for line <- IO.stream(:stdio, :line) do
-        raw = Jason.decode!(line)
-        row = Retail.normalize(raw)
+      for {raw, normalized_row} <- Enum.zip(raw_rows, normalized) do
+        row = Dispensa.Discovery.RetailStaples.estimate(normalized_row, base)
 
         decision =
           row
