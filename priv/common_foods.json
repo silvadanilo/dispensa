@@ -1,5 +1,52 @@
 {
  "note": "Porzioni e valori tipici, scritti a mano come stima per il diario. Non sono dati di un prodotto. Gli intervalli dicono quanto può variare una porzione comune.",
+ "components": {
+  "pasta": {
+   "name": "Pasta cotta",
+   "serving": "1 piatto",
+   "grams": 220,
+   "kcal": 330,
+   "protein": 12,
+   "carbs": 66,
+   "fat": 2,
+   "low": 270,
+   "high": 390,
+   "meal": true
+  },
+  "tomato": {
+   "name": "Pomodoro",
+   "serving": "1 pomodoro",
+   "grams": 100,
+   "kcal": 18,
+   "protein": 0.9,
+   "carbs": 3,
+   "fat": 0.2,
+   "low": 15,
+   "high": 25
+  },
+  "pesto": {
+   "name": "Pesto",
+   "serving": "1 cucchiaio",
+   "grams": 15,
+   "kcal": 70,
+   "protein": 0.7,
+   "carbs": 1,
+   "fat": 7,
+   "low": 50,
+   "high": 90
+  },
+  "herbs": {
+   "name": "Erbe aromatiche",
+   "serving": "qualche foglia",
+   "grams": 3,
+   "kcal": 1,
+   "protein": 0.1,
+   "carbs": 0.1,
+   "fat": 0,
+   "low": 0,
+   "high": 2
+  }
+ },
  "foods": [
   {
    "name": "Pizza ai quattro formaggi",
@@ -1192,6 +1239,9 @@
     ],
     [
      "broccol"
+    ],
+    [
+     "fagiolin"
     ],
     [
      "spinac"

@@ -475,6 +475,27 @@ defmodule Dispensa.HappenedTest do
     assert message =~ "già segnato"
   end
 
+  test "a measured ingredient has its own dose without duplicating a complete dish", %{ctx: ctx} do
+    for {line, amount} <- [
+          {"pasta con 100 g di pomodoro", "100 g"},
+          {"pasta con 150 g di ceci", "150 g"},
+          {"riso con 200 g di lenticchie", "200 g"},
+          {"pasta con 20 g di pesto", "20 g"}
+        ] do
+      assert [%{name: base}, %{amount: ^amount}] = read(line, ctx)
+      assert base in ["Pasta cotta", "Riso bianco"]
+    end
+
+    assert [%{amount: "100 g"}, %{amount: "100 g"}] =
+             read("frullato con 100 g di fragole e 100 g di banana", ctx)
+  end
+
+  test "toppings share a portion while sides and weighed vegetables stay separate", %{ctx: ctx} do
+    assert [_, %{amount: "40 g"}, %{amount: "40 g"}] = read("pizza con broccoli e funghi", ctx)
+    assert [_, %{amount: "150 g"}] = read("pizza con 150 g di funghi", ctx)
+    assert [_, %{amount: "1 porzione"}] = read("pizza, un contorno di funghi", ctx)
+  end
+
   test "components keep their quantities, including catalogue foods", %{ctx: ctx} do
     assert [%{name: "Tofu", qty: 100}, %{name: "Verdure condite", amount: "200 g"}] =
              read("a pranzo 100 g di tofu con 200 g di zucchine", ctx)
@@ -505,7 +526,6 @@ defmodule Dispensa.HappenedTest do
           {"pizza alle verdure", "Pizza vegana"},
           {"pizza con verdure e broccoli", "Pizza vegana"},
           {"pizza con olio extra vergine di oliva", "Pizza margherita"},
-          {"pasta con 100 g di pomodoro", "Pasta al pomodoro"},
           {"pasta al pesto", "Pasta al pesto"},
           {"pasta e fagioli", "Pasta e legumi"},
           {"riso con lenticchie", "Riso e legumi"},
