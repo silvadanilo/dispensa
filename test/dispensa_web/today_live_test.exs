@@ -63,7 +63,11 @@ defmodule DispensaWeb.TodayLiveTest do
   } do
     ready(scope, fn body ->
       recipes = Kitchen.catalog("recipes")
-      Kitchen.put_meal(body, today, "lunch", %{"id" => "riso-spinaci"}, recipes)
+
+      # Without the 15 minutes of a working day, that leave out the other tofu.
+      body
+      |> Map.put("weekly_modes", %{})
+      |> Kitchen.put_meal(today, "lunch", %{"id" => "riso-spinaci"}, recipes)
     end)
 
     view = open(conn, "lunch")
