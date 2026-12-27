@@ -313,6 +313,9 @@ defmodule Dispensa.Discovery.Retail do
                    ~r/\b(?:ricopert\w*|pralin\w*|croccan\w*|chocolate|tramezzin\w*|formagg\w*|maionese|mezzelune)\b/iu) ->
         :simple
 
+      evidence = Dispensa.Discovery.StapleEvidence.evidence(row) ->
+        evidence
+
       retail_staple?(row, name, panel) ->
         :simple
 

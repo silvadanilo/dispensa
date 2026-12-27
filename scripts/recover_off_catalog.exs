@@ -153,6 +153,10 @@ defmodule RecoverOffCatalog do
     analysed = "en:vegan" in tags
     food = Enum.any?(cats, &(&1 =~ @food))
 
+    staple =
+      is_nil(spesa) and panel == "" and List.wrap(p["ingredients_text_all"]) == [] and
+        Dispensa.Discovery.StapleEvidence.off_staple?(p)
+
     plant_panel =
       panel != "" and "en:plant-based-foods" in cats and
         p["ingredients_n"] in 1..10 and p["unknown_ingredients_n"] in [0, nil]
@@ -162,7 +166,8 @@ defmodule RecoverOffCatalog do
 
     cond do
       is_nil(spesa) and
-          not (single or vegan or analysed or declared or plant_panel or (food and panel == "")) ->
+          not (single or staple or vegan or analysed or declared or plant_panel or
+                   (food and panel == "")) ->
         {:no_proof, nil}
 
       "en:meals-with-fish" in cats ->
@@ -208,7 +213,7 @@ defmodule RecoverOffCatalog do
             not (vegan or declared) and is_nil(spesa) ->
             {:ambiguous_category, nil}
 
-          single or
+          single or staple or
             (plant_panel and reason == :panel and PublicProduct.compatible?(panel)) or
             (food and panel == "" and List.wrap(p["ingredients_text_all"]) == [] and
                Dispensa.Discovery.OffProof.staple_type(p) == "dry_durum_pasta" and
@@ -236,7 +241,10 @@ defmodule RecoverOffCatalog do
 
     # Some OFF records carry the energy of one spoon of oil in the 100 g column.
     inconsistent =
-      (row["name"] =~ ~r/^(?:bio )?olio\b/iu and is_number(row["fat"]) and row["fat"] < 85) or
+      (p["ingredients_text_all"] == [] and
+         Dispensa.Discovery.StapleEvidence.whole_food?(row["name"]) and
+         Dispensa.Discovery.StapleEvidence.suspect_table?(row)) or
+        (row["name"] =~ ~r/^(?:bio )?olio\b/iu and is_number(row["fat"]) and row["fat"] < 85) or
         Enum.sum(for k <- ~w(protein carbs fat fiber salt), is_number(row[k]), do: row[k]) > 104
 
     safe =
@@ -280,7 +288,9 @@ defmodule RecoverOffCatalog do
         "also_at" => Map.new(Enum.drop(shops, 1), &{&1, row["source"]}),
         "nutrition_issue" => if(not safe, do: "ambiguous"),
         "storage" =>
-          if("en:frozen-foods" in List.wrap(p["categories_tags"]), do: "frozen", else: "unknown"),
+          if(
+            "en:frozen-foods" in List.wrap(p["categories_tags"]) or
+              row["name"] =~ ~r/\bsurgelat[aoie]$/iu, do: "frozen", else: "unknown"),
         "storage_estimated" => true,
         "storage_source" => row["source"]
       })

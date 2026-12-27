@@ -3,6 +3,109 @@ defmodule Dispensa.Discovery.RetailTest do
   alias Dispensa.Discovery.{Retail, PublicProduct}
   alias Dispensa.{Catalog, Planner, Stores}
 
+  test "tomato preserves require a specific aisle, not the parent or a shared prefix" do
+    title = "Orti Polpa fine di Sicilia 400 g"
+    row = %{"brand" => "Orti", "category" => "Passate e sughi / Polpe e pelati"}
+    assert classify(title, "", row) == :simple
+    assert classify("Passata rustica", "", %{"category" => "Passate e concentrati"}) == :simple
+    assert classify(title, "", %{row | "category" => "Polpe e pelati / Sughi pronti"}) == :unknown
+    refute classify("Polpa cappasanta atlantica", "", row) in [:simple, :approved]
+    refute classify(title, "Polpa, latte", row) in [:simple, :panel, :approved]
+  end
+
+  test "legal descriptions identify simple foods across datasets without depending on macros" do
+    nuts = %{"sales_name" => "Frutta secca in guscio di gran qualità"}
+    assert classify("Gran misto", "Può contenere tracce di latte", nuts) == :simple
+    assert classify("Mix", "", %{"sales_name" => "Arachidi tostate con guscio"}) == :simple
+
+    assert classify("Sale viola", "", %{
+             "sales_name" => "Sale alimentare estratto in montagna, non trattato"
+           }) == :simple
+
+    assert classify("Patate gialle", "", %{"sales_name" => "Patate da consumo pasta gialla"}) in [
+             :approved,
+             :simple
+           ]
+
+    assert classify("Infuso", "Malva 85%, verbena odorosa") == :panel
+    refute classify("Infuso", "Malva, miele") in [:approved, :panel, :simple]
+
+    refute classify("Gran misto", "", Map.put(nuts, "category", "Gelati / Stecchi")) in [
+             :simple,
+             :approved
+           ]
+
+    refute classify("Gran misto", "Siero di latte", nuts) in [:simple, :panel, :approved]
+    refute classify("Gran misto", "", Map.put(nuts, "personal", true)) in [:simple, :approved]
+  end
+
+  test "simple titles are portable to OFF but compound foods and conflicting categories are not" do
+    alias Dispensa.Discovery.StapleEvidence
+
+    for title <- [
+          "Frutta secca",
+          "Passata di pomodoro",
+          "Fiocchi di avena",
+          "Semi di lino",
+          "Aceto di riso"
+        ] do
+      assert StapleEvidence.off_staple?(%{"product_name" => title})
+
+      refute StapleEvidence.off_staple?(%{
+               "product_name" => title,
+               "categories_tags" => ["en:ice-creams"]
+             })
+
+      refute StapleEvidence.off_staple?(%{
+               "product_name" => title,
+               "generic_name_all" => ["Barretta ricoperta"]
+             })
+    end
+
+    for title <- [
+          "Frutta secca pralinata",
+          "Arachidi al miele",
+          "Polpa di granchio",
+          "Riso alla cantonese",
+          "Tisana al latte"
+        ] do
+      refute StapleEvidence.whole_food?(title)
+    end
+
+    assert classify("Bicarbonato di sodio", "Carbonato acido di sodio E500ii", %{
+             "category" => "Dispensa / Preparati in polvere"
+           }) == :panel
+  end
+
+  test "suspect tables stay distinct from food identity" do
+    alias Dispensa.Discovery.StapleEvidence
+    refute StapleEvidence.off_staple?(%{"product_name" => "Fragole"})
+
+    assert StapleEvidence.off_staple?(%{
+             "product_name" => "Fragole",
+             "categories_tags" => ["en:frozen-fruits"]
+           })
+
+    assert StapleEvidence.suspect_table?(%{"name" => "Riso Arborio", "fat" => 22, "kcal" => 224})
+
+    assert StapleEvidence.suspect_table?(%{
+             "name" => "Passata di pomodoro",
+             "fat" => 2,
+             "kcal" => 260
+           })
+
+    refute StapleEvidence.suspect_table?(%{
+             "name" => "Polpa di avocado",
+             "fat" => 15,
+             "kcal" => 160
+           })
+
+    refute StapleEvidence.off_staple?(%{
+             "product_name" => "Riso Arborio",
+             "code" => "9780000000000"
+           })
+  end
+
   test "flavours of composite foods cannot stand in for their composition" do
     assert Retail.ambiguous_staple?("Pistacchio", ["en:frozen-desserts"])
     assert Retail.ambiguous_staple?("Asparagi", ["en:stuffed-pastas"])
