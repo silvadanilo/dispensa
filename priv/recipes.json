@@ -257,9 +257,9 @@
     "slots": [
       "breakfast"
     ],
-    "mode": "express",
-    "minutes": 5,
-    "total": 5,
+    "mode": "cook",
+    "minutes": 10,
+    "total": 10,
     "items": {
       "soia": 300,
       "banana": 120,

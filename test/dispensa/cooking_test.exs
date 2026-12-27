@@ -283,9 +283,10 @@ defmodule Dispensa.CookingTest do
       refute used["sample-drink"], inspect(patch)
     end
 
-    # Porridge takes ten minutes, a smoothie five.
+    # Only the cold bowl fits. Both porridge and smoothies take longer.
     assert {:ok, quick} = Kitchen.generate(b, @week, menu, %{}, {:week, "5"})
     assert map_size(quick["recipes"]) > 0
+    refute Enum.any?(quick["recipes"], fn {_, r} -> r["template"] =~ "frullato" end)
     assert Enum.all?(quick["recipes"], fn {_, r} -> r["total"] <= 5 end)
   end
 

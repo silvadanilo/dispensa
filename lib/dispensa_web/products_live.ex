@@ -20,14 +20,11 @@ defmodule DispensaWeb.ProductsLive do
     Kitchen,
     Links,
     Nutrients,
-    Plan,
-    Planner,
-    Plates,
     Product
   }
 
   alias Dispensa.Discovery.Added
-  alias Dispensa.Discovery.{Amazon, Archive, Ranking}
+  alias Dispensa.Discovery.{Amazon, Archive, Suggestions}
   alias Dispensa.Stores
   alias DispensaWeb.{Board, ProductParts}
 
@@ -194,39 +191,7 @@ defmodule DispensaWeb.ProductsLive do
     end
   end
 
-  # Never tried, sold where the person shops and usable in a plate.
-  defp best(a) do
-    preferred = a.body["stores"]["preferred"]
-    avoided = Plan.containing(a.foods, a.body["plan"]["avoid"])
-
-    pairs =
-      for {id, food} <- a.foods,
-          food["store"] != "Base",
-          id not in avoided,
-          is_nil(a.body["ratings"][id]),
-          (a.body["stock"][id] || 0) <= 0,
-          not is_map_key(a.body["foods"] || %{}, id),
-          not Dispensa.Stores.outside?(food, preferred),
-          Planner.suggestible_food?(id, food),
-          info = Bands.info(food),
-          info.eligible and Plates.role?(info.role),
-          do: {food, nil}
-
-    pairs
-    |> Ranking.rank(a.body["targets"], a.body["profile"]["goal"], a.body["ratings"], a.foods)
-    |> Enum.map(&Map.put(&1, :info, Bands.info(&1.food)))
-    |> Enum.uniq_by(&(&1.info.family || &1.info.role))
-    |> some_of_each()
-  end
-
-  # Ten legumes in a row would not help: a few for each piece of the plate.
-  defp some_of_each(picks) do
-    by_band = Enum.group_by(picks, & &1.info.band)
-
-    for {band, count} <- [{"P", 3}, {"V", 3}, {"B", 2}, {"U", 1}, {"C", 1}],
-        pick <- Enum.take(by_band[band] || [], count),
-        do: pick
-  end
+  defp best(a), do: Suggestions.best(a.body, a.foods)
 
   # Indexed products whose label still has to be read.
   defp pending(%{view: nil, query: query}) when byte_size(query) >= 3 do

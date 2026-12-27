@@ -28,6 +28,19 @@ defmodule DispensaWeb.PlanLiveTest do
     "fat" => "66"
   }
 
+  test "vegetable exclusions survive the manual preview", %{scope: scope, conn: conn} do
+    view = open(conn)
+
+    view
+    |> form("#piano-form", Map.put(fields(), "excluded_greens", ["frozen"]))
+    |> render_submit()
+
+    assert render(view) =~ "Verdure escluse"
+    assert body(scope)["plan"] == nil
+    view |> element("button[phx-click=accept]") |> render_click()
+    assert body(scope)["plan"]["excluded_greens"] == ["frozen"]
+  end
+
   test "a plan by hand starts from a cautious estimate and is shown before it counts", %{
     scope: scope,
     conn: conn

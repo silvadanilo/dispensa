@@ -9,7 +9,7 @@ defmodule Dispensa.Plan do
   by `Dispensa.Wellness` for the same person, derives carbohydrates and fat, and
   says what it had to correct. Nothing changes until the person accepts.
   """
-  alias Dispensa.{Bands, Costs, ExclusionIndex, Menu, Product, Stores, Times, Wellness}
+  alias Dispensa.{Bands, Costs, ExclusionIndex, Greens, Menu, Product, Stores, Times, Wellness}
 
   @slots ~w(breakfast lunch snack dinner)
   @variety ~w(bassa media alta)
@@ -126,6 +126,7 @@ defmodule Dispensa.Plan do
       "breakfast" => choice(draft["breakfast"], @breakfasts, "dolce"),
       "variety" => choice(draft["variety"], @variety, "media"),
       "double_dinner" => draft["double_dinner"] == true,
+      "excluded_greens" => Greens.exclusions(draft["excluded_greens"]),
       "avoid" => words(draft["avoid"]),
       "favour" => words(draft["favour"]),
       "stores" => Enum.filter(Stores.retailers(), &(&1 in List.wrap(draft["stores"]))),
@@ -353,6 +354,7 @@ defmodule Dispensa.Plan do
            "breakfast" => choice(choices["breakfast"], @breakfasts, "dolce"),
            "variety" => choice(choices["variety"], @variety, "media"),
            "double_dinner" => choices["double_dinner"],
+           "excluded_greens" => choices["excluded_greens"],
            "avoid" => words(choices["avoid"]),
            "favour" => words(choices["favour"]),
            "stores" => Enum.filter(Stores.retailers(), &(&1 in choices["stores"])),
@@ -372,6 +374,7 @@ defmodule Dispensa.Plan do
       "breakfast" => params["breakfast"],
       "variety" => params["variety"],
       "double_dinner" => params["double_dinner"] in ["true", "yes", "on"],
+      "excluded_greens" => Greens.exclusions(params["excluded_greens"]),
       "avoid" => split_words(params["avoid"]),
       "favour" => split_words(params["favour"]),
       "stores" => List.wrap(params["stores"]),
@@ -568,13 +571,28 @@ defmodule Dispensa.Plan do
             plan["days"] |> Enum.with_index() |> Map.new(fn {k, i} -> {i, k / average} end),
           variety: plan["variety"],
           breakfast: plan["breakfast"],
-          avoid_ids: containing(foods, plan["avoid"]),
+          avoid_ids: excluded(foods, plan),
           likes: Enum.reduce(wishes, MapSet.new(), &MapSet.union/2),
           wishes: wishes
         }
 
       _ ->
         %{shares: Menu.shares()}
+    end
+  end
+
+  def excluded(foods, plan) do
+    barred = containing(foods, plan["avoid"])
+
+    case plan["excluded_greens"] do
+      [_ | _] = formats ->
+        for {id, food} <- foods,
+            Greens.format(food, Bands.info(food)) in formats,
+            into: barred,
+            do: id
+
+      _ ->
+        barred
     end
   end
 
@@ -646,10 +664,10 @@ defmodule Dispensa.Plan do
   defp containing_text(food, info) do
     # OFF uses underscores to emphasise allergens, e.g. _frumento_.
     ingredients = String.replace(food["ingredients"] || "", "_", " ")
-    allergens = String.replace(food["allergens"] || "", "_", " ")
+    allergens = String.replace("#{food["allergens"]} #{food["traces"]}", "_", " ")
 
     plain(
-      "#{food["name"]} #{info.label} #{info.family} #{ingredients} #{allergens} #{if food["gluten"], do: "glutine"} #{ingredient_names(food, ingredients)}"
+      "#{food["name"]} #{info.label} #{info.family} #{ingredients} #{allergens} #{aliases(allergens)} #{if food["gluten"], do: "glutine"} #{ingredient_names(food, ingredients)}"
     )
   end
 

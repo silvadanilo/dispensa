@@ -18,6 +18,10 @@ L’ultima parola sui numeri ce l’ha il server. [Plan](lib/dispensa/plan.ex) r
 
 La conversazione è salvata nella tua cucina, così la riprendi quando cambia qualcosa, e si elimina con un tocco. Senza AI, o senza volerla usare, **Preferisco fare da me** compila lo stesso piano a mano, con gli stessi controlli. Chi usava una versione precedente può tenere i propri valori con **Tengo questi valori**.
 
+Nel piano a mano, in **Gusti → Verdure da escludere**, puoi lasciare fuori le verdure da banco, fresche confezionate, surgelate, in conserva o già preparate. Per comprare solo al banco seleziona le altre quattro voci. Conta come acquisti l’ortaggio, che poi puoi cuocere o mangiare crudo. La [classificazione](lib/dispensa/greens.ex) usa tipo, nome e confezione. Per zuppe e altri piatti pronti riconosce le verdure indicate in etichetta. Schede incomplete o ambigue possono dare risultati imprecisi. Senza selezioni restano disponibili tutti i formati.
+
+Con **Colazione → Salata** il menù settimanale sceglie fra le proposte salate compatibili con tempi ed esclusioni. Se mancano, valuta anche le altre colazioni. **Da evitare** considera anche le possibili tracce dichiarate e riconosciute. Le schede non garantiscono l’assenza di allergeni. In caso di allergie controlla sempre l’etichetta.
+
 ## Come nasce la settimana
 
 Se più schede chiedono contemporaneamente la stessa settimana, [MenuRuns](lib/dispensa/menu_runs.ex) condivide il calcolo automatico in corso sullo stesso nodo solo per la stessa cucina, versione e dati di partenza. Ogni scheda verifica ancora la versione al salvataggio. Se la prima si chiude durante il calcolo, un’altra può riprenderlo da capo. Al termine il coordinatore non conserva il menù.
@@ -32,7 +36,7 @@ Il motore [Menu](lib/dispensa/menu.ex) non sceglie 28 piatti separati: cerca poc
 - **I piatti che ti piacciono tornano.** Un pranzo o una cena con voto «Preferito» c’è ogni settimana, se il tempo e i negozi lo permettono. Quando i preferiti sono tanti fanno a turno. «Spesso» conta un po’ meno. Il menù della settimana prossima, se è già composto, non cambia da solo: dopo il voto la pagina lo dice.
 - **Puoi votare anche il singolo prodotto.** Con «5 · Preferito», se restano almeno tre giorni da comporre, Dispensa cerca di usarlo almeno una volta, anche se devi comprarlo. Gli abbinamenti possono cambiare. Fra più preferiti dà precedenza a quelli assenti la settimana prima. Se consenti altri negozi, può aggiungere una tappa alla spesa. Con **Solo questi negozi** usa i prodotti degli altri negozi solo finché bastano le scorte. Per applicare il voto a un menù già pronto usa **Settimana → Rifai la settimana**.
 - **Si pesano insieme** le calorie di ogni giorno e della settimana, le proteine, quante confezioni comprare, che cosa resterebbe aperto, i voti, la stagione della frutta e della verdura, la verdura fresca se c’è tempo o già pronta se ce n’è poco, la varietà tra un pasto e l’altro e quello che hai mangiato fuori menù.
-- **Freschi a turno.** Ogni settimana l’app dà la precedenza a tre alimenti sfusi di stagione, diversi da una settimana all’altra: uno da cuocere, uno da insalata, uno fra patate, patate dolci e avocado. Anche le verdure pronte e surgelate fanno a turno, due tipi a settimana. Chi ha poco tempo continua a ricevere verdure già pronte. I pesi sono in [docs/MENU.md](docs/MENU.md).
+- **Freschi a turno.** Ogni settimana l’app dà la precedenza a tre alimenti sfusi di stagione, diversi da una settimana all’altra: uno da cuocere, uno da insalata, uno fra patate, patate dolci e avocado. Anche le verdure pronte e surgelate fanno a turno, due tipi a settimana. Chi ha poco tempo riceve più spesso verdure pronte se il piano le ammette. La rotazione di patate e avocado pesa di più quando mancano scorte deperibili. I pesi sono in [docs/MENU.md](docs/MENU.md).
 - **Due verdure nello stesso piatto.** Pomodorini e cetrioli, funghi e spinaci: la seconda è mezza porzione e deve andare d’accordo con la prima. Si aggiunge anche a mano, con «Un’altra verdura». Un [controllo](docs/MENU.md#due-verdure-due-condimenti-pane-e-semi) segnala gli alimenti e le coppie comuni che nessun piatto può usare.
 - **Due condimenti, quando stanno bene insieme.** Salsa di soia e semi, tahina e limone: si aggiunge anche a mano, con «Un altro condimento».
 - **Non si scambiano mai con altro** i pasti fissati o già mangiati, i giorni passati, i voti «Mai», la regola vegana, il tempo del pasto e il filtro sui negozi.
@@ -78,6 +82,8 @@ Con **Solo quello che ho in casa** l’elenco e le frecce usano soltanto le scor
 Con **Solo questi negozi**, le alternative di **Oggi** e **Inventa un piatto** usano prodotti di altri negozi solo se le scorte bastano. Tengono da parte le quantità previste per gli altri pasti dei prossimi 14 giorni e contano anche il pranzo collegato a una cena doppia. In **Spesa**, per sostituire un prodotto in più piatti, le scorte devono bastare per tutte le porzioni della lista, tenendo conto delle scadenze confermate.
 
 **Cucino doppio** mette la stessa cena nel pranzo del giorno dopo. Se poi cambi la cena, cambia anche quel pranzo. Se la togli perché mangi fuori o la salti, torna il pranzo di prima. **Mangiato** segna il pasto nel diario e scala le scorte.
+
+Per i frullati fatti in casa Dispensa stima 10 minuti, nella fascia da 15. La stima tiene conto della preparazione della frutta, dell’uso del frullatore e del risciacquo. Con 5 minuti può suggerire, per esempio, fiocchi di avena da consumare a freddo con banana e bevanda vegetale. Le bevande già pronte e gli shaker hanno tempi propri.
 
 **Ho 15 minuti** dice quanto tempo c’è davvero: 5, 15 o 30 minuti, nessun limite, **Fuori** o **Salto**. Con 5 minuti ci stanno anche i piatti che si cuociono quasi da soli, come pasta di lenticchie, ratatouille e tempeh: sono a tavola entro 15 minuti, ma non ci sono verdure da pulire. Con 15 minuti ci sta anche la pasta di grano. Vale solo per quel giorno, per ogni settimana in quel giorno o sempre. Se il piatto non ci sta, ne arriva un altro. Se niente rispetta quel tempo, il pasto resta vuoto e la schermata lo spiega.
 
@@ -165,6 +171,8 @@ Nel catalogo entra solo ciò che è vegano: lista di ingredienti di Open Food Fa
 | Facilità | 10 | Pieno con un piatto senza cottura, metà con uno veloce. |
 
 Se fibre o sale mancano, quel criterio vale zero. Le schede stimate ricevono l’80% dei punti nutrizionali. I pesi sono una scelta di Dispensa e non una valutazione medica. Il codice è in [ranking.ex](lib/dispensa/discovery/ranking.ex).
+
+Nella [selezione delle novità](lib/dispensa/discovery/suggestions.ex) i prodotti che corrispondono a **Su cosa puntare** ricevono 15 punti aggiuntivi per l’ordinamento. Dispensa cerca di variare le fonti proteiche e distingue il tempeh dalla soia non fermentata. Se in casa hai già una variante equivalente, per proporne un’altra servono valori non stimati e almeno 8 punti nutrizionali in più su 100 rispetto a ciascuna equivalente in casa. È la stessa soglia di **Lo compro?**, calcolata sui dati confrontabili in base al piano. La scheda indica il vantaggio.
 
 In **Impostazioni → Dove fai la spesa** si scelgono i negozi preferiti. **Solo questi negozi** ammette soltanto i loro prodotti e gli alimenti di base, come frutta e verdura sfuse, e può lasciare qualche pasto vuoto. Un cambio di negozi o di abitudini non tocca i menù già pronti finché non scegli **Rifai i prossimi pasti**.
 

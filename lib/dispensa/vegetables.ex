@@ -42,6 +42,15 @@ defmodule Dispensa.Vegetables do
     {"porri", ~r/\bporr[oi]\b/u}
   ]
 
+  @doc "Vegetables named on the label of a prepared dish."
+  def named_in?(name) do
+    text = String.downcase(name)
+
+    text =~
+      ~r/verdure|ortaggi|pomodor|minestrone|cavol|sedano|radicchio|rucola|scarola|indivia|lattuga|cetriol|verza/u or
+      Enum.any?(@vegetables, fn {_, pattern} -> Regex.match?(pattern, text) end)
+  end
+
   # Not a vegetable to put on a plate. None of these gets a role.
   @not_a_vegetable [
     # Drinks, fruit blends and baby food.

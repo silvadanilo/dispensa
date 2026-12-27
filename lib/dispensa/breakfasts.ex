@@ -124,8 +124,10 @@ defmodule Dispensa.Breakfasts do
     {"breakfast", "tazza", 2, drink: 230, cereal: 60, fruit: 130},
     {"breakfast", "pane-confettura", 4, toast: 75, cream: 20, jam: 25, drink: 200},
     {"breakfast", "pane-frutta", 5, toast: 80, fruit_cream: 22, fruit: 120},
-    {"breakfast", "frullato", 5, drink: 250, oats: 40, fruit: 130, cream: 15},
-    {"breakfast", "frullato-proteico", 5, drink: 280, oats: 35, fruit: 130, powder: 25},
+    {"breakfast", "avena-banana", 4, banana_pulp: 110, drink: 200, oats: 45},
+    {"breakfast", "pane-croccante", 4, bread: 80, spread: 60, crunch: 15},
+    {"breakfast", "frullato", 10, drink: 250, oats: 40, fruit: 130, cream: 15},
+    {"breakfast", "frullato-proteico", 10, drink: 280, oats: 35, fruit: 130, powder: 25},
     {"breakfast", "gallette", 4, cakes: 30, cream: 20, jam: 20, yogurt: 125},
     {"breakfast", "pane-salato", 5, bread: 80, hummus: 60, tomato: 120},
     {"breakfast", "pane-avocado", 5, bread: 80, avocado: 65, tomato: 100},
@@ -141,7 +143,8 @@ defmodule Dispensa.Breakfasts do
     {"snack", "gallette-frutta", 4, cakes: 20, fruit_cream: 18, fruit: 110},
     {"snack", "legumi-cracker", 3, beans: 110, crackers: 20},
     {"snack", "fondente-frutta", 2, chocolate: 15, fruit: 140},
-    {"snack", "frullato", 4, drink: 220, fruit: 120, powder: 25},
+    {"snack", "banana-bicchiere", 2, banana_pulp: 110, drink: 180},
+    {"snack", "frullato", 10, drink: 220, fruit: 120, powder: 25},
     {"snack", "barretta-frutta", 1, bar: 50, fruit: 130},
     {"snack", "tostati-frutta", 1, crunchy: 30, fruit: 130},
     {"snack", "energia", 1, nuts: 18, dried: 25},
@@ -241,6 +244,7 @@ defmodule Dispensa.Breakfasts do
     mains = if finish, do: Dispensa.Desserts.expand(mains, pools, opts), else: mains
 
     for {slot, id, total, parts} <- patterns,
+        id != "pane-croccante" or opts[:breakfast] != "dolce",
         recipe <- dishes(slot, id, total, parts, pools, opts.seed),
         into: mains,
         do: {recipe["id"], recipe}
@@ -468,11 +472,16 @@ defmodule Dispensa.Breakfasts do
       "name" => capitalize(name),
       "slots" => [slot],
       "mode" =>
-        if(pattern == "tortino-cacao",
+        if(pattern == "tortino-cacao" or String.starts_with?(pattern, "frullato"),
           do: "cook",
           else: if(total > 5, do: "express", else: "instant")
         ),
-      "minutes" => if(pattern == "tortino-cacao", do: 8, else: min(total, 5)),
+      "minutes" =>
+        cond do
+          pattern == "tortino-cacao" -> 8
+          String.starts_with?(pattern, "frullato") -> total
+          true -> min(total, 5)
+        end,
       "total" => total,
       "items" => Map.new(chosen, &serving/1),
       "steps" => Enum.reject(steps, &is_nil/1),
@@ -926,6 +935,24 @@ defmodule Dispensa.Breakfasts do
        PantryInstructions.fruit(p.fruit),
        "Spalma la #{p.fruit_cream} e disponi sopra la frutta."
      ]}
+  end
+
+  defp write("avena-banana", p) do
+    {"fiocchi di avena con banana e #{p.drink}",
+     [
+       "Usa fiocchi di avena adatti al consumo senza cottura. Versali in una ciotola con la #{p.drink}.",
+       "Sbuccia la banana, tagliala a rondelle e aggiungila alla ciotola."
+     ]}
+  end
+
+  defp write("banana-bicchiere", p) do
+    {"banana e #{p.drink}",
+     ["Versa la #{p.drink} nel bicchiere e accompagna con la banana sbucciata."]}
+  end
+
+  defp write("pane-croccante", p) do
+    {"#{p.bread} con #{p.spread} e #{p.crunch}",
+     ["Spalma #{the(p.spread)} sul pane.", "Completa con #{p.crunch} per una nota croccante."]}
   end
 
   defp write("frullato" <> _, p) do

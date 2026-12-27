@@ -2,7 +2,7 @@ defmodule DispensaWeb.PlanParts do
   @moduledoc "How a plan is shown and edited, in the consultation and on its own page."
   use Phoenix.Component
   import DispensaWeb.Display, only: [n: 1, fmt: 1, slotname: 1]
-  alias Dispensa.{Consultation, Kitchen, Stores, Times}
+  alias Dispensa.{Consultation, Greens, Kitchen, Stores, Times}
 
   # ------------------------------------------------------------------- card
 
@@ -118,6 +118,10 @@ defmodule DispensaWeb.PlanParts do
       plan["double_dinner"] && {"La sera", "cucini doppio, il giorno dopo il pranzo è pronto"},
       plan["favour"] not in [nil, []] && {"Punto su", Enum.join(plan["favour"], ", ")},
       plan["avoid"] not in [nil, []] && {"Evito", Enum.join(plan["avoid"], ", ")},
+      plan["excluded_greens"] not in [nil, []] &&
+        {"Verdure escluse",
+         for({id, title} <- Greens.formats(), id in plan["excluded_greens"], do: title)
+         |> Enum.join(", ")},
       {"Spesa", shops(plan)},
       plan["budget"] && {"Budget", "#{plan["budget"]} € a settimana"},
       {"Ci risentiamo", "tra #{plan["review_days"]} giorni, con il peso e come ti trovi"}
@@ -269,6 +273,22 @@ defmodule DispensaWeb.PlanParts do
             {"alta", "Tanta"}
           ]}
         />
+        <div>
+          <strong>Verdure da escludere</strong>
+          <p>
+            Conta come le compri. Puoi cucinarle come vuoi. Per usare solo verdure da banco, escludi le altre quattro categorie.
+          </p>
+          <div class="chips" role="group" aria-label="Verdure da escludere">
+            <label :for={{id, title} <- Greens.formats()} class="chip">
+              <input
+                type="checkbox"
+                name="excluded_greens[]"
+                value={id}
+                checked={id in (@plan["excluded_greens"] || [])}
+              />{title}
+            </label>
+          </div>
+        </div>
         <label>
           Da evitare
           <input
@@ -278,6 +298,9 @@ defmodule DispensaWeb.PlanParts do
             placeholder="Per esempio funghi, olive"
             maxlength="300"
           />
+          <small>
+            Consideriamo anche le tracce dichiarate. I dati possono essere incompleti. In caso di allergie verifica sempre l’etichetta.
+          </small>
         </label>
         <label>
           Su cosa puntare

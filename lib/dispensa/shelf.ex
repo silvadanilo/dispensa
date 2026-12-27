@@ -17,7 +17,7 @@ defmodule Dispensa.Shelf do
   alias Dispensa.Discovery.Ranking
 
   # Points out of 100. Below this two labels are practically the same.
-  @margin 8
+  @margin Ranking.margin()
   # A position among fewer products than this says little.
   @enough 5
   @best 3
@@ -209,7 +209,7 @@ defmodule Dispensa.Shelf do
   # ------------------------------------------------------------ alternatives
 
   defp better(leads, food, %{body: body, foods: foods}, shop, seen) do
-    avoided = Plan.containing(foods, body["plan"]["avoid"])
+    avoided = Plan.excluded(foods, body["plan"])
     preferred = body["stores"]["preferred"] || []
 
     here = fn other ->

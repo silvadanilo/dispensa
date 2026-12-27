@@ -305,7 +305,7 @@ defmodule Dispensa.Discovery.Amazon do
       end
 
     avoided =
-      Plan.containing(Map.new(pairs, fn {f, _} -> {f["id"], f} end), body["plan"]["avoid"])
+      Plan.excluded(Map.new(pairs, fn {f, _} -> {f["id"], f} end), body["plan"])
 
     pairs
     |> Enum.reject(fn {row, _} -> row["id"] in avoided end)

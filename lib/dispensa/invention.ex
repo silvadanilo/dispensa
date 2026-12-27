@@ -629,7 +629,7 @@ defmodule Dispensa.Invention do
 
   # The choices of the person, for the list of the model and for the final yes.
   defp allowed(body, foods) do
-    avoid = Plan.containing(foods, body["plan"]["avoid"])
+    avoid = Plan.excluded(foods, body["plan"])
 
     fn id, food, home? ->
       body["ratings"][id] != 1 and id not in avoid and usable?(id, food, home?) and

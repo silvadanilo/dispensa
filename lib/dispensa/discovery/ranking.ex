@@ -30,6 +30,8 @@ defmodule Dispensa.Discovery.Ranking do
   """
   alias Dispensa.Nutrients
 
+  def margin, do: 8
+
   @weights %{protein: 45, fiber: 20, salt: 15, energy: 10, taste: 10, ease: 10}
   @nutritional ~w(protein fiber salt energy)a
   @estimate_factor 0.8

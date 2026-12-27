@@ -15,6 +15,61 @@ defmodule Dispensa.Greens do
                green_beans artichokes corn pickled kimchi frozen_vegetable frozen_spinach
                frozen_mushrooms)a
 
+  @formats [
+    {"loose", "Da banco"},
+    {"packed", "Fresche confezionate"},
+    {"frozen", "Surgelate"},
+    {"preserved", "In conserva"},
+    {"ready", "Già preparate"}
+  ]
+  def formats, do: @formats
+  def exclusions(values), do: for({key, _} <- @formats, key in List.wrap(values), do: key)
+
+  @produce @fresh ++
+             @salad ++
+             @prepared ++
+             ~w(squash roasted_squash cook_veg soffritto warm_potatoes oven_potatoes)a
+  @mixed ~w(curry_rice warm_grain warm_rice quinoa_mix stewed_legume curry)a
+  # Classify the product as bought. Cooking it in a recipe does not change this.
+  def format(food, info) do
+    role = info.role
+    name = food["name"] || ""
+
+    cond do
+      role in [:sundried_tomato, :dried_mushrooms, :sauce, :tomato_paste] ->
+        "preserved"
+
+      (role in @mixed or info.band == "U") and
+          Dispensa.Vegetables.named_in?("#{name} #{food["ingredients"]}") ->
+        if name =~ ~r/surgelat|congelat/iu, do: "frozen", else: "ready"
+
+      role not in @produce ->
+        nil
+
+      role in [:frozen_vegetable, :frozen_spinach, :frozen_mushrooms] or
+          name =~ ~r/surgelat|congelat/iu ->
+        "frozen"
+
+      role in [:pickled, :kimchi] or food["weight_basis"] == "drained" or
+          name =~ ~r/lattina|vetro|vasett|salamoia|sgocciolat|sott.aceto|sott.olio/iu ->
+        "preserved"
+
+      role in @prepared or role in [:roasted_squash, :warm_potatoes, :oven_potatoes, :soffritto] or
+        Season.kept?(food) or
+          name =~ ~r/al vapore|arrostiti/iu ->
+        "ready"
+
+      name =~ ~r/busta|lavat|confezion/iu ->
+        "packed"
+
+      Season.loose?(food, info) and is_nil(food["barcode"]) ->
+        "loose"
+
+      true ->
+        "packed"
+    end
+  end
+
   @doc "Whether the minutes of a meal, nil without a limit, leave no time for fresh vegetables."
   def hurry?(minutes), do: is_integer(minutes) and minutes <= @hurry
 

@@ -894,7 +894,7 @@ defmodule Dispensa.Kitchen do
     # Apply the plan before selecting recipes and combining leftovers.
     # The original stock stays intact, including for previously locked meals.
     stocked = Map.take(foods, Map.keys(body["stock"]))
-    excluded = stocked |> Plan.containing(body["plan"]["avoid"]) |> MapSet.to_list()
+    excluded = stocked |> Plan.excluded(body["plan"]) |> MapSet.to_list()
     pantry = Map.drop(body["stock"], excluded)
 
     [{day, slot}] = opts.requested
@@ -1462,7 +1462,7 @@ defmodule Dispensa.Kitchen do
       not Enum.any?(items, fn {id, _} -> body["ratings"][id] == 1 end) and
       (free or is_nil(place) or not Rules.refuses?(body, recipe, items, place, foods)) and
       (free or
-         MapSet.size(Plan.containing(Map.take(foods, Map.keys(items)), body["plan"]["avoid"])) ==
+         MapSet.size(Plan.excluded(Map.take(foods, Map.keys(items)), body["plan"])) ==
            0)
   end
 

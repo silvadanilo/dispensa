@@ -235,7 +235,7 @@ defmodule Dispensa.Cookbook do
       stock: Stock.with_staples(stock),
       ratings: body["ratings"] || %{},
       stores: body["stores"],
-      avoid: MapSet.union(barred, MapSet.new(Plan.containing(foods, body["plan"]["avoid"])))
+      avoid: MapSet.union(barred, MapSet.new(Plan.excluded(foods, body["plan"])))
     }
   end
 

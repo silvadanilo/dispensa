@@ -40,7 +40,7 @@ defmodule Dispensa.Deck do
   """
   def fill(queue, body, foods, today) do
     skipped = skipped(body, today)
-    avoided = Plan.containing(foods, body["plan"]["avoid"])
+    avoided = Plan.excluded(foods, body["plan"])
     open? = &open?(&1, body, foods, skipped, avoided)
     kept = Enum.filter(queue, open?)
 

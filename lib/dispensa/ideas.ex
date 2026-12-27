@@ -281,7 +281,7 @@ defmodule Dispensa.Ideas do
     %{
       foods: foods,
       ratings: body["ratings"] || %{},
-      avoid: opts[:avoid_ids] || Plan.containing(foods, body["plan"]["avoid"]),
+      avoid: opts[:avoid_ids] || Plan.excluded(foods, body["plan"]),
       stores: body["stores"],
       stock: stock,
       home: home,

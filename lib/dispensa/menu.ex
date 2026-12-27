@@ -471,6 +471,11 @@ defmodule Dispensa.Menu do
       turn = Integer.floor_div(seed, 7) + Integer.mod(seed, 7)
       # Nobody cleans vegetables in the minutes of a quick meal.
       calm = Enum.reject(free, &Greens.hurry?(ctx.limits[&1]))
+      # Do not let a discretionary purchase displace perishable stock.
+      use_home =
+        Enum.any?(ctx.opts.stock, fn {id, q} ->
+          q > 0 and match?(%{perishable: true}, ctx.info[id])
+        end)
 
       ctx.by_id
       |> Map.keys()
@@ -482,7 +487,15 @@ defmodule Dispensa.Menu do
         {_, ids} -> [in_turn(ctx, ids, turn, calm)]
       end)
       |> Enum.reject(&is_nil/1)
-      |> Enum.reduce(turns, &Map.put_new(&2, &1, @fresh_turn * days / 7))
+      |> Enum.reduce(turns, fn id, acc ->
+        # Avocado and potatoes compete with both a base and a topping.
+        weight =
+          if not use_home and fresh_group(ctx.info[id].role) == :rich,
+            do: 2 * @fresh_turn,
+            else: @fresh_turn
+
+        Map.put_new(acc, id, weight * days / 7)
+      end)
     end
   end
 
@@ -1064,6 +1077,7 @@ defmodule Dispensa.Menu do
           tastes: Map.get(hd(servings), :tastes, []),
           dish: dish_id(r),
           slots: r["slots"],
+          savoury: "breakfast" in r["slots"] and savoury?(ctx, r),
           needed: Times.needed(r),
           pizza: r["pizza"] == true,
           servings: List.to_tuple(servings)
@@ -1143,16 +1157,15 @@ defmodule Dispensa.Menu do
   # tofu, is proposed often only to those who asked for it.
   @savoury ~w(tofu smoked_tofu herb_tofu ready_tofu tempeh slices hummus legume pulse edamame
               tomato salad leaves savory_spread pesto olives sundried_tomato)a
-  defp out_of_style?(ctx, r) do
+  defp savoury?(ctx, r) do
     roles = for {id, _} <- r["items"], do: ctx.info[id].role
     # An avocado goes both ways: with a banana on the toast it is a sweet breakfast.
-    savoury =
-      Enum.any?(roles, &(&1 in @savoury)) or
-        (:avocado in roles and not Enum.any?(roles, &(&1 in [:banana, :fruit, :fresh_fruit])))
+    Enum.any?(roles, &(&1 in @savoury)) or
+      (:avocado in roles and not Enum.any?(roles, &(&1 in [:banana, :fruit, :fresh_fruit])))
+  end
 
-    r["slots"] == ["breakfast"] and
-      ((ctx.opts.breakfast == "dolce" and savoury) or
-         (ctx.opts.breakfast == "salata" and not savoury))
+  defp out_of_style?(ctx, r) do
+    r["slots"] == ["breakfast"] and ctx.opts.breakfast == "dolce" and savoury?(ctx, r)
   end
 
   # Fresh products are used in simple fractions of a pack when the recipe is
@@ -1286,6 +1299,17 @@ defmodule Dispensa.Menu do
         case Enum.filter(fitting, &(&1.pizza == (key == {2, "dinner"}))) do
           [] -> fitting
           some -> some
+        end
+      else
+        fitting
+      end
+
+    # Prefer a fitting savoury breakfast only after time and exclusions.
+    fitting =
+      if slot == "breakfast" and opts.breakfast == "salata" do
+        case Enum.filter(fitting, & &1.savoury) do
+          [] -> fitting
+          preferred -> preferred
         end
       else
         fitting

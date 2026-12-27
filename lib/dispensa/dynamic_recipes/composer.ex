@@ -386,6 +386,7 @@ defmodule Dispensa.DynamicRecipes.Composer do
       id: "frullato-proteico",
       slots: ["breakfast", "snack"],
       efforts: [0],
+      preparation: 10,
       cores: [{[:protein_powder], [:drink, :choc_drink, :yogurt]}],
       extras: [@fruit ++ [:puree, :fruit_powder], [:peanut, :nut_spread, :seeds]],
       doses: %{drink: 250, choc_drink: 250, fruit: 100, peanut: 12, nut_spread: 12}
@@ -466,9 +467,9 @@ defmodule Dispensa.DynamicRecipes.Composer do
                   id: "c-#{spec.id}-#{suffix}",
                   structure: spec.id,
                   effort: effort,
-                  mode: mode,
-                  minutes: minutes,
-                  total: 5,
+                  mode: if(spec[:preparation], do: "cook", else: mode),
+                  minutes: spec[:preparation] || minutes,
+                  total: spec[:preparation] || 5,
                   roles: [],
                   flexible: true
                 })

@@ -137,7 +137,7 @@ defmodule Dispensa.Pieces do
   defp prepare(%{body: body, foods: foods} = kitchen, likes) do
     Map.merge(kitchen, %{
       table: kitchen[:pairings] || Pairings.table(),
-      avoid: Plan.containing(foods, body["plan"]["avoid"]),
+      avoid: Plan.excluded(foods, body["plan"]),
       likes: likes,
       unit_prices: Costs.unit_prices(body, foods, kitchen[:today] || Date.utc_today()),
       basket: kitchen[:basket] || MapSet.new(),

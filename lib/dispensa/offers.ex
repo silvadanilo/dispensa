@@ -288,7 +288,7 @@ defmodule Dispensa.Offers do
   """
   def starters(body, foods, slot, soon \\ %{}) do
     stock = body["stock"] || %{}
-    avoided = Plan.containing(Map.take(foods, Map.keys(stock)), body["plan"]["avoid"])
+    avoided = Plan.excluded(Map.take(foods, Map.keys(stock)), body["plan"])
 
     for {id, qty} <- stock,
         qty > 0,
@@ -336,7 +336,7 @@ defmodule Dispensa.Offers do
   end
 
   defp barring(body, foods, query, says, place) do
-    avoided = Plan.containing(foods, body["plan"]["avoid"])
+    avoided = Plan.excluded(foods, body["plan"])
     avoided = if place, do: MapSet.union(avoided, Rules.barred(body, foods, place)), else: avoided
     shops = if body["stores"]["strict"] == true, do: body["stores"]["preferred"], else: []
 
