@@ -358,6 +358,19 @@ defmodule DispensaWeb.CookbookLive do
   defp put_it(%{place: {_, "snack"}, current: %{after_dinner: true}}), do: "Mettila dopo cena"
   defp put_it(%{place: {_, slot}}), do: "Mettila #{@at[slot]}"
 
+  defp whose(true), do: "Le dosi seguono le proporzioni della ricetta, per una porzione."
+  defp whose(false), do: "Le dosi sono di Dispensa, per una porzione."
+
+  # Under three quarters of the energy or of the proteins the person should know.
+  defp short_of_goal(%{totals: totals, goal: goal}) do
+    short =
+      for {key, word} <- [kcal: "energia", protein: "proteine"],
+          totals[key] < 0.75 * goal[key],
+          do: word
+
+    if short != [], do: Enum.join(short, " e ")
+  end
+
   defp to_check(1), do: "un altro ingrediente da controllare sul sito"
   defp to_check(n), do: "altri #{n} ingredienti da controllare sul sito"
 
@@ -425,6 +438,9 @@ defmodule DispensaWeb.CookbookLive do
           <small>proteine, obiettivo {n(@dish.goal.protein)}</small>
         </div>
       </div>
+      <p :if={@dosed and short_of_goal(@dish) != nil} class="caution">
+        Resta ben sotto l’obiettivo del pasto per {short_of_goal(@dish)}.
+      </p>
       <p :if={!@dosed}>
         Per questa ricetta non so proporre dosi per una porzione: segui quelle del sito.
       </p>
@@ -442,7 +458,7 @@ defmodule DispensaWeb.CookbookLive do
       </p>
       <p class="muted">
         Aglio, cipolla, spezie e aceto non sono in questo elenco: guarda sul sito. {if @dosed,
-          do: "Le dosi sono di Dispensa, per una porzione."}
+          do: whose(@dish.followed)}
         {if @dosed and Cookbook.at_least?(@dish.recipe),
           do: "Servono almeno #{minutes(@dish.recipe["total"])} minuti."}
       </p>

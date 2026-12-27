@@ -11,16 +11,26 @@ alias Dispensa.{Bands, Breakfasts, Coverage, Kitchen, Menu, Pairings, Plates}
 {opts, args} =
   OptionParser.parse!(System.argv(), strict: [update: :boolean, all: :boolean, seeds: :integer])
 
-counts =
+records =
   case args do
-    [file | _] -> file |> File.read!() |> Jason.decode!() |> Coverage.count()
-    [] -> Coverage.read()
+    [file | _] -> file |> File.read!() |> Jason.decode!()
+    [] -> nil
   end
+
+counts = if records, do: Coverage.count(records), else: Coverage.read()
+# A list without amounts says nothing about proportions.
+measured = if records, do: Coverage.ratios(records), else: %{}
+ratios = if measured == %{}, do: Coverage.read_ratios(), else: measured
 
 if opts[:update] do
   if args == [], do: raise("--update needs the file of the recipes")
   Coverage.write(counts)
   IO.puts("Scritto #{Coverage.fixture()}")
+
+  if measured != %{} do
+    Coverage.write_ratios(measured)
+    IO.puts("Scritto #{Coverage.ratios_fixture()}")
+  end
 end
 
 # The search of the app, not the short one of the tests.
@@ -86,6 +96,25 @@ show.(
   fn
     {n, a, b, :clash} -> "#{a} + #{b}: #{n} ricette, stonano in pairings.json"
     {n, a, b, :no_plate} -> "#{a} + #{b}: #{n} ricette, nessun piatto le tiene insieme"
+  end
+)
+
+two = &:erlang.float_to_binary(&1 * 1.0, decimals: 2)
+
+show.(
+  "PROPORZIONI lontane dalle ricette (grammi da ricetta: secchi i cereali, cotti i legumi)",
+  Coverage.disproportionate(dishes, ratios),
+  fn r ->
+    {low, middle, high} = r.band
+    other = if r.b == "*", do: "il resto", else: r.b
+    way = if r.way == :little, do: "poco", else: "tanto"
+
+    plate =
+      r.grams |> Enum.sort() |> Enum.map_join(", ", fn {f, g} -> "#{f} #{round(g)}" end)
+
+    "#{way} #{r.a} su #{other}: #{r.times} piatti, #{two.(r.value)} contro " <>
+      "#{two.(low)}–#{two.(high)} (mediana #{two.(middle)}, #{r.recipes} ricette). " <>
+      "#{examples.(r.names)} [#{plate}]"
   end
 )
 

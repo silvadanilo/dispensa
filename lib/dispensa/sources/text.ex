@@ -23,11 +23,12 @@ defmodule Dispensa.Sources.Text do
          # A review lists what a product is made of.
          false <- category =~ ~r/recension/iu,
          [_ | _] = lines <- lines(html),
-         {[_, _ | _] = ingredients, method} <- sections(lines),
+         {[_, _ | _] = foods, method} <- sections(lines),
          title when title != "" <- title(html) do
       %{
         "name" => title,
-        "recipeIngredient" => ingredients,
+        "recipeIngredient" => Enum.map(foods, &elem(&1, 0)),
+        "amountLines" => Enum.map(foods, &elem(&1, 1)),
         "recipeCategory" => category,
         "recipeInstructions" => method,
         "several" => title =~ ~r/\A\d+\s+(?!ingredient)\p{L}/iu
@@ -89,9 +90,10 @@ defmodule Dispensa.Sources.Text do
 
   defp squeeze(text), do: text |> String.replace(~r/[\s\x{200B}\x{FEFF}]+/u, " ") |> String.trim()
 
-  # The visible lines, without menus and the like.
-  defp lines(html) do
+  @doc "The visible lines of a page, without menus and the like."
+  def lines(html) do
     html
+    |> utf8()
     |> String.replace(~r/<!--.*?-->/s, "")
     |> String.replace(
       ~r/<(script|style|noscript|nav|header|footer|form|svg)\b[^>]*>.*?<\/\1\s*>/is,
@@ -111,11 +113,12 @@ defmodule Dispensa.Sources.Text do
 
   # ------------------------------------------------------------ ingredients
 
-  # Every «Ingredienti» section joined, and the text of the method.
+  # Every «Ingredienti» section joined, and the text of the method. Each food comes
+  # with the lines that name it, as written, for the amounts.
   defp sections(lines), do: sections(lines, [], "")
 
   defp sections([], found, method),
-    do: {found |> Enum.reverse() |> Enum.concat() |> Enum.uniq(), method}
+    do: {found |> Enum.reverse() |> Enum.concat() |> gathered(), method}
 
   defp sections([line | rest], found, method) do
     if heading?(line) do
@@ -126,6 +129,11 @@ defmodule Dispensa.Sources.Text do
     else
       sections(rest, found, method)
     end
+  end
+
+  defp gathered(pairs) do
+    written = Enum.group_by(pairs, &elem(&1, 0), &elem(&1, 1))
+    pairs |> Enum.map(&elem(&1, 0)) |> Enum.uniq() |> Enum.map(&{&1, written[&1]})
   end
 
   # A note in brackets does not make a heading long; a sentence is no heading.
@@ -177,7 +185,14 @@ defmodule Dispensa.Sources.Text do
 
     if footnote?(line) or sentence?(line) or title_line?(bare) or bare =~ @talk,
       do: [],
-      else: line |> clean() |> split() |> Enum.filter(&(&1 =~ ~r/\p{L}{2}/u))
+      else: line |> clean() |> split() |> written(line)
+  end
+
+  # The amount of a line of several foods belongs to the first alone.
+  defp written([first | others], line) do
+    for {food, source} <- [{first, line} | Enum.map(others, &{&1, nil})],
+        food =~ ~r/\p{L}{2}/u,
+        do: {food, source}
   end
 
   @parts ~w(base crema farcitura ripieno impasto condimento decorazione topping copertura salsa

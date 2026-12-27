@@ -56,6 +56,26 @@ defmodule Dispensa.CookbookStoreTest do
     assert Store.records() == [record("a")]
   end
 
+  test "amounts are grams of the forms of the recipe" do
+    with_amounts = record("a", %{"amounts" => %{"pasta" => 320, "ceci" => 2.5}})
+    assert Store.replace(Jason.encode!([with_amounts])) == {:ok, 1}
+    assert Store.records() == [with_amounts]
+
+    for wrong <- [
+          %{"riso" => 100},
+          %{"pasta" => 0},
+          %{"pasta" => -1},
+          %{"pasta" => 20_001},
+          %{"pasta" => "320"},
+          [320]
+        ] do
+      file = Jason.encode!([record("b", %{"amounts" => wrong})])
+      assert {:error, "Il file non è" <> _} = Store.replace(file)
+    end
+
+    assert Store.records() == [with_amounts]
+  end
+
   test "a recipe may say that it is partial and which course it is" do
     records = [record("a", %{"partial" => true, "course" => "primo"}), record("b")]
     assert Store.replace(Jason.encode!(records)) == {:ok, 2}
@@ -64,5 +84,38 @@ defmodule Dispensa.CookbookStoreTest do
     for wrong <- [%{"partial" => "si"}, %{"course" => "brunch"}] do
       assert {:error, _} = Store.replace(Jason.encode!([record("c", wrong)]))
     end
+  end
+
+  test "minutes, servings, tools and keeping are checked one by one" do
+    practical = %{
+      "minutes" => %{"active" => 10, "total" => 40},
+      "serves" => 4,
+      "tools" => ["frullatore", "forno"],
+      "keeps" => %{"fridge" => 3, "freezer" => true}
+    }
+
+    assert Store.replace(Jason.encode!([record("a", practical)])) == {:ok, 1}
+    assert Store.records() == [record("a", practical)]
+
+    for {field, wrong} <- [
+          {"minutes", %{"total" => 0}},
+          {"minutes", %{"active" => 50, "total" => 40}},
+          {"minutes", %{"total" => 40, "text" => "Cuocete"}},
+          {"minutes", 40},
+          {"serves", 0},
+          {"serves", "4"},
+          {"tools", []},
+          {"tools", ["padella"]},
+          {"tools", ["forno", "forno"]},
+          {"keeps", %{}},
+          {"keeps", %{"fridge" => 0}},
+          {"keeps", %{"freezer" => false}},
+          {"keeps", %{"note" => "Si conserva"}}
+        ] do
+      file = Jason.encode!([record("b", %{field => wrong})])
+      assert {:error, _} = Store.replace(file), "#{field}: #{inspect(wrong)}"
+    end
+
+    assert Store.records() == [record("a", practical)]
   end
 end

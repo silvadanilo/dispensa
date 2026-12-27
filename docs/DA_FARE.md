@@ -32,7 +32,7 @@ Il 26 dicembre 2026 il proprietario ha deciso di fermarsi alla fase 5 e di tener
 Punti da rispettare:
 
 - per ogni ricetta esterna si tiene il link originale, da mostrare quando la ricetta è riportata per intero;
-- delle fonti si conservano solo fatti, niente testi, foto o quantità;
+- delle fonti si conservano solo fatti, niente testi o foto (delle quantità solo i numeri);
 - la regola vegana vale per le proposte automatiche.
 
 Nel confronto alla cieca le ricette esterne non hanno migliorato in modo visibile le proposte: conviene partire da «Incolla ricetta».

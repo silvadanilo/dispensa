@@ -2,10 +2,11 @@ defmodule Dispensa.Sources.Record do
   @moduledoc """
   The facts kept of one recipe: where it is, its title, kind, sweet or savoury,
   forms, the forms certainly blended, a hash of what was read and the date. No
-  text, image or amount is kept; instructions are only looked at to know whether
-  something is blended.
+  text or image is kept; of an amount only the number and the unit are cached
+  (`Dispensa.Sources.Amount`), and instructions are only looked at to know whether
+  something is blended and for the facts of `Dispensa.Sources.Practical`.
   """
-  alias Dispensa.Sources.{Mapping, Page, Vegan}
+  alias Dispensa.Sources.{Amount, Mapping, Page, Practical, Vegan}
 
   @kinds [
     {"crema dolce", ~r/mousse|pudding|budino|custard|crema\s+(?:al|di)\s+(?:cacao|cioccolato)/iu},
@@ -48,19 +49,31 @@ defmodule Dispensa.Sources.Record do
 
   @doc """
   What may be cached of a page, outside the repository: the address, title and
-  category, the names of the foods without amounts, whether something is blended
-  and a hash of what was read.
+  category, the names of the foods without amounts, the measure of each name, whether
+  something is blended, a hash of what was read and, with the HTML of the page, the
+  facts of `Dispensa.Sources.Practical`.
   """
-  def facts(recipe, url) do
+  def facts(recipe, url, html \\ "") do
     lines = for line <- recipe["recipeIngredient"], is_binary(line), do: Page.unescape(line)
     title = recipe["name"] |> to_string() |> Page.unescape() |> String.trim()
+
+    # A page read from its text has lines already without some words of the amount.
+    raw = recipe["amountLines"] || Enum.map(lines, &[&1])
+
+    method = Page.text(recipe["recipeInstructions"])
+
+    foods =
+      for {line, written} <- Enum.zip(lines, raw), name = name(line), name != "" do
+        {name, written |> measure() |> soaked(name, method)}
+      end
 
     facts = %{
       "url" => url,
       "title" => title,
       "category" => recipe["recipeCategory"] |> Page.text() |> String.slice(0, 80),
-      "names" => lines |> Enum.map(&name/1) |> Enum.reject(&(&1 == "")),
-      "blends" => Page.text(recipe["recipeInstructions"]) =~ @blend,
+      "names" => Enum.map(foods, &elem(&1, 0)),
+      "measures" => Enum.map(foods, &elem(&1, 1)),
+      "blends" => method =~ @blend,
       "revision" => hash(Enum.join([title | lines], "\n"))
     }
 
@@ -69,8 +82,42 @@ defmodule Dispensa.Sources.Record do
     facts = if animal, do: Map.put(facts, "animal", String.slice(animal, 0, 90)), else: facts
 
     # A page with several recipes, whose foods are all joined.
-    if recipe["several"] == true, do: Map.put(facts, "several", true), else: facts
+    if recipe["several"] == true,
+      do: Map.put(facts, "several", true),
+      else: Map.merge(facts, Practical.facts(recipe, html, savoury?(facts)))
   end
+
+  defp savoury?(%{"title" => title, "category" => category, "names" => names}),
+    do: taste(kind(title, category), title, Mapping.lines(names).forms, names) == "savoury"
+
+  # The same food written in several places: the amounts add up, if they can.
+  defp measure(written) do
+    case written |> Enum.uniq() |> Enum.map(&(&1 && Amount.read(&1))) do
+      [one] ->
+        one
+
+      [[_, unit] | _] = all ->
+        if Enum.all?(all, &match?([_, ^unit], &1)),
+          do: [all |> Enum.map(&hd/1) |> Enum.sum(), unit]
+
+      _ ->
+        nil
+    end
+  end
+
+  # Chickpeas and beans that the method soaks are weighed dry.
+  defp soaked([value, "g"], name, method) do
+    with [_, pulse] <- Regex.run(~r/\b(cec|fagiol|lupin)/iu, name),
+         words = "#{pulse}\\w*[^.]{0,40}ammoll|ammoll[^.]{0,40}#{pulse}",
+         true <- method =~ Regex.compile!(words, "iu"),
+         false <- method =~ ~r/(?:senza|non\s+(?:serve|occorre))[^.]{0,20}ammoll/iu do
+      [value, "g secco"]
+    else
+      _ -> [value, "g"]
+    end
+  end
+
+  defp soaked(measure, _, _), do: measure
 
   @amounts ~r/[\d¼½¾⅓⅔⅛]+(?:[.,\/]\d+)?|\b(?:cups?|tbsps?|tsps?|tablespoons?|teaspoons?|ounces?|oz|lbs?|pounds?|grams?|kg|ml|cl|g|gr|cucchiai[oi]?|cucchiaini?o?|tazz[ae]|grammi)\b\.?/iu
   # A later part of a line stays only when it says which food it is.
