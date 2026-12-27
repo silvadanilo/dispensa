@@ -947,31 +947,43 @@ const Voice = {
   mounted() {
     this.el.addEventListener('keydown', event => {
       if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return
-      if (event.target.matches('textarea') && matchMedia('(pointer: fine)').matches) {
+      if (this.button && !this.recognition && event.target.matches('textarea') && matchMedia('(pointer: fine)').matches) {
         event.preventDefault()
         event.target.form.requestSubmit()
       }
     })
-    this.button = this.el.querySelector('[data-record]')
-    this.status = this.el.querySelector('#recording-status')
+    this.Dictation = window.SpeechRecognition || window.webkitSpeechRecognition
+    this.controls()
     this.uploading = false
     this.sawUploadEntry = false
     this.wasBusy = this.el.dataset.busy === 'yes'
-    this.button.addEventListener('click', () => this.record())
-    this.onHide = () => { if (document.hidden) this.stop(true) }
+    this.el.addEventListener('click', event => {
+      if (event.target.closest('[data-record]')) this.record()
+      if (event.target.closest('[data-dictate]')) this.dictate()
+    })
+    this.el.addEventListener('submit', () => this.stopDictation(true))
+    this.onHide = () => {
+      if (document.hidden) { this.stop(true); this.stopDictation(true) }
+    }
     document.addEventListener('visibilitychange', this.onHide)
     this.unsupported = !window.MediaRecorder || !window.OfflineAudioContext || !navigator.mediaDevices?.getUserMedia
-    if (this.unsupported) {
-      this.button.disabled = true
-      this.status.textContent = 'Microfono non disponibile. Puoi usare la dettatura della tastiera.'
-    }
+    if (this.unsupported && this.status) this.status.textContent = 'Microfono non disponibile. Puoi usare la dettatura della tastiera.'
+    if (!this.Dictation && this.dictationStatus) this.dictationStatus.textContent = 'Dettatura non supportata da questo browser. Usa la tastiera.'
+    this.state(false)
+  },
+  controls() {
+    this.button = this.el.querySelector('[data-record]')
+    this.status = this.el.querySelector('#recording-status')
+    this.dictationButton = this.el.querySelector('[data-dictate]')
+    this.dictationStatus = this.el.querySelector('#dictation-status')
   },
   updated() {
-    if (this.unsupported) this.button.disabled = true
+    this.controls()
     const busy = this.el.dataset.busy === 'yes'
     const hasEntry = !!this.el.querySelector('#audio-upload [data-upload-entry]')
     if (hasEntry) this.sawUploadEntry = true
     if (busy) {
+      this.stopDictation(true)
       this.uploading = false
       this.sawUploadEntry = false
     } else if (this.uploading) {
@@ -983,13 +995,13 @@ const Voice = {
     }
     if (this.recorded && this.wasBusy && !busy) {
       this.recorded = false
-      this.status.textContent = this.failed() ? '' : 'Rileggi la trascrizione prima di inviarla.'
+      if (this.status) this.status.textContent = this.failed() ? '' : 'Rileggi la trascrizione prima di inviarla.'
     }
     this.wasBusy = busy
     if (this.recorder) {
       if (busy) this.stop(true)
       else this.state(this.recorder.state === 'recording')
-    } else if (this.uploading) {
+    } else {
       this.state(false)
     }
   },
@@ -998,11 +1010,13 @@ const Voice = {
     this.unmounted = true
     document.removeEventListener('visibilitychange', this.onHide)
     this.stop(true)
+    this.stopDictation(true)
     this.releaseStream()
   },
   disconnected() {
     this.uploading = false
     this.stop(true)
+    this.stopDictation(true)
     this.releaseStream()
   },
   releaseStream() {
@@ -1012,11 +1026,85 @@ const Voice = {
   state(active) {
     const busy = this.el.dataset.busy === 'yes' || this.uploading
     const disabled = busy || (!!this.recorder && !active)
-    this.button.setAttribute('aria-label', active ? 'Termina e trascrivi' : 'Registra un vocale')
-    this.button.classList.toggle('recording', active)
-    this.button.disabled = this.unsupported || disabled
+    if (this.button) {
+      const label = active ? 'Termina e trascrivi' : (this.button.dataset.recordLabel || 'Registra un vocale')
+      this.button.setAttribute('aria-label', label)
+      this.button.classList.toggle('recording', active)
+      this.button.disabled = this.unsupported || disabled || !!this.recognition
+      const text = this.button.querySelector('[data-record-text]')
+      if (text) text.textContent = label
+    }
+    if (this.dictationButton) {
+      this.dictationButton.setAttribute('aria-label', this.recognition ? 'Termina dettatura' : 'Detta in italiano')
+      this.dictationButton.classList.toggle('recording', !!this.recognition)
+      this.dictationButton.disabled = !this.Dictation || busy || !!this.recorder || !!this.waiting
+    }
     const submit = this.el.querySelector('#message-form .send')
     if (submit) submit.disabled = active || disabled
+  },
+  dictate() {
+    if (this.recognition) { this.stopDictation(false); return }
+    if (!this.Dictation || this.recorder || this.waiting || this.uploading || this.el.dataset.busy === 'yes') return
+    const textarea = this.el.querySelector('#frase textarea')
+    if (!textarea) return
+    const recognition = new this.Dictation()
+    recognition.lang = 'it-IT'
+    recognition.interimResults = false
+    recognition.continuous = true
+    this.recognition = recognition
+    this.dictationStopping = false
+    let nextResult = 0
+    recognition.onresult = event => {
+      if (this.recognition !== recognition) return
+      const field = this.el.querySelector('#frase textarea')
+      if (!field || field.id !== textarea.id) { this.stopDictation(true); return }
+      for (let i = nextResult; i < event.results.length; i++) {
+        if (!event.results[i].isFinal) break
+        nextResult = i + 1
+        const words = event.results[i][0].transcript.trim()
+        if (!words) continue
+        const separator = field.value && !/\s$/.test(field.value) ? ' ' : ''
+        field.value = (field.value + separator + words).slice(0, field.maxLength)
+      }
+      field.dispatchEvent(new Event('input', {bubbles: true}))
+      if (field.value.length >= field.maxLength) this.stopDictation(false)
+    }
+    recognition.onerror = () => {
+      if (this.recognition !== recognition) return
+      this.dictationStatus.textContent = 'Dettatura interrotta. Verifica i permessi o usa la tastiera.'
+      this.stopDictation(true)
+    }
+    recognition.onend = () => {
+      if (this.recognition !== recognition) return
+      this.recognition = null
+      this.dictationStatus.textContent = 'Rileggi il testo prima di aggiungerlo.'
+      this.state(false)
+    }
+    try {
+      recognition.start()
+      this.dictationStatus.textContent = 'Ti ascolto. Tocca di nuovo per terminare.'
+      this.state(false)
+    } catch {
+      this.dictationStatus.textContent = 'Dettatura non disponibile. Usa la tastiera.'
+      this.stopDictation(true)
+    }
+  },
+  stopDictation(discard) {
+    if (!this.recognition) return
+    const recognition = this.recognition
+    if (discard) {
+      this.recognition = null
+      try { recognition.abort() } catch {}
+      if (!this.unmounted) {
+        this.state(false)
+        if (this.dictationStatus.textContent === 'Ti ascolto. Tocca di nuovo per terminare.') {
+          this.dictationStatus.textContent = 'Dettatura terminata. Rileggi il testo.'
+        }
+      }
+    } else if (!this.dictationStopping) {
+      this.dictationStopping = true
+      try { recognition.stop() } catch { this.stopDictation(true) }
+    }
   },
   stop(discard) {
     this.discard = discard
@@ -1031,8 +1119,9 @@ const Voice = {
   },
   async record() {
     if (this.recorder?.state === 'recording') { this.stop(false); return }
-    if (this.waiting || this.uploading || this.recorder || this.el.dataset.busy === 'yes') return
+    if (!this.button || this.unsupported || this.recognition || this.waiting || this.uploading || this.recorder || this.el.dataset.busy === 'yes') return
     this.waiting = true
+    this.state(false)
     this.discard = false
     try {
       const mime = ['audio/webm;codecs=opus','audio/mp4','audio/ogg;codecs=opus'].find(t => MediaRecorder.isTypeSupported(t))
@@ -1090,7 +1179,10 @@ const Voice = {
         this.state(false)
         this.status.textContent = 'Microfono non disponibile. Verifica i permessi o scrivi il messaggio.'
       }
-    } finally { this.waiting = false }
+    } finally {
+      this.waiting = false
+      if (!this.unmounted) this.state(this.recorder?.state === 'recording')
+    }
   }
 }
 
@@ -1210,7 +1302,7 @@ const Swipe = {
 
 const liveSocket = new LiveView.LiveSocket("/live", Phoenix.Socket, {
   params:{_csrf_token:csrf},
-  hooks:{Shell, Proposal, Swipe, Track, Chart, Chat, Voice, RecipeTimer, ThemePicker, Capture:window.DispensaCapture, PackScan:window.DispensaPackScan, Scan:window.DispensaScan}
+  hooks:{Shell, Proposal, Swipe, Track, Chart, Chat, Voice, RecipeTimer, ThemePicker, MealPhoto:window.DispensaMealPhoto, Capture:window.DispensaCapture, PackScan:window.DispensaPackScan, Scan:window.DispensaScan}
 })
 liveSocket.connect()
 document.addEventListener('click', event => {

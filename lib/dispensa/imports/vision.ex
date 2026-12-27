@@ -27,8 +27,8 @@ defmodule Dispensa.Imports.Vision do
   end
 
   def read(scope, image, mode) when mode in [:receipt, :shelf] do
-    with {:ok, clean} <- Jpeg.clean(image),
-         {:ok, response} <- AiClient.responses(scope, params(clean, mode), @max_output) do
+    with {:ok, input} <- image_input(image),
+         {:ok, response} <- AiClient.responses(scope, params(input, mode), @max_output) do
       parse(response, mode)
     else
       :error -> {:error, @invalid}
@@ -39,14 +39,20 @@ defmodule Dispensa.Imports.Vision do
 
   def read(_, _, _), do: {:error, @invalid}
 
-  defp params(jpeg, mode) do
-    {prompt, schema} = task(mode)
+  @doc "One validated image for the model, stripped of metadata."
+  def image_input(image) do
+    with {:ok, jpeg} <- Jpeg.clean(image) do
+      {:ok,
+       %{
+         type: "input_image",
+         image_url: "data:image/jpeg;base64," <> Base.encode64(jpeg),
+         detail: "high"
+       }}
+    end
+  end
 
-    image = %{
-      type: "input_image",
-      image_url: "data:image/jpeg;base64," <> Base.encode64(jpeg),
-      detail: "high"
-    }
+  defp params(image, mode) do
+    {prompt, schema} = task(mode)
 
     %{
       instructions: @instructions <> prompt,

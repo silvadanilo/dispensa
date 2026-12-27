@@ -5,9 +5,10 @@
   </header>
 
   <div
+    :if={!@photo}
     id="composer"
     class="block happened"
-    phx-hook={@voice && "Voice"}
+    phx-hook="Voice"
     data-busy={if @busy, do: "yes", else: "no"}
   >
     <form id="frase" class="say" phx-change="read" phx-submit="submit">
@@ -23,16 +24,47 @@
         phx-mounted={Phoenix.LiveView.JS.focus()}
       >{@text}</textarea>
       <button
-        :if={@voice}
         type="button"
         class="round mic"
-        data-record
-        aria-label="Registra un vocale"
+        data-dictate
+        aria-label="Detta in italiano"
+        aria-describedby="dictation-info"
         disabled={@busy != nil}
       >
         <.icon name="mic" />
       </button>
     </form>
+    <small id="dictation-info" class="muted">
+      Dettatura gratuita. Il browser può inviare l’audio al suo servizio di riconoscimento vocale.
+    </small>
+    <small id="dictation-status" role="status" phx-update="ignore"></small>
+    <button
+      :if={@ai and @text == ""}
+      type="button"
+      class="secondary wide"
+      phx-click="open-photo"
+      disabled={@busy != nil}
+    >
+      <.icon name="camera" /> Foto del piatto
+    </button>
+    <div :if={@voice} class="meal-estimate">
+      <button
+        type="button"
+        class="secondary small wide"
+        data-record
+        data-record-label="Registra con OpenAI"
+        aria-label="Registra con OpenAI"
+        aria-describedby="recording-info"
+        disabled={@busy != nil}
+      >
+        <span data-record-text phx-update="ignore" id="record-button-text">
+          Registra con OpenAI
+        </span>
+      </button>
+      <small id="recording-info" class="muted">
+        Invia il vocale a OpenAI per trascriverlo e usa il tuo credito AI.
+      </small>
+    </div>
     <form
       :if={@voice}
       id="audio-upload"
@@ -97,6 +129,55 @@
         {text}
       </button>
     </div>
+  </div>
+
+  <div :if={@photo} class="block happened">
+    <h2>Foto del piatto</h2>
+    <form
+      :if={is_nil(@estimate) and is_nil(@busy)}
+      id="meal-photo"
+      phx-hook="MealPhoto"
+      phx-change="photo-change"
+      phx-submit="send-photo"
+      phx-auto-recover="ignore"
+      class="meal-estimate"
+    >
+      <.live_file_input upload={@uploads.photo} hidden tabindex="-1" />
+      <div id="local-plate" phx-update="ignore" class="meal-estimate">
+        <div class="chips">
+          <label class="chip">
+            <input type="file" accept="image/*" capture="environment" />Scatta foto
+          </label>
+          <label class="chip"><input type="file" accept="image/*" />Scegli foto</label>
+        </div>
+        <canvas hidden aria-label="Anteprima del piatto"></canvas>
+        <small role="status">Inquadra solo il piatto, senza persone o dati personali.</small>
+      </div>
+      <div :if={@uploads.photo.entries != []} class="meal-estimate">
+        <small>
+          OpenAI stimerà calorie e macronutrienti. La richiesta usa il credito AI del tuo account (10 USD complessivi).
+        </small>
+        <button class="primary wide" name="consent" value="yes" phx-disable-with="Invio…">
+          Invia la foto a OpenAI
+        </button>
+      </div>
+    </form>
+    <p :if={@busy} role="status">Stimo il pasto dalla foto…</p>
+    <div :if={@estimate} class="meal-estimate" role="status">
+      <% totals = photo_totals(@items) %>
+      <b>Stima AI · {n(kcal(@items))} kcal</b>
+      <span>
+        {fmt(totals["protein"])} g di proteine · {fmt(totals["carbs"])} g di carboidrati · {fmt(
+          totals["fat"]
+        )} g di grassi
+      </span>
+      <small>
+        Controlla porzioni e condimenti. Dalla foto possono essere difficili da valutare.
+      </small>
+    </div>
+    <button :if={!@busy} type="button" class="chip quiet" phx-click="close-photo">
+      {if @estimate, do: "Scarta la stima", else: "Torna al testo"}
+    </button>
   </div>
 
   <section :if={@items != []} aria-label="Ho capito">
@@ -257,6 +338,19 @@
 
   <div :if={foods?(@items)} class="block">
     <h2>Quando</h2>
+    <form :if={@photo} id="photo-date" phx-change="photo-date" phx-submit="photo-date">
+      <label>
+        Data del pasto
+        <input
+          id={"photo-day-#{@revision}"}
+          type="date"
+          name="date"
+          value={@date}
+          min={Date.add(@today, -366)}
+          max={@today}
+        />
+      </label>
+    </form>
     <div class="chips">
       <button
         type="button"
@@ -322,7 +416,7 @@
     </button>
   </div>
 
-  <section :if={@items == []} aria-label="Altri modi">
+  <section :if={@items == [] and not @photo} aria-label="Altri modi">
     <.link navigate="/importa" class="row">
       <.icon name="camera" />
       <span class="text">
