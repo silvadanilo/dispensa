@@ -136,14 +136,23 @@ defmodule Dispensa.Happened do
         late: text =~ @late
       })
 
-    items =
-      if opts[:estimate],
-        do: items,
-        else: items |> Enum.map(&swap(&1, opts[:swaps], placed)) |> away_or_eaten()
+    # Keep the original identities for reconciling edits. Determine the meal
+    # only after manual additions and replacements, including meals eaten out.
+    original = items
+    items = if opts[:estimate], do: items, else: Enum.map(items, &swap(&1, opts[:swaps], placed))
+    items = if review = opts[:review], do: review.(items, placed.away), else: items
+    items = away_or_eaten(items)
 
     removed = opts[:removed] || []
     items = Enum.reject(items, &(&1.type == :food and &1.n in removed))
-    %{items: items, date: date, slot: place(items, slot, date, placed), separate: false}
+
+    %{
+      original: original,
+      items: items,
+      date: date,
+      slot: place(items, slot, date, placed),
+      separate: false
+    }
   end
 
   # The person has pointed at the exact product for this entry. What they did
@@ -1018,6 +1027,9 @@ defmodule Dispensa.Happened do
 
   defp pieces?(_, _), do: false
 
+  @doc "A single portion chosen explicitly from the local estimates."
+  def common_serving(entry), do: estimate(entry, nil, nil, 1)
+
   defp estimate(entry, grams, written, factor) do
     factor = if grams, do: grams / entry["grams"], else: factor
 
@@ -1028,6 +1040,9 @@ defmodule Dispensa.Happened do
       factor: factor,
       base: Map.take(entry, @macros ++ ~w(low high)),
       serving_size: entry["grams"],
+      serving_unit: entry["unit"] || "g",
+      pieces: entry["pieces"],
+      includes: entry["includes"] || [],
       meal: entry["meal"] == true,
       source: "stima",
       food: nil,
@@ -1218,7 +1233,7 @@ defmodule Dispensa.Happened do
       if foods == [],
         do: {:ok, body, []},
         else:
-          {:ok, Extras.add(body, date, Enum.map(foods, &entry/1), slot),
+          {:ok, Extras.add(body, date, Enum.map(foods, &for_diary/1), slot),
            [eaten_text(foods, kcal)]}
 
     Enum.reduce_while(others, start, fn item, {:ok, body, said} ->
@@ -1229,13 +1244,28 @@ defmodule Dispensa.Happened do
     end)
   end
 
-  defp entry(item) do
+  defp for_diary(item), do: Map.put(entry(item), "debit", item[:debit])
+
+  @doc "A reusable food portion without any reference to the original sentence or log."
+  def entry(item) do
     item
     |> values()
     |> Map.merge(%{
       "name" => item.name,
       "amount" => item.amount,
       "source" => item.source,
+      "take_stock" => if(item[:take_stock] == false, do: false),
+      "product_id" => item[:product_id],
+      "portion" =>
+        if(item[:serving_size],
+          do: %{
+            "size" => item.serving_size,
+            "unit" => item[:serving_unit],
+            "pieces" => item[:pieces],
+            "includes" => item[:includes],
+            "factor" => item.factor
+          }
+        ),
       "food" => item.food,
       "qty" => item.qty && Product.round_qty(item.qty * item.factor)
     })

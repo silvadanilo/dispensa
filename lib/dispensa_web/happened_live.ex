@@ -1,8 +1,8 @@
 defmodule DispensaWeb.HappenedLive do
   @moduledoc """
   The plus button: «Cosa è successo?». One line, written or dictated, shown back
-  as the changes it will make. Nothing is saved before «Aggiungi», except a
-  product looked up by its barcode when the person says it is the right one.
+  as the changes it will make. Saving a favourite or draft leaves the diary
+  and stock unchanged. Only a confirmed meal can replace a logged portion.
   """
   use Phoenix.LiveView
   @behaviour DispensaWeb.Board
@@ -10,8 +10,8 @@ defmodule DispensaWeb.HappenedLive do
   import DispensaWeb.Display
   import DispensaWeb.Parts
   alias Dispensa.{AiAccess, Bands, Barcode, Consultation, Extras, Happened, Kitchen}
-  alias Dispensa.{LookupWorker, Nutrients, Product}
-  alias DispensaWeb.{Auth, Board, ProductParts, TodayLive}
+  alias Dispensa.{LookupWorker, MealBook, Nutrients, Product}
+  alias DispensaWeb.{Auth, Board, MealLibrary, MealPreview, ProductParts, TodayLive}
 
   @examples [
     "Pizza e una birra",
@@ -38,9 +38,17 @@ defmodule DispensaWeb.HappenedLive do
        slot: nil,
        chosen: nil,
        items: [],
-       removed: %{},
+       library: nil,
+       naming: nil,
+       book_query: "",
+       recall: nil,
+       eaten_now: false,
+       drafts: %{},
+       original: [],
+       reconcile: false,
+       picker: nil,
+       portion: nil,
        detail: nil,
-       factors: %{},
        known: %{},
        estimate: nil,
        preview: :local,
@@ -72,7 +80,7 @@ defmodule DispensaWeb.HappenedLive do
     day =
       with raw when is_binary(raw) <- params["giorno"],
            {:ok, date} <- Date.from_iso8601(raw),
-           true <- Date.diff(date, today) in -366..6 do
+           true <- Date.diff(date, today) in -366..28 do
         date
       else
         _ -> nil
@@ -85,7 +93,8 @@ defmodule DispensaWeb.HappenedLive do
      |> assign(day: day, chosen: slot)
      |> edit(params["testo"] || "")
      |> Board.prepare([day || today])
-     |> Board.reload()}
+     |> Board.reload()
+     |> MealLibrary.open(params, day)}
   end
 
   # ------------------------------------------------------------------ load
@@ -97,42 +106,95 @@ defmodule DispensaWeb.HappenedLive do
     ctx = %{foods: a.foods, body: a.body, today: a.today, hour: hour(), listed: listed}
     estimate = if a.preview in [:ai, :photo], do: a.estimate
 
+    {draft, swaps} = current_draft(a, ctx)
+
     read =
       Happened.read(a.text, ctx,
         known: a.known,
         estimate: estimate,
-        swaps: a.swaps,
-        removed: Map.get(a.removed, a.preview, [])
+        swaps: swaps,
+        review: fn rows, away ->
+          MealPreview.rows(rows, draft, a.foods, away or a.preview != :local)
+        end
       )
 
-    items = Enum.map(read.items, &scale(&1, a))
-    date = if read.date == a.today, do: a.day || a.today, else: read.date
-    open = Happened.open_slots(a.body, date, a.recipes)
+    items = MealBook.debits(read.items, a.recall)
+    date = a.day || read.date
+    working = MealBook.before(a.body, a.recall)
+
+    later_today =
+      date == a.today and foods?(items) and
+        a.text =~ ~r/\b(manger[òo]|berr[òo]|mangeremo|berremo)\b/iu
+
+    future = foods?(items) and (Date.after?(date, a.today) or (later_today and not a.eaten_now))
+
+    open =
+      if Date.after?(date, a.today) and future,
+        do: Kitchen.slots(),
+        else: Happened.open_slots(working, date, a.recipes)
 
     choice = a.chosen || read.slot
     slot = if choice in open, do: choice
+    rows = MealBook.snapshot(Enum.filter(items, &(&1.type == :food)))
 
-    assign(socket, items: items, date: date, slot: slot, open: open, separate: read.separate)
+    duplicate =
+      rows != [] and not future and MealBook.duplicate?(working, date, rows, a.foods, a.recipes)
+
+    context = %{a | body: working}
+
+    assign(socket,
+      items: items,
+      date: date,
+      slot: slot,
+      open: open,
+      working: working,
+      future: future,
+      later_today: later_today,
+      intent: choice,
+      duplicate: duplicate,
+      duplicate_prompt: false,
+      favourite: if(rows != [], do: MealBook.favourite(a.body, rows)),
+      separate: read.separate,
+      drafts: Map.put(a.drafts, a.preview, draft),
+      draft: draft,
+      swaps: swaps,
+      reconcile: false,
+      original: if(a.preview == :local, do: read[:original] || [], else: a.original),
+      balance: nil,
+      impact: MealPreview.impact(context, items, date, slot),
+      inventory: MealPreview.stock(items, working)
+    )
   end
 
-  # Editing a serving in one preview leaves the other preview as it was.
-  defp scale(%{type: :food} = item, a) do
-    factor = Map.get(a.factors, {a.preview, item.n, item.name}, 1)
-    %{item | factor: item.factor * factor, amount: scaled_amount(item.amount, factor)}
+  defp current_draft(a, ctx) do
+    draft = Map.get(a.drafts, a.preview, %MealPreview{})
+
+    if a.reconcile and (draft.changes != %{} or draft.removed != [] or a.swaps != %{}) do
+      fresh = Happened.read(a.text, ctx, known: a.known)
+      MealPreview.reconcile(draft, a.swaps, a.original, fresh[:original] || [])
+    else
+      {draft, a.swaps}
+    end
   end
 
-  defp scale(item, _), do: item
+  defp revise(s, draft) do
+    a = s.assigns
 
-  defp scaled_amount(amount, factor) when factor == 1, do: amount
-  defp scaled_amount(amount, factor) when amount in ["", nil], do: "#{fmt(factor)} porzioni"
+    s
+    |> assign(drafts: Map.put(a.drafts, a.preview, draft), detail: nil, picker: nil, portion: nil)
+    |> Board.reload()
+  end
 
-  defp scaled_amount(amount, factor) do
-    case Float.parse(String.replace(amount, ",", ".")) do
-      {qty, unit} when unit in [" g", " ml"] and qty > 0 and qty <= 100_000 ->
-        "#{fmt(qty * factor)}#{unit}"
+  @impl true
+  def start_over(s) do
+    s = assign(s, detail: nil, picker: nil, portion: nil, scan: nil, library: nil, naming: nil)
+
+    case s.assigns.recall do
+      {kind, _} when kind in [:edit, :draft] ->
+        s |> assign(recall: nil, day: nil, chosen: nil, drafts: %{}) |> Board.reload()
 
       _ ->
-        "#{fmt(factor)} × #{amount}"
+        s
     end
   end
 
@@ -155,18 +217,30 @@ defmodule DispensaWeb.HappenedLive do
     else
       assign(s,
         text: text,
+        eaten_now: false,
         estimate: nil,
         preview: :local,
-        removed: %{},
+        drafts: Map.take(a.drafts, [:local]),
+        reconcile: true,
+        picker: nil,
+        portion: nil,
         detail: nil,
-        factors: %{},
         form: nil,
         scan: nil,
-        swaps: %{},
         busy: if(match?({:audio, _}, a.busy), do: a.busy)
       )
     end
   end
+
+  defp act("meal-state", %{"state" => state}, s, %{later_today: true})
+       when state in ["now", "later"],
+       do: s |> assign(eaten_now: state == "now") |> Board.reload()
+
+  defp act("book-" <> _ = event, params, s, a), do: MealLibrary.act(event, params, s, a)
+
+  defp act(event, _, s, %{recall: {_, _}})
+       when event in ~w(read example submit open-photo voice-change estimate scan),
+       do: s
 
   defp act("open-photo", _, s, %{ai: true, busy: nil, text: "", photo: false}) do
     a = s.assigns
@@ -185,9 +259,10 @@ defmodule DispensaWeb.HappenedLive do
       chosen: chosen,
       estimate: nil,
       preview: :local,
-      removed: %{},
+      drafts: Map.delete(a.drafts, :photo),
+      picker: nil,
+      portion: nil,
       detail: nil,
-      factors: %{},
       revision: a.revision + 1
     )
     |> Board.reload()
@@ -221,21 +296,43 @@ defmodule DispensaWeb.HappenedLive do
     end
   end
 
-  defp act("photo-date", %{"date" => raw}, s, %{preview: :photo, today: today}) do
+  defp act(event, %{"date" => raw}, s, %{today: today} = a)
+       when event in ["photo-date", "meal-date"] do
+    max_days =
+      if a.photo or event == "photo-date" or match?({:edit, _}, a.recall), do: 0, else: 28
+
     with true <- is_binary(raw),
          {:ok, day} <- Date.from_iso8601(raw),
-         true <- Date.diff(day, today) in -366..0 do
+         true <- Date.diff(day, today) in -366..max_days do
       s |> assign(day: day) |> Board.reload()
     else
       _ ->
         s
         |> update(:revision, &(&1 + 1))
-        |> put_flash(:error, "Scegli oggi o un giorno dell’ultimo anno.")
+        |> put_flash(:error, "Scegli una data nell’intervallo indicato.")
     end
   end
 
   defp act(event, _, s, %{photo: true})
-       when event not in ["add", "more", "when", "details", "close"],
+       when event not in [
+              "add",
+              "more",
+              "when",
+              "details",
+              "close-meal",
+              "portion",
+              "dose-preview",
+              "dose",
+              "quick-dose",
+              "remove-food",
+              "undo-remove",
+              "pick",
+              "find-food",
+              "balance",
+              "confirm-balance",
+              "confirm-copy",
+              "choose-food"
+            ],
        do: s
 
   defp act("read", %{"text" => text}, s, _), do: s |> edit(text) |> Board.reload()
@@ -246,45 +343,153 @@ defmodule DispensaWeb.HappenedLive do
   defp act("when", params, s, a) do
     chosen = if params["slot"] in ["extra" | Kitchen.slots()], do: params["slot"], else: a.chosen
     day = if params["day"] == "yesterday", do: Date.add(a.today, -1), else: a.day
-    day = if params["day"] == "today", do: nil, else: day
+    day = if params["day"] == "today", do: a.today, else: day
+
+    day =
+      if params["day"] == "tomorrow" and !a.photo and !match?({:edit, _}, a.recall),
+        do: Date.add(a.today, 1),
+        else: day
+
     s |> assign(chosen: chosen, day: day) |> Board.reload()
   end
 
   defp act("details", %{"row" => row}, s, a) do
-    assign(s, detail: food_row(a, row))
+    assign(s, detail: food_row(a, row), balance: nil)
   end
 
-  defp act("close", _, s, _), do: assign(s, detail: nil)
+  defp act("close-meal", _, s, _),
+    do: assign(s, detail: nil, picker: nil, portion: nil, balance: nil, duplicate_prompt: false)
 
   defp act("remove-food", %{"row" => row}, s, %{busy: nil, scan: nil} = a) do
-    case food_row(a, row) do
-      nil ->
-        s
-
-      item ->
-        removed = Map.update(a.removed, a.preview, [item.n], &[item.n | &1])
-        s |> assign(removed: removed, detail: nil) |> Board.reload()
-    end
-  end
-
-  defp act("undo-remove", _, s, %{busy: nil} = a) do
-    case a.removed[a.preview] do
-      [_ | rest] -> s |> assign(removed: Map.put(a.removed, a.preview, rest)) |> Board.reload()
-      _ -> s
-    end
-  end
-
-  # Half servings at a time, never to zero.
-  defp act("more", %{"row" => row, "dir" => dir}, s, a) do
-    item = food_row(a, row)
-
-    if item do
-      key = {a.preview, item.n, item.name}
-      now = a.factors[key] || 1
-      next = if dir == "up", do: now + 0.5, else: max(now - 0.5, 0.5)
-      s |> assign(factors: Map.put(a.factors, key, next)) |> Board.reload()
+    if item = food_row(a, row) do
+      revise(s, %{a.draft | removed: [item.n | a.draft.removed]})
     else
       s
+    end
+  end
+
+  defp act("undo-remove", _, s, %{busy: nil, draft: %{removed: [_ | rest]}} = a),
+    do: revise(s, %{a.draft | removed: rest})
+
+  defp act("more", %{"row" => row, "dir" => dir}, s, a) when dir in ["up", "down"] do
+    if item = food_row(a, row) do
+      now = item[:scale] || 1
+      half = (a.draft.changes[item.n][:step] || 1) / 2
+      next = if dir == "up", do: now + half, else: max(now - half, half)
+      revise(s, MealPreview.put(a.draft, item.n, %{scale: next}))
+    else
+      s
+    end
+  end
+
+  defp act("portion", %{"row" => row}, s, a) do
+    if item = food_row(a, row) do
+      food = a.foods[item[:product_id] || item.food]
+      units = MealPreview.units(item, food)
+
+      if units == [] do
+        put_flash(s, :error, "Correggi la quantità nella frase o cambia alimento.")
+      else
+        {unit, _, step} = hd(units)
+
+        assign(s,
+          detail: nil,
+          balance: nil,
+          portion: %{
+            item: item,
+            units: units,
+            unit: unit,
+            qty: fmt((item[:scale] || 1) / step),
+            error: nil,
+            values: Happened.values(item)
+          }
+        )
+      end
+    else
+      s
+    end
+  end
+
+  defp act("dose-preview", %{"qty" => qty, "unit" => unit}, s, %{portion: %{} = portion}) do
+    if List.keymember?(portion.units, unit, 0),
+      do: assign(s, portion: MealPreview.preview(portion, unit, qty)),
+      else: s
+  end
+
+  defp act(
+         event,
+         %{"qty" => qty, "unit" => unit},
+         s,
+         %{portion: %{item: item, units: units} = portion} = a
+       )
+       when event in ["dose", "quick-dose"] do
+    case MealPreview.dose(units, unit, qty) do
+      nil ->
+        assign(s,
+          portion: %{portion | error: "Inserisci una quantità positiva e controlla l’unità."}
+        )
+
+      edit ->
+        revise(s, MealPreview.put(a.draft, item.n, edit))
+    end
+  end
+
+  defp act("pick", params, s, %{busy: nil, scan: nil, separate: false} = a) do
+    row = Enum.find(a.items, &(to_string(&1.n) == params["row"]))
+
+    target =
+      cond do
+        is_nil(params["row"]) and MealPreview.editable?(a.items) -> :new
+        row && (row.type == :food or MealPreview.resolvable?(row)) -> row.n
+        true -> nil
+      end
+
+    if target do
+      assign(s,
+        balance: nil,
+        picker: %{target: target, query: "", results: MealPreview.search(a, "")},
+        detail: nil,
+        form: nil
+      )
+    else
+      s
+    end
+  end
+
+  defp act("find-food", %{"query" => query}, s, %{picker: %{} = picker} = a)
+       when is_binary(query) do
+    query = String.slice(query, 0, 80)
+    assign(s, picker: %{picker | query: query, results: MealPreview.search(a, query)})
+  end
+
+  defp act(
+         "choose-food",
+         %{"key" => key},
+         s,
+         %{picker: %{target: target, results: results}, busy: nil} = a
+       ) do
+    case Enum.find(results, &(choice_key(&1) == key)) do
+      {:product, food} ->
+        row = Enum.find(a.items, &(&1.n == target))
+        qty = Happened.serving((row && row[:clause]) || "", food)
+        revise(s, MealPreview.choose(a.draft, target, {:product, food["id"], qty}))
+
+      {:common, _} = choice ->
+        revise(s, MealPreview.choose(a.draft, target, choice))
+
+      _ ->
+        s
+    end
+  end
+
+  defp act("stock-all", _, s, %{preview: :local} = a),
+    do: revise(s, %{a.draft | stock: !a.draft.stock})
+
+  defp act("stock-row", %{"row" => row}, s, %{preview: :local, draft: %{stock: true}} = a) do
+    with %{n: n} = item <- food_row(a, row), true <- Map.has_key?(a.inventory, n) do
+      revise(s, MealPreview.put(a.draft, n, %{stock: !item.take_stock}))
+    else
+      _ -> s
     end
   end
 
@@ -302,9 +507,14 @@ defmodule DispensaWeb.HappenedLive do
 
   # -------------------------------------------------------- the exact product
 
-  defp act("scan", %{"row" => row}, s, %{busy: nil} = a) do
+  defp act("scan", %{"row" => row}, s, %{busy: nil, preview: :local} = a) do
     if item = Enum.find(a.items, &(to_string(&1.n) == row and swappable?(&1))),
-      do: assign(s, scan: %{n: item.n, code: item[:code], topic: nil, draft: nil}, form: nil),
+      do:
+        assign(s,
+          balance: nil,
+          scan: %{n: item.n, code: item[:code], topic: nil, draft: nil},
+          form: nil
+        ),
       else: s
   end
 
@@ -359,7 +569,7 @@ defmodule DispensaWeb.HappenedLive do
 
       Board.save(s, Map.update(a.body, "foods", %{}, & &1) |> put_in(["foods", food["id"]], food),
         message: "Salvato tra i tuoi prodotti.",
-        assign: [scan: nil, form: nil, swaps: Map.put(a.swaps, a.scan.n, {food["id"], qty})]
+        assign: scan_choice(a, food["id"], qty)
       )
     else
       {:qty, _} -> put_flash(s, :error, "Scrivi quanto ne hai mangiato.")
@@ -394,7 +604,7 @@ defmodule DispensaWeb.HappenedLive do
        when is_binary(text) do
     s = if text == a.text, do: s, else: s |> edit(text) |> Board.reload()
 
-    if meal?(s.assigns.items) do
+    if String.trim(text) != "" and meal?(s.assigns.items) do
       scope = a.scope
       work(s, :meal, fn -> Happened.estimate_meal(scope, text) end)
     else
@@ -406,23 +616,54 @@ defmodule DispensaWeb.HappenedLive do
     s |> assign(preview: if(mode == "ai", do: :ai, else: :local), form: nil) |> Board.reload()
   end
 
-  defp act("add", _, s, %{separate: true}), do: s
+  defp act("balance", _, s, %{duplicate: true}), do: s
+  defp act("balance", _, s, %{future: true}), do: s
 
-  defp act("add", _, s, %{busy: nil} = a) do
-    ctx = %{date: a.date, slot: a.slot, today: a.today, foods: a.foods, recipes: a.recipes}
-    ready = Enum.reject(a.items, &(&1.type == :unknown))
+  defp act(
+         "balance",
+         _,
+         s,
+         %{busy: nil, balance: nil, scan: nil, impact: %{can_adjust: true}} = a
+       ) do
+    # Compute the proposed day against an unsaved copy. Any edit reloads the
+    # preview and invalidates the pending result, even on the same version.
+    token = make_ref()
+    %{working: body, items: items, date: date, foods: foods, recipes: recipes} = a
+    ctx = Map.take(a, [:date, :slot, :today, :foods, :recipes])
 
-    with [_ | _] <- ready, {:ok, body, said} <- Happened.apply(a.body, ready, ctx) do
-      Board.save(s, body,
-        message: Enum.join(said, " "),
-        undo: true,
-        to: back(a, ready)
-      )
-    else
-      [] -> put_flash(s, :error, "Scrivi che cosa è successo, poi lo aggiungo.")
-      {:error, message} -> put_flash(s, :error, message)
-    end
+    s
+    |> assign(balance: token)
+    |> start_async({:balance, token}, fn ->
+      with {:ok, next, said} <- Happened.apply(body, items, ctx),
+           {:ok, adjusted} <- Kitchen.adjust(next, date, foods, recipes, date) do
+        {:ok, adjusted, said}
+      end
+    end)
   end
+
+  defp act("confirm-balance", _, s, %{busy: nil, balance: %{body: body, said: said}} = a) do
+    Board.save(s, MealBook.finish(body, a.recall),
+      undo: true,
+      to: back(a, a.items),
+      message: Enum.join(said, " ") <> " Menù aggiornato."
+    )
+  end
+
+  defp act("add", _, s, %{separate: true}), do: s
+  defp act("add", _, s, %{naming: %{}}), do: s
+
+  defp act("add", _, s, a)
+       when a.scan != nil or a.picker != nil or a.portion != nil or is_map(a.balance),
+       do: s
+
+  defp act("add", _, s, %{future: true} = a), do: MealLibrary.act("book-draft", %{}, s, a)
+
+  defp act("add", _, s, %{duplicate: true, busy: nil}), do: assign(s, duplicate_prompt: true)
+
+  defp act("add", _, s, %{busy: nil} = a), do: record(s, a)
+
+  defp act("confirm-copy", _, s, %{duplicate_prompt: true, duplicate: true, busy: nil} = a),
+    do: record(s, a)
 
   defp act("voice-change", _, s, a) do
     Enum.reduce(a.uploads.voice.entries, s, fn entry, s ->
@@ -437,13 +678,41 @@ defmodule DispensaWeb.HappenedLive do
 
   defp act(_, _, s, _), do: s
 
+  defp record(s, a) do
+    ctx = %{date: a.date, slot: a.slot, today: a.today, foods: a.foods, recipes: a.recipes}
+    ready = Enum.reject(a.items, &(&1.type == :unknown))
+
+    with [_ | _] <- ready, {:ok, body, said} <- Happened.apply(a.working, ready, ctx) do
+      Board.save(s, MealBook.finish(body, a.recall),
+        message:
+          if(match?({:edit, _}, a.recall), do: "Pasto aggiornato.", else: Enum.join(said, " ")),
+        undo: true,
+        to: back(a, ready)
+      )
+    else
+      [] -> put_flash(s, :error, "Scrivi che cosa è successo, poi lo aggiungo.")
+      {:error, message} -> put_flash(s, :error, message)
+    end
+  end
+
   defp clear_photo(s) do
     Enum.reduce(s.assigns.uploads.photo.entries, s, &cancel_upload(&2, :photo, &1.ref))
   end
 
   defp use_product(s, id, qty) do
     a = s.assigns
-    s |> assign(scan: nil, swaps: Map.put(a.swaps, a.scan.n, {id, qty})) |> Board.reload()
+    s |> assign(scan_choice(a, id, qty)) |> Board.reload()
+  end
+
+  defp scan_choice(a, id, qty) do
+    draft = %{a.draft | changes: Map.delete(a.draft.changes, a.scan.n)}
+
+    [
+      scan: nil,
+      form: nil,
+      drafts: Map.put(a.drafts, a.preview, draft),
+      swaps: Map.put(a.swaps, a.scan.n, {id, qty})
+    ]
   end
 
   # What the row already says («33 g», «2 × …») or the usual serving.
@@ -477,7 +746,7 @@ defmodule DispensaWeb.HappenedLive do
 
   defp work(s, kind, fun) do
     key = {kind, make_ref()}
-    s |> assign(busy: key) |> start_async(key, fn -> AiAccess.run(fun) end)
+    s |> assign(busy: key, balance: nil) |> start_async(key, fn -> AiAccess.run(fun) end)
   end
 
   defp upload(:voice, entry, s) do
@@ -506,6 +775,32 @@ defmodule DispensaWeb.HappenedLive do
   end
 
   @impl true
+  def handle_async({:balance, token}, result, %{assigns: %{balance: token} = a} = s) do
+    case result do
+      {:ok, {:ok, body, said}} ->
+        recipes = Map.merge(a.recipes, body["recipes"] || %{})
+        day = Board.day(%{a | body: body, recipes: recipes}, a.date)
+
+        changes =
+          for meal <- day.meals,
+              meal.slot != a.slot,
+              before = Board.meal(a, a.date, meal.slot),
+              before.items != meal.items or before.name != meal.name,
+              do: {before, meal}
+
+        {:noreply, assign(s, balance: %{body: body, said: said, day: day, changes: changes})}
+
+      _ ->
+        {:noreply,
+         s
+         |> assign(balance: nil)
+         |> put_flash(
+           :info,
+           "Non ho trovato un menù più vicino al piano. Puoi registrare il pasto così com’è."
+         )}
+    end
+  end
+
   def handle_async(key, _, %{assigns: %{busy: busy}} = s) when key != busy, do: {:noreply, s}
 
   def handle_async({kind, _}, outcome, s) do
@@ -573,7 +868,7 @@ defmodule DispensaWeb.HappenedLive do
 
   # A declared label is already exact. A guess or an unknown name is not.
   defp swappable?(%{type: :unknown}), do: true
-  defp swappable?(%{type: :food, source: "stima"}), do: true
+  defp swappable?(%{type: :food, source: "stima", n: n}), do: n >= 0
   defp swappable?(_), do: false
 
   defp examples, do: @examples
@@ -617,7 +912,6 @@ defmodule DispensaWeb.HappenedLive do
     "Al posto #{the} #{String.downcase(meal.title)}"
   end
 
-  defp title(%{type: :food} = item, _), do: join(item.name, item.amount)
   defp title(%{type: :weight, kg: kg}, _), do: "Peso: #{fmt(kg)} kg"
 
   defp title(%{type: :gone, left: left} = item, a) when left > 0,
@@ -641,9 +935,6 @@ defmodule DispensaWeb.HappenedLive do
   defp title(%{type: :time} = item, a), do: "#{item.minutes} minuti, #{meal(item.slot, a)}"
   defp title(%{type: :unknown, text: text}, _), do: "«#{text}»"
 
-  defp join(name, amount) when amount in [nil, ""], do: name
-  defp join(name, amount), do: "#{name}, #{amount}"
-
   defp meal(slot, a),
     do: "#{String.downcase(Board.meal(a, a.date, slot).title)} di #{said(a.date, a.today)}"
 
@@ -658,21 +949,17 @@ defmodule DispensaWeb.HappenedLive do
 
   defp check_amount?(_), do: false
 
-  defp note(%{type: :food} = item, a) do
+  defp note(%{type: :food} = item, _) do
     v = Happened.values(item)
 
     [
       if(item[:topping], do: "Farcitura stimata"),
       if(item[:estimated_pack], do: "Formato sconosciuto · porzione stimata"),
-      if(item.source == "stima AI" and a.preview == :local, do: "Stima AI"),
       if(v["low"] && v["low"] < v["high"],
         do: "#{n(v["kcal"])} kcal (#{n(v["low"])}–#{n(v["high"])})",
         else: "#{n(v["kcal"])} kcal"
       ),
-      if(v["protein"] >= 1, do: "#{n(v["protein"])} g di proteine"),
-      if(item.source == "scheda" and (a.body["stock"][item.food] || 0) > 0,
-        do: "lo tolgo da casa"
-      )
+      if(v["protein"] >= 1, do: "#{n(v["protein"])} g di proteine")
     ]
     |> Enum.filter(& &1)
     |> Enum.join(", ")
@@ -705,7 +992,39 @@ defmodule DispensaWeb.HappenedLive do
   defp band(%{type: :food}, _), do: "C"
   defp band(_, _), do: nil
 
+  defp choice_key({:common, entry}), do: "common:" <> entry["name"]
+  defp choice_key({:product, food}), do: "product:" <> food["id"]
+
+  defp provenance(%{source: "stima AI"}), do: "Stima AI"
+  defp provenance(%{source: "stima"}), do: "Stima locale"
+  defp provenance(%{source: "scheda"}), do: "Scheda prodotto"
+  defp provenance(_), do: "Scritto da te"
+
+  defp dose_source(%{adjusted: true}), do: " · Dose modificata"
+
+  defp dose_source(%{clause: clause} = item) when is_binary(clause) do
+    case Happened.quantity(clause) do
+      {_, qty, _} when is_number(qty) ->
+        if abs(qty - (item[:serving_size] || 0) * item.factor) < 0.01, do: " · Dose indicata"
+
+      _ ->
+        nil
+    end
+  end
+
+  defp dose_source(_), do: nil
+
+  defp save_label(%{future: true, later_today: true}), do: "Salva per dopo"
+
+  defp save_label(%{future: true, date: date, today: today}),
+    do: "Salva per " <> said(date, today)
+
+  defp save_label(%{recall: {:edit, _}}), do: "Salva modifiche"
+  defp save_label(%{impact: nil}), do: "Aggiungi"
+  defp save_label(%{slot: nil}), do: "Registra in più"
+  defp save_label(%{impact: impact}), do: "Sostituisci " <> String.downcase(impact.previous.title)
+
   # What is already logged on that day, next to the meal it would replace.
-  defp replaced(a), do: a.slot && Board.meal(a, a.date, a.slot).name
+  defp replaced(a), do: a.slot && Board.meal(%{a | body: a.working}, a.date, a.slot).name
   defp today_extras(a), do: Extras.on(a.body, a.date)
 end
