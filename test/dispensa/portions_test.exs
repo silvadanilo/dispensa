@@ -26,7 +26,7 @@ defmodule Dispensa.PortionsTest do
     refute base["targets"]["gluten"]
     assert base["stores"]["preferred"] == []
     assert base["recipes"] == %{}
-    assert Kitchen.initial()["targets"]["pizza"]
+    refute Kitchen.initial()["targets"]["pizza"]
     assert Kitchen.initial()["targets"]["gluten"]
   end
 

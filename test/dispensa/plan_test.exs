@@ -130,7 +130,8 @@ defmodule Dispensa.PlanTest do
 
     body = put_in(body, ["targets", "pizza"], true)
     again = Plan.accept(body, Kitchens.plan(), Kitchens.fields(), @today, "manuale")
-    assert again["targets"]["pizza"]
+    assert again["weekly_dishes"]["2-dinner"]["id"]
+    refute again["targets"]["pizza"]
     assert again["plan"]["source"] == "manuale"
   end
 

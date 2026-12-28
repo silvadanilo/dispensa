@@ -28,7 +28,8 @@ defmodule Dispensa.Kitchen do
     Times,
     Tools,
     Trials,
-    Substitutions
+    Substitutions,
+    WeeklyDishes
   }
 
   @primary_key {:key, :string, autogenerate: false}
@@ -54,7 +55,7 @@ defmodule Dispensa.Kitchen do
 
   def initial(scope \\ :home),
     do: %{
-      "targets" => Map.merge(@targets, %{"pizza" => scope == :home, "gluten" => scope == :home}),
+      "targets" => Map.put(@targets, "gluten", scope == :home),
       "stores" => Stores.defaults(scope),
       "ratings" => %{},
       "recipe_ratings" => %{},
@@ -73,7 +74,10 @@ defmodule Dispensa.Kitchen do
   defp get_or_create(scope, key) do
     doc = Repo.get(__MODULE__, key) || begin_kitchen(scope, key)
     # Existing documents may predate preferences. Preserve explicit empty lists.
-    %{doc | body: Map.put_new(doc.body, "stores", Stores.defaults(scope))}
+    %{
+      doc
+      | body: doc.body |> Map.put_new("stores", Stores.defaults(scope)) |> WeeklyDishes.migrate()
+    }
   end
 
   defp begin_kitchen(scope, key) do
@@ -206,7 +210,8 @@ defmodule Dispensa.Kitchen do
             day >= first_day or (id == week and saved[key(k)] != dated[key(k)]),
             editable?(old[key(k)]),
             meal_mode(body, id, k) != meal_mode(acc, id, k),
-            not quick_enough?(old[key(k)], meal_mode(acc, id, k), recipes),
+            Map.has_key?(WeeklyDishes.all(acc), key(k)) or
+              not quick_enough?(old[key(k)], meal_mode(acc, id, k), recipes),
             do: k
 
       cond do
@@ -755,6 +760,21 @@ defmodule Dispensa.Kitchen do
           !(k in requested && closed[k] && editable?(meal)),
           do: {k, meal}
 
+    # A deliberate one-off search must still offer alternatives. Otherwise
+    # the planner accounts for weekly servings exactly like dated locks.
+    weekly =
+      if match?({:swap, _, _, _}, change) or WeeklyDishes.all(body) == %{} do
+        []
+      else
+        WeeklyDishes.locks(body, week, requested, times, Map.new(locked), foods, recipes, today)
+        |> Enum.map(fn {k, rule} ->
+          {k, if(moved?(prev, key(k)), do: Map.put(rule, "after_dinner", true), else: rule)}
+        end)
+      end
+
+    locked = locked ++ weekly
+    requested = requested -- Enum.map(weekly, &elem(&1, 0))
+
     # A locked dish can have its own portions. Give each such occurrence its
     # own ID during optimisation, preserving the original ID in the diary.
     {locks, snapshots} =
@@ -790,7 +810,6 @@ defmodule Dispensa.Kitchen do
       fiber: t["fiber"],
       gluten: Map.get(t, "gluten", true),
       adaptive: t["set"] == true,
-      pizza: t["pizza"],
       ratings: body["ratings"],
       recipe_ratings: body["recipe_ratings"],
       use_whole: body["use_whole"] || %{},
@@ -1036,6 +1055,11 @@ defmodule Dispensa.Kitchen do
           id <- dishes(m),
           into: MapSet.new(Map.keys(body["recipe_ratings"] || %{})),
           do: id
+
+    used =
+      Enum.reduce(WeeklyDishes.all(body), used, fn {_, rule}, ids ->
+        MapSet.put(ids, rule["id"])
+      end)
 
     update_in(body["recipes"], fn saved ->
       Map.reject(saved || %{}, fn {id, r} ->

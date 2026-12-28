@@ -73,7 +73,6 @@ defmodule Dispensa.Menu do
     salt: nil,
     gluten: false,
     adaptive: true,
-    pizza: false,
     ratings: %{},
     recipe_ratings: %{},
     use_whole: %{},
@@ -1079,7 +1078,6 @@ defmodule Dispensa.Menu do
           slots: r["slots"],
           savoury: "breakfast" in r["slots"] and savoury?(ctx, r),
           needed: Times.needed(r),
-          pizza: r["pizza"] == true,
           servings: List.to_tuple(servings)
         }
   end
@@ -1281,7 +1279,7 @@ defmodule Dispensa.Menu do
     }
   end
 
-  # Candidates of one meal: slot, time, pizza evening, dishes to avoid.
+  # Candidates of one meal: slot, time, dishes to avoid.
   defp whole(dishes, {_, slot} = key, limit, recipes, opts) do
     ids = opts.avoid[key] || []
     # An idea with other brands is not another dish.
@@ -1295,16 +1293,6 @@ defmodule Dispensa.Menu do
           not Rules.out?(d.tastes, number(key)),
           limit == 999 or Planner.fits_total?(d.needed, limit),
           do: d
-
-    fitting =
-      if opts.pizza do
-        case Enum.filter(fitting, &(&1.pizza == (key == {2, "dinner"}))) do
-          [] -> fitting
-          some -> some
-        end
-      else
-        fitting
-      end
 
     # Prefer a fitting savoury breakfast only after time and exclusions.
     fitting =
