@@ -1,327 +1,336 @@
-source	form	aliases	density	kcal	protein	carbs	fat	fiber
-ch-378	fruit	mela|mele|mela annurca|melannurca campana igp|mela val di non dop|mele val di non dop|mele val di non d o p|mela alto adige igp|mele alto adige igp|mele scilate envy|mele annurche|mele verdi|mela verde|mele rosse|mela rossa|mele gialle|mela gialla|mela renetta|mele renette|mela ambrosia|mela cosmic crisp|mela cripps pink|mela fuji|mela gala|mela royal gala|mela golden|mela golden delicious|mela granny smith|mela kanzi|mela pink lady|mela red delicious|mela shinano gold|mela stark|mela stark delicious|mele ambrosia|mele cosmic crisp|mele cripps pink|mele fuji|mele gala|mele royal gala|mele golden|mele golden delicious|mele granny smith|mele kanzi|mele pink lady|mele red delicious|mele shinano gold|mele stark|mele stark delicious		52	0.3	11.6	0.3	1.4
-ch-382	fruit	pera|pere|pera abate|pera abate fetel|pera conference|pera decana|pera decane|pera kaiser|pera coscia|pera santa maria|pera william|pera william rossa|pera william rosse|pera william verde|pera william verdi|pera williams|pera williams rossa|pera williams rosse|pera williams verde|pera williams verdi|pera william s|pera william s rossa|pera william s rosse|pera william s verde|pera william s verdi|pere abate|pere abate fetel|pere conference|pere decana|pere decane|pere kaiser|pere coscia|pere santa maria|pere william|pere william rossa|pere william rosse|pere william verde|pere william verdi|pere williams|pere williams rossa|pere williams rosse|pere williams verde|pere williams verdi|pere william s|pere william s rossa|pere william s rosse|pere william s verde|pere william s verdi		54	0.5	10.9	0.3	2.9
-ch-393	fruit	cachi|caco|kaki|kako|loti|cachi mela|caco mela|kaki mela|cachi vaniglia|cachi tipo|kaki tipo|cachi persimon|cachi loto|kaki persimon|caco vaniglia		77	0.9	16	0.3	3.4
-ch-476	fruit	mela cotogna|mele cotogne|cotogna|cotogne		47	0.4	7.3	0.5	5.9
-us-168177	fruit	nashi|pera nashi|pere nashi|pera asiatica|pere asiatiche		42	0.5	7.05	0.23	3.6
-ch-381	fruit:pulp	banana|banane|banana senza buccia|banane senza buccia|banane cavendish		90	1.1	19.7	0.2	2.7
-ch-405	fruit:pulp	arancia|arance|arancia rossa|arance rosse|arance bionde|arance navel|arance vaniglia|arance washington navel|arance tarocco|arance moro|arance sanguinello|arance rosse di sicilia igp|arance di ribera dop|arance rosse di sicilia|arance washington navel d o p|arance navelina|arance tarocco igp		45	0.8	8	0.2	2.7
-ch-397	fruit:pulp	mandarini|mandarino|mandaranci satsuma|mandarini satsuma|mandarino tardivo di ciaculli		45	0.8	9.2	0.2	1.7
-us-168195	fruit:pulp	clementine|clementina|clementine di calabria igp|clementine senza semi|clementine clemenruby|clementine con foglia		47	0.85	10.32	0.15	1.7
-ch-388	fruit:pulp	pompelmo|pompelmi|pompelmo rosa|pompelmi rosa|pompelmo giallo|pompelmo rosso|pompelmi rossi		39	0.9	8	0.2	0.9
-us-167754	fruit:pulp	pomelo|pomeli|pomelo rosa|pomelo giallo		38	0.76	8.62	0.04	1
-us-168154	fruit	kumquat|mandarini cinesi|mandarino cinese		71	1.88	9.4	0.86	6.5
-ch-395	fruit:pulp	kiwi|kiwi verde|kiwi verdi|kiwi hayward		58	0.9	11	0.6	2.4
-ch-401	fruit	pesca|pesche|pesca gialla|pesche gialle|pesche bianche|pesca bianca|pesche tabacchiere|pesca tabacchiera		43	0.8	8.9	0.1	1.9
-ch-404	fruit	nettarine|nettarina|pesca noce|pesche noci|pesche nettarine|nettarine gialle|nettarine bianche		55	1	11.3	0.3	1.3
-ch-379	fruit	albicocche|albicocca		44	0.8	9	0.1	1.7
-ch-474	fruit	prugne|prugna|prugne nere|prugne rosse		48	0.6	10.2	0.2	1.6
-ch-479	fruit	susine|susina|susine nere|susine rosse		43	0.6	8.8	0.1	2.3
-ch-403	fruit	mirabelle|susine mirabelle|susine gialle		76	0.6	18	0.2	2.2
-ch-394	fruit	ciliegie|ciliegia|duroni|ciliegie di vignola igp		62	0.8	13	0.4	1.6
-us-173954	fruit	amarene|amarena|visciole|visciola		50	1	10.58	0.3	1.6
-ch-386	fruit	fichi freschi|fico|fichi|fichi neri|fichi verdi		71	1.2	13.5	0.5	4.1
-us-167750	fruit:pulp	fichi d india|fico d india		41	0.73	5.97	0.51	3.6
-us-174683	fruit	uva|uva rossa|uva nera|uva senza semi|uva italia|uva da tavola|uva nera senza semi|uva rossa senza semi|uva vittoria		69	0.72	17.2	0.16	0.9
-ch-478	fruit	uva bianca|uva bianca senza semi|uva bianca da tavola		69	0.7	15.2	0.3	1.5
-ch-385	fruit	fragole|fragola|fragoline di bosco|fragoloni		38	0.6	6	0.4	3.8
-ch-389	fruit	mirtilli|mirtillo|mirtilli neri|mirtilli blu|mirtilli giganti|mirtilli jumbo		51	0.9	10.6	0.2	1.5
-ch-987	fruit	cranberry|mirtilli rossi americani|mirtillo rosso americano		36	0.3	6.2	0.5	2.9
-ch-390	fruit	lamponi freschi|lampone|lamponi		44	1.2	5.8	0.8	4.3
-ch-383	fruit	more|mora|more di rovo		47	1.1	6.5	0.7	5.2
-us-169913	fruit	gelsi|more di gelso		43	1.44	8.1	0.39	1.7
-ch-391	fruit	ribes rosso|ribes		50	1.6	7.1	0.7	4.6
-ch-392	fruit	ribes nero|cassis		71	1.3	9.7	0.9	5.8
-ch-400	fruit	uva spina		39	0.8	7.1	0.2	3
-ch-399	fruit:pulp	melone|meloni|melone retato|meloni retati|melone mantovano igp		62	1.1	14.8	0.1	1.3
-us-169092	fruit:pulp	melone cantalupo|meloni cantalupo|melone cantaloupe		34	0.84	7.26	0.19	0.9
-us-169911	fruit:pulp	melone giallo|melone honeydew		36	0.54	8.29	0.14	0.8
-ch-402	fruit:pulp	anguria|angurie|cocomero|cocomeri|anguria senza semi|anguria mini|mini anguria		39	0.7	8.3	0.2	0.5
-ch-377	fruit:pulp	ananas fresco|ananas|ananas a fette|ananas a pezzi|ananas gold|ananas gold selection|ananas tronchetto		52	0.5	11.7	0.1	1.2
-ch-396	fruit:pulp	mango|manghi|mango maturo|mango kent		68	0.6	14.3	0.6	1.6
-ch-13440	fruit:pulp	papaia|papaya		44	0.5	9.5	0.1	1.8
-ch-13882	fruit:pulp	melagrana|melagrane|melograno|melograni|chicchi di melograno|melagrana in chicchi		81	1.4	14.3	1.2	2.3
-ch-986	fruit:pulp	frutto della passione|frutti della passione|passion fruit|maracuja		102	2.1	10.9	3	6.8
-us-169086	fruit:pulp	litchi|lychee|litchis		66	0.83	15.23	0.44	1.3
-us-169908	fruit	nespole|nespola|nespole del giappone		47	0.43	10.44	0.2	1.7
-us-171715	fruit	carambola|carambole		31	1.04	3.93	0.33	2.8
-us-173044	fruit	guava|guaiava		68	2.55	8.92	0.95	5.4
-us-168176	fruit	feijoa		61	0.71	8.81	0.42	6.4
-us-169089	fruit	longan		60	1.31	14.04	0.1	1.1
-us-173953	fruit	cherimoya|cirimoia		75	1.57	14.71	0.68	3
-us-171686	fruit	acerola		32	0.4	6.59	0.3	1.1
-us-168155	produce	lime|limetta|limette|lime buccia edibile		30	0.7	7.74	0.2	2.8
-ch-380	produce:pulp	avocado|avocadi|avocado hass|avocado maturo|avocado a maturazione lenta		158	1.6	1.2	15.1	5.5
-ch-284	produce:pulp	noce di cocco|noci di cocco|cocco fresco|polpa di cocco fresca		384	4.6	4.8	36.5	9
-ch-272	produce	castagne crude|castagne|castagna|marroni		190	2.9	36.5	1.9	7.5
-ch-13951	produce	scorza di limone|scorza di limone fresca		52	1.5	5.4	0.3	10.6
-ch-362	produce	rabarbaro|coste di rabarbaro		22	0.8	1.5	0.2	2.5
-us-169130	produce	platano giallo|platani gialli		122	1.3	30.19	0.35	1.7
-us-168215	produce	platano verde|platani verdi		152	1.25	34.46	0.07	2.2
-us-174687	produce	jackfruit fresco|giaca fresca		95	1.72	21.75	0.64	1.5
-ch-368	produce	cipolla|cipolle|cipolle bianche|cipolla bianca|cipolle dorate|cipolla dorata|cipolla gialla|cipolle gialle|cipolla rossa|cipolle rosse|cipolla di tropea|cipolle di tropea|cipolla rossa di tropea|cipolle rosse di tropea|cipolla rossa di tropea calabria igp|cipolle rosse di tropea calabria igp|cipolline|cipolle borettane|cipolline borettane|cipolle novelle|cipolline borretane piacentine|cipolline borretane|cipolla rossa di tropea calabria i g p		39	1.1	6.3	0.6	1.9
-us-170005	produce	cipollotto|cipollotti|cipollotti bianchi|cipollotti rossi|cipolla verde|cipolle verdi		32	1.83	4.74	0.19	2.6
-us-170499	produce	scalogno|scalogni		72	2.5	13.6	0.1	3.2
-ch-356	produce	aglio|aglio bianco|aglio rosso|aglio rosa|aglio in spicchi|spicchi di aglio|aglio sbucciato|aglio bianco polesano dop		107	6.4	16.3	0.5	5.8
-ch-358	produce	porri|porro|cuori di porro		32	2	4	0.2	3.2
-ch-348	produce	pomodori|pomodoro|pomodorini|pomodorino|pomodori da insalata|pomodori insalatari|pomodoro ramato|pomodori ramati|pomodoro a grappolo|pomodori a grappolo|pomodoro grappolo|pomodori grappolo|pomodori tondi|pomodori cuore di bue|pomodoro cuore di bue|pomodori san marzano|pomodoro san marzano|pomodori piccadilly|pomodoro piccadilly|pomodoro ciliegino|pomodori ciliegini|pomodorini ciliegini|pomodorini ciliegino|pomodori datterini|pomodoro datterino|pomodorini datterini|pomodorini datterino|pomodoro datterino rosso|datterini|datterini rossi|ciliegini|pomodori cherry|pomodoro camone|pomodoro costoluto|pomodoro di pachino ciliegino igp|pomodoro di pachino datterino igp|pomodoro di pachino igp|pomodoro pachino piccadilly igp|pomodoro oblungo rosso|pomodoro tondo|pomodorini datterino rosso		21	0.9	3.3	0.3	1.2
-us-170096	produce	pomodori gialli|pomodorini gialli|datterini gialli|pomodoro datterino giallo|pomodoro ciliegino giallo		15	0.98	2.28	0.26	0.7
-us-170456	produce	pomodori verdi|pomodoro verde|pomodoro oblungo verde		23	1.2	4	0.2	1.1
-ch-355	produce	carote|carota|carote julienne|carote a julienne|carote grattugiate|carote a rondelle|carote arancioni|carote lavate|carote viola		42	0.6	7.6	0.4	2.7
-us-168568	produce	carotine|carote baby|carotine baby|carote mini		35	0.64	5.34	0.13	2.9
-ch-367	produce	zucchine|zucchina|zucchino|zucchini|zucchine verdi|zucchine scure|zucchine chiare|zucchine lunghe|zucchine romanesche|zucchine tonde|zucchine trombetta		17	1.2	1.8	0.3	1.1
-ch-349	produce	melanzane|melanzana|melanzane viola|melanzane lunghe|melanzane tonde|melanzane nere|melanzane striate		21	1.1	2.4	0.1	2.7
-ch-360	produce	peperoni rossi|peperone rosso		32	0.9	5.9	0.1	1.7
-ch-359	produce	peperoni verdi|peperone verde		22	0.9	3	0.3	1.8
-us-169383	produce	peperoni gialli|peperone giallo		27	1	5.42	0.21	0.9
-us-170106	produce	peperoncino rosso fresco|peperoncini rossi freschi|peperoncino piccante fresco|peperoncini piccanti freschi		40	1.87	7.31	0.44	1.5
-us-170497	produce	peperoncino verde fresco|peperoncini verdi freschi		40	2	7.96	0.2	1.5
-us-168576	produce	jalapeno fresco|peperoncini jalapeno freschi		29	0.91	3.7	0.37	2.8
-ch-351	produce	broccoli|broccolo|broccoletti|broccolo verde|broccoli verdi|broccolo siciliano|rosette di broccoletti		39	3.6	3.2	0.6	3.2
-ch-350	produce	cavolfiore|cavolfiori|cavolfiore bianco|cavolfiore a rosette|cimette di cavolfiore|cavolfiori bianchi|rosette di cavolfiore		26	1.8	2.1	0.7	2
-us-169389	produce	cavolfiore verde|cavolfiori verdi|broccolo romanesco|cavolo romanesco|cavoli verdi romaneschi		31	2.95	2.89	0.3	3.2
-ch-454	produce	verza|verze|cavolo verza|cavoli verza		27	2	3	0.1	3.1
-ch-453	produce	cavolo cappuccio|cavolo bianco|cavolo cappuccio bianco|cappuccio bianco		36	1.4	4.6	0.6	3.5
-ch-364	produce	cavolo cappuccio rosso|cavolo rosso|cappuccio rosso|cavolo viola		29	1.1	4.3	0.2	2.6
-ch-437	produce	cavolo cinese|cavolo di pechino		14	1.4	1.2	0.2	1.1
-us-170390	produce	pak choi|bok choy|pak choy|cavolo pak choi|bietola pak choi		13	1.5	1.18	0.2	1
-ch-13400	produce	cavolo riccio|kale|cavolo piuma		44	4.3	2.5	0.9	4.2
-us-168421	produce	cavolo nero|cavolo nero toscano		35	2.92	0.32	1.49	4.1
-ch-449	produce	cavolo rapa|cavoli rapa		27	1.9	3.7	0.2	1.4
-ch-363	produce	cavolini di bruxelles|cavoletti di bruxelles|cavolino di bruxelles|cavolini bruxelles		41	4	3.3	0.4	4
-us-170381	produce	cime di rapa|friarielli|broccoli di rapa|cuore di cima rapa		22	3.17	0.15	0.49	2.7
-us-170061	produce	foglie di rapa		32	1.5	3.93	0.3	3.2
-ch-365	produce	spinaci|spinacio|spinacini|spinacino|spinaci in foglia|spinaci baby|spinacino novello		25	2.6	1.3	0.6	1.9
-ch-450	produce	bieta|bietole|bietola|biete|bieta da coste|coste|bietole da costa|erbette|bietoline|bietole da taglio		16	1	1.6	0.2	1.8
-ch-480	produce	zucca|zucche|zucca delica|zucca mantovana|zucca a pezzi|zucca a cubetti|zucca pulita|zucca violina|zucca gialla		28	1.1	4.6	0.1	2.2
-us-169295	produce	zucca butternut|butternut		45	1	9.69	0.1	2
-ch-353	produce	fagiolini|fagiolino|fagiolini verdi|fagiolini fini|cornetti verdi|fagiolini extra fini|fagiolini verdi spuntati		32	1.9	4.1	0.2	3
-us-169320	produce	fagiolini gialli		31	1.82	3.73	0.12	3.4
-ch-438	produce	taccole|taccola|piselli mangiatutto		48	3.8	6.4	0.3	2.3
-ch-443	produce	asparagi|asparago|asparagi freschi		26	2.2	2.8	0.3	1.8
-ch-14161	produce	asparagi bianchi|asparago bianco		26	2.4	2.5	0.3	1.8
-ch-14162	produce	asparagi verdi|asparago verde|asparagina		26	1.9	3.1	0.3	1.8
-ch-354	produce	cetrioli|cetriolo|cetrioli lunghi|cetrioli olandesi|cetriolo olandese		12	0.7	1.8	0	0.8
-us-168564	produce	radicchio|radicchio rosso|radicchio rosso di treviso|radicchio rosso di chioggia|radicchio di treviso|radicchio lungo|radicchio tondo|radicchio rosso lungo|radicchio rosso lungo tardivo|radicchio rosso tondo|radicchio rosso di treviso igp		23	1.43	3.58	0.25	0.9
-us-169992	produce	cicoria|cicorie|catalogna|cicoria catalogna|puntarelle		23	1.7	0.7	0.3	4
-ch-467	produce	scarola|indivia riccia|indivia|indivia scarola|insalata riccia|cuore di scarola		16	1.8	1.2	0.2	1.2
-ch-447	produce	indivia belga|insalata belga|cicoria belga|cicoria witloof		20	1.1	2.8	0.2	1.2
-ch-441	produce	lattuga romana|insalata romana		17	1.2	1.2	0.3	2.1
-ch-448	produce	lattuga cappuccio|cappuccina|lattuga cappuccina		16	1.3	1.1	0.4	1.3
-ch-459	produce	lattuga iceberg|insalata iceberg|iceberg		15	0.8	2.1	0.2	1
-us-169249	produce	lattuga|lattughino|insalata gentile|lattuga gentile|lattuga a foglia verde|cuori di lattuga|insalata lattughino		15	1.36	1.57	0.15	1.3
-us-168431	produce	lattuga rossa|lollo rossa		13	1.33	1.36	0.22	0.9
-ch-372	produce	valeriana|valerianella|songino|soncino|formentino		18	2	0.8	0.2	2.3
-ch-468	produce	rucola|rucola selvatica|ruchetta|insalata rucola		22	3.6	0.1	0.4	1.7
-ch-371	produce	crescione		19	1.7	1.9	0.2	1.2
-us-170068	produce	crescione d acqua		11	2.3	0.79	0.1	0.5
-ch-366	produce	sedano|sedano verde|sedano bianco|sedano a coste|coste di sedano|cuore di sedano		18	0.6	2.4	0.2	2.2
-ch-357	produce	sedano rapa|sedani rapa		32	1.4	4	0.3	3.8
-ch-456	produce	ravanelli|ravanello|rapanelli|rapanello		14	0.9	1.5	0.1	1.4
-us-168451	produce	daikon|ravanello bianco		18	0.6	2.5	0.1	1.6
-ch-451	produce	barbabietole crude|barbabietola|barbabietole|barbabietola rossa|barbabietole rosse|rapa rossa|rape rosse		48	1.7	8.4	0.3	2.3
-us-169205	produce	carciofi freschi|carciofo|carciofi|carciofi romaneschi|carciofi spinosi|carciofi violetti|cuori di carciofo freschi		47	3.27	5.11	0.15	5.4
-us-169981	produce	cardi|cardo		17	0.7	2.47	0.1	1.6
-us-170465	produce	rape|rapa|rape bianche|rapa bianca		28	0.9	4.63	0.1	1.8
-us-168454	produce	rutabaga|navone		37	1.08	6.32	0.16	2.3
-ch-361	produce	rafano|cren fresco		24	1	3.9	0.1	1.5
-ch-452	produce	scorzonera		54	1.4	2.1	0.3	18.5
-ch-13439	produce	pastinaca|pastinache		62	1.3	12.1	0.4	2.1
-ch-13441	produce	topinambur		54	2.4	4	0.4	12.1
-us-169974	produce	bardana radice|radice di bardana		72	1.53	14.04	0.15	3.3
-ch-813	produce	patate|patata|patate novelle|patate gialle|patate bianche|patate a pasta gialla|patate a pasta bianca|patate rosse|patate da forno|patate da lessare|patate per tutti gli usi|patate di bologna dop		76	2	15.6	0.1	2.1
-ch-13406	produce	patate dolci|patata dolce|batata|batate|patate americane|patata americana		81	1.6	17.1	0.1	3
-ch-13918	produce	manioca|cassava|yuca		157	1.4	36.3	0.3	1.8
-us-169308	produce	taro		112	1.5	22.36	0.2	4.1
-us-170071	produce	igname|yam		118	1.53	23.78	0.17	4.1
-ch-14239	produce	zenzero fresco|zenzero|radice di zenzero|zenzero radice		33	1.1	3.4	1.1	2.7
-ch-432	produce	mais dolce fresco|pannocchie|pannocchia di mais|pannocchie di mais		85	3.2	12.6	1.8	3
-ch-369	produce	piselli freschi|pisello fresco|piselli freschi sgranati		90	6.9	11.3	0.7	5.3
-us-170377	produce	fave fresche|fava fresca|fave fresche sgusciate		72	5.6	7.5	0.6	4.2
-ch-466	produce	germogli di soia		55	5.5	4.7	1	2.4
-us-168384	produce	germogli di erba medica|germogli di alfa alfa		23	3.99	0.2	0.69	1.9
-us-169210	produce	germogli di bambu freschi		27	2.6	3	0.3	2.2
-us-169260	produce	okra|gombo		33	1.93	4.25	0.19	3.2
-us-170402	produce	chayote|zucchina spinosa		19	0.82	2.81	0.13	1.7
-us-168566	produce	tomatillo		32	0.96	3.94	1.02	1.9
-ch-375	produce	funghi champignon|fungo champignon|champignon|funghi prataioli|prataioli|funghi champignon affettati		25	3.7	1.1	0.3	1.9
-ch-455	produce	funghi porcini freschi|porcino fresco|porcini freschi		39	5.4	0.5	0.4	6
-ch-376	produce	finferli freschi|gallinacci freschi		24	2.3	0.2	0.5	4.7
-us-169242	produce	funghi shiitake freschi|shiitake freschi		34	2.24	4.29	0.49	2.5
-us-169255	produce	funghi portobello|portobello|funghi portabella		22	2.11	2.57	0.35	1.3
-us-168580	produce	funghi pleurotus|pleurotus|funghi ostrica		33	3.31	3.79	0.41	2.3
-us-169382	produce	funghi enoki freschi		37	2.66	5.11	0.29	2.7
-ch-464	herb	basilico fresco|basilico genovese fresco|basilico in foglie fresco		46	3.1	5.1	0.8	3.1
-ch-374	herb	erba cipollina fresca		30	3	1.9	0.6	2.3
-ch-463	herb	menta fresca		49	3.8	5.3	0.7	3
-ch-373	herb	prezzemolo fresco|prezzemolo riccio fresco|prezzemolo confezionato fresco		58	3.9	7.4	0.5	4.3
-ch-461	herb	salvia fresca		59	1.7	6.9	2.1	2.9
-ch-460	herb	timo fresco		52	1.5	7.3	1.2	3
-us-169997	herb	coriandolo fresco|foglie di coriandolo fresche		23	2.13	0.87	0.52	2.8
-us-172233	herb	aneto fresco		43	3.46	4.92	1.12	2.1
-ch-911	spice	cannella|cannella macinata|cannella in stecche|cannella in polvere|cannella stecche		317	3.9	56	3.2	24.4
-ch-663	spice	paprica|paprika|paprica dolce|paprika dolce|paprika in polvere		358	14.8	34.9	13	20.9
-us-170917	spice	alloro essiccato|alloro secco|foglie di alloro essiccate		313	7.61	48.67	8.36	26.3
-us-170918	spice	cumino dei prati|semi di carvi|carvi		333	19.77	11.9	14.59	38
-us-170919	spice	cardamomo|cardamomo macinato|cardamomo in polvere		311	10.76	40.47	6.7	28
-us-170920	spice	semi di sedano		392	18.07	29.55	25.27	11.8
-us-170921	spice	coriandolo essiccato|coriandolo foglie essiccate		279	21.93	41.7	4.78	10.4
-us-170922	spice	semi di coriandolo|coriandolo in semi		298	12.37	13.09	17.77	41.9
-us-170923	spice	semi di cumino|cumino|cumino macinato|cumino in polvere		375	17.81	33.74	22.27	10.5
-us-170925	spice	semi di aneto		305	15.98	34.07	14.54	21.1
-us-170926	spice	zenzero in polvere|zenzero macinato		335	8.98	57.52	4.24	14.1
-us-170927	spice	macis macinato		475	6.71	30.3	32.38	20.2
-us-170929	spice	senape in polvere|senape macinata		508	26.08	15.89	36.24	12.2
-us-170930	spice	prezzemolo secco|prezzemolo essiccato		292	26.63	23.94	5.48	26.7
-us-170931	spice	pepe nero|pepe nero in grani|pepe nero macinato|pepe nero grani|pepe nero macinato fine		251	10.39	38.65	3.26	25.3
-us-170932	spice	pepe di cayenna|peperoncino di cayenna|peperoncino macinato|peperoncino in polvere		318	12.01	29.43	17.27	27.2
-us-170933	spice	pepe bianco|pepe bianco in grani|pepe bianco macinato		296	10.4	42.41	2.12	26.2
-us-170934	spice	zafferano|zafferano puro|zafferano in polvere|zafferano in stimmi		310	11.43	61.47	5.85	3.9
-us-170935	spice	salvia macinata|salvia secca|salvia essiccata		315	10.63	20.43	12.75	40.3
-us-170937	spice	dragoncello essiccato|dragoncello secco		295	22.77	42.82	7.24	7.4
-us-170938	spice	timo essiccato|timo secco		276	9.11	26.94	7.43	37
-us-171315	spice	pimento macinato|pepe della giamaica macinato		263	6.09	50.52	8.69	21.6
-us-171316	spice	semi di anice|anice in semi		337	17.6	35.42	15.9	14.6
-us-171318	spice	cerfoglio essiccato		237	23.2	37.8	3.9	11.3
-us-171321	spice	chiodi di garofano macinati|chiodi di garofano		274	5.97	31.63	13	33.9
-us-171322	spice	aneto essiccato|aneto secco		253	19.96	42.22	4.36	13.6
-us-171324	spice	semi di fieno greco		323	23	33.75	6.41	24.6
-us-171325	spice	aglio in polvere|aglio granulare|aglio in granuli		331	16.55	63.73	0.73	9
-us-171326	spice	noce moscata|noce moscata macinata|noce moscata in polvere		525	5.84	28.49	36.31	20.8
-us-171327	spice	cipolla in polvere		341	10.41	63.92	1.04	15.2
-us-172231	spice	curcuma macinata|curcuma in polvere		312	9.68	44.44	3.25	22.7
-us-172239	spice	menta essiccata|menta secca		285	19.93	22.24	6.03	29.8
-us-171317	spice	basilico essiccato|basilico secco		233	22.98	10.05	4.07	37.7
-us-171328	spice	origano essiccato|origano secco		265	9	26.42	4.28	42.5
-us-170928	spice	maggiorana secca|maggiorana essiccata		271	12.66	20.26	7.04	40.3
-ch-273	nut	mandorle|mandorla|mandorle sgusciate|mandorle naturali|mandorle al naturale|mandorle sgusciate al naturale|mandorle con pelle|mandorle sgusciate siciliane		624	25.6	7.8	52.1	10.6
-us-170568	nut	mandorle pelate|mandorle senza pelle		590	21.4	8.77	52.52	9.9
-ch-275	nut	anacardi|anacardi al naturale|anacardi sgusciati		619	21.5	23.2	48.1	3.6
-ch-282	nut	arachidi|arachidi sgusciate|arachidi crude		623	26.1	14.8	49.1	8.6
-ch-270	nut	nocciole|nocciole sgusciate|nocciole crude|nocciole piemonte igp sgusciate		661	16.4	10.1	59.5	9.7
-us-170582	nut	nocciole pelate		629	13.7	6	61.15	11
-ch-271	nut	noci|noci sgusciate|gherigli di noce|gherigli di noci|noci in gherigli		709	15.7	6.9	67.3	6.7
-ch-279	nut	noci del brasile|noci brasiliane|noci brasiliane sgusciate|noci del brasile sgusciate		698	17	4.2	66.5	7.5
-ch-283	nut	pinoli|pinoli sgusciati|pinoli sgusciati italiani		688	16.5	13	61.9	6.3
-ch-274	nut	pistacchi|pistacchi sgusciati|pistacchi al naturale|pistacchi crudi		621	25.5	12.3	50.3	8.8
-us-170178	nut	noci di macadamia|macadamia|noci macadamia		718	7.91	5.22	75.77	8.6
-us-170182	nut	noci pecan|noci di pecan|noci pecan sgusciate		691	9.17	4.26	71.97	9.6
-ch-13457	seed	semi di chia|semi chia		482	21.4	1.8	34.1	40.9
-ch-281	seed	semi di girasole|semi di girasole decorticati|semi di girasole sgusciati		621	25.1	3.6	54.5	8
-ch-277	seed	semi di lino|semi di lino dorati|semi di lino scuri		533	21.3	3.6	42.2	26.9
-ch-408	seed	semi di sesamo decorticati|sesamo decorticato		660	26.8	4.6	57.4	8.8
-ch-280	seed	semi di sesamo|sesamo|sesamo integrale|semi di sesamo integrali		619	23.1	4	53.8	13.3
-ch-276	seed	semi di zucca|semi di zucca decorticati|semi di zucca sgusciati		615	35.6	4.7	49.1	6
-us-170148	seed	semi di canapa decorticati|semi di canapa sgusciati		553	31.56	4.67	48.75	4
-us-171330	seed	semi di papavero		525	17.99	8.63	41.56	19.5
-ch-469	dried	albicocche secche|albicocche essiccate|albicocche disidratate		239	2.9	59.1	0.5	8.3
-ch-741	dried	banane secche|banana secca|banane disidratate		273	3	60.2	1	5.5
-ch-384	dried	datteri secchi|datteri essiccati|datteri disidratati		287	2.4	64.7	0.4	7.5
-us-168191	dried	datteri medjool|datteri medjoul|datteri medjol		277	1.81	68.27	0.15	6.7
-us-171726	dried	datteri deglet nour|datteri deglet noor		282	2.45	67.03	0.39	8
-ch-387	dried	fichi secchi|fichi essiccati		267	3.1	55.9	1.2	10
-ch-13884	dried	mango secco|mango essiccato|mango disidratato		293	2.9	61.1	2.2	8.4
-ch-435	dried	mele secche sbucciate|mele essiccate senza buccia		264	1.4	55.4	1.6	11.2
-ch-14101	dried	mirtilli liofilizzati		338	6.1	56.4	4.4	24.4
-ch-742	dried	cocco essiccato|cocco rapè|cocco grattugiato essiccato|cocco disidratato|cocco secco		653	7.6	5.3	61.3	24.7
-ch-433	dried	pere secche|pere essiccate|pere disidratate		288	2.3	59.7	1.4	13.5
-ch-475	dried	prugne secche|prugne essiccate|prugne disidratate|prugne secche denocciolate|prugne secche senza nocciolo		227	1.6	55.4	0.4	5.1
-ch-477	dried	uvetta|uvetta secca|uva sultanina|uvetta sultanina|uva passa|uva secca		321	3	73.2	0.9	4.2
-ch-13463	dried	pomodori secchi|pomodori essiccati|pomodori disidratati		282	14.1	43.5	3	12.3
-ch-473	dried	fagiolini secchi		318	20.2	42.1	2	25.3
-ch-13466	dried	alga nori secca|alghe nori essiccate		255	31.5	10.5	1.6	36.3
-ch-13397	grain	amaranto|amaranto in chicchi|amaranto in grani		376	15.8	56.8	7	11
-ch-734	grain	frumento in chicchi|grano tenero in chicchi		327	11.4	59.6	1.8	13.3
-ch-421	grain	grano saraceno decorticato|grano saraceno in chicchi		341	13.1	62.4	3.1	5.8
-ch-422	grain	miglio|miglio decorticato|miglio in chicchi		360	10.6	68.8	3.9	3.8
-ch-429	grain	orzo perlato|orzo perlato secco		337	9.1	64	2	13.4
-ch-13394	grain	quinoa|quinoa bianca|quinoa in chicchi|semi di quinoa		362	13.3	58.2	6.6	8.3
-ch-428	grain	riso integrale|riso basmati integrale|riso integrale secco		350	7.4	71.4	2.8	5
-ch-427	grain	riso|riso bianco|riso basmati|riso jasmine|riso carnaroli|riso arborio|riso originario|riso vialone nano|riso roma|riso ribe|riso thai|riso bianco a grana lunga		352	7.4	78	0.9	1
-ch-419	grain	riso parboiled|riso ribe parboiled		356	7.5	78.6	1	1.3
-us-169726	grain	riso selvatico|riso selvaggio		357	14.73	68.7	1.08	6.2
-us-169705	grain	avena in chicchi|avena decorticata		389	16.89	55.67	6.9	10.6
-us-168884	grain	segale in chicchi		338	10.34	60.76	1.63	15.1
-us-169716	grain	sorgo in chicchi|sorgo		329	10.62	65.39	3.46	6.7
-us-169743	grain	grano khorasan|grano khorasan in chicchi		337	14.54	59.48	2.13	11.1
-us-169745	grain	farro|farro in chicchi|farro integrale|farro spelta		338	14.57	59.49	2.43	10.7
-us-169747	grain	teff|teff in chicchi		367	13.3	65.13	2.38	8
-us-170688	grain	bulgur|bulgur di grano duro|bulgur secco		342	12.29	63.37	1.33	12.5
-us-169699	grain	couscous|cous cous|cuscus|cous cous di semola di grano duro|couscous di semola di grano duro		376	12.76	72.43	0.64	5
-ch-198	grain	fiocchi di avena|fiocchi d avena|fiocchi di avena integrali|fiocchi d avena integrali|fiocchi di avena piccoli|fiocchi di avena grandi|avena in fiocchi		381	13.5	59.5	7.5	10.5
-ch-939	grain	fiocchi di frumento integrali|fiocchi integrali di frumento		335	13.5	59.6	1.8	13.3
-ch-938	grain	fiocchi di miglio integrali		360	10.6	68.8	3.9	3.9
-ch-739	grain	fiocchi di orzo|fiocchi d orzo		333	8.5	66.1	1.5	10.3
-ch-769	grain	crusca di avena|crusca d avena		371	18.5	50.8	7	15.4
-ch-431	grain	crusca di frumento|crusca di grano		271	15.2	17.7	5.5	45.1
-ch-430	grain	germe di grano|germe di frumento		375	29.2	35.1	9.5	16.3
-ch-897	flour	amido di frumento|amido di grano		348	0.4	85.8	0.1	1.2
-us-169698	flour	amido di mais|maizena|fecola di mais		381	0.26	90.37	0.05	0.9
-ch-497	flour	fecola di patate|amido di patate		336	0.6	83.1	0.1	0.1
-ch-423	flour	semola di grano duro|semola rimacinata di grano duro|semolino di grano duro		347	13.3	66.8	1.6	6.3
-ch-425	flour	semolino di mais|farina di mais per polenta|farina di mais bramata		350	8.8	73.8	1.1	5
-ch-420	flour	farina di grano saraceno		343	12	65.4	2.8	4.7
-ch-206	flour	farina integrale di frumento|farina integrale di grano tenero|farina di grano tenero integrale		338	13.5	61	2	11
-ch-749	flour	farina di segale integrale|farina integrale di segale		321	10.8	56.6	1.5	19
-ch-995	flour	farina di soia integrale		470	40.8	17.3	22.4	18
-ch-996	flour	farina di soia sgrassata		296	51.5	7.5	1.2	24.5
-ch-1042	flour	farina di spelta integrale|farina di farro integrale|farina integrale di farro		345	15	58	2.5	15.3
-us-169761	flour	farina di frumento bianca|farina di grano tenero tipo 0|farina di grano tenero tipo 00|farina di grano tenero 00|farina 00|farina tipo 00		364	10.33	73.61	0.98	2.7
-us-169714	flour	farina di riso|farina di riso bianco		366	5.95	77.73	1.42	2.4
-us-168898	flour	farina di riso integrale		363	7.23	71.88	2.78	4.6
-us-169739	flour	farina di orzo|farina d orzo		345	10.5	64.42	1.6	10.1
-us-169741	flour	farina di avena|farina d avena		404	14.66	59.2	9.12	6.5
-us-168943	flour	farina di sorgo integrale		359	8.43	70.04	3.34	6.6
-us-170290	flour	farina di mais integrale|farina integrale di mais		361	6.93	69.55	3.86	7.3
-us-172023	flour	farina di miglio		382	10.75	71.62	4.25	3.5
-us-174288	flour	farina di ceci		387	22.39	47.02	6.69	10.8
-ch-439	pulse	ceci secchi|ceci essiccati		338	18.6	44.3	4.9	21
-ch-442	pulse	soia secca|fagioli di soia secchi		396	38.2	8.7	18.3	22
-ch-13387	pulse	fagioli secchi|fagioli borlotti secchi|borlotti secchi|fagioli cannellini secchi|cannellini secchi		305	20.9	40.7	1.5	22.6
-ch-13385	pulse	lenticchie decorticate secche|lenticchie rosse decorticate|lenticchie decorticate|lenticchie rosse decorticate secche		325	27	41.8	1.5	18.2
-ch-370	pulse	lenticchie secche|lenticchie verdi secche|lenticchie nere secche		313	24.4	38.8	1.5	23.2
-ch-13389	pulse	piselli secchi decorticati|piselli spezzati|piselli secchi spezzati		331	21.3	51.9	1.7	11.6
-us-173727	pulse	fagioli azuki secchi|azuki secchi|fagioli adzuki secchi		329	19.87	50.2	0.53	12.7
-us-173734	pulse	fagioli neri secchi		341	21.6	46.86	1.42	15.5
-us-173744	pulse	fagioli rossi secchi|fagioli kidney secchi		337	22.53	46.09	1.06	15.2
-us-173749	pulse	fagioli bianchi secchi		336	21.11	37.35	1.18	24.9
-us-173758	pulse	fagioli dall occhio secchi		336	23.52	49.43	1.26	10.6
-us-174256	pulse	fagioli mung secchi|fagioli mungo secchi		347	23.86	46.32	1.15	16.3
-us-175205	pulse	fave secche		341	26.12	33.29	1.53	25
-ch-596	oil	olio di arachidi|olio di semi di arachide|olio di arachide|olio di semi di arachidi	0.92	900	0	0	100	0
-ch-14091	oil	olio di canapa|olio di semi di canapa	0.92	900	0	0	100	0
-ch-589	oil	olio di cartamo|olio di semi di cartamo	0.92	900	0	0	100	0
-ch-600	oil	olio di colza|olio di semi di colza	0.92	900	0	0	100	0
-ch-593	oil	olio di germe di grano|olio di germi di grano	0.92	900	0	0	100	0
-ch-14108	oil	olio di nocciole|olio di nocciola	0.92	900	0	0	100	0
-ch-13402	oil	olio di noci|olio di noce	0.92	900	0	0	100	0
-ch-598	oil	olio di semi di girasole|olio di girasole	0.92	900	0	0	100	0
-ch-13405	oil	olio di semi di lino|olio di lino|olio di semi di lino spremuto a freddo	0.92	900	0	0	100	0
-ch-412	oil	olio di mais|olio di semi di mais	0.92	900	0	0	100	0
-ch-13404	oil	olio di semi di zucca	0.92	900	0	0	100	0
-ch-14107	oil	olio di sesamo|olio di semi di sesamo	0.92	900	0	0	100	0
-ch-603	oil	olio di soia|olio di semi di soia	0.92	900	0	0	100	0
-ch-592	oil	olio di vinaccioli|olio di semi di uva	0.92	900	0	0	100	0
-ch-601	fat	olio di cocco|olio di cocco vergine|grasso di cocco|olio di cocco extravergine		894	0.8	0	99	0
-ch-583	fat	burro di cacao		900	0	0	100	0
-ch-14219	frozen	piselli surgelati|piselli finissimi surgelati|piselli congelati|pisellini surgelati		81	5.3	10.8	0.7	5.3
-ch-14160	frozen	edamame surgelato sgusciato|edamame sgusciato surgelato|edamame sgusciati surgelati		143	11.5	5.1	7.4	5.5
-us-168387	frozen	carciofi surgelati|cuori di carciofo surgelati		38	2.63	3.85	0.43	3.9
-us-168398	frozen	mais dolce surgelato|mais in chicchi surgelato		88	3.02	18.61	0.78	2.1
-us-168469	frozen	zucchine surgelate|zucchine a rondelle surgelate		17	1.16	2.28	0.13	1.3
-us-169208	frozen	asparagi surgelati		24	3.23	2.2	0.23	1.9
-us-169239	frozen	cavolo riccio surgelato|kale surgelato		28	2.66	2.88	0.46	2
-us-169287	frozen	spinaci surgelati|spinaci in foglia surgelati|spinaci surgelati in foglia|spinaci congelati|spinaci a cubetti surgelati		29	3.63	1.31	0.57	2.9
-us-169962	frozen	fagiolini surgelati|fagiolini fini surgelati|fagiolini extra fini surgelati		33	1.79	4.94	0.21	2.6
-us-169970	frozen	broccoli surgelati|cimette di broccoli surgelate		29	3.06	2.35	0.34	3
-us-169972	frozen	cavolini di bruxelles surgelati|cavoletti di bruxelles surgelati		41	3.78	4.06	0.41	3.8
-us-169983	frozen	carote surgelate|carote a rondelle surgelate		36	0.78	4.6	0.46	3.3
-us-170398	frozen	cavolfiore surgelato|cimette di cavolfiore surgelate		24	2.01	2.38	0.27	2.3
-us-168173	frozen	fragole surgelate		35	0.43	7.03	0.11	2.1
-us-173950	frozen	mirtilli surgelati		51	0.42	9.47	0.64	2.7
-us-171710	frozen	more surgelate		64	1.18	10.67	0.43	5
-us-170158	roasted	mandorle tostate senza sale		598	20.96	10.11	52.54	10.9
-us-170185	roasted	pistacchi tostati senza sale		572	21.05	17.98	45.82	10.3
-us-170571	roasted	anacardi tostati senza sale		574	15.31	29.69	46.35	3
-us-170583	roasted	nocciole tostate senza sale		646	15.03	8.2	62.4	9.4
-us-173806	roasted	arachidi tostate senza sale		587	24.35	12.86	49.66	8.4
+source	form	aliases	identity	label	url	trace	density_note	density	kcal	protein	carbs	fat	fiber
+ch-378	fruit	mela|mele|mela annurca|melannurca campana igp|mela val di non dop|mele val di non dop|mele val di non d o p|mela alto adige igp|mele alto adige igp|mele scilate envy|mele annurche|mele verdi|mela verde|mele rosse|mela rossa|mele gialle|mela gialla|mela renetta|mele renette|mela ambrosia|mela cosmic crisp|mela cripps pink|mela fuji|mela gala|mela royal gala|mela golden|mela golden delicious|mela granny smith|mela kanzi|mela pink lady|mela red delicious|mela shinano gold|mela stark|mela stark delicious|mele ambrosia|mele cosmic crisp|mele cripps pink|mele fuji|mele gala|mele royal gala|mele golden|mele golden delicious|mele granny smith|mele kanzi|mele pink lady|mele red delicious|mele shinano gold|mele stark|mele stark delicious							52	0.3	11.6	0.3	1.4
+ch-382	fruit	pera|pere|pera abate|pera abate fetel|pera conference|pera decana|pera decane|pera kaiser|pera coscia|pera santa maria|pera william|pera william rossa|pera william rosse|pera william verde|pera william verdi|pera williams|pera williams rossa|pera williams rosse|pera williams verde|pera williams verdi|pera william s|pera william s rossa|pera william s rosse|pera william s verde|pera william s verdi|pere abate|pere abate fetel|pere conference|pere decana|pere decane|pere kaiser|pere coscia|pere santa maria|pere william|pere william rossa|pere william rosse|pere william verde|pere william verdi|pere williams|pere williams rossa|pere williams rosse|pere williams verde|pere williams verdi|pere william s|pere william s rossa|pere william s rosse|pere william s verde|pere william s verdi							54	0.5	10.9	0.3	2.9
+ch-393	fruit	cachi|caco|kaki|kako|loti|cachi mela|caco mela|kaki mela|cachi vaniglia|cachi tipo|kaki tipo|cachi persimon|cachi loto|kaki persimon|caco vaniglia							77	0.9	16	0.3	3.4
+ch-476	fruit	mela cotogna|mele cotogne|cotogna|cotogne							47	0.4	7.3	0.5	5.9
+us-168177	fruit	nashi|pera nashi|pere nashi|pera asiatica|pere asiatiche							42	0.5	7.05	0.23	3.6
+ch-381	fruit:pulp	banana|banane|banana senza buccia|banane senza buccia|banane cavendish							90	1.1	19.7	0.2	2.7
+ch-405	fruit:pulp	arancia|arance|arancia rossa|arance rosse|arance bionde|arance navel|arance vaniglia|arance washington navel|arance tarocco|arance moro|arance sanguinello|arance rosse di sicilia igp|arance di ribera dop|arance rosse di sicilia|arance washington navel d o p|arance navelina|arance tarocco igp							45	0.8	8	0.2	2.7
+ch-397	fruit:pulp	mandarini|mandarino|mandaranci satsuma|mandarini satsuma|mandarino tardivo di ciaculli							45	0.8	9.2	0.2	1.7
+us-168195	fruit:pulp	clementine|clementina|clementine di calabria igp|clementine senza semi|clementine clemenruby|clementine con foglia							47	0.85	10.32	0.15	1.7
+ch-388	fruit:pulp	pompelmo|pompelmi|pompelmo rosa|pompelmi rosa|pompelmo giallo|pompelmo rosso|pompelmi rossi							39	0.9	8	0.2	0.9
+us-167754	fruit:pulp	pomelo|pomeli|pomelo rosa|pomelo giallo							38	0.76	8.62	0.04	1
+us-168154	fruit	kumquat|mandarini cinesi|mandarino cinese							71	1.88	9.4	0.86	6.5
+ch-395	fruit:pulp	kiwi|kiwi verde|kiwi verdi|kiwi hayward							58	0.9	11	0.6	2.4
+ch-401	fruit	pesca|pesche|pesca gialla|pesche gialle|pesche bianche|pesca bianca|pesche tabacchiere|pesca tabacchiera							43	0.8	8.9	0.1	1.9
+ch-404	fruit	nettarine|nettarina|pesca noce|pesche noci|pesche nettarine|nettarine gialle|nettarine bianche							55	1	11.3	0.3	1.3
+ch-379	fruit	albicocche|albicocca							44	0.8	9	0.1	1.7
+ch-474	fruit	prugne|prugna|prugne nere|prugne rosse							48	0.6	10.2	0.2	1.6
+ch-479	fruit	susine|susina|susine nere|susine rosse							43	0.6	8.8	0.1	2.3
+ch-403	fruit	mirabelle|susine mirabelle|susine gialle							76	0.6	18	0.2	2.2
+ch-394	fruit	ciliegie|ciliegia|duroni|ciliegie di vignola igp							62	0.8	13	0.4	1.6
+us-173954	fruit	amarene|amarena|visciole|visciola							50	1	10.58	0.3	1.6
+ch-386	fruit	fichi freschi|fico|fichi|fichi neri|fichi verdi							71	1.2	13.5	0.5	4.1
+us-167750	fruit:pulp	fichi d india|fico d india							41	0.73	5.97	0.51	3.6
+us-174683	fruit	uva|uva rossa|uva nera|uva senza semi|uva italia|uva da tavola|uva nera senza semi|uva rossa senza semi|uva vittoria							69	0.72	17.2	0.16	0.9
+ch-478	fruit	uva bianca|uva bianca senza semi|uva bianca da tavola							69	0.7	15.2	0.3	1.5
+ch-385	fruit	fragole|fragola|fragoline di bosco|fragoloni							38	0.6	6	0.4	3.8
+ch-389	fruit	mirtilli|mirtillo|mirtilli neri|mirtilli blu|mirtilli giganti|mirtilli jumbo							51	0.9	10.6	0.2	1.5
+ch-987	fruit	cranberry|mirtilli rossi americani|mirtillo rosso americano							36	0.3	6.2	0.5	2.9
+ch-390	fruit	lamponi freschi|lampone|lamponi							44	1.2	5.8	0.8	4.3
+ch-383	fruit	more|mora|more di rovo							47	1.1	6.5	0.7	5.2
+us-169913	fruit	gelsi|more di gelso							43	1.44	8.1	0.39	1.7
+ch-391	fruit	ribes rosso|ribes							50	1.6	7.1	0.7	4.6
+ch-392	fruit	ribes nero|cassis							71	1.3	9.7	0.9	5.8
+ch-400	fruit	uva spina							39	0.8	7.1	0.2	3
+ch-399	fruit:pulp	melone|meloni|melone retato|meloni retati|melone mantovano igp							62	1.1	14.8	0.1	1.3
+us-169092	fruit:pulp	melone cantalupo|meloni cantalupo|melone cantaloupe							34	0.84	7.26	0.19	0.9
+us-169911	fruit:pulp	melone giallo|melone honeydew							36	0.54	8.29	0.14	0.8
+ch-402	fruit:pulp	anguria|angurie|cocomero|cocomeri|anguria senza semi|anguria mini|mini anguria							39	0.7	8.3	0.2	0.5
+ch-377	fruit:pulp	ananas fresco|ananas|ananas a fette|ananas a pezzi|ananas gold|ananas gold selection|ananas tronchetto							52	0.5	11.7	0.1	1.2
+ch-396	fruit:pulp	mango|manghi|mango maturo|mango kent							68	0.6	14.3	0.6	1.6
+ch-13440	fruit:pulp	papaia|papaya							44	0.5	9.5	0.1	1.8
+ch-13882	fruit:pulp	melagrana|melagrane|melograno|melograni|chicchi di melograno|melagrana in chicchi							81	1.4	14.3	1.2	2.3
+ch-986	fruit:pulp	frutto della passione|frutti della passione|passion fruit|maracuja							102	2.1	10.9	3	6.8
+us-169086	fruit:pulp	litchi|lychee|litchis							66	0.83	15.23	0.44	1.3
+us-169908	fruit	nespole|nespola|nespole del giappone							47	0.43	10.44	0.2	1.7
+us-171715	fruit	carambola|carambole							31	1.04	3.93	0.33	2.8
+us-173044	fruit	guava|guaiava							68	2.55	8.92	0.95	5.4
+us-168176	fruit	feijoa							61	0.71	8.81	0.42	6.4
+us-169089	fruit	longan							60	1.31	14.04	0.1	1.1
+us-173953	fruit	cherimoya|cirimoia							75	1.57	14.71	0.68	3
+us-171686	fruit	acerola							32	0.4	6.59	0.3	1.1
+us-168155	produce	lime|limetta|limette|lime buccia edibile							30	0.7	7.74	0.2	2.8
+ch-380	produce:pulp	avocado|avocadi|avocado hass|avocado maturo|avocado a maturazione lenta							158	1.6	1.2	15.1	5.5
+ch-284	produce:pulp	noce di cocco|noci di cocco|cocco fresco|polpa di cocco fresca							384	4.6	4.8	36.5	9
+ch-272	produce	castagne crude|castagne|castagna|marroni							190	2.9	36.5	1.9	7.5
+ch-13951	produce	scorza di limone|scorza di limone fresca							52	1.5	5.4	0.3	10.6
+ch-362	produce	rabarbaro|coste di rabarbaro							22	0.8	1.5	0.2	2.5
+us-169130	produce	platano giallo|platani gialli							122	1.3	30.19	0.35	1.7
+us-168215	produce	platano verde|platani verdi							152	1.25	34.46	0.07	2.2
+us-174687	produce	jackfruit fresco|giaca fresca							95	1.72	21.75	0.64	1.5
+ch-368	produce	cipolla|cipolle|cipolle bianche|cipolla bianca|cipolle dorate|cipolla dorata|cipolla gialla|cipolle gialle|cipolla rossa|cipolle rosse|cipolla di tropea|cipolle di tropea|cipolla rossa di tropea|cipolle rosse di tropea|cipolla rossa di tropea calabria igp|cipolle rosse di tropea calabria igp|cipolline|cipolle borettane|cipolline borettane|cipolle novelle|cipolline borretane piacentine|cipolline borretane|cipolla rossa di tropea calabria i g p							39	1.1	6.3	0.6	1.9
+us-170005	produce	cipollotto|cipollotti|cipollotti bianchi|cipollotti rossi|cipolla verde|cipolle verdi							32	1.83	4.74	0.19	2.6
+us-170499	produce	scalogno|scalogni							72	2.5	13.6	0.1	3.2
+ch-356	produce	aglio|aglio bianco|aglio rosso|aglio rosa|aglio in spicchi|spicchi di aglio|aglio sbucciato|aglio bianco polesano dop							107	6.4	16.3	0.5	5.8
+ch-358	produce	porri|porro|cuori di porro							32	2	4	0.2	3.2
+ch-348	produce	pomodori|pomodoro|pomodorini|pomodorino|pomodori da insalata|pomodori insalatari|pomodoro ramato|pomodori ramati|pomodoro a grappolo|pomodori a grappolo|pomodoro grappolo|pomodori grappolo|pomodori tondi|pomodori cuore di bue|pomodoro cuore di bue|pomodori san marzano|pomodoro san marzano|pomodori piccadilly|pomodoro piccadilly|pomodoro ciliegino|pomodori ciliegini|pomodorini ciliegini|pomodorini ciliegino|pomodori datterini|pomodoro datterino|pomodorini datterini|pomodorini datterino|pomodoro datterino rosso|datterini|datterini rossi|ciliegini|pomodori cherry|pomodoro camone|pomodoro costoluto|pomodoro di pachino ciliegino igp|pomodoro di pachino datterino igp|pomodoro di pachino igp|pomodoro pachino piccadilly igp|pomodoro oblungo rosso|pomodoro tondo|pomodorini datterino rosso							21	0.9	3.3	0.3	1.2
+us-170096	produce	pomodori gialli|pomodorini gialli|datterini gialli|pomodoro datterino giallo|pomodoro ciliegino giallo							15	0.98	2.28	0.26	0.7
+us-170456	produce	pomodori verdi|pomodoro verde|pomodoro oblungo verde							23	1.2	4	0.2	1.1
+ch-355	produce	carote|carota|carote julienne|carote a julienne|carote grattugiate|carote a rondelle|carote arancioni|carote lavate|carote viola							42	0.6	7.6	0.4	2.7
+us-168568	produce	carotine|carote baby|carotine baby|carote mini							35	0.64	5.34	0.13	2.9
+ch-367	produce	zucchine|zucchina|zucchino|zucchini|zucchine verdi|zucchine scure|zucchine chiare|zucchine lunghe|zucchine romanesche|zucchine tonde|zucchine trombetta							17	1.2	1.8	0.3	1.1
+ch-349	produce	melanzane|melanzana|melanzane viola|melanzane lunghe|melanzane tonde|melanzane nere|melanzane striate							21	1.1	2.4	0.1	2.7
+ch-360	produce	peperoni rossi|peperone rosso							32	0.9	5.9	0.1	1.7
+ch-359	produce	peperoni verdi|peperone verde							22	0.9	3	0.3	1.8
+us-169383	produce	peperoni gialli|peperone giallo							27	1	5.42	0.21	0.9
+us-170106	produce	peperoncino rosso fresco|peperoncini rossi freschi|peperoncino piccante fresco|peperoncini piccanti freschi							40	1.87	7.31	0.44	1.5
+us-170497	produce	peperoncino verde fresco|peperoncini verdi freschi							40	2	7.96	0.2	1.5
+us-168576	produce	jalapeno fresco|peperoncini jalapeno freschi							29	0.91	3.7	0.37	2.8
+ch-351	produce	broccoli|broccolo|broccoletti|broccolo verde|broccoli verdi|broccolo siciliano|rosette di broccoletti							39	3.6	3.2	0.6	3.2
+ch-350	produce	cavolfiore|cavolfiori|cavolfiore bianco|cavolfiore a rosette|cimette di cavolfiore|cavolfiori bianchi|rosette di cavolfiore							26	1.8	2.1	0.7	2
+us-169389	produce	cavolfiore verde|cavolfiori verdi|broccolo romanesco|cavolo romanesco|cavoli verdi romaneschi							31	2.95	2.89	0.3	3.2
+ch-454	produce	verza|verze|cavolo verza|cavoli verza							27	2	3	0.1	3.1
+ch-453	produce	cavolo cappuccio|cavolo bianco|cavolo cappuccio bianco|cappuccio bianco							36	1.4	4.6	0.6	3.5
+ch-364	produce	cavolo cappuccio rosso|cavolo rosso|cappuccio rosso|cavolo viola							29	1.1	4.3	0.2	2.6
+ch-437	produce	cavolo cinese|cavolo di pechino							14	1.4	1.2	0.2	1.1
+us-170390	produce	pak choi|bok choy|pak choy|cavolo pak choi|bietola pak choi							13	1.5	1.18	0.2	1
+ch-13400	produce	cavolo riccio|kale|cavolo piuma							44	4.3	2.5	0.9	4.2
+us-168421	produce	cavolo nero|cavolo nero toscano							35	2.92	0.32	1.49	4.1
+ch-449	produce	cavolo rapa|cavoli rapa							27	1.9	3.7	0.2	1.4
+ch-363	produce	cavolini di bruxelles|cavoletti di bruxelles|cavolino di bruxelles|cavolini bruxelles							41	4	3.3	0.4	4
+us-170381	produce	cime di rapa|friarielli|broccoli di rapa|cuore di cima rapa							22	3.17	0.15	0.49	2.7
+us-170061	produce	foglie di rapa							32	1.5	3.93	0.3	3.2
+ch-365	produce	spinaci|spinacio|spinacini|spinacino|spinaci in foglia|spinaci baby|spinacino novello							25	2.6	1.3	0.6	1.9
+ch-450	produce	bieta|bietole|bietola|biete|bieta da coste|coste|bietole da costa|erbette|bietoline|bietole da taglio							16	1	1.6	0.2	1.8
+ch-480	produce	zucca|zucche|zucca delica|zucca mantovana|zucca a pezzi|zucca a cubetti|zucca pulita|zucca violina|zucca gialla							28	1.1	4.6	0.1	2.2
+us-169295	produce	zucca butternut|butternut							45	1	9.69	0.1	2
+ch-353	produce	fagiolini|fagiolino|fagiolini verdi|fagiolini fini|cornetti verdi|fagiolini extra fini|fagiolini verdi spuntati							32	1.9	4.1	0.2	3
+us-169320	produce	fagiolini gialli							31	1.82	3.73	0.12	3.4
+ch-438	produce	taccole|taccola|piselli mangiatutto							48	3.8	6.4	0.3	2.3
+ch-443	produce	asparagi|asparago|asparagi freschi							26	2.2	2.8	0.3	1.8
+ch-14161	produce	asparagi bianchi|asparago bianco							26	2.4	2.5	0.3	1.8
+ch-14162	produce	asparagi verdi|asparago verde|asparagina							26	1.9	3.1	0.3	1.8
+ch-354	produce	cetrioli|cetriolo|cetrioli lunghi|cetrioli olandesi|cetriolo olandese							12	0.7	1.8	0	0.8
+us-168564	produce	radicchio|radicchio rosso|radicchio rosso di treviso|radicchio rosso di chioggia|radicchio di treviso|radicchio lungo|radicchio tondo|radicchio rosso lungo|radicchio rosso lungo tardivo|radicchio rosso tondo|radicchio rosso di treviso igp							23	1.43	3.58	0.25	0.9
+us-169992	produce	cicoria|cicorie|catalogna|cicoria catalogna|puntarelle							23	1.7	0.7	0.3	4
+ch-467	produce	scarola|indivia riccia|indivia|indivia scarola|insalata riccia|cuore di scarola							16	1.8	1.2	0.2	1.2
+ch-447	produce	indivia belga|insalata belga|cicoria belga|cicoria witloof							20	1.1	2.8	0.2	1.2
+ch-441	produce	lattuga romana|insalata romana							17	1.2	1.2	0.3	2.1
+ch-448	produce	lattuga cappuccio|cappuccina|lattuga cappuccina							16	1.3	1.1	0.4	1.3
+ch-459	produce	lattuga iceberg|insalata iceberg|iceberg							15	0.8	2.1	0.2	1
+us-169249	produce	lattuga|lattughino|insalata gentile|lattuga gentile|lattuga a foglia verde|cuori di lattuga|insalata lattughino							15	1.36	1.57	0.15	1.3
+us-168431	produce	lattuga rossa|lollo rossa							13	1.33	1.36	0.22	0.9
+ch-372	produce	valeriana|valerianella|songino|soncino|formentino							18	2	0.8	0.2	2.3
+ch-468	produce	rucola|rucola selvatica|ruchetta|insalata rucola							22	3.6	0.1	0.4	1.7
+ch-371	produce	crescione							19	1.7	1.9	0.2	1.2
+us-170068	produce	crescione d acqua							11	2.3	0.79	0.1	0.5
+ch-366	produce	sedano|sedano verde|sedano bianco|sedano a coste|coste di sedano|cuore di sedano							18	0.6	2.4	0.2	2.2
+ch-357	produce	sedano rapa|sedani rapa							32	1.4	4	0.3	3.8
+ch-456	produce	ravanelli|ravanello|rapanelli|rapanello							14	0.9	1.5	0.1	1.4
+us-168451	produce	daikon|ravanello bianco							18	0.6	2.5	0.1	1.6
+ch-451	produce	barbabietole crude|barbabietola|barbabietole|barbabietola rossa|barbabietole rosse|rapa rossa|rape rosse							48	1.7	8.4	0.3	2.3
+us-169205	produce	carciofi freschi|carciofo|carciofi|carciofi romaneschi|carciofi spinosi|carciofi violetti|cuori di carciofo freschi							47	3.27	5.11	0.15	5.4
+us-169981	produce	cardi|cardo							17	0.7	2.47	0.1	1.6
+us-170465	produce	rape|rapa|rape bianche|rapa bianca							28	0.9	4.63	0.1	1.8
+us-168454	produce	rutabaga|navone							37	1.08	6.32	0.16	2.3
+ch-361	produce	rafano|cren fresco							24	1	3.9	0.1	1.5
+ch-452	produce	scorzonera							54	1.4	2.1	0.3	18.5
+ch-13439	produce	pastinaca|pastinache							62	1.3	12.1	0.4	2.1
+ch-13441	produce	topinambur							54	2.4	4	0.4	12.1
+us-169974	produce	bardana radice|radice di bardana							72	1.53	14.04	0.15	3.3
+ch-813	produce	patate|patata|patate novelle|patate gialle|patate bianche|patate a pasta gialla|patate a pasta bianca|patate rosse|patate da forno|patate da lessare|patate per tutti gli usi|patate di bologna dop							76	2	15.6	0.1	2.1
+ch-13406	produce	patate dolci|patata dolce|batata|batate|patate americane|patata americana							81	1.6	17.1	0.1	3
+ch-13918	produce	manioca|cassava|yuca							157	1.4	36.3	0.3	1.8
+us-169308	produce	taro							112	1.5	22.36	0.2	4.1
+us-170071	produce	igname|yam							118	1.53	23.78	0.17	4.1
+ch-14239	produce	zenzero fresco|zenzero|radice di zenzero|zenzero radice							33	1.1	3.4	1.1	2.7
+ch-432	produce	mais dolce fresco|pannocchie|pannocchia di mais|pannocchie di mais							85	3.2	12.6	1.8	3
+ch-369	produce	piselli freschi|pisello fresco|piselli freschi sgranati							90	6.9	11.3	0.7	5.3
+us-170377	produce	fave fresche|fava fresca|fave fresche sgusciate							72	5.6	7.5	0.6	4.2
+ch-466	produce	germogli di soia							55	5.5	4.7	1	2.4
+us-168384	produce	germogli di erba medica|germogli di alfa alfa							23	3.99	0.2	0.69	1.9
+us-169210	produce	germogli di bambu freschi							27	2.6	3	0.3	2.2
+us-169260	produce	okra|gombo							33	1.93	4.25	0.19	3.2
+us-170402	produce	chayote|zucchina spinosa							19	0.82	2.81	0.13	1.7
+us-168566	produce	tomatillo							32	0.96	3.94	1.02	1.9
+ch-375	produce	funghi champignon|fungo champignon|champignon|funghi prataioli|prataioli|funghi champignon affettati							25	3.7	1.1	0.3	1.9
+ch-455	produce	funghi porcini freschi|porcino fresco|porcini freschi							39	5.4	0.5	0.4	6
+ch-376	produce	finferli freschi|gallinacci freschi							24	2.3	0.2	0.5	4.7
+us-169242	produce	funghi shiitake freschi|shiitake freschi							34	2.24	4.29	0.49	2.5
+us-169255	produce	funghi portobello|portobello|funghi portabella							22	2.11	2.57	0.35	1.3
+us-168580	produce	funghi pleurotus|pleurotus|funghi ostrica							33	3.31	3.79	0.41	2.3
+us-169382	produce	funghi enoki freschi							37	2.66	5.11	0.29	2.7
+ch-464	herb	basilico fresco|basilico genovese fresco|basilico in foglie fresco							46	3.1	5.1	0.8	3.1
+ch-374	herb	erba cipollina fresca							30	3	1.9	0.6	2.3
+ch-463	herb	menta fresca							49	3.8	5.3	0.7	3
+ch-373	herb	prezzemolo fresco|prezzemolo riccio fresco|prezzemolo confezionato fresco							58	3.9	7.4	0.5	4.3
+ch-461	herb	salvia fresca							59	1.7	6.9	2.1	2.9
+ch-460	herb	timo fresco							52	1.5	7.3	1.2	3
+us-169997	herb	coriandolo fresco|foglie di coriandolo fresche							23	2.13	0.87	0.52	2.8
+us-172233	herb	aneto fresco							43	3.46	4.92	1.12	2.1
+ch-911	spice	cannella|cannella macinata|cannella in stecche|cannella in polvere|cannella stecche							317	3.9	56	3.2	24.4
+ch-663	spice	paprica|paprika|paprica dolce|paprika dolce|paprika in polvere							358	14.8	34.9	13	20.9
+us-170917	spice	alloro essiccato|alloro secco|foglie di alloro essiccate							313	7.61	48.67	8.36	26.3
+us-170918	spice	cumino dei prati|semi di carvi|carvi							333	19.77	11.9	14.59	38
+us-170919	spice	cardamomo|cardamomo macinato|cardamomo in polvere							311	10.76	40.47	6.7	28
+us-170920	spice	semi di sedano							392	18.07	29.55	25.27	11.8
+us-170921	spice	coriandolo essiccato|coriandolo foglie essiccate							279	21.93	41.7	4.78	10.4
+us-170922	spice	semi di coriandolo|coriandolo in semi							298	12.37	13.09	17.77	41.9
+us-170923	spice	semi di cumino|cumino|cumino macinato|cumino in polvere							375	17.81	33.74	22.27	10.5
+us-170925	spice	semi di aneto							305	15.98	34.07	14.54	21.1
+us-170926	spice	zenzero in polvere|zenzero macinato							335	8.98	57.52	4.24	14.1
+us-170927	spice	macis macinato							475	6.71	30.3	32.38	20.2
+us-170929	spice	senape in polvere|senape macinata							508	26.08	15.89	36.24	12.2
+us-170930	spice	prezzemolo secco|prezzemolo essiccato							292	26.63	23.94	5.48	26.7
+us-170931	spice	pepe nero|pepe nero in grani|pepe nero macinato|pepe nero grani|pepe nero macinato fine							251	10.39	38.65	3.26	25.3
+us-170932	spice	pepe di cayenna|peperoncino di cayenna|peperoncino macinato|peperoncino in polvere							318	12.01	29.43	17.27	27.2
+us-170933	spice	pepe bianco|pepe bianco in grani|pepe bianco macinato							296	10.4	42.41	2.12	26.2
+us-170934	spice	zafferano|zafferano puro|zafferano in polvere|zafferano in stimmi							310	11.43	61.47	5.85	3.9
+us-170935	spice	salvia macinata|salvia secca|salvia essiccata							315	10.63	20.43	12.75	40.3
+us-170937	spice	dragoncello essiccato|dragoncello secco							295	22.77	42.82	7.24	7.4
+us-170938	spice	timo essiccato|timo secco							276	9.11	26.94	7.43	37
+us-171315	spice	pimento macinato|pepe della giamaica macinato							263	6.09	50.52	8.69	21.6
+us-171316	spice	semi di anice|anice in semi							337	17.6	35.42	15.9	14.6
+us-171318	spice	cerfoglio essiccato							237	23.2	37.8	3.9	11.3
+us-171321	spice	chiodi di garofano macinati|chiodi di garofano							274	5.97	31.63	13	33.9
+us-171322	spice	aneto essiccato|aneto secco							253	19.96	42.22	4.36	13.6
+us-171324	spice	semi di fieno greco							323	23	33.75	6.41	24.6
+us-171325	spice	aglio in polvere|aglio granulare|aglio in granuli							331	16.55	63.73	0.73	9
+us-171326	spice	noce moscata|noce moscata macinata|noce moscata in polvere							525	5.84	28.49	36.31	20.8
+us-171327	spice	cipolla in polvere							341	10.41	63.92	1.04	15.2
+us-172231	spice	curcuma macinata|curcuma in polvere							312	9.68	44.44	3.25	22.7
+us-172239	spice	menta essiccata|menta secca							285	19.93	22.24	6.03	29.8
+us-171317	spice	basilico essiccato|basilico secco							233	22.98	10.05	4.07	37.7
+us-171328	spice	origano essiccato|origano secco							265	9	26.42	4.28	42.5
+us-170928	spice	maggiorana secca|maggiorana essiccata							271	12.66	20.26	7.04	40.3
+ch-273	nut	mandorle|mandorla|mandorle sgusciate|mandorle naturali|mandorle al naturale|mandorle sgusciate al naturale|mandorle con pelle|mandorle sgusciate siciliane							624	25.6	7.8	52.1	10.6
+us-170568	nut	mandorle pelate|mandorle senza pelle							590	21.4	8.77	52.52	9.9
+ch-275	nut	anacardi|anacardi al naturale|anacardi sgusciati							619	21.5	23.2	48.1	3.6
+ch-282	nut	arachidi|arachidi sgusciate|arachidi crude							623	26.1	14.8	49.1	8.6
+ch-270	nut	nocciole|nocciole sgusciate|nocciole crude|nocciole piemonte igp sgusciate							661	16.4	10.1	59.5	9.7
+us-170582	nut	nocciole pelate							629	13.7	6	61.15	11
+ch-271	nut	noci|noci sgusciate|gherigli di noce|gherigli di noci|noci in gherigli							709	15.7	6.9	67.3	6.7
+ch-279	nut	noci del brasile|noci brasiliane|noci brasiliane sgusciate|noci del brasile sgusciate							698	17	4.2	66.5	7.5
+ch-283	nut	pinoli|pinoli sgusciati|pinoli sgusciati italiani							688	16.5	13	61.9	6.3
+ch-274	nut	pistacchi|pistacchi sgusciati|pistacchi al naturale|pistacchi crudi							621	25.5	12.3	50.3	8.8
+us-170178	nut	noci di macadamia|macadamia|noci macadamia							718	7.91	5.22	75.77	8.6
+us-170182	nut	noci pecan|noci di pecan|noci pecan sgusciate							691	9.17	4.26	71.97	9.6
+ch-13457	seed	semi di chia|semi chia							482	21.4	1.8	34.1	40.9
+ch-281	seed	semi di girasole|semi di girasole decorticati|semi di girasole sgusciati							621	25.1	3.6	54.5	8
+ch-277	seed	semi di lino|semi di lino dorati|semi di lino scuri							533	21.3	3.6	42.2	26.9
+ch-408	seed	semi di sesamo decorticati|sesamo decorticato							660	26.8	4.6	57.4	8.8
+ch-280	seed	semi di sesamo|sesamo|sesamo integrale|semi di sesamo integrali							619	23.1	4	53.8	13.3
+ch-276	seed	semi di zucca|semi di zucca decorticati|semi di zucca sgusciati							615	35.6	4.7	49.1	6
+us-170148	seed	semi di canapa decorticati|semi di canapa sgusciati							553	31.56	4.67	48.75	4
+us-171330	seed	semi di papavero							525	17.99	8.63	41.56	19.5
+ch-469	dried	albicocche secche|albicocche essiccate|albicocche disidratate							239	2.9	59.1	0.5	8.3
+ch-741	dried	banane secche|banana secca|banane disidratate							273	3	60.2	1	5.5
+ch-384	dried	datteri secchi|datteri essiccati|datteri disidratati							287	2.4	64.7	0.4	7.5
+us-168191	dried	datteri medjool|datteri medjoul|datteri medjol							277	1.81	68.27	0.15	6.7
+us-171726	dried	datteri deglet nour|datteri deglet noor							282	2.45	67.03	0.39	8
+ch-387	dried	fichi secchi|fichi essiccati							267	3.1	55.9	1.2	10
+ch-13884	dried	mango secco|mango essiccato|mango disidratato							293	2.9	61.1	2.2	8.4
+ch-435	dried	mele secche sbucciate|mele essiccate senza buccia							264	1.4	55.4	1.6	11.2
+ch-14101	dried	mirtilli liofilizzati							338	6.1	56.4	4.4	24.4
+ch-742	dried	cocco essiccato|cocco rapè|cocco grattugiato essiccato|cocco disidratato|cocco secco							653	7.6	5.3	61.3	24.7
+ch-433	dried	pere secche|pere essiccate|pere disidratate							288	2.3	59.7	1.4	13.5
+ch-475	dried	prugne secche|prugne essiccate|prugne disidratate|prugne secche denocciolate|prugne secche senza nocciolo							227	1.6	55.4	0.4	5.1
+ch-477	dried	uvetta|uvetta secca|uva sultanina|uvetta sultanina|uva passa|uva secca							321	3	73.2	0.9	4.2
+ch-13463	dried	pomodori secchi|pomodori essiccati|pomodori disidratati							282	14.1	43.5	3	12.3
+ch-473	dried	fagiolini secchi							318	20.2	42.1	2	25.3
+ch-13466	dried	alga nori secca|alghe nori essiccate							255	31.5	10.5	1.6	36.3
+ch-13397	grain	amaranto|amaranto in chicchi|amaranto in grani							376	15.8	56.8	7	11
+ch-734	grain	frumento in chicchi|grano tenero in chicchi							327	11.4	59.6	1.8	13.3
+ch-421	grain	grano saraceno decorticato|grano saraceno in chicchi							341	13.1	62.4	3.1	5.8
+ch-422	grain	miglio|miglio decorticato|miglio in chicchi							360	10.6	68.8	3.9	3.8
+ch-429	grain	orzo perlato|orzo perlato secco							337	9.1	64	2	13.4
+ch-13394	grain	quinoa|quinoa bianca|quinoa in chicchi|semi di quinoa							362	13.3	58.2	6.6	8.3
+ch-428	grain	riso integrale|riso basmati integrale|riso integrale secco							350	7.4	71.4	2.8	5
+ch-427	grain	riso|riso bianco|riso basmati|riso jasmine|riso carnaroli|riso arborio|riso originario|riso vialone nano|riso roma|riso ribe|riso thai|riso bianco a grana lunga							352	7.4	78	0.9	1
+ch-419	grain	riso parboiled|riso ribe parboiled							356	7.5	78.6	1	1.3
+us-169726	grain	riso selvatico|riso selvaggio							357	14.73	68.7	1.08	6.2
+us-169705	grain	avena in chicchi|avena decorticata							389	16.89	55.67	6.9	10.6
+us-168884	grain	segale in chicchi							338	10.34	60.76	1.63	15.1
+us-169716	grain	sorgo in chicchi|sorgo							329	10.62	65.39	3.46	6.7
+us-169743	grain	grano khorasan|grano khorasan in chicchi							337	14.54	59.48	2.13	11.1
+us-169745	grain	farro|farro in chicchi|farro integrale|farro spelta							338	14.57	59.49	2.43	10.7
+us-169747	grain	teff|teff in chicchi							367	13.3	65.13	2.38	8
+us-170688	grain	bulgur|bulgur di grano duro|bulgur secco							342	12.29	63.37	1.33	12.5
+us-169699	grain	couscous|cous cous|cuscus|cous cous di semola di grano duro|couscous di semola di grano duro							376	12.76	72.43	0.64	5
+ch-198	grain	fiocchi di avena|fiocchi d avena|fiocchi di avena integrali|fiocchi d avena integrali|fiocchi di avena piccoli|fiocchi di avena grandi|avena in fiocchi							381	13.5	59.5	7.5	10.5
+ch-939	grain	fiocchi di frumento integrali|fiocchi integrali di frumento							335	13.5	59.6	1.8	13.3
+ch-938	grain	fiocchi di miglio integrali							360	10.6	68.8	3.9	3.9
+ch-739	grain	fiocchi di orzo|fiocchi d orzo							333	8.5	66.1	1.5	10.3
+ch-769	grain	crusca di avena|crusca d avena							371	18.5	50.8	7	15.4
+ch-431	grain	crusca di frumento|crusca di grano							271	15.2	17.7	5.5	45.1
+ch-430	grain	germe di grano|germe di frumento							375	29.2	35.1	9.5	16.3
+ch-897	flour	amido di frumento|amido di grano							348	0.4	85.8	0.1	1.2
+us-169698	flour	amido di mais|maizena|fecola di mais							381	0.26	90.37	0.05	0.9
+ch-497	flour	fecola di patate|amido di patate							336	0.6	83.1	0.1	0.1
+ch-423	flour	semola di grano duro|semola rimacinata di grano duro|semolino di grano duro							347	13.3	66.8	1.6	6.3
+ch-425	flour	semolino di mais|farina di mais per polenta|farina di mais bramata							350	8.8	73.8	1.1	5
+ch-420	flour	farina di grano saraceno							343	12	65.4	2.8	4.7
+ch-206	flour	farina integrale di frumento|farina integrale di grano tenero|farina di grano tenero integrale							338	13.5	61	2	11
+ch-749	flour	farina di segale integrale|farina integrale di segale							321	10.8	56.6	1.5	19
+ch-995	flour	farina di soia integrale							470	40.8	17.3	22.4	18
+ch-996	flour	farina di soia sgrassata							296	51.5	7.5	1.2	24.5
+ch-1042	flour	farina di spelta integrale|farina di farro integrale|farina integrale di farro							345	15	58	2.5	15.3
+us-169761	flour	farina di frumento bianca|farina di grano tenero tipo 0|farina di grano tenero tipo 00|farina di grano tenero 00|farina 00|farina tipo 00							364	10.33	73.61	0.98	2.7
+us-169714	flour	farina di riso|farina di riso bianco							366	5.95	77.73	1.42	2.4
+us-168898	flour	farina di riso integrale							363	7.23	71.88	2.78	4.6
+us-169739	flour	farina di orzo|farina d orzo							345	10.5	64.42	1.6	10.1
+us-169741	flour	farina di avena|farina d avena							404	14.66	59.2	9.12	6.5
+us-168943	flour	farina di sorgo integrale							359	8.43	70.04	3.34	6.6
+us-170290	flour	farina di mais integrale|farina integrale di mais							361	6.93	69.55	3.86	7.3
+us-172023	flour	farina di miglio							382	10.75	71.62	4.25	3.5
+us-174288	flour	farina di ceci							387	22.39	47.02	6.69	10.8
+ch-439	pulse	ceci secchi|ceci essiccati							338	18.6	44.3	4.9	21
+ch-442	pulse	soia secca|fagioli di soia secchi							396	38.2	8.7	18.3	22
+ch-13387	pulse	fagioli secchi|fagioli borlotti secchi|borlotti secchi|fagioli cannellini secchi|cannellini secchi							305	20.9	40.7	1.5	22.6
+ch-13385	pulse	lenticchie decorticate secche|lenticchie rosse decorticate|lenticchie decorticate|lenticchie rosse decorticate secche							325	27	41.8	1.5	18.2
+ch-370	pulse	lenticchie secche|lenticchie verdi secche|lenticchie nere secche							313	24.4	38.8	1.5	23.2
+ch-13389	pulse	piselli secchi decorticati|piselli spezzati|piselli secchi spezzati							331	21.3	51.9	1.7	11.6
+us-173727	pulse	fagioli azuki secchi|azuki secchi|fagioli adzuki secchi							329	19.87	50.2	0.53	12.7
+us-173734	pulse	fagioli neri secchi							341	21.6	46.86	1.42	15.5
+us-173744	pulse	fagioli rossi secchi|fagioli kidney secchi							337	22.53	46.09	1.06	15.2
+us-173749	pulse	fagioli bianchi secchi							336	21.11	37.35	1.18	24.9
+us-173758	pulse	fagioli dall occhio secchi							336	23.52	49.43	1.26	10.6
+us-174256	pulse	fagioli mung secchi|fagioli mungo secchi							347	23.86	46.32	1.15	16.3
+us-175205	pulse	fave secche							341	26.12	33.29	1.53	25
+ch-596	oil	olio di arachidi|olio di semi di arachide|olio di arachide|olio di semi di arachidi						0.92	900	0	0	100	0
+ch-14091	oil	olio di canapa|olio di semi di canapa						0.92	900	0	0	100	0
+ch-589	oil	olio di cartamo|olio di semi di cartamo						0.92	900	0	0	100	0
+ch-600	oil	olio di colza|olio di semi di colza						0.92	900	0	0	100	0
+ch-593	oil	olio di germe di grano|olio di germi di grano						0.92	900	0	0	100	0
+ch-14108	oil	olio di nocciole|olio di nocciola						0.92	900	0	0	100	0
+ch-13402	oil	olio di noci|olio di noce						0.92	900	0	0	100	0
+ch-598	oil	olio di semi di girasole|olio di girasole						0.92	900	0	0	100	0
+ch-13405	oil	olio di semi di lino|olio di lino|olio di semi di lino spremuto a freddo						0.92	900	0	0	100	0
+ch-412	oil	olio di mais|olio di semi di mais						0.92	900	0	0	100	0
+ch-13404	oil	olio di semi di zucca						0.92	900	0	0	100	0
+ch-14107	oil	olio di sesamo|olio di semi di sesamo						0.92	900	0	0	100	0
+ch-603	oil	olio di soia|olio di semi di soia						0.92	900	0	0	100	0
+ch-592	oil	olio di vinaccioli|olio di semi di uva						0.92	900	0	0	100	0
+ch-601	fat	olio di cocco|olio di cocco vergine|grasso di cocco|olio di cocco extravergine							894	0.8	0	99	0
+ch-583	fat	burro di cacao							900	0	0	100	0
+ch-14219	frozen	piselli surgelati|piselli finissimi surgelati|piselli congelati|pisellini surgelati							81	5.3	10.8	0.7	5.3
+ch-14160	frozen	edamame surgelato sgusciato|edamame sgusciato surgelato|edamame sgusciati surgelati							143	11.5	5.1	7.4	5.5
+us-168387	frozen	carciofi surgelati|cuori di carciofo surgelati							38	2.63	3.85	0.43	3.9
+us-168398	frozen	mais dolce surgelato|mais in chicchi surgelato							88	3.02	18.61	0.78	2.1
+us-168469	frozen	zucchine surgelate|zucchine a rondelle surgelate							17	1.16	2.28	0.13	1.3
+us-169208	frozen	asparagi surgelati							24	3.23	2.2	0.23	1.9
+us-169239	frozen	cavolo riccio surgelato|kale surgelato							28	2.66	2.88	0.46	2
+us-169287	frozen	spinaci surgelati|spinaci in foglia surgelati|spinaci surgelati in foglia|spinaci congelati|spinaci a cubetti surgelati							29	3.63	1.31	0.57	2.9
+us-169962	frozen	fagiolini surgelati|fagiolini fini surgelati|fagiolini extra fini surgelati							33	1.79	4.94	0.21	2.6
+us-169970	frozen	broccoli surgelati|cimette di broccoli surgelate							29	3.06	2.35	0.34	3
+us-169972	frozen	cavolini di bruxelles surgelati|cavoletti di bruxelles surgelati							41	3.78	4.06	0.41	3.8
+us-169983	frozen	carote surgelate|carote a rondelle surgelate							36	0.78	4.6	0.46	3.3
+us-170398	frozen	cavolfiore surgelato|cimette di cavolfiore surgelate							24	2.01	2.38	0.27	2.3
+us-168173	frozen	fragole surgelate							35	0.43	7.03	0.11	2.1
+us-173950	frozen	mirtilli surgelati							51	0.42	9.47	0.64	2.7
+us-171710	frozen	more surgelate							64	1.18	10.67	0.43	5
+us-170158	roasted	mandorle tostate senza sale							598	20.96	10.11	52.54	10.9
+us-170185	roasted	pistacchi tostati senza sale							572	21.05	17.98	45.82	10.3
+us-170571	roasted	anacardi tostati senza sale							574	15.31	29.69	46.35	3
+us-170583	roasted	nocciole tostate senza sale							646	15.03	8.2	62.4	9.4
+us-173806	roasted	arachidi tostate senza sale							587	24.35	12.86	49.66	8.4
+crea-008030	fruit	limone|limoni|limoni freschi|limone fresco|limoni naturali foglia|limone di siracusa igp|limoni di siracusa igp	lemon	Limoni freschi · CREA	https://www.alimentinutrizione.it/tabelle-nutrizionali/008030				16	0.6	2.5	0	1.9
+crea-008040	juice		lemon_juice	Succo di limone · CREA	https://www.alimentinutrizione.it/tabelle-nutrizionali/008040	fiber:Fibre in tracce, arrotondate a 0 g.			10	0.2	2.5	0	0
+crea-005600	produce	peperone|peperoni|peperoni rossi e gialli|peperoni gialli e rossi	peppers	Peperoni crudi · CREA	https://www.alimentinutrizione.it/tabelle-nutrizionali/005600				26	0.9	4.2	0.3	1.9
+crea-005320	produce	finocchio|finocchi|finocchi puliti|finocchi freschi|finocchi crudi	fennel	Finocchi crudi · CREA	https://www.alimentinutrizione.it/tabelle-nutrizionali/005320	fat:Grassi in tracce, arrotondati a 0 g.			15	1.2	1.5	0	2.2
+crea-006850	herb	rosmarino fresco|rosmarino fresco in rametti	fresh_rosemary	Rosmarino fresco · CREA	https://www.alimentinutrizione.it/tabelle-nutrizionali/006850				110	1.4	13.5	4.4	7
+cz-1066	spice	rosmarino secco|rosmarino essiccato|rosmarino disidratato	dried_rosemary	Rosmarino essiccato · Czech Food Composition Database	https://www.nutridatabaze.cz/en/food/?id=1066				322	5.7	30.6	11.6	36.6
+sr28-19335	sugar	zucchero|saccarosio|zucchero bianco|zucchero semolato|zucchero bianco semolato|zucchero bianco raffinato	white_sugar	Zucchero bianco semolato · USDA SR28, n. 19335	https://www.ars.usda.gov/ARSUserFiles/80400535/Data/SR/SR28/reports/sr28fg19.pdf#page=736				387	0	99.98	0	0
+crea-009200	oil	olio di oliva|olio d oliva	olive_oil	Olio di oliva · CREA	https://www.alimentinutrizione.it/tabelle-nutrizionali/009200		Densità media dell’olio stimata a {density} g/ml (PubChem, Olive Oil).	0.915	899	0	0	99.9	0
+crea-009210	oil	olio extravergine di oliva|olio extra vergine di oliva|olio extra vergine d oliva|olio extravergine d oliva|olio di oliva extra vergine	extra_virgin_olive_oil	Olio extravergine di oliva · CREA	https://www.alimentinutrizione.it/tabelle-nutrizionali/009210		Densità media dell’olio stimata a {density} g/ml (PubChem, Olive Oil).	0.915	899	0	0	99.9	0

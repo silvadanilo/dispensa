@@ -3,40 +3,6 @@ defmodule Dispensa.FoodIdentity.Simple do
   alias Dispensa.Finder
   alias Dispensa.FoodIdentity.Table
 
-  @olive_oils [:olive_oil, :extra_virgin_olive_oil]
-  @names %{
-    lemon: [
-      "limone",
-      "limoni",
-      "limoni freschi",
-      "limone fresco",
-      "limoni naturali foglia",
-      "limone di siracusa igp",
-      "limoni di siracusa igp"
-    ],
-    peppers: ["peperone", "peperoni", "peperoni rossi e gialli", "peperoni gialli e rossi"],
-    fennel: ["finocchio", "finocchi", "finocchi puliti", "finocchi freschi", "finocchi crudi"],
-    fresh_rosemary: ["rosmarino fresco", "rosmarino fresco in rametti"],
-    dried_rosemary: ["rosmarino secco", "rosmarino essiccato", "rosmarino disidratato"],
-    white_sugar: [
-      "zucchero",
-      "saccarosio",
-      "zucchero bianco",
-      "zucchero semolato",
-      "zucchero bianco semolato",
-      "zucchero bianco raffinato"
-    ],
-    olive_oil: ["olio di oliva", "olio d oliva"],
-    extra_virgin_olive_oil: [
-      "olio extravergine di oliva",
-      "olio extra vergine di oliva",
-      "olio extra vergine d oliva",
-      "olio extravergine d oliva",
-      "olio di oliva extra vergine"
-    ]
-  }
-
-  @by_name for {key, names} <- @names, name <- names, into: %{}, do: {name, key}
   @fresh_category ~r/\b(?:frutta e verdura|ortofrutta|erbe aromatiche fresche|fresh fruits|fresh vegetables)\b/
   @produce_metadata ~r/^(?:(?:(?:origine|provenienza) [a-z]+|categoria (?:extra|i{1,2}|[12]|n c)|calibro (?:n ?c|[0-9]+(?: [0-9]+)?(?: cm| mm)?))(?: |$))+$/
   @prepared ~r/\b(?:processed|prepared|juices|scatolame|in barattolo|in lattina|sottolio|condit[aeio]|pomodori pelati|al vapore|al forno|arrostit[aeio]|pront[aeio] al consumo|in salamoia|sciroppo|candit[aeio]|estratti|spremute|sughi|salse pronte|passate|sottacet[io]|sottaceti|snacks|candied fruit|fruit juices|fruit purees|purees|compotes|concentrates|dried fruits mixes|candies|sweetened|precott\w*|conserve|in scatola|sottoli|bevande|succhi|infusi|tisane|dolciumi|caramelle|candied|cooked|ready meals|piatti pronti|preparati|conditi|macedonie|confetture|puree|smoothies|sciroppat\w*|zuppe|minestroni|canned|pickled|grigliat\w*|fritt\w*|spuntini salati|salted|salat[ei]|pet food|baby foods)\b/
@@ -53,12 +19,13 @@ defmodule Dispensa.FoodIdentity.Simple do
          name = plain(Dispensa.FoodIdentity.name(food)),
          categories = categories(food),
          key when not is_nil(key) <- kind(name, categories),
-         true <- food["unit"] == "g" or key in @olive_oils or Table.form(key) == "oil",
+         true <- food["unit"] == "g" or Table.form(key) == "oil",
          false <- food["unit"] == "ml" and food["fat"] == 100,
          true <-
            food["weight_basis"] in [nil, ""] or
              (key == :lemon and food["weight_basis"] == "juice") or
-             (food["weight_basis"] == "pulp" and Table.form(key) in ["fruit", "produce"]),
+             (food["weight_basis"] == "pulp" and is_binary(key) and
+                Table.form(key) in ["fruit", "produce"]),
          true <- category_matches?(key, categories),
          true <- compatible?(key, food["ingredients"], categories),
          true <- compatible?(key, food["market_denomination"], categories) do
@@ -71,7 +38,8 @@ defmodule Dispensa.FoodIdentity.Simple do
   @doc "Loose produce is measured as edible mass only when the department confirms the form."
   def produce?(food) do
     categories = categories(food)
-    categories =~ @fresh_category and Table.form(identity(food)) in ["fruit", "produce"]
+    key = identity(food)
+    categories =~ @fresh_category and is_binary(key) and Table.form(key) in ["fruit", "produce"]
   end
 
   # Metadata like "origine Italia" can support a produce name, but it is
@@ -102,8 +70,7 @@ defmodule Dispensa.FoodIdentity.Simple do
     )
   end
 
-  defp fresh?(key),
-    do: key in [:lemon, :fennel, :peppers, :fresh_rosemary] or Table.form(key) in @fresh
+  defp fresh?(key), do: Table.form(key) in @fresh
 
   defp category_matches?(key, categories) do
     cond do
@@ -123,7 +90,7 @@ defmodule Dispensa.FoodIdentity.Simple do
       fresh?(key) ->
         not (categories =~ @dry or categories =~ @spices or categories =~ ~r/\bsemi\b/)
 
-      key == :dried_rosemary or Table.form(key) == "spice" ->
+      Table.form(key) == "spice" ->
         not (categories =~ @fresh_category)
 
       true ->
@@ -131,16 +98,23 @@ defmodule Dispensa.FoodIdentity.Simple do
     end
   end
 
-  defp lookup(name), do: @by_name[name] || Table.key(name)
+  defp lookup(name), do: Table.key(name)
+
+  # Department-based suffix inference applies to the generic names in the table.
+  # The existing explicit culinary identities retain their own form rules.
+  defp generic_key(name) do
+    key = Table.key(name)
+    if is_binary(key), do: key
+  end
 
   defp kind(name, categories) do
     cond do
       categories =~ ~r/\b(?:frutta disidratata|dried fruits)\b/ ->
         # "Albicocche" among dried fruit cannot inherit the fresh profile.
-        Table.key(name <> " secche") || Table.key(name <> " secchi") || lookup(name)
+        generic_key(name <> " secche") || generic_key(name <> " secchi") || lookup(name)
 
       categories =~ ~r/\blegumi secchi\b/ ->
-        Table.key(name <> " secchi") || Table.key(name <> " secche") || lookup(name)
+        generic_key(name <> " secchi") || generic_key(name <> " secche") || lookup(name)
 
       true ->
         lookup(name) || fresh_name(name) || in_department(name, categories)
@@ -161,7 +135,7 @@ defmodule Dispensa.FoodIdentity.Simple do
       categories =~ @fresh_category and not (categories =~ @spices) ->
         if name == "rosmarino",
           do: :fresh_rosemary,
-          else: Table.key(name <> " fresco") || Table.key(name <> " fresca")
+          else: generic_key(name <> " fresco") || generic_key(name <> " fresca")
 
       categories =~ @spices and name in ["rosmarino foglie", "rosmarino foglie vasetto"] ->
         :dried_rosemary
@@ -170,7 +144,8 @@ defmodule Dispensa.FoodIdentity.Simple do
         base = String.replace(name, ~r/ (?:foglie|foglie vasetto|vasetto|mini pet)$/, "")
 
         candidate =
-          Table.key(base <> " essiccato") || Table.key(base <> " essiccata") || Table.key(base)
+          generic_key(base <> " essiccato") || generic_key(base <> " essiccata") ||
+            generic_key(base)
 
         if Table.form(candidate) == "spice", do: candidate
 
@@ -205,7 +180,7 @@ defmodule Dispensa.FoodIdentity.Simple do
       form == "roasted" ->
         String.split(key, " ") |> hd() == value
 
-      form in ["frozen", "herb", "pulse", "dried", "spice"] ->
+      is_binary(key) and form in ["frozen", "herb", "pulse", "dried", "spice"] ->
         base =
           String.replace(
             key,

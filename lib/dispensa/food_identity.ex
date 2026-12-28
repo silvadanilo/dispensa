@@ -30,7 +30,8 @@ defmodule Dispensa.FoodIdentity do
   }
 
   @protein ~r/\b(?:tofu|tempeh|seitan|hamburger|burger)\b/iu
-  @simple_words for {_, profile} <- Table.profiles(),
+  @simple_words for {key, profile} <- Table.profiles(),
+                    is_binary(key),
                     profile.form == "fruit",
                     name <- profile.names,
                     do: Regex.escape(hd(String.split(name)))

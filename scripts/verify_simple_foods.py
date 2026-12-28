@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Verifica offline priv/simple_foods.tsv con USAV V7.1 (XLSX italiano) e USDA SR Legacy 04/2018 (ZIP CSV).
+Le righe CREA, CZ e SR28 riportano dati controllati a mano, di cui si verifica la struttura.
 
 https://valorinutritivi.ch/it/downloads/
 https://fdc.nal.usda.gov/download-datasets/
@@ -17,7 +18,10 @@ from zipfile import BadZipFile, ZipFile
 
 
 NUTRIENTS = ("kcal", "protein", "carbs", "fat", "fiber")
-FIELDS = ("source", "form", "aliases", "density", *NUTRIENTS)
+FIELDS = (
+    "source", "form", "aliases", "identity", "label", "url", "trace", "density_note",
+    "density", *NUTRIENTS,
+)
 CH_COLUMNS = dict(zip(NUTRIENTS, ("L", "BB", "AP", "O", "AY")))
 US_COLUMNS = dict(zip(("1008", "1003", "1005", "1004", "1079"), NUTRIENTS))
 TABLE = Path(__file__).resolve().parents[1] / "priv" / "simple_foods.tsv"
@@ -40,9 +44,9 @@ def load_table(path):
                 raise ValueError(f"riga {reader.line_num}: attese {len(FIELDS)} colonne")
             row = dict(zip(FIELDS, cells))
             source = row["source"]
-            if not re.fullmatch(r"(ch|us)-[1-9]\d*", source) or source in rows:
+            if not re.fullmatch(r"(?:(?:ch|us|cz|sr28)-[1-9]\d*|crea-\d{6})", source) or source in rows:
                 raise ValueError(f"riga {reader.line_num}: source non valido o duplicato ({source!r})")
-            if not row["aliases"].strip() or not row["form"].strip():
+            if not (row["aliases"].strip() or row["identity"].strip()) or not row["form"].strip():
                 raise ValueError(f"riga {reader.line_num}: aliases o form assente")
             if row["form"] == "oil" and source.startswith("us-"):
                 raise ValueError(f"riga {reader.line_num} ({source}): olio senza densità USAV")
@@ -95,14 +99,31 @@ def us_values(path, requested):
     return values
 
 
+def verify_reviewed(row, location):
+    if not row["identity"] or not row["label"] or not row["url"].startswith("https://"):
+        raise ValueError(f"{location}: identità, descrizione o fonte assente")
+    values = {key: number(row[key], f"{location} {key}") for key in NUTRIENTS}
+    if row["form"] == "oil":
+        if number(row["density"], f"{location} density") <= 0 or "{density}" not in row["density_note"]:
+            raise ValueError(f"{location}: densità o relativa nota assente")
+    elif row["density"] or row["density_note"]:
+        raise ValueError(f"{location}: densità inattesa")
+    if row["trace"]:
+        field, separator, note = row["trace"].partition(":")
+        if not separator or field not in values or values[field] != 0 or not note:
+            raise ValueError(f"{location}: nota sulle tracce incoerente")
+
+
 def verify(rows, official, update):
     errors = []
     for source, (line, row) in rows.items():
         location = f"riga {line} ({source})"
-        if source not in official:
-            errors.append(f"{location}: ID assente dalla fonte")
-            continue
         try:
+            if not source.startswith(("ch-", "us-")):
+                verify_reviewed(row, location)
+                continue
+            if source not in official:
+                raise ValueError(f"{location}: ID assente dalla fonte")
             fields = (*NUTRIENTS, "density") if row["form"] == "oil" else NUTRIENTS
             expected = {key: number(official[source].get(key), f"{location} {key} (fonte)") for key in fields}
             if source.startswith("us-"):
@@ -157,7 +178,9 @@ def main():
             write_table(args.table, rows)
     except (OSError, ValueError, KeyError, BadZipFile, csv.Error, ET.ParseError) as error:
         parser.exit(1, f"{error}\n")
-    print(f"{len(rows)} righe verificate.")
+    automatic = sum(source.startswith(("ch-", "us-")) for source in rows)
+    print(f"{automatic} righe confrontate con gli archivi ufficiali.")
+    print(f"{len(rows) - automatic} righe con fonte verificata a mano: struttura verificata.")
 
 
 if __name__ == "__main__":

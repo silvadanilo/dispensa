@@ -15,12 +15,13 @@ defmodule Dispensa.SimpleFoodsTest do
     for {key, profile} <- Table.profiles(), name <- profile.names do
       card = raw("Esempio " <> name <> " 250 g", %{"ingredients" => "100% " <> name})
       assert Simple.identity(card) == key, name
-      food = GenericNutrition.for_recipes(card)
+      food = GenericNutrition.apply_to(card)
       assert food["estimated"], name
       assert food["generic_nutrition_fields"] == ~w(kcal protein carbs fat fiber)
       assert Enum.map(food["generic_nutrition_fields"], &food[&1]) == profile.values
       assert String.starts_with?(food["generic_nutrition_source"], "https://")
-      assert food["nutrition_note"] =~ String.slice(profile.source, 3..-1//1)
+      assert food["nutrition_note"] =~ profile.label
+      assert food["generic_nutrition_source"] == profile.url
       assert Screen.valid_macros?(food)
       assert Simple.identity(food) == key
       assert food == GenericNutrition.for_recipes(food)

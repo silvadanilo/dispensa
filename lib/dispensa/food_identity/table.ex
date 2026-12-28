@@ -1,6 +1,7 @@
 defmodule Dispensa.FoodIdentity.Table do
   @moduledoc """
-  Local, per-100-g composition data. The first Italian name is the key.
+  Local, per-100-g composition data. The first Italian name is the default key. The explicit identities retain
+  the existing culinary keys of the reviewed profiles.
   Neither the nutrient database identifiers nor shop codes define culinary roles.
   """
   @table Path.expand("../../../priv/simple_foods.tsv", __DIR__)
@@ -8,11 +9,41 @@ defmodule Dispensa.FoodIdentity.Table do
   @rows File.read!(@table) |> String.split("\n", trim: true) |> tl()
 
   @profiles (for row <- @rows, into: %{} do
-               [source, form, aliases, density, kcal, protein, carbs, fat, fiber] =
+               [
+                 source,
+                 form,
+                 aliases,
+                 identity,
+                 label,
+                 url,
+                 trace,
+                 density_note,
+                 density,
+                 kcal,
+                 protein,
+                 carbs,
+                 fat,
+                 fiber
+               ] =
                  String.split(row, "\t")
 
                [kind | flags] = String.split(form, ":")
-               [key | _] = names = String.split(aliases, "|")
+               names = String.split(aliases, "|", trim: true)
+               # Explicit keys are read only at compile time from our versioned data.
+               key = if identity == "", do: hd(names), else: String.to_atom(identity)
+
+               {label, url} =
+                 case {source, label, url} do
+                   {"ch-" <> id, "", ""} ->
+                     {"#{key} · USAV 7.1, ID #{id}", "https://valorinutritivi.ch/it/downloads/"}
+
+                   {"us-" <> id, "", ""} ->
+                     {"#{key} · USDA SR Legacy, FDC #{id}",
+                      "https://fdc.nal.usda.gov/food-details/#{id}/nutrients"}
+
+                   {_, label, url} when label != "" and url != "" ->
+                     {label, url}
+                 end
 
                values =
                  for raw <- [kcal, protein, carbs, fat, fiber] do
@@ -23,6 +54,10 @@ defmodule Dispensa.FoodIdentity.Table do
                {key,
                 %{
                   source: source,
+                  label: label,
+                  url: url,
+                  trace: trace,
+                  density_note: density_note,
                   form: kind,
                   pulp: "pulp" in flags,
                   names: names,
@@ -49,7 +84,7 @@ defmodule Dispensa.FoodIdentity.Table do
                   {label, [{String.to_atom(role), label}]}
                 end)
 
-  @roles (for {key, p} <- @profiles, p.form in ["fruit", "produce"], into: %{} do
+  @roles (for {key, p} <- @profiles, is_binary(key), p.form in ["fruit", "produce"], into: %{} do
             roles =
               case key do
                 "banana" -> [fruit: "banana", banana: "banana"]
@@ -64,18 +99,5 @@ defmodule Dispensa.FoodIdentity.Table do
   def form(key), do: get_in(@profiles, [key, :form])
   def roles(key), do: @roles[key]
   def pulp?(key), do: get_in(@profiles, [key, :pulp]) == true
-  def density(key), do: get_in(@profiles, [key, :density])
-
-  def nutrition(key) do
-    %{source: source, values: values} = Map.fetch!(@profiles, key)
-
-    case source do
-      "ch-" <> id ->
-        {"#{key} · USAV 7.1, ID #{id}", "https://valorinutritivi.ch/it/downloads/", values}
-
-      "us-" <> id ->
-        {"#{key} · USDA SR Legacy, FDC #{id}",
-         "https://fdc.nal.usda.gov/food-details/#{id}/nutrients", values}
-    end
-  end
+  def nutrition(key), do: Map.fetch!(@profiles, key)
 end
