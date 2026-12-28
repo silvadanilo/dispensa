@@ -190,7 +190,8 @@ defmodule DispensaWeb.Display do
 
   def label(food, info), do: Dispensa.Bands.name(food, info)
 
-  def dayname(date), do: Enum.at(@days, Date.day_of_week(date) - 1)
+  def dayname(day) when day in 0..6, do: Enum.at(@days, day)
+  def dayname(date), do: dayname(Date.day_of_week(date) - 1)
   def short(date), do: String.slice(dayname(date), 0, 3)
   def datelabel(date), do: "#{date.day} #{Enum.at(@months, date.month - 1)}"
   def slotname(slot), do: @slots[slot]

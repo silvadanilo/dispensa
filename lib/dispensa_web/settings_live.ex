@@ -1,6 +1,6 @@
 defmodule DispensaWeb.SettingsLive do
   @moduledoc """
-  What the person sets once: shops, two habits, the dishes already judged, the
+  What the person sets once: shops, habits, the dishes already judged, the
   key of the assistant, invitations. Every tap is saved, menus change only on
   request.
   """
@@ -105,7 +105,7 @@ defmodule DispensaWeb.SettingsLive do
 
   defp act("all-shops", _, s, _), do: assign(s, all_shops: true)
 
-  defp act("habit", %{"name" => name}, s, a) when name in ~w(pizza gluten) do
+  defp act("habit", %{"name" => name}, s, a) when name == "gluten" do
     targets = Map.put(a.body["targets"], name, not habit?(a.body, name))
     Board.save(s, Map.put(a.body, "targets", targets), assign: [changed: true])
   end
@@ -251,7 +251,6 @@ defmodule DispensaWeb.SettingsLive do
   # ------------------------------------------------------------------ view
 
   defp habit?(body, "gluten"), do: Map.get(body["targets"], "gluten", true) == true
-  defp habit?(body, name), do: body["targets"][name] == true
 
   defp count(1, one, _), do: "1 #{one}"
   defp count(n, _, many), do: "#{n} #{many}"

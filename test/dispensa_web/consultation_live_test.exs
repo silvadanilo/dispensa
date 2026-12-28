@@ -100,7 +100,9 @@ defmodule DispensaWeb.ConsultationLiveTest do
     view |> element("button[phx-click=accept]") |> render_click()
 
     assert %{"kcal" => 2300, "source" => "concordato"} = body()["plan"]
-    assert %{"pizza" => true, "fat" => 73} = body()["targets"]
+    assert body()["weekly_dishes"]["2-dinner"]["id"]
+    refute body()["targets"]["pizza"]
+    assert body()["targets"]["fat"] == 73
     assert body()["stock"] == stock
     assert {:ok, _, _} = live(conn, "/")
     refute has_element?(open(conn), "#tieni-valori")

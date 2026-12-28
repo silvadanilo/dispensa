@@ -75,6 +75,9 @@
           Tempi
         </.link>
       </div>
+      <button :if={@view == "piatti"} type="button" phx-click="weekly" class="chip">
+        <.icon name="pin" size={17} /> Piatti fissi
+      </button>
       <button
         :if={@view == "piatti"}
         type="button"
@@ -237,6 +240,13 @@
   </div>
 
   <:over>
+    <WeeklyParts.editor
+      :if={@sheet == "weekly"}
+      body={@body}
+      foods={@foods}
+      recipes={@recipes}
+      form={@weekly_form}
+    />
     <.time_sheet
       :if={@sheet == "time"}
       date={elem(@timing, 0)}

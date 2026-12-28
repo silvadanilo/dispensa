@@ -446,7 +446,8 @@ defmodule Dispensa.Plan do
 
   # The daily values and what they come from.
   defp decide(body, plan, fields, today, source) do
-    # The two habits of the settings are choices of the person, not of the plan.
+    body = Dispensa.WeeklyDishes.migrate(body)
+    # The gluten preference belongs to the person.
     habit = &(body["targets"]["set"] == true and body["targets"][&1] == true)
 
     targets =
@@ -454,7 +455,6 @@ defmodule Dispensa.Plan do
       |> Map.take(~w(kcal protein carbs fat fiber salt))
       |> Map.merge(%{
         "set" => true,
-        "pizza" => habit.("pizza"),
         "gluten" => habit.("gluten")
       })
 

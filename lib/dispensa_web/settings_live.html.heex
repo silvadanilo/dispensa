@@ -81,19 +81,6 @@
       class="switch"
       role="switch"
       phx-click="habit"
-      phx-value-name="pizza"
-      aria-checked={to_string(habit?(@body, "pizza"))}
-    >
-      <span>
-        <b>Mercoledì sera, pizza</b><small>Le calorie della giornata ne tengono conto</small>
-      </span>
-      <i aria-hidden="true"></i>
-    </button>
-    <button
-      type="button"
-      class="switch"
-      role="switch"
-      phx-click="habit"
       phx-value-name="gluten"
       aria-checked={to_string(habit?(@body, "gluten"))}
     >
