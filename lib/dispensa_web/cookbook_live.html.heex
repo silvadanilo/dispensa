@@ -58,6 +58,15 @@
         Solo italiane ({@italians})
       </button>
       <button
+        :if={Cookbook.timed?() or @quick}
+        type="button"
+        class="chip"
+        phx-click="quick"
+        aria-pressed={to_string(@quick)}
+      >
+        Entro {within(@limit)} min ({@quicks})
+      </button>
+      <button
         :for={{name, text, count} <- chips(@group, @courses, @course)}
         type="button"
         class="chip"
@@ -115,7 +124,10 @@
     >
       <span class="text">
         <b>{row.recipe.title}</b>
-        <small>{row.recipe.site}</small>
+        <small>
+          {row.recipe.site}{if row.recipe.minutes,
+            do: " · #{short_time(row.recipe.minutes.total)}"}
+        </small>
         <small :if={short(@view, row)} class={row.missing != [] && "buy"}>
           {short(@view, row)}
         </small>
@@ -139,7 +151,9 @@
     </p>
   </div>
   <div
-    :if={@home != nil and @sections == [] and @query == "" and (@course != nil or @italian)}
+    :if={
+      @home != nil and @sections == [] and @query == "" and (@course != nil or @italian or @quick)
+    }
     class="block"
   >
     <p>Nessuna ricetta con questi filtri. Toccali di nuovo per toglierli.</p>
@@ -147,7 +161,7 @@
   <div
     :if={
       @home != nil and @sections == [] and @query == "" and !@empty and @view == :home and
-        !@course and !@italian
+        !@course and !@italian and !@quick
     }
     class="block"
   >

@@ -1,7 +1,8 @@
 defmodule Dispensa.CookbookTest do
   use ExUnit.Case, async: true
 
-  alias Dispensa.{Bands, Cookbook, Discover, Dishes, Invention, Kitchen, Kitchens, Trials}
+  alias Dispensa.{Bands, Cookbook, Discover, Dishes, Invention, Kitchen, Kitchens, Planner}
+  alias Dispensa.{Times, Trials}
   alias Dispensa.Cookbook.Shelf
 
   @today ~D[2026-12-26]
@@ -567,6 +568,113 @@ defmodule Dispensa.CookbookTest do
     assert timed["total"] == 25 and Trials.stated(timed) == nil
     assert Cookbook.unhurried(timed)["hands"] == 25
     assert Trials.untimed(timed) == body["recipes"][id]
+  end
+
+  # --------------------------------------------------------------- minutes
+
+  test "the minutes of the list are checked, and an older list has none" do
+    record = %{"id" => "a", "title" => "Riso e ceci", "url" => "https://ricette.example/a"}
+
+    record =
+      Map.merge(record, %{
+        "forms" => ["riso", "ceci"],
+        "language" => "it",
+        "kind" => "piatto",
+        "taste" => "savoury"
+      })
+
+    minutes = &hd(Cookbook.build([Map.merge(record, &1)])).minutes
+    assert minutes.(%{}) == nil
+    assert minutes.(%{"minutes" => %{"total" => 25}}) == %{total: 25, active: nil}
+    assert minutes.(%{"minutes" => %{"total" => 25, "active" => 40}}).active == nil
+    assert minutes.(%{"minutes" => %{"total" => "25"}}) == nil
+  end
+
+  test "a meal with a limit has first what fits, then what nobody timed", c do
+    stock = %{"pasta" => 500, @chickpeas => 480}
+    k = Cookbook.kitchen(c.body, c.foods, stock)
+    base = %{view: :home, query: "", course: nil, italian: false, date: @today}
+    base = Map.put(base, :shown, %{0 => 20, 1 => 20, 2 => 20, 3 => 20, :all => 20})
+    page = &Cookbook.browse(k, :main, Map.merge(base, &1))
+    rows = fn page, key -> shown(%{sections: Enum.filter(page.sections, &(&1.key == key))}) end
+
+    timed = page.(%{limit: 15, quick_within: 15})
+    two = rows.(timed, 2)
+    assert hd(two) == "tofu-broccoli" and List.last(two) == "risotto-funghi"
+    assert List.last(rows.(timed, 1)) == "riso-ceci"
+    assert timed.quick == 1
+
+    # Without a limit nothing is timed, and nothing is ever hidden.
+    plain = page.(%{})
+    assert Enum.sort(shown(plain)) == Enum.sort(shown(timed))
+
+    short = page.(%{limit: 15, within: 15, quick_within: 15})
+    assert shown(short) == ["tofu-broccoli"]
+    assert short.italian == 0 and short.courses == %{"secondo" => 1}
+    assert page.(%{italian: true, quick_within: 15}).quick == 0
+    assert page.(%{view: :all, within: 45, quick_within: 45}).quick == 2
+  end
+
+  test "a dish takes the time of the site, or that of its products when longer", c do
+    dish = dish!("riso-ceci", c.body, c.foods)
+    assert %{"total" => 40, "minutes" => 40, "site_minutes" => 40} = dish.recipe
+    refute Cookbook.at_least?(dish.recipe)
+    assert Cookbook.unhurried(dish.recipe) == dish.recipe
+
+    # A dish kept before the list said its time takes it from there.
+    old = dish.recipe |> Map.delete("site_minutes") |> Map.put("at_least", true)
+    old = Map.merge(old, %{"total" => 25, "minutes" => 25})
+    assert %{"total" => 40} = again = Cookbook.unhurried(old)
+    refute again["at_least"] || again["hands"]
+
+    # Saved again from a menu, it carried the minutes guessed there.
+    assert Cookbook.unhurried(Map.put(old, "hands", 30)) == again
+
+    # Other products keep the time of the site.
+    less = Map.delete(dish.meal["items"], "olio")
+    assert %{"total" => 40} = Cookbook.change(dish.recipe, less, c.foods)
+
+    breakfast = {elem(@place, 0), "breakfast"}
+    assert %{"total" => 480} = dish!("overnight", c.body, c.foods, breakfast).recipe
+  end
+
+  test "a saved dish goes only where its time fits, a long wait to no menu", c do
+    for {id, limit, fits?} <- [{"riso-ceci", "15", false}, {"riso-ceci", "free", true}] do
+      recipe = dish!(id, c.body, c.foods).recipe
+      {:ok, body} = Invention.save_recipe(c.body, recipe, nil, @today)
+      {recipes, _} = Invention.liked(body)
+      r = recipes[recipe["id"]]
+      assert Planner.fits_total?(Times.needed(r), Times.limit(limit) || 999) == fits?
+      refute Cookbook.ahead?(r)
+    end
+
+    assert Cookbook.ahead?(dish!("risotto-funghi", c.body, c.foods).recipe)
+  end
+
+  test "a menu takes a saved dish of forty minutes only where they are there", c do
+    stock = %{"riso" => 1000, @chickpeas => 1000, "olio" => 500}
+    at_home = Map.put(c.body, "stock", stock)
+    recipe = dish!("riso-ceci", at_home, c.foods).recipe
+    {:ok, body} = Invention.save_recipe(at_home, recipe, nil, @today)
+    week = Kitchen.week_id(elem(@place, 0))
+
+    planned = fn body, mode ->
+      modes = for d <- 0..6, s <- ~w(lunch dinner), into: %{}, do: {"#{d}-#{s}", mode}
+      body = Map.put(body, "weekly_modes", modes)
+      {:ok, body} = Kitchen.generate(body, week, c.foods, %{}, :all, @today)
+      for {_, m} <- Kitchen.meals(body, week), m["id"] == recipe["id"], do: m
+    end
+
+    assert planned.(body, "15") == []
+    assert planned.(body, "free") != []
+
+    long = dish!("risotto-funghi", at_home, c.foods).recipe
+    {:ok, body} = Invention.save_recipe(at_home, long, nil, @today)
+    body = put_in(body, ["recipe_ratings"], %{long["id"] => 5})
+    modes = for d <- 0..6, s <- ~w(lunch dinner), into: %{}, do: {"#{d}-#{s}", "free"}
+    body = Map.put(body, "weekly_modes", modes)
+    {:ok, body} = Kitchen.generate(body, week, c.foods, %{}, :all, @today)
+    refute Enum.any?(Kitchen.meals(body, week), fn {_, m} -> m["id"] == long["id"] end)
   end
 
   # --------------------------------------------------------------- unlocks

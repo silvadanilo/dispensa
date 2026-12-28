@@ -8,6 +8,7 @@ defmodule Dispensa.Kitchen do
 
   alias Dispensa.{
     Breakfasts,
+    Cookbook,
     Costs,
     DynamicRecipes,
     Extras,
@@ -937,15 +938,21 @@ defmodule Dispensa.Kitchen do
       |> Tools.usable(body, true)
       |> Rules.usable(body, {date, slot}, foods)
 
-    {Planner.portion_plan(foods, Map.values(recipes) ++ snapshots, opts), recipes}
+    {Planner.portion_plan(foods, on_time(recipes, opts) ++ snapshots, opts), recipes}
   end
 
   # The usual proposal: few packs that combine, following the plan.
   defp from_menu(body, week, foods, recipes, request, today) do
     {opts, recipes} = proposals(body, week, foods, recipes, request, today)
-    result = Menu.plan(foods, Map.values(recipes) ++ request.snapshots, opts)
+    result = Menu.plan(foods, on_time(recipes, opts) ++ request.snapshots, opts)
     # The plates put together here take the minutes they took, as the others.
     {result.meals, Map.merge(recipes, Trials.timed(result.recipes, body))}
+  end
+
+  # A dish to start long before is not taken by a menu, unless a meal has it already.
+  defp on_time(recipes, opts) do
+    kept = Map.values(opts.locks)
+    for {id, r} <- recipes, id in kept or not Cookbook.ahead?(r), do: r
   end
 
   # The wishes of the plan, and the whole dishes that can be cooked.

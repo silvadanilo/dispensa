@@ -5,6 +5,10 @@ defmodule DispensaWeb.CookbookLive do
   opens with the products and the grams that
   `Dispensa.Cookbook` chooses for one meal, and with the link to the page that says how
   to make it. From here it goes in a meal of the next days, or among the saved dishes.
+
+  A row says the minutes of the site. The meal that the person came from, or the next
+  lunch or dinner, orders what can be cooked by its time, and «Entro N min» leaves
+  only the short recipes. Nothing is hidden without that choice.
   """
   use Phoenix.LiveView
   @behaviour DispensaWeb.Board
@@ -13,7 +17,8 @@ defmodule DispensaWeb.CookbookLive do
   import DispensaWeb.Parts
   import DispensaWeb.MealParts, only: [cooking_notes: 1]
 
-  alias Dispensa.{Bands, Cookbook, Discover, Invention, Kitchen, Offers, Pieces, Rules, Tools}
+  alias Dispensa.{Bands, Cookbook, Discover, Invention, Kitchen, Offers, Pieces, Rules}
+  alias Dispensa.{Times, Tools}
   alias DispensaWeb.{Board, TodayLive}
 
   @groups [
@@ -39,6 +44,8 @@ defmodule DispensaWeb.CookbookLive do
   @page 20
   @first %{0 => @page, 1 => @page, 2 => @page, 3 => @page, :all => @page}
   @days 6
+  # What «Entro N min» means for a meal without a limit.
+  @short 30
   @changed "Nel frattempo è cambiato qualcosa: controlla le dosi e riprova."
   @at %{
     "breakfast" => "a colazione",
@@ -62,6 +69,9 @@ defmodule DispensaWeb.CookbookLive do
        italian: false,
        courses: %{},
        italians: 0,
+       quick: false,
+       quicks: 0,
+       limit: nil,
        shown: @first,
        wanted: nil,
        home: nil,
@@ -82,7 +92,8 @@ defmodule DispensaWeb.CookbookLive do
         else: socket
 
     # Board.open already populated the requested group during mount.
-    {:noreply, if(s.assigns.group == socket.assigns.group, do: s, else: list(s))}
+    same? = s.assigns.group == socket.assigns.group and limit(s.assigns) == s.assigns.limit
+    {:noreply, if(same?, do: s, else: list(s))}
   end
 
   # A kind of dish belongs to the group where it was chosen.
@@ -115,10 +126,45 @@ defmodule DispensaWeb.CookbookLive do
   defp list(%{assigns: %{home: nil}} = socket), do: assign(socket, sections: [])
 
   defp list(%{assigns: a} = socket) do
-    opts = a |> Map.take([:view, :query, :course, :italian, :shown]) |> Map.put(:date, a.today)
+    limit = limit(a)
+
+    opts =
+      a
+      |> Map.take([:view, :query, :course, :italian, :shown])
+      |> Map.merge(%{
+        date: a.today,
+        limit: limit,
+        within: if(a.quick, do: within(limit)),
+        quick_within: within(limit)
+      })
+
     page = Cookbook.browse(a.home, a.group, opts)
-    assign(socket, sections: page.sections, courses: page.courses, italians: page.italian)
+
+    assign(socket,
+      limit: limit,
+      sections: page.sections,
+      courses: page.courses,
+      italians: page.italian,
+      quicks: page.quick
+    )
   end
+
+  # The minutes of the meal that the list is read for, nil when there is no limit.
+  defp limit(a) do
+    with {date, slot} <- meal(a) do
+      key = {Date.day_of_week(date) - 1, slot}
+      Times.limit(Kitchen.meal_mode(a.body, Kitchen.week_id(date), key))
+    end
+  end
+
+  # The meal that the person came from, or the next main one.
+  defp meal(%{wanted: {_, slot} = wanted, group: group} = a),
+    do: if(group(slot) == group, do: wanted, else: meal(%{a | wanted: nil}))
+
+  defp meal(%{group: :main} = a), do: TodayLive.next_main(a)
+  defp meal(_), do: nil
+
+  defp within(limit), do: limit || @short
 
   # A new choice starts again from the first rows.
   defp show(socket, changes), do: socket |> assign([shown: @first] ++ changes) |> list()
@@ -148,6 +194,8 @@ defmodule DispensaWeb.CookbookLive do
     do: show(s, course: if(a.course != name, do: name))
 
   defp act("italian", _, s, a), do: show(s, italian: not a.italian)
+
+  defp act("quick", _, s, a), do: show(s, quick: not a.quick)
 
   defp act("find", %{"query" => query}, s, _) when is_binary(query),
     do: show(s, query: String.slice(query, 0, 80))
@@ -283,6 +331,7 @@ defmodule DispensaWeb.CookbookLive do
 
   defp compute(%{assigns: %{open: %{recipe: recipe, place: {date, slot}}} = a} = s) do
     day = Board.day(a, date)
+    time = Kitchen.meal_mode(a.body, Kitchen.week_id(date), {Date.day_of_week(date) - 1, slot})
 
     goal =
       Invention.goal(%{
@@ -300,6 +349,8 @@ defmodule DispensaWeb.CookbookLive do
       Map.merge(a.open, %{
         dish: Cookbook.dish(recipe, kitchen, {date, slot}),
         current: current,
+        limit: Times.limit(time),
+        wanted?: a.wanted == {date, slot},
         obstacle: closed(current, a.today)
       })
 
@@ -352,6 +403,46 @@ defmodule DispensaWeb.CookbookLive do
   # Of a recipe read only in part, «Hai già tutto» would not be true.
   defp short(view, %{recipe: %{partial: true}, missing: []}) when view == :all, do: nil
   defp short(view, row), do: lacking(view, row.missing)
+  # Over an hour and a half the hours are easier to read.
+  defp short_time(n) when n <= 90, do: "#{n} min"
+
+  defp short_time(n) when rem(n, 60) == 0, do: "#{div(n, 60)} h"
+  defp short_time(n), do: "#{div(n, 60)} h #{rem(n, 60)}"
+
+  defp long_time(1), do: "1 minuto"
+  defp long_time(n) when n <= 90, do: "#{n} minuti"
+  defp long_time(n), do: short_time(n)
+
+  # What the site says, and what these products ask beyond it.
+  defp site_time(%{total: total, active: active}, dish) do
+    work =
+      cond do
+        active in [nil, total] -> ""
+        total <= 90 -> ", #{active} di preparazione"
+        true -> ", #{long_time(active)} di preparazione"
+      end
+
+    more =
+      if dish && dish["total"] > total,
+        do: " Con questi prodotti servono almeno #{long_time(dish["total"])}.",
+        else: ""
+
+    "Sul sito: #{long_time(total)}#{work}.#{more}"
+  end
+
+  # The limit of the chosen meal when the recipe takes longer. A dish without doses
+  # has no meal to choose: only the one that the person came from counts.
+  defp over(%{limit: nil}, _, _), do: nil
+
+  defp over(open, recipe, {status, dish}) do
+    total =
+      if status == :ok,
+        do: dish.recipe["total"],
+        else: recipe.minutes && recipe.minutes.total
+
+    if total && total > open.limit && (status == :ok or open.wanted?), do: open.limit
+  end
+
   defp days(today), do: for(i <- 0..@days, do: Date.add(today, i))
   defp slots(%{slots: slots}), do: for(s <- Kitchen.slots(), s in slots, do: s)
 
@@ -389,7 +480,8 @@ defmodule DispensaWeb.CookbookLive do
         dish: dish,
         dosed: status == :ok,
         recipe: assigns.open.recipe,
-        pieces: Pieces.list(items, assigns.foods)
+        pieces: Pieces.list(items, assigns.foods),
+        over: over(assigns.open, assigns.open.recipe, assigns.open.dish)
       )
 
     ~H"""
@@ -459,9 +551,13 @@ defmodule DispensaWeb.CookbookLive do
       <p class="muted">
         Aglio, cipolla, spezie e aceto non sono in questo elenco: guarda sul sito. {if @dosed,
           do: whose(@dish.followed)}
-        {if @dosed and Cookbook.at_least?(@dish.recipe),
+        {if !@recipe.minutes and @dosed and Cookbook.at_least?(@dish.recipe),
           do: "Servono almeno #{minutes(@dish.recipe["total"])} minuti."}
       </p>
+      <p :if={@recipe.minutes} class="muted">
+        {site_time(@recipe.minutes, @dosed && @dish.recipe)}
+      </p>
+      <p :if={@over} class="caution">Per questo pasto hai {@over} minuti.</p>
       <p :if={@avoid} class="caution">
         Prima di cucinarla controlla sul sito che non ci sia qualcosa che eviti.
       </p>
