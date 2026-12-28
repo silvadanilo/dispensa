@@ -12,6 +12,20 @@
     </.link>
   </nav>
 
+  <.link
+    :for={draft <- Dispensa.MealBook.pending(@body, @date)}
+    navigate={"/registra?bozza=#{draft["id"]}"}
+    class="row pending-meal"
+  >
+    <.icon name="clock" size={20} />
+    <span class="text">
+      <small>
+        Da confermare · {if draft["slot"], do: slotname(draft["slot"]), else: "In più"}
+      </small>
+      <b>{draft["name"]}</b>
+    </span>
+    <.icon name="next" size={18} />
+  </.link>
   <TrialParts.trial_question :if={@asking} asking={@asking} body={@body} />
 
   <%= if @current do %>
@@ -184,6 +198,13 @@
           </button>
         <% :free -> %>
           <p>Hai mangiato altro: {@current.name}. Circa {n(@current.totals.kcal)} kcal.</p>
+          <.link
+            :if={@current.extras != []}
+            navigate={"/registra?giorno=#{@date}&modifica=#{hd(@current.extras)["id"]}"}
+            class="text-btn"
+          >
+            Modifica registrazione
+          </.link>
           <% estimates = Enum.filter(@current.extras, &(&1["source"] == "stima AI")) %>
           <details :if={estimates != []}>
             <summary class="text-btn">Porzioni stimate dall’AI</summary>
@@ -324,13 +345,17 @@
     </div>
     <div :for={e <- @day.extras} class="row">
       <span class="dot" aria-hidden="true"></span>
-      <span class="text">
+      <.link
+        class="text"
+        navigate={"/registra?giorno=#{@date}&modifica=#{e["id"]}"}
+        aria-label={"Modifica registrazione di #{e["name"]}"}
+      >
         <b>{e["name"]}</b>
         <small>
           <span :if={e["source"] == "stima AI"}>Stima AI · </span>
           {[e["amount"], "extra"] |> Enum.reject(&(&1 in [nil, ""])) |> Enum.join(", ")}
         </small>
-      </span>
+      </.link>
       <span class="kcal">{n(e["kcal"])}</span>
       <button
         type="button"

@@ -1,11 +1,38 @@
 <.shell active="registra" flash={@flash} undo={@undo && "undo"}>
   <header class="head">
     <h1>Cosa è successo?</h1>
-    <.link navigate="/" class="round" aria-label="Chiudi"><.icon name="close" /></.link>
+    <.link navigate={MealLibrary.exit(@recall, @today)} class="round" aria-label="Chiudi">
+      <.icon name="close" />
+    </.link>
   </header>
 
+  <div :if={@recall} class="block recalled">
+    <% {kind, entry} = @recall %>
+    <small>
+      {case kind do
+        :edit -> "Modifica registrazione"
+        :draft -> "Bozza da confermare"
+        :reuse -> "Nuova copia"
+      end}
+    </small>
+    <h2>{entry["name"]}</h2>
+    <small :if={kind == :edit}>
+      Salvando sostituisci il pasto del {datelabel(Date.from_iso8601!(entry["date"]))}. Le scorte tengono conto di quanto avevi già scalato.
+    </small>
+    <div class="chips">
+      <button
+        :if={kind == :edit && MealLibrary.complete?(assigns)}
+        type="button"
+        class="chip"
+        phx-click="book-copy"
+      >
+        Duplica per oggi
+      </button>
+      <.link navigate="/registra" class="text-btn">Ricomincia</.link>
+    </div>
+  </div>
   <div
-    :if={!@photo}
+    :if={!@photo && !@recall}
     id="composer"
     class="block happened"
     phx-hook="Voice"
@@ -35,70 +62,88 @@
       </button>
     </form>
     <small id="dictation-info" class="muted">
-      Dettatura gratuita. Il browser può inviare l’audio al suo servizio di riconoscimento vocale.
+      Dettatura gratuita · Il browser può inviare l’audio al suo servizio vocale.
     </small>
     <small id="dictation-status" role="status" phx-update="ignore"></small>
-    <button
-      :if={@ai and @text == ""}
-      type="button"
-      class="secondary wide"
-      phx-click="open-photo"
-      disabled={@busy != nil}
-    >
-      <.icon name="camera" /> Foto del piatto
-    </button>
-    <div :if={@voice} class="meal-estimate">
+    <MealLibrary.shortcuts :if={@items == [] and !@separate and is_nil(@busy)} body={@body} />
+    <div class="chips meal-tools">
       <button
+        :if={@ai and @text == "" and @items == []}
         type="button"
-        class="secondary small wide"
-        data-record
-        data-record-label="Registra con OpenAI"
-        aria-label="Registra con OpenAI"
-        aria-describedby="recording-info"
+        class="chip"
+        phx-click="open-photo"
         disabled={@busy != nil}
       >
-        <span data-record-text phx-update="ignore" id="record-button-text">
-          Registra con OpenAI
+        <.icon name="camera" /> Foto del piatto
+      </button>
+      <details :if={@voice} id="meal-record" class="meal-tool">
+        <summary class="chip quiet">Vocale AI</summary>
+        <div class="stack tight">
+          <button
+            type="button"
+            class="secondary small wide"
+            data-record
+            data-record-label="Registra con OpenAI"
+            aria-label="Registra con OpenAI"
+            aria-describedby="recording-info"
+            disabled={@busy != nil}
+          >
+            <span data-record-text phx-update="ignore" id="record-button-text">
+              Registra con OpenAI
+            </span>
+          </button>
+          <small id="recording-info" class="muted">
+            Invia il vocale a OpenAI per trascriverlo e usa il tuo credito AI.
+          </small>
+        </div>
+      </details>
+      <form
+        :if={@voice}
+        id="audio-upload"
+        phx-change="voice-change"
+        phx-submit="voice-change"
+        hidden={@uploads.voice.entries == []}
+      >
+        <.live_file_input upload={@uploads.voice} hidden tabindex="-1" />
+        <span :for={entry <- @uploads.voice.entries} data-upload-entry>
+          Caricamento {entry.progress}%
         </span>
-      </button>
-      <small id="recording-info" class="muted">
-        Invia il vocale a OpenAI per trascriverlo e usa il tuo credito AI.
-      </small>
-    </div>
-    <form
-      :if={@voice}
-      id="audio-upload"
-      phx-change="voice-change"
-      phx-submit="voice-change"
-      hidden={@uploads.voice.entries == []}
-    >
-      <.live_file_input upload={@uploads.voice} hidden tabindex="-1" />
-      <span :for={entry <- @uploads.voice.entries} data-upload-entry>
-        Caricamento {entry.progress}%
-      </span>
-    </form>
-    <small :if={@voice} id="recording-status" role="status" phx-update="ignore"></small>
-    <p :if={match?({:audio, _}, @busy)} role="status" class="muted">Trascrivo il vocale…</p>
+      </form>
+      <small :if={@voice} id="recording-status" role="status" phx-update="ignore"></small>
+      <p :if={match?({:audio, _}, @busy)} role="status" class="muted">Trascrivo il vocale…</p>
 
-    <div
-      :if={@ai and is_nil(@estimate) and is_nil(@form) and meal?(@items)}
-      class="meal-estimate"
-    >
-      <button
-        type="submit"
-        form="frase"
-        name="ask"
-        value="meal"
-        class="secondary small wide"
-        aria-describedby="estimate-info"
-        disabled={@busy != nil}
+      <details
+        :if={
+          @ai and String.trim(@text) != "" and is_nil(@estimate) and is_nil(@form) and
+            meal?(@items)
+        }
+        id="meal-estimate"
+        class="meal-tool"
       >
-        {if match?({:meal, _}, @busy), do: "Stimo le porzioni…", else: "Chiedi una stima all’AI"}
+        <summary class="chip quiet">Stima AI</summary>
+        <div class="stack tight">
+          <button
+            type="submit"
+            form="frase"
+            name="ask"
+            value="meal"
+            class="secondary small wide"
+            aria-describedby="estimate-info"
+            disabled={@busy != nil}
+          >
+            {if match?({:meal, _}, @busy),
+              do: "Stimo le porzioni…",
+              else: "Chiedi una stima all’AI"}
+          </button>
+          <small id="estimate-info" class="muted">
+            Invia a OpenAI l’intera frase, senza le correzioni manuali. Usa il credito AI.
+            <span :if={@draft.removed != []}>Include anche le voci rimosse.</span>
+          </small>
+        </div>
+      </details>
+      <button :if={@items == [] and !@separate} type="button" class="chip" phx-click="pick">
+        Cerca alimento o codice
       </button>
-      <small id="estimate-info" class="muted">
-        Invia a OpenAI l’intera frase per stimare cibi e porzioni.
-        <span :if={!Enum.empty?(@removed[:local] || [])}>Include anche le voci rimosse.</span>
-      </small>
     </div>
     <div :if={@estimate} class="meal-estimate">
       <div class="chips" role="group" aria-label="Scegli cosa aggiungere">
@@ -119,7 +164,7 @@
       </small>
     </div>
 
-    <div :if={String.trim(@text) == ""} class="chips">
+    <div :if={String.trim(@text) == "" and @items == []} class="chips">
       <button
         :for={text <- examples()}
         type="button"
@@ -185,6 +230,120 @@
     Hai indicato più pasti o giorni. Scrivi un pasto alla volta per registrarlo nel giorno giusto.
   </p>
 
+  <div :if={@later_today} class="pad chips" role="group" aria-label="Quando mangi">
+    <button
+      type="button"
+      class="chip"
+      phx-click="meal-state"
+      phx-value-state="later"
+      aria-pressed={to_string(@future)}
+    >
+      Mangerò più tardi
+    </button>
+    <button
+      type="button"
+      class="chip"
+      phx-click="meal-state"
+      phx-value-state="now"
+      aria-pressed={to_string(!@future)}
+    >
+      Già mangiato
+    </button>
+  </div>
+  <p :if={@future} class="pad note" role="status">
+    Lo ritrovi nelle Bozze e nel giorno scelto. Diario, menù e scorte cambiano solo alla conferma.
+  </p>
+  <p :if={@recall && !@slot && @intent in Kitchen.slots()} class="pad note" role="status">
+    Il pasto scelto ({String.downcase(slotname(@intent))}) non è disponibile. Controlla se vuoi registrare la copia in più.
+  </p>
+  <details :if={@impact} class="meal-when pad" id="meal-when">
+    <summary>{String.capitalize(said(@date, @today))} · {placement(@slot, assigns)}</summary>
+    <div class="stack tight">
+      <form
+        id={if @photo, do: "photo-date", else: "meal-date"}
+        phx-change={if @photo, do: "photo-date", else: "meal-date"}
+        phx-submit={if @photo, do: "photo-date", else: "meal-date"}
+      >
+        <label>
+          Data del pasto
+          <input
+            id={"photo-day-#{@revision}"}
+            type="date"
+            name="date"
+            value={@date}
+            min={Date.add(@today, -366)}
+            max={if @photo or match?({:edit, _}, @recall), do: @today, else: Date.add(@today, 28)}
+          />
+        </label>
+      </form>
+      <div class="chips">
+        <button
+          type="button"
+          class="chip"
+          phx-click="when"
+          phx-value-day="today"
+          aria-pressed={to_string(@date == @today)}
+        >
+          Oggi
+        </button>
+        <button
+          type="button"
+          class="chip"
+          phx-click="when"
+          phx-value-day="yesterday"
+          aria-pressed={to_string(@date == Date.add(@today, -1))}
+        >
+          Ieri
+        </button>
+        <button
+          :if={!@photo and !match?({:edit, _}, @recall)}
+          type="button"
+          class="chip"
+          phx-click="when"
+          phx-value-day="tomorrow"
+          aria-pressed={to_string(@date == Date.add(@today, 1))}
+        >
+          Domani
+        </button>
+        <span
+          :if={abs(Date.diff(@date, @today)) > 1}
+          class="chip"
+          aria-pressed="true"
+        >
+          {said(@date, @today)}
+        </span>
+      </div>
+      <div
+        :if={@open != []}
+        class="chips"
+        role="group"
+        aria-label="Al posto di un pasto o in più"
+      >
+        <button
+          type="button"
+          class="chip"
+          phx-click="when"
+          phx-value-slot="extra"
+          aria-pressed={to_string(is_nil(@slot))}
+        >
+          In più
+        </button>
+        <button
+          :for={slot <- @open}
+          type="button"
+          class="chip"
+          phx-click="when"
+          phx-value-slot={slot}
+          aria-pressed={to_string(@slot == slot)}
+        >
+          {placement(slot, assigns)}
+        </button>
+      </div>
+      <p :if={name = replaced(assigns)} class="muted">
+        «{name}» resta tra le proposte. Le sue scorte non vengono scalate.
+      </p>
+    </div>
+  </details>
   <section :if={@items != []} aria-label="Ho capito">
     <div :for={item <- @items} class="row understood" id={"capito-#{item.n}"}>
       <i class="mark" data-band={band(item, assigns)} aria-hidden="true"></i>
@@ -197,10 +356,16 @@
           phx-value-row={item.n}
           aria-haspopup="dialog"
         >
-          <b>{title(item, assigns)}</b>
+          <b>{item.name}</b>
         </button>
         <b :if={item.type != :food}>{title(item, assigns)}</b>
+        <small :if={item.type == :food} class="meal-source">
+          {provenance(item)}{dose_source(item)}
+        </small>
         <small>{note(item, assigns)}</small>
+        <small :if={item[:unavailable]} role="status">
+          Scheda non disponibile. Uso i valori salvati senza scalare le scorte.
+        </small>
         <small :if={check_amount?(item)} role="alert">
           Quantità insolita. Controlla la dose e l’unità prima di aggiungere.
         </small>
@@ -219,6 +384,15 @@
         </button>
         <button
           type="button"
+          class="chip quiet edit-dose"
+          phx-click="portion"
+          phx-value-row={item.n}
+          aria-label={"Quantità di #{item.name}"}
+        >
+          {if item.amount in [nil, ""], do: "Quantità", else: item.amount}
+        </button>
+        <button
+          type="button"
           class="round"
           phx-click="more"
           phx-value-row={item.n}
@@ -229,7 +403,18 @@
           <.icon name="plus" size={20} />
         </button>
         <button
-          :if={!@photo}
+          :if={@preview == :local and swappable?(item) and is_nil(@scan)}
+          type="button"
+          class="round meal-code"
+          phx-click="scan"
+          phx-value-row={item.n}
+          disabled={@busy != nil}
+          aria-label={"Cerca #{item.name} con il codice a barre"}
+          title="Usa codice a barre"
+        >
+          <.icon name="barcode" size={20} />
+        </button>
+        <button
           type="button"
           class="round"
           phx-click="remove-food"
@@ -241,6 +426,15 @@
         </button>
       </div>
       <div :if={item.type == :unknown and @form != item.text} class="explain">
+        <button
+          :if={MealPreview.resolvable?(item)}
+          type="button"
+          class="chip"
+          phx-click="pick"
+          phx-value-row={item.n}
+        >
+          Cerca alimento
+        </button>
         <button
           type="button"
           class="chip"
@@ -278,20 +472,6 @@
           Cerca con il codice a barre
         </button>
         <small :if={@ai} class="muted">Invio a OpenAI solo queste parole.</small>
-      </div>
-      <div
-        :if={item.type == :food and @preview == :local and swappable?(item) and is_nil(@scan)}
-        class="explain"
-      >
-        <button
-          type="button"
-          class="chip quiet"
-          phx-click="scan"
-          phx-value-row={item.n}
-          disabled={@busy != nil}
-        >
-          È una confezione? Usa il codice a barre
-        </button>
       </div>
       <div :if={@scan && @scan.n == item.n && @preview == :local} class="explain">
         <form id="codice" class="fields" phx-submit="scan-code">
@@ -365,105 +545,137 @@
     </div>
   </section>
 
-  <div :if={!Enum.empty?(@removed[@preview] || [])} class="pad chips">
+  <div :if={@draft.removed != []} class="pad chips">
     <span role="status">Voce rimossa</span>
     <button type="button" class="chip" phx-click="undo-remove" disabled={@busy != nil}>
       Annulla
     </button>
   </div>
-  <p :if={is_nil(@estimate) and foods?(@items)} class="pad muted" role="status">
-    Totale · <b>{n(kcal(@items))} kcal</b>
-  </p>
-
-  <div :if={foods?(@items)} class="block">
-    <h2>Quando</h2>
-    <form :if={@photo} id="photo-date" phx-change="photo-date" phx-submit="photo-date">
-      <label>
-        Data del pasto
-        <input
-          id={"photo-day-#{@revision}"}
-          type="date"
-          name="date"
-          value={@date}
-          min={Date.add(@today, -366)}
-          max={@today}
-        />
-      </label>
-    </form>
-    <div class="chips">
-      <button
-        type="button"
-        class="chip"
-        phx-click="when"
-        phx-value-day="today"
-        aria-pressed={to_string(@date == @today)}
-      >
-        Oggi
-      </button>
-      <button
-        type="button"
-        class="chip"
-        phx-click="when"
-        phx-value-day="yesterday"
-        aria-pressed={to_string(@date == Date.add(@today, -1))}
-      >
-        Ieri
-      </button>
-      <span
-        :if={@date not in [@today, Date.add(@today, -1)]}
-        class="chip"
-        aria-pressed="true"
-      >
-        {said(@date, @today)}
-      </span>
-    </div>
-    <div :if={@open != []} class="chips" role="group" aria-label="Al posto di un pasto o in più">
-      <button
-        type="button"
-        class="chip"
-        phx-click="when"
-        phx-value-slot="extra"
-        aria-pressed={to_string(is_nil(@slot))}
-      >
-        In più
-      </button>
-      <button
-        :for={slot <- @open}
-        type="button"
-        class="chip"
-        phx-click="when"
-        phx-value-slot={slot}
-        aria-pressed={to_string(@slot == slot)}
-      >
-        {placement(slot, assigns)}
-      </button>
-    </div>
-    <p :if={name = replaced(assigns)} class="muted">
-      «{name}» resta tra le proposte e quello che c’è in casa non si tocca.
-    </p>
+  <div
+    :if={(@items != [] or !is_nil(@recall)) and MealPreview.editable?(@items) and is_nil(@scan)}
+    class="pad meal-add chips"
+  >
+    <button type="button" class="chip" phx-click="pick" disabled={@busy != nil}>
+      <.icon name="plus" size={18} /> Aggiungi alimento
+    </button>
+    <button
+      :if={MealLibrary.complete?(assigns)}
+      type="button"
+      class="chip"
+      phx-click="book-star"
+      aria-pressed={to_string(!is_nil(@favourite))}
+    >
+      <.icon name="star" size={18} />{if @favourite, do: "Preferito", else: "Salva preferito"}
+    </button>
+    <button
+      :if={MealLibrary.complete?(assigns) and not @future and not match?({:edit, _}, @recall)}
+      type="button"
+      class="chip"
+      phx-click="book-draft"
+      phx-disable-with="Salvo…"
+    >
+      {if match?({:draft, _}, @recall), do: "Aggiorna bozza", else: "Salva bozza"}
+    </button>
   </div>
+
+  <div :if={map_size(@inventory) > 0} id="meal-stock" class="block stack tight">
+    <button
+      type="button"
+      class="chip stock-choice"
+      aria-pressed={to_string(@draft.stock)}
+      phx-click="stock-all"
+    >
+      {if @draft.stock, do: "✓ Scala dalle scorte", else: "Scorte invariate"}
+    </button>
+    <%= for item <- @items, {before,left} <- [@inventory[item.n]] do %>
+      <button
+        type="button"
+        class="stock-row"
+        phx-click="stock-row"
+        phx-value-row={item.n}
+        disabled={!@draft.stock}
+        aria-pressed={to_string(item.take_stock)}
+      >
+        <span>{if item.take_stock, do: "✓ ", else: "○ "}{item.name}</span>
+        <b>{fmt(before)} → {stock_weight(left, @foods[item.food])}</b>
+      </button>
+    <% end %>
+  </div>
+
+  <section :if={@impact && @impact.simple} class="block meal-impact" id="meal-impact">
+    <h2>Impatto sulla giornata</h2>
+    <div class="meal-numbers">
+      <span :if={@impact.previous}>
+        Menù · {n(@impact.previous.totals.kcal)} kcal
+      </span>
+      <span :if={!@impact.previous}>In più</span>
+      <b>{if round(@impact.delta.kcal) > 0, do: "+"}{n(@impact.delta.kcal)} kcal</b>
+    </div>
+    <div class="meal-numbers">
+      <span>Giornata con il menù</span>
+      <b>{n(@impact.planned.kcal)} / {n(@impact.target.kcal)} kcal</b>
+    </div>
+    <progress
+      :if={@impact.target.kcal > 0}
+      aria-label="Calorie previste"
+      value={min(@impact.planned.kcal, @impact.target.kcal)}
+      max={@impact.target.kcal}
+    >
+    </progress>
+    <small>
+      Proteine {n(@impact.planned.protein)} / {n(@impact.target.protein)} g · Carboidrati {n(
+        @impact.planned.carbs
+      )} g · Grassi {n(@impact.planned.fat)} g
+    </small>
+    <button
+      :if={@impact.can_adjust and not @future and not @duplicate and is_nil(@scan)}
+      type="button"
+      class="chip"
+      phx-click="balance"
+      disabled={@busy != nil or @balance != nil}
+    >
+      {if is_reference(@balance),
+        do: "Cerco un’alternativa…",
+        else: "Riequilibra i pasti rimanenti"}
+    </button>
+    <small :if={Enum.any?(@items, &(&1[:source] == "scritto da te"))} class="muted">
+      I nutrienti non inseriti non sono inclusi nel totale.
+    </small>
+  </section>
 
   <p
     :if={foods?(@items) and Enum.any?(@items, &(&1.type == :unknown))}
     class="pad note"
     role="status"
   >
-    Alcune voci sono da chiarire. Se aggiungi ora, quelle voci resteranno fuori dal diario.
+    {if @future,
+      do: "Completa le voci da chiarire prima di salvare la bozza.",
+      else:
+        "Alcune voci sono da chiarire. Se aggiungi ora, quelle voci resteranno fuori dal diario."}
   </p>
 
-  <div :if={ready?(@items) and is_nil(@scan)} class="act">
+  <div :if={ready?(@items) and is_nil(@scan)} class="act meal-confirm">
+    <div :if={@impact} class="meal-totals" role="status">
+      <b>{n(@impact.total.kcal)} kcal</b>
+      <span aria-label="Proteine, carboidrati e grassi in grammi">
+        P {n(@impact.total.protein)} · C {n(@impact.total.carbs)} · G {n(@impact.total.fat)} g
+      </span>
+    </div>
     <button
       type="button"
       class="primary wide"
       phx-click="add"
-      disabled={@busy != nil}
+      disabled={@busy != nil or (@future and not MealLibrary.complete?(assigns))}
       phx-disable-with="Un momento…"
     >
-      Aggiungi
+      {save_label(assigns)}
     </button>
   </div>
 
-  <section :if={@items == [] and not @photo and not @separate} aria-label="Altri modi">
+  <section
+    :if={@items == [] and not @photo and not @separate and !@recall}
+    aria-label="Altri modi"
+  >
     <.link navigate="/importa" class="row">
       <.icon name="camera" />
       <span class="text">
@@ -489,7 +701,184 @@
     </p>
   </section>
   <:over>
-    <.sheet :if={@detail} id="food-details" title={@detail.name}>
+    <MealLibrary.panel
+      :if={@library || @naming}
+      library={@library}
+      naming={@naming}
+      body={@body}
+      today={@today}
+      foods={@foods}
+      recipes={@recipes}
+      book_query={@book_query}
+    />
+    <.sheet
+      :if={@duplicate_prompt}
+      id="meal-duplicate"
+      close="close-meal"
+      title="Pasto già registrato"
+    >
+      <p>
+        Hai già segnato gli stessi alimenti e le stesse dosi per {said(@date, @today)}. Vuoi contarli un’altra volta?
+      </p>
+      <button type="button" class="secondary wide" phx-click="close-meal">
+        Torna all’anteprima
+      </button>
+      <button
+        type="button"
+        class="primary wide"
+        phx-click="confirm-copy"
+        phx-disable-with="Registro…"
+      >
+        Registra comunque
+      </button>
+    </.sheet>
+    <.sheet :if={is_map(@balance)} close="close-meal" id="meal-balance" title="Riequilibra oggi">
+      <p>Con questo pasto · {n(@impact.planned.kcal)} kcal</p>
+      <div :for={{before, after_meal} <- @balance.changes} class="stack tight">
+        <b>{before.title}</b>
+        <small>{before.name} · {n(before.totals.kcal)} kcal</small>
+        <p>→ {after_meal.name} · {n(after_meal.totals.kcal)} kcal</p>
+        <small :for={{id, qty} <- after_meal.items}>
+          {@foods[id]["name"]} · {stock_weight(qty, @foods[id])}
+        </small>
+      </div>
+      <b>Nuova giornata · {n(@balance.day.planned.kcal)} / {n(@impact.target.kcal)} kcal</b>
+      <button
+        type="button"
+        class="primary wide"
+        phx-click="confirm-balance"
+        phx-disable-with="Un momento…"
+      >
+        Registra pasto e aggiorna menù
+      </button>
+      <button type="button" class="secondary wide" phx-click="close-meal">
+        Torna all’anteprima
+      </button>
+    </.sheet>
+    <.sheet
+      :if={@picker}
+      close="close-meal"
+      id="meal-picker"
+      title={if @picker.target == :new, do: "Aggiungi alimento", else: "Cambia alimento"}
+    >
+      <form id="meal-search" phx-change="find-food" phx-submit="find-food">
+        <label>
+          Nome, marca o codice a barre
+          <input
+            name="query"
+            id="meal-query"
+            value={@picker.query}
+            type="search"
+            autocomplete="off"
+            maxlength="80"
+            phx-debounce="180"
+            phx-mounted={Phoenix.LiveView.JS.focus()}
+          />
+        </label>
+      </form>
+      <p :if={@picker.query == ""} class="muted">
+        Recenti e in casa · Cerca anche nel catalogo e tra le porzioni comuni.
+      </p>
+      <p :if={@picker.query != "" and @picker.results == []} role="status">
+        Nessun alimento trovato. Prova un altro nome o il codice completo.
+      </p>
+      <div class="meal-options">
+        <button
+          :for={{kind, entry} = result <- @picker.results}
+          class="row"
+          type="button"
+          phx-click="choose-food"
+          phx-value-key={choice_key(result)}
+        >
+          <span class="text">
+            <b>{entry["name"]}</b>
+            <small :if={kind == :common}>
+              Stima locale · {entry["serving"]} · {n(entry["kcal"])} kcal
+            </small>
+            <small :if={kind == :product}>
+              {entry["brand"]} {if entry["pack"] && !entry["pack_estimated"],
+                do: stock_weight(entry["pack"], entry)} · {n(entry["kcal"])} kcal / 100 {entry[
+                "unit"
+              ]}
+              <span :if={(@body["stock"][entry["id"]] || 0) > 0}>
+                · In casa {stock_weight(@body["stock"][entry["id"]], entry)}
+              </span>
+            </small>
+          </span>
+          <.icon name="next" size={18} />
+        </button>
+      </div>
+    </.sheet>
+    <.sheet :if={@portion} close="close-meal" id="meal-portion" title="Modifica quantità">
+      <b>{@portion.item.name}</b>
+      <form id="meal-dose" phx-submit="dose" phx-change="dose-preview" class="stack">
+        <div class="fields">
+          <label>
+            Quantità
+            <input
+              id={"meal-qty-#{@portion.unit}"}
+              name="qty"
+              inputmode="decimal"
+              value={@portion.qty}
+              maxlength="9"
+              required
+            />
+          </label>
+          <label>
+            Unità
+            <select name="unit">
+              <option
+                :for={{key, label, _} <- @portion.units}
+                value={key}
+                selected={@portion.unit == key}
+              >
+                {label}
+              </option>
+            </select>
+          </label>
+        </div>
+        <div class="chips">
+          <button
+            :for={
+              {qty, label} <- [{"0.5", "½ porzione"}, {"1", "1 porzione"}, {"2", "2 porzioni"}]
+            }
+            type="button"
+            class="chip quiet"
+            phx-click="quick-dose"
+            phx-value-unit="portion"
+            phx-value-qty={qty}
+          >
+            {label}
+          </button>
+          <%= if List.keymember?(@portion.units,"pack",0) do %>
+            <button
+              type="button"
+              class="chip quiet"
+              phx-click="quick-dose"
+              phx-value-unit="pack"
+              phx-value-qty="0.5"
+            >
+              ½ confezione
+            </button>
+            <button
+              type="button"
+              class="chip quiet"
+              phx-click="quick-dose"
+              phx-value-unit="pack"
+              phx-value-qty="1"
+            >
+              Confezione intera
+            </button>
+          <% end %>
+        </div>
+        <p :if={@portion.error} role="alert">{@portion.error}</p>
+        <p :if={@portion[:values]} role="status">
+          {n(@portion.values["kcal"])} kcal · {fmt(@portion.values["protein"])} g di proteine
+        </p>
+        <button type="submit" class="primary wide">Conferma quantità</button>
+      </form>
+    </.sheet>
+    <.sheet :if={@detail} close="close-meal" id="food-details" title={@detail.name}>
       <% food = @foods[@detail[:product_id] || @detail.food] %>
       <div :if={food} class="product-id">
         <.pack info={Bands.info(food)} />
@@ -506,6 +895,23 @@
       </div>
       <p :if={!food} class="muted">
         {if @detail.source == "stima AI", do: "Stima AI", else: String.capitalize(@detail.source)} · Nessuna scheda prodotto associata
+      </p>
+      <div class="chips">
+        <button type="button" class="chip" phx-click="portion" phx-value-row={@detail.n}>
+          Modifica quantità
+        </button>
+        <button
+          type="button"
+          class="chip"
+          phx-click="pick"
+          phx-value-row={@detail.n}
+          disabled={@busy != nil or @scan != nil}
+        >
+          Cambia alimento
+        </button>
+      </div>
+      <p :if={@detail[:includes] not in [nil, []]} class="muted">
+        Già considerati nella stima, se presenti · {MealPreview.included(@detail)}
       </p>
       <h2>
         Porzione selezionata{if @detail.amount not in [nil, ""], do: " · #{@detail.amount}"}

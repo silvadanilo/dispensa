@@ -102,7 +102,44 @@
 .offer .ingredients{flex:1;min-width:0}
 
 /* what happened */
-.happened{padding-top:4px}
+.block.happened{padding-top:4px;gap:6px}
+.happened small:empty,.meal-tools:not(:has(button,.chip)){display:none}
+.happened #dictation-info{font-size:13px;line-height:1.3}
+.meal-tools{align-items:start}
+.meal-tool[open]{flex-basis:100%}
+.meal-tool[open] .stack{margin-top:6px}
+.meal-tool .stack small{order:-1}
+.meal-tool summary::after{content:"+"}
+.meal-tool[open] summary::after{content:"−"}
+.meal-when{background:var(--stone);border-block:1px solid var(--line)}
+.meal-when summary{cursor:pointer;font-weight:600;font-size:16px;padding-block:14px}
+.meal-when>.stack{padding-bottom:14px}
+.meal-options .row{padding-inline:0}
+.meal-options .row:hover,.meal-options .row:focus-visible{background:var(--stone)}
+.meal-add{padding-block:12px}
+.meal-totals,.meal-numbers,.stock-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 10px;font-variant-numeric:tabular-nums}
+.meal-totals{padding:6px 0 8px;font-size:14px}
+.meal-totals b{font-size:19px}
+.meal-impact{gap:8px;background:var(--stone)}
+.meal-impact h2{font-size:20px}
+.meal-impact progress{width:100%;height:10px;accent-color:var(--ink)}
+.meal-impact small{line-height:1.4}
+.stock-choice{justify-self:start}
+.stock-row{min-height:44px;text-align:left;border-bottom:1px solid var(--line);font-size:15px}
+.stock-row span{flex:1;min-width:112px;overflow-wrap:anywhere}
+.stock-row[aria-pressed=false]{color:var(--muted)}
+
+.understood:has(.food-info){display:grid;grid-template-columns:14px minmax(0,1fr) auto;gap:0 12px;padding-block:8px}
+.understood .meal-source{font-size:13px}
+.understood .edit-dose{justify-content:center;min-width:76px;max-width:136px;overflow-wrap:anywhere}
+.understood .explain{grid-column:1/-1}
+@media(max-width:560px){
+  .understood:has(.food-info){grid-template-columns:14px minmax(0,1fr);row-gap:3px}
+  .understood .half-steps{grid-column:2;width:100%;margin:0}
+  .understood .half-steps .meal-code,.understood .half-steps:not(:has(.meal-code)) .round:last-child{margin-left:auto}
+  .understood .half-steps:has(.meal-code) .edit-dose{max-width:calc(100% - 176px);min-width:0;padding-inline:8px}
+  .understood .half-steps .edit-dose{max-width:calc(100% - 132px)}
+}
 .say{position:relative}
 .say textarea{field-sizing:content;min-height:92px;max-height:calc(6lh + 20px);font-size:20px;line-height:1.35;border-width:2px;border-color:var(--ink)}
 .say:has(.mic) textarea{padding-right:58px}
@@ -114,10 +151,6 @@
 .understood .text>b,.understood .food-info{text-wrap:pretty}
 .understood .food-info{text-align:left;font-size:17px;line-height:1.2;min-height:44px;text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere}
 .understood .half-steps .round{margin:0;width:44px}
-@media(max-width:360px){
-  .understood .text{flex-basis:calc(100% - 26px)}
-  .understood .half-steps{margin-left:auto}
-}
 .mark{flex:none;width:14px;height:38px;border-radius:4px;background:var(--dim)}
 .mark[data-band]{background:var(--band)}
 .explain{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:2px 0 8px 26px}
@@ -183,3 +216,22 @@
 #local-plate canvas{width:100%;max-height:32vh;object-fit:contain;border-radius:12px}
 #local-plate .chip{position:relative;overflow:hidden;cursor:pointer}
 #local-plate .chip input{inset:0;width:100%;height:100%}
+
+/* Pasti salvati e registrazioni da confermare */
+.book-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding-block:4px}
+.book-tabs .chip{padding-inline:3px;justify-content:center;gap:5px;font-size:15px}
+.book-tabs .chip[aria-pressed=false]{background:var(--stone);color:var(--ink);border-color:transparent}
+.book-entry{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 6px;padding-block:10px;border-bottom:1px solid var(--line)}
+.book-item{display:grid;gap:4px;text-align:left;overflow-wrap:anywhere;align-content:center;min-height:54px}
+.book-item small,.recalled small{line-height:1.35;color:var(--muted)}
+.book-item b{font-size:18px}
+.book-actions{display:grid;align-content:center}
+.book-actions [aria-pressed=true] svg,.meal-add [aria-pressed=true] svg{fill:currentColor}
+.book-links{display:flex;flex-wrap:wrap;gap:0 16px;grid-column:1/-1}
+.book-links .text-btn{font-size:15px}
+.recalled{gap:4px;overflow-wrap:anywhere;background:var(--stone);justify-items:start}
+.recalled h2{font-size:23px}
+.pending-meal{background:var(--stone);text-decoration:none}
+.day-head:has(.pending-day){flex-wrap:wrap}
+.pending-day{font-size:14px}
+@media(max-width:370px){.book-tabs svg{display:none}.book-tabs .chip{font-size:14px}}
