@@ -17,6 +17,31 @@ defmodule Dispensa.Discovery.RetailTitles do
     interi intera frantumate frantumato e piper nigrum eugenia caryophyllus
     zingiber officinale allium sativum senza glutine naturale)
 
+  # "Per latte" describes how to serve the coffee. "Con latte" would be
+  # composition. Require the complete sales denomination for the former.
+  def normalize(%{"name" => name, "sales_name" => sale, "ingredients" => ""} = row)
+      when is_binary(name) and is_binary(sale) do
+    title =
+      name
+      |> String.replace(~r/\bper latte\s*/iu, "")
+      |> String.replace(~r/\bcaffe['’]/iu, "Caffè")
+      |> String.trim()
+
+    if name =~ ~r/\bper latte\b/iu and title =~ ~r/\bcaffè solubile\b/iu and
+         sale =~ ~r/^(?:100% )?caffè solubile(?:\. senza glutine)?\.?$/iu and
+         not PublicProduct.animal_allergen?(row["allergens"] || "") do
+      preserve(
+        row,
+        "name",
+        "source_title",
+        name,
+        title
+      )
+    else
+      row
+    end
+  end
+
   def normalize(%{"name" => name, "ingredients" => panel} = row)
       when is_binary(name) and is_binary(panel) and panel != "" do
     sale = row["sales_name"] || ""
@@ -52,11 +77,58 @@ defmodule Dispensa.Discovery.RetailTitles do
   defp candidate?(name, sale) do
     name =~ @advice or
       name <> " " <> sale =~
-        ~r/\b(?:carn[ei]|pesce|gelatin[ae]|s\/latte|salsicc(?:ia|e)|no-salmon|peanut-butter|per yogurt|centro latte|preparato per pollo|curcuma latte)\b/iu
+        ~r/\b(?:carn[ei]|pesce|gelatin[ae]|s\/latte|salsicc(?:ia|e)|no-salmon|peanut-butter|per yogurt|centro latte|preparato per pollo|curcuma latte|guarnizione|per decorazione|per aromatizzare|condimento in polvere|insaporitore|noodles|crème caramel|al gusto rum|senape)\b/iu
   end
 
   defp qualify(name, sale, panel, row) do
+    # Only trim serving advice when the product type and the complete
+    # ingredient list agree. Never erase a free-form suffix ("con latte").
     cond do
+      sale =~ ~r/^(?:guarnizione|crema)\b/iu and
+          panel =~ ~r/^(?:sciroppo|edulcoranti|zucchero)\b/iu ->
+        {name,
+         String.replace(
+           sale,
+           ~r/ per (?:decorazione di )?gelati, (?:dessert|dolci), yogurt e macedonie\b/iu,
+           ""
+         )}
+
+      sale =~ ~r/^condimento in polvere con spezie\b/iu and
+        panel =~ @spice and panel =~ ~r/\bsale\b/iu ->
+        advice = ~r/\s+per (?:pollo|costine(?: di maiale)?) al forno\b/iu
+        {String.replace(name, advice, ""), String.replace(sale, advice, "")}
+
+      sale =~ ~r/^insaporitore con \w+, \w+ e \w+$/iu and
+        name =~ ~r/\b(?:air\s*-\s*fry(?: mix)?|per) pollo\b/iu and
+        panel =~ ~r/\bspezie\b/iu and panel =~ @spice ->
+        {sale, sale}
+
+      sale =~ ~r/^salsa a base di salsa di soia\b/iu and panel =~ ~r/^salsa di soia\b/iu ->
+        {name, String.replace(sale, ~r/ per insalata a base di pesce, poke$/iu, " per poke")}
+
+      sale =~ ~r/^noodles\b.+\bgusto (manzo|pollo)\b/iu and
+        panel =~ ~r/^noodles\b/iu and panel =~ ~r/\barom[ai]\b/iu ->
+        {String.replace(name, ~r/\b(?:beef|chicken) taste\b/iu, "aromatizzati"),
+         String.replace(sale, ~r/\b(?:al )?gusto (?:manzo|pollo)\b/iu, "aromatizzati")}
+
+      sale =~ ~r/^senape\b.+con vino (?:bianco|rosso)$/iu and
+        panel =~ ~r/\bsemi di senape\b/iu and panel =~ ~r/\baceto\b/iu ->
+        {name, String.replace(sale, ~r/ con vino (?:bianco|rosso)$/iu, "")}
+
+      sale =~ ~r/^perline per aromatizzare il latte\b/iu and
+          panel =~ ~r/^zucchero[,;]\s*cacao\b/iu ->
+        label = String.replace(sale, ~r/il latte/iu, "bevande")
+        {label, label}
+
+      sale =~ ~r/^preparato per crème caramel\b/iu and panel =~ ~r/\bcarragenina\b/iu ->
+        {String.replace(name, ~r/\bcrème caramel\b/iu, "budino al caramello"),
+         String.replace(sale, ~r/\bcrème caramel\b/iu, "budino al caramello")}
+
+      sale =~ ~r/^cioccolato fondente\b.+al gusto rum$/iu and
+        not (panel =~ ~r/\b(?:rhum|rum|alcoo?l|liquore)\b/iu) and
+          panel =~ ~r/\barom[ai]\b/iu ->
+        {name, String.replace(sale, ~r/al gusto rum$/iu, "aromatizzato")}
+
       name =~ ~r/\bs\/latte\b/iu and
           (row["allergens"] || "") =~ ~r/\bnon contiene\s*:?\s*latte\b/iu ->
         {String.replace(name, ~r/\bs\/latte\b/iu, "senza latte"), sale}

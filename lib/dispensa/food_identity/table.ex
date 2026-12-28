@@ -88,6 +88,20 @@ defmodule Dispensa.FoodIdentity.Table do
             roles =
               case key do
                 "banana" -> [fruit: "banana", banana: "banana"]
+                "pomodori" -> [tomato: "pomodori"]
+                "pomodori gialli" -> [tomato: "pomodori"]
+                "germogli di soia" -> [fresh_vegetable: "germogli"]
+                "aglio" -> [spice: "aglio fresco"]
+                "zenzero fresco" -> [spice: "zenzero fresco"]
+                "cicoria" -> [fresh_vegetable: "cicoria"]
+                "cavolfiore verde" -> [fresh_vegetable: "cavolfiore verde"]
+                "scarola" -> [salad: "scarola"]
+                "noce di cocco" -> [nuts: "cocco fresco"]
+                "topinambur" -> [fresh_vegetable: "topinambur"]
+                "pak choi" -> [fresh_vegetable: "pak choi"]
+                "scalogno" -> [soffritto: "scalogno"]
+                "cipollotto" -> [soffritto: "cipollotto"]
+                "indivia belga" -> [salad: "indivia belga"]
                 _ -> @fresh_roles[key] || if(p.form == "fruit", do: [fruit: key])
               end
 

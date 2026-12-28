@@ -2,7 +2,7 @@ defmodule Dispensa.RulesMenuTest do
   use ExUnit.Case, async: true
   import Dispensa.RulesFixtures
 
-  alias Dispensa.{Bands, Kitchen, Kitchens, Rules, Trials}
+  alias Dispensa.{Kitchen, Kitchens, Rules, Trials}
 
   @today ~D[2027-01-11]
   @week "2027-01-11"
@@ -79,8 +79,13 @@ defmodule Dispensa.RulesMenuTest do
         refute Rules.refuses?(body, recipe, items, {day, slot}, foods)
       end
 
-      late = for {"6-" <> _, _, items} <- dishes(body, recipes), {id, _} <- items, do: foods[id]
-      assert Enum.any?(late, &("verdura" in Rules.kinds(Bands.info(&1), &1)))
+      # Check the same vegetable through the meal search on both sides
+      # of the expiry date, regardless of which meals won the weekly ranking.
+      requested = [with: [MapSet.new(["pomodorini"])], count: 1, same: true]
+
+      assert Kitchen.ideas(body, @week, "0-lunch", foods, recipes, @today, requested) == []
+      assert [idea] = Kitchen.ideas(body, @week, "6-lunch", foods, recipes, @today, requested)
+      assert Kitchen.items(idea.meal, %{idea.recipe["id"] => idea.recipe})["pomodorini"] > 0
     end
   end
 

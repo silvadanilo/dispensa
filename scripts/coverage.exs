@@ -11,55 +11,10 @@ alias Dispensa.{Bands, Breakfasts, Coverage, Kitchen, Menu, Pairings, Plates}
 {opts, args} =
   OptionParser.parse!(System.argv(), strict: [update: :boolean, all: :boolean, seeds: :integer])
 
-in_recipe =
-  for {_, r} <- Kitchen.catalog("recipes"),
-      {id, _} <- r["items"],
-      i = index[id],
-      into: MapSet.new(),
-      do: i.role
-
-preparations =
-  Dispensa.DynamicRecipes.Preparations.all() |> Enum.flat_map(&Keyword.keys(&1.roles))
-
-IO.puts(
-  "Kinds without a place in the dishes that are composed (products, in a written recipe or not):"
-)
-
-usable
-|> Enum.frequencies_by(& &1.role)
-|> Enum.reject(fn {role, _} -> Plates.role?(role) or role in light end)
-|> Enum.sort_by(&(-elem(&1, 1)))
-|> Enum.each(fn {role, n} ->
-  use =
-    cond do
-      role in preparations -> "dedicated preparation"
-      role in in_recipe -> "recipe"
-      true -> "NEVER"
-    end
-
-  IO.puts("  #{role} #{n} #{use}")
-end)
-
-with [file | _] <- System.argv() do
-  places =
-    for i <- usable, i.band in ~w(P V B T U), Plates.role?(i.role), reduce: %{} do
-      acc -> Map.update(acc, i.family, MapSet.new([i]), &MapSet.put(&1, i))
-    end
-
-  dishes =
-    for %{"kind" => kind, "taste" => "savoury"} = r <- file |> File.read!() |> Jason.decode!(),
-        kind in ~w(piatto insalata),
-        do: Enum.uniq(r["forms"])
-
-  alone = dishes |> List.flatten() |> Enum.frequencies()
-  pairs = for d <- dishes, a <- d, b <- d, a < b, do: {a, b}
-
-  reason = fn a, b ->
-    cond do
-      Pairings.score(table, a, b) <= -2 -> "they clash in pairings.json"
-      Enum.any?(for x <- places[a], y <- places[b], do: Plates.together?(x, y, table)) -> nil
-      true -> "no plate holds both"
-    end
+records =
+  case args do
+    [file | _] -> file |> File.read!() |> Jason.decode!()
+    [] -> nil
   end
 
 counts = if records, do: Coverage.count(records), else: Coverage.read()
@@ -171,12 +126,27 @@ show.("Voti alti che quasi nessuno cucina", Coverage.favoured(counts, table), ju
 show.("Voti bassi su coppie che si cucinano", Coverage.avoided(counts, table), judged)
 
 light = MapSet.new(Breakfasts.roles())
+index = Bands.index(foods)
+
+in_recipe =
+  for {_, r} <- recipes, {id, _} <- r["items"], i = index[id], into: MapSet.new(), do: i.role
+
+preparations =
+  Dispensa.DynamicRecipes.Preparations.all() |> Enum.flat_map(&Keyword.keys(&1.roles)) |> MapSet.new()
+
+use = fn role ->
+  cond do
+    role in preparations -> "preparazione dedicata"
+    role in in_recipe -> "ricetta"
+    true -> "senza uso"
+  end
+end
 
 placeless =
   for {role, n} <-
-        for({_, i} <- Bands.index(foods), i.eligible, do: i.role) |> Enum.frequencies(),
-      n >= 10,
+        for({_, i} <- index, i.eligible, do: i.role) |> Enum.frequencies(),
+      opts[:all] or n >= 10,
       not Plates.role?(role) and role not in light,
-      do: "#{role} #{n}"
+      do: "#{role} #{n} (#{use.(role)})"
 
 IO.puts("\nRuoli senza posto nei piatti composti: #{placeless |> Enum.sort() |> Enum.join(", ")}")

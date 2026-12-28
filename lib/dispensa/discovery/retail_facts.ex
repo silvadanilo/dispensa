@@ -20,6 +20,10 @@ defmodule Dispensa.Discovery.RetailFacts do
       not is_binary(description) ->
         nil
 
+      is_binary(row["sales_name"]) and
+          row["sales_name"] =~ ~r/\b(?:complemento|integratore) alimentare\b/iu ->
+        :destination
+
       description =~ @baby ->
         :destination
 

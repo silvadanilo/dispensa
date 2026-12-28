@@ -102,6 +102,26 @@ defmodule Dispensa.FoodIdentity do
 
   def roles(_), do: nil
 
+  @doc "Role of a confirmed single food, on the edible basis of its shared profile."
+  def simple_role("orzo perlato"), do: {:slow_grain, "orzo perlato"}
+  def simple_role("albicocche secche"), do: {:dried_fruit, "albicocche secche"}
+  def simple_role("fagioli secchi"), do: {:dry_beans, "fagioli secchi"}
+
+  def simple_role(key) do
+    case @forms[key] || Table.roles(key) do
+      [role | _] ->
+        role
+
+      nil ->
+        case Table.form(key) do
+          "nut" -> {:nuts, "frutta a guscio"}
+          "herb" -> {:spice, key}
+          "spice" -> {:spice, key}
+          _ -> nil
+        end
+    end
+  end
+
   defp protein(f) do
     n =
       f

@@ -45,7 +45,7 @@ defmodule Dispensa.Bands do
          nut_spread powder sweet_spread jam compote cocoa maple dates dried_fruit crunchy_fruit
           fruit_powder avocado grated recipe_only)a,
     "U" =>
-      ~w(dressed_salad dry_soup soak_soup ready_soup soup soup_mix gazpacho ready_meal topped_pizza oven_meal spring_rolls sandwich steamed_dumplings marinara)a,
+      ~w(dressed_salad dry_soup soak_soup pasta_soup ready_soup soup soup_mix gazpacho ready_meal topped_pizza oven_meal spring_rolls sandwich steamed_dumplings marinara)a,
     "C" =>
       ~w(hot_cocoa coconut popping coffee infusion water beverage soluble yogurt coffee_yogurt drink choc_drink orange_juice fruit_juice chestnuts raw_chestnuts bar cakes crackers chips trail_mix savory_nuts roasted_chickpeas
          roasted_broad_beans roasted_soy roasted_pulses shake)a,
@@ -329,7 +329,7 @@ defmodule Dispensa.Bands do
       ] ->
         "verdure miste"
 
-      label in ["cavolo nero", "cime di rapa", "sedano rapa"] ->
+      label in ["cavolo nero", "cime di rapa", "sedano rapa", "pak choi"] ->
         label
 
       # White or red, it goes in the same dishes.
@@ -359,6 +359,12 @@ defmodule Dispensa.Bands do
   def family(:stewed_legume, "ceci pronti"), do: "ceci"
   def family(:stewed_legume, "fagioli pronti"), do: "fagioli"
   def family(:stewed_legume, "lenticchie pronte"), do: "lenticchie"
+
+  # Sweet: they go with other foods than the potatoes do.
+  def family(:potatoes, "patate dolci"), do: "patate dolci"
+
+  # Fresh, with its own words in the directions, and the same fruit.
+  def family(:fruit, "ananas fresco"), do: "ananas"
 
   def family(:savory_spread, label) do
     if label =~ "mango", do: "crema al curry", else: "crema salata"

@@ -615,6 +615,7 @@ defmodule Dispensa.Discovery.ArchiveRecovery do
     |> String.split(~r/\r\n|\r|\n/u)
     |> Enum.map_join("\n", &tidy/1)
     |> without_footnotes()
+    |> precaution()
     |> without_traces()
     |> String.replace(~r/[_*]/u, " ")
     # A qualifier on a flour or cereal ends at the ingredient separator.
@@ -634,6 +635,10 @@ defmodule Dispensa.Discovery.ArchiveRecovery do
       ~r/\bsenza latte(?:\s*(?:,|e)\s*derivanti del latte(?: e glutine)?|\.\s+derivati del latte e glutine(?=\.\s+naturalmente senza lattosio\b))\b/iu,
       " "
     )
+    |> String.replace(
+      ~r/\bnon contiene né (latte|uova|soia|glutine) né (latte|uova|soia|glutine)\b/iu,
+      " "
+    )
     |> String.replace(@absent, " ")
     # Named cultures are not yogurt as an ingredient. Keep the strains and
     # any dairy carrier in the panel for the ordinary animal checks.
@@ -651,6 +656,20 @@ defmodule Dispensa.Discovery.ArchiveRecovery do
   end
 
   def core(_), do: ""
+
+  # Do not let the punctuation before a repeated warning turn a trace
+  # into an ingredient. Keep anything outside that exact final sentence.
+  defp precaution(text) do
+    if text =~ ~r/\bpuò contenere\b[^;.\n]*\blatte\b[^;.\n]*\buov[oa]\b/iu do
+      String.replace(
+        text,
+        ~r/\bavvertenza:\s*il prodotto non può essere consumato da chi è allergico a latte e uova\.?\s*$/iu,
+        ""
+      )
+    else
+      text
+    end
+  end
 
   @doc "Remove trace notices, preserving ingredients after a closing parenthesis or new line."
   def without_traces(text), do: String.replace(text, @traces, " ")

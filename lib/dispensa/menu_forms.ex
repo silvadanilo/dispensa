@@ -6,33 +6,63 @@ defmodule Dispensa.MenuForms do
   """
   alias Dispensa.Discovery.{ArchiveChoices, ArchiveRecovery, Screen}
   alias Dispensa.DynamicRecipes.Ingredients
-  alias Dispensa.{Barcode, Packs}
+  alias Dispensa.{Barcode, FoodIdentity, GenericNutrition, Packs, Vegetables}
   alias Dispensa.Culinary.{Bakery, Drinks, Forms, Label, Pantry, Preserves, Produce, Savoury}
 
-  @cooked ~w(dry_noodles cooked_edamame bake_bread topped_pizza taco_shell squash roasted_squash dried_mushrooms pastry_dough pizza_dough pizza_base popping lasagne fresh_lasagne cannelloni udon cook_veg soffritto frittata_mix egg_mix plant_mince melting_slice gnocchi pasta fresh_pasta filled_pasta dry_grain slow_grain dry_beans patty dry_soup soak_soup flour batter soup_mix oven_potatoes breaded_vegetable oven_meal spring_rolls steamed_dumplings bake_sweet patty_mix)a
+  @cooked ~w(frozen_vegetable frozen_mushrooms frozen_spinach fresh_vegetable pasta_soup noodle_soup dry_noodles cooked_edamame bake_bread topped_pizza taco_shell squash roasted_squash dried_mushrooms pastry_dough pizza_dough pizza_base popping lasagne fresh_lasagne cannelloni udon cook_veg soffritto frittata_mix egg_mix plant_mince melting_slice gnocchi pasta fresh_pasta filled_pasta dry_grain slow_grain dry_beans patty dry_soup soak_soup flour batter soup_mix oven_potatoes breaded_vegetable oven_meal spring_rolls steamed_dumplings bake_sweet patty_mix)a
   @drained ~w(konjac olives pickled capers legume artichokes corn seasoned_vegetable)a
   @pieces ~w(taco_shell bun wrap patty bar pastry udon)a
 
-  def apply_to(f), do: decision(f).food
+  def apply_to(%{"id" => "my-" <> _} = f), do: f
+  def apply_to(%{"personal" => true} = f), do: f
+  def apply_to(%{"receipt_confirmation" => true} = f), do: f
+  def apply_to(%{"manual_only" => true} = f), do: decision(f).food
+
+  def apply_to(f) do
+    f = GenericNutrition.for_recipes(f)
+
+    if f["roles"] in [nil, []] and Packs.piece(f) != nil and
+         match?([{:patty, _} | _], FoodIdentity.roles(f)),
+       do: Map.put(f, "whole_pieces", true),
+       else: decision(f).food
+  end
 
   @doc """
   Classify already admitted public discoveries on read, just like bundled
   products. Preserve deliberate holds and never re-admit a personal entry.
   """
-  def discovered(%{"id" => "my-" <> _} = f), do: f
-  def discovered(%{"personal" => true} = f), do: f
-  def discovered(%{"receipt_confirmation" => true} = f), do: f
-  def discovered(%{"manual_only" => true} = f), do: f
-  def discovered(%{"roles" => [_ | _]} = f), do: f
+  # Preserve the basis of existing pantry quantities.
+  def discovered(f) do
+    candidate = new_discovery(f)
 
-  def discovered(%{"id" => id, "name" => name, "ingredients" => panel, "source" => source} = f)
+    if candidate["weight_basis"] == f["weight_basis"] and candidate["pack"] == f["pack"],
+      do: candidate,
+      else: f
+  end
+
+  @doc "Establish a new shared product’s measurement basis before any stock can refer to it."
+  def new_discovery(%{"manual_only" => true} = f), do: f
+  def new_discovery(%{"id" => "my-" <> _} = f), do: f
+  def new_discovery(%{"personal" => true} = f), do: f
+  def new_discovery(%{"receipt_confirmation" => true} = f), do: f
+  def new_discovery(%{"requires_cooking" => true} = f), do: f
+  def new_discovery(%{"roles" => [_ | _]} = f), do: apply_to(f)
+
+  def new_discovery(%{"id" => id, "name" => name, "ingredients" => panel, "source" => source} = f)
       when is_binary(id) and is_binary(name) and is_binary(panel) and is_binary(source) do
     if (f["discovered"] == true or f["linked"] == true) and is_nil(f["duplicate_of"]) do
+      f = GenericNutrition.for_recipes(f)
+
       case decision(
              Map.merge(f, %{"archive" => true, "public_label" => true, "manual_only" => true})
            ) do
         %{stage: :classified, food: classified} ->
-          classified
+          # A directly recognised variant must remain tied to the current
+          # product name, even if a later public observation changes it.
+          if f["evidence"] != "single" && FoodIdentity.roles(f) && Ingredients.recognized?(f) &&
+               Ingredients.sound_form?(f),
+             do: apply_to(f),
+             else: classified
 
         %{stage: :barriers, reasons: reasons} ->
           if :vegan in reasons or :alcohol in reasons,
@@ -47,7 +77,7 @@ defmodule Dispensa.MenuForms do
     end
   end
 
-  def discovered(f), do: f
+  def new_discovery(f), do: apply_to(f)
 
   @doc "Run the actual import gates, retaining all failed checks and the attempted roles."
   def decision(%{"id" => "my-" <> _} = f), do: result(f, :personal, [:personal])
@@ -57,6 +87,34 @@ defmodule Dispensa.MenuForms do
 
   def decision(%{"manual_only" => true, "archive" => true} = f), do: extend(f)
   def decision(%{"manual_only" => true} = f), do: result(f, :manual, [:manual])
+
+  def decision(%{"roles" => [[kind, label]]} = f) when kind in ["cook_veg", "frozen_vegetable"] do
+    current = [{String.to_existing_atom(kind), label}]
+
+    case Vegetables.refine(
+           current,
+           f,
+           Label.name(f["name"]),
+           String.downcase(f["ingredients"] || "")
+         ) do
+      ^current ->
+        result(f, :existing, [])
+
+      [] ->
+        result(Map.put(f, "manual_only", true), :manual, [:evidence])
+
+      [{role, _} | _] = refined ->
+        food =
+          Map.put(
+            f,
+            "roles",
+            Enum.map(refined, fn {key, name} -> [Atom.to_string(key), name] end)
+          )
+
+        result(prepare(food, role), :existing, [])
+    end
+  end
+
   def decision(%{"roles" => [_ | _]} = f), do: result(f, :existing, [])
 
   def decision(f) do
@@ -241,7 +299,8 @@ defmodule Dispensa.MenuForms do
             )
         })
 
-      (role in @drained or
+      (role in @drained or f["roles"] == [["fruit", "frutta sgocciolata"]] or
+         (role in [:ready_vegetable, :green_beans] and Vegetables.in_water?(f)) or
          (role == :lupini and f["public_label"] == true and
             f["ingredients"] =~ ~r/^lupini precotti\b.*\bacqua\b/iu)) and
         not is_number(f["drained_g"]) and f["weight_basis"] != "drained" ->
@@ -294,6 +353,7 @@ defmodule Dispensa.MenuForms do
 
     for {cause, true} <- [
           description: issue in [:description, :destination],
+          format: (f["sales_name"] || "") =~ ~r/^perline per aromatizzare\b/iu,
           confirmation:
             f["receipt_confirmation"] == true or f["duplicate_of"] != nil or
               f["name"] =~ ~r/^\s*(?:ne pas utiliser|do not use|non utilizzare|caricamento)\b/iu,
@@ -381,11 +441,15 @@ defmodule Dispensa.MenuForms do
   # EU 1169/2011, annex XIV. The carbohydrate grams on an erythritol
   # label are real, but their energy factor is zero. Never infer a missing
   # value or apply this to a blend or a product sweetened with erythritol.
-  defp pure_erythritol?(f) do
-    f["unit"] == "g" and f["name"] =~ ~r/^(eritritolo|erythritol)( biologico)?$/iu and
+  @doc false
+  def pure_erythritol?(f) do
+    f["unit"] == "g" and
+      Dispensa.FoodIdentity.name(f) =~
+        ~r/^(eritritolo|erythritol)( bio(?:logico)?| \d+ bustine)?$/iu and
       is_number(f["carbs"]) and f["carbs"] >= 99 and f["carbs"] <= 100 and
       Enum.all?(~w(kcal fat protein), &(f[&1] == 0)) and
-      ((f["ingredients"] || "") =~ ~r/^\s*(100\s*%\s*)?(eritritolo|erythritol)\.?\s*$/iu or
+      ((f["ingredients"] || "") =~
+         ~r/^\s*(?:edulcorante\s*[:(]\s*)?(?:100\s*%\s*)?(eritritolo|erythritol)\)?(?:,\s*(?:senza glutine|un consumo eccessivo può avere effetti lassativi))?\.?\s*$/iu or
          (f["ingredients"] == "" and f["archive"] == true and kind(f) == "sweetener" and
             f["evidence"] == "label" and f["off_vegan_tag"] == true and
             Dispensa.Discovery.ArchivePhotos.claim(f["barcode"], f["nutrition_revision"]) ==
@@ -396,6 +460,18 @@ defmodule Dispensa.MenuForms do
     pure_erythritol?(f) or
       ((kind(f) in ~w(water zero_drink salt) or f["pure_water"] == true) and
          Enum.all?(~w(kcal protein carbs fat), &(f[&1] == 0)))
+  end
+
+  defp produce_roles(%{"manual_only" => true}), do: nil
+  defp produce_roles(%{"ingredients" => ""}), do: nil
+
+  defp produce_roles(%{"salt" => salt}) when is_number(salt) and salt > 0.3, do: nil
+
+  defp produce_roles(f) do
+    case FoodIdentity.Simple.identity(f) do
+      :peppers -> [fresh_vegetable: "peperoni"]
+      key -> FoodIdentity.Table.roles(key)
+    end
   end
 
   def classify(f), do: elem(classify_with_source(f), 1)
@@ -466,6 +542,7 @@ defmodule Dispensa.MenuForms do
           true -> []
         end
       end,
+      identity: fn -> FoodIdentity.roles(f) || produce_roles(f) || [] end,
       sales_name: fn ->
         if usable_panel and is_binary(f["sales_name"]) do
           Label.independent(Map.put(f, "name", f["sales_name"]))
@@ -505,7 +582,8 @@ defmodule Dispensa.MenuForms do
       refined =
         if source != :name and proposed == [],
           do: [],
-          else: Dispensa.MenuEvidence.refine(formatted, f, n, t, tags)
+          else:
+            formatted |> Dispensa.MenuEvidence.refine(f, n, t, tags) |> Vegetables.refine(f, n, t)
 
       cond do
         refined != [] -> {:halt, {source, refined, nil, []}}
@@ -644,6 +722,9 @@ defmodule Dispensa.MenuForms do
           t =~ ~r/\blenticchi\w*\b/u -> [stewed_legume: "lenticchie pronte"]
           true -> [stewed_legume: "fagioli pronti"]
         end
+
+      found = named(f, n, t) ->
+        found
 
       n =~
           ~r/\b(?:chewing gum|gomme? da masticare|gomma da masticare|bubble gum|spearmint|brucia grassi|lassativ\w*|integratore)\b/ ->
@@ -1296,6 +1377,7 @@ defmodule Dispensa.MenuForms do
   defp vegetable_mix?(panel) do
     panel
     |> ArchiveRecovery.without_traces()
+    |> String.replace(~r/^ingredienti\s*:\s*/u, "")
     |> String.replace(~r/(?:ortaggi )?in proporzion[ei] variabil[ei]/u, "")
     |> String.replace(
       ~r/\b(?:carot[ae]|cipoll[ae]|sedano|porro|pomodor[oi]|aglio|prezzemolo)\b/u,
@@ -1760,7 +1842,9 @@ defmodule Dispensa.MenuForms do
           ~r/preparato|miscela per|mix per|impasto|sfoglia|lievito|in polvere|^farin[ae] |^semol|^amido|^fecola/ ->
         powder(n, t, e)
 
-      n =~ ~r/\bgelat[oi]\b|ghiacciol|chiacciol|sorbett|ice cream|stecc[oh]|cono |granita/ or
+      n =~
+        ~r/\b(?:gelat[oi]|ghiacciol|chiacciol|sorbett|ice cream|(?:mini ?|gran)?stecc(?:o|hi)|granita)/u or
+        (n =~ ~r/\bcon[oi]\b/u and t =~ ~r/\bgelato\b/u) or
           "en:frozen-desserts" in tags ->
         [ice_cream: "gelato"]
 

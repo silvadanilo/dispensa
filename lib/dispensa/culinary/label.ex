@@ -399,6 +399,28 @@ defmodule Dispensa.Culinary.Label do
       grain_cakes?(n, clean(name(f["sales_name"] || "")), t) ->
         Dispensa.Culinary.Staples.checked({:cakes, "gallette di cereali"}, f)
 
+      # Weigh a dry soup mix, including its own seasoning. The panel of a
+      # reconstituted bowl cannot be used for the packet of dry noodles.
+      is_number(e) and e >= 270 and n =~ ~r/\bnoodles?\b/u and
+        t =~ ~r/^noodles? istantane[io]\b/u and t =~ ~r/\bbrodo\b/u and
+          not Regex.match?(
+            ~r/\b(?:yakisoba|salsa|sauce|saltat[ie]|asciutt[io])\b/u,
+            n <> " " <> t
+          ) ->
+        [noodle_soup: "noodles istantanei in brodo"]
+
+      is_number(e) and e >= 270 and n =~ ~r/\b(?:minestra|minestrina|zuppa)\b/u and
+        t =~ ~r/^(?:pasta|pastina)\b.*\b(?:semola|farina)\b/u and
+        t =~ ~r/\b(?:brodo|sale)\b/u and t =~ ~r/\b(?:sedano|cipolla|carote|verdure|ortaggi)\b/u and
+          not Regex.match?(~r/\b(?:acqua|salsa|sugo)\b/u, t) ->
+        [pasta_soup: "minestra di pasta disidratata"]
+
+      n =~ ~r/\b(?:misto|mix|miscela)\b.*\bper insalat[ae]\b/u and
+        t =~ ~r/\bsemi di (?:zucca|girasole|lino|sesamo)\b/u and t =~ ~r/\bsale\b/u and
+        t =~ ~r/\b(?:sgusciat[ei]|pelat[ei]|decorticat[io])\b/u and
+          not Regex.match?(~r/\b(?:acqua|olio|salsa|in guscio|con guscio|zucchero)\b/u, t) ->
+        [savory_seeds: "misto di semi per insalata"]
+
       (f["sales_name"] || "") =~ ~r/\b(?:snack|cornetti|prodotto) (?:di mais|estrus[oi])\b/iu and
         t =~ ~r/^(?:farina di )?mais\b/u and t =~ ~r/\bsale\b/u and e >= 300 ->
         [chips: "snack di mais"]

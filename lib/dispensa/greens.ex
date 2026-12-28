@@ -13,7 +13,7 @@ defmodule Dispensa.Greens do
   @salad ~w(salad leaves)a
   @prepared ~w(vegetable_stew seasoned_vegetable seasoned_mushrooms ready_vegetable
                green_beans artichokes corn pickled kimchi frozen_vegetable frozen_spinach
-               frozen_mushrooms)a
+               frozen_mushrooms breaded_vegetable)a
 
   @formats [
     {"loose", "Da banco"},

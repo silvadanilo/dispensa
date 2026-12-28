@@ -51,7 +51,7 @@ defmodule DispensaWeb.ShopLiveTest do
     view = open(conn)
     before = body(scope)
     search = fn q -> view |> form("#altro-form", name: q) |> render_change() end
-    buttons = "button[phx-click=list-add]"
+    buttons = ".found button[phx-click=list-add]"
     add = buttons <> "[phx-value-id=alpro-cacao]"
     more = "button[phx-click=more-products]"
     search.("alpro")

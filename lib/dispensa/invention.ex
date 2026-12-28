@@ -755,14 +755,12 @@ defmodule Dispensa.Invention do
   defp share(info, slot) when slot in @main, do: {info.band, @share[info.band]}
   defp share(info, _), do: Light.group(info)
 
-  # Keep loose produce in season available. The many commercial packs of
-  # the same vegetable rotate with other families in their band, otherwise
-  # potatoes alone can crowd out pasta and grains.
+  # All the fresh vegetables of the month, which nobody finds in a hurry: the loose
+  # ones, or one bag of those that are only sold packed. Then one product for each
+  # family before a second one, one for each kind before a brand.
   defp varied(products, turn) do
     {fresh, others} =
-      Enum.split_with(products, fn {_, food, info, _} ->
-        Greens.kind(food, info) == :fresh and Season.loose?(food, info)
-      end)
+      Enum.split_with(products, fn {_, food, info, _} -> Greens.kind(food, info) == :fresh end)
 
     {loose, bags} = Enum.split_with(fresh, fn {_, food, info, _} -> Season.loose?(food, info) end)
     family = fn {_, _, info, _} -> info.family end

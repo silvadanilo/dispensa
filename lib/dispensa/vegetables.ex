@@ -13,12 +13,14 @@ defmodule Dispensa.Vegetables do
   names never change.
   """
 
+  alias Dispensa.FoodIdentity.{Simple, Table}
+
   # Each vegetable with the words that name it on a pack.
   @vegetables [
     {"friarielli", ~r/friar(?:i)?ell/u},
-    {"cime di rapa", ~r/cime di rapa/u},
+    {"cime di rapa", ~r/cim(?:e|ette) di rapa/u},
     {"cavolo nero", ~r/cavolo nero/u},
-    {"cavolo cappuccio", ~r/cappuccio/u},
+    {"cavolo cappuccio", ~r/cappuccio|cavolo bianco/u},
     {"cavolfiore", ~r/cavolfior/u},
     {"broccoli", ~r/bro(?:c|cc)ol/u},
     {"fagiolini", ~r/fagiolin|fagioli verdi|haricots? verts?|green beans/u},
@@ -27,7 +29,7 @@ defmodule Dispensa.Vegetables do
     {"carciofi", ~r/carciof|artichok/u},
     {"carote", ~r/carot/u},
     {"asparagi", ~r/asparag/u},
-    {"bieta", ~r/\bbiet(?:a|e|ol)/u},
+    {"bieta", ~r/\bbiet(?:a|e|ol)|^erbette da cuocere\b/u},
     {"melanzane", ~r/melanzan/u},
     {"peperoni", ~r/\bpeperon[ei]/u},
     {"zucchine", ~r/zucchin/u},
@@ -66,7 +68,7 @@ defmodule Dispensa.Vegetables do
   @legumes ~r/\bceci\b|fagioli (?:rossi|di soia|secchi)/u
   @beans ~r/borlott|cannellin|\bceci\b|\bfave\b|edamame/u
   @mix ~r/\b(?:mix|misto|mista|miste|contorno|fantasia|ortolan[ao]|macedonia|verdure)\b/u
-  @frozen ~r/surgel|congel|frozen/u
+  @frozen ~r/\b(?:surgel|congel|frozen)/u
   @cooked ~r/al vapore|vapeur|\bcott[aeio]\b|lessat|arrostit|al forno/u
   @grilled ~r/grigliat|griglia\b|grill/u
   @vinegar ~r/aceto|acetico|vinaigre|vinegar/u
@@ -77,7 +79,7 @@ defmodule Dispensa.Vegetables do
   `t` its ingredients, both lower case. Any other classification is kept.
   """
   def refine([{:cook_veg, _} | _] = generic, f, n, t) do
-    case classify(f, n, t) do
+    case classify(f, n, t, frozen?(f, n, t)) do
       :unsure -> generic
       roles -> roles
     end
@@ -85,8 +87,11 @@ defmodule Dispensa.Vegetables do
 
   # Everything frozen used to be a mix, peas and spinach too. A mix is still the
   # answer when nothing else is clear, but not for beans or fried food.
-  def refine([frozen_vegetable: "verdure miste"] = mix, f, n, t) do
-    case classify(f, n, t) do
+  def refine([frozen_vegetable: label] = mix, f, n, t)
+      when label in ["verdure miste", "verdure da cuocere"] do
+    # The department can be the only evidence of freezing. A more precise
+    # identity must not turn these products into fresh or uncooked sides.
+    case classify(f, n, t, true) do
       :unsure -> if n =~ @beans or (f["fat"] || 0) > 12, do: [], else: mix
       roles -> roles
     end
@@ -101,7 +106,7 @@ defmodule Dispensa.Vegetables do
     name =~ "al naturale" or (text =~ @water and text =~ ~r/\b(?:sale|salt|zucchero|sugar)\b/u)
   end
 
-  defp classify(f, n, t) do
+  defp classify(f, n, t, frozen) do
     salt = f["salt"] || 0
     fat = f["fat"] || 0
 
@@ -128,23 +133,30 @@ defmodule Dispensa.Vegetables do
       n =~ "ratatouille" ->
         [vegetable_stew: "ratatouille"]
 
-      # Nobody eats a plate of onions: they stay an ingredient. Only the sweet
-      # and sour ones are served as they are, like the other pickles.
+      # Pickles are a side. Plain onions use the small, cooked portion from
+      # the same reference as the rest of the fresh catalogue.
       n =~ ~r/^cipoll/u ->
-        if n =~ ~r/agrodolc|perline|borettan/u and t =~ @vinegar,
-          do: [pickled: "verdure in conserva"],
-          else: :unsure
+        cond do
+          n =~ ~r/agrodolc|perline|borettan/u and t =~ @vinegar ->
+            [pickled: "verdure in conserva"]
+
+          salt <= 0.3 and fat < 3 and Simple.identity(f) == "cipolla" ->
+            Table.roles("cipolla")
+
+          true ->
+            :unsure
+        end
 
       # Too salty or too oily to be counted as a serving of vegetables, and
       # flour or a tomato base make a recipe of it.
       salt > 2.5 or fat > 12 or t =~ ~r/farina|pangrattato/u or n =~ @dish ->
         :unsure
 
-      t =~ ~r/radicchio|indivia|iceberg|lattuga/u and n =~ ~r/insalat|julienne/u ->
+      not frozen and t =~ ~r/radicchio|indivia|iceberg|lattuga/u and n =~ ~r/insalat|julienne/u ->
         [salad: "insalata"]
 
       true ->
-        vegetable(named(n), n, t, fat, salt, frozen?(f, n, t))
+        vegetable(named(n), n, t, fat, salt, frozen)
     end
   end
 
@@ -156,8 +168,10 @@ defmodule Dispensa.Vegetables do
     end
   end
 
-  defp frozen?(f, n, t),
-    do: n <> " " <> t =~ @frozen or "en:frozen-foods" in (f["off_categories"] || [])
+  defp frozen?(f, n, t) do
+    f["storage"] == "frozen" or "en:frozen-foods" in (f["off_categories"] || []) or
+      n =~ @frozen or t =~ @frozen or String.downcase(f["sales_name"] || "") =~ @frozen
+  end
 
   # Which vegetable the name speaks of: one, peas with carrots, or a mix.
   defp named(n) do

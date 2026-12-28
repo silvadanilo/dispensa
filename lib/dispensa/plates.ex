@@ -858,8 +858,14 @@ defmodule Dispensa.Plates do
         info.role == :patty and (food["name"] || "") =~ ~r/\bnuggets? di soia\b/iu ->
           "nuggets di soia"
 
+        info.family == "cavolfiore" and (food["name"] || "") =~ ~r/\bromanesc[ohi]+\b/iu ->
+          "cavolo romanesco"
+
         info.family == "cavolini" ->
           "cavolini di Bruxelles"
+
+        info.band == "V" and info.family == "funghi" ->
+          mushroom_name(Dispensa.FoodIdentity.name(food))
 
         info.family == "bieta" and (food["name"] || "") =~ ~r/\bcoste\b/iu ->
           "coste"
@@ -888,6 +894,17 @@ defmodule Dispensa.Plates do
 
     clean = if String.length(clean) < 3, do: text, else: clean
     String.downcase(String.first(clean)) <> String.slice(clean, 1..-1//1)
+  end
+
+  # Keep the species in the title, without changing the shared pairing family.
+  # A mix containing porcini must not be presented as pure porcini.
+  defp mushroom_name(name) do
+    cond do
+      name =~ ~r/\b(?:mist[oaie]|mix|e|con)\b/u -> "funghi"
+      name =~ ~r/^(?:fung(?:hi|o) )?prataiol[oi]\b/u -> "prataioli"
+      name =~ ~r/^(?:fung(?:hi|o) )?porcin[oi]\b/u -> "porcini"
+      true -> "funghi"
+    end
   end
 
   @doc "How to prepare each product of a dish, `[{food, info}]`, whatever takes longest first."

@@ -808,6 +808,31 @@ defmodule Dispensa.Discovery.PublicProductTest do
     assert :nutrition in PublicProduct.assess(Map.put(f, "nutrition_issue", "unknown_basis")).reasons
   end
 
+  test "only a new discovery can separate a jar's sale weight from its drained weight" do
+    f =
+      sample(%{
+        "id" => "source-jar",
+        "name" => "Ceci",
+        "ingredients" => "Ceci, acqua e sale",
+        "discovered" => true,
+        "pack" => 250.0,
+        "protein" => 6,
+        "carbs" => 17,
+        "fat" => 2,
+        "kcal" => 120
+      })
+
+    # A stored card may already have stock measured on its original basis.
+    assert MenuForms.discovered(f) == f
+
+    assert %{"sale_pack" => 250.0, "pack" => nil, "weight_basis" => "drained"} =
+             fresh = MenuForms.new_discovery(f)
+
+    assert MenuForms.discovered(fresh) == fresh
+    assert MenuForms.new_discovery(fresh) == fresh
+    assert Dispensa.Discovery.Screen.tokens(fresh) == Dispensa.Discovery.Screen.tokens(f)
+  end
+
   test "an admitted discovery keeps its identity and classification on repeated reads" do
     f = sample(%{"id" => "source-25", "discovered" => true})
 

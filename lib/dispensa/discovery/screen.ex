@@ -3,7 +3,7 @@ defmodule Dispensa.Discovery.Screen do
   Only nutritionally complete products with positive vegan evidence reach
   the catalogue. An index entry alone is never sufficient.
   """
-  alias Dispensa.Barcode
+  alias Dispensa.{Barcode, GenericNutrition}
   alias Dispensa.Culinary.Label
   alias Dispensa.Discovery.{ArchiveForms, ArchiveRecovery, ArchiveRefusals, Client}
   @animals ~w(en:milk en:eggs en:crustaceans en:molluscs en:fish)
@@ -273,7 +273,7 @@ defmodule Dispensa.Discovery.Screen do
     fields =
       food
       |> Map.take(
-        ~w(kcal protein carbs fat unit pack gluten source sales_name unit_inferred estimated nutrition_note) ++
+        ~w(kcal protein carbs fat unit pack gluten source sales_name unit_inferred estimated nutrition_note nutrition_source generic_nutrition_fields generic_nutrition_source weight_basis sale_pack) ++
           Dispensa.Nutrients.keys()
       )
       |> Map.put("ingredients", String.slice(food["ingredients"], 0, 3000))
@@ -409,7 +409,8 @@ defmodule Dispensa.Discovery.Screen do
 
       not single and evidence != "spesaveg" and verdict != "compatible" and
         f["vegan_label"] != true and
-          f["analysed"] != true ->
+        f["analysed"] != true and
+          not (evidence == "ingredients" and Dispensa.FoodIdentity.Simple.single_ingredient?(f)) ->
         :review
 
       true ->
@@ -448,7 +449,8 @@ defmodule Dispensa.Discovery.Screen do
   def tokens(f) do
     name = String.downcase("#{f["brand"]} #{f["name"]}") |> String.replace(~r/[^\p{L}\d]+/u, "")
 
-    pack = f["pack"]
+    # Draining affects recipe quantities, not the identity of the jar sold.
+    pack = f["pack"] || if(f["weight_basis"] == "drained", do: f["sale_pack"])
     size = if is_number(pack) and pack == round(pack), do: round(pack), else: pack
 
     [f["barcode"], f["source"], "#{name}/#{size}#{f["unit"]}"]

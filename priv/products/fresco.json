@@ -1232,5 +1232,101 @@
     "band": "T",
     "roles": [["citrus_pulp", "lime"]],
     "weight_basis": "pulp"
+  },
+  {
+    "id": "fr-topinambur",
+    "name": "Topinambur",
+    "brand": "Generico",
+    "store": "Base",
+    "unit": "g",
+    "pack": null,
+    "kcal": 52,
+    "protein": 1.6,
+    "carbs": 10.6,
+    "fat": 0.1,
+    "fiber": 2.7,
+    "source": "Valori per 100 g di parte edibile, tabelle CREA «Topinambur, cotto, bollito»: https://www.alimentinutrizione.it/tabelle-nutrizionali/006596",
+    "ingredients": "Topinambur",
+    "estimated": true,
+    "gluten": false,
+    "band": "V",
+    "roles": [
+      [
+        "recipe_only",
+        "topinambur"
+      ]
+    ]
+  },
+  {
+    "id": "fr-fiori-di-zucca",
+    "name": "Fiori di zucca",
+    "brand": "Generico",
+    "store": "Base",
+    "unit": "g",
+    "pack": null,
+    "kcal": 18,
+    "protein": 1.7,
+    "carbs": 0.5,
+    "fat": 0.4,
+    "fiber": 2.8,
+    "source": "Valori per 100 g di parte edibile, tabelle CREA «Fiori di zucca, freschi»: https://www.alimentinutrizione.it/tabelle-nutrizionali/005330",
+    "ingredients": "Fiori di zucca",
+    "estimated": true,
+    "gluten": false,
+    "band": "V",
+    "roles": [
+      [
+        "recipe_only",
+        "fiori di zucca"
+      ]
+    ]
+  },
+  {
+    "id": "fr-cicoria",
+    "name": "Cicoria",
+    "brand": "Generico",
+    "store": "Base",
+    "unit": "g",
+    "pack": null,
+    "kcal": 17,
+    "protein": 1.4,
+    "carbs": 0.7,
+    "fat": 0.2,
+    "fiber": 3.6,
+    "source": "Valori per 100 g di parte edibile, tabelle CREA «Cicoria, di campo, cruda»: https://www.alimentinutrizione.it/tabelle-nutrizionali/005240",
+    "ingredients": "Cicoria",
+    "estimated": true,
+    "gluten": false,
+    "band": "V",
+    "roles": [
+      [
+        "recipe_only",
+        "cicoria"
+      ]
+    ]
+  },
+  {
+    "id": "fr-agretti",
+    "name": "Agretti (barba di frate)",
+    "brand": "Generico",
+    "store": "Base",
+    "unit": "g",
+    "pack": null,
+    "kcal": 22,
+    "protein": 1.8,
+    "carbs": 2.2,
+    "fat": 0.2,
+    "fiber": 2.3,
+    "source": "Valori per 100 g di parte edibile, tabelle CREA «Agretti, crudi»: https://www.alimentinutrizione.it/tabelle-nutrizionali/005010",
+    "ingredients": "Agretti (barba di frate)",
+    "estimated": true,
+    "gluten": false,
+    "band": "V",
+    "roles": [
+      [
+        "recipe_only",
+        "agretti"
+      ]
+    ]
   }
 ]

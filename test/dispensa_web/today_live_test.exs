@@ -62,17 +62,23 @@ defmodule DispensaWeb.TodayLiveTest do
     conn: conn,
     today: today
   } do
-    # Keep an untried form in the visible choices regardless of how many
-    # equivalent products the shared catalogue gains.
+    # A favourite already in stock ranks among the visible choices. Liking
+    # the food does not prove it has been tried in this particular dish.
     herbs = "off-8022822201863"
 
     ready(scope, fn body ->
       recipes = Kitchen.catalog("recipes")
-      body = put_in(body, ["stock", herbs], 250)
-      Kitchen.put_meal(body, today, "lunch", %{"id" => "tofu-forno"}, recipes)
+      key = Kitchen.key({Date.day_of_week(today) - 1, "lunch"})
+
+      body
+      |> put_in(["weekly_modes", key], "free")
+      |> put_in(["stock", herbs], 250)
+      |> put_in(["ratings", herbs], 5)
+      |> Kitchen.put_meal(today, "lunch", %{"id" => "tofu-forno"}, recipes)
     end)
 
     view = open(conn, "lunch")
+    assert has_element?(view, ".band[data-band=P] .track[data-from=tofu-affumicato]")
 
     assert has_element?(
              view,

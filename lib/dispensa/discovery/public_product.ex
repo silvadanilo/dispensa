@@ -66,14 +66,20 @@ defmodule Dispensa.Discovery.PublicProduct do
             Map.merge(item, Map.take(row, ~w(piece_count storage)))
 
           retail? and row["retail_declared"] == true ->
-            Map.merge(item, Map.take(row, ~w(retail_declared storage weight_basis sale_pack)))
+            Map.merge(
+              item,
+              Map.take(
+                row,
+                ~w(retail_declared storage weight_basis sale_pack oil_basis_inferred nutrition_basis quantity description nutrition_source)
+              )
+            )
 
           retail? and is_binary(row["retail_reference"]) ->
             Map.merge(
               item,
               Map.take(
                 row,
-                ~w(retail_reference nutrition_source weight_basis storage sale_pack as_sold_nutrition prepared_brew)
+                ~w(retail_reference nutrition_source weight_basis storage sale_pack as_sold_nutrition prepared_brew generic_nutrition_fields generic_nutrition_source)
               )
             )
 
@@ -176,14 +182,15 @@ defmodule Dispensa.Discovery.PublicProduct do
                 row["verdict"] in ["review", "blocked"] or
                 name =~ @negative or ArchiveRecovery.animal?(ingredients) or
                 Barcode.blocked_name?(item) or
-                animal_allergen?(text(row["allergens"])),
+                conflicting_allergens?(row, ingredients, retail?),
             ingredients:
               (row["sales_name"] != nil and not is_binary(row["sales_name"])) or
                 (simple and not Label.single_count?(row)) or
                 (not is_nil(row["ingredients"]) and not is_binary(row["ingredients"])) or
                 (not is_nil(row["allergens"]) and not is_binary(row["allergens"])) or
                 row["ingredients_checked"] == false or Screen.incomplete_ingredients?(ingredients) or
-                (not simple and not claim and is_nil(proof) and not compatible?(ingredients)),
+                (not simple and not claim and is_nil(proof) and not compatible?(ingredients) and
+                   not (retail? and MenuForms.pure_erythritol?(item))),
             nutrition:
               (simple and not single) or row["nutrition_issue"] != nil or
                 row["nutrition_checked"] == false or
@@ -237,6 +244,39 @@ defmodule Dispensa.Discovery.PublicProduct do
   # Retailer allergen tables sometimes put the status after the allergen.
   # Match the entire cell, never a trailing absence after a different allergen.
   @absent_cell ~r/^\s*(latte|uova|pesce|crostacei|molluschi|lattosio)(?: e prodotti a base di \1)?(?: \(incluso lattosio\))?\s*:?\s*assent[ei]\.?\s*$/iu
+
+  # Some exports label a repeated precaution as "Contiene". Reconcile
+  # only an exact echo of the same list and warning from the panel; keep
+  # the retailer's original fields. Any additional allergen still counts.
+  defp conflicting_allergens?(row, ingredients, retail?) do
+    allergens = text(row["allergens"])
+
+    if retail? and animal_allergen?(allergens) and ingredients != "" do
+      case Regex.run(
+             ~r/^contiene\s*:\s*([\p{L} ,]+?)\s+(può contenere (?:tracce di )?([\p{L} ,]+))\.?$/iu,
+             allergens
+           ) do
+        [_, listed, notice, possible] ->
+          tokens = fn words ->
+            String.split(String.downcase(words), ~r/\s*(?:,| e )\s*/u, trim: true)
+          end
+
+          tokens.(listed) != tokens.(possible) or
+            not String.ends_with?(
+              String.downcase(String.trim_trailing(ingredients, ".")),
+              String.downcase(notice)
+            )
+
+        _ ->
+          not (row["vegan_statement"] == "Adatto ai vegani" and
+                 allergens =~
+                   ~r/^contiene\s*:\s*lattosio(?:,\s*(?:avena|soia|mandorle|frumento|glutine))*\s+senza lattosio$/iu and
+                 ingredients =~ ~r/\b(?:avena|soia|mandorle|frumento)\b/iu)
+      end
+    else
+      animal_allergen?(allergens)
+    end
+  end
 
   def animal_allergen?(text) do
     text

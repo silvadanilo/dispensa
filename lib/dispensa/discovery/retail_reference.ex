@@ -43,9 +43,9 @@ defmodule Dispensa.Discovery.RetailReference do
          row["weight_basis"] in [nil, "net", "edible"] and
          Dispensa.Discovery.Screen.valid_macros?(row) do
       Dispensa.Discovery.RetailDry.identify(row) ||
+        Dispensa.Discovery.RetailOil.identify(row) ||
         if row["unit_inferred"] != true do
-          Dispensa.Discovery.RetailOil.identify(row) ||
-            Dispensa.Discovery.RetailFrozen.identify(row) ||
+          Dispensa.Discovery.RetailFrozen.identify(row) ||
             plain_food(row)
         end
     end
@@ -89,6 +89,10 @@ defmodule Dispensa.Discovery.RetailReference do
   def form(%{"public_label" => true, "retail_declared" => true} = f),
     do: declared(Map.delete(f, "manual_only"))
 
+  def form(%{"public_label" => true, "estimated" => true, "retail_reference" => "simple"} = f) do
+    if eligible?(f), do: Dispensa.GenericNutrition.retail_role(f)
+  end
+
   def form(%{"public_label" => true, "estimated" => true, "retail_reference" => id} = f) do
     with true <- eligible?(f) and is_nil(f["nutrition_issue"]),
          row <- as_sold(f),
@@ -109,6 +113,17 @@ defmodule Dispensa.Discovery.RetailReference do
 
   # Compare earlier, measured tables against the actual listing, before
   # any conversion of a dry pack into an estimated serving.
+  def as_sold(%{"retail_reference" => "simple"} = f) do
+    row =
+      Map.drop(
+        f,
+        f["generic_nutrition_fields"] ++
+          ~w(weight_basis generic_nutrition_fields generic_nutrition_source retail_reference)
+      )
+
+    if f["sale_pack"], do: Map.put(row, "pack", f["sale_pack"]), else: row
+  end
+
   def as_sold(f) do
     row = Map.drop(f, @nutrients ++ ~w(weight_basis prepared_brew))
 
@@ -124,7 +139,7 @@ defmodule Dispensa.Discovery.RetailReference do
     end
   end
 
-  defp eligible?(row) do
+  def eligible?(row) do
     row["personal"] != true and row["receipt_confirmation"] != true and
       not match?("my-" <> _, row["id"]) and is_nil(row["duplicate_of"]) and
       is_nil(row["drained_g"]) and is_nil(row["staple_type"]) and row["retail_hold"] != true and

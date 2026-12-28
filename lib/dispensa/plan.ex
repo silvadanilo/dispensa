@@ -676,7 +676,7 @@ defmodule Dispensa.Plan do
     ingredients =
       String.replace(food["retail_ingredients"] || food["ingredients"] || "", "_", " ")
 
-    allergens = String.replace(food["allergens"] || "", "_", " ")
+    allergens = String.replace("#{food["allergens"]} #{food["traces"]}", "_", " ")
 
     plain(
       "#{food["name"]} #{info.label} #{info.family} #{ingredients} #{allergens} #{aliases(allergens)} #{if food["gluten"], do: "glutine"} #{ingredient_names(food, ingredients)}"

@@ -74,6 +74,33 @@ defmodule Dispensa.Discovery.RetailCollisionsTest do
     end
   end
 
+  test "a scale code can be reused across different chains without linking their foods" do
+    bread = item(1, "Pane", "Forno", %{"barcode" => "2022650000009"})
+
+    veg =
+      item(2, "Kiwi", "Verdura", %{
+        "barcode" => bread["barcode"],
+        "variable_weight" => 1,
+        "dataset" => "second",
+        "store" => "Second",
+        "source" => "https://second.example/kiwi"
+      })
+
+    rows = [bread, veg]
+    split = RetailCollisions.separate(rows)
+    assert Enum.all?(split, &(is_nil(&1["barcode"]) and &1["source_code"] == bread["barcode"]))
+    assert RetailCollisions.separate(split) == split
+    assert length(Enum.uniq_by(split, &PublicProduct.assess_retail(&1).food["id"])) == 2
+
+    for keep <- [
+          Enum.map(rows, &Map.put(&1, "barcode", @code)),
+          [bread, Map.delete(veg, "variable_weight")],
+          [bread, Map.delete(veg, "external_id")]
+        ] do
+      assert RetailCollisions.separate(keep) == keep
+    end
+  end
+
   test "variants, conflicting panels or insufficient evidence keep the whole group together" do
     still = water(1, "Acqua naturale", "Fonte")
     sparkling = water(2, "Acqua frizzante", "Fonte")

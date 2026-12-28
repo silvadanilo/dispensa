@@ -25,6 +25,13 @@ defmodule Dispensa.MealPreferencesTest do
     assert Plan.excluded(sample, nil) == MapSet.new()
   end
 
+  test "frozen breaded vegetables respect the purchase format filter", %{foods: foods} do
+    ids = ~w(cf-8003495535219 cf-8003495532539)
+    sample = Map.take(foods, ids)
+    assert Plan.excluded(sample, %{"excluded_greens" => ["frozen"]}) == MapSet.new(ids)
+    assert Plan.excluded(sample, %{"excluded_greens" => ["ready"]}) == MapSet.new()
+  end
+
   test "declared traces match both direct and indexed exclusions", %{foods: foods} do
     id = "off-8011515955558"
     assert id in Plan.containing(foods, ["soia"])

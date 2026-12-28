@@ -70,21 +70,20 @@ defmodule Dispensa.Portions do
   # barcode. Other wraps cannot inherit it from the pack size alone.
   def base(:wrap, %{"barcode" => "4056489043034", "pack" => 360}, _), do: 120
 
+  def base(:patty, %{"id" => id}, _) when is_map_key(@fixed, id), do: @fixed[id]
+  def base(role, food, amount) when role in [:patty, :soy_burger], do: by_piece(food, amount)
+
+  # Use one sachet of dry noodles and its seasoning for a single bowl.
+  def base(:noodle_soup, %{"pack" => pack}, _) when is_number(pack) and pack >= 45 and pack <= 85,
+    do: round(pack)
+
+  def base(:flatbread, %{"piece_count" => count} = food, amount)
+      when is_integer(count) and count > 1,
+      do: by_piece(food, amount)
+
   def base(role, %{"menu_form" => true} = food, amount)
-      when role in [:udon, :rice_paper, :taco_shell, :bun, :wrap, :bar, :patty] do
-    piece = Packs.piece(food)
-
-    cond do
-      is_number(piece) ->
-        round(piece * max(1, round(amount / piece)))
-
-      is_number(food["pack"]) and food["pack"] >= amount * 0.6 and food["pack"] < amount ->
-        round(food["pack"])
-
-      true ->
-        amount
-    end
-  end
+      when role in [:udon, :rice_paper, :taco_shell, :bun, :wrap, :bar],
+      do: by_piece(food, amount)
 
   def base(:soffritto, %{"roles" => [["soffritto", "pasta aromatica"]]}, amount),
     do: min(amount, 10)
@@ -106,9 +105,7 @@ defmodule Dispensa.Portions do
       when is_number(size) and size < amount and size * 10 >= amount * 9 and size == trunc(size),
       do: trunc(size)
 
-  # Patties are sold in even packs: half a pack is one serving of whole
-  # pieces. Bars and single-serving meals are eaten as they are sold.
-  def base(:patty, %{"pack" => size}, _) when is_number(size), do: ceil(size / 2)
+  # Bars and single-serving meals are eaten as they are sold.
   def base(:bar, %{"pack" => size}, _) when is_number(size), do: trunc(size)
 
   def base(:ready_meal, %{"piece_count" => count, "pack" => size}, _)
@@ -119,6 +116,21 @@ defmodule Dispensa.Portions do
     do: trunc(size)
 
   def base(_, _, amount), do: amount
+
+  defp by_piece(food, amount) do
+    piece = Packs.piece(food)
+
+    cond do
+      is_number(piece) ->
+        round(piece * max(1, round(amount / piece)))
+
+      is_number(food["pack"]) and food["pack"] >= amount * 0.6 and food["pack"] < amount ->
+        round(food["pack"])
+
+      true ->
+        amount
+    end
+  end
 
   # For the two verified microwave packs, keep whole pieces where the
   # piece size is known. A new ID can only use the full 200 g portion.

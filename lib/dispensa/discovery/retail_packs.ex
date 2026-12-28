@@ -7,12 +7,13 @@ defmodule Dispensa.Discovery.RetailPacks do
   @multiple ~r/\b(\d{1,2})\s*[×x]\s*(\d{1,3})\s*gr?\b/iu
   @count ~r/\b(\d{1,2})\s*(?:pz|pezzi)\b/iu
   @quantity ~r/^\s*(\d{2,4})\s*gr?\s*\(\s*(\d{1,2})\s*[×x]\s*(\d{1,3})\s*gr?\s*\)\s*$/iu
+  @rounded ~r/^\s*(\d{2,4})\s*gr?\s*\(\s*(\d{1,2})\s*[×x]\s*(\d{1,3})[.,](\d)\s*gr?\s*\)\s*$/iu
   @slug ~r/(?:^|-)(\d{2,4})g-(\d{1,2})-x-(\d{1,3})g(?:-\d+)?\/?$/iu
   @cubes ~r/^\s*(\d{2,4})\s*gr?\s+(\d{1,2})\s*(?:pz|pezzi)\.?\s*$/iu
   @volume ~r/\b\d+(?:[,.]\d+)?\s*(?:ml|cl|l)\s*$/iu
 
   def prepare(%{"unit" => "g", "roles" => [[role, _] | _]} = food, row)
-      when role in ["patty", "ice_cream", "stock_cube", "dip"] do
+      when role in ["patty", "ice_cream", "stock_cube", "dip", "flatbread"] do
     if Enum.any?([food, row], &protected?/1) or row["unit"] not in [nil, "g"] or
          row["variable_weight"] in [true, 1] or
          (is_binary(food["source"]) and is_binary(row["source"]) and
@@ -50,6 +51,20 @@ defmodule Dispensa.Discovery.RetailPacks do
          false <- name =~ ~r/liquid|granular|polvere|crema/iu,
          [total, count] <- numbers(@cubes, row["quantity"]),
          true <- count > 1 and rem(total, count) == 0 and div(total, count) in 5..20 do
+      put_pack(food, row, total, count, false)
+    else
+      _ -> food
+    end
+  end
+
+  # The total is authoritative. Six focacce labelled 33.3 g each can
+  # legitimately weigh 200 g together. Keep bread divisible after purchase.
+  defp prepare("flatbread", food, row, name) do
+    with true <- is_nil(food["pack"]),
+         [total, count, grams, tenth] <- numbers(@rounded, row["quantity"]),
+         true <- count > 1 and grams > 0 and round(total * 10 / count) == grams * 10 + tenth,
+         true <- numbers(@count, name) in [[], [count]],
+         true <- numbers(@multiple, name) == [] do
       put_pack(food, row, total, count, false)
     else
       _ -> food

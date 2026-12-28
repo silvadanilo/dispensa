@@ -4,7 +4,8 @@ defmodule Dispensa.GenericNutrition do
   The public product retains its own ID, package, ingredients and label values.
   """
 
-  alias Dispensa.Discovery.Screen
+  alias Dispensa.Culinary.Label
+  alias Dispensa.Discovery.{PublicProduct, RetailReference, Screen}
   alias Dispensa.FoodIdentity.{Simple, Table}
 
   @macros ~w(kcal protein carbs fat)
@@ -24,6 +25,113 @@ defmodule Dispensa.GenericNutrition do
       apply_to(food)
     end
   end
+
+  # A plain name in a prepared-food aisle can be a flavour or filling.
+  @compound ~r/\b(?:gelat[oi]|sorbett[oi]|ice[- ]creams?|desserts?|ripien[aeio]|raviol[oi]|tortellini|pasticceria|cioccolat[oaie]|biscott[oi]|gastronomia|omogeneizzat[oi]|mangimi|per (?:cani|gatti))\b/iu
+  @processed ~r/\b(?:cott[aeio]|precott[aeio]|lessat[aeio]|al vapore|grigliat[aeio]|sottoli[oi]|in salamoia|in scatola|sgocciolat[aeio]|sciroppat[aeio]|pront[aeio] al consumo)\b/iu
+
+  @doc "A retail estimate cannot reinterpret a measured panel or a previous conversion."
+  def retail_candidate?(%{"unit" => "g", "nutrition_issue" => issue} = row)
+      when issue in ["missing_table", "missing_macros"] do
+    RetailReference.eligible?(row) and row["manual_only"] != true and
+      row["nutrition_basis"] in [nil, "100g"] and row["weight_basis"] in [nil, "net"] and
+      Enum.all?(
+        ~w(sale_pack as_sold_nutrition retail_reference generic_nutrition_fields generic_nutrition_source macro_upper_bounds energy_correction),
+        &is_nil(row[&1])
+      ) and
+      ((issue == "missing_table" and empty_panel?(row)) or
+         (issue == "missing_macros" and row["unit_inferred"] != true and not empty_panel?(row))) and
+      Enum.all?(~w(category retail_category description), fn field ->
+        text = row[field] || ""
+
+        is_binary(text) and
+          not (String.replace(text, ~r/^surgelati e gelati\s*\/\s*(?=verdure\b)/iu, "") =~
+                 @compound)
+      end) and
+      not ((row["description"] || "") =~ @processed) and
+      not PublicProduct.animal_allergen?(row["allergens"] || "")
+  end
+
+  def retail_candidate?(_), do: false
+
+  defp empty_panel?(row) do
+    Enum.all?(@macros ++ Dispensa.Nutrients.keys(), &is_nil(row[&1]))
+  end
+
+  @doc """
+  Complete a retail label using the same identities and sources as the catalog.
+  With no measurements, grams refer to a new, edible reference portion.
+  Never guess the denominator of an existing partial panel.
+  """
+  def for_retail(food) do
+    case retail_estimate(food) do
+      {_, result} -> result
+      nil -> food
+    end
+  end
+
+  defp retail_estimate(food) do
+    with true <- retail_candidate?(food),
+         true <- Label.single_count?(food) and is_nil(Label.issue(food)),
+         context =
+           food
+           |> Map.drop(~w(unit_inferred nutrition_basis weight_basis))
+           |> Map.put("ingredients", Label.panel(food["ingredients"] || "")),
+         key when not is_nil(key) <- identity(context),
+         false <- Table.form(key) in ~w(fruit produce herb) and food["storage"] == "pantry",
+         %{"generic_nutrition_fields" => [_ | _]} = result <- apply_to(context) do
+      result =
+        result
+        |> Map.put("nutrition_issue", nil)
+        |> Map.put("retail_reference", "simple")
+        |> Map.merge(Map.take(food, ~w(unit_inferred nutrition_basis ingredients weight_basis)))
+
+      result =
+        if Table.form(key) in ~w(fruit produce nut) or Table.pulp?(key),
+          do: separate_pack(result, "edible"),
+          else: result
+
+      # A partial table still has its own source. Only the estimated fields
+      # are attributed to the generic profile by apply_to/1.
+      if food["nutrition_issue"] == "missing_table",
+        do: {key, Map.put(result, "nutrition_source", result["generic_nutrition_source"])},
+        else: {key, result}
+    else
+      _ -> nil
+    end
+  end
+
+  @doc "A recorded estimate can enable a role only if its identity and values still agree."
+  def retail_role(
+        %{"public_label" => true, "estimated" => true, "retail_reference" => "simple"} = food
+      ) do
+    with true <- is_nil(food["nutrition_issue"]),
+         fields when is_list(fields) and fields != [] <- food["generic_nutrition_fields"],
+         true <- Enum.all?(fields, &(&1 in @fields)),
+         # PublicProduct keeps a draft manual until it passes this check.
+         row =
+           food
+           |> RetailReference.as_sold()
+           |> Map.drop(~w(manual_only sale_pack))
+           |> Map.put(
+             "weight_basis",
+             if(food["weight_basis"] != "edible", do: food["weight_basis"])
+           ),
+         issue = if(empty_panel?(row), do: "missing_table", else: "missing_macros"),
+         {key, expected} <- retail_estimate(Map.put(row, "nutrition_issue", issue)),
+         true <-
+           Enum.all?(
+             @fields ++
+               ~w(generic_nutrition_fields generic_nutrition_source nutrition_source weight_basis pack sale_pack),
+             &(expected[&1] == food[&1])
+           ) do
+      Dispensa.FoodIdentity.simple_role(key)
+    else
+      _ -> nil
+    end
+  end
+
+  def retail_role(_), do: nil
 
   defp edible_basis(food) do
     # No label and no pack to reinterpret. 100 g here is a new reference

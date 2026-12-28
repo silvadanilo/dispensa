@@ -3,7 +3,7 @@ defmodule ImportRetail do
   alias Dispensa.Discovery.{Retail, RetailStaples, PublicProduct, Screen, ArchiveRecovery}
   @main ~w(kcal protein carbs fat)
   @nutrients @main ++ ~w(fiber sugars saturated salt)
-  @meta ~w(limits macro_upper_bounds energy_correction source_title source_sales_name storage storage_source storage_estimated sales_name allergens unit_inferred source_code vegan_statement label_photo panel_source panel_revision vegan_source pack_source)
+  @meta ~w(limits macro_upper_bounds energy_correction source_title source_sales_name ingredients_source storage storage_source storage_estimated sales_name allergens unit_inferred source_code vegan_statement label_photo panel_source panel_revision vegan_source pack_source)
   def key(c), do: String.trim_leading(c, "0")
   def index(f), do: if(f["barcode"], do: key(f["barcode"]), else: f["id"])
 
@@ -78,7 +78,7 @@ defmodule ImportRetail do
       )
       |> Enum.flat_map(fn {:ok, a} -> a end)
 
-    decisions =
+    groups =
       checked
       |> Enum.group_by(fn {r, d, _} ->
         case {d.food["barcode"], urls[r["source"]]} do
@@ -86,6 +86,9 @@ defmodule ImportRetail do
           _ -> if d.food["id"], do: index(d.food), else: r["source"]
         end
       end)
+
+    decisions =
+      groups
       |> Enum.sort()
       |> Enum.map(fn {k, rs} ->
         by_source =
@@ -134,11 +137,44 @@ defmodule ImportRetail do
       write_cards("#{dir}/#{type}.json", list)
     end
 
-    if parquet == "--stores-only", do: snapshot(dir, decisions)
+    if parquet == "--stores-only" do
+      # A split supersedes the old combined card even when every new
+      # article was refused. Never carry over stale cross-store links.
+      split =
+        for r <- rows,
+            is_nil(r["barcode"]),
+            c = Barcode.normalize(r["source_code"]),
+            into: MapSet.new(),
+            do: key(c)
+
+      snapshot(dir, decisions, split)
+    end
+
+    storage = File.read!("priv/storage.json") |> Jason.decode!()
 
     audit =
       Enum.map(decisions, fn {k, {type, f}} ->
-        entry = %{id: k, status: type, name: f["name"]}
+        # Join judgments by the original identifiers even for a refusal,
+        # an invalid barcode or an update to a differently named reference.
+        articles =
+          for {row, _, _} <- Map.fetch!(groups, k) do
+            Map.take(
+              row,
+              ~w(dataset external_id source_code nutrition_issue storage storage_estimated)
+            )
+          end
+
+        catalog_id = if type in [:retail, :pending, :known, :updates], do: f["id"]
+
+        entry = %{
+          id: k,
+          status: type,
+          name: f["name"],
+          catalog_id: catalog_id,
+          articles: articles
+        }
+
+        entry = Map.merge(entry, usage(type, f, base, storage))
 
         case type do
           :conflict ->
@@ -191,7 +227,7 @@ defmodule ImportRetail do
   # Keep them separate from decisions and reuse a prior table only if the
   # same listing, ingredients and pack still match. Never reapply an old
   # approval over a contrary panel.
-  defp snapshot(dir, decisions) do
+  defp snapshot(dir, decisions, split) do
     previous =
       for {type, path} <- [
             retail: "priv/products/retail.json",
@@ -230,6 +266,7 @@ defmodule ImportRetail do
 
     retained =
       for {type, f} <- previous,
+          index(f) not in split,
           keep_previous?(f, statuses[index(f)]),
           do: {type, f}
 
@@ -277,6 +314,25 @@ defmodule ImportRetail do
     File.write!(path, ["[\n", Enum.map_join(list, ",\n", &Jason.encode!/1), "\n]\n"])
   end
 
+  # Apply the same storage and label precedence as Catalog before asking the
+  # menu engine. An update itself only contains changed fields, not a product.
+  defp usage(kind, f, base, storage) when kind in [:retail, :known, :updates] do
+    id = f["id"]
+    {raw, update} = if kind == :updates, do: {Map.fetch!(base, id), f}, else: {f, nil}
+    card = raw |> Catalog.with_storage(storage, update) |> Dispensa.MenuForms.apply_to()
+    food = if update, do: Retail.apply_updates(%{id => card}, %{id => update})[id], else: card
+    info = Dispensa.Bands.info(food)
+
+    %{
+      usage: if(info.eligible, do: :automatic, else: :manual),
+      role: info.role,
+      storage: food["storage"]
+    }
+  end
+
+  defp usage(:pending, f, _, _), do: %{usage: :pending, storage: f["storage"]}
+  defp usage(_, _, _, _), do: %{usage: :excluded}
+
   def decide(rs, existing, off, base) do
     {r, d, _} = hd(rs)
 
@@ -313,10 +369,33 @@ defmodule ImportRetail do
 
   def valid(f), do: is_nil(f["nutrition_issue"]) and Screen.valid_macros?(f)
 
+  # A description may be unusable as culinary evidence while still naming
+  # the exact existing item. In that case add only the store, never its data.
+  defp exact_listing?(r, d, f) do
+    is_binary(f["barcode"]) and f["barcode"] == r["barcode"] and
+      :description in d.reasons and :identity not in d.reasons and
+      r["name"] == f["name"] and Retail.same_pack?(r, f)
+  end
+
+  # For an old listing without a GTIN require the original URL and full
+  # table. A quantity like "500 g 1" needs confirmation from a second store.
+  defp confirmed_pack?(r, f, rs) do
+    Retail.same_pack?(r, f) or
+      (is_nil(r["pack"]) and is_number(f["pack"]) and f["pack"] == round(f["pack"]) and
+         f["unit"] in ["g", "ml"] and
+         (r["quantity"] || "") =~
+           ~r/^\s*#{round(f["pack"])}\s*#{f["unit"]}(?:\s+1|\s+\d+\s+porzioni)?\s*$/iu and
+         Retail.same_pack?(Map.put(r, "pack", f["pack"]), f) and
+         Enum.any?(rs, fn {other, _, why} ->
+           other["store"] != r["store"] and other["barcode"] == r["barcode"] and
+             why in [:claim, :approved, :panel, :simple] and Retail.same_pack?(other, f)
+         end))
+  end
+
   def update(f, rs) do
     links =
-      for {r, _, w} <- rs,
-          w != :identity,
+      for {r, d, w} <- rs,
+          w != :identity or exact_listing?(r, d, f),
           r["store"] not in Stores.outlets(f),
           into: %{},
           do: {r["store"], r["source"]}
@@ -362,7 +441,7 @@ defmodule ImportRetail do
     gtin =
       Enum.find_value(rs, fn {r, d, w} ->
         if is_nil(f["barcode"]) and w in [:claim, :approved, :simple, :panel] and
-             r["source"] == f["source"] and Retail.same_pack?(r, f), do: d.food["barcode"]
+             r["source"] == f["source"] and confirmed_pack?(r, f, rs), do: d.food["barcode"]
       end)
 
     attrs = if gtin, do: Map.put(attrs, "barcode", gtin), else: attrs
@@ -456,7 +535,8 @@ defmodule ImportRetail do
     food = if r["dataset"] == "fresh", do: Map.put(food, "asin", r["external_id"]), else: food
 
     cond do
-      d.stage == :classified and (food["ingredients"] != "" or Screen.unlisted?(food)) ->
+      d.stage == :classified and d.attempted != [:recipe_only] and
+          (food["ingredients"] != "" or Screen.unlisted?(food)) ->
         {:retail, food}
 
       true ->

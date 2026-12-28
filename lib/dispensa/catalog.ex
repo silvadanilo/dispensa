@@ -167,8 +167,16 @@ defmodule Dispensa.Catalog do
   end
 
   defp original do
+    storage =
+      Application.app_dir(:dispensa, "priv/storage.json") |> File.read!() |> Jason.decode!()
+
+    changes = updates()
+
     for {path, raw} <- source_cards(),
-        f = Dispensa.MenuForms.apply_to(raw),
+        f =
+          raw
+          |> with_storage(storage, changes[raw["id"]])
+          |> Dispensa.MenuForms.apply_to(),
         into: %{} do
       if Path.basename(path) == "catalog.json" do
         {f["id"], f}
@@ -178,12 +186,23 @@ defmodule Dispensa.Catalog do
     end
   end
 
-  # How it is kept: the card's own value, then the one checked by hand, then
-  # what Open Food Facts says of the barcode, if the card does not disagree.
+  # Resolve storage before assigning a role, checking retailer identity just
+  # as for the other fields. A verified store label takes priority over OFF.
   @doc false
-  def with_storage(%{"storage" => _} = f, _), do: f
+  def with_storage(f, storage, update \\ nil)
 
-  def with_storage(f, storage) do
+  def with_storage(%{"storage" => value} = f, _, _)
+      when value in ~w(ambient pantry frozen fridge),
+      do: f
+
+  def with_storage(f, storage, %{"fields" => %{"storage" => value} = fields} = update)
+      when value in ~w(ambient pantry frozen fridge) do
+    if Dispensa.Discovery.Retail.verified_update?(f, update),
+      do: Map.merge(f, Map.take(fields, ~w(storage storage_source storage_estimated))),
+      else: with_storage(f, storage)
+  end
+
+  def with_storage(f, storage, _) do
     case storage["reviewed"][f["id"]] do
       %{"storage" => value} ->
         Map.put(f, "storage", value)

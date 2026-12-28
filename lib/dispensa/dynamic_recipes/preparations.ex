@@ -143,8 +143,16 @@ defmodule Dispensa.DynamicRecipes.Preparations do
     {"noodles-brodo", 10, 20, [noodle_soup: 70, tofu: 130, carrot: 80],
      "Noodles in brodo con tofu e carote",
      [
-       "Pulisci e taglia finemente le carote, riduci il tofu a cubetti. Porta a bollore l’acqua indicata sul preparato e unisci carote e tofu.",
+       "Pesa a secco i noodles con il loro condimento in proporzione. Pulisci e taglia finemente le carote, riduci il tofu a cubetti.",
+       "Porta a bollore la quantità d’acqua indicata per la porzione e unisci carote e tofu.",
        "Fai sobbollire finché le carote sono tenere. Aggiungi i noodles col loro condimento e completa la cottura secondo etichetta."
+     ]},
+    {"minestra-pasta-legumi", 8, 25, [pasta_soup: 45, legume: 150, bread: 45, oil: 5],
+     "Minestra di pasta e legumi con crostini",
+     [
+       "Mescola il preparato per distribuire il condimento e pesa la porzione a secco. Cuocila usando solo la quantità d’acqua indicata sulla confezione.",
+       "Scola e sciacqua i legumi già cotti. A fine cottura uniscili alla minestra e scaldali per qualche minuto.",
+       "Tosta il pane e taglialo a dadini. Servi la minestra con i crostini e l’olio a crudo."
      ]},
     {"sabbioso", 12, 25, [crumbs: 15, tofu: 150, oil: 8, bread: 70, tomato: 100],
      "Tofu gratinato con pane e pomodori",
@@ -210,6 +218,12 @@ defmodule Dispensa.DynamicRecipes.Preparations do
      [
        "Pesa gli ortaggi al netto degli scarti. Se sono freschi, lavali e tagliali se necessario. Cuocili a fondo con metà olio e poca acqua, seguendo la confezione anche per i surgelati.",
        "Sgocciola e schiaccia i legumi cotti con il resto dell’olio. Tosta il pane e distribuisci sopra crema e ortaggi."
+     ]},
+    {"ortaggi-legumi", 12, 40, [cook_veg: 160, legume: 160, bread: 90, oil: 8],
+     "Padellata di ortaggi e legumi con pane tostato",
+     [
+       "Pesa gli ortaggi al netto degli scarti. Se sono freschi, lavali e tagliali a pezzetti. Cuocili a fondo con olio e poca acqua seguendo le indicazioni sulla confezione, anche per i surgelati.",
+       "Scola e sciacqua i legumi già cotti. Uniscili agli ortaggi e fai insaporire a fuoco basso per qualche minuto. Accompagna con il pane tostato."
      ]},
     {"crespelle", 18, 30, [flour: 75, oil: 8, hummus: 65, tomato: 100],
      "Crespelle salate con hummus e pomodoro",

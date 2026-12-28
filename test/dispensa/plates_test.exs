@@ -160,6 +160,14 @@ defmodule Dispensa.PlatesTest do
     assert name.("tg-bonduelle-ratatouille") == "Tofu affumicato con ratatouille"
   end
 
+  test "the mushroom species belongs to the title only when it identifies the product" do
+    info = %{role: :fresh_vegetable, family: "funghi", band: "V", label: "funghi"}
+    assert Plates.word(%{"name" => "Fungo prataiolo"}, info) == "prataioli"
+    assert Plates.word(%{"name" => "Porcini a cubetti 300 g"}, info) == "porcini"
+    assert Plates.word(%{"name" => "Funghi misti con porcini"}, info) == "funghi"
+    assert Plates.word(%{"name" => "Porcini e champignon"}, info) == "funghi"
+  end
+
   test "chard keeps the market name without renaming unrelated fillings" do
     info = %{role: :fresh_vegetable, family: "bieta", band: "V", label: "bietole"}
     assert Plates.word(%{"name" => "Coste biologiche"}, info) == "coste"

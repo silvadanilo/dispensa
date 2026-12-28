@@ -108,6 +108,35 @@ defmodule Dispensa.StorageTest do
     assert Storage.of(jar) == nil
   end
 
+  test "only a matched retailer can supply storage before OFF, including a recovered barcode" do
+    item = food("Zucca cotta", %{"id" => "a", "barcode" => "1", "storage" => "unknown"})
+    storage = %{"off" => %{"1" => "ambient"}}
+    source = "https://example.org/zucca"
+    fields = %{"storage" => "fridge", "storage_source" => source, "storage_estimated" => false}
+    update = %{"barcode" => "1", "fields" => fields}
+    stored = Catalog.with_storage(item, storage, update)
+    assert Storage.of(stored) == :fridge
+    assert stored["storage_source"] == source
+    assert stored["storage_estimated"] == false
+    assert Catalog.with_storage(stored, storage, update) == stored
+
+    wrong = %{update | "barcode" => "2"}
+    assert Catalog.with_storage(item, storage, wrong)["storage"] == "ambient"
+    assert Storage.of(food("Ceci", %{"storage" => "pantry"})) == :ambient
+
+    no_code = item |> Map.delete("barcode") |> Map.put("source", source)
+
+    recovered = %{
+      "barcode" => nil,
+      "original_source" => source,
+      "fields" => Map.put(fields, "barcode", "4006381333931")
+    }
+
+    assert Catalog.with_storage(no_code, storage, recovered)["storage"] == "fridge"
+    other = %{recovered | "original_source" => "https://example.org/altro"}
+    assert Catalog.with_storage(no_code, storage, other) == no_code
+  end
+
   test "the frozen ratatouille does not perish and has no season" do
     food = Kitchen.catalog("catalog")["ld-ratatouille"]
 

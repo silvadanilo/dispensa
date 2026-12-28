@@ -150,6 +150,16 @@ defmodule Dispensa.Discovery.StapleEvidence do
     name = title <> " " <> sale
 
     cond do
+      panel == "" and sale =~ ~r/^sale da cucina$/iu and
+        title =~ ~r/\b(?:fleur de sel|fior di sale|sale)\b/iu and not (leaf =~ @compound) ->
+        :simple
+
+      panel == "" and sale == "" and
+        ("verdura" in List.wrap(row["menus"]) or leaf =~ ~r/^verdura$/iu) and
+          title =~
+            ~r/^broccolett[oi](?: puglies[ie])?(?: confezionat[io])?(?: \d+(?:[.,]\d+)?\s*(?:g|kg))?$/iu ->
+        :simple
+
       name =~ ~r/\bbicarbonato di sodio\b/iu and
           panel =~ ~r/^carbonato acido di sodio(?: e500ii)?$/iu ->
         :panel

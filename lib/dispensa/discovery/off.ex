@@ -216,7 +216,7 @@ defmodule Dispensa.Discovery.Off do
       {check(body, code, "duplicate", nil, stamp), seen, {:catalog, existing}, 0}
     else
       id = food["id"]
-      food = Map.put(food, "added_at", stamp)
+      food = food |> Dispensa.MenuForms.new_discovery() |> Map.put("added_at", stamp)
 
       next =
         body

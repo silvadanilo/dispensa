@@ -234,8 +234,9 @@ defmodule Dispensa.Barcode do
     prosciutto|salsicc(?:ia|e)|salam[ie]|salumi|bacon|chorizo|speck\w*|bresaola|w[üu]rstel|mortadella|
     tonn[io]|salmone|pesc[ei]|acciugh[ae]|alici|gamber\w+|mollusch[io]|crostace[io]|sardin[ae]|sgombro|trota|seppi[ae]|
     caviale|calamar[io]|granchio|sogliola|polpo|cozze|vongole|merluzzo|
-    mazzancoll[ae]|totan[oi]|branzin[oi]|orat[ae]|spigol[ae]|tripp[ae]|scamp[io]|astac[ei]|
+    mazzancoll[ae]|totan[oi]|branzin[oi]|orat[ae]|spigol[ae]|tripp[ae]|scamp[io]|astic[ei]|
     nasell[oi]|dentice|bottarga|surimi|ricciol[ae]|moscardin[oi]|capesant[ae]|anguill[ae]|
+    platess[ae]|halibut|pangasio|cerni[ae]|aragost[ae]|baccal[àa]|stoccafisso|
     squid|octopus|prawns?|lobsters?|mussels?|oysters?|crabs?|crevettes?|moules?|coquilles\s+saint.jacques|
     gelatina(?!\s+vegetale)|collagene|cocciniglia|acido\s+carminico|carminio|carmine|gommalacca|shellac|beeswax|lisozima|
     e[\s-]?(?:120|441|542|901|904|913|966|1105)|

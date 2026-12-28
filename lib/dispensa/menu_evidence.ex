@@ -224,6 +224,19 @@ defmodule Dispensa.MenuEvidence do
       end
 
     cond do
+      role in [:pasta, :fresh_pasta, :dry_noodles] and
+          n <> " " <> t =~ ~r/\bnoodles? (?:istantane\w*|gusto)\b|\byakisoba\b/u ->
+        []
+
+      role == :small_pasta and n =~ ~r/\b(?:minestra|zuppa)\b/u and t =~ ~r/\b(?:sale|brodo)\b/u ->
+        []
+
+      role in [:nuts, :savory_nuts, :trail_mix, :seeds] and n =~ ~r/\bconfett[oi]\b/u ->
+        []
+
+      role == :cocoa and n =~ ~r/\b(?:preparato|miscela|bevanda|zuccherato)\b/u ->
+        []
+
       has?(tags, ~w(energy-drinks alcoholic-beverages)) or
         (has?(tags, ~w(baby-foods)) and
            not (role == :puree and Dispensa.MenuPanel.plain_fruit_puree?(f, n, t, tags))) or

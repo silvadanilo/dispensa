@@ -211,6 +211,42 @@ def csv_rows(path, key):
                        **csv_nutrition(r, table))
 
 
+def esselunga_label(item, description):
+    """Read only structured sections. Preserve order and repeated headings."""
+    sections = [line.split(" — ", 1) for line in (description or "").splitlines() if " — " in line]
+    panels = [text.strip() for key, text in sections if re.fullmatch(r"Ingredienti(?:\s+.+)?", key, re.I)]
+    if panels:
+        # A trace notice in one flavour must end before the next ingredient list.
+        # Keep the original text, including allergens, for every component.
+        if not all(panels):
+            item["ingredients_checked"] = False
+        parts = [item["ingredients"], *panels]
+        item["ingredients"] = "; ".join(dict.fromkeys(filter(None, parts)))
+        item["ingredients_source"] = item["source"]
+
+    claims = [value.strip().casefold() for key, text in sections if key == "Stile di vita"
+              for value in re.split("[,;]", text)]
+    if any(value in ("idoneo ai vegani", "adatto ai vegani", "vegano") for value in claims):
+        if not any(re.search(r"\bnon\b.*\bvegan", value) for value in claims):
+            item["vegan_statement"] = "Adatto ai vegani"
+    # A vegan claim can also appear on a supplement or wine. Keep the
+    # explicit product type separate from the dietary statement.
+    for key, value in sections:
+        if key == "Informazioni" and re.search(r"^(?:.{0,65}\bè (?:un )?)?integratore alimentare\b", value, re.I):
+            item["category"] = "Integratore alimentare"
+        if key == "Provenienza" and re.search(r"calice vino (?:rosso|bianco|rosato)(?=\b|temperatura)", value, re.I):
+            item["category"] = "Bevande / Vini"
+    return dict(sections)
+
+
+def esselunga_photo(code, url):
+    # A real public listing asset is a last-resort reference, never a made-up slug.
+    photo = source_url(url)
+    if photo and re.fullmatch(r"https://images\.services\.esselunga\.it/html/img_prodotti/esselunga/"
+                              r"(?:big|medium|small)/" + re.escape(str(code)) + r"\.jpg", photo):
+        return photo
+
+
 def esselunga(db):
     menus = defaultdict(list)
     for ref, menu in db.execute("SELECT product_id, menu FROM product_menus ORDER BY product_id, menu"):
@@ -223,8 +259,12 @@ def esselunga(db):
     for r in db.execute("""SELECT p.*, d.checked_at, d.out_of_stock FROM products p
             LEFT JOIN product_details d USING(product_id) ORDER BY p.product_id"""):
         ref = r["product_id"]
-        info = dict(line.split(" — ", 1) for line in (r["description"] or "").splitlines() if " — " in line)
         item = record(r, menus[ref])
+        if not item["source"] and "image_url" in r.keys():
+            photo = esselunga_photo(ref, r["image_url"])
+            if photo:
+                item.update(source=photo, label_photo=photo)
+        info = esselunga_label(item, r["description"])
         if not item["unit"] and item["nutrition_issue"] == "missing_table":
             item.update(table_fields([], None))
         offers = prices[ref]
@@ -290,7 +330,8 @@ def rows(path, key):
     store, _, host = SOURCES[key]
     for item in read(path, key):
         link = source_url(item["source"])
-        if link and (urlsplit(link).netloc != host or not link.startswith("https://")):
+        photo = key == "esselunga" and link and link == esselunga_photo(item["external_id"], item.get("label_photo"))
+        if link and not photo and (urlsplit(link).netloc != host or not link.startswith("https://")):
             raise ValueError(f"URL non valido per {store}, riferimento {item['external_id']}")
         item.update(dataset=key, store=store, source=link, nutrition_source=link,
                     storage=storage(item.get("storage_text")))

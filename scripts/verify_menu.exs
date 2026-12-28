@@ -70,7 +70,11 @@ defmodule VerifyMenu do
       mode = Kitchen.meal_mode(body, @week, {String.to_integer(day), slot})
       true = is_nil(minutes) or minutes == mode
       recipe = Map.fetch!(known, meal["id"])
-      true = Planner.fits_total?(Times.needed(recipe) || recipe["minutes"], Times.limit(mode))
+      # Match the menu's active time limit and check that waiting time is
+      # retained in the total shown for slow cooking and chilling.
+      needed = Times.needed(recipe) || recipe["minutes"]
+      true = is_number(needed) and needed <= (recipe["total"] || needed)
+      true = Planner.fits_total?(needed, Times.limit(mode))
     end
 
     need =

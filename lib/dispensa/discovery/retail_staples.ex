@@ -3,7 +3,8 @@ defmodule Dispensa.Discovery.RetailStaples do
   Match an already admitted retailer item to a generic edible-food estimate.
   A match is neither evidence of vegan status nor a pack weight or yield.
   """
-  alias Dispensa.Discovery.{ArchiveRecovery, Screen}
+  alias Dispensa.Discovery.{ArchiveRecovery, RetailReference, Screen}
+  alias Dispensa.GenericNutrition
 
   @nutrients ~w(kcal protein carbs fat fiber sugars saturated salt)
   @fresh ~w(mela banana lamponi carote patate pomodorini insalata)
@@ -25,6 +26,14 @@ defmodule Dispensa.Discovery.RetailStaples do
   @tomato_panel ~r/^(?:passata di )?(?:pomodor[oi](?: marzanino| datterin[oi])?(?: siciliano)? ?)+(?:sale ?)?(?:correttore di acidit[aà] acido citrico ?)?(?:origine del pomodoro italia)?$/u
 
   def estimate(f, base) do
+    if GenericNutrition.retail_candidate?(f) do
+      f |> estimate_existing(base) |> GenericNutrition.for_retail()
+    else
+      f
+    end
+  end
+
+  defp estimate_existing(f, base) do
     if template = template(f, base) do
       id = template["id"]
 
@@ -40,7 +49,7 @@ defmodule Dispensa.Discovery.RetailStaples do
         "weight_basis" => "edible"
       })
     else
-      Dispensa.Discovery.RetailReference.estimate(f)
+      RetailReference.estimate(f)
     end
   end
 

@@ -41,7 +41,6 @@ defmodule Dispensa.VegetablesTest do
     {"Margherite agli spinaci", "spinaci, farina di grano, olio", 1.8, 9.0},
     {"Panzerotti alle verdure grigliate", "", 0.9, 5.8},
     {"Insaporitore per verdure", "sale marino, erbe", 80.0, 0.5},
-    {"Cipolla bianca", "cipolla", 0.1, 0.1},
     {"Melanzane a cubetti prefritte", "melanzane, olio di semi", 0.0, 12.0},
     {"Asparagi verdi", "asparagi", 0.5, 0.0},
     {"Ortolana", "peperoni, carote, zucchine, vino bianco, zucchero e sale", 1.8, 0.4},
@@ -67,6 +66,46 @@ defmodule Dispensa.VegetablesTest do
 
       assert Bands.family(role, label) == family, "#{name} (#{text})"
     end
+  end
+
+  test "whole onions and chopped mixes are cooked in small amounts as a base" do
+    onion = food({"Cipolla bianca", "cipolla", 0.1, 0.1})
+    assert MenuForms.classify(onion) == [soffritto: "cipolla"]
+
+    assert Dispensa.Vegetables.refine([cook_veg: "ortaggi"], onion, "cipolla bianca", "cipolla") ==
+             [soffritto: "cipolla"]
+
+    mixed = food({"Misto per soffritto surgelato", "carote, sedano, cipolla", 0.1, 1.0})
+    assert MenuForms.classify(mixed) == [soffritto: "soffritto"]
+
+    for f <- [onion, mixed] do
+      [{role, label}] = MenuForms.classify(f)
+      info = %{band: "T", role: role, label: label, piece: nil}
+      assert Enum.max(Dispensa.Plates.sizes(f, info)) <= 45
+    end
+  end
+
+  test "stored frozen vegetables keep their cooking requirement when renamed" do
+    for {name, label} <- [{"Piselli fini", "piselli"}, {"Cimette di rapa", "cime di rapa"}] do
+      f = Map.put(food({name, label, 0.1, 0.4}), "storage", "frozen")
+
+      for generic <- [[cook_veg: "ortaggi"], [frozen_vegetable: "verdure da cuocere"]] do
+        assert Dispensa.Vegetables.refine(generic, f, String.downcase(name), label) ==
+                 [frozen_vegetable: label]
+      end
+    end
+  end
+
+  test "the frozen state can appear only in the sales denomination" do
+    f = food({"Porcini a cubetti", "porcini", 0.1, 0.3})
+    frozen = Map.put(f, "sales_name", "Funghi porcini a cubetti, congelati")
+    generic = [cook_veg: "ortaggi"]
+
+    assert Dispensa.Vegetables.refine(generic, frozen, "porcini a cubetti", "porcini") ==
+             [frozen_mushrooms: "funghi porcini"]
+
+    assert Dispensa.Vegetables.refine(generic, f, "porcini a cubetti", "porcini") ==
+             [fresh_vegetable: "funghi"]
   end
 
   test "what is not a plain vegetable, or is not clear, is not guessed" do
@@ -127,11 +166,12 @@ defmodule Dispensa.VegetablesTest do
     assert {:stew_fruit, _} = role.("Marca Mirtilli surgelati 300 g", "mirtilli", 0.8)
     assert {:soup_mix, _} = role.("Marca Minestrone surgelato", "patate, carote, piselli", 0.3)
 
-    # Beans, fried food and a chopped base are not a side dish.
+    assert role.("Verdure pastellate surgelate", "verdure, farina, olio", 1.0) ==
+             {:breaded_vegetable, "verdure pastellate"}
+
+    # Beans and processed soy are not vegetable sides.
     for {name, text} <- [
           {"Fagioli borlotti surgelati", "fagioli borlotti"},
-          {"Verdure pastellate surgelate", "verdure, farina, olio"},
-          {"Misto per soffritto surgelato", "carote, sedano, cipolla"},
           {"Bistecche di soia", "farina di soia"}
         ],
         do: assert(role.(name, text, 1.0) == nil, name)
@@ -175,10 +215,13 @@ defmodule Dispensa.VegetablesTest do
           Planner.suggestible_food?(id, food),
           do: food["name"]
 
-    # Onions, which nobody eats by the plate, are most of them. The rest are
-    # packs that do not say in which state they are sold, very oily or salty
-    # ones and prepared dishes. There were 252.
+    # Ambiguous packs and prepared dishes may need a specific technique.
+    # Preserve the original bound even after adding the supermarket catalogues.
     assert length(generic) <= 50, inspect(generic)
-    refute Enum.any?(generic, &(&1 =~ ~r/fagiolin|champign/iu))
+
+    refute Enum.any?(
+             generic,
+             &(&1 =~ ~r/fagiolin|champign|cimette di rapa|^cipolle (?:dorate|bianche)$/iu)
+           )
   end
 end

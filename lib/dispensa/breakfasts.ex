@@ -123,7 +123,7 @@ defmodule Dispensa.Breakfasts do
     {"breakfast", "infuso", 8, infusion: 220, cookies: 45, nuts: 20},
     {"breakfast", "solubile", 4, soluble: 4, drink: 200, cookies: 45},
     {"breakfast", "cacao-solubile", 5, sweet_cocoa: 12, drink: 200, cookies: 45},
-    {"breakfast", "fiocchi", 15, flakes: 50, drink: 220, nuts: 15},
+    {"breakfast", "fiocchi", 15, flakes: 50, drink: 220, crunch: 15},
     {"breakfast", "crusca", 12, bran: 12, oats: 40, drink: 220, fruit: 100},
     {"breakfast", "sciroppo", 10, syrup: 8, oats: 45, drink: 220, crunch: 15},
     {"breakfast", "scaglie", 5, chocolate: 12, yogurt: 180, cereal: 45},
@@ -542,7 +542,7 @@ defmodule Dispensa.Breakfasts do
             "pane-lievitato",
             "pane-pasta-madre",
             "castagne-da-cuocere"
-          ],
+          ] or String.starts_with?(pattern, "frullato"),
           do: "cook",
           else: if(total > 5, do: "express", else: "instant")
         ),
@@ -552,6 +552,7 @@ defmodule Dispensa.Breakfasts do
           "tortino-cacao" -> 8
           "castagne-da-cuocere" -> 12
           pattern when pattern in ["pane-lievitato", "pane-pasta-madre"] -> 18
+          "frullato" <> _ -> total
           _ -> min(total, 5)
         end,
       "total" => total,

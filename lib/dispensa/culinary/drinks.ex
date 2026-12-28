@@ -26,6 +26,9 @@ defmodule Dispensa.Culinary.Drinks do
           tagged?(tags, @excluded_tags) ->
         []
 
+      mineral_drink?(food, name, text) ->
+        [beverage: "bevanda con sali minerali"]
+
       kcal >= 800 and fat >= 88 and pure_corn_oil?(text) ->
         [oil: "olio di mais"]
 
@@ -115,10 +118,16 @@ defmodule Dispensa.Culinary.Drinks do
   def classify(%{"archive" => true, "unit" => "g", "kcal" => e, "fat" => fat} = f, n, t, tags)
       when is_number(e) and e <= 100 and is_number(fat) and fat < 5 do
     cond do
-      n =~ @unsafe_name or n =~ @not_ready or t =~ @not_beverage or tagged?(tags, @excluded_tags) or
+      n =~ @unsafe_name or n =~ @not_ready or tagged?(tags, @excluded_tags) or
         n =~ ~r/mousse|crema|polpa|yogurt|budino|gelatina|dessert|cucina|bustine/u or
         t =~ ~r/fermenti|cultures|gelificante|carragenina|brodo|spezi|pomodoro/u or
           (is_number(f["pack"]) and (f["pack"] < 150 or f["unit_inferred"] == true)) ->
+        []
+
+      mineral_drink?(f, n, t) ->
+        [beverage: "bevanda con sali minerali"]
+
+      t =~ @not_beverage ->
         []
 
       (tagged?(tags, @milk_tags) and (t == "" or t =~ @water)) or
@@ -147,6 +156,19 @@ defmodule Dispensa.Culinary.Drinks do
   end
 
   def classify(_, _, _, _), do: []
+
+  # A ready soft drink may include maltodextrins among the sugars. Keep
+  # sports supplements, caffeinated drinks and concentrates out of this role.
+  defp mineral_drink?(f, name, text) do
+    name =~ ~r/\bbevanda (?:isotonica|reintegratore di sali minerali)\b/u and
+      not (name =~ @not_ready) and
+      f["kcal"] <= 100 and f["fat"] < 2 and text =~ @water and text =~ ~r/\bsali minerali\b/u and
+      not Regex.match?(@not_beverage, String.replace(text, ~r/\bmaltodestrine\b/u, "")) and
+      not Regex.match?(
+        ~r/for sport|per sportiv|per atleti|caffeina|integratore alimentare|polvere|diluire|concentrato|energy/iu,
+        name <> " " <> (f["sales_name"] || "")
+      )
+  end
 
   defp tagged?(tags, names), do: Enum.any?(names, &MapSet.member?(tags, &1))
 

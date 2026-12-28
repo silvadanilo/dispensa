@@ -28,7 +28,9 @@ defmodule Dispensa.FoodIdentity.Simple do
                 Table.form(key) in ["fruit", "produce"]),
          true <- category_matches?(key, categories),
          true <- compatible?(key, food["ingredients"], categories),
-         true <- compatible?(key, food["market_denomination"], categories) do
+         true <- food["sales_name_conflict"] != true,
+         true <- compatible_title?(key, food["sales_name"], categories),
+         true <- compatible_title?(key, food["market_denomination"], categories) do
       key
     else
       _ -> nil
@@ -54,6 +56,7 @@ defmodule Dispensa.FoodIdentity.Simple do
     [
       food["category"],
       food["market_categories"],
+      food["retail_category"],
       food["off_categories"],
       food["storage"],
       food["off_storage"]
@@ -154,6 +157,15 @@ defmodule Dispensa.FoodIdentity.Simple do
     end
   end
 
+  # Remove only a terminal pack size. Never strip percentages or words
+  # from the ingredient list, where a quantity may describe a mixture.
+  defp compatible_title?(key, text, categories) when is_binary(text) and text != "" do
+    title = Dispensa.FoodIdentity.name(%{"name" => text})
+    title != "" and compatible?(key, title, categories)
+  end
+
+  defp compatible_title?(_, text, _), do: text in [nil, ""]
+
   defp compatible?(_, text, _) when text in [nil, ""], do: true
 
   defp compatible?(key, text, categories) when is_binary(text) do
@@ -201,6 +213,7 @@ defmodule Dispensa.FoodIdentity.Simple do
     text
     |> Finder.words()
     |> Enum.join(" ")
+    |> String.replace(~r/ (?:sfus[aeio]|confezionat[aeio])\z/, "")
     |> String.replace(~r/ da agricoltura biologica\z/, "")
     |> String.replace(~r/\A100 ?% +| +100 ?%\z/, "")
     |> String.replace(~r/\A(?:bio|biologic[oaie]) +| +(?:bio|biologic[oaie])\z/, "")

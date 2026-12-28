@@ -424,8 +424,16 @@ defmodule Dispensa.DynamicRecipes.Components do
       by_label: %{
         "barbabietole" =>
           "Se crude, pela le barbabietole, tagliale a dadini e cuocile finché tenere. Se già cotte, tagliale e scaldale brevemente.",
+        "topinambur" =>
+          "Spazzola e lava il topinambur. Elimina le parti dure, affettalo sottile e cuocilo coperto in padella con poca acqua finché è tenero.",
         "germogli" =>
-          "Scola i germogli se conservati in liquido, oppure sciacquali se freschi. Saltali in padella fino a completa cottura."
+          "Scola i germogli se conservati in liquido, oppure sciacquali se freschi. Saltali in padella fino a completa cottura.",
+        "barbabietole crude" =>
+          "Lava le barbabietole senza tagliarle e lessale finché una lama entra senza sforzo, circa 40 minuti. Falle intiepidire, sbucciale e tagliale a spicchi.",
+        "carciofi freschi" =>
+          "Elimina le foglie esterne, le punte e la barba interna dei carciofi. Tagliali a spicchi e cuocili in padella coperta con poca acqua finché sono teneri.",
+        "sedano rapa" =>
+          "Sbuccia il sedano rapa, taglialo a cubetti e cuocilo in padella coperta con poca acqua finché è tenero."
       }
     },
     # Washing and slicing a whole head of cabbage is work, unlike a block of tofu.

@@ -81,6 +81,34 @@ class NutritionTest(unittest.TestCase):
         data[2][1] = ""
         self.assertEqual(nutrition(data, "g")[0]["kcal"], 100)
 
+    def test_label_variants_and_separate_energy(self):
+        data = table()
+        data[1][0] = "¿Energía"
+        data[3][0] = "Grassi, di cui:"
+        data[5][0] = "Carboidrati totali:"
+        data[7][0] = "Protiene"
+        values, unit, issue = nutrition(data, "g")
+        self.assertEqual((unit, issue), ("g", None))
+        self.assertEqual((values["kcal"], values["protein"], values["carbs"], values["fat"]),
+                         (342, 12, 69, 2))
+        data[3][0] = "Grassi vegetali"
+        self.assertEqual(nutrition(data, "g")[2], "missing_macros")
+
+    def test_explicit_basis_in_footnote_or_reversed_header(self):
+        data = table("Dichiarazione nutrizionale")
+        data.append(["*Valori medi nutrizionali per 100g", ""])
+        self.assertEqual(nutrition(data, "g")[1:], ("g", None))
+        self.assertEqual(nutrition(table("g 100"), "g")[1:], ("g", None))
+        self.assertEqual(nutrition(table("100 ml¹"), "ml")[1:], ("ml", None))
+        self.assertEqual(nutrition(table("per porzione 100 g"), "g")[1:], ("g", None))
+        self.assertEqual(nutrition(table("Valori medi per 100"), "g")[2], "unknown_basis")
+
+    def test_ambiguous_or_prepared_basis_remains_flagged(self):
+        self.assertEqual(nutrition(table("per 100 g di prodotto"), "ml")[2], "ambiguous")
+        self.assertEqual(nutrition(table("100 g cotto"), "g")[2], "prepared_basis")
+        self.assertEqual(nutrition(table("100 g", ("100 g",)), "g")[2], "ambiguous")
+        self.assertEqual(nutrition(table("100 g", ("%AR* per 100 g",)), "g")[2], None)
+
 
 class RecordTest(unittest.TestCase):
     def test_record_and_pack_preserve_declared_units_and_source(self):

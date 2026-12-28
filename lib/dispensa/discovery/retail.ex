@@ -16,6 +16,7 @@ defmodule Dispensa.Discovery.Retail do
       |> Dispensa.Discovery.RetailFacts.normalize()
       |> Dispensa.Discovery.RetailTitles.normalize()
       |> storage()
+      |> Dispensa.Discovery.RetailOil.normalize_basis()
 
     # Salt is a separate component. Count only reported masses. Some labels
     # include fibre in carbohydrate, so it cannot safely be added here.
@@ -41,7 +42,24 @@ defmodule Dispensa.Discovery.Retail do
 
   # Frozen products can also have a shorter refrigerator limit after
   # thawing. Require the product description and freezer instructions.
-  defp storage(%{"storage" => "unknown", "storage_text" => text} = row) when is_binary(text) do
+  defp storage(%{"storage" => existing, "storage_text" => text} = row)
+       when existing in ["unknown", "pantry"] and is_binary(text) do
+    case Dispensa.Storage.retail_instruction(text) do
+      nil ->
+        frozen_storage(row)
+
+      value ->
+        Map.merge(row, %{
+          "storage" => value,
+          "storage_source" => row["source"],
+          "storage_estimated" => false
+        })
+    end
+  end
+
+  defp storage(row), do: row
+
+  defp frozen_storage(%{"storage" => "unknown", "storage_text" => text} = row) do
     if product_label(row) =~ ~r/\bsurgelat[oaie]\b/iu and
          text =~ ~r/\bnel congelatore\b|[-−]\s*18\s*°?\s*c\b/iu and
          not (text =~ ~r/non (?:riporre|conservare) nel congelatore|non congelare/iu) do
@@ -55,7 +73,7 @@ defmodule Dispensa.Discovery.Retail do
     end
   end
 
-  defp storage(row), do: row
+  defp frozen_storage(row), do: row
 
   @claim ~r/\b(?:vegan(?:ok|[oaie])?|100\s*%\s*vegetal[ei]|plant[ -]based)\b/iu
   @flavour ~r/\b(?:gusto (?:di )?(?:prosciutto(?: cotto| crudo)?|bresaola|pollo|manzo|bacon)|alternativ[ae] (?:vegetal[ei] )?(?:alla carne|ai salumi)|senza latticini|cheddar flavou?r(?:ed)?)\b/iu
@@ -340,7 +358,7 @@ defmodule Dispensa.Discovery.Retail do
     oven_potatoes: ~r/\b(?:patat\w*|r[oö]sti)\b/iu,
     savory_nuts: ~r/\b(?:anacardi|pistacchi|arachidi|macadamia|frutta sgusciata)\b/iu,
     pizza_base: ~r/\b(?:pinsa|base per pizza|basi per pizza)\b/iu,
-    flatbread: ~r/\b(?:focacci[ae]|pita|focaccine)\b/iu,
+    flatbread: ~r/\b(?:focacc(?:ia|e|in[ae])|pita|naan)\b/iu,
     pizza_dough: ~r/\b(?:impasto|pasta|base) (?:per |da )?(?:pizza|focaccia)\b/iu,
     crumbs: ~r/\bpan ?grattato\b/iu,
     pesto: ~r/\bpesto\b/iu,
@@ -373,7 +391,7 @@ defmodule Dispensa.Discovery.Retail do
     drink:
       ~r/\b(?:bevanda|drink|latte) (?:vegetale|a base di|di|all['’]|all[ae]|al |con (?:cocco|riso|avena)|avena|so[yi]a|riso)|\b(?:soia|avena|mandorla|riso|cocco) drink\b/iu,
     beverage:
-      ~r/\b(?:bibita|cola|limonata|aranciata|gassosa|tonica|th?[eè] (?:al|alla)|bevanda (?:analcolica|gassata))\b/iu,
+      ~r/\b(?:bibita|cola|limonata|aranciata|gassosa|tonica|th?[eè] (?:al|alla)|bevanda (?:analcolica|gassata|isotonica|reintegratore di sali minerali))\b/iu,
     fruit_juice: ~r/\b(?:succo|spremuta|nettare|smoothie|frullato|estratto di frutta)\b/iu,
     yogurt:
       ~r/\b(?:yogurt|specialità fermentata|preparazione fermentata|prodotto fermentato|yosoi)\b/iu,
@@ -429,8 +447,17 @@ defmodule Dispensa.Discovery.Retail do
              is_nil(row["panel_source"]) and is_nil(row["vegan_source"]),
          {role, _} <- Dispensa.Discovery.RetailReference.declared(row),
          trial = Map.put(row, "retail_declared", true),
-         %{stage: :classified, attempted: [^role | _]} = decision <-
-           PublicProduct.assess_retail(trial) do
+         %{stage: :classified, attempted: [candidate | _]} = decision <-
+           PublicProduct.assess_retail(trial),
+         true <-
+           role == candidate or
+             (role == :cook_veg and
+                candidate in [
+                  :frozen_vegetable,
+                  :frozen_mushrooms,
+                  :frozen_spinach,
+                  :fresh_vegetable
+                ]) do
       decision
     else
       _ -> current
@@ -515,7 +542,10 @@ defmodule Dispensa.Discovery.Retail do
   defp supported?(role, label, row) do
     panel = ArchiveRecovery.without_traces(row["ingredients"] || "")
 
-    confirmed = Keyword.has_key?(Dispensa.Discovery.RetailFacts.form(row), role)
+    confirmed =
+      Keyword.has_key?(Dispensa.Discovery.RetailFacts.form(row), role) or
+        (role in [:noodle_soup, :pasta_soup, :savory_seeds] and
+           Keyword.has_key?(Dispensa.Culinary.Label.independent(row), role))
 
     unsupported =
       case role do
@@ -573,7 +603,8 @@ defmodule Dispensa.Discovery.Retail do
 
         r when r in [:pizza_base, :flatbread] ->
           row["storage"] == "frozen" or
-            label =~ ~r/impasto|da lievitare|farcit|ripien|base per focaccia/iu
+            label =~
+              ~r/impasto|da lievitare|farcit|ripien|bas[ei] per focacc|farin[ae] per|da cuocere/iu
 
         :pesto ->
           label =~ ~r/gnocchi|pasta al|lasagn|focaccia/iu
@@ -609,7 +640,7 @@ defmodule Dispensa.Discovery.Retail do
           row["storage"] == "fridge" or label =~ ~r/sorbetto fresco/iu
 
         :nuts ->
-          label =~ ~r/ricopert|aromatizzat/iu or
+          label =~ ~r/ricopert|aromatizzat|\bconfett[io]\b/iu or
             (row["ingredients"] =~ ~r/in guscio/iu and
                not (panel =~ ~r/^arachidi in guscio tostate\.?$/iu))
 
@@ -727,12 +758,19 @@ defmodule Dispensa.Discovery.Retail do
         :unknown
 
       not retailer_panel?(row) and not (name =~ @claim) and
-          ambiguous_staple?(name, []) ->
+        row["vegan_statement"] != "Adatto ai vegani" and
+          (ambiguous_staple?(name, []) or
+             ("gastronomia" in List.wrap(row["menus"]) and
+                name =~ ~r/\b(?:trifolat[ei]|carciofi con gambo)\b/iu)) ->
         :unknown
 
       category =~ ~r/(?:^|\/ )caffè(?: \/|$)/iu and panel == "" and
         name =~ ~r/\b(espresso|arabica|macinato|coffee beans|miscela|cialde|capsule)\b/iu and
           not (name =~ ~r/cappuccino|latte|caramello|cioccolat|macchiato|ginseng|bevanda/iu) ->
+        :simple
+
+      panel == "" and row["source_title"] != nil and name =~ ~r/\bcaffè solubile\b/iu and
+          (row["sales_name"] || "") =~ ~r/^(?:100% )?caffè solubile(?:\. senza glutine)?\.?$/iu ->
         :simple
 
       name =~ ~r/\bsale iodato\b/iu and
@@ -1064,57 +1102,60 @@ defmodule Dispensa.Discovery.Retail do
       Enum.all?(~w(pack unit kcal protein carbs fat), &(a[&1] != nil and a[&1] == b[&1]))
   end
 
+  # A verified update can fill a missing barcode only for the same source page.
+  def verified_update?(%{} = food, %{"barcode" => code} = update) do
+    food["barcode"] == code and
+      (is_binary(code) or
+         (is_binary(update["original_source"]) and
+            food["source"] == update["original_source"] and
+            is_binary(Barcode.normalize(update["fields"]["barcode"]))))
+  end
+
+  def verified_update?(_, _), do: false
+
   def apply_updates(foods, updates) do
-    Enum.reduce(updates, foods, fn {id, %{"barcode" => code} = update}, acc ->
-      original = acc[id]
+    Enum.reduce(updates, foods, fn {id, update}, acc ->
+      food = acc[id]
 
-      verified =
-        is_binary(code) or
-          (is_binary(update["original_source"]) and
-             original["source"] == update["original_source"] and
-             is_binary(Barcode.normalize(update["fields"]["barcode"])))
+      if verified_update?(food, update) do
+        changed =
+          Enum.reduce(update["stores"], food, fn {shop, link}, f ->
+            # Keep generic availability for staples while showing confirmed listings.
+            if f["store"] == "Base" do
+              Map.put(f, "also_at", Map.put_new(f["also_at"] || %{}, shop, link))
+            else
+              Stores.associate(f, shop, link)
+            end
+          end)
 
-      case {original, original["barcode"]} do
-        {%{} = food, ^code} when verified ->
-          changed =
-            Enum.reduce(update["stores"], food, fn {shop, link}, f ->
-              # Keep generic availability for staples while showing confirmed listings.
-              if f["store"] == "Base" do
-                Map.put(f, "also_at", Map.put_new(f["also_at"] || %{}, shop, link))
+        fields =
+          for {k, v} <- update["fields"],
+              changed[k] in [nil, "", "Altro", "unknown"],
+              into: %{},
+              do: {k, v}
+
+        filled = Map.merge(changed, fields)
+        # Extra wording can change the cooking or single-ingredient checks.
+        # Preserve the original classification and display this evidence separately.
+        safe =
+          if food["manual_only"] != true and
+               (Map.has_key?(fields, "sales_name") or Map.has_key?(fields, "ingredients")) and
+               (food["vegan_claim"] != nil or
+                  not Dispensa.DynamicRecipes.Ingredients.sound_form?(filled)) do
+            Enum.reduce(["sales_name", "ingredients"], filled, fn key, row ->
+              if fields[key] do
+                row |> Map.put("retail_" <> key, fields[key]) |> Map.put(key, food[key])
               else
-                Stores.associate(f, shop, link)
+                row
               end
             end)
+          else
+            filled
+          end
 
-          fields =
-            for {k, v} <- update["fields"],
-                changed[k] in [nil, "", "Altro", "unknown"],
-                into: %{},
-                do: {k, v}
-
-          filled = Map.merge(changed, fields)
-          # Extra wording can change the cooking or single-ingredient checks.
-          # Preserve the original classification and display this evidence separately.
-          safe =
-            if food["manual_only"] != true and
-                 (Map.has_key?(fields, "sales_name") or Map.has_key?(fields, "ingredients")) and
-                 (food["vegan_claim"] != nil or
-                    not Dispensa.DynamicRecipes.Ingredients.sound_form?(filled)) do
-              Enum.reduce(["sales_name", "ingredients"], filled, fn key, row ->
-                if fields[key] do
-                  row |> Map.put("retail_" <> key, fields[key]) |> Map.put(key, food[key])
-                else
-                  row
-                end
-              end)
-            else
-              filled
-            end
-
-          Map.put(acc, id, Map.put(safe, "retail_sources", update["sources"]))
-
-        _ ->
-          acc
+        Map.put(acc, id, Map.put(safe, "retail_sources", update["sources"]))
+      else
+        acc
       end
     end)
   end

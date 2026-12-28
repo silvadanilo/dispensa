@@ -10,7 +10,7 @@ defmodule Dispensa.Discovery.RetailCollisions do
     reused =
       for {code, [_, _ | _] = group} <- Enum.group_by(rows, &key/1),
           not is_nil(code),
-          distinct_articles?(group, refs),
+          different_scales?(code, group, refs) or distinct_articles?(group, refs),
           into: MapSet.new(),
           do: code
 
@@ -29,6 +29,24 @@ defmodule Dispensa.Discovery.RetailCollisions do
   defp key(_), do: nil
 
   defp local_ref(row), do: {row["dataset"], String.trim(to_string(row["external_id"]))}
+
+  # Stores can encode different goods on their scales using the same
+  # restricted-circulation code. Require an explicit weight flag, distinct
+  # stores and article references, not merely a leading digit or name change.
+  defp different_scales?(code, group, refs) do
+    code =~ ~r/^2\d{12}$/ and
+      Enum.any?(group, &(&1["variable_weight"] in [true, 1])) and
+      Enum.all?(group, fn row ->
+        usable_ref?(row, refs) and row["dataset"] not in [nil, ""] and
+          row["store"] not in [nil, ""] and
+          match?(
+            %URI{scheme: "https", host: h, path: "/" <> _} when is_binary(h),
+            URI.parse(row["source"] || "")
+          )
+      end) and
+      length(Enum.uniq_by(group, & &1["dataset"])) > 1 and
+      length(Enum.uniq_by(group, & &1["store"])) > 1
+  end
 
   # A code observed in another feed, a repeated local ID or an ambiguous variant
   # keeps the entire group together. Query parameters do not distinguish articles.

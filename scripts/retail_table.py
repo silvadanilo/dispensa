@@ -3,13 +3,15 @@ from collections import defaultdict
 import json
 import math
 import re
+import unicodedata
 from urllib.parse import urlsplit, urlunsplit
 
 
 NUTRIENTS = ("kcal", "protein", "carbs", "fat", "fiber", "salt", "sugars", "saturated")
 MACROS = ("kcal", "protein", "carbs", "fat")
 NUMBER = r"\d+(?:[.,]\d+)?"
-BASIS = re.compile(r"(?<![\d.,])100\s*(ml|millilitri|g|gr|grammi)\b", re.I)
+BASIS = re.compile(r"(?<![\d.,])100\s*(ml|millilitri|g|gr|grammi)(?![a-z0-9])", re.I)
+REVERSED_BASIS = re.compile(r"\b(ml|millilitri|g|gr|grammi)\s+100(?![\d.,])", re.I)
 REFERENCE = re.compile(r"%|\b(?:vnr|nrv|gda|ar|ri|nvr)\b", re.I)
 PREPARED = re.compile(
     r"\b(?:preparat\w*|cott\w*|fritt\w*|diluit\w*|reidrat\w*|ricostituit\w*|sciolt\w*)\b"
@@ -102,17 +104,27 @@ def pack_size(row, unit, issue):
 
 
 def label_kind(label):
-    label = clean_text(label).casefold().strip(" -:•*.")
+    label = unicodedata.normalize("NFKD", clean_text(label).casefold())
+    label = "".join(char for char in label if not unicodedata.combining(char)).strip(" -:;•*.¿?")
+    label = re.sub(r"[, ]+di cui$", "", label)
     label = re.sub(r"^di cui\s*:?\s*", "", label)
     label = re.sub(r"\s*\((?:g|mg|kcal|kj)\)$", "", label)
-    if re.fullmatch(r"(?:energia|valore energetico|valori energetici)(?:\s*\(?kcal\)?|\s*\(?kj\)?)?", label):
+    if re.fullmatch(r"(?:energia|energie|energla|energy|calorie|valore energetico|valori energetico|valori energetici|valor energetico|valore energ|val\. ener|val\. energetico|vaolre energetico|energia o valore energetico)(?:\s*(?:in )?\(?(?:kcal|kj)(?:/kcal)?\)?)?", label):
         return "energy"
     return {
         "proteine": "protein",
+        "protiene": "protein",
         "protein": "protein",
         "carboidrati": "carbs",
+        "carboidrato": "carbs",
+        "carboidrati totali": "carbs",
+        "carboidrati tot": "carbs",
+        "carboidtrati": "carbs",
         "carbohydrates": "carbs",
         "grassi": "fat",
+        "grass": "fat",
+        "grasasi": "fat",
+        "grassi tot": "fat",
         "grassi totali": "fat",
         "lipidi": "fat",
         "fibre": "fiber",
@@ -160,8 +172,8 @@ def header_columns(header):
         text = clean_text(cell)
         if REFERENCE.search(text):
             continue
-        matches = BASIS.findall(text)
-        if len(matches) != 1 or re.search(r"\b(?:porzione|dose|pezzo|biscotto)\b.*100", text, re.I):
+        matches = BASIS.findall(text) or REVERSED_BASIS.findall(text)
+        if len(matches) != 1 or re.search(r"\b(?:dose|pezzo|biscotto)\b.*100|\bporzione\b(?!\s+100\s*(?:g|ml)\b).*100", text, re.I):
             continue
         unit = "ml" if matches[0].lower() in ("ml", "millilitri") else "g"
         checked = re.sub(r"\bnon\s+preparat\w*\b", "", text, flags=re.I)
@@ -215,7 +227,13 @@ def nutrition(raw, sold_unit):
     if any(header_columns(row) and re.search(r"informazioni nutrizionali|dichiarazione nutrizionale", clean_text(row[0]), re.I)
            for row in table[1:]):
         return result, None, "ambiguous"
-    index, unit, issue = select_column(table[0], sold_unit)
+    header = table[0]
+    if not header_columns(header) and len(header) == 2 and clean_text(header[1]).casefold() in ("dichiarazione nutrizionale", "valori medi"):
+        footnotes = [clean_text(row[0]).lstrip("* ") for row in table[1:] if all(not clean_text(cell) for cell in row[1:])]
+        explicit = [note for note in footnotes if re.fullmatch(r"valori medi nutrizionali per 100\s*(?:g|ml)", note, re.I)]
+        if len(explicit) == 1:
+            header = [header[0], explicit[0]]
+    index, unit, issue = select_column(header, sold_unit)
     if index is None:
         return result, unit, issue
 

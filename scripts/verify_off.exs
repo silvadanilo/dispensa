@@ -1,4 +1,4 @@
-# MIX_ENV=test mix run --no-start scripts/verify_off.exs tmp/off-meals.jsonl [--valutati | --all | --spesaveg | --ids FILE | --refresh PRIOR CHANGED [--ids FILE]] [--strict-store]
+# MIX_ENV=test mix run --no-start scripts/verify_off.exs tmp/off-meals.jsonl [--valutati | --all | --spesaveg | --ids FILE | --refresh PRIOR CHANGED [--ids FILE]] [--strict-store | --store=Esselunga] [--tool=frullatore]
 # The same replacement request for each product. No user data, Repo or network.
 Code.require_file("culinary_trial.exs", __DIR__)
 
@@ -8,16 +8,39 @@ defmodule VerifyOff do
   @today ~D[2027-01-11]
 
   def run([path | opts]) do
-    strict_store = "--strict-store" in opts
+    {tools, opts} = Enum.split_with(opts, &String.starts_with?(&1, "--tool="))
+    tools = Enum.map(tools, &String.replace_prefix(&1, "--tool=", ""))
+    true = Enum.all?(tools, &(&1 in Enum.map(Dispensa.Tools.all(), fn {id, _, _} -> id end)))
+    initial = Enum.reduce(tools, Kitchen.initial(), &Dispensa.Tools.put(&2, &1, true))
+    {shops, opts} = Enum.split_with(opts, &String.starts_with?(&1, "--store="))
+
+    store =
+      case shops do
+        [] ->
+          nil
+
+        ["--store=" <> name] ->
+          true = name in Stores.retailers()
+          name
+      end
+
+    strict_store = store != nil or "--strict-store" in opts
     opts = List.delete(opts, "--strict-store")
 
     {prior, forced, opts} =
       case opts do
-        ["--refresh", previous, changed | scope] when not strict_store ->
+        ["--refresh", previous, changed | scope] when not strict_store and tools == [] ->
           true = scope == [] or match?(["--ids", _], scope)
           true = Path.expand(path) != Path.expand(previous)
           rows = File.stream!(previous) |> Enum.map(&Jason.decode!/1)
-          true = Enum.all?(rows, &(&1["strict_store"] == nil and Map.has_key?(&1, "dish")))
+
+          true =
+            Enum.all?(
+              rows,
+              &(&1["strict_store"] == nil and &1["confirmed_tools"] in [nil, []] and
+                  Map.has_key?(&1, "dish"))
+            )
+
           by_id = Map.new(rows, &{&1["id"], &1})
           true = map_size(by_id) == length(rows)
 
@@ -46,14 +69,14 @@ defmodule VerifyOff do
     foods = Kitchen.catalog("catalog")
     index = Bands.index(foods)
     recipes = Kitchen.catalog("recipes")
-    base = Kitchens.planned(Kitchen.initial(), %{"stores" => [], "favour" => []}, @today)
+    base = Kitchens.planned(initial, %{"stores" => [], "favour" => []}, @today)
 
     store_bases =
       if strict_store do
-        Map.new(Stores.retailers(), fn shop ->
+        Map.new(if(store, do: [store], else: Stores.retailers()), fn shop ->
           {shop,
            Kitchens.planned(
-             Kitchen.initial(),
+             initial,
              %{"stores" => [shop], "only_stores" => true, "favour" => []},
              @today
            )}
@@ -116,7 +139,7 @@ defmodule VerifyOff do
     ids =
       if strict_store do
         Enum.filter(ids, fn {id, _} ->
-          Enum.any?(Stores.outlets(foods[id]), &(&1 in Stores.retailers()))
+          Enum.any?(Stores.outlets(foods[id]), &Map.has_key?(store_bases, &1))
         end)
       else
         ids
@@ -175,7 +198,10 @@ defmodule VerifyOff do
             f = foods[id]
             i = index[id]
             raw = Map.delete(f, "manual_only")
-            shop = if strict_store, do: Enum.find(Stores.outlets(f), &(&1 in Stores.retailers()))
+
+            shop =
+              if strict_store, do: Enum.find(Stores.outlets(f), &Map.has_key?(store_bases, &1))
+
             chosen_base = if strict_store, do: store_bases[shop], else: base
 
             dish =
@@ -203,6 +229,7 @@ defmodule VerifyOff do
               dish: dish,
               reused: Map.has_key?(retained, id),
               extended: f["menu_form"] == true,
+              confirmed_tools: tools,
               strict_store: shop
             }
           end

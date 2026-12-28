@@ -8,7 +8,7 @@ defmodule Dispensa.Storage do
   (`off_storage`). When words and categories disagree the answer is unknown,
   unless the name says that the product is frozen.
   """
-  @values %{"frozen" => :frozen, "fridge" => :fridge, "ambient" => :ambient}
+  @values %{"frozen" => :frozen, "fridge" => :fridge, "ambient" => :ambient, "pantry" => :ambient}
   @labels %{
     frozen: "Surgelato",
     fridge: "Si conserva in frigo",
@@ -154,6 +154,31 @@ defmodule Dispensa.Storage do
   end
 
   # A conservation text. "Room temperature or fridge" is a shelf product.
+  # Only read instructions for the unopened pack. Avoid treating permission
+  # to keep fresh fruit out briefly as its long-term storage temperature.
+  def retail_instruction(text) when is_binary(text) do
+    [before | _] =
+      String.split(
+        text,
+        ~r/\b(?:una volta apert\w*|dopo (?:l['’]apertura|aver aperto)|a confezione aperta|dopo lo scongelamento)\b/iu,
+        parts: 2
+      )
+
+    cond do
+      before =~
+          ~r/\bconsumo immediato\b.*\btemperatura ambiente\b.*\b(?:altrimenti|diversamente)\b.*\bfrigorifero\b/iu ->
+        "fridge"
+
+      before =~
+        ~r/\bconservare (?:in (?:un )?luogo (?:fresco,? (?:ed? )?)?asciutto|lontano da luce, umidità e fonti di calore)\b/iu and
+          not (before =~ ~r/\b(?:frig\w*|congel\w*|surgel\w*)\b|°/iu) ->
+        "pantry"
+
+      true ->
+        nil
+    end
+  end
+
   defp statement(text) do
     found =
       for sentence <- sentences(text),

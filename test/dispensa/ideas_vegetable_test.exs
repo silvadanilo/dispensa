@@ -24,7 +24,13 @@ defmodule Dispensa.IdeasVegetableTest do
     assert fennel in names
     assert Enum.any?(names, &(&1 =~ "broccoli"))
 
-    refused = body(%{"ratings" => %{"fr-finocchi" => 1}})
+    refused_fennel =
+      for {food_id, food} <- foods,
+          Dispensa.Bands.info(food).family == "finocchi",
+          into: %{},
+          do: {food_id, 1}
+
+    refused = body(%{"ratings" => refused_fennel})
 
     for seed <- 1..30, {_, r} <- elem(ideas(refused, foods, %{seed: seed}), 0) do
       refute is_map_key(r["items"], "fr-finocchi")

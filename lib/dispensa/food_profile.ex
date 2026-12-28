@@ -48,7 +48,7 @@ defmodule Dispensa.FoodProfile do
     "off-8017596000613" => {:soak, 70},
     "off-80417927" => {:ready, 33}
   }
-  @dry ~w(dry_noodles lasagne cannelloni soak_soup dry_soup risotto cornmeal dry_beans dry_grain pasta rice dry_lentils split_lentils dry_split_pulses)a
+  @dry ~w(dry_noodles noodle_soup pasta_soup lasagne cannelloni soak_soup dry_soup risotto cornmeal dry_beans dry_grain pasta rice dry_lentils split_lentils dry_split_pulses)a
   @snacks %{
     sugar: 5,
     sweetener_blend: 3,

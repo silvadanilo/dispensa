@@ -359,6 +359,8 @@ defmodule Dispensa.Discovery do
         if Map.has_key?(foods, id) or Map.has_key?(acc, id) or Screen.known?(seen, food) do
           {acc, seen}
         else
+          food = Dispensa.MenuForms.new_discovery(food)
+
           {Map.put(acc, id, Map.put(food, "added_at", stamp)),
            Enum.reduce(Screen.tokens(food), seen, &MapSet.put(&2, &1))}
         end

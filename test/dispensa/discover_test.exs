@@ -310,18 +310,12 @@ defmodule Dispensa.DiscoverTest do
 
       # Both portions of a doubled dinner are gone.
       {:ok, twice} = Kitchen.double(body, @friday, "dinner", c.recipes, true)
-      preview = reuse(kitchen(c, twice), "dinner", %{"silken" => 130})
-      {food, qty} = lasting.(preview)
+      dinner = reuse(kitchen(c, twice), "dinner", %{"silken" => 130})
+      {food, qty} = lasting.(dinner)
 
-      # Isolate the ingredients of the chosen recipe so an equally valid
-      # alternative product cannot hide the shortage being tested.
-      allowed = Map.keys(items(preview))
-
-      foods =
-        Map.new(c.foods, fn {id, card} ->
-          {id, if(id in allowed, do: card, else: Map.put(card, "manual_only", true))}
-        end)
-
+      # This part checks stock deduction for a specific product. Other
+      # compatible brands can legitimately win the search when stock changes.
+      foods = Map.take(c.foods, ["silken" | Map.keys(items(dinner))])
       c = %{c | foods: foods}
       stock = %{food => 2.5 * qty}
       items = %{"silken" => 130, food => qty}
@@ -380,8 +374,6 @@ defmodule Dispensa.DiscoverTest do
       plenty = Map.new(plenty, fn {id, q} -> {id, q + Map.get(planned, id, 0)} end)
       # One pack of tofu, as before.
       plenty = Map.put(plenty, "silken", 400)
-      reserved = Kitchen.reserved(body, c.recipes, @today, [{@friday, "snack"}])
-      plenty = Map.merge(plenty, Map.take(reserved, Map.keys(plenty)), fn _, a, b -> a + b end)
 
       again = fn stock ->
         body = Map.merge(body, %{"stock" => stock, "stores" => stores})

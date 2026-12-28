@@ -495,23 +495,32 @@ defmodule Dispensa.Menu do
             do: 2 * @fresh_turn,
             else: @fresh_turn
 
-        case Enum.find(rest ++ before, &candidate?(ctx, places, &1)) do
-          nil ->
-            turns
+        Map.put_new(acc, id, weight * days / 7)
+      end)
+    end
+  end
 
-          id ->
-            # A less usual base pays a variety penalty. Avocado can only
-            # accompany a narrow range of raw sides. Compensate once,
-            # only on their seasonal turn.
-            reward =
-              case ctx.info[id].role do
-                :potatoes -> if Plates.usual(ctx.info[id].family) > 0, do: 20.0, else: @fresh_turn
-                :avocado -> 16.0
-                _ -> @fresh_turn
-              end
+  defp in_turn(ctx, ids, turn, places) do
+    ids = Enum.sort_by(ids, &{:erlang.phash2(&1), &1})
+    {before, rest} = Enum.split(ids, Integer.mod(turn, length(ids)))
+    Enum.find(rest ++ before, &candidate?(ctx, places, &1))
+  end
 
-            Map.put_new(turns, id, reward * days / 7)
-        end
+  # Many brands of one vegetable are a single turn, taken by the first. The kinds go
+  # round in the same order whatever the shops have, and two of them, far apart, have
+  # their turn in the same week: they are about twenty.
+  defp packed_turns(ctx, ids, turn, places) do
+    kinds = Enum.group_by(ids, &ctx.info[&1].family)
+
+    ring =
+      for({_, i} <- ctx.info, fresh_group(i.role) == :packed, uniq: true, do: i.family)
+      |> Enum.sort_by(&{:erlang.phash2(&1), &1})
+
+    for start <- [turn, turn + div(length(ring), 2)] do
+      {before, rest} = Enum.split(ring, Integer.mod(start, length(ring)))
+
+      Enum.find_value(rest ++ before, fn kind ->
+        kinds |> Map.get(kind, []) |> Enum.sort() |> Enum.find(&candidate?(ctx, places, &1))
       end)
     end
   end
@@ -571,7 +580,7 @@ defmodule Dispensa.Menu do
             %{dish: dish.id, pieces: nil, keys: [dish_id(r)]}
 
           # With other brands an idea is still one favourite, not two.
-          pieces != nil and not Ideas.idea?(r) ->
+          pieces != nil and not Ideas.idea?(r) and not Cookbook.real?(r) ->
             %{
               dish: nil,
               pieces: pieces,
@@ -589,7 +598,7 @@ defmodule Dispensa.Menu do
   end
 
   # The same for the precise breakfasts and snacks, each at its own meal. The key is
-  # the one of tally/4.
+  # the one of tally/5.
   defp light_favourites(ctx, free) do
     for index <- [0, 2],
         places = Enum.filter(free, &(rem(&1, 4) == index)),
@@ -791,7 +800,7 @@ defmodule Dispensa.Menu do
   defp main?(recipe), do: Enum.any?(recipe["slots"] || [], &(&1 in @main))
   defp light?(recipe), do: single?(recipe) and not main?(recipe)
 
-  # As tally/4 counts them.
+  # As tally/5 counts them.
   defp singles(recipes) do
     for r <- recipes,
         single?(r) or String.starts_with?(r["original_id"] || r["id"], "my-"),
@@ -1867,12 +1876,12 @@ defmodule Dispensa.Menu do
 
     # A locked meal does not say how many recipes the new ones should be.
     wholes = if meal.whole and not Map.get(meal, :locked, false), do: wholes + by, else: wholes
-    dishes = count(dishes, {:main, if(meal.pieces, do: meal.kind, else: meal.dish)}, by)
-
+    # Count the precise combination for favourites, but only its kind for variety.
     dishes =
       if meal.pieces, do: count(dishes, {:main, {:exact_plate, meal.dish}}, by), else: dishes
 
-    {fam, dishes, wholes}
+    key = {:main, if(meal.pieces, do: meal.kind, else: meal.dish)}
+    tally_dish(ctx, {fam, dishes, wholes, variety}, key, by)
   end
 
   # Two breads under the same cream are the same breakfast.
@@ -1927,12 +1936,11 @@ defmodule Dispensa.Menu do
     sealed = i.perishable and is_number(i.piece) and i.piece > 0
     pack = food["pack"]
 
-    # The reward is proportional to the fraction used. Finishing a second
-    # perishable pack is worth half an avoided purchase. Cap it there so
-    # a large stock cannot dominate variety.
+    # The reward is proportional to the fraction used. Give a second
+    # perishable pack the same weight too, never more for a large stock.
     extra =
       if multiple and i.perishable and is_number(pack) and pack > 0 and home > pack,
-        do: 5.0 * min(home / pack - 1, 1),
+        do: 8.0 * min(home / pack - 1, 1),
         else: 0.0
 
     %{
@@ -2186,41 +2194,6 @@ defmodule Dispensa.Menu do
     # A partial request, such as two meals to change, expects less variety.
     part = min(ctx.mains / 14, 1.0)
     rules = ctx.rules
-
-    # The same breakfast every day is dull: from the fourth time on, a week
-    # without variety on purpose excepted, another one is worth a product.
-    often = if ctx.opts.variety == "bassa", do: 6, else: rules.breakfast
-
-    once = if ctx.mirror == %{}, do: 1, else: 2
-
-    {repeated, b_count, s_count, {ideas, functions}} =
-      :maps.fold(
-        fn
-          {:main, {:exact_plate, _}}, _, acc ->
-            acc
-
-          {slot, dish}, n, {rep, bc, sc, {is, fs}} ->
-            idea? = match?("idea-" <> _, dish)
-            function? = match?("idea-f-" <> _, dish)
-            spare = max(n - if(slot == :main, do: once, else: 1), 0)
-
-            # One precise dish comes once a week, or in one dinner that is also the next
-            # lunch, whatever votes and packs left open say.
-            again =
-              cond do
-                is_map_key(ctx.singles, dish) -> 400.0 * spare
-                idea? -> 40.0 * spare
-                slot == :main -> 6.0 * square(n - 1)
-                true -> 2.0 * square(max(n - often, 0))
-              end
-
-            # Slots as in number/1.
-            {rep + again, bc + one(slot == 0), sc + one(slot == 2),
-             {is + one(idea? and not function?), fs + one(function?)}}
-        end,
-        {0.0, 0, 0, {0, 0}},
-        dishes
-      )
 
     missing =
       if ctx.mains >= 6 do

@@ -130,6 +130,7 @@ defmodule Dispensa.Discovery.RetailFrozen do
     text
     |> String.replace(~r/\b(?:scottat[ei]|grigliate) e (?=(?:surgelat|congelat))/u, " ")
     |> String.replace(@frozen, " ")
+    |> String.replace(~r/\s+\d+\s*(?:kg|gr?)\s*$/u, "")
     |> String.replace(
       ~r/\b(?:bio|biologic(?:[aoi]|he)|singolarmente|scottat[ei]|(?:gia )?tagliat[ei]|porzionat[ei]|tritat[ae]|in fogli[ae]|foglia (?:a|per) foglia|a (?:cubetti|cubi|fette|disco|rondelle|rosette|spicchi|tocchetti)|fettine)\b/u,
       " "
