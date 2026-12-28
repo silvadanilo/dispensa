@@ -78,7 +78,8 @@ defmodule Dispensa.CookingTest do
                               0.25
 
             "french-toast" ->
-              assert_in_delta by_role(items, roles, :banana) / by_role(items, roles, :sweet_bread),
+              assert_in_delta by_role(items, roles, :banana) /
+                                by_role(items, roles, :sweet_bread),
                               0.92,
                               0.12
 

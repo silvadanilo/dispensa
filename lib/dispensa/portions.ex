@@ -178,7 +178,8 @@ defmodule Dispensa.Portions do
   def whole_pack(%{"roles" => [["soffritto", "pasta aromatica"]]}), do: nil
 
   def whole_pack(%{"roles" => [["lupini", _]], "salt" => salt})
-      when is_number(salt) and salt >= 4, do: nil
+      when is_number(salt) and salt >= 4,
+      do: nil
 
   def whole_pack(%{"menu_form" => true, "roles" => [[role, _]]})
       when role in ~w(sugar sweetener_blend crispy_onion baking_yeast baking_starter erythritol cinnamon vanilla glaze chips ketchup mustard salt saffron oil_preserve drained_preserve hot_relish spice jam capers coffee soluble dip soy_sauce stock_cube oil syrup vinegar cold_oil olives sundried_tomato seeds nuts savory_nuts candy chocolate),

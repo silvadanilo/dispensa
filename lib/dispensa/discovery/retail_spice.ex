@@ -34,7 +34,8 @@ defmodule Dispensa.Discovery.RetailSpice do
          false <- PublicProduct.animal_allergen?(row["allergens"] || ""),
          panel <- ArchiveRecovery.without_traces(row["ingredients"] || ""),
          title <- title(name, row["brand"]),
-         descriptions <- Enum.reject([title, clean(row["sales_name"]), clean(panel)], &(&1 == "")),
+         descriptions <-
+           Enum.reject([title, clean(row["sales_name"]), clean(panel)], &(&1 == "")),
          true <- title != "" do
       match(descriptions, categories, row)
     else

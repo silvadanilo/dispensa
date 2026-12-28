@@ -17,7 +17,8 @@ defmodule Dispensa.Discovery.RetailReference do
          )
   @templates for path <- [@fresh, @catalog],
                  food <- Jason.decode!(File.read!(path)),
-                 food["brand"] == "Generico" and food["estimated"] == true and food["unit"] == "g",
+                 food["brand"] == "Generico" and food["estimated"] == true and
+                   food["unit"] == "g",
                  path == @fresh or food["id"] == "pasta",
                  into: %{},
                  do: {food["id"], Map.take(food, ["roles" | @nutrients])}
