@@ -12,6 +12,20 @@
     </.link>
   </nav>
 
+  <.link
+    :for={draft <- Dispensa.MealBook.pending(@body, @date)}
+    navigate={"/registra?bozza=#{draft["id"]}"}
+    class="row pending-meal"
+  >
+    <.icon name="clock" size={20} />
+    <span class="text">
+      <small>
+        Da confermare · {if draft["slot"], do: slotname(draft["slot"]), else: "In più"}
+      </small>
+      <b>{draft["name"]}</b>
+    </span>
+    <.icon name="next" size={18} />
+  </.link>
   <TrialParts.trial_question :if={@asking} asking={@asking} body={@body} />
 
   <%= if @current do %>
@@ -48,6 +62,9 @@
           Il tempo è quello che hai segnato tu. La ricetta dice {minutes(stated)} minuti.
         </p>
         <p :if={@current.easy} class="whole-day">Poco lavoro, il resto è cottura.</p>
+        <p :if={@current.weekly and @current.state == :planned} class="whole-day">
+          Ogni {String.downcase(dayname(@date))} · Piatto fisso
+        </p>
         <p :if={text = whole_day(assigns)} class="whole-day">{text}</p>
       </div>
     </div>
@@ -184,6 +201,13 @@
           </button>
         <% :free -> %>
           <p>Hai mangiato altro: {@current.name}. Circa {n(@current.totals.kcal)} kcal.</p>
+          <.link
+            :if={@current.extras != []}
+            navigate={"/registra?giorno=#{@date}&modifica=#{hd(@current.extras)["id"]}"}
+            class="text-btn"
+          >
+            Modifica registrazione
+          </.link>
           <% estimates = Enum.filter(@current.extras, &(&1["source"] == "stima AI")) %>
           <details :if={estimates != []}>
             <summary class="text-btn">Porzioni stimate dall’AI</summary>
@@ -324,13 +348,17 @@
     </div>
     <div :for={e <- @day.extras} class="row">
       <span class="dot" aria-hidden="true"></span>
-      <span class="text">
+      <.link
+        class="text"
+        navigate={"/registra?giorno=#{@date}&modifica=#{e["id"]}"}
+        aria-label={"Modifica registrazione di #{e["name"]}"}
+      >
         <b>{e["name"]}</b>
         <small>
           <span :if={e["source"] == "stima AI"}>Stima AI · </span>
           {[e["amount"], "extra"] |> Enum.reject(&(&1 in [nil, ""])) |> Enum.join(", ")}
         </small>
-      </span>
+      </.link>
       <span class="kcal">{n(e["kcal"])}</span>
       <button
         type="button"
@@ -350,6 +378,13 @@
   </section>
 
   <:over>
+    <WeeklyParts.editor
+      :if={@sheet == "weekly"}
+      body={@body}
+      foods={@foods}
+      recipes={@recipes}
+      form={@weekly_form}
+    />
     <.time_sheet
       :if={@sheet == "time"}
       date={@date}
@@ -391,6 +426,18 @@
 
     <.sheet :if={@sheet == "more"} id="altro" title="Altro">
       <div class="more bleed">
+        <button
+          :if={@current.state in [:planned, :done] and not @current.ready}
+          type="button"
+          class="row"
+          phx-click="weekly"
+        >
+          <span class="text">
+            <b>{if @current.weekly, do: "Gestisci piatto fisso", else: "Fissa ogni settimana"}</b>
+            <small>Scegli il giorno e il pasto</small>
+          </span>
+          <.icon name="pin" />
+        </button>
         <button type="button" class="row" phx-click="sheet" phx-value-name="time">
           <span class="text">
             <b>Tempo per questo pasto</b>
@@ -652,6 +699,16 @@
         <.icon name="pin" size={20} />{if @current.pin,
           do: "Fissato in questo giorno",
           else: "Fissa in questo giorno"}
+      </button>
+      <button
+        :if={@current.state in [:planned, :done] and not @current.ready}
+        type="button"
+        class="secondary"
+        phx-click="weekly"
+      >
+        <.icon name="pin" size={20} />{if @current.weekly,
+          do: "Gestisci piatto fisso",
+          else: "Fissa ogni settimana"}
       </button>
       <TrialParts.origin body={@body} recipe={@current.recipe} today={@today} />
       <p class="muted">Dosi e tempi sono indicativi. Per la cottura vale sempre la confezione.</p>

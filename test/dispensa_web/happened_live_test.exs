@@ -33,6 +33,145 @@ defmodule DispensaWeb.HappenedLiveTest do
     view |> element("button[phx-click=add]") |> render_click() |> follow_redirect(conn)
   end
 
+  # Sentence | expected diary entries in order (name prefixes). An empty
+  # expectation must leave the diary untouched. Every example uses fresh stock.
+  @sentences """
+  A colazione un caffè senza zucchero|Caffè
+  A colazione un caffè non zuccherato|Caffè
+  A colazione un caffè con due cucchiaini di zucchero|Caffè,Zucchero
+  A colazione un tè senza zucchero e due biscotti|Tè,Biscotti
+  A merenda uno yogurt con 40 g di avena|Yogurt,Avena
+  A merenda uno yogurt con 40g d’avena|Yogurt,Avena
+  A merenda 40 g di avena con uno yogurt|Avena,Yogurt
+  A merenda uno yogurt con avena 40 g e 10 g di noci|Yogurt,Avena,Noci
+  A merenda uno yogurt con 0,04 kg di avena|Yogurt,Avena
+  A merenda uno yogurt con 40 grammi di avena|Yogurt,Avena
+  A pranzo 100 g di tofu con 200 g di zucchine|Tofu,Verdure
+  A pranzo 200 g di zucchine con 100 g di tofu|Verdure,Tofu
+  A pranzo 100g tofu + 200g zucchine|Tofu,Verdure
+  A pranzo 100 g di tofu e 200 g di zucchine|Tofu,Verdure
+  A pranzo tofu 100 g, zucchine 200 g|Tofu,Verdure
+  A pranzo 100 g di tofu con 200 g di zucchine e 10 g di olio|Tofu,Verdure,Olio
+  A pranzo 100 g di tofu con 200 g di zucchine e 10 ml di olio|Tofu,Verdure,Olio
+  A pranzo riso con 80 g di tofu e 50 g di broccoli|Riso,Tofu,Verdure
+  A pranzo riso con 80 g di tofu, 50 g di broccoli|Riso,Tofu,Verdure
+  A pranzo riso con 80 g di tofu con 50 g di broccoli|Riso,Tofu,Verdure
+  A cena una pizza con broccoli|Pizza,Verdure
+  A cena una pizza coi broccoli|Pizza,Verdure
+  A cena una pizza con broccoli e funghi|Pizza,Verdure,Verdure
+  A cena una pizza con broccoli e 50 g di funghi|Pizza,Verdure,Verdure
+  A cena una pizza con pomodoro e mozzarella|Pizza
+  A cena una pizza con mozzarella e pomodoro|Pizza
+  A cena una pizza con pomodoro e mozzarella extra|Pizza,Mozzarella
+  A cena una pizza con doppia mozzarella|Pizza,Mozzarella
+  A cena una pizza con 50 g di mozzarella|Pizza,Mozzarella
+  A cena una pizza margherita con 50 g di mozzarella|Pizza,Mozzarella
+  A cena una pizza ai quattro formaggi|Pizza ai quattro
+  A cena una pizza ai 4 formaggi|Pizza ai quattro
+  A cena due pizze ai quattro formaggi|Pizza ai quattro
+  A cena mezza pizza ai quattro formaggi|Pizza ai quattro
+  A cena mezza pizza con 100 g di funghi|Pizza,Verdure
+  A cena una pizza senza mozzarella con funghi|Pizza vegana,Verdure
+  A cena una pizza con funghi senza mozzarella|Pizza vegana,Verdure
+  A cena una pizza con funghi ma senza mozzarella|Pizza vegana,Verdure
+  A cena una pizza con funghi e senza mozzarella|Pizza vegana,Verdure
+  A cena una pizza senza mozzarella e senza funghi|Pizza vegana
+  A cena una pizza senza funghi e olive|Pizza
+  A cena una pizza senza funghi né olive|Pizza
+  A cena una pizza ma non le patatine|Pizza
+  A cena una pizza e non le patatine|Pizza
+  A cena una pizza ma non le patatine né la birra|Pizza
+  A cena non ho mangiato la pizza ma ho mangiato un panino|Panino
+  A cena non ho mangiato la pizza, ho mangiato un panino|Panino
+  A cena non ho mangiato la pizza e ho bevuto un tè|Tè
+  A cena niente pizza, solo una birra|Birra
+  A cena ho mangiato tutto tranne la pizza|
+  A pranzo pasta al pesto con 100 g di broccoli|Pasta al pesto,Verdure
+  A pranzo 100 g di pasta al pesto con 50 g di broccoli|Pasta al pesto,Verdure
+  A pranzo pasta con 100 g di pomodoro|Pasta cotta,Pomodoro
+  A pranzo pasta con 150 g di ceci|Pasta cotta,Legumi
+  A pranzo riso con 200 g di lenticchie|Riso,Legumi
+  A pranzo pasta con 20 g di pesto|Pasta cotta,Pesto
+  A pranzo pasta al pomodoro con 10 g di olio|Pasta al pomodoro,Olio
+  A pranzo pasta al pomodoro con 10 g di olio extra|Pasta al pomodoro,Olio
+  A pranzo pasta con pomodoro e basilico|Pasta al pomodoro
+  A pranzo pasta con basilico e pomodoro|Pasta al pomodoro
+  A merenda un frullato con fragole e banana|Frullato
+  A merenda un frullato con banana e fragole e mirtilli|Frullato
+  A merenda un frullato con 100 g di fragole e 100 g di banana|Fragole,Banana
+  A merenda un frullato di banana e fragole|Frullato
+  A cena pizza con zurkaburka|Pizza
+  A cena pizza con broccoli e zurkaburka|Pizza,Verdure
+  A cena pizza con broccoli zurkaburka|Pizza,Verdure
+  A cena una pizza e una birra da 33 cl|Pizza,Birra
+  Ieri a cena una pizza e oggi a pranzo un panino|separate
+  A colazione un caffè e a merenda una mela|separate
+  A pranzo un panino e a cena una pizza|separate
+  A cena una pizza e a pranzo un panino|separate
+  A merenda una confezione intera di 8003180000138|Bevanda
+  A merenda mezza confezione di 8003180000138|Bevanda
+  A merenda 250 ml di 8003180000138 con 30 g di avena|Bevanda,Avena
+  A merenda 250 ml di 8003180000138 e 30 g di avena|Bevanda,Avena
+  A merenda 250 ml di 8003180000138, 30 g di avena|Bevanda,Avena
+  A merenda 30 g di avena con 250 ml di 8003180000138|Avena,Bevanda
+  A merenda non ho bevuto 8003180000138|
+  A merenda ho bevuto un tè ma non 8003180000138|Tè
+  """
+
+  for example <- String.split(@sentences, "\n", trim: true) do
+    [sentence, names] = String.split(example, "|")
+
+    test "meal entry: #{sentence}", %{conn: conn, today: today} do
+      id = "off-8003180000138"
+      ready(&put_in(&1, ["stock", id], 1000))
+      before = body()
+      view = conn |> open() |> say(unquote(sentence))
+      assert body() == before
+
+      verify_meal(view, conn, today, before, unquote(names))
+    end
+  end
+
+  defp verify_meal(view, conn, today, before, names) do
+    case names do
+      "separate" ->
+        assert has_element?(view, "[role=alert]", "un pasto alla volta")
+        refute has_element?(view, "button[phx-click=add]")
+        render_click(view, "add")
+        assert body() == before
+
+      "" ->
+        refute has_element?(view, "button[phx-click=add]")
+
+      _ ->
+        id = "off-8003180000138"
+        {:ok, result, _} = add(view, conn)
+        entries = Extras.on(body(), today)
+        expected = String.split(names, ",")
+        assert length(entries) == length(expected)
+
+        for {entry, prefix} <- Enum.zip(entries, expected) do
+          assert String.starts_with?(entry["name"], prefix)
+        end
+
+        if length(entries) == 2 and "Bevanda" in expected do
+          assert body()["stock"][id] == 750
+          assert Enum.sort(Enum.map(entries, & &1["amount"])) == ["250 ml", "30 g"]
+        end
+
+        result |> element("button[phx-click=undo]") |> render_click()
+        assert body() == before
+    end
+  end
+
+  test "unusual doses are flagged and the hint follows edits", %{conn: conn} do
+    ready()
+    view = conn |> open() |> say("7500 ml di 8003180000138")
+    assert has_element?(view, "[role=alert]", "Quantità insolita")
+    say(view, "250 ml di 8003180000138")
+    refute has_element?(view, "[role=alert]", "Quantità insolita")
+  end
+
   @ask "button[name=ask][value=meal]"
   @dinner "button[phx-value-slot=dinner][aria-pressed=true]"
   @extra "button[phx-value-slot=extra][aria-pressed=true]"
@@ -197,6 +336,89 @@ defmodule DispensaWeb.HappenedLiveTest do
   end
 
   @tag :curated_catalog
+  test "pizza and toppings are independently editable", %{conn: conn, today: today} do
+    ready()
+    view = conn |> open() |> say("a cena mangerò una pizza abbondante con dei broccoli unti")
+    assert has_element?(view, @dinner)
+    assert has_element?(view, "#capito-0", "Pizza margherita")
+    assert has_element?(view, "#capito-1", "Verdure condite")
+    assert has_element?(view, "[role=status]", "898 kcal")
+    assert has_element?(view, "[phx-click=add]", "Salva per dopo")
+    click(view, "[phx-value-state=now]")
+    view |> element("#capito-1 button[phx-click=remove-food]") |> render_click()
+    assert has_element?(view, "[role=status]", "850 kcal")
+    view |> element("button[phx-click=undo-remove]") |> render_click()
+    {:ok, _, _} = add(view, conn)
+
+    assert [%{"slot" => "dinner", "kcal" => 850}, %{"slot" => "dinner", "kcal" => 48}] =
+             Extras.on(body(), today)
+
+    assert body()["stock"] == %{}
+  end
+
+  @tag :curated_catalog
+  test "an unresolved topping is visible before saving", %{conn: conn} do
+    ready()
+    view = conn |> open() |> say("a cena una pizza con zurkaburka")
+    assert has_element?(view, "#capito-0", "Pizza")
+    assert has_element?(view, "#capito-1", "zurkaburka")
+    assert has_element?(view, "[role=status]", "resteranno fuori dal diario")
+    say(view, "a cena una pizza con funghi")
+    refute has_element?(view, "[role=status]", "resteranno fuori dal diario")
+  end
+
+  test "inspect the pack, remove a duplicate and log only the remaining snack", %{
+    conn: conn,
+    today: today
+  } do
+    id = "off-8003180000138"
+    ready(&put_in(&1, ["stock", id], 1000))
+
+    view =
+      conn |> open() |> say("A merenda una confezione intera di 8003180000138 e 8003180000138")
+
+    assert has_element?(view, "button[phx-value-slot=snack][aria-pressed=true]")
+    view |> element("#capito-0 button[phx-click=details]") |> render_click()
+    assert has_element?(view, ".app > #food-details", "Confezione da 500 ml")
+    assert has_element?(view, "#food-details", "Per 100 ml")
+    assert has_element?(view, "#food-details", "8003180000138")
+    view |> element("#food-details .close") |> render_click()
+    view |> element("#capito-0 button[phx-value-dir=down]") |> render_click()
+    view |> element("#capito-1 button[phx-click=remove-food]") |> render_click()
+    refute has_element?(view, "#capito-1")
+    assert has_element?(view, "#capito-0", "250 ml")
+    assert body()["stock"][id] == 1000
+    {:ok, _, _} = add(view, conn)
+    assert [%{"slot" => "snack", "qty" => 250, "food" => ^id}] = Extras.on(body(), today)
+    assert body()["stock"][id] == 750
+    assert Kitchens.meal(body(), today, "snack")["done"]
+    assert conn |> open() |> say("A merenda un gelato") |> has_element?(@extra)
+  end
+
+  @tag :curated_catalog
+  test "a removed estimate can be restored and survives appending another food", %{
+    conn: conn
+  } do
+    ready()
+    view = conn |> open() |> say("A merenda un gelato")
+    view |> element("button[phx-click=details]") |> render_click()
+    assert has_element?(view, "#food-details", "Stima")
+    view |> element("#food-details .close") |> render_click()
+    refute has_element?(view, "#food-details")
+    view |> element("button[phx-value-slot=extra]") |> render_click()
+    view |> element("button[phx-click=remove-food]") |> render_click()
+    refute has_element?(view, "button[phx-click=add]")
+    view |> element("button[phx-click=undo-remove]") |> render_click()
+    assert has_element?(view, @extra)
+    view |> element("button[phx-click=remove-food]") |> render_click()
+    say(view, "A merenda un gelato e una pizza")
+    refute has_element?(view, "#capito-0")
+    assert has_element?(view, "#capito-1", "Pizza")
+    view |> element("button[phx-click=undo-remove]") |> render_click()
+    assert has_element?(view, "#capito-0", "Gelato")
+  end
+
+  @tag :curated_catalog
   test "yesterday is a day like today", %{conn: conn, today: today} do
     ready()
     view = conn |> open() |> say("un gelato")
@@ -342,18 +564,26 @@ defmodule DispensaWeb.HappenedLiveTest do
            ]
 
     assert has_element?(view, @dinner)
-    assert has_element?(view, "#capito-0", "Crostini, 20 g")
-    assert has_element?(view, "#capito-1", "Crema di ceci, 8 g")
+    assert has_element?(view, "#capito-0 .food-info", "Crostini")
+    assert has_element?(view, "#capito-0 .edit-dose", "20 g")
+    assert has_element?(view, "#capito-1 .food-info", "Crema di ceci")
+    assert has_element?(view, "#capito-1 .edit-dose", "8 g")
     refute has_element?(view, "#capito-2")
     assert has_element?(view, ".meal-estimate", "100 kcal")
     assert has_element?(view, ".meal-estimate", "Al posto della cena")
     view |> element("#capito-0 button[phx-value-dir=down]") |> render_click()
     assert has_element?(view, ".meal-estimate", "60 kcal")
+    view |> element("#capito-1 button[phx-click=remove-food]") |> render_click()
+    assert has_element?(view, ".meal-estimate", "40 kcal")
     preview(view, "local")
     assert has_element?(view, "#capito-1", "Pane")
     preview(view, "ai")
+    refute has_element?(view, "#capito-1")
+    view |> element("button[phx-click=undo-remove]") |> render_click()
+    assert has_element?(view, ".meal-estimate", "60 kcal")
     assert has_element?(view, "#capito-0", "40 kcal")
-    assert has_element?(view, "#capito-0", "Crostini, 10 g")
+    assert has_element?(view, "#capito-0 .food-info", "Crostini")
+    assert has_element?(view, "#capito-0 .edit-dose", "10 g")
     assert Kitchen.load(:home) == before
     refute_received {:request, _, _, _, _}
     {:ok, result, _} = add(view, conn)
@@ -714,5 +944,131 @@ defmodule DispensaWeb.HappenedLiveTest do
     refute html =~ "Aggiungi</button>"
 
     assert view |> say("ho mangiato metà del pranzo") |> render() =~ "Mangiato in parte (50%)"
+  end
+
+  defp click(view, selector), do: view |> element(selector) |> render_click()
+
+  defp choose(view, query, key) do
+    view |> form("#meal-search", query: query) |> render_change()
+    click(view, ~s|#meal-picker [phx-value-key="#{key}"]|)
+  end
+
+  @tag :curated_catalog
+  test "change, add and reorder without losing manual portions or logging the original", %{
+    conn: conn,
+    today: today
+  } do
+    ready()
+    view = conn |> open() |> say("a cena pizza e birra")
+    click(view, "#capito-0 [phx-click=details]")
+    assert has_element?(view, "#food-details", "pomodoro, mozzarella")
+    click(view, "#food-details [phx-click=pick]")
+    choose(view, "marinara", "common:Pizza marinara")
+    click(view, "#capito-1 [phx-click=portion]")
+    view |> form("#meal-dose", qty: "250", unit: "ml") |> render_change()
+    assert has_element?(view, "#meal-dose [role=status]", "106 kcal")
+    view |> form("#meal-dose", qty: "250", unit: "ml") |> render_submit()
+    click(view, ".meal-add [phx-click=pick]")
+    choose(view, "banana", "common:Banana")
+    say(view, "a cena pizza e mela e birra")
+    assert has_element?(view, "#capito-0", "Pizza marinara")
+    assert has_element?(view, "#capito-2", "250 ml")
+    assert has_element?(view, "#meal-impact", "Giornata con il menù")
+    assert has_element?(view, ".meal-confirm", "Sostituisci cena")
+    assert Extras.on(body(), today) == []
+    {:ok, _, _} = add(view, conn)
+
+    assert [
+             %{"name" => "Pizza marinara"},
+             %{"name" => "Mela"},
+             %{"name" => "Birra", "kcal" => 106},
+             %{"name" => "Banana"}
+           ] = Extras.on(body(), today)
+  end
+
+  test "start from an empty sentence, find an exact barcode and change a package", %{
+    conn: conn,
+    today: today
+  } do
+    id = "off-8003180000138"
+    ready(&put_in(&1, ["stock", id], 1000))
+    view = open(conn)
+    click(view, "#composer [phx-click=pick]")
+    view |> form("#meal-search", query: "zxxyyzz") |> render_change()
+    assert has_element?(view, "#meal-picker", "Nessun alimento trovato")
+    choose(view, "8003180000138", "product:" <> id)
+    click(view, "[phx-click=portion]")
+    view |> form("#meal-dose", qty: "0", unit: "ml") |> render_submit()
+    assert has_element?(view, "#meal-dose [role=alert]")
+    click(view, "[phx-value-unit=pack][phx-value-qty='0.5']")
+    assert has_element?(view, "#meal-stock", "1000 → 750 ml")
+    click(view, "[phx-click=stock-all]")
+    assert has_element?(view, "#meal-stock", "1000 → 1000 ml")
+    assert body()["stock"][id] == 1000
+    {:ok, _, _} = add(view, conn)
+    assert [%{"qty" => 250, "food" => ^id} = entry] = Extras.on(body(), today)
+    refute entry["used"]
+    assert body()["stock"][id] == 1000
+  end
+
+  test "stock projections use the remaining quantity and opt outs survive undo", %{
+    conn: conn,
+    today: today
+  } do
+    id = "off-8003180000138"
+    ready(&put_in(&1, ["stock", id], 400))
+    view = conn |> open() |> say("300 ml di 8003180000138 e 250 ml di 8003180000138")
+    assert has_element?(view, "#meal-stock", "400 → 100 ml")
+    assert has_element?(view, "#meal-stock", "100 → 0 ml")
+    click(view, "[phx-click=stock-row][phx-value-row='0']")
+    assert has_element?(view, "#meal-stock", "400 → 150 ml")
+    {:ok, result, _} = add(view, conn)
+    assert [%{"qty" => 300} = first, %{"used" => 250}] = Extras.on(body(), today)
+    refute first["used"]
+    assert body()["stock"][id] == 150
+    click(result, "[phx-click=undo]")
+    assert body()["stock"][id] == 400
+  end
+
+  test "the picker resolves an unknown, respects eating out and a custom day", %{
+    conn: conn,
+    today: today
+  } do
+    id = "off-8003180000138"
+    ready(&put_in(&1, ["stock", id], 1000))
+    view = conn |> open() |> say("a cena fuori, zurkaburka")
+    click(view, "#capito-1 [phx-click=pick]")
+    choose(view, "8003180000138", "product:" <> id)
+    refute has_element?(view, "#meal-stock")
+    day = Date.add(today, -4)
+    view |> form("#meal-date", date: Date.to_iso8601(day)) |> render_change()
+    {:ok, _, _} = add(view, conn)
+    assert [%{"source" => "scheda"}] = Extras.on(body(), day)
+    assert body()["stock"][id] == 1000
+  end
+
+  @tag :curated_catalog
+  test "balancing is a separate, dismissible preview and a single undoable save", %{
+    conn: conn,
+    today: today
+  } do
+    ready()
+    before = body()
+    view = conn |> open() |> say("due pizze")
+    click(view, "[phx-value-slot=extra]")
+    click(view, "[phx-click=balance]")
+    render_async(view, 30_000)
+    assert body() == before
+
+    assert has_element?(view, "#meal-balance")
+    click(view, "#meal-balance .close")
+    refute has_element?(view, "#meal-balance")
+    assert body() == before
+    click(view, "[phx-click=balance]")
+    render_async(view, 30_000)
+    {:ok, result, _} = click(view, "[phx-click=confirm-balance]") |> follow_redirect(conn)
+    assert [_] = Extras.on(body(), today)
+    click(result, "button[phx-click=undo]")
+    assert body() == before
   end
 end

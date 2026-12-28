@@ -446,7 +446,8 @@ defmodule Dispensa.Plan do
 
   # The daily values and what they come from.
   defp decide(body, plan, fields, today, source) do
-    # The two habits of the settings are choices of the person, not of the plan.
+    body = Dispensa.WeeklyDishes.migrate(body)
+    # The gluten preference belongs to the person.
     habit = &(body["targets"]["set"] == true and body["targets"][&1] == true)
 
     targets =
@@ -454,7 +455,6 @@ defmodule Dispensa.Plan do
       |> Map.take(~w(kcal protein carbs fat fiber salt))
       |> Map.merge(%{
         "set" => true,
-        "pizza" => habit.("pizza"),
         "gluten" => habit.("gluten")
       })
 
@@ -659,6 +659,16 @@ defmodule Dispensa.Plan do
   def mentions?(texts, words) do
     text = plain(Enum.join(texts, " "))
     Enum.any?(words, &Regex.match?(pattern(&1, "\\b"), text))
+  end
+
+  @doc "The keys of the `{key, text}` whose text, already in plain letters, has one of the words."
+  def mentioning(texts, words) do
+    patterns = Enum.map(words, &pattern(&1, "\\b"))
+
+    for {key, text} <- texts,
+        Enum.any?(patterns, &Regex.match?(&1, text)),
+        into: MapSet.new(),
+        do: key
   end
 
   defp containing_text(food, info) do

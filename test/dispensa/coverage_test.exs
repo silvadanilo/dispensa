@@ -1,11 +1,64 @@
 defmodule Dispensa.CoverageTest do
   @moduledoc """
-  What people often cook has a place in the dishes that the app composes.
+  The real recipes, as counts of foods, checked against the pairings and the menus.
+  What people often cook has a place in the dishes that the app composes, the menus
+  do not put together what nobody cooks together, nor in quantities far from any recipe.
 
-  `scripts/coverage.exs` shows the gaps that are left, with the reasons.
+  `scripts/coverage.exs` shows the same comparison in full, over more weeks.
   """
-  use ExUnit.Case, async: true
-  alias Dispensa.{Bands, Breakfasts, Kitchen, Pairings, Pieces, Planner, Plates}
+  # The simulation searches as the app does, which changes the settings of `Menu`.
+  use ExUnit.Case, async: false
+  alias Dispensa.{Bands, Breakfasts, Coverage, Kitchen, Menu, Pairings, Pieces, Planner, Plates}
+
+  # What is known to differ from the recipes and why, until the pairings decide otherwise.
+  # A new line needs a reason; a line that no longer happens can be taken away.
+  # These reasons hold until the owner of the recipes decides otherwise.
+  @known %{
+    # Proposed by the menus, hardly ever cooked.
+    {:absurd, "ceci", "tofu"} => "due proteine: i ceci accompagnano il tofu a porzione ridotta",
+    {:absurd, "lenticchie", "tofu"} => "due proteine: le lenticchie accompagnano il tofu",
+    {:absurd, "insalata", "patate"} =>
+      "nel libro delle idee è il contorno di cotolette e nuggets",
+    {:absurd, "fagioli", "funghi"} => "classico italiano",
+    # Common in recipes, no composed plate can hold them.
+    {:no_plate, "avocado", "maionese"} => "sono due condimenti cremosi: ne basta uno",
+    {:no_plate, "maionese", "salsa di soia"} => "nelle ricette sono gli ingredienti di una salsa",
+    {:no_plate, "ragù", "salsa di soia"} => "nelle ricette la salsa di soia dà sapore al ragù",
+    {:no_plate, "ketchup", "salsa di soia"} => "nelle ricette sono gli ingredienti di una salsa",
+    {:no_plate, "pomodori secchi", "sugo"} =>
+      "nelle ricette i pomodori secchi stanno dentro il sugo",
+    {:no_plate, "grattugiato vegetale", "sugo"} =>
+      "il grattugiato vegetale non è un secondo condimento",
+    {:no_plate, "grattugiato vegetale", "lievito"} => "due modi di fare la stessa cosa",
+    # Good score, hardly cooked.
+    {:favoured, "farina di ceci", "pomodorini"} => "è la farinata con i pomodorini",
+    {:favoured, "fagioli", "funghi"} => "classico italiano",
+    {:favoured, "fagioli", "spinaci"} => "classico italiano",
+    # Low score, cooked.
+    {:avoided, "ragù", "salsa di soia"} => "nelle ricette dà sapore al ragù, non lo condisce",
+    {:avoided, "maionese", "riso"} => "nelle ricette sono poke e insalate di riso",
+    {:avoided, "cereali", "farina di ceci"} => "nelle ricette la farina lega polpette e burger"
+  }
+
+  # Proportions far from the recipes that are fine on a plate, by the two foods, or the
+  # condiment and "*".
+  @odd %{
+    {"olive", "pasta"} => "25–40 g di olive sono tante ma si mangiano, e il piatto ha poca pasta",
+    {"pasta", "pomodori secchi"} => "20–30 g di pomodori secchi a testa sono la dose di casa",
+    # In the recipes a stick of celery flavours the pan. In a menu it is the vegetable.
+    {"lenticchie", "sedano"} => "nelle ricette è un gambo per il soffritto, qui è la verdura",
+    {"sedano", "straccetti"} => "nelle ricette è un gambo per il soffritto, qui è la verdura"
+  }
+
+  # The script shows what is 1.5 times beyond nine recipes in ten. Here only what is
+  # twice beyond and happens again stops a release: a dose gone wrong, not one draw.
+  @far 2.0
+  @again 3
+
+  @what_to_do """
+  Se è un abbinamento sbagliato correggi priv/pairings.json; se va bene così aggiungi una
+  riga con il motivo in @known. Dettagli: scripts/coverage.exs, docs/MENU.md.
+  """
 
   # Ingredients of a recipe, and what the menu leaves to the person. A kind that is not
   # here and that no dish can use is a gap: give it a place, or say here that it has none.
@@ -13,7 +66,7 @@ defmodule Dispensa.CoverageTest do
   # plate by themselves, and packs that do not say what state they are in.
   @no_place ~w(cook_veg dip spice soak_soup pizza_base sandwich_slice pastry_dough cornmeal
                crumbs small_pasta risotto cold_oil dry_soup tomato_paste salt cooking_cream
-               stock_cube dried_mushrooms pizza_dough starch lasagne konjac melting_slice)a
+               stock_cube dried_mushrooms pizza_dough starch lasagne konjac melting_slice recipe_only)a
 
   setup_all do
     foods = Kitchen.catalog("catalog")
@@ -26,7 +79,31 @@ defmodule Dispensa.CoverageTest do
           Planner.suggestible_food?(id, food),
           do: info
 
-    %{foods: foods, usable: usable, table: Pairings.table()}
+    %{foods: foods, usable: usable, table: Pairings.table(), dishes: simulated(foods)}
+  end
+
+  # The same weeks answer for what meets on a plate and for how much of it.
+  defp simulated(foods) do
+    short = Application.get_env(:dispensa, Menu)
+    Application.put_env(:dispensa, Menu, [])
+    # Only the pairings of the release: what another test has learned must not count.
+    :persistent_term.put(Pairings, %{})
+
+    recipes = Kitchen.catalog("recipes")
+    people = [%{}, %{"stores" => ["Lidl"], "only_stores" => true}]
+
+    dishes =
+      for(person <- people, monday <- [~D[2027-01-11], ~D[2027-07-12]], seed <- 1..3) do
+        {person, monday, seed}
+      end
+      |> Task.async_stream(
+        fn {person, monday, seed} -> Coverage.week(person, seed, monday, foods, recipes) end,
+        timeout: :infinity
+      )
+      |> Enum.flat_map(fn {:ok, dishes} -> dishes end)
+
+    Application.put_env(:dispensa, Menu, short)
+    dishes
   end
 
   test "every kind of food with ten products or more has a place, or a reason", c do
@@ -42,22 +119,122 @@ defmodule Dispensa.CoverageTest do
   end
 
   test "a plate can hold the pairs that are common in real recipes", c do
-    kinds = Enum.group_by(c.usable, & &1.family)
+    counts = Coverage.read()
+    kinds = Coverage.kinds(c.foods)
+    assert length(Coverage.common(counts, kinds)) > 100
 
-    pairs =
-      for line <- File.stream!("test/fixtures/common_pairs.txt"),
-          do: line |> String.trim() |> String.split(" + ")
+    new =
+      for {n, a, b, why} <- Coverage.unheld(counts, kinds, c.table),
+          not is_map_key(@known, {:no_plate, a, b}),
+          do: {a, b, n, why}
 
-    assert length(pairs) > 100
+    assert new == [], "Coppie comuni nelle ricette che nessun piatto contiene. " <> @what_to_do
+  end
 
-    missing =
-      for [a, b] <- pairs,
-          not Enum.any?(kinds[a] || [], fn x ->
-            Enum.any?(kinds[b] || [], &Plates.together?(x, &1, c.table))
-          end),
-          do: {a, b}
+  test "the scores do not contradict what people cook", c do
+    counts = Coverage.read()
 
-    assert missing == []
+    new =
+      for {kind, rows} <- [
+            favoured: Coverage.favoured(counts, c.table),
+            avoided: Coverage.avoided(counts, c.table)
+          ],
+          {a, b, expected, observed, score} <- rows,
+          not is_map_key(@known, {kind, a, b}),
+          do: {kind, a, b, expected: round(expected), observed: observed, score: score}
+
+    assert new == [], "Voti che le ricette smentiscono. " <> @what_to_do
+  end
+
+  test "the weeks of the menus join no foods that almost nobody cooks together", c do
+    assert length(c.dishes) > 80
+
+    # Only the clear cases stop a release: scripts/coverage.exs lists the doubtful ones too.
+    new =
+      for row <- Coverage.absurd(c.dishes, Coverage.read(), 10),
+          not is_map_key(@known, {:absurd, row.a, row.b}),
+          do: {row.a, row.b, Enum.take(Enum.uniq(row.names), 2)}
+
+    assert new == [], "I menù propongono coppie che quasi nessuno cucina. " <> @what_to_do
+  end
+
+  test "the weeks of the menus have no quantities far from those of the recipes", c do
+    ratios = Coverage.read_ratios()
+    assert map_size(ratios) > 50
+
+    new =
+      for row <- Coverage.disproportionate(c.dishes, ratios, @far),
+          row.times >= @again,
+          not is_map_key(@odd, {row.a, row.b}),
+          do: {row.a, row.b, row.way, row.times, row.value, row.band, hd(row.names)}
+
+    assert new == [],
+           "Dosi che nessuna ricetta usa: correggi le dosi in Plates, o aggiungi una riga " <>
+             "con il motivo in @odd. Dettagli: scripts/coverage.exs, docs/MENU.md."
+  end
+
+  # The weeks show only what the search kept. A dose gone wrong can also just leave the
+  # menus and stay in what is composed with the food at home.
+  test "the usual servings of two foods are not far from the recipes", c do
+    ratios = Coverage.read_ratios()
+    dishes = Coverage.usual_pairs(c.foods, ratios, c.table)
+    assert length(dishes) > 40
+
+    new =
+      for row <- Coverage.disproportionate(dishes, ratios, @far),
+          row.b != "*",
+          not is_map_key(@odd, {row.a, row.b}),
+          do: {row.a, row.b, row.way, row.value, row.band}
+
+    assert new == [],
+           "Due dosi usuali che insieme nessuna ricetta usa: correggile in Plates, o aggiungi " <>
+             "una riga con il motivo in @odd. Dettagli: docs/MENU.md. #{inspect(new)}"
+  end
+
+  test "a handful of the protein or a plateful of a condiment is found" do
+    ratios = %{
+      {"pasta", "tofu"} => {20, 0.4, 0.6, 1.0},
+      {"olio", "*"} => {20, 0.01, 0.03, 0.08},
+      {"carote", "zucchine"} => {20, 0.4, 0.8, 1.5}
+    }
+
+    dish = fn grams ->
+      bands = %{"pasta" => "B", "tofu" => "P", "olio" => "T"}
+      bands = Map.merge(bands, %{"carote" => "V", "zucchine" => "V"})
+      %{name: "prova", grams: grams, bands: Map.take(bands, Map.keys(grams))}
+    end
+
+    found = fn grams ->
+      for r <- Coverage.disproportionate([dish.(grams)], ratios), do: {r.a, r.b, r.way}
+    end
+
+    assert found.(%{"pasta" => 100, "tofu" => 10}) == [{"pasta", "tofu", :much}]
+    assert found.(%{"olio" => 80, "pasta" => 80}) == [{"olio", "*", :much}]
+    # Little pasta, much protein and little oil are choices.
+    assert found.(%{"pasta" => 60, "tofu" => 200, "olio" => 1}) == []
+    # A small second vegetable is a serving, a pinch of it is not.
+    assert found.(%{"carote" => 40, "zucchine" => 300}) == []
+    assert found.(%{"carote" => 10, "zucchine" => 300}) == [{"carote", "zucchine", :little}]
+  end
+
+  test "the proportions of the recipes, a food named twice counted once" do
+    record = fn amounts ->
+      %{
+        "kind" => "piatto",
+        "taste" => "savoury",
+        "forms" => ["pasta", "pasta di legumi", "tofu"],
+        "amounts" => amounts
+      }
+    end
+
+    whole = %{"pasta" => 60, "pasta di legumi" => 40, "tofu" => 200}
+    records = List.duplicate(record.(whole), 12)
+    assert Coverage.ratios(records)[{"pasta", "tofu"}] == {12, 0.5, 0.5, 0.5}
+    assert Coverage.ratios(records)[{"tofu", "*"}] == {12, 2.0, 2.0, 2.0}
+    assert Coverage.ratios(tl(records)) == %{}
+    # Half of the pasta without an amount says nothing of how much pasta there is.
+    partly = List.duplicate(record.(Map.delete(whole, "pasta")), 12)
+    refute Map.has_key?(Coverage.ratios(partly), {"pasta", "tofu"})
   end
 
   test "a second vegetable is half a serving, and only one that goes with the first", c do
@@ -190,6 +367,35 @@ defmodule Dispensa.CoverageTest do
 
     for o <- Pieces.alternatives(kitchen, Map.put(plate, mayo, 15), mayo),
         do: refute(o.info.role in only)
+  end
+
+  test "soy sauce follows only an avocado, in half a dose and only in a bowl", c do
+    kitchen = %{body: Dispensa.Kitchens.planned(Kitchen.initial()), foods: c.foods, month: 7}
+    soy = of_role(c, :soy_sauce)
+    avocado = of_role(c, :avocado)
+    bowl = %{"tofu-affumicato" => 180, "fr-cetrioli" => 200, "riso" => 80, avocado => 60}
+
+    assert "S" in Pieces.open_bands(bowl, c.foods)
+
+    offered = fn items ->
+      for o <- Pieces.additions(kitchen, items, "S"), o.info.role == :soy_sauce, do: o.id
+    end
+
+    assert [sauce | _] = offered.(bowl)
+    both = Pieces.add(kitchen, bowl, sauce)
+    assert both[sauce] == 5
+    assert recipe(c, both)["name"] == recipe(c, bowl)["name"]
+
+    wrap = bowl |> Map.delete("riso") |> Map.put(of_role(c, :wrap), 100)
+    assert offered.(wrap) == []
+
+    info = &Bands.info(c.foods[&1])
+    assert Plates.finish_of?(info.(soy), info.(avocado), c.table)
+    refute Plates.finish_of?(info.(soy), info.(of_role(c, :tahini)), c.table)
+
+    for base <- ~w(pasta piadina pane) do
+      refute Plates.finish_suits?(info.(soy), ["tofu", "insalata", base], c.table)
+    end
   end
 
   test "what is at home makes a plate with two compatible condiments", c do

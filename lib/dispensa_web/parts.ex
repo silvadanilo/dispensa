@@ -14,6 +14,7 @@ defmodule DispensaWeb.Parts do
     "back" => "M15 5l-7 7 7 7",
     "next" => "M9 5l7 7-7 7",
     "plus" => "M12 5v14M5 12h14",
+    "trash" => "M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7",
     "minus" => "M5 12h14",
     "close" => "M6 6l12 12M18 6L6 18",
     "done" => "M5 12.5l4.5 4.5L19 7.5",

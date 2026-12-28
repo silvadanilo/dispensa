@@ -224,4 +224,81 @@ defmodule DispensaWeb.WeekLiveTest do
     assert has_element?(view, ".fresh", "La tua settimana è pronta")
     assert has_element?(view, "a", "Vai alla spesa")
   end
+
+  @tag :curated_catalog
+  test "a recurring dish can be found, replaced, removed and restored", %{
+    scope: scope,
+    conn: conn,
+    monday: monday
+  } do
+    ready(scope, &put_in(&1, ["weekly_modes", "2-dinner"], "free"))
+    original = body(scope)
+    wed = Date.add(monday, 2)
+    view = open(conn, monday)
+    view |> element("button[phx-click=weekly]") |> render_click()
+    view |> form("#weekly-form", day: "2", slot: "dinner", query: "pizza") |> render_change()
+    assert has_element?(view, "#weekly-dishes", "Pizza marinara e insalata")
+    assert body(scope) == original
+    view |> element("button[phx-value-id=pizza-rossa]") |> render_click()
+    assert meal(scope, wed, "dinner")["id"] == "pizza-rossa"
+    assert meal(scope, Date.add(wed, 7), "dinner")["id"] == "pizza-rossa"
+    assert meal(scope, wed, "lunch") == Kitchens.meal(original, wed, "lunch")
+    assert body(scope)["stock"] == original["stock"]
+    assert has_element?(view, ".week-meal", "Ogni settimana")
+    view |> element("button[phx-click=weekly]") |> render_click()
+    assert has_element?(view, "#weekly-dishes", "Ogni mercoledì a cena")
+    view |> form("#weekly-form", day: "2", slot: "dinner", query: "pizza") |> render_change()
+    assert has_element?(view, "#weekly-dishes", "La nuova scelta sostituirà")
+    view |> element("button[phx-value-id=pizza-orto]") |> render_click()
+    assert meal(scope, wed, "dinner")["id"] == "pizza-orto"
+    view |> element("button[phx-click=weekly]") |> render_click()
+    view |> element("button[phx-click=weekly-remove]") |> render_click()
+    assert body(scope)["weekly_dishes"] == %{}
+    view |> element("button[phx-click=undo]") |> render_click()
+    assert body(scope)["weekly_dishes"]["2-dinner"]["id"] == "pizza-orto"
+  end
+
+  @tag :curated_catalog
+  test "the editor warns about timing and cannot overwrite another device", %{
+    scope: scope,
+    conn: conn,
+    monday: monday
+  } do
+    ready(scope, &put_in(&1, ["weekly_modes", "2-dinner"], "15"))
+    first = open(conn, monday)
+    second = open(conn, monday)
+
+    for view <- [first, second] do
+      view |> element("button[phx-click=weekly]") |> render_click()
+      view |> form("#weekly-form", day: "2", slot: "dinner", query: "pizza") |> render_change()
+      assert has_element?(view, "[phx-value-id=pizza-rossa]", "Il tempo abituale non basta")
+      refute has_element?(view, "[phx-value-id=pizza-piadina]", "Il tempo abituale non basta")
+    end
+
+    first |> element("button[phx-value-id=pizza-piadina]") |> render_click()
+    second |> element("button[phx-value-id=pizza-rossa]") |> render_click()
+    assert render(second) =~ "Dati aggiornati su un altro dispositivo"
+    refute has_element?(second, "#weekly-dishes")
+    assert body(scope)["weekly_dishes"]["2-dinner"]["id"] == "pizza-piadina"
+  end
+
+  @tag :curated_catalog
+  test "a chosen plate keeps its portions on a different weekday and meal", %{
+    scope: scope,
+    conn: conn,
+    monday: monday,
+    today: today
+  } do
+    ready(scope, &put_in(&1, ["weekly_modes", "3-dinner"], "free"))
+    plate = meal(scope, today, "lunch")
+    {:ok, view, _} = live(conn, "/?pasto=pranzo")
+    view |> element(".tools button", "Altro") |> render_click()
+    view |> element("#altro button[phx-click=weekly]") |> render_click()
+    view |> form("#weekly-form", day: "3", slot: "dinner", query: "") |> render_change()
+    view |> element("#weekly-form button[phx-value-id=current]") |> render_click()
+    rule = body(scope)["weekly_dishes"]["3-dinner"]
+    assert rule["id"] == plate["id"]
+    assert meal(scope, Date.add(monday, 3), "dinner")["items"] == Kitchens.plate("lunch")
+    assert meal(scope, today, "lunch") == plate
+  end
 end

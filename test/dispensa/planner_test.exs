@@ -25,7 +25,6 @@ defmodule Dispensa.PlannerTest do
       modes = for day <- 0..6, {slot, _} <- @shares, into: %{}, do: {{day, slot}, mode}
       plan = Planner.generate(foods, recipes, modes: modes)
       assert map_size(plan) == 28
-      if mode == "any", do: assert(by_id[plan[{2, "dinner"}]]["pizza"])
 
       quantities =
         Enum.reduce(plan, %{}, fn {_, id}, sum ->
@@ -107,11 +106,15 @@ defmodule Dispensa.PlannerTest do
   test "deterministic full week with variety, preserving an explicit Wednesday dinner" do
     pizza = Map.put(meal("pizza", "beans", "dinner", 300), "pizza", true)
     choices = [pizza | menu()]
-    plan = Planner.generate(@foods, choices, seed: 417)
+    opts = %{seed: 417, locks: %{{2, "dinner"} => "pizza"}}
+    plan = Planner.generate(@foods, choices, opts)
     assert map_size(plan) == 28
-    assert plan == Planner.generate(@foods, Enum.reverse(choices), %{seed: 417})
+    assert plan == Planner.generate(@foods, Enum.reverse(choices), opts)
     assert plan[{2, "dinner"}] == "pizza"
-    assert Enum.count(plan, fn {_, id} -> id == "pizza" end) == 1
+
+    assert Planner.generate(@foods, choices, seed: 417) ==
+             Planner.generate(@foods, [Map.delete(pizza, "pizza") | menu()], seed: 417)
+
     breakfasts = for {{_, "breakfast"}, id} <- plan, do: id
     assert length(Enum.uniq(breakfasts)) == 3
   end

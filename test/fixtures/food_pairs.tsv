@@ -1,0 +1,5218 @@
+# Ricette salate (piatti e insalate): totale, per alimento, per coppia di alimenti.
+# Si rigenera con: scripts/coverage.exs ricette.json --update
+2969
+affettato	1
+affettato vegetale	5
+agretti	6
+albicocche	4
+albicocche secche	3
+alga nori	23
+anacardi	133
+ananas	16
+anguria	10
+arancia	24
+asparagi	55
+avena	40
+avocado	118
+bacche di goji	2
+banana	4
+barbabietole	46
+besciamella	16
+bevanda di avena	14
+bevanda di farro	3
+bevanda di mandorla	22
+bevanda di riso	7
+bevanda di soia	220
+bevanda di soia|bevanda di avena	1
+bevanda di soia|bevanda di mandorla	12
+bevanda di soia|bevanda di riso	1
+bieta	40
+biscotti	2
+bocconcini	15
+broccoli	121
+burger	7
+cacao amaro	2
+cachi	1
+caffè	5
+carciofi	54
+carote	473
+carta di riso	8
+castagne	4
+cavolfiore	97
+cavolini	33
+cavolo cappuccio	87
+cavolo nero	48
+ceci	266
+cereali	201
+cereali soffiati	1
+cetrioli	147
+cicoria	10
+ciliegie	5
+cime di rapa	27
+cioccolato fondente	5
+cocco grattugiato	10
+confettura	1
+corn flakes	4
+cous cous	41
+crauti	1
+crema di anacardi	8
+crema di arachidi	57
+crema di cocco	2
+crema di mandorle	22
+crema di nocciole	2
+crema di riso da cucina	12
+datteri	1
+edamame	50
+fagioli	186
+fagioli neri	40
+fagiolini	37
+falafel	1
+farina	357
+farina di avena	8
+farina di castagne	10
+farina di ceci	209
+farina di cocco	1
+farina di farro	24
+farina di grano saraceno	26
+farina di lenticchie	4
+farina di mais	57
+farina di mandorle	33
+farina di miglio	3
+farina di nocciole	1
+farina di piselli	4
+farina di quinoa	1
+farina di riso	78
+farina di semi di lino	10
+farina senza glutine	3
+fave	17
+feta vegetale	13
+fichi freschi	6
+fichi secchi	3
+filante vegetale	32
+finocchi	33
+fiori di zucca	7
+formaggio spalmabile	33
+fragole	11
+friarielli	7
+friselle	2
+frutta secca	409
+frutti di bosco	5
+funghi	182
+funghi secchi	34
+generico:bevanda vegetale	76
+generico:fagioli	1
+generico:frutta secca	8
+generico:legumi	1
+generico:panna vegetale	29
+generico:verdura a foglia	9
+generico:yogurt vegetale	21
+germogli	11
+gnocchi	16
+granola	1
+grattugiato vegetale	55
+guacamole	4
+hummus	8
+insalata	217
+jackfruit	1
+ketchup	20
+kimchi	7
+kiwi	4
+lamponi freschi	4
+latte di cocco	105
+lenticchie	157
+lievito	493
+limone	507
+lupini	15
+maionese	106
+mais	78
+mandarini	3
+mango	11
+margarina vegetale	109
+mela	68
+melagrana	14
+melanzane	118
+melone	7
+mirtilli	13
+mirtilli rossi essiccati	11
+olio	2223
+olive	241
+pane	171
+pangrattato	257
+panna da montare	5
+panna vegetale	53
+pasta	457
+pasta brisée	15
+pasta fillo	15
+pasta ripiena	2
+pasta sfoglia	53
+patate	362
+patate dolci	32
+peperoni	295
+pera	13
+pesca	13
+pesto rosso	4
+pesto verde	11
+piadina	48
+piselli	124
+polenta	8
+polpette	1
+pomodori secchi	143
+pomodorini	420
+pompelmo	3
+porri	93
+proteine vegetali	1
+prugne	3
+prugne secche	3
+ragù	24
+ravanelli	13
+ricotta vegetale	14
+riso	315
+salsa barbecue	34
+salsa di soia	601
+salsiccia vegetale	6
+sciroppo di riso	6
+sciroppo d’acero	144
+sedano	166
+sedano rapa	14
+semi	374
+semola	39
+semolino	4
+soia fermentata bianca	98
+spinaci	186
+straccetti	86
+stracchino vegetale	9
+succo di ananas	1
+succo di arancia	18
+succo di mela	6
+succo di pompelmo	1
+sugo	400
+taccole	11
+tahina	120
+tempeh	91
+tofu	578
+tofu affumicato	39
+tofu vellutato	25
+topinambur	8
+uva	11
+uvetta	46
+verdure miste	11
+verza	40
+vino bianco	125
+zucca	127
+zucchine	250
+affettato	avocado	1
+affettato	ceci	1
+affettato	insalata	1
+affettato	limone	1
+affettato	olio	1
+affettato	pomodorini	1
+affettato	semi	1
+affettato vegetale	bevanda di soia	1
+affettato vegetale	farina	3
+affettato vegetale	farina di mais	1
+affettato vegetale	filante vegetale	1
+affettato vegetale	formaggio spalmabile	1
+affettato vegetale	frutta secca	1
+affettato vegetale	generico:bevanda vegetale	1
+affettato vegetale	lievito	1
+affettato vegetale	limone	1
+affettato vegetale	melanzane	1
+affettato vegetale	olio	2
+affettato vegetale	pane	1
+affettato vegetale	pangrattato	2
+affettato vegetale	pasta	1
+affettato vegetale	pasta sfoglia	1
+affettato vegetale	pomodorini	1
+affettato vegetale	semi	3
+affettato vegetale	soia fermentata bianca	1
+affettato vegetale	stracchino vegetale	1
+affettato vegetale	verza	1
+agretti	bevanda di soia	1
+agretti	farina di ceci	1
+agretti	farina di mais	1
+agretti	frutta secca	1
+agretti	olio	5
+agretti	olive	1
+agretti	pane	1
+agretti	pangrattato	1
+agretti	pasta	3
+agretti	piselli	1
+agretti	pomodori secchi	1
+agretti	pomodorini	1
+agretti	riso	1
+agretti	sugo	1
+agretti	zucchine	1
+albicocche	banana	1
+albicocche	cereali	1
+albicocche	frutta secca	2
+albicocche	frutti di bosco	1
+albicocche	insalata	1
+albicocche	limone	2
+albicocche	mela	2
+albicocche	olio	1
+albicocche	pera	2
+albicocche	pesca	2
+albicocche	semi	1
+albicocche	succo di mela	1
+albicocche	tahina	1
+albicocche secche	avena	1
+albicocche secche	cereali	1
+albicocche secche	cioccolato fondente	1
+albicocche secche	cocco grattugiato	1
+albicocche secche	farina di nocciole	1
+albicocche secche	frutta secca	1
+albicocche secche	insalata	1
+albicocche secche	limone	1
+albicocche secche	pomodorini	1
+albicocche secche	zucchine	1
+alga nori	anguria	1
+alga nori	avocado	3
+alga nori	barbabietole	3
+alga nori	broccoli	1
+alga nori	carote	3
+alga nori	cavolo cappuccio	1
+alga nori	ceci	5
+alga nori	cetrioli	3
+alga nori	crema di arachidi	1
+alga nori	edamame	2
+alga nori	fagioli	1
+alga nori	farina	1
+alga nori	farina di ceci	2
+alga nori	farina di riso	3
+alga nori	finocchi	1
+alga nori	formaggio spalmabile	3
+alga nori	frutta secca	1
+alga nori	funghi	2
+alga nori	insalata	3
+alga nori	lievito	1
+alga nori	limone	2
+alga nori	maionese	4
+alga nori	olio	19
+alga nori	olive	3
+alga nori	pane	1
+alga nori	pangrattato	4
+alga nori	pasta	5
+alga nori	patate	2
+alga nori	peperoni	2
+alga nori	pesca	1
+alga nori	pomodori secchi	1
+alga nori	pomodorini	6
+alga nori	riso	9
+alga nori	salsa di soia	11
+alga nori	semi	4
+alga nori	spinaci	1
+alga nori	straccetti	1
+alga nori	sugo	4
+alga nori	tempeh	1
+alga nori	tofu	5
+alga nori	vino bianco	5
+alga nori	zucca	1
+alga nori	zucchine	2
+anacardi	ananas	2
+anacardi	anguria	1
+anacardi	asparagi	2
+anacardi	avena	2
+anacardi	avocado	5
+anacardi	banana	1
+anacardi	barbabietole	1
+anacardi	bevanda di avena	1
+anacardi	bevanda di mandorla	4
+anacardi	bevanda di soia	9
+anacardi	bevanda di soia|bevanda di mandorla	6
+anacardi	bieta	2
+anacardi	broccoli	12
+anacardi	carciofi	2
+anacardi	carote	17
+anacardi	cavolfiore	3
+anacardi	cavolini	4
+anacardi	cavolo cappuccio	3
+anacardi	cavolo nero	5
+anacardi	ceci	4
+anacardi	cereali	4
+anacardi	cetrioli	4
+anacardi	cime di rapa	1
+anacardi	cous cous	1
+anacardi	crema di arachidi	2
+anacardi	edamame	4
+anacardi	fagioli	7
+anacardi	fagioli neri	5
+anacardi	fagiolini	1
+anacardi	farina	13
+anacardi	farina di avena	1
+anacardi	farina di ceci	2
+anacardi	farina di farro	1
+anacardi	farina di mandorle	2
+anacardi	farina di riso	2
+anacardi	feta vegetale	1
+anacardi	filante vegetale	4
+anacardi	fragole	1
+anacardi	frutta secca	13
+anacardi	frutti di bosco	1
+anacardi	funghi	9
+anacardi	generico:bevanda vegetale	8
+anacardi	generico:verdura a foglia	1
+anacardi	generico:yogurt vegetale	5
+anacardi	gnocchi	2
+anacardi	grattugiato vegetale	8
+anacardi	insalata	12
+anacardi	ketchup	1
+anacardi	latte di cocco	8
+anacardi	lenticchie	3
+anacardi	lievito	58
+anacardi	limone	53
+anacardi	lupini	1
+anacardi	maionese	3
+anacardi	mais	5
+anacardi	margarina vegetale	6
+anacardi	mela	2
+anacardi	melagrana	1
+anacardi	melanzane	3
+anacardi	melone	1
+anacardi	mirtilli	1
+anacardi	mirtilli rossi essiccati	3
+anacardi	olio	92
+anacardi	olive	1
+anacardi	pane	7
+anacardi	pangrattato	5
+anacardi	panna vegetale	3
+anacardi	pasta	19
+anacardi	pasta fillo	1
+anacardi	patate	12
+anacardi	patate dolci	5
+anacardi	peperoni	10
+anacardi	piadina	4
+anacardi	piselli	6
+anacardi	pomodori secchi	8
+anacardi	pomodorini	18
+anacardi	porri	1
+anacardi	ravanelli	1
+anacardi	riso	14
+anacardi	salsa barbecue	2
+anacardi	salsa di soia	25
+anacardi	sciroppo d’acero	6
+anacardi	sedano	3
+anacardi	sedano rapa	1
+anacardi	semi	18
+anacardi	soia fermentata bianca	10
+anacardi	spinaci	16
+anacardi	straccetti	1
+anacardi	succo di arancia	1
+anacardi	sugo	22
+anacardi	tahina	6
+anacardi	tempeh	8
+anacardi	tofu	37
+anacardi	tofu affumicato	3
+anacardi	tofu vellutato	2
+anacardi	uvetta	1
+anacardi	vino bianco	5
+anacardi	zucca	5
+anacardi	zucchine	7
+ananas	avocado	1
+ananas	carote	3
+ananas	cavolo cappuccio	1
+ananas	ceci	2
+ananas	cetrioli	2
+ananas	crema di arachidi	1
+ananas	fagioli	1
+ananas	fagioli neri	1
+ananas	frutta secca	2
+ananas	funghi	2
+ananas	generico:bevanda vegetale	1
+ananas	insalata	2
+ananas	kimchi	1
+ananas	latte di cocco	1
+ananas	lievito	1
+ananas	limone	2
+ananas	maionese	2
+ananas	margarina vegetale	1
+ananas	mela	1
+ananas	olio	14
+ananas	pane	1
+ananas	pasta	2
+ananas	peperoni	3
+ananas	piselli	1
+ananas	pomodorini	5
+ananas	riso	3
+ananas	salsa barbecue	2
+ananas	salsa di soia	9
+ananas	sciroppo d’acero	3
+ananas	sedano rapa	1
+ananas	semi	1
+ananas	soia fermentata bianca	2
+ananas	succo di ananas	1
+ananas	sugo	1
+ananas	tahina	1
+ananas	tempeh	2
+ananas	tofu	9
+ananas	zucchine	3
+anguria	arancia	1
+anguria	avocado	3
+anguria	carote	1
+anguria	cavolo cappuccio	1
+anguria	ceci	1
+anguria	cetrioli	6
+anguria	ciliegie	1
+anguria	cocco grattugiato	1
+anguria	edamame	1
+anguria	feta vegetale	1
+anguria	fragole	1
+anguria	frutta secca	1
+anguria	insalata	2
+anguria	limone	2
+anguria	maionese	1
+anguria	mela	1
+anguria	melone	1
+anguria	mirtilli	1
+anguria	olio	7
+anguria	olive	2
+anguria	pane	1
+anguria	peperoni	1
+anguria	pomodorini	3
+anguria	riso	2
+anguria	salsa di soia	2
+anguria	sedano	1
+anguria	semi	2
+arancia	avocado	2
+arancia	barbabietole	1
+arancia	bevanda di soia	1
+arancia	broccoli	1
+arancia	carciofi	1
+arancia	carote	3
+arancia	cavolfiore	2
+arancia	ceci	2
+arancia	cereali	1
+arancia	cetrioli	2
+arancia	cous cous	1
+arancia	crema di mandorle	1
+arancia	fagioli	1
+arancia	farina	1
+arancia	farina di ceci	1
+arancia	farina di mais	1
+arancia	farina di mandorle	1
+arancia	farina di riso	1
+arancia	finocchi	3
+arancia	frutta secca	4
+arancia	funghi	1
+arancia	insalata	5
+arancia	latte di cocco	1
+arancia	lenticchie	2
+arancia	lievito	1
+arancia	limone	3
+arancia	mais	1
+arancia	margarina vegetale	1
+arancia	mela	1
+arancia	melagrana	1
+arancia	melanzane	2
+arancia	olio	18
+arancia	olive	5
+arancia	pangrattato	1
+arancia	panna vegetale	1
+arancia	pasta	1
+arancia	peperoni	2
+arancia	pera	2
+arancia	pomodorini	1
+arancia	riso	5
+arancia	salsa di soia	7
+arancia	sciroppo d’acero	2
+arancia	semi	5
+arancia	succo di mela	1
+arancia	tahina	2
+arancia	tempeh	1
+arancia	tofu	5
+arancia	topinambur	1
+arancia	uvetta	1
+arancia	vino bianco	1
+arancia	zucca	2
+asparagi	avocado	1
+asparagi	besciamella	2
+asparagi	bevanda di mandorla	1
+asparagi	bevanda di soia	5
+asparagi	broccoli	1
+asparagi	burger	1
+asparagi	carciofi	1
+asparagi	carote	6
+asparagi	cavolfiore	1
+asparagi	ceci	3
+asparagi	cereali	5
+asparagi	cetrioli	1
+asparagi	cous cous	1
+asparagi	crema di mandorle	1
+asparagi	fagioli	1
+asparagi	farina	5
+asparagi	farina di ceci	6
+asparagi	farina di farro	1
+asparagi	farina di mais	1
+asparagi	farina di riso	1
+asparagi	fiori di zucca	1
+asparagi	formaggio spalmabile	1
+asparagi	fragole	2
+asparagi	frutta secca	10
+asparagi	funghi	2
+asparagi	generico:bevanda vegetale	3
+asparagi	generico:panna vegetale	1
+asparagi	grattugiato vegetale	4
+asparagi	guacamole	1
+asparagi	insalata	2
+asparagi	ketchup	1
+asparagi	latte di cocco	2
+asparagi	lenticchie	2
+asparagi	lievito	14
+asparagi	limone	15
+asparagi	mais	1
+asparagi	margarina vegetale	3
+asparagi	olio	44
+asparagi	olive	3
+asparagi	pane	1
+asparagi	pangrattato	7
+asparagi	panna vegetale	2
+asparagi	pasta	17
+asparagi	pasta fillo	1
+asparagi	pasta sfoglia	2
+asparagi	patate	5
+asparagi	peperoni	6
+asparagi	piadina	1
+asparagi	piselli	8
+asparagi	pomodori secchi	6
+asparagi	pomodorini	8
+asparagi	porri	3
+asparagi	ravanelli	1
+asparagi	ricotta vegetale	1
+asparagi	riso	11
+asparagi	salsa barbecue	1
+asparagi	salsa di soia	4
+asparagi	sciroppo d’acero	1
+asparagi	semi	2
+asparagi	soia fermentata bianca	2
+asparagi	spinaci	3
+asparagi	succo di arancia	1
+asparagi	sugo	0
+asparagi	tahina	1
+asparagi	tempeh	1
+asparagi	tofu	7
+asparagi	tofu affumicato	2
+asparagi	tofu vellutato	3
+asparagi	vino bianco	2
+asparagi	zucca	2
+asparagi	zucchine	5
+avena	avocado	1
+avena	banana	1
+avena	barbabietole	1
+avena	bevanda di avena	1
+avena	bevanda di soia	1
+avena	bieta	1
+avena	broccoli	1
+avena	carote	6
+avena	cavolfiore	1
+avena	cavolo cappuccio	1
+avena	cavolo nero	1
+avena	ceci	10
+avena	cereali	7
+avena	cereali soffiati	1
+avena	cetrioli	1
+avena	cocco grattugiato	1
+avena	crema di arachidi	1
+avena	fagioli	2
+avena	farina	4
+avena	farina di avena	1
+avena	farina di ceci	4
+avena	farina di miglio	1
+avena	farina di nocciole	1
+avena	farina di semi di lino	1
+avena	frutta secca	8
+avena	funghi	6
+avena	funghi secchi	2
+avena	generico:bevanda vegetale	3
+avena	insalata	7
+avena	ketchup	1
+avena	kimchi	1
+avena	lamponi freschi	1
+avena	lenticchie	8
+avena	lievito	6
+avena	limone	5
+avena	maionese	2
+avena	mandarini	1
+avena	mela	1
+avena	olio	26
+avena	olive	3
+avena	pane	3
+avena	pangrattato	4
+avena	pasta	0
+avena	pasta sfoglia	2
+avena	patate	2
+avena	peperoni	2
+avena	piselli	3
+avena	pomodori secchi	1
+avena	pomodorini	1
+avena	porri	1
+avena	proteine vegetali	1
+avena	riso	2
+avena	salsa barbecue	2
+avena	salsa di soia	10
+avena	sciroppo d’acero	2
+avena	sedano	1
+avena	semi	12
+avena	spinaci	4
+avena	succo di mela	1
+avena	sugo	5
+avena	tahina	1
+avena	tofu	3
+avena	uvetta	2
+avena	zucca	2
+avena	zucchine	4
+avocado	barbabietole	4
+avocado	bevanda di mandorla	2
+avocado	bevanda di riso	1
+avocado	bevanda di soia	2
+avocado	bevanda di soia|bevanda di mandorla	2
+avocado	bevanda di soia|bevanda di riso	1
+avocado	bocconcini	1
+avocado	broccoli	2
+avocado	carote	23
+avocado	carta di riso	1
+avocado	cavolfiore	3
+avocado	cavolini	2
+avocado	cavolo cappuccio	12
+avocado	cavolo nero	3
+avocado	ceci	14
+avocado	cereali	10
+avocado	cetrioli	25
+avocado	cocco grattugiato	1
+avocado	crema di arachidi	5
+avocado	edamame	12
+avocado	fagioli	10
+avocado	fagioli neri	16
+avocado	farina	4
+avocado	farina di ceci	3
+avocado	farina di riso	1
+avocado	filante vegetale	1
+avocado	formaggio spalmabile	1
+avocado	frutta secca	15
+avocado	funghi	7
+avocado	generico:bevanda vegetale	4
+avocado	generico:verdura a foglia	1
+avocado	grattugiato vegetale	1
+avocado	hummus	2
+avocado	insalata	27
+avocado	kimchi	1
+avocado	latte di cocco	4
+avocado	lenticchie	7
+avocado	lievito	8
+avocado	limone	36
+avocado	maionese	11
+avocado	mais	23
+avocado	mango	4
+avocado	margarina vegetale	0
+avocado	mela	5
+avocado	melagrana	3
+avocado	melanzane	0
+avocado	mirtilli	1
+avocado	mirtilli rossi essiccati	1
+avocado	olio	90
+avocado	olive	10
+avocado	pane	14
+avocado	pangrattato	3
+avocado	panna vegetale	1
+avocado	pasta	12
+avocado	patate	7
+avocado	patate dolci	3
+avocado	peperoni	23
+avocado	pera	1
+avocado	piadina	17
+avocado	piselli	1
+avocado	pomodori secchi	4
+avocado	pomodorini	41
+avocado	porri	1
+avocado	ravanelli	3
+avocado	ricotta vegetale	1
+avocado	riso	19
+avocado	salsa barbecue	4
+avocado	salsa di soia	33
+avocado	sciroppo d’acero	11
+avocado	sedano	4
+avocado	semi	27
+avocado	soia fermentata bianca	4
+avocado	spinaci	12
+avocado	succo di arancia	1
+avocado	sugo	19
+avocado	taccole	1
+avocado	tahina	5
+avocado	tempeh	10
+avocado	tofu	23
+avocado	tofu affumicato	1
+avocado	vino bianco	0
+avocado	zucca	1
+avocado	zucchine	6
+bacche di goji	broccoli	1
+bacche di goji	carote	1
+bacche di goji	cous cous	1
+bacche di goji	farina di riso	1
+bacche di goji	insalata	1
+bacche di goji	olio	2
+bacche di goji	porri	1
+bacche di goji	straccetti	1
+banana	bevanda di mandorla	1
+banana	cereali	1
+banana	farina	2
+banana	frutta secca	1
+banana	pera	1
+banana	pesca	1
+banana	prugne secche	1
+banana	semi	2
+barbabietole	bevanda di soia	2
+barbabietole	bevanda di soia|bevanda di mandorla	1
+barbabietole	bieta	1
+barbabietole	carciofi	1
+barbabietole	carote	6
+barbabietole	cavolini	1
+barbabietole	cavolo cappuccio	2
+barbabietole	cavolo nero	2
+barbabietole	ceci	4
+barbabietole	cereali	6
+barbabietole	cetrioli	2
+barbabietole	ciliegie	1
+barbabietole	cous cous	1
+barbabietole	crema di arachidi	1
+barbabietole	crema di mandorle	1
+barbabietole	edamame	3
+barbabietole	fagioli	5
+barbabietole	fagioli neri	1
+barbabietole	fagiolini	1
+barbabietole	farina	8
+barbabietole	farina di ceci	3
+barbabietole	farina di mais	1
+barbabietole	formaggio spalmabile	1
+barbabietole	frutta secca	10
+barbabietole	funghi	3
+barbabietole	generico:frutta secca	1
+barbabietole	generico:legumi	1
+barbabietole	insalata	4
+barbabietole	lievito	9
+barbabietole	limone	10
+barbabietole	lupini	1
+barbabietole	maionese	2
+barbabietole	mais	2
+barbabietole	mela	2
+barbabietole	melone	1
+barbabietole	olio	30
+barbabietole	olive	5
+barbabietole	pane	2
+barbabietole	pangrattato	5
+barbabietole	pasta	3
+barbabietole	pasta sfoglia	1
+barbabietole	patate	9
+barbabietole	peperoni	2
+barbabietole	pesca	1
+barbabietole	piselli	2
+barbabietole	pomodorini	2
+barbabietole	porri	2
+barbabietole	riso	7
+barbabietole	salsa barbecue	1
+barbabietole	salsa di soia	10
+barbabietole	sedano	2
+barbabietole	semi	10
+barbabietole	semola	5
+barbabietole	spinaci	5
+barbabietole	sugo	1
+barbabietole	tahina	3
+barbabietole	tempeh	3
+barbabietole	tofu	7
+barbabietole	tofu affumicato	1
+barbabietole	vino bianco	1
+barbabietole	zucca	2
+barbabietole	zucchine	3
+besciamella	bevanda di soia	2
+besciamella	bieta	1
+besciamella	broccoli	1
+besciamella	burger	1
+besciamella	carote	2
+besciamella	cavolini	1
+besciamella	cavolo nero	3
+besciamella	cime di rapa	1
+besciamella	fagioli	1
+besciamella	farina di ceci	1
+besciamella	frutta secca	4
+besciamella	funghi	3
+besciamella	funghi secchi	1
+besciamella	gnocchi	1
+besciamella	grattugiato vegetale	3
+besciamella	lenticchie	1
+besciamella	lievito	7
+besciamella	melanzane	1
+besciamella	olio	16
+besciamella	pane	2
+besciamella	pangrattato	4
+besciamella	pasta	6
+besciamella	pasta brisée	2
+besciamella	pasta sfoglia	1
+besciamella	patate	2
+besciamella	peperoni	2
+besciamella	pomodori secchi	1
+besciamella	pomodorini	1
+besciamella	porri	1
+besciamella	ricotta vegetale	1
+besciamella	riso	1
+besciamella	salsa di soia	2
+besciamella	spinaci	2
+besciamella	sugo	2
+besciamella	tofu affumicato	1
+besciamella	vino bianco	1
+besciamella	zucca	4
+bevanda di avena	bevanda di soia	1
+bevanda di avena	caffè	1
+bevanda di avena	carote	1
+bevanda di avena	cavolfiore	1
+bevanda di avena	cime di rapa	1
+bevanda di avena	farina	6
+bevanda di avena	farina di avena	1
+bevanda di avena	farina di ceci	1
+bevanda di avena	funghi	1
+bevanda di avena	grattugiato vegetale	1
+bevanda di avena	latte di cocco	1
+bevanda di avena	lievito	7
+bevanda di avena	margarina vegetale	4
+bevanda di avena	olio	9
+bevanda di avena	olive	1
+bevanda di avena	panna da montare	1
+bevanda di avena	pasta	3
+bevanda di avena	patate	7
+bevanda di avena	proteine vegetali	1
+bevanda di avena	ravanelli	1
+bevanda di avena	salsa di soia	1
+bevanda di avena	sedano	1
+bevanda di avena	spinaci	2
+bevanda di avena	sugo	1
+bevanda di avena	tofu	1
+bevanda di avena	verza	2
+bevanda di avena	zucca	2
+bevanda di avena	zucchine	1
+bevanda di farro	farina	1
+bevanda di farro	farina di farro	1
+bevanda di farro	farina di riso	1
+bevanda di farro	funghi	1
+bevanda di farro	olio	3
+bevanda di farro	patate	1
+bevanda di farro	peperoni	1
+bevanda di farro	sedano rapa	1
+bevanda di mandorla	bieta	1
+bevanda di mandorla	broccoli	1
+bevanda di mandorla	carciofi	1
+bevanda di mandorla	carote	2
+bevanda di mandorla	cavolfiore	1
+bevanda di mandorla	ceci	1
+bevanda di mandorla	cereali	1
+bevanda di mandorla	cetrioli	3
+bevanda di mandorla	crema di mandorle	1
+bevanda di mandorla	fagioli	2
+bevanda di mandorla	farina	1
+bevanda di mandorla	farina di ceci	1
+bevanda di mandorla	farina di riso	2
+bevanda di mandorla	filante vegetale	1
+bevanda di mandorla	frutta secca	1
+bevanda di mandorla	funghi	1
+bevanda di mandorla	gnocchi	1
+bevanda di mandorla	insalata	1
+bevanda di mandorla	latte di cocco	2
+bevanda di mandorla	lenticchie	1
+bevanda di mandorla	lievito	5
+bevanda di mandorla	limone	6
+bevanda di mandorla	mais	3
+bevanda di mandorla	margarina vegetale	2
+bevanda di mandorla	mela	1
+bevanda di mandorla	melagrana	1
+bevanda di mandorla	olio	11
+bevanda di mandorla	olive	2
+bevanda di mandorla	pangrattato	1
+bevanda di mandorla	panna da montare	1
+bevanda di mandorla	pasta	3
+bevanda di mandorla	patate	1
+bevanda di mandorla	peperoni	3
+bevanda di mandorla	piadina	1
+bevanda di mandorla	piselli	1
+bevanda di mandorla	pomodori secchi	1
+bevanda di mandorla	pomodorini	6
+bevanda di mandorla	prugne secche	1
+bevanda di mandorla	riso	2
+bevanda di mandorla	salsa di soia	2
+bevanda di mandorla	sciroppo d’acero	2
+bevanda di mandorla	sedano	1
+bevanda di mandorla	semi	1
+bevanda di mandorla	spinaci	2
+bevanda di mandorla	sugo	5
+bevanda di mandorla	tahina	1
+bevanda di mandorla	tofu	3
+bevanda di mandorla	tofu affumicato	1
+bevanda di mandorla	tofu vellutato	1
+bevanda di mandorla	zucchine	1
+bevanda di riso	cavolfiore	1
+bevanda di riso	cereali	1
+bevanda di riso	cioccolato fondente	1
+bevanda di riso	farina	2
+bevanda di riso	farina di riso	1
+bevanda di riso	gnocchi	1
+bevanda di riso	limone	1
+bevanda di riso	margarina vegetale	1
+bevanda di riso	olio	4
+bevanda di riso	pane	1
+bevanda di riso	pangrattato	2
+bevanda di riso	patate	2
+bevanda di riso	semi	1
+bevanda di riso	tofu vellutato	1
+bevanda di riso	vino bianco	1
+bevanda di riso	zucca	1
+bevanda di riso	zucchine	1
+bevanda di soia	bieta	6
+bevanda di soia	broccoli	6
+bevanda di soia	burger	1
+bevanda di soia	carciofi	9
+bevanda di soia	carote	20
+bevanda di soia	cavolfiore	5
+bevanda di soia	cavolini	1
+bevanda di soia	cavolo cappuccio	1
+bevanda di soia	cavolo nero	2
+bevanda di soia	ceci	9
+bevanda di soia	cereali	4
+bevanda di soia	cetrioli	3
+bevanda di soia	cime di rapa	6
+bevanda di soia	cioccolato fondente	1
+bevanda di soia	cocco grattugiato	1
+bevanda di soia	cous cous	1
+bevanda di soia	crema di arachidi	1
+bevanda di soia	crema di mandorle	1
+bevanda di soia	edamame	1
+bevanda di soia	fagioli	6
+bevanda di soia	fagiolini	2
+bevanda di soia	farina	84
+bevanda di soia	farina di castagne	3
+bevanda di soia	farina di ceci	37
+bevanda di soia	farina di farro	8
+bevanda di soia	farina di grano saraceno	5
+bevanda di soia	farina di mais	12
+bevanda di soia	farina di mandorle	7
+bevanda di soia	farina di riso	24
+bevanda di soia	feta vegetale	2
+bevanda di soia	fichi freschi	1
+bevanda di soia	filante vegetale	2
+bevanda di soia	finocchi	2
+bevanda di soia	fiori di zucca	1
+bevanda di soia	formaggio spalmabile	1
+bevanda di soia	frutta secca	40
+bevanda di soia	frutti di bosco	2
+bevanda di soia	funghi	18
+bevanda di soia	funghi secchi	4
+bevanda di soia	generico:bevanda vegetale	3
+bevanda di soia	generico:frutta secca	1
+bevanda di soia	generico:panna vegetale	2
+bevanda di soia	gnocchi	2
+bevanda di soia	grattugiato vegetale	11
+bevanda di soia	insalata	12
+bevanda di soia	lamponi freschi	1
+bevanda di soia	latte di cocco	1
+bevanda di soia	lenticchie	13
+bevanda di soia	lievito	96
+bevanda di soia	limone	30
+bevanda di soia	lupini	4
+bevanda di soia	maionese	4
+bevanda di soia	mais	1
+bevanda di soia	margarina vegetale	18
+bevanda di soia	mela	2
+bevanda di soia	melanzane	14
+bevanda di soia	mirtilli	1
+bevanda di soia	olio	182
+bevanda di soia	olive	11
+bevanda di soia	pane	23
+bevanda di soia	pangrattato	21
+bevanda di soia	panna da montare	1
+bevanda di soia	panna vegetale	12
+bevanda di soia	pasta	23
+bevanda di soia	pasta brisée	1
+bevanda di soia	pasta fillo	2
+bevanda di soia	pasta sfoglia	10
+bevanda di soia	patate	31
+bevanda di soia	patate dolci	3
+bevanda di soia	peperoni	5
+bevanda di soia	pera	1
+bevanda di soia	pesca	1
+bevanda di soia	pesto verde	2
+bevanda di soia	piadina	3
+bevanda di soia	piselli	12
+bevanda di soia	polenta	2
+bevanda di soia	pomodori secchi	12
+bevanda di soia	pomodorini	11
+bevanda di soia	porri	8
+bevanda di soia	ragù	3
+bevanda di soia	ravanelli	1
+bevanda di soia	ricotta vegetale	2
+bevanda di soia	riso	3
+bevanda di soia	salsa di soia	15
+bevanda di soia	salsiccia vegetale	1
+bevanda di soia	sciroppo di riso	1
+bevanda di soia	sciroppo d’acero	1
+bevanda di soia	sedano	11
+bevanda di soia	semi	15
+bevanda di soia	semola	5
+bevanda di soia	semolino	2
+bevanda di soia	soia fermentata bianca	16
+bevanda di soia	spinaci	17
+bevanda di soia	straccetti	7
+bevanda di soia	succo di pompelmo	1
+bevanda di soia	sugo	29
+bevanda di soia	tahina	9
+bevanda di soia	tempeh	2
+bevanda di soia	tofu	28
+bevanda di soia	tofu affumicato	4
+bevanda di soia	tofu vellutato	1
+bevanda di soia	topinambur	1
+bevanda di soia	uva	1
+bevanda di soia	uvetta	1
+bevanda di soia	verdure miste	1
+bevanda di soia	verza	4
+bevanda di soia	vino bianco	3
+bevanda di soia	zucca	11
+bevanda di soia	zucchine	16
+bevanda di soia|bevanda di avena	carote	1
+bevanda di soia|bevanda di avena	farina	1
+bevanda di soia|bevanda di avena	olio	1
+bevanda di soia|bevanda di avena	zucchine	1
+bevanda di soia|bevanda di mandorla	carote	2
+bevanda di soia|bevanda di mandorla	cavolini	1
+bevanda di soia|bevanda di mandorla	cavolo cappuccio	1
+bevanda di soia|bevanda di mandorla	cereali	1
+bevanda di soia|bevanda di mandorla	cetrioli	1
+bevanda di soia|bevanda di mandorla	crema di arachidi	1
+bevanda di soia|bevanda di mandorla	farina	4
+bevanda di soia|bevanda di mandorla	filante vegetale	1
+bevanda di soia|bevanda di mandorla	frutta secca	1
+bevanda di soia|bevanda di mandorla	funghi	1
+bevanda di soia|bevanda di mandorla	generico:verdura a foglia	1
+bevanda di soia|bevanda di mandorla	insalata	2
+bevanda di soia|bevanda di mandorla	lenticchie	1
+bevanda di soia|bevanda di mandorla	lievito	3
+bevanda di soia|bevanda di mandorla	limone	4
+bevanda di soia|bevanda di mandorla	maionese	1
+bevanda di soia|bevanda di mandorla	mais	1
+bevanda di soia|bevanda di mandorla	olio	9
+bevanda di soia|bevanda di mandorla	olive	1
+bevanda di soia|bevanda di mandorla	pane	1
+bevanda di soia|bevanda di mandorla	pangrattato	4
+bevanda di soia|bevanda di mandorla	pasta	3
+bevanda di soia|bevanda di mandorla	patate	3
+bevanda di soia|bevanda di mandorla	piadina	2
+bevanda di soia|bevanda di mandorla	piselli	1
+bevanda di soia|bevanda di mandorla	pomodorini	1
+bevanda di soia|bevanda di mandorla	salsa barbecue	1
+bevanda di soia|bevanda di mandorla	salsa di soia	6
+bevanda di soia|bevanda di mandorla	sciroppo d’acero	2
+bevanda di soia|bevanda di mandorla	sedano	1
+bevanda di soia|bevanda di mandorla	semi	2
+bevanda di soia|bevanda di mandorla	spinaci	1
+bevanda di soia|bevanda di mandorla	sugo	2
+bevanda di soia|bevanda di mandorla	tempeh	3
+bevanda di soia|bevanda di mandorla	tofu	6
+bevanda di soia|bevanda di mandorla	vino bianco	2
+bevanda di soia|bevanda di mandorla	zucca	2
+bevanda di soia|bevanda di riso	farina di ceci	1
+bevanda di soia|bevanda di riso	frutta secca	1
+bevanda di soia|bevanda di riso	limone	1
+bevanda di soia|bevanda di riso	olio	1
+bevanda di soia|bevanda di riso	panna vegetale	1
+bevanda di soia|bevanda di riso	pomodori secchi	1
+bieta	carciofi	2
+bieta	carote	8
+bieta	castagne	1
+bieta	cavolo cappuccio	1
+bieta	ceci	3
+bieta	cereali	2
+bieta	cime di rapa	1
+bieta	edamame	2
+bieta	fagioli	2
+bieta	farina	12
+bieta	farina di castagne	1
+bieta	farina di ceci	7
+bieta	farina di farro	1
+bieta	farina di grano saraceno	1
+bieta	farina di mandorle	2
+bieta	farina di riso	1
+bieta	formaggio spalmabile	2
+bieta	frutta secca	6
+bieta	funghi	3
+bieta	generico:yogurt vegetale	1
+bieta	gnocchi	1
+bieta	grattugiato vegetale	3
+bieta	insalata	2
+bieta	latte di cocco	1
+bieta	lenticchie	1
+bieta	lievito	13
+bieta	limone	4
+bieta	maionese	1
+bieta	margarina vegetale	2
+bieta	melanzane	1
+bieta	olio	32
+bieta	olive	2
+bieta	pane	3
+bieta	pangrattato	10
+bieta	panna vegetale	1
+bieta	pasta	4
+bieta	pasta brisée	2
+bieta	pasta sfoglia	1
+bieta	patate	7
+bieta	patate dolci	1
+bieta	peperoni	1
+bieta	piselli	4
+bieta	polenta	1
+bieta	pomodori secchi	3
+bieta	pomodorini	1
+bieta	porri	3
+bieta	ricotta vegetale	1
+bieta	riso	0
+bieta	salsa di soia	4
+bieta	sciroppo d’acero	1
+bieta	sedano	2
+bieta	semi	4
+bieta	semola	1
+bieta	semolino	1
+bieta	soia fermentata bianca	1
+bieta	straccetti	1
+bieta	sugo	5
+bieta	tahina	2
+bieta	tempeh	2
+bieta	tofu	7
+bieta	tofu affumicato	1
+bieta	zucca	1
+bieta	zucchine	2
+biscotti	cocco grattugiato	1
+biscotti	lamponi freschi	1
+biscotti	latte di cocco	1
+biscotti	panna da montare	1
+biscotti	pesca	1
+biscotti	soia fermentata bianca	1
+bocconcini	broccoli	2
+bocconcini	carote	7
+bocconcini	ceci	1
+bocconcini	farina	1
+bocconcini	farina di ceci	1
+bocconcini	funghi	1
+bocconcini	funghi secchi	2
+bocconcini	grattugiato vegetale	1
+bocconcini	ketchup	1
+bocconcini	latte di cocco	2
+bocconcini	limone	2
+bocconcini	mais	1
+bocconcini	olio	9
+bocconcini	pangrattato	1
+bocconcini	pasta	1
+bocconcini	patate	6
+bocconcini	patate dolci	2
+bocconcini	piselli	4
+bocconcini	pomodori secchi	2
+bocconcini	riso	2
+bocconcini	salsa di soia	7
+bocconcini	sedano	2
+bocconcini	semi	1
+bocconcini	spinaci	1
+bocconcini	sugo	8
+bocconcini	verza	1
+bocconcini	vino bianco	4
+broccoli	carciofi	3
+broccoli	carote	26
+broccoli	cavolfiore	1
+broccoli	cavolini	2
+broccoli	cavolo cappuccio	1
+broccoli	cavolo nero	1
+broccoli	ceci	16
+broccoli	cereali	10
+broccoli	cetrioli	0
+broccoli	cicoria	1
+broccoli	cime di rapa	1
+broccoli	cous cous	3
+broccoli	crema di anacardi	1
+broccoli	crema di arachidi	4
+broccoli	crema di mandorle	1
+broccoli	crema di riso da cucina	3
+broccoli	edamame	3
+broccoli	fagioli	5
+broccoli	fagiolini	3
+broccoli	farina	13
+broccoli	farina di ceci	10
+broccoli	farina di grano saraceno	1
+broccoli	farina di mais	1
+broccoli	farina di mandorle	2
+broccoli	farina di riso	4
+broccoli	farina di semi di lino	1
+broccoli	formaggio spalmabile	1
+broccoli	frutta secca	21
+broccoli	funghi	4
+broccoli	funghi secchi	1
+broccoli	generico:bevanda vegetale	4
+broccoli	generico:verdura a foglia	1
+broccoli	generico:yogurt vegetale	1
+broccoli	germogli	1
+broccoli	insalata	2
+broccoli	latte di cocco	4
+broccoli	lenticchie	1
+broccoli	lievito	30
+broccoli	limone	20
+broccoli	maionese	1
+broccoli	mais	1
+broccoli	margarina vegetale	3
+broccoli	mela	3
+broccoli	melagrana	2
+broccoli	melanzane	0
+broccoli	mirtilli	1
+broccoli	mirtilli rossi essiccati	1
+broccoli	olio	100
+broccoli	olive	9
+broccoli	pane	6
+broccoli	pangrattato	12
+broccoli	panna vegetale	2
+broccoli	pasta	24
+broccoli	pasta fillo	1
+broccoli	pasta sfoglia	5
+broccoli	patate	20
+broccoli	patate dolci	1
+broccoli	peperoni	15
+broccoli	pesto verde	2
+broccoli	piadina	1
+broccoli	piselli	2
+broccoli	pomodori secchi	7
+broccoli	pomodorini	6
+broccoli	porri	3
+broccoli	ricotta vegetale	1
+broccoli	riso	21
+broccoli	salsa barbecue	1
+broccoli	salsa di soia	47
+broccoli	sciroppo d’acero	13
+broccoli	sedano	2
+broccoli	semi	25
+broccoli	soia fermentata bianca	1
+broccoli	spinaci	2
+broccoli	straccetti	4
+broccoli	stracchino vegetale	1
+broccoli	succo di arancia	3
+broccoli	sugo	9
+broccoli	tahina	9
+broccoli	tempeh	7
+broccoli	tofu	35
+broccoli	tofu affumicato	1
+broccoli	uvetta	4
+broccoli	vino bianco	0
+broccoli	zucca	4
+broccoli	zucchine	3
+burger	carote	2
+burger	ceci	1
+burger	cetrioli	1
+burger	cioccolato fondente	1
+burger	crema di mandorle	1
+burger	fagioli	2
+burger	farina di ceci	1
+burger	generico:bevanda vegetale	1
+burger	insalata	2
+burger	lievito	2
+burger	limone	1
+burger	melanzane	1
+burger	olio	6
+burger	pane	3
+burger	pangrattato	1
+burger	pasta	1
+burger	peperoni	2
+burger	piselli	1
+burger	pomodorini	1
+burger	ragù	1
+burger	salsa di soia	1
+burger	sedano	1
+burger	soia fermentata bianca	1
+burger	sugo	4
+cacao amaro	farina	1
+cacao amaro	latte di cocco	1
+cacao amaro	margarina vegetale	1
+cacao amaro	pasta sfoglia	1
+cacao amaro	salsa di soia	1
+cacao amaro	sciroppo d’acero	1
+cacao amaro	sugo	1
+cachi	limone	1
+cachi	mela	1
+caffè	carote	1
+caffè	fagioli neri	1
+caffè	generico:bevanda vegetale	1
+caffè	latte di cocco	1
+caffè	olio	2
+caffè	panna da montare	1
+caffè	pasta	1
+caffè	patate dolci	1
+caffè	semi	1
+caffè	soia fermentata bianca	1
+caffè	spinaci	1
+caffè	sugo	1
+caffè	zucca	2
+carciofi	carote	3
+carciofi	cavolfiore	1
+carciofi	ceci	3
+carciofi	cereali	4
+carciofi	cetrioli	2
+carciofi	cime di rapa	2
+carciofi	cous cous	1
+carciofi	crema di riso da cucina	1
+carciofi	fagioli	1
+carciofi	fagioli neri	2
+carciofi	fagiolini	1
+carciofi	farina	6
+carciofi	farina di ceci	4
+carciofi	farina di mais	2
+carciofi	farina di mandorle	1
+carciofi	farina di quinoa	1
+carciofi	fave	2
+carciofi	friarielli	1
+carciofi	frutta secca	6
+carciofi	funghi	2
+carciofi	generico:bevanda vegetale	2
+carciofi	generico:frutta secca	1
+carciofi	generico:panna vegetale	1
+carciofi	grattugiato vegetale	1
+carciofi	hummus	1
+carciofi	insalata	4
+carciofi	lievito	9
+carciofi	limone	17
+carciofi	maionese	2
+carciofi	mais	3
+carciofi	margarina vegetale	1
+carciofi	melagrana	1
+carciofi	melanzane	1
+carciofi	melone	1
+carciofi	olio	36
+carciofi	olive	11
+carciofi	pane	8
+carciofi	pangrattato	5
+carciofi	panna vegetale	2
+carciofi	pasta	12
+carciofi	pasta brisée	1
+carciofi	pasta fillo	1
+carciofi	pasta ripiena	1
+carciofi	pasta sfoglia	4
+carciofi	patate	12
+carciofi	patate dolci	1
+carciofi	peperoni	6
+carciofi	pera	1
+carciofi	pesto rosso	1
+carciofi	pesto verde	1
+carciofi	piselli	4
+carciofi	polenta	1
+carciofi	pomodori secchi	4
+carciofi	pomodorini	9
+carciofi	porri	3
+carciofi	riso	6
+carciofi	salsa di soia	1
+carciofi	sedano	1
+carciofi	semi	7
+carciofi	spinaci	3
+carciofi	straccetti	1
+carciofi	sugo	2
+carciofi	tahina	1
+carciofi	tofu	8
+carciofi	tofu affumicato	2
+carciofi	topinambur	1
+carciofi	vino bianco	7
+carciofi	zucca	1
+carciofi	zucchine	4
+carote	carta di riso	4
+carote	castagne	1
+carote	cavolfiore	16
+carote	cavolini	5
+carote	cavolo cappuccio	44
+carote	cavolo nero	9
+carote	ceci	51
+carote	cereali	35
+carote	cetrioli	40
+carote	cime di rapa	1
+carote	confettura	1
+carote	cous cous	9
+carote	crema di anacardi	1
+carote	crema di arachidi	31
+carote	crema di cocco	2
+carote	crema di mandorle	2
+carote	crema di riso da cucina	2
+carote	edamame	20
+carote	fagioli	26
+carote	fagioli neri	2
+carote	fagiolini	5
+carote	farina	48
+carote	farina di avena	1
+carote	farina di castagne	1
+carote	farina di ceci	23
+carote	farina di farro	3
+carote	farina di grano saraceno	3
+carote	farina di lenticchie	1
+carote	farina di mais	12
+carote	farina di mandorle	3
+carote	farina di riso	12
+carote	farina di semi di lino	1
+carote	farina senza glutine	2
+carote	fave	2
+carote	feta vegetale	1
+carote	filante vegetale	1
+carote	finocchi	2
+carote	fiori di zucca	1
+carote	formaggio spalmabile	7
+carote	friarielli	1
+carote	frutta secca	68
+carote	funghi	40
+carote	funghi secchi	14
+carote	generico:bevanda vegetale	10
+carote	generico:panna vegetale	0
+carote	generico:verdura a foglia	2
+carote	generico:yogurt vegetale	3
+carote	germogli	8
+carote	gnocchi	2
+carote	grattugiato vegetale	3
+carote	hummus	2
+carote	insalata	38
+carote	jackfruit	1
+carote	ketchup	3
+carote	kimchi	3
+carote	latte di cocco	23
+carote	lenticchie	56
+carote	lievito	38
+carote	limone	56
+carote	lupini	1
+carote	maionese	29
+carote	mais	12
+carote	mango	1
+carote	margarina vegetale	8
+carote	mela	12
+carote	melagrana	1
+carote	melanzane	13
+carote	mirtilli rossi essiccati	2
+carote	olio	343
+carote	olive	19
+carote	pane	27
+carote	pangrattato	40
+carote	panna vegetale	5
+carote	pasta	75
+carote	pasta brisée	1
+carote	pasta fillo	2
+carote	pasta sfoglia	9
+carote	patate	74
+carote	patate dolci	4
+carote	peperoni	64
+carote	piadina	5
+carote	piselli	33
+carote	polenta	1
+carote	polpette	1
+carote	pomodori secchi	13
+carote	pomodorini	48
+carote	porri	26
+carote	ragù	6
+carote	ravanelli	2
+carote	riso	57
+carote	salsa barbecue	7
+carote	salsa di soia	145
+carote	sciroppo di riso	2
+carote	sciroppo d’acero	35
+carote	sedano	105
+carote	sedano rapa	3
+carote	semi	75
+carote	semola	6
+carote	soia fermentata bianca	17
+carote	spinaci	32
+carote	straccetti	25
+carote	succo di arancia	3
+carote	sugo	86
+carote	taccole	8
+carote	tahina	21
+carote	tempeh	26
+carote	tofu	77
+carote	tofu affumicato	5
+carote	tofu vellutato	2
+carote	topinambur	1
+carote	uvetta	7
+carote	verza	10
+carote	vino bianco	18
+carote	zucca	13
+carote	zucchine	69
+carta di riso	cavolo cappuccio	1
+carta di riso	cetrioli	2
+carta di riso	cime di rapa	1
+carta di riso	crema di arachidi	1
+carta di riso	germogli	2
+carta di riso	insalata	2
+carta di riso	lievito	2
+carta di riso	mela	1
+carta di riso	olio	6
+carta di riso	pasta	1
+carta di riso	peperoni	2
+carta di riso	pomodorini	1
+carta di riso	salsa barbecue	1
+carta di riso	salsa di soia	4
+carta di riso	sciroppo d’acero	1
+carta di riso	semi	2
+carta di riso	soia fermentata bianca	1
+carta di riso	straccetti	1
+carta di riso	tofu	2
+castagne	funghi	1
+castagne	olio	4
+castagne	pangrattato	1
+castagne	pasta	1
+castagne	sedano	1
+castagne	sedano rapa	1
+castagne	straccetti	2
+castagne	verza	1
+cavolfiore	cavolini	2
+cavolfiore	cavolo cappuccio	1
+cavolfiore	cavolo nero	2
+cavolfiore	ceci	9
+cavolfiore	cereali	2
+cavolfiore	cetrioli	1
+cavolfiore	corn flakes	1
+cavolfiore	cous cous	2
+cavolfiore	crema di arachidi	2
+cavolfiore	crema di mandorle	1
+cavolfiore	edamame	1
+cavolfiore	fagioli	6
+cavolfiore	fagioli neri	1
+cavolfiore	fagiolini	2
+cavolfiore	farina	10
+cavolfiore	farina di ceci	12
+cavolfiore	farina di cocco	1
+cavolfiore	farina di grano saraceno	1
+cavolfiore	farina di mais	3
+cavolfiore	farina di mandorle	2
+cavolfiore	farina di riso	5
+cavolfiore	farina di semi di lino	1
+cavolfiore	filante vegetale	1
+cavolfiore	frutta secca	15
+cavolfiore	funghi	8
+cavolfiore	generico:bevanda vegetale	5
+cavolfiore	generico:panna vegetale	1
+cavolfiore	generico:verdura a foglia	1
+cavolfiore	generico:yogurt vegetale	1
+cavolfiore	grattugiato vegetale	1
+cavolfiore	hummus	1
+cavolfiore	insalata	2
+cavolfiore	ketchup	1
+cavolfiore	latte di cocco	9
+cavolfiore	lenticchie	4
+cavolfiore	lievito	18
+cavolfiore	limone	17
+cavolfiore	lupini	1
+cavolfiore	mais	3
+cavolfiore	margarina vegetale	6
+cavolfiore	mela	2
+cavolfiore	melagrana	1
+cavolfiore	mirtilli rossi essiccati	1
+cavolfiore	olio	72
+cavolfiore	olive	11
+cavolfiore	pane	1
+cavolfiore	pangrattato	12
+cavolfiore	panna vegetale	1
+cavolfiore	pasta	14
+cavolfiore	patate	15
+cavolfiore	patate dolci	3
+cavolfiore	peperoni	3
+cavolfiore	piadina	4
+cavolfiore	piselli	6
+cavolfiore	pomodori secchi	5
+cavolfiore	pomodorini	6
+cavolfiore	porri	2
+cavolfiore	riso	9
+cavolfiore	salsa barbecue	2
+cavolfiore	salsa di soia	13
+cavolfiore	sciroppo d’acero	1
+cavolfiore	sedano	1
+cavolfiore	semi	12
+cavolfiore	soia fermentata bianca	2
+cavolfiore	spinaci	8
+cavolfiore	sugo	15
+cavolfiore	tahina	6
+cavolfiore	tempeh	2
+cavolfiore	tofu	11
+cavolfiore	tofu affumicato	1
+cavolfiore	uvetta	3
+cavolfiore	vino bianco	3
+cavolfiore	zucca	2
+cavolfiore	zucchine	2
+cavolini	cavolo nero	2
+cavolini	ceci	2
+cavolini	cereali	2
+cavolini	cous cous	2
+cavolini	crema di arachidi	1
+cavolini	fagioli neri	1
+cavolini	farina	3
+cavolini	farina di mais	2
+cavolini	farina di riso	1
+cavolini	filante vegetale	1
+cavolini	finocchi	1
+cavolini	frutta secca	7
+cavolini	funghi	2
+cavolini	generico:bevanda vegetale	1
+cavolini	grattugiato vegetale	1
+cavolini	insalata	2
+cavolini	latte di cocco	1
+cavolini	lievito	4
+cavolini	limone	7
+cavolini	mandarini	1
+cavolini	margarina vegetale	2
+cavolini	mela	5
+cavolini	melagrana	2
+cavolini	mirtilli rossi essiccati	3
+cavolini	olio	27
+cavolini	olive	1
+cavolini	pane	1
+cavolini	pangrattato	2
+cavolini	panna vegetale	2
+cavolini	pasta	8
+cavolini	patate	3
+cavolini	patate dolci	4
+cavolini	pomodori secchi	2
+cavolini	pomodorini	1
+cavolini	pompelmo	1
+cavolini	porri	1
+cavolini	riso	2
+cavolini	salsa barbecue	2
+cavolini	salsa di soia	7
+cavolini	sciroppo di riso	1
+cavolini	sciroppo d’acero	4
+cavolini	semi	7
+cavolini	semola	1
+cavolini	spinaci	1
+cavolini	straccetti	1
+cavolini	sugo	2
+cavolini	tahina	2
+cavolini	tempeh	4
+cavolini	tofu	5
+cavolini	tofu affumicato	1
+cavolini	zucca	5
+cavolo cappuccio	cavolo nero	2
+cavolo cappuccio	ceci	8
+cavolo cappuccio	cereali	7
+cavolo cappuccio	cetrioli	15
+cavolo cappuccio	cocco grattugiato	2
+cavolo cappuccio	cous cous	1
+cavolo cappuccio	crema di arachidi	13
+cavolo cappuccio	crema di mandorle	1
+cavolo cappuccio	edamame	14
+cavolo cappuccio	fagioli	5
+cavolo cappuccio	farina	7
+cavolo cappuccio	farina di ceci	3
+cavolo cappuccio	farina di farro	1
+cavolo cappuccio	farina di grano saraceno	1
+cavolo cappuccio	farina di mais	1
+cavolo cappuccio	farina di riso	1
+cavolo cappuccio	friarielli	1
+cavolo cappuccio	frutta secca	20
+cavolo cappuccio	funghi	7
+cavolo cappuccio	funghi secchi	1
+cavolo cappuccio	generico:bevanda vegetale	3
+cavolo cappuccio	generico:panna vegetale	1
+cavolo cappuccio	generico:yogurt vegetale	2
+cavolo cappuccio	germogli	3
+cavolo cappuccio	guacamole	1
+cavolo cappuccio	hummus	1
+cavolo cappuccio	insalata	13
+cavolo cappuccio	ketchup	1
+cavolo cappuccio	kimchi	1
+cavolo cappuccio	lenticchie	2
+cavolo cappuccio	lievito	3
+cavolo cappuccio	limone	10
+cavolo cappuccio	maionese	13
+cavolo cappuccio	mais	7
+cavolo cappuccio	mango	2
+cavolo cappuccio	mela	3
+cavolo cappuccio	melanzane	1
+cavolo cappuccio	mirtilli	1
+cavolo cappuccio	olio	72
+cavolo cappuccio	olive	5
+cavolo cappuccio	pane	4
+cavolo cappuccio	pangrattato	5
+cavolo cappuccio	pasta	16
+cavolo cappuccio	pasta fillo	1
+cavolo cappuccio	patate	5
+cavolo cappuccio	patate dolci	2
+cavolo cappuccio	peperoni	19
+cavolo cappuccio	piadina	7
+cavolo cappuccio	pomodori secchi	0
+cavolo cappuccio	pomodorini	8
+cavolo cappuccio	porri	3
+cavolo cappuccio	ravanelli	2
+cavolo cappuccio	riso	18
+cavolo cappuccio	salsa barbecue	1
+cavolo cappuccio	salsa di soia	44
+cavolo cappuccio	sciroppo d’acero	17
+cavolo cappuccio	sedano	1
+cavolo cappuccio	sedano rapa	1
+cavolo cappuccio	semi	31
+cavolo cappuccio	soia fermentata bianca	3
+cavolo cappuccio	spinaci	8
+cavolo cappuccio	sugo	2
+cavolo cappuccio	taccole	2
+cavolo cappuccio	tahina	8
+cavolo cappuccio	tempeh	5
+cavolo cappuccio	tofu	18
+cavolo cappuccio	tofu affumicato	1
+cavolo cappuccio	uvetta	2
+cavolo cappuccio	zucca	2
+cavolo cappuccio	zucchine	2
+cavolo nero	ceci	5
+cavolo nero	cereali	2
+cavolo nero	cetrioli	2
+cavolo nero	crema di anacardi	1
+cavolo nero	crema di arachidi	3
+cavolo nero	crema di mandorle	1
+cavolo nero	edamame	2
+cavolo nero	fagioli	7
+cavolo nero	fagioli neri	1
+cavolo nero	fagiolini	1
+cavolo nero	farina	3
+cavolo nero	farina di castagne	1
+cavolo nero	farina di ceci	2
+cavolo nero	farina di grano saraceno	1
+cavolo nero	farina di mais	3
+cavolo nero	farina di semi di lino	1
+cavolo nero	feta vegetale	1
+cavolo nero	frutta secca	12
+cavolo nero	funghi	1
+cavolo nero	grattugiato vegetale	2
+cavolo nero	insalata	2
+cavolo nero	latte di cocco	3
+cavolo nero	lenticchie	3
+cavolo nero	lievito	9
+cavolo nero	limone	16
+cavolo nero	lupini	2
+cavolo nero	maionese	2
+cavolo nero	margarina vegetale	1
+cavolo nero	mela	1
+cavolo nero	melagrana	1
+cavolo nero	melanzane	1
+cavolo nero	mirtilli	1
+cavolo nero	mirtilli rossi essiccati	3
+cavolo nero	olio	37
+cavolo nero	olive	1
+cavolo nero	pane	6
+cavolo nero	pangrattato	2
+cavolo nero	pasta	10
+cavolo nero	pasta fillo	1
+cavolo nero	pasta sfoglia	2
+cavolo nero	patate	5
+cavolo nero	patate dolci	3
+cavolo nero	peperoni	3
+cavolo nero	piadina	1
+cavolo nero	pomodorini	1
+cavolo nero	porri	3
+cavolo nero	riso	6
+cavolo nero	salsa di soia	7
+cavolo nero	sciroppo d’acero	5
+cavolo nero	sedano	1
+cavolo nero	semi	7
+cavolo nero	semola	1
+cavolo nero	soia fermentata bianca	1
+cavolo nero	stracchino vegetale	1
+cavolo nero	succo di arancia	1
+cavolo nero	sugo	5
+cavolo nero	taccole	1
+cavolo nero	tahina	7
+cavolo nero	tempeh	3
+cavolo nero	tofu	2
+cavolo nero	tofu affumicato	1
+cavolo nero	topinambur	1
+cavolo nero	uvetta	1
+cavolo nero	zucca	5
+cavolo nero	zucchine	2
+ceci	cereali	30
+ceci	cetrioli	25
+ceci	cime di rapa	3
+ceci	cous cous	12
+ceci	crema di anacardi	1
+ceci	crema di arachidi	0
+ceci	crema di riso da cucina	1
+ceci	edamame	1
+ceci	fagioli	8
+ceci	fagioli neri	1
+ceci	fagiolini	3
+ceci	farina	16
+ceci	farina di castagne	1
+ceci	farina di ceci	20
+ceci	farina di farro	1
+ceci	farina di grano saraceno	2
+ceci	farina di mais	2
+ceci	farina di mandorle	2
+ceci	farina di riso	3
+ceci	farina di semi di lino	3
+ceci	fave	2
+ceci	feta vegetale	3
+ceci	fichi secchi	1
+ceci	filante vegetale	1
+ceci	finocchi	1
+ceci	friarielli	2
+ceci	frutta secca	28
+ceci	funghi	9
+ceci	funghi secchi	3
+ceci	generico:bevanda vegetale	7
+ceci	generico:frutta secca	1
+ceci	generico:panna vegetale	2
+ceci	generico:verdura a foglia	2
+ceci	generico:yogurt vegetale	3
+ceci	grattugiato vegetale	1
+ceci	hummus	1
+ceci	insalata	35
+ceci	latte di cocco	14
+ceci	lenticchie	10
+ceci	lievito	27
+ceci	limone	79
+ceci	maionese	22
+ceci	mais	1
+ceci	mandarini	1
+ceci	margarina vegetale	2
+ceci	mela	4
+ceci	melagrana	3
+ceci	melanzane	9
+ceci	melone	1
+ceci	mirtilli	2
+ceci	mirtilli rossi essiccati	1
+ceci	olio	182
+ceci	olive	40
+ceci	pane	28
+ceci	pangrattato	22
+ceci	panna vegetale	1
+ceci	pasta	29
+ceci	pasta sfoglia	3
+ceci	patate	24
+ceci	patate dolci	5
+ceci	peperoni	30
+ceci	pesto verde	4
+ceci	piadina	4
+ceci	piselli	7
+ceci	polenta	1
+ceci	pomodori secchi	13
+ceci	pomodorini	58
+ceci	porri	5
+ceci	prugne	1
+ceci	prugne secche	1
+ceci	riso	20
+ceci	salsa barbecue	1
+ceci	salsa di soia	41
+ceci	sciroppo di riso	1
+ceci	sciroppo d’acero	12
+ceci	sedano	22
+ceci	sedano rapa	1
+ceci	semi	34
+ceci	semola	2
+ceci	semolino	1
+ceci	soia fermentata bianca	16
+ceci	spinaci	19
+ceci	straccetti	5
+ceci	succo di arancia	1
+ceci	sugo	49
+ceci	tahina	25
+ceci	tempeh	4
+ceci	tofu	7
+ceci	tofu affumicato	3
+ceci	tofu vellutato	1
+ceci	uva	2
+ceci	uvetta	3
+ceci	verza	1
+ceci	vino bianco	6
+ceci	zucca	12
+ceci	zucchine	18
+cereali	cetrioli	14
+cereali	ciliegie	1
+cereali	cime di rapa	1
+cereali	crema di arachidi	3
+cereali	crema di riso da cucina	1
+cereali	edamame	6
+cereali	fagioli	23
+cereali	fagioli neri	5
+cereali	fagiolini	5
+cereali	farina	9
+cereali	farina di avena	1
+cereali	farina di ceci	8
+cereali	farina di grano saraceno	2
+cereali	farina di mais	6
+cereali	farina di mandorle	1
+cereali	farina di riso	2
+cereali	farina di semi di lino	2
+cereali	fave	2
+cereali	feta vegetale	2
+cereali	fichi freschi	1
+cereali	fichi secchi	1
+cereali	filante vegetale	1
+cereali	finocchi	1
+cereali	formaggio spalmabile	3
+cereali	fragole	3
+cereali	frutta secca	34
+cereali	funghi	13
+cereali	funghi secchi	1
+cereali	generico:bevanda vegetale	1
+cereali	generico:legumi	1
+cereali	generico:panna vegetale	1
+cereali	grattugiato vegetale	2
+cereali	guacamole	1
+cereali	insalata	23
+cereali	lamponi freschi	1
+cereali	latte di cocco	5
+cereali	lenticchie	17
+cereali	lievito	10
+cereali	limone	42
+cereali	lupini	1
+cereali	maionese	1
+cereali	mais	9
+cereali	mango	1
+cereali	margarina vegetale	0
+cereali	mela	3
+cereali	melagrana	2
+cereali	melanzane	10
+cereali	melone	1
+cereali	mirtilli rossi essiccati	4
+cereali	olio	154
+cereali	olive	20
+cereali	pane	3
+cereali	pangrattato	23
+cereali	pasta	1
+cereali	patate	10
+cereali	patate dolci	4
+cereali	peperoni	31
+cereali	pera	1
+cereali	pesca	2
+cereali	piselli	9
+cereali	pomodori secchi	10
+cereali	pomodorini	39
+cereali	porri	10
+cereali	prugne	1
+cereali	ravanelli	2
+cereali	ricotta vegetale	1
+cereali	riso	2
+cereali	salsa barbecue	5
+cereali	salsa di soia	19
+cereali	sciroppo d’acero	5
+cereali	sedano	12
+cereali	sedano rapa	1
+cereali	semi	29
+cereali	soia fermentata bianca	0
+cereali	spinaci	14
+cereali	straccetti	1
+cereali	stracchino vegetale	1
+cereali	succo di arancia	1
+cereali	sugo	21
+cereali	taccole	1
+cereali	tahina	11
+cereali	tempeh	6
+cereali	tofu	12
+cereali	tofu affumicato	1
+cereali	tofu vellutato	2
+cereali	uvetta	7
+cereali	verza	4
+cereali	vino bianco	5
+cereali	zucca	13
+cereali	zucchine	36
+cereali soffiati	farina di miglio	1
+cereali soffiati	olio	1
+cereali soffiati	pane	1
+cereali soffiati	semi	1
+cetrioli	cous cous	6
+cetrioli	crema di anacardi	1
+cetrioli	crema di arachidi	11
+cetrioli	crema di cocco	1
+cetrioli	crema di mandorle	1
+cetrioli	edamame	12
+cetrioli	fagioli	13
+cetrioli	fagioli neri	1
+cetrioli	fagiolini	1
+cetrioli	falafel	1
+cetrioli	farina	1
+cetrioli	farina di ceci	3
+cetrioli	farina di mais	1
+cetrioli	farina di mandorle	1
+cetrioli	feta vegetale	1
+cetrioli	formaggio spalmabile	1
+cetrioli	frutta secca	18
+cetrioli	funghi	2
+cetrioli	generico:bevanda vegetale	3
+cetrioli	generico:frutta secca	1
+cetrioli	generico:yogurt vegetale	2
+cetrioli	germogli	1
+cetrioli	hummus	3
+cetrioli	insalata	31
+cetrioli	latte di cocco	4
+cetrioli	lenticchie	5
+cetrioli	lievito	6
+cetrioli	limone	47
+cetrioli	maionese	18
+cetrioli	mais	8
+cetrioli	mango	2
+cetrioli	margarina vegetale	0
+cetrioli	mela	4
+cetrioli	melanzane	2
+cetrioli	melone	2
+cetrioli	mirtilli rossi essiccati	1
+cetrioli	olio	112
+cetrioli	olive	29
+cetrioli	pane	24
+cetrioli	pangrattato	1
+cetrioli	pasta	20
+cetrioli	patate	6
+cetrioli	peperoni	42
+cetrioli	pesca	1
+cetrioli	pesto verde	1
+cetrioli	piadina	7
+cetrioli	piselli	3
+cetrioli	pomodori secchi	1
+cetrioli	pomodorini	60
+cetrioli	porri	1
+cetrioli	ravanelli	6
+cetrioli	riso	16
+cetrioli	salsa barbecue	1
+cetrioli	salsa di soia	43
+cetrioli	sciroppo d’acero	17
+cetrioli	sedano	9
+cetrioli	semi	32
+cetrioli	semola	1
+cetrioli	soia fermentata bianca	17
+cetrioli	spinaci	7
+cetrioli	straccetti	3
+cetrioli	sugo	8
+cetrioli	taccole	2
+cetrioli	tahina	8
+cetrioli	tempeh	3
+cetrioli	tofu	23
+cetrioli	tofu affumicato	1
+cetrioli	uvetta	1
+cetrioli	vino bianco	0
+cetrioli	zucca	0
+cetrioli	zucchine	8
+cicoria	fagioli	1
+cicoria	farina	1
+cicoria	farina di ceci	1
+cicoria	fave	3
+cicoria	frutta secca	1
+cicoria	lievito	3
+cicoria	limone	2
+cicoria	margarina vegetale	1
+cicoria	melagrana	1
+cicoria	olio	6
+cicoria	pane	1
+cicoria	pangrattato	1
+cicoria	pasta	4
+cicoria	patate	2
+cicoria	piadina	1
+cicoria	piselli	1
+cicoria	riso	1
+cicoria	salsa di soia	1
+cicoria	spinaci	1
+cicoria	tofu	1
+ciliegie	cocco grattugiato	1
+ciliegie	fragole	2
+ciliegie	frutta secca	1
+ciliegie	insalata	1
+ciliegie	kiwi	1
+ciliegie	limone	1
+ciliegie	mandarini	1
+ciliegie	mela	1
+ciliegie	melone	1
+ciliegie	mirtilli	1
+ciliegie	olio	1
+ciliegie	peperoni	1
+ciliegie	sedano	1
+ciliegie	semi	1
+cime di rapa	fagiolini	1
+cime di rapa	farina	7
+cime di rapa	farina di ceci	2
+cime di rapa	farina di grano saraceno	3
+cime di rapa	farina di mais	1
+cime di rapa	farina di mandorle	1
+cime di rapa	farina di riso	1
+cime di rapa	finocchi	2
+cime di rapa	frutta secca	5
+cime di rapa	funghi	2
+cime di rapa	gnocchi	1
+cime di rapa	lievito	10
+cime di rapa	limone	1
+cime di rapa	margarina vegetale	1
+cime di rapa	olio	22
+cime di rapa	olive	3
+cime di rapa	pane	4
+cime di rapa	pangrattato	1
+cime di rapa	pasta	11
+cime di rapa	patate	5
+cime di rapa	pesto verde	1
+cime di rapa	pomodori secchi	5
+cime di rapa	ricotta vegetale	1
+cime di rapa	riso	1
+cime di rapa	salsa di soia	2
+cime di rapa	semi	2
+cime di rapa	spinaci	1
+cime di rapa	stracchino vegetale	1
+cime di rapa	sugo	2
+cime di rapa	tempeh	1
+cime di rapa	tofu	5
+cime di rapa	topinambur	1
+cime di rapa	uvetta	1
+cime di rapa	vino bianco	1
+cime di rapa	zucca	2
+cioccolato fondente	fagioli	2
+cioccolato fondente	farina	1
+cioccolato fondente	frutta secca	1
+cioccolato fondente	lamponi freschi	1
+cioccolato fondente	olio	3
+cioccolato fondente	pasta fillo	1
+cioccolato fondente	peperoni	1
+cioccolato fondente	ragù	2
+cioccolato fondente	sugo	2
+cocco grattugiato	edamame	1
+cocco grattugiato	fagioli	1
+cocco grattugiato	farina	1
+cocco grattugiato	farina di nocciole	1
+cocco grattugiato	farina di riso	2
+cocco grattugiato	fragole	1
+cocco grattugiato	frutta secca	2
+cocco grattugiato	generico:yogurt vegetale	1
+cocco grattugiato	latte di cocco	1
+cocco grattugiato	limone	2
+cocco grattugiato	melone	1
+cocco grattugiato	mirtilli	2
+cocco grattugiato	olio	6
+cocco grattugiato	pane	2
+cocco grattugiato	pangrattato	1
+cocco grattugiato	panna da montare	1
+cocco grattugiato	pesca	1
+cocco grattugiato	riso	1
+cocco grattugiato	salsa di soia	4
+cocco grattugiato	sciroppo d’acero	2
+cocco grattugiato	semi	3
+cocco grattugiato	tahina	1
+cocco grattugiato	tofu	2
+confettura	funghi	1
+confettura	ketchup	1
+confettura	patate	1
+confettura	polpette	1
+confettura	riso	1
+confettura	salsa di soia	1
+corn flakes	farina	1
+corn flakes	farina di ceci	2
+corn flakes	farina di lenticchie	1
+corn flakes	farina di mandorle	1
+corn flakes	farina di riso	1
+corn flakes	generico:bevanda vegetale	2
+corn flakes	lievito	1
+corn flakes	maionese	1
+corn flakes	olio	3
+corn flakes	salsa barbecue	1
+corn flakes	salsa di soia	2
+corn flakes	sciroppo d’acero	1
+corn flakes	spinaci	1
+corn flakes	sugo	1
+corn flakes	tahina	1
+corn flakes	tofu	2
+cous cous	fagioli	1
+cous cous	fagioli neri	1
+cous cous	fagiolini	3
+cous cous	farina	4
+cous cous	farina di mais	1
+cous cous	feta vegetale	1
+cous cous	frutta secca	11
+cous cous	funghi	1
+cous cous	generico:frutta secca	2
+cous cous	hummus	1
+cous cous	insalata	2
+cous cous	latte di cocco	1
+cous cous	lenticchie	4
+cous cous	lievito	1
+cous cous	limone	9
+cous cous	mais	1
+cous cous	mela	1
+cous cous	melanzane	3
+cous cous	melone	1
+cous cous	olio	34
+cous cous	olive	13
+cous cous	pangrattato	1
+cous cous	pasta	0
+cous cous	patate	1
+cous cous	peperoni	7
+cous cous	pesto verde	2
+cous cous	piselli	2
+cous cous	pomodori secchi	3
+cous cous	pomodorini	16
+cous cous	ravanelli	1
+cous cous	riso	0
+cous cous	salsa di soia	3
+cous cous	sciroppo d’acero	1
+cous cous	sedano	2
+cous cous	semi	4
+cous cous	spinaci	1
+cous cous	sugo	4
+cous cous	tahina	1
+cous cous	tempeh	1
+cous cous	tofu	6
+cous cous	tofu affumicato	1
+cous cous	uvetta	2
+cous cous	zucca	2
+cous cous	zucchine	11
+crauti	farina	1
+crauti	ketchup	1
+crauti	lievito	1
+crauti	pane	1
+crauti	salsa di soia	1
+crauti	sugo	1
+crauti	tofu	1
+crema di anacardi	edamame	1
+crema di anacardi	fagioli	1
+crema di anacardi	generico:bevanda vegetale	1
+crema di anacardi	latte di cocco	1
+crema di anacardi	lenticchie	1
+crema di anacardi	lievito	1
+crema di anacardi	limone	3
+crema di anacardi	olio	6
+crema di anacardi	olive	1
+crema di anacardi	pangrattato	1
+crema di anacardi	pasta	3
+crema di anacardi	patate	2
+crema di anacardi	peperoni	1
+crema di anacardi	piselli	1
+crema di anacardi	pomodorini	2
+crema di anacardi	porri	1
+crema di anacardi	riso	2
+crema di anacardi	salsa di soia	1
+crema di anacardi	sciroppo d’acero	1
+crema di anacardi	semi	2
+crema di anacardi	soia fermentata bianca	1
+crema di anacardi	spinaci	1
+crema di anacardi	tempeh	1
+crema di anacardi	tofu	1
+crema di anacardi	vino bianco	1
+crema di arachidi	edamame	10
+crema di arachidi	fagioli	1
+crema di arachidi	farina	2
+crema di arachidi	farina di ceci	1
+crema di arachidi	feta vegetale	1
+crema di arachidi	frutta secca	20
+crema di arachidi	funghi	4
+crema di arachidi	generico:panna vegetale	1
+crema di arachidi	generico:verdura a foglia	2
+crema di arachidi	germogli	1
+crema di arachidi	insalata	5
+crema di arachidi	latte di cocco	10
+crema di arachidi	lievito	3
+crema di arachidi	limone	5
+crema di arachidi	mango	2
+crema di arachidi	mela	3
+crema di arachidi	olio	46
+crema di arachidi	olive	0
+crema di arachidi	pane	1
+crema di arachidi	pangrattato	0
+crema di arachidi	pasta	19
+crema di arachidi	patate	3
+crema di arachidi	patate dolci	2
+crema di arachidi	peperoni	16
+crema di arachidi	pesca	1
+crema di arachidi	piadina	1
+crema di arachidi	pomodorini	3
+crema di arachidi	ragù	1
+crema di arachidi	riso	9
+crema di arachidi	salsa barbecue	3
+crema di arachidi	salsa di soia	49
+crema di arachidi	sciroppo d’acero	19
+crema di arachidi	semi	13
+crema di arachidi	soia fermentata bianca	2
+crema di arachidi	spinaci	4
+crema di arachidi	straccetti	2
+crema di arachidi	succo di arancia	1
+crema di arachidi	sugo	2
+crema di arachidi	taccole	3
+crema di arachidi	tahina	1
+crema di arachidi	tempeh	6
+crema di arachidi	tofu	19
+crema di arachidi	tofu affumicato	1
+crema di arachidi	uva	1
+crema di arachidi	zucca	2
+crema di arachidi	zucchine	4
+crema di cocco	farina	1
+crema di cocco	insalata	2
+crema di cocco	latte di cocco	1
+crema di cocco	pasta	1
+crema di cocco	salsa di soia	2
+crema di cocco	sciroppo d’acero	2
+crema di cocco	tofu	2
+crema di mandorle	crema di riso da cucina	1
+crema di mandorle	farina	4
+crema di mandorle	farina di avena	1
+crema di mandorle	farina di mandorle	1
+crema di mandorle	frutta secca	6
+crema di mandorle	insalata	2
+crema di mandorle	lievito	6
+crema di mandorle	limone	7
+crema di mandorle	mais	1
+crema di mandorle	margarina vegetale	1
+crema di mandorle	melanzane	1
+crema di mandorle	olio	11
+crema di mandorle	olive	1
+crema di mandorle	pane	2
+crema di mandorle	pasta	7
+crema di mandorle	patate	3
+crema di mandorle	peperoni	3
+crema di mandorle	pera	1
+crema di mandorle	pomodori secchi	3
+crema di mandorle	pomodorini	1
+crema di mandorle	riso	5
+crema di mandorle	salsa di soia	4
+crema di mandorle	sciroppo d’acero	2
+crema di mandorle	semi	2
+crema di mandorle	semola	2
+crema di mandorle	soia fermentata bianca	1
+crema di mandorle	spinaci	2
+crema di mandorle	sugo	2
+crema di mandorle	tahina	1
+crema di mandorle	tempeh	1
+crema di mandorle	tofu	5
+crema di mandorle	vino bianco	2
+crema di mandorle	zucca	1
+crema di mandorle	zucchine	2
+crema di nocciole	fagioli	1
+crema di nocciole	frutta secca	1
+crema di nocciole	insalata	1
+crema di nocciole	lievito	1
+crema di nocciole	olio	1
+crema di nocciole	panna vegetale	1
+crema di nocciole	riso	1
+crema di nocciole	sciroppo di riso	1
+crema di riso da cucina	farina di ceci	4
+crema di riso da cucina	farina di mais	1
+crema di riso da cucina	farina di mandorle	1
+crema di riso da cucina	frutta secca	4
+crema di riso da cucina	funghi	1
+crema di riso da cucina	insalata	1
+crema di riso da cucina	lievito	5
+crema di riso da cucina	limone	1
+crema di riso da cucina	melanzane	1
+crema di riso da cucina	olio	4
+crema di riso da cucina	olive	1
+crema di riso da cucina	pasta	4
+crema di riso da cucina	pasta fillo	1
+crema di riso da cucina	pasta sfoglia	2
+crema di riso da cucina	patate	1
+crema di riso da cucina	peperoni	1
+crema di riso da cucina	piselli	1
+crema di riso da cucina	pomodori secchi	1
+crema di riso da cucina	pomodorini	2
+crema di riso da cucina	riso	2
+crema di riso da cucina	salsa di soia	1
+crema di riso da cucina	sedano	1
+crema di riso da cucina	semi	1
+crema di riso da cucina	soia fermentata bianca	1
+crema di riso da cucina	spinaci	2
+crema di riso da cucina	sugo	1
+crema di riso da cucina	taccole	1
+crema di riso da cucina	tempeh	1
+crema di riso da cucina	tofu	3
+crema di riso da cucina	tofu affumicato	1
+crema di riso da cucina	zucca	2
+crema di riso da cucina	zucchine	1
+datteri	limone	1
+datteri	mela	1
+datteri	olio	1
+datteri	pasta fillo	1
+edamame	fagioli	1
+edamame	fagiolini	3
+edamame	farina	2
+edamame	farina di farro	1
+edamame	farina di riso	1
+edamame	finocchi	1
+edamame	formaggio spalmabile	1
+edamame	frutta secca	10
+edamame	funghi	1
+edamame	generico:verdura a foglia	1
+edamame	insalata	1
+edamame	kimchi	1
+edamame	latte di cocco	1
+edamame	lenticchie	2
+edamame	lievito	4
+edamame	limone	8
+edamame	maionese	6
+edamame	mango	1
+edamame	olio	41
+edamame	olive	1
+edamame	pangrattato	2
+edamame	pasta	14
+edamame	pasta fillo	1
+edamame	pasta sfoglia	1
+edamame	patate	4
+edamame	patate dolci	1
+edamame	peperoni	10
+edamame	pesca	1
+edamame	piselli	4
+edamame	pomodori secchi	1
+edamame	pomodorini	4
+edamame	porri	1
+edamame	ravanelli	2
+edamame	riso	13
+edamame	salsa barbecue	1
+edamame	salsa di soia	30
+edamame	sciroppo d’acero	6
+edamame	sedano	1
+edamame	semi	21
+edamame	soia fermentata bianca	1
+edamame	spinaci	3
+edamame	straccetti	1
+edamame	sugo	1
+edamame	taccole	1
+edamame	tahina	4
+edamame	tempeh	7
+edamame	tofu	8
+edamame	tofu affumicato	1
+edamame	vino bianco	2
+edamame	zucchine	3
+fagioli	fagioli neri	7
+fagioli	fagiolini	2
+fagioli	farina	9
+fagioli	farina di avena	1
+fagioli	farina di ceci	13
+fagioli	farina di grano saraceno	4
+fagioli	farina di mais	2
+fagioli	farina di riso	4
+fagioli	farina di semi di lino	2
+fagioli	farina senza glutine	1
+fagioli	feta vegetale	1
+fagioli	filante vegetale	1
+fagioli	finocchi	3
+fagioli	frutta secca	14
+fagioli	funghi	2
+fagioli	funghi secchi	2
+fagioli	generico:bevanda vegetale	4
+fagioli	generico:frutta secca	1
+fagioli	generico:panna vegetale	2
+fagioli	generico:yogurt vegetale	1
+fagioli	grattugiato vegetale	1
+fagioli	guacamole	1
+fagioli	hummus	1
+fagioli	insalata	18
+fagioli	ketchup	2
+fagioli	latte di cocco	6
+fagioli	lenticchie	0
+fagioli	lievito	25
+fagioli	limone	36
+fagioli	maionese	7
+fagioli	mais	23
+fagioli	margarina vegetale	2
+fagioli	mela	1
+fagioli	melagrana	2
+fagioli	melanzane	4
+fagioli	olio	144
+fagioli	olive	22
+fagioli	pane	18
+fagioli	pangrattato	18
+fagioli	panna vegetale	1
+fagioli	pasta	21
+fagioli	pasta brisée	1
+fagioli	pasta sfoglia	1
+fagioli	patate	16
+fagioli	patate dolci	2
+fagioli	peperoni	26
+fagioli	piadina	5
+fagioli	piselli	3
+fagioli	polenta	2
+fagioli	pomodori secchi	13
+fagioli	pomodorini	42
+fagioli	porri	7
+fagioli	ragù	3
+fagioli	ravanelli	2
+fagioli	riso	15
+fagioli	salsa barbecue	1
+fagioli	salsa di soia	24
+fagioli	sciroppo di riso	1
+fagioli	sciroppo d’acero	4
+fagioli	sedano	13
+fagioli	semi	15
+fagioli	semola	1
+fagioli	soia fermentata bianca	4
+fagioli	spinaci	5
+fagioli	straccetti	3
+fagioli	stracchino vegetale	1
+fagioli	sugo	50
+fagioli	taccole	1
+fagioli	tahina	7
+fagioli	tempeh	0
+fagioli	tofu	15
+fagioli	tofu affumicato	6
+fagioli	topinambur	1
+fagioli	uvetta	1
+fagioli	verdure miste	1
+fagioli	verza	9
+fagioli	vino bianco	8
+fagioli	zucca	8
+fagioli	zucchine	10
+fagioli neri	farina	1
+fagioli neri	frutta secca	2
+fagioli neri	funghi	1
+fagioli neri	generico:bevanda vegetale	1
+fagioli neri	generico:verdura a foglia	1
+fagioli neri	generico:yogurt vegetale	1
+fagioli neri	guacamole	2
+fagioli neri	insalata	9
+fagioli neri	lenticchie	2
+fagioli neri	lievito	4
+fagioli neri	limone	6
+fagioli neri	mais	22
+fagioli neri	mango	1
+fagioli neri	melanzane	1
+fagioli neri	olio	27
+fagioli neri	olive	1
+fagioli neri	pane	1
+fagioli neri	pangrattato	2
+fagioli neri	pasta	1
+fagioli neri	patate	3
+fagioli neri	patate dolci	2
+fagioli neri	peperoni	18
+fagioli neri	piadina	7
+fagioli neri	pomodori secchi	1
+fagioli neri	pomodorini	13
+fagioli neri	riso	9
+fagioli neri	salsa barbecue	2
+fagioli neri	salsa di soia	4
+fagioli neri	semi	2
+fagioli neri	soia fermentata bianca	2
+fagioli neri	spinaci	3
+fagioli neri	sugo	17
+fagioli neri	tahina	1
+fagioli neri	tempeh	1
+fagioli neri	tofu	6
+fagioli neri	zucca	2
+fagioli neri	zucchine	2
+fagiolini	farina	2
+fagiolini	farina di ceci	2
+fagiolini	formaggio spalmabile	1
+fagiolini	frutta secca	9
+fagiolini	funghi	1
+fagiolini	latte di cocco	3
+fagiolini	lievito	4
+fagiolini	limone	5
+fagiolini	mais	2
+fagiolini	mango	1
+fagiolini	mela	1
+fagiolini	melanzane	2
+fagiolini	melone	1
+fagiolini	olio	31
+fagiolini	olive	1
+fagiolini	pangrattato	4
+fagiolini	pasta	5
+fagiolini	pasta brisée	1
+fagiolini	patate	5
+fagiolini	peperoni	7
+fagiolini	pesto verde	1
+fagiolini	piselli	4
+fagiolini	pomodori secchi	4
+fagiolini	pomodorini	6
+fagiolini	riso	4
+fagiolini	salsa di soia	7
+fagiolini	sedano	1
+fagiolini	semi	7
+fagiolini	soia fermentata bianca	1
+fagiolini	spinaci	1
+fagiolini	sugo	1
+fagiolini	tahina	1
+fagiolini	tofu	13
+fagiolini	zucca	2
+fagiolini	zucchine	6
+falafel	hummus	1
+falafel	insalata	1
+falafel	maionese	1
+falafel	olio	1
+falafel	olive	1
+falafel	pane	1
+falafel	pomodorini	1
+farina	farina di castagne	5
+farina	farina di ceci	32
+farina	farina di farro	8
+farina	farina di grano saraceno	10
+farina	farina di mais	15
+farina	farina di mandorle	6
+farina	farina di piselli	1
+farina	farina di riso	5
+farina	fave	1
+farina	feta vegetale	2
+farina	fichi freschi	1
+farina	filante vegetale	5
+farina	finocchi	3
+farina	fiori di zucca	4
+farina	friarielli	1
+farina	frutta secca	43
+farina	frutti di bosco	1
+farina	funghi	27
+farina	funghi secchi	9
+farina	generico:bevanda vegetale	27
+farina	generico:frutta secca	1
+farina	generico:panna vegetale	5
+farina	generico:yogurt vegetale	2
+farina	grattugiato vegetale	13
+farina	insalata	10
+farina	ketchup	2
+farina	latte di cocco	16
+farina	lenticchie	18
+farina	lievito	104
+farina	limone	34
+farina	maionese	7
+farina	mais	3
+farina	mango	1
+farina	margarina vegetale	39
+farina	mela	5
+farina	melanzane	14
+farina	mirtilli	1
+farina	olio	295
+farina	olive	19
+farina	pane	12
+farina	pangrattato	50
+farina	panna vegetale	10
+farina	pasta	40
+farina	pasta brisée	1
+farina	pasta sfoglia	2
+farina	patate	52
+farina	patate dolci	5
+farina	peperoni	10
+farina	pesto verde	2
+farina	piadina	2
+farina	piselli	16
+farina	pomodori secchi	14
+farina	pomodorini	22
+farina	porri	12
+farina	prugne secche	1
+farina	ragù	5
+farina	ricotta vegetale	2
+farina	riso	6
+farina	salsa barbecue	3
+farina	salsa di soia	57
+farina	salsiccia vegetale	1
+farina	sciroppo di riso	2
+farina	sciroppo d’acero	5
+farina	sedano	17
+farina	sedano rapa	1
+farina	semi	35
+farina	semola	26
+farina	soia fermentata bianca	14
+farina	spinaci	28
+farina	straccetti	18
+farina	stracchino vegetale	3
+farina	succo di arancia	3
+farina	sugo	49
+farina	tahina	6
+farina	tempeh	4
+farina	tofu	64
+farina	tofu affumicato	5
+farina	tofu vellutato	6
+farina	topinambur	2
+farina	uva	1
+farina	uvetta	2
+farina	verdure miste	1
+farina	verza	6
+farina	vino bianco	22
+farina	zucca	14
+farina	zucchine	27
+farina di avena	farina di grano saraceno	1
+farina di avena	farina di riso	1
+farina di avena	lenticchie	1
+farina di avena	lievito	2
+farina di avena	limone	1
+farina di avena	mirtilli	1
+farina di avena	olio	3
+farina di avena	patate	1
+farina di avena	proteine vegetali	1
+farina di avena	ragù	1
+farina di avena	salsa di soia	2
+farina di avena	semi	1
+farina di avena	sugo	1
+farina di avena	zucchine	2
+farina di castagne	farina di ceci	1
+farina di castagne	farina di mais	1
+farina di castagne	frutta secca	2
+farina di castagne	funghi	3
+farina di castagne	generico:bevanda vegetale	2
+farina di castagne	grattugiato vegetale	1
+farina di castagne	lievito	2
+farina di castagne	limone	1
+farina di castagne	margarina vegetale	1
+farina di castagne	olio	8
+farina di castagne	olive	1
+farina di castagne	pasta	1
+farina di castagne	patate	1
+farina di castagne	sedano rapa	1
+farina di castagne	semola	2
+farina di castagne	stracchino vegetale	1
+farina di castagne	zucca	3
+farina di ceci	farina di cocco	1
+farina di ceci	farina di farro	1
+farina di ceci	farina di grano saraceno	5
+farina di ceci	farina di lenticchie	2
+farina di ceci	farina di mais	8
+farina di ceci	farina di mandorle	5
+farina di ceci	farina di riso	19
+farina di ceci	farina di semi di lino	3
+farina di ceci	feta vegetale	2
+farina di ceci	finocchi	1
+farina di ceci	frutta secca	15
+farina di ceci	funghi	7
+farina di ceci	funghi secchi	2
+farina di ceci	generico:bevanda vegetale	7
+farina di ceci	generico:panna vegetale	7
+farina di ceci	generico:yogurt vegetale	1
+farina di ceci	grattugiato vegetale	1
+farina di ceci	hummus	1
+farina di ceci	insalata	9
+farina di ceci	kiwi	1
+farina di ceci	latte di cocco	1
+farina di ceci	lenticchie	10
+farina di ceci	lievito	62
+farina di ceci	limone	15
+farina di ceci	lupini	2
+farina di ceci	maionese	4
+farina di ceci	mais	2
+farina di ceci	margarina vegetale	7
+farina di ceci	mela	1
+farina di ceci	melanzane	15
+farina di ceci	olio	165
+farina di ceci	olive	8
+farina di ceci	pane	12
+farina di ceci	pangrattato	37
+farina di ceci	panna vegetale	7
+farina di ceci	pasta	8
+farina di ceci	pasta brisée	1
+farina di ceci	pasta sfoglia	9
+farina di ceci	patate	20
+farina di ceci	patate dolci	3
+farina di ceci	peperoni	7
+farina di ceci	piadina	1
+farina di ceci	piselli	5
+farina di ceci	polenta	1
+farina di ceci	pomodori secchi	8
+farina di ceci	pomodorini	11
+farina di ceci	porri	10
+farina di ceci	ragù	1
+farina di ceci	ricotta vegetale	2
+farina di ceci	riso	3
+farina di ceci	salsa di soia	25
+farina di ceci	sciroppo d’acero	1
+farina di ceci	sedano	3
+farina di ceci	sedano rapa	3
+farina di ceci	semi	15
+farina di ceci	soia fermentata bianca	8
+farina di ceci	spinaci	20
+farina di ceci	straccetti	7
+farina di ceci	sugo	15
+farina di ceci	tahina	6
+farina di ceci	tempeh	2
+farina di ceci	tofu	21
+farina di ceci	tofu affumicato	6
+farina di ceci	tofu vellutato	2
+farina di ceci	topinambur	2
+farina di ceci	uva	1
+farina di ceci	uvetta	1
+farina di ceci	verdure miste	1
+farina di ceci	verza	3
+farina di ceci	vino bianco	6
+farina di ceci	zucca	15
+farina di ceci	zucchine	25
+farina di cocco	pangrattato	1
+farina di farro	farina di grano saraceno	2
+farina di farro	farina di piselli	1
+farina di farro	farina di riso	1
+farina di farro	frutta secca	2
+farina di farro	funghi	3
+farina di farro	generico:bevanda vegetale	1
+farina di farro	insalata	1
+farina di farro	lenticchie	2
+farina di farro	lievito	4
+farina di farro	limone	0
+farina di farro	margarina vegetale	4
+farina di farro	mela	1
+farina di farro	olio	18
+farina di farro	olive	1
+farina di farro	pane	1
+farina di farro	pangrattato	1
+farina di farro	panna vegetale	2
+farina di farro	pasta	1
+farina di farro	patate	5
+farina di farro	peperoni	2
+farina di farro	pesca	1
+farina di farro	ragù	1
+farina di farro	riso	1
+farina di farro	salsa di soia	1
+farina di farro	semi	2
+farina di farro	semola	1
+farina di farro	straccetti	1
+farina di farro	sugo	2
+farina di farro	tofu	2
+farina di farro	tofu affumicato	1
+farina di farro	uvetta	1
+farina di farro	vino bianco	2
+farina di farro	zucca	2
+farina di farro	zucchine	2
+farina di grano saraceno	farina di riso	8
+farina di grano saraceno	farina senza glutine	2
+farina di grano saraceno	filante vegetale	1
+farina di grano saraceno	finocchi	1
+farina di grano saraceno	frutta secca	5
+farina di grano saraceno	generico:bevanda vegetale	1
+farina di grano saraceno	grattugiato vegetale	1
+farina di grano saraceno	hummus	1
+farina di grano saraceno	lenticchie	1
+farina di grano saraceno	lievito	7
+farina di grano saraceno	limone	3
+farina di grano saraceno	mais	1
+farina di grano saraceno	margarina vegetale	4
+farina di grano saraceno	mela	1
+farina di grano saraceno	mirtilli	1
+farina di grano saraceno	olio	21
+farina di grano saraceno	olive	1
+farina di grano saraceno	pasta	1
+farina di grano saraceno	patate	2
+farina di grano saraceno	patate dolci	2
+farina di grano saraceno	peperoni	2
+farina di grano saraceno	pomodori secchi	1
+farina di grano saraceno	pomodorini	1
+farina di grano saraceno	salsa di soia	2
+farina di grano saraceno	sedano	2
+farina di grano saraceno	semi	6
+farina di grano saraceno	semola	2
+farina di grano saraceno	soia fermentata bianca	1
+farina di grano saraceno	spinaci	2
+farina di grano saraceno	sugo	2
+farina di grano saraceno	tofu	1
+farina di grano saraceno	topinambur	1
+farina di grano saraceno	uvetta	1
+farina di grano saraceno	verza	1
+farina di grano saraceno	zucca	2
+farina di grano saraceno	zucchine	1
+farina di lenticchie	farina di mandorle	1
+farina di lenticchie	lievito	2
+farina di lenticchie	olio	3
+farina di lenticchie	patate	1
+farina di lenticchie	piselli	1
+farina di lenticchie	porri	1
+farina di lenticchie	semi	1
+farina di lenticchie	spinaci	1
+farina di lenticchie	verza	1
+farina di mais	farina di mandorle	1
+farina di mais	farina di quinoa	1
+farina di mais	farina di riso	3
+farina di mais	farina senza glutine	1
+farina di mais	fiori di zucca	1
+farina di mais	friarielli	1
+farina di mais	frutta secca	4
+farina di mais	funghi	2
+farina di mais	funghi secchi	2
+farina di mais	generico:bevanda vegetale	2
+farina di mais	insalata	3
+farina di mais	ketchup	1
+farina di mais	lenticchie	5
+farina di mais	lievito	8
+farina di mais	limone	2
+farina di mais	lupini	1
+farina di mais	maionese	1
+farina di mais	mais	1
+farina di mais	margarina vegetale	2
+farina di mais	melanzane	3
+farina di mais	olio	48
+farina di mais	olive	4
+farina di mais	pangrattato	6
+farina di mais	pasta	1
+farina di mais	patate	8
+farina di mais	patate dolci	3
+farina di mais	peperoni	0
+farina di mais	piselli	1
+farina di mais	polenta	2
+farina di mais	pomodori secchi	2
+farina di mais	pomodorini	2
+farina di mais	porri	1
+farina di mais	ricotta vegetale	1
+farina di mais	riso	2
+farina di mais	salsa di soia	6
+farina di mais	sedano	5
+farina di mais	sedano rapa	1
+farina di mais	semi	5
+farina di mais	soia fermentata bianca	1
+farina di mais	spinaci	3
+farina di mais	straccetti	3
+farina di mais	sugo	10
+farina di mais	tahina	1
+farina di mais	tempeh	1
+farina di mais	tofu	6
+farina di mais	tofu affumicato	2
+farina di mais	verdure miste	1
+farina di mais	vino bianco	2
+farina di mais	zucca	3
+farina di mais	zucchine	7
+farina di mandorle	farina di riso	1
+farina di mandorle	farina di semi di lino	2
+farina di mandorle	finocchi	2
+farina di mandorle	frutta secca	6
+farina di mandorle	funghi	1
+farina di mandorle	generico:bevanda vegetale	1
+farina di mandorle	insalata	4
+farina di mandorle	latte di cocco	1
+farina di mandorle	lenticchie	2
+farina di mandorle	lievito	20
+farina di mandorle	limone	3
+farina di mandorle	lupini	1
+farina di mandorle	margarina vegetale	2
+farina di mandorle	melanzane	1
+farina di mandorle	olio	22
+farina di mandorle	olive	4
+farina di mandorle	pane	1
+farina di mandorle	pangrattato	11
+farina di mandorle	panna vegetale	2
+farina di mandorle	pasta	3
+farina di mandorle	pasta sfoglia	1
+farina di mandorle	patate	7
+farina di mandorle	peperoni	1
+farina di mandorle	piselli	2
+farina di mandorle	pomodori secchi	3
+farina di mandorle	pomodorini	3
+farina di mandorle	porri	1
+farina di mandorle	salsa di soia	4
+farina di mandorle	sciroppo d’acero	1
+farina di mandorle	sedano	2
+farina di mandorle	semi	6
+farina di mandorle	semolino	1
+farina di mandorle	spinaci	2
+farina di mandorle	sugo	4
+farina di mandorle	tempeh	1
+farina di mandorle	tofu	4
+farina di mandorle	tofu affumicato	1
+farina di mandorle	topinambur	1
+farina di mandorle	uva	1
+farina di mandorle	verza	1
+farina di mandorle	zucca	3
+farina di mandorle	zucchine	3
+farina di miglio	olio	2
+farina di miglio	pane	1
+farina di miglio	pangrattato	1
+farina di miglio	patate	1
+farina di miglio	pomodorini	1
+farina di miglio	ragù	1
+farina di miglio	semi	1
+farina di miglio	tofu	1
+farina di nocciole	limone	1
+farina di piselli	olio	3
+farina di piselli	patate	2
+farina di piselli	pomodorini	1
+farina di piselli	porri	1
+farina di piselli	semi	1
+farina di quinoa	olio	1
+farina di quinoa	patate	1
+farina di riso	filante vegetale	1
+farina di riso	finocchi	1
+farina di riso	formaggio spalmabile	2
+farina di riso	frutta secca	6
+farina di riso	funghi	6
+farina di riso	funghi secchi	4
+farina di riso	generico:bevanda vegetale	5
+farina di riso	generico:panna vegetale	2
+farina di riso	generico:yogurt vegetale	2
+farina di riso	gnocchi	2
+farina di riso	grattugiato vegetale	1
+farina di riso	hummus	1
+farina di riso	insalata	2
+farina di riso	ketchup	1
+farina di riso	lenticchie	4
+farina di riso	lievito	26
+farina di riso	limone	1
+farina di riso	lupini	1
+farina di riso	maionese	1
+farina di riso	mais	1
+farina di riso	margarina vegetale	6
+farina di riso	mela	1
+farina di riso	melanzane	6
+farina di riso	mirtilli	1
+farina di riso	olio	64
+farina di riso	olive	3
+farina di riso	pane	3
+farina di riso	pangrattato	10
+farina di riso	pasta	4
+farina di riso	pasta sfoglia	2
+farina di riso	patate	10
+farina di riso	patate dolci	1
+farina di riso	peperoni	3
+farina di riso	piselli	2
+farina di riso	polenta	1
+farina di riso	pomodori secchi	3
+farina di riso	pomodorini	1
+farina di riso	porri	3
+farina di riso	ragù	2
+farina di riso	riso	3
+farina di riso	salsa di soia	15
+farina di riso	sciroppo d’acero	1
+farina di riso	sedano	2
+farina di riso	sedano rapa	2
+farina di riso	semi	8
+farina di riso	soia fermentata bianca	2
+farina di riso	spinaci	6
+farina di riso	straccetti	2
+farina di riso	sugo	7
+farina di riso	tempeh	3
+farina di riso	tofu	11
+farina di riso	tofu affumicato	1
+farina di riso	verza	2
+farina di riso	vino bianco	9
+farina di riso	zucca	7
+farina di riso	zucchine	5
+farina di semi di lino	frutta secca	1
+farina di semi di lino	lenticchie	2
+farina di semi di lino	lievito	5
+farina di semi di lino	mela	1
+farina di semi di lino	olio	7
+farina di semi di lino	pangrattato	2
+farina di semi di lino	patate	4
+farina di semi di lino	pomodorini	1
+farina di semi di lino	salsa di soia	3
+farina di semi di lino	sciroppo d’acero	1
+farina di semi di lino	spinaci	1
+farina di semi di lino	sugo	2
+farina di semi di lino	tahina	1
+farina di semi di lino	zucca	1
+farina di semi di lino	zucchine	1
+farina senza glutine	lievito	1
+farina senza glutine	margarina vegetale	1
+farina senza glutine	olio	2
+farina senza glutine	pomodorini	1
+farina senza glutine	sedano	2
+farina senza glutine	spinaci	1
+farina senza glutine	sugo	2
+fave	frutta secca	1
+fave	funghi	1
+fave	limone	3
+fave	mais	1
+fave	olio	11
+fave	pane	2
+fave	pangrattato	3
+fave	pasta	3
+fave	patate	2
+fave	piselli	1
+fave	pomodorini	1
+fave	riso	3
+fave	sedano	1
+fave	semi	1
+fave	spinaci	1
+fave	sugo	1
+fave	vino bianco	3
+fave	zucchine	2
+feta vegetale	frutta secca	2
+feta vegetale	grattugiato vegetale	1
+feta vegetale	insalata	4
+feta vegetale	lievito	2
+feta vegetale	limone	1
+feta vegetale	melanzane	1
+feta vegetale	olio	10
+feta vegetale	olive	3
+feta vegetale	pane	1
+feta vegetale	pasta	1
+feta vegetale	pasta fillo	1
+feta vegetale	pasta sfoglia	1
+feta vegetale	pesca	1
+feta vegetale	pesto verde	1
+feta vegetale	pomodorini	4
+feta vegetale	prugne	1
+feta vegetale	sciroppo d’acero	1
+feta vegetale	spinaci	1
+feta vegetale	tofu	1
+feta vegetale	uva	1
+feta vegetale	zucca	1
+fichi freschi	formaggio spalmabile	1
+fichi freschi	insalata	3
+fichi freschi	lievito	1
+fichi freschi	limone	1
+fichi freschi	mirtilli rossi essiccati	1
+fichi freschi	olio	3
+fichi freschi	pane	1
+fichi freschi	pasta	2
+fichi freschi	peperoni	1
+fichi freschi	pera	1
+fichi freschi	porri	1
+fichi freschi	salsa di soia	2
+fichi freschi	sedano	1
+fichi freschi	spinaci	1
+fichi freschi	straccetti	1
+fichi freschi	tempeh	2
+fichi freschi	tofu	1
+fichi freschi	tofu affumicato	1
+fichi secchi	frutta secca	1
+fichi secchi	olio	1
+fichi secchi	olive	1
+fichi secchi	pane	1
+fichi secchi	patate	1
+fichi secchi	pesca	1
+fichi secchi	uvetta	1
+filante vegetale	formaggio spalmabile	1
+filante vegetale	frutta secca	0
+filante vegetale	funghi	4
+filante vegetale	generico:bevanda vegetale	4
+filante vegetale	gnocchi	2
+filante vegetale	grattugiato vegetale	5
+filante vegetale	insalata	4
+filante vegetale	latte di cocco	1
+filante vegetale	lievito	14
+filante vegetale	limone	4
+filante vegetale	maionese	1
+filante vegetale	mais	1
+filante vegetale	margarina vegetale	5
+filante vegetale	melanzane	5
+filante vegetale	olio	21
+filante vegetale	olive	3
+filante vegetale	pangrattato	6
+filante vegetale	pasta	6
+filante vegetale	pasta sfoglia	2
+filante vegetale	patate	7
+filante vegetale	peperoni	4
+filante vegetale	piadina	1
+filante vegetale	piselli	1
+filante vegetale	pomodori secchi	1
+filante vegetale	pomodorini	9
+filante vegetale	ricotta vegetale	1
+filante vegetale	riso	1
+filante vegetale	salsa di soia	4
+filante vegetale	sciroppo d’acero	3
+filante vegetale	semi	0
+filante vegetale	spinaci	6
+filante vegetale	sugo	14
+filante vegetale	tofu	8
+filante vegetale	verza	1
+filante vegetale	zucca	1
+filante vegetale	zucchine	3
+finocchi	formaggio spalmabile	3
+finocchi	fragole	1
+finocchi	frutta secca	12
+finocchi	generico:yogurt vegetale	1
+finocchi	grattugiato vegetale	1
+finocchi	insalata	3
+finocchi	kiwi	1
+finocchi	lievito	7
+finocchi	limone	8
+finocchi	maionese	1
+finocchi	mela	2
+finocchi	melagrana	2
+finocchi	mirtilli rossi essiccati	1
+finocchi	olio	26
+finocchi	olive	5
+finocchi	pane	2
+finocchi	pangrattato	5
+finocchi	panna vegetale	2
+finocchi	pasta	4
+finocchi	patate	4
+finocchi	pera	1
+finocchi	pomodorini	3
+finocchi	pompelmo	1
+finocchi	porri	2
+finocchi	ravanelli	1
+finocchi	riso	4
+finocchi	salsa di soia	2
+finocchi	semi	1
+finocchi	soia fermentata bianca	1
+finocchi	succo di arancia	2
+finocchi	sugo	2
+finocchi	tempeh	1
+finocchi	tofu	2
+finocchi	uva	1
+finocchi	uvetta	2
+finocchi	verza	1
+finocchi	vino bianco	3
+fiori di zucca	frutta secca	1
+fiori di zucca	funghi	1
+fiori di zucca	funghi secchi	1
+fiori di zucca	generico:bevanda vegetale	1
+fiori di zucca	lievito	2
+fiori di zucca	limone	1
+fiori di zucca	margarina vegetale	1
+fiori di zucca	olio	5
+fiori di zucca	pane	1
+fiori di zucca	panna vegetale	1
+fiori di zucca	pasta	2
+fiori di zucca	patate	1
+fiori di zucca	peperoni	1
+fiori di zucca	piselli	2
+fiori di zucca	pomodori secchi	1
+fiori di zucca	pomodorini	1
+fiori di zucca	porri	2
+fiori di zucca	riso	1
+fiori di zucca	semi	1
+fiori di zucca	tofu	1
+fiori di zucca	tofu affumicato	1
+fiori di zucca	zucchine	2
+formaggio spalmabile	frutta secca	4
+formaggio spalmabile	funghi	4
+formaggio spalmabile	generico:bevanda vegetale	1
+formaggio spalmabile	generico:yogurt vegetale	1
+formaggio spalmabile	grattugiato vegetale	6
+formaggio spalmabile	insalata	2
+formaggio spalmabile	lievito	8
+formaggio spalmabile	limone	2
+formaggio spalmabile	maionese	2
+formaggio spalmabile	melanzane	2
+formaggio spalmabile	mirtilli rossi essiccati	1
+formaggio spalmabile	olio	26
+formaggio spalmabile	olive	7
+formaggio spalmabile	pane	1
+formaggio spalmabile	pangrattato	2
+formaggio spalmabile	pasta	6
+formaggio spalmabile	pasta brisée	2
+formaggio spalmabile	pasta fillo	1
+formaggio spalmabile	pasta sfoglia	5
+formaggio spalmabile	patate	5
+formaggio spalmabile	patate dolci	1
+formaggio spalmabile	peperoni	2
+formaggio spalmabile	pera	1
+formaggio spalmabile	piselli	1
+formaggio spalmabile	pomodori secchi	1
+formaggio spalmabile	pomodorini	2
+formaggio spalmabile	porri	2
+formaggio spalmabile	ragù	1
+formaggio spalmabile	ricotta vegetale	2
+formaggio spalmabile	riso	7
+formaggio spalmabile	salsa di soia	6
+formaggio spalmabile	semi	3
+formaggio spalmabile	spinaci	3
+formaggio spalmabile	sugo	4
+formaggio spalmabile	tofu	3
+formaggio spalmabile	tofu affumicato	1
+formaggio spalmabile	uva	1
+formaggio spalmabile	verza	2
+formaggio spalmabile	vino bianco	7
+formaggio spalmabile	zucca	2
+formaggio spalmabile	zucchine	3
+fragole	frutta secca	6
+fragole	insalata	6
+fragole	kiwi	1
+fragole	lievito	4
+fragole	limone	4
+fragole	mandarini	1
+fragole	mela	1
+fragole	melone	1
+fragole	mirtilli	1
+fragole	olio	8
+fragole	pane	1
+fragole	pasta	1
+fragole	pomodorini	1
+fragole	riso	1
+fragole	sciroppo d’acero	2
+fragole	semi	1
+fragole	soia fermentata bianca	2
+fragole	spinaci	2
+fragole	tofu	1
+fragole	vino bianco	1
+friarielli	funghi	2
+friarielli	olio	4
+friarielli	olive	1
+friarielli	pangrattato	1
+friarielli	pasta	2
+friarielli	patate	1
+friarielli	polenta	1
+friarielli	pomodori secchi	3
+friarielli	salsa di soia	2
+friarielli	semi	1
+friarielli	semola	1
+friarielli	sugo	2
+friarielli	tempeh	1
+friarielli	tofu	1
+friarielli	zucca	1
+friselle	generico:fagioli	1
+friselle	olio	2
+friselle	pomodorini	1
+friselle	tofu vellutato	1
+friselle	zucca	1
+frutta secca	funghi	18
+frutta secca	funghi secchi	4
+frutta secca	generico:bevanda vegetale	2
+frutta secca	generico:panna vegetale	2
+frutta secca	generico:yogurt vegetale	4
+frutta secca	germogli	3
+frutta secca	gnocchi	3
+frutta secca	grattugiato vegetale	1
+frutta secca	insalata	61
+frutta secca	kimchi	1
+frutta secca	kiwi	2
+frutta secca	lamponi freschi	2
+frutta secca	latte di cocco	9
+frutta secca	lenticchie	20
+frutta secca	lievito	64
+frutta secca	limone	94
+frutta secca	lupini	1
+frutta secca	maionese	8
+frutta secca	mais	4
+frutta secca	mango	1
+frutta secca	margarina vegetale	4
+frutta secca	mela	18
+frutta secca	melagrana	7
+frutta secca	melanzane	13
+frutta secca	mirtilli	6
+frutta secca	mirtilli rossi essiccati	7
+frutta secca	olio	310
+frutta secca	olive	37
+frutta secca	pane	22
+frutta secca	pangrattato	21
+frutta secca	panna vegetale	8
+frutta secca	pasta	95
+frutta secca	pasta brisée	1
+frutta secca	pasta fillo	2
+frutta secca	pasta ripiena	1
+frutta secca	pasta sfoglia	12
+frutta secca	patate	24
+frutta secca	patate dolci	3
+frutta secca	peperoni	33
+frutta secca	pera	5
+frutta secca	pesca	2
+frutta secca	pesto rosso	3
+frutta secca	pesto verde	3
+frutta secca	piadina	2
+frutta secca	piselli	7
+frutta secca	pomodori secchi	30
+frutta secca	pomodorini	44
+frutta secca	pompelmo	2
+frutta secca	porri	13
+frutta secca	prugne	1
+frutta secca	ragù	1
+frutta secca	ravanelli	1
+frutta secca	riso	43
+frutta secca	salsa barbecue	1
+frutta secca	salsa di soia	84
+frutta secca	sciroppo di riso	2
+frutta secca	sciroppo d’acero	28
+frutta secca	sedano	20
+frutta secca	sedano rapa	1
+frutta secca	semi	52
+frutta secca	semola	5
+frutta secca	semolino	1
+frutta secca	soia fermentata bianca	18
+frutta secca	spinaci	30
+frutta secca	straccetti	8
+frutta secca	succo di arancia	2
+frutta secca	succo di mela	1
+frutta secca	sugo	26
+frutta secca	taccole	2
+frutta secca	tahina	13
+frutta secca	tempeh	12
+frutta secca	tofu	73
+frutta secca	tofu affumicato	5
+frutta secca	tofu vellutato	1
+frutta secca	topinambur	1
+frutta secca	uva	6
+frutta secca	uvetta	32
+frutta secca	verza	4
+frutta secca	vino bianco	12
+frutta secca	zucca	20
+frutta secca	zucchine	39
+frutti di bosco	grattugiato vegetale	1
+frutti di bosco	lievito	1
+frutti di bosco	limone	3
+frutti di bosco	mela	2
+frutti di bosco	olio	2
+frutti di bosco	pane	1
+frutti di bosco	panna da montare	1
+frutti di bosco	pera	1
+frutti di bosco	pesca	1
+frutti di bosco	soia fermentata bianca	1
+frutti di bosco	succo di mela	1
+frutti di bosco	tahina	1
+frutti di bosco	tofu	1
+frutti di bosco	tofu vellutato	1
+funghi	funghi secchi	8
+funghi	generico:bevanda vegetale	8
+funghi	generico:panna vegetale	2
+funghi	germogli	2
+funghi	gnocchi	3
+funghi	grattugiato vegetale	10
+funghi	guacamole	1
+funghi	insalata	19
+funghi	ketchup	1
+funghi	kimchi	1
+funghi	latte di cocco	9
+funghi	lenticchie	10
+funghi	lievito	38
+funghi	limone	12
+funghi	lupini	2
+funghi	maionese	5
+funghi	mais	2
+funghi	margarina vegetale	14
+funghi	mela	5
+funghi	melagrana	1
+funghi	melanzane	2
+funghi	olio	146
+funghi	olive	10
+funghi	pane	10
+funghi	pangrattato	17
+funghi	panna vegetale	4
+funghi	pasta	44
+funghi	pasta brisée	2
+funghi	pasta fillo	1
+funghi	pasta sfoglia	9
+funghi	patate	23
+funghi	peperoni	15
+funghi	piadina	5
+funghi	piselli	8
+funghi	polpette	1
+funghi	pomodori secchi	8
+funghi	pomodorini	17
+funghi	porri	13
+funghi	ragù	1
+funghi	ravanelli	1
+funghi	riso	19
+funghi	salsa barbecue	4
+funghi	salsa di soia	55
+funghi	salsiccia vegetale	2
+funghi	sciroppo d’acero	5
+funghi	sedano	12
+funghi	sedano rapa	2
+funghi	semi	24
+funghi	semola	4
+funghi	soia fermentata bianca	5
+funghi	spinaci	24
+funghi	straccetti	6
+funghi	succo di arancia	1
+funghi	sugo	30
+funghi	tahina	7
+funghi	tempeh	6
+funghi	tofu	31
+funghi	tofu vellutato	1
+funghi	verza	2
+funghi	vino bianco	16
+funghi	zucca	14
+funghi	zucchine	10
+funghi secchi	generico:bevanda vegetale	2
+funghi secchi	generico:panna vegetale	3
+funghi secchi	generico:yogurt vegetale	1
+funghi secchi	grattugiato vegetale	2
+funghi secchi	insalata	1
+funghi secchi	ketchup	1
+funghi secchi	lenticchie	12
+funghi secchi	lievito	6
+funghi secchi	limone	1
+funghi secchi	margarina vegetale	4
+funghi secchi	mirtilli	1
+funghi secchi	olio	30
+funghi secchi	pane	1
+funghi secchi	pangrattato	2
+funghi secchi	pasta	7
+funghi secchi	pasta sfoglia	3
+funghi secchi	patate	4
+funghi secchi	peperoni	1
+funghi secchi	piselli	2
+funghi secchi	polenta	1
+funghi secchi	pomodori secchi	2
+funghi secchi	pomodorini	0
+funghi secchi	porri	4
+funghi secchi	riso	7
+funghi secchi	salsa di soia	8
+funghi secchi	salsiccia vegetale	1
+funghi secchi	sedano	5
+funghi secchi	semi	1
+funghi secchi	semola	4
+funghi secchi	spinaci	2
+funghi secchi	sugo	11
+funghi secchi	tofu	5
+funghi secchi	verza	3
+funghi secchi	vino bianco	9
+funghi secchi	zucca	2
+generico:bevanda vegetale	generico:yogurt vegetale	2
+generico:bevanda vegetale	grattugiato vegetale	3
+generico:bevanda vegetale	hummus	1
+generico:bevanda vegetale	insalata	1
+generico:bevanda vegetale	ketchup	2
+generico:bevanda vegetale	latte di cocco	4
+generico:bevanda vegetale	lenticchie	6
+generico:bevanda vegetale	lievito	32
+generico:bevanda vegetale	limone	11
+generico:bevanda vegetale	lupini	1
+generico:bevanda vegetale	maionese	3
+generico:bevanda vegetale	mais	3
+generico:bevanda vegetale	margarina vegetale	12
+generico:bevanda vegetale	olio	53
+generico:bevanda vegetale	olive	7
+generico:bevanda vegetale	pane	4
+generico:bevanda vegetale	pangrattato	10
+generico:bevanda vegetale	panna da montare	1
+generico:bevanda vegetale	pasta	15
+generico:bevanda vegetale	pasta sfoglia	4
+generico:bevanda vegetale	patate	15
+generico:bevanda vegetale	patate dolci	2
+generico:bevanda vegetale	peperoni	4
+generico:bevanda vegetale	piadina	1
+generico:bevanda vegetale	piselli	5
+generico:bevanda vegetale	pomodori secchi	3
+generico:bevanda vegetale	pomodorini	12
+generico:bevanda vegetale	porri	3
+generico:bevanda vegetale	riso	5
+generico:bevanda vegetale	salsa barbecue	2
+generico:bevanda vegetale	salsa di soia	15
+generico:bevanda vegetale	sciroppo d’acero	5
+generico:bevanda vegetale	sedano	4
+generico:bevanda vegetale	sedano rapa	1
+generico:bevanda vegetale	semi	15
+generico:bevanda vegetale	semolino	1
+generico:bevanda vegetale	spinaci	5
+generico:bevanda vegetale	sugo	12
+generico:bevanda vegetale	tahina	1
+generico:bevanda vegetale	tempeh	1
+generico:bevanda vegetale	tofu	18
+generico:bevanda vegetale	tofu affumicato	1
+generico:bevanda vegetale	vino bianco	4
+generico:bevanda vegetale	zucca	6
+generico:bevanda vegetale	zucchine	3
+generico:fagioli	olio	1
+generico:fagioli	pomodorini	1
+generico:frutta secca	insalata	2
+generico:frutta secca	lievito	6
+generico:frutta secca	lupini	1
+generico:frutta secca	olio	5
+generico:frutta secca	olive	1
+generico:frutta secca	pane	1
+generico:frutta secca	pasta	3
+generico:frutta secca	patate	1
+generico:frutta secca	peperoni	1
+generico:frutta secca	piselli	1
+generico:frutta secca	pomodorini	3
+generico:frutta secca	porri	1
+generico:frutta secca	riso	1
+generico:frutta secca	zucchine	1
+generico:legumi	lievito	1
+generico:legumi	olio	1
+generico:legumi	pangrattato	1
+generico:panna vegetale	generico:verdura a foglia	1
+generico:panna vegetale	grattugiato vegetale	2
+generico:panna vegetale	insalata	1
+generico:panna vegetale	lievito	13
+generico:panna vegetale	limone	1
+generico:panna vegetale	mais	1
+generico:panna vegetale	margarina vegetale	3
+generico:panna vegetale	mela	1
+generico:panna vegetale	melanzane	1
+generico:panna vegetale	olio	23
+generico:panna vegetale	pangrattato	1
+generico:panna vegetale	pasta	8
+generico:panna vegetale	pasta brisée	1
+generico:panna vegetale	pasta sfoglia	5
+generico:panna vegetale	patate	5
+generico:panna vegetale	peperoni	1
+generico:panna vegetale	pomodori secchi	1
+generico:panna vegetale	pomodorini	1
+generico:panna vegetale	porri	5
+generico:panna vegetale	riso	2
+generico:panna vegetale	salsa di soia	7
+generico:panna vegetale	sciroppo d’acero	1
+generico:panna vegetale	soia fermentata bianca	2
+generico:panna vegetale	spinaci	7
+generico:panna vegetale	straccetti	3
+generico:panna vegetale	sugo	4
+generico:panna vegetale	tempeh	1
+generico:panna vegetale	tofu	4
+generico:panna vegetale	tofu affumicato	1
+generico:panna vegetale	verza	1
+generico:panna vegetale	vino bianco	5
+generico:panna vegetale	zucca	1
+generico:panna vegetale	zucchine	2
+generico:verdura a foglia	lievito	2
+generico:verdura a foglia	limone	4
+generico:verdura a foglia	maionese	1
+generico:verdura a foglia	mango	1
+generico:verdura a foglia	olio	8
+generico:verdura a foglia	olive	2
+generico:verdura a foglia	pane	1
+generico:verdura a foglia	patate	1
+generico:verdura a foglia	peperoni	2
+generico:verdura a foglia	piadina	1
+generico:verdura a foglia	pomodorini	1
+generico:verdura a foglia	salsa di soia	3
+generico:verdura a foglia	sciroppo d’acero	1
+generico:verdura a foglia	semi	1
+generico:verdura a foglia	sugo	1
+generico:verdura a foglia	tofu	4
+generico:verdura a foglia	zucchine	1
+generico:yogurt vegetale	insalata	3
+generico:yogurt vegetale	ketchup	1
+generico:yogurt vegetale	latte di cocco	1
+generico:yogurt vegetale	lenticchie	2
+generico:yogurt vegetale	lievito	2
+generico:yogurt vegetale	limone	8
+generico:yogurt vegetale	maionese	2
+generico:yogurt vegetale	mais	1
+generico:yogurt vegetale	margarina vegetale	3
+generico:yogurt vegetale	mela	1
+generico:yogurt vegetale	melagrana	1
+generico:yogurt vegetale	olio	13
+generico:yogurt vegetale	olive	1
+generico:yogurt vegetale	pane	1
+generico:yogurt vegetale	patate	2
+generico:yogurt vegetale	patate dolci	1
+generico:yogurt vegetale	peperoni	1
+generico:yogurt vegetale	pomodorini	4
+generico:yogurt vegetale	riso	6
+generico:yogurt vegetale	salsa di soia	2
+generico:yogurt vegetale	sciroppo d’acero	2
+generico:yogurt vegetale	semi	2
+generico:yogurt vegetale	sugo	4
+generico:yogurt vegetale	tahina	1
+generico:yogurt vegetale	tofu	9
+generico:yogurt vegetale	verza	1
+generico:yogurt vegetale	vino bianco	1
+generico:yogurt vegetale	zucca	1
+generico:yogurt vegetale	zucchine	1
+germogli	olio	8
+germogli	pasta	7
+germogli	peperoni	4
+germogli	pomodorini	2
+germogli	porri	1
+germogli	riso	2
+germogli	salsa di soia	9
+germogli	sciroppo d’acero	1
+germogli	sedano	1
+germogli	semi	4
+germogli	soia fermentata bianca	1
+germogli	spinaci	1
+germogli	taccole	1
+germogli	tofu	6
+germogli	zucchine	2
+gnocchi	grattugiato vegetale	2
+gnocchi	insalata	2
+gnocchi	lievito	6
+gnocchi	limone	1
+gnocchi	lupini	1
+gnocchi	margarina vegetale	1
+gnocchi	olio	7
+gnocchi	patate	1
+gnocchi	pera	1
+gnocchi	pomodorini	3
+gnocchi	ricotta vegetale	1
+gnocchi	salsa di soia	4
+gnocchi	sedano	1
+gnocchi	semi	1
+gnocchi	spinaci	1
+gnocchi	sugo	3
+gnocchi	tofu	1
+gnocchi	vino bianco	1
+gnocchi	zucca	1
+granola	mela	1
+grattugiato vegetale	insalata	2
+grattugiato vegetale	latte di cocco	1
+grattugiato vegetale	lievito	17
+grattugiato vegetale	limone	5
+grattugiato vegetale	margarina vegetale	9
+grattugiato vegetale	melanzane	4
+grattugiato vegetale	olio	45
+grattugiato vegetale	olive	4
+grattugiato vegetale	pane	2
+grattugiato vegetale	pangrattato	8
+grattugiato vegetale	panna vegetale	2
+grattugiato vegetale	pasta	16
+grattugiato vegetale	pasta brisée	1
+grattugiato vegetale	pasta sfoglia	3
+grattugiato vegetale	patate	11
+grattugiato vegetale	peperoni	2
+grattugiato vegetale	pomodori secchi	3
+grattugiato vegetale	pomodorini	1
+grattugiato vegetale	porri	2
+grattugiato vegetale	ragù	1
+grattugiato vegetale	ricotta vegetale	2
+grattugiato vegetale	riso	3
+grattugiato vegetale	salsa di soia	7
+grattugiato vegetale	salsiccia vegetale	1
+grattugiato vegetale	sciroppo d’acero	1
+grattugiato vegetale	semi	2
+grattugiato vegetale	semola	2
+grattugiato vegetale	soia fermentata bianca	1
+grattugiato vegetale	spinaci	11
+grattugiato vegetale	stracchino vegetale	1
+grattugiato vegetale	succo di arancia	1
+grattugiato vegetale	sugo	14
+grattugiato vegetale	tofu	14
+grattugiato vegetale	tofu affumicato	2
+grattugiato vegetale	verza	1
+grattugiato vegetale	vino bianco	5
+grattugiato vegetale	zucca	2
+grattugiato vegetale	zucchine	1
+guacamole	insalata	1
+guacamole	limone	1
+guacamole	olio	3
+guacamole	peperoni	4
+guacamole	piadina	1
+guacamole	pomodorini	1
+guacamole	riso	2
+guacamole	salsa di soia	1
+guacamole	sugo	1
+guacamole	tofu	1
+hummus	insalata	2
+hummus	lenticchie	1
+hummus	lievito	1
+hummus	limone	1
+hummus	maionese	1
+hummus	mais	1
+hummus	olio	8
+hummus	olive	4
+hummus	pane	2
+hummus	panna vegetale	1
+hummus	pasta	2
+hummus	patate	1
+hummus	patate dolci	1
+hummus	piadina	2
+hummus	pomodorini	6
+hummus	salsa di soia	2
+hummus	semi	2
+hummus	soia fermentata bianca	1
+hummus	spinaci	2
+hummus	sugo	1
+hummus	tofu	1
+hummus	zucca	1
+hummus	zucchine	3
+insalata	ketchup	2
+insalata	kimchi	2
+insalata	kiwi	1
+insalata	latte di cocco	1
+insalata	lenticchie	11
+insalata	lievito	35
+insalata	limone	58
+insalata	maionese	28
+insalata	mais	14
+insalata	mandarini	1
+insalata	mango	2
+insalata	margarina vegetale	1
+insalata	mela	8
+insalata	melagrana	2
+insalata	melanzane	7
+insalata	melone	1
+insalata	mirtilli	2
+insalata	mirtilli rossi essiccati	1
+insalata	olio	158
+insalata	olive	28
+insalata	pane	42
+insalata	pangrattato	13
+insalata	panna vegetale	3
+insalata	pasta	21
+insalata	pasta brisée	1
+insalata	pasta fillo	1
+insalata	pasta ripiena	2
+insalata	pasta sfoglia	3
+insalata	patate	9
+insalata	patate dolci	1
+insalata	peperoni	19
+insalata	pera	1
+insalata	pesca	3
+insalata	pesto rosso	3
+insalata	piadina	17
+insalata	piselli	4
+insalata	pomodori secchi	14
+insalata	pomodorini	65
+insalata	porri	4
+insalata	prugne	2
+insalata	ragù	1
+insalata	ravanelli	4
+insalata	riso	16
+insalata	salsa barbecue	8
+insalata	salsa di soia	46
+insalata	sciroppo d’acero	22
+insalata	sedano	14
+insalata	semi	35
+insalata	semola	2
+insalata	soia fermentata bianca	11
+insalata	spinaci	9
+insalata	straccetti	5
+insalata	sugo	23
+insalata	tahina	18
+insalata	tempeh	12
+insalata	tofu	40
+insalata	tofu affumicato	3
+insalata	tofu vellutato	1
+insalata	uva	1
+insalata	uvetta	10
+insalata	verza	1
+insalata	vino bianco	3
+insalata	zucca	7
+insalata	zucchine	12
+jackfruit	patate	1
+jackfruit	sedano	1
+jackfruit	sugo	1
+ketchup	latte di cocco	1
+ketchup	lenticchie	1
+ketchup	lievito	1
+ketchup	limone	3
+ketchup	maionese	4
+ketchup	margarina vegetale	1
+ketchup	olio	18
+ketchup	pane	5
+ketchup	pangrattato	3
+ketchup	patate	4
+ketchup	peperoni	4
+ketchup	polpette	1
+ketchup	pomodori secchi	1
+ketchup	pomodorini	3
+ketchup	riso	4
+ketchup	salsa barbecue	1
+ketchup	salsa di soia	13
+ketchup	sciroppo d’acero	2
+ketchup	sedano	2
+ketchup	semi	4
+ketchup	spinaci	1
+ketchup	sugo	2
+ketchup	tempeh	2
+ketchup	tofu	11
+ketchup	verza	1
+ketchup	vino bianco	2
+kimchi	maionese	3
+kimchi	olio	7
+kimchi	pasta	2
+kimchi	peperoni	1
+kimchi	piadina	1
+kimchi	riso	2
+kimchi	salsa di soia	6
+kimchi	sciroppo d’acero	4
+kimchi	semi	6
+kimchi	spinaci	1
+kimchi	sugo	1
+kimchi	tempeh	1
+kimchi	tofu	5
+kimchi	zucchine	1
+kiwi	limone	2
+kiwi	mandarini	1
+kiwi	mela	2
+kiwi	olio	1
+kiwi	olive	1
+kiwi	pane	1
+kiwi	soia fermentata bianca	1
+kiwi	uvetta	1
+lamponi freschi	mirtilli	1
+lamponi freschi	olio	2
+lamponi freschi	pasta fillo	1
+lamponi freschi	riso	1
+lamponi freschi	semi	1
+lamponi freschi	soia fermentata bianca	1
+lamponi freschi	succo di mela	1
+lamponi freschi	zucchine	1
+latte di cocco	lenticchie	9
+latte di cocco	lievito	12
+latte di cocco	limone	23
+latte di cocco	mais	6
+latte di cocco	mango	1
+latte di cocco	margarina vegetale	9
+latte di cocco	mela	2
+latte di cocco	melanzane	1
+latte di cocco	olio	70
+latte di cocco	olive	1
+latte di cocco	pane	2
+latte di cocco	pangrattato	3
+latte di cocco	panna da montare	2
+latte di cocco	pasta	17
+latte di cocco	pasta sfoglia	1
+latte di cocco	patate	16
+latte di cocco	peperoni	15
+latte di cocco	pesca	1
+latte di cocco	piadina	1
+latte di cocco	piselli	6
+latte di cocco	polenta	1
+latte di cocco	pomodori secchi	2
+latte di cocco	pomodorini	13
+latte di cocco	porri	2
+latte di cocco	ragù	1
+latte di cocco	riso	30
+latte di cocco	salsa barbecue	1
+latte di cocco	salsa di soia	25
+latte di cocco	sciroppo d’acero	8
+latte di cocco	sedano	2
+latte di cocco	semi	3
+latte di cocco	soia fermentata bianca	1
+latte di cocco	spinaci	14
+latte di cocco	straccetti	1
+latte di cocco	succo di arancia	1
+latte di cocco	sugo	30
+latte di cocco	taccole	1
+latte di cocco	tahina	4
+latte di cocco	tempeh	4
+latte di cocco	tofu	26
+latte di cocco	tofu affumicato	1
+latte di cocco	uvetta	1
+latte di cocco	vino bianco	4
+latte di cocco	zucca	6
+latte di cocco	zucchine	8
+lenticchie	lievito	20
+lenticchie	limone	22
+lenticchie	maionese	4
+lenticchie	mais	2
+lenticchie	mango	1
+lenticchie	margarina vegetale	2
+lenticchie	mela	4
+lenticchie	melagrana	1
+lenticchie	melanzane	5
+lenticchie	olio	118
+lenticchie	olive	9
+lenticchie	pane	10
+lenticchie	pangrattato	22
+lenticchie	panna vegetale	1
+lenticchie	pasta	10
+lenticchie	pasta sfoglia	7
+lenticchie	patate	23
+lenticchie	patate dolci	2
+lenticchie	peperoni	12
+lenticchie	pesto verde	1
+lenticchie	piadina	5
+lenticchie	piselli	3
+lenticchie	polenta	2
+lenticchie	pomodori secchi	7
+lenticchie	pomodorini	21
+lenticchie	porri	8
+lenticchie	ragù	3
+lenticchie	ravanelli	3
+lenticchie	riso	14
+lenticchie	salsa barbecue	1
+lenticchie	salsa di soia	24
+lenticchie	sciroppo d’acero	6
+lenticchie	sedano	32
+lenticchie	semi	15
+lenticchie	semola	4
+lenticchie	soia fermentata bianca	3
+lenticchie	spinaci	9
+lenticchie	straccetti	7
+lenticchie	succo di arancia	1
+lenticchie	sugo	54
+lenticchie	tahina	12
+lenticchie	tempeh	1
+lenticchie	tofu	6
+lenticchie	tofu affumicato	2
+lenticchie	uvetta	2
+lenticchie	verza	4
+lenticchie	vino bianco	11
+lenticchie	zucca	8
+lenticchie	zucchine	7
+lievito	limone	96
+lievito	lupini	6
+lievito	maionese	22
+lievito	mais	9
+lievito	margarina vegetale	46
+lievito	mela	3
+lievito	melagrana	2
+lievito	melanzane	21
+lievito	melone	1
+lievito	mirtilli	2
+lievito	mirtilli rossi essiccati	1
+lievito	olio	357
+lievito	olive	29
+lievito	pane	38
+lievito	pangrattato	65
+lievito	panna vegetale	17
+lievito	pasta	96
+lievito	pasta brisée	4
+lievito	pasta fillo	3
+lievito	pasta sfoglia	18
+lievito	patate	79
+lievito	patate dolci	5
+lievito	peperoni	17
+lievito	pesto verde	3
+lievito	piadina	9
+lievito	piselli	21
+lievito	polenta	3
+lievito	pomodori secchi	20
+lievito	pomodorini	47
+lievito	porri	14
+lievito	prugne	1
+lievito	ragù	8
+lievito	ravanelli	1
+lievito	ricotta vegetale	3
+lievito	riso	34
+lievito	salsa barbecue	3
+lievito	salsa di soia	76
+lievito	salsiccia vegetale	2
+lievito	sciroppo d’acero	11
+lievito	sedano	12
+lievito	sedano rapa	1
+lievito	semi	41
+lievito	semola	5
+lievito	semolino	2
+lievito	soia fermentata bianca	24
+lievito	spinaci	55
+lievito	straccetti	9
+lievito	stracchino vegetale	4
+lievito	succo di mela	1
+lievito	sugo	65
+lievito	tahina	16
+lievito	tempeh	8
+lievito	tofu	107
+lievito	tofu affumicato	9
+lievito	tofu vellutato	9
+lievito	topinambur	1
+lievito	uva	1
+lievito	uvetta	3
+lievito	verdure miste	3
+lievito	verza	9
+lievito	vino bianco	25
+lievito	zucca	23
+lievito	zucchine	37
+limone	maionese	27
+limone	mais	9
+limone	mango	2
+limone	margarina vegetale	15
+limone	mela	30
+limone	melagrana	8
+limone	melanzane	13
+limone	melone	1
+limone	mirtilli	3
+limone	mirtilli rossi essiccati	8
+limone	olio	350
+limone	olive	49
+limone	pane	43
+limone	pangrattato	22
+limone	panna vegetale	12
+limone	pasta	73
+limone	pasta fillo	2
+limone	pasta sfoglia	3
+limone	patate	31
+limone	patate dolci	7
+limone	peperoni	53
+limone	pera	3
+limone	pesca	1
+limone	pesto rosso	1
+limone	pesto verde	1
+limone	piadina	7
+limone	piselli	24
+limone	polenta	1
+limone	pomodori secchi	26
+limone	pomodorini	108
+limone	porri	10
+limone	prugne	2
+limone	ragù	0
+limone	ravanelli	6
+limone	ricotta vegetale	2
+limone	riso	40
+limone	salsa barbecue	1
+limone	salsa di soia	57
+limone	sciroppo d’acero	24
+limone	sedano	16
+limone	sedano rapa	1
+limone	semi	58
+limone	semola	3
+limone	semolino	1
+limone	soia fermentata bianca	28
+limone	spinaci	33
+limone	straccetti	6
+limone	stracchino vegetale	3
+limone	succo di arancia	3
+limone	succo di mela	1
+limone	sugo	34
+limone	taccole	2
+limone	tahina	56
+limone	tempeh	13
+limone	tofu	87
+limone	tofu affumicato	5
+limone	tofu vellutato	6
+limone	topinambur	1
+limone	uva	5
+limone	uvetta	6
+limone	verdure miste	1
+limone	verza	1
+limone	vino bianco	13
+limone	zucca	17
+limone	zucchine	39
+lupini	olio	12
+lupini	pane	2
+lupini	pangrattato	2
+lupini	pasta	6
+lupini	pasta sfoglia	1
+lupini	patate	2
+lupini	piselli	1
+lupini	pomodori secchi	1
+lupini	riso	1
+lupini	salsa di soia	1
+lupini	sedano	1
+lupini	semi	1
+lupini	soia fermentata bianca	1
+lupini	sugo	2
+lupini	topinambur	1
+lupini	vino bianco	1
+lupini	zucchine	1
+maionese	mais	3
+maionese	mango	1
+maionese	margarina vegetale	3
+maionese	mela	1
+maionese	melanzane	2
+maionese	melone	1
+maionese	mirtilli	1
+maionese	mirtilli rossi essiccati	2
+maionese	olio	52
+maionese	olive	7
+maionese	pane	24
+maionese	pangrattato	9
+maionese	pasta	3
+maionese	patate	20
+maionese	peperoni	9
+maionese	piadina	9
+maionese	piselli	6
+maionese	pomodori secchi	2
+maionese	pomodorini	17
+maionese	prugne	1
+maionese	ravanelli	2
+maionese	riso	14
+maionese	salsa barbecue	2
+maionese	salsa di soia	30
+maionese	sciroppo d’acero	9
+maionese	sedano	28
+maionese	sedano rapa	1
+maionese	semi	15
+maionese	soia fermentata bianca	8
+maionese	spinaci	7
+maionese	sugo	4
+maionese	tahina	2
+maionese	tempeh	3
+maionese	tofu	37
+maionese	tofu affumicato	3
+maionese	uva	2
+maionese	uvetta	3
+maionese	verdure miste	1
+maionese	verza	1
+maionese	vino bianco	1
+maionese	zucca	2
+maionese	zucchine	3
+mais	margarina vegetale	5
+mais	melanzane	1
+mais	melone	1
+mais	olio	57
+mais	olive	8
+mais	pane	2
+mais	pangrattato	3
+mais	pasta	6
+mais	patate	7
+mais	patate dolci	2
+mais	peperoni	30
+mais	piadina	11
+mais	piselli	4
+mais	pomodorini	28
+mais	porri	1
+mais	ragù	1
+mais	riso	14
+mais	salsa barbecue	4
+mais	salsa di soia	10
+mais	sciroppo d’acero	6
+mais	sedano	7
+mais	semi	8
+mais	soia fermentata bianca	4
+mais	spinaci	5
+mais	straccetti	1
+mais	sugo	17
+mais	tahina	2
+mais	tempeh	3
+mais	tofu	12
+mais	tofu affumicato	1
+mais	vino bianco	2
+mais	zucca	1
+mais	zucchine	11
+mandarini	olio	2
+mandarini	pasta	1
+mango	mela	1
+mango	olio	11
+mango	pasta	1
+mango	peperoni	3
+mango	piadina	1
+mango	ravanelli	1
+mango	riso	3
+mango	salsa di soia	4
+mango	semi	2
+mango	semola	1
+mango	tofu	4
+mango	tofu affumicato	1
+mango	uvetta	1
+mango	zucchine	1
+margarina vegetale	mela	3
+margarina vegetale	melanzane	2
+margarina vegetale	olio	56
+margarina vegetale	olive	1
+margarina vegetale	pane	3
+margarina vegetale	pangrattato	10
+margarina vegetale	panna vegetale	6
+margarina vegetale	pasta	14
+margarina vegetale	pasta brisée	1
+margarina vegetale	pasta sfoglia	1
+margarina vegetale	patate	27
+margarina vegetale	patate dolci	2
+margarina vegetale	peperoni	2
+margarina vegetale	piselli	8
+margarina vegetale	pomodori secchi	4
+margarina vegetale	pomodorini	8
+margarina vegetale	porri	4
+margarina vegetale	ragù	2
+margarina vegetale	riso	12
+margarina vegetale	salsa barbecue	1
+margarina vegetale	salsa di soia	15
+margarina vegetale	salsiccia vegetale	2
+margarina vegetale	sciroppo d’acero	3
+margarina vegetale	sedano	4
+margarina vegetale	sedano rapa	1
+margarina vegetale	semi	5
+margarina vegetale	semola	6
+margarina vegetale	semolino	3
+margarina vegetale	soia fermentata bianca	3
+margarina vegetale	spinaci	7
+margarina vegetale	straccetti	2
+margarina vegetale	stracchino vegetale	2
+margarina vegetale	succo di arancia	1
+margarina vegetale	sugo	12
+margarina vegetale	tahina	2
+margarina vegetale	tempeh	1
+margarina vegetale	tofu	26
+margarina vegetale	tofu affumicato	1
+margarina vegetale	tofu vellutato	2
+margarina vegetale	verza	4
+margarina vegetale	vino bianco	9
+margarina vegetale	zucca	4
+margarina vegetale	zucchine	1
+mela	melagrana	4
+mela	mirtilli rossi essiccati	2
+mela	olio	36
+mela	olive	2
+mela	pane	3
+mela	pangrattato	1
+mela	pasta	4
+mela	pasta fillo	1
+mela	patate	3
+mela	peperoni	2
+mela	pera	3
+mela	pesca	2
+mela	pomodori secchi	1
+mela	pomodorini	3
+mela	porri	4
+mela	prugne	1
+mela	ravanelli	1
+mela	riso	3
+mela	salsa barbecue	2
+mela	salsa di soia	8
+mela	sciroppo d’acero	3
+mela	sedano	3
+mela	sedano rapa	1
+mela	semi	7
+mela	semola	2
+mela	soia fermentata bianca	2
+mela	spinaci	2
+mela	straccetti	7
+mela	succo di arancia	1
+mela	succo di mela	3
+mela	sugo	3
+mela	tahina	5
+mela	tofu	6
+mela	uva	1
+mela	uvetta	5
+mela	zucca	2
+mela	zucchine	4
+melagrana	mirtilli rossi essiccati	1
+melagrana	olio	12
+melagrana	olive	1
+melagrana	pane	2
+melagrana	pangrattato	1
+melagrana	pasta	1
+melagrana	pasta sfoglia	1
+melagrana	peperoni	1
+melagrana	riso	1
+melagrana	salsa di soia	2
+melagrana	semi	1
+melagrana	spinaci	2
+melagrana	succo di arancia	1
+melagrana	tahina	5
+melagrana	tempeh	1
+melagrana	verza	1
+melagrana	zucca	1
+melanzane	olio	100
+melanzane	olive	19
+melanzane	pane	12
+melanzane	pangrattato	18
+melanzane	panna vegetale	1
+melanzane	pasta	16
+melanzane	pasta brisée	1
+melanzane	pasta sfoglia	4
+melanzane	patate	8
+melanzane	peperoni	18
+melanzane	piselli	1
+melanzane	pomodori secchi	14
+melanzane	pomodorini	33
+melanzane	porri	1
+melanzane	ragù	3
+melanzane	ricotta vegetale	1
+melanzane	riso	7
+melanzane	salsa di soia	12
+melanzane	sciroppo d’acero	1
+melanzane	sedano	5
+melanzane	semi	14
+melanzane	semola	1
+melanzane	semolino	1
+melanzane	soia fermentata bianca	5
+melanzane	spinaci	3
+melanzane	straccetti	1
+melanzane	sugo	31
+melanzane	tahina	9
+melanzane	tempeh	1
+melanzane	tofu	20
+melanzane	tofu vellutato	1
+melanzane	uvetta	1
+melanzane	vino bianco	6
+melanzane	zucca	2
+melanzane	zucchine	23
+melone	mirtilli	1
+melone	olio	5
+melone	olive	3
+melone	pasta	2
+melone	peperoni	1
+melone	pomodorini	3
+melone	salsa di soia	1
+melone	semi	1
+melone	soia fermentata bianca	1
+melone	straccetti	1
+melone	zucchine	2
+mirtilli	olio	7
+mirtilli	riso	3
+mirtilli	sciroppo d’acero	1
+mirtilli	semi	4
+mirtilli	soia fermentata bianca	1
+mirtilli	spinaci	1
+mirtilli	succo di mela	1
+mirtilli	tahina	1
+mirtilli	tofu	1
+mirtilli	uva	1
+mirtilli	vino bianco	1
+mirtilli rossi essiccati	olio	9
+mirtilli rossi essiccati	olive	1
+mirtilli rossi essiccati	pane	1
+mirtilli rossi essiccati	peperoni	2
+mirtilli rossi essiccati	pera	1
+mirtilli rossi essiccati	pomodorini	1
+mirtilli rossi essiccati	salsa di soia	3
+mirtilli rossi essiccati	sciroppo d’acero	2
+mirtilli rossi essiccati	semi	3
+mirtilli rossi essiccati	spinaci	1
+mirtilli rossi essiccati	succo di arancia	1
+mirtilli rossi essiccati	tahina	2
+mirtilli rossi essiccati	tofu	2
+mirtilli rossi essiccati	tofu affumicato	1
+mirtilli rossi essiccati	zucca	1
+olio	olive	180
+olio	pane	125
+olio	pangrattato	198
+olio	panna vegetale	26
+olio	pasta	341
+olio	pasta brisée	15
+olio	pasta fillo	10
+olio	pasta ripiena	2
+olio	pasta sfoglia	35
+olio	patate	267
+olio	patate dolci	23
+olio	peperoni	229
+olio	pera	5
+olio	pesca	6
+olio	pesto rosso	4
+olio	pesto verde	6
+olio	piadina	42
+olio	piselli	95
+olio	polenta	8
+olio	pomodori secchi	103
+olio	pomodorini	331
+olio	pompelmo	2
+olio	porri	73
+olio	prugne secche	2
+olio	ragù	16
+olio	ravanelli	11
+olio	ricotta vegetale	12
+olio	riso	242
+olio	salsa barbecue	27
+olio	salsa di soia	479
+olio	salsiccia vegetale	5
+olio	sciroppo di riso	5
+olio	sciroppo d’acero	110
+olio	sedano	107
+olio	sedano rapa	11
+olio	semi	286
+olio	semola	34
+olio	semolino	2
+olio	soia fermentata bianca	64
+olio	spinaci	140
+olio	straccetti	65
+olio	stracchino vegetale	5
+olio	succo di arancia	16
+olio	succo di mela	0
+olio	succo di pompelmo	1
+olio	sugo	285
+olio	taccole	9
+olio	tahina	79
+olio	tempeh	76
+olio	tofu	459
+olio	tofu affumicato	30
+olio	tofu vellutato	19
+olio	topinambur	7
+olio	uva	6
+olio	uvetta	30
+olio	verdure miste	10
+olio	verza	36
+olio	vino bianco	101
+olio	zucca	91
+olio	zucchine	204
+olive	pane	18
+olive	pangrattato	16
+olive	panna vegetale	2
+olive	pasta	52
+olive	pasta brisée	2
+olive	pasta ripiena	2
+olive	pasta sfoglia	8
+olive	patate	13
+olive	patate dolci	1
+olive	peperoni	44
+olive	pesto rosso	3
+olive	pesto verde	5
+olive	piadina	3
+olive	piselli	7
+olive	polenta	2
+olive	pomodori secchi	37
+olive	pomodorini	79
+olive	porri	4
+olive	prugne secche	1
+olive	ragù	1
+olive	ravanelli	1
+olive	ricotta vegetale	4
+olive	riso	15
+olive	salsa di soia	16
+olive	sciroppo d’acero	2
+olive	sedano	7
+olive	sedano rapa	1
+olive	semi	23
+olive	soia fermentata bianca	4
+olive	spinaci	8
+olive	straccetti	6
+olive	stracchino vegetale	3
+olive	sugo	50
+olive	tahina	9
+olive	tempeh	5
+olive	tofu	34
+olive	tofu affumicato	3
+olive	tofu vellutato	3
+olive	uva	1
+olive	uvetta	10
+olive	verdure miste	1
+olive	verza	4
+olive	vino bianco	11
+olive	zucca	5
+olive	zucchine	21
+pane	pangrattato	13
+pane	panna vegetale	2
+pane	pasta	15
+pane	pasta brisée	1
+pane	pasta sfoglia	2
+pane	patate	10
+pane	patate dolci	1
+pane	peperoni	14
+pane	pesca	3
+pane	pesto verde	1
+pane	piselli	2
+pane	polenta	1
+pane	pomodori secchi	11
+pane	pomodorini	42
+pane	porri	1
+pane	riso	1
+pane	salsa barbecue	2
+pane	salsa di soia	22
+pane	sciroppo d’acero	7
+pane	sedano	16
+pane	semi	10
+pane	soia fermentata bianca	11
+pane	spinaci	11
+pane	straccetti	2
+pane	stracchino vegetale	2
+pane	sugo	25
+pane	tahina	3
+pane	tempeh	4
+pane	tofu	23
+pane	tofu affumicato	4
+pane	uva	1
+pane	uvetta	3
+pane	verza	2
+pane	vino bianco	6
+pane	zucca	10
+pane	zucchine	12
+pangrattato	panna vegetale	4
+pangrattato	pasta	27
+pangrattato	pasta brisée	1
+pangrattato	pasta sfoglia	5
+pangrattato	patate	49
+pangrattato	patate dolci	1
+pangrattato	peperoni	11
+pangrattato	pesto verde	1
+pangrattato	piadina	2
+pangrattato	piselli	15
+pangrattato	pomodori secchi	8
+pangrattato	pomodorini	16
+pangrattato	porri	8
+pangrattato	ragù	8
+pangrattato	riso	13
+pangrattato	salsa barbecue	2
+pangrattato	salsa di soia	35
+pangrattato	salsiccia vegetale	1
+pangrattato	sciroppo d’acero	6
+pangrattato	sedano	15
+pangrattato	sedano rapa	3
+pangrattato	semi	28
+pangrattato	semola	1
+pangrattato	semolino	1
+pangrattato	soia fermentata bianca	5
+pangrattato	spinaci	18
+pangrattato	straccetti	5
+pangrattato	sugo	36
+pangrattato	tahina	11
+pangrattato	tempeh	4
+pangrattato	tofu	60
+pangrattato	tofu affumicato	6
+pangrattato	tofu vellutato	3
+pangrattato	uvetta	4
+pangrattato	verza	7
+pangrattato	vino bianco	7
+pangrattato	zucca	6
+pangrattato	zucchine	23
+panna da montare	pesca	1
+panna da montare	sciroppo d’acero	1
+panna da montare	zucca	1
+panna vegetale	pasta	16
+panna vegetale	pasta brisée	1
+panna vegetale	pasta sfoglia	2
+panna vegetale	patate	7
+panna vegetale	peperoni	2
+panna vegetale	pesca	1
+panna vegetale	piselli	3
+panna vegetale	pomodori secchi	1
+panna vegetale	pomodorini	2
+panna vegetale	porri	5
+panna vegetale	ragù	1
+panna vegetale	riso	5
+panna vegetale	salsa di soia	4
+panna vegetale	sciroppo di riso	1
+panna vegetale	sedano	1
+panna vegetale	semi	0
+panna vegetale	semola	2
+panna vegetale	soia fermentata bianca	6
+panna vegetale	spinaci	4
+panna vegetale	straccetti	1
+panna vegetale	sugo	5
+panna vegetale	tahina	1
+panna vegetale	tempeh	1
+panna vegetale	tofu	9
+panna vegetale	tofu affumicato	1
+panna vegetale	tofu vellutato	1
+panna vegetale	uva	1
+panna vegetale	verdure miste	1
+panna vegetale	vino bianco	6
+panna vegetale	zucca	2
+panna vegetale	zucchine	3
+pasta	pasta sfoglia	1
+pasta	patate	11
+pasta	patate dolci	1
+pasta	peperoni	43
+pasta	pesto rosso	2
+pasta	pesto verde	3
+pasta	piadina	0
+pasta	piselli	24
+pasta	pomodori secchi	38
+pasta	pomodorini	77
+pasta	pompelmo	1
+pasta	porri	21
+pasta	prugne secche	1
+pasta	ragù	5
+pasta	ricotta vegetale	3
+pasta	riso	1
+pasta	salsa barbecue	2
+pasta	salsa di soia	91
+pasta	salsiccia vegetale	1
+pasta	sciroppo di riso	1
+pasta	sciroppo d’acero	19
+pasta	sedano	24
+pasta	semi	39
+pasta	semola	8
+pasta	soia fermentata bianca	11
+pasta	spinaci	35
+pasta	straccetti	13
+pasta	stracchino vegetale	2
+pasta	sugo	79
+pasta	taccole	2
+pasta	tahina	27
+pasta	tempeh	12
+pasta	tofu	61
+pasta	tofu affumicato	8
+pasta	tofu vellutato	4
+pasta	topinambur	1
+pasta	uva	2
+pasta	uvetta	8
+pasta	verdure miste	1
+pasta	verza	2
+pasta	vino bianco	22
+pasta	zucca	27
+pasta	zucchine	48
+pasta brisée	patate	3
+pasta brisée	peperoni	2
+pasta brisée	pomodori secchi	1
+pasta brisée	pomodorini	3
+pasta brisée	salsa di soia	2
+pasta brisée	soia fermentata bianca	1
+pasta brisée	spinaci	3
+pasta brisée	tofu	6
+pasta brisée	topinambur	1
+pasta brisée	vino bianco	3
+pasta brisée	zucchine	2
+pasta fillo	patate	3
+pasta fillo	piselli	1
+pasta fillo	pomodori secchi	2
+pasta fillo	salsa di soia	1
+pasta fillo	sedano	1
+pasta fillo	semi	1
+pasta fillo	spinaci	3
+pasta fillo	tofu	3
+pasta fillo	tofu affumicato	2
+pasta fillo	uvetta	1
+pasta ripiena	peperoni	1
+pasta ripiena	pesto rosso	2
+pasta ripiena	pomodori secchi	2
+pasta ripiena	pomodorini	2
+pasta ripiena	zucchine	1
+pasta sfoglia	patate	12
+pasta sfoglia	peperoni	0
+pasta sfoglia	pesto verde	2
+pasta sfoglia	piselli	3
+pasta sfoglia	pomodori secchi	4
+pasta sfoglia	pomodorini	2
+pasta sfoglia	porri	5
+pasta sfoglia	ricotta vegetale	1
+pasta sfoglia	riso	0
+pasta sfoglia	salsa di soia	3
+pasta sfoglia	sciroppo di riso	2
+pasta sfoglia	sciroppo d’acero	2
+pasta sfoglia	sedano	2
+pasta sfoglia	semi	9
+pasta sfoglia	soia fermentata bianca	1
+pasta sfoglia	spinaci	8
+pasta sfoglia	sugo	4
+pasta sfoglia	tahina	5
+pasta sfoglia	tofu	12
+pasta sfoglia	tofu affumicato	2
+pasta sfoglia	uvetta	1
+pasta sfoglia	verdure miste	1
+pasta sfoglia	verza	1
+pasta sfoglia	vino bianco	2
+pasta sfoglia	zucchine	2
+patate	patate dolci	1
+patate	peperoni	21
+patate	pera	1
+patate	pesto verde	2
+patate	piadina	4
+patate	piselli	31
+patate	polpette	1
+patate	pomodori secchi	11
+patate	pomodorini	35
+patate	porri	23
+patate	ragù	2
+patate	ravanelli	2
+patate	ricotta vegetale	3
+patate	riso	18
+patate	salsa barbecue	4
+patate	salsa di soia	22
+patate	salsiccia vegetale	3
+patate	sciroppo d’acero	8
+patate	sedano	31
+patate	sedano rapa	2
+patate	semi	25
+patate	semola	10
+patate	soia fermentata bianca	11
+patate	spinaci	19
+patate	straccetti	9
+patate	stracchino vegetale	2
+patate	sugo	41
+patate	tahina	3
+patate	tempeh	12
+patate	tofu	26
+patate	tofu affumicato	4
+patate	tofu vellutato	2
+patate	topinambur	3
+patate	uvetta	0
+patate	verdure miste	1
+patate	verza	12
+patate	vino bianco	13
+patate	zucca	11
+patate	zucchine	16
+patate dolci	peperoni	1
+patate dolci	piadina	1
+patate dolci	piselli	2
+patate dolci	pomodorini	1
+patate dolci	riso	3
+patate dolci	salsa di soia	6
+patate dolci	sciroppo di riso	1
+patate dolci	sciroppo d’acero	2
+patate dolci	sedano	1
+patate dolci	semi	4
+patate dolci	soia fermentata bianca	2
+patate dolci	spinaci	6
+patate dolci	sugo	7
+patate dolci	tahina	4
+patate dolci	tofu	3
+patate dolci	vino bianco	2
+patate dolci	zucca	2
+patate dolci	zucchine	2
+peperoni	pesto rosso	1
+peperoni	piadina	6
+peperoni	piselli	16
+peperoni	pomodori secchi	13
+peperoni	pomodorini	75
+peperoni	porri	7
+peperoni	ragù	3
+peperoni	ravanelli	2
+peperoni	riso	60
+peperoni	salsa barbecue	3
+peperoni	salsa di soia	91
+peperoni	salsiccia vegetale	1
+peperoni	sciroppo di riso	1
+peperoni	sciroppo d’acero	27
+peperoni	sedano	20
+peperoni	semi	50
+peperoni	semola	2
+peperoni	soia fermentata bianca	9
+peperoni	spinaci	9
+peperoni	straccetti	5
+peperoni	succo di ananas	1
+peperoni	succo di arancia	2
+peperoni	sugo	45
+peperoni	taccole	6
+peperoni	tahina	14
+peperoni	tempeh	7
+peperoni	tofu	82
+peperoni	tofu affumicato	2
+peperoni	uvetta	0
+peperoni	vino bianco	7
+peperoni	zucca	5
+peperoni	zucchine	50
+pera	pesca	2
+pera	riso	4
+pera	salsa di soia	2
+pera	semi	3
+pera	soia fermentata bianca	1
+pera	spinaci	2
+pera	succo di mela	1
+pera	tahina	1
+pera	tofu	1
+pera	tofu affumicato	1
+pera	uvetta	1
+pera	vino bianco	1
+pesca	pomodorini	2
+pesca	riso	1
+pesca	salsa di soia	3
+pesca	semi	2
+pesca	succo di mela	2
+pesca	tempeh	1
+pesca	tofu	3
+pesca	uvetta	1
+pesca	zucchine	1
+pesto rosso	pomodori secchi	4
+pesto rosso	pomodorini	3
+pesto rosso	zucchine	1
+pesto verde	pomodorini	6
+pesto verde	ragù	1
+pesto verde	riso	1
+pesto verde	spinaci	2
+pesto verde	straccetti	1
+pesto verde	sugo	2
+pesto verde	tahina	1
+pesto verde	tofu	1
+pesto verde	zucchine	2
+piadina	piselli	1
+piadina	pomodori secchi	3
+piadina	pomodorini	19
+piadina	ravanelli	1
+piadina	riso	3
+piadina	salsa barbecue	3
+piadina	salsa di soia	13
+piadina	sciroppo d’acero	5
+piadina	sedano	3
+piadina	semi	5
+piadina	soia fermentata bianca	6
+piadina	spinaci	9
+piadina	straccetti	1
+piadina	sugo	12
+piadina	tempeh	5
+piadina	tofu	17
+piadina	tofu affumicato	1
+piadina	uvetta	1
+piadina	verdure miste	1
+piadina	zucchine	2
+piselli	pomodori secchi	5
+piselli	pomodorini	18
+piselli	porri	9
+piselli	ragù	1
+piselli	riso	23
+piselli	salsa di soia	13
+piselli	sciroppo d’acero	2
+piselli	sedano	10
+piselli	semi	11
+piselli	semola	3
+piselli	soia fermentata bianca	3
+piselli	spinaci	6
+piselli	straccetti	4
+piselli	sugo	18
+piselli	taccole	1
+piselli	tahina	4
+piselli	tofu	14
+piselli	tofu affumicato	1
+piselli	tofu vellutato	3
+piselli	verdure miste	2
+piselli	verza	3
+piselli	vino bianco	7
+piselli	zucca	5
+piselli	zucchine	18
+polenta	pomodorini	2
+polenta	porri	1
+polenta	salsa di soia	2
+polenta	sedano	2
+polenta	straccetti	1
+polenta	sugo	4
+polenta	tofu	3
+polenta	verza	3
+polenta	vino bianco	2
+polenta	zucca	1
+polpette	riso	1
+polpette	salsa di soia	1
+pomodori secchi	pomodorini	25
+pomodori secchi	porri	3
+pomodori secchi	ragù	1
+pomodori secchi	ravanelli	2
+pomodori secchi	ricotta vegetale	3
+pomodori secchi	riso	9
+pomodori secchi	salsa di soia	13
+pomodori secchi	sciroppo d’acero	1
+pomodori secchi	sedano	5
+pomodori secchi	semi	15
+pomodori secchi	semola	1
+pomodori secchi	semolino	1
+pomodori secchi	soia fermentata bianca	4
+pomodori secchi	spinaci	12
+pomodori secchi	straccetti	2
+pomodori secchi	sugo	22
+pomodori secchi	tahina	6
+pomodori secchi	tempeh	3
+pomodori secchi	tofu	23
+pomodori secchi	tofu affumicato	2
+pomodori secchi	tofu vellutato	3
+pomodori secchi	uvetta	1
+pomodori secchi	vino bianco	7
+pomodori secchi	zucca	5
+pomodori secchi	zucchine	16
+pomodorini	porri	7
+pomodorini	prugne secche	1
+pomodorini	ragù	3
+pomodorini	ravanelli	6
+pomodorini	ricotta vegetale	1
+pomodorini	riso	43
+pomodorini	salsa barbecue	5
+pomodorini	salsa di soia	37
+pomodorini	salsiccia vegetale	1
+pomodorini	sciroppo d’acero	17
+pomodorini	sedano	25
+pomodorini	semi	36
+pomodorini	semola	3
+pomodorini	soia fermentata bianca	17
+pomodorini	spinaci	21
+pomodorini	straccetti	4
+pomodorini	stracchino vegetale	1
+pomodorini	succo di mela	1
+pomodorini	sugo	48
+pomodorini	taccole	2
+pomodorini	tahina	16
+pomodorini	tempeh	15
+pomodorini	tofu	58
+pomodorini	tofu affumicato	5
+pomodorini	tofu vellutato	4
+pomodorini	topinambur	1
+pomodorini	uvetta	2
+pomodorini	verza	2
+pomodorini	vino bianco	12
+pomodorini	zucca	6
+pomodorini	zucchine	63
+pompelmo	riso	1
+pompelmo	vino bianco	1
+porri	riso	8
+porri	salsa di soia	14
+porri	sciroppo di riso	1
+porri	sciroppo d’acero	1
+porri	sedano	7
+porri	semi	8
+porri	semola	3
+porri	soia fermentata bianca	4
+porri	spinaci	5
+porri	straccetti	8
+porri	succo di pompelmo	1
+porri	sugo	8
+porri	tahina	1
+porri	tempeh	3
+porri	tofu	3
+porri	tofu affumicato	2
+porri	tofu vellutato	2
+porri	topinambur	1
+porri	uvetta	2
+porri	verdure miste	1
+porri	verza	1
+porri	vino bianco	6
+porri	zucca	6
+porri	zucchine	10
+prugne secche	tofu	1
+ragù	riso	5
+ragù	salsa di soia	11
+ragù	sedano	1
+ragù	semi	1
+ragù	soia fermentata bianca	1
+ragù	spinaci	1
+ragù	straccetti	1
+ragù	sugo	10
+ragù	tofu	1
+ragù	verza	1
+ragù	vino bianco	2
+ragù	zucchine	2
+ravanelli	riso	2
+ravanelli	salsa di soia	3
+ravanelli	sciroppo d’acero	1
+ravanelli	sedano	2
+ravanelli	semi	4
+ravanelli	sugo	1
+ravanelli	tahina	2
+ravanelli	tofu	2
+ricotta vegetale	riso	1
+ricotta vegetale	salsa di soia	1
+ricotta vegetale	salsiccia vegetale	1
+ricotta vegetale	spinaci	1
+ricotta vegetale	sugo	2
+ricotta vegetale	tofu affumicato	1
+ricotta vegetale	vino bianco	1
+ricotta vegetale	zucca	1
+ricotta vegetale	zucchine	2
+riso	salsa barbecue	1
+riso	salsa di soia	117
+riso	salsiccia vegetale	2
+riso	sciroppo d’acero	21
+riso	sedano	6
+riso	semi	60
+riso	semola	0
+riso	soia fermentata bianca	5
+riso	spinaci	22
+riso	straccetti	5
+riso	succo di arancia	6
+riso	succo di mela	1
+riso	sugo	42
+riso	taccole	3
+riso	tahina	15
+riso	tempeh	8
+riso	tofu	96
+riso	tofu affumicato	3
+riso	tofu vellutato	4
+riso	topinambur	1
+riso	uva	1
+riso	uvetta	6
+riso	verdure miste	3
+riso	verza	4
+riso	vino bianco	40
+riso	zucca	15
+riso	zucchine	26
+salsa barbecue	salsa di soia	16
+salsa barbecue	sciroppo d’acero	5
+salsa barbecue	sedano	2
+salsa barbecue	semi	5
+salsa barbecue	soia fermentata bianca	1
+salsa barbecue	spinaci	2
+salsa barbecue	straccetti	1
+salsa barbecue	succo di arancia	1
+salsa barbecue	sugo	4
+salsa barbecue	tahina	1
+salsa barbecue	tempeh	8
+salsa barbecue	tofu	16
+salsa barbecue	zucca	2
+salsa barbecue	zucchine	1
+salsa di soia	sciroppo di riso	1
+salsa di soia	sciroppo d’acero	117
+salsa di soia	sedano	24
+salsa di soia	sedano rapa	1
+salsa di soia	semi	158
+salsa di soia	semola	4
+salsa di soia	soia fermentata bianca	10
+salsa di soia	spinaci	37
+salsa di soia	straccetti	19
+salsa di soia	succo di ananas	1
+salsa di soia	succo di arancia	10
+salsa di soia	sugo	71
+salsa di soia	taccole	7
+salsa di soia	tahina	25
+salsa di soia	tempeh	46
+salsa di soia	tofu	281
+salsa di soia	tofu affumicato	9
+salsa di soia	tofu vellutato	3
+salsa di soia	topinambur	1
+salsa di soia	uva	1
+salsa di soia	uvetta	3
+salsa di soia	verdure miste	1
+salsa di soia	verza	4
+salsa di soia	vino bianco	21
+salsa di soia	zucca	13
+salsa di soia	zucchine	38
+salsiccia vegetale	semola	1
+salsiccia vegetale	stracchino vegetale	1
+salsiccia vegetale	vino bianco	3
+salsiccia vegetale	zucca	1
+sciroppo di riso	semi	1
+sciroppo di riso	soia fermentata bianca	1
+sciroppo d’acero	sedano	4
+sciroppo d’acero	sedano rapa	1
+sciroppo d’acero	semi	47
+sciroppo d’acero	soia fermentata bianca	4
+sciroppo d’acero	spinaci	6
+sciroppo d’acero	straccetti	1
+sciroppo d’acero	succo di arancia	4
+sciroppo d’acero	sugo	15
+sciroppo d’acero	taccole	1
+sciroppo d’acero	tahina	14
+sciroppo d’acero	tempeh	16
+sciroppo d’acero	tofu	69
+sciroppo d’acero	tofu vellutato	1
+sciroppo d’acero	vino bianco	0
+sciroppo d’acero	zucca	4
+sciroppo d’acero	zucchine	6
+sedano	semi	9
+sedano	semola	6
+sedano	soia fermentata bianca	4
+sedano	spinaci	7
+sedano	straccetti	16
+sedano	sugo	53
+sedano	tahina	3
+sedano	tempeh	7
+sedano	tofu	20
+sedano	tofu affumicato	3
+sedano	uva	2
+sedano	uvetta	5
+sedano	verza	6
+sedano	vino bianco	10
+sedano	zucca	4
+sedano	zucchine	7
+sedano rapa	semi	1
+sedano rapa	soia fermentata bianca	1
+sedano rapa	succo di arancia	1
+sedano rapa	sugo	1
+sedano rapa	vino bianco	1
+semi	semola	3
+semi	soia fermentata bianca	6
+semi	spinaci	27
+semi	straccetti	5
+semi	stracchino vegetale	1
+semi	succo di arancia	3
+semi	succo di mela	1
+semi	sugo	21
+semi	taccole	2
+semi	tahina	28
+semi	tempeh	17
+semi	tofu	95
+semi	tofu affumicato	1
+semi	tofu vellutato	6
+semi	topinambur	1
+semi	uvetta	4
+semi	verdure miste	1
+semi	verza	5
+semi	vino bianco	9
+semi	zucca	17
+semi	zucchine	32
+semola	spinaci	4
+semola	straccetti	4
+semola	stracchino vegetale	1
+semola	sugo	7
+semola	tempeh	1
+semola	tofu	2
+semola	tofu affumicato	1
+semola	uvetta	1
+semola	verza	1
+semola	vino bianco	2
+semola	zucca	6
+semola	zucchine	2
+semolino	spinaci	1
+semolino	tahina	1
+semolino	uvetta	1
+semolino	zucchine	1
+soia fermentata bianca	spinaci	6
+soia fermentata bianca	straccetti	5
+soia fermentata bianca	stracchino vegetale	1
+soia fermentata bianca	sugo	9
+soia fermentata bianca	tahina	9
+soia fermentata bianca	tempeh	1
+soia fermentata bianca	tofu	13
+soia fermentata bianca	tofu affumicato	3
+soia fermentata bianca	uvetta	1
+soia fermentata bianca	vino bianco	3
+soia fermentata bianca	zucca	0
+soia fermentata bianca	zucchine	5
+spinaci	straccetti	4
+spinaci	stracchino vegetale	1
+spinaci	succo di arancia	1
+spinaci	sugo	33
+spinaci	taccole	2
+spinaci	tahina	7
+spinaci	tempeh	4
+spinaci	tofu	51
+spinaci	tofu affumicato	5
+spinaci	tofu vellutato	1
+spinaci	topinambur	1
+spinaci	uvetta	4
+spinaci	vino bianco	5
+spinaci	zucca	7
+spinaci	zucchine	12
+straccetti	stracchino vegetale	1
+straccetti	succo di arancia	1
+straccetti	sugo	19
+straccetti	tahina	2
+straccetti	tofu	0
+straccetti	uvetta	1
+straccetti	verza	3
+straccetti	vino bianco	8
+straccetti	zucca	2
+straccetti	zucchine	6
+stracchino vegetale	sugo	1
+stracchino vegetale	vino bianco	1
+stracchino vegetale	zucchine	1
+succo di ananas	sugo	1
+succo di ananas	tofu	1
+succo di arancia	tahina	2
+succo di arancia	tempeh	1
+succo di arancia	tofu	10
+succo di mela	sugo	1
+sugo	tahina	12
+sugo	tempeh	16
+sugo	tofu	77
+sugo	tofu affumicato	6
+sugo	uvetta	4
+sugo	verdure miste	3
+sugo	verza	7
+sugo	vino bianco	21
+sugo	zucca	4
+sugo	zucchine	21
+taccole	tempeh	3
+taccole	tofu	4
+taccole	zucchine	1
+tahina	tempeh	3
+tahina	tofu	15
+tahina	tofu affumicato	2
+tahina	tofu vellutato	2
+tahina	topinambur	1
+tahina	uvetta	2
+tahina	vino bianco	2
+tahina	zucca	3
+tahina	zucchine	9
+tempeh	tofu	1
+tempeh	uvetta	1
+tempeh	verdure miste	1
+tempeh	vino bianco	4
+tempeh	zucca	2
+tempeh	zucchine	4
+tofu	tofu affumicato	1
+tofu	tofu vellutato	1
+tofu	topinambur	1
+tofu	uva	2
+tofu	uvetta	7
+tofu	verdure miste	1
+tofu	verza	3
+tofu	vino bianco	10
+tofu	zucca	10
+tofu	zucchine	39
+tofu affumicato	vino bianco	3
+tofu affumicato	zucca	1
+tofu affumicato	zucchine	6
+tofu vellutato	vino bianco	1
+tofu vellutato	zucca	4
+tofu vellutato	zucchine	2
+topinambur	vino bianco	1
+topinambur	zucca	1
+topinambur	zucchine	1
+uva	vino bianco	1
+uvetta	zucchine	4
+verdure miste	zucca	1
+verza	vino bianco	4
+verza	zucca	1
+vino bianco	zucca	13
+vino bianco	zucchine	9
+zucca	zucchine	2

@@ -54,6 +54,8 @@ Con il tempo del pasto si confronta il lavoro delle mani, non l’orologio (`Com
 
 Le [fonti dei tempi](FONTI_RICETTE.md#tempi-di-cottura) sono le confezioni di alcuni prodotti. Il resto è una stima. I tempi specifici del prodotto hanno precedenza sulla stima per il ruolo, anche nelle composizioni con le scorte. Per esempio, una confezione di tramezzini al tofu e il contorno Gias richiedono insieme 5 minuti. Con una base secca da cuocere, una cotoletta da 5 minuti può far parte di un piatto da 30 minuti.
 
+Le [ricette vere](../README.md#ricette-vere) fanno eccezione: quando il sito dice il tempo totale, il piatto prende il maggiore fra quello e il minimo dei prodotti scelti (`site_minutes`), e con il tempo del pasto si confronta il totale, attese comprese. È una stima prudente: un forno acceso 40 minuti non sta in un pasto da 15. Senza quel dato resta il minimo dei prodotti (`at_least`) e il piatto non va da solo nei pasti di fretta. Oltre 180 minuti nessun menù lo mette da solo, nemmeno con «Ho tempo», perché il motore non sa prepararlo in anticipo: lo si sceglie a mano. Il codice è in [cookbook.ex](../lib/dispensa/cookbook.ex).
+
 ## Regole che non si scambiano con altro
 
 - Regola vegana, voto «Mai» su prodotti e piatti, alimenti evitati nel piano.
@@ -162,18 +164,43 @@ Con Esselunga, KoRo, Lidl e Tigros, 2.450 kcal e casa vuota, in 24 settimane sim
 ## Due verdure, due condimenti, pane e semi
 
 - **Una seconda verdura.** Un piatto può averne due, come pomodorini e cetrioli o funghi e spinaci, se [pairings.json](../priv/pairings.json) dà alla coppia almeno 1. La seconda è mezza porzione (posto `W` in `Dispensa.Menu`) e i suoi minuti contano. Sughi, stufati di verdure e sottaceti restano da soli. In «Oggi» il pulsante è «Un’altra verdura».
-- **Un secondo condimento.** Salsa di soia e semi, tahina e limone, avocado e semi: a pranzo e a cena il condimento può avere un seguito (posto `S`), se la coppia vale almeno 1. Il secondo può essere limone, semi, lievito, olive (in mezza dose), capperi, senape, ketchup o aceto. Gli ultimi quattro non sono mai l’unico condimento di un piatto composto. Il nome del piatto cita solo il primo, i passi entrambi. In «Oggi» il pulsante è «Un altro condimento».
+- **Un secondo condimento.** Salsa di soia e semi, tahina e limone, avocado e semi: a pranzo e a cena il condimento può avere un seguito (posto `S`), se la coppia vale almeno 1. Il secondo può essere limone, semi, lievito, olive (in mezza dose), capperi, senape, ketchup o aceto. Gli ultimi quattro non sono mai l’unico condimento di un piatto composto. La salsa di soia segue soltanto l’avocado, in mezza dose (5 g) per il sale, e solo in piatti con riso, cereali o insalata, come una poke: mai con pasta, pane o piadina. Il nome del piatto cita solo il primo, i passi entrambi. In «Oggi» il pulsante è «Un altro condimento».
 - **Verdure riconosciute.** Fagiolini, champignon, spinaci, carciofi e le altre verdure che il catalogo chiamava solo «ortaggi» ora hanno il loro ruolo, deciso da nome, ingredienti, sale e grassi: fresche, surgelate, già cotte o condite ([Vegetables](../lib/dispensa/vegetables.ex)). Restano generiche le cipolle, che nessuno mangia a piatti, e le confezioni di cui non si capisce lo stato. Succhi, omogeneizzati, piatti pronti a base di pasta o riso, impanati e salse non contano come verdura. Anche i surgelati passano di qui: piselli, spinaci o fagiolini surgelati hanno il loro nome, invece di un generico «verdure miste». Legumi crudi, fritti, pastellati e soffritti surgelati restano fuori.
 - **Polenta pronta.** Quella in panetto è una base come le altre, da 120 a 200 g: si taglia a fette e si dora in padella o in friggitrice ad aria per circa 10 minuti.
 - **Pane e semi a colazione.** Il pane comune entra dove c'erano solo pan bauletto e fette biscottate, tranne quello con olive, pomodoro o cipolla. I semi stanno nello stesso posto della frutta secca, in porridge, yogurt e avena.
 
-Le lacune si vedono così, senza database, rete o modelli:
+### Le lacune si vedono così
+
+Le ricette vere controllano i menù. L’elenco è privato e resta fuori dal repository: ci entrano solo i conteggi di [food_pairs.tsv](../test/fixtures/food_pairs.tsv), cioè quante ricette salate (piatti e insalate) ci sono, quante hanno un alimento e quante ne hanno due insieme, e le proporzioni di [food_ratios.tsv](../test/fixtures/food_ratios.tsv). Nessun titolo, sito o link. «Attese» sono le ricette che avrebbero entrambi per puro caso.
 
 ```bash
-MIX_ENV=test mix run --no-start scripts/coverage.exs [ricette-vere.json]
+MIX_ENV=test mix run --no-start scripts/coverage.exs [ricette.json] [--all] [--update]
 ```
 
-Senza file elenca i tipi di alimento che nessun piatto composto può usare. Con l'elenco delle ricette vere, che resta fuori dal repository, aggiunge le coppie comuni che nessun piatto può contenere e il motivo. Una seconda sezione elenca i giudizi da rileggere: coppie che i punteggi favoriscono e quasi nessuno cucina, e coppie che i punteggi evitano e la gente cucina. `coverage_test.exs` ferma la pubblicazione se un tipo con almeno dieci prodotti non ha un posto né una spiegazione, o se una coppia comune già coperta (`test/fixtures/common_pairs.txt`, solo nomi di alimenti) smette di esserlo.
+Senza database, rete o modelli, in circa un minuto compone settimane di quattro persone di prova in quattro mesi e stampa:
+
+- **assurde**: coppie in almeno due piatti, con almeno 5 ricette attese e viste al massimo un quinto di quelle;
+- **mancanti**: almeno 10 ricette e 1,3 volte il caso, mai proposte anche se un piatto le può contenere;
+- **piatti mai visti**: nessuna coppia di alimenti (olio, limone e semi a parte) sta insieme in una ricetta. Contano gli alimenti con almeno 10 ricette;
+- le coppie comuni che nessun piatto può contenere, i voti di [pairings.json](../priv/pairings.json) che le ricette smentiscono e i ruoli senza posto nei piatti composti.
+
+- **proporzioni lontane dalle ricette**: quanto c’è, non solo che cosa (vedi sotto).
+
+Ogni elenco mostra le prime 8 righe, `--all` tutte. `--seeds` cambia le settimane per persona e mese (4).
+
+**Quando cambia l’elenco delle ricette** si rigenerano i conteggi con `scripts/coverage.exs ricette.json --update`, si lancia il test qui sotto e si guarda il diff. Le schede con `"partial": true` non contano.
+
+`coverage_test.exs` ferma la pubblicazione se un tipo con almeno dieci prodotti non ha un posto né una spiegazione, se una coppia comune non sta in nessun piatto, se un voto contraddice le ricette o se dodici settimane simulate propongono una coppia assurda con almeno 10 ricette attese (sotto, una ricetta in più o in meno è un caso: lo script le elenca lo stesso). Le eccezioni sono in `@known`, nello stesso file, ognuna con il motivo. Davanti a un caso nuovo si corregge `pairings.json` oppure si aggiunge la riga.
+
+### Quanto, non solo che cosa
+
+Delle ricette che dicono le quantità (`amounts`) si tiene, per ogni coppia di alimenti presente in almeno 12, il rapporto fra i grammi al 10%, a metà e al 90%, e lo stesso per un alimento contro tutto il resto del piatto. I grammi sono quelli delle ricette: pasta, riso e cereali a secco, legumi cotti. Un prodotto dell’app venduto in altra forma (legumi secchi, cereali pronti, pasta fresca) si converte con la regola di `Doses.told`.
+
+Una dose è segnalata quando è oltre 1,5 volte sotto il 10% o sopra il 90%. Non si cercano le scelte del proprietario: meno pasta e riso dei siti con più verdura e proteine, e condimenti scarsi quanto si vuole. Fra due condimenti conta solo la quota di ognuno sul piatto. Due verdure stanno insieme come una porzione e mezza, ognuna con la sua dose: si segnala solo un pizzico sotto i 40 g.
+
+La prova ferma la pubblicazione oltre il doppio, in due modi: da tre piatti in su nelle stesse dodici settimane delle coppie assurde, e per le porzioni usuali di ogni coppia che un piatto può contenere (226 coppie). Il secondo serve perché una dose sbagliata spesso fa solo sparire il piatto dai menù, ma resta in quello che si compone con le scorte. Le eccezioni sono in `@odd`: olive e pomodori secchi con la pasta, e il sedano, che nelle ricette è un gambo per il soffritto e nei menù è la verdura.
+
+Il 27 dicembre 2026, con 2.969 ricette salate (2.109 con almeno due quantità), 16 proporzioni su 891 pranzi e cene sono fuori fascia, quasi tutte in un piatto o due. Nessuna è una dose che chi cucina scarterebbe, quindi le dosi non sono cambiate. Il controllo vede solo le coppie con 12 ricette e non giudica la porzione intera, che le ricette non dicono.
 
 Con la seconda verdura, in 26 settimane simulate con Esselunga, Lidl e Tigros, i piatti con due verdure passano da 7 a 126 su 364, gli usi di prodotti freschi sfusi da 13,3 a 16,6 a settimana, la verdura da 589 a 652 g al giorno. Con il secondo condimento 119 piatti su 364 ne hanno due. In media su quattro serie da 26 settimane calorie, proteine e sale restano uguali, la verdura passa da 647 a 636 g al giorno e i prodotti diversi sono circa 32 a settimana. Con le verdure riconosciute e a turno, sulle stesse quattro serie i piatti con due verdure passano in media da 109 a 138 su 364 e la verdura da 636 a 656 g al giorno; i freschi sfusi scendono da 16,8 a 15,8 usi a settimana. I fagiolini avevano voti prudenti con quasi tutto e uscivano meno che nelle ricette vere: rialzati i voti, sulle 104 settimane i loro piatti passano da 11 a 20 (l’1,4% dei pranzi e delle cene; nelle ricette l’1,7%). Restano scoperte 3 coppie comuni su 147: avocado con sugo, ketchup con olio, grattugiato vegetale con lievito.
 
@@ -282,7 +309,9 @@ Frecce ed elenco in **Spesa** mostrano il motivo accanto ai tofu non provati. I 
 
 ## Ricette vere
 
-[Cookbook](../lib/dispensa/cookbook.ex) tiene le ricette dei siti e le ordina per quello che manca in casa. [Shelf](../lib/dispensa/cookbook/shelf.ex) sceglie quali prodotti valgono per un ingrediente: solo quelli semplici, mai uno condito o aromatizzato al posto di quello naturale. [Doses](../lib/dispensa/cookbook/doses.ex) prova le porzioni sensate di ogni prodotto, due prodotti alla volta, e tiene la combinazione più vicina a calorie e proteine del pasto: più energia vuol dire più pasta, più proteine vuol dire più ceci. Dove i prodotti sono poco proteici il piatto resta sotto l’obiettivo, e la scheda lo mostra. [Store](../lib/dispensa/cookbook/store.ex) conserva l’elenco nel database.
+[Cookbook](../lib/dispensa/cookbook.ex) tiene le ricette dei siti e le ordina per quello che manca in casa. [Shelf](../lib/dispensa/cookbook/shelf.ex) sceglie quali prodotti valgono per un ingrediente: solo quelli semplici, mai uno condito o aromatizzato al posto di quello naturale. [Doses](../lib/dispensa/cookbook/doses.ex) decide i grammi. Un record può avere `amounts`, `{forma: grammi}` dell’intera ricetta: cereali e pasta a secco, legumi cotti e sgocciolati, verdura e frutta crude, 1 ml = 1 g; Dispensa li converte se il prodotto scelto è secco o già cotto (lo dice l’energia per 100 g). Con almeno due alimenti principali con una quantità, un solo fattore porta la ricetta all’energia del pasto e ogni alimento principale si può spostare di 0,8–1,26 (verdure 0,9–1,1), gratis fino a un rapporto di 1,25 fra due e mai oltre 1,6; se le proteine restano sotto il 75% anche così, il rapporto non supera 1,25: è inutile deformare la ricetta. La pasta, il riso e le altre basi non superano la porzione più grande dei menù. Condimenti (fascia Tocchi) come da ricetta, fino al massimo dell’app. I massimi per alimento, per due proteine o due basi insieme, il peso del piatto e le scorte riducono il fattore per tutti; un alimento che in casa basterebbe solo per meno di tre quarti dell’energia è da comprare. Il piatto composto ha `proportions` e nei menù cambia solo per intero (×0,8, ×1, ×1,25; olio mai in aumento, piadine e altri pezzi sempre interi).
+
+Senza quantità prova le porzioni sensate di ogni prodotto, due prodotti alla volta, e tiene la combinazione più vicina a calorie e proteine del pasto: più energia vuol dire più pasta, più proteine vuol dire più ceci. Dove i prodotti sono poco proteici il piatto resta sotto l’obiettivo, e la scheda lo mostra. [Store](../lib/dispensa/cookbook/store.ex) conserva l’elenco nel database.
 
 Gli abbinamenti che tornano spesso in quelle ricette e che la tabella non conosceva, come avocado e mais o carote e sedano, sono stati aggiunti a [pairings.json](../priv/pairings.json) dopo una rilettura. L’effetto sui menù è piccolo, perché un piatto a pezzi ha di solito una sola verdura: su 112 pranzi e cene simulati, prima e dopo, calorie e proteine medie non cambiano e i tipi di alimento passano da 53 a 56.
 

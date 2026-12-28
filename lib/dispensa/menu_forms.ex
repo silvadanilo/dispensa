@@ -201,6 +201,9 @@ defmodule Dispensa.MenuForms do
     k = kind(f)
 
     cond do
+      found = named(f, n, t) ->
+        found
+
       n =~
           ~r/\b(?:chewing gum|gomme? da masticare|gomma da masticare|bubble gum|spearmint|brucia grassi|lassativ\w*|integratore)\b/ ->
         []
@@ -474,6 +477,27 @@ defmodule Dispensa.MenuForms do
 
   # Disambiguate names that also describe unrelated products. Keep this
   # after the fallback so ambiguous cards cannot sneak back through a tag.
+  # Foods that only the recipes of the cookbook ask for, and a few plain ones
+  # that the rules below would miss or take for another.
+  defp named(f, n, t) do
+    cond do
+      n =~ ~r/\bda montare\b/ ->
+        [recipe_only: "panna da montare"]
+
+      f["unit"] == "g" and n =~ ~r/\brice paper\b|carta di riso/ ->
+        [recipe_only: "carta di riso"]
+
+      n =~ ~r/\bmaple syrup\b/ and not (n =~ ~r/agave|flavou?r/) ->
+        [syrup: "sciroppo"]
+
+      n =~ ~r/^(?:yosoi bianco cremoso|bifidus bianco|soia bianco dolce)$/ and t =~ ~r/soia/ ->
+        [yogurt: "soia fermentata bianca"]
+
+      true ->
+        nil
+    end
+  end
+
   defp check_format([], _, _, _), do: []
 
   defp check_format([{role, _} | _] = roles, n, t, e) do

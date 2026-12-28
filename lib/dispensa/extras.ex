@@ -21,8 +21,13 @@ defmodule Dispensa.Extras do
 
   @doc "Add estimates to a day. With a slot, the first one replaces the planned meal."
   def add(body, %Date{} = date, entries, slot \\ nil) do
+    meal_id = Product.uid()
+
     {entries, body} =
-      Enum.map_reduce(entries, body, fn entry, body -> entry |> entry(slot) |> take(body) end)
+      Enum.map_reduce(entries, body, fn row, body ->
+        entry = entry(row, slot, meal_id)
+        if row["take_stock"] == false, do: {entry, body}, else: take(entry, body, row["debit"])
+      end)
 
     body
     |> Map.put_new("extras", %{})
@@ -31,21 +36,22 @@ defmodule Dispensa.Extras do
   end
 
   # What was at home is remembered in the entry, to give it back.
-  defp take(%{"food" => id, "qty" => qty} = entry, body) when is_binary(id) and is_number(qty) do
-    used = Product.round_qty(min(body["stock"][id] || 0, qty))
+  defp take(%{"food" => id, "qty" => qty} = entry, body, debit)
+       when is_binary(id) and is_number(qty) do
+    used = Product.round_qty(min(body["stock"][id] || 0, debit || qty))
 
     if used > 0,
       do: {Map.put(entry, "used", used), update_in(body, ["stock", id], &left(&1, used))},
       else: {entry, body}
   end
 
-  defp take(entry, body), do: {entry, body}
+  defp take(entry, body, _), do: {entry, body}
   defp left(stock, used), do: Product.round_qty(stock - used)
 
-  defp entry(entry, slot) do
+  defp entry(entry, slot, meal_id) do
     entry
-    |> Map.take(~w(name amount source low high food qty) ++ @macros)
-    |> Map.merge(%{"id" => Product.uid(), "slot" => slot})
+    |> Map.take(~w(name amount source low high food qty portion product_id take_stock) ++ @macros)
+    |> Map.merge(%{"id" => Product.uid(), "meal_id" => meal_id, "slot" => slot})
   end
 
   defp close(body, _, nil), do: body

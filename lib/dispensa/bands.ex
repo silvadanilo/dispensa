@@ -43,7 +43,7 @@ defmodule Dispensa.Bands do
          ready_sauce rich_sauce sauce tomato_paste mayo savory_spread cooking_cream
          dried_mushrooms salsa soffritto seeds savory_seeds nuts cashews pistachios peanut
          nut_spread powder sweet_spread jam compote cocoa maple dates dried_fruit crunchy_fruit
-          fruit_powder avocado grated)a,
+          fruit_powder avocado grated recipe_only)a,
     "U" =>
       ~w(dry_soup soak_soup ready_soup soup soup_mix gazpacho ready_meal sandwich steamed_dumplings marinara)a,
     "C" =>

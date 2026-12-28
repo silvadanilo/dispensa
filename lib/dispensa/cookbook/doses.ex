@@ -2,17 +2,56 @@ defmodule Dispensa.Cookbook.Doses do
   @moduledoc """
   How much of each product goes in one serving of a real recipe.
 
-  The sites write amounts for four people or for a tray, and nobody kept them. The
-  app decides: every product has a few servings that make sense, those of
-  `Dispensa.Plates` for a plate and those of a breakfast for a bowl, and the
-  combination closest to the goal of the meal wins. Proteins and bases move the
-  most. Vegetables share the plate, seasonings stay small, the milk of a porridge
-  follows its oats.
+  When the list keeps the amounts of a recipe, the dish follows its proportions:
+  one factor brings the whole recipe to the energy of the meal, and each main food
+  may then move a little toward the macros, never so far that two of them change
+  their ratio by more than 1.6. Seasonings follow the recipe within the usual
+  limits. A serving too big, or more than what is at home, shrinks every food alike.
+
+  Without amounts the app decides: every product has a few servings that make
+  sense, those of `Dispensa.Plates` for a plate and those of a breakfast for a
+  bowl, and the combination closest to the goal of the meal wins. Proteins and
+  bases move the most. Vegetables share the plate, seasonings stay small, the milk
+  of a porridge follows its oats. Foods whose amount the recipe does not say, such
+  as «q.b.», are chosen in this way too.
 
   A product without a serving, such as flour, says that this is a dough or a tray:
   then there are no doses at all.
   """
   alias Dispensa.{Bands, Plates, Portions}
+
+  # The list tells dry grains and drained legumes. A role does not say whether a
+  # product is sold dry or cooked: its energy does.
+  @legumes ~w(legume pulse split_lentils dry_lentils dry_split_pulses dry_beans)a
+  @grains ~w(rice warm_rice curry_rice slow_grain dry_grain grain farro warm_grain buckwheat
+             quinoa_mix couscous)a
+  # How far a main food may move from the recipe: two of them differ by 1.575 at most.
+  @moves [0.8, 0.85, 0.9, 0.95, 1.0, 1.06, 1.12, 1.19, 1.26]
+  @small_moves [0.9, 0.95, 1.0, 1.05, 1.1]
+  @free 1.25
+  @furthest 1.6
+  # Foods of which the app only knows a spoonful or a small side: a recipe made of
+  # them can take a whole serving.
+  @fuller %{
+    fruit: 200,
+    fresh_fruit: 200,
+    banana: 150,
+    stew_fruit: 150,
+    puree: 150,
+    orange_juice: 200,
+    fruit_juice: 200,
+    drink: 300,
+    yogurt: 250,
+    silken: 250,
+    oats: 80,
+    small_pasta: 100,
+    sauce: 200,
+    ready_sauce: 180,
+    cooking_cream: 100
+  }
+  @leafy ~w(salad leaves)a
+  # The most that goes on a plate or in a bowl, in grams.
+  @heaviest %{plate: 900, bowl: 700}
 
   # What a plate holds besides the pieces of `Dispensa.Plates`.
   @beside %{
@@ -112,16 +151,26 @@ defmodule Dispensa.Cookbook.Doses do
 
   @doc """
   The grams of each product, `{:ok, %{id => grams}}`, or `:none` when the products do not
-  make a serving. `pieces` are `%{food, info, have, open}`, with what is at home or 0. `goal`
+  make a serving. `pieces` are `%{food, info, have, told}`, with what is at home or 0 and
+  the grams of the recipe, as `told/3` gives them, or nil. `goal`
   holds `:kcal` and `:protein` of the meal. Options: `:style`, `:scale`, the energy of the
   day over the one the servings are written for, `:chia` when the seeds thicken the dish.
   """
   def choose(pieces, goal, opts) do
     style = opts[:style] || :plate
-    pieces = Enum.map(pieces, &Map.put(&1, :sizes, sizes(&1, pieces, style, opts)))
+
+    pieces =
+      Enum.map(pieces, fn piece ->
+        usual = sizes(piece, pieces, style, opts)
+        Map.merge(piece, %{usual: usual, sizes: at_hand(usual, piece)})
+      end)
 
     if complete?(pieces, style) do
-      items = pieces |> settle(goal, opts) |> grams(opts)
+      items =
+        if follows?(pieces, opts),
+          do: proportioned(pieces, goal, opts),
+          else: pieces |> settle(goal, opts) |> grams(opts)
+
       if enough?(items, pieces, style), do: {:ok, items}, else: :none
     else
       :none
@@ -145,12 +194,9 @@ defmodule Dispensa.Cookbook.Doses do
   # ---------------------------------------------------------------- sizes
 
   defp sizes(piece, pieces, style, opts) do
-    found =
-      if style == :bowl,
-        do: bowl(piece, pieces, opts),
-        else: plate(piece, pieces, opts[:scale] || 1.0, opts)
-
-    at_hand(found, piece)
+    if style == :bowl,
+      do: bowl(piece, pieces, opts),
+      else: plate(piece, pieces, opts[:scale] || 1.0, opts)
   end
 
   # What is there comes first: the serving grows only when it is bought anyway.
@@ -334,8 +380,8 @@ defmodule Dispensa.Cookbook.Doses do
     |> with_milk(Enum.map(settled, &elem(&1, 0)), opts)
   end
 
-  # Oats and chia drink what is poured on them.
-  defp with_milk(items, pieces, opts) do
+  # Oats and chia drink what is poured on them, unless the recipe says how much.
+  defp with_milk(items, pieces, opts, told \\ []) do
     if opts[:style] == :bowl and Enum.any?(pieces, &(&1.info.role in @drinks)) do
       of = fn role ->
         Enum.sum(for p <- pieces, p.info.role == role, do: items[p.food["id"]] || 0)
@@ -344,9 +390,9 @@ defmodule Dispensa.Cookbook.Doses do
       cold? = of.(:yogurt) > 0 or opts[:cold] == true
       dry = of.(:oats) * if(cold?, do: 2.2, else: 3.8)
       dry = dry + if(is_map_key(opts, :chia), do: of.(:seeds) * 6, else: 0)
-      drinks = for p <- pieces, p.info.role in @drinks, do: p
+      drinks = for p <- pieces, p.info.role in @drinks, p.food["id"] not in told, do: p
 
-      if dry > 0,
+      if dry > 0 and drinks != [],
         do:
           Enum.reduce(drinks, items, fn p, items ->
             each = tidy(min(max(dry, 80), 320) / length(drinks), 10)
@@ -356,6 +402,294 @@ defmodule Dispensa.Cookbook.Doses do
         else: items
     else
       items
+    end
+  end
+
+  # ----------------------------------------------------------- proportions
+
+  @doc "The amount of a recipe in the unit of the product chosen for it, or nil."
+  def told(nil, _, _), do: nil
+  def told(grams, food, %{role: role}), do: grams * converted(role, food["kcal"])
+
+  defp converted(role, kcal) when role in @legumes and kcal > 250, do: 1 / 2.3
+  defp converted(role, kcal) when role in @grains and kcal < 230, do: 2.5
+  defp converted(:grill_polenta, kcal) when kcal < 150, do: 3.5
+  defp converted(:fresh_pasta, _), do: 1.25
+  defp converted(_, _), do: 1
+
+  @doc "Whether the dish keeps the proportions of its recipe: two main foods have an amount."
+  def follows?(pieces, opts),
+    do: count(pieces, &(scaled?(&1) and not seasoning?(&1, opts))) >= 2
+
+  # What is eaten by the piece is never cut to a proportion.
+  defp scaled?(%{food: food, info: info} = piece),
+    do: is_number(piece[:told]) and info.role not in @units and not Portions.fixed_serving?(food)
+
+  # Chia is the pudding, not its seasoning.
+  defp seasoning?(%{info: info}, opts),
+    do: info.band == "T" and not (info.role == :seeds and is_map_key(opts, :chia))
+
+  # Every food starts as in the recipe. The main ones then move, two at a time,
+  # and the others take one of their usual servings, until nothing gets better.
+  defp proportioned(pieces, goal, opts) do
+    {scaled, others} = Enum.split_with(pieces, &scaled?/1)
+    mains = Enum.reject(scaled, &seasoning?(&1, opts))
+
+    plan = %{
+      pieces: pieces,
+      scaled: scaled,
+      mains: mains,
+      furthest: @furthest,
+      others: others,
+      goal: goal,
+      opts: opts,
+      most: Map.new(scaled, &{&1.food["id"], most(&1, opts)}),
+      usual: usual_factor(mains, others)
+    }
+
+    start = %{
+      moves: Map.new(mains, &{&1.food["id"], 1.0}),
+      picks: Map.new(others, &{&1.food["id"], middle(&1.sizes)})
+    }
+
+    best = descend(plan, start)
+    {_, protein} = plan |> serve(best) |> then(&measure(plan, &1.items))
+
+    # Macros out of reach are no reason to go further than what nobody notices.
+    best =
+      if protein < 0.75 * goal.protein,
+        do: descend(%{plan | furthest: @free}, start),
+        else: best
+
+    rounded(plan, serve(plan, best))
+  end
+
+  defp descend(plan, start) do
+    variables =
+      for(p <- plan.mains, do: {:moves, p.food["id"], moves(p)}) ++
+        for(p <- plan.others, match?([_, _ | _], p.sizes), do: {:picks, p.food["id"], p.sizes})
+
+    pairs = pairs(variables)
+
+    {chosen, _} =
+      Enum.reduce_while(1..@rounds, {start, judge(plan, start)}, fn _, {before, _} = best ->
+        {now, _} = found = Enum.reduce(pairs, best, &nudge(&1, &2, plan))
+        if now == before, do: {:halt, found}, else: {:cont, found}
+      end)
+
+    chosen
+  end
+
+  defp moves(%{info: %{band: "V"}}), do: @small_moves
+  defp moves(_), do: @moves
+
+  defp nudge({{kind, id, values} = a, {other_kind, other, others} = b}, best, plan) do
+    {now, _} = best
+
+    for x <- values, y <- if(a == b, do: [nil], else: others), reduce: best do
+      {_, least} = best ->
+        try = put_in(now[kind][id], x)
+        try = if y, do: put_in(try[other_kind][other], y), else: try
+        value = judge(plan, try)
+        if value < least - 1.0e-9, do: {try, value}, else: best
+    end
+  end
+
+  defp judge(plan, state) do
+    case spread(Map.values(state.moves)) do
+      spread when spread > plan.furthest + 1.0e-6 ->
+        1.0e12
+
+      spread ->
+        served = serve(plan, state)
+        {kcal, protein} = measure(plan, served.items)
+        short = protein / max(plan.goal.protein, 1) - 1
+        tolerance = if short < 0, do: 0.15, else: 0.35
+
+        square((kcal / max(plan.goal.kcal, 1) - 1) / 0.1) + square(short / tolerance) +
+          square(max(spread - @free, 0) / 0.1) +
+          Enum.sum(for {_, move} <- state.moves, do: 2 * square(move - 1)) +
+          Enum.sum(for p <- plan.others, do: liking(p, state.picks[p.food["id"]], served.factor))
+    end
+  end
+
+  defp spread([]), do: 1.0
+  defp spread(values), do: Enum.max(values) / Enum.min(values)
+
+  # A burger follows the recipe by its number, the rest keeps its usual serving.
+  defp liking(%{told: told}, q, factor) when is_number(told),
+    do: 4 * square(q / max(told * factor, 1) - 1)
+
+  defp liking(piece, q, _), do: habit(piece, q)
+
+  # The factor that brings the recipe to the meal, held back by the biggest
+  # servings, by the weight of the plate and by what is at home.
+  defp serve(plan, state) do
+    weights =
+      Map.new(plan.scaled, fn p ->
+        {p.food["id"], p.told * Map.get(state.moves, p.food["id"], 1.0)}
+      end)
+
+    goal = plan.goal.kcal
+    limit = limit(plan, weights, state.picks)
+    wanted = plan |> factor_for(weights, state.picks, goal) |> min(limit)
+    enough = plan |> factor_for(weights, state.picks, 0.75 * goal) |> min(0.8 * wanted)
+
+    # A little less than needed at home makes a smaller dish. Much less is to buy.
+    held =
+      for p <- plan.mains,
+          p.have > 0,
+          factor = p.have / weights[p.food["id"]],
+          factor >= enough,
+          do: factor
+
+    factor = whole_factor(plan, weights, enough, limit) || Enum.min([wanted | held])
+    %{factor: factor, items: items(plan, weights, state.picks, factor), weights: weights}
+  end
+
+  # A pack to use whole sets the size of the dish, when that stays a sensible one.
+  defp whole_factor(plan, weights, enough, limit) do
+    Enum.find_value(plan.mains, fn %{food: food} ->
+      with true <- food["id"] in (plan.opts[:whole] || []),
+           pack when is_number(pack) <- Portions.whole_pack(food),
+           factor = pack / weights[food["id"]],
+           true <- factor >= enough and factor <= limit,
+           do: factor,
+           else: (_ -> nil)
+    end)
+  end
+
+  defp limit(plan, weights, picks) do
+    each = for p <- plan.mains, do: plan.most[p.food["id"]] / weights[p.food["id"]]
+    heavy = Enum.sum(for p <- plan.mains, do: weights[p.food["id"]])
+    room = @heaviest[plan.opts[:style] || :plate] - Enum.sum(Map.values(picks))
+    total = max(room, 200) / heavy
+    Enum.min([total, plan.usual] ++ together(plan, weights) ++ each)
+  end
+
+  # Three kinds of legumes are not three servings of protein, nor two bases two plates.
+  defp together(plan, weights) do
+    for {band, [_, _ | _] = pieces} when band in ["P", "B"] <-
+          Enum.group_by(plan.mains, & &1.info.band) do
+      1.3 / Enum.sum(for p <- pieces, do: weights[p.food["id"]] / plan.most[p.food["id"]])
+    end
+  end
+
+  # When only the vegetables have an amount and the pasta does not, they stay near
+  # their usual serving: they do not grow to make up for it.
+  defp usual_factor(mains, others) do
+    filling? = &(&1.info.band in ["P", "B"])
+
+    if Enum.any?(others, &(is_nil(&1[:told]) and filling?.(&1))) and
+         not Enum.any?(mains, filling?),
+       do: 1.3 * Enum.max(for p <- mains, do: middle(p.usual) / p.told),
+       else: 1.0e9
+  end
+
+  defp most(%{food: food, info: info, usual: usual}, opts) do
+    seasoning = info.band == "T"
+
+    listed =
+      cond do
+        opts[:style] == :bowl -> nil
+        seasoning -> Plates.most(info.role)
+        true -> Plates.most(info.role) || List.last(@beside[info.role] || [])
+      end
+
+    top = Enum.max([listed || 0, Map.get(@fuller, info.role, 0) | usual])
+
+    top =
+      cond do
+        # The app never pours more oil than this.
+        info.role == :oil -> Enum.max(usual)
+        info.band == "V" and info.role not in @fruits -> greens(info.role, top)
+        # A plate of pasta is already at its biggest in the menus.
+        info.band == "B" and opts[:style] != :bowl -> top
+        true -> top * 1.25
+      end
+
+    min(top, Plates.salt_cap(food) || top)
+  end
+
+  defp greens(role, top) when role in @leafy, do: top * 1.5
+  defp greens(_, top), do: max(top * 1.5, 350)
+
+  # Energy grows with the factor, except for the seasonings that hit their limit.
+  defp factor_for(plan, weights, picks, kcal) do
+    Enum.reduce(1..5, 1.0, fn _, factor ->
+      items = items(plan, weights, picks, factor)
+
+      {free, held} =
+        Enum.reduce(plan.scaled, {0, 0}, fn p, {free, held} ->
+          id = p.food["id"]
+          energy = p.food["kcal"] * items[id] / 100
+
+          if items[id] < weights[id] * factor - 1.0e-6,
+            do: {free, held + energy},
+            else: {free + energy / factor, held}
+        end)
+
+      {total, _} = measure(plan, items)
+      fixed = total - free * factor - held
+      if free > 0, do: max((kcal - fixed - held) / free, 0.01), else: factor
+    end)
+  end
+
+  defp items(plan, weights, picks, factor) do
+    items =
+      Enum.reduce(plan.scaled, picks, fn p, items ->
+        id = p.food["id"]
+        q = weights[id] * factor
+
+        q =
+          if seasoning?(p, plan.opts),
+            do: q |> min(plan.most[id]) |> spare(p.have),
+            else: q
+
+        Map.put(items, id, q)
+      end)
+
+    with_milk(items, plan.pieces, plan.opts, for(p <- plan.scaled, do: p.food["id"]))
+  end
+
+  # The last of a jar, when it is nearly enough.
+  defp spare(q, have) when have > 0 and have < q and have >= 0.6 * q, do: have
+  defp spare(q, _), do: q
+
+  defp measure(plan, items),
+    do: totals(items, Map.new(plan.pieces, &{&1.food["id"], &1.food}))
+
+  # Weighed as a cook does: 5 grams, 10 for vegetables, 1 for little things.
+  defp rounded(plan, %{factor: factor, items: items, weights: weights}) do
+    cooked = Enum.reduce(plan.scaled, items, &Map.put(&2, &1.food["id"], cookable(&1, &2)))
+    ratios = for p <- plan.mains, do: cooked[p.food["id"]] / (p.told * factor)
+
+    exact =
+      if spread(ratios) > @furthest,
+        do: Map.new(items, fn {id, q} -> {id, max(round(q), 1)} end),
+        else: cooked
+
+    drinks = for p <- plan.scaled, do: p.food["id"]
+
+    plan.scaled
+    |> Enum.reduce(exact, fn p, all ->
+      id = p.food["id"]
+      # Never more than is there, when the dish was made to fit it.
+      if p.have > 0 and weights[id] * factor <= p.have + 1.0e-6,
+        do: Map.update!(all, id, &min(&1, max(floor(p.have), 1))),
+        else: all
+    end)
+    |> with_milk(plan.pieces, plan.opts, drinks)
+  end
+
+  defp cookable(%{info: info} = piece, items) do
+    q = items[piece.food["id"]]
+
+    cond do
+      ends?(piece, q) -> floor(piece.have)
+      q < 20 -> max(round(q), 1)
+      info.band == "V" and info.role not in @fruits and q >= 50 -> tidy(q, 10)
+      true -> tidy(q, 5)
     end
   end
 
@@ -370,6 +704,8 @@ defmodule Dispensa.Cookbook.Doses do
   defp square(x), do: x * x
 
   @doc "What a product counts for among the pieces, as `choose/3` reads it."
-  def piece(food, have),
-    do: %{food: food, info: Bands.info(food), have: have}
+  def piece(food, have, amount \\ nil) do
+    info = Bands.info(food)
+    %{food: food, info: info, have: have, told: told(amount, food, info)}
+  end
 end

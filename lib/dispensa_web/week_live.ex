@@ -11,7 +11,7 @@ defmodule DispensaWeb.WeekLive do
   import DispensaWeb.Parts
   import DispensaWeb.MealParts
   alias Dispensa.{Kitchen, Times}
-  alias DispensaWeb.{Board, TodayLive}
+  alias DispensaWeb.{Board, TodayLive, WeeklyParts}
 
   @slots ~w(breakfast lunch snack dinner)
   # How far the menus can be prepared: beyond that the plan has changed anyway.
@@ -99,8 +99,14 @@ defmodule DispensaWeb.WeekLive do
   # ----------------------------------------------------------------- events
 
   @impl true
+  def start_over(socket), do: assign(socket, sheet: nil, moving: nil)
+
+  @impl true
   def handle_event(event, params, socket),
     do: {:noreply, act(event, params, socket, socket.assigns)}
+
+  defp act("weekly", _, s, _), do: WeeklyParts.open(s)
+  defp act("weekly-" <> _ = event, params, s, a), do: WeeklyParts.act(event, params, s, a)
 
   defp act("fold", %{"date" => iso}, s, a) do
     open = if iso in a.open, do: MapSet.delete(a.open, iso), else: MapSet.put(a.open, iso)
@@ -260,7 +266,13 @@ defmodule DispensaWeb.WeekLive do
     ~H"""
     <.plate pieces={@meal.pieces} size={46} rim={false} />
     <span class="text">
-      <small>{@meal.title}<.icon :if={@meal.pin} name="pin" size={13} /></small>
+      <small>
+        {@meal.title}<span :if={@meal.weekly && @meal.state == :planned}> · Ogni settimana</span><.icon
+          :if={@meal.pin}
+          name="pin"
+          size={13}
+        />
+      </small>
       <b class={@meal.state in [:out, :skip, :empty] && "quiet"}>
         {if @waiting and @meal.state == :empty, do: "In arrivo…", else: meal_text(@meal)}
       </b>

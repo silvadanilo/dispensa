@@ -1,7 +1,8 @@
 defmodule Dispensa.CookbookTest do
   use ExUnit.Case, async: true
 
-  alias Dispensa.{Bands, Cookbook, Discover, Dishes, Invention, Kitchen, Kitchens, Trials}
+  alias Dispensa.{Bands, Cookbook, Discover, Dishes, Invention, Kitchen, Kitchens, Planner}
+  alias Dispensa.{Times, Trials}
   alias Dispensa.Cookbook.Shelf
 
   @today ~D[2026-12-26]
@@ -57,9 +58,8 @@ defmodule Dispensa.CookbookTest do
     assert search(c.body, c.foods, :main, "cioccolato") == []
   end
 
-  test "a recipe without a safe link, and a sweet sauce, are left out" do
+  test "a recipe without a safe link is left out" do
     assert Cookbook.get("senza-link") == nil
-    assert Cookbook.get("salsa") == nil
     assert Enum.all?(Cookbook.all(), &String.starts_with?(&1.url, "https://"))
   end
 
@@ -126,12 +126,28 @@ defmodule Dispensa.CookbookTest do
       food = c.foods[id]
       info = Bands.info(food)
       assert info.eligible and Shelf.plain?(food, info)
-      assert info.family in Shelf.families(form)
+      assert Enum.any?([info.family, Dispensa.Corpus.form(food)], &(&1 in Shelf.families(form)))
       assert Dispensa.Planner.suggestible_food?(id, food)
     end
 
     names = for id <- shelf[{"tofu", nil}], do: String.downcase(c.foods[id]["name"])
     refute Enum.any?(names, &(&1 =~ ~r/affumicat|basilico|olive/))
+  end
+
+  test "what only a recipe uses fills its ingredient and no menu", c do
+    needs = [{"panna da montare", nil}, {"alga nori", nil}, {"pasta", "lasagne"}, {"zucca", nil}]
+    shelf = Shelf.index(c.foods, needs)
+
+    assert "off-8000005037706" in shelf[{"panna da montare", nil}]
+    assert "off-3560071498597" in shelf[{"alga nori", nil}]
+
+    lasagne = Enum.map(shelf[{"pasta", "lasagne"}], &Bands.info(c.foods[&1]).role)
+    assert :lasagne in lasagne
+    assert Enum.any?(shelf[{"zucca", nil}], &(Bands.info(c.foods[&1]).role == :squash))
+
+    for recipe <- Dispensa.Kitchen.catalog("recipes"), {id, _} <- elem(recipe, 1)["items"] do
+      assert Bands.info(c.foods[id]).role != :recipe_only
+    end
   end
 
   test "a product that the kitchen changed leaves the ingredient it was for", c do
@@ -159,6 +175,235 @@ defmodule Dispensa.CookbookTest do
     }
 
     assert [%{forms: ["riso", "funghi"], more: 2}] = Cookbook.build([record])
+  end
+
+  # --------------------------------------------------------------- browse
+
+  defp browse(c, more \\ %{}) do
+    opts = %{
+      view: :all,
+      query: "",
+      course: nil,
+      italian: false,
+      date: @today,
+      shown: %{0 => 20, 1 => 20, 2 => 20, 3 => 20, :all => 20}
+    }
+
+    c.body
+    |> Cookbook.kitchen(c.foods, c.body["stock"])
+    |> Cookbook.browse(:main, Map.merge(opts, more))
+  end
+
+  defp shown(page), do: for(s <- page.sections, row <- s.rows, do: row.recipe.id)
+
+  test "«Tutte» has every recipe in one list, «casa» only the near ones", c do
+    assert [%{key: :all, total: total, rows: rows}] = browse(c).sections
+    assert total == Enum.count(Cookbook.all(), &(&1.group == :main))
+    assert length(rows) == total
+    assert "couscous-verdure" in shown(browse(c))
+    assert "salsa" in shown(browse(c))
+
+    near = browse(c, %{view: :home})
+    assert Enum.map(near.sections, & &1.key) == [0, 1, 2]
+    refute "couscous-verdure" in shown(near)
+    refute "salsa" in shown(near)
+
+    assert [%{total: ^total, rows: [_, _]}] = browse(c, %{shown: %{all: 2}}).sections
+  end
+
+  test "the order of «Tutte» is Italian first, the same all day and another the next", c do
+    order = shown(browse(c))
+    assert List.last(order) == "tofu-broccoli"
+    assert order == shown(browse(put_in(c.body, ["stock"], %{}) |> then(&%{c | body: &1})))
+    days = for n <- 1..5, do: shown(browse(c, %{date: Date.add(@today, n)}))
+    assert Enum.any?(days, &(&1 != order))
+    assert Enum.all?(days, &(List.last(&1) == "tofu-broccoli"))
+  end
+
+  test "courses are counted and filtered, with or without only the Italian ones", c do
+    page = browse(c)
+    assert page.courses["primo"] >= 4
+    assert page.courses["salsa"] == 1
+    assert page.italian == length(shown(page)) - 1
+
+    page = browse(c, %{course: "secondo", italian: true})
+    assert shown(page) == [] and page.italian == 0
+    assert page.courses["primo"] >= 4 and page.courses["secondo"] == nil
+    assert shown(browse(c, %{course: "secondo"})) == ["tofu-broccoli"]
+    assert shown(browse(c, %{course: "contorno", view: :home})) == ["carote-forno"]
+  end
+
+  test "a recipe read in part, and a sauce, are never among the ones to cook", c do
+    refute "parziale" in ids(search(c.body, c.foods))
+    refute "parziale" in shown(browse(c, %{view: :home}))
+    assert "parziale" in shown(browse(c))
+
+    assert "parziale" == c.body |> search(c.foods, :main, "ceci") |> ids() |> List.last()
+    last = List.last(browse(c, %{view: :home, query: "ceci"}).sections)
+    assert %{key: 3, other: true} = last
+    assert List.last(last.rows).recipe.id == "parziale"
+
+    for id <- ~w(parziale salsa) do
+      recipe = Cookbook.get(id)
+      assert {:no_doses, _} = Cookbook.dish(recipe, kitchen(c.body, c.foods), @place)
+    end
+  end
+
+  test "without a course in the record, the title and the foods tell it" do
+    for {title, kind, forms, course} <- [
+          {"Risotto allo zafferano", "piatto", ["funghi"], "primo"},
+          {"Lasagne al forno", "piatto", ["sugo"], "primo"},
+          {"Cena veloce", "piatto", ["gnocchi", "pomodorini"], "primo"},
+          {"Tofu croccante", "piatto", ["tofu", "riso"], "secondo"},
+          {"Cena in padella", "piatto", ["lenticchie", "carote"], "secondo"},
+          {"Polpette di riso", "piatto", ["riso"], "secondo"},
+          {"Verdure al forno", "piatto", ["carote", "patate", "olio"], "contorno"},
+          {"Zuppa di pane", "zuppa", ["pane"], "zuppa"},
+          {"Vellutata di zucca", "piatto", ["zucca"], "zuppa"},
+          {"Insalata di riso", "insalata", ["riso"], "insalata"},
+          {"Burger di ceci", "piatto", ["ceci"], "panino"},
+          {"La mia piadina", "piatto", ["hummus"], "panino"},
+          {"Bruschette al pomodoro", "piatto", ["pane", "pomodorini"], "antipasto"},
+          {"Focaccia alle olive", "piatto", ["farina", "olive"], "pane"},
+          {"Salsa verde", "salsa", ["olio"], "salsa"},
+          {"Curry di ceci", "salsa", ["ceci", "carote", "spinaci"], "secondo"}
+        ] do
+      record = %{
+        "id" => "x",
+        "title" => title,
+        "url" => "https://ricette.example/x",
+        "site" => "ricette.example",
+        "kind" => kind,
+        "taste" => "savoury",
+        "forms" => forms
+      }
+
+      assert [%{course: ^course}] = Cookbook.build([record]), title
+      assert [%{course: "dolce"}] = Cookbook.build([Map.put(record, "course", "dolce")])
+    end
+  end
+
+  # -------------------------------------------------------- Italian titles
+
+  defp italian(title, more) do
+    record =
+      Map.merge(
+        %{
+          "id" => "x",
+          "title" => title,
+          "url" => "https://ricette.example/x",
+          "site" => "ricette.example",
+          "language" => "it",
+          "kind" => "piatto",
+          "taste" => "savoury",
+          "forms" => ["olio"]
+        },
+        more
+      )
+
+    [recipe] = Cookbook.build([record])
+    {recipe.group, recipe.course}
+  end
+
+  defp expect(group, course, titles, more \\ %{}) do
+    for title <- titles, do: assert(italian(title, more) == {group, course}, title)
+  end
+
+  test "«dolce» said of an ingredient makes no dish sweet, and a salted dough is savoury" do
+    expect(:main, "secondo", ["Torta salata di stagione", "Torta di verdure della nonna"], %{
+      "kind" => "dolce",
+      "taste" => "sweet",
+      "course" => "dolce"
+    })
+
+    expect(:main, "antipasto", ["Cornetti salati", "Muffin salati ai semi", "Biscotti salati"])
+    expect(:main, "secondo", ["Crostata con peperoni dolci"], %{"forms" => ["peperoni"]})
+    expect(:main, "contorno", ["Patate dolci al forno"], %{"forms" => ["patate dolci"]})
+    expect(:main, "primo", ["Gnocchi alla paprika dolce"])
+    expect(:sweet, "dolce", ["Torta di patate dolci", "Plumcake di carote"])
+  end
+
+  test "sweets are sweets whatever the site or the foods say" do
+    titles = [
+      "Panettone ai canditi",
+      "Crema pasticcera leggera",
+      "Bomboloni ripieni",
+      "Ciambella soffice",
+      "Panna cotta alla pesca",
+      "Macedonia estiva",
+      "Frittelle di Carnevale",
+      "Marmellata di fichi",
+      "Tortine di mele",
+      "Praline croccanti",
+      "Pasta frolla leggera",
+      "Gelato al pistacchio",
+      "French toast dolce",
+      "Ravioli dolci al forno",
+      "Crema spalmabile al cioccolato"
+    ]
+
+    expect(:sweet, "dolce", titles, %{"course" => "primo"})
+    expect(:breakfast, "colazione", ["Tortine da colazione", "Porridge alle pere"])
+    expect(:sweet, "dolce", ["Delizia di stagione"], %{"taste" => "sweet", "forms" => ["mela"]})
+
+    expect(:main, "insalata", ["Insalata con mele"], %{"forms" => ["mela", "insalata"]})
+    expect(:main, "primo", ["Risotto alle fragole"], %{"taste" => "sweet"})
+    expect(:main, "salsa", ["Salsa agrodolce di prugne"], %{"taste" => "sweet"})
+    expect(:main, "antipasto", ["Panna cotta salata"])
+  end
+
+  test "drinks are neither a main dish nor a sweet" do
+    expect(:breakfast, "bevanda", [
+      "Latte di mandorle fatto in casa",
+      "Sciroppo alla menta",
+      "Cocktail analcolico",
+      "Frappè alla banana",
+      "Frullato verde",
+      "Bevanda calda allo zenzero"
+    ])
+  end
+
+  test "pasta of every shape is a first course, whatever goes on top" do
+    for shape <- ~w(Tagliolini Linguine Fettuccine Pappardelle Orecchiette Trofie Paccheri
+                    Bucatini Lasagne Cannelloni Ravioli Tortelli) ++ ["Mezze maniche"] do
+      assert italian("#{shape} con briciole di pane e burger", %{"course" => "panino"}) ==
+               {:main, "primo"},
+             shape
+    end
+  end
+
+  test "the first word of a dish in the title counts, not what goes with it" do
+    for {title, course} <- [
+          {"Ceci con verdure e burro", "secondo"},
+          {"Amaranto con ceci e salsa allo yogurt", "secondo"},
+          {"Tacos di ceci", "panino"},
+          {"Piadina con hummus", "panino"},
+          {"Pizzette di broccoli con hummus", "pane"},
+          {"Vellutata con crostini di pane", "zuppa"},
+          {"Minestra di riso", "zuppa"},
+          {"Pesto di basilico", "salsa"},
+          {"Hummus di ceci", "salsa"},
+          {"Maionese leggera", "salsa"},
+          {"Formaggio di anacardi", "salsa"},
+          {"Crema di mandorle fatta in casa", "salsa"},
+          {"Patè di noci", "salsa"},
+          {"Panfocaccia alle olive", "pane"},
+          {"Soda bread ai semi", "pane"}
+        ] do
+      more = %{"forms" => ["ceci", "carote", "spinaci"], "course" => nil}
+      assert italian(title, more) == {:main, course}, title
+    end
+
+    # A sauce beside the dish is not what the site filed it under.
+    expect(:main, "secondo", ["Ceci al forno con salsa verde"], %{
+      "kind" => "salsa",
+      "course" => "salsa",
+      "forms" => ["ceci"]
+    })
+
+    expect(:sweet, "dolce", ["Banana bread alle noci"])
+    # A food says less than the site.
+    expect(:main, "antipasto", ["Polpette di ceci"], %{"course" => "antipasto"})
   end
 
   # ----------------------------------------------------------------- doses
@@ -323,6 +568,113 @@ defmodule Dispensa.CookbookTest do
     assert timed["total"] == 25 and Trials.stated(timed) == nil
     assert Cookbook.unhurried(timed)["hands"] == 25
     assert Trials.untimed(timed) == body["recipes"][id]
+  end
+
+  # --------------------------------------------------------------- minutes
+
+  test "the minutes of the list are checked, and an older list has none" do
+    record = %{"id" => "a", "title" => "Riso e ceci", "url" => "https://ricette.example/a"}
+
+    record =
+      Map.merge(record, %{
+        "forms" => ["riso", "ceci"],
+        "language" => "it",
+        "kind" => "piatto",
+        "taste" => "savoury"
+      })
+
+    minutes = &hd(Cookbook.build([Map.merge(record, &1)])).minutes
+    assert minutes.(%{}) == nil
+    assert minutes.(%{"minutes" => %{"total" => 25}}) == %{total: 25, active: nil}
+    assert minutes.(%{"minutes" => %{"total" => 25, "active" => 40}}).active == nil
+    assert minutes.(%{"minutes" => %{"total" => "25"}}) == nil
+  end
+
+  test "a meal with a limit has first what fits, then what nobody timed", c do
+    stock = %{"pasta" => 500, @chickpeas => 480}
+    k = Cookbook.kitchen(c.body, c.foods, stock)
+    base = %{view: :home, query: "", course: nil, italian: false, date: @today}
+    base = Map.put(base, :shown, %{0 => 20, 1 => 20, 2 => 20, 3 => 20, :all => 20})
+    page = &Cookbook.browse(k, :main, Map.merge(base, &1))
+    rows = fn page, key -> shown(%{sections: Enum.filter(page.sections, &(&1.key == key))}) end
+
+    timed = page.(%{limit: 15, quick_within: 15})
+    two = rows.(timed, 2)
+    assert hd(two) == "tofu-broccoli" and List.last(two) == "risotto-funghi"
+    assert List.last(rows.(timed, 1)) == "riso-ceci"
+    assert timed.quick == 1
+
+    # Without a limit nothing is timed, and nothing is ever hidden.
+    plain = page.(%{})
+    assert Enum.sort(shown(plain)) == Enum.sort(shown(timed))
+
+    short = page.(%{limit: 15, within: 15, quick_within: 15})
+    assert shown(short) == ["tofu-broccoli"]
+    assert short.italian == 0 and short.courses == %{"secondo" => 1}
+    assert page.(%{italian: true, quick_within: 15}).quick == 0
+    assert page.(%{view: :all, within: 45, quick_within: 45}).quick == 2
+  end
+
+  test "a dish takes the time of the site, or that of its products when longer", c do
+    dish = dish!("riso-ceci", c.body, c.foods)
+    assert %{"total" => 40, "minutes" => 40, "site_minutes" => 40} = dish.recipe
+    refute Cookbook.at_least?(dish.recipe)
+    assert Cookbook.unhurried(dish.recipe) == dish.recipe
+
+    # A dish kept before the list said its time takes it from there.
+    old = dish.recipe |> Map.delete("site_minutes") |> Map.put("at_least", true)
+    old = Map.merge(old, %{"total" => 25, "minutes" => 25})
+    assert %{"total" => 40} = again = Cookbook.unhurried(old)
+    refute again["at_least"] || again["hands"]
+
+    # Saved again from a menu, it carried the minutes guessed there.
+    assert Cookbook.unhurried(Map.put(old, "hands", 30)) == again
+
+    # Other products keep the time of the site.
+    less = Map.delete(dish.meal["items"], "olio")
+    assert %{"total" => 40} = Cookbook.change(dish.recipe, less, c.foods)
+
+    breakfast = {elem(@place, 0), "breakfast"}
+    assert %{"total" => 480} = dish!("overnight", c.body, c.foods, breakfast).recipe
+  end
+
+  test "a saved dish goes only where its time fits, a long wait to no menu", c do
+    for {id, limit, fits?} <- [{"riso-ceci", "15", false}, {"riso-ceci", "free", true}] do
+      recipe = dish!(id, c.body, c.foods).recipe
+      {:ok, body} = Invention.save_recipe(c.body, recipe, nil, @today)
+      {recipes, _} = Invention.liked(body)
+      r = recipes[recipe["id"]]
+      assert Planner.fits_total?(Times.needed(r), Times.limit(limit) || 999) == fits?
+      refute Cookbook.ahead?(r)
+    end
+
+    assert Cookbook.ahead?(dish!("risotto-funghi", c.body, c.foods).recipe)
+  end
+
+  test "a menu takes a saved dish of forty minutes only where they are there", c do
+    stock = %{"riso" => 1000, @chickpeas => 1000, "olio" => 500}
+    at_home = Map.put(c.body, "stock", stock)
+    recipe = dish!("riso-ceci", at_home, c.foods).recipe
+    {:ok, body} = Invention.save_recipe(at_home, recipe, nil, @today)
+    week = Kitchen.week_id(elem(@place, 0))
+
+    planned = fn body, mode ->
+      modes = for d <- 0..6, s <- ~w(lunch dinner), into: %{}, do: {"#{d}-#{s}", mode}
+      body = Map.put(body, "weekly_modes", modes)
+      {:ok, body} = Kitchen.generate(body, week, c.foods, %{}, :all, @today)
+      for {_, m} <- Kitchen.meals(body, week), m["id"] == recipe["id"], do: m
+    end
+
+    assert planned.(body, "15") == []
+    assert planned.(body, "free") != []
+
+    long = dish!("risotto-funghi", at_home, c.foods).recipe
+    {:ok, body} = Invention.save_recipe(at_home, long, nil, @today)
+    body = put_in(body, ["recipe_ratings"], %{long["id"] => 5})
+    modes = for d <- 0..6, s <- ~w(lunch dinner), into: %{}, do: {"#{d}-#{s}", "free"}
+    body = Map.put(body, "weekly_modes", modes)
+    {:ok, body} = Kitchen.generate(body, week, c.foods, %{}, :all, @today)
+    refute Enum.any?(Kitchen.meals(body, week), fn {_, m} -> m["id"] == long["id"] end)
   end
 
   # --------------------------------------------------------------- unlocks

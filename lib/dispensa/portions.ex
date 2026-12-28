@@ -250,6 +250,18 @@ defmodule Dispensa.Portions do
     end
   end
 
+  # A dish in the proportions of a real recipe was already sized for a meal: it
+  # only grows or shrinks a little, all of it at once, but for pieces and more oil.
+  def options(%{"proportions" => true, "items" => base}, foods, _, stock) do
+    for scale <- [1.0, 0.8, 1.25],
+        items = proportional(base, scale),
+        items = Map.new(items, fn {id, q} -> {id, kept(foods[id], q, base[id])} end),
+        is_nil(stock) or
+          Enum.all?(items, fn {id, q} -> q <= Stock.quantity(stock[id] || 0) end),
+        uniq: true,
+        do: items
+  end
+
   # In a pantry request even an unconfigured profile can use a partly
   # opened pack. Never change a recipe's identity or shrink a fixed unit.
   def options(%{"pairs" => pairs} = r, foods, ratio, stock) when is_map(stock) do
@@ -382,6 +394,17 @@ defmodule Dispensa.Portions do
       end
 
     Enum.uniq([r["items"] | adjusted])
+  end
+
+  # What is eaten by the piece stays whole, whatever its rest does.
+  defp kept(food, q, base) do
+    role = Bands.info(food).role
+
+    cond do
+      role == :oil -> min(q, base)
+      role in @whole or is_map_key(@unit, food["id"]) or fixed_serving?(food) -> base
+      true -> q
+    end
   end
 
   # A single scale cannot change the protein/energy ratio. Offer a second

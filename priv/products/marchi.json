@@ -298,5 +298,193 @@
     "evidence": "ingredients",
     "source": "https://it.openfoodfacts.org/product/8003100897473",
     "added_at": 1797897600
+  },
+  {
+    "id": "off-5202390020407",
+    "barcode": "5202390020407",
+    "name": "Greek White",
+    "brand": "Violife",
+    "store": "Conad",
+    "also_at": {},
+    "unit": "g",
+    "pack": 230,
+    "ingredients": "Acqua, olio di cocco (29%), amido, sale marino, correttore di acidità: glucono-delta-lattone, aromi, estratto di oliva, vitamina B12",
+    "kcal": 306.67,
+    "carbs": 11,
+    "protein": 0,
+    "fat": 29,
+    "salt": 1.7,
+    "saturated": 26,
+    "sugars": 0,
+    "gluten": false,
+    "evidence": "ingredients",
+    "estimated": false,
+    "discovered": true,
+    "source": "https://it.openfoodfacts.org/product/5202390020407",
+    "added_at": 1798243200,
+    "band": "T",
+    "roles": [
+      [
+        "recipe_only",
+        "feta vegetale"
+      ]
+    ]
+  },
+  {
+    "id": "off-5411188131458",
+    "barcode": "5411188131458",
+    "name": "Alpro Cocco Bianco",
+    "brand": "Alpro",
+    "store": "Altro",
+    "also_at": {},
+    "unit": "g",
+    "pack": 120,
+    "ingredients": "Latte di cocco magro (94,7%) (acqua, crema di cocco (20,7%), acqua di cocco (11,7%)), amido modificato, aromi naturali, sale marino, fermenti vivi (Streptococcus thermophilus, Lactobacillus bulgaricus)",
+    "kcal": 83,
+    "carbs": 5.7,
+    "protein": 0.6,
+    "fat": 6,
+    "fiber": 0.6,
+    "salt": 0.07,
+    "saturated": 5.7,
+    "sugars": 0.6,
+    "traces": "frutta a guscio, soia",
+    "evidence": "ingredients",
+    "estimated": false,
+    "discovered": true,
+    "source": "https://it.openfoodfacts.org/product/5411188131458",
+    "added_at": 1798243200,
+    "band": "C",
+    "roles": [
+      [
+        "recipe_only",
+        "yogurt di cocco"
+      ]
+    ]
+  },
+  {
+    "id": "off-3560071498597",
+    "barcode": "3560071498597",
+    "name": "Alghe Nori",
+    "brand": "Carrefour",
+    "store": "Carrefour",
+    "also_at": {},
+    "unit": "g",
+    "pack": 14,
+    "ingredients": "Fogli di alghe Nori tostate 100% (Porphyra yezoensis)",
+    "kcal": 294,
+    "carbs": 0.9,
+    "protein": 42,
+    "fat": 3.5,
+    "fiber": 45,
+    "salt": 1.2,
+    "saturated": 2.8,
+    "traces": "crostacei, pesce, molluschi",
+    "evidence": "ingredients",
+    "menu_form": true,
+    "estimated": false,
+    "discovered": true,
+    "source": "https://it.openfoodfacts.org/product/3560071498597",
+    "added_at": 1798243200,
+    "band": "T",
+    "roles": [
+      [
+        "recipe_only",
+        "alga nori"
+      ]
+    ]
+  },
+  {
+    "id": "off-8002759008254",
+    "archive": true,
+    "barcode": "8002759008254",
+    "name": "Jackfruit",
+    "brand": "",
+    "store": "Altro",
+    "also_at": {},
+    "unit": "g",
+    "pack": null,
+    "ingredients": "",
+    "kcal": 50,
+    "carbs": 10,
+    "protein": 1.5,
+    "fat": 0.1,
+    "saturated": 0.1,
+    "sugars": 0.1,
+    "evidence": "label",
+    "vegan_claim": "confezione",
+    "menu_form": true,
+    "estimated": false,
+    "discovered": true,
+    "source": "https://it.openfoodfacts.org/product/8002759008254",
+    "added_at": 1798243200,
+    "band": "V",
+    "roles": [
+      [
+        "recipe_only",
+        "jackfruit"
+      ]
+    ]
+  },
+  {
+    "id": "off-5407003032956",
+    "barcode": "5407003032956",
+    "name": "Bio Date Syrup",
+    "brand": "Bee&Cee",
+    "store": "Altro",
+    "also_at": {},
+    "unit": "ml",
+    "pack": 250,
+    "ingredients": "100% succo di datteri concentrato biologico",
+    "kcal": 379,
+    "carbs": 92,
+    "protein": 2,
+    "fat": 0.1,
+    "fiber": 0.1,
+    "salt": 0.1,
+    "saturated": 0.1,
+    "sugars": 91,
+    "evidence": "ingredients",
+    "estimated": false,
+    "discovered": true,
+    "source": "https://it.openfoodfacts.org/product/5407003032956",
+    "added_at": 1798243200,
+    "band": "T",
+    "roles": [
+      [
+        "recipe_only",
+        "sciroppo di datteri"
+      ]
+    ]
+  },
+  {
+    "id": "off-8851613006260",
+    "barcode": "8851613006260",
+    "name": "Green Curry Paste",
+    "brand": "Orient Gourmet",
+    "store": "Altro",
+    "also_at": {},
+    "unit": "g",
+    "pack": 400,
+    "ingredients": "Peperoncini verdi 33%, citronella, aglio, scalogno, sale, galanga, cumino, semi di coriandolo",
+    "kcal": 116,
+    "carbs": 10,
+    "protein": 2.7,
+    "fat": 6.4,
+    "salt": 17.4,
+    "saturated": 4.3,
+    "sugars": 5.4,
+    "evidence": "ingredients",
+    "estimated": false,
+    "discovered": true,
+    "source": "https://it.openfoodfacts.org/product/8851613006260",
+    "added_at": 1798243200,
+    "band": "T",
+    "roles": [
+      [
+        "recipe_only",
+        "pasta di curry"
+      ]
+    ]
   }
 ]

@@ -35,7 +35,7 @@ defmodule DispensaWeb.TodayLive do
   }
 
   alias DispensaWeb.{Board, CookbookLive, DiscoverSheet, DishSheet, InventionLive}
-  alias DispensaWeb.{ProductParts, Reasons, TasteParts, TrialParts}
+  alias DispensaWeb.{ProductParts, Reasons, TasteParts, TrialParts, WeeklyParts}
 
   @first_products 8
   @max_products 20
@@ -251,7 +251,9 @@ defmodule DispensaWeb.TodayLive do
   # After a pizza at lunch, dinner can make up for it. Only a day that moved away
   # from the plan by something outside the menu is worth a question.
   defp shift(%{date: today, today: today} = a, day) do
-    open = for m <- day.meals, m.state == :planned, not m.pin, not m.ready, do: m.slot
+    open =
+      for m <- day.meals, m.state == :planned, not m.pin, not m.weekly, not m.ready, do: m.slot
+
     gap = round(day.planned.kcal - day.target.kcal)
     outside? = day.extras != [] or Enum.any?(day.meals, &(&1.state == :free))
 
@@ -670,6 +672,11 @@ defmodule DispensaWeb.TodayLive do
       do: put_flash(s, :error, "Il piatto è vuoto. Aggiungi almeno un prodotto."),
       else: save_items(s, a.current, a.draft, assign: [sheet: nil])
   end
+
+  defp act("weekly", _, s, %{current: %{state: state} = m}) when state in [:done, :planned],
+    do: WeeklyParts.open(s, m)
+
+  defp act("weekly-" <> _ = event, params, s, a), do: WeeklyParts.act(event, params, s, a)
 
   defp act("pin", _, s, %{current: %{meal: %{}, state: :planned} = m} = a) do
     body = Kitchen.pin(a.body, m.week, m.key, not m.pin)

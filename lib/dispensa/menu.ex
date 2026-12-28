@@ -73,7 +73,6 @@ defmodule Dispensa.Menu do
     salt: nil,
     gluten: false,
     adaptive: true,
-    pizza: false,
     ratings: %{},
     recipe_ratings: %{},
     use_whole: %{},
@@ -942,7 +941,7 @@ defmodule Dispensa.Menu do
   defp places(%{band: "T"} = i) do
     cond do
       Plates.finish_only?(i.role) -> [Map.put(i, :finish, true)]
-      Plates.finish_role?(i.role) -> [i, Map.put(i, :finish, true)]
+      Plates.follower?(i.role) -> [i, Map.put(i, :finish, true)]
       true -> [i]
     end
   end
@@ -1079,7 +1078,6 @@ defmodule Dispensa.Menu do
           slots: r["slots"],
           savoury: "breakfast" in r["slots"] and savoury?(ctx, r),
           needed: Times.needed(r),
-          pizza: r["pizza"] == true,
           servings: List.to_tuple(servings)
         }
   end
@@ -1105,7 +1103,9 @@ defmodule Dispensa.Menu do
   defp servings(ctx, r, ratio) do
     home = if ctx.opts.home, do: ctx.opts.stock
 
-    proposed = r["proposed"] == true
+    # A dish in the proportions of its recipe only grows or shrinks as a whole.
+    tied = r["proportions"] == true
+    proposed = r["proposed"] == true and not tied
 
     options =
       for items <-
@@ -1113,7 +1113,7 @@ defmodule Dispensa.Menu do
               do: Plates.servings(r["items"], ctx.foods, ctx.info, ctx.scale, ctx.opts.use_whole),
               else: Portions.options(r, ctx.foods, ratio, home, ctx.opts.use_whole)
             ),
-          items = if(home || proposed, do: items, else: finish_packs(ctx, r, items)),
+          items = if(home || proposed || tied, do: items, else: finish_packs(ctx, r, items)),
           home == nil or Planner.stocked?(items, home),
           within?(ctx, items),
           uniq: true,
@@ -1279,7 +1279,7 @@ defmodule Dispensa.Menu do
     }
   end
 
-  # Candidates of one meal: slot, time, pizza evening, dishes to avoid.
+  # Candidates of one meal: slot, time, dishes to avoid.
   defp whole(dishes, {_, slot} = key, limit, recipes, opts) do
     ids = opts.avoid[key] || []
     # An idea with other brands is not another dish.
@@ -1293,16 +1293,6 @@ defmodule Dispensa.Menu do
           not Rules.out?(d.tastes, number(key)),
           limit == 999 or Planner.fits_total?(d.needed, limit),
           do: d
-
-    fitting =
-      if opts.pizza do
-        case Enum.filter(fitting, &(&1.pizza == (key == {2, "dinner"}))) do
-          [] -> fitting
-          some -> some
-        end
-      else
-        fitting
-      end
 
     # Prefer a fitting savoury breakfast only after time and exclusions.
     fitting =

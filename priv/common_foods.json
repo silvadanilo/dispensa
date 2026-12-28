@@ -1,8 +1,114 @@
 {
  "note": "Porzioni e valori tipici, scritti a mano come stima per il diario. Non sono dati di un prodotto. Gli intervalli dicono quanto può variare una porzione comune.",
+ "components": {
+  "pasta": {
+   "name": "Pasta cotta",
+   "serving": "1 piatto",
+   "grams": 220,
+   "kcal": 330,
+   "protein": 12,
+   "carbs": 66,
+   "fat": 2,
+   "low": 270,
+   "high": 390,
+   "meal": true
+  },
+  "tomato": {
+   "name": "Pomodoro",
+   "serving": "1 pomodoro",
+   "grams": 100,
+   "kcal": 18,
+   "protein": 0.9,
+   "carbs": 3,
+   "fat": 0.2,
+   "low": 15,
+   "high": 25
+  },
+  "pesto": {
+   "name": "Pesto",
+   "serving": "1 cucchiaio",
+   "grams": 15,
+   "kcal": 70,
+   "protein": 0.7,
+   "carbs": 1,
+   "fat": 7,
+   "low": 50,
+   "high": 90
+  },
+  "herbs": {
+   "name": "Erbe aromatiche",
+   "serving": "qualche foglia",
+   "grams": 3,
+   "kcal": 1,
+   "protein": 0.1,
+   "carbs": 0.1,
+   "fat": 0,
+   "low": 0,
+   "high": 2
+  }
+ },
  "foods": [
   {
+   "name": "Pizza ai quattro formaggi",
+   "words": [
+    [
+     "pizz",
+     "quattr",
+     "formagg"
+    ],
+    [
+     "pizz",
+     "4",
+     "formagg"
+    ]
+   ],
+   "includes": [
+    "formagg",
+    "mozzarell",
+    "gorgonzol"
+   ],
+   "serving": "1 intera",
+   "grams": 350,
+   "kcal": 1050,
+   "protein": 45,
+   "carbs": 110,
+   "fat": 48,
+   "low": 800,
+   "high": 1350,
+   "meal": true
+  },
+  {
+   "name": "Pasta aglio e olio",
+   "words": [
+    [
+     "spaghett",
+     "aglio",
+     "olio"
+    ],
+    [
+     "past",
+     "aglio",
+     "olio"
+    ]
+   ],
+   "includes": [
+    "aglio",
+    "olio",
+    "peperoncin"
+   ],
+   "serving": "1 piatto",
+   "grams": 240,
+   "kcal": 460,
+   "protein": 12,
+   "carbs": 73,
+   "fat": 13,
+   "low": 340,
+   "high": 650,
+   "meal": true
+  },
+  {
    "name": "Pizza margherita",
+   "includes": ["pomodor","mozzarell","basilic","oli"],
    "words": [
     [
      "pizz"
@@ -24,6 +130,7 @@
   },
   {
    "name": "Pizza marinara",
+   "includes": ["pomodor","agli","origan","oli"],
    "words": [
     [
      "pizz",
@@ -42,6 +149,7 @@
   },
   {
    "name": "Pizza vegana",
+   "includes": ["pomodor","verdur","oli"],
    "words": [
     [
      "pizz",
@@ -73,6 +181,7 @@
   },
   {
    "name": "Pizza al taglio",
+   "includes": ["pomodor","mozzarell","oli"],
    "words": [
     [
      "pizz",
@@ -205,6 +314,7 @@
   },
   {
    "name": "Hamburger nel pane",
+   "includes": ["pan"],
    "words": [
     [
      "hamburger"
@@ -228,6 +338,7 @@
   },
   {
    "name": "Burger vegetale nel pane",
+   "includes": ["pan"],
    "words": [
     [
      "burger",
@@ -274,6 +385,7 @@
   },
   {
    "name": "Panino con falafel",
+   "includes": ["pan","falafel"],
    "words": [
     [
      "falafel"
@@ -352,6 +464,7 @@
   },
   {
    "name": "Pasta al pomodoro",
+   "includes": ["pomodor","sugo","basilic","oli"],
    "words": [
     [
      "past"
@@ -385,6 +498,7 @@
   },
   {
    "name": "Pasta al pesto",
+   "includes": ["pest","basilic","pinol","oli"],
    "words": [
     [
      "past",
@@ -411,6 +525,7 @@
   },
   {
    "name": "Pasta e legumi",
+   "includes": ["fagiol","cec","lenticch","legum"],
    "words": [
     [
      "past",
@@ -471,6 +586,7 @@
   },
   {
    "name": "Gnocchi al sugo",
+   "includes": ["sugo","pomodor"],
    "words": [
     [
      "gnocc"
@@ -530,6 +646,7 @@
   },
   {
    "name": "Curry con riso",
+   "includes": ["ris"],
    "words": [
     [
      "curry"
@@ -602,6 +719,7 @@
   },
   {
    "name": "Cous cous con verdure",
+   "includes": ["verdur","zucchin","peperon","melanzan","carot","broccol"],
    "words": [
     [
      "cous"
@@ -625,7 +743,11 @@
   },
   {
    "name": "Zuppa",
+   "includes": ["lenticch","fagiol","cec","legum"],
    "words": [
+    ["zupp","lenticch"],
+    ["zupp","fagiol"],
+    ["zupp","cec"],
     [
      "zupp"
     ],
@@ -682,6 +804,7 @@
   },
   {
    "name": "Parmigiana di melanzane",
+   "includes": ["melanzan","pomodor","mozzarell"],
    "words": [
     [
      "parmigian",
@@ -810,6 +933,7 @@
   },
   {
    "name": "Riso e legumi",
+   "includes": ["fagiol","cec","lenticch","legum"],
    "words": [
     [
      "ris",
@@ -1072,6 +1196,7 @@
   },
   {
    "name": "Insalata condita",
+   "includes": ["oli"],
    "words": [
     [
      "insalat"
@@ -1088,6 +1213,7 @@
   },
   {
    "name": "Verdure condite",
+   "includes": ["oli"],
    "words": [
     [
      "verdur"
@@ -1113,6 +1239,9 @@
     ],
     [
      "broccol"
+    ],
+    [
+     "fagiolin"
     ],
     [
      "spinac"
@@ -2026,6 +2155,7 @@
   },
   {
    "name": "Birra",
+   "unit": "ml",
    "words": [
     [
      "birr"
@@ -2042,6 +2172,7 @@
   },
   {
    "name": "Birra media",
+   "unit": "ml",
    "words": [
     [
      "birr",
@@ -2059,6 +2190,7 @@
   },
   {
    "name": "Birra analcolica",
+   "unit": "ml",
    "words": [
     [
      "birr",
@@ -2076,6 +2208,7 @@
   },
   {
    "name": "Vino",
+   "unit": "ml",
    "words": [
     [
      "vin"
@@ -2095,6 +2228,7 @@
   },
   {
    "name": "Prosecco",
+   "unit": "ml",
    "words": [
     [
      "prosecc"
@@ -2120,6 +2254,7 @@
   },
   {
    "name": "Spritz",
+   "unit": "ml",
    "words": [
     [
      "spritz"
@@ -2136,6 +2271,7 @@
   },
   {
    "name": "Gin tonic",
+   "unit": "ml",
    "words": [
     [
      "gin"
@@ -2152,6 +2288,7 @@
   },
   {
    "name": "Cocktail",
+   "unit": "ml",
    "words": [
     [
      "cocktail"
@@ -2180,6 +2317,7 @@
   },
   {
    "name": "Amaro",
+   "unit": "ml",
    "words": [
     [
      "amar"
@@ -2208,6 +2346,7 @@
   },
   {
    "name": "Caffè",
+   "unit": "ml",
    "words": [
     [
      "caff"
@@ -2227,6 +2366,8 @@
   },
   {
    "name": "Caffè zuccherato",
+   "unit": "ml",
+   "includes": ["zuccher"],
    "words": [
     [
      "caff",
@@ -2244,6 +2385,8 @@
   },
   {
    "name": "Cappuccino",
+   "unit": "ml",
+   "includes": ["latte"],
    "words": [
     [
      "cappuccin"
@@ -2260,6 +2403,8 @@
   },
   {
    "name": "Cappuccino vegetale",
+   "unit": "ml",
+   "includes": ["latte"],
    "words": [
     [
      "cappuccin",
@@ -2289,6 +2434,7 @@
   },
   {
    "name": "Cioccolata calda",
+   "unit": "ml",
    "words": [
     [
      "cioccolat",
@@ -2306,6 +2452,7 @@
   },
   {
    "name": "Tè o tisana",
+   "unit": "ml",
    "words": [
     [
      "te"
@@ -2328,6 +2475,7 @@
   },
   {
    "name": "Bibita",
+   "unit": "ml",
    "words": [
     [
      "cola"
@@ -2362,6 +2510,7 @@
   },
   {
    "name": "Bibita senza zucchero",
+   "unit": "ml",
    "words": [
     [
      "coca",
@@ -2392,6 +2541,7 @@
   },
   {
    "name": "Succo di frutta",
+   "unit": "ml",
    "words": [
     [
      "succ"
@@ -2412,6 +2562,7 @@
   },
   {
    "name": "Spremuta",
+   "unit": "ml",
    "words": [
     [
      "sprem"
@@ -2428,6 +2579,8 @@
   },
   {
    "name": "Frullato di frutta",
+   "unit": "ml",
+   "includes": ["frutt","banan","fragol","mirtill","lampon","mel","pera","pesco","pesca","kiw","mang","aranc","ananas"],
    "words": [
     [
      "frullat"
@@ -2447,6 +2600,7 @@
   },
   {
    "name": "Bevanda vegetale",
+   "unit": "ml",
    "words": [
     [
      "latte",
@@ -2484,6 +2638,7 @@
   },
   {
    "name": "Latte",
+   "unit": "ml",
    "words": [
     [
      "latte"
@@ -2698,6 +2853,7 @@
   {
    "name": "Olio",
    "words": [
+    ["olio","oliva"],
     [
      "oli"
     ]

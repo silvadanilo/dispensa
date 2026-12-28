@@ -34,7 +34,6 @@ defmodule Dispensa.Planner do
     modes: %{},
     locks: %{},
     requested: @slots,
-    pizza: true,
     seed: 0,
     avoid: %{},
     stock: %{},
@@ -216,7 +215,6 @@ defmodule Dispensa.Planner do
       lead: lead_food(foods, r["items"]),
       slots: r["slots"] || [],
       mode: r["mode"],
-      pizza: r["pizza"] == true,
       items: r["items"],
       reserved: r["items"],
       # Pack formats are constant across all days and optimisation passes.
@@ -282,13 +280,7 @@ defmodule Dispensa.Planner do
       end)
 
     choices = prefer(choices, &(not &1.fallback))
-    choices = if opts.stock_only, do: prefer_tailored(choices, slot), else: choices
-
-    if opts.pizza do
-      prefer(choices, &(&1.pizza == (key == {2, "dinner"})))
-    else
-      choices
-    end
+    if opts.stock_only, do: prefer_tailored(choices, slot), else: choices
   end
 
   # Reviewed techniques come before a composition. At lunch and dinner a

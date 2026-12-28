@@ -1,94 +1,137 @@
-# What the automatic menus cannot compose, whatever the search does. Read-only.
+# The automatic menus compared with the real recipes. No Repo, network or model.
 #
-#   MIX_ENV=test mix run --no-start scripts/coverage.exs [ricette-vere.json]
+#   MIX_ENV=test mix run --no-start scripts/coverage.exs [ricette.json] [--update] [--all]
 #
-# Without a file: the kinds of food with many products and no place in any automatic
-# dish. With the list of the real recipes (never in the repository): the pairs of foods
-# that are common there and that no plate can hold, with the reason.
-alias Dispensa.{Bands, Breakfasts, Kitchen, Pairings, Planner, Plates}
+# Without a file the counts of test/fixtures/food_pairs.tsv are used. With the private
+# list of the recipes (never in the repository) its counts are used instead, and
+# --update writes them in the fixture. --seeds changes how many weeks are composed for
+# each person and month (4), --all prints every row. About a minute on four cores.
+alias Dispensa.{Bands, Breakfasts, Coverage, Kitchen, Menu, Pairings, Plates}
 
+{opts, args} =
+  OptionParser.parse!(System.argv(), strict: [update: :boolean, all: :boolean, seeds: :integer])
+
+records =
+  case args do
+    [file | _] -> file |> File.read!() |> Jason.decode!()
+    [] -> nil
+  end
+
+counts = if records, do: Coverage.count(records), else: Coverage.read()
+# A list without amounts says nothing about proportions.
+measured = if records, do: Coverage.ratios(records), else: %{}
+ratios = if measured == %{}, do: Coverage.read_ratios(), else: measured
+
+if opts[:update] do
+  if args == [], do: raise("--update needs the file of the recipes")
+  Coverage.write(counts)
+  IO.puts("Scritto #{Coverage.fixture()}")
+
+  if measured != %{} do
+    Coverage.write_ratios(measured)
+    IO.puts("Scritto #{Coverage.ratios_fixture()}")
+  end
+end
+
+# The search of the app, not the short one of the tests.
+Application.put_env(:dispensa, Menu, [])
 Bands.start()
 foods = Kitchen.catalog("catalog")
-index = Bands.index(foods)
+recipes = Kitchen.catalog("recipes")
+kinds = Coverage.kinds(foods)
 table = Pairings.table()
-usable = for {id, f} <- foods, i = index[id], i.eligible, Planner.suggestible_food?(id, f), do: i
-light = MapSet.new(Breakfasts.roles())
 
-in_recipe =
-  for {_, r} <- Kitchen.catalog("recipes"),
-      {id, _} <- r["items"],
-      i = index[id],
-      into: MapSet.new(),
-      do: i.role
+people = [
+  %{},
+  %{"stores" => ["Esselunga", "KoRo", "Lidl", "Tigros"]},
+  %{"stores" => ["Lidl"], "only_stores" => true},
+  %{"minutes" => "15"}
+]
 
-IO.puts(
-  "Kinds without a place in the dishes that are composed (products, in a written recipe or not):"
-)
+months = [~D[2027-01-11], ~D[2027-04-12], ~D[2027-07-12], ~D[2027-10-11]]
+seeds = opts[:seeds] || 4
 
-usable
-|> Enum.frequencies_by(& &1.role)
-|> Enum.reject(fn {role, _} -> Plates.role?(role) or role in light end)
-|> Enum.sort_by(&(-elem(&1, 1)))
-|> Enum.each(fn {role, n} ->
-  IO.puts("  #{role} #{n} #{if role in in_recipe, do: "recipe", else: "NEVER"}")
+dishes =
+  for(person <- people, monday <- months, seed <- 1..seeds, do: {person, monday, seed})
+  |> Task.async_stream(
+    fn {person, monday, seed} -> Coverage.week(person, seed, monday, foods, recipes) end,
+    timeout: :infinity
+  )
+  |> Enum.flat_map(fn {:ok, dishes} -> dishes end)
+
+show = fn title, rows, line ->
+  limit = if opts[:all], do: length(rows), else: 8
+  IO.puts("\n#{title}: #{length(rows)}")
+  for row <- Enum.take(rows, limit), do: IO.puts("  " <> line.(row))
+  if length(rows) > limit, do: IO.puts("  … altre #{length(rows) - limit} con --all")
+end
+
+one = &Float.round(&1 * 1.0, 1)
+examples = fn names -> names |> Enum.uniq() |> Enum.take(2) |> Enum.join(" · ") end
+
+IO.puts("#{counts.recipes} ricette, #{length(dishes)} pranzi e cene proposti")
+
+show.("ASSURDE (proposte, quasi mai cucinate)", Coverage.absurd(dishes, counts), fn r ->
+  "#{r.a} + #{r.b}: #{r.times} piatti, attese #{one.(r.expected)}, viste #{r.observed}. " <>
+    examples.(r.names)
 end)
 
-with [file | _] <- System.argv() do
-  places =
-    for i <- usable, i.band in ~w(P V B T U), Plates.role?(i.role), reduce: %{} do
-      acc -> Map.update(acc, i.family, MapSet.new([i]), &MapSet.put(&1, i))
-    end
-
-  dishes =
-    for %{"kind" => kind, "taste" => "savoury"} = r <- file |> File.read!() |> Jason.decode!(),
-        kind in ~w(piatto insalata),
-        do: Enum.uniq(r["forms"])
-
-  alone = dishes |> List.flatten() |> Enum.frequencies()
-  pairs = for d <- dishes, a <- d, b <- d, a < b, do: {a, b}
-
-  reason = fn a, b ->
-    cond do
-      Pairings.score(table, a, b) <= -2 -> "they clash in pairings.json"
-      Enum.any?(for x <- places[a], y <- places[b], do: Plates.together?(x, y, table)) -> nil
-      true -> "no plate holds both"
-    end
+show.(
+  "MANCANTI (cucinate spesso, mai proposte)",
+  Coverage.missing(dishes, counts, kinds, table),
+  fn {n, a, b} ->
+    "#{a} + #{b}: #{n} ricette, attese #{one.(Coverage.expected(counts, a, b))}"
   end
+)
 
-  rows =
-    for {{a, b}, n} <- Enum.frequencies(pairs),
-        n >= 10,
-        is_map_key(places, a) and is_map_key(places, b),
-        n * length(dishes) >= 1.3 * alone[a] * alone[b],
-        do: {n, a, b, reason.(a, b)}
+show.("PIATTI senza nessuna coppia vista in una ricetta", Coverage.unseen(dishes, counts), fn
+  {main, names} ->
+    "#{Enum.join(main, " + ")}: #{length(names)} #{if length(names) == 1, do: "volta", else: "volte"}. " <>
+      examples.(names)
+end)
 
-  missing = Enum.filter(rows, &elem(&1, 3))
-  IO.puts("\nCommon pairs: #{length(rows)}, without a place: #{length(missing)}")
-  for {n, a, b, why} <- Enum.sort(missing, :desc), do: IO.puts("  #{n} #{a} + #{b}: #{why}")
-
-  # What chance alone would give, from how often each food is in a recipe.
-  expected = fn a, b -> Map.get(alone, a, 0) * Map.get(alone, b, 0) / length(dishes) end
-  cooked = Enum.frequencies(pairs)
-
-  judged =
-    for {{a, b}, score} <- Enum.sort(table),
-        is_map_key(alone, a) and is_map_key(alone, b),
-        do: {a, b, expected.(a, b), Map.get(cooked, {a, b}, 0), score}
-
-  show = fn title, rows ->
-    IO.puts("\n#{title}: #{length(rows)}")
-
-    for {a, b, e, o, score} <- Enum.sort_by(rows, &(-elem(&1, 2))),
-        do: IO.puts("  #{a} + #{b}: expected #{Float.round(e, 1)}, observed #{o}, score #{score}")
+show.(
+  "Coppie comuni che nessun piatto può contenere",
+  Coverage.unheld(counts, kinds, table),
+  fn
+    {n, a, b, :clash} -> "#{a} + #{b}: #{n} ricette, stonano in pairings.json"
+    {n, a, b, :no_plate} -> "#{a} + #{b}: #{n} ricette, nessun piatto le tiene insieme"
   end
+)
 
-  show.(
-    "Pairs that the scores favour and hardly anybody cooks",
-    for({_, _, e, o, score} = row <- judged, score >= 1, e >= 6, o <= 0.3 * e, do: row)
-  )
+two = &:erlang.float_to_binary(&1 * 1.0, decimals: 2)
 
-  show.(
-    "Pairs that the scores avoid and people cook",
-    for({_, _, e, o, score} = row <- judged, score <= -1, o >= 8, o >= e, do: row)
-  )
+show.(
+  "PROPORZIONI lontane dalle ricette (grammi da ricetta: secchi i cereali, cotti i legumi)",
+  Coverage.disproportionate(dishes, ratios),
+  fn r ->
+    {low, middle, high} = r.band
+    other = if r.b == "*", do: "il resto", else: r.b
+    way = if r.way == :little, do: "poco", else: "tanto"
+
+    plate =
+      r.grams |> Enum.sort() |> Enum.map_join(", ", fn {f, g} -> "#{f} #{round(g)}" end)
+
+    "#{way} #{r.a} su #{other}: #{r.times} piatti, #{two.(r.value)} contro " <>
+      "#{two.(low)}–#{two.(high)} (mediana #{two.(middle)}, #{r.recipes} ricette). " <>
+      "#{examples.(r.names)} [#{plate}]"
+  end
+)
+
+judged = fn {a, b, e, o, score} ->
+  "#{a} + #{b}: attese #{one.(e)}, viste #{o}, voto #{score}"
 end
+
+show.("Voti alti che quasi nessuno cucina", Coverage.favoured(counts, table), judged)
+show.("Voti bassi su coppie che si cucinano", Coverage.avoided(counts, table), judged)
+
+light = MapSet.new(Breakfasts.roles())
+
+placeless =
+  for {role, n} <-
+        for({_, i} <- Bands.index(foods), i.eligible, do: i.role) |> Enum.frequencies(),
+      n >= 10,
+      not Plates.role?(role) and role not in light,
+      do: "#{role} #{n}"
+
+IO.puts("\nRuoli senza posto nei piatti composti: #{placeless |> Enum.sort() |> Enum.join(", ")}")

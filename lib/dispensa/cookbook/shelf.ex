@@ -48,15 +48,22 @@ defmodule Dispensa.Cookbook.Shelf do
     "crema di arachidi" => ~w(peanut)a,
     "frutta secca" => ~w(nuts)a,
     "hummus" => ~w(hummus)a,
+    "verdure miste" => @raw,
+    "albicocche" => [:fruit],
     "succo di arancia" => ~w(orange_juice fruit_juice)a
   }
 
-  # Lentil pasta is pasta, and one fruit of the wood stands for the others.
+  # Lentil pasta is pasta, sliced meat of plants goes by two names, and one fruit of the wood stands for the others.
   @also %{
     "pasta" => ["pasta di legumi"],
     "frutti di bosco" => ["mirtilli", "lamponi freschi"],
-    "lamponi freschi" => ["frutti di bosco"]
+    "lamponi freschi" => ["frutti di bosco"],
+    "affettato vegetale" => ["affettato"],
+    "zucca" => ["zucca da cuocere"]
   }
+
+  # Sheets of lasagne are not pasta to the menus, only to a recipe that names them.
+  @kind_families %{"lasagne" => ["sfoglia secca", "sfoglia fresca"]}
 
   # What the title says of a broad family: words of the title, words of the product,
   # name in Italian. The first list has to match, the second one is a preference.
@@ -78,7 +85,8 @@ defmodule Dispensa.Cookbook.Shelf do
       {~r/girasole|sunflower/, ~r/girasole/, "semi di girasole"},
       {~r/semi di zucca|pumpkin seed|pepita/, ~r/zucca/, "semi di zucca"}
     ],
-    "pasta" => [{~r/lasagn/, ~r/lasagne/, "lasagne"}],
+    "pasta" => [{~r/lasagn/, ~r/lasagn(?!ett)|sfogli/, "lasagne"}],
+    "straccetti" => [{~r/seitan/, ~r/seitan/, "seitan"}],
     "lamponi freschi" => [{~r//, ~r/lampon/, "lamponi"}]
   }
   @rather [
@@ -101,7 +109,7 @@ defmodule Dispensa.Cookbook.Shelf do
   ]
 
   # These words are of a plain product too.
-  @harmless ~r/\b(al vapore|al naturale|in scatola|con calcio|con vitamine|con nocciolo|con buccia|con sale marino|(?:a|con) ridotto (?:contenuto|tenore) di \w+|all acqua|con olio(?: extravergine)?(?: di \w+)?|d oliva|sott olio)\b/
+  @harmless ~r/\b(al vapore|al naturale|in scatola|con calcio|con vitamine|con nocciolo|con buccia|con sale marino|(?:a|con) ridotto (?:contenuto|tenore) di \w+|all acqua|con olio(?: extravergine)?(?: di \w+)?|d oliva|sott olio|a (?:cubetti|dadini|fette|rondelle|pezzi))\b/
   # These are of a food already dressed, cooked for the table or made of others.
   @dressed ~r/\b(a[ild]?|alla|allo|all|agli|ai|alle|con|e|gusto|mix\w*|mist[oaie]|snack|piccant\w*|grigliat\w*|griglia|fritt\w*|prefritt\w*|arrost\w*|condit\w*|marinat\w*|trifolat\w*|ripien\w*|aromatizzat\w*|speziat\w*|salat[aei]|tostat[oaie] salat\w*|caramellat\w*|glassat\w*|zuccherat\w*|insalata per|contorn\w*|burger|crocchett\w*|tuttifritti|tamarindo|lime|yuzu|aglio)\b/
   # A drink, a yogurt or a cream with a flavour is another food.
@@ -110,6 +118,9 @@ defmodule Dispensa.Cookbook.Shelf do
 
   # Foods that a family or a name puts beside others.
   @never %{
+    "straccetti" => ~r/salsicc|sausage|frankfurt|parky|peperoni|seaweed|tofu|sughi/,
+    "farina" =>
+      ~r/avena|\briso\b|saracen|farro|quinoa|miglio|amarant|lenticch|piselli|\bsoia\b|\bfave\b|lupin|canapa|\bteff\b|sorgo|manioca|legumi|segale|granoturco|fioretto|senza glutine/,
     "tofu" => ~r/oliv|saor|pomodor|basilic|curry|erbe|affumicat|fum[eè]|smoked|vellutat/,
     "maionese" => ~r/lemon|garlic|curcuma|yuzu|lime|chili|wasabi/,
     "lievito" => ~r/smoked|rosemary|birra/,
@@ -216,7 +227,9 @@ defmodule Dispensa.Cookbook.Shelf do
 
   defp group(foods, needs) do
     wanted =
-      for {form, _} = need <- needs, family <- families(form), reduce: %{} do
+      for {form, kind} = need <- needs,
+          family <- families(form) ++ Map.get(@kind_families, kind, []),
+          reduce: %{} do
         acc -> Map.update(acc, family, [need], &[need | &1])
       end
 
@@ -243,7 +256,14 @@ defmodule Dispensa.Cookbook.Shelf do
 
   @doc "Whether a product is the food itself, and not one dressed, flavoured or ready."
   def plain?(food, info) do
+    # Who is only for recipes was named by hand, whatever words the name has.
+    info.role == :recipe_only or dressed_as_itself?(food, info)
+  end
+
+  defp dressed_as_itself?(food, info) do
     name = Regex.replace(@harmless, said(food), " ")
+    # A burger is ready by what it is.
+    name = if info.family == "burger", do: String.replace(name, "burger", " "), else: name
     never = @never[info.family]
     roles = @roles[info.family]
 
